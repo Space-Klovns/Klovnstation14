@@ -15,7 +15,7 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.Procedural;
 
 [TestOf(typeof(KsProcgenOwnedStageSystem))]
-public sealed class KsProcgenOwnedStageTests : KsProcgenGameTest
+public sealed partial class KsProcgenOwnedStageTests : KsProcgenGameTest
 {
     [TestCase(1)] [TestCase(3)]
     public async Task TinyStandaloneRequestsMaterializeAndInitializeWithoutFakeEntrances(int length)

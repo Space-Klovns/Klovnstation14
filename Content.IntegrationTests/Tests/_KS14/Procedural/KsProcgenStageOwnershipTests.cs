@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -12,6 +13,130 @@ namespace Content.IntegrationTests.Tests._KS14.Procedural;
 [TestOf(typeof(KsProcgenStageOwnershipSystem))]
 public sealed class KsProcgenStageOwnershipTests : KsProcgenGameTest
 {
+    [Test]
+    public async Task MissingTileStageCannotBeVerified()
+    {
+        await AssertOnServer(() => Assert.That(Pair.Server.System<KsProcgenTileStageSystem>().Verify(null!), Is.False));
+    }
+
+    [Test]
+    public async Task TileOnlyStageRejectsExternalInitializationAndStillAllowsCleanup()
+    {
+        await AssertOnServer(() =>
+        {
+            var before = SEntMan.GetEntities().ToHashSet(); var stage = (KsProcgenTileStage) Create(KsProcgenStageKind.Tiles);
+            var tiles = Pair.Server.System<KsProcgenTileStageSystem>(); var maps = Pair.Server.System<SharedMapSystem>();
+            try
+            {
+                Assert.That(tiles.Verify(stage), Is.True);
+                maps.InitializeMap(stage.MapId, unpause: false);
+                Assert.That(maps.IsInitialized(stage.MapId) && maps.IsPaused(stage.MapId), Is.True);
+                Assert.That(stage.LifecyclePhase, Is.EqualTo(KsProcgenStageLifecyclePhase.Uninitialized));
+                Assert.That(tiles.Verify(stage), Is.False, "Tile-only handles cannot certify an unsupported lifecycle transition.");
+                Assert.That(tiles.Discard(stage), Is.True);
+            }
+            finally { tiles.Discard(stage); }
+            Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(before));
+        });
+    }
+
+    [TestCase(KsProcgenStageKind.Tiles)] [TestCase(KsProcgenStageKind.Surface)]
+    [TestCase(KsProcgenStageKind.Container)] [TestCase(KsProcgenStageKind.Assembly)]
+    [TestCase(KsProcgenStageKind.Owned)]
+    public async Task StandaloneVerificationRejectsUnpausedMapsAndMembersWithoutRepairingThem(KsProcgenStageKind kind)
+    {
+        await AssertOnServer(() =>
+        {
+            var before = SEntMan.GetEntities().ToHashSet(); var stage = Create(kind);
+            var maps = Pair.Server.System<SharedMapSystem>(); var metadata = Pair.Server.System<MetaDataSystem>();
+            var memberUid = Member(stage);
+            try
+            {
+                Assert.That(Verify(stage), Is.True);
+                maps.SetPaused(stage.MapId, false);
+                Assert.That(maps.IsPaused(stage.MapId), Is.True, "Native IsPaused includes uninitialized maps.");
+                Assert.That(Verify(stage), Is.False);
+                Assert.That(SEntMan.GetComponent<MetaDataComponent>(memberUid).EntityPaused, Is.False);
+                maps.SetPaused(stage.MapId, true);
+                Assert.That(Verify(stage), Is.True);
+                metadata.SetEntityPaused(memberUid, false);
+                Assert.That(maps.IsPaused(stage.MapId), Is.True);
+                Assert.That(Verify(stage), Is.False);
+                Assert.That(SEntMan.GetComponent<MetaDataComponent>(memberUid).EntityPaused, Is.False,
+                    "Verification must report drift rather than changing pause state.");
+                metadata.SetEntityPaused(memberUid, true);
+                Assert.That(Verify(stage), Is.True);
+            }
+            finally { Discard(stage); }
+            Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(before));
+        });
+    }
+
+    [TestCase(false)] [TestCase(true)]
+    public async Task TileConstructionCannotRetainPauseDriftFromNativeTileCallbacks(bool memberOnly)
+    {
+        await AssertOnServer(() =>
+        {
+            var before = SEntMan.GetEntities().ToHashSet();
+            var hook = Pair.Server.System<KsProcgenTileAllocationTestSystem>();
+            hook.TileAction = () =>
+            {
+                hook.TileAction = null;
+                var gridUid = SEntMan.GetEntities().Except(before).Single(uid => SEntMan.HasComponent<Robust.Shared.Map.Components.MapGridComponent>(uid));
+                if (memberOnly) Pair.Server.System<MetaDataSystem>().SetEntityPaused(gridUid, false);
+                else Pair.Server.System<SharedMapSystem>().SetPaused(SEntMan.GetComponent<TransformComponent>(gridUid).MapID, false);
+            };
+            try
+            {
+                var result = Pair.Server.System<KsProcgenTileStageSystem>().TryStage(TilePlan());
+                Assert.That(result.Status, Is.EqualTo(KsProcgenTileStageStatus.UnsupportedContent), result.Issue?.Code);
+                Assert.That(result.Issue?.Code, Is.EqualTo(memberOnly ? "TileStageMemberPauseDrift" : "TileStageMapPauseDrift"));
+                Assert.That(result.Stage, Is.Null);
+                Assert.That(Pair.Server.System<KsProcgenStageOwnershipSystem>().RetainedStageCount, Is.Zero);
+            }
+            finally { hook.TileAction = null; }
+            Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(before));
+        });
+    }
+
+    [TestCase(KsProcgenStageKind.Surface)] [TestCase(KsProcgenStageKind.Container)]
+    [TestCase(KsProcgenStageKind.Assembly)] [TestCase(KsProcgenStageKind.Owned)]
+    public async Task InitializationRejectsCallbackMemberUnpauseAndCleansEveryAdapter(KsProcgenStageKind kind)
+    {
+        await AssertOnServer(() =>
+        {
+            var before = SEntMan.GetEntities().ToHashSet(); var stage = Create(kind); var memberUid = Member(stage);
+            var probe = Pair.Server.System<KsProcgenLifecycleProbeSystem>(); probe.Calls = 0;
+            SEntMan.EnsureComponent<KsProcgenLifecycleProbeComponent>(memberUid);
+            probe.OnInitialize = () => Pair.Server.System<MetaDataSystem>().SetEntityPaused(memberUid, false);
+            try
+            {
+                var status = stage switch
+                {
+                    KsProcgenSurfaceStage surface => Pair.Server.System<KsProcgenSurfaceStageSystem>().TryInitialize(surface).Status.ToString(),
+                    KsProcgenContainerStage container => Pair.Server.System<KsProcgenContainerStageSystem>().TryInitialize(container).Status.ToString(),
+                    KsProcgenAssemblyStage assembly => Pair.Server.System<KsProcgenAssemblyStageSystem>().TryInitialize(assembly).Status.ToString(),
+                    KsProcgenOwnedStage owned => Pair.Server.System<KsProcgenOwnedStageSystem>().TryInitialize(owned).Status.ToString(),
+                    _ => throw new InvalidOperationException(),
+                };
+                Assert.That(probe.Calls, Is.EqualTo(1));
+                Assert.That(status, Is.EqualTo("Rejected")); Assert.That(stage.Active, Is.False);
+                Assert.That(Pair.Server.System<SharedMapSystem>().MapExists(stage.MapId), Is.False);
+            }
+            finally { probe.OnInitialize = null; Discard(stage); }
+            Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(before));
+        });
+    }
+
+    private bool Verify(KsProcgenStageHandle stage) => stage switch
+    {
+        KsProcgenOwnedStage owned => Pair.Server.System<KsProcgenOwnedStageSystem>().Verify(owned),
+        KsProcgenTileStage tiles => Pair.Server.System<KsProcgenTileStageSystem>().Verify(tiles),
+        KsProcgenSurfaceStage surface => Pair.Server.System<KsProcgenSurfaceStageSystem>().Verify(surface),
+        KsProcgenContainerStage container => Pair.Server.System<KsProcgenContainerStageSystem>().Verify(container),
+        KsProcgenAssemblyStage assembly => Pair.Server.System<KsProcgenAssemblyStageSystem>().Verify(assembly), _ => false,
+    };
+
     [TestCase(KsProcgenStageKind.Tiles)] [TestCase(KsProcgenStageKind.Surface)]
     [TestCase(KsProcgenStageKind.Container)] [TestCase(KsProcgenStageKind.Assembly)]
     [TestCase(KsProcgenStageKind.Owned)]

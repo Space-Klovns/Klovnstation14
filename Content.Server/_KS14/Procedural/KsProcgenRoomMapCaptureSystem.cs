@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using Content.Shared._KS14.Procedural;
 using Robust.Shared.ContentPack;
+using Robust.Shared.Reflection;
 using Robust.Shared.Serialization.Manager;
 
 namespace Content.Server._KS14.Procedural;
@@ -13,6 +14,7 @@ namespace Content.Server._KS14.Procedural;
 /// <summary>Read-only static content capture. Source bindings are trusted server data, never editor paths.</summary>
 public sealed partial class KsProcgenRoomMapCaptureSystem : EntitySystem
 {
+    [Dependency] private IReflectionManager _reflection = default!;
     [Dependency] private IResourceManager _resources = default!;
     [Dependency] private ISerializationManager _serialization = default!;
     [Dependency] private KsProcgenPrototypeManifestSystem _definitions = default!;

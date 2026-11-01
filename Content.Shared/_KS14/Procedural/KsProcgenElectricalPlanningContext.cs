@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.Procedural;
 
 public sealed record KsProcgenElectricalPrototypeFact(string PrototypeId, bool Anchored, bool NoLocalRotation,
     bool Powered, bool HasReceiver, int ReceptionRange, float? NominalWatts,
-    IReadOnlyList<Vector2i>? Footprint = null, bool WallMounted = false);
+    IReadOnlyList<Vector2i>? Footprint = null, bool WallMounted = false, bool ReceiverConnectable = true);
 public sealed record KsProcgenElectricalCable(string PrototypeId, Vector2i Cell, KsProcgenElectricalVoltage Voltage);
 public sealed record KsProcgenElectricalDevicePlacement(string Id, string RegionId, string PrototypeId,
     Vector2i Cell, int QuarterTurns, bool Substation, bool WallMounted = false);
@@ -85,7 +85,8 @@ public sealed partial class KsProcgenElectricalPlanningContext
         var hash = KsProcgenStableHash.Create(); hash.AddString("ks-electrical-context-v2"); hash.AddString(prototypeHash);
         hash.AddString(profile.SemanticHash.ToString(System.Globalization.CultureInfo.InvariantCulture)); hash.AddInt(providerRange);
         foreach (var fact in _facts.Values.OrderBy(item => item.PrototypeId, StringComparer.Ordinal))
-        { hash.AddString(fact.PrototypeId); hash.AddInt(fact.WallMounted ? 1 : 0); hash.AddInt(fact.Anchored ? 1 : 0); hash.AddInt(fact.NoLocalRotation ? 1 : 0);
+        { hash.AddString(fact.PrototypeId); hash.AddInt(fact.WallMounted ? 1 : 0);
+            if (!fact.ReceiverConnectable) hash.AddString("receiver-disabled"); hash.AddInt(fact.Anchored ? 1 : 0); hash.AddInt(fact.NoLocalRotation ? 1 : 0);
             hash.AddInt(fact.Powered ? 1 : 0); hash.AddInt(fact.HasReceiver ? 1 : 0); hash.AddInt(fact.ReceptionRange);
             hash.AddInt(fact.NominalWatts.HasValue ? 1 : 0); if (fact.NominalWatts.HasValue) hash.AddInt(BitConverter.SingleToInt32Bits(fact.NominalWatts.Value));
             hash.AddInt(fact.Footprint!.Count); foreach (var cell in fact.Footprint) { hash.AddInt(cell.X); hash.AddInt(cell.Y); } }

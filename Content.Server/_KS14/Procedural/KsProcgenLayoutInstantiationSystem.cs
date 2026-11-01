@@ -11,17 +11,18 @@ internal sealed record KsProcgenLayoutInstantiationBudgets
     public int MaximumTerrainCells { get; init; } = 65_536;
     public int MaximumSourceTileProbes { get; init; } = 262_144;
     public int MaximumImageCharacters { get; init; } = 4_194_304;
+    public int MaximumReferenceReadbackWork { get; init; } = KsProcgenReferenceReadbackWork.DefaultMaximum;
     public int MaximumEligibilityOrientationProbes { get; init; } = 1024;
     public int MaximumEligibilityMemberProbes { get; init; } = 16_384;
 }
 
 internal sealed record KsProcgenSelectedRoomInstance(string OwnerId, string FamilyId, string OptionId,
-    string MemberId, string AssetId, KsProcgenRoomInstance Instance);
+    string MemberId, string AssetId, KsProcgenRoomInstance Instance, IReadOnlyList<KsProcgenPortGeometry> Ports);
 
 /// <summary>Selected prefab portion only. Generated cells still need the composed hybrid planner.</summary>
 internal sealed record KsProcgenInstantiatedLayout(KsProcgenPackingResult Packing,
     IReadOnlyList<KsProcgenSelectedRoomInstance> Rooms, IReadOnlyList<Vector2i> GeneratedCells,
-    int SourceTileProbes, int ImageCharacters, KsProcgenNativeLayoutEligibility Eligibility);
+    int SourceTileProbes, int ImageCharacters, KsProcgenNativeLayoutEligibility Eligibility, int ReferenceReadbackWork);
 
 /// <summary>Automatically fits and copies complete layout alternatives inside its caller's owned transaction.</summary>
 public sealed partial class KsProcgenLayoutInstantiationSystem : EntitySystem
@@ -32,7 +33,8 @@ public sealed partial class KsProcgenLayoutInstantiationSystem : EntitySystem
     [Dependency] private KsProcgenPreviewOperationSystem _operations = default!;
 
     internal sealed record PreparedRoom(KsProcgenPlacementCandidate Placement, KsProcgenLayoutRoomBinding Binding,
-        string OwnerId, Vector2i Origin, int Turns, KsProcgenRoomTerrainPlan Terrain, KsProcgenRoomInstantiationSystem.PreparedRoom Entities);
+        string OwnerId, Vector2i Origin, int Turns, KsProcgenRoomTerrainPlan Terrain, KsProcgenRoomInstantiationSystem.PreparedRoom Entities,
+        IReadOnlyList<KsProcgenPortGeometry> Ports);
 
     internal bool TryInstantiate(KsProcgenProject project, string areaId, KsProcgenRoomMapManifest source,
         KsProcgenRoomEntityExtraction extraction, EntityUid frameUid, List<EntityUid> allocations,
@@ -83,6 +85,7 @@ public sealed partial class KsProcgenLayoutInstantiationSystem : EntitySystem
                 return Reject("LayoutInstantiationContextDrift", "The source layout frame changed before copying.", out issue);
             if (plan.EntityCount > maximumAllocations - allocations.Count)
                 return Reject("LayoutInstantiationAllocationBudget", "Preparation callbacks exhausted the remaining allocation allowance.", out issue);
+            var referenceWork = new KsProcgenReferenceReadbackWork(maximum: plan.MaximumReferenceReadbackWork, cancellationToken: cancellationToken, sourceWork: plan.SourceWork);
             var instances = new List<KsProcgenSelectedRoomInstance>();
             foreach (var room in prepared)
             {
@@ -90,15 +93,15 @@ public sealed partial class KsProcgenLayoutInstantiationSystem : EntitySystem
                 if (!_terrain.TryWrite(room.Terrain, frameUid, allocations, maximumAllocations, out issue,
                         cancellationToken: cancellationToken)) return false;
                 if (!_rooms.TryInstantiatePrepared(room.Entities, frameUid, allocations, maximumAllocations,
-                        out var members, out issue, cancellationToken: cancellationToken)) return false;
+                        out var members, out issue, cancellationToken: cancellationToken, referenceWork: referenceWork)) return false;
                 instances.Add(new(room.OwnerId, room.Placement.FamilyId, room.Placement.OptionId, room.Binding.MemberId,
-                    room.Binding.RoomAssetId, new(room.Terrain, members!, frameUid, room.Origin, room.Turns)));
+                    room.Binding.RoomAssetId, new(room.Terrain, members!, frameUid, room.Origin, room.Turns), room.Ports));
             }
             if (!_definitions.Matches(extraction.Definitions, out issue)) return false;
             foreach (var room in instances)
             {
                 if (!_rooms.VerifyGraph(extraction, room.AssetId, frameUid, room.Instance.Origin, room.Instance.QuarterTurns,
-                        room.Instance.Members, out issue, cancellationToken: cancellationToken) ||
+                        room.Instance.Members, out issue, cancellationToken: cancellationToken, referenceWork: referenceWork) ||
                     !_terrain.Verify(room.Instance.Terrain, frameUid, allocations, maximumAllocations, out issue,
                         cancellationToken: cancellationToken)) return false;
             }
@@ -107,7 +110,7 @@ public sealed partial class KsProcgenLayoutInstantiationSystem : EntitySystem
             if (Transform(frameUid).MapUid != frameMapUid || Transform(frameUid).MapID != frameMapId)
                 return Reject("LayoutInstantiationContextDrift", "The selected layout frame moved to another map during copying.", out issue);
             layout = new(packing, instances.AsReadOnly(), plan.GeneratedCells,
-                plan.SourceTileProbes, plan.ImageCharacters, plan.Eligibility); return true;
+                plan.SourceTileProbes, plan.ImageCharacters, plan.Eligibility, referenceWork.Used); return true;
         }
         catch (OperationCanceledException)
         { return Reject("LayoutInstantiationCancelled", "Layout copying was cancelled; retire the owning transaction.", out issue); }

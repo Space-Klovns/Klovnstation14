@@ -16,7 +16,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
     {
         var yaml = CopySource().Replace("- proto: Table", "- proto: ''") +
             "- proto: ''\n  entities:\n  - uid: 20\n    components:\n    - type: Transform\n      parent: 1\n      pos: 0.25,1.25\n" +
-            "    - type: KsProcgenMapReferenceProbe\n      unknownReferenceField: 99999\n";
+            "    - type: KsProcgenMapReferenceProbe\n      count: 99999\n";
         await AssertOnServer(() => WithSource(yaml, (capture, project, bindings, root) =>
         {
             var spec = LayoutProjectSpec(project, root.Bytes);
@@ -26,7 +26,20 @@ public sealed partial class KsProcgenRoomMapCaptureTests
             foreach (var option in spec.Layouts.Families["Choice"].Options) option.Members[1].Room = "Bad";
             project = Project(spec); var source = Capture(capture, project, bindings);
             Assert.That(capture.TryExtractRoomEntities(project, source, out var extraction, out var issue), Is.True, message: issue?.Code);
-            // A prepares successfully; B has an opaque registered override. Neither A nor any floor may be written.
+            // Pose/schema eligibility accepts B; corrupt its detached loading image to exercise full preparation.
+            var bad = extraction!.Rooms.Single(room => room.Room.RoomAssetId == "Bad");
+            var member = bad.Entities.Single();
+            Assert.That(member.UninspectedComponentTypes, Is.Empty);
+            var broken = new KsProcgenExtractedMapEntity(member.YamlUid, member.PrototypeId, member.ParentYamlUid,
+                member.LocalPosition, member.LocalRotationRadians, member.GridPosition, member.RoomPosition,
+                member.GridRotationRadians, member.Anchored, member.NoLocalRotation, member.OverrideComponentTypes,
+                member.RemovedComponentTypes, member.References, member.UninspectedComponentTypes,
+                componentOverrides: member.ComponentOverrides.Select(image => image.ComponentType == "KsProcgenMapReferenceProbe"
+                    ? image with { CanonicalBody = "invalid-canonical-image" } : image), referenceLocations: member.ReferenceLocations);
+            extraction = new KsProcgenRoomEntityExtraction(extraction.SourceContentHash, extraction.Definitions,
+                extraction.Rooms.Select(room => room == bad ? new KsProcgenExtractedRoomEntities(room.Room, new[] { broken }) : room),
+                extraction.MaskCellProbes, extraction.GraphWork);
+            // A and its floor must remain untouched even though a later selected loading image is invalid.
             WithRoomCopyTransaction((gridUid, allocations) =>
             {
                 var startup = Pair.Server.System<KsProcgenRoomCopyTestSystem>(); var calls = 0;
@@ -36,7 +49,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                     Assert.That(Pair.Server.System<KsProcgenLayoutInstantiationSystem>().TryInstantiate(project, "Area", source, extraction!,
                         gridUid, allocations, 32, out var result, out issue,
                         budgets: new() { Packing = new() { PreferredPrefabCoveragePercent = coverage } }), Is.False);
-                    Assert.That(issue?.Code, Is.EqualTo("RoomInstantiationUninspectedComponent"));
+                    Assert.That(issue?.Code, Is.EqualTo("RoomInstantiationOverrideImage"));
                     Assert.That(result, Is.Null); Assert.That(calls, Is.Zero);
                     Assert.That(allocations.Count, Is.EqualTo(2));
                     Assert.That(SEntMan.GetComponent<MapGridComponent>(gridUid).ChunkCount, Is.Zero);

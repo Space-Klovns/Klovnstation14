@@ -30,9 +30,18 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
         bool rebuildIfNeeded, int maximumWork, out KsProcgenInitialElectricalReceipt? receipt, out int work,
         CancellationToken cancellationToken = default)
     {
+        if (stage.Electrical == null) { receipt = null; work = 0; return null; }
+        return Inspect(SceneFor(stage), expected, rebuildIfNeeded, maximumWork, out receipt, out work,
+            cancellationToken: cancellationToken);
+    }
+
+    internal string? Inspect(KsProcgenElectricalScene stage, KsProcgenInitialElectricalReceipt? expected,
+        bool rebuildIfNeeded, int maximumWork, out KsProcgenInitialElectricalReceipt? receipt, out int work,
+        CancellationToken cancellationToken = default)
+    {
         receipt = null; work = 0;
         if (stage.Electrical is not { } plan) return null;
-        if (!_ownership.Owns(stage)) return "OwnedElectricalStageNotOwned";
+        if (!_ownership.Owns(stage.Owner)) return "OwnedElectricalStageNotOwned";
         if (maximumWork is < 0 or > 1_000_000) return "OwnedElectricalWorkBudget";
         cancellationToken.ThrowIfCancellationRequested();
         var used = 0;
@@ -44,11 +53,13 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
         string? Run(out KsProcgenInitialElectricalReceipt? prepared)
         {
             prepared = null;
-            var issue = _stages.InspectScene(stage, Math.Min(stage.MaxSpawnedEntities, maximumWork - used), out var members, out var scanned);
+            var issue = stage.Inspect(Math.Min(stage.MaxSpawnedEntities, maximumWork - used), out var members, out var scanned);
             if (!Spend(scanned)) return "OwnedElectricalWorkBudget";
             if (issue != null) return issue;
             var authorityIssue = InspectPolicyAndDevices(stage, plan.Profile, plan.Devices, () => Spend());
             if (authorityIssue != null) return authorityIssue;
+            var sourceIssue = InspectSourceBindings(stage, () => Spend());
+            if (sourceIssue != null) return sourceIssue;
             var owned = members.ToHashSet();
             var bindings = new Dictionary<string, EntityUid>(StringComparer.Ordinal);
             var cableIds = new Dictionary<(Robust.Shared.Maths.Vector2i Cell, KsProcgenElectricalVoltage Voltage), EntityUid>();
@@ -75,6 +86,12 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
                     return "OwnedElectricalMemberDrift";
                 if (binding.Origin == KsProcgenRoomMemberOrigin.Infrastructure) infrastructure.Add(key);
             }
+            foreach (var sourceBinding in stage.SourceBindings)
+            {
+                if (!Spend()) return "OwnedElectricalWorkBudget";
+                if (!bindings.TryAdd(sourceBinding.Id, sourceBinding.Uid)) return "OwnedElectricalDuplicateBinding";
+                if (sourceBinding.Substation != null) infrastructure.Add(sourceBinding.Id);
+            }
             var walls = stage.Scene.Entities.Select((intent, index) => (intent, uid: stage.Entities[index]))
                 .Where(item => item.intent.Kind == KsProcgenOwnedSceneEntityKind.Wall)
                 .ToDictionary(item => new Robust.Shared.Maths.Vector2i((int) Math.Floor((double) item.intent.Position.X),
@@ -95,6 +112,9 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
                 var layoutIssue = InspectServiceLayout(stage, service.AllowedCableCells, service.MediumVoltageTargets,
                     service.FloorDomain, service.Rooms, () => Spend());
                 if (layoutIssue != null) return layoutIssue;
+                var preservedLow = stage.SourceBindings.Where(binding => binding.CableVoltage == KsProcgenElectricalVoltage.Low)
+                    .Select(binding => new Robust.Shared.Maths.Vector2i((int) Math.Floor((double) binding.Position.X), (int) Math.Floor((double) binding.Position.Y))).ToHashSet();
+                if (!preservedLow.SetEquals(service.PreservedLowVoltageTerminals)) return "OwnedElectricalPreservedCableAuthorityDrift";
                 string? serviceIssue = null;
                 if (plan.Profile.Distribution is not { } distribution ||
                     !service.Validate(distribution, plan.Cables, plan.Devices, () => Spend(), out serviceIssue))
@@ -103,7 +123,7 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
                 {
                     if (!Spend()) return "OwnedElectricalWorkBudget";
                     if (!TryComp(cableIds[(cable.Cell, cable.Voltage)], out ExtensionCableProviderComponent? provider) ||
-                        provider.TransferRange != service.ProviderRange) return "OwnedElectricalServiceRangeDrift";
+                        (!provider.Connectable || provider.TransferRange != service.ProviderRange)) return "OwnedElectricalServiceRangeDrift";
                 }
                 var structures = stage.Scene.Entities.Select((intent, index) => (intent, uid: stage.Entities[index]))
                     .Where(item => item.intent.Kind is KsProcgenOwnedSceneEntityKind.Wall or KsProcgenOwnedSceneEntityKind.Window)

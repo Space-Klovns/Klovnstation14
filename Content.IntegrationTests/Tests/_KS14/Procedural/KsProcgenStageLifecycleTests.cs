@@ -36,6 +36,30 @@ public sealed class KsProcgenStageLifecycleTests : KsProcgenGameTest
     [TestCase(KsProcgenStageKind.Surface)]
     [TestCase(KsProcgenStageKind.Container)]
     [TestCase(KsProcgenStageKind.Assembly)]
+    public async Task ClearingExplicitPauseOnAnUninitializedMapRejectsAndRetiresBeforeMapInit(KsProcgenStageKind kind)
+    {
+        await AssertOnServer(() =>
+        {
+            var before = SEntMan.GetEntities().ToHashSet();
+            var stage = Create(kind); var maps = Pair.Server.System<SharedMapSystem>();
+            var probe = Pair.Server.System<KsProcgenLifecycleProbeSystem>(); probe.Calls = 0;
+            try
+            {
+                maps.SetPaused(stage.MapId, false);
+                Assert.That(maps.IsPaused(stage.MapId), Is.True, "Native IsPaused includes uninitialized maps.");
+                Assert.That(Initialize(stage).Status, Is.EqualTo("Rejected"));
+                Assert.That(probe.Calls, Is.Zero);
+                Assert.That(stage.Active, Is.False);
+                Assert.That(maps.MapExists(stage.MapId), Is.False);
+            }
+            finally { Discard(stage); }
+            Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(before));
+        });
+    }
+
+    [TestCase(KsProcgenStageKind.Surface)]
+    [TestCase(KsProcgenStageKind.Container)]
+    [TestCase(KsProcgenStageKind.Assembly)]
     public async Task InitializationIsPausedNonReentrantAndIdempotentAcrossAdapters(KsProcgenStageKind kind)
     {
         await AssertOnServer(() =>

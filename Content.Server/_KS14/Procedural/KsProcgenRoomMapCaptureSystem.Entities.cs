@@ -19,7 +19,7 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         bool Anchored, bool NoRotation, bool IsMap, IReadOnlyList<string> Overrides, IReadOnlyList<string> Removed,
         IReadOnlyList<KsProcgenMapEntityReference> References, IReadOnlyList<string> Prototypes, IReadOnlyList<string> Uninspected,
         IReadOnlyList<KsProcgenPrototypeReference> TypedPrototypes, IReadOnlyList<KsProcgenResourceReference> Resources,
-        IReadOnlyList<MappingDataNode> OverrideData);
+        IReadOnlyList<MappingDataNode> OverrideData, IReadOnlyList<KsProcgenMapReferenceLocation> ReferenceLocations);
     private sealed record SourcePose(SourceEntity Entity, int GridUid, Vector2 Position, double Rotation, int Depth);
     private readonly record struct SourceDefaults(Vector2 Position, double Rotation, bool Anchored, bool NoRotation, bool IsMap);
     private sealed class EntityWork(KsProcgenRoomEntityExtractionLimits limits)
@@ -27,6 +27,7 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         public readonly KsProcgenRoomEntityExtractionLimits Limits = limits;
         public int Used;
         public int Output;
+        public int ReferencePathCharacters;
         public int OverrideNodes;
         public int OverrideCharacters;
         public int DefaultImageCharacters;
@@ -41,7 +42,8 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
     {
         extraction = null; issue = null; limits ??= new();
         if (project == null || source == null || limits.MaximumMaskCellProbes is < 0 or > 2_097_152 ||
-            limits.MaximumGraphWork is < 0 or > 4_194_304 || limits.MaximumParentDepth is < 1 or > 512 ||
+            limits.MaximumGraphWork is < 0 or > 4_194_304 ||
+            limits.MaximumReferencePathCharacters is < 0 or > 16_777_216 || limits.MaximumParentDepth is < 1 or > 512 ||
             limits.MaximumExtractedEntities is < 0 or > 65_536 ||
             limits.MaximumOverrideNodes is < 0 or > 1_048_576 || limits.MaximumOverrideCharacters is < 0 or > 16_777_216 ||
             limits.MaximumOverrideDepth is < 1 or > 128 || limits.MaximumDefaultImageCharacters is < 0 or > 16_777_216)
@@ -98,14 +100,14 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
                     if (!TryCaptureOverrideImages(entity, work, cancellationToken, out var images, out issue)) return false;
                     members.Add(new(entity.Uid, entity.PrototypeId, entity.Parent, entity.Position, entity.Rotation,
                         pose.Position, pose.Position - new Vector2((float) mask.SourceOrigin.X, (float) mask.SourceOrigin.Y),
-                        pose.Rotation, entity.Anchored, entity.NoRotation, entity.Overrides, entity.Removed, entity.References, entity.Uninspected, componentOverrides: images));
+                        pose.Rotation, entity.Anchored, entity.NoRotation, entity.Overrides, entity.Removed, entity.References, entity.Uninspected, componentOverrides: images, referenceLocations: entity.ReferenceLocations));
                 }
                 rooms.Add(new(mask, members));
             }
             if (!_definitions.Matches(source.Definitions, out issue) || !_definitions.Matches(definitions!, out issue)) return false;
             extraction = new(source.ContentHash, definitions!, rooms, masks.CellProbes, work.Used,
                 defaultPrototypeImages: work.DefaultPrototypeImages, defaultImageCharacters: work.DefaultImageCharacters,
-                overrideNodes: work.OverrideNodes, overrideCharacters: work.OverrideCharacters); return true;
+                overrideNodes: work.OverrideNodes, overrideCharacters: work.OverrideCharacters, referencePathCharacters: work.ReferencePathCharacters); return true;
         }
         catch (OperationCanceledException)
         { return Reject("RoomEntityExtractionCancelled", "Source entity extraction was cancelled.", out issue); }
@@ -142,6 +144,7 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
                 var anchored = defaults.Anchored; var noRotation = defaults.NoRotation;
                 var parent = 0; var overrides = new List<string>(); var removed = new List<string>();
                 var references = new List<KsProcgenMapEntityReference>(); var prototypeIds = new List<string>();
+                var referenceLocations = new List<KsProcgenMapReferenceLocation>();
                 var typedPrototypes = new List<KsProcgenPrototypeReference>();
                 var resources = new List<KsProcgenResourceReference>();
                 var uninspected = new List<string>();
@@ -182,11 +185,11 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
                 var uid = row.Get<ValueDataNode>("uid").AsInt();
                 if (row.TryGet<SequenceDataNode>("components", out var componentNodes))
                 foreach (var component in componentNodes.Cast<MappingDataNode>())
-                    if (!TryInspectComponentReferences(uid, component, references, prototypeIds, typedPrototypes, resources, uninspected, work, cancellationToken, out issue)) return false;
+                    if (!TryInspectComponentReferences(uid, component, references, referenceLocations, prototypeIds, typedPrototypes, resources, uninspected, work, cancellationToken, out issue)) return false;
                 result.Add(uid, new(uid, prototypeId, parent, position, rotation, anchored, noRotation,
                     defaults.IsMap || overrides.Contains("Map"), overrides.AsReadOnly(), removed.AsReadOnly(),
                     references.AsReadOnly(), prototypeIds.AsReadOnly(), uninspected.AsReadOnly(), typedPrototypes.AsReadOnly(), resources.AsReadOnly(),
-                    row.TryGet<SequenceDataNode>("components", out var data) ? data.Cast<MappingDataNode>().ToArray() : []));
+                    row.TryGet<SequenceDataNode>("components", out var data) ? data.Cast<MappingDataNode>().ToArray() : [], referenceLocations.AsReadOnly()));
             }
         }
         entities = result; return true;

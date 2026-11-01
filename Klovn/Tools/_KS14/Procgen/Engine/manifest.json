@@ -1,0 +1,61 @@
+{
+  "engineBase": "3708c7a31094649d60cecdab11a0a6c3aa96223e",
+  "files": {
+    "Robust.Shared/Serialization/Manager/ISerializationContext.Klovn.PrototypeData.cs": {
+      "baseSha256": null,
+      "patchedSha256": "d6b8bea6bf6b91ad4591e6d98145c18bcd6ed3e9f6d320e456324079c81e4d27"
+    },
+    "Robust.Serialization.Generator/Generator.cs": {
+      "baseSha256": "0aacabf7403bf595b619b4272b36519f392064e02c1b2e8a3854eae7dfa474e5",
+      "patchedSha256": "8693c3b0cadb8f995b64dc2367577cbaf8da1894de274d43dff8a8571155f333"
+    },
+    "Robust.Shared/Prototypes/EntityPrototype.Klovn.Captured.cs": {
+      "baseSha256": null,
+      "patchedSha256": "40f7b8d9b508c44d8cfe6207a4cdc66115f8c9e9bfc10d5b347c6477f0586d7c"
+    },
+    "Robust.Shared/Prototypes/EntityPrototype.cs": {
+      "baseSha256": "a1f5f130f3d1e6b1d185ba180cea3459078088e70f263241bae793e0754e6c37",
+      "patchedSha256": "9424c362279b335715975a5e1f609590a8ca30608b4d2f75972acd7521aedd7f"
+    },
+    "Robust.Shared/GameObjects/EntityManager.Klovn.Captured.cs": {
+      "baseSha256": null,
+      "patchedSha256": "9a659f3d94f8becd7ffc8d6b0a50e9f4224c7490cf470142def47cdf78df6512"
+    },
+    "Robust.Shared/EntitySerialization/EntityDeserializer.Klovn.Captured.cs": {
+      "baseSha256": null,
+      "patchedSha256": "feb79f21b6b1911c1de2b974bb04de2ad76e10f7c6d3eb760fd1761240e11771"
+    },
+    "Robust.Shared/EntitySerialization/EntityDeserializer.cs": {
+      "baseSha256": "fe774410a51992f853f6d8f507bcf33cc875c16553916ef42398afd2aff50dec",
+      "patchedSha256": "d6cd6bd43f8c1f0b9f5ad92b27a8153f2c1300053083246af575ddc4aa228839"
+    },
+    "Robust.Shared/Serialization/Markdown/Mapping/MappingDataNode.cs": {
+      "baseSha256": "3e52c32831283b4c4035912269efd1db9201dcb554576ba841aaead1954fd344",
+      "patchedSha256": "85167b9998349cffb4c2aa0f5f9e967dbd0095aefe0adcb1ffc643dc37c1de47"
+    },
+    "Robust.Shared/Serialization/TypeSerializers/Implementations/Custom/FlagSerializer.cs": {
+      "baseSha256": "39fbdf72d9c615889e0298410541b8edc5d686a93b99f7b5c63975419caca361",
+      "patchedSha256": "977a5cd205acef18916adf69333f45e9a836c372b7cc95ae615eef357fbe65e4"
+    },
+    "Robust.Shared/Serialization/Manager/SerializationManager.Validation.cs": {
+      "baseSha256": "10f26c7ead00f316fac11c28cf4bd101cfb31a6b009e2ad90b78ab2828590a3f",
+      "patchedSha256": "5b3d5006435f3f36bce426020f20a45713a16fd85b90706ca85d36436378e84b"
+    },
+    "Robust.Shared/Serialization/Manager/SerializationManager.Klovn.ContextValidation.cs": {
+      "baseSha256": null,
+      "patchedSha256": "d6f2c3ce20136ac2e3723f147b792a3a94b096d1227b2453582ad9f420dcd86e"
+    },
+    "Robust.Shared/Serialization/Manager/ISerializationContext.Klovn.NullValidation.cs": {
+      "baseSha256": null,
+      "patchedSha256": "f263cfe33ca941f7ef9686988187c20081973c853f24b890e9c2d5d856b9b251"
+    },
+    "Robust.Shared/Serialization/Manager/Definition/DataDefinition.cs": {
+      "baseSha256": "10f5db9d5f693fa33f6e4bc5cbb3b13ebd2bec8563f70cb35f755a1abf67c025",
+      "patchedSha256": "403fdbdc6f0fc5f6229002d6018324fd7a1cfcdfb04405b8e0cf608b4af54264"
+    },
+    "Robust.Shared/Serialization/Manager/SerializationManager.Klovn.FieldSchema.cs": {
+      "baseSha256": null,
+      "patchedSha256": "ff144748bc34b674fc82147401366dc2f4c773112fe69dfb727c8528f7e4785d"
+    }
+  }
+}

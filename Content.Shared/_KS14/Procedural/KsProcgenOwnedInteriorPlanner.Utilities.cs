@@ -6,9 +6,21 @@ public static partial class KsProcgenOwnedInteriorPlanner
 {
     private static bool ValidateUtilityContexts(IPrototypeManager prototypeManager, KsProcgenRequest request, string themeId,
         KsProcgenNormalizedShape shape, KsProcgenThemeCatalog? content, KsProcgenGasPlanningContext? gasContext,
-        KsProcgenElectricalPlanningContext? electricalContext, out KsProcgenIssue? issue)
+        KsProcgenElectricalPlanningContext? electricalContext, out KsProcgenIssue? issue, bool deferGasBinding = false)
     {
         issue = null;
+        if (deferGasBinding)
+        {
+            // The original declaration remains on the proposal/parent. This detached validation
+            // view delegates only gas to that parent; electrical constraints stay fully enforced.
+            if (!KsProcgenRequestSnapshot.TryCapture(request, out var snapshot, out issue)) return false;
+            request = snapshot!.CopyRequest(); request.Atmosphere = null; request.AtmosphereProfile = null;
+            if (request.Utilities != null)
+            {
+                request.Utilities.GasAssignments.Clear(); request.Utilities.GasWriteCells = null;
+                request.Utilities.GasRestrictions = new();
+            }
+        }
         if (gasContext == null && electricalContext == null)
             return KsProcgenUtilityContracts.CheckPlanningSupport(request, out issue);
         var utilities = request.Utilities;
@@ -47,4 +59,13 @@ public static partial class KsProcgenOwnedInteriorPlanner
         { issue = new("MismatchedElectricalPlanningContext", "Captured distribution facts must match the effective request profile."); return false; }
         return true;
     }
+    private static ulong DeferredGasHash(ulong original, bool deferred, bool deferElectrical, bool placeInfrastructure)
+    {
+        if (!deferred && !deferElectrical && placeInfrastructure) return original;
+        var hash = KsProcgenStableHash.Create(); hash.AddString("ks-owned-deferred-utilities-v2");
+        hash.AddInt(deferred ? 1 : 0); hash.AddInt(deferElectrical ? 1 : 0); hash.AddInt(placeInfrastructure ? 1 : 0);
+        hash.AddInt(unchecked((int) original)); hash.AddInt(unchecked((int) (original >> 32)));
+        return hash.Value;
+    }
+
 }

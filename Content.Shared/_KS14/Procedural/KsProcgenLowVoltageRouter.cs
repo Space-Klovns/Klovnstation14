@@ -55,14 +55,38 @@ public sealed class KsProcgenLowVoltageRouter
         router = proposed; return true;
     }
 
-    public bool TryJoin(IReadOnlySet<Vector2i> targets, out string? issue)
+    public bool TryJoin(IReadOnlySet<Vector2i> targets, out string? issue) => TryJoinFrom(targets, _wires, out issue);
+
+    /// <summary>Connect preserved mandatory wire components to actual APC roots before using them as providers.</summary>
+    public bool TryConnectRoots(IReadOnlySet<Vector2i> roots, out string? issue)
+    {
+        issue = null;
+        if (roots == null || roots.Count == 0 || !roots.IsSubsetOf(_wires))
+        { issue = "InvalidLowVoltageRoots"; return false; }
+        while (true)
+        {
+            var reachable = roots.ToHashSet(); var pending = new Queue<Vector2i>(roots);
+            while (pending.TryDequeue(out var cell))
+            foreach (var step in Cardinal)
+            {
+                if (!_spend()) { issue = "ElectricalRoutingWorkBudget"; return false; }
+                var next = cell + step;
+                if (_wires.Contains(next) && reachable.Add(next)) pending.Enqueue(next);
+            }
+            var missing = _wires.Where(cell => !reachable.Contains(cell)).ToHashSet();
+            if (missing.Count == 0) return true;
+            if (!TryJoinFrom(missing, reachable, out issue)) return false;
+        }
+    }
+
+    private bool TryJoinFrom(IReadOnlySet<Vector2i> targets, IReadOnlySet<Vector2i> seeds, out string? issue)
     {
         issue = null;
         if (targets == null || targets.Count > 65_536)
         { issue = "InvalidLowVoltageRoutingInput"; return false; }
         if (targets.Count == 0) { issue = "ElectricalLvRouteCandidateUnavailable"; return false; }
         var previous = new Dictionary<Vector2i, Vector2i>(); var queue = new Queue<Vector2i>();
-        foreach (var cell in KsProcgenGeometry.SortCells(_wires))
+        foreach (var cell in KsProcgenGeometry.SortCells(seeds))
         {
             if (!_spend()) { issue = "ElectricalRoutingWorkBudget"; return false; }
             previous.Add(cell, cell); queue.Enqueue(cell);
@@ -108,6 +132,7 @@ public sealed class KsProcgenLowVoltageRouter
                 var neighbor = cell + offset;
                 if (!_allowed.Contains(neighbor) || previous.ContainsKey(neighbor)) continue;
                 var legal = true;
+                if (!_wires.Contains(neighbor))
                 foreach (var minimum in SquareMinima(new[] { neighbor }))
                 {
                     var complete = true;

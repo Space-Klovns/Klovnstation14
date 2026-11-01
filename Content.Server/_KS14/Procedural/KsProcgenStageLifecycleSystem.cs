@@ -34,11 +34,17 @@ public sealed partial class KsProcgenStageLifecycleSystem : EntitySystem
         var retained = false;
         try
         {
+            if (stage is KsProcgenSourceStage source) _operations.SetSourceWork(this, source.SourceWork);
+            if (stage is KsProcgenHybridStage hybrid) _operations.SetSourceWork(this, hybrid.SourceWork);
             _operations.SetCapture(this, stage.SpawnedEntities);
             cancellationToken.ThrowIfCancellationRequested();
+            if (_ownership.MapPauseIssue(stage, prefix) is { } pauseIssue)
+                return Fail(KsProcgenStageInitializationStatus.Rejected, pauseIssue);
             var precondition = inspect(false);
             if (precondition != null)
                 return Fail(KsProcgenStageInitializationStatus.Rejected, precondition);
+            if (_ownership.PauseIssue(stage, prefix) is { } memberPauseIssue)
+                return Fail(KsProcgenStageInitializationStatus.Rejected, memberPauseIssue);
             cancellationToken.ThrowIfCancellationRequested();
             if (stage.InitializationPhase == KsProcgenStageInitializationPhase.Initialized)
             {

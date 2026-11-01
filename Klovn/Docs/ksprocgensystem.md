@@ -9,11 +9,30 @@ Status: implementation in progress. This document remains the behavior contract;
 implementation ledger in section 17 records what exists, what has been verified, and what remains.
 An unchecked task is not implemented merely because its API or a partial algorithm exists.
 
-Current expanded-scope estimate (2026-10-28): **approximately 69%**, using the fixed weighted
+Completion-scope amendment (2026-10-28, user-directed): implement and verify this entire expanded
+specification. The previous 80% stopping milestone is retired. Percentages are progress reports,
+not completion criteria. Finish prerequisite rewrites, runtime integration, utilities, authoring,
+validation and release deliverables against their full acceptance requirements. Earlier dated
+references to an active 75%/80% milestone are historical and do not define the current stopping point.
+
+Current expanded-scope estimate (2026-10-29): **approximately 69%**, using the fixed weighted
 capability index below. This estimates implemented capability, not production readiness.
-The active user milestone is **at least 80%** of this expanded scope. Section 17's current
+The active user objective is **complete implementation and verification**. Section 17's current
 capability index fixes the weights and records the evidence; helpers and documentation do not
 earn credit as complete runtime/editor workflows.
+
+Latest native retry update (2026-10-30): automatic source-only complete-cover retries now share
+one geometric search and cumulative native work ledger, retire rejected attempts before advancing,
+and preserve atomic multi-room alternatives. Release passes 968 units and 418 native cases; Debug
+passes 968 units and 104 focused native cases, all zero failures/skips. Doors currently stop the
+attempt as explicitly unsupported pending operational validation. Generated residual composition,
+complete-map acceptance and publication remain open; expanded-scope credit stays **69/100**.
+
+Latest routing update (2026-10-30): internal source-layout selection provisionally connects
+separated residual landings through selected rooms. A frozen ownership/root/port receipt now binds
+bulk native interior path observations to preliminary residual routing with shared work limits.
+Section 17 records the verified gates and remaining operational validation, whole-cover retry,
+residual composition and publication work. The expanded-scope estimate remains 69/100.
 
 Historical implementation estimate (2026-10-14 scope): **approximately 75%**. This is weighted
 capability coverage, not production readiness. Section 17's milestone table and detailed rewrite
@@ -28,14 +47,62 @@ records required rewrites and delivery gates. The earlier 75% estimate applies o
 scope; the current expanded-scope assessment below supersedes it. Documentation work adds no
 implementation credit. Existing section/task IDs are retained to preserve historical references.
 
-Latest verified source-library batch (2026-10-28): automatic packing excludes whole alternative/
-rotation pairs that conflict with captured native rotation or anchored-pose constraints, then
-selects compatible complete alternatives without mixing their members. Eligibility work across
-selected and unselected alternatives is bounded and rejected orientations retain reasons. Complete
-terrain/entity preparation still precedes writes. Normal Release passes **918 procedural units**
-and **360 selected native/sandbox cases**, including 16 new unit and 10 new native eligibility cases.
-This is the bounded internal source adapter; primary library/hybrid generation, physical entrance/
-hull certification and publication remain open. Expanded-scope credit stays **69/100**.
+Latest verified source-room geometry batch (2026-10-29): selected room receipts now retain frozen
+transformed port declarations. Fresh native fixture observations check cardinal paths inside each
+room against obstacles from the complete source scene, without moving the actor or spending the
+initialization receipt. Release passes **383 native cases** (360 source-room + 23 existing observer),
+Debug passes **69 scoped native cases**, and **922 units** pass, all zero failures/skips. Fifty-four
+recorded source/tool/engine hashes are stable. These are fixed-actor geometry observations; complete
+hybrid routing, one-tile semantic clearance, door operation, exterior approaches and hull validation
+remain open. Section 17 records the discovered residual-only routing rewrite and the next budget
+matrix verification. A later test-only gate passes 15/15 exact/short-budget and invalid-input
+cases in both Release and Debug, with unchanged production code. No public hybrid/engine-access/
+publication guard is removed; weighted credit stays 69/100.
+
+Previous runtime rewrite (2026-10-29): all stage adapters now share explicit map/member
+pause checks at retention and standalone verification, preserving specific structural diagnostics.
+Tile-only verification also rejects unsupported external initialization and handles missing stages.
+Affected Release coverage totals **209 distinct cases** across the documented matrix and targeted
+boundary rerun; Debug passes **116 affected core cases**, and **922 units** pass. Fifty recorded
+source/tool/engine hashes remain stable. These correctness rewrites do not earn credit as completed
+hybrid/editor workflows; the estimate remains approximately **69%**. Section 17 records scope,
+initial failures, corrected gates and outstanding source-room composition work.
+
+Previous source-layout runtime batch (2026-10-29): selected whole source-room alternatives retain their
+original map/frame identity through shared paused initialization and complete failed-stage cleanup.
+Raw-loaded aliases are paused before startup; explicit map/member pause drift is rejected. Final
+Release passes **558 native cases** and **922 units**; Debug builds and passes **56 focused native
+cases**, all with zero failures/skips. The native inventory retains all 503 previous source/core
+identities and covers 347 source-room cases. Forty-four source/tool/engine hashes remain stable.
+This is source-subset lifecycle integration; primary hybrid composition, physical ports/hulls,
+utilities, full content compatibility and publication remain open. Detailed evidence and the newly
+identified older-adapter pause-guard rewrite are recorded in section 17. Weighted credit stays 69/100.
+
+Earlier schema reconciliation batch (2026-10-29): native generated declarations independently
+reconcile authored reference slots with validator observations before allocation. Silent custom
+validators and computed reference getters are rejected before member startup. Whole incompatible
+alternatives are excluded before packing, allowing automatic selection of another complete L/four-
+room pattern. Generated validation now preserves derived-tag precedence consistently with native
+field metadata/writers. Final Release passes **922 units**, **503 source/core cases** and **166
+serialization/prototype/sandbox/save cases**, zero failures/skips; all 497 previous source/core cases
+remain covered and six are added. Fourteen-file engine preparation and seven script regressions
+pass. This is incremental validation, not a new full-repository gate. Complete source certification,
+initialization-failure retries, primary hybrid/owned lifecycle integration and the remaining expanded
+specification stay open; current weighted credit remains **69/100**.
+
+Previous verified source-library batch (2026-10-28): captured native reference slots are read back
+through each room copy's aliases after complete startup, after all selected layout rooms start,
+and in an explicit paused post-MapInit graph audit. Cleared, swapped, missing-component and
+foreign-copy links reject the copy; unrelated runtime caches are not serialized or traversed.
+Schema 5 distinguishes authored nullable nulls from invalid IDs, including list/dictionary values.
+One frozen layout-wide work allowance covers initial/final audits. Normal Release passes **922
+procedural/power-storage units**, **497 source/core cases** and **166 serialization/prototype-save/
+sandbox cases**, zero failures/skips. The current 663-case incremental gate retains all 467 prior
+source/core cases and adds 30; it does not relabel the earlier 1,100-case gate as a current full run.
+Engine preparation covers thirteen affected files and seven isolated script regressions pass.
+Section 17 records evidence and remaining representation/schema coverage. Primary library/hybrid
+integration, complete source certification, physical entrance/hull certification, operational
+utilities and full authoring/publication remain open. Expanded-scope credit stays **69/100**.
 
 Previous verified terrain-composition batch (2026-10-28): native room copying now combines exact
 captured floor masks and metadata with the entity graph. Native mirroring/rotation, atlas rebasing,
@@ -1517,6 +1584,22 @@ room routes. Protected walls, void, out-of-bounds cells, and unauthorized prefab
 impassable. Costs are positive integers: favor reusing reserved passage, penalize new excavation,
 and use deterministic tie-breaking. Never use a diagonal shortcut to join two corners.
 
+Represent approved internal room transit as explicit cardinal paths, each labeled with its
+selected room owner and permitted entrance network. Transit does not grant permission to modify
+that room. Every cell of an internal path must belong to the same selected prefab or constant
+owner. Two adjacent path nodes do not gain an edge merely because they touch: room boundary
+crossings must be declared port transitions, and a nearby residual floor tile cannot create an
+uninspected side entrance. Directly paired ports remain part of the global connectivity test even
+when they need no generated corridor.
+
+Keep speculative selection paths distinct from validated native paths. A speculative path may
+keep a whole alternative eligible during packing, but cannot certify access or authorize publication.
+Native observations require a fresh whole-scene identity/geometry inspection, a nominated actor,
+and bounded path extraction; revalidate after furnishing, door, terrain or membership changes.
+Share route-search work across room-local checks, residual searches and whole-alternative retries.
+Bound witness extraction separately and report consumed work. Exhaustion or rejection returns no
+partial reservations or successful path witnesses for the failed operation.
+
 For a generated room with several ports, reserve a connected route tree through all inside
 approaches first. A simple initial implementation incrementally routes each terminal to the
 existing tree with Dijkstra or A*. A* must use an admissible lower bound, such as Manhattan distance
@@ -2104,13 +2187,13 @@ committed implementation.
 
 ## 17. Piecemeal implementation tasks
 
-### Current capability index and active 80% milestone (2026-10-27; weights fixed 2026-10-17)
+### Current capability index and full-completion objective (scope amended 2026-10-28; weights fixed 2026-10-17)
 
 This is the current source/test-inventory assessment, superseding the historical 75% estimate
-for milestone tracking. Weights are fixed before further work toward 80%; changing them later
-requires an explicit scope amendment, not a convenient way to reach the target. Partial helpers
+for progress reporting. The full specification is now the completion target; the fixed weights
+remain unchanged. Changing weights requires an explicit scope amendment. Partial helpers
 earn credit only within their tested domain. Shared end-to-end exits are not counted twice.
-The baseline is approximately **54/100**, with 45-65% uncertainty; 80 is not reached.
+The baseline is approximately **54/100**, with 45-65% uncertainty.
 Current credit is **69/100**: canonical request/version/utility pinning and scoped utility/consumer
 intent add two contract points (contracts 14/16). Owned support/container candidate integration and
 independent post-lighting layered access each add one interior point (interiors 15/18). These are
@@ -2180,7 +2263,7 @@ utility point is counted for the same generated rooms. General non-strip/joint f
 | Owned engine lifecycle, validation and publication; A13-A24/A34-A36/A61 | 20 | 9 | 12 | Disposable previews, callback checks, insertion and conservative clearance exist. Component-backed ownership/retirement and allocation capture now include the complete owned scene. The primary standalone entry freezes exact write intents before allocation and verifies terrain, structures, room poses and complete map membership after shared paused initialization. Hosted/hybrid capture, author sessions, isolation, actual operation and publication remain R10/R17. |
 | Atmosphere and electrical operation; A53-A61 | 12 | 2 | 7 | Current credit is 7/12: closed private-grid InitialOnly gas state/volume/edge checks and transactional filling, plus standalone WiredOnly native cable/converter groups, wall supports, actual receiver/provider membership and scoped registered solver lists/backlinks. The complete standalone schema-two path adds dedicated furnished closets/separate wall APCs and required MV/LV floor service with strict block auditing. Hosted/stable gas, live electrical sources, independent circuits, supply under load and working lighting remain R11-R13. |
 | Replay, editor and release workflow; A22-A24/A51/A62-A66 | 12 | 3 | 3 | Bounded canonical JSON, native map rendering, paint inspection, stable proposal identities and headless utility draft replacement exist. The bespoke SVG/gallery pipeline is retired. Native theme-pack/goal/profile selection and immutable server saves now exist as a partial authoring slice. Full content/context replay, project service, pack-content editors, undo/redo and apply remain R15/R16/R18. |
-| **Total** | **100** | **54** | **69** | Current verified assessment for the expanded-scope 80% goal; complete bounded courtyard size fitting adds one layout point, with inspected-hull/hybrid/operation/editor work still open. |
+| **Total** | **100** | **54** | **69** | Current verified progress assessment; the entire expanded specification must be implemented and verified. Complete bounded courtyard size fitting adds one layout point, with inspected-hull/hybrid/operation/editor work still open. |
 
 Implementation sequence: finish R08 schema/snapshot prerequisites, integrate through R09, then
 R10 lifecycle and operational adapters R11-R13/R17; R15 replay contracts and R16 headless/editor
@@ -5963,6 +6046,931 @@ showcase artifact hashes still match. No showcase exports are regenerated agains
 schema-11 prerequisite in this batch. The older
 schema-10 Release/Debug gates remain historical evidence and are not relabeled as schema-11 tests.
 
+### Complete-scene hybrid electrical routing (2026-10-31, R09/R12/R14/R17, code implemented; functional acceptance deferred)
+
+- [x] Add explicit electrical routing delegation while residual planning still reserves utility
+  infrastructure. Keep the largest residual component as the initial deterministic infrastructure
+  home; other components retain their interiors without independently duplicating substations.
+  Preserve deferred flags in search results/semantic identity and prevent standalone materialization
+  of scenes that still require their parent utility pass.
+- [x] Add an immutable complete-scene routing input to the existing electrical router. Merge source
+  room terrain/ports and generated region/relational bindings, namespace source/generated member
+  IDs, capture live copied receiver load/range/connectability facts, and route one HV/MV/LV service
+  after physical placement but before the combined stage's common MapInit.
+- [x] Preserve existing authored cable entities by cell and voltage. Connect their MV/LV components
+  to actual converter roots before using them as service providers; connect HV roots cardinally.
+  Keep original cable masks for new writes and permit existing read-only cable cells explicitly.
+  Shared service reconstruction independently includes those preserved cells.
+- [x] Extend LV square witnesses with independently verified preserved mandatory terminals. Retain
+  strict new-branch square rejection and explicit necessity certificates; source wire components
+  must reach actual APC roots. Do not infer power service from isolated preserved wire islands.
+- [x] Collect copied source devices from real battery/charger/discharger/provider/node declarations.
+  Preserve wallmount state and exact source pose/parent identity. Existing substations require a
+  physically designated 1x2/2x2 single-entrance closet with actual enclosure support; generated
+  substations retain the existing closet planner. APC/substation native checks still require both
+  relevant cable voltages on the converter's exact tile.
+- [x] Materialize additional captured cable prototypes inside the same owned allocation transaction.
+  Recheck frame identity and limits across callbacks, include every added wire in the combined
+  exact membership receipt, and reuse actual-owner native node/receiver/provider/backlink/solver
+  inspections before and after gas initialization. Commit initial utility receipts only after the
+  common lifecycle's final ownership and cancellation checks.
+- [x] Compile the integrated code in Release (`.ks_procgen_hybrid_electrical_build4.log`). Earlier
+  compile diagnostics identified request snapshot/profile access, explicit tile ID conversion,
+  tag prototype constants and the native `PowerNetworkBatteryComponent` type; corrected call sites
+  and source converter role checks compile. No new tests are written/run, per the user's instruction
+  to finish implementation before test work. Compilation is not a functional acceptance claim.
+- [ ] Finish global preparation-failure classification and infrastructure-home alternatives so a
+  selected cover without a feasible utility home can retry another complete cover before aborting.
+- [ ] Extend independent copied-source usable-floor classification to all movement-blocking/vaultable
+  fixture footprints, and finish shared-envelope/material agreement and request-wide window goals.
+  Current electrical source blocked cells include structural walls/windows; generated interiors
+  already retain their declared movement masks.
+- [ ] Finish operational supply/independent circuits/source interfaces and stable gas observations,
+  operational doors, semantic full-tile clearance, constants/declared entrance groups and primary
+  editor/project integration. Current electrical capability boundaries remain shared WiredOnly
+  circuits; wiring is not a delivered-power/working-light certificate. Resolve R17 global activation,
+  foreign entity/callback isolation and cleanup exits before publication.
+- [ ] Run focused functional tests and the final Release/Debug gates after feature code is complete.
+  Native hybrid execution is currently unverified. The verified weighted index remains **69/100**;
+  the separately reported rough coded estimate (72-74%) is provisional and is not acceptance credit.
+
+### Hybrid atmosphere and owner-aware electrical inspection (2026-10-30, R11/R12/R14/R17, code in progress; testing deferred)
+
+- [x] Add explicit gas-binding delegation to procedural planning, preserve that flag in complete
+  search results and include it in semantic identity. Keep original gas declarations on the
+  parent request. A delegated prepared scene cannot materialize as a standalone stage; its owner
+  must complete native binding. Standalone calls retain the default nondelegated behavior.
+- [x] Generalize the existing native atmosphere writer to a real retained stage owner, grid,
+  request, binding and initial receipt. Keep existing pressure/temperature/composition checks,
+  actual cell volume, symmetric adjacency, required/preferred leakage handling and repeat reads.
+- [x] Bind gas after combined map initialization using actual native gas-bearing cells and open
+  cardinal edges. Include copied room cells and generated regions, enforce original gas assignments,
+  profile conflicts, write masks and restrictions, then fill under the combined owner. Publish the
+  initial receipt only after final lifecycle/ownership/cancellation checks. Gas-domain construction
+  and binding consume shared work across complete cover attempts. Stable-at-rest requirements keep
+  their explicit unsupported guard; no global simulation is stepped.
+- [x] Add deterministic native target namespaces: `Source/<placement owner>`,
+  `Generated/<residual ordinal>/<region ID>` and `Gas/<native domain ordinal>`. Unknown exact scoped
+  assignments remain errors. Finish editor mapping of authored room selectors to these concrete
+  targets; do not silently apply an unmatched scoped assignment to the whole map.
+- [x] Remove the combined all-utilities guard for gas. The remaining
+  `HybridElectricalIntegrationRequired` guard applies specifically to electrical integration.
+  Native gas support now covers the original request/theme and scoped assignment bindings across
+  both scene portions; per-region content remains from the captured area theme.
+- [x] Extract a read-only electrical scene view carrying the actual retained owner, captured
+  placement/policy data and the complete owner's inspection callback. Keep standalone entry points
+  as adapters to the same native device/cable/solver validation. This enables a combined owner
+  without weakening the existing independent policy, converter mounting, wire and service checks.
+- [x] Compile the atmosphere path in Release (`.ks_procgen_hybrid_atmosphere_build2.log`). The first
+  build exposed an incorrect assumption that a selected region carries a resolved theme; use the
+  captured area atmosphere default, matching the existing standalone binder. The owner-aware
+  electrical refactor also compiles in Release (`.ks_procgen_electrical_scene_build.log`).
+  `.ks_procgen_hybrid_utilities_sources.json` records current inputs. No new tests are written/run, per the user's
+  instruction to finish feature code before testing; prior tests do not certify these changes.
+- [x] Implement combined electrical planning and native binding; see the complete-scene electrical
+  code section above. Functional acceptance is deferred. The old electrical integration guard is
+  replaced by actual routing/materialization/native inspection, while unsupported supply policies
+  keep their explicit capability boundaries.
+- [ ] Finish native operational doors, full-tile clearance, exterior/hull/window proof, global
+  envelope/material agreement, declared entrance groups/constants and primary project/editor
+  integration. Complete shared gas work metering inside native adjacency/write helpers and
+  source-atlas gas preservation where explicitly requested. Run final Release/Debug functional
+  acceptance after feature implementation. Expanded-scope credit remains **69/100** until then.
+
+### Combined hybrid scene runtime (2026-10-30, R08/R10/R14/R17, implementation in progress; tests deferred by user)
+
+- [x] Add a combined private stage kind with one map/grid, exact expected entity membership,
+  source extraction/reference receipts and generated scene receipts. Prepare both portions before
+  allocating; write source rooms first and procedural content into the same captured frame. Keep
+  the standalone/source-only receipts intact rather than appending entities to retained stages.
+- [x] Split selected procedural claims into cardinal connected components. Protect every nearby
+  room outside approach and authored root in its residual request. Reuse full theme/material/
+  furnishing/relational/lighting generation, and apportion integer room-size targets across blobs
+  without duplicating the request-wide targets. Permit only original outer envelope writes at
+  residual boundaries; a room seam must not receive a fabricated standalone exterior wall.
+- [x] Reuse generated member/prototype/terrain audits in standalone and hybrid scenes. Validate all
+  source poses/reference remaps, generated placements, exact complete-map membership, filled tile
+  count, frame identity and explicit pause before/after the common initialization lifecycle.
+- [x] Add complete-map fixed-actor native connectivity observations. Restrict source/generated and
+  source/source crossings to declared ports and matching port pairs. Do not infer side entrances
+  from adjacent floor tiles. Check every source port/inside/outside approach and generated blob root
+  against actual combined scene fixtures; classify unvalidated native doors as unsupported.
+- [x] Add combined whole-cover geometry retry, one shared geometric session/source ledger, and
+  nonrefundable reported generated preparation counters across blobs and attempts. Reject a cover
+  only after its complete native geometric attempt fails and its whole scene is retired. Unknown
+  preparation/init/context failures abort without speculative blacklisting. Keep activation and
+  publication gated.
+- [x] Compile the combined runtime in Release without suppressing build diagnostics. The corrected
+  build passes (`.ks_procgen_hybrid_composition_build3.log`).
+- [ ] Implement the remaining runtime integrations below before writing/running more tests, per the
+  user's instruction on 2026-10-30. Preserve the stopped broad
+  preparation test logs as interrupted runs. Earlier 12 focused native preparation cases and scoped
+  units predate this combined-stage implementation and do not certify it. Initial hybrid compilation
+  exposed nullable map UID/non-generic component query issues, then a shared-internal sorting helper;
+  the corrected call sites now compile. `.ks_procgen_hybrid_composition_sources.json` records the
+  current implementation for later verification. Compilation does not establish runtime acceptance
+  or earn completed-workflow percentage credit.
+- [x] Integrate initial atmosphere binding/filling under the combined owner; see the atmosphere
+  implementation above. Native functional verification is deferred until feature code is complete.
+- [x] Implement combined electrical planning, source consumer/device discovery and actual-owner
+  native inspection; see the 2026-10-31 implementation section. Final functional gates remain open.
+- [ ] Implement operational door/access validation, semantic full-tile clearance, complete hull and
+  exterior-window certification, declared entrance-network configurations and constants. The current
+  combined source receipt retains its explicit single-network/no-constant support boundary.
+- [ ] Rewrite residual outer-envelope ownership/material agreement globally before shared envelope
+  cells are claimed by separate blobs. Resolve original request-wide hard window counts/fractions
+  against the combined actual exterior, and distribute optional/hard content goals without treating
+  each residual as a new independent request. Unknown source-facing boundaries remain uncertified.
+- [ ] Complete generated preparation accounting at actual consumption points, including failed native
+  compilation/image work without a returned prepared scene, and classify safe residual-plan failures
+  for whole-cover retry. Current counters cover reported graph/probe work and returned prepared
+  terrain/images/placements; they are not complete CPU/global-side-effect accounting.
+- [ ] Wire the fully validated hybrid service into primary project/editor generation, then write
+  focused functional tests and run final Release/Debug acceptance. Resolve R17 activation, foreign
+  entity/global callback isolation and cleanup requirements before publication. Capability estimate
+  stays **69/100** pending evidence of complete workflows.
+
+### Combined-scene preparation and shared-frame writer (2026-10-30, R08/R10/R14, implementation and verification in progress)
+
+- [x] Separate standalone procedural planning, prototype capture and immutable write-intent
+  compilation from world allocation. Keep the public request-to-stage API on this same path;
+  expose only an internal opaque system-bound prepared scene, not mutable proposal write authority.
+- [x] Consume the prepared scene once a materialization attempt begins. Owner/context/cancellation
+  refusals before starting do not consume it; failed writes do. Recheck captured prototype identity
+  before placement. Preserve existing initialization, gas/electrical and retained-stage audits.
+- [x] Extract one captured procedural writer used by both standalone allocation and prepared writes
+  into a caller-owned paused/uninitialized grid. Check the complete terrain destination before any
+  write; occupied tiles are conflicts, never permission to overwrite a copied room or constant.
+  Keep neighboring terrain/entities intact and enforce the original prepared scene's allocation
+  ceiling as well as the caller's remaining transaction allowance.
+- [x] Recheck grid/map ownership, pause/initialization state and frame pose across tile/entity/
+  assembly callbacks; reuse native relational support/container placement and captured prototypes.
+  Keep typed budget failures distinct from frame drift and keep cleanup with the owning transaction.
+- [ ] Verify native no-allocation preparation, request snapshot isolation, wrong-owner refusal,
+  cancellation before and during allocation, single-use after failed writes, whole-mask conflict
+  preflight, preserved neighboring content, bad capture context and exhausted allocation allowance.
+  Run the affected standalone, relational, utility, lifecycle, source and sandbox gates in Release
+  and Debug. Release compilation passes (`.ks_procgen_owned_preparation_build4.log`), and the
+  12 focused native cases pass (`ks_owned_preparation_focus.trx`), including cancellation,
+  no-allocation preparation, shared-frame conflicts and callback invalidation. Scoped Release
+  units pass. Broad native shards were stopped at the user's request to prioritize implementation
+  and defer testing until the feature is coded; their interrupted outputs are not passing gates.
+  The recorded 314-file snapshot is `.ks_procgen_owned_preparation_sources.json`. Continue coding
+  the combined hybrid path before starting more test work. Final Release/Debug acceptance remains
+  open and must be run after the implementation is complete.
+- [ ] Complete the combined source-plus-generated stage/ownership receipt and its exact audits.
+  Generate residual write intents from the selected cover and explicit room transit/entrance
+  contract; do not flatten copied rooms into unrestricted existing floor or close room approaches
+  with a standalone residual hull. Carry combined planning/write work through whole-cover retries,
+  initialize both portions once and validate native doors, width, hulls and utilities before primary
+  integration/publication. The shared-frame writer is a prerequisite, not complete hybrid generation.
+  Expanded-scope capability credit remains **69/100**.
+
+### Automatic native source geometry retries (2026-10-30, R08/R10/R14/R15, verified geometry subset)
+
+- [x] Create a native-compatible packing session before preparing any selected source image or
+  allocating a stage. Check captured revision/prototype identity and charge eligibility work to
+  the same ledger later used by every attempt.
+- [x] Add a bounded synchronous coordinator over whole-cover decisions, source preparation,
+  private allocation, paused initialization and fresh bulk connectivity observation. Freeze mutable
+  packing limits, retain the search and all fifteen native work counters, discard a rejected stage
+  before advancing and reject only the complete selected cover. Attempt count is bounded to 64;
+  cumulative allocations are bounded to 16,384 and individual stages retain their 256 cap.
+- [x] Abort unknown preparation/startup/observation failures without turning them into geometric
+  blacklists. Preserve cancellation and initialization diagnostics; surface cleanup failure. Return
+  a retained stage only after a positive geometry report and an explicit session acceptance.
+- [x] Detect native doors, including doors added by startup callbacks, before interpreting the
+  collision report. Return an explicit operational-validation-required result and clean up the
+  attempt. Paused closed doors must not blacklist an otherwise viable room. This barrier is a
+  temporary unsupported scope, not completed door support.
+- [x] Verify complete automatic blocked-to-clear selection, cumulative work, no partial stages,
+  one-attempt stop, cancellation before work and during startup, allocation/observation exhaustion,
+  door barrier and affected source/lifecycle/fixture/sandbox cases in Release and Debug. The initial
+  Release build and five native cases pass (`.ks_procgen_search_coordinator_build.log`,
+  `ks_search_coordinator_focus.trx`). The expanded eight-case Release focus also passes
+  (`.ks_procgen_search_coordinator_build2.log`, `ks_search_coordinator_focus2.trx`), including
+  startup cancellation, exhausted allocations and a startup-added native door. Preserve the original
+  manual regression identity and freeze 78 source/tool/engine hashes before the full affected gates
+  (`.ks_procgen_search_coordinator_build3.log`, `.ks_procgen_search_coordinator_sources.json`).
+  The first complete affected run passes 968 scoped units in each configuration, 416 unique
+  Release native cases (102 focus plus 314 other source cases), and the same 102 Debug native
+  identities, with no failures/skips. All 409 previous native identities are retained. During that
+  run, add the two-room atomic-cover and caller-budget-mutation cases, strengthen final world-UID
+  cleanup assertions and use descriptive packing-limit names. The source-freeze check correctly
+  reports those two changed files; the earlier green binaries do not certify the new cases.
+  Preserve `.ks_procgen_search_coordinator_initial_sources.json` and initial TRXs; freeze the final
+  78-file input set and rebuild/rerun the full affected gates with `ks_search_coordinator_final_*`
+  evidence. Final Release and Debug builds pass; 968/968 scoped units pass in each configuration.
+  Release passes 418/418 unique native cases (104 focus plus 314 other source cases), preserving all
+  409 previous identities and adding nine coordinator cases. Debug passes the same 104/104 focus
+  identities, with zero failures/skips in every final gate. All 78 recorded source/tool/engine hashes
+  stay unchanged through verification. Evidence: `.ks_procgen_search_coordinator_final_release_build.log`,
+  `.ks_procgen_search_coordinator_final_debug_build.log`,
+  `ks_search_coordinator_final_release_units.trx`, `ks_search_coordinator_final_release_focus.trx`,
+  `ks_search_coordinator_final_release_source.trx`, `ks_search_coordinator_final_debug_units.trx`,
+  `ks_search_coordinator_final_debug_native.trx`,
+  `Content.IntegrationTests/TestResults/ks_search_coordinator_final_inventory.json` and
+  `.ks_procgen_search_coordinator_sources.json`. Engine preparation, UTF-8/CRLF/whitespace and
+  scoped diff checks pass. These are affected-runtime gates, not the full repository suite.
+- [ ] Compose source copies and generated residual write intents under one combined ownership and
+  lifecycle receipt before initialization. Rewrite the source-only expected-members/terrain audit
+  for the combined stage; do not append generated entities or tiles to an already retained immutable
+  source stage or weaken its exact membership checks. Share the complete-cover decision and work
+  ledger with this combined attempt, so residual/utility rejection can retire and retry the whole
+  scene. The current source-only coordinator is a prerequisite, not final hybrid composition.
+- [ ] Replace the door barrier with controlled operational door/access validation, compose generated
+  residuals, verify exterior transitions and semantic one-tile width, finish hull/utility checks,
+  and connect the complete result to primary generation/publication. The geometric coordinator
+  does not complete these workflows. Expanded-scope capability credit remains **69/100**.
+
+### Cumulative native observation and routing work (2026-10-30, R08/R10/R14/R15, verified accounting subset)
+
+- [x] Extend the frozen source ledger with complete-map membership visits, fixture pairs, native
+  BFS expansions, floor probes, extracted witness steps and residual expansion/passage work.
+  Charge visits and native operations at consumption points, including failures and later-room
+  rejection. Keep per-observation allowances and the shared ledger independently enforced.
+- [x] Clamp pure residual routing to the ledger remainder and retain all reported work even on
+  failure. An unexpected routing exception consumes the supplied bounded allowance instead of
+  resetting unknown failed work. Preserve reported overruns and abort if pure routing exceeds its
+  supplied bounds. Shared routing remains independent of server-world services.
+- [x] Verify repeated observations under exact and one-short cumulative limits for every new
+  domain, real blocker/pair work, no partial accepted paths/reservations, generation/initialization
+  scan consumption and source/lifecycle regressions in Release and Debug. Compilation passes;
+  the seven-domain native focus passes **7/7**, exercising exact and one-short repeated checks
+  for membership visits, real blocker pairs, native expansions, floor probes, witness extraction
+  and residual expansion/passage work. Failed checks expose no partial accepted path set or
+  reservations. Full affected Release and Debug gates are in progress; inputs are frozen in
+  `.ks_procgen_observer_ledger_sources.json` (76 source/tool/engine hashes). Full Release gates
+  pass **968/968 scoped units and 409/409 unique native cases** (95 focused cases plus 314 other
+  source-room cases), retaining all 402 previous native identities. Normal Debug builds and
+  **968/968 scoped units plus 95/95 native cases** pass, matching the corresponding Release
+  unit/focus identities with zero failures/skips. All 76 recorded source/tool/engine hashes stay
+  unchanged through verification. Evidence: `.ks_procgen_observer_ledger_build3.log`,
+  `.ks_procgen_observer_ledger_debug_Content.Tests.log`,
+  `.ks_procgen_observer_ledger_debug_Content.IntegrationTests.log`,
+  `ks_observer_ledger_release_units.trx`, `ks_observer_ledger_release_focus.trx`,
+  `ks_observer_ledger_release_source.trx`, `ks_observer_ledger_debug_units.trx`,
+  `ks_observer_ledger_debug_native.trx`,
+  `Content.IntegrationTests/TestResults/ks_observer_ledger_inventory.json` and
+  `.ks_procgen_observer_ledger_sources.json`. These are incremental affected-runtime gates, not
+  the full repository suite. The automatic coordinator and functional-map acceptance remain open;
+  expanded-scope credit remains **69/100**.
+- [ ] Extend the verified source-only geometry coordinator above to combined hybrid attempts.
+  Run operational door/access handling before
+  treating closed-door geometry as a failed room. Then compose generated residuals and finish
+  actual actor/semantic-width/hull/utility acceptance. No primary publication guard is removed.
+
+### Native source work ledger (2026-10-30, R08/R10/R14/R15, verified preparation/allocation/reference subset)
+
+- [x] Add a frozen cumulative ledger for eligibility orientation/member probes, attempted room
+  preparation, prepared tiles, source tile scans, canonical image characters, UID allocations and
+  reference readback. Charge ordinary work before execution and retain it when a helper returns no
+  plan or a whole attempt is rejected. Keep existing per-attempt limits independently enforced.
+- [x] Carry the optional ledger through private layout/room preparation and source generation,
+  initialization and scene inspection. Attach allocation observation only to the active owned
+  operation, including its cleanup, and detach on exit. Record callback allocation overruns after
+  UID creation without throwing/deleting from EntityAdded; retire at safe validation boundaries.
+- [x] Verify failed terrain/image preparation, repeated attempts, exact/exhausted cumulative
+  allocations and references, callback overruns, clean retirement, source/lifecycle regressions
+  and Release/Debug behavior. Native compilation passes; the first focus passes 3/4. The tile
+  fixture is rejected correctly at extraction because it contains Space. Use occupied source tiles
+  and a bounded transform-range failure after the first prepared tile, preserving extraction's
+  occupied-mask guard. Retain `ks_native_ledger_focus.trx` as the diagnostic; corrected verification
+  inputs are frozen in `.ks_procgen_native_ledger_sources.json`.
+  Corrected Release compilation and the **4/4 focused native cases** pass, including three failed
+  image/tile attempts, exact cumulative allocations across generation/initialization/retirement,
+  unrelated post-operation allocations and callback overrun cleanup. Broader Release/Debug gates
+  are in progress. Remaining preparation allowances are clamped to the ledger's current remainder
+  before selection/materialization, preserving the existing individual helper limits. Full Release
+  gates pass **968/968 scoped units and 402/402 unique native cases** (88 focused source/lifecycle/
+  fixture/sandbox cases and 314 remaining source cases), retaining all 398 previous native
+  identities. Normal Debug builds and **968/968 scoped units plus 88/88 native cases** pass,
+  matching the corresponding Release unit/focus identities with zero failures/skips. All 75
+  recorded source/tool/engine hashes remain unchanged through verification. Evidence:
+  `.ks_procgen_native_ledger_build5.log`, `.ks_procgen_native_ledger_debug_Content.Tests.log`,
+  `.ks_procgen_native_ledger_debug_Content.IntegrationTests.log`, `ks_native_ledger_release_units.trx`,
+  `ks_native_ledger_release_focus.trx`, `ks_native_ledger_release_source.trx`,
+  `ks_native_ledger_debug_units.trx`, `ks_native_ledger_debug_native.trx`,
+  `Content.IntegrationTests/TestResults/ks_native_ledger_inventory.json` and
+  `.ks_procgen_native_ledger_sources.json`. These are incremental affected-runtime gates, not the
+  full repository suite. Whole native observer/routing accounting, automatic retry and complete-map
+  acceptance remain open; expanded-scope credit stays **69/100**.
+- [x] Extend cumulative accounting to source-scene membership scans, collision pairs, floor/BFS/
+  witness work and residual routing. See the verified observation/routing ledger above. Per-call
+  caps remain independently enforced, while the shared ledger retains work between checks.
+- [ ] Extend the verified source-only geometry coordinator above to combined hybrid attempts.
+  Do not promote geometry-only reports to operational actor/door/hull
+  acceptance or publication; generated residual materialization remains required.
+- [ ] Resolve the existing R17 cleanup-callback/foreign-entity/global-side-effect isolation exits.
+  Charging allocations during cleanup does not establish that arbitrary cleanup-created entities
+  or external initializer effects can be rolled back. Publication remains gated.
+
+### Complete-cover rejection and shared geometric search (2026-10-30, R08/R10/R14, verified geometric-session subset)
+
+- [x] Add collision-checked identities for complete sets of family/option/origin/rotation choices.
+  Freeze decision identities before callers or world callbacks can mutate diagnostics. Rejecting
+  a cover never globally excludes one of its rooms, an entire option or all translated/rotated
+  uses. Bound hashing/comparison work and retain at most 64 rejected covers per session.
+- [x] Freeze request, immutable library references, eligibility, inspected-passage mask and geometry
+  limits in one packing search session. Require explicit accept/reject decisions. Keep search-node,
+  candidate-probe, route-expansion, draft-transit and rejection work charged across retries. Preserve
+  the existing stateless API and append NoEligibleCover without renumbering older statuses.
+- [x] Reject the complete all-procedural fallback and empty-target no-op as well as prefab covers;
+  do not repeat a rejected no-op forever. Stop candidate search when rejection lookup exhausts
+  its allowance. Expose pending decisions for failed preparation without granting write authority.
+- [x] Allow private source preparation/generation to consume a matching packing session. Bind it to
+  the request declaration, identical frozen family objects, effective native eligibility, draft
+  routing policy and inspected-passage scope. The source adapter has no inspected host-passage
+  scope and rejects sessions that supply one. Retain only a decision identity/diagnostic pointer in
+  the source stage; all ownership/routing authority remains in its frozen connectivity receipt.
+  When a session is provided, that session owns packing limits; source preparation's other limits
+  remain per attempt until the native coordinator below supplies a cumulative work ledger.
+- [x] Verify pattern atomicity, scope/decision identity, caller mutation, translation/rotation,
+  shared exact/exhausted work and finite fallback behavior. Exercise an actual obstructed source
+  alternative, discard its owned attempt, reject its decision, then materialize/observe another
+  complete option. Normal Release builds pass. Scoped units pass **968/968**, including exact/
+  one-short rejection work and decision/scope boundaries. The focused native source retry plus
+  actual sandbox gate passes **2/2**, including complete cleanup between obstructed and clear
+  alternatives. Full affected source-room/fixture gates and Debug verification are in progress.
+  Full Release native gates pass **398/398 unique cases** (84 source lifecycle/path/retry/fixture/
+  sandbox cases plus 314 other source-room cases), retaining all 397 prior native identities.
+  Normal Debug builds and **968/968 scoped units plus 84/84 native cases** pass. Debug identities
+  match the corresponding Release unit/focus gates; all gates have zero failures/skips. All 72
+  recorded source/tool/engine hashes remain unchanged through verification. Evidence:
+  `.ks_procgen_cover_search_build3.log`, `.ks_procgen_cover_search_debug_Content.Tests.log`,
+  `.ks_procgen_cover_search_debug_Content.IntegrationTests.log`, `ks_cover_search_units2.trx`,
+  `ks_cover_search_release_focus.trx`, `ks_cover_search_release_source.trx`,
+  `ks_cover_search_debug_units.trx`, `ks_cover_search_debug_native.trx`,
+  `Content.IntegrationTests/TestResults/ks_cover_search_inventory.json` and
+  `.ks_procgen_cover_search_sources.json`. This is an incremental affected-runtime gate, not the
+  full repository suite. Shared native retry accounting and complete-map acceptance remain open;
+  no duplicate completed-workflow credit is awarded. Expanded-scope estimate stays **69/100**.
+- [x] Add the source-only geometric retry coordinator and cumulative native work accounting.
+  See the verified coordinator, preparation and observation ledger sections above. Failed work is
+  retained, rejected attempts are retired before another selection, and unknown failures abort
+  without blacklisting. The shared geometric session stays independent of native world services.
+- [ ] Extend retry to complete hybrid attempts and operational door/access validation. Door-bearing
+  source stages currently abort as unsupported; no closed-door geometric rejection is blacklisted.
+  Resolve R17 cleanup/global effects and complete-map acceptance before publication.
+- [ ] Materialize and validate generated residuals with copied rooms, including semantic one-tile
+  passage width, supported door actions, hulls, gas/electricity and actual complete-map acceptance.
+  These internal source attempts still do not publish or certify a complete functional map.
+
+### Frozen layout connectivity and bulk native paths (2026-10-30, R08/R10, verified source-layout geometry subset)
+
+- [x] Capture immutable target, root, complete cell/owner, placement and transformed-port geometry
+  before source preparation/world callbacks. Validate exact placement ownership and port geometry;
+  retain the receipt in the private prepared layout and owned source stage. Keep mutable packing
+  diagnostics out of routing authority. Constants, per-island and authored network partitions need
+  their own inspected contract and remain explicitly unsupported by this single-network receipt.
+- [x] Preserve off-port roots inside selected rooms as speculative and native path obligations;
+  a valid interior root cannot discard an otherwise suitable room merely because it is absent
+  from the shortest door-to-door path.
+- [x] Add one synchronous whole-layout native observation. Freshly audit source membership, exact
+  terrain/poses, references and initialization once, then reuse private observed shapes within that
+  operation. Share collision-pair, floor, expansion and witness allowances across room-scoped
+  sweeps. Zero-port copies need explicit decorative classification; reject them instead of
+  silently treating them as accessible rooms.
+- [x] Label all successful native room paths with their selected owner/network and route residual
+  geometry against the retained receipt. Return no combined path set or reservations on any room
+  or routing failure, even after an earlier room passed. Leave residual cells ungenerated and all
+  operational access, one-tile semantic clearance, doors/hulls and publication gates open.
+- [x] Verify copied ownership immutability, malformed claims/ports, off-path roots, multi-room
+  rotation, one shared scene read, exact/one-short native and residual allowances, late-room
+  rejection, stale scene rejection and actual sandbox legality in Release and Debug. Initial
+  Release build and **958/958 scoped units** pass. The first native focus passes 7/11; all four
+  rotated positives reach their final invalid-budget assertion, exposing the shared report's
+  suffix-before-prefix classification bug. Prioritize Invalid-prefixed reasons over the Budget
+  suffix, add old per-room status assertions, and retain `ks_layout_connectivity_focus.trx` as the
+  diagnostic failure. Corrected inputs: `.ks_procgen_layout_connectivity_sources.json`.
+  Corrected Release gates pass **958/958 scoped units and 397/397 unique native cases** (83
+  lifecycle/port/bulk/fixture/sandbox cases plus 314 remaining source-room cases), retaining all
+  386 prior native identities. Normal Debug builds and runtime gates pass **958/958 units and
+  83/83 native cases**, with zero failures/skips and identical identities to the corresponding
+  Release unit/focus gates. All 68 recorded source/tool/engine hashes remain unchanged through
+  verification. Evidence: `.ks_procgen_layout_connectivity_release_build2.log`,
+  `.ks_procgen_layout_connectivity_debug2_Content.Tests.log`,
+  `.ks_procgen_layout_connectivity_debug2_Content.IntegrationTests.log`,
+  `ks_layout_connectivity_final_units.trx`, `ks_layout_connectivity_final_focus.trx`,
+  `ks_layout_connectivity_final_source.trx`, `ks_layout_connectivity_debug_units.trx`,
+  `ks_layout_connectivity_debug_native.trx` and
+  `Content.IntegrationTests/TestResults/ks_layout_connectivity_inventory.json`. This is an
+  incremental affected-runtime gate, not the full repository suite.
+  The initial Debug process was interrupted during compilation with no terminal result or native
+  test output; its missing handle was checked before restarting. Keep that incomplete log separate
+  from `.ks_procgen_layout_connectivity_debug2_Content.Tests.log` and
+  `.ks_procgen_layout_connectivity_debug2_Content.IntegrationTests.log`.
+- [ ] Replace prefix/suffix-derived native issue statuses with typed diagnostic construction.
+  Preserve stable reason codes and distinguish invalid configuration, exhausted work, unsupported
+  content and geometric rejection directly. The corrected precedence fixes the observed negative
+  budget error; typed construction should prevent future ambiguous reason names.
+- [ ] Follow the native layout observation with deterministic whole-cover rejection/retry and
+  generated residual materialization, then complete operational actor/door/semantic/hull validation.
+  Bulk source geometry is an internal prerequisite, not a completed native hybrid workflow.
+  Run whole-cover acceptance/retry against the requested operational door/access state. A closed
+  door remains an obstacle in this geometry-only observer; that observation alone must not
+  blacklist a room whose door the nominated actor can legitimately open after utility setup.
+  The current native `SharedDoorSystem.CanOpen` returns false for paused entities before its
+  access/event checks. Source stages are intentionally paused. Add a controlled operational
+  validation phase that exercises the native door state/access rules without misclassifying the
+  staging pause, bypassing access/power vetoes, ignoring door fixtures or leaving untracked state
+  changes. Restore/audit staged state and account for captured side effects before reusing a result.
+
+### Automatic packing through speculative room transit (2026-10-29, R08/R10, verified draft-selection subset)
+
+- [x] Add an explicit draft-room-transit packing mode. Construct deterministic cardinal paths
+  within each selected prefab owner's footprint, then route residuals using the explicit room
+  graph. Keep complete layout alternatives intact and exclude uninspected constant/preserved
+  interiors and authored entrance partitions from this mode. Legacy callers retain their routing.
+- [x] Bound draft footprint scans, BFS expansions and path extraction under MaxRoomTransitWork,
+  shared across all alternatives in a packing search. Continue sharing actual route expansions
+  through MaxRouteExpandedCells. Mark selected plans RequiresRoomTransitValidation; draft paths
+  never certify native access or permit changes inside copied rooms.
+- [x] Freeze the new budget in private source preparation and use draft routing in the internal
+  source-layout adapter. Compare completed-cover scores before routing and skip covers that cannot
+  improve the retained valid result; exact budgets must not be spent on inferior covers. Remove the
+  exterior corridor ring from the native two-port room fixture;
+  keep a ring only for the deliberate neighboring-room bypass fixture. A narrow four-tile area
+  must now select its central two-tile room despite separated procedural outside landings.
+- [x] Verify four transformed packing orientations, deterministic choices, exact/one-short shared
+  construction and route allowances, bounded fallback, native source regressions, current actor
+  path witnesses and sandbox legality in Release and Debug. Initial Release units pass 947/949:
+  two exact-budget cases expose the old planner checking route allowance before rejecting inferior
+  complete covers. Move the existing score comparison before route search and re-run the gates;
+  retain `ks_packing_transit_release_units.trx` as the diagnostic, not a passing gate. Corrected
+  verification inputs are frozen in `.ks_procgen_packing_transit_sources.json`.
+  Corrected normal Release/Debug builds pass. Scoped units pass **949/949 in each configuration**.
+  Release native gates pass **386/386 unique cases** (72 lifecycle/port/observer/sandbox cases plus
+  314 remaining source-room cases); all 383 prior native identities are retained. Debug native
+  passes **72/72**, matching the Release focus identities exactly. All gates have zero failures/
+  skips; all 64 recorded source/tool/engine hashes remain unchanged through verification.
+  Evidence: `.ks_procgen_packing_transit_release_build2.log`,
+  `.ks_procgen_packing_transit_debug_Content.Tests.log`,
+  `.ks_procgen_packing_transit_debug_Content.IntegrationTests.log`,
+  `ks_packing_transit_final_release_units.trx`, `ks_packing_transit_release_focus.trx`,
+  `ks_packing_transit_release_source.trx`, `ks_packing_transit_debug_units.trx`,
+  `ks_packing_transit_debug_native.trx` and
+  `Content.IntegrationTests/TestResults/ks_packing_transit_inventory.json`. This is an incremental
+  affected-runtime gate, not the full repository suite.
+- [x] Freeze an owned source-layout connectivity receipt before world callbacks: normalized target,
+  roots, complete cell/owner claims and selected transformed ports. Keep this independent of the
+  caller-visible mutable packing diagnostics; native routing uses the retained receipt. Verified
+  for the bounded single-network source subset in the bulk-native ledger above.
+- [x] Observe all selected logical rooms in one bounded operation. Share entity-scan, reference,
+  fixture-pair, floor-probe, BFS and witness-extraction allowances across rooms. Any failure returns
+  no accepted combined path set. Combine successful native paths with residual routing using only
+  the retained writable mask and explicit port transitions; do not union room floor into corridors.
+  The bulk-native gate above verifies source interior geometry and preliminary residual routing;
+  operational doors, semantic width, generated residuals and complete-map acceptance remain open.
+- [ ] Add deterministic rejection/retry for complete selected covers, including placement origins,
+  orientations and complete alternative identities. Retry under the original search/materialization/
+  native-work allowances, preserving already spent work and cleaning each failed owned attempt.
+  Rejecting one physical attempt must never mix members from different alternatives or silently
+  blacklist every translated/rotated use of an otherwise valid room.
+- [ ] Materialize the generated residual scene with the copied source rooms in one owned transaction,
+  then verify semantic one-tile clearance, native actor movement, door/access behavior, utilities and
+  airtight hulls across the whole composed map. The current internal source stage still leaves
+  residual cells ungenerated; it cannot publish. Retain complete-map publication guards until the
+  actual composed runtime workflow passes the required acceptance matrix.
+
+No primary owned-library/entrance-aware guard is removed and no completed public workflow credit
+is claimed. This replaces the old outside-corridor prerequisite for internal geometric selection.
+
+### Explicit room-transit routing rewrite (2026-10-29, R08/R10, verified graph/observation subset)
+
+- [x] Add immutable, bounded cardinal path declarations with room owner and network labels. These
+  declarations grant read-only transit, never new excavation or native clearance certification.
+  Keep ordinary writable/existing-passage routing compatible. Read-only path nodes acquire only
+  their explicit edges: adjacent room paths and nearby floor cannot create implicit side entrances.
+- [x] Add a single-network residual entry that validates every room path against that selected
+  owner's prefab/preserved claims and connects every threshold/inside approach within its owner
+  before global routing. Include directly paired ports in global connectivity checks. Share expansion
+  and passage-work allowances across owner validation and the residual graph; failures return no
+  partial corridor reservations or successful path IDs. Reject null collections instead of silently
+  using legacy routing. Entrance-aware/group-partitioned shapes remain explicitly unsupported here.
+- [x] Extend the native source observer to extract deterministic cardinal paths from swept BFS
+  parent links. Bound extracted path steps separately, snapshot nested path arrays and expose no
+  partial witnesses on failure. Produce owner/network-labeled transit paths only after a fresh
+  whole-source-scene inspection and successful fixed-actor sweeps. Keep scene/reference drift,
+  blockers, no-ports and uninitialized-stage rejection; leave the external actor and stage work
+  counters unchanged. Detached observations must be revalidated after composition or scene edits.
+- [x] Verify exact/one-short path and shared route budgets, ownership, implicit-side-entrance and
+  cross-network rejection, legacy regressions, native path extraction at four rotations, drift
+  failures and actual sandbox legality in Release and Debug. Release builds and scoped units pass;
+  corrected Release and Debug gates pass **940/940 units and 39/39 native cases each**, with
+  zero failures/skips and identical test identities across configurations. All 61 frozen source
+  hashes remain unchanged through verification. Evidence: `.ks_procgen_transit_release_build2.log`,
+  `.ks_procgen_transit_debug_Content.Tests.log`, `.ks_procgen_transit_debug_Content.IntegrationTests.log`,
+  `ks_transit_final_release_units.trx`, `ks_transit_final_release_native.trx`,
+  `ks_transit_debug_units.trx`, `ks_transit_debug_native.trx` and
+  `Content.IntegrationTests/TestResults/ks_transit_inventory.json`. These are scoped gates, not the
+  full repository suite. The first native diagnostic passes all 38 geometry cases but
+  fails the sandbox test: Array.AsReadOnly exposes a forbidden shared collection type. Replace
+  shared snapshots with the existing sandbox-compatible immutable helper; retain
+  `ks_transit_release_native.trx` as the failed diagnostic, not a passing gate. Frozen corrected
+  inputs: `.ks_procgen_transit_sources.json`; initial inputs remain separately recorded.
+- [ ] Complete native room proof and deterministic whole-alternative retry after the bounded
+  draft-selection rewrite verified above. Preserve complete room alternatives and author-declared
+  internal port partitions; never flatten rooms into an unqualified floor mask. The explicit graph
+  and draft source selector now exist; the full native composition/retry workflow remains open.
+- [ ] Compose semantic one-tile passage clearance, door/access behavior, outside approaches, hulls
+  and generated residual interiors, then revalidate the whole map. Keep the primary hybrid/library
+  guard until that runtime workflow passes its complete acceptance gates.
+
+This batch supplies routing/observation prerequisites, not a completed public hybrid workflow.
+The full specification remains the active scope; no percentage is a stopping threshold.
+
+### Source-room native port geometry (2026-10-29, R08/R10, verified fixed-actor interior subset)
+
+- [x] Freeze each selected member's transformed port IDs, owner IDs, thresholds, normals and inside/
+  outside approaches during private layout preparation. Carry read-only port arrays into selected
+  room receipts; never use mutable packing diagnostics as physical inspection authority.
+- [x] Add a fresh source-scene inspector with original map/frame, exact terrain/member/reference and
+  paused initialization checks. Bound whole-map membership scans and reference readback separately;
+  expose consumed reference work without spending or mutating the initialization receipt.
+- [x] Extend the existing native fixture-sweep observer with room-scoped source port observations.
+  Use this room's floor mask and the complete owned source scene's obstacles. Check every declared
+  threshold and inside approach through fixed-orientation cardinal sweeps; do not move the external
+  actor or step physics. Keep closed doors as obstacles and keep EngineAccessVerified/Published false.
+- [x] Verify rotation, native blockers, neighboring-room bypass, membership/reference drift,
+  zero work allowances, a short membership-scan allowance, read-only counters and existing
+  observer/source-library regressions in Release and Debug. Initial Release compilation passes. The first 12-case focus is rejected by
+  the fixture's native mask because its first tile is Space; add an opt-in occupied first tile to
+  the test source while preserving default fixture bytes and the production mask guard.
+  The next 13-case diagnostic reaches packing but selects zero sources: its two exterior landings
+  are disconnected under legacy residual-only routing. Add a residual ring to establish the
+  observer fixture's required packing precondition and assert that source rooms were selected.
+  Retain `ks_source_ports_focus.trx` and `ks_source_ports_focus2.trx` as diagnostic failures, not gates.
+- [x] The ring fixture then reaches real physics and exposes the referenced Paper child's hard
+  collider at the actor root. Keep the referenced child/alias graph but use an empty child prototype
+  for clear geometry; keep actual collision rejection in production. Corrected focus passes
+  **13/13** (`ks_source_ports_focus4.trx`), including four rotations, exact scoped-port transforms,
+  immutable port arrays, real blockers, neighboring-room bypass rejection, scan/reference/fixture/
+  floor/expansion budgets and membership/reference drift. Existing observers pass **23/23** and
+  the complete source-room class passes **360/360**, retaining its prior 347 identities. Release
+  units pass **922/922**; Debug builds and its scoped native gate passes **69/69**. All gates have
+  zero failures/skips. Initial fixture failures remain separately named. The 383 Release identities
+  are disjoint and retain all 347 previous source-room identities; Debug is a subset of that Release
+  inventory. Fifty-four recorded source/tool/engine hashes remain unchanged through verification.
+  Evidence: `.ks_procgen_source_ports_build4.log`, `ks_source_ports_final_source.trx`,
+  `ks_source_ports_final_observers.trx`, `ks_source_ports_final_units.trx`,
+  `.ks_procgen_source_ports_debug_build.log`, `ks_source_ports_debug_native.trx`,
+  `Content.IntegrationTests/TestResults/ks_source_ports_inventory.json` and
+  `.ks_procgen_source_ports_sources.json`. These are incremental gates, not the full repository.
+- [x] Extend the fresh observer's budget matrix with measured exact and one-short reference,
+  expansion, floor and entity-scan allowances at all four room rotations. Repeat exact observations
+  three times and compare every reported counter, including zero fixture-pair work for empty
+  interiors. For an actual blocked path, prove exact fixture-pair work preserves rejection and one
+  fewer pair returns a budget failure. Verify missing owner/stage/actor, invalid reference budget,
+  no declared ports and an uninitialized source scene. Every observation leaves initialization
+  work and the external actor's coordinates unchanged; failed observations expose no partial path.
+  Normal Release/Debug builds and **15/15 focused native cases in each configuration** pass,
+  zero failures/skips. All thirteen previous focus identities remain and two boundary cases are
+  added. Only PhysicalPorts test code changes; production bytes match the prior verified snapshot.
+  Fifty-four recorded source/tool/engine hashes remain stable. Evidence:
+  `.ks_procgen_source_ports_exact_build2.log`, `ks_source_ports_exact_release.trx`,
+  `.ks_procgen_source_ports_exact_debug_build.log`, `ks_source_ports_exact_debug.trx`,
+  `Content.IntegrationTests/TestResults/ks_source_ports_exact_inventory.json` and
+  `.ks_procgen_source_ports_exact_sources.json`. This focused test-only gate does not re-run or
+  relabel the earlier 383-case production gate or close composed-routing/door/hull acceptance.
+- [ ] Rewrite residual packing/routing to use validated internal room-port connections as graph
+  edges. The legacy residual-only connector forces unpaired outside landings to connect through residual cells
+  and can discard a valid room that itself links those landings. Preserve complete alternatives,
+  authored connection partitions, shared routing budgets and deterministic choices; do not solve
+  this by requiring every source room to have an outside corridor around it. The ring above is
+  only a historical test precondition for the legacy connector. The verified draft selector above
+  removes that restriction for internal source selection; final native composition remains open.
+- [ ] Compose the room's one-tile semantic clean-passage mask with native actor clearance, supported
+  door operation/access, outside approaches, hull/airtight evidence and generated residual routes.
+  A fixed-actor geometry observation alone does not certify these requirements or authorize the
+  primary owned library/hybrid entry. Keep all complete-map certification/publication guards.
+
+### Shared explicit pause audit (2026-10-29, R08/R15, verified affected-runtime subset)
+
+- [x] Add one bounded, read-only ownership PauseIssue audit. Verify the original registered map's
+  explicit MapPaused flag and every surviving captured entity's paused metadata. Deleted temporary
+  allocations still count toward the shared allocation ceiling; stop before traversing an oversized
+  capture. Ownership and pause are separate checks so drift cannot prevent authorized cleanup.
+- [x] Reuse the audit before and after ownership-component attachment, before shared initialization,
+  in tile retention, and in the surface/container/assembly/owned scene verifiers. Keep kind-specific
+  membership, terrain, lifecycle, prototype and utility checks intact. Preserve NotOwned precedence
+  for already-retained invalid handles. Standalone verification must never repair pause drift.
+- [x] Add eleven native cases: five adapters check explicit map and isolated member unpause without
+  mutation by Verify; two tile-construction callbacks invalidate map/member pause before retention;
+  four initialization adapters unpause a member from MapInit and must retire/clean the whole stage.
+- [x] First focused runtime gate passes **67/67** Release cases. Adapter regressions initially
+  pass **45/48**: one old fixture accepts an explicitly unpaused uninitialized map, and two
+  off-map diagnostics are masked by the newly earlier member-pause check. Require strict false
+  from the old standalone Verify fixture while separately asserting native IsPaused remains true.
+  Preserve structural/off-map diagnostic precedence, then run the full member-pause audit before
+  success. Shared initialization checks the explicit map flag first and the full member audit after
+  kind-specific preconditions. Do not repair actors or weaken the new eleven regression cases.
+  Keep `ks_shared_pause_focus.trx` and `ks_shared_pause_adapters.trx` as initial diagnostic evidence;
+  changed source requires a fresh build and final gates.
+- [x] Complete normal Release/Debug compilation and affected runtime gates. Corrected Release
+  passes **114/114** adapter/source/ownership cases, **57/57** owned-scene/physics cases and
+  **36/36** wiring/atmosphere cases: 207 disjoint identities. Debug passes the same 114-case core;
+  procedural/power-storage units pass **922/922**. All counts have zero failures/skips.
+  The initial wider owned selection also completes **93/93** in 12m18s before any attempted stop;
+  it is not aborted. Preserve its result as initial evidence, then use smaller established groups
+  for the corrected-source gate. Different native hosts use separate NUnit work directories.
+- [x] Final boundary review identifies and corrects two tile-only verifier problems: keep the
+  null-safe ownership check first, and reject externally initialized maps even when paused.
+  Add a missing-handle regression and a direct native InitializeMap/unpause:false regression;
+  the unsupported transition must invalidate verification while leaving cleanup authorized.
+  Rebuild normal Release/Debug and re-run the entire affected core: **116/116 in each configuration**.
+  These are the only two changed files after the shared-pause matrix: TileStageSystem and its
+  ownership tests. The 93 owned/wiring/atmosphere cases do not use that tile-only verifier and
+  retain their unchanged verified production sources. The combined affected Release inventory
+  therefore covers **209 unique identities**, including both new boundary cases; Debug's 116 are
+  a subset, not additional unique tests. Thirteen native cases are newly authored in this batch.
+- [x] Verify all fifty recorded source/tool/engine hashes, UTF-8/no-BOM, CRLF, trailing whitespace,
+  parent/engine diff checks and engine preparation state. Preserve initial diagnostic snapshots
+  separately from the pre-boundary verified snapshot and the final boundary snapshot. Evidence:
+  `.ks_procgen_shared_pause_corrected_build.log`, `ks_shared_pause_final_core.trx`,
+  `ks_shared_pause_final_owned.trx`, `ks_shared_pause_final_wiring.trx`,
+  `ks_shared_pause_final_units.trx`, `ks_shared_pause_debug_core.trx`,
+  `.ks_procgen_tile_phase_release_build.log`, `ks_tile_phase_release_core.trx`,
+  `.ks_procgen_tile_phase_debug_build.log`, `ks_tile_phase_debug_core.trx`,
+  `Content.IntegrationTests/TestResults/ks_shared_pause_inventory.json` and
+  `.ks_procgen_shared_pause_sources.json`. This is incremental affected-runtime coverage, not
+  the full repository/earlier procedural inventory. Global initializer isolation, simulation,
+  network visibility and publication remain separate open acceptance gates; credit stays 69/100.
+
+### Owned source-layout lifecycle (2026-10-29, R08/R10/R15, verified paused source subset)
+
+- [x] Retain the automatically selected complete source portion through the shared stage ownership,
+  allocation capture and paused initialization transaction. Add a distinct internal SourceLayout
+  stage kind; use the existing retention caps, external retirement and reverse-allocation cleanup.
+  Finish source preparation before allocating the map, grid or room members.
+- [x] Freeze original map UID/ID, grid UID, selected room graphs, exact terrain and cumulative
+  allocation/reference allowances. Retain no mutable packing result as lifecycle authority.
+  Check the original unit unsplittable frame and map pose, pause/initialization phase, full map
+  membership, escaped/missing/extra members, exact tile flags/variant/rotation, prototype snapshots
+  and every authored reference slot before and after native MapInit. Count temporary deleted
+  initializer allocations; do not restart the reference allowance for another room or audit.
+- [x] Split read-only terrain verification from the write-context guard. Existing terrain writes
+  still require an actively captured, paused, uninitialized frame. Retained-stage audits establish
+  their own original-frame identity and explicit lifecycle phase before reading tiles.
+- [x] Retain the first focused runtime failure as evidence: **28/29** cases pass; clearing the
+  native MapPaused flag before initialization was incorrectly accepted because IsPaused returns
+  MapPaused OR !MapInitialized. Require the explicit flag and every live captured member's paused
+  metadata; do not relax the rejection test. Corrected Release compilation and **922/922** unit
+  regressions pass; final broader native and Debug runtime results are recorded below.
+- [x] Investigate the stronger paused-member audit instead of weakening it. The first broader
+  attempt passes 423 cases and fails six new source-stage cases before deliberate termination;
+  it is an **aborted diagnostic run**, not a green inventory. Raw transform initialization fills
+  cached map IDs without the coordinate-change path that normally inherits paused metadata.
+  Explicitly pause all loaded aliases before the first component initialization/startup callback;
+  reject subsequent callback unpause through graph/lifecycle audits. Add startup-before-child and
+  deliberate startup/MapInit unpause regressions. Corrected Release compilation and **922/922**
+  unit regressions pass; later native/Debug results below supersede this failure. Diagnostic evidence:
+  `ks_source_stage_native.trx`, `.ks_procgen_source_stage_pause_build.log` and
+  `ks_source_stage_pause_units.trx`.
+- [x] Require the explicit native map pause flag at the shared initialization entry and source
+  terrain write boundary. Add pre-MapInit rejection/cleanup regressions for surface, container and
+  assembly adapters. Source graph readback now checks both explicit map and member paused states.
+- [x] Finish the older adapters' own staging/standalone verification pause guards. Surface,
+  container, assembly, tile and owned scene paths now share the bounded explicit map/member
+  pause audit before retention and during standalone verification. Native regressions cover
+  explicit flag clearing on an uninitialized map, isolated member unpause, construction callbacks,
+  MapInit callbacks, read-only verification and complete cleanup. The shared explicit-pause audit
+  ledger above records the corrected Release/Debug gates; it does not close unrelated R15/R17 exits.
+- [x] Focused corrected runtime gate passes **55/55** Release cases, including all 33 new
+  source-stage cases and all 22 ownership/lifecycle cases (`ks_source_stage_pause_focus.trx`).
+  The broader gate identifies a legacy container fixture that expected implicit pause repair.
+  Rewrite that fixture to assert strict rejection/cleanup of the tampered stage, then retain all
+  original positive initialization/container/member preservation checks on a fresh paused stage.
+  The intermediate broad run passes 535/536 with only that old assertion failing. The fresh final
+  Release gate below rebuilds and verifies the rewritten fixture; preserve the red run diagnostically.
+- [x] Verify normal L/four-room staging, cross-room late initialization mutations, provenance drift,
+  foreign-copy references, escaped-member retirement, exact/short cumulative reference allowances,
+  deleted temporary allocations, cancellation, cleanup and idempotent initialization. Fresh normal
+  Release passes **558/558** native cases (all 347 source-room cases) and **922/922** procedural/
+  power-storage units. Debug compilation and **56/56** focused native cases pass with engine
+  assertions enabled, including the rewritten container fixture. All gates have zero failures/skips.
+  Thirty-three source-stage and three shared pause cases are newly authored; nineteen existing
+  ownership/lifecycle cases are also included. The current Release inventory therefore covers
+  55 additional identities and retains all 503 previous source/core identities, with no omissions.
+  Debug's 56 identities are a subset of the 558 Release identities, not additional unique tests.
+  Forty-four recorded source/tool/engine hashes remain unchanged through verification; UTF-8,
+  no-BOM, CRLF, trailing whitespace, parent/engine diff and engine-manifest checks pass. These
+  are incremental gates, not the entire repository or previous full procedural Debug inventory.
+  Evidence: `.ks_procgen_source_stage_final_build.log`, `ks_source_stage_final_native.trx`,
+  `.ks_procgen_source_stage_debug_build.log`, `ks_source_stage_debug_native.trx`,
+  `ks_source_stage_pause_units.trx`, `Content.IntegrationTests/TestResults/ks_source_stage_inventory.json`
+  and `.ks_procgen_source_stage_sources.json`. The successful initial 55-case focus and all earlier
+  diagnostic failures remain separately named; do not relabel red or aborted runs as final gates.
+- [ ] Compose physical source-room ports/hulls, residual interiors/routes, atmospheres and utilities
+  into the primary owned scene. This internal source-only stage explicitly reports residual cells
+  as ungenerated; it is not a complete hybrid result. Keep OwnedProjectLibraryUnsupported and
+  extraction-wide CopyReady/ComponentReferencesVerified guards until complete acceptance exits.
+- [ ] Retry whole alternatives after native startup/MapInit rejection under request-wide shared
+  budgets, with complete failed-stage retirement. Certify custom/native representations and global
+  side-effect isolation separately; this lifecycle integration does not claim either capability.
+
+### Declared native reference-schema reconciliation (2026-10-29, R08/R09/R10, verified compatibility subset)
+
+- [x] Add bounded, read-only generated field-schema access to the engine. Expose tags, member names,
+  declared types, includes, nullable flags and custom-serializer identities without exposing default
+  values or mutable native definitions. Extend and verify the fourteen-file engine patch capsule.
+- [x] Independently inspect authored source nodes through native declared schemas and compare exact
+  typed UID/network/map slots with validator observations. Empty observations cannot certify a
+  declared reference field. Preserve native type tags, flattened includes, explicit nulls, and
+  typed dictionary/sequence paths. Charge metadata/node/opaque-type probes to extraction work.
+- [x] Reject custom reference codecs, computed reference getters and unsupported reference
+  collections as uninspected before member allocation. Native resource/prototype sprite/audio
+  codecs retain their explicit non-world-reference capability; unknown subtypes are not exempt.
+- [x] Reuse generated member identities for runtime storage reads so base/derived tag shadowing
+  follows native definitions instead of accepting/rejecting fields by tag guesses alone.
+- [x] Verify silent custom validators, computed-getter preflight with zero member startup/allocation,
+  native shadowed tags, flattened auto-properties, existing nullable/readback/alias/resource cases,
+  and exact shared extraction limits. Initial build and **21/21** focused cases pass; shadow/include
+  additions initially pass 26/27. The remaining shadow case exposes an upstream generated-validator
+  bug: base validation overwrites a derived tag even though generated field metadata and writers
+  prefer the derived declaration. Add the same derived-precedence guard to validation generation;
+  retain the shadow regression and re-run it, rather than ignoring orphaned non-null observations.
+  After the native fix, focused verification passes **27/27**. Final normal Release passes
+  **503/503** source/core cases (all 314 source-room cases), **166/166** serialization/prototype/
+  sandbox/save cases, **922/922** procedural/power-storage units and **7/7** patch-preparation
+  regressions. The 669 native case identities are disjoint, retain every previous 497 source/core
+  case and add six. Thirty-seven source/tool/engine hashes remain unchanged through verification;
+  source UTF-8/no-BOM, CRLF, trailing whitespace and parent/engine diff checks pass. This is current
+  incremental Release coverage, not Debug or the complete repository/earlier procedural inventory.
+  Evidence: `.ks_procgen_declared_schema_shadow_build.log`, `ks_declared_schema_shadow.trx`,
+  `ks_declared_schema_native.trx`, `ks_declared_schema_serialization.trx`,
+  `ks_declared_schema_units.trx`, `Content.IntegrationTests/TestResults/ks_declared_schema_inventory.json`
+  and `.ks_procgen_declared_schema_sources.json`. Current fourteen-file engine patch applies to
+  clean-base files, matches all hashes and passes the working-tree reverse check.
+- [x] Feed captured component/schema incompatibilities into complete option/rotation eligibility.
+  Count opacity witnesses against shared member inspection work, record the rejected asset/reason,
+  and select another complete pattern before terrain/member writes. Retain explicit hybrid residuals.
+  The late-loading-image preparation regression now uses an invalid detached canonical image,
+  because ordinary opacity is intentionally rejected earlier; preserve its no-tile/no-startup checks.
+- [ ] Retry complete alternatives after native initialization failures under shared budgets and
+  complete failed-transaction retirement. Certify supported native/custom representations explicitly;
+  keep complete source certification and primary library/hybrid guards until all schema, lifecycle,
+  physical access/hull and complete-map exits pass.
+
+### Runtime authored-reference readback (2026-10-28, R08/R10/R15, verified native storage subset)
+
+- [x] Implement targeted native field/auto-property storage reads, IncludeDataField traversal,
+  standard dictionaries, lists and arrays. Follow schema-4 authored paths without serializing
+  unrelated live component state or invoking arbitrary property getters/deserialization hooks.
+  Resolve entity/network/map values against each room copy's own aliases; reject cleared, swapped,
+  missing-component and foreign-copy links. Unsupported representations return an explicit issue.
+- [x] Use native key types when following dictionaries: integer/entity key `02` resolves as `2`,
+  while string keys `02` and `2` remain distinct. Charge path characters, metadata/member probes,
+  native lookups and dictionary cardinality to one bounded cancellation-aware work counter.
+- [x] Run readback after all room startup callbacks and again after every selected layout room has
+  started. Share one frozen layout-wide allowance across both passes and all rooms. Reject an
+  insufficient lower bound during preparation, retain used work in the successful runtime receipt,
+  and keep failed materializations subject to complete caller-owned transaction retirement.
+- [x] Add an explicit post-MapInit graph-audit phase requiring a live paused initialized map and
+  MapInitialized member lifecycle. Default graph verification continues to require pre-MapInit.
+  This is the audit helper; primary owned source-layout lifecycle integration is still pending.
+- [x] Implement schema 5 to distinguish an authored nullable null from an invalid struct ID.
+  Add an opt-in engine null-validation observer at native nullable scalar and final data-field
+  nodes without changing ordinary validation results. Account for replaced intermediate null
+  nodes by exact source-scalar identity and reference kind; do not excuse hidden non-null slots.
+  Capture nulls in fields, lists and dictionary values, hash the null discriminator and compare
+  against actual nullable storage. The engine capsule now contains thirteen affected files and
+  passes clean-base apply, resulting-hash, idempotence and current reverse checks.
+- [x] Verify startup/late-member/late-room and MapInit mutations, positive nullable links, nested
+  dictionary keys/values, shortened lists, removed components, foreign copies, typed-key spelling,
+  exact/short/zero shared allowances, immutable plan budgets and unrelated runtime field changes.
+  Initial Release build passes. The first focused run passes 22/28; all six failures are in the
+  new MapInit fixture, which used native InitializeMap's default unpause behavior. Match the
+  existing paused lifecycle with `unpause: false` and assert the phase before auditing; re-run
+  instead of relaxing the production pause guard. Evidence: `.ks_procgen_readback_build.log`,
+  `ks_reference_readback_focused.trx` (initial failing gate). Corrected Release focused verification
+  passes **28/28**, zero failures/skips (`ks_reference_readback_focused2.trx`). The schema-5 nullable
+  additions pass **36/36** focused cases, including computed-getter rejection without invoking
+  the getter, cancellation, and identical work after adding 100,000 unauthored runtime-cache IDs.
+  Final normal Release passes **497/497** source/core cases (all 308 source-room cases) and
+  **166/166** serialization/prototype/sandbox/save cases, plus **922/922** procedural/power-storage
+  units and **7/7** script regressions. No failures/skips. The two current native inventories are
+  disjoint, retain all 467 prior source/core identities and add 30 cases. Twenty-nine recorded
+  source/tool/engine hashes are unchanged through verification; source UTF-8/no-BOM, CRLF,
+  trailing whitespace and parent/engine diff checks pass. Unified patch context spaces/LF are
+  intentional and are verified by actual patch application rather than source-text formatting.
+  Evidence: `.ks_procgen_readback_nullable_build.log`, `ks_reference_readback_nullable.trx`,
+  `ks_reference_readback_native.trx`, `ks_reference_readback_serialization.trx`,
+  `ks_reference_readback_units.trx`, `Content.IntegrationTests/TestResults/ks_reference_readback_inventory.json`
+  and `.ks_procgen_readback_sources.json`. This is a current incremental Release gate, not Debug
+  coverage or every previous procedural/repository test.
+- [ ] Expand native representation coverage. Validate unsupported/custom serializer/getter/set
+  representations before allocation where possible; use complete-alternative fallback/retirement
+  rather than silently omitting a link. Keep extraction-wide certification flags false until their
+  complete schema/readback exits hold. Bind readback to primary owned MapInit, frame provenance,
+  whole-map inspection and retirement before enabling the primary library/hybrid entry.
+
+### Exact authored reference locations (2026-10-28, R08/R10/R15, verified extraction subset)
+
+- [x] Implement extraction schema 4 with separate immutable `ReferenceLocations`, retaining the
+  existing deduplicated target summary for closure checks. Locations distinguish component fields,
+  mapping keys/values and sequence positions; escape literal `~` and `/` in keys. Preserve repeated
+  targets and explicitly authored invalid tokens. Include every location in extraction identity.
+- [x] Associate typed observations with the exact validation nodes returned by scoped serializers,
+  then walk the completed validation graph. Do not rely on input scalar object identity: native
+  dictionary validation can reconstruct key nodes. Mark components uninspected when a custom
+  validator hides an observed slot instead of inventing a path.
+- [x] Implement shared graph-work, override-depth and cumulative reference-path-character bounds.
+  Reject exhausted work without returning a partial extraction. All source components share the
+  character allowance, including analysis outside the eventual selected room output.
+- [x] Build and verify exact fields, nested dictionary keys/values, repeated sequence occurrences,
+  escaped string keys, explicit invalids, immutable output, path-sensitive hashes, exact/short
+  character limits and opaque custom validators. The focused gate passes **8/8** cases. Final
+  normal Release source/core verification passes **467/467**, including all **278** source-room
+  cases, zero failures/skips. Added traversal work is charged explicitly. Initial source verification
+  found one diagnostic mismatch (277/278 passed): reuse the established `RoomEntityOverrideDepthBudget`
+  code for the same depth limit; keep the original regression assertion and rejection intact.
+  Evidence: `ks_reference_locations_focused.trx`, `ks_reference_sources_core_final.trx`,
+  `.ks_procgen_reference_locations_final_build.log`.
+- [ ] Add bounded runtime readback through each copy's reverse aliases after complete startup and
+  MapInit. Compare the authored locations and reject cleared/swapped/foreign-instance links;
+  preserve unrelated numeric/string fields. Resolve mapping keys with their native typed semantics,
+  not raw serialized text equality: an integer/entity key written as `02` may serialize back as `2`,
+  while a string key `02` must remain distinct. Cover those cases, explicit invalids and nullable
+  reference slots; do not infer complete coverage from observed non-null validators alone.
+  The runtime ledger above implements this for supported native storage and schema-5 nulls;
+  complete representation coverage and primary lifecycle binding are still required.
+  `ComponentReferencesVerified` and `CopyReady` remain false. The primary library guard stays intact.
+
+### Engine contract recovery against the current checkout (2026-10-28, R08/R10/R15, verified extensions; CI partitioning pending)
+
+- [x] Inspect fresh-build failures instead of relying on cached assemblies after the engine checkout
+  changed. The current upstream engine lacks the procgen snapshot/strict-alias extensions. Refresh
+  stale package assets so the server's already-declared ImageSharp dependency is available to compile.
+- [x] Restore complete prototype data opt-in in the current serialization source generator, private
+  independent metadata/loading images, captured allocation/loading and strict entity/network/map
+  alias failures. Preserve ordinary loader behavior when captured options are omitted.
+- [x] Restore public mapping-key tag access, representation-model tag lookup and detached copied tag
+  dictionaries for canonical images. Keep actual source and metadata fidelity checks enabled.
+- [x] Record the engine delta under `Klovn/Tools/_KS14/Procgen/Engine/`, with pinned-base
+  hashes (initially eleven files; extended to thirteen by the nullable readback task above) and
+  normalized content hashes. Forward application checks against a clean base tree; reverse
+  application checks against the patched working tree. The normal Release integration build passes
+  on the recovered sources. Evidence: `.ks_procgen_reference_locations_final_build.log`.
+- [x] Run procedural/power-storage units, all procedural integrations, native source-layout plan
+  and queued-deletion cases, ordinary prototype save behavior and sandbox validation on these
+  current sources. Record exact counts, failures and limits before closing this recovery batch.
+- [x] Add manifest-checked `prepare_engine.py` for initialized local checkouts and the eight active
+  content build/test, packaging, renderer, documentation and YAML-linter workflows. Run it after
+  engine checkout/update and before restore. It accepts complete patched images idempotently,
+  applies only recorded base images and refuses unknown edits, partial patches, path escapes and
+  non-root directories. Never reset/fetch engine or private-module revisions. Seven isolated Python
+  regressions pass. The real eleven-file patch applies to an isolated Git root populated from the
+  pinned base, matches every patched hash and accepts repeated preparation. Git-root validation
+  matters: `git apply` inside a nested directory can silently skip paths. CI execution itself
+  remains unobserved locally; this is verified script/workflow integration, not a hosted CI result.
+- [x] Investigate the first restored-engine native gate rather than weakening containment/reference
+  checks. Its deliberately stopped run completed 742 cases: 718 passed and 24 failed (the remaining
+  inventory did not run). Twenty-three failures involve atmosphere containment/wiring; the actual
+  airtight direction mask was 14 instead of authored 15 because `FlagSerializer` skipped bit zero.
+  Start flag serialization at bit zero and add all sixteen cardinal-mask roundtrips. The remaining
+  failure exposes scoped validators bypassed by ordinary/self validators, masking inherited
+  prototype references. Add cached scoped validation dispatch before native fallback. Keep null
+  handling and explicit custom-serializer semantics unchanged. Baseline evidence:
+  `ks_engine_restore_native.trx` (aborted), `.ks_procgen_engine_restore_regressions.log`.
+- [x] Build the resulting current sources with normal Release localization hooks and run the
+  procedural/power-storage units: **922/922 pass**, zero failures/skips. Evidence:
+  `.ks_procgen_engine_fixes_build.log`, `ks_engine_fixes_units.trx`.
+- [x] Finish the initial focused native gate: **22/22 pass**, zero failures/skips, including all
+  sixteen flag masks, inherited abstract-field observation, three real gas profiles and both
+  queued-deletion guards. Evidence: `ks_engine_fixes_focused.trx`.
+- [x] Finish the complete selected native/sandbox/prototype-save gate in bounded shards. The first
+  broad attempt completed **238 passing cases, zero failures/skips**, then the existing
+  `PoolManagerTestEventHandler` total-run watchdog shut down the host at 20 minutes. This is an
+  aborted run, not a complete passing suite (`ks_engine_fixes_native.trx`,
+  `.ks_procgen_engine_fixes_native.log`). All 48 electrical-service cases completed; they alone
+  consumed about 1,044 seconds. Keep the watchdog intact and partition remaining validation into
+  smaller fixture groups. Fourteen engine/plan regression source hashes remained unchanged.
+- [x] Finish six clean-exit local partitions: remaining content/editor/utility/sandbox/prototype-save
+  **500/500**, native wiring/atmosphere **36/36**, lifecycle/physics **49/49**, corrected source/core
+  **467/467**, and electrical service **24/24 + 24/24**. Their union is exactly **1,100** discovered
+  case identities, with zero missing, unexpected, duplicate, failed or skipped cases; all **371**
+  earlier layout-plan cases remain present. The final source/core run repeats all 278 source-room
+  cases after the depth-code correction; the 585 other cases completed before that correction
+  to the error code. Both electrical halves also run after it. This is incremental Release validation,
+  not one uninterrupted run, Debug coverage or the entire repository suite.
+  Evidence: `Content.IntegrationTests/TestResults/ks_reference_inventory.json` and its six listed
+  TRXs, `.ks_procgen_reference_locations_final_build.log`,
+  `.ks_procgen_reference_locations_final_sources.json` (33 final source/tool/workflow hashes stable
+  through final build and final source/core/electrical runs). UTF-8/no-BOM, CRLF, trailing whitespace
+  and parent/engine `git diff --check` checks pass.
+- [x] Diagnose and correct local parallel-run setup: the pool writes gravestones in
+  `TestContext.CurrentContext.WorkDirectory`. Two first attempts collided on `gravestone-1.txt`
+  (49 and 777 setup failures; not product assertion failures). Give concurrent hosts distinct
+  `NUnit.WorkDirectory` values and re-run their complete groups; all pass as above. Keep the failed
+  TRXs as diagnostics, never count them as passing gates. Test work directories do not alter engine
+  code, fixture assertions or the global watchdog.
+- [ ] R18 CI follow-up: partition procedural integration coverage into bounded, non-overlapping
+  fixture/method shards and exclude those exact partitions from the generic rest shard. Electrical
+  service needs more than one shard for slower runners. Verify complete discovered-case union,
+  clean per-shard exits and realistic durations under the unchanged 20-minute watchdog. Engine
+  patch preparation is integrated; hosted CI test completion is not yet certified.
+
 ### Complete source-layout preparation before map allocation (2026-10-28, R08/R09/R10, in progress)
 
 - [x] Extract complete eligibility, geometric selection, binding reconciliation, terrain and entity
@@ -5975,13 +6983,24 @@ schema-10 Release/Debug gates remain historical evidence and are not relabeled a
 - [x] Keep the existing combined adapter as a wrapper around preparation/materialization. Preserve
   its original frame identity across preparation callbacks. A failed write attempt still requires
   retirement of the complete caller-owned transaction.
-- [ ] Verify preparation success/failure with no map or member allocation, frozen caller settings
+- [x] Verify preparation success/failure with no map or member allocation, frozen caller settings
   and source bytes, captured revision/hash metadata, immutable residual review, frame/budget/cancel
   entry preconditions, definition drift, foreign-system plans and failed-attempt reuse. Retain all
   source capture, alternative selection, native generation, roundtrip and sandbox regressions.
+  Initial pre-queue-guard Release passes 371 selected cases. Two added cases prove the original
+  queued-map/grid bug (`ks_layout_plan_queued_red.trx`, both fail the expected rejection). The shared
+  frame guard now explicitly rejects queued maps and grids; both pass in focused and final source
+  verification. The final 1,100-case inventory above retains every original 371-case regression.
 - [ ] Integrate the plan with the primary owned lifecycle and post-MapInit source verification,
   then inspected physical ports/hull and composed residual generation/utilities. No primary library
   or entrance-aware guard is removed by this planning prerequisite. Current credit stays **69/100**.
+- [ ] Complete reference certification and primary lifecycle binding: schema 5 retains exact
+  locations/null markers, and `VerifyGraph` now audits supported stored reference paths as well as
+  poses, parents and prototype identity, with explicit MapInit phase and cumulative work bounds.
+  The runtime readback ledger above verifies deliberate field mutations and foreign copies.
+  Finish complete declared-schema/custom-codec coverage, preallocation compatibility, original
+  frame/map provenance, whole-map membership and primary owned MapInit integration. Keep
+  `ComponentReferencesVerified` false until those complete exits hold.
 
 ### Native pose eligibility for automatic layout alternatives (2026-10-28, R08/R09/R14, verified pose subset)
 
@@ -6013,13 +7032,15 @@ schema-10 Release/Debug gates remain historical evidence and are not relabeled a
   `Content.IntegrationTests/TestResults/ks_eligibility_final_native.trx` and
   `.ks_procgen_eligibility_final_sources.json`. This is a focused Release gate, not Debug or the
   full repository suite. No preview/rendering implementation is added.
-- [ ] Extend eligibility beyond authored poses to complete source/component compatibility and
-  retry complete candidates after native initialization failures, retiring the complete failed
-  transaction and sharing all search/preparation/allocation allowances across attempts.
-- [ ] Extract complete selection/binding/terrain/entity preparation into a private preallocation
-  layout plan factory. The current adapter receives an already-owned map/grid; the primary entry
-  must finish planning before allocating its map rather than using a populated speculative map as
-  its plan. Preserve exact source revision, definition identity, budgets and single-use load inputs.
+- [ ] Complete eligibility/candidate retries: the declared-schema ledger above now excludes
+  captured unverified component schemas as well as incompatible poses, preserving atomic option
+  selection. Finish remaining native/custom representation capabilities and retry complete
+  candidates after initialization failures, retiring the complete failed transaction and sharing
+  search/preparation/allocation allowances across attempts.
+- [x] Extract complete selection/binding/terrain/entity preparation into a private preallocation
+  layout plan factory. Completed and verified in the source-layout preparation ledger above:
+  `TryPrepare` needs no owned map/grid and preserves exact source revision, definition identity,
+  budgets and single-use load inputs. Primary owned integration remains the separate task below.
 - [ ] Bind the plan to the primary owned lifecycle, including paused map initialization, complete
   map-member inspection, cleanup/retention and post-MapInit source verification. Inspect physical
   source ports/hull and compose residual generation/routes/utilities before accepting hybrid output.

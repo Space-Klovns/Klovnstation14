@@ -223,7 +223,7 @@ public sealed partial class KsProcgenSurfaceStageSystem : EntitySystem
         if (preflight.Status != KsProcgenSurfacePreflightStatus.Candidate)
             return preflight.Reason;
         return (preflight.Centered ? preflight.PositionOffset : Vector2.Zero) == stage.DropPosition ?
-            null : "SurfaceStageDropOffsetDrift";
+            _ownership.PauseIssue(stage, "SurfaceStage") : "SurfaceStageDropOffsetDrift";
 
         bool Member(EntityUid uid, string prototypeId, Vector2 position) =>
             TryComp(uid, out MetaDataComponent? metadataComponent) &&

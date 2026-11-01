@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
@@ -48,79 +47,9 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
         KsProcgenOwnedPlanBudgets? planningBudgets = null, KsProcgenOwnedStageBudgets? stageBudgets = null,
         KsProcgenThemeCatalog? content = null, CancellationToken cancellationToken = default, KsProcgenThemeCatalog? utilityContent = null)
     {
-        if (_operations.Active) return Failure(KsProcgenOwnedStageStatus.InvalidInput, "OwnedStageOperationActive");
-        if (cancellationToken.IsCancellationRequested) return Failure(KsProcgenOwnedStageStatus.Cancelled, "OwnedStageCancelled");
-        var budgets = stageBudgets ?? new();
-        if (budgets.MaximumTerrainCells is < 1 or > 65_536 || budgets.MaximumSpawnedEntities is < 1 or >
-                KsProcgenPreviewOperationSystem.MaximumAllocationsPerStage || budgets.MaximumPlacementWork is < 0 or > 131_072 ||
-            budgets.PrototypeCapture == null)
-            return Failure(KsProcgenOwnedStageStatus.InvalidInput, "InvalidOwnedStageBudget");
-        if (budgets.MaximumPrototypeImageCharacters is < 0 or > 67_108_864 || budgets.MaximumElectricalWork is < 0 or > 1_000_000)
-            return Failure(KsProcgenOwnedStageStatus.InvalidInput, "InvalidOwnedStageBudget");
-        if (!_ownership.CanRetain(KsProcgenStageKind.Owned))
-            return Failure(KsProcgenOwnedStageStatus.BudgetExceeded, "OwnedStageRetentionBudget");
-        if (!KsProcgenRequestSnapshot.TryCapture(ProtoMan, request, out var original, out var issue))
-            return Failure(KsProcgenOwnedStageStatus.InvalidInput, issue!.Code);
-        var resolved = original!.CopyRequest();
-        // Resolve the standalone contract on a detached request. Authored entrance contracts remain intact.
-        resolved.EntranceDomain ??= new();
-        if (!KsProcgenRequestSnapshot.TryCapture(resolved, out var snapshot, out issue) ||
-            !KsProcgenGeometry.TryNormalize(resolved, out var shape, out issue))
-            return Failure(KsProcgenOwnedStageStatus.InvalidInput, issue!.Code);
-        // There is no authoritative host/constant capture in this entry yet. Never replace it with blank space.
-        if (resolved.ConstantRegions.Count != 0 || resolved.Shape.PreservedCells.Count != 0 ||
-            resolved.EntranceDomain.Entrances.Count != 0 || shape!.TargetCells.Any(cell => !shape.CanWrite(cell)))
-            return Failure(KsProcgenOwnedStageStatus.UnsupportedContent, "OwnedStageContextCaptureRequired");
-        var context = new KsProcgenGroupRouteContext(new HashSet<Vector2i>(), new HashSet<Vector2i>(),
-            new HashSet<Vector2i>(), true, true) { ExteriorIsEmptySpace = true };
-        if (content == null && !KsProcgenThemeCatalog.TryCapture(ProtoMan, themeId, out content, out issue))
-            return Failure(KsProcgenOwnedStageStatus.InvalidInput, issue!.Code);
-        if (content!.Theme.Id != themeId) return Failure(KsProcgenOwnedStageStatus.InvalidInput, "MismatchedThemeCatalog");
-        if (!KsProcgenElectricalProfiles.TryResolveSelection(ProtoMan, resolved.ElectricalProfile, resolved.Electrical,
-                content.Theme.Electrical, out var electricalProfile, out issue))
-            return Failure(KsProcgenOwnedStageStatus.InvalidInput, issue!.Code);
-        if (!_planning.TryResolveElectricalUtilityContent(electricalProfile, utilityContent, out utilityContent, out issue))
-            return Failure(KsProcgenOwnedStageStatus.InvalidInput, issue!.Code);
-        var catalogs = utilityContent == null ? new[] { content } : new[] { content, utilityContent };
-        if (!_prototypeManifestSystem.TryCapture(catalogs.SelectMany(item => item.CandidateEntityIds())
-                .Concat(electricalProfile == null ? [] : KsProcgenPlanningSystem.ElectricalPrototypeIds(electricalProfile)),
-                catalogs.SelectMany(item => item.CandidateTileIds()), out var prototypes, out issue, limits: budgets.PrototypeCapture))
-            return Failure(issue!.Code.EndsWith("Budget", StringComparison.Ordinal) ? KsProcgenOwnedStageStatus.BudgetExceeded :
-                issue.Code.StartsWith("Unsupported", StringComparison.Ordinal) ? KsProcgenOwnedStageStatus.UnsupportedContent :
-                KsProcgenOwnedStageStatus.InvalidInput, issue.Code, message: issue.Message);
-        var proposal = _planning.Propose(resolved, themeId, context, [], budgets: planningBudgets, content: content, utilityContent: utilityContent);
-        if (proposal.Status != KsProcgenOwnedPlanStatus.Candidate)
-            return Failure(proposal.Status == KsProcgenOwnedPlanStatus.BudgetExceeded ? KsProcgenOwnedStageStatus.BudgetExceeded :
-                proposal.Status == KsProcgenOwnedPlanStatus.InvalidInput ? KsProcgenOwnedStageStatus.InvalidInput :
-                KsProcgenOwnedStageStatus.Rejected, proposal.Issue!.Code, proposal: proposal);
-        if (proposal.Gas?.Domains.Any(domain => domain.Demands.Any(demand =>
-                demand.Profile.StateRequirement == KsProcgenAtmosphereState.StableAtRest &&
-                demand.Profile.Requirement == KsProcgenAtmosphereRequirement.Required)) == true ||
-            resolved.Utilities?.GasRestrictions.MinimumObservationTicks != null)
-            return Failure(KsProcgenOwnedStageStatus.UnsupportedContent, "OwnedGasStabilityUnsupported", proposal: proposal);
-        var compileIssue = Compile(shape!, proposal, electricalProfile, out var scene);
-        if (compileIssue != null) return Failure(KsProcgenOwnedStageStatus.InvalidInput, compileIssue, proposal: proposal);
-        if (scene!.Tiles.Count > budgets.MaximumTerrainCells)
-            return Failure(KsProcgenOwnedStageStatus.BudgetExceeded, "OwnedStageTerrainBudget", proposal: proposal);
-        if (scene.EntityCount + 2 > budgets.MaximumSpawnedEntities)
-            return Failure(KsProcgenOwnedStageStatus.BudgetExceeded, "OwnedStageSpawnBudget", proposal: proposal);
-        if (scene.PlacementWork > budgets.MaximumPlacementWork)
-            return Failure(KsProcgenOwnedStageStatus.BudgetExceeded, "OwnedStagePlacementBudget", proposal: proposal);
-        var imageBodies = prototypes!.Bodies.Where(body => body.Kind == KsProcgenPrototypeBodyKind.Entity)
-            .ToDictionary(body => body.PrototypeId, StringComparer.Ordinal);
-        long imageCharacters = 0;
-        foreach (var id in scene.Entities.Select(entity => entity.PrototypeId).Concat(scene.Assemblies.SelectMany(assembly =>
-                     assembly.Poses.Members.Select(member => member.Support.EntityPrototypeId))))
-        {
-            if (!imageBodies.TryGetValue(id, out var body))
-                return Failure(KsProcgenOwnedStageStatus.Rejected, "UncapturedPrototypeReference", proposal: proposal);
-            imageCharacters += 4L * ((long) body.CanonicalBody.Length + body.CanonicalMetadata.Length);
-            if (imageCharacters > budgets.MaximumPrototypeImageCharacters)
-                return Failure(KsProcgenOwnedStageStatus.BudgetExceeded, "OwnedStagePrototypeImageBudget", proposal: proposal);
-        }
-        if (!_prototypeManifestSystem.Matches(prototypes!, out issue))
-            return Failure(KsProcgenOwnedStageStatus.Rejected, issue!.Code, proposal: proposal);
-        return Allocate(snapshot!, proposal, scene, prototypes!, budgets, cancellationToken);
+        var failure = PrepareScene(request, themeId, out var prepared, planningBudgets: planningBudgets,
+            stageBudgets: stageBudgets, content: content, cancellationToken: cancellationToken, utilityContent: utilityContent);
+        return failure ?? MaterializePrepared(prepared!, cancellationToken: cancellationToken);
     }
 
     private KsProcgenOwnedStageResult Allocate(KsProcgenRequestSnapshot request,
@@ -146,52 +75,9 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
             grid.Comp.CanSplit = false;
             if (!_prototypeManifestSystem.Matches(prototypes, out var manifestIssue))
                 return Failure(KsProcgenOwnedStageStatus.Rejected, manifestIssue!.Code, proposal: proposal);
-            foreach (var tile in scene.Tiles)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (allocations.Count > budgets.MaximumSpawnedEntities)
-                    return Failure(KsProcgenOwnedStageStatus.BudgetExceeded, "OwnedStageSpawnBudget", proposal: proposal);
-                if (!_prototypeManifestSystem.MatchesBody(prototypes, KsProcgenPrototypeBodyKind.Tile, tile.PrototypeId, out manifestIssue))
-                    return Failure(KsProcgenOwnedStageStatus.Rejected, manifestIssue!.Code, proposal: proposal);
-                _maps.SetTile(grid.Owner, grid.Comp, tile.Cell, new Tile(tile.TileId));
-                cancellationToken.ThrowIfCancellationRequested();
-                if (allocations.Count > budgets.MaximumSpawnedEntities)
-                    return Failure(KsProcgenOwnedStageStatus.BudgetExceeded, "OwnedStageSpawnBudget", proposal: proposal);
-            }
-            if (!_prototypeManifestSystem.Matches(prototypes, out manifestIssue))
-                return Failure(KsProcgenOwnedStageStatus.Rejected, manifestIssue!.Code, proposal: proposal);
-            var entities = new List<EntityUid>();
-            foreach (var entity in scene.Entities)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (allocations.Count >= budgets.MaximumSpawnedEntities)
-                    return Failure(KsProcgenOwnedStageStatus.BudgetExceeded, "OwnedStageSpawnBudget", proposal: proposal);
-                if (!_prototypeManifestSystem.MatchesBody(prototypes, KsProcgenPrototypeBodyKind.Entity, entity.PrototypeId, out manifestIssue))
-                    return Failure(KsProcgenOwnedStageStatus.Rejected, manifestIssue!.Code, proposal: proposal);
-                var uid = _prototypeManifestSystem.SpawnCaptured(prototypes, entity.PrototypeId, new EntityCoordinates(grid.Owner, entity.Position));
-                entities.Add(uid);
-                if (!_prototypeManifestSystem.MatchesBody(prototypes, KsProcgenPrototypeBodyKind.Entity, entity.PrototypeId, out manifestIssue))
-                    return Failure(KsProcgenOwnedStageStatus.Rejected, manifestIssue!.Code, proposal: proposal);
-                if (Transform(uid).NoLocalRotation && entity.QuarterTurns != 0)
-                    return Failure(KsProcgenOwnedStageStatus.Rejected, "OwnedStageRotationUnsupported", proposal: proposal);
-                _transforms.SetLocalRotation(uid, KsProcgenRotation.ToEngineAngle(entity.QuarterTurns));
-                cancellationToken.ThrowIfCancellationRequested();
-                if (allocations.Count > budgets.MaximumSpawnedEntities)
-                    return Failure(KsProcgenOwnedStageStatus.BudgetExceeded, "OwnedStageSpawnBudget", proposal: proposal);
-            }
-            var assemblies = new List<IReadOnlyDictionary<string, EntityUid>>();
-            foreach (var assembly in scene.Assemblies)
-            {
-                var members = new Dictionary<string, EntityUid>(StringComparer.Ordinal);
-                var placementIssue = _placement.Place(assembly.Poses, grid.Owner, members, allocations,
-                    budgets.MaximumSpawnedEntities, cancellationToken, validatePrototype: prototypeId =>
-                        _prototypeManifestSystem.MatchesBody(prototypes, KsProcgenPrototypeBodyKind.Entity, prototypeId, out var issue) ? null : issue!.Code,
-                    spawnCaptured: (prototypeId, coordinates) => _prototypeManifestSystem.SpawnCaptured(prototypes, prototypeId, coordinates));
-                if (placementIssue != null)
-                    return Failure(placementIssue.Status == KsProcgenAssemblyPlacementStatus.BudgetExceeded ?
-                        KsProcgenOwnedStageStatus.BudgetExceeded : KsProcgenOwnedStageStatus.Rejected, placementIssue.Code, proposal: proposal);
-                assemblies.Add(new ReadOnlyDictionary<string, EntityUid>(members));
-            }
+            var placementFailure = PlaceScene(scene, prototypes, proposal, grid, allocations, budgets.MaximumSpawnedEntities,
+                out var entities, out var assemblies, cancellationToken);
+            if (placementFailure != null) return placementFailure;
             cancellationToken.ThrowIfCancellationRequested();
             var stage = new KsProcgenOwnedStage(mapId, mapUid, grid.Owner, request, proposal.SemanticHash, scene, proposal.Gas, proposal.Electrical, budgets.MaximumElectricalWork,
                 prototypes, allocations, budgets.MaximumSpawnedEntities, entities.AsReadOnly(), assemblies.AsReadOnly());
@@ -256,28 +142,9 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
                     (initialized ? EntityLifeStage.MapInitialized : EntityLifeStage.Initialized))
                 return "OwnedStageGeneratedEntityDrift";
         }
-        if (stage.Entities.Count != stage.Scene.Entities.Count || stage.Assemblies.Count != stage.Scene.Assemblies.Count)
-            return "OwnedStageMemberCountDrift";
-        for (var index = 0; index < stage.Entities.Count; index++)
-        {
-            var uid = stage.Entities[index]; var expected = stage.Scene.Entities[index];
-            if (!TryComp(uid, out MetaDataComponent? metadata) || metadata.EntityPrototype?.ID != expected.PrototypeId ||
-                !TryComp(uid, out TransformComponent? transform) || transform.ParentUid != stage.GridUid ||
-                transform.LocalPosition != expected.Position || transform.LocalRotation != KsProcgenRotation.ToEngineAngle(expected.QuarterTurns))
-                return "OwnedStageEntityDrift";
-            if (!_prototypeManifestSystem.MatchesSnapshot(stage.Prototypes, metadata.EntityPrototype!, out _))
-                return "OwnedStageInstancePrototypeDrift";
-        }
-        for (var index = 0; index < stage.Assemblies.Count; index++)
-        {
-            var issue = _placement.MembersIssue(stage.Scene.Assemblies[index].Poses, stage.Assemblies[index], stage.GridUid, initialized);
-            if (issue != null) return issue;
-            foreach (var uid in stage.Assemblies[index].Values)
-                if (!TryComp(uid, out MetaDataComponent? metadata) || metadata.EntityPrototype == null ||
-                    !_prototypeManifestSystem.MatchesSnapshot(stage.Prototypes, metadata.EntityPrototype, out _))
-                    return "OwnedStageInstancePrototypeDrift";
-        }
-        return null;
+        var memberIssue = InspectSceneMembers(stage.Scene, stage.Prototypes, stage.GridUid, stage.Entities, stage.Assemblies, initialized);
+        if (memberIssue != null) return memberIssue;
+        return _ownership.PauseIssue(stage, "OwnedStage");
     }
 
     public KsProcgenOwnedStageResult TryInitialize(KsProcgenOwnedStage stage, CancellationToken cancellationToken = default)

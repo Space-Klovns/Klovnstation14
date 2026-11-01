@@ -19,7 +19,7 @@ public sealed partial class KsProcgenOwnedStageSystem
             proposal.Partition == null || proposal.Lighting == null ||
             proposal.Structure?.SourceHull?.InteriorMaterials is not { } materials)
             return "OwnedStageIncompleteProposal";
-        if ((electricalProfile?.Mode == KsProcgenElectricalMode.AutoDistribute) != (proposal.Electrical != null) ||
+        if ((electricalProfile?.Mode == KsProcgenElectricalMode.AutoDistribute) != (proposal.Electrical != null || proposal.ElectricalRoutingDeferred) ||
             proposal.Electrical != null && electricalProfile?.SemanticHash != proposal.Electrical.Profile.SemanticHash)
             return "OwnedStageElectricalProfileDrift";
         var tiles = new Dictionary<Vector2i, (string PrototypeId, ushort TileId)>();
@@ -120,7 +120,7 @@ public sealed partial class KsProcgenOwnedStageSystem
             .Select(pair => new KsProcgenOwnedSceneTile(pair.Key, pair.Value.TileId, pair.Value.PrototypeId)), entities, assemblies,
             proposal.Partition.FloorCells, proposal.Furnishings.SelectMany(region => region.Proposal.Layered is { } layered
                 ? layered.BlockedCells : region.Proposal.Entities.Where(entity => entity.Movement != KsProcgenMovementClass.Clear)
-                    .SelectMany(entity => entity.OccupiedCells)), electricalLayout: proposal.Electrical?.Profile.Distribution != null
+                    .SelectMany(entity => entity.OccupiedCells)), electricalLayout: electricalProfile?.Distribution != null
                 ? new(proposal.Themes.Regions, materials.DoorOpenings) : null, electricalProfile: electricalProfile);
         return null;
     }

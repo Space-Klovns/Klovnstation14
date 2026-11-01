@@ -26,8 +26,18 @@ public sealed partial class KsProcgenMapReferenceProbeComponent : Component
 {
     [DataField] public EntityUid Target;
     [DataField] public NetEntity NetworkTarget;
+    [DataField] public EntityUid? NullableTarget;
+    [DataField] public NetEntity? NullableNetworkTarget;
+    [DataField] public MapId? NullableMapTarget;
+    [DataField] public List<EntityUid?> NullableTargets = new();
+    [DataField] public Dictionary<string, EntityUid?> NullableLinks = new();
+    [DataField] public List<EntityUid> RuntimeOnlyLinks = new();
+    [DataField] public Dictionary<int, EntityUid> NumberedLinks = new();
     [DataField] public MapId MapTarget;
     [DataField] public Dictionary<EntityUid, List<NetEntity>> Nested = new();
+    [DataField] public Dictionary<string, EntityUid> NamedLinks = new();
+    [DataField(customTypeSerializer: typeof(KsProcgenSilentReferenceValidator))] public EntityUid SilentTarget;
+    [DataField(customTypeSerializer: typeof(KsProcgenHiddenReferenceValidator))] public EntityUid HiddenTarget;
     [DataField] public string NumberText = "";
     [DataField] public int Count;
     [DataField] public EntProtoId? EntityPrototype;
@@ -80,7 +90,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                 owner.RoomPosition, owner.GridRotationRadians, owner.Anchored, owner.NoLocalRotation,
                 owner.OverrideComponentTypes, owner.RemovedComponentTypes, references,
                 change == "opacity" ? new[] { "Sprite" } : owner.UninspectedComponentTypes,
-                componentOverrides: owner.ComponentOverrides);
+                componentOverrides: owner.ComponentOverrides, referenceLocations: owner.ReferenceLocations);
             var mask = change == "mask" ? new KsProcgenRoomMapNativeMask(room.Room.RoomAssetId, room.Room.ResourcePath,
                 room.Room.GridYamlUid, room.Room.SourceOrigin, room.Room.Cells.Append(new Vector2i(1, 1))) : room.Room;
             var changedRoom = new KsProcgenExtractedRoomEntities(mask, room.Entities.Select(entity => entity.YamlUid == owner.YamlUid ? modified : entity));
@@ -116,7 +126,8 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                 var source = Capture(system, project, bindings);
                 Assert.That(system.TryExtractRoomEntities(project, source, out var extraction, out var issue), Is.True, message: issue?.ToString());
                 if (count == 2) { few = extraction; return; }
-                Assert.That(extraction!.GraphWork, Is.EqualTo(few!.GraphWork + 36));
+                // Each extra occurrence costs validation, location/declaration reconciliation and closure work.
+                Assert.That(extraction!.GraphWork, Is.EqualTo(few!.GraphWork + 90));
                 Assert.That(extraction.Rooms.Single().Entities.First().References, Is.EqualTo(few.Rooms.Single().Entities.First().References));
                 Assert.That(system.TryExtractRoomEntities(project, source, out var rejected, out issue,
                     limits: new() { MaximumGraphWork = extraction.GraphWork - 1 }), Is.False);
@@ -160,7 +171,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                 new KsProcgenMapEntityReference("KsProcgenMapReferenceProbe", KsProcgenMapReferenceKind.NetworkEntity, 11),
             }));
             Assert.That(owner.UninspectedComponentTypes, Is.Empty);
-            Assert.That(extraction.SchemaVersion, Is.EqualTo(3)); Assert.That(extraction.ContentHash.Length, Is.EqualTo(64));
+            Assert.That(extraction.SchemaVersion, Is.EqualTo(5)); Assert.That(extraction.ContentHash.Length, Is.EqualTo(64));
             Assert.That(extraction.ComponentReferencesVerified, Is.False); Assert.That(extraction.CopyReady, Is.False);
             Assert.That(system.TryExtractRoomEntities(project, source, out var replay, out issue), Is.True, message: issue?.ToString());
             Assert.That(replay!.ContentHash, Is.EqualTo(extraction.ContentHash));

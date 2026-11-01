@@ -7,7 +7,7 @@ public sealed partial class KsProcgenPlanningSystem : EntitySystem
 {
     public KsProcgenOwnedInteriorResult Propose(KsProcgenRequest request, string themeId,
         KsProcgenGroupRouteContext context, IReadOnlyList<KsProcgenExteriorWindowFact> exteriorFacts,
-        KsProcgenOwnedPlanBudgets? budgets = null, KsProcgenThemeCatalog? content = null, KsProcgenThemeCatalog? utilityContent = null)
+        KsProcgenOwnedPlanBudgets? budgets = null, KsProcgenThemeCatalog? content = null, KsProcgenThemeCatalog? utilityContent = null, bool deferGasBinding = false, bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true)
     {
         if (!KsProcgenGeometry.TryNormalize(request, out _, out var inputIssue))
             return new() { Status = KsProcgenOwnedPlanStatus.InvalidInput, Issue = inputIssue };
@@ -28,9 +28,10 @@ public sealed partial class KsProcgenPlanningSystem : EntitySystem
             restrictions?.AllowedGases != null || restrictions?.MinimumPressureKPa != null || restrictions?.MaximumPressureKPa != null ||
             restrictions?.MinimumTemperatureKelvin != null || restrictions?.MaximumTemperatureKelvin != null || restrictions?.MinimumObservationTicks != null;
         KsProcgenGasPlanningContext? gasContext = null;
-        if (needsGas && !TryCaptureGasContext(content!, out gasContext, out var issue, electrical: electrical, utilityContent: utilityContent))
+        if (needsGas && !deferGasBinding && !TryCaptureGasContext(content!, out gasContext, out var issue, electrical: electrical, utilityContent: utilityContent))
             return new() { Status = KsProcgenOwnedPlanStatus.Rejected, Issue = issue };
         return KsProcgenOwnedInteriorPlanner.Plan(ProtoMan, request, themeId, context, exteriorFacts,
-            budgets: budgets, content: content, componentFactory: Factory, gasContext: gasContext, electricalContext: electricalContext);
+            budgets: budgets, content: content, componentFactory: Factory, gasContext: gasContext, electricalContext: electricalContext, deferGasBinding: deferGasBinding,
+            deferElectricalRouting: deferElectricalRouting, placeElectricalInfrastructure: placeElectricalInfrastructure);
     }
 }

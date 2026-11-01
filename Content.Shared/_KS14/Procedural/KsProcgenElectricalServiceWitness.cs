@@ -11,8 +11,10 @@ public sealed class KsProcgenElectricalServiceWitness
 {
     internal KsProcgenElectricalServiceWitness(IEnumerable<Vector2i> allowed, IEnumerable<Vector2i> mediumTargets,
         IEnumerable<Vector2i> floorDomain, IEnumerable<Vector2i> covered, int requiredFloorCells, int providerRange,
-        IEnumerable<KsProcgenLvSquareProof> proofs, IEnumerable<KsProcgenElectricalUtilityRoom> rooms)
+        IEnumerable<KsProcgenLvSquareProof> proofs, IEnumerable<KsProcgenElectricalUtilityRoom> rooms,
+        IEnumerable<Vector2i>? preservedLowVoltage = null)
     {
+        PreservedLowVoltageTerminals = KsProcgenGeometry.SortCells((preservedLowVoltage ?? []).Distinct());
         AllowedCableCells = KsProcgenGeometry.SortCells(allowed); MediumVoltageTargets = KsProcgenGeometry.SortCells(mediumTargets);
         FloorDomain = KsProcgenGeometry.SortCells(floorDomain); CoveredFloorCells = KsProcgenGeometry.SortCells(covered);
         var coveredSet = CoveredFloorCells.ToHashSet();
@@ -32,8 +34,14 @@ public sealed class KsProcgenElectricalServiceWitness
             hash.AddString(proof.CandidateDomainHash.ToString(System.Globalization.CultureInfo.InvariantCulture));
             hash.AddString(proof.TerminalHash.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
+        if (PreservedLowVoltageTerminals.Count != 0)
+        {
+            hash.AddString("preserved-low-voltage-v1"); hash.AddInt(PreservedLowVoltageTerminals.Count);
+            foreach (var cell in PreservedLowVoltageTerminals) { hash.AddInt(cell.X); hash.AddInt(cell.Y); }
+        }
         DeclarationHash = hash.Value;
     }
+    public IReadOnlyList<Vector2i> PreservedLowVoltageTerminals { get; }
     public IReadOnlyList<Vector2i> AllowedCableCells { get; }
     public IReadOnlyList<Vector2i> MediumVoltageTargets { get; }
     public IReadOnlyList<Vector2i> FloorDomain { get; }
@@ -74,6 +82,8 @@ public sealed class KsProcgenElectricalServiceWitness
             covered.Count < RequiredFloorCells)
         { issue = "ElectricalFloorServiceUnmet"; return false; }
         var terminals = devices.Where(device => !device.Substation).Select(device => device.Cell).ToHashSet();
+        terminals.UnionWith(PreservedLowVoltageTerminals);
+        if (!PreservedLowVoltageTerminals.All(low.Contains)) { issue = "ElectricalPreservedCableMissing"; return false; }
         var domainHash = KsProcgenLowVoltageRouter.CellHash(allowed); var terminalHash = KsProcgenLowVoltageRouter.CellHash(terminals);
         var blocks = new HashSet<Vector2i>();
         foreach (var minimum in KsProcgenLowVoltageRouter.SquareMinima(low))

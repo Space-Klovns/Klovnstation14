@@ -1,0 +1,450 @@
+diff --git a/Robust.Shared/Serialization/Manager/ISerializationContext.Klovn.PrototypeData.cs b/Robust.Shared/Serialization/Manager/ISerializationContext.Klovn.PrototypeData.cs
+new file mode 100644
+--- /dev/null
++++ b/Robust.Shared/Serialization/Manager/ISerializationContext.Klovn.PrototypeData.cs
+@@ -0,0 +1,7 @@
++namespace Robust.Shared.Serialization.Manager;
++
++/// <summary>Opt-in complete prototype images; ordinary entity/map writers still omit input-only fields.</summary>
++public interface IKsPrototypeDataContext : ISerializationContext
++{
++    bool IncludeReadOnlyFields { get; }
++}
+diff --git a/Robust.Serialization.Generator/Generator.cs b/Robust.Serialization.Generator/Generator.cs
+--- a/Robust.Serialization.Generator/Generator.cs
++++ b/Robust.Serialization.Generator/Generator.cs
+@@ -1,4 +1,4 @@
+-﻿using System.Diagnostics.CodeAnalysis;
++using System.Diagnostics.CodeAnalysis;
+ using System.Globalization;
+ using System.Text;
+ using Microsoft.CodeAnalysis;
+@@ -712,6 +712,12 @@
+ 
+             var fieldTypeName = GetNonNullableNameForGenericParameter(field.Type);
+             var tagName = field.Attribute.Tag;
++            // KS14 start: derived tags win in generated metadata/readers; do not overwrite their validation from a base definition.
++            builder.AppendLine($$"""
++                if (!nodes.ContainsKey("{{tagName}}"))
++                {
++                """);
++            // KS14 end
+             if (field.Attribute.Include)
+             {
+                 builder.AppendLine($"var node{i} = node;");
+@@ -765,6 +771,7 @@
+ 
+             if (!field.Attribute.Include)
+                 builder.AppendLine("}");
++            builder.AppendLine("}"); // KS14: close the derived-validation precedence guard.
+         }
+ 
+         if (definition.GetFirstDataDefinitionBaseType() is { } baseType)
+@@ -1010,8 +1017,10 @@
+             if (!definition.Type.Equals(field.Symbol.ContainingType, SymbolEqualityComparer.Default))
+                 continue;
+ 
++            // KS14 start: captured prototype images explicitly include input-only data.
+             if (field.Attribute.ReadOnly)
+-                continue;
++                builder.AppendLine("if (context is global::Robust.Shared.Serialization.Manager.IKsPrototypeDataContext { IncludeReadOnlyFields: true }) {");
++            // KS14 end
+ 
+             var fieldType = field.Type.ToDisplayString();
+             if (IsMultidimensionalArray(field.Type))
+@@ -1120,6 +1129,10 @@
+ 
+             if (field.Attribute.ServerOnly)
+                 builder.AppendLine("}");
++            // KS14 start: close the opt-in input-only writer scope.
++            if (field.Attribute.ReadOnly)
++                builder.AppendLine("}");
++            // KS14 end
+ 
+         }
+ 
+diff --git a/Robust.Shared/Prototypes/EntityPrototype.Klovn.Captured.cs b/Robust.Shared/Prototypes/EntityPrototype.Klovn.Captured.cs
+new file mode 100644
+--- /dev/null
++++ b/Robust.Shared/Prototypes/EntityPrototype.Klovn.Captured.cs
+@@ -0,0 +1,26 @@
++using System;
++using System.Collections.Generic;
++using Robust.Shared.Serialization.Manager;
++
++namespace Robust.Shared.Prototypes;
++
++public sealed partial class EntityPrototype
++{
++    /// <summary>Reconstruct independent defaults and resolved metadata without consulting loaded prototype mappings.</summary>
++    public static EntityPrototype KsFromCapturedData(EntityPrototype source, bool hideSpawnMenu,
++        IEnumerable<EntityCategoryPrototype> categories, ISerializationManager serialization, ISerializationContext context)
++    {
++        ArgumentNullException.ThrowIfNull(source);
++        var node = serialization.WriteValue(source, alwaysWrite: true, context: context, notNullableOverride: true);
++        var result = serialization.Read<EntityPrototype>(node, context: context, notNullableOverride: true);
++        result.HideSpawnMenu = hideSpawnMenu;
++        var copiedCategories = new HashSet<EntityCategoryPrototype>();
++        foreach (var category in categories)
++        {
++            var categoryNode = serialization.WriteValue(category, alwaysWrite: true, context: context, notNullableOverride: true);
++            copiedCategories.Add(serialization.Read<EntityCategoryPrototype>(categoryNode, context: context, notNullableOverride: true));
++        }
++        result.Categories = copiedCategories;
++        return result;
++    }
++}
+diff --git a/Robust.Shared/Prototypes/EntityPrototype.cs b/Robust.Shared/Prototypes/EntityPrototype.cs
+--- a/Robust.Shared/Prototypes/EntityPrototype.cs
++++ b/Robust.Shared/Prototypes/EntityPrototype.cs
+@@ -252,11 +252,13 @@
+             IComponentFactory factory,
+             IEntityManager entityManager,
+             ISerializationManager serManager,
+-            IEntityLoadContext? context) //yeah officer this method right here
++            IEntityLoadContext? context,
++            EntityPrototype? loadingPrototype = null, /* KS14: separate private defaults from retained metadata. */
++            ISerializationContext? snapshotContext = null /* KS14: captured serialization context. */) //yeah officer this method right here
+         {
+             var (entity, meta) = ent;
+-            var prototype = meta.EntityPrototype;
+-            var ctx = context as ISerializationContext;
++            var prototype = loadingPrototype ?? /* KS14: captured placement defaults. */ meta.EntityPrototype;
++            var ctx = snapshotContext ?? /* KS14: captured context; ordinary loads retain their native context. */ context as ISerializationContext;
+ 
+             if (prototype != null)
+             {
+diff --git a/Robust.Shared/GameObjects/EntityManager.Klovn.Captured.cs b/Robust.Shared/GameObjects/EntityManager.Klovn.Captured.cs
+new file mode 100644
+--- /dev/null
++++ b/Robust.Shared/GameObjects/EntityManager.Klovn.Captured.cs
+@@ -0,0 +1,43 @@
++using System;
++using Robust.Shared.Map;
++using Robust.Shared.Prototypes;
++using Robust.Shared.Serialization.Manager;
++
++namespace Robust.Shared.GameObjects;
++
++public abstract partial class EntityManager
++{
++    /// <summary>Allocate all aliases before loading; metadata and loading defaults are independent private images.</summary>
++    public EntityUid KsAllocateEntityFromSnapshot(EntityPrototype? snapshot, ISerializationContext context,
++        out EntityPrototype? loadingPrototype)
++    {
++        ThreadCheck();
++        if (snapshot == null)
++        {
++            loadingPrototype = null;
++            return AllocEntity(out _);
++        }
++        if (snapshot.Abstract) throw new InvalidOperationException("Captured allocation requires a concrete entity prototype.");
++        var metadata = EntityPrototype.KsFromCapturedData(snapshot, snapshot.HideSpawnMenu, snapshot.Categories, _serManager, context);
++        loadingPrototype = EntityPrototype.KsFromCapturedData(snapshot, snapshot.HideSpawnMenu, snapshot.Categories, _serManager, context);
++        return AllocEntity(metadata, out _);
++    }
++
++    public EntityUid KsCreateEntityUninitializedFromSnapshot(EntityPrototype snapshot, EntityCoordinates coordinates,
++        ISerializationContext context)
++    {
++        var uid = KsAllocateEntityFromSnapshot(snapshot, context, out var loading);
++        try
++        {
++            EntityPrototype.LoadEntity((uid, MetaQuery.GetComponent(uid)), ComponentFactory, this, _serManager,
++                context: null, loadingPrototype: loading, snapshotContext: context);
++            _xforms.SetCoordinates(uid, TransformQuery.GetComponent(uid), coordinates, unanchor: false);
++            return uid;
++        }
++        catch
++        {
++            DeleteEntity(uid);
++            throw;
++        }
++    }
++}
+diff --git a/Robust.Shared/EntitySerialization/EntityDeserializer.Klovn.Captured.cs b/Robust.Shared/EntitySerialization/EntityDeserializer.Klovn.Captured.cs
+new file mode 100644
+--- /dev/null
++++ b/Robust.Shared/EntitySerialization/EntityDeserializer.Klovn.Captured.cs
+@@ -0,0 +1,38 @@
++using System;
++using System.Collections.Generic;
++using Robust.Shared.GameObjects;
++using Robust.Shared.Prototypes;
++using Robust.Shared.Serialization.Markdown.Mapping;
++
++namespace Robust.Shared.EntitySerialization;
++
++public sealed partial class EntityDeserializer
++{
++    /// <summary>Captured graph readers reject unbound aliases instead of silently dropping links.</summary>
++    public bool KsStrictReferences { get; init; }
++
++    public void KsLoadCapturedEntity(EntityUid uid, EntityPrototype? loadingPrototype,
++        Dictionary<string, MappingDataNode> components, HashSet<string> removed,
++        IReadOnlyDictionary<string, MappingDataNode> capturedDefaults)
++    {
++        if (!KsStrictReferences || _metaQuery.Comp(uid).EntityLifeStage != EntityLifeStage.PreInit)
++            throw new InvalidOperationException("Captured loading requires strict references and a fresh identity.");
++        if (_metaQuery.Comp(uid).EntityPrototype?.ID != loadingPrototype?.ID)
++            throw new InvalidOperationException("Captured metadata identity changed.");
++        foreach (var name in removed)
++        {
++            if (name is "Transform" or "MetaData" or "Map" or "MapGrid" || components.ContainsKey(name))
++                throw new InvalidOperationException("Invalid captured component removal.");
++            if (_factory.TryGetRegistration(name, out var registration)) EntMan.RemoveComponent(uid, registration.Type);
++        }
++        try
++        {
++            LoadEntity(uid, _metaQuery.Comp(uid), components, removed,
++                capturedPrototype: loadingPrototype, capturedDefaults: capturedDefaults);
++        }
++        finally
++        {
++            _components.Clear(); CurrentComponent = null; CurrentReadingEntity = null;
++        }
++    }
++}
+diff --git a/Robust.Shared/EntitySerialization/EntityDeserializer.cs b/Robust.Shared/EntitySerialization/EntityDeserializer.cs
+--- a/Robust.Shared/EntitySerialization/EntityDeserializer.cs
++++ b/Robust.Shared/EntitySerialization/EntityDeserializer.cs
+@@ -596,9 +596,11 @@
+         EntityUid uid,
+         MetaDataComponent meta,
+         Dictionary<string, MappingDataNode>? comps,
+-        HashSet<string>? missingComps)
+-    {
+-        var proto = meta.EntityPrototype;
++        HashSet<string>? missingComps,
++        EntityPrototype? capturedPrototype = null, /* KS14: private captured defaults. */
++        IReadOnlyDictionary<string, MappingDataNode>? capturedDefaults = null /* KS14: immutable source mappings. */)
++    {
++        var proto = capturedPrototype ?? /* KS14: ordinary map loads retain native metadata fallback. */ meta.EntityPrototype;
+ 
+         // Get any serialized component data for this entity, and push any implicit data-fields from the component
+         // and store the result in _components.
+@@ -619,7 +621,7 @@
+ 
+                 var datanode = compData;
+ 
+-                if (proto != null && _proto.GetPrototypeData(proto).TryGetValue(name, out var protoData))
++                if (proto != null && (capturedDefaults ?? _proto.GetPrototypeData(proto)) /* KS14: do not resolve live data for captured copies. */.TryGetValue(name, out var protoData))
+                     datanode = _seriMan.CombineMappings(compData, protoData);
+ 
+                 _components.Add(name, datanode);
+@@ -1199,6 +1201,9 @@
+         if (int.TryParse(node.Value, out var val) && UidMap.TryGetValue(val, out var entity))
+             return entity;
+ 
++        // KS14 start: missing captured aliases invalidate the complete copy.
++        if (KsStrictReferences) throw new InvalidOperationException("Unbound captured entity reference.");
++        // KS14 end
+         msg = CurrentReadingEntity is not { } ent
+             ? "Encountered unknown entity yaml uid"
+             : $"Encountered unknown entity yaml uid while reading entity {ent.YamlId}, component: {CurrentComponent}";
+@@ -1229,6 +1234,9 @@
+         ISerializationContext? context,
+         ISerializationManager.InstantiationDelegate<NetEntity>? instanceProvider)
+     {
++        // KS14 start: invalid prototype defaults are valid captured references.
++        if (KsStrictReferences && node.Value == "invalid") return NetEntity.Invalid;
++        // KS14 end
+         var uid = serializationManager.Read<EntityUid>(node, context);
+ 
+         if (EntMan.TryGetNetEntity(uid, out var nent))
+@@ -1267,8 +1275,13 @@
+         ISerializationContext? ctx,
+         ISerializationManager.InstantiationDelegate<MapId>? instanceProvider)
+     {
++        // KS14 start: captured defaults may explicitly use nullspace.
++        if (KsStrictReferences && node.Value == "nullspace") return MapId.Nullspace;
++        // KS14 end
+         if (!Options.AssignMapIds || Result.Version < 7)
+         {
++            // KS14: captured readers must not silently clear unresolved map links.
++            if (KsStrictReferences) throw new InvalidOperationException("Unbound captured map reference.");
+             _log.Error("Cannot deserialize map ids without pre-allocated ids");
+             return MapId.Nullspace;
+         }
+@@ -1276,6 +1289,9 @@
+         if (int.TryParse(node.Value, out var val) && AllocatedMapIds.TryGetValue(val, out var map))
+             return map;
+ 
++        // KS14 start: captured graphs cannot refer to another source world.
++        if (KsStrictReferences) throw new InvalidOperationException("Unbound captured map reference.");
++        // KS14 end
+         var msg = CurrentReadingEntity is not { } ent
+             ? "Encountered unknown yaml map id"
+             : $"Encountered unknown yaml map id while reading entity {ent.YamlId}, component: {CurrentComponent}";
+diff --git a/Robust.Shared/Serialization/Markdown/Mapping/MappingDataNode.cs b/Robust.Shared/Serialization/Markdown/Mapping/MappingDataNode.cs
+--- a/Robust.Shared/Serialization/Markdown/Mapping/MappingDataNode.cs
++++ b/Robust.Shared/Serialization/Markdown/Mapping/MappingDataNode.cs
+@@ -270,7 +270,7 @@
+             }
+ 
+             newMapping._keyNodes = _keyNodes;
+-            newMapping._keyTags = _keyTags;
++            newMapping._keyTags = _keyTags == null ? null : new Dictionary<string, string>(_keyTags); // KS14: detach mutable key tags when copying.
+             return newMapping;
+         }
+ 
+@@ -489,12 +489,12 @@
+             return true;
+         }
+ 
+-        internal string? GetKeyTag(string key)
+-        {
+-            return _keyTags?.GetValueOrDefault(key);
+-        }
+-
+-        internal void SetKeyTag(string key, string tag)
++        public /* KS14: internal -> public, lossless canonical content capture. */ string? GetKeyTag(string key)
++        {
++            return _keyTags?.GetValueOrDefault(key) ?? _keyNodes?.GetValueOrDefault(key)?.Tag; // KS14: include representation-model key tags.
++        }
++
++        public /* KS14: internal -> public, canonical content reconstruction. */ void SetKeyTag(string key, string tag)
+         {
+             _keyTags ??= new Dictionary<string, string>();
+             _keyTags[key] = tag;
+diff --git a/Robust.Shared/Serialization/TypeSerializers/Implementations/Custom/FlagSerializer.cs b/Robust.Shared/Serialization/TypeSerializers/Implementations/Custom/FlagSerializer.cs
+--- a/Robust.Shared/Serialization/TypeSerializers/Implementations/Custom/FlagSerializer.cs
++++ b/Robust.Shared/Serialization/TypeSerializers/Implementations/Custom/FlagSerializer.cs
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using Robust.Shared.IoC;
+ using Robust.Shared.Serialization.Manager;
+ using Robust.Shared.Serialization.Markdown;
+@@ -70,7 +70,7 @@
+             // Otherwise, this code may throw an exception
+             var maxFlagValue = serializationManager.GetFlagHighestBit(typeof(TTag));
+ 
+-            for (var bitIndex = 1; bitIndex <= maxFlagValue; bitIndex++)
++            for (var bitIndex = 0 /* KS14: 1 -> 0, preserve the least-significant flag in captured and ordinary roundtrips. */; bitIndex <= maxFlagValue; bitIndex++)
+             {
+                 var bitValue = 1 << bitIndex;
+ 
+diff --git a/Robust.Shared/Serialization/Manager/SerializationManager.Validation.cs b/Robust.Shared/Serialization/Manager/SerializationManager.Validation.cs
+--- a/Robust.Shared/Serialization/Manager/SerializationManager.Validation.cs
++++ b/Robust.Shared/Serialization/Manager/SerializationManager.Validation.cs
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Collections.Concurrent;
+ using System.Collections.Generic;
+ using System.Linq;
+@@ -28,10 +28,11 @@
+         return _validationDelegates.GetOrAdd((type, nodeType), static (key, manager) =>
+         {
+             var validate = Validate(manager, key.type, key.node);
++            var scopedValidate = manager.KsCreateContextValidation(key.type, key.node); // KS14: cache typed context dispatch alongside native validation.
+             return (node, context) =>
+             {
+                 if (!IsNull(node))
+-                    return validate(node, context);
++                    return scopedValidate(node, context) ?? /* KS14: context serializers precede native fallback. */ validate(node, context);
+ 
+                 if (key.type.IsNullable())
+                     return new ValidatedValueNode(node);
+@@ -194,8 +195,14 @@
+ 
+         if (underlyingType != null) // implies that type was nullable
+         {
++            // KS14 start: expose accepted nullable values to opt-in observers; preserve native validation results.
+             if (IsNull(node))
+-                return new ValidatedValueNode(node);
++            {
++                var validation = new ValidatedValueNode(node);
++                (context as IKsNullValidationContext)?.ObserveNull(type, validation);
++                return validation;
++            }
++            // KS14 end
+         }
+         else
+         {
+diff --git a/Robust.Shared/Serialization/Manager/SerializationManager.Klovn.ContextValidation.cs b/Robust.Shared/Serialization/Manager/SerializationManager.Klovn.ContextValidation.cs
+new file mode 100644
+--- /dev/null
++++ b/Robust.Shared/Serialization/Manager/SerializationManager.Klovn.ContextValidation.cs
+@@ -0,0 +1,23 @@
++using System;
++using System.Reflection;
++using Robust.Shared.Serialization.Markdown;
++using Robust.Shared.Serialization.Markdown.Validation;
++using Robust.Shared.Serialization.TypeSerializers.Interfaces;
++
++namespace Robust.Shared.Serialization.Manager;
++
++public sealed partial class SerializationManager
++{
++    private delegate ValidationNode? KsContextValidation(DataNode node, ISerializationContext? context);
++
++    private KsContextValidation KsCreateContextValidation(Type type, Type nodeType) =>
++        typeof(SerializationManager).GetMethod(nameof(KsValidateContext), BindingFlags.Instance | BindingFlags.NonPublic)!
++            .MakeGenericMethod(type, nodeType).CreateDelegate<KsContextValidation>(this);
++
++    private ValidationNode? KsValidateContext<T, TNode>(DataNode node, ISerializationContext? context) where TNode : DataNode
++    {
++        if (context != null && context.SerializerProvider.TryGetTypeNodeSerializer<ITypeValidator<T, TNode>, T, TNode>(out var validator))
++            return validator.Validate(this, (TNode) node, DependencyCollection, context);
++        return null;
++    }
++}
+diff --git a/Robust.Shared/Serialization/Manager/ISerializationContext.Klovn.NullValidation.cs b/Robust.Shared/Serialization/Manager/ISerializationContext.Klovn.NullValidation.cs
+new file mode 100644
+--- /dev/null
++++ b/Robust.Shared/Serialization/Manager/ISerializationContext.Klovn.NullValidation.cs
+@@ -0,0 +1,10 @@
++using System;
++using Robust.Shared.Serialization.Markdown.Validation;
++
++namespace Robust.Shared.Serialization.Manager;
++
++/// <summary>Optional observation of successful native null validation, without changing its result.</summary>
++public interface IKsNullValidationContext : ISerializationContext
++{
++    void ObserveNull(Type declaredType, ValidatedValueNode validation);
++}
+diff --git a/Robust.Shared/Serialization/Manager/Definition/DataDefinition.cs b/Robust.Shared/Serialization/Manager/Definition/DataDefinition.cs
+--- a/Robust.Shared/Serialization/Manager/Definition/DataDefinition.cs
++++ b/Robust.Shared/Serialization/Manager/Definition/DataDefinition.cs
+@@ -202,6 +202,7 @@
+                     }
+ 
+                     valNode = new ValidatedValueNode(val);
++                    (context as IKsNullValidationContext)?.ObserveNull(BaseFieldDefinitions[idx].FieldType, (ValidatedValueNode) valNode); // KS14: expose the final nullable field node used in this validation tree.
+                 }
+                 else
+                 {
+diff --git a/Robust.Shared/Serialization/Manager/SerializationManager.Klovn.FieldSchema.cs b/Robust.Shared/Serialization/Manager/SerializationManager.Klovn.FieldSchema.cs
+new file mode 100644
+--- /dev/null
++++ b/Robust.Shared/Serialization/Manager/SerializationManager.Klovn.FieldSchema.cs
+@@ -0,0 +1,26 @@
++using System;
++using System.Collections.Generic;
++
++namespace Robust.Shared.Serialization.Manager;
++
++/// <summary>Generated declaration metadata only; never exposes mutable defaults or data definitions.</summary>
++public sealed record KsDataFieldSchema(string Tag, string MemberName, Type FieldType, bool Include,
++    bool Nullable, Type? CustomSerializer);
++
++public sealed partial class SerializationManager
++{
++    public bool KsTryGetFieldSchema(Type type, int maximumFields, out IReadOnlyList<KsDataFieldSchema> fields)
++    {
++        fields = Array.Empty<KsDataFieldSchema>();
++        if (maximumFields is < 0 or > 4096 || !TryGetDefinition(type, out var definition) ||
++            definition.BaseFieldDefinitions.Length > maximumFields) return false;
++        var result = new List<KsDataFieldSchema>(definition.BaseFieldDefinitions.Length);
++        foreach (var field in definition.BaseFieldDefinitions)
++        {
++            result.Add(new(field.Tag ?? field.CamelCasedName, field.FieldInfoName, field.FieldType,
++                field.IsIncludeDataField, field.FieldInfoNullable, field.CustomTypeSerializer));
++        }
++        fields = result.AsReadOnly();
++        return true;
++    }
++}

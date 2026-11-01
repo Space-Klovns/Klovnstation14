@@ -9,12 +9,14 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
     /// <summary>Finish selection and native source preparation before any map/grid/member allocation.</summary>
     internal bool TryPrepare(KsProcgenProject project, string areaId, KsProcgenRoomMapManifest source,
         KsProcgenRoomEntityExtraction extraction, int maximumMembers, out PreparedLayout? plan, out KsProcgenIssue? issue,
-        KsProcgenLayoutInstantiationBudgets? budgets = null, CancellationToken cancellationToken = default)
+        KsProcgenLayoutInstantiationBudgets? budgets = null, CancellationToken cancellationToken = default,
+        KsProcgenPackingSearchSession? packingSession = null, KsProcgenSourceWorkLedger? sourceWork = null)
     {
         plan = null; issue = null; budgets ??= new();
         if (project == null || source == null || extraction == null || budgets.Packing == null ||
             budgets.MaximumRoomInstances is < 0 or > 512 || budgets.MaximumTerrainCells is < 0 or > 65_536 ||
             budgets.MaximumSourceTileProbes is < 0 or > 1_048_576 || budgets.MaximumImageCharacters is < 0 or > 67_108_864 ||
+            budgets.MaximumReferenceReadbackWork is < 0 or > 4_194_304 ||
             budgets.MaximumEligibilityOrientationProbes is < 0 or > KsProcgenPackingEligibility.MaximumOrientations ||
             budgets.MaximumEligibilityMemberProbes is < 0 or > 65_536 ||
             maximumMembers is < 0 or > KsProcgenPreviewOperationSystem.MaximumAllocationsPerStage)
@@ -31,29 +33,45 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
         // Freeze caller configuration before any serializer or startup callback can mutate it.
         var maximumRooms = budgets.MaximumRoomInstances; var maximumTiles = budgets.MaximumTerrainCells;
         var maximumProbes = budgets.MaximumSourceTileProbes; var maximumImages = budgets.MaximumImageCharacters;
+        var maximumReferenceWork = budgets.MaximumReferenceReadbackWork;
         var maximumEligibilityOrientations = budgets.MaximumEligibilityOrientationProbes;
         var maximumEligibilityMembers = budgets.MaximumEligibilityMemberProbes;
+        if (sourceWork != null)
+        {
+            maximumRooms = Math.Min(maximumRooms, sourceWork.Remaining(KsProcgenSourceWorkKind.RoomInstances));
+            maximumTiles = Math.Min(maximumTiles, sourceWork.Remaining(KsProcgenSourceWorkKind.TerrainTiles));
+            maximumProbes = Math.Min(maximumProbes, sourceWork.Remaining(KsProcgenSourceWorkKind.SourceTileProbes));
+            maximumImages = Math.Min(maximumImages, sourceWork.Remaining(KsProcgenSourceWorkKind.ImageCharacters));
+            maximumReferenceWork = Math.Min(maximumReferenceWork, sourceWork.Remaining(KsProcgenSourceWorkKind.ReferenceReadback));
+            maximumEligibilityOrientations = Math.Min(maximumEligibilityOrientations, sourceWork.Remaining(KsProcgenSourceWorkKind.EligibilityOrientations));
+            maximumEligibilityMembers = Math.Min(maximumEligibilityMembers, sourceWork.Remaining(KsProcgenSourceWorkKind.EligibilityMembers));
+        }
         var packingBudgets = new KsProcgenPackingBudgets
         {
             MaxSearchNodes = budgets.Packing.MaxSearchNodes, MaxCandidateProbes = budgets.Packing.MaxCandidateProbes,
             MaxSearchDepth = budgets.Packing.MaxSearchDepth, MaxRouteExpandedCells = budgets.Packing.MaxRouteExpandedCells,
+            MaxRoomTransitWork = budgets.Packing.MaxRoomTransitWork, MaxRejectionWork = budgets.Packing.MaxRejectionWork,
             PreferredPrefabCoveragePercent = budgets.Packing.PreferredPrefabCoveragePercent,
         };
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!TryEligibility(area.Library, project.RoomBindings, extraction, maximumEligibilityOrientations, maximumEligibilityMembers,
-                    out var eligibility, out issue, cancellationToken)) return false;
-            var packing = KsProcgenPackingPlanner.Plan(request, area.Library.Families, budgets: packingBudgets, eligibility: eligibility!.Packing);
+                    out var eligibility, out issue, cancellationToken, sourceWork: sourceWork)) return false;
+            if (packingSession != null && !packingSession.Matches(request, area.Library.Families, eligibility!.Packing, allowDraftRoomTransit: true))
+                return Reject("LayoutPackingSessionMismatch", "A retry session must match this frozen area, library and native eligibility.", out issue);
+            var packing = packingSession?.Next() ?? KsProcgenPackingPlanner.Plan(request, area.Library.Families,
+                budgets: packingBudgets, eligibility: eligibility!.Packing, allowDraftRoomTransit: true);
             if (packing.Status != KsProcgenPackingStatus.GeometryReady)
             { issue = packing.Issue ?? new("LayoutInstantiationNoPacking", "No complete geometric layout was selected."); return false; }
+            if (!KsProcgenLayoutConnectivity.TryCapture(request, packing, out var connectivity, out issue)) return false;
             var claims = packing.CellClaims.ToDictionary(entry => entry.Cell, entry => entry.Claim);
             var owners = packing.CellClaims.Where(entry => entry.Claim.Disposition == KsProcgenCellDisposition.Prefab)
                 .GroupBy(entry => entry.Claim.OwnerId).ToDictionary(group => group.Key,
                     group => group.Select(entry => entry.Cell).ToHashSet(), StringComparer.Ordinal);
             var usedOwners = new HashSet<string>(StringComparer.Ordinal);
             var prepared = new List<PreparedRoom>(); var tileCount = 0; var probes = 0; var entities = 0;
-            long images = 0;
+            long images = 0; long minimumReferenceWork = 0;
             foreach (var placement in packing.Placements)
             {
                 var placementClaims = placement.Claims.ToDictionary(entry => entry.Cell, entry => entry.Claim);
@@ -63,12 +81,12 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
                 foreach (var binding in bindings)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (prepared.Count >= maximumRooms) return Reject("LayoutInstantiationRoomBudget", "Selected room instances exceed their shared allowance.", out issue);
+                    if (prepared.Count >= maximumRooms || sourceWork?.Spend(KsProcgenSourceWorkKind.RoomInstances) == false) return Reject("LayoutInstantiationRoomBudget", "Selected room instances exceed their shared allowance.", out issue);
                     var origin = KsProcgenGeometry.TransformCell(binding.Origin, default, placement.Origin, placement.QuarterTurns);
                     var turns = (binding.QuarterTurns + placement.QuarterTurns) % 4;
                     if (!_terrain.TryPrepare(source, extraction, binding.RoomAssetId, origin, turns, out var terrain, out issue,
                             maximumTiles: maximumTiles - tileCount, maximumSourceTileProbes: maximumProbes - probes,
-                            cancellationToken: cancellationToken)) return false;
+                            cancellationToken: cancellationToken, sourceWork: sourceWork)) return false;
                     var cells = terrain!.Tiles.Select(tile => tile.Cell).ToHashSet();
                     if (cells.Count == 0 || !claims.TryGetValue(terrain.Tiles[0].Cell, out var claim) ||
                         claim.Disposition != KsProcgenCellDisposition.Prefab || !owners.TryGetValue(claim.OwnerId, out var ownerCells) ||
@@ -81,22 +99,32 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
                         return Reject("LayoutInstantiationAllocationBudget", "All selected source members exceed the remaining allocation allowance.", out issue);
                     if (!_rooms.TryPrepare(extraction, binding.RoomAssetId, origin, turns, room.Entities.Count,
                             out var entityPlan, out issue, maximumImageCharacters: maximumImages - (int) images,
-                            cancellationToken: cancellationToken))
+                            cancellationToken: cancellationToken, sourceWork: sourceWork))
                     {
                         if (issue?.Code == "RoomInstantiationImageBudget")
                             return Reject("LayoutInstantiationImageBudget", "All selected copies exceed their shared image allowance.", out issue);
                         return false;
                     }
-                    images += entityPlan!.ImageCharacters;
+                    foreach (var member in entityPlan!.Members)
+                    foreach (var location in member.Source.ReferenceLocations)
+                    {
+                        // Each slot is visited after its room's startup and again after all rooms start.
+                        minimumReferenceWork += 2L * (location.Path.Length + 1);
+                        if (minimumReferenceWork > maximumReferenceWork)
+                            return Reject("LayoutInstantiationReferenceBudget", "Authored reference paths already exceed the shared audit allowance.", out issue);
+                    }
+                    images += entityPlan.ImageCharacters;
                     tileCount += terrain.Tiles.Count; probes += terrain.SourceTileProbes;
-                    prepared.Add(new(placement, binding, claim.OwnerId, origin, turns, terrain, entityPlan));
+                    var ports = Array.AsReadOnly(placement.Ports.Where(port => port.RoomId == claim.OwnerId)
+                        .OrderBy(port => port.Id, StringComparer.Ordinal).ToArray());
+                    prepared.Add(new(placement, binding, claim.OwnerId, origin, turns, terrain, entityPlan, ports));
                 }
             }
             if (usedOwners.Count != owners.Count) return Reject("LayoutInstantiationMissingBindings", "Some selected room claims have no complete source binding.", out issue);
             if (!_definitions.Matches(extraction.Definitions, out issue)) return false;
             cancellationToken.ThrowIfCancellationRequested();
             plan = new(this, project.DocumentId, project.Revision, project.DeclarationHash, areaId, source.ContentHash,
-                extraction, packing, prepared.ToArray(), entities, tileCount, probes, (int) images, eligibility!);
+                extraction, packing, prepared.ToArray(), entities, tileCount, probes, (int) images, eligibility!, maximumReferenceWork, connectivity!, sourceWork);
             return true;
         }
         catch (OperationCanceledException)

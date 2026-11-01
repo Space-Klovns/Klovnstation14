@@ -50,6 +50,9 @@ public sealed class KsProcgenOwnedInteriorResult
     public IReadOnlyList<KsProcgenFurnishedRegion> Furnishings { get; init; } = [];
     public KsProcgenGroupLightingResult? Lighting { get; init; }
     public KsProcgenGroupInteriorResult? Access { get; init; }
+    /// <summary>The parent must bind actual combined gas domains before this scene is accepted.</summary>
+    public bool GasBindingDeferred { get; init; }
+    public bool ElectricalRoutingDeferred { get; init; }
     public KsProcgenGasBindingResult? Gas { get; init; }
     public KsProcgenElectricalPlan? Electrical { get; init; }
     public int InfrastructureHomeCount { get; init; } = 1;
@@ -90,7 +93,8 @@ public static partial class KsProcgenOwnedInteriorPlanner
         string themeId, KsProcgenGroupRouteContext context, IReadOnlyList<KsProcgenExteriorWindowFact> exteriorFacts,
         string configurationId, KsProcgenOwnedPlanBudgets budgets, KsProcgenThemeCatalog content, IComponentFactory? componentFactory,
         KsProcgenGasPlanningContext? gasContext, KsProcgenElectricalPlanningContext? electricalContext, int infrastructureHomeOrdinal,
-        IReadOnlyDictionary<string, int> utilityRoomOrdinals)
+        IReadOnlyDictionary<string, int> utilityRoomOrdinals, bool deferGasBinding,
+        bool deferElectricalRouting, bool placeElectricalInfrastructure)
     {
         var infrastructureHomeCount = 1;
         IReadOnlyList<KsProcgenUtilityRoomChoice> utilityChoices = [];
@@ -127,7 +131,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
             ? KsProcgenOwnedPlanStatus.BudgetExceeded : status == KsProcgenEntranceSceneStatus.InvalidInput
                 ? KsProcgenOwnedPlanStatus.InvalidInput : KsProcgenOwnedPlanStatus.Rejected;
         if (!ValidateInput(prototypeManager, request, themeId, context, exteriorFacts, budgets, out var shape, out var issue,
-                content: content, gasContext: gasContext, electricalContext: electricalContext))
+                content: content, gasContext: gasContext, electricalContext: electricalContext, deferGasBinding: deferGasBinding))
             return Fail(KsProcgenOwnedPlanStatus.InvalidInput, issue!.Code);
         int RemainingGraph() => budgets.MaximumReportedGraphExpansions - expanded;
         var floorProposal = KsProcgenGroupFloorPlanner.Plan(request, configurationId, context,
@@ -167,8 +171,8 @@ public static partial class KsProcgenOwnedInteriorPlanner
             preferredMaxRoomCells: budgets.PreferredMaximumRoomCells, minimumRoomCells: budgets.MinimumRoomCells,
             maximumMergeAttempts: budgets.MaximumPartitionMerges, maximumExpandedCells: RemainingGraph(),
             maximumSeamProbes: budgets.MaximumPartitionSeamProbes, useSizeGoals: budgets.UseSizeGoals,
-            electricalDistribution: electricalContext?.Profile.Distribution,
-            utilityRoomOrdinals: utilityRoomOrdinals, preferredUtilityInteriorCells: electricalContext?.PreferredUtilityInteriorCells ?? 0);
+            electricalDistribution: placeElectricalInfrastructure ? electricalContext?.Profile.Distribution : null,
+            utilityRoomOrdinals: utilityRoomOrdinals, preferredUtilityInteriorCells: placeElectricalInfrastructure ? electricalContext?.PreferredUtilityInteriorCells ?? 0 : 0);
         utilityChoices = partition.UtilityRoomChoices;
         partitionMerges = partition.MergeAttempts;
         partitionSeamProbes = partition.SeamProbes;
@@ -202,7 +206,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
                 KsProcgenOwnedPlanStatus.Rejected, structure.Issue!.Code);
         IReadOnlyDictionary<string, IReadOnlyList<KsProcgenRoomCoreSelection>> infrastructure =
             new Dictionary<string, IReadOnlyList<KsProcgenRoomCoreSelection>>(StringComparer.Ordinal);
-        if (electricalContext != null)
+        if (electricalContext != null && placeElectricalInfrastructure)
         {
             infrastructureHomeCount = electricalContext.HomeCount(themes);
             var selected = electricalContext.TryInfrastructure(request, shape!, themes, infrastructureHomeOrdinal, out infrastructure, out issue);
@@ -281,7 +285,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
             probes: access.LandingProbes);
         if (access.Status != KsProcgenEntranceSceneStatus.Candidate) return Fail(SceneStatus(access.Status), access.Issue!.Code);
         KsProcgenElectricalPlan? electrical = null;
-        if (electricalContext != null)
+        if (electricalContext != null && !deferElectricalRouting)
         {
             if (!KsProcgenRequestSnapshot.TryCapture(request, out var electricalSnapshot, out issue))
                 return Fail(KsProcgenOwnedPlanStatus.InvalidInput, issue!.Code);
@@ -292,7 +296,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
                 KsProcgenOwnedPlanStatus.Rejected, issue.Code);
         }
         KsProcgenGasBindingResult? gas = null;
-        if (gasContext != null)
+        if (gasContext != null && !deferGasBinding)
         {
             if (!KsProcgenRequestSnapshot.TryCapture(request, out var snapshot, out issue))
                 return Fail(KsProcgenOwnedPlanStatus.InvalidInput, issue!.Code);
@@ -307,7 +311,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
         }
         var result = new KsProcgenOwnedInteriorResult
         {
-            Status = KsProcgenOwnedPlanStatus.Candidate, Floor = floor, Partition = partition, Themes = themes, Structure = structure,
+            Status = KsProcgenOwnedPlanStatus.Candidate, GasBindingDeferred = deferGasBinding, ElectricalRoutingDeferred = deferElectricalRouting && electricalContext != null, Floor = floor, Partition = partition, Themes = themes, Structure = structure,
             Furnishings = KsProcgenReadOnly.Copy(furnishings), Lighting = lighting, Access = access, SizeMix = sizeMix, Gas = gas, Electrical = electrical,
             Stages = KsProcgenReadOnly.Copy(stages), Fallbacks = KsProcgenReadOnly.Copy(fallbacks),
             ExpandedCells = expanded, FurnishingProbes = furnishingProbes,
@@ -315,8 +319,8 @@ public static partial class KsProcgenOwnedInteriorPlanner
             FixtureSelections = fixtureCount,
             InfrastructureHomeCount = infrastructureHomeCount, InfrastructureHomeOrdinal = infrastructureHomeOrdinal,
             UtilityRoomChoices = utilityChoices,
-            SemanticHash = KsProcgenOwnedInteriorHash.Compute(request, themeId, floor, partition, themes, structure, furnishings, lighting, access, sizeMix, fallbacks,
-                gas: gas, electrical: electrical),
+            SemanticHash = DeferredGasHash(KsProcgenOwnedInteriorHash.Compute(request, themeId, floor, partition, themes, structure, furnishings, lighting, access, sizeMix, fallbacks,
+                gas: gas, electrical: electrical), deferGasBinding, deferElectricalRouting, placeElectricalInfrastructure),
         };
         return result;
     }

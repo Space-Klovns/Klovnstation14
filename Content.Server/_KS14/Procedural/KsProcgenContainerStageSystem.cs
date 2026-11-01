@@ -212,6 +212,7 @@ public sealed partial class KsProcgenContainerStageSystem : EntitySystem
 
     private bool VerifyContents(KsProcgenContainerStage stage)
     {
+        if (_ownership.PauseIssue(stage, "ContainerStage") != null) return false;
         if (stage.WasRetained && !Owns(stage)) return false;
         if (EntityManager.IsQueuedForDeletion(stage.MapUid)) return false;
         if (stage.SpawnedEntityCount > stage.MaxSpawnedEntities)

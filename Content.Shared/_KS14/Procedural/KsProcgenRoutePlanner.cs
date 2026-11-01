@@ -5,13 +5,16 @@ namespace Content.Shared._KS14.Procedural;
 
 /// <summary>
 /// The writable mask is the only geometry a route may excavate. Existing clean passages may be reused.
-/// Terminals must belong to the union of those two masks.
+/// Explicit cardinal passage edges can add read-only transit; adjacency alone never adds their edges.
 /// </summary>
 public sealed class KsProcgenRouteRequest
 {
     public HashSet<Vector2i> WritableCells { get; } = new();
     public HashSet<Vector2i> ExistingPassageCells { get; } = new();
     public List<Vector2i> Terminals { get; } = new();
+    public List<KsProcgenRoutePassage> ReadOnlyPassages { get; } = new();
+    public string? NetworkId { get; set; }
+    public int MaxPassageSteps { get; set; } = 65_536;
     public int NewCellCost { get; set; } = 4;
     public int ExistingCellCost { get; set; } = 1;
     public int MaxExpandedCells { get; set; } = 100_000;
@@ -32,13 +35,16 @@ public sealed class KsProcgenRouteResult
     public IReadOnlySet<Vector2i> ReservedCells { get; init; } = new HashSet<Vector2i>();
     public int ExpandedCells { get; init; }
     public long TotalCost { get; init; }
+    public int PassageSteps { get; init; }
+    public IReadOnlyList<string> UsedPassageIds { get; init; } = [];
+    public IReadOnlyList<Vector2i> UnreachableTerminals { get; init; } = [];
 }
 
 /// <summary>
 /// Incremental least-cost tree for required terminals. Never crosses cells outside the approved masks.
 /// The caller remains responsible for validating port destinations and final actor clearance.
 /// </summary>
-public static class KsProcgenRoutePlanner
+public static partial class KsProcgenRoutePlanner
 {
     private static readonly Vector2i[] CardinalOffsets =
     [
@@ -50,12 +56,16 @@ public static class KsProcgenRoutePlanner
 
     public static KsProcgenRouteResult Connect(KsProcgenRouteRequest request)
     {
+        if (request == null) return new() { Status = KsProcgenRouteStatus.InvalidInput,
+            Issue = new("InvalidRouteRequest", "A bounded route request is required.") };
+        var passageFailure = BuildPassages(request, out var passages);
+        if (passageFailure != null) return passageFailure;
         if (request.NewCellCost <= 0 || request.NewCellCost > 1_000 ||
             request.ExistingCellCost <= 0 || request.ExistingCellCost > 1_000 ||
             request.MaxExpandedCells <= 0 || request.MaxExpandedCells > 1_000_000 ||
             request.Terminals.Count == 0 || request.Terminals.Count > 1_000 ||
             request.Terminals.Any(cell =>
-                !request.WritableCells.Contains(cell) && !request.ExistingPassageCells.Contains(cell)))
+                !request.WritableCells.Contains(cell) && !request.ExistingPassageCells.Contains(cell) && !passages.Nodes.Contains(cell)))
         {
             return new KsProcgenRouteResult
             {
@@ -64,13 +74,18 @@ public static class KsProcgenRoutePlanner
             };
         }
 
-        var allowed = new HashSet<Vector2i>(request.WritableCells);
-        allowed.UnionWith(request.ExistingPassageCells);
+        var ordinary = new HashSet<Vector2i>(request.WritableCells);
+        ordinary.UnionWith(request.ExistingPassageCells);
+        var allowed = new HashSet<Vector2i>(ordinary);
+        allowed.UnionWith(passages.Nodes);
+        var readOnly = new HashSet<Vector2i>(request.ExistingPassageCells);
+        readOnly.UnionWith(passages.Nodes.Where(cell => !request.WritableCells.Contains(cell)));
+        var usedPassages = new HashSet<string>(StringComparer.Ordinal);
         var terminals = request.Terminals.Distinct().ToHashSet();
         var root = request.Terminals[0];
         var reserved = new HashSet<Vector2i>();
         var tree = new HashSet<Vector2i> { root };
-        if (!request.ExistingPassageCells.Contains(root))
+        if (!readOnly.Contains(root))
             reserved.Add(root);
         var expanded = 0;
         long totalCost = 0;
@@ -102,6 +117,7 @@ public static class KsProcgenRoutePlanner
                         Status = KsProcgenRouteStatus.BudgetExceeded,
                         Issue = new KsProcgenIssue("RouteBudgetExceeded", "Required route search exhausted its cell budget."),
                         ExpandedCells = expanded,
+                        PassageSteps = passages.Steps,
                     };
                 }
 
@@ -117,8 +133,10 @@ public static class KsProcgenRoutePlanner
                     var next = cell + offset;
                     if (!allowed.Contains(next))
                         continue;
+                    if (!(ordinary.Contains(cell) && ordinary.Contains(next)) && !passages.Edges.ContainsKey((cell, next)))
+                        continue;
 
-                    var edgeCost = request.ExistingPassageCells.Contains(next)
+                    var edgeCost = readOnly.Contains(next)
                         ? request.ExistingCellCost
                         : request.NewCellCost;
                     var nextCost = costs[cell] + edgeCost;
@@ -137,7 +155,9 @@ public static class KsProcgenRoutePlanner
                 {
                     Status = KsProcgenRouteStatus.NoRoute,
                     Issue = new KsProcgenIssue("RequiredTerminalsDisconnected", "No authorized cardinal route joins all terminals."),
+                    UnreachableTerminals = KsProcgenGeometry.SortCells(terminals.Where(terminal => !costs.ContainsKey(terminal))),
                     ExpandedCells = expanded,
+                    PassageSteps = passages.Steps,
                 };
             }
 
@@ -146,8 +166,9 @@ public static class KsProcgenRoutePlanner
             while (!tree.Contains(pathCell))
             {
                 tree.Add(pathCell);
-                if (!request.ExistingPassageCells.Contains(pathCell))
+                if (!readOnly.Contains(pathCell))
                     reserved.Add(pathCell);
+                if (passages.Edges.TryGetValue((parents[pathCell], pathCell), out var ids)) usedPassages.UnionWith(ids);
                 pathCell = parents[pathCell];
             }
 
@@ -159,6 +180,8 @@ public static class KsProcgenRoutePlanner
             ReservedCells = reserved,
             ExpandedCells = expanded,
             TotalCost = totalCost,
+            PassageSteps = passages.Steps,
+            UsedPassageIds = KsProcgenReadOnly.Copy(usedPassages.OrderBy(id => id, StringComparer.Ordinal).ToArray()),
         };
     }
 

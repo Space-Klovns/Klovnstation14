@@ -27,13 +27,15 @@ public static partial class KsProcgenOwnedInteriorPlanner
     public static KsProcgenOwnedInteriorResult PlanSnapshot(IPrototypeManager prototypeManager, KsProcgenRequestSnapshot snapshot,
         string themeId, KsProcgenGroupRouteContext context, IReadOnlyList<KsProcgenExteriorWindowFact> exteriorFacts,
         KsProcgenOwnedPlanBudgets? budgets = null, KsProcgenThemeCatalog? content = null, IComponentFactory? componentFactory = null,
-        KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null)
+        KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null,
+        bool deferGasBinding = false, bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true)
     {
         if (snapshot == null)
             return new() { Status = KsProcgenOwnedPlanStatus.InvalidInput,
                 Issue = new("MissingRequestSnapshot", "Planning needs a retained canonical request snapshot.") };
         return Plan(prototypeManager, snapshot.CopyRequest(), themeId, context, exteriorFacts, budgets: budgets, content: content,
-            componentFactory: componentFactory, gasContext: gasContext, electricalContext: electricalContext);
+            componentFactory: componentFactory, gasContext: gasContext, electricalContext: electricalContext, deferGasBinding: deferGasBinding,
+            deferElectricalRouting: deferElectricalRouting, placeElectricalInfrastructure: placeElectricalInfrastructure);
     }
 
     /// <summary>Explicit proposal from inspected paint. Snapshotting alone never starts generation.</summary>
@@ -62,7 +64,8 @@ public static partial class KsProcgenOwnedInteriorPlanner
     public static KsProcgenOwnedInteriorResult Plan(IPrototypeManager prototypeManager, KsProcgenRequest request,
         string themeId, KsProcgenGroupRouteContext context, IReadOnlyList<KsProcgenExteriorWindowFact> exteriorFacts,
         KsProcgenOwnedPlanBudgets? budgets = null, KsProcgenThemeCatalog? content = null, IComponentFactory? componentFactory = null,
-        KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null)
+        KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null,
+        bool deferGasBinding = false, bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true)
     {
         budgets ??= new();
         var stages = new List<KsProcgenOwnedStageOutcome>();
@@ -76,7 +79,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
         var configurationProbes = 0;
         KsProcgenOwnedInteriorResult Snapshot(KsProcgenOwnedInteriorResult outcome) => new()
         {
-            Status = outcome.Status, Issue = outcome.Issue,
+            Status = outcome.Status, Issue = outcome.Issue, GasBindingDeferred = outcome.GasBindingDeferred, ElectricalRoutingDeferred = outcome.ElectricalRoutingDeferred,
             Floor = outcome.Floor, Partition = outcome.Partition, Themes = outcome.Themes, Structure = outcome.Structure,
             Furnishings = outcome.Furnishings, Lighting = outcome.Lighting, Access = outcome.Access, SizeMix = outcome.SizeMix, Gas = outcome.Gas, Electrical = outcome.Electrical,
             InfrastructureHomeCount = outcome.InfrastructureHomeCount, InfrastructureHomeOrdinal = outcome.InfrastructureHomeOrdinal,
@@ -98,7 +101,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
             request = snapshot!.CopyRequest();
         }
         if (!ValidateInput(prototypeManager, request, themeId, context, exteriorFacts, budgets, out var shape, out var issue,
-                content: content, gasContext: gasContext, electricalContext: electricalContext))
+                content: content, gasContext: gasContext, electricalContext: electricalContext, deferGasBinding: deferGasBinding))
             return Stop(KsProcgenOwnedPlanStatus.InvalidInput, issue!.Code);
         if (content == null && !KsProcgenThemeCatalog.TryCapture(prototypeManager, themeId, out content, out issue))
             return Stop(KsProcgenOwnedPlanStatus.Rejected, issue!.Code);
@@ -166,7 +169,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
                             AlternativeMaximumRoomCells = [],
                             UseSizeGoals = layout.UseSizeGoals,
                         };
-                        var outcome = PlanConfiguration(prototypeManager, request, themeId, context, exteriorFacts, configuration.Id, remaining, content!, componentFactory, gasContext, electricalContext, infrastructureHome, geometryChoice);
+                        var outcome = PlanConfiguration(prototypeManager, request, themeId, context, exteriorFacts, configuration.Id, remaining, content!, componentFactory, gasContext, electricalContext, infrastructureHome, geometryChoice, deferGasBinding, deferElectricalRouting, placeElectricalInfrastructure);
                         geometryOutcome = outcome;
                         infrastructureHomes = outcome.InfrastructureHomeCount;
                         expanded += outcome.ExpandedCells;
@@ -226,26 +229,27 @@ public static partial class KsProcgenOwnedInteriorPlanner
     private static bool ValidateInput(IPrototypeManager prototypeManager, KsProcgenRequest request, string themeId,
         KsProcgenGroupRouteContext context, IReadOnlyList<KsProcgenExteriorWindowFact> exteriorFacts,
         KsProcgenOwnedPlanBudgets budgets, out KsProcgenNormalizedShape? shape, out KsProcgenIssue? issue,
-        KsProcgenThemeCatalog? content = null, KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null)
+        KsProcgenThemeCatalog? content = null, KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null,
+        bool deferGasBinding = false, bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true)
     {
         if (!KsProcgenGeometry.TryNormalize(request, out shape, out issue))
             return false;
-        if (!ValidateUtilityContexts(prototypeManager, request, themeId, shape!, content, gasContext, electricalContext, out issue))
+        if (!ValidateUtilityContexts(prototypeManager, request, themeId, shape!, content, gasContext, electricalContext, out issue, deferGasBinding: deferGasBinding))
             return false;
         if (content != null && content.Theme.Id != themeId)
         {
             issue = new("MismatchedThemeCatalog", "Captured theme content must match the requested theme.");
             return false;
         }
-        if (gasContext == null && prototypeManager != null &&
+        if (!deferGasBinding && gasContext == null && prototypeManager != null &&
             !KsProcgenAtmosphereProfiles.CheckPlanningSupport(prototypeManager, request, out issue, themeId: content == null ? themeId : null))
             return false;
         if (electricalContext == null && prototypeManager != null &&
             !KsProcgenElectricalProfiles.CheckPlanningSupport(prototypeManager, request, out issue, themeId: content == null ? themeId : null))
             return false;
-        if (gasContext == null && content?.Theme.Atmosphere != null || electricalContext == null && content?.Theme.Electrical != null)
+        if (!deferGasBinding && gasContext == null && content?.Theme.Atmosphere != null || electricalContext == null && content?.Theme.Electrical != null)
         {
-            issue = gasContext == null && content.Theme.Atmosphere != null
+            issue = !deferGasBinding && gasContext == null && content.Theme.Atmosphere != null
                 ? new("AtmospherePlanningUnsupported", "The owned planner cannot yet realize captured atmosphere defaults.")
                 : new("ElectricalPlanningUnsupported", "The owned planner cannot yet realize captured electrical defaults.");
             return false;

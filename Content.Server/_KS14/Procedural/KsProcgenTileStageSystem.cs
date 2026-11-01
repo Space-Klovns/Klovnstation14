@@ -164,6 +164,8 @@ public sealed partial class KsProcgenTileStageSystem : EntitySystem
                 return Failure(KsProcgenTileStageStatus.UnsupportedContent, "TileStageUnexpectedAllocation");
             var stage = new KsProcgenTileStage(mapId, mapUid, grid.Owner,
                 plan.SemanticHash, validated, allocations, maxSpawnedEntities);
+            if (_ownership.PauseIssue(stage, "TileStage") is { } pauseIssue)
+                return Failure(KsProcgenTileStageStatus.UnsupportedContent, pauseIssue);
             _ownership.Attach(stage);
             retained = true;
             return new KsProcgenTileStageResult
@@ -190,7 +192,8 @@ public sealed partial class KsProcgenTileStageSystem : EntitySystem
 
     public bool Verify(KsProcgenTileStage stage)
     {
-        if (!_ownership.Owns(stage) || EntityManager.IsQueuedForDeletion(stage.MapUid) ||
+        if (!_ownership.Owns(stage) || _ownership.PauseIssue(stage, "TileStage") != null ||
+            _mapSystem.IsInitialized(stage.MapId) || EntityManager.IsQueuedForDeletion(stage.MapUid) ||
             stage.SpawnedEntityCount > stage.MaxSpawnedEntities ||
             stage.SpawnedEntities.Any(uid => uid != stage.MapUid && uid != stage.GridUid && Exists(uid)) ||
             !_mapSystem.TryGetMap(stage.MapId, out var mapUid) || mapUid != stage.MapUid ||

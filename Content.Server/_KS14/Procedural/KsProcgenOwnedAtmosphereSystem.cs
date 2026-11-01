@@ -22,24 +22,33 @@ public sealed partial class KsProcgenOwnedAtmosphereSystem : EntitySystem
     {
         receipt = null;
         if (stage.Gas == null) return null;
+        return InitializeOrVerify(stage, stage.GridUid, stage.Request, stage.Gas, stage.InitialAtmosphere,
+            stage.Scene.Tiles.Select(tile => tile.Cell).ToArray(), afterMapInitialization, out receipt);
+    }
+
+    /// <summary>Use the actual retained owner for a complete standalone or combined atmosphere.</summary>
+    internal string? InitializeOrVerify(KsProcgenStageHandle stage, EntityUid gridUid, KsProcgenRequestSnapshot request,
+        KsProcgenGasBindingResult binding, KsProcgenInitialAtmosphereReceipt? initialReceipt,
+        IReadOnlyList<Vector2i> terrain, bool afterMapInitialization, out KsProcgenInitialAtmosphereReceipt? receipt)
+    {
+        receipt = null;
         if (!_ownership.Owns(stage)) return "OwnedGasStageNotOwned";
-        var terrain = stage.Scene.Tiles.Select(tile => tile.Cell).ToArray();
-        if (stage.InitialAtmosphere != null)
+        if (initialReceipt != null)
         {
-            if (stage.InitialAtmosphere.BindingHash != stage.Gas.BindingHash) return "OwnedGasBindingDrift";
-            var readIssue = _atmosphere.KsReadProcgenGas(stage.GridUid, terrain, out var existing);
-            return readIssue ?? Validate(stage, existing, verifyMixtures: true, out _);
+            if (initialReceipt.BindingHash != binding.BindingHash) return "OwnedGasBindingDrift";
+            var readIssue = _atmosphere.KsReadProcgenGas(gridUid, terrain, out var existing);
+            return readIssue ?? Validate(request, binding, existing, verifyMixtures: true, out _);
         }
         if (!afterMapInitialization)
             return stage.InitializationPhase == KsProcgenStageInitializationPhase.Uninitialized ? null : "OwnedGasReceiptMissing";
-        var issue = _atmosphere.KsPrepareProcgenGas(stage.GridUid, terrain, out var states);
+        var issue = _atmosphere.KsPrepareProcgenGas(gridUid, terrain, out var states);
         if (issue != null) return issue;
         if (!_ownership.Owns(stage)) return "OwnedGasStageNotOwned";
-        issue = Validate(stage, states, verifyMixtures: false, out var omissions);
+        issue = Validate(request, binding, states, verifyMixtures: false, out var omissions);
         if (issue != null) return issue;
         var writes = new List<KsProcgenAtmosWrite>();
         var volumes = states.ToDictionary(state => state.Cell, state => state.VolumeLiters);
-        foreach (var domain in stage.Gas.Domains)
+        foreach (var domain in binding.Domains)
         {
             if (domain.NominalProfile is not { Mode: not KsProcgenAtmosphereMode.Preserve } profile ||
                 omissions.Any(omission => omission.DomainId == domain.Id && omission.Code == "PreferredGasDomainLeaks")) continue;
@@ -52,24 +61,24 @@ public sealed partial class KsProcgenOwnedAtmosphereSystem : EntitySystem
             }
             writes.AddRange(domain.Cells.Select(cell => new KsProcgenAtmosWrite(cell, profile)));
         }
-        issue = _atmosphere.KsWriteProcgenGas(stage.GridUid, terrain, writes, out states);
+        issue = _atmosphere.KsWriteProcgenGas(gridUid, terrain, writes, out states);
         if (issue != null) return issue;
         if (!_ownership.Owns(stage)) return "OwnedGasStageNotOwned";
-        issue = Validate(stage, states, verifyMixtures: true, out var observedOmissions);
+        issue = Validate(request, binding, states, verifyMixtures: true, out var observedOmissions);
         if (issue != null) return issue;
-        receipt = new(stage.Gas.BindingHash, states, _timing.CurTick, _timing.CurTime, omissions.Concat(observedOmissions));
+        receipt = new(binding.BindingHash, states, _timing.CurTick, _timing.CurTime, omissions.Concat(observedOmissions));
         return null;
     }
 
-    private string? Validate(KsProcgenOwnedStage stage, IReadOnlyList<KsProcgenAtmosCellState> states, bool verifyMixtures,
+    private string? Validate(KsProcgenRequestSnapshot request, KsProcgenGasBindingResult binding,
+        IReadOnlyList<KsProcgenAtmosCellState> states, bool verifyMixtures,
         out List<KsProcgenGasOmission> omissions)
     {
-        var binding = stage.Gas!;
         omissions = binding.Omissions.ToList();
         var actual = states.Where(state => state.OwnedMixture).ToDictionary(state => state.Cell);
         var expected = binding.Domains.SelectMany(domain => domain.Cells).ToHashSet();
         if (!expected.SetEquals(actual.Keys)) return "OwnedGasVolumeTopologyDrift";
-        if (verifyMixtures && stage.Request.Utilities?.GasRestrictions is { } restrictions)
+        if (verifyMixtures && request.Utilities?.GasRestrictions is { } restrictions)
         foreach (var state in actual.Values)
         {
             if (restrictions.MinimumPressureKPa is { } minimumPressure && state.PressureKPa < minimumPressure ||

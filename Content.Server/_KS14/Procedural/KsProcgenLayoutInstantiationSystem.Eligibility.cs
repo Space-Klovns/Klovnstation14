@@ -11,12 +11,13 @@ internal sealed record KsProcgenNativeLayoutEligibility(KsProcgenPackingEligibil
 public sealed partial class KsProcgenLayoutInstantiationSystem
 {
     /// <summary>
-    /// Exclude whole option/rotation pairs with incompatible captured poses. Source component,
+    /// Exclude whole option/rotation pairs with incompatible poses or unverified component schemas. Native
     /// terrain, physical access, support and runtime checks still run on the selected complete plan.
     /// </summary>
     private bool TryEligibility(KsProcgenCompiledLibrary library, IReadOnlyList<KsProcgenLayoutRoomBinding> roomBindings,
         KsProcgenRoomEntityExtraction extraction, int maximumOrientationProbes, int maximumMemberProbes,
-        out KsProcgenNativeLayoutEligibility? eligibility, out KsProcgenIssue? issue, CancellationToken cancellationToken)
+        out KsProcgenNativeLayoutEligibility? eligibility, out KsProcgenIssue? issue, CancellationToken cancellationToken,
+        KsProcgenSourceWorkLedger? sourceWork = null)
     {
         eligibility = null; issue = null;
         var allowed = new List<KsProcgenLayoutOrientation>(); var rejected = new List<KsProcgenRejectedLayoutOrientation>();
@@ -33,7 +34,7 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
             foreach (var turns in family.AllowedQuarterTurns.OrderBy(turns => turns))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (orientations >= maximumOrientationProbes)
+                if (orientations >= maximumOrientationProbes || sourceWork?.Spend(KsProcgenSourceWorkKind.EligibilityOrientations) == false)
                     return Reject("LayoutEligibilityOrientationBudget", "Source eligibility exceeded its shared orientation allowance.", out issue);
                 orientations++;
                 var orientation = new KsProcgenLayoutOrientation(family.Id, option.Id, turns);
@@ -43,12 +44,12 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
                     var origin = KsProcgenGeometry.TransformCell(binding.Origin, default, default, turns);
                     var ready = _rooms.TryCheckPlacement(extraction, binding.RoomAssetId, origin,
                         (binding.QuarterTurns + turns) % 4, maximumMemberProbes - members,
-                        out var used, out issue, cancellationToken: cancellationToken);
+                        out var used, out issue, cancellationToken: cancellationToken, sourceWork: sourceWork);
                     members += used;
                     if (ready) continue;
                     if (issue?.Code == "RoomPlacementProbeBudget")
                         return Reject("LayoutEligibilityMemberBudget", "Source eligibility exceeded its shared member allowance.", out issue);
-                    if (issue?.Code is not ("RoomInstantiationRotationUnsupported" or "RoomInstantiationAnchoredPoseUnsupported")) return false;
+                    if (issue?.Code is not ("RoomInstantiationRotationUnsupported" or "RoomInstantiationAnchoredPoseUnsupported" or "RoomInstantiationUninspectedComponent")) return false;
                     rejected.Add(new(orientation, binding.RoomAssetId, issue.Code));
                     issue = null; accepted = false; break;
                 }

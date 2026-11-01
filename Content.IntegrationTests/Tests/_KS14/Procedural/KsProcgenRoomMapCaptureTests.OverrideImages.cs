@@ -106,7 +106,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
             var changed = new KsProcgenExtractedMapEntity(member.YamlUid, member.PrototypeId, member.ParentYamlUid,
                 member.LocalPosition, member.LocalRotationRadians, member.GridPosition, member.RoomPosition, member.GridRotationRadians,
                 member.Anchored, member.NoLocalRotation, member.OverrideComponentTypes, member.RemovedComponentTypes,
-                member.References, member.UninspectedComponentTypes, componentOverrides: images);
+                member.References, member.UninspectedComponentTypes, componentOverrides: images, referenceLocations: member.ReferenceLocations);
             var result = new KsProcgenRoomEntityExtraction(original.SourceContentHash, original.Definitions,
                 new[] { new KsProcgenExtractedRoomEntities(room.Room, new[] { changed }.Concat(room.Entities.Skip(1))) },
                 original.MaskCellProbes, original.GraphWork);

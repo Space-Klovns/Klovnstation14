@@ -321,7 +321,7 @@ public sealed partial class KsProcgenAssemblyStageSystem : EntitySystem
                 return "AssemblyStageGeneratedEntityOffMap";
         }
         return _assemblyPlacementSystem.MembersIssue(stage.Poses, stage.Members, stage.CoordinateFrame,
-            initialized: stage.Phase == KsProcgenAssemblyStagePhase.Initialized);
+            initialized: stage.Phase == KsProcgenAssemblyStagePhase.Initialized) ?? _ownership.PauseIssue(stage, "AssemblyStage");
     }
 
     public bool Discard(KsProcgenAssemblyStage stage)

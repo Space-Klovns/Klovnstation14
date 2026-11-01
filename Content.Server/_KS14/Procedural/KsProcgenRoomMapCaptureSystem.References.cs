@@ -15,7 +15,7 @@ namespace Content.Server._KS14.Procedural;
 public sealed partial class KsProcgenRoomMapCaptureSystem
 {
     private bool TryInspectComponentReferences(int owner, MappingDataNode component,
-        List<KsProcgenMapEntityReference> references, List<string> prototypes, List<KsProcgenPrototypeReference> typedPrototypes, List<KsProcgenResourceReference> resources, List<string> uninspected,
+        List<KsProcgenMapEntityReference> references, List<KsProcgenMapReferenceLocation> referenceLocations, List<string> prototypes, List<KsProcgenPrototypeReference> typedPrototypes, List<KsProcgenResourceReference> resources, List<string> uninspected,
         EntityWork work, CancellationToken cancellationToken, out KsProcgenIssue? issue)
     {
         issue = null;
@@ -37,7 +37,15 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         try
         {
             var validation = _serialization.ValidateNode(registration.Type, fields, context: context);
-            if (!validation.Valid) uninspected.Add(name);
+            var located = new List<KsProcgenMapReferenceLocation>();
+            var inspected = validation.Valid && context.TryLocate(validation, located);
+            if (inspected)
+            {
+                referenceLocations.AddRange(located);
+                var schema = new KsProcgenDeclaredReferenceSchema(_serialization, _reflection, name, context.Spend, work.Limits.MaximumOverrideDepth);
+                inspected = schema.TryInspect(registration.Type, fields, located);
+            }
+            if (!inspected) uninspected.Add(name);
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception exception)
@@ -77,10 +85,11 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
     }
 
     /// <summary>Validation observes symbolic IDs without allocating entities, fabricating world IDs or running load hooks.</summary>
-    private sealed class SourceReferenceContext : ISerializationContext, IKsProcgenResourceObservationContext,
+    private sealed partial class SourceReferenceContext : IKsNullValidationContext, IKsProcgenResourceObservationContext,
         ITypeValidator<EntityUid, ValueDataNode>, ITypeValidator<NetEntity, ValueDataNode>,
         ITypeValidator<MapId, ValueDataNode>, ITypeValidator<EntProtoId, ValueDataNode>
     {
+        private readonly Dictionary<ValidationNode, (KsProcgenMapReferenceKind Kind, int Target, bool IsNull)> _observations = new(ReferenceEqualityComparer.Instance);
         private readonly string _component;
         private readonly List<KsProcgenMapEntityReference> _references;
         private readonly List<string> _prototypes;
@@ -104,7 +113,7 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         }
         public SerializationManager.SerializerProvider SerializerProvider { get; }
         public bool WritingReadingPrototypes => false;
-        private bool Spend()
+        public bool Spend()
         {
             _cancellationToken.ThrowIfCancellationRequested();
             if (Issue != null) return false;
@@ -126,17 +135,34 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
             { Issue = new("UnsupportedRoomMapPrototypeKind", "A typed source reference requires a registered prototype kind."); return; }
             _typedPrototypes.Add(new(kind, id));
         }
+        public void ObserveNull(Type declaredType, ValidatedValueNode validation)
+        {
+            var type = Nullable.GetUnderlyingType(declaredType);
+            var kind = type == typeof(EntityUid) ? KsProcgenMapReferenceKind.Entity :
+                type == typeof(NetEntity) ? KsProcgenMapReferenceKind.NetworkEntity :
+                type == typeof(MapId) ? KsProcgenMapReferenceKind.Map : (KsProcgenMapReferenceKind?) null;
+            if (kind == null || !Spend()) return;
+            _observations.TryAdd(validation, (kind.Value, 0, true));
+        }
+
         private ValidationNode Observe(ValueDataNode node, KsProcgenMapReferenceKind kind)
         {
             if (!Spend()) return new ErrorNode(node, "Source reference work exhausted.");
-            if (!node.IsNull && node.Value == "invalid") return new ValidatedValueNode(node);
+            if (!node.IsNull && node.Value == "invalid")
+            {
+                var invalid = new ValidatedValueNode(node);
+                _observations.Add(invalid, (kind, 0, false));
+                return invalid;
+            }
             if (node.IsNull || !int.TryParse(node.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var uid) || uid < 1)
             {
                 Issue = new("InvalidRoomMapComponentReference", $"Component {_component} requires invalid or positive map-local IDs.");
                 return new ErrorNode(node, Issue.Message);
             }
             _references.Add(new(_component, kind, uid));
-            return new ValidatedValueNode(node);
+            var validated = new ValidatedValueNode(node);
+            _observations.Add(validated, (kind, uid, false));
+            return validated;
         }
         ValidationNode ITypeValidator<EntityUid, ValueDataNode>.Validate(ISerializationManager serializationManager,
             ValueDataNode node, IDependencyCollection dependencies, ISerializationContext? context) => Observe(node, KsProcgenMapReferenceKind.Entity);

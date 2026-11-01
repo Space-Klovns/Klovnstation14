@@ -1273,9 +1273,16 @@ public sealed class KsProcgenContentLoadTests : KsProcgenGameTest
             try
             {
                 var beforeStage = SEntMan.GetEntities().ToHashSet();
+                var unpausedStage = MakeStage("CoordinatesDisk");
+                mapSystem.SetPaused(unpausedStage.MapId, false);
+                var unpaused = stageSystem.TryInitialize(unpausedStage);
+                Assert.That(unpaused.Status, Is.EqualTo(KsProcgenContainerStageStatus.Rejected), unpaused.Issue?.Code);
+                Assert.That(unpaused.Issue?.Code, Is.EqualTo("ContainerStageMapPauseDrift"));
+                Assert.That(unpausedStage.Active, Is.False);
+                Assert.That(mapSystem.MapExists(unpausedStage.MapId), Is.False);
+                Assert.That(SEntMan.GetEntities().Except(beforeStage), Is.Empty);
                 var stage = MakeStage("CoordinatesDisk");
                 Assert.That(stage.Phase, Is.EqualTo(KsProcgenContainerStagePhase.Uninitialized));
-                mapSystem.SetPaused(stage.MapId, false);
                 var initialized = stageSystem.TryInitialize(stage);
                 Assert.That(initialized.Status, Is.EqualTo(KsProcgenContainerStageStatus.InitializedPreview), initialized.Issue?.Code);
                 Assert.That(initialized.Stage, Is.SameAs(stage));
@@ -1401,8 +1408,9 @@ public sealed class KsProcgenContentLoadTests : KsProcgenGameTest
                 var second = Stage(assembly);
                 Assert.That(second.Status, Is.EqualTo(KsProcgenContainerStageStatus.InsertedPreview), second.Issue?.Code);
                 mapSystem.SetPaused(second.Stage!.MapId, false);
-                // Uninitialized maps remain effectively paused even with their explicit pause flag cleared.
-                Assert.That(stageSystem.Verify(second.Stage), Is.True);
+                // Native IsPaused also includes uninitialized maps; the stage requires explicit pause.
+                Assert.That(mapSystem.IsPaused(second.Stage.MapId), Is.True);
+                Assert.That(stageSystem.Verify(second.Stage), Is.False);
                 mapSystem.SetPaused(second.Stage.MapId, true);
                 mapSystem.InitializeMap(second.Stage.MapId, unpause: false);
                 Assert.That(stageSystem.Verify(second.Stage), Is.False);

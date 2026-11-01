@@ -1,9 +1,10 @@
 using System.Linq;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Procedural;
 
-public enum KsProcgenStageKind : byte { Tiles, Surface, Container, Assembly, Owned }
+public enum KsProcgenStageKind : byte { Tiles, Surface, Container, Assembly, Owned, SourceLayout, Hybrid }
 
 public enum KsProcgenStageInitializationPhase : byte { Uninitialized, Initializing, Initialized }
 public enum KsProcgenStageLifecyclePhase : byte { Uninitialized, Initializing, Initialized, Retired }
@@ -66,19 +67,45 @@ public sealed partial class KsProcgenStageOwnershipSystem : EntitySystem
     internal bool CanRetain(KsProcgenStageKind kind) =>
         Count(kind) < MaximumRetainedPerKind && RetainedStageCount < MaximumRetainedStages;
 
+    /// <summary>Read-only, bounded audit; IsPaused alone also accepts uninitialized maps.</summary>
+    internal string? PauseIssue(KsProcgenStageHandle stage, string prefix)
+    {
+        if (stage.MaxSpawnedEntities is < 1 or > KsProcgenPreviewOperationSystem.MaximumAllocationsPerStage ||
+            stage.SpawnedEntityCount > stage.MaxSpawnedEntities) return prefix + "SpawnBudget";
+        if (MapPauseIssue(stage, prefix) is { } mapIssue) return mapIssue;
+        foreach (var uid in stage.SpawnedEntities)
+        {
+            // Deleted temporary allocations still count against the cumulative allowance.
+            if (!Exists(uid)) continue;
+            if (!TryComp(uid, out MetaDataComponent? metadataComponent) || !metadataComponent.EntityPaused)
+                return prefix + "MemberPauseDrift";
+        }
+        return null;
+    }
+
+    internal string? MapPauseIssue(KsProcgenStageHandle stage, string prefix)
+    {
+        if (!_maps.TryGetMap(stage.MapId, out var actualMapUid) || actualMapUid != stage.MapUid ||
+            !TryComp(stage.MapUid, out MapComponent? mapComponent) || !mapComponent.MapPaused)
+            return prefix + "MapPauseDrift";
+        return null;
+    }
+
     /// <summary>Complete map transform tree, including contained and paused members; bounded before enqueue.</summary>
     internal string? InspectMapMembers(KsProcgenStageHandle stage, int maximumEntities, string prefix,
-        out List<EntityUid> members, out int scannedEntities)
+        out List<EntityUid> members, out int scannedEntities, KsProcgenSourceWorkLedger? sourceWork = null)
     {
         members = new();
         scannedEntities = 0;
+        if (sourceWork != null) maximumEntities = Math.Min(maximumEntities, sourceWork.Remaining(KsProcgenSourceWorkKind.SceneScans));
         var owned = stage.SpawnedEntities.ToHashSet();
         var pending = new Stack<(EntityUid Uid, EntityUid Parent)>();
         var visited = new HashSet<EntityUid>();
         pending.Push((stage.MapUid, EntityUid.Invalid));
         while (pending.TryPop(out var entry))
         {
-            if (scannedEntities >= maximumEntities) return prefix + "EntityScanBudget";
+            if (scannedEntities >= maximumEntities || sourceWork?.Spend(KsProcgenSourceWorkKind.SceneScans) == false)
+                return prefix + "EntityScanBudget";
             scannedEntities++;
             if (!visited.Add(entry.Uid) || !TryComp(entry.Uid, out TransformComponent? transform) ||
                 entry.Uid != stage.MapUid && (transform.MapUid != stage.MapUid || transform.ParentUid != entry.Parent))
@@ -111,12 +138,12 @@ public sealed partial class KsProcgenStageOwnershipSystem : EntitySystem
 
     internal void Attach(KsProcgenStageHandle stage)
     {
-        if (!stage.Active || stage.WasRetained || Count(stage.Kind) >= MaximumRetainedPerKind || RetainedStageCount >= MaximumRetainedStages ||
+        if (!stage.Active || stage.WasRetained || PauseIssue(stage, "Stage") != null || Count(stage.Kind) >= MaximumRetainedPerKind || RetainedStageCount >= MaximumRetainedStages ||
             !_maps.TryGetMap(stage.MapId, out var mapUid) || mapUid != stage.MapUid || Terminating(stage.MapUid) || EntityManager.IsQueuedForDeletion(stage.MapUid))
             throw new InvalidOperationException("The preview cannot acquire map ownership.");
         var session = EnsureComp<KsProcgenStageSessionComponent>(stage.MapUid);
         if (session.Stage != null || !TryComp<KsProcgenStageSessionComponent>(stage.MapUid, out var attached) || !ReferenceEquals(session, attached) ||
-            Terminating(stage.MapUid) || EntityManager.IsQueuedForDeletion(stage.MapUid))
+            Terminating(stage.MapUid) || EntityManager.IsQueuedForDeletion(stage.MapUid) || PauseIssue(stage, "Stage") != null)
             throw new InvalidOperationException("The preview map is already owned or invalidated.");
         session.Stage = stage; stage.WasRetained = true;
     }

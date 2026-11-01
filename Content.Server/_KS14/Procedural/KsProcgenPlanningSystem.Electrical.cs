@@ -12,14 +12,20 @@ public sealed partial class KsProcgenPlanningSystem
 {
     public bool TryCaptureElectricalContext(KsProcgenThemeCatalog catalog, KsProcgenElectricalProfile profile,
         out KsProcgenElectricalPlanningContext? context, out KsProcgenIssue? issue, KsProcgenThemeCatalog? utilityContent = null)
+        => TryCaptureElectricalContext(catalog, profile, out context, out _, out issue, utilityContent: utilityContent);
+
+    internal bool TryCaptureElectricalContext(KsProcgenThemeCatalog catalog, KsProcgenElectricalProfile profile,
+        out KsProcgenElectricalPlanningContext? context, out KsProcgenPrototypeManifest? manifest,
+        out KsProcgenIssue? issue, KsProcgenThemeCatalog? utilityContent = null, IReadOnlyList<string>? additionalEntities = null)
     {
-        context = null;
+        context = null; manifest = null;
+        if (additionalEntities?.Count > 4096) { issue = new("ElectricalSourcePrototypeBudget", "Source prototype candidates exceed their allowance."); return false; }
         if (!TryResolveElectricalUtilityContent(profile, utilityContent, out utilityContent, out issue)) return false;
         if (!KsProcgenElectricalCapabilityInspector.TryInspect(ProtoMan, Factory, profile, out var capabilities, out issue)) return false;
         var extras = ElectricalPrototypeIds(profile).ToHashSet(StringComparer.Ordinal);
         var catalogs = utilityContent == null ? new[] { catalog } : new[] { catalog, utilityContent };
-        if (!_prototypeManifestSystem.TryCapture(catalogs.SelectMany(item => item.CandidateEntityIds()).Concat(extras),
-                catalogs.SelectMany(item => item.CandidateTileIds()), out var manifest, out issue)) return false;
+        if (!_prototypeManifestSystem.TryCapture(catalogs.SelectMany(item => item.CandidateEntityIds()).Concat(extras).Concat(additionalEntities ?? []),
+                catalogs.SelectMany(item => item.CandidateTileIds()), out manifest, out issue)) return false;
         var converterIds = profile.Substations.Concat(profile.Apcs).Where(item => item.Weight > 0f).Select(item => item.Prototype).ToHashSet(StringComparer.Ordinal);
         var facts = new List<KsProcgenElectricalPrototypeFact>();
         foreach (var root in manifest!.Roots.Where(item => item.Kind == KsProcgenPrototypeBodyKind.Entity))
@@ -47,7 +53,7 @@ public sealed partial class KsProcgenPlanningSystem
             }
             facts.Add(new(root.PrototypeId, transform?.Anchored ?? false, transform?.NoLocalRotation ?? false,
                 powered != null, receiver != null, receiver?.ReceptionRange ?? 0, powered?.Load,
-                footprint.OrderBy(cell => cell.Y).ThenBy(cell => cell.X).ToArray(), prototype.TryComp<WallMountComponent>(out _, Factory)));
+                footprint.OrderBy(cell => cell.Y).ThenBy(cell => cell.X).ToArray(), prototype.TryComp<WallMountComponent>(out _, Factory), ReceiverConnectable: receiver?.Connectable ?? true));
         }
         var range = capabilities!.Devices.Single(item => item.Role == KsProcgenElectricalDeviceRole.LowVoltageCable).TransferRange;
         return KsProcgenElectricalPlanningContext.TryCreate(profile, facts, manifest.ContentHash, range ?? -1, out context, out issue,

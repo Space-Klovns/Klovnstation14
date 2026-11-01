@@ -44,8 +44,13 @@ public sealed partial class KsProcgenRoomMapCaptureTests
     numbers: [5, 6]
 """;
 
-    private static string CopySource(bool container = false) =>
-        GridYaml().Replace("    - type: MapGrid", "    - type: Transform\n      parent: 50\n    - type: MapGrid") +
+    private static string CopySource(bool container = false, bool allFloor = false) =>
+        GridYaml(changePayload: allFloor ? bytes =>
+        {
+            // Format 7 stores seven bytes per tile. Copy the occupied second tile's alias only.
+            Array.Copy(bytes, 7, bytes, 0, 4);
+            return bytes;
+        } : null).Replace("    - type: MapGrid", "    - type: Transform\n      parent: 50\n    - type: MapGrid") +
         EntityBranch.Replace("anchored: true", "anchored: false").Replace("- proto: Paper", AuthoredOverrides +
             "    - type: KsProcgenMapReferenceProbe\n      target: 2\n      networkTarget: 2\n      mapTarget: 50\n      nested: {2: [10, 2]}\n" +
             (container ? "    - type: ContainerContainer\n      containers:\n        contents: !type:Container\n          ents: [2]\n" : "") + "- proto: Paper") +

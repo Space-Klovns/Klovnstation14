@@ -25,6 +25,9 @@ public sealed record KsProcgenRoomFixtureReport(KsProcgenRoomFixtureStatus Statu
     int ScannedEntities, int FixturePairs, int ExpandedCells, int FloorProbes,
     IReadOnlyList<Vector2i> ReachedTerminals)
 {
+    public int ReferenceReadbackWork { get; init; }
+    public int WitnessSteps { get; init; }
+    public IReadOnlyList<IReadOnlyList<Vector2i>> CardinalPaths { get; init; } = [];
     public bool EngineAccessVerified => false;
     public bool Published => false;
 }
@@ -103,13 +106,20 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
 
     private KsProcgenRoomFixtureReport CheckCardinalAccess(SceneView? view, EntityUid actorUid,
         Vector2i root, IReadOnlyList<Vector2i> terminals, int maximumFixturePairs,
-        int maximumScannedEntities, int maximumExpandedCells, int maximumFloorProbes)
+        int maximumScannedEntities, int maximumExpandedCells, int maximumFloorProbes,
+        int maximumReferenceReadbackWork = KsProcgenReferenceReadbackWork.DefaultMaximum,
+        bool capturePaths = false, int maximumWitnessSteps = 65_536, List<Shape>? inspectedScene = null,
+        Func<Vector2i, Vector2i, bool>? permittedStep = null)
     {
-        var work = new Work(maximumFixturePairs, maximumScannedEntities, maximumExpandedCells, maximumFloorProbes);
-        if (!ValidBudget(work) || terminals == null || terminals.Count is < 1 or > 1024)
+        var work = new Work(maximumFixturePairs, maximumScannedEntities, maximumExpandedCells, maximumFloorProbes,
+            maximumReferenceReadbackWork: maximumReferenceReadbackWork, sourceWork: view?.Stage switch
+            { KsProcgenSourceStage source => source.SourceWork, KsProcgenHybridStage hybrid => hybrid.SourceWork, _ => null });
+        if (!ValidBudget(work) || view == null || terminals == null || terminals.Count is < 1 or > 1024 ||
+            maximumWitnessSteps is < 0 or > 262_144)
             return work.Report("InvalidRoomFixtureInput");
-        if (!TryScene(view, work, out var scene, out var issue))
-            return work.Report(issue!);
+        List<Shape> scene; string? issue = null;
+        if (inspectedScene != null) scene = inspectedScene;
+        else if (!TryScene(view, work, out scene, out issue)) return work.Report(issue!);
         if (!view!.Floor.Contains(root) || terminals.Any(cell => !view.Floor.Contains(cell)) ||
             !TryComp(actorUid, out MetaDataComponent? actorMetadata) ||
             actorMetadata.EntityLifeStage != EntityLifeStage.MapInitialized ||
@@ -125,6 +135,7 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
         var floor = view.Floor;
         var blocked = view.Blocked;
         var visits = new HashSet<Vector2i>();
+        var parents = new Dictionary<Vector2i, Vector2i>();
         var queue = new Queue<Vector2i>();
         var edgeCache = new Dictionary<(Vector2i, Vector2i), bool>();
         var desired = terminals.ToHashSet();
@@ -155,7 +166,7 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
                 for (var y = (int) Math.Floor(bottom); y <= (int) Math.Floor(top); y++)
                 for (var x = (int) Math.Floor(left); x <= (int) Math.Floor(right); x++)
                 {
-                    if (work.FloorProbes >= work.MaximumFloorProbes)
+                    if (work.FloorProbes >= work.MaximumFloorProbes || work.SourceWork?.Spend(KsProcgenSourceWorkKind.FloorProbes) == false)
                     {
                         issue = "RoomFloorProbeBudget";
                         return false;
@@ -184,16 +195,33 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
         var directions = new Vector2i[] { new(0, -1), new(-1, 0), new(1, 0), new(0, 1) };
         while (queue.TryDequeue(out var cell))
         {
-            if (work.ExpandedCells >= work.MaximumExpandedCells)
+            if (work.ExpandedCells >= work.MaximumExpandedCells || work.SourceWork?.Spend(KsProcgenSourceWorkKind.NativeExpandedCells) == false)
                 return work.Report("RoomAccessExpandedBudget");
             work.ExpandedCells++;
             desired.Remove(cell);
             if (desired.Count == 0)
-                return work.Report("RoomFixedActorCardinalClearance", observed: true, reached: terminals);
+            {
+                if (!capturePaths)
+                    return work.Report("RoomFixedActorCardinalClearance", observed: true, reached: terminals);
+                var paths = new List<IReadOnlyList<Vector2i>>(); var steps = 0;
+                foreach (var terminal in terminals.Distinct())
+                {
+                    var path = new List<Vector2i> { terminal }; var cursor = terminal;
+                    while (cursor != root)
+                    {
+                        if (steps >= maximumWitnessSteps || work.SourceWork?.Spend(KsProcgenSourceWorkKind.WitnessSteps) == false)
+                            return work.Report("RoomAccessWitnessBudget") with { WitnessSteps = steps };
+                        steps++; cursor = parents[cursor]; path.Add(cursor);
+                    }
+                    path.Reverse(); paths.Add(Array.AsReadOnly(path.ToArray()));
+                }
+                return work.Report("RoomFixedActorCardinalClearance", observed: true, reached: terminals) with
+                { WitnessSteps = steps, CardinalPaths = Array.AsReadOnly(paths.ToArray()) };
+            }
             foreach (var direction in directions)
             {
                 var next = cell + direction;
-                if (!floor.Contains(next) || visits.Contains(next))
+                if (!floor.Contains(next) || visits.Contains(next) || permittedStep != null && !permittedStep(cell, next))
                     continue;
                 if (!edgeCache.TryGetValue((cell, next), out var clear))
                 {
@@ -204,6 +232,7 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
                 if (!clear)
                     continue;
                 visits.Add(next);
+                if (capturePaths) parents.Add(next, cell);
                 queue.Enqueue(next);
             }
         }
@@ -236,6 +265,28 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
                 "OwnedStageSceneMembershipDrift" => "RoomSceneMembershipDrift",
                 _ => "InvalidInitializedRoomScene",
             };
+        }
+        else if (stage is KsProcgenSourceStage source)
+        {
+            issue = _sourceStages.InspectScene(source, work.MaximumScannedEntities - work.ScannedEntities,
+                work.MaximumReferenceReadbackWork - work.ReferenceReadbackWork, out members, out scannedEntities, out var referenceWork);
+            work.ReferenceReadbackWork += referenceWork;
+            issue = issue switch
+            {
+                null => null,
+                "SourceStageEntityScanBudget" => "RoomEntityScanBudget",
+                "SourceStageSceneForeignEntity" => "RoomSceneForeignEntity",
+                "SourceStageSceneMembershipDrift" => "RoomSceneMembershipDrift",
+                _ when issue?.EndsWith("Budget", StringComparison.Ordinal) == true => issue,
+                _ => "InvalidInitializedRoomScene",
+            };
+        }
+        else if (stage is KsProcgenHybridStage hybrid)
+        {
+            issue = _hybridStages.InspectScene(hybrid, work.MaximumScannedEntities - work.ScannedEntities,
+                work.MaximumReferenceReadbackWork - work.ReferenceReadbackWork, out members, out scannedEntities, out var referenceWork);
+            work.ReferenceReadbackWork += referenceWork;
+            if (issue != null && !issue.EndsWith("Budget", StringComparison.Ordinal)) issue = "InvalidInitializedHybridScene";
         }
         else if (stage is KsProcgenAssemblyStage assembly && _stages.Verify(assembly))
             issue = _ownership.InspectMapMembers(stage, work.MaximumScannedEntities - work.ScannedEntities,
@@ -301,7 +352,7 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
     {
         overlaps = false;
         issue = null;
-        if (work.FixturePairs >= work.MaximumFixturePairs)
+        if (work.FixturePairs >= work.MaximumFixturePairs || work.SourceWork?.Spend(KsProcgenSourceWorkKind.FixturePairs) == false)
         {
             issue = "RoomFixturePairBudget";
             return false;
@@ -315,12 +366,17 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
     }
 
     private static bool ValidBudget(Work work) => work.MaximumFixturePairs is >= 0 and <= 65_536 &&
+        work.MaximumReferenceReadbackWork is >= 0 and <= 4_194_304 &&
         work.MaximumScannedEntities is >= 1 and <= 131_072 && work.MaximumExpandedCells is >= 0 and <= 65_536 &&
         work.MaximumFloorProbes is >= 0 and <= 65_536;
 
     private sealed class Work(int maximumFixturePairs, int maximumScannedEntities,
-        int maximumExpandedCells, int maximumFloorProbes)
+        int maximumExpandedCells, int maximumFloorProbes,
+        int maximumReferenceReadbackWork = KsProcgenReferenceReadbackWork.DefaultMaximum, KsProcgenSourceWorkLedger? sourceWork = null)
     {
+        public KsProcgenSourceWorkLedger? SourceWork = sourceWork;
+        public int MaximumReferenceReadbackWork = maximumReferenceReadbackWork;
+        public int ReferenceReadbackWork;
         public int MaximumFixturePairs = maximumFixturePairs;
         public int MaximumScannedEntities = maximumScannedEntities;
         public int MaximumExpandedCells = maximumExpandedCells;
@@ -332,10 +388,10 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
 
         public KsProcgenRoomFixtureReport Report(string reason, bool observed = false,
             IReadOnlyList<Vector2i>? reached = null) => new(observed ? KsProcgenRoomFixtureStatus.Observed :
+            reason.StartsWith("Invalid", StringComparison.Ordinal) ? KsProcgenRoomFixtureStatus.InvalidInput :
             reason.EndsWith("Budget", StringComparison.Ordinal) ? KsProcgenRoomFixtureStatus.BudgetExceeded :
             reason.StartsWith("Unsupported", StringComparison.Ordinal) ? KsProcgenRoomFixtureStatus.UnsupportedContent :
-            reason.StartsWith("Invalid", StringComparison.Ordinal) ? KsProcgenRoomFixtureStatus.InvalidInput :
             KsProcgenRoomFixtureStatus.Rejected, reason, ScannedEntities, FixturePairs, ExpandedCells, FloorProbes,
-            (reached ?? Array.Empty<Vector2i>()).ToImmutableArray());
+            (reached ?? Array.Empty<Vector2i>()).ToImmutableArray()) { ReferenceReadbackWork = this.ReferenceReadbackWork };
     }
 }

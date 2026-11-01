@@ -30,7 +30,8 @@ public sealed partial class KsProcgenRoomInstantiationSystem
     /// <summary>Decode and freeze native load inputs before any terrain or entity writes.</summary>
     internal bool TryPrepare(KsProcgenRoomEntityExtraction extraction, string roomId, Vector2i origin, int quarterTurns,
         int maximumMembers, out PreparedRoom? plan, out KsProcgenIssue? issue,
-        int maximumImageCharacters = 4_194_304, CancellationToken cancellationToken = default)
+        int maximumImageCharacters = 4_194_304, CancellationToken cancellationToken = default,
+        KsProcgenSourceWorkLedger? sourceWork = null)
     {
         plan = null; issue = null;
         if (extraction == null || maximumMembers is < 0 or > KsProcgenPreviewOperationSystem.MaximumAllocationsPerStage ||
@@ -60,6 +61,9 @@ public sealed partial class KsProcgenRoomInstantiationSystem
                     var body = extraction.Definitions.Bodies.Single(body => body.Kind == KsProcgenPrototypeBodyKind.Entity && body.PrototypeId == entity.PrototypeId);
                     imageCharacters += (long) body.CanonicalBody.Length + body.CanonicalMetadata.Length;
                     if (imageCharacters > maximumImageCharacters) return ImageBudget(out issue);
+                    var bodyCharacters = (long) body.CanonicalBody.Length + body.CanonicalMetadata.Length;
+                    if (bodyCharacters > int.MaxValue || sourceWork?.Spend(KsProcgenSourceWorkKind.ImageCharacters, (int) bodyCharacters) == false)
+                        return ImageBudget(out issue);
                     if (!_definitions.TryCreatePrototypeSnapshot(extraction.Definitions, entity.PrototypeId, out prototype, out issue)) return false;
                 }
                 if (prototype != null && (prototype.Components.ContainsKey("Map") || prototype.Components.ContainsKey("MapGrid")))
@@ -74,6 +78,7 @@ public sealed partial class KsProcgenRoomInstantiationSystem
                     cancellationToken.ThrowIfCancellationRequested();
                     imageCharacters += image.CanonicalBody.Length;
                     if (imageCharacters > maximumImageCharacters) return ImageBudget(out issue);
+                    if (sourceWork?.Spend(KsProcgenSourceWorkKind.ImageCharacters, image.CanonicalBody.Length) == false) return ImageBudget(out issue);
                     var limits = extraction.Definitions.Limits with { MaximumNodes = 1_048_576, MaximumCharacters = 16_777_216, MaximumDepth = 128 };
                     if (!KsProcgenPrototypeManifestSystem.TryDecodeCanonicalBody(image.CanonicalBody, limits, out var node, out _) ||
                         node is not MappingDataNode component || component.Get<ValueDataNode>("type").Value != image.ComponentType ||

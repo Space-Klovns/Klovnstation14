@@ -29,7 +29,8 @@ public sealed partial class KsProcgenRoomTerrainSystem : EntitySystem
 
     internal bool TryPrepare(KsProcgenRoomMapManifest source, KsProcgenRoomEntityExtraction extraction,
         string roomId, Vector2i origin, int quarterTurns, out KsProcgenRoomTerrainPlan? plan, out KsProcgenIssue? issue,
-        int maximumTiles = 65_536, int maximumSourceTileProbes = 262_144, CancellationToken cancellationToken = default)
+        int maximumTiles = 65_536, int maximumSourceTileProbes = 262_144, CancellationToken cancellationToken = default,
+        KsProcgenSourceWorkLedger? sourceWork = null)
     {
         plan = null; issue = null;
         if (source == null || extraction == null || maximumTiles is < 0 or > 65_536 ||
@@ -60,6 +61,8 @@ public sealed partial class KsProcgenRoomTerrainSystem : EntitySystem
             foreach (var sourceTile in grid.Tiles)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (sourceWork?.Spend(KsProcgenSourceWorkKind.SourceTileProbes) == false)
+                    return Reject("RoomTerrainProbeBudget", "The cumulative source scan allowance is exhausted.", out issue);
                 if (!mask.Cells.Contains(sourceTile.Cell)) continue;
                 if (!definitions.TryGetValue(sourceTile.PrototypeId, out var definition) || definition.RuntimeTileId == 0 || sourceTile.RotationMirroring > 7)
                     return Reject("RoomTerrainUnsupportedTile", "Selected cells need captured occupied tiles and native rotation/mirror codes 0-7.", out issue);
@@ -71,6 +74,8 @@ public sealed partial class KsProcgenRoomTerrainSystem : EntitySystem
                 // mirrored tiles in the opposite code direction from unmirrored tiles.
                 var rotation = ((sourceTile.RotationMirroring & 3) + (mirrored ? quarterTurns : -quarterTurns) + 4) & 3;
                 var rotationMirroring = (byte) (rotation + (mirrored ? 4 : 0));
+                if (sourceWork?.Spend(KsProcgenSourceWorkKind.TerrainTiles) == false)
+                    return Reject("RoomTerrainTileBudget", "The cumulative prepared tile allowance is exhausted.", out issue);
                 tiles.Add(new(target, new Tile((int) definition.RuntimeTileId, flags: sourceTile.Flags,
                     variant: sourceTile.Variant, rotationMirroring: rotationMirroring)));
             }
@@ -130,6 +135,14 @@ public sealed partial class KsProcgenRoomTerrainSystem : EntitySystem
         issue = null;
         cancellationToken.ThrowIfCancellationRequested();
         if (!TryFrame(frameUid, allocations, maximumAllocations, out var frame, out issue)) return false;
+        return VerifyTiles(plan, frame, out issue, cancellationToken: cancellationToken);
+    }
+
+    /// <summary>Read-only audit; the owning lifecycle must certify frame identity and phase.</summary>
+    internal bool VerifyTiles(KsProcgenRoomTerrainPlan plan, Entity<MapGridComponent> frame,
+        out KsProcgenIssue? issue, CancellationToken cancellationToken = default)
+    {
+        issue = null;
         foreach (var tile in plan.Tiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -148,9 +161,12 @@ public sealed partial class KsProcgenRoomTerrainSystem : EntitySystem
         frame = default; issue = null;
         if (maximumAllocations is < 1 or > KsProcgenPreviewOperationSystem.MaximumAllocationsPerStage ||
             !_operations.IsCapturing(allocations) || !allocations.Contains(frameUid) || Terminating(frameUid) ||
+            EntityManager.IsQueuedForDeletion(frameUid) ||
             !TryComp(frameUid, out MapGridComponent? grid) || grid.CanSplit || grid.TileSize != 1 ||
             !TryComp(frameUid, out TransformComponent? transform) || transform.MapUid is not { } mapUid ||
-            !allocations.Contains(mapUid) || Terminating(mapUid) || !_maps.TryGetMap(transform.MapID, out var actualMapUid) ||
+            !allocations.Contains(mapUid) || Terminating(mapUid) || EntityManager.IsQueuedForDeletion(mapUid) ||
+            !TryComp(mapUid, out MapComponent? map) || !map.MapPaused ||
+            !_maps.TryGetMap(transform.MapID, out var actualMapUid) ||
             actualMapUid != mapUid || !_maps.IsPaused(transform.MapID) || _maps.IsInitialized(transform.MapID))
             return Reject("RoomTerrainContext", "Terrain writes require an owned paused uninitialized unsplittable grid.", out issue);
         if (allocations.Count > maximumAllocations)

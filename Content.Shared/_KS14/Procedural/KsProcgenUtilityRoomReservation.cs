@@ -28,6 +28,23 @@ public sealed class KsProcgenUtilityRoomReservation
         PartitionEnclosureCells = KsProcgenGeometry.SortCells(enclosure.Except(ReusedHullCells));
     }
 
+    /// <summary>Capture geometry for an existing designated closet; native enclosure/mounting checks remain mandatory.</summary>
+    public static bool TryCaptureExisting(string themeId, Vector2i minimum, Vector2i size, Vector2i threshold,
+        Vector2i inside, Vector2i outside, out KsProcgenUtilityRoomReservation? room)
+    {
+        room = null;
+        if (string.IsNullOrWhiteSpace(themeId) || themeId.Length > 256 ||
+            size != new Vector2i(1, 2) && size != new Vector2i(2, 1) && size != new Vector2i(2, 2) ||
+            Math.Abs((long) minimum.X) > 999_990 || Math.Abs((long) minimum.Y) > 999_990 ||
+            new[] { threshold, inside, outside }.Any(cell => Math.Abs((long) cell.X) > 1_000_000 || Math.Abs((long) cell.Y) > 1_000_000) ||
+            Math.Abs((long) inside.X - (long) threshold.X) + Math.Abs((long) inside.Y - (long) threshold.Y) != 1 ||
+            threshold - inside != outside - threshold) return false;
+        var candidate = new KsProcgenUtilityRoomReservation(themeId, minimum, size, threshold, inside, outside);
+        if (!candidate.InteriorCells.Contains(inside) || !candidate.EnclosureCells.Contains(threshold) ||
+            candidate.InteriorCells.Contains(outside) || candidate.EnclosureCells.Contains(outside)) return false;
+        room = candidate; return true;
+    }
+
     public string ThemeId { get; }
     public Vector2i Minimum { get; }
     public Vector2i Size { get; }

@@ -22,12 +22,14 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
         internal PreparedLayout(KsProcgenLayoutInstantiationSystem owner, string documentId, int revision,
             ulong projectDeclarationHash, string areaId, string sourceHash, KsProcgenRoomEntityExtraction extraction,
             KsProcgenPackingResult packing, PreparedRoom[] rooms, int entityCount, int terrainCells,
-            int probes, int imageCharacters, KsProcgenNativeLayoutEligibility eligibility)
+            int probes, int imageCharacters, KsProcgenNativeLayoutEligibility eligibility, int maximumReferenceReadbackWork, KsProcgenLayoutConnectivity connectivity, KsProcgenSourceWorkLedger? sourceWork)
         {
+            Connectivity = connectivity; SourceWork = sourceWork;
             _owner = owner; _packing = packing; _rooms = rooms.ToArray(); _extraction = extraction;
             DocumentId = documentId; Revision = revision; ProjectDeclarationHash = projectDeclarationHash;
             AreaId = areaId; SourceContentHash = sourceHash; ExtractionContentHash = extraction.ContentHash;
             EntityCount = entityCount; TerrainCellCount = terrainCells; SourceTileProbes = probes;
+            MaximumReferenceReadbackWork = maximumReferenceReadbackWork;
             ImageCharacters = imageCharacters; Eligibility = eligibility;
             GeneratedCells = Array.AsReadOnly(packing.CellClaims
                 .Where(entry => entry.Claim.Disposition == KsProcgenCellDisposition.ProceduralFloor)
@@ -45,8 +47,11 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
         internal int TerrainCellCount { get; }
         internal int SourceTileProbes { get; }
         internal int ImageCharacters { get; }
+        internal int MaximumReferenceReadbackWork { get; }
         internal KsProcgenNativeLayoutEligibility Eligibility { get; }
         internal IReadOnlyList<Vector2i> GeneratedCells { get; }
+        internal KsProcgenLayoutConnectivity Connectivity { get; }
+        internal KsProcgenSourceWorkLedger? SourceWork { get; }
 
         internal bool TryConsume(KsProcgenLayoutInstantiationSystem consumer) =>
             ReferenceEquals(_owner, consumer) && Interlocked.CompareExchange(ref _consumed, 1, 0) == 0;

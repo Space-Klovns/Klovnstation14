@@ -13,6 +13,8 @@ public sealed partial class KsProcgenPackingBudgets
     [DataField] public int MaxCandidateProbes = 2_000_000;
     [DataField] public int MaxSearchDepth = 512;
     [DataField] public int MaxRouteExpandedCells = 1_000_000;
+    [DataField] public int MaxRoomTransitWork = 1_000_000;
+    [DataField] public int MaxRejectionWork = 1_000_000;
     [DataField] public int PreferredPrefabCoveragePercent = 70;
 }
 
@@ -23,6 +25,7 @@ public enum KsProcgenPackingStatus : byte
     NoGeometricCover,
     NoPreliminaryRoute,
     BudgetExceeded,
+    NoEligibleCover,
 }
 
 /// <summary>
@@ -36,6 +39,10 @@ public sealed class KsProcgenPackingResult
     public int SearchNodes { get; init; }
     public int CandidateProbes { get; init; }
     public int RouteExpandedCells { get; init; }
+    public int RoomTransitWork { get; init; }
+    public int RejectionWork { get; init; }
+    /// <summary>Speculative room paths need native replacement before composed-map acceptance.</summary>
+    public bool RequiresRoomTransitValidation { get; init; }
     public int MatchedExteriorEdges { get; init; }
     public int PrefabCells { get; init; }
     public IReadOnlyList<KsProcgenPlacementCandidate> Placements { get; init; } = [];
@@ -47,22 +54,30 @@ public sealed class KsProcgenPackingResult
 /// Search over exact cell reservations, room choice, rotations, and procedural residuals.
 /// This stage produces geometry for later connectivity, hull, and engine checks.
 /// </summary>
-public static class KsProcgenPackingPlanner
+public static partial class KsProcgenPackingPlanner
 {
     public static KsProcgenPackingResult Plan(
         KsProcgenRequest request,
         IReadOnlyList<KsProcgenLayoutFamily> families,
         KsProcgenPackingBudgets? budgets = null,
         IReadOnlySet<Vector2i>? inspectedExistingPassages = null,
-        KsProcgenPackingEligibility? eligibility = null)
+        KsProcgenPackingEligibility? eligibility = null,
+        bool allowDraftRoomTransit = false) =>
+        PlanCore(request, families, budgets, inspectedExistingPassages, eligibility, allowDraftRoomTransit, null);
+
+    internal static bool ValidBudgets(KsProcgenPackingBudgets budgets) =>
+        budgets.MaxSearchNodes is > 0 and <= 50_000 && budgets.MaxCandidateProbes is > 0 and <= 2_000_000 &&
+        budgets.MaxSearchDepth is > 0 and <= 512 && budgets.MaxRouteExpandedCells is > 0 and <= 1_000_000 &&
+        budgets.MaxRoomTransitWork is >= 0 and <= 1_000_000 && budgets.MaxRejectionWork is >= 0 and <= 1_000_000 &&
+        budgets.PreferredPrefabCoveragePercent is >= 0 and <= 100;
+
+    internal static KsProcgenPackingResult PlanCore(KsProcgenRequest request, IReadOnlyList<KsProcgenLayoutFamily> families,
+        KsProcgenPackingBudgets? budgets, IReadOnlySet<Vector2i>? inspectedExistingPassages,
+        KsProcgenPackingEligibility? eligibility, bool allowDraftRoomTransit, KsProcgenPackingRejections? rejections)
     {
         budgets ??= new KsProcgenPackingBudgets();
         inspectedExistingPassages ??= new HashSet<Vector2i>();
-        if (families == null || budgets.MaxSearchNodes <= 0 || budgets.MaxSearchNodes > 50_000 ||
-            budgets.MaxCandidateProbes <= 0 || budgets.MaxCandidateProbes > 2_000_000 ||
-            budgets.MaxSearchDepth <= 0 || budgets.MaxSearchDepth > 512 ||
-            budgets.MaxRouteExpandedCells <= 0 || budgets.MaxRouteExpandedCells > 1_000_000 ||
-            budgets.PreferredPrefabCoveragePercent < 0 || budgets.PreferredPrefabCoveragePercent > 100)
+        if (families == null || !ValidBudgets(budgets))
         {
             return new KsProcgenPackingResult
             {
@@ -80,6 +95,10 @@ public static class KsProcgenPackingPlanner
                 Status = KsProcgenPackingStatus.InvalidInput,
                 Issue = new("UnsupportedEntranceAwarePacking", "Group-aware carving/partitioning must replace legacy routing before generation."),
             };
+
+        if (allowDraftRoomTransit && (shape.ConstantRegions.Count != 0 || shape.PreservedCells.Count != 0))
+            return new() { Status = KsProcgenPackingStatus.InvalidInput,
+                Issue = new("UnsupportedConstantDraftTransit", "Constant room transit needs inspected paths, not speculative footprint permission.") };
 
         if (request.RootCells.Any(root => !shape!.ContainsTarget(root)) ||
             inspectedExistingPassages.Any(cell => !shape!.ContainsTarget(cell)))
@@ -113,6 +132,14 @@ public static class KsProcgenPackingPlanner
 
         if (shape!.TargetCells.Count == 0)
         {
+            if (rejections != null)
+            {
+                if (!rejections.TryContains([], budgets.MaxRejectionWork, out var rejected, out var used))
+                    return new() { Status = KsProcgenPackingStatus.BudgetExceeded, RejectionWork = used,
+                        Issue = new("PackingRejectionBudgetExceeded", "Complete-cover lookup exhausted its work allowance.") };
+                if (rejected) return new() { Status = KsProcgenPackingStatus.NoEligibleCover, SearchComplete = true, RejectionWork = used,
+                    Issue = new("AllCompleteCoversRejected", "The empty target's complete cover was already rejected.") };
+            }
             return new KsProcgenPackingResult
             {
                 Status = KsProcgenPackingStatus.GeometryReady,
@@ -166,6 +193,10 @@ public static class KsProcgenPackingPlanner
         var searchNodes = 0;
         var candidateProbes = 0;
         var routeExpandedCells = 0;
+        var roomTransitWork = 0;
+        var rejectionWork = 0;
+        var sawUnrejectedCover = false;
+        var rejectionExhausted = false;
         var sawGeometricCover = false;
         KsProcgenIssue? lastRouteIssue = null;
         var bestExterior = -1;
@@ -181,6 +212,24 @@ public static class KsProcgenPackingPlanner
                 return;
 
             sawGeometricCover = true;
+            // A complete cover that cannot improve the retained result needs no route search.
+            var coverageDistance = Math.Abs(prefabCells - desiredPrefabCells);
+            if (matchedExterior < bestExterior ||
+                (matchedExterior == bestExterior && coverageDistance > bestCoverageDistance) ||
+                (matchedExterior == bestExterior && coverageDistance == bestCoverageDistance &&
+                 prefabCells <= bestPrefabCells))
+                return;
+
+            if (rejections != null)
+            {
+                var queried = rejections.TryContains(selected, budgets.MaxRejectionWork - rejectionWork,
+                    out var rejected, out var used);
+                rejectionWork += used;
+                if (!queried)
+                { searchComplete = false; rejectionExhausted = true; lastRouteIssue = new("PackingRejectionBudgetExceeded", "Complete-cover lookup exhausted its shared work allowance."); return; }
+                if (rejected) return;
+            }
+            sawUnrejectedCover = true;
             var remainingRouteBudget = budgets.MaxRouteExpandedCells - routeExpandedCells;
             if (remainingRouteBudget <= 0)
             {
@@ -189,17 +238,30 @@ public static class KsProcgenPackingPlanner
             }
 
             var completeClaims = plan.SnapshotTargetClaims();
-            var preliminary = KsProcgenResidualConnector.Connect(shape!,
-                new KsProcgenPackingResult
+            var proposed = new KsProcgenPackingResult { Status = KsProcgenPackingStatus.GeometryReady,
+                Placements = selected.ToArray(), CellClaims = completeClaims };
+            KsProcgenResidualResult preliminary;
+            if (allowDraftRoomTransit && selected.Any(placement => placement.Ports.Count != 0))
+            {
+                var drafted = TryDraftRoomPassages(proposed, request.RootCells, budgets.MaxRoomTransitWork - roomTransitWork,
+                    out var paths, out var consumed, out var draftIssue);
+                roomTransitWork += consumed;
+                if (!drafted)
                 {
-                    Status = KsProcgenPackingStatus.GeometryReady,
-                    Placements = selected.ToArray(),
-                    CellClaims = completeClaims,
-                },
-                request.RootCells, inspectedExistingPassages,
-                maxExpandedCells: Math.Min(remainingRouteBudget, 1_000_000),
-                requireAllProceduralConnected: request.Mode == KsProcgenMode.Procedural &&
-                    request.ConnectivityPolicy == KsProcgenConnectivityPolicy.SingleNetwork);
+                    lastRouteIssue = draftIssue;
+                    if (draftIssue?.Code == "DraftRoomTransitBudget") searchComplete = false;
+                    return;
+                }
+                preliminary = KsProcgenResidualConnector.ConnectThroughRooms(shape, proposed,
+                    request.RootCells, inspectedExistingPassages, paths, DraftNetworkId,
+                    maxExpandedCells: Math.Min(remainingRouteBudget, 1_000_000), maxPassageSteps: 262_144);
+            }
+            else
+                preliminary = KsProcgenResidualConnector.Connect(shape, proposed,
+                    request.RootCells, inspectedExistingPassages,
+                    maxExpandedCells: Math.Min(remainingRouteBudget, 1_000_000),
+                    requireAllProceduralConnected: request.Mode == KsProcgenMode.Procedural &&
+                        request.ConnectivityPolicy == KsProcgenConnectivityPolicy.SingleNetwork);
             routeExpandedCells += preliminary.ExpandedCells;
             if (preliminary.Status != KsProcgenResidualStatus.PreliminaryReady)
             {
@@ -208,13 +270,6 @@ public static class KsProcgenPackingPlanner
                     searchComplete = false;
                 return;
             }
-
-            var coverageDistance = Math.Abs(prefabCells - desiredPrefabCells);
-            if (matchedExterior < bestExterior ||
-                (matchedExterior == bestExterior && coverageDistance > bestCoverageDistance) ||
-                (matchedExterior == bestExterior && coverageDistance == bestCoverageDistance &&
-                 prefabCells <= bestPrefabCells))
-                return;
 
             bestExterior = matchedExterior;
             bestCoverageDistance = coverageDistance;
@@ -226,6 +281,7 @@ public static class KsProcgenPackingPlanner
 
         void Search(int depth, int matchedExterior, int prefabCells)
         {
+            if (rejectionExhausted) return;
             if (searchNodes >= budgets.MaxSearchNodes)
             {
                 searchComplete = false;
@@ -354,7 +410,9 @@ public static class KsProcgenPackingPlanner
         {
             var status = !searchComplete
                 ? KsProcgenPackingStatus.BudgetExceeded
-                : sawGeometricCover
+                : sawGeometricCover && !sawUnrejectedCover
+                    ? KsProcgenPackingStatus.NoEligibleCover
+                    : sawGeometricCover
                     ? KsProcgenPackingStatus.NoPreliminaryRoute
                     : KsProcgenPackingStatus.NoGeometricCover;
             return new KsProcgenPackingResult
@@ -364,7 +422,11 @@ public static class KsProcgenPackingPlanner
                 SearchNodes = searchNodes,
                 CandidateProbes = candidateProbes,
                 RouteExpandedCells = routeExpandedCells,
-                Issue = status == KsProcgenPackingStatus.NoPreliminaryRoute
+                RoomTransitWork = roomTransitWork,
+                RejectionWork = rejectionWork,
+                Issue = status == KsProcgenPackingStatus.NoEligibleCover
+                    ? new("AllCompleteCoversRejected", "Every discovered complete cover was rejected by this search session.")
+                    : status == KsProcgenPackingStatus.NoPreliminaryRoute
                     ? lastRouteIssue ?? new KsProcgenIssue("NoPreliminaryRoute", "No geometric cover passed preliminary routing.")
                     : new KsProcgenIssue(status == KsProcgenPackingStatus.NoGeometricCover
                             ? "NoGeometricCover" : "SearchBudgetExceeded",
@@ -380,6 +442,9 @@ public static class KsProcgenPackingPlanner
             SearchNodes = searchNodes,
             CandidateProbes = candidateProbes,
             RouteExpandedCells = routeExpandedCells,
+            RoomTransitWork = roomTransitWork,
+            RejectionWork = rejectionWork,
+            RequiresRoomTransitValidation = allowDraftRoomTransit && bestPlacements.Any(placement => placement.Ports.Count != 0),
             MatchedExteriorEdges = bestExterior,
             PrefabCells = bestPrefabCells,
             Placements = bestPlacements,
