@@ -37,7 +37,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         if (prototype == null || prototype.ID != reference.PrototypeId)
         { issue = new("UnsupportedPrototypeManifestDependency", "A typed dependency must retain its registered identity."); return false; }
         if (!TryObserveInheritance(type, prototype, declaration, references, out issue)) return false;
-        var node = _serializationManager.WriteValue(prototype.GetType(), prototype, alwaysWrite: true, context: context, notNullableOverride: true);
+        var node = WriteCapturedData(prototype.GetType(), prototype, context, work.Limits);
         if (references.Issue != null) { issue = references.Issue; return false; }
         if (node is not MappingDataNode)
         { issue = new("UnsupportedPrototypeManifestDependency", "Typed dependencies require explicit definition mappings."); return false; }
@@ -56,27 +56,27 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         if (!TryObserveInheritance(type, null, declaration, references, out issue)) return false;
         // Abstract bases can deliberately omit required component fields. Inspect only their
         // declared schema; constructing a fake complete prototype would invent defaults or fail.
-        var fields = new MappingDataNode { Tag = declaration.Tag };
-        foreach (var (key, value) in declaration.Children)
-        {
-            if (key is "type" or "parent") continue;
-            fields.Add(key, value);
-            if (declaration.GetKeyTag(key) is { } tag) fields.SetKeyTag(key, tag);
-        }
-        var validation = _serializationManager.ValidateNode(type, fields, context: context);
+        // This is the public native projection, not a complete authored declaration image.
+        // Opaque event-parser key tags remain an explicit manifest/abstract-template gap.
+        var fields = KsProcgenTaggedMapping.Create(declaration.Children.Where(entry => entry.Key is not ("type" or "parent"))
+            .Select(entry => (entry.Key, declaration.GetKeyNode(entry.Key).Tag, entry.Value)).ToArray(), declaration.Tag, declaration.IsNull);
+        var validation = _nodeValidation.Validate(type, fields, context, work.SpendValidation, work.MaximumDepth);
+        if (work.IssueCode != null)
+        { issue = new(work.IssueCode, "Abstract declaration validation exceeded its shared allowance."); return false; }
         if (references.Issue != null) { issue = references.Issue; return false; }
         if (validation.GetErrors().Any(error => error is PrototypeWorldReferenceErrorNode))
         { issue = new("UnsupportedPrototypeManifestBody", "Abstract declarations cannot retain live entity, network or map references."); return false; }
         var inspection = new StringBuilder();
-        if (!validation.Valid)
         {
             // Partial/legacy declarations can contain fields absent from the registered server
             // schema. Retain explicit stable gaps alongside the original input, never guess IDs
             // inside opaque fields or pretend validation implies complete reference discovery.
-            var gaps = new SequenceDataNode();
+            var gaps = new SequenceDataNode { new ValueDataNode("OpaqueNativeDeclarationKeyTags") };
             foreach (var gap in validation.GetErrors().Select(error => error is FieldNotFoundErrorNode missing
                          ? "UnrecognizedField|" + missing.FieldType.FullName + "|" + ((ValueDataNode) missing.Node).Value
-                         : "UnsupportedDeclaredSchema|" + error.GetType().FullName + "|" + error.Node.GetType().FullName)
+                         : error is KsProcgenNodeValidationSystem.UninspectedRegistryComponentNode unavailable
+                             ? (unavailable.Ignored ? "IgnoredServerComponentSchema|" : "UnknownServerComponentSchema|") + unavailable.ComponentName
+                             : "UnsupportedDeclaredSchema|" + error.GetType().FullName + "|" + error.Node.GetType().FullName)
                          .Distinct(StringComparer.Ordinal).OrderBy(value => value, StringComparer.Ordinal))
                 gaps.Add(new ValueDataNode(gap));
             if (!work.Write(gaps, inspection, 0))

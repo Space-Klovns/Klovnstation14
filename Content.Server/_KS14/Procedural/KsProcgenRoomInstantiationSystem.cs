@@ -2,7 +2,6 @@ using System.Linq;
 using System.Numerics;
 using System.Threading;
 using Content.Shared._KS14.Procedural;
-using Robust.Shared.EntitySerialization;
 using Robust.Shared.IoC;
 using Robust.Shared.Maths;
 using Robust.Shared.Map.Components;
@@ -24,8 +23,8 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
     [Dependency] private ISerializationManager _serialization = default!;
     [Dependency] private IDependencyCollection _dependencies = default!;
 
-    internal sealed record PreparedMember(KsProcgenExtractedMapEntity Source, EntityPrototype? Prototype,
-        Dictionary<string, MappingDataNode> Overrides, Dictionary<string, MappingDataNode> Defaults, HashSet<string> Removed);
+    internal sealed record PreparedMember(KsProcgenExtractedMapEntity Source,
+        Dictionary<string, MappingDataNode> Components, HashSet<string> Removed, ComponentRegistry? AllocationDefaults);
 
     internal bool TryInstantiate(KsProcgenRoomEntityExtraction extraction, string roomId, EntityUid frameUid,
         Vector2i origin, int quarterTurns, List<EntityUid> allocations, int maximumAllocations,
@@ -54,6 +53,7 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
         if (!CheckContext(frameUid, allocations, maximumAllocations, out issue)) return false;
         var mapUid = Transform(frameUid).MapUid!.Value;
         var mapId = Transform(frameUid).MapID;
+        var auditWork = referenceWork ?? new(cancellationToken: cancellationToken);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -70,19 +70,24 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
                 context.AllocatedMapIds[reference.TargetYamlUid] = mapId;
             }
             var result = new Dictionary<int, EntityUid>();
-            var loading = new Dictionary<int, EntityPrototype?>();
             foreach (var member in prepared)
             {
                 if (!CheckBoundary(out issue)) return false;
                 if (allocations.Count >= maximumAllocations) return Reject("RoomInstantiationAllocationBudget", "No room allocation allowance remains.", out issue);
-                var uid = _definitions.AllocateCaptured(member.Prototype, out var loadingPrototype);
-                result.Add(member.Source.YamlUid, uid); loading.Add(member.Source.YamlUid, loadingPrototype);
+                if (member.Source.PrototypeId.Length != 0 && !_definitions.MatchesBody(extraction.Definitions,
+                        KsProcgenPrototypeBodyKind.Entity, member.Source.PrototypeId, out issue)) return false;
+                var uid = EntityManager.CreateEntityUninitialized(member.Source.PrototypeId.Length == 0 ? null : member.Source.PrototypeId,
+                    overrides: member.AllocationDefaults);
+                result.Add(member.Source.YamlUid, uid);
                 context.UidMap.Add(member.Source.YamlUid, uid);
+                if (!CheckBoundary(out issue)) return false;
+                if (member.Source.PrototypeId.Length != 0 && !_definitions.MatchesBody(extraction.Definitions,
+                        KsProcgenPrototypeBodyKind.Entity, member.Source.PrototypeId, out issue)) return false;
             }
             foreach (var member in prepared)
             {
                 if (!CheckBoundary(out issue)) return false;
-                context.KsLoadCapturedEntity(result[member.Source.YamlUid], loading[member.Source.YamlUid], member.Overrides, member.Removed, member.Defaults);
+                LoadCapturedMember(result[member.Source.YamlUid], member, context);
             }
             // Raw transform loading populates map caches during initialization without the
             // coordinate-change path that normally inherits pause state. Establish it before
@@ -91,6 +96,13 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
             {
                 if (!CheckBoundary(out issue)) return false;
                 _metadata.SetEntityPaused(result[member.Source.YamlUid], true);
+            }
+            // Do not start any member when raw loading or pause callbacks have already broken
+            // another member's component contract. Share work with the post-startup graph audit.
+            foreach (var member in prepared)
+            {
+                if (!CheckBoundary(out issue) || !VerifyComponents(member.Source, result[member.Source.YamlUid], auditWork, out issue))
+                    return false;
             }
             foreach (var member in prepared)
             {
@@ -103,7 +115,7 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
             // A later member's startup can alter an earlier member. Verify the complete graph
             // only after all startup callbacks have returned, before publishing any member IDs.
             if (!CheckBoundary(out issue)) return false;
-            if (!VerifyGraph(extraction, roomId, frameUid, origin, quarterTurns, result, out issue, cancellationToken: cancellationToken, referenceWork: referenceWork)) return false;
+            if (!VerifyGraph(extraction, roomId, frameUid, origin, quarterTurns, result, out issue, cancellationToken: cancellationToken, referenceWork: auditWork)) return false;
             if (!CheckBoundary(out issue)) return false;
             if (!_definitions.Matches(extraction.Definitions, out issue)) return false;
             members = new System.Collections.ObjectModel.ReadOnlyDictionary<int, EntityUid>(result); return true;
@@ -151,8 +163,8 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
             _maps.IsInitialized(frameTransform.MapID) != afterMapInitialization ||
             EntityManager.IsQueuedForDeletion(frameUid) || EntityManager.IsQueuedForDeletion(mapUid) || Terminating(frameUid) || Terminating(mapUid))
             return Reject("RoomInstantiationMemberDrift", "Reference auditing requires the original paused frame and explicit initialization phase.", out issue);
-        var readback = new KsProcgenReferenceReadback(_serialization, EntityManager, room, frameUid, frameTransform.MapID, members,
-            referenceWork ?? new(cancellationToken: cancellationToken));
+        var auditWork = referenceWork ?? new(cancellationToken: cancellationToken);
+        var readback = new KsProcgenReferenceReadback(_serialization, EntityManager, room, frameUid, frameTransform.MapID, members, auditWork);
         foreach (var source in room.Entities)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -174,20 +186,13 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
                     Math.Abs(Angle.ShortestDistance(transform.LocalRotation, new Angle(rotation)).Theta) > 0.000001))
                 return Reject("RoomInstantiationMemberDrift", "Native startup changed an authored pose, anchoring, lifecycle or room membership.", out issue);
             if (source.PrototypeId.Length != 0 && !_definitions.MatchesSnapshot(extraction.Definitions, metadata.EntityPrototype!, out issue)) return false;
+            if (!VerifyComponents(source, uid, auditWork, out issue)) return false;
             if (!readback.TryVerify(source, uid, Factory, out issue)) return false;
         }
         return true;
     }
 
-    internal EntityDeserializer CreateInstanceContext()
-    {
-        // Entity-system dependencies include systems (such as SharedMapSystem) that are not
-        // registered in the root application dependency collection.
-        var context = new EntityDeserializer(_dependencies, new MappingDataNode(), new DeserializationOptions { LogInvalidEntities = false })
-        { KsStrictReferences = true };
-        context.Result.Version = 7;
-        return context;
-    }
+    internal KsProcgenRoomGraphContext CreateInstanceContext() => new(_serialization, EntityManager);
 
     private static Vector2 RotatePoint(Vector2 point, int quarterTurns)
     {

@@ -93,7 +93,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
             var source = Capture(capture, project, bindings);
             Assert.That(capture.TryExtractRoomEntities(project, source, out var extraction, out var issue), Is.True, issue?.ToString());
             var owner = extraction!.Rooms.Single().Entities.Single(entity => entity.YamlUid == 10);
-            Assert.That(extraction.SchemaVersion, Is.EqualTo(5));
+            Assert.That(extraction.SchemaVersion, Is.EqualTo(6));
             Assert.That(owner.UninspectedComponentTypes, Is.Empty);
             Assert.That(owner.ReferenceLocations.Where(location => location.IsNull).Select(location => location.Path), Is.EquivalentTo(new[]
             { "/v:nullableTarget", "/v:nullableNetworkTarget", "/v:nullableMapTarget", "/v:nullableTargets/s:0", "/v:nullableLinks/v:empty" }));
@@ -166,7 +166,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                     Assert.That(calls, Is.EqualTo(2));
                     Assert.That(success, Is.EqualTo(mode == "unrelated"), issue?.ToString());
                     if (mode != "unrelated")
-                    { Assert.That(issue?.Code, Is.EqualTo("RoomInstantiationReferenceDrift")); Assert.That(members, Is.Null); }
+                    { Assert.That(issue?.Code, Is.EqualTo(mode == "removed-component" ? "RoomInstantiationComponentMissing" : "RoomInstantiationReferenceDrift")); Assert.That(members, Is.Null); }
                 }
                 finally { callbacks.StartupAction = null; }
             });

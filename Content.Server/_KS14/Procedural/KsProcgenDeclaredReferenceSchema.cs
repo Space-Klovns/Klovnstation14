@@ -5,7 +5,6 @@ using Robust.Shared.Audio;
 using Robust.Shared.Utility;
 using Robust.Shared.Map;
 using Robust.Shared.Reflection;
-using Robust.Shared.Serialization.Manager;
 using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Mapping;
 using Robust.Shared.Serialization.Markdown.Sequence;
@@ -15,9 +14,9 @@ namespace Content.Server._KS14.Procedural;
 
 /// <summary>
 /// Independently reconciles authored typed slots with validator observations before allocation.
-/// It reads declaration metadata and source nodes, never constructs a component or a world ID.
+/// It reads generated declaration metadata and source nodes, never allocates a world entity or ID.
 /// </summary>
-internal sealed class KsProcgenDeclaredReferenceSchema(ISerializationManager serialization, IReflectionManager reflection,
+internal sealed class KsProcgenDeclaredReferenceSchema(IReflectionManager reflection,
     string component, Func<bool> spend, int maximumDepth)
 {
     private readonly HashSet<KsProcgenMapReferenceLocation> _declared = new();
@@ -83,7 +82,7 @@ internal sealed class KsProcgenDeclaredReferenceSchema(ISerializationManager ser
                 if (!Walk(elementType!, sequence[index], path + "/s:" + index.ToString(CultureInfo.InvariantCulture), nativeStorage, depth + 1)) return false;
             return true;
         }
-        if (serialization is SerializationManager native && native.KsTryGetFieldSchema(type, 4096, out _))
+        if (KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out _))
         {
             if (node is not MappingDataNode mapping) return !MayContainReferences(type, new(), depth);
             foreach (var (key, value) in mapping.Children)
@@ -99,15 +98,16 @@ internal sealed class KsProcgenDeclaredReferenceSchema(ISerializationManager ser
     private bool FindField(Type type, string tag, int depth, out Type? fieldType, out bool stored)
     {
         fieldType = null; stored = false;
-        if (!spend() || depth > maximumDepth || serialization is not SerializationManager native ||
-            !native.KsTryGetFieldSchema(type, 4096, out var fields)) return false;
+        if (!spend() || depth > maximumDepth ||
+            !KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out var fields)) return false;
         var found = 0;
         foreach (var field in fields)
         {
             if (!spend()) return false;
             if (field.Include || field.Tag != tag) continue;
             found++; fieldType = field.FieldType;
-            stored = field.CustomSerializer == null && KsProcgenNativeFieldSchema.TryStorage(type, field, spend, out _);
+            stored = field.CustomSerializer == null && (KsProcgenNativeReferenceAccess.Supports(type, field) ||
+                KsProcgenNativeFieldSchema.TryStorage(type, field, spend, out _));
         }
         if (found != 0) return found == 1;
         foreach (var field in fields)

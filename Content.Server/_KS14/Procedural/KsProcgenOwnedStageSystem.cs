@@ -33,22 +33,25 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
     /// <summary>Use both captured theme catalogs; a project preview must not recapture loaded packs.</summary>
     public KsProcgenOwnedStageResult TryGenerate(KsProcgenProjectArea area,
         KsProcgenOwnedPlanBudgets? planningBudgets = null, KsProcgenOwnedStageBudgets? stageBudgets = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, KsProcgenPrototypeManifest? capturedDefinitions = null)
     {
         if (area == null) return Failure(KsProcgenOwnedStageStatus.InvalidInput, "InvalidOwnedProjectArea");
         if (area.Library != null) return Failure(KsProcgenOwnedStageStatus.UnsupportedContent, "OwnedProjectLibraryUnsupported");
         if ((area.Request.Electrical ?? area.Content.Theme.Electrical)?.Distribution != null && area.UtilityContent == null)
             return Failure(KsProcgenOwnedStageStatus.InvalidInput, "OwnedProjectUtilityCatalogRequired");
         return TryGenerate(area.Request.CopyRequest(), area.Content.Theme.Id, planningBudgets: planningBudgets,
-            stageBudgets: stageBudgets, content: area.Content, cancellationToken: cancellationToken, utilityContent: area.UtilityContent);
+            stageBudgets: stageBudgets, content: area.Content, cancellationToken: cancellationToken, utilityContent: area.UtilityContent,
+            capturedDefinitions: capturedDefinitions);
     }
 
     public KsProcgenOwnedStageResult TryGenerate(KsProcgenRequest request, string themeId,
         KsProcgenOwnedPlanBudgets? planningBudgets = null, KsProcgenOwnedStageBudgets? stageBudgets = null,
-        KsProcgenThemeCatalog? content = null, CancellationToken cancellationToken = default, KsProcgenThemeCatalog? utilityContent = null)
+        KsProcgenThemeCatalog? content = null, CancellationToken cancellationToken = default, KsProcgenThemeCatalog? utilityContent = null,
+        KsProcgenPrototypeManifest? capturedDefinitions = null)
     {
         var failure = PrepareScene(request, themeId, out var prepared, planningBudgets: planningBudgets,
-            stageBudgets: stageBudgets, content: content, cancellationToken: cancellationToken, utilityContent: utilityContent);
+            stageBudgets: stageBudgets, content: content, cancellationToken: cancellationToken, utilityContent: utilityContent,
+            capturedDefinitions: capturedDefinitions);
         return failure ?? MaterializePrepared(prepared!, cancellationToken: cancellationToken);
     }
 

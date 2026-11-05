@@ -26,7 +26,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             if (string.IsNullOrWhiteSpace(category.ID) || category.ID.Length > 256 || !ids.Add(category.ID) ||
                 category.Components?.Count > limits.MaximumComponentsPerEntity)
             { issue = new("UnsupportedPrototypeManifestMetadata", "Resolved categories require bounded unique IDs and component sets."); return false; }
-            categories.Add(_serializationManager.WriteValue(category, alwaysWrite: true, context: context, notNullableOverride: true));
+            categories.Add(WriteCapturedData(category.GetType(), category, context, limits));
         }
         node = new MappingDataNode
         {

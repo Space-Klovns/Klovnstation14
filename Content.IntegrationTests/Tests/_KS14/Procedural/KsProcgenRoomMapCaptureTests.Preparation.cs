@@ -35,7 +35,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                 member.GridRotationRadians, member.Anchored, member.NoLocalRotation, member.OverrideComponentTypes,
                 member.RemovedComponentTypes, member.References, member.UninspectedComponentTypes,
                 componentOverrides: member.ComponentOverrides.Select(image => image.ComponentType == "KsProcgenMapReferenceProbe"
-                    ? image with { CanonicalBody = "invalid-canonical-image" } : image), referenceLocations: member.ReferenceLocations);
+                    ? image with { CanonicalBody = "invalid-canonical-image" } : image), referenceLocations: member.ReferenceLocations, requiredComponentTypes: member.RequiredComponentTypes);
             extraction = new KsProcgenRoomEntityExtraction(extraction.SourceContentHash, extraction.Definitions,
                 extraction.Rooms.Select(room => room == bad ? new KsProcgenExtractedRoomEntities(room.Room, new[] { broken }) : room),
                 extraction.MaskCellProbes, extraction.GraphWork);

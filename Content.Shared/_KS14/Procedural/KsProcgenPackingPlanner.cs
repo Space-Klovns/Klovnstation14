@@ -16,6 +16,14 @@ public sealed partial class KsProcgenPackingBudgets
     [DataField] public int MaxRoomTransitWork = 1_000_000;
     [DataField] public int MaxRejectionWork = 1_000_000;
     [DataField] public int PreferredPrefabCoveragePercent = 70;
+
+    public KsProcgenPackingBudgets Copy() => new()
+    {
+        MaxSearchNodes = MaxSearchNodes, MaxCandidateProbes = MaxCandidateProbes,
+        MaxSearchDepth = MaxSearchDepth, MaxRouteExpandedCells = MaxRouteExpandedCells,
+        MaxRoomTransitWork = MaxRoomTransitWork, MaxRejectionWork = MaxRejectionWork,
+        PreferredPrefabCoveragePercent = PreferredPrefabCoveragePercent,
+    };
 }
 
 public enum KsProcgenPackingStatus : byte

@@ -28,20 +28,22 @@ public static partial class KsProcgenOwnedInteriorPlanner
         string themeId, KsProcgenGroupRouteContext context, IReadOnlyList<KsProcgenExteriorWindowFact> exteriorFacts,
         KsProcgenOwnedPlanBudgets? budgets = null, KsProcgenThemeCatalog? content = null, IComponentFactory? componentFactory = null,
         KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null,
-        bool deferGasBinding = false, bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true)
+        bool deferGasBinding = false, bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true,
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
     {
         if (snapshot == null)
             return new() { Status = KsProcgenOwnedPlanStatus.InvalidInput,
                 Issue = new("MissingRequestSnapshot", "Planning needs a retained canonical request snapshot.") };
         return Plan(prototypeManager, snapshot.CopyRequest(), themeId, context, exteriorFacts, budgets: budgets, content: content,
             componentFactory: componentFactory, gasContext: gasContext, electricalContext: electricalContext, deferGasBinding: deferGasBinding,
-            deferElectricalRouting: deferElectricalRouting, placeElectricalInfrastructure: placeElectricalInfrastructure);
+            deferElectricalRouting: deferElectricalRouting, placeElectricalInfrastructure: placeElectricalInfrastructure, capturedPrototypes: capturedPrototypes);
     }
 
     /// <summary>Explicit proposal from inspected paint. Snapshotting alone never starts generation.</summary>
     public static KsProcgenOwnedInteriorResult Plan(IPrototypeManager prototypeManager, KsProcgenAreaBlob blob, int seed,
         KsProcgenGroupRouteContext context, IReadOnlyList<KsProcgenExteriorWindowFact> exteriorFacts,
-        KsProcgenOwnedPlanBudgets? budgets = null, IComponentFactory? componentFactory = null)
+        KsProcgenOwnedPlanBudgets? budgets = null, IComponentFactory? componentFactory = null,
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
     {
         if (blob.Profile.GenerationGoals != null && !KsProcgenAreaGoals.Valid(blob.Profile.GenerationGoals))
             return new() { Status = KsProcgenOwnedPlanStatus.InvalidInput,
@@ -52,7 +54,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
             return new() { Status = KsProcgenOwnedPlanStatus.InvalidInput,
                 Issue = new("InvalidOwnedInteriorInput", "The blob's subdivision preferences are invalid.") };
         return Plan(prototypeManager, blob.CreateRequest(seed), blob.Profile.Theme ?? string.Empty,
-            context, exteriorFacts, budgets: blob.CreateOwnedBudgets(budgets: budgets), componentFactory: componentFactory);
+            context, exteriorFacts, budgets: blob.CreateOwnedBudgets(budgets: budgets), componentFactory: componentFactory, capturedPrototypes: capturedPrototypes);
     }
 
     /// <summary>
@@ -65,9 +67,13 @@ public static partial class KsProcgenOwnedInteriorPlanner
         string themeId, KsProcgenGroupRouteContext context, IReadOnlyList<KsProcgenExteriorWindowFact> exteriorFacts,
         KsProcgenOwnedPlanBudgets? budgets = null, KsProcgenThemeCatalog? content = null, IComponentFactory? componentFactory = null,
         KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null,
-        bool deferGasBinding = false, bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true)
+        bool deferGasBinding = false, bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true,
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
     {
         budgets ??= new();
+        if (capturedPrototypes != null && componentFactory == null)
+            return new() { Status = KsProcgenOwnedPlanStatus.InvalidInput,
+                Issue = new("CapturedComponentFactoryRequired", "Captured native furnishing requires a component factory.") };
         var stages = new List<KsProcgenOwnedStageOutcome>();
         var attempts = new List<KsProcgenOwnedConfigurationAttempt>();
         var expanded = 0;
@@ -169,7 +175,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
                             AlternativeMaximumRoomCells = [],
                             UseSizeGoals = layout.UseSizeGoals,
                         };
-                        var outcome = PlanConfiguration(prototypeManager, request, themeId, context, exteriorFacts, configuration.Id, remaining, content!, componentFactory, gasContext, electricalContext, infrastructureHome, geometryChoice, deferGasBinding, deferElectricalRouting, placeElectricalInfrastructure);
+                        var outcome = PlanConfiguration(prototypeManager, request, themeId, context, exteriorFacts, configuration.Id, remaining, content!, componentFactory, gasContext, electricalContext, infrastructureHome, geometryChoice, deferGasBinding, deferElectricalRouting, placeElectricalInfrastructure, capturedPrototypes);
                         geometryOutcome = outcome;
                         infrastructureHomes = outcome.InfrastructureHomeCount;
                         expanded += outcome.ExpandedCells;

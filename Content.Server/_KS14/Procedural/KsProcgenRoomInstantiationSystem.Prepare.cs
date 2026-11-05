@@ -23,6 +23,7 @@ public sealed partial class KsProcgenRoomInstantiationSystem
         internal int QuarterTurns { get; } = quarterTurns;
         internal IReadOnlyList<PreparedMember> Members { get; } = members.AsReadOnly();
         internal int ImageCharacters { get; } = imageCharacters;
+        internal IReadOnlyList<string> NativeInputPreflightGaps => Extraction.Definitions.NativeInputPreflightGaps;
         internal bool TryConsume(KsProcgenRoomInstantiationSystem consumer) =>
             ReferenceEquals(owner, consumer) && Interlocked.CompareExchange(ref _consumed, 1, 0) == 0;
     }
@@ -51,14 +52,19 @@ public sealed partial class KsProcgenRoomInstantiationSystem
             foreach (var entity in room.Entities)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (!entity.HasComponentContract)
+                    return Reject("RoomInstantiationComponentContractRequired", "Native room copying requires captured component membership.", out issue);
                 if (entity.UninspectedComponentTypes.Any(name => !Factory.IsIgnored(name)))
                     return Reject("RoomInstantiationUninspectedComponent", "A registered override could not be inspected before copying.", out issue);
+                if (entity.RemovedComponentTypes.Any(name => name is "MetaData" or "Transform"))
+                    return Reject("RoomInstantiationEssentialComponent", "Room members must retain metadata and transform components.", out issue);
                 if (entity.OverrideComponentTypes.Any(name => name is "Map" or "MapGrid"))
                     return Reject("RoomInstantiationNestedFrame", "Room members cannot create nested map/grid frames.", out issue);
                 EntityPrototype? prototype = null;
+                KsProcgenPrototypeBody? body = null;
                 if (entity.PrototypeId.Length != 0)
                 {
-                    var body = extraction.Definitions.Bodies.Single(body => body.Kind == KsProcgenPrototypeBodyKind.Entity && body.PrototypeId == entity.PrototypeId);
+                    body = extraction.Definitions.Bodies.Single(body => body.Kind == KsProcgenPrototypeBodyKind.Entity && body.PrototypeId == entity.PrototypeId);
                     imageCharacters += (long) body.CanonicalBody.Length + body.CanonicalMetadata.Length;
                     if (imageCharacters > maximumImageCharacters) return ImageBudget(out issue);
                     var bodyCharacters = (long) body.CanonicalBody.Length + body.CanonicalMetadata.Length;
@@ -69,9 +75,8 @@ public sealed partial class KsProcgenRoomInstantiationSystem
                 if (prototype != null && (prototype.Components.ContainsKey("Map") || prototype.Components.ContainsKey("MapGrid")))
                     return Reject("RoomInstantiationNestedFrame", "Room prototypes cannot create nested map/grid frames.", out issue);
                 var defaults = new Dictionary<string, MappingDataNode>(StringComparer.Ordinal);
-                if (prototype != null)
-                    foreach (var (name, entry) in prototype.Components)
-                        defaults.Add(name, _definitions.WriteCapturedComponent(entry.Component));
+                if (body != null && !TryReadDefaultImages(body, extraction.Definitions.Limits, out defaults, out issue,
+                        cancellationToken)) return false;
                 var overrides = new Dictionary<string, MappingDataNode>(StringComparer.Ordinal);
                 foreach (var image in entity.ComponentOverrides)
                 {
@@ -96,9 +101,26 @@ public sealed partial class KsProcgenRoomInstantiationSystem
                 transform["rot"] = new ValueDataNode(rotation.ToString("R", CultureInfo.InvariantCulture) + " rad");
                 transform["anchored"] = new ValueDataNode(entity.Anchored ? "true" : "false");
                 transform["noRot"] = new ValueDataNode(entity.NoLocalRotation ? "true" : "false");
-                prepared.Add(new(entity, prototype, overrides, defaults, entity.RemovedComponentTypes.ToHashSet(StringComparer.Ordinal)));
+                var images = new Dictionary<string, MappingDataNode>(StringComparer.Ordinal);
+                foreach (var name in defaults.Keys.Where(name => !overrides.ContainsKey(name)).Concat(overrides.Keys))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (overrides.TryGetValue(name, out var authored))
+                        images.Add(name, defaults.TryGetValue(name, out var parent)
+                            ? KsProcgenTaggedMapping.OverlayPrepared(authored, parent) : authored);
+                    else
+                        images.Add(name, defaults[name]);
+                }
+                var required = images.Keys.Except(entity.RemovedComponentTypes, StringComparer.Ordinal)
+                    .Concat(["MetaData", "Transform"]).Where(name => !Factory.IsIgnored(name)).ToHashSet(StringComparer.Ordinal);
+                if (!required.SetEquals(entity.RequiredComponentTypes.Where(name => !Factory.IsIgnored(name))))
+                    return Reject("RoomInstantiationComponentContractDrift", "Captured membership must match the final default/override images.", out issue);
+                // Keep this member's private decoded prototype registry for the first native
+                // load. Room overrides with graph aliases still wait until all IDs exist.
+                prepared.Add(new(entity, images, entity.RemovedComponentTypes.ToHashSet(StringComparer.Ordinal), prototype?.Components));
             }
             if (!_definitions.Matches(extraction.Definitions, out issue)) return false;
+            cancellationToken.ThrowIfCancellationRequested();
             plan = new(this, extraction, room, origin, quarterTurns, prepared, (int) imageCharacters);
             return true;
         }

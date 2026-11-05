@@ -138,7 +138,7 @@ public sealed class KsProcgenPrototypeKindDependencyTests : KsProcgenGameTest
             var system = Pair.Server.System<KsProcgenPrototypeManifestSystem>(); var before = SEntMan.GetEntities().ToHashSet();
             Assert.That(system.TryCapture(new[] { Root }, [], out var captured, out var issue), Is.True, issue?.ToString());
             var manifest = captured!;
-            Assert.That(manifest.SchemaVersion, Is.EqualTo(11)); Assert.That(manifest.FullContentClosureVerified, Is.False);
+            Assert.That(manifest.SchemaVersion, Is.EqualTo(17)); Assert.That(manifest.FullContentClosureVerified, Is.False);
             Assert.That(manifest.Roots.Select(root => root.PrototypeId), Is.EqualTo(new[] { Root }));
             Assert.That(manifest.DependencyRoots, Is.Empty);
             Assert.That(manifest.Bodies.Select(body => body.PrototypeId), Is.EquivalentTo(new[] { Root, Bridge, Leaf }));
@@ -318,7 +318,8 @@ public sealed class KsProcgenPrototypeKindDependencyTests : KsProcgenGameTest
             var system = Pair.Server.System<KsProcgenPrototypeManifestSystem>();
             Assert.That(system.TryCapture(new[] { Root }, [], out var complete, out var issue), Is.True, issue?.ToString());
             var limits = new KsProcgenPrototypeManifestLimits { MaximumDefinitions = 5, MaximumReferences = 5,
-                MaximumNodes = complete!.Nodes, MaximumCharacters = complete.Characters };
+                MaximumNodes = complete!.Nodes, MaximumCharacters = complete.Characters,
+                MaximumTraversalNodesPerImage = complete.Limits.TraversalNodesPerImage };
             Assert.That(system.TryCapture(new[] { Root }, [], out var exact, out issue, limits: limits), Is.True, issue?.ToString());
             Assert.That(exact!.ContentHash, Is.EqualTo(complete.ContentHash)); Assert.That(exact.Nodes, Is.EqualTo(complete.Nodes));
             Assert.That(exact.ReferenceOccurrences, Is.EqualTo(5));
@@ -329,6 +330,21 @@ public sealed class KsProcgenPrototypeKindDependencyTests : KsProcgenGameTest
             Assert.That(system.TryCapture(new[] { Root }, [], out denied, out issue,
                 limits: limits with { MaximumCharacters = limits.MaximumCharacters - 1 }), Is.False);
             Assert.That(denied, Is.Null); Assert.That(issue!.Code, Is.EqualTo("PrototypeManifestCharacterBudget"));
+        });
+    }
+
+    [TestCase(0, "InvalidPrototypeManifestInput")]
+    [TestCase(1_048_577, "InvalidPrototypeManifestInput")]
+    [TestCase(1, "PrototypeCaptureTraversalBudget")]
+    public async Task IndependentWriterTraversalAllowanceRejectsBeforeWorldAllocation(int maximum, string expectedCode)
+    {
+        await AssertOnServer(() =>
+        {
+            var before = SEntMan.GetEntities().ToHashSet();
+            Assert.That(Pair.Server.System<KsProcgenPrototypeManifestSystem>().TryCapture(new[] { Root }, [],
+                out var manifest, out var issue, limits: new() { MaximumTraversalNodesPerImage = maximum }), Is.False);
+            Assert.That(manifest, Is.Null); Assert.That(issue?.Code, Is.EqualTo(expectedCode));
+            Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(before));
         });
     }
 

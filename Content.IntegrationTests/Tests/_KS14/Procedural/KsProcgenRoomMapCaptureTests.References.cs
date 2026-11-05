@@ -90,7 +90,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                 owner.RoomPosition, owner.GridRotationRadians, owner.Anchored, owner.NoLocalRotation,
                 owner.OverrideComponentTypes, owner.RemovedComponentTypes, references,
                 change == "opacity" ? new[] { "Sprite" } : owner.UninspectedComponentTypes,
-                componentOverrides: owner.ComponentOverrides, referenceLocations: owner.ReferenceLocations);
+                componentOverrides: owner.ComponentOverrides, referenceLocations: owner.ReferenceLocations, requiredComponentTypes: owner.RequiredComponentTypes);
             var mask = change == "mask" ? new KsProcgenRoomMapNativeMask(room.Room.RoomAssetId, room.Room.ResourcePath,
                 room.Room.GridYamlUid, room.Room.SourceOrigin, room.Room.Cells.Append(new Vector2i(1, 1))) : room.Room;
             var changedRoom = new KsProcgenExtractedRoomEntities(mask, room.Entities.Select(entity => entity.YamlUid == owner.YamlUid ? modified : entity));
@@ -126,9 +126,14 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                 var source = Capture(system, project, bindings);
                 Assert.That(system.TryExtractRoomEntities(project, source, out var extraction, out var issue), Is.True, message: issue?.ToString());
                 if (count == 2) { few = extraction; return; }
-                // Each extra occurrence costs validation, location/declaration reconciliation and closure work.
-                Assert.That(extraction!.GraphWork, Is.EqualTo(few!.GraphWork + 90));
+                // The content visitor also charges each sequence item and its typed value traversal.
+                // Observer/location/declaration/closure work remains charged before deduplication.
+                Assert.That(extraction!.GraphWork, Is.EqualTo(few!.GraphWork + 7 * (20 - 2)));
                 Assert.That(extraction.Rooms.Single().Entities.First().References, Is.EqualTo(few.Rooms.Single().Entities.First().References));
+                Assert.That(system.TryExtractRoomEntities(project, source, out var exact, out issue,
+                    limits: new() { MaximumGraphWork = extraction.GraphWork }), Is.True, message: issue?.ToString());
+                Assert.That(exact!.GraphWork, Is.EqualTo(extraction.GraphWork));
+                Assert.That(exact.ContentHash, Is.EqualTo(extraction.ContentHash));
                 Assert.That(system.TryExtractRoomEntities(project, source, out var rejected, out issue,
                     limits: new() { MaximumGraphWork = extraction.GraphWork - 1 }), Is.False);
                 Assert.That(rejected, Is.Null); Assert.That(issue?.Code, Is.EqualTo("RoomEntityExtractionGraphBudget"));
@@ -171,7 +176,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                 new KsProcgenMapEntityReference("KsProcgenMapReferenceProbe", KsProcgenMapReferenceKind.NetworkEntity, 11),
             }));
             Assert.That(owner.UninspectedComponentTypes, Is.Empty);
-            Assert.That(extraction.SchemaVersion, Is.EqualTo(5)); Assert.That(extraction.ContentHash.Length, Is.EqualTo(64));
+            Assert.That(extraction.SchemaVersion, Is.EqualTo(6)); Assert.That(extraction.ContentHash.Length, Is.EqualTo(64));
             Assert.That(extraction.ComponentReferencesVerified, Is.False); Assert.That(extraction.CopyReady, Is.False);
             Assert.That(system.TryExtractRoomEntities(project, source, out var replay, out issue), Is.True, message: issue?.ToString());
             Assert.That(replay!.ContentHash, Is.EqualTo(extraction.ContentHash));

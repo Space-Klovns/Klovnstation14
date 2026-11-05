@@ -13,27 +13,36 @@ namespace Content.Server._KS14.Procedural;
 
 public sealed partial class KsProcgenPrototypeManifestSystem
 {
-    private sealed class PrototypeWorldReferenceErrorNode(ValueDataNode node)
+    private sealed class PrototypeWorldReferenceErrorNode(DataNode node)
         : ErrorNode(node, "Captured prototype references must be invalid world defaults.")
     {
     }
 
     /// <summary>Prototype data can contain invalid entity defaults, never references into a live world.</summary>
-    private sealed class PrototypeContext : IKsPrototypeDataContext, IKsProcgenResourceObservationContext,
+    private sealed class PrototypeContext : IKsProcgenWorldDefaultPolicyContext, IKsProcgenResourceObservationContext,
+        IKsProcgenNativeInputGuardContext,
         ITypeWriter<EntityUid>, ITypeWriter<NetEntity>, ITypeWriter<MapId>, ITypeWriter<EntProtoId>,
         ITypeReader<EntityUid, ValueDataNode>, ITypeReader<NetEntity, ValueDataNode>, ITypeReader<MapId, ValueDataNode>, ITypeValidator<EntProtoId, ValueDataNode>
     {
+        public KsProcgenNativeInputGuard? InputGuard { get; set; }
+        public Action<int>? CaptureTraversalWork { get; }
+        private readonly HashSet<string> _nativeInputPreflightGaps = new(StringComparer.Ordinal);
+        public IEnumerable<string> NativeInputPreflightGaps => _nativeInputPreflightGaps;
+        public void ObserveInputPreflightGap(string field) => _nativeInputPreflightGaps.Add(field);
         private readonly Action<string?>? _entityReference;
         private readonly Action<Type, string?>? _prototypeReference;
         private readonly Action<KsProcgenResourceReference>? _resourceReference;
         public PrototypeContext(ISerializationManager serializationManager, Action<string?>? entityReference = null,
-            Action<Type, string?>? prototypeReference = null, Action<KsProcgenResourceReference>? resourceReference = null)
+            Action<Type, string?>? prototypeReference = null, Action<KsProcgenResourceReference>? resourceReference = null,
+            Action<int>? captureTraversalWork = null)
         {
             _entityReference = entityReference;
             _prototypeReference = prototypeReference;
             _resourceReference = resourceReference;
+            CaptureTraversalWork = captureTraversalWork;
             SerializerProvider = new(serializationManager);
             SerializerProvider.RegisterSerializer(this);
+            KsProcgenNativeInputGuard.Register(SerializerProvider);
             // A private registry serializer prevents prototype loader component interning from
             // sharing mutable component instances with decoded placement blueprints.
             SerializerProvider.RegisterSerializer<ComponentRegistrySerializer>();
@@ -49,7 +58,12 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         }
         public SerializationManager.SerializerProvider SerializerProvider { get; }
         public bool WritingReadingPrototypes => true;
-        public bool IncludeReadOnlyFields => true;
+        public ValidationNode ValidateWorldDefault(Type worldType, DataNode node)
+        {
+            var expected = worldType == typeof(MapId) ? "nullspace" : "invalid";
+            return node is ValueDataNode scalar && !scalar.IsNull && scalar.Value == expected
+                ? new ValidatedValueNode(node) : new PrototypeWorldReferenceErrorNode(node);
+        }
         public void ObserveEntityReference(string? id) => _entityReference?.Invoke(id);
         public void ObserveResource(KsProcgenResourceReference reference) => _resourceReference?.Invoke(reference);
         public void ObserveSpriteEntity(string id) => ObserveEntityReference(id);

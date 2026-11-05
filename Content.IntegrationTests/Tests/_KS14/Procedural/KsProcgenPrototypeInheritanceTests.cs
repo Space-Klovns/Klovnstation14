@@ -206,7 +206,7 @@ public sealed class KsProcgenPrototypeInheritanceTests : KsProcgenGameTest
         {
             var before = SEntMan.GetEntities().ToHashSet(); var system = Pair.Server.System<KsProcgenPrototypeManifestSystem>();
             var manifest = CaptureAll();
-            Assert.That(manifest.SchemaVersion, Is.EqualTo(11)); Assert.That(manifest.FullContentClosureVerified, Is.False);
+            Assert.That(manifest.SchemaVersion, Is.EqualTo(17)); Assert.That(manifest.FullContentClosureVerified, Is.False);
             Assert.That(manifest.Roots, Is.EqualTo(new[] { new KsProcgenPrototypeRoot(KsProcgenPrototypeBodyKind.Entity, Root) }));
             Assert.That(manifest.DependencyRoots, Is.Empty); Assert.That(manifest.TypedReferenceSeeds, Is.Empty);
             foreach (var role in new[] { "Grand", "Parent" })

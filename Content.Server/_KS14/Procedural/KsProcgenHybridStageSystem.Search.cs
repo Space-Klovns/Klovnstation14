@@ -1,4 +1,5 @@
 using System.Threading;
+using System.Linq;
 using Content.Shared._KS14.Procedural;
 
 namespace Content.Server._KS14.Procedural;
@@ -25,8 +26,15 @@ public sealed partial class KsProcgenHybridStageSystem
         KsProcgenHybridSearchResult Result(KsProcgenSourceSearchStatus status, KsProcgenIssue? issue = null,
             KsProcgenRoomFixtureReport? report = null) => new(status, attempts, null, report, work, session, issue);
         if (_operations.Active || maximumAttempts is < 1 or > 64 || maximumAllocations is < 2 or > 16_384 || !Exists(actorUid) ||
-            planningBudgets.AlternativeMaximumRoomCells == null || planningBudgets.AlternativeMaximumRoomCells.Count > 63 ||
-            !KsProcgenSourceWorkLedger.TryCreate(sourceBudgets, maximumAllocations, out work, connectivity: connectivity))
+            sourceBudgets.Packing == null || planningBudgets.AlternativeMaximumRoomCells == null ||
+            planningBudgets.AlternativeMaximumRoomCells.Count > 63)
+            return Result(KsProcgenSourceSearchStatus.InvalidInput);
+        sourceBudgets = sourceBudgets with { Packing = sourceBudgets.Packing.Copy() };
+        planningBudgets = planningBudgets with
+        {
+            AlternativeMaximumRoomCells = Array.AsReadOnly(planningBudgets.AlternativeMaximumRoomCells.ToArray()),
+        };
+        if (!KsProcgenSourceWorkLedger.TryCreate(sourceBudgets, maximumAllocations, out work, connectivity: connectivity))
             return Result(KsProcgenSourceSearchStatus.InvalidInput);
         var generatedWork = new KsProcgenHybridPlanningWork(planningBudgets, generatedBudgets);
         KsProcgenHybridSearchResult Execute()
@@ -78,17 +86,22 @@ public sealed partial class KsProcgenHybridStageSystem
                 return Result(KsProcgenSourceSearchStatus.EngineFailure);
             }
         }
-        var result = Execute();
+        return FinishSearchCleanup(Execute(), stage);
+    }
+
+    /// <summary>Return any still-active cleanup ownership so callers can retry after contention ends.</summary>
+    internal KsProcgenHybridSearchResult FinishSearchCleanup(KsProcgenHybridSearchResult result, KsProcgenHybridStage? stage)
+    {
         if (stage == null) return result;
         try
         {
-            if (!Discard(stage) && stage.Active) return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed };
+            if (!Discard(stage) && stage.Active) return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed, Stage = stage };
         }
         catch (Exception exception)
         {
             Log.Debug($"Combined hybrid cleanup failed: {exception}");
-            return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed };
+            return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed, Stage = stage.Active ? stage : null };
         }
-        return result;
+        return result with { Stage = null };
     }
 }

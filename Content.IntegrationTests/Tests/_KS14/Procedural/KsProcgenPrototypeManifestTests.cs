@@ -157,8 +157,7 @@ public sealed partial class KsProcgenPrototypeManifestTests : KsProcgenGameTest
                 prototype.Components.Add("KsProcgenManifestReferenceProbe", new EntityPrototype.ComponentRegistryEntry(probe));
                 var before = SEntMan.GetEntities().ToHashSet();
                 Assert.That(system.TryCapture(new[] { prototype.ID }, [], out var manifest, out var issue), Is.False);
-                Assert.That(manifest, Is.Null); Assert.That(issue?.Code, Is.EqualTo("UnsupportedPrototypeManifestBody"));
-                Assert.That(issue!.Message, Does.Contain("live"));
+                Assert.That(manifest, Is.Null); Assert.That(issue?.Code, Is.EqualTo("CapturedPrototypeWorldReference"));
                 Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(before));
             }
             finally { prototype.Components.Remove("KsProcgenManifestReferenceProbe"); maps.DeleteMap(mapId); }

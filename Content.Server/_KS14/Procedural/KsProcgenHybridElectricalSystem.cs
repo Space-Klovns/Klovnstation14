@@ -46,7 +46,7 @@ public sealed partial class KsProcgenHybridElectricalSystem : EntitySystem
         var sourceIds = extraction.Rooms.SelectMany(room => room.Entities).Select(entity => entity.PrototypeId)
             .Where(id => id.Length != 0).Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).ToArray();
         if (!_planning.TryCaptureElectricalContext(area.Content, profile, out var context, out var manifest, out issue,
-                utilityContent: area.UtilityContent, additionalEntities: sourceIds)) return false;
+                utilityContent: area.UtilityContent, additionalEntities: sourceIds, capturedDefinitions: extraction.Definitions)) return false;
         preparation = new(context!, manifest!); return true;
     }
 

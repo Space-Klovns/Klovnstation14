@@ -11,23 +11,25 @@ public sealed partial class KsProcgenPlanningSystem
 
     /// <summary>Capture all candidate initial defaults once, before any configuration chooses content.</summary>
     public bool TryCaptureGasContext(KsProcgenThemeCatalog catalog, out KsProcgenGasPlanningContext? context,
-        out KsProcgenIssue? issue, KsProcgenElectricalProfile? electrical = null, KsProcgenThemeCatalog? utilityContent = null)
+        out KsProcgenIssue? issue, KsProcgenElectricalProfile? electrical = null, KsProcgenThemeCatalog? utilityContent = null,
+        KsProcgenPrototypeManifest? capturedDefinitions = null)
     {
         context = null;
         var catalogs = utilityContent == null ? new[] { catalog } : new[] { catalog, utilityContent };
-        if (!_prototypeManifestSystem.TryCapture(catalogs.SelectMany(item => item.CandidateEntityIds())
-                .Concat(electrical == null ? [] : ElectricalPrototypeIds(electrical)),
+        var candidates = catalogs.SelectMany(item => item.CandidateEntityIds())
+            .Concat(electrical == null ? [] : ElectricalPrototypeIds(electrical)).Distinct(StringComparer.Ordinal).ToArray();
+        if (!_prototypeManifestSystem.TrySelectCandidates(capturedDefinitions, candidates,
                 catalogs.SelectMany(item => item.CandidateTileIds()), out var manifest, out issue)) return false;
         var facts = new List<KsProcgenGasPrototypeFact>();
-        foreach (var root in manifest!.Roots.Where(root => root.Kind == KsProcgenPrototypeBodyKind.Entity))
+        foreach (var prototypeId in candidates)
         {
-            if (!_prototypeManifestSystem.TryCreatePrototypeSnapshot(manifest, root.PrototypeId, out var prototype, out issue)) return false;
+            if (!_prototypeManifestSystem.TryCreatePrototypeSnapshot(manifest!, prototypeId, out var prototype, out issue)) return false;
             prototype!.TryComp<TransformComponent>(out var transform, Factory);
             prototype.TryComp<AirtightComponent>(out var airtight, Factory);
-            facts.Add(new(root.PrototypeId, transform?.Anchored ?? false,
+            facts.Add(new(prototypeId, transform?.Anchored ?? false,
                 airtight?.AirBlocked == true ? (AtmosDirection) airtight.InitialAirBlockedDirection : AtmosDirection.Invalid,
                 airtight?.AirBlocked == true && airtight.NoAirWhenFullyAirBlocked, transform?.NoLocalRotation ?? false));
         }
-        return KsProcgenGasPlanningContext.TryCreate(facts, manifest.ContentHash, out context, out issue);
+        return KsProcgenGasPlanningContext.TryCreate(facts, manifest!.ContentHash, out context, out issue);
     }
 }

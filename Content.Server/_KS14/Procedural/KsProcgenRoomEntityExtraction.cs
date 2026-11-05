@@ -41,8 +41,12 @@ public sealed class KsProcgenExtractedMapEntity
         bool anchored, bool noLocalRotation, IEnumerable<string> overrides, IEnumerable<string> removed,
         IEnumerable<KsProcgenMapEntityReference> references, IEnumerable<string> uninspected,
         IEnumerable<KsProcgenMapComponentOverride> componentOverrides,
-        IEnumerable<KsProcgenMapReferenceLocation>? referenceLocations = null)
+        IEnumerable<KsProcgenMapReferenceLocation>? referenceLocations = null,
+        IEnumerable<string>? requiredComponentTypes = null)
     {
+        HasComponentContract = requiredComponentTypes != null;
+        RequiredComponentTypes = Array.AsReadOnly((requiredComponentTypes ?? []).Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal).ToArray());
         ReferenceLocations = Array.AsReadOnly((referenceLocations ?? []).OrderBy(location => location.ComponentType, StringComparer.Ordinal)
             .ThenBy(location => location.Path, StringComparer.Ordinal).ThenBy(location => location.Kind)
             .ThenBy(location => location.TargetYamlUid).ToArray());
@@ -71,6 +75,10 @@ public sealed class KsProcgenExtractedMapEntity
     public IReadOnlyList<KsProcgenMapComponentOverride> ComponentOverrides { get; }
     public IReadOnlyList<string> OverrideComponentTypes { get; }
     public IReadOnlyList<string> RemovedComponentTypes { get; }
+    /// <summary>False only for legacy internal fixtures; such input cannot authorize native copying.</summary>
+    public bool HasComponentContract { get; }
+    /// <summary>Captured default/override components which must survive loading and initialization.</summary>
+    public IReadOnlyList<string> RequiredComponentTypes { get; }
     /// <summary>Typed references observed by registered component validators, not a complete reference schema.</summary>
     public IReadOnlyList<KsProcgenMapEntityReference> References { get; }
     /// <summary>Exact observed slots, preserving separate fields and repeated sequence occurrences.</summary>
@@ -100,7 +108,7 @@ public sealed class KsProcgenRoomEntityExtraction
         DefaultPrototypeImages = defaultPrototypeImages; DefaultImageCharacters = defaultImageCharacters;
         ContentHash = ComputeContentHash();
     }
-    public int SchemaVersion => 5;
+    public int SchemaVersion => 6;
     public string SourceContentHash { get; }
     public string ContentHash { get; }
     /// <summary>Includes typed entity prototypes discovered in overrides, captured before any materialization.</summary>
@@ -134,7 +142,7 @@ public sealed class KsProcgenRoomEntityExtraction
         { Add(point.X.ToString("R", CultureInfo.InvariantCulture)); Add(point.Y.ToString("R", CultureInfo.InvariantCulture)); }
         void Strings(IReadOnlyList<string> values)
         { Number(values.Count); foreach (var value in values) Add(value); }
-        Add("ks-room-entity-extraction-v5"); Add(SourceContentHash); Add(Definitions.ContentHash); Number(Rooms.Count);
+        Add("ks-room-entity-extraction-v6"); Add(SourceContentHash); Add(Definitions.ContentHash); Number(Rooms.Count);
         foreach (var room in Rooms)
         {
             var mask = room.Room;
@@ -153,6 +161,7 @@ public sealed class KsProcgenRoomEntityExtraction
                 foreach (var component in entity.ComponentOverrides)
                 { Add(component.ComponentType); Add(component.CanonicalBody); }
                 Strings(entity.OverrideComponentTypes); Strings(entity.RemovedComponentTypes); Strings(entity.UninspectedComponentTypes);
+                Add(entity.HasComponentContract ? "1" : "0"); Strings(entity.RequiredComponentTypes);
                 Number(entity.ReferenceLocations.Count);
                 foreach (var location in entity.ReferenceLocations)
                 { Add(location.ComponentType); Number((int) location.Kind); Number(location.TargetYamlUid); Add(location.Path); Add(location.IsNull ? "1" : "0"); }

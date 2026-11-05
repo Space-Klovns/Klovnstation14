@@ -40,7 +40,8 @@ internal sealed class KsProcgenReferenceReadbackWork
 
 /// <summary>
 /// Reads only authored reference slots. No whole-component serialization, setter, deserialization
-/// hook or arbitrary property getter runs. Unsupported representations fail closed.
+/// hook or arbitrary property getter runs. A small set of known pure native reference accessors is
+/// permitted; unsupported representations fail closed.
 /// </summary>
 internal sealed partial class KsProcgenReferenceReadback(
     ISerializationManager serialization, IEntityManager entities, KsProcgenExtractedRoomEntities room,

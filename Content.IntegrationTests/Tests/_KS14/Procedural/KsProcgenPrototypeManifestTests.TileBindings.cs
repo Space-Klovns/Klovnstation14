@@ -100,7 +100,8 @@ public sealed partial class KsProcgenPrototypeManifestTests
             var body = original!.Bodies.Single(entry => entry.Kind == KsProcgenPrototypeBodyKind.Tile && entry.PrototypeId == "FloorSteel");
             var total = original.Bodies.Sum(entry => entry.CanonicalBody.Length + entry.CanonicalDeclaration.Length + entry.CanonicalMetadata.Length) +
                 original.Dependencies.Sum(entry => entry.CanonicalBody.Length + entry.CanonicalDeclaration.Length) +
-                original.AbstractTemplates.Sum(entry => entry.CanonicalFields.Length + entry.CanonicalInspection.Length);
+                original.AbstractTemplates.Sum(entry => entry.CanonicalFields.Length + entry.CanonicalInspection.Length) +
+                PreflightDiagnosticCharacters(original);
             var registeredComparisons = original.Bodies.Where(entry => entry.Kind == KsProcgenPrototypeBodyKind.Tile).Sum(entry => entry.CanonicalBody.Length);
             Assert.That(original.Characters, Is.EqualTo(total + registeredComparisons));
             var limits = kind == "characters"

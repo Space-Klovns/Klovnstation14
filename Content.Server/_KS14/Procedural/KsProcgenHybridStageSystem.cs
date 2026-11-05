@@ -48,7 +48,7 @@ public sealed partial class KsProcgenHybridStageSystem : EntitySystem
         try
         {
             if (!_hybridElectrical.Prepare(area, extraction, out electricalPreparation, out issue)) return false;
-            if (!PrepareResiduals(area, copied!, generatedWork, maximumAllocations - 2 - copied!.EntityCount,
+            if (!PrepareResiduals(area, copied!, generatedWork, maximumAllocations - 2 - copied!.EntityCount, extraction.Definitions,
                     out residuals, out issue, cancellationToken)) return false;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

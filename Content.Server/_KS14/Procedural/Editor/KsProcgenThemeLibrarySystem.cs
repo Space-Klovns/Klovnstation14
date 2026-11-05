@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using Content.Shared._KS14.Procedural;
+using Content.Server._KS14.Procedural.Authoring;
 using Content.Shared._KS14.Procedural.Editor;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Utility;
@@ -12,6 +13,7 @@ namespace Content.Server._KS14.Procedural.Editor;
 public sealed partial class KsProcgenThemeLibrarySystem : EntitySystem
 {
     [Dependency] private IResourceManager _resources = default!;
+    [Dependency] private KsProcgenAuthoredDocumentSystem _authoredDocuments = default!;
     private static readonly ResPath Directory = new("/Procgen/RoomThemes");
     private static readonly JsonSerializerOptions Options = new() { IncludeFields = true, MaxDepth = 8 };
     private const int MaximumFileBytes = 65_536;
@@ -19,10 +21,13 @@ public sealed partial class KsProcgenThemeLibrarySystem : EntitySystem
     private sealed class StoredTheme
     {
         public StoredTheme() { }
-        public int SchemaVersion = 1;
+        public int SchemaVersion = 2;
         public Guid DocumentId;
         public int Revision;
         public KsProcgenThemeEditorValues Values = new();
+        public string? SourceYaml;
+        public string? SourceSha256;
+        public string? SourceCanonicalSha256;
     }
 
     public bool TrySave(Guid documentId, int revision, KsProcgenThemeEditorValues values,
@@ -33,7 +38,13 @@ public sealed partial class KsProcgenThemeLibrarySystem : EntitySystem
             !values.TryBuild(documentId, revision, out var draft, out issue))
         { issue = new("InvalidThemeEditorValues", "A valid theme revision is required."); return false; }
         if (!KsProcgenThemeCatalog.TryCapture(ProtoMan, "Theme", out _, out issue, assets: draft)) return false;
-        var saved = new StoredTheme { DocumentId = documentId, Revision = revision, Values = values.Copy() };
+        if (!_authoredDocuments.TryExportContent(draft!, out var source, out issue)) return false;
+        var saved = new StoredTheme
+        {
+            DocumentId = documentId, Revision = revision, Values = values.Copy(),
+            SourceYaml = source!.CopyText(), SourceSha256 = source.SourceSha256,
+            SourceCanonicalSha256 = source.CanonicalSha256,
+        };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(saved, Options);
         if (bytes.Length > MaximumFileBytes)
         { issue = new("ThemeEditorFileBudget", "The saved theme exceeds the file allowance."); return false; }
@@ -60,9 +71,21 @@ public sealed partial class KsProcgenThemeLibrarySystem : EntitySystem
     }
 
     public bool TryLoad(string key, out KsProcgenThemeEditorValues? values, out KsProcgenContentDraft? draft,
-        out KsProcgenIssue? issue)
+        out KsProcgenIssue? issue) => TryLoadStored(key, out values, out draft, out _, out issue);
+
+    /// <summary>Return retained source only; legacy form-only records do not fabricate an original document.</summary>
+    public bool TryLoadSource(string key, out KsProcgenAuthoredDocument? source, out KsProcgenIssue? issue)
     {
-        values = null; draft = null;
+        if (!TryLoadStored(key, out _, out _, out source, out issue)) return false;
+        if (source != null) return true;
+        issue = new("ThemeEditorSourceUnavailable", "This legacy theme revision has no retained authored source.");
+        return false;
+    }
+
+    private bool TryLoadStored(string key, out KsProcgenThemeEditorValues? values, out KsProcgenContentDraft? draft,
+        out KsProcgenAuthoredDocument? sourceDocument, out KsProcgenIssue? issue)
+    {
+        values = null; draft = null; sourceDocument = null;
         var parts = key?.Split('-');
         if (parts is not { Length: 2 } || !Guid.TryParseExact(parts[0], "N", out var documentId) ||
             documentId == Guid.Empty || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var revision) || revision < 1)
@@ -81,15 +104,29 @@ public sealed partial class KsProcgenThemeLibrarySystem : EntitySystem
                 buffer.Write(chunk, 0, count);
             }
             var saved = JsonSerializer.Deserialize<StoredTheme>(buffer.ToArray(), Options);
-            if (saved == null || saved.SchemaVersion != 1 || saved.DocumentId != documentId || saved.Revision != revision || saved.Values == null)
+            if (saved == null || saved.SchemaVersion is not (1 or 2) || saved.DocumentId != documentId || saved.Revision != revision || saved.Values == null)
             { issue = new("InvalidThemeEditorFile", "The saved theme identity is invalid."); return false; }
             if (!saved.Values.TryBuild(documentId, revision, out var candidateDraft, out issue) ||
                 !KsProcgenThemeCatalog.TryCapture(ProtoMan, "Theme", out _, out issue, assets: candidateDraft)) return false;
+            if (saved.SchemaVersion == 2)
+            {
+                if (saved.SourceYaml == null || saved.SourceSha256 == null || saved.SourceCanonicalSha256 == null ||
+                    !_authoredDocuments.TryCapture(new System.Text.UTF8Encoding(false, true).GetBytes(saved.SourceYaml),
+                        out var source, out issue))
+                { issue ??= new("InvalidThemeEditorSource", "The saved theme is missing its authored source."); return false; }
+                if (source!.SourceSha256 != saved.SourceSha256 || source.CanonicalSha256 != saved.SourceCanonicalSha256 ||
+                    !_authoredDocuments.TryImportContent(source, out var sourceDraft, out issue))
+                { issue ??= new("InvalidThemeEditorSource", "The saved theme source does not match its captured hashes."); return false; }
+                if (!_authoredDocuments.TryMatchContent(candidateDraft!, sourceDraft!, out issue))
+                { issue = new("ThemeEditorSourceDrift", "The saved form values and authored source describe different theme revisions."); return false; }
+                candidateDraft = sourceDraft;
+                sourceDocument = source;
+            }
             draft = candidateDraft;
             values = saved.Values.Copy();
             return true;
         }
-        catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException or System.Text.EncoderFallbackException)
         { issue = new("ThemeEditorLoadFailed", "The saved theme could not be loaded."); return false; }
     }
 

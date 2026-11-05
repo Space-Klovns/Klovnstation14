@@ -72,10 +72,22 @@ public static class KsProcgenPrototypeCapabilityInspector
 {
     public static bool TryInspectAssembly(IPrototypeManager prototypeManager, IComponentFactory componentFactory,
         KsProcgenResolvedAssembly assembly, out KsProcgenAssemblyCapabilityReport? report, out KsProcgenIssue? issue)
+        => TryInspectAssemblyCore(id => !string.IsNullOrWhiteSpace(id) && prototypeManager.TryIndex<EntityPrototype>(id, out var prototype) ? prototype : null,
+            componentFactory, assembly, out report, out issue);
+
+    public static bool TryInspectCapturedAssembly(IReadOnlyDictionary<string, EntityPrototype> prototypes,
+        IComponentFactory componentFactory, KsProcgenResolvedAssembly assembly,
+        out KsProcgenAssemblyCapabilityReport? report, out KsProcgenIssue? issue)
+        => TryInspectAssemblyCore(id => prototypes.GetValueOrDefault(id), componentFactory, assembly, out report, out issue);
+
+    private static bool TryInspectAssemblyCore(Func<string, EntityPrototype?> resolvePrototype, IComponentFactory componentFactory,
+        KsProcgenResolvedAssembly assembly, out KsProcgenAssemblyCapabilityReport? report, out KsProcgenIssue? issue)
     {
         report = null;
         issue = null;
-        if (assembly.Members.Count is < 1 or > 64 || assembly.Relations.Count > 256 ||
+        if (assembly == null || assembly.Members == null || assembly.Relations == null ||
+            assembly.Members.Count is < 1 or > 64 || assembly.Relations.Count > 256 ||
+            assembly.Members.Any(member => member == null || member.Entry == null || string.IsNullOrWhiteSpace(member.Entry.Entity)) ||
             assembly.Members.Select(member => member.Id).Distinct(StringComparer.Ordinal).Count() != assembly.Members.Count)
         {
             issue = new KsProcgenIssue("InvalidCapabilityAssembly", "Capability inspection requires a bounded normalized assembly.");
@@ -87,7 +99,7 @@ public static class KsProcgenPrototypeCapabilityInspector
         {
             if (!prototypes.TryGetValue(member.Entry.Entity, out var capabilities))
             {
-                if (!TryInspect(prototypeManager, componentFactory, member.Entry.Entity, out capabilities, out issue))
+                if (!TryInspectPrototype(resolvePrototype(member.Entry.Entity), componentFactory, member.Entry.Entity, out capabilities, out issue))
                     return false;
                 prototypes.Add(member.Entry.Entity, capabilities!);
             }
@@ -115,11 +127,15 @@ public static class KsProcgenPrototypeCapabilityInspector
 
     public static bool TryInspect(IPrototypeManager prototypeManager, IComponentFactory componentFactory,
         string prototypeId, out KsProcgenPrototypeCapabilities? capabilities, out KsProcgenIssue? issue)
+        => TryInspectPrototype(!string.IsNullOrWhiteSpace(prototypeId) && prototypeManager.TryIndex<EntityPrototype>(prototypeId, out var prototype) ? prototype : null,
+            componentFactory, prototypeId, out capabilities, out issue);
+
+    private static bool TryInspectPrototype(EntityPrototype? prototype, IComponentFactory componentFactory,
+        string prototypeId, out KsProcgenPrototypeCapabilities? capabilities, out KsProcgenIssue? issue)
     {
         capabilities = null;
         issue = null;
-        if (string.IsNullOrWhiteSpace(prototypeId) ||
-            !prototypeManager.TryIndex<EntityPrototype>(prototypeId, out var prototype))
+        if (string.IsNullOrWhiteSpace(prototypeId) || prototype == null || prototype.ID != prototypeId)
         {
             issue = new KsProcgenIssue("UnknownCapabilityPrototype", "The requested entity prototype cannot be inspected.");
             return false;

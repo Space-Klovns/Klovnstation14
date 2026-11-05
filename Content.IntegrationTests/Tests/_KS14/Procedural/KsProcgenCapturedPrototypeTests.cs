@@ -93,36 +93,44 @@ public sealed class KsProcgenCapturedPrototypeTests : KsProcgenGameTest
     }
 
     [Test]
-    public async Task CapturedAllocationIgnoresCurrentDefaultsAndSeparatesInstancesAndMetadata()
+    public async Task CapturedAllocationRejectsNativeDriftAndSeparatesInstanceDataFromSharedMetadata()
     {
         await AssertOnServer(() =>
         {
             var system = Pair.Server.System<KsProcgenPrototypeManifestSystem>(); var original = Capture(Probe);
-            var live = SProtoMan.Index(new EntProtoId(Probe)); var defaults = (KsProcgenCapturedDefaultsProbeComponent) live.Components["KsProcgenCapturedDefaultsProbe"].Component;
+            var live = SProtoMan.Index(new EntProtoId(Probe));
+            var defaults = (KsProcgenCapturedDefaultsProbeComponent) live.Components["KsProcgenCapturedDefaultsProbe"].Component;
             var maps = Pair.Server.System<SharedMapSystem>(); var before = SEntMan.GetEntities().ToHashSet();
             var map = maps.CreateMap(out var mapId, runMapInit: false); maps.SetPaused(mapId, true);
             try
             {
-                defaults.Value = 99; defaults.Numbers[0] = 99; defaults.Shared.Numbers[0] = 99;
+                var beforeRejectedAllocation = SEntMan.GetEntities().ToHashSet();
+                try
+                {
+                    defaults.Value = 99; defaults.Numbers[0] = 99; defaults.Shared.Numbers[0] = 99;
+                    Assert.Throws<KsProcgenCapturedPrototypeException>(() =>
+                        system.SpawnCaptured(original, Probe, new EntityCoordinates(map, Vector2.Zero)));
+                    Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(beforeRejectedAllocation));
+                }
+                finally { defaults.Value = 17; defaults.Numbers[0] = 1; defaults.Shared.Numbers[0] = 3; }
                 var first = system.SpawnCaptured(original, Probe, new EntityCoordinates(map, Vector2.Zero));
                 var actual = SEntMan.GetComponent<KsProcgenCapturedDefaultsProbeComponent>(first);
                 Assert.That(actual.Value, Is.EqualTo(17)); Assert.That(actual.Numbers, Is.EqualTo(new[] { 1, 2 }));
                 Assert.That(actual.Shared.Numbers, Is.EqualTo(new[] { 3, 4 }));
                 Assert.That(SEntMan.GetComponent<AppearanceComponent>(first).NetSyncEnabled, Is.False);
                 var metadata = SEntMan.GetComponent<MetaDataComponent>(first).EntityPrototype!;
-                Assert.That(metadata, Is.Not.SameAs(live)); Assert.That(metadata.HideSpawnMenu, Is.True);
-                var metadataDefaults = (KsProcgenCapturedDefaultsProbeComponent) metadata.Components["KsProcgenCapturedDefaultsProbe"].Component;
-                Assert.That(metadataDefaults.Numbers, Is.Not.SameAs(actual.Numbers)); Assert.That(actual.Numbers, Is.Not.SameAs(defaults.Numbers));
-                Assert.That(metadataDefaults.Shared, Is.Not.SameAs(actual.Shared)); Assert.That(actual.Shared, Is.Not.SameAs(defaults.Shared));
-                metadataDefaults.Numbers[0] = 88; actual.Numbers[0] = 77;
-                metadataDefaults.Shared.Numbers[0] = 88;
-                Assert.That(actual.Shared.Numbers[0], Is.EqualTo(3)); actual.Shared.Numbers[0] = 77;
-                var second = system.SpawnCaptured(original, Probe, new EntityCoordinates(map, new Vector2(1f, 0f)));
-                Assert.That(SEntMan.GetComponent<KsProcgenCapturedDefaultsProbeComponent>(second).Numbers, Is.EqualTo(new[] { 1, 2 }));
-                Assert.That(SEntMan.GetComponent<KsProcgenCapturedDefaultsProbeComponent>(second).Shared.Numbers, Is.EqualTo(new[] { 3, 4 }));
-                Assert.That(defaults.Numbers[0], Is.EqualTo(99));
-                Assert.That(system.MatchesSnapshot(original, metadata, out var issue), Is.False);
-                Assert.That(issue?.Code, Is.EqualTo("CapturedPrototypeRoundtripDrift"));
+                Assert.That(metadata, Is.SameAs(live)); Assert.That(metadata.HideSpawnMenu, Is.True);
+                Assert.That(actual.Numbers, Is.Not.SameAs(defaults.Numbers));
+                Assert.That(actual.Shared, Is.Not.SameAs(defaults.Shared));
+                actual.Numbers[0] = 77; actual.Shared.Numbers[0] = 77;
+                var second = system.SpawnCaptured(original, Probe, new EntityCoordinates(map, Vector2.UnitX));
+                var secondData = SEntMan.GetComponent<KsProcgenCapturedDefaultsProbeComponent>(second);
+                Assert.That(secondData.Numbers, Is.EqualTo(new[] { 1, 2 }));
+                Assert.That(secondData.Shared.Numbers, Is.EqualTo(new[] { 3, 4 }));
+                Assert.That(secondData.Shared, Is.Not.SameAs(actual.Shared));
+                Assert.That(defaults.Numbers[0], Is.EqualTo(1)); Assert.That(defaults.Shared.Numbers[0], Is.EqualTo(3));
+                Assert.That(system.MatchesSnapshot(original, metadata, out var issue), Is.True, issue?.Code);
+                Assert.That(system.Matches(original, out issue), Is.True, issue?.Code);
             }
             finally { defaults.Value = 17; defaults.Numbers[0] = 1; defaults.Shared.Numbers[0] = 3; maps.DeleteMap(mapId); }
             Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(before));
@@ -130,7 +138,7 @@ public sealed class KsProcgenCapturedPrototypeTests : KsProcgenGameTest
     }
 
     [TestCase(false)] [TestCase(true)]
-    public async Task OwnedDirectAndAssemblyPlacementUseCapturedDefaultsAcrossTransientLiveEdits(bool assembly)
+    public async Task OwnedDirectAndAssemblyPlacementRejectLiveDriftBeforeStartup(bool assembly)
     {
         await AssertOnServer(() =>
         {
@@ -144,10 +152,9 @@ public sealed class KsProcgenCapturedPrototypeTests : KsProcgenGameTest
                 hook.StartupAction = uid => { starts++; observed.Add(SEntMan.GetComponent<KsProcgenCapturedDefaultsProbeComponent>(uid).Value); defaults.Value = 17; };
                 SEntMan.EntityAdded += OnAdded;
                 var result = stages.TryGenerate(Request(assembly: assembly), "Captured", planningBudgets: Budgets(), content: Catalog(assembly));
-                Assert.That(result.Status, Is.EqualTo(KsProcgenOwnedStageStatus.PositionedPreview), message: result.Issue?.Code);
-                Assert.That(starts, Is.GreaterThan(0)); Assert.That(observed.All(value => value == 17), Is.True);
-                Assert.That(stages.Verify(result.Stage!), Is.True);
-                Assert.That(assembly ? result.Stage!.Assemblies.Count : result.Stage!.Entities.Count, Is.GreaterThan(0));
+                Assert.That(result.Status, Is.EqualTo(KsProcgenOwnedStageStatus.Rejected), message: result.Issue?.Code);
+                Assert.That(result.Issue?.Code, Is.EqualTo("CapturedPrototypeRoundtripDrift"));
+                Assert.That(starts, Is.Zero); Assert.That(observed, Is.Empty); Assert.That(result.Stage, Is.Null);
             }
             finally { SEntMan.EntityAdded -= OnAdded; hook.StartupAction = null; defaults.Value = 17; stages.DiscardAll(); }
             Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(before));
@@ -155,12 +162,16 @@ public sealed class KsProcgenCapturedPrototypeTests : KsProcgenGameTest
     }
 
     [Test]
-    public async Task ExposedMetadataCannotChangeThePrivateComponentLoadingSource()
+    public async Task ExposedSharedMetadataMutationRejectsCapturedLoadingAndRestoresGlobalDefaults()
     {
         await AssertOnServer(() =>
         {
             var system = Pair.Server.System<KsProcgenPrototypeManifestSystem>(); var manifest = Capture(Probe);
             var maps = Pair.Server.System<SharedMapSystem>(); var map = maps.CreateMap(out var mapId, runMapInit: false); var changed = 0;
+            maps.SetPaused(mapId, true);
+            var defaults = (KsProcgenCapturedDefaultsProbeComponent) SProtoMan.Index(new EntProtoId(Probe)).Components["KsProcgenCapturedDefaultsProbe"].Component;
+            var originalValue = defaults.Value;
+            var beforeAllocation = SEntMan.GetEntities().ToHashSet();
             void OnAdded(AddedComponentEventArgs args)
             {
                 if (args.BaseArgs.Component is not AppearanceComponent) return;
@@ -172,19 +183,23 @@ public sealed class KsProcgenCapturedPrototypeTests : KsProcgenGameTest
             try
             {
                 SEntMan.ComponentAdded += OnAdded;
-                var uid = system.SpawnCaptured(manifest, Probe, new EntityCoordinates(map, Vector2.Zero));
-                Assert.That(changed, Is.EqualTo(1)); Assert.That(SEntMan.GetComponent<KsProcgenCapturedDefaultsProbeComponent>(uid).Value, Is.EqualTo(17));
+                Assert.Throws<KsProcgenCapturedPrototypeException>(() =>
+                    system.SpawnCaptured(manifest, Probe, new EntityCoordinates(map, Vector2.Zero)));
+                Assert.That(changed, Is.EqualTo(1));
+                Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(beforeAllocation));
             }
-            finally { SEntMan.ComponentAdded -= OnAdded; maps.DeleteMap(mapId); }
+            finally { SEntMan.ComponentAdded -= OnAdded; defaults.Value = originalValue; maps.DeleteMap(mapId); }
         });
     }
 
     [TestCase(false)] [TestCase(true)]
-    public async Task OwnedVerificationRejectsMutatedPrivateMetadataWithoutGlobalPrototypeDrift(bool assembly)
+    public async Task OwnedVerificationRejectsSharedNativeMetadataDriftAndRestoresDefaults(bool assembly)
     {
         await AssertOnServer(() =>
         {
             var stages = Pair.Server.System<KsProcgenOwnedStageSystem>();
+            KsProcgenCapturedDefaultsProbeComponent? mutatedDefaults = null;
+            var originalValue = 0;
             try
             {
                 var result = stages.TryGenerate(Request(assembly: assembly), "Captured", planningBudgets: Budgets(), content: Catalog(assembly));
@@ -192,14 +207,15 @@ public sealed class KsProcgenCapturedPrototypeTests : KsProcgenGameTest
                 var stage = result.Stage!; var candidates = assembly ? stage.Assemblies.SelectMany(members => members.Values) : stage.Entities;
                 var uid = candidates.First(candidate => SEntMan.HasComponent<KsProcgenCapturedDefaultsProbeComponent>(candidate));
                 var metadata = SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype!;
-                ((KsProcgenCapturedDefaultsProbeComponent) metadata.Components["KsProcgenCapturedDefaultsProbe"].Component).Value = 99;
-                Assert.That(Pair.Server.System<KsProcgenPrototypeManifestSystem>().Matches(stage.Prototypes, out var issue), Is.True, message: issue?.Code);
+                mutatedDefaults = (KsProcgenCapturedDefaultsProbeComponent) metadata.Components["KsProcgenCapturedDefaultsProbe"].Component;
+                originalValue = mutatedDefaults.Value; mutatedDefaults.Value = 99;
+                Assert.That(Pair.Server.System<KsProcgenPrototypeManifestSystem>().Matches(stage.Prototypes, out var issue), Is.False, message: issue?.Code);
                 Assert.That(stages.Verify(stage), Is.False);
                 var initialized = stages.TryInitialize(stage);
                 Assert.That(initialized.Status, Is.EqualTo(KsProcgenOwnedStageStatus.Rejected));
-                Assert.That(initialized.Issue?.Code, Is.EqualTo("OwnedStageInstancePrototypeDrift")); Assert.That(stage.Active, Is.False);
+                Assert.That(initialized.Issue?.Code, Is.EqualTo("OwnedStagePrototypeDrift")); Assert.That(stage.Active, Is.False);
             }
-            finally { stages.DiscardAll(); }
+            finally { if (mutatedDefaults != null) mutatedDefaults.Value = originalValue; stages.DiscardAll(); }
         });
     }
 
@@ -259,8 +275,15 @@ public sealed class KsProcgenCapturedPrototypeTests : KsProcgenGameTest
                 Assert.That(changed.ContentHash, Is.Not.EqualTo(manifest.ContentHash)); Assert.That(system.Matches(manifest, out var issue), Is.False);
                 Assert.That(issue?.Code, Is.EqualTo("PrototypeManifestChanged"));
                 Assert.That(system.TryCreatePrototypeSnapshot(manifest, Probe, out var snapshot, out issue), Is.True, message: issue?.Code);
-                var capturedCategory = snapshot!.Categories.Single(copy => copy.ID == category.ID);
-                Assert.That(capturedCategory.Name, Is.EqualTo(name)); Assert.That(capturedCategory, Is.Not.SameAs(category));
+                var retainedBody = manifest.Bodies.Single(entry => entry.PrototypeId == Probe);
+                Assert.That(KsProcgenPrototypeManifestSystem.TryDecodeCanonicalBody(retainedBody.CanonicalMetadata,
+                    manifest.Limits, out var retainedMetadata, out _), Is.True);
+                var capturedCategory = ((MappingDataNode) retainedMetadata!).Get<SequenceDataNode>("categories")
+                    .Cast<MappingDataNode>().Single(copy => copy.Get<ValueDataNode>("id").Value == category.ID);
+                var retainedName = capturedCategory.Get<ValueDataNode>("name");
+                Assert.That(retainedName.IsNull, Is.EqualTo(name == null));
+                if (name != null) Assert.That(retainedName.Value, Is.EqualTo(name));
+                Assert.That(snapshot!.Components["Appearance"].Component.NetSyncEnabled, Is.EqualTo(networked));
             }
             finally { category.Name = name; probe.NetSyncEnabled = networked; }
             Assert.That(system.Matches(manifest, out var restored), Is.True, message: restored?.Code);

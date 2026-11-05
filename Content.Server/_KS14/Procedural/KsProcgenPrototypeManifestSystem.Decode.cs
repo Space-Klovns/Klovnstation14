@@ -30,7 +30,8 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             { issueCode ??= "NonCanonicalPrototypeBody"; return false; }
             node = decoded; return true;
         }
-        catch (FormatException) { issueCode = "InvalidCanonicalPrototypeBody"; return false; }
+        catch (Exception exception) when (exception is FormatException or ArgumentException)
+        { issueCode = "InvalidCanonicalPrototypeBody"; return false; }
         finally { visitedNodes = decoder.Nodes; }
     }
 
@@ -91,17 +92,16 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                 {
                     var count = Number();
                     if (count > limits.MaximumNodes - _nodes) throw new FormatException();
-                    var mapping = new MappingDataNode { Tag = tag, IsNull = isNull };
+                    var entries = new List<(string Key, string? Tag, DataNode Value)>(count);
                     string? previous = null;
                     for (var index = 0; index < count; index++)
                     {
                         var keyTag = ReadText(); var key = ReadText() ?? throw new FormatException();
                         if (previous != null && StringComparer.Ordinal.Compare(previous, key) >= 0) throw new FormatException();
-                        mapping.Add(key, ReadNode(depth + 1));
-                        if (keyTag != null) mapping.SetKeyTag(key, keyTag);
+                        entries.Add((key, keyTag, ReadNode(depth + 1)));
                         previous = key;
                     }
-                    return mapping;
+                    return KsProcgenTaggedMapping.Create(entries, tag, isNull);
                 }
                 default: throw new FormatException();
             }

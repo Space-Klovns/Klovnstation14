@@ -40,9 +40,23 @@ public sealed partial class KsProcgenAssemblyStageSystem
                 return Fail(terrainIssue == "RoomTerrainCellBudget" ? KsProcgenAssemblyStageStatus.BudgetExceeded :
                     KsProcgenAssemblyStageStatus.InvalidInput, terrainIssue);
         }
+        if (selections == null || selections.Count is < 1 or > 16 || selections.Any(selection =>
+                selection == null || selection.Core == null || selection.Core.Variants == null ||
+                selection.Core.Variants.Count is < 1 or > 17 || selection.Core.Variants.Any(assembly =>
+                    assembly == null || assembly.Members == null || assembly.Members.Count is < 1 or > 64 ||
+                    assembly.Members.Any(member => member == null || member.Entry == null))))
+            return Fail(KsProcgenAssemblyStageStatus.InvalidInput, "InvalidRoomCoreSearchInput");
+        var candidateIds = selections.SelectMany(selection => selection.Core.Variants)
+            .SelectMany(assembly => assembly.Members).Select(member => member.Entry.Entity);
+        if (!TryCaptureInputs(candidateIds, terrain, out var definitions, out var prototypes, out var nativeIssue, cancellationToken))
+        {
+            var failure = CaptureFailure(nativeIssue!);
+            return new(failure.Status, failure.Issue, null, null);
+        }
         var search = KsProcgenRoomCoreSearch.Search(ProtoMan, Factory, roomId, selections, accessMask, seed,
             maximumVariantProbes: maximumVariantProbes, maximumPlacementProbes: maximumPlacementProbes,
-            maximumExpandedCells: maximumAccessExpandedCells, maximumLandingProbes: maximumLandingProbes);
+            maximumExpandedCells: maximumAccessExpandedCells, maximumLandingProbes: maximumLandingProbes,
+            capturedPrototypes: prototypes);
         if (search.Status != KsProcgenSupportedAccessStatus.Candidate)
             return new(search.Status switch
             {
@@ -58,7 +72,7 @@ public sealed partial class KsProcgenAssemblyStageSystem
                 new(assembly.Members.Count > maxMembers ? "AssemblyStageMemberBudget" : "AssemblyStageSpawnBudget",
                     "Selected room contents exceed the owned allocation allowance."), null, search);
         var stage = StagePrepared(assembly, assembly.Members.Select(member => member.Id).ToArray(),
-            search.Placement!.Access!.Poses!, search.Placement.Access, cancellationToken, maxSpawnedEntities,
+            search.Placement!.Access!.Poses!, search.Placement.Access, cancellationToken, maxSpawnedEntities, definitions!,
             terrain: terrain);
         return new(stage.Status, stage.Issue, stage.Stage, search);
     }

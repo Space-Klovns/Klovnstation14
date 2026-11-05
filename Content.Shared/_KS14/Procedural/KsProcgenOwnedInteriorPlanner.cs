@@ -94,7 +94,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
         string configurationId, KsProcgenOwnedPlanBudgets budgets, KsProcgenThemeCatalog content, IComponentFactory? componentFactory,
         KsProcgenGasPlanningContext? gasContext, KsProcgenElectricalPlanningContext? electricalContext, int infrastructureHomeOrdinal,
         IReadOnlyDictionary<string, int> utilityRoomOrdinals, bool deferGasBinding,
-        bool deferElectricalRouting, bool placeElectricalInfrastructure)
+        bool deferElectricalRouting, bool placeElectricalInfrastructure, IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes)
     {
         var infrastructureHomeCount = 1;
         IReadOnlyList<KsProcgenUtilityRoomChoice> utilityChoices = [];
@@ -243,7 +243,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
                 return Fail(KsProcgenOwnedPlanStatus.InvalidInput, "ElectricalComponentFactoryRequired");
             var proposal = componentFactory != null && (requiredInfrastructure.Count != 0 || KsProcgenLayeredFurnishingPlanner.Needed(protectedRegion))
                 ? KsProcgenLayeredFurnishingPlanner.Plan(prototypeManager, componentFactory, protectedRegion, contentPartition, inspectedWalls,
-                    request.Seed, Math.Min(4_096, budgets.MaximumFurnishingProbes - furnishingProbes), RemainingGraph(), budgets.MaximumContentRoomCells, infrastructure: requiredInfrastructure)
+                    request.Seed, Math.Min(4_096, budgets.MaximumFurnishingProbes - furnishingProbes), RemainingGraph(), budgets.MaximumContentRoomCells, infrastructure: requiredInfrastructure, capturedPrototypes: capturedPrototypes)
                 : KsProcgenFurnishingPlanner.Plan(prototypeManager, protectedRegion, contentPartition, request.Seed,
                 inspectedWalls: inspectedWalls, maxCandidateProbes: Math.Min(4_096, budgets.MaximumFurnishingProbes - furnishingProbes),
                 maxRoomCells: budgets.MaximumContentRoomCells,

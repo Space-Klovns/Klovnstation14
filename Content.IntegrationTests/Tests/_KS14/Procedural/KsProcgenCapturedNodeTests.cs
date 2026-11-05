@@ -14,7 +14,7 @@ public sealed class KsProcgenCapturedNodeTests : KsProcgenGameTest
 {
     [TestCase("CableHV")] [TestCase("CableMV")] [TestCase("CableApcExtension")]
     [TestCase("SubstationBasic")] [TestCase("APCBasic")]
-    public async Task InputOnlyNodesSurviveSnapshotsAndSpawnAsIndependentOwnedInstances(string prototypeId)
+    public async Task InputOnlyNodesRemainIndependentWhileSharedNativeMetadataDriftIsRejected(string prototypeId)
     {
         await AssertOnServer(() =>
         {
@@ -23,7 +23,7 @@ public sealed class KsProcgenCapturedNodeTests : KsProcgenGameTest
             var declarations = ((NodeContainerComponent) live.Components["NodeContainer"].Component).Nodes;
             Assert.That(declarations, Is.Not.Empty);
             var before = SEntMan.GetEntities().ToHashSet();
-            Assert.That(system.TryCapture(new[] { prototypeId }, [], out var manifest, out var issue), Is.True, issue?.Code);
+            Assert.That(system.TryCapture(new[] { prototypeId }, [], out var manifest, out var issue), Is.True, message: issue?.ToString());
             Assert.That(system.TryCreatePrototypeSnapshot(manifest!, prototypeId, out var snapshot, out issue), Is.True, issue?.Code);
             var captured = ((NodeContainerComponent) snapshot!.Components["NodeContainer"].Component).Nodes;
             Assert.That(captured.Keys, Is.EquivalentTo(declarations.Keys));
@@ -37,6 +37,7 @@ public sealed class KsProcgenCapturedNodeTests : KsProcgenGameTest
                     .EntityPrototype!.Components["NodeContainer"].Component).Nodes;
                 var second = system.SpawnCaptured(manifest!, prototypeId, new EntityCoordinates(map, Vector2.UnitX));
                 var secondNodes = SEntMan.GetComponent<NodeContainerComponent>(second).Nodes;
+                Assert.That(metadataNodes, Is.SameAs(declarations));
                 Assert.That(firstNodes.Keys, Is.EquivalentTo(declarations.Keys));
                 Assert.That(secondNodes.Keys, Is.EquivalentTo(declarations.Keys));
                 foreach (var (name, declaration) in declarations)
@@ -51,7 +52,21 @@ public sealed class KsProcgenCapturedNodeTests : KsProcgenGameTest
                     Assert.That(firstNodes[name].NodeGroupID, Is.EqualTo(declaration.NodeGroupID));
                     Assert.That(secondNodes[name].GetType(), Is.EqualTo(declaration.GetType()));
                 }
-                metadataNodes.Clear();
+                var retainedNodes = metadataNodes.ToArray();
+                try
+                {
+                    metadataNodes.Clear();
+                    Assert.That(system.Matches(manifest!, out issue), Is.False);
+                    var beforeRejectedAllocation = SEntMan.GetEntities().ToHashSet();
+                    Assert.Throws<KsProcgenCapturedPrototypeException>(() => system.SpawnCaptured(manifest!, prototypeId,
+                        new EntityCoordinates(map, Vector2.UnitY)));
+                    Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(beforeRejectedAllocation));
+                }
+                finally
+                {
+                    metadataNodes.Clear();
+                    foreach (var (name, node) in retainedNodes) metadataNodes.Add(name, node);
+                }
                 var third = system.SpawnCaptured(manifest!, prototypeId, new EntityCoordinates(map, Vector2.UnitY));
                 Assert.That(SEntMan.GetComponent<NodeContainerComponent>(third).Nodes.Keys, Is.EquivalentTo(declarations.Keys));
                 Assert.That(system.Matches(manifest!, out issue), Is.True, issue?.Code);

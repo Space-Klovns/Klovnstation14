@@ -40,14 +40,7 @@ public sealed partial class KsProcgenSourceStageSystem
         preparation ??= new(); connectivity ??= new();
         if (preparation.Packing == null) return Result(KsProcgenSourceSearchStatus.InvalidInput);
         // Records freeze native allowances; Packing is mutable and needs its own value copy.
-        var packingLimits = preparation.Packing;
-        preparation = preparation with { Packing = new()
-        {
-            MaxSearchNodes = packingLimits.MaxSearchNodes, MaxCandidateProbes = packingLimits.MaxCandidateProbes,
-            MaxSearchDepth = packingLimits.MaxSearchDepth, MaxRouteExpandedCells = packingLimits.MaxRouteExpandedCells,
-            MaxRoomTransitWork = packingLimits.MaxRoomTransitWork, MaxRejectionWork = packingLimits.MaxRejectionWork,
-            PreferredPrefabCoveragePercent = packingLimits.PreferredPrefabCoveragePercent,
-        } };
+        preparation = preparation with { Packing = preparation.Packing.Copy() };
         if (!KsProcgenSourceWorkLedger.TryCreate(preparation, maximumAllocations, out work, connectivity: connectivity))
             return Result(KsProcgenSourceSearchStatus.InvalidInput);
         KsProcgenSourceSearchResult Execute()
@@ -102,20 +95,25 @@ public sealed partial class KsProcgenSourceStageSystem
                 return Result(KsProcgenSourceSearchStatus.EngineFailure);
             }
         }
-        var result = Execute();
+        return FinishSearchCleanup(Execute(), stage);
+    }
+
+    /// <summary>Return any still-active cleanup ownership so callers can retry after contention ends.</summary>
+    internal KsProcgenSourceSearchResult FinishSearchCleanup(KsProcgenSourceSearchResult result, KsProcgenSourceStage? stage)
+    {
         if (stage != null)
         {
             try
             {
                 if (!Discard(stage) && stage.Active)
-                    return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed };
+                    return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed, Stage = stage };
             }
             catch (Exception exception)
             {
                 Log.Debug($"Source geometry search cleanup failed: {exception}");
-                return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed };
+                return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed, Stage = stage.Active ? stage : null };
             }
         }
-        return result;
+        return stage == null ? result : result with { Stage = null };
     }
 }

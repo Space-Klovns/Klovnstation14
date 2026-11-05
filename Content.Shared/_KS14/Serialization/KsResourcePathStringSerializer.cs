@@ -26,6 +26,10 @@ public sealed class KsResourcePathStringSerializer : ITypeSerializer<string, Val
     {
         if (string.IsNullOrWhiteSpace(node.Value) || node.Value == ".")
             return new ErrorNode(node, "Resource path strings require an explicit content path.");
+        // Native nested validation does not reliably dispatch contextual validators. Preserve the
+        // declared resource boundary explicitly, including procgen observation and work accounting.
+        if (context != null && context.SerializerProvider.TryGetTypeNodeSerializer<ITypeValidator<ResPath, ValueDataNode>, ResPath, ValueDataNode>(out var validator))
+            return validator.Validate(serializationManager, node, dependencies, context: context);
         return serializationManager.ValidateNode<ResPath>(node, context: context);
     }
 

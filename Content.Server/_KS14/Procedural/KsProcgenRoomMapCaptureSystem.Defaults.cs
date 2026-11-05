@@ -12,7 +12,7 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
     private bool TryReadSourceDefaults(string prototypeId, KsProcgenPrototypeManifest definitions, EntityWork work,
         CancellationToken cancellationToken, out SourceDefaults defaults, out KsProcgenIssue? issue)
     {
-        defaults = default; issue = null;
+        defaults = new(Vector2.Zero, 0.0, false, false, false, []); issue = null;
         cancellationToken.ThrowIfCancellationRequested();
         if (prototypeId.Length == 0) return true;
         if (work.Defaults.TryGetValue(prototypeId, out defaults)) return true;
@@ -30,7 +30,8 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         if (transform?.ParentUid.IsValid() == true)
             return Reject("UnsupportedRoomEntityPrototypeParent", "Prototype defaults cannot reference a live world parent.", out issue);
         defaults = new(transform?.LocalPosition ?? Vector2.Zero, transform?.LocalRotation.Theta ?? 0.0,
-            transform?.Anchored ?? false, transform?.NoLocalRotation ?? false, prototype.TryComp<MapComponent>(out _, Factory));
+            transform?.Anchored ?? false, transform?.NoLocalRotation ?? false, prototype.TryComp<MapComponent>(out _, Factory),
+            Array.AsReadOnly(prototype.Components.Keys.OrderBy(name => name, StringComparer.Ordinal).ToArray()));
         work.Defaults[prototypeId] = defaults;
         return true;
     }

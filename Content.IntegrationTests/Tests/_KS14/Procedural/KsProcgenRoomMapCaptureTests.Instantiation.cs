@@ -252,7 +252,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
     }
 
     [Test]
-    public async Task AllocationTimePrototypeDriftCannotReplaceCapturedDefaultsDuringOverrideMerging()
+    public async Task AllocationTimePrototypeDriftRetainsCapturedDefaultsAndStopsBeforeGraphOverrides()
     {
         var yaml = CopySource().Replace("- proto: Table", "- proto: KsProcgenRoomCopyCapturedFixture")
             .Replace("- proto: Paper", "    - type: KsProcgenCapturedDefaultsProbe\n      numbers: [91]\n- proto: Paper");
@@ -264,6 +264,7 @@ public sealed partial class KsProcgenRoomMapCaptureTests
             var prototype = Pair.Server.ResolveDependency<IPrototypeManager>().Index(new EntProtoId("KsProcgenRoomCopyCapturedFixture"));
             Assert.That(prototype.TryComp<KsProcgenCapturedDefaultsProbeComponent>(out var liveDefaults, SEntMan.ComponentFactory), Is.True);
             var savedValue = liveDefaults!.Value;
+            var savedNumbers = liveDefaults.Numbers.ToArray();
             WithRoomCopyTransaction((gridUid, allocations) =>
             {
                 var rootUid = EntityUid.Invalid;
@@ -280,8 +281,9 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                         default, 0, allocations, 32, out var members, out issue), Is.False);
                     Assert.That(members, Is.Null); Assert.That(issue?.Code, Is.EqualTo("PrototypeManifestChanged"));
                     var copiedDefaults = SEntMan.GetComponent<KsProcgenCapturedDefaultsProbeComponent>(rootUid);
-                    Assert.That(copiedDefaults.Value, Is.EqualTo(23), message: "The copy must merge its partial override with captured defaults, even when live defaults drift after preflight.");
-                    Assert.That(copiedDefaults.Numbers, Is.EqualTo(new[] { 91 }));
+                    Assert.That(copiedDefaults.Value, Is.EqualTo(23), message: "The first native load must use captured defaults even when the live prototype changes during allocation.");
+                    Assert.That(copiedDefaults.Numbers, Is.EqualTo(savedNumbers),
+                        message: "Reject native identity drift before applying graph overrides or resolving aliases.");
                 }
                 finally { SEntMan.EntityAdded -= OnAdded; liveDefaults.Value = savedValue; }
             });
@@ -300,6 +302,8 @@ public sealed partial class KsProcgenRoomMapCaptureTests
             WithRoomCopyTransaction((gridUid, allocations) =>
             {
                 var firstUid = EntityUid.Invalid; var calls = 0;
+                EntityPrototype? changedPrototype = null;
+                var savedMapSavable = false;
                 var startup = Pair.Server.System<KsProcgenRoomCopyTestSystem>();
                 startup.StartupAction = uid =>
                 {
@@ -317,8 +321,9 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                             break;
                         case "queue-delete": SEntMan.QueueDeleteEntity(firstUid); break;
                         default:
-                            var prototype = SEntMan.GetComponent<MetaDataComponent>(firstUid).EntityPrototype!;
-                            prototype.MapSavable = !prototype.MapSavable;
+                            changedPrototype = SEntMan.GetComponent<MetaDataComponent>(firstUid).EntityPrototype!;
+                            savedMapSavable = changedPrototype.MapSavable;
+                            changedPrototype.MapSavable = !savedMapSavable;
                             break;
                     }
                 };
@@ -329,7 +334,11 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                     Assert.That(calls, Is.EqualTo(2)); Assert.That(members, Is.Null);
                     Assert.That(issue?.Code, Is.EqualTo(mode == "metadata" ? "CapturedPrototypeRoundtripDrift" : "RoomInstantiationMemberDrift"));
                 }
-                finally { startup.StartupAction = null; }
+                finally
+                {
+                    startup.StartupAction = null;
+                    if (changedPrototype != null) changedPrototype.MapSavable = savedMapSavable;
+                }
             });
         }));
     }

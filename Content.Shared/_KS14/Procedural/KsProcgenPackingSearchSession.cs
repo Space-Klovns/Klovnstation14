@@ -45,10 +45,7 @@ public sealed class KsProcgenPackingSearchSession
         { issue = new("InvalidPackingSessionLibrary", "A search session requires a bounded immutable room library."); return false; }
         if (!KsProcgenRequestSnapshot.TryCapture(request, out var snapshot, out issue)) return false;
         budgets ??= new();
-        var limits = new KsProcgenPackingBudgets { MaxSearchNodes = budgets.MaxSearchNodes, MaxCandidateProbes = budgets.MaxCandidateProbes,
-            MaxSearchDepth = budgets.MaxSearchDepth, MaxRouteExpandedCells = budgets.MaxRouteExpandedCells,
-            MaxRoomTransitWork = budgets.MaxRoomTransitWork, MaxRejectionWork = budgets.MaxRejectionWork,
-            PreferredPrefabCoveragePercent = budgets.PreferredPrefabCoveragePercent };
+        var limits = budgets.Copy();
         if (!KsProcgenPackingPlanner.ValidBudgets(limits))
         { issue = new("InvalidPackingBudgets", "Search-session work allowances are invalid."); return false; }
         if (eligibility != null && !eligibility.Matches(families))

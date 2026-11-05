@@ -15,13 +15,21 @@ namespace Content.Server._KS14.Procedural;
 public sealed partial class KsProcgenRoomMapCaptureSystem : EntitySystem
 {
     [Dependency] private IReflectionManager _reflection = default!;
+    [Dependency] private KsProcgenNodeValidationSystem _nodeValidation = default!;
     [Dependency] private IResourceManager _resources = default!;
     [Dependency] private ISerializationManager _serialization = default!;
     [Dependency] private KsProcgenPrototypeManifestSystem _definitions = default!;
 
     public bool TryCapture(KsProcgenProject project, IReadOnlyDictionary<string, string> sourceBindings,
         out KsProcgenRoomMapManifest? manifest, out KsProcgenIssue? issue,
-        KsProcgenRoomMapCaptureLimits? limits = null, CancellationToken cancellationToken = default)
+        KsProcgenRoomMapCaptureLimits? limits = null, CancellationToken cancellationToken = default,
+        IEnumerable<KsProcgenResolvedPrototypeSourceRequest>? resolvedPrototypeSources = null) =>
+        TryCaptureCore(project, sourceBindings, out manifest, out issue, limits, cancellationToken, resolvedPrototypeSources, null, null);
+
+    private bool TryCaptureCore(KsProcgenProject project, IReadOnlyDictionary<string, string> sourceBindings,
+        out KsProcgenRoomMapManifest? manifest, out KsProcgenIssue? issue, KsProcgenRoomMapCaptureLimits? limits,
+        CancellationToken cancellationToken, IEnumerable<KsProcgenResolvedPrototypeSourceRequest>? resolvedPrototypeSources,
+        IReadOnlyDictionary<string, byte[]>? detached, KsProcgenPrototypeManifest? suppliedDefinitions)
     {
         manifest = null; issue = null; limits ??= new();
         if (project == null || sourceBindings == null || !Valid(limits) || sourceBindings.Count > 256)
@@ -47,6 +55,8 @@ public sealed partial class KsProcgenRoomMapCaptureSystem : EntitySystem
                 .Select(pair => pair.Value).Distinct(StringComparer.Ordinal).OrderBy(path => path, StringComparer.Ordinal).ToArray();
             if (paths.Length > limits.MaximumFiles)
             { issue = new("RoomMapFileBudget", "Bound map resources exceed the file allowance."); return false; }
+            if (detached != null && (detached.Count != paths.Length || paths.Any(path => !detached.ContainsKey(path))))
+            { issue = new("DetachedRoomMapBindingMismatch", "Detached maps must exactly match the referenced bound paths."); return false; }
             var projectNode = _serialization.WriteValue(project.CopySpec(), alwaysWrite: true, notNullableOverride: true);
             var projectLimits = new KsProcgenPrototypeManifestLimits
             { MaximumNodes = limits.MaximumProjectNodes, MaximumCharacters = limits.MaximumProjectCharacters, MaximumDepth = limits.MaximumProjectDepth };
@@ -59,26 +69,33 @@ public sealed partial class KsProcgenRoomMapCaptureSystem : EntitySystem
             foreach (var path in paths)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!_resources.TryContentFileRead(path, out var stream))
-                { issue = new("MissingRoomMapSource", $"Bound content resource {path} is unavailable."); return false; }
                 byte[] bytes;
-                using (stream)
-                using (var output = new MemoryStream())
+                if (detached != null)
                 {
-                    var allowance = Math.Min(limits.MaximumFileBytes, limits.MaximumTotalBytes - bytesRead);
-                    var buffer = new byte[8192];
-                    while (true)
+                    bytes = detached[path]; bytesRead += bytes.Length;
+                }
+                else
+                {
+                    if (!_resources.TryContentFileRead(path, out var stream))
+                    { issue = new("MissingRoomMapSource", $"Bound content resource {path} is unavailable."); return false; }
+                    using (stream)
+                    using (var output = new MemoryStream())
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        var read = stream.Read(buffer, 0, Math.Min(buffer.Length, allowance - (int) output.Length + 1));
-                        if (read == 0) break;
-                        bytesRead += read;
-                        if (output.Length + read > allowance)
-                        { issue = new(bytesRead > limits.MaximumTotalBytes ? "RoomMapTotalByteBudget" : "RoomMapFileByteBudget",
-                            "Map resource bytes exceed the capture allowance."); return false; }
-                        output.Write(buffer, 0, read);
+                        var allowance = Math.Min(limits.MaximumFileBytes, limits.MaximumTotalBytes - bytesRead);
+                        var buffer = new byte[8192];
+                        while (true)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            var read = stream.Read(buffer, 0, Math.Min(buffer.Length, allowance - (int) output.Length + 1));
+                            if (read == 0) break;
+                            bytesRead += read;
+                            if (output.Length + read > allowance)
+                            { issue = new(bytesRead > limits.MaximumTotalBytes ? "RoomMapTotalByteBudget" : "RoomMapFileByteBudget",
+                                "Map resource bytes exceed the capture allowance."); return false; }
+                            output.Write(buffer, 0, read);
+                        }
+                        bytes = output.ToArray();
                     }
-                    bytes = output.ToArray();
                 }
                 var hash = Convert.ToHexString(SHA256.HashData(bytes));
                 foreach (var source in references.Where(source => sources[source.SourceKey!] == path))
@@ -90,11 +107,33 @@ public sealed partial class KsProcgenRoomMapCaptureSystem : EntitySystem
                 if (!TryInspect(path, bytes, hash, limits, cancellationToken, ref nodes, ref entities, decodeWork, out var map, out issue)) return false;
                 maps.Add(map!);
             }
-            var entityIds = project.Areas.SelectMany(area => KsProcgenPrototypeManifestSystem.CandidateEntityIds(area.Content))
+            var entityIds = KsProcgenPrototypeManifestSystem.ProjectCandidateEntityIds(project)
                 .Concat(maps.SelectMany(map => map.EntityReferences));
-            var tileIds = project.Areas.SelectMany(area => KsProcgenPrototypeManifestSystem.CandidateTileIds(area.Content))
+            var tileIds = KsProcgenPrototypeManifestSystem.ProjectCandidateTileIds(project)
                 .Concat(maps.SelectMany(map => map.TileReferences));
-            if (!_definitions.TryCapture(entityIds, tileIds, out var definitions, out issue, limits: limits.Definitions)) return false;
+            KsProcgenPrototypeManifest? definitions = suppliedDefinitions;
+            if (definitions == null)
+            {
+                if (!_definitions.TryCapture(entityIds, tileIds, out definitions, out issue, limits: limits.Definitions)) return false;
+            }
+            else
+            {
+                if (definitions.Limits != limits.Definitions)
+                { issue = new("DetachedRoomMapDefinitionLimits", "Supplied definition limits must match the map capture policy."); return false; }
+                if (!_definitions.Matches(definitions, out issue)) return false;
+                var entitiesCovered = definitions.Bodies.Where(body => body.Kind == KsProcgenPrototypeBodyKind.Entity)
+                    .Select(body => body.PrototypeId).ToHashSet(StringComparer.Ordinal);
+                var tilesCovered = definitions.Bodies.Where(body => body.Kind == KsProcgenPrototypeBodyKind.Tile)
+                    .Select(body => body.PrototypeId).ToHashSet(StringComparer.Ordinal);
+                if (entityIds.Any(id => !entitiesCovered.Contains(id)) || tileIds.Any(id => !tilesCovered.Contains(id)))
+                { issue = new("DetachedRoomMapDefinitionCoverage", "Supplied native definitions must cover every candidate and decoded map reference."); return false; }
+            }
+            if (resolvedPrototypeSources != null)
+            {
+                if (!_definitions.TryBindResolvedSources(definitions!, resolvedPrototypeSources, out var boundDefinitions,
+                        out issue, cancellationToken: cancellationToken)) return false;
+                definitions = boundDefinitions;
+            }
             cancellationToken.ThrowIfCancellationRequested();
             var byPath = maps.ToDictionary(map => map.ResourcePath, StringComparer.Ordinal);
             var bindings = references.Select(source => new KsProcgenCapturedRoomMapBinding(source.RoomAssetId,
@@ -119,11 +158,17 @@ public sealed partial class KsProcgenRoomMapCaptureSystem : EntitySystem
     public bool Matches(KsProcgenRoomMapManifest captured, KsProcgenProject project,
         IReadOnlyDictionary<string, string> sourceBindings, out KsProcgenIssue? issue, CancellationToken cancellationToken = default)
     {
-        if (!TryCapture(project, sourceBindings, out var fresh, out issue, limits: captured.Limits, cancellationToken: cancellationToken)) return false;
+        if (!_definitions.Matches(captured.Definitions, out issue)) return false;
+        if (!TryCapture(project, sourceBindings, out var fresh, out issue, limits: captured.Limits, cancellationToken: cancellationToken,
+                resolvedPrototypeSources: captured.Definitions.ResolvedSources.Count == 0 ? null :
+                    captured.Definitions.ResolvedSources.Select(source => source.CopyRequest()))) return false;
         if (captured.CanonicalProject == fresh!.CanonicalProject && captured.Bindings.SequenceEqual(fresh.Bindings) &&
             captured.Definitions.Roots.SequenceEqual(fresh.Definitions.Roots) &&
             captured.Definitions.EntityReferenceSeeds.SequenceEqual(fresh.Definitions.EntityReferenceSeeds) &&
-            captured.Definitions.Bodies.SequenceEqual(fresh.Definitions.Bodies) && captured.Maps.Count == fresh.Maps.Count &&
+            captured.Definitions.Bodies.SequenceEqual(fresh.Definitions.Bodies) &&
+            captured.Definitions.ResolvedSources.Count == fresh.Definitions.ResolvedSources.Count &&
+            captured.Definitions.ResolvedSources.Zip(fresh.Definitions.ResolvedSources).All(pair => pair.First.Same(pair.Second)) &&
+            captured.Maps.Count == fresh.Maps.Count &&
             captured.Maps.Zip(fresh.Maps).All(pair => pair.First.ResourcePath == pair.Second.ResourcePath && pair.First.SameBytes(pair.Second)))
             return true;
         issue = new("RoomMapManifestChanged", "Project declarations, source bindings, map bytes or direct definitions changed."); return false;

@@ -13,7 +13,8 @@ internal static partial class KsProcgenLayeredFurnishingPlanner
     internal static KsProcgenFurnishingResult Plan(IPrototypeManager manager, IComponentFactory factory,
         KsProcgenThemedRegion region, KsProcgenPartitionResult partition, IReadOnlySet<Vector2i> inspectedWalls,
         int seed, int maximumProbes, int maximumExpandedCells, int maximumRoomCells,
-        IReadOnlyList<KsProcgenRoomCoreSelection>? infrastructure = null)
+        IReadOnlyList<KsProcgenRoomCoreSelection>? infrastructure = null,
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
     {
         var probes = 0;
         var expanded = 0;
@@ -40,6 +41,17 @@ internal static partial class KsProcgenLayeredFurnishingPlanner
             packs.Any(pack => pack.Cores.Any(core => core.MinimumCount > 0));
         if (maximumProbes < 0 || maximumExpandedCells < 0 || maximumRoomCells < 0 || packs.Length > 16)
             return Fail(KsProcgenFurnishingStatus.InvalidInput, "OwnedLayeredInputBudget");
+        if (capturedPrototypes != null && packs.SelectMany(pack => pack.Cores).SelectMany(core => core.Variants)
+                .Concat((infrastructure ?? []).SelectMany(selection => selection.Core.Variants))
+                .SelectMany(assembly => assembly.Members).Any(member => !capturedPrototypes.ContainsKey(member.Entry.Entity)))
+            return Fail(KsProcgenFurnishingStatus.InvalidInput, "UncapturedFurnishingPrototype");
+        bool IsFloorPrototype(string prototypeId)
+        {
+            var prototype = capturedPrototypes != null
+                ? capturedPrototypes.GetValueOrDefault(prototypeId)
+                : manager.TryIndex<EntityPrototype>(prototypeId, out var live) ? live : null;
+            return prototype != null && !prototype.TryComp<WallMountComponent>(out _, factory);
+        }
         if (region.Kind == KsProcgenZoneKind.Passage)
             return hardContents ? Fail(KsProcgenFurnishingStatus.MandatoryUnmet, "MandatoryPackInPassage") : Empty();
         if (region.FloorCells.Count > Math.Min(4096, maximumRoomCells))
@@ -100,11 +112,11 @@ internal static partial class KsProcgenLayeredFurnishingPlanner
                 ? KsProcgenRoomCoreSearch.SearchChoices(manager, factory, region.Id, selections, room, seed,
                     maximumChoiceProbes: choiceAllowance, maximumVariantProbes: variants, maximumPlacementProbes: placementAllowance,
                     maximumExpandedCells: Math.Min(65_536, maximumExpandedCells - expanded), maximumLandingProbes: landings,
-                    requireConnectedCleanFloor: true, preferences: preferences, preferenceBudget: preferenceBudget)
+                    requireConnectedCleanFloor: true, preferences: preferences, preferenceBudget: preferenceBudget, capturedPrototypes: capturedPrototypes)
                 : KsProcgenRoomCoreSearch.Search(manager, factory, region.Id, selections.Select(choice => choice.Options[0]).ToArray(), room, seed,
                     maximumVariantProbes: variants, maximumPlacementProbes: placementAllowance,
                     maximumExpandedCells: Math.Min(65_536, maximumExpandedCells - expanded), maximumLandingProbes: landings,
-                    requireConnectedCleanFloor: true, preferences: preferences, preferenceBudget: preferenceBudget);
+                    requireConnectedCleanFloor: true, preferences: preferences, preferenceBudget: preferenceBudget, capturedPrototypes: capturedPrototypes);
             probes += result.ChoiceProbes + result.VariantProbes + result.PlacementProbes + result.LandingProbes;
             expanded += result.ExpandedCells;
             preferenceTruncated |= result.PreferenceSearchTruncated;
@@ -195,8 +207,7 @@ internal static partial class KsProcgenLayeredFurnishingPlanner
                 repeatable = repeatable.Select(core => core with { Variants = core.Variants.Where(variant => variant.Members.Any(member =>
                     !variant.Relations.Any(relation => relation.Subject == member.Id &&
                         relation.Kind is KsProcgenRelationKind.OnSurface or KsProcgenRelationKind.InContainer) &&
-                    manager.TryIndex<EntityPrototype>(member.Entry.Entity, out var prototype) &&
-                    !prototype.TryComp<WallMountComponent>(out _, factory))).ToArray() })
+                    IsFloorPrototype(member.Entry.Entity))).ToArray() })
                     .Where(core => core.Variants.Count > 0).ToArray();
                 var floorTarget = areas.Length == 0 ? 0 : targetClusters;
                 int FloorInstanceCount()

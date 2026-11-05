@@ -96,7 +96,8 @@ public sealed partial class KsProcgenRoomMapCaptureTests
                 owner.GridRotationRadians, owner.Anchored, owner.NoLocalRotation, owner.OverrideComponentTypes,
                 owner.RemovedComponentTypes, owner.References, owner.UninspectedComponentTypes,
                 componentOverrides: owner.ComponentOverrides,
-                referenceLocations: owner.ReferenceLocations.Select(location => location with { Path = location.Path + "/s:0" }));
+                referenceLocations: owner.ReferenceLocations.Select(location => location with { Path = location.Path + "/s:0" }),
+                requiredComponentTypes: owner.RequiredComponentTypes);
             var changed = new KsProcgenRoomEntityExtraction(original.SourceContentHash, original.Definitions,
                 new[] { new KsProcgenExtractedRoomEntities(room.Room, room.Entities.Select(entity => entity.YamlUid == owner.YamlUid ? modified : entity)) },
                 original.MaskCellProbes, original.GraphWork);

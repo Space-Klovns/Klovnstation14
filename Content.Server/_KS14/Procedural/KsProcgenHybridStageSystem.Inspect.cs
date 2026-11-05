@@ -89,6 +89,7 @@ public sealed partial class KsProcgenHybridStageSystem
         if (stage.ElectricalPlacement is { } electrical)
         {
             if (!_definitions.Matches(electrical.Prototypes, out var electricalIssue)) return electricalIssue!.Code;
+            var components = new KsProcgenPrototypeComponentAudit(electrical.Prototypes, EntityManager, Factory, work: work);
             var added = electrical.NewCables.ToHashSet();
             for (var index = 0; index < electrical.Entities.Count; index++)
             {
@@ -99,6 +100,7 @@ public sealed partial class KsProcgenHybridStageSystem
                     !TryComp(uid, out TransformComponent? transform) || !transform.Anchored || transform.ParentUid != stage.GridUid ||
                     transform.LocalPosition != expected.Position || transform.LocalRotation != KsProcgenRotation.ToEngineAngle(expected.QuarterTurns))
                     return "HybridElectricalCablePlacementDrift";
+                if (components.Inspect(expected.PrototypeId, uid) is { } componentIssue) return componentIssue;
             }
         }
         return _ownership.PauseIssue(stage, "HybridStage");

@@ -1,4 +1,4 @@
-"""Exercise patch preparation against isolated files, never the real engine."""
+"""Verify read-only engine auditing against isolated files, never the real engine."""
 
 import contextlib
 import hashlib
@@ -51,31 +51,45 @@ class PrepareEngineTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             prepare_engine(self.engine, self.capsule, check_only=check_only)
 
-    def test_dry_run_preserves_every_byte_and_adds_no_files(self):
+    def snapshot(self):
+        return {path.relative_to(self.engine).as_posix(): path.read_bytes()
+                for path in self.engine.rglob("*") if path.is_file()}
+
+    def test_check_preserves_every_byte_including_git_metadata(self):
+        before = self.snapshot()
         self.prepare(check_only=True)
+        self.assertEqual(self.snapshot(), before)
         self.assertEqual((self.engine / "existing.txt").read_bytes(), b"old\r\n")
         self.assertFalse((self.engine / "added.txt").exists())
 
-    def test_apply_and_repeated_preparation_are_idempotent(self):
-        self.prepare()
-        first = {path.name: path.read_bytes() for path in self.engine.iterdir() if path.is_file()}
-        self.prepare()
-        self.assertEqual(first, {path.name: path.read_bytes() for path in self.engine.iterdir() if path.is_file()})
-        self.assertEqual(first["existing.txt"].replace(b"\r\n", b"\n"), b"new\n")
-        self.assertEqual(first["added.txt"].replace(b"\r\n", b"\n"), b"added\n")
+    def test_default_and_repeated_audits_are_read_only(self):
+        (self.engine / "unrelated.txt").write_bytes(b"preserve local data\r\n")
+        before = self.snapshot()
+        for check_only in (False, False, True):
+            with self.subTest(check_only=check_only):
+                self.prepare(check_only=check_only)
+                self.assertEqual(self.snapshot(), before)
+                self.assertFalse((self.engine / "added.txt").exists())
 
-    def test_unknown_edits_are_preserved_and_rejected(self):
+    def test_unknown_edits_are_preserved_and_rejected_in_both_modes(self):
         (self.engine / "existing.txt").write_bytes(b"local edits\n")
-        with self.assertRaisesRegex(ValueError, "differs from both"):
-            self.prepare()
-        self.assertEqual((self.engine / "existing.txt").read_bytes(), b"local edits\n")
-        self.assertFalse((self.engine / "added.txt").exists())
+        before = self.snapshot()
+        for check_only in (False, True):
+            with self.subTest(check_only=check_only):
+                with self.assertRaisesRegex(ValueError, "recorded upstream base"):
+                    self.prepare(check_only=check_only)
+                self.assertEqual(self.snapshot(), before)
 
-    def test_partial_patch_is_rejected_before_other_files_change(self):
+    def test_partial_and_complete_retired_patches_are_never_reversed(self):
         (self.engine / "added.txt").write_bytes(b"added\n")
-        with self.assertRaisesRegex(ValueError, "partially applied"):
-            self.prepare()
-        self.assertEqual((self.engine / "existing.txt").read_bytes(), b"old\r\n")
+        for existing in (b"old\r\n", b"new\n"):
+            (self.engine / "existing.txt").write_bytes(existing)
+            before = self.snapshot()
+            for check_only in (False, True):
+                with self.subTest(existing=existing, check_only=check_only):
+                    with self.assertRaisesRegex(ValueError, "recorded upstream base"):
+                        self.prepare(check_only=check_only)
+                    self.assertEqual(self.snapshot(), before)
 
     def test_manifest_cannot_escape_engine_directory(self):
         self.manifest["files"]["../outside.txt"] = {"baseSha256": None, "patchedSha256": "unused"}

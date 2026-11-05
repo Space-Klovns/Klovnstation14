@@ -10,7 +10,7 @@ public sealed partial class KsProcgenHybridStageSystem
     private static readonly Vector2i[] Cardinal = [new(1, 0), new(0, 1), new(-1, 0), new(0, -1)];
 
     private bool PrepareResiduals(KsProcgenProjectArea area, KsProcgenLayoutInstantiationSystem.PreparedLayout copied,
-        KsProcgenHybridPlanningWork work, int remainingMembers,
+        KsProcgenHybridPlanningWork work, int remainingMembers, KsProcgenPrototypeManifest definitions,
         out IReadOnlyList<KsProcgenOwnedStageSystem.PreparedScene> residuals, out KsProcgenIssue? issue,
         CancellationToken cancellationToken)
     {
@@ -52,7 +52,7 @@ public sealed partial class KsProcgenHybridStageSystem
             var failure = _generated.PrepareScene(request, area.Content.Theme.Id, out var prepared,
                 planningBudgets: remaining, stageBudgets: limits, content: area.Content,
                 cancellationToken: cancellationToken, utilityContent: area.UtilityContent, requireStandaloneRetention: false, deferGasBinding: true,
-                deferElectricalRouting: true, placeElectricalInfrastructure: ReferenceEquals(component, infrastructureHome));
+                deferElectricalRouting: true, placeElectricalInfrastructure: ReferenceEquals(component, infrastructureHome), capturedDefinitions: definitions);
             work.Charge(prepared, failure);
             if (failure != null) { issue = failure.Issue; return false; }
             remainingMembers -= prepared!.MemberCount;

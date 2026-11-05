@@ -31,6 +31,16 @@ public static class KsProcgenElectricalCapabilityInspector
 {
     public static bool TryInspect(IPrototypeManager prototypeManager, IComponentFactory componentFactory,
         KsProcgenElectricalProfile profile, out KsProcgenElectricalCapabilityReport? report, out KsProcgenIssue? issue)
+        => TryInspectCore(id => prototypeManager.TryIndex<EntityPrototype>(id, out var prototype) ? prototype : null,
+            componentFactory, profile, out report, out issue);
+
+    internal static bool TryInspectCaptured(IReadOnlyDictionary<string, EntityPrototype> prototypes,
+        IComponentFactory componentFactory, KsProcgenElectricalProfile profile,
+        out KsProcgenElectricalCapabilityReport? report, out KsProcgenIssue? issue)
+        => TryInspectCore(id => prototypes.GetValueOrDefault(id), componentFactory, profile, out report, out issue);
+
+    private static bool TryInspectCore(Func<string, EntityPrototype?> resolvePrototype, IComponentFactory componentFactory,
+        KsProcgenElectricalProfile profile, out KsProcgenElectricalCapabilityReport? report, out KsProcgenIssue? issue)
     {
         report = null;
         issue = null;
@@ -52,7 +62,7 @@ public static class KsProcgenElectricalCapabilityInspector
         var declarations = new List<KsProcgenElectricalDeviceDeclaration>();
         foreach (var (id, role) in choices)
         {
-            if (!TryInspectDevice(prototypeManager, componentFactory, id, role, out var declaration))
+            if (!TryInspectDevice(resolvePrototype(id), componentFactory, id, role, out var declaration))
             {
                 issue = new("ElectricalPrototypeCapabilityMismatch", $"Prototype {id} cannot fulfill the declared {role} role.");
                 return false;
@@ -63,11 +73,11 @@ public static class KsProcgenElectricalCapabilityInspector
         return true;
     }
 
-    private static bool TryInspectDevice(IPrototypeManager prototypeManager, IComponentFactory componentFactory,
+    private static bool TryInspectDevice(EntityPrototype? prototype, IComponentFactory componentFactory,
         string id, KsProcgenElectricalDeviceRole role, out KsProcgenElectricalDeviceDeclaration? declaration)
     {
         declaration = null;
-        if (!prototypeManager.TryIndex<EntityPrototype>(id, out var prototype) || prototype.Abstract ||
+        if (prototype == null || prototype.ID != id || prototype.Abstract ||
             !prototype.TryComp<NodeContainerComponent>(out var nodes, componentFactory) || nodes.Nodes.Count is < 1 or > 64)
             return false;
         prototype.TryComp<TransformComponent>(out var transform, componentFactory);

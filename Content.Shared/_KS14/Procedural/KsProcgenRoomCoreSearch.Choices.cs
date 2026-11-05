@@ -14,7 +14,8 @@ public static partial class KsProcgenRoomCoreSearch
         string roomId, IReadOnlyList<KsProcgenRoomCoreChoice> choices, KsProcgenRoomAccessMask room, int seed,
         int maximumChoiceProbes = 4096, int maximumVariantProbes = 64, int maximumPlacementProbes = 4096,
         int maximumExpandedCells = 4096, int maximumLandingProbes = 4096, bool requireConnectedCleanFloor = false,
-        KsProcgenRoomPreferencePolicy? preferences = null, KsProcgenPreferenceBudget? preferenceBudget = null)
+        KsProcgenRoomPreferencePolicy? preferences = null, KsProcgenPreferenceBudget? preferenceBudget = null,
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
     {
         var choiceProbes = 0; var variants = 0; var placements = 0; var expanded = 0; var landings = 0;
         preferenceBudget ??= new();
@@ -57,7 +58,7 @@ public static partial class KsProcgenRoomCoreSearch
             var result = Search(prototypeManager, componentFactory, roomId, selected, room, seed,
                 maximumVariantProbes: maximumVariantProbes - variants, maximumPlacementProbes: maximumPlacementProbes - placements,
                 maximumExpandedCells: maximumExpandedCells - expanded, maximumLandingProbes: maximumLandingProbes - landings,
-                requireConnectedCleanFloor: requireConnectedCleanFloor, preferences: preferences, preferenceBudget: preferenceBudget);
+                requireConnectedCleanFloor: requireConnectedCleanFloor, preferences: preferences, preferenceBudget: preferenceBudget, capturedPrototypes: capturedPrototypes);
             variants += result.VariantProbes; placements += result.PlacementProbes;
             expanded += result.ExpandedCells; landings += result.LandingProbes;
             if (result.Status == KsProcgenSupportedAccessStatus.Candidate)

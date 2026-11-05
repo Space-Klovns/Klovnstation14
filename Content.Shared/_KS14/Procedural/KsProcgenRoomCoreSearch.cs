@@ -37,7 +37,8 @@ public static partial class KsProcgenRoomCoreSearch
         string roomId, IReadOnlyList<KsProcgenRoomCoreSelection> selections, KsProcgenRoomAccessMask room, int seed,
         int maximumVariantProbes = 64, int maximumPlacementProbes = 4096,
         int maximumExpandedCells = 4096, int maximumLandingProbes = 4096, bool requireConnectedCleanFloor = false,
-        KsProcgenRoomPreferencePolicy? preferences = null, KsProcgenPreferenceBudget? preferenceBudget = null)
+        KsProcgenRoomPreferencePolicy? preferences = null, KsProcgenPreferenceBudget? preferenceBudget = null,
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
     {
         var variants = 0;
         var placements = 0;
@@ -108,8 +109,14 @@ public static partial class KsProcgenRoomCoreSearch
                         relation.Kind is KsProcgenRelationKind.OnSurface or KsProcgenRelationKind.InContainer))
                     allowedRoots.Add(binding.MemberId, source.AllowedFloorCells);
             }
-            if (!KsProcgenPrototypeCapabilityInspector.TryInspectAssembly(prototypeManager, componentFactory,
-                    assemblyDeclaration, out var capabilities, out var issue))
+            KsProcgenAssemblyCapabilityReport? capabilities;
+            KsProcgenIssue? issue;
+            var inspected = capturedPrototypes == null
+                ? KsProcgenPrototypeCapabilityInspector.TryInspectAssembly(prototypeManager, componentFactory,
+                    assemblyDeclaration, out capabilities, out issue)
+                : KsProcgenPrototypeCapabilityInspector.TryInspectCapturedAssembly(capturedPrototypes, componentFactory,
+                    assemblyDeclaration, out capabilities, out issue);
+            if (!inspected)
             {
                 terminal = Fail(KsProcgenSupportedAccessStatus.InvalidInput, issue!.Code);
                 return false;

@@ -26,23 +26,17 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         // retain their opacity instead of guessing reference fields from numeric scalar values.
         if (name == "MapGrid" || !Factory.TryGetRegistration(name, out var registration))
         { uninspected.Add(name); return true; }
-        var fields = new MappingDataNode { Tag = component.Tag };
-        foreach (var (key, value) in component.Children)
-        {
-            if (key == "type") continue;
-            fields.Add(key, value);
-            if (component.GetKeyTag(key) is { } tag) fields.SetKeyTag(key, tag);
-        }
+        var fields = KsProcgenTaggedMapping.WithoutType(component);
         var context = new SourceReferenceContext(_serialization, ProtoMan, name, references, prototypes, typedPrototypes, resources, work, cancellationToken);
         try
         {
-            var validation = _serialization.ValidateNode(registration.Type, fields, context: context);
+            var validation = _nodeValidation.Validate(registration.Type, fields, context, context.Spend, work.Limits.MaximumOverrideDepth);
             var located = new List<KsProcgenMapReferenceLocation>();
             var inspected = validation.Valid && context.TryLocate(validation, located);
             if (inspected)
             {
                 referenceLocations.AddRange(located);
-                var schema = new KsProcgenDeclaredReferenceSchema(_serialization, _reflection, name, context.Spend, work.Limits.MaximumOverrideDepth);
+                var schema = new KsProcgenDeclaredReferenceSchema(_reflection, name, context.Spend, work.Limits.MaximumOverrideDepth);
                 inspected = schema.TryInspect(registration.Type, fields, located);
             }
             if (!inspected) uninspected.Add(name);
@@ -85,7 +79,7 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
     }
 
     /// <summary>Validation observes symbolic IDs without allocating entities, fabricating world IDs or running load hooks.</summary>
-    private sealed partial class SourceReferenceContext : IKsNullValidationContext, IKsProcgenResourceObservationContext,
+    private sealed partial class SourceReferenceContext : IKsProcgenNullObservationContext, IKsProcgenResourceObservationContext,
         ITypeValidator<EntityUid, ValueDataNode>, ITypeValidator<NetEntity, ValueDataNode>,
         ITypeValidator<MapId, ValueDataNode>, ITypeValidator<EntProtoId, ValueDataNode>
     {

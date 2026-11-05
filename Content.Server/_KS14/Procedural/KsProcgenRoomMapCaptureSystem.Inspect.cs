@@ -12,6 +12,7 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 using YamlDotNet.Core;
 using YamlDotNet.Core.Events;
+using YamlDotNet.RepresentationModel;
 
 namespace Content.Server._KS14.Procedural;
 
@@ -46,8 +47,15 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
             if (current is Scalar scalar && scalar.Value.Length > limits.MaximumScalarCharacters)
             { issue = new("RoomMapScalarBudget", "A YAML scalar exceeds the capture allowance."); return false; }
         }
-        if (documents != 1 || DataNodeParser.ParseYamlStream(new StringReader(text)).Single().Root is not MappingDataNode root ||
-            !root.TryGet<MappingDataNode>("meta", out var meta) || !Integer(meta, "format", out var format) || format is not (6 or 7))
+        // The public representation-model constructor retains key tags in GetKeyNode. Upstream
+        // DataNodeParser stores those tags internally, where content cannot inspect/copy them.
+        var representation = new YamlStream();
+        representation.Load(new StringReader(text));
+        if (documents != 1 || representation.Documents.Count != 1 ||
+            representation.Documents[0].RootNode is not YamlMappingNode yamlRoot)
+        { issue = new("InvalidRoomMapDocument", "A room resource must contain one mapping document."); return false; }
+        var root = new MappingDataNode(yamlRoot);
+        if (!root.TryGet<MappingDataNode>("meta", out var meta) || !Integer(meta, "format", out var format) || format is not (6 or 7))
         { issue = new("UnsupportedRoomMapFormat", "Static room capture currently supports map formats 6 and 7."); return false; }
         if (!root.TryGet<MappingDataNode>("tilemap", out var tileMap) || !root.TryGet<SequenceDataNode>("entities", out var groups))
         { issue = new("InvalidRoomMapStructure", "Map resources require tile and entity tables."); return false; }

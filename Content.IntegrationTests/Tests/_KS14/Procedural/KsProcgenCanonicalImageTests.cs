@@ -5,6 +5,7 @@ using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Mapping;
 using Robust.Shared.Serialization.Markdown.Sequence;
 using Robust.Shared.Serialization.Markdown.Value;
+using YamlDotNet.RepresentationModel;
 
 namespace Content.IntegrationTests.Tests._KS14.Procedural;
 
@@ -18,13 +19,17 @@ public sealed class KsProcgenCanonicalImageTests
         values.Add(new ValueDataNode("z")); values.Add(new ValueDataNode("a"));
         values.Add(new ValueDataNode("null") { IsNull = false, Tag = "!text" }); values.Add(ValueDataNode.Null());
         values.Add(new ValueDataNode("α:\n;雪"));
-        var source = new MappingDataNode { Tag = "!mapping", IsNull = true };
-        source.Add("key:;α", values); source.SetKeyTag("key:;α", "!tag-雪");
+        var keys = new YamlMappingNode
+        {
+            { new YamlScalarNode("key:;α") { Tag = "!tag-雪" }, new YamlScalarNode(string.Empty) },
+        };
+        var source = new MappingDataNode(keys) { Tag = "!mapping", IsNull = true };
+        source["key:;α"] = values;
         var text = Encode(source);
         Assert.That(KsProcgenPrototypeManifestSystem.TryDecodeCanonicalBody(text, new(), out var result, out var issue), Is.True, message: issue);
         var mapping = (MappingDataNode) result!;
         Assert.That(mapping, Is.Not.SameAs(source)); Assert.That(mapping.IsNull, Is.True);
-        Assert.That(mapping.Tag, Is.EqualTo(source.Tag)); Assert.That(mapping.GetKeyTag("key:;α"), Is.EqualTo("!tag-雪"));
+        Assert.That(mapping.Tag, Is.EqualTo(source.Tag)); Assert.That(mapping.GetKeyNode("key:;α").Tag, Is.EqualTo("!tag-雪"));
         var decoded = mapping.Get<SequenceDataNode>("key:;α"); Assert.That(decoded, Is.Not.SameAs(values));
         Assert.That(decoded.Tag, Is.EqualTo("!sequence")); Assert.That(decoded.IsNull, Is.True);
         Assert.That(decoded.Cast<ValueDataNode>().Select(value => value.Value), Is.EqualTo(values.Cast<ValueDataNode>().Select(value => value.Value)));

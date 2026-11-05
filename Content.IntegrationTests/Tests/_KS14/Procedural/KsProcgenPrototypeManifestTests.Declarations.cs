@@ -28,7 +28,7 @@ public sealed partial class KsProcgenPrototypeManifestTests
             Assert.That(manager.Index(new EntProtoId("Table")).Components.ContainsKey("Sprite"), Is.False);
             var hadColor = sprite.TryGetValue("color", out var color); var before = SEntMan.GetEntities().ToHashSet();
             Assert.That(system.TryCapture(new[] { "Table" }, [], out var original, out var issue), Is.True, message: issue?.Code);
-            var body = original!.Bodies.Single(entry => entry.PrototypeId == "Table"); Assert.That(original.SchemaVersion, Is.EqualTo(11));
+            var body = original!.Bodies.Single(entry => entry.PrototypeId == "Table"); Assert.That(original.SchemaVersion, Is.EqualTo(17));
             Assert.That(body.CanonicalDeclaration, Does.Contain("Sprite"));
             try
             {
@@ -69,7 +69,7 @@ public sealed partial class KsProcgenPrototypeManifestTests
     }
 
     [TestCase(false)] [TestCase(true)]
-    public async Task MappingKeyTagsFromBothEngineRepresentationsChangeIdentity(bool representationModel)
+    public async Task PublicProjectionTracksOnlyExposedMappingKeyTags(bool representationModel)
     {
         await AssertOnServer(() =>
         {
@@ -79,14 +79,30 @@ public sealed partial class KsProcgenPrototypeManifestTests
             try
             {
                 var firstNode = TaggedKey("!alpha", representationModel); declaration.Add(probe, firstNode);
-                Assert.That(firstNode.GetKeyTag("key"), Is.EqualTo("!alpha"));
+                Assert.That(firstNode.GetKeyNode("key").Tag, Is.EqualTo(representationModel ? "!alpha" : null));
                 Assert.That(system.TryCapture(new[] { "Table" }, [], out var first, out var issue), Is.True, message: issue?.Code);
                 declaration[probe] = TaggedKey("!beta", representationModel);
                 Assert.That(system.TryCapture(new[] { "Table" }, [], out var second, out issue), Is.True, message: issue?.Code);
                 Assert.That(second!.Bodies.Single(entry => entry.PrototypeId == "Table").CanonicalBody, Is.EqualTo(first!.Bodies.Single(entry => entry.PrototypeId == "Table").CanonicalBody));
-                Assert.That(second.Bodies.Single(entry => entry.PrototypeId == "Table").CanonicalDeclaration, Is.Not.EqualTo(first.Bodies.Single(entry => entry.PrototypeId == "Table").CanonicalDeclaration));
-                Assert.That(second.ContentHash, Is.Not.EqualTo(first.ContentHash));
-                Assert.That(system.Matches(first, out issue), Is.False); Assert.That(issue?.Code, Is.EqualTo("PrototypeManifestChanged"));
+                Assert.That(first.NativeDeclarationKeyTagsVerified, Is.False);
+                Assert.That(second.NativeDeclarationKeyTagsVerified, Is.False);
+                var originalDeclaration = first.Bodies.Single(entry => entry.PrototypeId == "Table").CanonicalDeclaration;
+                var changedDeclaration = second.Bodies.Single(entry => entry.PrototypeId == "Table").CanonicalDeclaration;
+                if (representationModel)
+                {
+                    Assert.That(changedDeclaration, Is.Not.EqualTo(originalDeclaration));
+                    Assert.That(second.ContentHash, Is.Not.EqualTo(first.ContentHash));
+                    Assert.That(system.Matches(first, out issue), Is.False);
+                    Assert.That(issue?.Code, Is.EqualTo("PrototypeManifestChanged"));
+                }
+                else
+                {
+                    // Upstream hides event-parser key tags. This is an explicit inspection gap,
+                    // not evidence that the native declaration remained unchanged.
+                    Assert.That(changedDeclaration, Is.EqualTo(originalDeclaration));
+                    Assert.That(second.ContentHash, Is.EqualTo(first.ContentHash));
+                    Assert.That(system.Matches(first, out issue), Is.True, message: issue?.Code);
+                }
             }
             finally { declaration.Remove(probe); }
         });
@@ -102,9 +118,9 @@ public sealed partial class KsProcgenPrototypeManifestTests
             const string probe = "ksManifestKeyProbe";
             try
             {
-                declaration!.Add(probe, TaggedKey("!a", representationModel: false));
+                declaration!.Add(probe, TaggedKey("!a", representationModel: true));
                 Assert.That(system.TryCapture(new[] { "Table" }, [], out var first, out var issue), Is.True, message: issue?.Code);
-                declaration[probe] = TaggedKey("!" + new string('x', 128), representationModel: false);
+                declaration[probe] = TaggedKey("!" + new string('x', 128), representationModel: true);
                 Assert.That(system.TryCapture(new[] { "Table" }, [], out var rejected, out issue,
                     limits: new() { MaximumCharacters = first!.Characters }), Is.False);
                 Assert.That(rejected, Is.Null); Assert.That(issue?.Code, Is.EqualTo("PrototypeManifestCharacterBudget"));
@@ -188,7 +204,8 @@ public sealed partial class KsProcgenPrototypeManifestTests
             var total = original.Bodies.Sum(entry => entry.CanonicalBody.Length + entry.CanonicalDeclaration.Length + entry.CanonicalMetadata.Length) +
                 original.Dependencies.Sum(entry => entry.CanonicalBody.Length + entry.CanonicalDeclaration.Length) +
                 original.AbstractTemplates.Sum(entry => entry.CanonicalFields.Length + entry.CanonicalInspection.Length) +
-                original.Bodies.Where(entry => entry.Kind == KsProcgenPrototypeBodyKind.Tile).Sum(entry => entry.CanonicalBody.Length);
+                original.Bodies.Where(entry => entry.Kind == KsProcgenPrototypeBodyKind.Tile).Sum(entry => entry.CanonicalBody.Length) +
+                PreflightDiagnosticCharacters(original);
             Assert.That(original.Characters, Is.EqualTo(total));
             var single = Math.Max(body.CanonicalBody.Length, body.CanonicalDeclaration.Length);
             Assert.That(total, Is.GreaterThan(single));
@@ -215,6 +232,14 @@ public sealed partial class KsProcgenPrototypeManifestTests
             }
             finally { declaration["components"] = original; }
         });
+    }
+
+    private static int PreflightDiagnosticCharacters(KsProcgenPrototypeManifest manifest)
+    {
+        var diagnostics = new SequenceDataNode(manifest.NativeInputPreflightGaps.Select(field => (DataNode) new ValueDataNode(field)).ToArray());
+        Assert.That(KsProcgenPrototypeManifestSystem.TryCanonicalBody(diagnostics, manifest.Limits,
+            out _, out var code, out _, out var characters), Is.True, message: code);
+        return characters;
     }
 
     private static MappingDataNode TaggedKey(string tag, bool representationModel) => representationModel

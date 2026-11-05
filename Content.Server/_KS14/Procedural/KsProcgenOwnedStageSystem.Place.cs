@@ -123,6 +123,7 @@ public sealed partial class KsProcgenOwnedStageSystem
     {
         if (entities.Count != scene.Entities.Count || assemblies.Count != scene.Assemblies.Count)
             return "OwnedStageMemberCountDrift";
+        var components = new KsProcgenPrototypeComponentAudit(prototypes, EntityManager, Factory);
         for (var index = 0; index < entities.Count; index++)
         {
             var uid = entities[index]; var expected = scene.Entities[index];
@@ -132,15 +133,19 @@ public sealed partial class KsProcgenOwnedStageSystem
                 return "OwnedStageEntityDrift";
             if (!_prototypeManifestSystem.MatchesSnapshot(prototypes, metadata.EntityPrototype!, out _))
                 return "OwnedStageInstancePrototypeDrift";
+            if (components.Inspect(expected.PrototypeId, uid) is { } componentIssue) return componentIssue;
         }
         for (var index = 0; index < assemblies.Count; index++)
         {
             var issue = _placement.MembersIssue(scene.Assemblies[index].Poses, assemblies[index], frameUid, initialized);
             if (issue != null) return issue;
             foreach (var uid in assemblies[index].Values)
+            {
                 if (!TryComp(uid, out MetaDataComponent? metadata) || metadata.EntityPrototype == null ||
                     !_prototypeManifestSystem.MatchesSnapshot(prototypes, metadata.EntityPrototype, out _))
                     return "OwnedStageInstancePrototypeDrift";
+                if (components.Inspect(metadata.EntityPrototype.ID, uid) is { } componentIssue) return componentIssue;
+            }
         }
         return null;
     }

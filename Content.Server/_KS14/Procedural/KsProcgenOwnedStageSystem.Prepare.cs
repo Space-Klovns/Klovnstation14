@@ -20,7 +20,8 @@ public sealed partial class KsProcgenOwnedStageSystem
         KsProcgenOwnedStageBudgets? stageBudgets = null, KsProcgenThemeCatalog? content = null,
         CancellationToken cancellationToken = default, KsProcgenThemeCatalog? utilityContent = null,
         bool requireStandaloneRetention = true, bool deferGasBinding = false,
-        bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true)
+        bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true,
+        KsProcgenPrototypeManifest? capturedDefinitions = null)
     {
         prepared = null;
         if (_operations.Active) return Failure(KsProcgenOwnedStageStatus.InvalidInput, "OwnedStageOperationActive");
@@ -57,14 +58,14 @@ public sealed partial class KsProcgenOwnedStageSystem
         if (!_planning.TryResolveElectricalUtilityContent(electricalProfile, utilityContent, out utilityContent, out issue))
             return Failure(KsProcgenOwnedStageStatus.InvalidInput, issue!.Code);
         var catalogs = utilityContent == null ? new[] { content } : new[] { content, utilityContent };
-        if (!_prototypeManifestSystem.TryCapture(catalogs.SelectMany(item => item.CandidateEntityIds())
+        if (!_prototypeManifestSystem.TrySelectCandidates(capturedDefinitions, catalogs.SelectMany(item => item.CandidateEntityIds())
                 .Concat(electricalProfile == null ? [] : KsProcgenPlanningSystem.ElectricalPrototypeIds(electricalProfile)),
                 catalogs.SelectMany(item => item.CandidateTileIds()), out var prototypes, out issue, limits: budgets.PrototypeCapture))
             return Failure(issue!.Code.EndsWith("Budget", StringComparison.Ordinal) ? KsProcgenOwnedStageStatus.BudgetExceeded :
                 issue.Code.StartsWith("Unsupported", StringComparison.Ordinal) ? KsProcgenOwnedStageStatus.UnsupportedContent :
                 KsProcgenOwnedStageStatus.InvalidInput, issue.Code, message: issue.Message);
         var proposal = _planning.Propose(resolved, themeId, context, [], budgets: planningBudgets, content: content, utilityContent: utilityContent, deferGasBinding: deferGasBinding,
-            deferElectricalRouting: deferElectricalRouting, placeElectricalInfrastructure: placeElectricalInfrastructure);
+            deferElectricalRouting: deferElectricalRouting, placeElectricalInfrastructure: placeElectricalInfrastructure, capturedDefinitions: prototypes);
         if (proposal.Status != KsProcgenOwnedPlanStatus.Candidate)
             return Failure(proposal.Status == KsProcgenOwnedPlanStatus.BudgetExceeded ? KsProcgenOwnedStageStatus.BudgetExceeded :
                 proposal.Status == KsProcgenOwnedPlanStatus.InvalidInput ? KsProcgenOwnedStageStatus.InvalidInput :

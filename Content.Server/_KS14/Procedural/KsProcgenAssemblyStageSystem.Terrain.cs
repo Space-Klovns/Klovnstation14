@@ -13,12 +13,13 @@ namespace Content.Server._KS14.Procedural;
 public sealed class KsProcgenRoomTerrain
 {
     internal KsProcgenRoomTerrain(FrozenSet<Vector2i> floor, FrozenSet<Vector2i> walls,
-        FrozenSet<Vector2i> blocked, ushort tileId, string wallPrototypeId)
+        FrozenSet<Vector2i> blocked, ushort tileId, string tilePrototypeId, string wallPrototypeId)
     {
         Floor = floor;
         Walls = walls;
         Blocked = blocked;
         TileId = tileId;
+        TilePrototypeId = tilePrototypeId;
         WallPrototypeId = wallPrototypeId;
     }
 
@@ -26,6 +27,7 @@ public sealed class KsProcgenRoomTerrain
     public FrozenSet<Vector2i> Walls { get; }
     public FrozenSet<Vector2i> Blocked { get; }
     public ushort TileId { get; }
+    public string TilePrototypeId { get; }
     public string WallPrototypeId { get; }
 }
 
@@ -56,7 +58,7 @@ public sealed partial class KsProcgenAssemblyStageSystem
                 return "InvalidRoomTerrain";
         }
         terrain = new(mask.Floor.ToFrozenSet(), mask.Walls.ToFrozenSet(),
-            mask.Blocking.Concat(mask.Occupied).ToFrozenSet(), tile.TileId, wallPrototypeId);
+            mask.Blocking.Concat(mask.Occupied).ToFrozenSet(), tile.TileId, floorTileId, wallPrototypeId);
         return null;
     }
 
@@ -65,7 +67,7 @@ public sealed partial class KsProcgenAssemblyStageSystem
         if (stage.Terrain == null)
             return stage.GridUid == null ? null : "AssemblyStageTerrainDrift";
         if (stage.GridUid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var grid) ||
-            EntityManager.IsQueuedForDeletion(gridUid) || grid.TileSize != 1 ||
+            EntityManager.IsQueuedForDeletion(gridUid) || grid.TileSize != 1 || grid.CanSplit ||
             !TryComp(gridUid, out TransformComponent? gridTransform) || gridTransform.ParentUid != stage.MapUid ||
             gridTransform.LocalPosition != Vector2.Zero || gridTransform.LocalRotation != Angle.Zero ||
             Transform(stage.MapUid).LocalPosition != Vector2.Zero || Transform(stage.MapUid).LocalRotation != Angle.Zero)
