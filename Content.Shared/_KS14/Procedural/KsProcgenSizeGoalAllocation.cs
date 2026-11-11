@@ -3,9 +3,10 @@ using System.Linq;
 namespace Content.Shared._KS14.Procedural;
 
 internal sealed record KsProcgenSizeGoalAllocation(
-    IReadOnlyDictionary<int, IReadOnlyList<KsProcgenSizeGoalLayout>> Layouts, int QuotaProbes, int FitProbes)
+    IReadOnlyDictionary<int, KsProcgenSizeGoalSearch> Layouts, int QuotaProbes, int FitProbes)
 {
     public string AllocationId { get; init; } = string.Empty;
+    public bool SearchTruncated { get; init; }
 }
 
 /// <summary>
@@ -21,7 +22,7 @@ internal static class KsProcgenSizeGoalAllocator
         IReadOnlySet<string>? rejectedAllocations = null, int previousQuotaProbes = 0, int previousFitProbes = 0,
         KsProcgenPartitionWorkBudget? workBudget = null)
     {
-        var selected = new Dictionary<int, IReadOnlyList<KsProcgenSizeGoalLayout>>();
+        var selected = new Dictionary<int, KsProcgenSizeGoalSearch>();
         var quotaProbes = previousQuotaProbes;
         var fitProbes = previousFitProbes;
         var selectedCounts = new Dictionary<int, int[]>();
@@ -53,9 +54,9 @@ internal static class KsProcgenSizeGoalAllocator
                         TargetCount = counts[index],
                     }).Where(goal => goal.TargetCount != 0).ToArray();
                     var network = networks[networkIndex];
-                    var layouts = KsProcgenSizeGoalSubdivision.Propose(
+                    var layouts = KsProcgenSizeGoalSubdivision.CreateSearch(
                         $"{requestId}/EntranceNetwork/{network.Component}", network.Cells, quota, minimumRoomCells, workBudget: workBudget);
-                    if (layouts.Count != 0)
+                    if (layouts.TryGetFirst(workBudget, out _))
                     {
                         selected[network.Component] = layouts;
                         selectedCounts[network.Component] = counts.ToArray();
@@ -95,6 +96,7 @@ internal static class KsProcgenSizeGoalAllocator
             selected.Clear();
             allocationId = string.Empty;
         }
-        return new(selected, quotaProbes, fitProbes) { AllocationId = allocationId };
+        return new(selected, quotaProbes, fitProbes) { AllocationId = allocationId,
+            SearchTruncated = quotaProbes >= 4096 || fitProbes >= 64 || workBudget?.SubdivisionSearchTruncated == true };
     }
 }

@@ -18,6 +18,7 @@ public sealed partial class KsProcgenProjectLibrarySystem
     {
         public StoredNativeClosure() { }
         public List<KsProcgenPrototypeBody> Bodies = [];
+        public List<KsProcgenPrototypeVariantMembership> VariantMemberships = [];
         public List<KsProcgenPrototypeDependencyBody> Dependencies = [];
         public List<KsProcgenPrototypeAbstractTemplate> Templates = [];
         public List<KsProcgenResourceReference> ResourceReferences = [];
@@ -48,6 +49,7 @@ public sealed partial class KsProcgenProjectLibrarySystem
         {
             Bodies = native.Bodies.ToList(), Dependencies = native.Dependencies.ToList(), Templates = native.AbstractTemplates.ToList(),
             ResourceReferences = native.ResourceReferences.ToList(), InputGaps = native.NativeInputPreflightGaps.ToList(),
+            VariantMemberships = native.VariantMemberships.ToList(),
         };
         var budget = new ClosureBudget(cancellationToken);
         ChargeClosureRecords(saved, budget);
@@ -61,9 +63,17 @@ public sealed partial class KsProcgenProjectLibrarySystem
 
     private static void ChargeClosureRecords(StoredNativeClosure saved, ClosureBudget budget)
     {
-        if (saved?.Bodies == null || saved.Dependencies == null || saved.Templates == null ||
+        if (saved?.Bodies == null || saved.VariantMemberships == null || saved.Dependencies == null || saved.Templates == null ||
             saved.ResourceReferences == null || saved.InputGaps == null || saved.Resources == null)
             throw new KsProcgenCapturedPrototypeException("InvalidProjectNativeClosure");
+        var variants = new HashSet<(string Kind, string Id)>();
+        foreach (var membership in saved.VariantMemberships)
+        {
+            budget.Entry();
+            if (membership == null || !variants.Add((membership.Kind, membership.PrototypeId)))
+                throw new KsProcgenCapturedPrototypeException("InvalidProjectVariantMembership");
+            budget.Text(membership.Kind); budget.Text(membership.PrototypeId); budget.Text(membership.CanonicalCollection);
+        }
         foreach (var body in saved.Bodies)
         { budget.Entry(); budget.Text(body.PrototypeId); budget.Text(body.CanonicalBody); budget.Text(body.CanonicalDeclaration); budget.Text(body.CanonicalMetadata); }
         foreach (var body in saved.Dependencies)
@@ -94,7 +104,8 @@ public sealed partial class KsProcgenProjectLibrarySystem
     private static void CompareNativeClosure(StoredNativeClosure saved, KsProcgenPrototypeManifest fresh,
         CancellationToken cancellationToken)
     {
-        if (!saved.Bodies.SequenceEqual(fresh.Bodies) || !saved.Dependencies.SequenceEqual(fresh.Dependencies) ||
+        if (!saved.VariantMemberships.SequenceEqual(fresh.VariantMemberships) ||
+            !saved.Bodies.SequenceEqual(fresh.Bodies) || !saved.Dependencies.SequenceEqual(fresh.Dependencies) ||
             !saved.Templates.SequenceEqual(fresh.AbstractTemplates) || !saved.ResourceReferences.SequenceEqual(fresh.ResourceReferences) ||
             !saved.InputGaps.SequenceEqual(fresh.NativeInputPreflightGaps) || saved.Resources.Count != fresh.Resources.Count)
             throw new KsProcgenCapturedPrototypeException("ProjectNativeClosureDrift");

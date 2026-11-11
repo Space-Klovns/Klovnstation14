@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Globalization;
 using System.Threading;
 using Content.Shared._KS14.Procedural;
@@ -10,7 +9,7 @@ using Robust.Shared.Serialization.Markdown.Value;
 
 namespace Content.Server._KS14.Procedural;
 
-/// <summary>One cumulative allowance for initial and final audits of a complete room/layout attempt.</summary>
+/// <summary>Shared reference allowance for symbolic preparation and native room/layout audits.</summary>
 internal sealed class KsProcgenReferenceReadbackWork
 {
     internal const int DefaultMaximum = 262_144;
@@ -48,48 +47,56 @@ internal sealed partial class KsProcgenReferenceReadback(
     EntityUid frameUid, MapId mapId, IReadOnlyDictionary<int, EntityUid> members, KsProcgenReferenceReadbackWork work)
 {
     private bool _drift;
+    // Scoped to one synchronous graph observation, never reused across startup/MapInit callbacks.
+    private readonly Dictionary<(EntityUid Owner, string Component, string Path), (object Collection, Type Element)> _verifiedScalarSets = new();
 
     internal bool TryVerify(KsProcgenExtractedMapEntity source, EntityUid ownerUid, IComponentFactory factory,
         out KsProcgenIssue? issue)
     {
         issue = null;
+        if (!TryVerifyShapes(source, ownerUid, factory, out issue) ||
+            !TryVerifySets(source, ownerUid, factory, out issue)) return false;
         foreach (var location in source.ReferenceLocations)
         {
             if (!work.Spend() || !factory.TryGetRegistration(location.ComponentType, out var registration))
                 return Reject(location, out issue);
             if (!entities.TryGetComponent(ownerUid, registration.Type, out var component))
             { _drift = true; return Reject(location, out issue); }
-            if (!TryRead(component, location.Path, out var value, out var type)) return Reject(location, out issue);
-            var expectedType = location.Kind switch
-            {
-                KsProcgenMapReferenceKind.Entity => typeof(EntityUid),
-                KsProcgenMapReferenceKind.NetworkEntity => typeof(NetEntity),
-                KsProcgenMapReferenceKind.Map => typeof(MapId),
-                _ => null,
-            };
+            if (!TryExpected(location, out var expectedType, out var expected) ||
+                !TryRead(component, source, ownerUid, location, out var value, out var type, out var setWitness))
+                return Reject(location, out issue);
+            if (setWitness) continue;
             if ((Nullable.GetUnderlyingType(type!) ?? type) != expectedType)
                 return Reject(location, out issue);
-            object? expected;
-            if (location.IsNull)
-            {
-                if (Nullable.GetUnderlyingType(type!) == null) return Reject(location, out issue);
-                expected = null;
-            }
-            else if (location.Kind == KsProcgenMapReferenceKind.Map)
-            {
-                if (location.TargetYamlUid != 0 && !HasMapAlias(location.TargetYamlUid)) return Reject(location, out issue);
-                expected = location.TargetYamlUid == 0 ? MapId.Nullspace : mapId;
-            }
-            else
-            {
-                if (!TryEntityAlias(location.TargetYamlUid, out var targetUid)) return Reject(location, out issue);
-                expected = location.Kind == KsProcgenMapReferenceKind.Entity
-                    ? targetUid : targetUid == EntityUid.Invalid ? NetEntity.Invalid : entities.GetNetEntity(targetUid);
-            }
+            if (location.IsNull && Nullable.GetUnderlyingType(type!) == null) return Reject(location, out issue);
             if (Equals(value, expected)) continue;
             _drift = true;
             return Reject(location, out issue);
         }
+        return true;
+    }
+
+    private bool TryExpected(KsProcgenMapReferenceLocation location, out Type? type, out object? value)
+    {
+        value = null;
+        type = location.Kind switch
+        {
+            KsProcgenMapReferenceKind.Entity => typeof(EntityUid),
+            KsProcgenMapReferenceKind.NetworkEntity => typeof(NetEntity),
+            KsProcgenMapReferenceKind.Map => typeof(MapId),
+            _ => null,
+        };
+        if (type == null) return false;
+        if (location.IsNull) return true;
+        if (location.Kind == KsProcgenMapReferenceKind.Map)
+        {
+            if (location.TargetYamlUid != 0 && !HasMapAlias(location.TargetYamlUid)) return false;
+            value = location.TargetYamlUid == 0 ? MapId.Nullspace : mapId;
+            return true;
+        }
+        if (!TryEntityAlias(location.TargetYamlUid, out var targetUid)) return false;
+        value = location.Kind == KsProcgenMapReferenceKind.Entity
+            ? targetUid : targetUid == EntityUid.Invalid ? NetEntity.Invalid : entities.GetNetEntity(targetUid);
         return true;
     }
 
@@ -120,32 +127,76 @@ internal sealed partial class KsProcgenReferenceReadback(
         return false;
     }
 
-    private bool TryRead(object component, string path, out object? value, out Type? type)
+    private bool TryRead(object component, KsProcgenExtractedMapEntity source, EntityUid owner,
+        KsProcgenMapReferenceLocation location, out object? value, out Type? type, out bool setWitness)
     {
+        var path = location.Path;
+        setWitness = false;
         value = component; type = component.GetType();
-        if (!work.Spend(amount: path.Length) || path.Length == 0 || path[0] != '/') return false;
+        if (!work.Spend(amount: path.Length)) return false;
+        if (path.Length == 0) return true;
+        if (path[0] != '/') return false;
         var steps = path.Split('/');
         if (steps.Length > 129) return false;
+        var includedDepth = 0;
         for (var index = 1; index < steps.Length; index++)
         {
             if (!work.Spend()) return false;
             if (value == null) { _drift = true; return false; }
+            if (!KsProcgenNativeCollectionStorage.TryDictionaryRuntimeType(value.GetType(), out _, out _) &&
+                !KsProcgenNativeCollectionStorage.IsSequenceRuntimeType(value.GetType()) &&
+                KsProcgenIncludedDictionarySchema.TryResolve(value.GetType(), () => work.Spend(), 128 - index - includedDepth,
+                    out var includedPath, out _))
+            {
+                includedDepth += includedPath.Count;
+                if (index + includedDepth > 128) return false;
+                foreach (var entry in includedPath)
+                {
+                    if (!work.Spend() || value == null || value.GetType() != entry.OwnerType ||
+                        !KsProcgenNativeFieldSchema.TryStorage(entry.OwnerType, entry.Field, () => work.Spend(), out var storage)) return false;
+                    value = storage!.GetValue(value);
+                }
+                if (value == null) { _drift = true; return false; }
+            }
             var step = steps[index];
             if (step.Length < 2 || step[1] != ':') return false;
             var key = step[2..].Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
+            if (KsProcgenNativePairSchema.TryTypes(value.GetType(), out var firstType, out var secondType))
+            {
+                var declaredPair = type == null ? null : Nullable.GetUnderlyingType(type) ?? type;
+                if (declaredPair != value.GetType() || !KsProcgenNativePairSchema.TryRead(value, out var first, out var second)) return false;
+                var element = step[0] == 'k' ? 0 : step[0] == 'v' ? 1 :
+                    step[0] == 's' && int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var position) ? position : -1;
+                if (element is < 0 or > 1) return false;
+                value = element == 0 ? first : second;
+                type = element == 0 ? firstType : secondType;
+                continue;
+            }
             if (step[0] == 's')
             {
-                if (value is not IList list || !TryListElement(value.GetType(), out var elementType) ||
-                    !int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var element) || element < 0) return false;
-                if (element >= list.Count) { _drift = true; return false; }
-                value = list[element]; type = elementType;
+                if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var element) || element < 0) return false;
+                if (KsProcgenNativeCollectionStorage.TrySetRuntimeType(value.GetType(), out var setElement))
+                {
+                    if (type == null || !KsProcgenNativeCollectionStorage.IsSetDeclaration(type) ||
+                        index != steps.Length - 1 || !KsProcgenNativeCollectionStorage.ScalarWorldReference(setElement!)) return false;
+                    var prefix = path[..path.LastIndexOf('/')];
+                    if (!VerifyScalarReferenceSet(value, setElement!, source, owner, location.ComponentType, prefix, allowEmpty: false)) return false;
+                    type = setElement; setWitness = true;
+                    return true;
+                }
+                var status = KsProcgenNativeCollectionStorage.TrySequence(value, element, work, out var child, out var elementType);
+                if (status != KsProcgenCollectionReadStatus.Found)
+                { _drift |= status == KsProcgenCollectionReadStatus.Missing; return false; }
+                value = child; type = elementType;
             }
-            else if (value is IDictionary dictionary && (step[0] == 'v' || step[0] == 'k'))
+            else if ((step[0] == 'v' || step[0] == 'k') &&
+                     KsProcgenNativeCollectionStorage.TryDictionaryRuntimeType(value.GetType(), out var keyType, out var valueType))
             {
-                if (!TryDictionaryTypes(value.GetType(), out var keyType, out var valueType) ||
-                    !TryKey(keyType!, key, out var typedKey) || typedKey == null || !work.Spend(amount: dictionary.Count)) return false;
-                if (!dictionary.Contains(typedKey)) { _drift = true; return false; }
-                value = step[0] == 'k' ? typedKey : dictionary[typedKey]; type = step[0] == 'k' ? keyType : valueType;
+                if (!TryKey(keyType!, key, out var typedKey) || typedKey == null) return false;
+                var status = KsProcgenNativeCollectionStorage.TryDictionary(value, typedKey, work, out var child);
+                if (status != KsProcgenCollectionReadStatus.Found)
+                { _drift |= status == KsProcgenCollectionReadStatus.Missing; return false; }
+                value = step[0] == 'k' ? typedKey : child; type = step[0] == 'k' ? keyType : valueType;
             }
             else if (step[0] == 'v')
             {
@@ -153,24 +204,6 @@ internal sealed partial class KsProcgenReferenceReadback(
             }
             else return false;
         }
-        return true;
-    }
-
-    private static bool TryListElement(Type type, out Type? elementType)
-    {
-        elementType = null;
-        if (type.IsArray && type.GetArrayRank() == 1) { elementType = type.GetElementType(); return true; }
-        // A custom IList may have arbitrary indexer behavior; native List<T> is direct storage.
-        if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(List<>)) return false;
-        elementType = type.GetGenericArguments()[0];
-        return true;
-    }
-
-    private static bool TryDictionaryTypes(Type type, out Type? keyType, out Type? valueType)
-    {
-        keyType = null; valueType = null;
-        if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(Dictionary<,>)) return false;
-        var arguments = type.GetGenericArguments(); keyType = arguments[0]; valueType = arguments[1];
         return true;
     }
 
@@ -182,7 +215,7 @@ internal sealed partial class KsProcgenReferenceReadback(
         if (type == typeof(string)) { key = text; return true; }
         if (type == typeof(EntityUid) || type == typeof(NetEntity) || type == typeof(MapId))
         {
-            if (text == "invalid")
+            if (text == "invalid" || type == typeof(MapId) && text == "nullspace")
             {
                 key = type == typeof(EntityUid) ? (object) EntityUid.Invalid : type == typeof(NetEntity) ? NetEntity.Invalid : MapId.Nullspace;
                 return true;
@@ -194,8 +227,7 @@ internal sealed partial class KsProcgenReferenceReadback(
             return true;
         }
         // Only scalar native keys. Never invoke a user component's serializer or construction hook.
-        if (!type.IsPrimitive && !type.IsEnum && type != typeof(EntProtoId) &&
-            !(type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ProtoId<>))) return false;
+        if (!KsProcgenNativeCollectionStorage.SupportsKeyType(type)) return false;
         try { key = serialization.Read(type, new ValueDataNode(text)); return true; }
         catch (Exception) { return false; }
     }

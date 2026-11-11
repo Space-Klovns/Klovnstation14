@@ -194,10 +194,23 @@ public sealed partial class KsProcgenSourceStageSystem : EntitySystem
         return null;
     }
 
-    internal bool Discard(KsProcgenSourceStage stage)
+    // Explicit disposal is a separate recovery operation. Automatic search cleanup supplies
+    // the original shared allowance and may not refill it to advance generation.
+    internal bool Discard(KsProcgenSourceStage stage) => Discard(stage, out _, chargeSearchWork: false);
+
+    internal bool Discard(KsProcgenSourceStage stage, out KsProcgenIssue? issue, bool chargeSearchWork = true)
     {
-        if (!_ownership.Owns(stage) || !_operations.TryEnter(this)) return false;
-        try { _operations.SetSourceWork(this, stage.SourceWork); return _ownership.Release(stage); }
+        issue = null;
+        if (!stage.WasRetained || stage.Active && !_ownership.Owns(stage) || !_operations.TryEnter(this))
+        { issue = new("SourceStageCleanupContext", "Captured stage cleanup is unavailable in the current ownership/operation context."); return false; }
+        try
+        {
+            _operations.SetSourceWork(this, stage.SourceWork);
+            _ownership.Release(stage);
+            if (_ownership.RetirementIssue(stage, sourceWork: chargeSearchWork ? stage.SourceWork : null) is not { } code) return true;
+            issue = new(code, "The captured map and all recorded member identities must be absent before search can advance.");
+            return false;
+        }
         finally { _operations.Exit(this); }
     }
 

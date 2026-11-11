@@ -57,12 +57,19 @@ internal sealed partial class KsProcgenCapturedDataWriter
                 InspectWorldDefaults(type.GetProperty("Value")!.GetValue(value), depth + 1, ancestors);
                 return;
             }
-            if (value is IEnumerable enumerable && value is not string)
+            if (KsProcgenNativePairSchema.TryRead(value, out var first, out var second))
+            {
+                InspectWorldDefaults(first, depth + 1, ancestors);
+                InspectWorldDefaults(second, depth + 1, ancestors);
+                return;
+            }
+            var definition = KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out var fields);
+            if (!definition && value is IEnumerable enumerable && value is not string)
             {
                 foreach (var child in enumerable) InspectWorldDefaults(child, depth + 1, ancestors);
                 return;
             }
-            if (!KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out var fields))
+            if (!definition)
                 throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedWorldDefaultCodec");
             foreach (var field in fields)
             {

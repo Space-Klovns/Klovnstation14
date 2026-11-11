@@ -198,10 +198,20 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
             }, result.IssueCode!);
     }
 
-    public bool Discard(KsProcgenOwnedStage stage)
+    public bool Discard(KsProcgenOwnedStage stage) => Discard(stage, out _);
+
+    internal bool Discard(KsProcgenOwnedStage stage, out KsProcgenIssue? issue)
     {
-        if (!_ownership.Owns(stage) || !_operations.TryEnter(this)) return false;
-        try { return _ownership.Release(stage); }
+        issue = null;
+        if (!stage.WasRetained || stage.Active && !_ownership.Owns(stage) || !_operations.TryEnter(this))
+        { issue = new("OwnedStageCleanupContext", "Captured stage cleanup is unavailable in the current ownership/operation context."); return false; }
+        try
+        {
+            _ownership.Release(stage);
+            if (_ownership.RetirementIssue(stage) is not { } code) return true;
+            issue = new(code, "The captured map and all recorded members must be absent before cleanup is complete.");
+            return false;
+        }
         finally { _operations.Exit(this); }
     }
 

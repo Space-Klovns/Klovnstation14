@@ -22,10 +22,15 @@ internal sealed partial class KsProcgenCapturedDataWriter
 
     private DataNode WriteField(KsProcgenDataFieldSchema field, object? value)
     {
+        // Generated native fields unwrap Nullable<T> before invoking an explicit ITypeWriter<T>.
+        // Boxing a nonnull nullable already yields T; null bypasses the codec entirely.
+        var underlying = Nullable.GetUnderlyingType(field.FieldType);
+        var writerType = underlying ?? field.FieldType;
         if (field.CustomSerializer == null ||
-            !typeof(ITypeWriter<>).MakeGenericType(field.FieldType).IsAssignableFrom(field.CustomSerializer))
+            !typeof(ITypeWriter<>).MakeGenericType(writerType).IsAssignableFrom(field.CustomSerializer))
             return serialization.WriteValue(field.FieldType, value, alwaysWrite: true, context: context);
-        var write = CustomWriters.GetOrAdd((field.FieldType, field.CustomSerializer), static pair =>
+        if (underlying != null && value == null) return ValueDataNode.Null();
+        var write = CustomWriters.GetOrAdd((writerType, field.CustomSerializer), static pair =>
             CustomWriteMethod.MakeGenericMethod(pair.Type, pair.Codec).CreateDelegate<CustomWrite>());
         return write(serialization, value, context);
     }
@@ -41,13 +46,10 @@ internal sealed partial class KsProcgenCapturedDataWriter
     // completes each fixture's shape and collision flags; no opaque encoding is inferred here.
     private static bool CanCompleteCustomCodec(KsProcgenDataFieldSchema field) =>
         field.CustomSerializer == typeof(FixtureSerializer) && field.FieldType == typeof(Dictionary<string, Fixture>) ||
-        IsDictionaryCodec(field);
+        KsProcgenNativeCollectionStorage.IsDefaultCollectionCodec(field.FieldType, field.CustomSerializer);
 
     private static bool IsDictionaryCodec(KsProcgenDataFieldSchema field) =>
-        field.CustomSerializer?.IsGenericType == true && field.FieldType.IsGenericType &&
-        field.CustomSerializer.GetGenericTypeDefinition() == typeof(DictionarySerializer<,>) &&
-        field.FieldType.GetGenericTypeDefinition() == typeof(Dictionary<,>) &&
-        field.CustomSerializer.GetGenericArguments().SequenceEqual(field.FieldType.GetGenericArguments());
+        KsProcgenIncludedDictionarySchema.IsDictionaryCodec(field.FieldType, field.CustomSerializer);
 
     private DataNode WriteFlags(Type codec, object? value)
     {

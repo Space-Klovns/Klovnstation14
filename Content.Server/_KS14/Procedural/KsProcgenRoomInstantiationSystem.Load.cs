@@ -35,6 +35,9 @@ public sealed partial class KsProcgenRoomInstantiationSystem
             {
                 // Native map loading establishes Owner before copying hook-bearing components.
                 existing = Factory.GetComponent(registration);
+                // The public AddComponent path registers the network map before CopyTo. Set the
+                // captured flag on this detached instance so hooks never leave stale membership.
+                existing.NetSyncEnabled = decoded.NetSyncEnabled;
                 AddComp(memberUid, existing);
                 _serialization.CopyTo(decoded, ref existing, context: context, notNullableOverride: true);
                 continue;

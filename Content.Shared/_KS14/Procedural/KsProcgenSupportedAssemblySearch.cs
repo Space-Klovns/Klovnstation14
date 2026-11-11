@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -35,7 +36,7 @@ public static class KsProcgenSupportedAssemblySearch
         KsProcgenRoomAccessMask room, int seed, IReadOnlyList<KsProcgenFloorRootPose>? fixedFloorRoots = null,
         int maximumPlacementProbes = 4096, int maximumExpandedCells = 4096, int maximumLandingProbes = 4096,
         IReadOnlyDictionary<string, IReadOnlySet<Vector2i>>? allowedFloorCells = null, bool requireConnectedCleanFloor = false,
-        IReadOnlyList<KsProcgenRootDistancePreference>? rootPreferences = null, KsProcgenPreferenceBudget? preferenceBudget = null)
+        IReadOnlyList<KsProcgenRootDistancePreference>? rootPreferences = null, KsProcgenPreferenceBudget? preferenceBudget = null, CancellationToken cancellationToken = default)
     {
         var probes = 0;
         var expandedCells = 0;
@@ -47,6 +48,7 @@ public static class KsProcgenSupportedAssemblySearch
             PlacementProbes = probes, ExpandedCells = expandedCells,
             LandingProbes = landingProbes,
         };
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenSupportedAccessStatus.Cancelled, "SupportedSearchCancelled");
         if (maximumPlacementProbes is < 0 or > 65_536 || maximumExpandedCells is < 0 or > 65_536 ||
             maximumLandingProbes is < 0 or > 65_536 ||
             !KsProcgenSupportedAccessPlanner.ValidMask(room) || !preferenceBudget.Valid)
@@ -157,16 +159,20 @@ public static class KsProcgenSupportedAssemblySearch
         }
         bool Visit(int index, int assemblyTurn)
         {
+            if (cancellationToken.IsCancellationRequested)
+            { terminalStatus = KsProcgenSupportedAccessStatus.Cancelled; terminalCode = "SupportedSearchCancelled"; return false; }
             if (index == members.Count)
             {
                 var optimizing = preferenceBudget.Active;
                 var access = KsProcgenSupportedAccessPlanner.Plan(assembly, selectedMemberIds, capabilities,
                     roots, orientations, assemblyTurn, room, maximumExpandedCells: preferenceBudget.RemainingExpanded(maximumExpandedCells - expandedCells),
                     maximumLandingProbes: preferenceBudget.RemainingLandings(maximumLandingProbes - landingProbes),
-                    optimizePreferences: optimizing);
+                    optimizePreferences: optimizing, cancellationToken: cancellationToken);
                 preferenceBudget.ChargeGraph(access.ExpandedCells, access.LandingProbes);
                 expandedCells += access.ExpandedCells;
                 landingProbes += access.LandingProbes;
+                if (cancellationToken.IsCancellationRequested)
+                { terminalStatus = KsProcgenSupportedAccessStatus.Cancelled; terminalCode = "SupportedSearchCancelled"; return false; }
                 if (access.Status == KsProcgenSupportedAccessStatus.Candidate)
                 {
                     // A surface offset can leave its floor support's reserved cells. External
@@ -194,6 +200,8 @@ public static class KsProcgenSupportedAssemblySearch
                         var reached = new HashSet<Vector2i> { start }; var queue = new Queue<Vector2i>(); queue.Enqueue(start);
                         while (queue.TryDequeue(out var cell))
                         {
+                            if (cancellationToken.IsCancellationRequested)
+                            { terminalStatus = KsProcgenSupportedAccessStatus.Cancelled; terminalCode = "SupportedSearchCancelled"; return false; }
                             if (preferenceBudget.RemainingExpanded(maximumExpandedCells - expandedCells) <= 0)
                             {
                                 terminalStatus = KsProcgenSupportedAccessStatus.BudgetExceeded;
@@ -259,6 +267,8 @@ public static class KsProcgenSupportedAssemblySearch
             foreach (var cell in positions)
             foreach (var turn in turns)
             {
+                if (cancellationToken.IsCancellationRequested)
+                { terminalStatus = KsProcgenSupportedAccessStatus.Cancelled; terminalCode = "SupportedSearchCancelled"; return false; }
                 if (probes >= maximumPlacementProbes || !preferenceBudget.ChargePlacement())
                 {
                     terminalStatus = KsProcgenSupportedAccessStatus.BudgetExceeded;
@@ -311,8 +321,9 @@ public static class KsProcgenSupportedAssemblySearch
         }
         for (var assemblyTurn = 0; assemblyTurn < 4; assemblyTurn++)
         {
-            if (Visit(0, assemblyTurn))
-                return Candidate();
+            var found = Visit(0, assemblyTurn);
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenSupportedAccessStatus.Cancelled, "SupportedSearchCancelled");
+            if (found) return Candidate();
             if (terminalStatus != null)
                 return accepted != null && terminalStatus == KsProcgenSupportedAccessStatus.BudgetExceeded
                     ? Candidate() : Fail(terminalStatus.Value, terminalCode!);

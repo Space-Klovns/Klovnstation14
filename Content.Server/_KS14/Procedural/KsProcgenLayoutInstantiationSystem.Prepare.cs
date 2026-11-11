@@ -10,7 +10,7 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
     internal bool TryPrepare(KsProcgenProject project, string areaId, KsProcgenRoomMapManifest source,
         KsProcgenRoomEntityExtraction extraction, int maximumMembers, out PreparedLayout? plan, out KsProcgenIssue? issue,
         KsProcgenLayoutInstantiationBudgets? budgets = null, CancellationToken cancellationToken = default,
-        KsProcgenPackingSearchSession? packingSession = null, KsProcgenSourceWorkLedger? sourceWork = null)
+        KsProcgenPackingSearchSession? packingSession = null, KsProcgenSourceWorkLedger? sourceWork = null, bool reusePendingSelection = false)
     {
         plan = null; issue = null; budgets ??= new();
         if (project == null || source == null || extraction == null || budgets.Packing == null ||
@@ -60,7 +60,9 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
                     out var eligibility, out issue, cancellationToken, sourceWork: sourceWork)) return false;
             if (packingSession != null && !packingSession.Matches(request, area.Library.Families, eligibility!.Packing, allowDraftRoomTransit: true))
                 return Reject("LayoutPackingSessionMismatch", "A retry session must match this frozen area, library and native eligibility.", out issue);
-            var packing = packingSession?.Next() ?? KsProcgenPackingPlanner.Plan(request, area.Library.Families,
+            if (reusePendingSelection && packingSession?.PendingSelection == null)
+                return Reject("LayoutPackingPendingSelectionRequired", "Residual retries require this session's unchanged pending cover.", out issue);
+            var packing = (reusePendingSelection ? packingSession!.PendingSelection! : packingSession?.Next()) ?? KsProcgenPackingPlanner.Plan(request, area.Library.Families,
                 budgets: packingBudgets, eligibility: eligibility!.Packing, allowDraftRoomTransit: true);
             if (packing.Status != KsProcgenPackingStatus.GeometryReady)
             { issue = packing.Issue ?? new("LayoutInstantiationNoPacking", "No complete geometric layout was selected."); return false; }
@@ -72,6 +74,8 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
             var usedOwners = new HashSet<string>(StringComparer.Ordinal);
             var prepared = new List<PreparedRoom>(); var tileCount = 0; var probes = 0; var entities = 0;
             long images = 0; long minimumReferenceWork = 0;
+            var preparationWork = new KsProcgenReferenceReadbackWork(maximum: maximumReferenceWork,
+                cancellationToken: cancellationToken, sourceWork: sourceWork);
             foreach (var placement in packing.Placements)
             {
                 var placementClaims = placement.Claims.ToDictionary(entry => entry.Cell, entry => entry.Claim);
@@ -99,18 +103,31 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
                         return Reject("LayoutInstantiationAllocationBudget", "All selected source members exceed the remaining allocation allowance.", out issue);
                     if (!_rooms.TryPrepare(extraction, binding.RoomAssetId, origin, turns, room.Entities.Count,
                             out var entityPlan, out issue, maximumImageCharacters: maximumImages - (int) images,
-                            cancellationToken: cancellationToken, sourceWork: sourceWork))
+                            cancellationToken: cancellationToken, sourceWork: sourceWork, preparationWork: preparationWork))
                     {
                         if (issue?.Code == "RoomInstantiationImageBudget")
                             return Reject("LayoutInstantiationImageBudget", "All selected copies exceed their shared image allowance.", out issue);
                         return false;
                     }
                     foreach (var member in entityPlan!.Members)
-                    foreach (var location in member.Source.ReferenceLocations)
                     {
-                        // Each slot is visited after its room's startup and again after all rooms start.
-                        minimumReferenceWork += 2L * (location.Path.Length + 1);
-                        if (minimumReferenceWork > maximumReferenceWork)
+                        // Membership is checked before startup, after the room starts, and after
+                        // every room starts. Reference slots are inspected in the latter two passes.
+                        minimumReferenceWork++; // Complete pre-startup member/lifecycle/pose observation.
+                        minimumReferenceWork += 3L * (member.Source.RequiredComponentTypes.Count +
+                            member.Source.RemovedComponentTypes.Count);
+                        // Every successful network audit must enumerate at least the enabled
+                        // registered declarations; callback-added entries consume further work.
+                        foreach (var flag in member.Source.ComponentNetwork)
+                            if (flag.NetSyncEnabled && Factory.TryGetRegistration(flag.ComponentType, out var registration) && registration.Networked)
+                                minimumReferenceWork += 3L;
+                        foreach (var location in member.Source.ReferenceLocations)
+                            minimumReferenceWork += 3L * (location.Path.Length + 1);
+                        foreach (var shape in member.Source.ReferenceShapes)
+                            minimumReferenceWork += 3L * (shape.MetadataCharacters + 1);
+                        foreach (var set in member.Source.ReferenceSets)
+                            minimumReferenceWork += 3L * (set.Path.Length + 1);
+                        if (minimumReferenceWork > maximumReferenceWork - preparationWork.Used)
                             return Reject("LayoutInstantiationReferenceBudget", "Authored reference paths already exceed the shared audit allowance.", out issue);
                     }
                     images += entityPlan.ImageCharacters;
@@ -121,10 +138,12 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
                 }
             }
             if (usedOwners.Count != owners.Count) return Reject("LayoutInstantiationMissingBindings", "Some selected room claims have no complete source binding.", out issue);
+            if (minimumReferenceWork > maximumReferenceWork - preparationWork.Used)
+                return Reject("LayoutInstantiationReferenceBudget", "Graph preparation leaves insufficient work for the known native audits.", out issue);
             if (!_definitions.Matches(extraction.Definitions, out issue)) return false;
             cancellationToken.ThrowIfCancellationRequested();
             plan = new(this, project.DocumentId, project.Revision, project.DeclarationHash, areaId, source.ContentHash,
-                extraction, packing, prepared.ToArray(), entities, tileCount, probes, (int) images, eligibility!, maximumReferenceWork, connectivity!, sourceWork);
+                extraction, packing, prepared.ToArray(), entities, tileCount, probes, (int) images, eligibility!, maximumReferenceWork - preparationWork.Used, connectivity!, sourceWork);
             return true;
         }
         catch (OperationCanceledException)

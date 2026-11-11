@@ -14,39 +14,47 @@ public sealed partial class KsProcgenPrototypeManifestSystem
     /// <summary>Compile a closed owned parent graph and bind selected resolved roots to the native manifest.</summary>
     public bool TryBindAuthoredSources(KsProcgenPrototypeManifest manifest,
         IEnumerable<KsProcgenAuthoredPrototypeDeclaration> declarations, IEnumerable<KsProcgenPrototypeReference> roots,
-        out KsProcgenPrototypeManifest? bound, out KsProcgenIssue? issue, CancellationToken cancellationToken = default)
+        out KsProcgenPrototypeManifest? bound, out KsProcgenIssue? issue, CancellationToken cancellationToken = default) =>
+        TryBindAuthoredSourcesCore(manifest, declarations, roots, out bound, out issue, cancellationToken, replayBudget: null);
+
+    private bool TryBindAuthoredSourcesCore(KsProcgenPrototypeManifest manifest,
+        IEnumerable<KsProcgenAuthoredPrototypeDeclaration> declarations, IEnumerable<KsProcgenPrototypeReference> roots,
+        out KsProcgenPrototypeManifest? bound, out KsProcgenIssue? issue, CancellationToken cancellationToken,
+        AuthoredReplayBudget? replayBudget)
     {
         bound = null; issue = null;
         if (manifest == null || declarations == null || roots == null)
         { issue = new("InvalidAuthoredPrototypeSet", "Owned declarations, selected roots and a native manifest are required."); return false; }
         try
         {
+            replayBudget ??= new(manifest.Limits, cancellationToken);
             var rows = new Dictionary<(string Kind, string Id), KsProcgenAuthoredPrototypeDeclaration>();
-            long bytes = manifest.OwnedSourceBytes;
-            var documents = 0;
+            var documents = new KsProcgenAuthoredDocumentInventory(maximumDocuments: manifest.Limits.MaximumDefinitions,
+                maximumBytes: manifest.Limits.MaximumOwnedSourceBytes,
+                maximumReferences: manifest.Limits.MaximumReferences, cancellationToken: cancellationToken, accountBytes: replayBudget.Authored.Bytes);
+            var combined = new KsProcgenAuthoredDocumentInventory(maximumBytes: manifest.Limits.MaximumOwnedSourceBytes,
+                cancellationToken: cancellationToken, accountBytes: replayBudget.Authored.Bytes);
+            foreach (var document in manifest.OwnedDocuments) combined.Intern(document);
             foreach (var row in declarations)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (row == null || !SourceId(row.Kind) || !SourceId(row.PrototypeId) || row.Source == null ||
+                if (row == null || !SourceId(row.Kind) || !SourceId(row.PrototypeId) || row.Source == null || row.VariantIndex is < 0 or > 65_535 ||
+                    row.DeclarationIndex is < 0 or > 65_535 ||
                     rows.Count >= manifest.Limits.MaximumDefinitions || !rows.TryAdd((row.Kind, row.PrototypeId), row))
                     throw new KsProcgenCapturedPrototypeException("InvalidAuthoredPrototypeDeclaration");
-                if (++documents > manifest.Limits.MaximumDefinitions)
-                    throw new KsProcgenCapturedPrototypeException("AuthoredPrototypeDefinitionBudget");
-                bytes += row.Source.ByteCount;
-                var layers = new List<KsProcgenAuthoredDocument>();
-                foreach (var layer in row.Overlays ?? [])
+                var source = documents[documents.Intern(row.Source)];
+                combined.Intern(source);
+                var layers = new List<KsProcgenAuthoredPrototypeLayer>();
+                foreach (var layer in KsProcgenAuthoredPrototypeLayer.Select(row.Overlays, row.Layers))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (layer == null || ++documents > manifest.Limits.MaximumDefinitions)
-                        throw new KsProcgenCapturedPrototypeException("AuthoredPrototypeDefinitionBudget");
-                    bytes += layer.ByteCount;
-                    if (bytes > manifest.Limits.MaximumOwnedSourceBytes)
-                        throw new KsProcgenCapturedPrototypeException("ResolvedPrototypeSourceByteBudget");
-                    layers.Add(layer);
+                    if (layer == null || layer.DeclarationIndex is < 0 or > 65_535)
+                        throw new KsProcgenCapturedPrototypeException("InvalidAuthoredPrototypeLayer");
+                    var retained = documents[documents.Intern(layer.Source)];
+                    combined.Intern(retained);
+                    layers.Add(layer with { Source = retained });
                 }
-                rows[(row.Kind, row.PrototypeId)] = row with { Overlays = layers.AsReadOnly() };
-                if (bytes > manifest.Limits.MaximumOwnedSourceBytes)
-                    throw new KsProcgenCapturedPrototypeException("ResolvedPrototypeSourceByteBudget");
+                rows[(row.Kind, row.PrototypeId)] = row with { Source = source, Overlays = null, Layers = layers.AsReadOnly() };
             }
             var selected = new HashSet<(string Kind, string Id)>();
             foreach (var root in roots)
@@ -58,22 +66,23 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                     throw new KsProcgenCapturedPrototypeException("InvalidAuthoredPrototypeRoot");
             }
             if (selected.Count == 0) throw new KsProcgenCapturedPrototypeException("MissingAuthoredPrototypeRoot");
-            if (!Matches(manifest, out issue) || !TryNativeRecapture(manifest, out var native, out issue)) return false;
-            if (!SameNativeManifest(manifest, native!))
+            if (!MatchesCore(manifest, out issue, cancellationToken, replayBudget) ||
+                !TryNativeRecapture(manifest, out var native, out issue, cancellationToken: cancellationToken, replayBudget: replayBudget)) return false;
+            if (!SameNativeManifest(manifest, native!, replayAllowance: replayBudget.Context, cancellationToken: cancellationToken))
                 throw new KsProcgenCapturedPrototypeException("PrototypeManifestChanged");
-            var set = new KsProcgenAuthoredPrototypeSet(rows.Values);
-            var work = new CaptureWork(manifest.Limits) { Nodes = native!.Nodes, Characters = native.Characters,
-                ValidationNodes = native.ValidationNodes, AuthoredReferences = native.ReferenceOccurrences };
+            var set = new KsProcgenAuthoredPrototypeSet(rows.Values, accountBytes: replayBudget.Authored.Bytes, cancellationToken: cancellationToken);
+            var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken, replayAllowance: replayBudget.Authored) { Nodes = native!.Nodes, Characters = native.Characters,
+                ValidationNodes = native.ValidationNodes, CaptureTraversalNodes = native.CaptureTraversalNodes, AuthoredReferences = native.ReferenceOccurrences };
             var resolved = ResolveAuthoredSet(set, work, cancellationToken);
             var requests = new List<KsProcgenResolvedPrototypeSourceRequest>();
             foreach (var key in selected.OrderBy(key => key.Kind, StringComparer.Ordinal).ThenBy(key => key.Id, StringComparer.Ordinal))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var source = CaptureResolvedDocument(resolved[key], native.Limits, cancellationToken);
+                var source = CaptureResolvedDocument(resolved[key], work, cancellationToken);
                 requests.Add(new(key.Kind, key.Id, source, AuthoredSet: set));
             }
             // Binding replays the graph independently and checks native stability around typed reads.
-            return TryBindResolvedSources(manifest, requests, out bound, out issue, cancellationToken: cancellationToken);
+            return TryBindResolvedSourcesCore(manifest, requests, out bound, out issue, cancellationToken, replayBudget);
         }
         catch (OperationCanceledException)
         { issue = new("AuthoredPrototypeSetCancelled", "Authored inheritance binding was cancelled."); return false; }
@@ -83,10 +92,12 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         { Log.Debug($"Authored inheritance binding failed: {exception}"); issue = new("InvalidAuthoredPrototypeSet", "Owned declarations could not be composed and bound."); return false; }
     }
 
-    private KsProcgenAuthoredDocument CaptureResolvedDocument(string canonical, KsProcgenPrototypeManifestLimits limits,
+    private KsProcgenAuthoredDocument CaptureResolvedDocument(string canonical, CaptureWork work,
         CancellationToken cancellationToken)
     {
-        if (!TryDecodeCanonicalBody(canonical, limits, out var node, out var code))
+        var limits = work.Limits;
+        work.SpendAuthoredInput(canonical.Length);
+        if (!TryDecodeCanonicalBody(canonical, limits, out var node, out var code, cancellationToken: cancellationToken))
             throw new KsProcgenCapturedPrototypeException(code!);
         using var text = new KsProcgenBoundedSourceWriter(limits.MaximumOwnedSourceBytes, cancellationToken);
         node!.Write(text);

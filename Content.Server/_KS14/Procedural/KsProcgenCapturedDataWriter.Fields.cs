@@ -67,7 +67,10 @@ internal sealed partial class KsProcgenCapturedDataWriter
         bool needed;
         if (type == typeof(ComponentRegistry) || type == typeof(object)) needed = true;
         else if (type.IsArray) needed = NeedsCompletion(type.GetElementType()!, visiting);
-        else if (type.IsGenericType && typeof(System.Collections.IEnumerable).IsAssignableFrom(type))
+        // A convenience IEnumerable<T> does not override a native data-definition contract.
+        // Its declared fields can require completion even when T itself is an atomic scalar.
+        else if (type.IsGenericType && typeof(System.Collections.IEnumerable).IsAssignableFrom(type) &&
+                 !KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out _))
         {
             needed = false;
             foreach (var argument in type.GetGenericArguments()) needed |= NeedsCompletion(argument, visiting);

@@ -61,12 +61,29 @@ public sealed partial class KsProcgenNodeValidationSystem : EntitySystem
                 var policy = worldPolicy.ValidateWorldDefault(type, node);
                 if (!policy.Valid) return policy;
             }
+            // These exact public codecs use the ordinary native collection shape. Keep recursive
+            // validation inside this scoped visitor so nested references share observers/work.
+            if (KsProcgenNativeCollectionStorage.IsDefaultCollectionCodec(type, customCodec))
+                return Validate(type, node, depth + 1, nullable: nullable);
             if (customCodec != null && TryCustom(type, node, customCodec, out var custom)) return custom!;
             if (type == typeof(ComponentRegistry)) return Registry(node, depth);
             if (TryContext(type, node, out var observed)) return observed!;
             if (TryCollection(type, node, depth, out var collection)) return collection!;
             if (!KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out var fields))
                 return owner._serialization.ValidateNode(type, node, context: context);
+            if (KsProcgenIncludedDictionarySchema.TryResolve(type, spend, maximumDepth - depth,
+                    out var includedPath, out var includedDictionary))
+            {
+                if (node is not MappingDataNode includedMapping)
+                    return new ErrorNode(node, "Included dictionary declaration requires a mapping.");
+                foreach (var key in includedMapping.Keys)
+                {
+                    if (!spend()) return new ErrorNode(node, "Scoped included dictionary allowance exhausted.");
+                    if (includedMapping.GetKeyNode(key).Tag != null)
+                        return new ErrorNode(node, "Tagged keys in an included dictionary require an explicit native read adapter.");
+                }
+                return Validate(includedDictionary!, node, depth + includedPath.Count);
+            }
             if (node is not MappingDataNode mapping)
                 return owner._serialization.ValidateNode(type, node, context: context);
             var result = new Dictionary<ValidationNode, ValidationNode>();

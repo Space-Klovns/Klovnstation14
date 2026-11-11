@@ -49,7 +49,8 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
                     if (ready) continue;
                     if (issue?.Code == "RoomPlacementProbeBudget")
                         return Reject("LayoutEligibilityMemberBudget", "Source eligibility exceeded its shared member allowance.", out issue);
-                    if (issue?.Code is not ("RoomInstantiationRotationUnsupported" or "RoomInstantiationAnchoredPoseUnsupported" or "RoomInstantiationUninspectedComponent")) return false;
+                    if (issue?.Code is not ("RoomInstantiationRotationUnsupported" or "RoomInstantiationAnchoredPoseUnsupported" or "RoomInstantiationUninspectedComponent" or
+                        "UnsupportedRoomInstantiationCoreNetworkOverride" or "UnsupportedRoomInstantiationNetworkEnableOverride")) return false;
                     rejected.Add(new(orientation, binding.RoomAssetId, issue.Code));
                     issue = null; accepted = false; break;
                 }

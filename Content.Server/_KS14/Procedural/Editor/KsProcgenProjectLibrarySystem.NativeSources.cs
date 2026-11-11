@@ -39,9 +39,9 @@ public sealed partial class KsProcgenProjectLibrarySystem
             { issue = new("InvalidProjectNativeSources", "A project and current captured native context are required."); return false; }
             if (!ProjectNativeCoverage(project, definitions, cancellationToken))
             { issue = new("ProjectNativeCoverageDrift", "Native inputs must cover all project content and utility candidates."); return false; }
-            if (!_definitions.Matches(definitions, out issue)) return false;
+            if (!_definitions.Matches(definitions, out issue, cancellationToken: cancellationToken)) return false;
             var saved = CapturePrototypeInputs(definitions, cancellationToken);
-            if (!_definitions.Matches(definitions, out issue)) return false;
+            if (!_definitions.Matches(definitions, out issue, cancellationToken: cancellationToken)) return false;
             return TryStore(project, source, out key, out issue, cancellationToken, nativeInputs: saved);
         }
         catch (OperationCanceledException)

@@ -27,7 +27,8 @@ public sealed partial class KsProcgenHybridStageSystem : EntitySystem
         int maximumAllocations = 256, KsProcgenLayoutInstantiationBudgets? sourceBudgets = null,
         KsProcgenOwnedPlanBudgets? planningBudgets = null, KsProcgenOwnedStageBudgets? generatedBudgets = null,
         CancellationToken cancellationToken = default, KsProcgenPackingSearchSession? packingSession = null,
-        KsProcgenSourceWorkLedger? sourceWork = null, KsProcgenHybridPlanningWork? generatedWork = null)
+        KsProcgenSourceWorkLedger? sourceWork = null, KsProcgenHybridPlanningWork? generatedWork = null,
+        KsProcgenHybridResidualChoices? residualChoices = null, bool reusePendingCover = false)
     {
         stage = null; issue = null; sourceBudgets ??= new(); planningBudgets ??= new(); generatedBudgets ??= new();
         if (_operations.Active || maximumAllocations is < 2 or > 256 || project == null ||
@@ -39,7 +40,7 @@ public sealed partial class KsProcgenHybridStageSystem : EntitySystem
         if (!_ownership.CanRetain(KsProcgenStageKind.Hybrid)) return Reject("HybridStageRetentionBudget", out issue);
         if (!KsProcgenRequestSnapshot.TryCapture(ProtoMan, area.Request.CopyRequest(), out var request, out issue)) return false;
         if (!_layouts.TryPrepare(project, areaId, source, extraction, maximumAllocations - 2, out var copied, out issue,
-                budgets: sourceBudgets, cancellationToken: cancellationToken, packingSession: packingSession, sourceWork: sourceWork)) return false;
+                budgets: sourceBudgets, cancellationToken: cancellationToken, packingSession: packingSession, sourceWork: sourceWork, reusePendingSelection: reusePendingCover)) return false;
         if (planningBudgets.AlternativeMaximumRoomCells == null || planningBudgets.AlternativeMaximumRoomCells.Count > 63)
             return Reject("InvalidHybridPlanningBudget", out issue);
         generatedWork ??= new(planningBudgets, generatedBudgets);
@@ -47,9 +48,9 @@ public sealed partial class KsProcgenHybridStageSystem : EntitySystem
         KsProcgenHybridElectricalPreparation? electricalPreparation;
         try
         {
-            if (!_hybridElectrical.Prepare(area, extraction, out electricalPreparation, out issue)) return false;
+            if (!_hybridElectrical.Prepare(area, extraction, out electricalPreparation, out issue, cancellationToken: cancellationToken)) return false;
             if (!PrepareResiduals(area, copied!, generatedWork, maximumAllocations - 2 - copied!.EntityCount, extraction.Definitions,
-                    out residuals, out issue, cancellationToken)) return false;
+                    out residuals, out issue, cancellationToken, residualChoices: residualChoices, pendingCover: packingSession?.PendingSelection)) return false;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         { return Reject("HybridStageCancelled", out issue); }
@@ -150,10 +151,23 @@ public sealed partial class KsProcgenHybridStageSystem : EntitySystem
             { SourceBindings = electrical.Sources };
     }
 
-    internal bool Discard(KsProcgenHybridStage stage)
+    // Explicit disposal is a separate recovery operation. Automatic search cleanup supplies
+    // the original shared allowance and may not refill it to advance generation.
+    internal bool Discard(KsProcgenHybridStage stage) => Discard(stage, out _, chargeSearchWork: false);
+
+    internal bool Discard(KsProcgenHybridStage stage, out KsProcgenIssue? issue, bool chargeSearchWork = true)
     {
-        if (!_ownership.Owns(stage) || !_operations.TryEnter(this)) return false;
-        try { _operations.SetSourceWork(this, stage.SourceWork); return _ownership.Release(stage); }
+        issue = null;
+        if (!stage.WasRetained || stage.Active && !_ownership.Owns(stage) || !_operations.TryEnter(this))
+        { issue = new("HybridStageCleanupContext", "Captured stage cleanup is unavailable in the current ownership/operation context."); return false; }
+        try
+        {
+            _operations.SetSourceWork(this, stage.SourceWork);
+            _ownership.Release(stage);
+            if (_ownership.RetirementIssue(stage, sourceWork: chargeSearchWork ? stage.SourceWork : null) is not { } code) return true;
+            issue = new(code, "The captured map and all recorded member identities must be absent before search can advance.");
+            return false;
+        }
         finally { _operations.Exit(this); }
     }
 

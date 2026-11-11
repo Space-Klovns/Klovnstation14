@@ -145,9 +145,9 @@ public sealed partial class KsProcgenProjectLibrarySystem : EntitySystem
             { issue = new("InvalidProjectFile", "Project schema and native source attachments are inconsistent."); return false; }
             if ((saved.SchemaVersion == 3) != (saved.RoomMaps != null) || saved.RoomMaps != null && saved.NativeInputs == null)
             { issue = new("InvalidProjectFile", "Project schema and detached room inputs are inconsistent."); return false; }
-            if (saved.RoomMaps != null && (saved.NativeInputs!.SchemaVersion != 2 || saved.NativeInputs.Closure == null))
+            if (saved.RoomMaps != null && (saved.NativeInputs!.SchemaVersion is not (2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10) || saved.NativeInputs.Closure == null))
             { issue = new("ProjectRoomMapClosureRequired", "Detached room artifacts require complete native closure attachments."); return false; }
-            if (requireNativeClosure && (saved.NativeInputs == null || saved.NativeInputs.SchemaVersion != 2 || saved.NativeInputs.Closure == null))
+            if (requireNativeClosure && (saved.NativeInputs == null || saved.NativeInputs.SchemaVersion is not (2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10) || saved.NativeInputs.Closure == null))
             { issue = new("ProjectGenerationNativeClosureRequired", "Generation requires a saved complete native closure snapshot."); return false; }
             if (!allowRoomMaps && saved.RoomMaps != null)
             { issue = new("ProjectRoomMapsRequired", "Use the detached-map-aware load API to retain this project's room artifacts."); return false; }

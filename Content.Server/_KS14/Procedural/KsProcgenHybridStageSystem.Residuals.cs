@@ -12,11 +12,15 @@ public sealed partial class KsProcgenHybridStageSystem
     private bool PrepareResiduals(KsProcgenProjectArea area, KsProcgenLayoutInstantiationSystem.PreparedLayout copied,
         KsProcgenHybridPlanningWork work, int remainingMembers, KsProcgenPrototypeManifest definitions,
         out IReadOnlyList<KsProcgenOwnedStageSystem.PreparedScene> residuals, out KsProcgenIssue? issue,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, KsProcgenHybridResidualChoices? residualChoices = null,
+        KsProcgenPackingResult? pendingCover = null)
     {
         residuals = []; issue = null;
         var components = KsProcgenGeometry.ConnectedComponents(copied.GeneratedCells.ToHashSet());
         if (components.Count > 64) return Reject("HybridResidualComponentBudget", out issue);
+        if (residualChoices != null && !residualChoices.Bind(pendingCover, components.Count))
+            return Reject("HybridResidualChoiceContext", out issue);
+        var componentOrdinal = 0;
         var original = area.Request.CopyRequest(); var target = copied.Connectivity.TargetCells.ToHashSet();
         var availableEnvelope = original.Shape.EnvelopeCells.Where(cell => !target.Contains(cell)).ToHashSet();
         var plans = new List<KsProcgenOwnedStageSystem.PreparedScene>();
@@ -52,12 +56,17 @@ public sealed partial class KsProcgenHybridStageSystem
             var failure = _generated.PrepareScene(request, area.Content.Theme.Id, out var prepared,
                 planningBudgets: remaining, stageBudgets: limits, content: area.Content,
                 cancellationToken: cancellationToken, utilityContent: area.UtilityContent, requireStandaloneRetention: false, deferGasBinding: true,
-                deferElectricalRouting: true, placeElectricalInfrastructure: ReferenceEquals(component, infrastructureHome), capturedDefinitions: definitions);
+                deferElectricalRouting: true, placeElectricalInfrastructure: ReferenceEquals(component, infrastructureHome), capturedDefinitions: definitions,
+                candidateOrdinal: residualChoices?.Ordinal(componentOrdinal) ?? 0);
             work.Charge(prepared, failure);
-            if (failure != null) { issue = failure.Issue; return false; }
+            if (failure != null)
+            {
+                if (failure.Issue?.Code == "OwnedCandidateAlternativeUnavailable") residualChoices?.MarkUnavailable(componentOrdinal);
+                issue = failure.Issue; return false;
+            }
             remainingMembers -= prepared!.MemberCount;
             if (remainingMembers < 0) return Reject("HybridStageAllocationBudget", out issue);
-            plans.Add(prepared);
+            plans.Add(prepared); componentOrdinal++;
         }
         residuals = plans.AsReadOnly(); return true;
     }

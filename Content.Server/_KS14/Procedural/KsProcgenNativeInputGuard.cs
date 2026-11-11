@@ -12,7 +12,7 @@ internal interface IKsProcgenNativeInputGuardContext
 /// Guards values handed to public native collection writers, including values from engine-private
 /// fields. The normal native codecs and all nested prototype/resource observers remain in use.
 /// </summary>
-internal sealed class KsProcgenNativeInputGuard(Action<long, int> reserve)
+internal sealed class KsProcgenNativeInputGuard(Action<long, int> reserve, Action<object, int>? inspect = null)
 {
     private readonly HashSet<object> _active = new(ReferenceEqualityComparer.Instance);
 
@@ -22,6 +22,12 @@ internal sealed class KsProcgenNativeInputGuard(Action<long, int> reserve)
             throw new KsProcgenCapturedPrototypeException("CapturedPrototypeObjectCycle");
         reserve((long) count * width, _active.Count);
         _active.Add(value);
+        try { inspect?.Invoke(value, _active.Count - 1); }
+        catch
+        {
+            _active.Remove(value);
+            throw;
+        }
         return new ExitScope(this, value);
     }
 

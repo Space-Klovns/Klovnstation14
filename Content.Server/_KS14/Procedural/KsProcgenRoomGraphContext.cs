@@ -28,7 +28,7 @@ internal sealed class KsProcgenRoomGraphContext : ISerializationContext,
 
     private EntityUid ReadEntity(ValueDataNode node)
     {
-        if (node.Value == "invalid") return EntityUid.Invalid;
+        if (KsProcgenSourceReferenceDefaults.IsDefault(KsProcgenMapReferenceKind.Entity, node)) return EntityUid.Invalid;
         if (!node.IsNull && int.TryParse(node.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var alias) &&
             alias > 0 && UidMap.TryGetValue(alias, out var entityUid) && _entities.EntityExists(entityUid) &&
             !_entities.IsQueuedForDeletion(entityUid)) return entityUid;
@@ -45,7 +45,7 @@ internal sealed class KsProcgenRoomGraphContext : ISerializationContext,
 
     private NetEntity ReadNetwork(ValueDataNode node)
     {
-        if (node.Value == "invalid") return NetEntity.Invalid;
+        if (KsProcgenSourceReferenceDefaults.IsDefault(KsProcgenMapReferenceKind.NetworkEntity, node)) return NetEntity.Invalid;
         var entityUid = ReadEntity(node);
         if (_entities.TryGetNetEntity(entityUid, out var networkEntity)) return networkEntity.Value;
         throw new InvalidOperationException("Unbound captured network entity reference.");
@@ -57,7 +57,9 @@ internal sealed class KsProcgenRoomGraphContext : ISerializationContext,
 
     private MapId ReadMap(ValueDataNode node)
     {
-        if (node.Value == "nullspace") return MapId.Nullspace;
+        // Native map files write a MapId through its owning EntityUid, yielding "invalid"
+        // for nullspace. Captured prototype default images use the explicit "nullspace" marker.
+        if (KsProcgenSourceReferenceDefaults.IsDefault(KsProcgenMapReferenceKind.Map, node)) return MapId.Nullspace;
         if (!node.IsNull && int.TryParse(node.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var alias) &&
             alias > 0 && AllocatedMapIds.TryGetValue(alias, out var mapId)) return mapId;
         throw new InvalidOperationException("Unbound captured map reference.");

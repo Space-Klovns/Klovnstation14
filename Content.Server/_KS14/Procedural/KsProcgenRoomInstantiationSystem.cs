@@ -6,6 +6,7 @@ using Robust.Shared.IoC;
 using Robust.Shared.Maths;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Reflection;
 using Robust.Shared.Serialization.Markdown.Mapping;
 using Robust.Shared.Serialization.Manager;
 
@@ -22,6 +23,7 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
     [Dependency] private MetaDataSystem _metadata = default!;
     [Dependency] private ISerializationManager _serialization = default!;
     [Dependency] private IDependencyCollection _dependencies = default!;
+    [Dependency] private IReflectionManager _reflection = default!;
 
     internal sealed record PreparedMember(KsProcgenExtractedMapEntity Source,
         Dictionary<string, MappingDataNode> Components, HashSet<string> Removed, ComponentRegistry? AllocationDefaults);
@@ -53,7 +55,9 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
         if (!CheckContext(frameUid, allocations, maximumAllocations, out issue)) return false;
         var mapUid = Transform(frameUid).MapUid!.Value;
         var mapId = Transform(frameUid).MapID;
-        var auditWork = referenceWork ?? new(cancellationToken: cancellationToken);
+        var auditWork = referenceWork ?? new(
+            maximum: Math.Max(0, KsProcgenReferenceReadbackWork.DefaultMaximum - plan.PreparationGraphWork),
+            cancellationToken: cancellationToken);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -97,11 +101,19 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
                 if (!CheckBoundary(out issue)) return false;
                 _metadata.SetEntityPaused(result[member.Source.YamlUid], true);
             }
-            // Do not start any member when raw loading or pause callbacks have already broken
-            // another member's component contract. Share work with the post-startup graph audit.
+            // All aliases now exist. Do not initialize any member when raw loading or pause
+            // callbacks have already broken another member's component/reference contract.
+            // Share the allowance with all later graph observations; never repair callback drift.
+            var preStartReferences = new KsProcgenReferenceReadback(_serialization, EntityManager, room, frameUid, mapId, result, auditWork);
             foreach (var member in prepared)
             {
-                if (!CheckBoundary(out issue) || !VerifyComponents(member.Source, result[member.Source.YamlUid], auditWork, out issue))
+                var expectedParentUid = member.Source.ParentYamlUid == room.Room.GridYamlUid
+                    ? frameUid : result[member.Source.ParentYamlUid];
+                if (!CheckBoundary(out issue) ||
+                    !VerifyBeforeStartup(member.Source, room.Room.GridYamlUid, result[member.Source.YamlUid], expectedParentUid,
+                        origin, quarterTurns, auditWork, out issue) ||
+                    !VerifyComponents(member.Source, result[member.Source.YamlUid], auditWork, out issue) ||
+                    !preStartReferences.TryVerify(member.Source, result[member.Source.YamlUid], Factory, out issue))
                     return false;
             }
             foreach (var member in prepared)
@@ -175,15 +187,13 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
             if (!root && !members.ContainsKey(source.ParentYamlUid))
                 return Reject("RoomInstantiationMemberDrift", "A copied room member lost its authored parent.", out issue);
             var expectedParent = root ? frameUid : members[source.ParentYamlUid];
-            var position = root ? RotatePoint(source.RoomPosition, quarterTurns) + new Vector2((float) origin.X, (float) origin.Y) : source.LocalPosition;
-            var rotation = source.LocalRotationRadians + (root ? KsProcgenRotation.ToEngineAngle(quarterTurns).Theta : 0.0);
+            if (!TryPose(source, room.Room.GridYamlUid, origin, quarterTurns, out var position, out var rotation, out issue)) return false;
             var preservePose = root || (metadata.Flags & MetaDataFlags.InContainer) == MetaDataFlags.None;
             if ((metadata.EntityPrototype?.ID ?? string.Empty) != source.PrototypeId ||
                 !metadata.EntityPaused || metadata.EntityLifeStage != (afterMapInitialization ? EntityLifeStage.MapInitialized : EntityLifeStage.Initialized) || EntityManager.IsQueuedForDeletion(uid) ||
                 Terminating(uid) || transform.ParentUid != expectedParent || transform.MapUid != frameTransform.MapUid ||
                 transform.Anchored != source.Anchored || transform.NoLocalRotation != source.NoLocalRotation ||
-                preservePose && (Vector2.Distance(transform.LocalPosition, position) > 0.00001f ||
-                    Math.Abs(Angle.ShortestDistance(transform.LocalRotation, new Angle(rotation)).Theta) > 0.000001))
+                !MatchesPose(transform, position, rotation, preservePose))
                 return Reject("RoomInstantiationMemberDrift", "Native startup changed an authored pose, anchoring, lifecycle or room membership.", out issue);
             if (source.PrototypeId.Length != 0 && !_definitions.MatchesSnapshot(extraction.Definitions, metadata.EntityPrototype!, out issue)) return false;
             if (!VerifyComponents(source, uid, auditWork, out issue)) return false;

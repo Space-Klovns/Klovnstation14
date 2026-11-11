@@ -5940,6 +5940,9 @@ by commenting out those guards. R08-R18 extend and refine R01-R07 rather than er
   not expose complete request work. `GraphWorkFullyMetered` correctly remains false.
   - [ ] Retain deterministic fast paths behind one strategy interface; add bounded general-mask
     partitions and joint prefab/procedural fitting with real seams and exterior scores.
+    The 2026-11-09 entries add a tree-cut fallback, post-seam bands, lazy strategy integration
+    and pure-planning partition/content retries. Complete request metering, fair interleaving
+    and native/hybrid joint fitting still remain open.
   - [ ] Use a request-owned budget ledger for preprocessing, candidate construction, rejected
     vectors, relations, utilities, compilation, serialization and engine inspection. Expose
     strategy truncation separately from infeasibility; do not merely increase magic limits.
@@ -5948,13 +5951,14 @@ by commenting out those guards. R08-R18 extend and refine R01-R07 rather than er
 
 - [ ] **R15 - Separate replayable authoring input, diagnostic views and verification receipts.**
   Priority P0 for schema boundaries, P1 for delivery; depends on R08/R09. Current
-  `KsProcgenOwnedDiagnosticReport` schema 3 is a bounded review view; `VerifyExact` compares fresh
+  `KsProcgenOwnedDiagnosticReport` schema 4 is a bounded review view; `VerifyExact` compares fresh
   diagnostic bytes, not a complete content/context replay. Hardcoded false flags correctly limit
   its claims. The static room-map manifest now binds canonical project declarations, immutable
   content-resource bytes and direct prototype bodies; actual source instantiation, full dependency
-  closure, portable imports and live context capture still need implementation. Diagnostic schema 3
+  closure, portable imports and live context capture still need implementation. Diagnostic schema 4
   shares geometry-collection and entry limits across the report, bounds source processing and
-  marks partial paths. These projection limits do not meter the complete generator or certify replay.
+  marks partial paths and truncated nested retry choices. These projection limits do not meter
+  the complete generator or certify replay.
   - [ ] Add versioned canonical authoring/request artifacts with content manifests, separate bounded
     diagnostic projections, and typed scoped verification receipts keyed to snapshot identity.
   - [ ] Include gas/electric/UI revisions and provenance; meter total export input work and bytes.
@@ -6007,6 +6011,1809 @@ by commenting out those guards. R08-R18 extend and refine R01-R07 rather than er
     the pool's dirty-disposal warning. Adopt failure-preserving teardown where needed and prove
     an actual failed result with deliberate source mutation. The new atmosphere, electrical and
     utility-draft fixtures use `KsProcgenGameTest`; requiring zero skipped cases remains a gate.
+
+### R09/R14 partition feedback after hard content failures (2026-11-09)
+
+The previous owned search retried utility-room sites and converter homes, but later hard
+furnishing/lighting/utility failures could repeatedly choose the same seam-valid partition. Add
+geometry coordinates to that existing bounded search rather than returning a rejected room's
+placements or silently lowering hard content requirements.
+
+- [x] Add typed independent coordinates for utility sites, per-network partition candidates and
+  complete size-quota assignments. Canonical identities retain coordinate kind and length-prefixed
+  network identity, with an explicit automatic versus forced quota selection. Do not encode choice
+  kinds by inventing potentially colliding network-name suffixes.
+- [x] Return selected partition/quota metadata with complete candidates and rejected attempts,
+  preserving it through owned results, attempt reports and server context-drift/cancellation
+  reporting. A failed attempt retains coordinates/work diagnostics, not reusable scene placements.
+- [x] On later hard content/fallback rejection, advance partition candidates alongside utility-site
+  choices and existing converter homes. Order complete network candidates as exact unmerged
+  partitions followed by deterministic complete fallbacks, so an earlier raw fallback remains
+  reachable after a later exact candidate fails content. Preserve full-configuration validation,
+  hard minima and cumulative graph/seam/furnishing/fixture/subdivision work.
+- [x] Permit an explicitly selected quota assignment to return its own complete fallback instead
+  of silently replacing it with another quota. Retry complete assignment coordinates independently
+  of network-local partition choices. Add `MaximumQuotaAssignments` (1..64; default 8) for the
+  partition call's bounded assignment portfolio; existing request-wide attempt/work caps still apply.
+- [x] Scope exhausted-coordinate bounds to the canonical values of all other coordinates. A failed
+  closet site on one partition/quota must not suppress that site on a different geometry. Report
+  known exhaustion separately from truncated search, avoid advancing a known single-candidate
+  scalar portfolio, and keep unknown later alternatives explicit when a proposal/assignment cap is hit.
+- [x] Preserve complete fallback regions together with matching partition, utility and quota
+  coordinate metadata when automatic quota search restores an earlier fallback. Never restore
+  geometry from one assignment with diagnostic choices left over from another assignment.
+- [x] Export selected utility/partition/quota coordinates and each attempt's corresponding choices
+  through owned diagnostic schema 4. Charge nested choices and singleton quota records to the
+  existing entry/input allowances; omitted nested records set the shared truncation flag. Include
+  subdivision work and search truncation in both normal and input-budget failure work summaries.
+  These detached records remain author review data, never permission to materialize a layout.
+- [x] Defer a local geometry-frontier truncation failure until other room-size/entrance alternatives
+  have had their existing search opportunity. Preserve the final `OwnedGeometryChoiceBudget`
+  diagnosis if none succeeds; actual request-wide attempt/work exhaustion still stops immediately.
+  This does not add fair interleaving between large portfolios or refund discarded work.
+- [ ] Complete native materialization/initialization failure feedback to the procedural portfolio,
+  including combined hybrid residuals. The 2026-11-11 gas-cover retry entry adds explicit gas
+  failures advancing complete source covers after observed retirement. The newer residual-portfolio
+  entry also retries existing procedural geometry choices within that pending cover for supported
+  gas/connectivity failures. Complete furnishing/route alternatives, materialization and operational
+  power/interaction feedback, metering and runtime acceptance remain open.
+- [ ] Complete joint within-room optional furnishing, lighting, door/approach and utility-route
+  alternatives; deduplicate equivalent complete geometries across strategies. Finish request-wide
+  quota/frontier metadata metering and fair interleaving between configurations. Expose typed
+  choices in interactive editor diagnostics as well as the bounded diagnostic export.
+- [ ] After feature code, verify a first seam-valid partition cannot fit mandatory content while
+  another can; test lighting, utility and mixed-network cases, earlier fallback versus later exact
+  candidates, forced quotas, scoped unavailable bounds, stable identities and exact/short budgets.
+  Confirm no mixing of network/quota artifacts, no placement leakage from failed attempts, and
+  compatible pure/hybrid residual behavior. Tests remain deferred; do not derive weighted credit
+  from implementation size or compilation alone.
+
+Implementation evidence: `.ks_procgen_joint_partition_choices_build2.log` records a successful
+Release server compilation with 568 warnings and zero errors for the partition/quota retry code.
+`.ks_procgen_partition_diagnostics_build1.log` records a subsequent successful Release server
+compilation with 568 warnings and zero errors, including the schema-4 export and deferred
+local-frontier failure additions. No tests were written or run: the user
+requires tests after feature implementation. Runtime acceptance and weighted completion remain
+unverified for these additions.
+
+### R14 lazy subdivision portfolios after seam failures (2026-11-09)
+
+The initial connected-mask fallback only ran when strip metadata produced nothing. A strip could
+exist but fail protected seams or usable-size checks, preventing the connected strategy from ever
+being tried. Finish this independent strategy-selection rewrite without changing the engine.
+
+- [x] Add an operation-owned `KsProcgenSizeGoalSearch` with captured cell/goal inputs, known complete
+  candidates and an explicit work-consuming candidate iterator. Initial quota fitting only needs
+  one known proposal. Seam selection enumerates strips first and requests connected alternatives
+  only after earlier candidates fail. Cache each completed connected portfolio once; no hidden
+  work in indexing/count access, global cache or implicit recapture of mutable authoring input.
+- [x] Preserve the initial proposal API for legacy callers while using lazy searches in primary
+  group partitioning and request-wide quota allocation. Measure expansion/probe changes around
+  iterator advancement, including failed generation and empty later portfolios. Continue sharing
+  existing allowances rather than giving a deferred strategy a fresh request budget.
+- [x] Attach size-goal provenance to both rectangular and irregular strip zones. Validate actual
+  remaining floor bands after seams for every size-goal strategy, and continue on
+  `StripSizeGoalPostSeamMiss` as well as connected misses. Prefer an unmerged complete fallback
+  over a merged one when no exact candidate survives; the outer owned policy still decides which
+  explicit shortfalls are allowed. Retry complete quota assignments rather than mixing networks.
+- [x] Retain goal provenance in semantic identity through the existing partition zone hash fields.
+  Strip identities may therefore change even when geometry matches historical output; review old
+  golden/identity expectations after feature implementation instead of discarding the new provenance.
+- [ ] Stream/resume the connected strategy's own cut candidates so it need not eagerly build its
+  complete bounded portfolio before seam validation. Finish tree-root/cut-order fairness, legacy
+  width/quota metering, cancellation within all inner planners and complete request-ledger coverage.
+- [x] Feed later pure furnishing/lighting/utility failures back through typed partition/quota choices;
+  see the newer hard-content-feedback entry. Native materialization feedback and full within-room
+  joint content alternatives remain explicit follow-up rewrites there.
+- [ ] After feature implementation, verify a strip candidate exists but fails a protected seam or
+  final floor band while a connected candidate succeeds, and that accepted strips spend no later
+  connected work. Verify complete quota retry atomicity, input isolation, cached enumeration,
+  exact/short/zero budgets and new provenance identities. No tests are added or run in this batch.
+
+Compilation evidence: `.ks_procgen_lazy_size_goal_search_build1.log` records a server Release build
+with `--no-restore -m:1 -nr:false`, 568 warnings and zero errors. `git diff --check` passed. No engine
+or test sources were modified, no tests were executed, and user development configuration remains
+preserved. The strategy and budget behavior still need the deferred runtime/release acceptance;
+this build does not establish 80% capability or increase the historical weighted score.
+
+### R14 connected-mask subdivision and final floor bands (2026-11-09)
+
+Continue the independent layout-search rewrite while the unchanged-engine source callback-ordering
+gate remains explicit. Strip quotas alone can miss connected masks with sufficient area, including
+rectangles whose requested room counts cannot fit along either axis.
+
+- [x] Add a bounded connected-tree strategy when no strip proposal exists. Support up to 4,096
+  cells and 64 requested room instances in this strategy, preserving the broader legacy strip
+  limits and ordinary tiny-shape fallback behavior. Proposals use deterministic cardinal depth-first
+  spanning trees from ordered exterior roots/directions and connected subtree cuts. Both each cut
+  and its remainder stay connected, with complete cover and no filling through holes or diagonals.
+- [x] Retain requested goal IDs, bound possible floor sizes from earlier-room interfaces, and
+  deduplicate complete ownership vectors using invariant identities. Keep normal seam solving,
+  protected-floor checks and independent entrance analysis authoritative. Check actual floor bands
+  after walls/doors; retry connected proposals and complete network quota assignments on size misses.
+- [x] Add configurable connected-strategy `MaximumSubdivisionProbes` (0..1,000,000; default 4,096)
+  and per-subdivision `MaximumSubdivisionLayouts` (1..64; default 8). Charge tree/cut/area visits and
+  final band checks to expansion work. Report choice/portfolio truncation separately from hard
+  graph-budget exhaustion and infeasibility. A sticky truncation diagnostic does not disable a
+  later independent network's portfolio when choice allowance remains.
+- [x] Preserve probe totals/truncation in group, owned result, stage and attempt reports, including
+  failures. Carry remaining new choice work across owned configurations/layouts and hybrid residual/
+  cover retries. Keep complete fallback artifacts paired, and retain explicit room-size policy.
+- [x] Finish the lazy strategy portfolio so connected alternatives follow strip seam/size failures;
+  see the newer lazy-portfolio entry. Remaining streaming/fairness and joint content retries are
+  explicitly tracked there; the bounded tree heuristic is not exhaustive feasibility search.
+- [ ] Migrate legacy strip/width/quota work into the complete request ledger. Expose new fields
+  through bounded diagnostic exports/editor overlays. Finish joint utility/furnishing retries,
+  overlapping size-band count semantics and general-strategy limits beyond 64 rooms. Keep R14 open
+  and `GraphWorkFullyMetered` false until the complete exits pass.
+- [ ] After feature code, verify holes, branches, winding interiors, non-strip rectangular quotas,
+  protected routes, final wall loss, multiple entrance networks, tiny 1x3 fallbacks, deterministic
+  identities and exact/short/zero shared budgets. Include a capped portfolio followed by another
+  network search. No tests were added or executed for this implementation batch.
+
+Compilation evidence: `.ks_procgen_connected_size_goals_build2.log` records a server Release build
+with `--no-restore -m:1 -nr:false`, 568 warnings and zero errors. This is compilation evidence, not
+runtime acceptance or a weighted score increase. Engine and user development configuration remain
+unchanged. Runtime and full strategy/release verification remain open.
+
+### R14/R15 stored-project hybrid retry integration (2026-11-11)
+
+GenerateStored previously delegated a hybrid area to one TryGenerate/TryInitialize pair. The
+actor-bound geometry search already had bounded within-cover native feedback, but stored jobs
+could not use it without falsely claiming to have observed an actor's accessibility.
+
+- [x] Share one hybrid retry coordinator between SearchGeometry and the new SearchInitialization.
+  The actorless entry returns a distinct Initialized status and null connectivity report; it
+  retains the same source/residual tuple, gas initialization, cleanup, drift and cumulative work
+  rules. It does not manufacture a fixture observer, actor, operational receipt or geometry success.
+- [x] Route stored hybrid areas through SearchInitialization with the documented 256 cumulative
+  allocation allowance per area and the saved extraction's capture limits. Keep bounded native
+  attempts and complete within-cover residual retries. Recognize already initialized stages so the
+  batch does not run another initialization/utility-readback pass with a fresh allowance afterward.
+  Procedural and source-only area behavior stays on its existing adapter.
+- [x] Preserve detached per-area hybrid attempt histories in stored-project results, including
+  failed areas that retained no stage. Keep their phase, cover/residual coordinates, original native
+  reasons, verified retirement and cover rejection distinct from the overall batch status. Local
+  initialized success is not whole-project success or publication.
+- [x] Replace Active-based batch cleanup filtering with actual owner disposal results. Keep every
+  unverified source/hybrid/owned handle, including inactive handles, and return per-area cleanup
+  reason codes. Continue reverse-order disposal after an earlier cleanup throws or fails. A failed
+  batch cannot erase its last record of a remaining captured map/member by setting Active=false.
+- [x] Make owned-stage disposal, like source/hybrid disposal, finish captured inactive cleanup and
+  verify recorded retirement. Explicit manual source/hybrid/project disposal can perform a separate
+  retirement observation after the stopped search's scene-scan allowance is exhausted. Automatic
+  generation/retry cleanup still uses the original shared allowance; manual disposal neither refunds
+  generation work nor accepts a pending cover. It cannot start or resume a generation attempt.
+- [ ] After feature implementation, verify a stored hybrid whose first native gas scene fails but
+  another residual tuple succeeds, cumulative allocation exhaustion, distinct actorless/actor-bound
+  statuses and no second initialization. Cover multi-area atomic failure, accepted-local histories
+  on later batch failure, failed-area diagnostics without retained stages, inactive cleanup exceptions,
+  manual disposal after observation-budget exhaustion, reentrancy and exact saved revision/content
+  drift checks. Tests remain deferred by instruction.
+- [ ] Complete pure/source native retry coordination, operational actor/door/seat/machine validation,
+  broader failure feedback, persistent job lifecycle and client authoring integration. The new
+  internal stored-job path grants no permission, sidebar/window binding, publish/apply authority,
+  actor accessibility, gas stability or shared joined-map proof.
+- [ ] Complete R17 arbitrary initialization/deletion callback side-effect isolation and whole-job
+  work accounting. Retirement observes captured maps/recorded UIDs, not unrecorded global callback
+  effects. Failed automatic cleanup remains a failure until explicit verified recovery; no engine
+  allocator/serialization patches or global physics stepping are introduced.
+
+Compilation evidence: `.ks_procgen_project_hybrid_retry_build2.log` records the final server
+Release build with `--no-restore -m:1 -nr:false`, 306 warnings and zero errors, including actorless
+stored-job retries, initialization-status separation, per-area histories and manual cleanup recovery.
+`git diff --check` passed. RobustToolbox and test sources remain unchanged; no tests were run.
+Runtime acceptance and weighted reassessment remain open. Compilation does not establish 80% coverage.
+
+### R14 native feedback into complete residual portfolios (2026-11-11)
+
+Rejecting a source cover after its first generated interior fails natively can discard a valid
+combination. Keep the exact pending prefab cover while trying complete generated alternatives.
+Multiple residual blobs need tuple search: a failed A0/B0 scene does not independently disqualify
+A0 or B0 when combined with another blob's alternative.
+
+- [x] Add a bounded complete-candidate ordinal (0..63) to shared request/snapshot/painted-blob
+  planning and the server preparation chain. Deferred complete candidates consume their normal
+  graph, configuration, layout, furnishing, fixture, seam and subdivision work and appear as
+  OwnedCandidateDeferred attempts. Retain their choice metadata for frontier expansion, then
+  discard scene artifacts. Ordinal zero preserves the existing first-candidate behavior.
+- [x] After a deferred complete candidate, continue existing infrastructure-home, utility-site,
+  network partition, quota, subdivision and configuration portfolios. Only return the requested
+  complete candidate. Report OwnedCandidateAlternativeUnavailable after the searched portfolio
+  ends without truncation; budget/cancellation/truncated-portfolio outcomes keep their own failures.
+  Empty deferred diagnostics cannot be mistaken for a floor-only failure that skips later layouts.
+- [x] Add job-owned complete residual-coordinate tuples with at most 64 axes, 64 ordinal values
+  per axis and maximumAttempts * 64 + 1 retained frontier identities. Native attempt limits remain
+  1..64. Bind state to the exact pending source-cover object and component count, reset it for a
+  new cover, and freeze tuple/cover ordinals into each detached attempt record. Do not reuse
+  failed placement entities, allocation aliases, native frames or consumed prepared scenes.
+- [x] Expand one axis at a time after a complete scene's candidate-dependent gas or rejected
+  connectivity observation. Preserve combinations such as A0/B1 and A1/B0. A known unavailable
+  residual ordinal bounds that axis, while remaining tuples still get their search opportunity.
+  Ordinal/tuple caps report HybridResidualChoiceBudget rather than pretending to prove infeasibility.
+- [x] Explicitly reprepare this session's unchanged pending source cover for a residual retry.
+  Recheck frozen request/library/native eligibility, reconstruct private room/component/terrain
+  inputs and allocate a fresh transaction. Never replay a pending selection from another session
+  or accept/reject it merely to obtain another copy. All source and generated work remains shared
+  and nonrefundable across tuples, copies and complete source-cover retries.
+- [x] Require observed retirement and native-content revalidation before advancing from a rejected
+  allocated scene. A known residual-portfolio miss occurs before allocation; it can advance other
+  tuples directly. Reject the complete pending cover only after this bounded tuple frontier has
+  no remaining nontruncated alternatives. Cleanup, unknown engine failures, unsupported operations,
+  drift and budget failures retain their existing stop behavior and recovery handles.
+- [ ] After feature implementation, verify a rejected first partition followed by a valid one,
+  same-cover parent/port identity, two-blob A0/B1 versus A1/B0 combinations, zero residuals, ordinal
+  exhaustion, full tuple caps, exact/short cumulative work, native gas and fixed-actor connectivity
+  feedback, cancellation after cleanup, content drift and fresh one-use preparations. Confirm
+  request/snapshot/blob ordinal forwarding, deferred attempt accounting, no floor-shortcut regression
+  and no placement leakage or copied-room option mixing. Tests remain deferred by instruction.
+- [ ] Extend candidate feedback to supported power, door/seat/machine operations and materialization
+  failures under their actual contracts; unknown startup errors remain fatal. Add complete within-room
+  optional furnishing/lighting/route portfolios and equivalent-geometry deduplication. Expose ordinal
+  choices in bounded editor/export diagnostics and complete actor-aware project job integration.
+- [ ] Complete streaming/fairness and full request work metering. Candidate ordinals rank the current
+  bounded portfolio under its remaining budgets; they are not durable content IDs or replay receipts.
+  Reconstructing earlier candidates spends work again, and shrinking limits can truncate the remaining
+  portfolio. Neither a cover rejection nor ordinal exhaustion establishes exhaustive native feasibility.
+  R17 side-effect isolation, operational acceptance and publication remain separate unfinished gates.
+
+Compilation evidence: `.ks_procgen_residual_native_portfolio_build2.log` records the final server
+Release build with `--no-restore -m:1 -nr:false`, 568 warnings and zero errors, including shared
+candidate portfolios, retained-input forwarding, fresh pending-cover preparation and tuple diagnostics.
+`git diff --check` passed. RobustToolbox and test sources remain unchanged; no tests were added or run.
+Runtime acceptance and weighted reassessment remain open. No percentage is inferred from compilation.
+
+### R14/R17 hybrid native gas-cover retries and observed retirement (2026-11-11)
+
+Hybrid search previously retried rejected initialized geometry but stopped on every initialization
+failure. Some actual combined gas domains are candidate-dependent: another atomic room cover can
+isolate conflicting demands or supply a closed volume. Permit only explicit supported failures to
+advance the existing cover search, after actual captured cleanup has been observed.
+
+- [x] Retry only Rejected initialization outcomes with one of: OwnedGasDomainLeaks,
+  OwnedGasDomainSplit, ConflictingBoundGasAssignments, ConflictingGasDomainStates,
+  GasDomainWritePermissionRequired or GasRequestHasNoVolume. Never relax demands or write
+  permissions. Unknown engine failures, unsupported operations, cancellation, allocation overruns,
+  drift and budget exhaustion still stop; string suffix matching is not a retry policy.
+- [x] Retire the complete hybrid scene before rejecting its pending packing decision, recheck
+  captured native content after cleanup, then advance the same packing session. Reuse source and
+  generated work ledgers across all attempts, including allocations, gas/electrical work, preparation
+  and residual planning. Rejected attempts retain no source half, utility placement or residual plan.
+- [x] Add shared captured-stage retirement observation: require inactive retained ownership, absence
+  of the original map entity/registry binding and absence of every recorded member UID. Terminating
+  or queued entities still exist and do not establish retirement. Charge observations to shared
+  source SceneScans. Never delete a different map merely because its numeric MapId was reused.
+- [x] Allow source/hybrid Discard to finish cleanup of inactive retained handles. Lifecycle release
+  can mark a handle inactive before deletion fails; Active=false is not a cleanup receipt. Return
+  exact cleanup-context, remaining-map/member or observation-budget issues. Keep the stage handle
+  on failed/throwing source and hybrid cleanup even when inactive, rather than discarding the last
+  record of captured cleanup ownership. Do not advance packing after unverified retirement.
+- [x] Add detached bounded hybrid attempt records with ordinal, generation/initialization/
+  connectivity/accepted/aborted phase, reason, observed retirement and explicit cover rejection.
+  Keep first failure reasons across later attempts. Cleanup completion updates the final failed
+  attempt's retirement witness without claiming the cover was rejected when search stopped.
+- [ ] Finish complete furnishing/lighting/route alternatives and broader native failure feedback.
+  The newer residual-portfolio entry implements the existing pure geometry-coordinate portfolios
+  within the same pending cover for supported gas/connectivity rejections. Its bounded tuple search
+  does not prove every native residual layout possible or impossible; wider R09/R14 exits stay open.
+- [ ] Add supported electrical/interaction/clearance candidate feedback under its actual phase and
+  ownership contracts and complete editor job integration. The newer stored-project entry routes
+  hybrid jobs through the common actorless initialization coordinator; it does not grant actor-bound
+  geometry or operation to a job that supplied no actor.
+- [ ] After feature implementation, verify a leaking/conflicting first cover followed by a valid
+  atomic alternative, exact source/generated cumulative budgets, final attempt limits, cancellation
+  between cleanup and rejection, unsupported/drift/unknown initialization failures and context drift.
+  Include cleanup exceptions after Active=false, late recorded allocations, remaining/terminating
+  members, reused MapIds, exact/short retirement allowances, recovery handles and per-attempt records.
+- [ ] Complete R17 arbitrary constructor/initialization/deletion callback side-effect isolation.
+  Retirement observes the original map and recorded allocation identities, not arbitrary global
+  callback effects or unrecorded foreign entities. This adds no engine patch, global physics step,
+  actor operation, gas stability or publication certificate. Wider native/hybrid acceptance remains
+  deferred; bounded failure is not an exhaustive infeasibility proof.
+
+Compilation evidence: `.ks_procgen_hybrid_native_retry_build2.log` records the final server
+Release build with `--no-restore -m:1 -nr:false`, 306 warnings and zero errors, including typed
+cleanup diagnostics, inactive recovery handles and attempt records. `git diff --check` passed;
+RobustToolbox and test sources remain unchanged. No tests were added or run. Runtime acceptance
+and a current weighted capability reassessment remain open; no score is claimed for this subset.
+
+### R19 detached constructor-component blueprints (2026-11-11)
+
+Effective-image observation previously covered complete captured prototype components, while a new
+component's omitted fields still came from whatever its constructor produced during native loading.
+Freeze those constructor defaults before allocation, including unprototyped members and missing
+essential components, then apply authored values to that captured baseline.
+
+- [x] Add a content-owned capture API using the public component factory on detached instances.
+  Complete declared input-only fields and native flags through the existing captured-data writer;
+  retain nullable values and known collection/tuple/include codecs. Inspect actual defaults for
+  forbidden live world identities before native writers can obscure them. Reject private-input
+  preflight gaps and unsupported formats instead of inventing CLR-zero or spawned-entity defaults.
+- [x] Add extraction schema 11 with explicit constructor-contract presence and sorted immutable
+  canonical component images in its content identity. Capture only required components absent
+  from the captured prototype registry. Cache each registration's detached capture and decoded
+  mapping within one extraction invocation; retain unsupported captures as source-component gaps
+  so whole incompatible alternatives remain excluded before allocation.
+- [x] Treat constructor images as unfinished baselines: empty required values may be supplied by
+  the authored override. Validate the completed merged image, rather than rejecting the baseline
+  or retaining prototype/resource dependencies from values replaced before loading. Inspect each
+  completed constructor-backed component on privately cloned YAML nodes and independently reconcile
+  its observed reference slots against the original merged image. Cached source/default nodes do
+  not reach arbitrary validators. Preserve mapping key tags in the bounded content-owned clone.
+- [x] Discover entity/typed-prototype/resource dependencies in successful completed constructor-backed
+  images and include them in the final captured manifest's existing bounded closure. Rebind owned
+  resolved sources after expansion and revalidate original/final native content. Failed semantic
+  inspection stays explicitly uninspected; it does not contribute unsupported dependency claims.
+- [x] Compose constructor baselines with prototype defaults and raw overrides for effective reference
+  observation. Required constructor identities cannot replace prototype components. Retain nullable,
+  invalid and empty reference-bearing defaults for all lifecycle readbacks, including fields absent
+  from the raw override. Unexpected positive world aliases remain rejected.
+- [x] Require constructor contracts during eligibility, preparation and retained graph verification.
+  Preparation admits/decodes each frozen image within its cumulative image/source-work allowance,
+  requires the exact missing-component name set, rejects duplicates/extras, then independently
+  reconciles final references before allocation. It never recaptures a constructor baseline from a
+  newly allocated live member. Native hooks and original allocation metadata remain engine-owned.
+- [x] Read new components' network defaults from captured constructor images during source contract
+  capture and preparation. Preserve null PrototypeNetSyncEnabled for components absent from the
+  prototype registry. Keep actual prototype provenance separate and retain the existing unsupported
+  core/early-enable policy; native room preparation no longer constructs a fresh network fallback.
+- [x] Charge constructor writer/preflight/validation/clone/canonical visits to extraction graph work
+  and both canonical admission and one private decode to the default-image character allowance.
+  Preserve typed budget/cancellation failures. Actual reference metadata, native manifest expansion,
+  per-copy preparation and lifecycle observations retain their existing separate bounded policies;
+  this does not establish a fully metered whole-generation job.
+- [ ] After feature implementation, verify unprototyped members and added components with nonzero
+  scalar defaults, nullable/reference containers, input-only fields, flags, known includes/tuples,
+  overridden invalid required defaults, constructor-backed prototype/resource closure and replaced
+  dependencies. Include unsupported constructor formats, live UID defaults, cache isolation,
+  sibling copies, missing/duplicate/extra constructor images, deterministic schema-11 identity,
+  exact/short/zero graph/image budgets, cancellation and frozen network flags. Do not weaken the
+  new contracts to preserve older internal fixtures; adapt fixtures after feature implementation.
+- [ ] Continue R19/R17 constructor/static side effects, opaque/custom formats and legitimate native
+  lifecycle effects. Public allocation still invokes original-prototype ComponentAdd callbacks before
+  final room images; hook-bearing added components still follow native owner-valid Add/copy order.
+  Capturing detached defaults does not make arbitrary constructor/codec code preemptible or isolated,
+  prove transient-state equality, or close operational/publication gates. Runtime acceptance remains
+  deferred and the wider engine-dependency rewrite stays open.
+
+Compilation evidence: `.ks_procgen_constructor_defaults_build2.log` records the final server
+Release build with `--no-restore -m:1 -nr:false`, 306 warnings and zero errors, including completed-image
+validation/dependency discovery, private cloning, typed extraction failures and frozen network defaults.
+`git diff --check` passed. Tests remain deferred by instruction. No engine code or test sources were
+modified, and no percentage credit is awarded for this prerequisite or compilation alone. The complete
+unchanged-engine runtime matrix and weighted reassessment remain open.
+
+### R19 effective default/override reference images (2026-11-11)
+
+The earlier leaf/set/shape contracts described raw map overrides. Captured prototype defaults were
+checked for invalid/null world identities when captured, but an initialization callback could later
+populate a default-only field absent from the map override. Bind runtime reference observation to the
+actual supported default/override load image, retaining raw overrides as a separate input contract.
+
+- [x] Add extraction schema 10 with a detached immutable raw override reference contract beside the
+  effective runtime locations/sets/shapes. Canonical extraction identity includes both contracts and
+  their explicit presence. Retain exact source override bodies rather than replacing them with
+  flattened defaults. Missing effective contracts fail eligibility, preparation and graph verification.
+- [x] Decode default component mappings from the exact captured manifest body, cache per prototype
+  within the extraction invocation and charge the additional canonical-body input characters against
+  MaximumDefaultImageCharacters. Do not recapture or serialize temporary native prototype instances
+  to derive a different default image. Traverse each selected effective image through shared graph,
+  depth and reference-metadata allowances; metadata covers both raw and effective contracts.
+- [x] Form effective images using the same shallow child-over-parent field overlay as native room
+  preparation. Preserve default-only component root metadata, override tags and nested values;
+  omit explicitly removed components. Always create detached roots, and model preparation's implicit
+  Transform override before inserting the exact copied parent alias. Keep shared nested source nodes
+  read only; no arbitrary component validator receives cached effective-default nodes.
+- [x] Describe known native reference storage from generated declarations, exact format adapters and
+  captured image nodes. Preserve null/invalid leaves, scalar-set membership, nullable containers,
+  ordered/dictionary sizes and tuple slots supplied only by prototype defaults. Keep unsupported
+  codecs/storage explicitly uninspected, including failures in default-only components. Do not grant
+  a supported capability merely because the authored override omitted that component.
+- [x] Reject unexpected positive world references introduced by default images. Effective positive
+  targets must already belong to the inspected authored reference set or be the exact implicit
+  Transform parent. This cannot manufacture source-world aliases from runtime IDs.
+- [x] Independently reconcile raw override contracts before pose rewriting, then reconcile effective
+  contracts against the final private default/override images after pose rewriting and component
+  removals, all before allocation. Existing pre-startup, post-startup, whole-layout and MapInit
+  reference audits now consume effective slots, with the same copy-scoped alias/readback rules and
+  shared allowance. Layout minimum-work estimates naturally include the expanded runtime slot set.
+- [ ] After feature implementation, verify default-only invalid/null scalar fields, nullable tuples,
+  empty/nonempty reference containers, overrides replacing those defaults, partially overridden
+  components, removed components, default-only root tags, implicit parents, sibling-copy isolation
+  and all callback boundaries. Tamper with raw versus effective contracts independently, verify
+  missing/extra slots and unchanged controls, exact/short/default-image and metadata budgets,
+  deterministic schema-10 hashes and legacy-contract rejection. Tests remain deferred.
+- [x] Implement separate constructor-default blueprints for unprototyped entities and components
+  added by a raw override but absent from the captured prototype registry. The newer constructor
+  blueprint entry records public detached capture, merged-image validation/dependency discovery,
+  frozen preparation and remaining runtime/isolation acceptance. No CLR-zero inference or live
+  spawned component is used as its default source.
+- [ ] Continue opaque custom formats, fields missing from native capture images, legitimate declared
+  lifecycle effects and allocation/hook isolation under R19/R17. The effective contract covers
+  supported fields present in captured load images, not arbitrary transient state or complete
+  component-state equality. Public original-prototype ComponentAdd callback ordering and final
+  operational/publication gates remain unresolved. This is not native load-history provenance.
+
+Compilation evidence: `.ks_procgen_effective_reference_images_build3.log` records the final
+metadata-alignment server Release build with `--no-restore -m:1 -nr:false`, 306 warnings and zero
+errors. The interrupted build's handle is gone and its log records completed compilation. Engine/test
+sources remain unchanged and no tests were run. This prerequisite earns no unverified weighted
+completion points; the unchanged-engine capability reassessment and complete runtime matrix stay open.
+
+### R19 complete pre-startup authored graph observation (2026-11-11)
+
+The previous pre-startup pass checked component/network membership, reference-bearing shapes and
+scalar sets, but deferred ordinary reference leaves until after startup. A load or pause callback
+could therefore change a captured scalar/list/dictionary/tuple reference before the first component
+initialization callback. Observe the entire supported authored reference contract at that boundary.
+
+- [x] Replace the pre-startup shape/set-only call with the complete reference readback after every
+  alias has been allocated, all member images loaded and explicit member pausing completed. Reuse
+  the original copy-scoped aliases and one shared reference allowance across preparation, pre-startup,
+  post-startup and later MapInit observations. Reject drift without rewriting callback output.
+- [x] Observe every member's captured prototype identity, queued deletion/termination, PreInit
+  lifecycle, paused state, exact parent alias, anchoring and rotation policy before first startup.
+  Observe finite local poses, preserving the existing native container-relative pose exemption.
+  Do not require transform MapUid/MapID caches before native initialization populates them; the
+  independently validated complete parent tree supplies the pre-startup ownership witness.
+- [x] Use one finite pose comparison in both pre-startup and final native graph verification.
+  Reject NaN/infinity before applying distance/angle tolerances: the old greater-than comparisons
+  could accept NaN because neither comparison was true. Require finite expected placements in
+  TryPose so eligibility, preparation and final verification share the same source restriction.
+- [x] Require component/network/reference-shape contracts during native room eligibility and
+  retained graph verification as well as preparation. Missing contracts cannot be treated as an
+  empty successful audit or deferred until after a complete alternative has been selected.
+- [x] Include the added pre-startup member observation and third reference-leaf observation in
+  layout preparation's minimum work estimate. Actual reads remain charged by the existing shared
+  ledger; no fresh per-phase allowance or hidden retry budget is introduced.
+- [ ] After feature implementation, cover load/pause callback changes to scalar references, nested
+  list/dictionary/tuple slots, cross-copy/foreign IDs, null/invalid references and source map aliases.
+  Verify that an early startup sentinel never runs on a rejected graph, including a later loaded
+  member corrupting an earlier member. Include queued deletion, premature initialization, parent,
+  identity/pause/anchor drift, finite tolerance controls, NaN/infinity in observed and expected poses,
+  native container-relative poses, missing contracts and exact/short shared work allowances.
+- [ ] Continue R19/R17 omitted/default-field coverage, full component-state effects and isolation.
+  This pass inspects supported authored slots and explicit member invariants; it does not discover
+  arbitrary transient links, undo side effects from the public allocator's original ComponentAdd
+  callbacks or make callbacks transactionally isolated. It adds no arbitrary-engine-state reflection
+  and does not close publication or complete native/hybrid generation acceptance.
+
+Compilation evidence: `.ks_procgen_prestartup_graph_build3.log` records the final server Release
+build with `--no-restore -m:1 -nr:false`, 306 warnings and zero errors, including the finite pose and
+contract guards. `git diff --check` passed. RobustToolbox stays clean at
+`3708c7a31094649d60cecdab11a0a6c3aa96223e`; no test sources changed and no tests were run, per the
+feature-first instruction. The unchanged-engine weighted reassessment stays open; this prerequisite
+code does not establish 80% completion or runtime acceptance of the new boundary checks.
+
+### R19 nullable explicit-codec field wrappers (2026-11-10)
+
+Native generated field writers unwrap Nullable<T>, emit a null node without invoking the explicit
+codec when the field is null, and call ITypeWriter<T> for a nonnull boxed T. The procgen completion
+writer previously searched only for ITypeWriter<Nullable<T>>, potentially falling back to the default
+format when completing an input-only nullable field. Align that wrapper with the existing engine.
+
+- [x] Derive the explicit writer's generic value type from the nullable field's underlying T. Cache
+  the existing public typed writer bridge by that actual value type and codec. Preserve normal
+  fallback when no matching explicit writer exists, and bypass the codec for a null nullable value.
+  This changes neither codec construction/isolation policy nor arbitrary custom-format support.
+- [x] Accept the exact ValueTupleSerializer<T1,T2> for a nullable two-item tuple as well as the
+  nonnullable tuple. Keep recursive completion, declared reference correspondence and direct field
+  readback on the known tuple adapter; do not treat unrelated codecs as equivalent tuple formats.
+- [x] Preserve a nullable integer flag field's null node in the separate flag completion branch.
+  Continue canonical full-mask completion for nonnull integer values and reject unsupported flag
+  value types/bits through the existing typed failures.
+- [x] Confirm the behavior against the unchanged native serialization generator's generated writer,
+  reader and validation dispatch. Nonnull nullable tuple storage remains a boxed underlying tuple;
+  null tuples remain null and are covered by the new reference-bearing shape contracts.
+- [ ] After feature implementation, verify nullable input-only tuple fields with explicit codecs,
+  nested input-only tuple members, null and nonnull values, nullable integer flags, unsupported
+  custom formats and exact native recapture identities. Adapt legacy native-copy fixtures to provide
+  independently captured shape contracts; do not restore acceptance of missing contracts to keep
+  fixtures passing. No tests were added or executed in this implementation batch.
+- [ ] Continue broader R19/R17 custom serializer, omitted/default field, constructor/hook and native
+  load/provenance work. These exact wrappers do not complete the native-copy/publication exits or
+  establish runtime equivalence for every custom codec.
+
+Compilation evidence: `.ks_procgen_nullable_explicit_codec_build2.log` records the final server
+Release build with `--no-restore -m:1 -nr:false`, 306 warnings and zero errors, including the nullable
+flag branch. Engine code was read only; RobustToolbox and test sources remain unchanged. No tests
+were run. No weighted completion credit is claimed for this prerequisite subset or compilation
+alone; the wider unchanged-engine capability reassessment remains open.
+
+### R19 reference-bearing container shape contracts (2026-11-10)
+
+Leaf locators cannot observe a world link inserted into a previously null/empty container, or an
+extra appended entry beside otherwise unchanged leaves. Retain independent shape records alongside
+locators and scalar-set membership contracts. This is a prerequisite native-copy rewrite, not a
+complete component-state or publication certificate.
+
+- [x] Add extraction schema 9 and hash the explicit presence of the shape contract plus canonical
+  component/path/kind/declared-type/runtime-type/nullness/count records. Retain nullable declared
+  types separately from their resolved underlying types. Real source capture always supplies the
+  contract, including an empty list; legacy internal inputs without it cannot authorize copying.
+- [x] Identify potential serialized references from generated declared fields, exact native tuples,
+  known collection element/key/value types and conservative opaque-type inspection. Exempt native
+  atomic resource/prototype codecs. Do not infer world-reference fields from Component.Owner or
+  unrelated transient storage when generated declarations exist. Bound schema traversal by the
+  existing depth/work allowance and retain failure when that allowance is exhausted.
+- [x] Record nullness and resolved object type for reference-bearing objects; record nullness and
+  member counts for native ordered sequences/dictionaries and two-slot tuples. Keep scalar-reference
+  sets on their existing complete order-independent membership contract, preserving alias collapse
+  and native deduplication. Only null/empty non-scalar sets are supported; nonempty unordered object
+  graphs remain unsupported rather than being assigned invented sequence positions.
+- [x] Propagate records through raw source inspection and detached extracted room entities. Charge
+  path and declared/runtime type-name characters to MaximumReferencePathCharacters before retaining
+  metadata. Independent preparation reconstructs the records from the exact decoded override images
+  and requires set equality; missing, extra and duplicate contracts cannot authorize allocation.
+- [x] Validate unique component/path/kind/declared-type identities, legal kinds and consistent
+  null/count/runtime metadata in symbolic graph preparation. Flattened sole-include dictionaries
+  may share a source path with a wrapper of another declared type. Keep these identities distinct
+  and traverse only the known generated include storage chain during runtime observation.
+- [x] Audit shapes after all member loads/pause callbacks before first startup, then through the
+  existing post-startup and MapInit reference audits. Read only known public BCL container counts,
+  default comparers, exact tuple fields, supported native reference accessors and generated direct
+  field/backing storage. Never invoke arbitrary collection Count/indexer implementations, resolve
+  type names into new CLR types, serialize live components or modify engine code.
+- [x] Count shape metadata/readback work in the shared reference allowance and layout preparation's
+  minimum audit-work estimate. Distinguish unsupported storage, actual shape drift and exhausted
+  allowance through the existing typed reference failures.
+- [ ] After feature implementation, verify null-to-nonnull/non-null-to-null mutations, null nullable
+  tuples, empty-to-populated lists/dictionaries/object sets, appended/prepended entries and removals,
+  nested tuples, tagged object replacements, flattened include dictionaries and unchanged controls.
+  Verify exact/short/zero work and metadata allowances, canonical extraction identities, missing or
+  forged contracts and pre-startup/post-startup/MapInit timing. Tests remain deferred by instruction.
+- [ ] Continue R19/R17 omitted/default field coverage, broader custom formats and constructor/hook
+  effects under actual native semantics. Nullable explicit-codec wrapper code is implemented in the
+  newer entry; its runtime acceptance remains deferred. Object type/nullness
+  and container size do not inspect fields omitted from the authored image, detect arbitrary
+  non-reference state changes, establish original registration/load provenance, or isolate callback
+  side effects. Existing operational/publication guards remain authoritative and false where
+  their wider exits are unfinished.
+
+Compilation evidence: `.ks_procgen_reference_shapes_build2.log` records a server Release build with
+`--no-restore -m:1 -nr:false`, 306 warnings and zero errors. The first attempt caught a missing
+namespace import, corrected before this successful build. No tests were added or run. No capability
+percentage is awarded for compilation or this prerequisite subset; runtime/release acceptance and
+an unchanged-engine capability reassessment remain open.
+
+### R19 native two-item tuple adapter (2026-11-10)
+
+The public native ValueTupleSerializer<T1,T2> writes two sequence items and accepts either that
+sequence or a one-entry mapping. Opaque fallback could reject nested input-only values/world
+identities or miss scoped dependency observations. Add this exact heterogeneous format explicitly.
+
+- [x] Describe only closed System.ValueTuple<T1,T2> types and the matching native explicit codec.
+  Read Item1/Item2 through cached public BCL fields, not arbitrary ITuple implementations, indexers,
+  engine-private storage or live component serializers. Larger tuples and unrelated codecs are not
+  inferred from this adapter.
+- [x] Inspect actual tuple members during structural/world-default preflight, including tuples whose
+  members hide cycles, expanding collections or live world IDs behind a custom output. Mark tuple
+  structure for inspection even though ValueTuple is a value type without generated data fields.
+  Complete each native sequence child recursively so nested input-only values/flags are preserved.
+- [x] Keep implicit and matching explicit native tuple validation in the scoped visitor. Validate
+  exactly two sequence children or the sole mapping key/value through their separate declared types,
+  preserving prototype/resource/world observers, nullable child handling and shared work/depth limits.
+- [x] Independently reconstruct world-reference paths for both forms: /s:0 and /s:1 for sequence
+  items, /k:key and /v:key for mapping members. Retain conservative tagged/null mapping-key rejection
+  when direct reference readback cannot establish correspondence. Exact source-image reconciliation
+  still precedes allocation; a tuple map is not an arbitrary dictionary.
+- [x] Observe tuple slots after copying/startup through public Item1/Item2 storage with exact declared
+  underlying tuple-type matching. Preserve nullable element types and source aliases; do not call
+  serializers or use enumeration order for heterogeneous slots. Existing unordered-object-set and
+  opaque-codec restrictions remain; an ordered tuple inside an unsupported unordered graph container
+  does not become supported by pretending the outer container has a stable index.
+- [x] Implement generalized shape contracts for reference-bearing nullable/empty containers,
+  including null nullable tuples, across capture identity, independent preparation reconciliation and
+  pre-/post-startup/MapInit readback. See the newer reference-bearing container shape entry for exact
+  coverage and deferred runtime acceptance. Null remains null; source data is not rewritten to an
+  empty nonnull tuple. Wider R19/R17 exits remain open.
+- [ ] Complete broader custom formats and constructor/hook effects under their actual native
+  semantics. Nullable explicit-codec wrapper code is implemented in the newer dedicated entry, with
+  runtime acceptance deferred. This adapter expands known format coverage without changing
+  publication guards or claiming complete component-state verification/native load provenance.
+- [ ] After feature implementation, cover sequence/mapping pairs with differing member types, nested
+  input-only values/flags, resources/prototype IDs, entity/network/map aliases, nullable elements,
+  nested lists/dictionaries, malformed arities, explicit codecs, unsupported keys/containers, callback
+  drift and exact/short/cancellation budgets. Tests remain deferred; runtime parity/weighted credit stay
+  open. Existing extraction path syntax is reused; no new wire shape or native manifest schema is added.
+
+Server Release compilation passes on the unchanged engine with 306 warnings and zero errors
+(`.ks_procgen_native_pair_codec_build1.log`). Static `git diff --check` passes; test sources and
+RobustToolbox are unchanged. No tests were written or run. The build covers public tuple storage,
+preflight/completion, scoped sequence/mapping validation and reference path/readback integration.
+Runtime parity, generalized nullable-container shape contracts and weighted capability reassessment
+remain open; compilation alone adds no verified runtime percentage.
+
+### R19 replay bytes and shared-document fingerprinting (2026-11-10)
+
+Complete byte accounting inside the replay scope and avoid multiplying a retained file image by
+every declaration/overlay reference when constructing the native manifest fingerprint.
+
+- [x] Add MaximumSourceReplayBytes and MaximumReplayContextBytes with 0..34,359,738,368 bounds.
+  Null derives 64 * MaximumOwnedSourceBytes and 64 * Resources.MaximumTotalBytes respectively.
+  Keep existing unique retained-byte, per-file, per-capture aggregate and inventory comparison caps.
+  AuthoredReplayByteBudget and ReplayContextByteBudget identify cumulative exhaustion.
+- [x] Charge scoped document admission and exact inventory comparisons, including canonical UTF-16
+  comparison bytes, to the authored allowance. Admission is a conservative reservation per inventory,
+  not a claim that the immutable buffer was physically copied each time. Include recipe/manifest
+  inventories and standalone description. Preserve known-object fast paths and exact equality.
+- [x] Add cancellable chunked document/resource byte comparisons and pass scoped charges through
+  retained source/recipe equality, complete native comparisons and per-body resource checks. Preserve
+  ordinary unscoped callers and exact byte/path matching; hashes never replace equality authority.
+  Catch exhaustion at public match boundaries and preserve typed failures instead of throwing out of
+  Try APIs or misreporting a resource-format error.
+- [x] Charge resource stream reads, owned output copies, hash input and metadata input inspection.
+  Limit each read by remaining phase/replay allowance plus one overrun witness byte; reject before
+  copying bytes beyond the allowance. Count repeated reads across recaptures, visible directory/state/
+  reference visits and decoded metadata characters. Cached files inside one capture do not reopen.
+  Native VFS enumeration and image/metadata decoder internals remain atomic boundaries.
+- [x] Correct manifest fingerprint construction for shared documents. Native manifest schema 23
+  encodes one exact document-inventory image and row/layer/resolved-source indexes into it, retaining
+  declaration/variant indexes and application order. Reject an unexpected new document during hashing.
+  This avoids appending an entire multi-entry file once per selected row or repeated overlay. Exact
+  byte/canonical source revalidation remains separate from the fingerprint.
+- [x] Stream strict UTF-8 fingerprint encoding into SHA-256 using fixed 8 KiB scratch storage, preserving
+  the ordered length-prefixed encoding without allocating one full fingerprint string and UTF-8 array.
+  Check cancellation between encoder blocks and charge payload characters before hashing. Shared-file
+  hashing and streaming are implementation changes, not proof of original engine declaration history.
+- [x] Persist byte controls under native attachment schema 10, admitting complete-closure/room-map
+  envelopes and refusing incompatible readers. Recipe v5 and selected-layer/document payload shapes
+  remain; native manifest 23 is explicit and older manifest semantics require supported migration.
+- [ ] Finish raw authored capture performed outside binding, whole-generation allocation/initialization/
+  cleanup accounting and external repeated stage calls. Native decoder/constructor/codec effects and
+  decompression internals are not preempted or proved bounded/isolated by these counters. Complete
+  R14/R19/R17 exits before claiming a full map-generation job resource budget or release readiness.
+- [ ] After feature implementation, cover cumulative admission/comparison/I/O exhaustion, exact/short/
+  zero byte caps, shared/distinct documents, resource cache hits, repeated context reads, overrun witness,
+  metadata formats, corruption/cancellation and source/native equality. Cover many selections from one
+  large file, document-index swaps/order, strict UTF-8 and surrogate boundaries, hash stream equivalence,
+  fingerprint collisions, schema-10/native-23 persistence and legacy refusal/migration. Tests remain
+  deferred; compilation adds no verified runtime percentage.
+
+Server Release compilation passes on the unchanged engine with 306 warnings and zero errors
+(`.ks_procgen_replay_byte_budget_build2.log`). The final build includes cumulative source/resource
+bytes, typed failure propagation, cancellable equality, shared-document manifest schema 23,
+streaming UTF-8 fingerprints and attachment-schema-10 controls. Static `git diff --check` passes;
+test sources and RobustToolbox are unchanged. No tests were written or run. Runtime budget/hash
+acceptance, remaining job-wide accounting/isolation and weighted capability reassessment remain open.
+
+### R19 shared native replay-context accounting (2026-11-10)
+
+Complete the next accounting gap: source binding repeatedly recaptures native context and validates
+previously retained sources. Those checks must use the invocation's ledger rather than creating
+fresh allowances at each nested call.
+
+- [x] Split the explicit invocation ledger into authored and native-context allowances. Keep the
+  existing authored controls/defaults. Add MaximumReplayContextWork and MaximumReplayContextCharacters
+  with 0..1,073,741,824 bounds; null derives 128 * MaximumNodes work units and 64 * MaximumCharacters.
+  Context counters account for repeated native traversal/reservation/validation/canonical visits and
+  typed prototype-reference occurrences. All original per-capture limits continue to apply.
+- [x] Carry one ledger through source binding's full native matches, direct recaptures, retained-source
+  replay and final post-codec recapture/category checks. Previously retained sources consume the same
+  authored allowance as new replay; native checks consume the same context allowance. Public native
+  capture with resolved sources includes its initial capture in that scope too.
+- [x] Give standalone full-manifest and per-body checks their own complete invocation scope. A plain
+  initial capture without source binding remains governed by its normal one-pass limits; replay
+  context controls apply when context is actually checked/replayed. No ambient/system-global budget
+  state or fresh allowance inside a nested validation replenishes a scoped invocation.
+- [x] Propagate context exhaustion from root/reference enumeration as well as native body capture.
+  Preserve ReplayContextWorkBudget/ReplayContextCharacterBudget causes through drift handling; a
+  failed native capture returns no partial manifest. Keep the existing authored exhaustion codes,
+  cancellation behavior and source/native stability comparisons.
+- [x] Replace repeated retained-source candidate scans with one bounded typed kind/ID index. Charge
+  index construction and source visits. Replace per-body gap/resource-reference linear membership
+  scans with exact hash sets, preserving ordinal/record equality and all missing-content checks.
+- [x] Persist the expanded execution policy under attachment schema 9, including complete-closure and
+  room-map project admission. Older readers must reject the envelope rather than ignore explicit
+  context controls. Recipe v5/native manifest 22 and selected-layer/document identities stay unchanged.
+- [x] Extend replay accounting to document admission/comparison, resource I/O and binary comparisons;
+  see the later replay-byte entry above.
+- [ ] Finish raw capture outside binding, allocation/initialization, cleanup and repeated external
+  stage calls. Opaque native/codec effects are not preempted or proved isolated. Complete R14/R19/R17
+  before claiming a single complete map-generation job budget.
+- [ ] After feature implementation, cover repeated native passes individually under their limits but
+  collectively exhausted; zero/exact/short authored/context limits; full and candidate checks; retained
+  sources; initial capture plus binding; native reference enumeration; category rechecks; cancellation;
+  failure followed by a new invocation; and schema-9 roundtrips/refusal. Cover index/filter parity,
+  missing content and ordinal equality. Tests remain deferred; compilation earns no verified percentage.
+
+Server Release compilation passes on the unchanged engine with 306 warnings and zero errors
+(`.ks_procgen_replay_context_budget_build1.log`). The build includes shared native/retained-source
+checks, initial capture-plus-binding, pre-body reference charging, bounded candidate indexing and
+attachment-schema-9 controls. Static `git diff --check` passes; test sources and RobustToolbox are
+unchanged. No tests were written or run. Runtime accounting acceptance, the remaining job-wide
+metering/isolation exits and the weighted capability reassessment remain open.
+
+### R19 cumulative authored replay accounting (2026-11-10)
+
+Expansion, first composition and independent resolved-source replay previously created separate
+CaptureWork instances. Each pass was bounded, but entering the next pass replenished the authored
+allowance. Add explicit invocation-owned accounting across these passes without ambient/global state.
+
+- [x] Add MaximumSourceReplayWork and MaximumSourceReplayCharacters to native capture limits.
+  Both allow 0..1,073,741,824; null derives finite allowances of 16 * MaximumNodes and
+  16 * MaximumCharacters respectively. Zero is a valid deterministic exhaustion setting. Retain
+  all existing per-image/per-manifest node, validation, character, traversal and reference caps.
+- [x] Introduce a private AuthoredReplayBudget passed explicitly between phase implementations.
+  Whole-file/manual-entry expansion, template expansion, authored-source composition and independent
+  resolved-source graph replay share one ledger for a new binding invocation. Direct public source
+  binders create a ledger once; private nested calls reuse it. No system-wide field or AsyncLocal
+  leaks one author's allowance into another request.
+- [x] Charge observable CaptureWork validation visits, canonical node visits, native writer traversal
+  reservations/visits, canonical decode inputs and canonical character appends. Each owned decode
+  charges an invocation unit and input character count before parsing, including raw file images,
+  inherited parent images, resolved-document capture, typed-source replay and metadata parent reads.
+  This includes standalone inspection, which may not append any new canonical output itself.
+  Check before increment/parse/append and reject with
+  AuthoredReplayWorkBudget or AuthoredReplayCharacterBudget. Reservations are conservative work units,
+  not a promise of exact CPU cost. Native seed counters still enforce per-manifest policy but are not
+  counted as newly performed authored work. Cached data never resets accumulated charges.
+- [x] Apply the same policy to standalone header inspection and to each retained-source validation
+  pass. Category inference and its fresh stability observation share the active replay allowance.
+  Keep cancellation attached to the invocation and propagate specific exhaustion without returning
+  a partially bound manifest or partial descriptor list.
+- [x] Persist execution-limit controls under native attachment schema 8 and admit that envelope for
+  complete-closure/room-map projects. Earlier readers must reject the new envelope rather than
+  ignore new explicit budgets. Recipe v5/native manifest 22/selected-layer encoding remain unchanged:
+  this is an execution policy, not a different prototype body or newly granted verification receipt.
+- [x] Extend the invocation ledger through native recaptures and retained-context stability calls;
+  see the later native replay-context entry above.
+- [ ] Complete one budget for the entire surrounding request: raw document capture/byte comparison,
+  resource I/O, allocation/initialization and cleanup still retain their own bounds. Opaque effects
+  and uninstrumented native calls remain R17 gates; do not claim complete job metering or preemption.
+- [ ] After feature implementation, cover individually valid passes whose combined replay exhausts,
+  exact/short/zero work and character limits, direct/template/file/manual-entry paths, inspection,
+  cache hits, native seed accounting, category stability rechecks, cancellation and failed-followed-
+  by-successful invocation isolation. Cover schema-8 persistence/refusal and old envelope defaults.
+  Tests remain deferred; compiled budgeting code does not establish runtime parity or capability credit.
+
+Server Release compilation passes on the unchanged engine with 306 warnings and zero errors
+(`.ks_procgen_authored_replay_budget_build2.log`). The final build includes shared phase accounting,
+canonical decode-input charges, standalone inspection policy, metadata-parent cancellation and
+attachment-schema-8 persistence. Static `git diff --check` passes; test sources and RobustToolbox
+are unchanged. No tests were written or run. Runtime budget acceptance, complete surrounding-request
+metering and the weighted capability reassessment remain open.
+
+### R19 mixed-file entry roles and inspection (2026-11-10)
+
+A source file may contain both original declarations and later partial overlays, including repeated
+kind/ID pairs. Whole-file role assignment cannot describe that case without separating the bytes.
+Expose entry selection and header inspection on the same retained-document model.
+
+- [x] Add TryBindAuthoredSelections accepting separate ordered base and overlay selections. Entries
+  from one exact retained file may serve either role; explicit sequence indexes choose the intended
+  mappings. Preserve mapping-root null selectors, repeated overlay applications and local variant
+  indexes. Do not infer entry zero, rewrite slices or guess roles from duplicate IDs.
+- [x] Route whole-file and selected-entry APIs through one bounded binder. Share raw document
+  interning, header inspection, template expansion, global kind/ID targeting, ordered layering and
+  independent native binding. Base duplicates remain errors; repeated overlays remain ordered.
+  Reject null/invalid selectors and ambiguous mapping shapes before retaining a bound result.
+- [x] Add TryDescribeAuthoredDocument and immutable KsProcgenAuthoredDeclarationInfo results for
+  future role-picker controls. Each result retains its selected source, kind, ordinary ID or native
+  variant ID family, and family status. Copy ID lists into read-only owned storage; descriptor lists
+  are also detached/read-only. Return no partial list on failure or cancellation.
+- [x] Bound inspection source bytes, declaration count, total returned IDs, canonical node/character
+  work, depth and cancellation using existing limits. Inspect kind/ID headers without demanding a
+  native manifest or treating unknown body fields as accepted. Reuse the same selected-entry header
+  reader as binding. A descriptor is neither native correspondence nor an activation/publication
+  receipt; all actual binding/composition checks still run.
+- [x] Reuse recipe v5/native manifest 22/attachment 7 persistence. Selected roles already normalize
+  to base-row and ordered-layer selectors, so this API addition needs no competing serialized role
+  array or schema bump. A single original file remains physically shared in the document table.
+- [ ] Build the actual import/role-picker UI, connect permissions/jobs/session revisions and complete
+  native source provenance/effect isolation. Explicit roles describe the caller's recipe, not the
+  historical engine registration order. Request-wide work metering and other R19/R17 exits remain.
+- [ ] After feature implementation, cover same-file mixed roles, repeated kind/ID entries, reordered
+  or repeated selections, cross-kind targets, variant subsets, invalid indexes and whole-file versus
+  manual-entry parity. Cover descriptor immutability, unknown bodies versus bad headers, empty files,
+  cancellation, limits, and persisted role selections. Tests remain deferred; no runtime acceptance
+  or weighted capability percentage follows from compilation.
+
+Server Release compilation passes on the unchanged engine with 306 warnings and zero errors
+(`.ks_procgen_authored_entry_roles_build1.log`). The build includes whole-file/manual-entry binding
+parity through one implementation and bounded immutable header descriptions. Static `git diff
+--check` passes; test sources and RobustToolbox are unchanged. No tests were written or run. Runtime
+binding/persistence acceptance, the actual import UI and weighted capability reassessment remain open.
+
+### R19 selected overlay declarations and ordered overlay files (2026-11-10)
+
+Complete the multi-declaration follow-up: an overlay must retain the original file plus its selected
+mapping, not a normalized slice or an index array detached from the source it describes.
+
+- [x] Add immutable KsProcgenAuthoredPrototypeLayer values containing Source and DeclarationIndex.
+  Accept selected Layers on declarations/templates. Retain Overlays only as an input shorthand for
+  mapping-root documents; reject both forms supplied together. Normalize retained recipes to one
+  immutable Layers list with Overlays null. Do not keep two competing application orders.
+- [x] Snapshot/intern every layer's exact document, validate selectors and retain independent raw
+  byte/reference bounds. Select each overlay mapping before original kind/ID checks and native
+  partial operations. Resolve its local variant index by target ID, independent of the base entry
+  index or another overlay's family order. Keep sibling projections and repeated applications private.
+- [x] Split bounded template expansion from native binding so a complete base-plus-overlay recipe
+  is composed before checking native correspondence. Native matching no longer prematurely rejects
+  a base that needs its declared overlays to reproduce the final loaded body.
+- [x] Extend TryBindAuthoredDocuments with optional ordered overlaySources. Expand each overlay file's
+  mappings in file/entry order, match every target by kind/ID against the expanded base graph and append
+  the selected layer only to those rows. One overlay variant family may target several supplied base
+  families. Reject unknown targets atomically; do not mix same-named IDs across kinds. Existing manual
+  per-template overlays still require their targets to belong to that template's family.
+- [x] Share the raw document inventory and immutable analysis across base/overlay file expansion.
+  Bound document entries, expanded layer applications and field/ID visits; preserve physical-byte
+  deduplication while charging each application. Template expansion checks its expanded base/layer
+  reference cap before allocating each per-row application and charges every family-target scan;
+  a large variant-family/overlay product cannot allocate all lists before a later binding refusal.
+  Perform independent final graph composition/native
+  binding only after all ordered selections are known. Complete request-wide metering remains open.
+- [x] Introduce authored recipe v5, native manifest schema 22 and attachment schema 7. Hash and compare
+  ordered layer source bytes/canonical images/entry indexes, preserve them through source replay, and
+  save one selected-layer descriptor per application pointing into the shared document table. Reject
+  indexed-layer payloads under older envelopes and legacy nonempty Overlays under schema 7. Legacy
+  mapping-only input is normalized without inventing an index or silently migrating native semantics.
+- [x] Expose explicit mixed-file entry roles and bounded inspection on the unified binder; see
+  the later mixed-file entry above. The actual editor controls remain unfinished.
+- [ ] Complete editor file-import controls, original native provenance, private engine fields,
+  full request accounting and R19/R17 activation/isolation. Whole-file roles and explicit entry roles
+  describe caller intent, not inferred historical native load order.
+- [ ] After feature implementation, cover selected mapping/sequence layers, repeated applications,
+  base/overlay sharing one file, reordered/subset/cross-family variants, kind/ID mismatches, unknown
+  targets, conflicting representations and native partial controls. Cover a base that matches only
+  after overlays, raw-byte preservation, source/entry swaps, schema-7 roundtrips/corruption, legacy
+  refusal/migration, cancellation and exact/short work/reference budgets. Update fixtures that inspect
+  retained Overlays: canonical recipes now expose Layers, with mapping shorthand normalized to a null
+  entry index. Tests remain deferred; compiled code is not runtime acceptance or percentage credit.
+
+Server Release compilation passes on the unchanged engine with 306 warnings and zero errors
+(`.ks_procgen_selected_overlay_documents_build2.log`). The final build includes selected-layer
+normalization, ordered cross-family file overlays, schema-7 persistence and expansion-time reference/
+scan bounds. Static `git diff --check` passes; test sources and RobustToolbox are unchanged. No tests
+were written or run. Runtime replay/persistence acceptance, the complete import UI and weighted
+capability reassessment remain open; compilation alone adds no verified percentage.
+
+### R19 retained multi-declaration prototype documents (2026-11-10)
+
+Normal prototype YAML files often contain a sequence of mappings. Previous owned template binding
+required the entire raw document to be one mapping, so retaining a normal file could not select one
+of its declarations without rewriting/splitting its bytes. Keep file identity and declaration choice
+separate, just as variant choice is separate from its original template.
+
+- [x] Add nullable DeclarationIndex to owned declarations and templates. Null explicitly selects a
+  mapping-root document; an integer selects that exact sequence entry. Never silently select entry
+  zero, reinterpret a mapping as a sequence, or accept negative/out-of-range/null/nonmapping entries.
+  Keep the full immutable original bytes and canonical file image, including unselected entries.
+- [x] Reuse one immutable decoded file image while selecting separate mapping images for each row.
+  Project variants from the selected declaration, not the whole file or another entry. Preserve
+  original kind/ID checks, per-entry variant families, separate mutable nodes, ordered mapping-only
+  overlays, closed-parent composition and exact native body/metadata matching.
+- [x] Add TryBindAuthoredDocuments for bounded batches of mapping/sequence documents with mixed
+  registered kinds. Snapshot roots, intern complete documents, read required kind headers, generate
+  indexed templates and feed the existing native variant/binding path. Duplicate declarations still
+  fail; the API does not invent native partial-merge order or register prototypes globally. Callers
+  provide a closed owned parent graph; unrelated loaded parents are not silently substituted.
+  Manual templates can select particular entries when whole-file expansion is not desired.
+- [x] Include declaration selection in authored recipe v4 and native manifest schema 21 identities
+  and exact recipe comparisons. Shared file bytes count once, while every selected declaration and
+  overlay reference remains charged. Preserve the index through source snapshots and native replays.
+- [x] Introduce native attachment schema 6, retaining shared document-table references plus each row's
+  declaration index and variant index. Admit the format for complete-closure/room-map projects,
+  reject index payloads in earlier attachment versions and reject incompatible native semantics
+  explicitly. Native variant-family receipts from schema 20 remain included; old fingerprints do
+  not manufacture schema-21 authority or an implicit migration.
+- [x] Rewrite overlay inputs to use first-class (document, declaration index) selections, normalize
+  mapping shorthand and update identity/persistence/ordered file binding together. See the selected
+  overlay entry above. Runtime acceptance and the complete editor/import workflow remain open.
+- [ ] Finish original native source/load-order provenance, complete editor import workflows, global
+  request-wide work accounting and R19/R17 isolation. Document expansion, template expansion and
+  independent binding are bounded replay passes; they are not yet one cumulative request ledger.
+- [ ] After feature implementation, cover mixed-kind files, ordinary and variant entries, shared
+  parents, raw-byte/key-tag retention, repeated files, explicit/manual selection, wrong/null/missing
+  indexes, reordered or swapped entries, duplicate IDs and unsupported overlay bundles. Cover saved
+  selections and corruption, schema refusal/migration, byte/reference/node/cancellation limits and
+  independent sibling mutations. Tests remain deferred; runtime import/persistence acceptance and
+  the current weighted capability assessment remain open.
+
+Server Release compilation passes on the unchanged engine with 306 warnings and zero errors
+(`.ks_procgen_authored_declaration_documents_build1.log`). Static `git diff --check` passes;
+test sources and RobustToolbox are unchanged. No tests were written or run. The completed code
+path includes declaration selection, multi-document expansion, variant replay, recipe/native
+identity and attachment-schema-6 persistence. Runtime acceptance and the weighted capability reassessment remain open; ordered overlay-file
+code is completed by the later selected-overlay entry above. Compilation adds no verified percentage.
+
+### R19 implicit native included dictionaries (2026-11-10)
+
+The included-dictionary adapter recognized only fields naming DictionarySerializer explicitly.
+Native default dictionary fields use the same recursive mapping format, but were rejected at
+ownership inspection and could not participate in sole-include declared-reference/readback paths.
+
+- [x] Recognize omitted custom serializers for the exact native Dictionary, SortedDictionary,
+  IReadOnlyDictionary and FrozenDictionary declarations. Reuse the existing typed native collection
+  shape table; do not infer a format from arbitrary dictionary interfaces or custom implementations.
+  Explicit serializers still require the existing exact native codec/type correspondence.
+- [x] Route implicit included dictionaries through the same captured-key ownership inspection as
+  explicit native dictionary codecs. Preserve duplicate/sibling-key conflict detection, shape
+  rejection, native writer observers, input-only completion and bounded per-key work. Other explicit
+  included codecs still fail before claiming a dictionary format.
+- [x] Feed the shared descriptor into existing scoped validation, independent declared-reference
+  extraction and live reference readback. Sole-include chains preserve original flattened paths,
+  native key/value typing, alias rebinding and direct storage inspection. Existing bounds, nullable
+  observations and unsupported-key/comparer restrictions remain. Do not relax the sole-include
+  restriction for schemas whose sibling fields make flattened key ownership ambiguous.
+- [ ] Finish general overlapping include ownership, opaque/custom codec correspondence, private
+  engine input-only capture and R19/R17 isolation. Matching a default dictionary format does not
+  certify arbitrary global codec effects or whole-component runtime state.
+- [ ] After feature implementation, cover default and explicit codecs for all four declarations,
+  nested sole-include chains, prototype/resource/world references, null/empty values, input-only
+  nested members, ownership collisions, polymorphic dictionary-view definitions, nondefault
+  comparers, native copy drift, exact/short work and cancellation. Tests remain deferred. Existing
+  adapter identities retain their version; supported input coverage expands, not native load history.
+
+Server Release compilation passes on the unchanged engine with 306 warnings and zero errors
+(`.ks_procgen_implicit_included_dictionary_build1.log`). Static `git diff --check` passes; test
+sources and RobustToolbox are unchanged. No tests were written or run. Native reader/validator
+parity, complete copied-graph acceptance and weighted capability reassessment remain unverified.
+
+### R19 enumerable data-definition inputs (2026-11-10)
+
+Review found a mismatch between completion and preflight: an object may expose IEnumerable or a
+read-only dictionary view for callers while its native representation is a mapping of declared
+fields. Treating that convenience enumeration as its complete serialized input can skip a different
+field's world reference, expanding/cyclic graph or input-only configuration. Solution is a concrete
+example of the general distinction, not a type-name exception to hard-code.
+
+- [x] Prefer public generated data-definition schema over convenience enumeration in declared-input
+  structure and world-default preflight. Inspect actual declared field values with existing access,
+  cycle, depth, work and cancellation rules. Continue using collection traversal for native collection
+  types without that schema and retain the explicit component-registry/key-value-pair adapters.
+  Do not inspect unrelated transient convenience contents as if they were serialized fields.
+- [x] Check data-definition identity before dictionary/sequence correspondence in collection
+  completion. Native mappings return to the ordinary declared-field completer, including definitions
+  implementing dictionary interfaces. Do not silently interpret mapping fields as dictionary entries.
+- [x] Include declared fields when deciding whether a generic enumerable definition needs completion.
+  An atomic element type does not establish that a different input-only field is preserved. A custom
+  nonmapping encoding that needs definition completion now fails explicitly with
+  UnsupportedCapturedDefinitionCollectionCodec pending an actual codec adapter; enumerator order
+  does not prove correspondence to that encoding.
+- [ ] Complete opaque custom-codec effects, private input-only engine fields and the remaining R19/R17
+  capture/activation exits. This change does not authorize arbitrary getters/codecs or certify their
+  effects, and does not change native manifest, authored recipe or archive schemas.
+- [ ] After feature implementation, cover nongeneric/generic enumerable and dictionary-view data
+  definitions with fields outside their enumerated contents, atomic element types, nested input-only
+  values, hidden live world defaults, cycles and expanding graphs. Cover empty/transient convenience
+  views, mapping versus opaque sequence codecs, ordinary collections, registry/pair special cases,
+  cancellation and exact/short shared work. Tests remain deferred until feature implementation ends.
+
+Server Release compilation passes on the unchanged engine with 306 warnings and zero errors
+(`.ks_procgen_enumerable_definition_inputs_build1.log`). Static `git diff --check` passes; test
+sources and RobustToolbox are unchanged. No tests were written or run. Runtime parity, the deferred
+codec/input-only cases and the weighted capability reassessment remain open; compilation alone
+adds no verified runtime percentage.
+
+### R19 public native variant-family closure (2026-11-10)
+
+A retained prototype body and resolved declaration do not describe the runtime association returned
+by the native variant-collection API. Identical bodies may belong to different ordered families,
+and a component using that API can reach sibling definitions that ordinary field traversal misses.
+Capture the public behavior as current-context facts, without claiming original load provenance.
+
+- [x] Record an immutable kind/ID/complete canonical public-query receipt for every captured concrete
+  entity, tile and other registered prototype kind. Preserve the returned success flag and null
+  versus nonnull output, member order and duplicate members exactly as the public query exposes
+  them, including a partial output on false. Capture dependencies from every exposed member, without
+  promoting a false query to success. Abstract/declaration-only templates
+  remain nonconcrete and receive no invented runtime association.
+- [x] Use the public IPrototypeManager.TryGetVariantCollection<T> API through stateless, cached
+  adapters closed over registered prototype types. Reflection constructs only our own adapters;
+  do not inspect or modify native private variant tables or register replacement prototypes.
+  Discard mutable native result lists after capturing their exact canonical image.
+- [x] Add all publicly reachable family members to the ordinary typed dependency work queue, then
+  capture their bodies, parents, references, resources and further variant associations normally.
+  Deduplicate discovery edges for each identical ordered kind/family, but retain independent receipts
+  for each member: native reloads can leave asymmetric associations. These are prototype dependency
+  families, not procgen room alternatives; atomic room-pattern selection remains a separate contract.
+- [x] Charge query/result inspection, membership counts, references and canonical records to shared
+  definition, reference, validation-node, node/character and cancellation allowances. Requery every
+  membership after capture finishes; reject drift before returning the manifest. Rechecking does
+  not add another set of discovery edges. The engine's public list-producing call is an atomic,
+  non-preemptible boundary; content checks cancellation before the call and throughout its own work.
+- [x] Introduce native manifest schema 20. Include exact membership receipts in content identity,
+  complete native recapture comparison and per-body subset comparison. Native entity-prototype
+  metadata readback also compares the owner's public association after writing the inspected image;
+  missing/changed receipts fail with CapturedPrototypeVariantDrift. Detached blueprint-only checks
+  remain separate from native metadata authority. Preserve receipts through owned source rebinding;
+  no fingerprint-only comparison or source attachment may discard the associations.
+- [x] Save and compare membership receipts in complete project-native closure attachments, with
+  entry/byte bounds and duplicate kind/ID rejection. Missing or altered receipts fail fresh closure
+  comparison. Attachment schema 5 remains the shared-document envelope; its explicit ManifestSchema
+  must match 20. Reject unsupported native schemas before source replay, and report schema mismatch
+  before fresh closure drift. Earlier manifest semantics still require an explicit supported
+  migration, not a silent upgrade or newly inferred authority from the receiving context.
+- [ ] Complete original variant registration/load-order provenance, original missing/unloaded member
+  history and source-first-load effects. The public query omits unresolved members and returns false
+  when the requested ID is absent; retain those public semantics rather than inventing access to its
+  private backing state. FullContentClosureVerified and native declaration-key-tag claims stay false.
+  Finish source/editor workflows, operational isolation and the other R19/R17 exits separately.
+- [ ] After feature implementation, cover absent versus present families with equal bodies, family
+  order/duplicates and false/null versus false/partial outputs, entity/tile/other kinds,
+  sibling-only dependencies/resources, cyclic/asymmetric
+  families, unloaded members and abstract declarations. Cover mutation during capture, full/subset
+  drift, native prototype metadata readback versus detached blueprint checks, source rebinding,
+  archive corruption/missing/duplicate receipts, schema-19 refusal/migration,
+  exact/short budgets and cancellation. Tests remain deferred; compilation does not prove runtime
+  behavior or earn expanded-scope capability credit.
+
+Server Release compilation passes on the unchanged engine with 306 warnings and zero errors
+(`.ks_procgen_native_variant_memberships_build3.log`). The final build includes public result/null
+fidelity, native metadata readback, saved-closure persistence and explicit schema refusal. Static
+`git diff --check` passes; test source trees and RobustToolbox are unchanged. No tests were written
+or run, and no runtime acceptance or new percentage is claimed. Existing schema-19 archive/schema
+fixtures and exact shared-work expectations need revision when deferred verification begins.
+
+### R19 shared source documents and archive table (2026-11-10)
+
+Variant rows and repeated overlays can refer to the same immutable raw document. Charging and
+serializing every reference as another full document exhausted input/archive limits without adding
+content. Separate physical document identity from ordered declaration/overlay/variant references.
+
+- [x] Add a bounded document inventory with a fast object-identity path and fingerprint-indexed
+  candidate lookup followed by exact raw-byte and canonical-image comparison. Fingerprints are
+  not equality authority. Reject incompatible canonical images for identical bytes; preserve
+  distinct raw documents even when their normalized meaning matches.
+- [x] Retain unique immutable documents/counts/bytes on authored sets, plus a separate source
+  reference count. Preserve every declaration, repeated overlay application and variant selection.
+  Bound input references independently through MaximumReferences so an infinite/repeated-source
+  enumeration cannot bypass unique-document limits. Charge recipe references to the shared
+  source-composition reference allowance alongside existing native/parent references.
+- [x] Count unique owned bytes across existing and new recipes/resolved source roles. Retain a
+  manifest-owned document inventory and canonicalize incoming shared instances after exact
+  comparison. Keep per-set expanded declaration and unique-document limits; repeated references
+  no longer pretend to be extra physical definitions or raw bytes.
+- [x] Introduce native-source attachment schema 5 with a shared exact document table and explicit
+  references for base declarations, overlays and resolved-source roles. Save one byte payload per
+  document, rehydrate each once and share only immutable documents. Keep order/index associations
+  on their owning rows; decoded/projection/composition DataNodes remain private per operation.
+- [x] Bound table and reference entries plus unique raw bytes with the existing archive allowances.
+  Reject invalid indexes, duplicate/unreferenced table payloads, nested table references and
+  ambiguous inline-plus-reference records. Require an explicit attachment schema; a missing version
+  must not default to the latest format. Recognize supported legacy inline schemas without silently
+  upgrading native manifest semantics or bypassing current exact source/context validation.
+- [x] Reuse decoded authored document analysis within each independent capture/replay. Keep an
+  immutable tree of scalar payloads, mapping keys/key tags, collection order, tags and null flags;
+  never cache mutable native DataNodes or serializer results. Use the interned document instance
+  as the request-local key. Reconstruct a fresh complete mutable graph for every base declaration
+  and overlay before projection/composition, including repeated applications of the same overlay.
+  Meter both immutable snapshot creation and reconstruction against the shared validation-node
+  allowance; check depth and cancellation during each walk. Do not reuse this cache across binds
+  or substitute it for the independent exact native-image/context replay.
+- [x] Propagate cancellation through authored parent-image decoding and native composition context.
+- [x] Extend immutable analysis reuse to native variant selector arrays and validated ID families.
+  Read each encountered input through the native string-array reader once per independent replay,
+  then copy scalar arrays and sequence rows into immutable storage keyed by exact immutable image
+  identity. Discard the reader's mutable arrays. Project siblings directly from immutable images,
+  creating fresh output nodes and retaining native mapping-child traversal and sequences precedence.
+  Analyze selectors lazily when visited: unused alternatives and sequence-element markers must not
+  acquire invented replacement behavior. Preserve nullable row/scalar semantics and selected bounds.
+  Validate ID families once and retain an immutable ordinal ID-to-index map; reordered/subset
+  overlays then choose their own index without rescanning the family for each sibling. Keep choice
+  caches in a dedicated replay helper, not on mutable native nodes. Charge input inspection,
+  immutable copies, ID validation, field searches, target lookups and every selected output walk;
+  caches never waive per-sibling projection or exact native binding.
+- [x] Independently cap exact document-inventory comparisons at 64 MiB per inventory by default,
+  separately from retained bytes and reference counts. Charge raw bytes and canonical UTF-16 bytes
+  before bounded comparisons; check cancellation every at most 16 KiB. Preserve identity fast paths
+  and fail with AuthoredSourceComparisonBudget when exhausted. Fingerprints remain candidate
+  indexes, never equality authority. This cap covers document interning, not every equality check
+  elsewhere in the pipeline; full request-wide metadata/effect accounting remains open.
+- [ ] Finish full request-wide metadata metering and native load-order/R17 effect isolation.
+  Scoped counts/reference caps, immutable selector caching and inventory comparison work do not
+  complete those exits or supply historical provenance.
+- [ ] After feature implementation, verify shared/distinct byte documents, identical-content
+  separate captures, repeated overlays, variant families, resolved/recipe cross-role sharing,
+  fingerprint collision handling, conflicting canonical images, table corruption/duplicate/missing
+  or unused pointers, legacy inline files and exact/short byte/reference/cancellation allowances.
+  Update old per-row byte/document budget expectations and attachment fixtures for schema 5.
+  Tests remain deferred; runtime persistence acceptance and weighted capability credit stay open.
+
+Server Release compilation passed on the unchanged engine: 306 warnings, zero errors
+(`.ks_procgen_shared_source_documents_build2.log`). Immutable decoded-image reuse also compiles
+with 306 warnings and zero errors (`.ks_procgen_authored_image_cache_build1.log`). No tests were
+written or run. Deferred acceptance must additionally cover tagged mapping keys, null children/collections,
+repeated overlay applications, sibling mutation isolation, fresh rebinds, and exact/short shared
+validation budgets. The extra snapshot/materialization visits intentionally consume that allowance;
+old budget fixtures need to account for this work. Compilation does not prove runtime parity.
+The final immutable selector, indexed overlay matching and bounded comparison integration compiles
+with 306 warnings and zero errors (`.ks_procgen_immutable_variant_choices_build3.log`). `git diff
+--check` is clean, test source trees were unchanged, and RobustToolbox remains unchanged. Authored
+recipe/manifest/archive identities are unchanged by these internal replay optimizations. No runtime
+acceptance or weighted capability credit is claimed from compilation.
+Deferred cases must additionally check reused scalar/sequence inputs, distinct reader result arrays,
+null selected versus unselected rows, sequences/values precedence, ID validation and target lookup,
+exact/short comparison caps, cancellation between comparison chunks and unchanged fingerprint
+collision/conflicting-image handling. All remain deferred until feature implementation is done.
+
+### R19 owned CreateVariants templates and replay (2026-11-09)
+
+Owned-source binding previously required a scalar ID in every declaration, preventing a retained
+native `!type:CreateVariants` template from being replayed directly. Add owned template expansion
+before ordered overlays/inheritance while preserving exact native body/metadata binding.
+
+- [x] Add `TryBindAuthoredTemplates` and immutable template inputs for mixed ordinary declarations
+  and variant families. Expand scalar IDs or native ID `values` arrays into unique kind/ID rows,
+  snapshot selected roots/layers, reject duplicate/invalid IDs and bound documents, expanded rows,
+  bytes, node/character work and cancellation. No generated ID is registered with the live manager:
+  selected roots must already belong to the captured native closure and pass exact binding.
+- [x] Retain each expanded row's original document plus explicit nullable `VariantIndex` in owned
+  recipes. Project mapping-valued `CreateVariants` nodes using public native string-array readers,
+  with native `sequences` precedence over `values`, nullable scalar behavior, selected bounds and
+  shared validation/structural work. Preserve native traversal through nested mapping/sequence
+  children; a marker used directly as a sequence element is not invented as a replacement format.
+  Reject unsupported tagged replacement keys instead of claiming private key-tag equivalence.
+- [x] Apply variant projection before leftover base partial-directive rejection, overlays and parent
+  graph composition. Preserve copied input nodes, original bytes and selected-ID validation; do not
+  mix fields from different variant indexes or mutate a shared source document for later siblings.
+  Validate the original optional kind header before projection: native loading resolves kind first,
+  so a variant mapping cannot select a prototype kind, even if its projected output would match.
+- [x] Support variant-bearing partial overlays. Automatic template expansion applies each layer
+  only to its named subset of base IDs and preserves layer order. Choose each overlay's local
+  index by target ID, not by the base template's index, so reordered/subset families remain coherent.
+  Reject layer targets outside the owned base family and manual row layers missing their target.
+  Existing header protection, partial-only restrictions and exact final native binding remain.
+- [x] Introduce authored recipe version 3 and native manifest schema 19, binding row indexes together
+  with raw source/overlay images. Persist indexes under native-source attachment schema 4 and
+  reconstruct them on load. Complete-closure/detached-room envelope admission recognizes the new
+  attachment form; legacy native manifest versions still require an explicit supported migration.
+  Reject invalid/legacy-schema index payloads rather than silently treating them as variant zero.
+- [x] Deduplicate retained raw template/overlay documents and archive payloads through the shared
+  document inventory and attachment schema 5 recorded above, preserving exact byte comparison,
+  ordered references and per-row selections.
+- [x] Meter/reuse immutable decoded templates, native selector arrays and validated ID families
+  without sharing mutable projected nodes between siblings; see the 2026-11-10 shared-source entry.
+- [x] Capture current public native variant associations and reachable sibling closure under
+  manifest schema 20; see the 2026-11-10 native-family entry above.
+- [ ] Finish original native variant registration/load-order provenance, unsupported replacement-key
+  metadata and source/editor workflow integration. Owned projections describe their own inputs;
+  they do not certify historical native registration order or mutate global variant collections.
+  Continue constructor/composition/custom-codec effect and publication gates under R17.
+- [ ] After feature implementation, verify scalar/sequence choices, nested fields, subset/reordered
+  overlays, mixed ordinary/variant parents, duplicate/missing IDs, empty/short/invalid choices,
+  nullable scalar data, key metadata, recipe/index/archive tampering and all work/byte/cancellation
+  boundaries. Rewrite recipe/manifest/attachment identity fixtures for v3/19/4. Tests remain deferred;
+  code and compilation do not establish native runtime parity or weighted capability credit.
+
+Compilation evidence: `.ks_procgen_authored_variants_build1.log` passes the initial integration;
+`.ks_procgen_authored_variants_build2.log` passes the final fixed-kind header guard. Both server
+Release builds record 306 warnings and zero errors. No tests were written or run. `git diff --check`
+passes; RobustToolbox and test sources remain unchanged. Runtime/template/archive acceptance and
+weighted reassessment remain open.
+
+### R19 explicit native collection codecs and boundary inspection (2026-11-09)
+
+Explicitly naming the native List/HashSet/Queue serializers previously made otherwise ordinary
+collection fields look opaque to capture completion and reference readback. Private native parent
+fields also prevented the initial content visitor from seeing collection descendants, even though
+the public native writer later passes that collection directly to its scoped content guard.
+
+- [x] Add a shared exact native-codec descriptor for ListSerializers, HashSetSerializer,
+  SortedSetSerializer, QueueSerializer and DictionarySerializer, with matching supported declared
+  collection shapes/generic arguments. Keep custom element-transforming serializers and unknown
+  formats separate; a similar class name/interface is not evidence of the same representation.
+- [x] Use that descriptor in scoped recursive validation, captured input-only/flag completion,
+  independent declared-reference reconciliation and native stored-field readback. Explicit
+  standard codecs now receive the same reference and scalar-set contracts as their native default
+  formats. Included flattening remains limited to the separately verified dictionary-only format;
+  this does not invent a flattened representation for arbitrary sequences or custom includes.
+- [x] Extend scoped native collection guards with actual input inspection after count reservation
+  and before the native collection writer allocates its recursive output tree. Traverse accessible
+  declared descendants and actual world defaults through the existing visitors, including inputs
+  supplied by private engine parent fields at this public boundary. Register discovered native
+  array adapters before their child serialization; share cancellation, cycle/depth and aggregate
+  traversal work. Repeated visits are charged rather than receiving a fresh allowance.
+- [x] Release the guard's active collection entry if inspection throws before a disposable scope is
+  returned. Preserve nonrefundable work and outer context restoration; failed nested inspection
+  must not poison a later guard operation or leak an accepted partial image.
+- [ ] Complete early whole-private-graph preflight and unsupported opaque/native field adapters.
+  Boundary inspection does not read a private parent, recover an omitted input-only private field,
+  intercept every explicitly requested custom root codec or prove all native data-definition
+  nesting from collection depth alone. Keep named private preflight gaps and coverage flags
+  conservative. Complete trusted constructor/getter/custom-codec effects under R17.
+- [ ] After feature implementation, verify explicit standard codec forms with nested input-only
+  fields/flags/prototype/resource/world references, nullable and empty sets, incompatible generic
+  pairings, custom transformed codecs, hidden-parent descendants/arrays, nested/repeated collections,
+  failed inspection cleanup, invalid defaults, cycles and exact/short aggregate work/cancellation.
+  Update traversal-work expectations for boundary reinspection. Tests remain deferred; no weighted
+  capability credit follows from code size or compilation.
+
+Compilation evidence: `.ks_procgen_explicit_collection_codecs_build1.log` records a successful
+server Release build with 306 warnings and zero errors. No tests were written or run. `git diff
+--check` passes; RobustToolbox and test sources are unchanged. Runtime native-codec/budget
+acceptance and weighted reassessment remain open.
+
+### R19 authored empty/null reference-set contracts (2026-11-09)
+
+The scalar set observer previously ran only for authored element locations. Explicit `[]` and null
+containers have no such locations, so a callback could fill/replace them without that observer
+noticing. Retain the authored container contract independently of its element slots.
+
+- [x] Advance room-entity extraction to schema 8. Retain immutable sorted scalar-reference set
+  records with component/path, reference kind, nullable-element flag and null-container state.
+  Bind every record into extraction identity, including explicitly empty/null sets. Omitted fields
+  and prototype defaults are not relabeled as authored override contracts.
+- [x] Discover contracts through the independent declaration/image walker for known native scalar
+  reference set formats. Require readable backing storage even when the authored set is empty or
+  null; computed/unmatched fields do not receive a vacuous success receipt. Collect set paths from
+  successfully inspected source components and charge the shared extraction path/work allowances.
+- [x] Validate unique typed component/set paths during symbolic graph preflight and independently
+  reconstruct the exact set contract from each private override image before allocation. Missing,
+  extra, duplicated, wrong-kind, nullable/null-state or changed-path metadata rejects the input
+  through the existing reference-image mismatch policy, rather than authorizing an untracked set.
+- [x] Audit authored containers separately from element locations. Verify null versus empty versus
+  populated state, declared native set/element types, complete remapped membership, runtime native
+  storage/comparers and explicit invalid/nullspace/null elements. Explicit empty-to-filled,
+  empty-to-null and null-to-empty changes are observable drift instead of silently passing.
+- [x] Run a fresh structural set audit after raw component loading and pause callbacks, before the
+  first room member initializes. Share it with membership/reference work. Reobserve through the
+  existing post-room, complete-layout, MapInit and subsequent graph audit paths; no successful
+  pre-start observation survives callbacks as later proof. Include three initial set-path passes
+  in the complete-layout known minimum audit-work check; actual enumeration/scans remain charged.
+- [ ] Implement lifecycle adapters for supported fields that intentionally change during startup,
+  and structural policies for other authored collection shapes/omitted/default-only fields.
+  This contract covers explicitly authored scalar reference sets, not all mutable component state
+  or general constructor/component-added effect rollback. Keep R17 activation/publication gates.
+- [ ] After feature implementation, rewrite extraction identity/fixture copies for schema 8 and
+  verify absent/empty/null/populated containers, nullable elements, path/contract tampering,
+  initial load/pause/startup/MapInit drift, cross-member changes, duplicate aliases, nested native
+  parents and exact/short shared path/graph/audit budgets/cancellation. Tests remain deferred;
+  compilation does not award weighted capability credit or prove complete native lifecycle safety.
+
+Compilation evidence: `.ks_procgen_empty_reference_set_contracts_build1.log` records a successful
+server Release build with 306 warnings and zero errors. No tests were written or run. `git diff
+--check` passes; RobustToolbox and test sources are unchanged. Runtime lifecycle acceptance and
+weighted reassessment remain open.
+
+### R19 scalar reference-set membership (2026-11-09)
+
+Set codecs deduplicate and can reorder authored sequence elements. Reading `/s:index` against a
+runtime set would create a false positional claim. Implement membership correspondence for the
+native scalar EntityUid/NetEntity/MapId set formats, including nullable elements.
+
+- [x] Admit scalar reference elements in declared HashSet, SortedSet, ImmutableHashSet and FrozenSet
+  formats through independent schema reconciliation. Preserve authored locations as input evidence;
+  they do not become stable runtime element indexes. Object/nested-configuration set elements still
+  require a separate whole-element correspondence algorithm and remain unsupported for references.
+- [x] Separate scalar-set membership witnesses from ordinary slot values in native readback. Require
+  an actual declared set as well as known native runtime storage; replacing a native read-only list
+  declaration with a set cannot silently discard its ordered contract. Set traversal must end at
+  the scalar element; do not read nested members through a guessed enumeration position.
+- [x] Collect all authored reference locations in the same component/set path, remap their aliases
+  within this copy, distinguish null from explicit invalid/nullspace values, and deduplicate equal
+  mapped values according to native set semantics. Verify complete membership for each nonempty
+  authored reference group, including extra/missing members and count drift, independent of order.
+  Repeated YAML aliases may collapse as the native set codec specifies.
+- [x] Read exact native HashSet/SortedSet/ImmutableHashSet runtime types and BCL FrozenSet
+  implementations through public enumeration/count APIs. Require default native comparers; reject
+  arbitrary custom implementations/comparers before invoking their collection behavior. Enumerate
+  only known world-reference scalar types, never a user object's equality/serialization hooks.
+- [x] Charge group metadata scans, path input, alias observation and every enumerator advance to
+  the shared reference allowance, with cancellation preserved. Cache a successful group only inside
+  one synchronous graph observation and only for the same owner/component/path, element type and
+  exact collection object. Startup/MapInit audits construct a fresh observer; no witness survives
+  callbacks or becomes publication authority.
+- [x] Add explicit structural contracts for authored empty/null scalar reference sets through the
+  schema-8 capture/preparation/native audit entry above, independent of element locations.
+- [ ] Finish lifecycle adapters and policies for other fields without captured reference locations.
+  Scalar-set contracts do not certify all mutable/omitted/default-only component state.
+- [ ] Finish nested/object set correspondence, custom container/comparer formats and the wider
+  source callback/activation proof. Keep unsupported formats explicit rather than weakening the
+  independent source/image checks or treating enumeration order as authored identity.
+- [ ] After feature implementation, verify reordering/deduplication, nullable/default aliases,
+  missing/extra members, hash/sorted/immutable/frozen variants, nested dictionary/list/include
+  parents, different room-copy aliases, runtime replacement, list-to-set substitution, custom
+  comparers, callback invalidation and exact/short scan/enumeration budgets/cancellation. Tests
+  remain deferred; no weighted capability increase follows from source code or compilation.
+
+Compilation evidence: `.ks_procgen_scalar_reference_sets_build1.log` passes the initial adapter;
+`.ks_procgen_scalar_reference_sets_build2.log` passes the final declared-set/list distinction. Both
+server Release builds record 306 warnings and zero errors. No tests were written or run. Runtime
+set/lifecycle acceptance and weighted reassessment remain open; RobustToolbox is unchanged.
+
+### R19 native collection reference storage (2026-11-09)
+
+Scoped validation already recognized immutable lists, queues and sorted/frozen dictionaries, while
+independent reference checks/readback admitted only arrays, List and Dictionary. Finish the known
+public codec/storage pairs rather than admitting arbitrary collection interfaces or running a live
+component serializer to rediscover references.
+
+- [x] Centralize the native declaration collection matrix for validation, included dictionary
+  recognition and declared-reference reconciliation. Admit ordered one-dimensional zero-based
+  arrays, List, ImmutableList, Queue and native IReadOnlyList/IReadOnlyCollection declaration
+  formats. Treat set formats as unordered: their native codecs remain valid, but positional
+  world-reference readback is not fabricated from runtime enumeration order.
+- [x] Extend public native readback through exact List/ImmutableList/Queue runtime types and SZ
+  arrays. Native read-only list/collection declarations load into these known types; arbitrary
+  interface implementations and content subclasses do not receive trusted indexer/enumerator calls.
+  Queues are observed in head order without dequeueing; missing indexes remain drift diagnostics.
+- [x] Extend keyed reference readback through exact Dictionary/SortedDictionary runtime types and
+  the BCL's actual FrozenDictionary implementations, recognized by public base-type/assembly
+  identity. Use public typed count/lookup APIs through content-owned cached delegates. Do not read
+  private BCL/engine storage or cache live collections/results. Source IReadOnlyDictionary formats
+  can use the known native dictionary objects their public codecs actually produce.
+- [x] Require native default equality/ordering comparers (with equivalent BCL ordinal string
+  equality accepted) before lookup. Do not execute custom comparers just to audit a captured
+  reference. Keep missing entries, unsupported runtime storage and exhausted work distinct.
+- [x] Share scalar key-type eligibility between symbolic preflight and native lookup. Reject
+  reference-bearing paths through unimplemented key types or keys whose tagged/null metadata
+  would be discarded by native dictionary reads before allocating that source room. Preserve
+  positive per-copy aliases and explicit invalid/nullspace defaults; do not create world aliases.
+- [x] Recognize the native `System.Enum` enum-reference scalar independently of its abstract CLR
+  base type. UI/multipart-machine enum-keyed mappings must not be marked as potentially hidden
+  world references merely because their key declaration uses Enum. Validate native enum spelling
+  through the existing public codec, resolve type tags before the exemption, and support the same
+  keys during native reference lookup. Unknown subtypes and non-scalar encodings stay rejected.
+- [x] Charge native lookups to the existing room/layout reference allowance. Count every queue
+  advance; reserve a conservative count bound for tree/frozen dictionary and immutable-list lookup
+  before native work. Retain cumulative source-work charging, path/include depth and cancellation.
+  Do not present these scoped observer units as complete generator-wide work metering.
+- [ ] Finish object/nested-configuration set correspondence, custom collection/comparer adapters and
+  unusual scalar keys with an independently matched source representation. No ImmutableArray or
+  other container is admitted merely because it implements an interface: a public native codec
+  and a compatible runtime readback path are both required.
+- [ ] After feature implementation, verify arrays/read-only lists/immutable lists/queues and
+  dictionary/read-only/sorted/frozen forms, nested includes/containers, repeated/null/default
+  aliases, index shifts, missing keys, custom/runtime subclass replacements, custom comparers,
+  unsupported key metadata/types, per-copy isolation and exact/short work/cancellation boundaries.
+  Update old native reference-work expectations. Tests remain deferred at the user's request;
+  runtime acceptance and weighted capability credit remain unverified for this code.
+
+Compilation evidence: `.ks_procgen_native_collection_readback_build1.log` passes the initial
+container adapter integration, build 2 passes scalar-key preflight, and
+`.ks_procgen_native_collection_readback_build3.log` passes the final native Enum correction. All
+three server Release builds record 306 warnings and zero errors. No tests were written or run.
+`git diff --check` passes; RobustToolbox and test sources are unchanged. Runtime acceptance and
+weighted reassessment remain open; these builds do not establish an updated completion percentage.
+
+### R19 explicit included-dictionary codec adapter (2026-11-09)
+
+Native dictionary-only wrappers, including reagent metabolism declarations and legacy decal chunks,
+use `IncludeDataField` with `DictionarySerializer<,>`. The captured writer already handled the basic
+format, while scoped validation rejected every custom include and reference readback could not
+follow its flattened storage. Complete this known public format without guessing arbitrary codecs.
+
+- [x] Add one shared native dictionary/include descriptor. Recognize only an exact matching public
+  `DictionarySerializer<TKey,TValue>` with Dictionary, SortedDictionary, IReadOnlyDictionary or
+  FrozenDictionary storage. Recognize a flattened wrapper only when each layer has one sole include
+  field, ending in that codec; bound discovery and reject cycles/unknown shapes. Mixed sibling
+  declarations and arbitrary collapsed serializers retain existing unsupported behavior.
+- [x] Route direct known dictionary codecs through scoped key/value validation so nested typed
+  prototype/resource/world-reference observers and work/depth allowances remain active. Validate
+  known dictionary-only wrapper chains as their explicit mapping representation, counting flattened
+  include depth. Reject tagged included keys because native dictionary reads reconstruct untagged
+  scalar keys; do not claim an unsupported key-tag round trip.
+- [x] Reuse the same descriptor in captured writer custom-codec completion and included ownership
+  checks. Extend recognized native dictionary storage forms without bypassing exact mapping-key
+  reconciliation, input-only field completion, collision/flag corrections or shared writer limits.
+- [x] Extend independent declared-reference/image reconciliation through flattened dictionary
+  wrappers. Require storage-backed include chains for actual world-reference slots, retain raw
+  `/k:` and `/v:` mapping locations, and support a direct explicit native DictionarySerializer field.
+  The later native-collection entry adds sorted/frozen/read-only storage readback; arbitrary
+  interfaces/custom containers still need an independently matched adapter.
+- [x] Read actual included dictionary storage during native reference audits through declared fields,
+  without component serializers/getters, while charging shared work and combined path/include depth.
+  Require expected concrete wrapper types and known native storage for traversed reference
+  containers; the later collection entry expands that supported matrix without trusting arbitrary
+  runtime interfaces.
+- [x] Align scalar MapId dictionary-key defaults with the existing source policy: accept both native
+  `invalid` and `nullspace` spellings for nullspace, while entity/network invalid defaults retain
+  their existing behavior. Positive aliases still bind only inside the actual copied room/map.
+- [ ] Finish arbitrary custom collapsed includes, mixed-owner dictionary formats, unusual map keys
+  and non-native collection reference readback through explicit independently audited adapters.
+  Keep typed unsupported results until those formats have an actual supported representation.
+- [ ] After feature implementation, verify native reagent/decal wrapper capture and replay, direct
+  and nested includes, missing/extra keys, inherited wrappers, input-only nested effects, typed
+  prototype/resource references, world-reference keys/values, nullspace aliases, computed storage,
+  runtime subclass drift, tagged keys, sibling conflicts and exact/short budgets/cancellation.
+  Rewrite reference-work expectations for descriptor traversal. Tests remain deferred; no weighted
+  capability increase follows from code or compilation alone.
+
+Compilation evidence: `.ks_procgen_included_dictionary_adapter_build1.log` records a successful
+server Release build with 306 warnings and zero errors. No tests were written or run. `git diff
+--check` passes. RobustToolbox and test sources remain unchanged; runtime/native codec acceptance
+and weighted reassessment remain open.
+
+### R19 retained metadata inference inputs and archive replay (2026-11-09)
+
+Effective metadata equality alone did not retain the complete category catalog used for inference.
+An unrelated category or component rule could change while one selected entity's resulting category
+set stayed equal. Preserve inference inputs separately from outputs and original declaration history.
+
+- [x] Add detached `KsProcgenSourceMetadataInputs` on entity-source receipts. Capture the entire
+  category catalog, including categories with no selected members, before native readers receive
+  mutable nodes. Retain constructor-supplied component names, participating component registration
+  types/network settings/ignored status and category attributes, plus every consumed parent image.
+  Continue using the existing public catalog and native rules; do not assign engine metadata.
+- [x] Introduce manifest schema 18. Bind exact inference input strings into source equality and
+  manifest identity, with shared category catalogs retained/hashed once and source-specific rule
+  images kept per source. Canonical strings are the comparison authority; hashes remain fingerprints.
+  Non-entity sources have no entity metadata context and reject one if supplied.
+- [x] Preserve expected inference inputs through source request copies, candidate checks, room-map
+  recapture and binding. Independently reconstruct current inputs and report
+  `ResolvedPrototypeSourceMetadataInputsDrift` if the catalog/rules/parent inputs differ, even when
+  the effective metadata output is unchanged. Do not replace expectations with receiving defaults.
+- [x] Reobserve the complete category catalog after source compilation/native stability checks,
+  without reusing the earlier catalog cache. Charge this check to the same source work allowance.
+  Reject a catalog mutated during native readers rather than returning a stale inference receipt.
+  General constructor/custom codec side effects remain R17 work; this is an observed boundary.
+- [x] Persist the inputs in native-source attachment schema 3. Store shared catalogs once, with
+  bounded per-source catalog indexes and strict UTF-8 rule bytes. Share existing archive byte/entry
+  allowances, reject duplicate/unreferenced catalogs, invalid indexes, null/malformed data and
+  entity/non-entity context mismatches. Detached-room/complete-closure envelope admission accepts
+  attachment schemas 2 and 3; older manifest versions still require explicit supported migration.
+  Loading reconstructs current rules and compares exact inputs as well as source images/context.
+- [ ] Complete portable executable-code/localization/resource provenance, cached or hook-dependent
+  metadata adapters, root-polymorphic/abstract binding and original engine declaration/load-order
+  coverage. A retained receiving-context inference catalog does not prove those broader inputs.
+  Keep native declaration key-tag/provenance/full-closure flags false and publication restricted.
+  Public-load-event audit (2026-11-09): the concrete public PrototypeManager.LoadedData event
+  carries only DataNodeDocument.Root. LoadDirectory emits it during parallel parsing before file
+  abstract/partial treatment and actual merge application. Recording that event alone cannot
+  establish original resource identity, effective layer flags or application order. A future
+  content-owned load-provenance adapter must retain those inputs explicitly; do not relabel a
+  node-arrival journal as complete native declaration history or inspect private engine state.
+- [ ] After feature implementation, verify unused-category changes/additions/removals, unchanged
+  result with changed rules, component attributes/registration drift, parent inputs, shared catalogs,
+  archive corruption/omission/indexes, exact/short budgets and cancellation. Rewrite old manifest
+  identity/archive fixtures for schema 18/attachment schema 3. Tests remain deferred at user request;
+  neither code size nor compilation earns a weighted capability increase.
+
+Compilation evidence: `.ks_procgen_metadata_inference_inputs_build1.log` passes the initial source
+receipt/manifest/archive implementation; `.ks_procgen_metadata_inference_inputs_build2.log` passes
+the final catalog stability and complete-closure envelope integration. Both server Release builds
+record 306 warnings and zero errors. No tests were written or run. `git diff --check` passes and
+RobustToolbox remains unchanged. Runtime/archive acceptance and weighted reassessment remain open.
+
+### R19 copied-room effective networking contracts (2026-11-09)
+
+Copied-room presence checks previously accepted an overridden `netsync` flag without verifying
+the native network map. Source overrides require their own contract: comparing every member to
+its prototype would reject legitimate disabling overrides and miss authored added components.
+
+- [x] Advance room-entity extraction identity to schema 7. Retain a detached, sorted final network
+  declaration per registered required component, retain each component's original prototype flag
+  (or absence), and bind that provenance and final names/flags into the extraction hash.
+  Resolve explicit override flags over captured prototype defaults. Capture constructor defaults
+  for newly added components before allocation; never construct components during native audits.
+  Ignored client-only declarations have no server network entry. Removed components are excluded.
+- [x] Charge contract capture/reconciliation to the extraction/preparation work allowances. Require
+  a complete network contract for native copying, independently reconstruct it from private
+  blueprint/override inputs before writes, and reject missing, duplicate, unexpected or changed
+  declarations. Existing internal synthetic fixtures without the contract need rewriting after
+  feature implementation; the optional constructor argument preserves source compatibility only.
+- [x] Add one shared public-API native network-map observer for generated and copied members.
+  Verify registration, effective flags, expected network IDs and exact component identity before
+  copied startup, after room startup, after complete-layout startup and on subsequent graph audits.
+  Preserve ignored-component, required-membership and explicit-removal checks; callback-added
+  components do not become authored declarations. Native enumeration shares the audit allowance.
+- [x] Apply safe final disabling flags to detached prototype registries before native allocation.
+  For newly added hook-bearing components, establish the flag on the detached instance before
+  `AddComponent` registers network membership, then perform the existing owner-aware copy/hooks.
+  Never repair live network dictionaries or flags after auditing a mismatch.
+- [x] Reject essential MetaData/Transform flag changes before allocation: native allocation adds
+  those components before applying the public registry. Also reject enabling a networked component
+  whose original prototype disables it: the pinned native loader unconditionally removes its
+  network entry based on the original prototype after copying public overrides. Distinguish
+  `UnsupportedRoomInstantiationCoreNetworkOverride` and
+  `UnsupportedRoomInstantiationNetworkEnableOverride`; do not hide these engine-boundary limits
+  with component replacement callbacks, private metadata writes or an engine patch.
+- [x] Include enabled captured network entries in the complete-layout minimum audit-work check,
+  in addition to the existing three membership passes. Callback-added entries consume additional
+  actual work. This remains a lower bound for successful audits, not complete generator metering.
+- [x] Feed translation-invariant unsupported network changes into source-room eligibility before
+  geometric packing. Spend one shared eligibility-member probe per captured network declaration.
+  Exclude the complete option/orientation if any member is incompatible; continue selecting other
+  complete declared patterns instead of mixing members or stopping at the first unsupported room.
+  Eligibility uses retained original/final flag provenance, without decoding components. Exact
+  preparation still independently reconciles those inputs; eligibility is not write authority.
+- [ ] Finish R19/R17 initial-load callback isolation, supported native enabling/core-flag changes
+  and lifecycle-dependent networking policies. Auditing a paused owned scene does not prove it
+  was never externally visible or safe for publication. Keep those activation restrictions.
+- [ ] After feature implementation, rewrite old extraction identity fixtures and exact budget
+  expectations; verify inherited/overridden/added/removed flags, constructor defaults, safe
+  disabling, unsupported enabling/core changes, hooks and callback drift across lifecycle phases.
+  Verify independent copied-room instances and exact/short shared budgets. Tests remain deferred
+  at the user's request; do not increase weighted capability credit from code or compilation.
+
+Compilation evidence: `.ks_procgen_copied_network_contract_build1.log` records a successful server
+Release build with 306 warnings and zero errors before the eligibility integration. The subsequent
+`.ks_procgen_copied_network_contract_build2.log` passes the final provenance/eligibility integration
+with the same warning/error counts. `git diff --check` passes. No tests were written or run. Engine
+and test sources remain unchanged; runtime networking and source lifecycle acceptance are outstanding.
+
+### R19 native network flags and public membership inspection (2026-11-08)
+
+The generated-entity membership audit decoded captured network flags but discarded their values.
+Presence alone did not detect a changed instance flag or disagreement between an instance and the
+engine-maintained network component map. Extend the existing audit rather than adding a second
+allocator or accessing the engine's internal metadata dictionary.
+
+- [x] Cache bounded captured component names and their boolean network settings together, rejecting
+  nullable/malformed metadata flags. Preserve registration/missing-component diagnostics.
+- [x] Inspect the actual network-component map through public `IEntityManager.GetNetComponents`,
+  after a quiet `TryGetComponent` metadata lookup. Charge enumerated entries to the existing work
+  allowance; retain indexed lookup by network ID and component identity. Reject duplicate aliases,
+  wrong instances, disabled captured components still listed and enabled captured components missing.
+- [x] Compare each captured component's effective runtime `NetSyncEnabled` with the captured flag
+  and the public component registration's `Networked` setting. Non-networked server components can
+  have a true prototype flag before native registration; their effective runtime value must be false.
+  Reject inconsistent network registration/flags/membership with distinct diagnostics. Never repair
+  flags or native metadata to make an audit pass.
+- [x] Apply this through the existing generated-entity/assembly and generated hybrid-electrical
+  audit call sites, including captured allocation and subsequent stage verification. Keep callback-
+  added components outside the captured declaration set separate from the required captured set.
+- [x] Extend effective network contracts to copied-room overrides through the schema-7 capture,
+  preparation reconciliation and shared native audit recorded above. Preserve explicit unsupported
+  changes that the pinned public allocator cannot represent safely.
+- [ ] Finish lifecycle-dependent changes, R17 callback/lifecycle isolation and actual network
+  visibility before claiming private activation. A final paused-scene audit alone is insufficient.
+- [ ] After feature implementation, verify enabled/disabled networked components, non-networked
+  server defaults, flag mutation, missing/wrong native membership, ignored client declarations,
+  callback-added components and exact/short shared budgets. Rewrite old membership-only budget
+  expectations for the extra native enumeration. Tests remain deferred; compilation is not runtime
+  networking/publication acceptance or a new weighted capability score.
+
+Compilation evidence: `.ks_procgen_native_network_audit_build2.log` records a server Release build
+with `--no-restore -m:1 -nr:false`, 306 warnings and zero errors. `git diff --check` passed; no engine
+or test sources were changed, and no tests were executed. The user's development configuration
+is preserved. Runtime networking, copied-override policy and source callback isolation remain open.
+
+Specific remaining source-allocation rewrite: the supported public allocator accepts a
+`ComponentRegistry`, whose nonvirtual `ShouldSkipComponent` always returns false. The general
+`IEntityLoadContext` and `MetaDataSystem.SetEntityPrototype` are internal on the pinned unchanged
+engine. A content subclass cannot legally reimplement that internal interface to suppress removed
+or overridden prototype components during the first native load. Do not use hidden methods,
+reflection, private setters or an engine patch as a workaround. Audit the initial-load callbacks
+and supported source lifecycle explicitly; the later complete-image copy/removal pass is not proof
+that those initial prototype callbacks never ran. Preserve this R19/R17 exit and the existing
+operational/publication restrictions until a supported complete solution is available.
+
+### R19 exact override images and typed reference correspondence (2026-11-08)
+
+Continue the source-loading prerequisite beyond symbolic target existence: the immutable source
+receipt's reference labels must describe the exact component override mappings being prepared.
+Do not defer a mismatched path, changed alias or missing location until a native readback after
+allocation/startup. Keep the final native readback as independent instance evidence.
+
+- [x] Re-run the independent generated-declaration reference walker on each decoded private
+  override before transform pose rewriting and default overlay. Compare complete typed location
+  sets, including kinds, escaped mapping/sequence paths, targets and nullable-null observations.
+  Reject missing/extra/duplicate locations, changed target values and wrong declared types with
+  `RoomInstantiationReferenceImageMismatch`; do not deserialize components to establish this check.
+- [x] Group locations once by component, reject a locator naming an absent override and skip an
+  intentionally ignored client component only when it has no claimed reference locations. Charge
+  location/path input and declaration traversal against the existing preparation/reference ledger.
+  Include this work in private preparation metrics and subtract it from native audit allowances.
+  Honor the caller's cancellation token even when an explicit shared work object was supplied.
+- [x] Compare a captured Transform parent location with the member's retained parent chain before
+  rewriting the pose. A valid alias pointing at the wrong retained parent is still an input mismatch.
+- [x] Centralize non-null source default markers across extraction validators, the independent
+  schema walker and strict room readers. The previous map-default repair updated validator/reader
+  dispatch but left the independent walker rejecting `nullspace`, marking that override uninspected.
+  `KsProcgenSourceReferenceDefaults` accepts map `invalid`/`nullspace`, entity/network `invalid`, and
+  never equates nullable null with a default marker. Prototype-only default policy remains separate.
+- [ ] Complete the wider prepared-default/native metadata provenance, codec-effect isolation and
+  lifecycle work under R19/R17. This checks captured override declarations and symbolic data; it
+  does not prove native field storage after hooks, arbitrary opaque custom serializers, support
+  stability or operational access. Keep native audits and explicit unsupported cases in place.
+- [ ] Once feature code is complete, verify moved/missing/extra/wrong-kind/wrong-null locators,
+  escaped and tagged dictionary keys, nested arrays/includes/polymorphism, changed parent aliases,
+  both map-default spellings and independent repeated copies. Verify zero allocations on input
+  mismatch, exact/short cumulative work and cancellation. Update prior preparation budget fixtures
+  for the new declaration pass. No tests are added or run for this feature implementation batch.
+
+Compilation evidence: `.ks_procgen_prepared_reference_images_build2.log` records a server Release
+build with `--no-restore -m:1 -nr:false`, 306 warnings and zero errors. `git diff --check` passed;
+RobustToolbox remains unchanged and no test files were edited or executed. The new correspondence
+checks and repaired independent map-default visitor await runtime acceptance. Preserve the user's
+development configuration and do not increase the weighted score from this build.
+
+### R19 symbolic room-graph preflight before allocation (2026-11-08)
+
+The unchanged-engine copy path previously discovered malformed captured parent/member aliases
+while allocating or loading, with only the final graph audit establishing the complete result.
+Retain that native audit and add a bounded preparation pass before this copy's prototype readers,
+allocation, component loading or startup. Historical extraction checks are not a substitute for
+validating the exact retained room handed to materialization.
+
+- [x] Validate positive unique member aliases, disjoint grid identity, complete parent targets and
+  grid-rooted acyclic parent chains. Use an iterative traversal, allowing arbitrary declaration
+  order and deep valid chains without recursive native loading or fabricated live entities.
+- [x] Validate entity/network reference targets against this room or its source grid. A positive
+  map reference must name one external owning-map alias, consistently across declarations and
+  captured locations. Nullable/invalid locations retain symbolic target zero; reject negative or
+  unknown-kind targets, null locations with positive targets and positive locations absent from
+  their component's retained reference declarations.
+- [x] Charge graph identities, edges and reference/location visits against the reference-work
+  allowance, with cancellation checks and no refunds through the existing source work ledger.
+  Retain `PreparationGraphWork` in private prepared room/layout receipts. A complete layout shares
+  one preparation allowance across all selected copies and gives native auditing only the remainder;
+  standalone copying deducts its preparation work from the default native audit allowance too.
+- [x] Extend known audit lower bounds to component membership before startup, after room startup
+  and after all selected rooms start, alongside the two authored-reference passes. Recheck the
+  final lower bound after all graph preparation; reject a known shortage before materialization.
+  Keep actual native auditing metered: these lower bounds do not estimate every codec/getter cost.
+- [x] Align map-default interpretation between source validation and the strict room loader.
+  The native map serializer writes `MapId` through its owning entity, producing `invalid` for
+  nullspace; captured prototype images use `nullspace`. Accept either marker for a non-null
+  map default, retain target zero in locators, and read it back as `MapId.Nullspace`. Entity/network
+  IDs still accept only their `invalid` marker. Do not let the marker hide an explicitly null
+  non-nullable value. Leave prototype-only default validation and positive map alias rules intact.
+- [ ] Complete full prepared-default/native metadata correspondence and R17 lifecycle/codec
+  isolation. Exact override reference/path/schema correspondence is implemented in the newer entry
+  above; symbolic graph validity does not prove callback behavior, field storage, instance
+  reference readback or operational access; retain the complete native post-startup graph audit.
+- [ ] Once feature code is complete, verify malformed IDs/parents/cycles/dangling targets cause
+  zero allocations and load callbacks, forward references and repeated independent copies remain
+  valid, one-map/null/invalid semantics survive, and exact/short shared budgets count preparation
+  plus native auditing. Rewrite prior exact-budget expectations to include the new preflight and
+  three membership passes; cover native `invalid` and captured `nullspace` map defaults separately
+  from nullable null and positive owning-map aliases. Tests remain deferred; historical native case counts do not verify
+  these changed paths or raise the weighted capability assessment.
+
+Compilation evidence: `.ks_procgen_source_graph_preflight_build3.log` records a server Release
+build with `--no-restore -m:1 -nr:false`, 306 warnings and zero errors, including the map-default
+compatibility repair. `git diff --check` passed. No tests were added or executed, no engine source
+was changed, and the user's development configuration remains untouched. Runtime acceptance and
+the expanded-scope weighted reassessment remain open.
+
+### R19 bounded raw YAML and copied-room key tags (2026-11-08)
+
+Static review found a remaining source-graph migration defect: initial room-map inspection used
+the public representation model, but `TryReadSourceEntities` reparsed the retained bytes with
+upstream `DataNodeParser`. That parser stores mapping-key tags in inaccessible engine storage;
+content canonicalization and validation through `GetKeyNode` therefore lost those tags during
+extraction. Fix the input boundary rather than touching engine storage or dropping tag checks.
+
+- [x] Add one content-owned event reader for exactly one bounded YAML document. Charge scalar
+  mapping keys and value/collection nodes before constructing their data nodes, check collection
+  depth before descent and check scalar lengths. Reject anchors, aliases, complex/duplicate mapping
+  keys, malformed documents and additional documents. Preserve scalar quoting/null behavior, node
+  and key tags, source marks and semantic-tag detection through supported public YAML/data-node APIs.
+- [x] Use the same reader for raw authored declarations, initial room-map inspection and later
+  entity extraction. Eliminate the full second representation parse in author/map capture and the
+  hidden-key-tag native parser in extraction. Keep cancellation checks at event, mapping assembly
+  and canonical projection boundaries; return no partially parsed document on failure.
+- [x] Bound extraction reparsing by the original captured map node/depth/scalar policy, cumulatively
+  across source files. Expose its actual `SourceYamlNodes` separately from existing entity graph
+  work. This new work metric has a default for existing receipt construction and does not change
+  the canonical format or pretend to be complete operation-wide accounting. An override whose key
+  tag was previously lost now correctly contributes that tag to its canonical identity.
+- [x] Construct tagged mapping metadata with scalar placeholders, then attach already bounded
+  children in linear insertion order. Use public operations and verify retained key tags after
+  placeholder removal; reject unsupported metadata behavior instead of silently losing it. Apply
+  this construction to canonical tagged mappings as well as raw source parsing. No engine edits.
+- [ ] Finish the wider R19 declaration-provenance, complete native blueprint/source-loading and
+  lifecycle requirements. This reader preserves supplied raw declarations; it does not discover
+  unavailable original prototype sources or make arbitrary native codecs isolated/cancellable.
+- [ ] After feature implementation, verify raw-to-canonical-to-prepared-room tagged keys, nested
+  value tags, quoted/null scalars and keys, source marks, duplicate/non-scalar keys, aliases,
+  exact/short cumulative limits, partial inheritance directives and cancellation/disposal. Include
+  saved native sources/room maps and clean-engine runtime coverage. No tests are added or run in
+  this batch, and no weighted capability increase follows from compilation alone.
+
+Compilation evidence: `.ks_procgen_tagged_yaml_reader_build2.log` records a server Release build
+with `--no-restore -m:1 -nr:false`, 306 warnings and zero errors. `git diff --check` passed. The
+reader and its author/map/extraction integrations are feature code, not runtime acceptance; the
+deferred key-tag and source-copy matrix remains necessary. RobustToolbox and the user's development
+configuration were preserved, and no test files were changed or executed.
+
+### R15/R19 cancellation during planning and blueprint reconstruction (2026-11-08)
+
+The preceding native-input work left the pure planner running after input capture. Continue the
+prerequisite rewrite through the server planning coordinator and shared furnishing search before
+adding unrelated features. Tests remain deferred until feature implementation is complete.
+
+- [x] Append `Cancelled` to owned-plan, furnishing and supported-access result enums without
+  changing existing ordinal values. Cancellation is terminal for the complete configuration search;
+  never advance to another entrance configuration, subdivision, utility-room geometry or converter
+  home after cancellation. Return diagnostics and accumulated counters with no accepted placements,
+  scene artifacts or semantic identity.
+- [x] Add optional tokens to shared request/snapshot/blob planning and server proposal entry points.
+  Check them between layout attempts and after floor, partition, theme, structure, infrastructure,
+  furnishing, lighting, access, electrical and atmosphere stages. Charge returned stage work before
+  dropping a cancelled attempt. Pass the owned-stage token through the full planning coordinator and
+  report cancellation with the correct stage status.
+- [x] Stop relational furnishing inside core-choice recursion, variant enumeration, supported pose
+  probes, landing-choice recursion, relation/approach path expansion and clean-floor flood fills.
+  Discard an earlier preferred candidate when cancellation arrives during later optimization. Retain
+  already charged choice/variant/placement/landing probes and graph expansions. Legacy floor searches
+  share the cancellable path budget and clear accepted geometry when stopped.
+- [x] Make canonical image decoding/re-encoding, prototype blueprint reconstruction and snapshot
+  inspection accept optional cancellation tokens. Check canonical node visits and metadata loops,
+  preserve decoder/writer work counts and return no partially reconstructed prototype. Supply tokens
+  from planning fact capture, standalone assembly preparation, copied-room preparation and source
+  default extraction. Native readers remain synchronous and cannot be forcibly preempted.
+- [ ] Complete finer cancellation inside floor/partition/window/lighting/gas/electrical planners,
+  all remaining materialization/readback paths and native codec internals where supported. Stage
+  boundaries bound when the coordinator stops; they do not make every lower-level algorithm
+  interruptible or create an asynchronous scheduler. Complete R15 job ownership/UI integration and
+  R17 native-effect isolation separately.
+- [ ] After the feature code is complete, verify cancellation at each boundary and inner search,
+  cancellation after an earlier accepted preference candidate, counter retention, source disposal,
+  enum/archive compatibility and no leaked/partially published output. No tests are added or run
+  for this implementation batch; compilation is not runtime acceptance or a new percentage score.
+
+Compilation evidence: server Release build with `--no-restore -m:1 -nr:false` passed with 568
+warnings and zero errors (`.ks_procgen_planning_cancellation_build2.log`). Static review also
+corrected cancellation accounting in the partial MV circulation permission scan and forwarded
+the hybrid electrical-preparation token. `git diff --check` passed. No engine sources, test files
+or user development configuration were changed by this batch. The weighted runtime assessment
+remains unverified for these new paths; the overall goal is still in progress.
+
+### R19 cancellable native inputs and independent validation policy (2026-11-08)
+
+Continue implementation first. No tests are written or run for this batch; compilation and static
+review are recorded separately and do not update the historical runtime score.
+
+- [x] Add optional `MaximumValidationNodes` (0..1,048,576) alongside the existing reported
+  `ValidationNodes`. Null preserves the former `MaximumNodes` policy. Canonical output, scoped
+  validation, per-image traversal and aggregate image traversal can now have distinct allowances.
+  Keep the setting in the immutable limits record so archive persistence and exact consumer-policy
+  matching retain it automatically. Do not change image schema/content identity for work limits.
+- [x] Add optional cancellation tokens to native capture, candidate selection and full-context
+  matching. Propagate them through root/reference collection, definition loops, canonical writing,
+  scoped validation and guarded image traversal. Cancelled captures return no manifest with
+  `PrototypeManifestCaptureCancelled`; do not mislabel cancellation as unsupported content or IO.
+  Recheck cancellation before returning, including when a nested native validator returns failure.
+- [x] Carry cancellation through attached/owned source validation and native stability recaptures,
+  preserving accumulated work rather than resetting it. Check it between asset references,
+  directory entries, RSI states and before/after each resource stream chunk. Keep disposal scopes
+  intact when cancellation interrupts a resource capture.
+- [x] Forward existing project archive, detached room capture/extraction, project generation and
+  owned-stage tokens into their native-input operations. Report standalone owned capture cancellation
+  as cancellation rather than invalid input. No new renderer, engine API or global token state.
+- [ ] Finish cooperative scheduling and cancellation of pure planning, all blueprint reconstruction
+  and third-party/native operations that cannot be preempted. The checks above run at content-owned
+  boundaries; synchronous filesystem enumeration/reads and codec/constructor internals remain subject
+  to the bounded-operation and R17 requirements. This is not a completed asynchronous job UI.
+- [ ] Once feature code is complete, verify exact/short/zero validation policies, legacy policy
+  loading, cancellation in every phase, resource disposal and absence of partial outputs. Do not
+  treat a successful compile as runtime acceptance or derive a completion percentage from this task.
+
+Compilation evidence: server-only Release build with `--no-restore -m:1 -nr:false` passed with
+306 warnings and zero errors (`.ks_procgen_capture_cancellation_build2.log`). The first compile
+identified a nullable issue in owned-stage cancellation status mapping; split cancellation from
+issue classification and rebuilt successfully. No tests were added or executed. RobustToolbox
+remains unchanged, and the user's development configuration is preserved.
+
+### R19 capture-image traversal budget completion (2026-11-08)
+
+Implementation-first instruction (2026-11-08): finish feature code before writing or running tests.
+The historical runtime evidence below remains dated evidence; it does not certify this new work.
+
+- [x] Retain the unfinished optional `MaximumCaptureTraversalNodes` policy and the reported
+  `CaptureTraversalNodes` metric for constructing one manifest image. The policy bounds the sum of
+  content-writer visits and reserved collection work across native bodies/metadata and attached
+  resolved-source images, alongside the existing per-image allowance. Null preserves legacy policy.
+- [x] Carry the native image's existing traversal total into retained-source revalidation and
+  authored-source preparation. These paths previously initialized their work object without that
+  total, allowing attached-image validation to begin from zero. Keep direct source binding,
+  subsequent checks and final receipts consistent about the native prefix already consumed.
+- [ ] Finish operation-wide accounting for repeated verification recaptures, blueprint reads,
+  constructors/custom codecs and complete generation retries. A manifest-construction metric is
+  not a transaction ledger and does not close R09/R15/R17 or claim globally isolated lifecycle effects.
+- [ ] After feature implementation, verify exact/short aggregate limits, attached-source replay,
+  legacy/default policies, cancellation, failure accounting and archive round trips. No tests were
+  written or run for this batch at the user's request. Compilation is recorded separately.
+
+Master integration: `origin/master` was fetched at `bcee28d4578`. It changes the RobustToolbox
+dependency from `3708c7a3109` to `4058566ed46`. Automatic approval review rejected the merge because
+that pointer change conflicts with the user's unchanged-engine constraint; the large merge also
+updates protected Git metadata. No merge was started. The requested choice between preserving the
+current engine commit and adopting master's dependency remains pending. Keep the local development
+configuration intact and do not bypass the rejection or mutate engine files while awaiting it.
+
+Compilation: `.ks_procgen_capture_traversal_build4.log` passes server Release and its current
+dependencies with 633 warnings and zero errors. Earlier attempts found missing/stale dependency
+assets, including conflicting packaged/project NetSerializer assemblies; refreshing the NuGet
+restore graph resolved those build-state problems without changing engine source. No test files
+were changed and no tests were run. The development configuration edit predates this work and is
+preserved. Historical runtime/checkpoint evidence below has not been relabelled as verification of
+the aggregate capture-budget code.
 
 ### R19 source defaults, graph inputs and contextual resources (2026-11-04)
 
@@ -6950,9 +8757,11 @@ modified. Final source bodies/metadata must still match the captured native conf
   branch; this content adapter removes the addressed target. Native configurations that differ
   therefore fail exact binding instead of patching the engine or accepting an approximate image.
   Keyed component removal that would leave malformed identity is explicitly unsupported.
-- [ ] Implement any remaining required native partial-file behaviors, variant expansion and global
-  source-order/provenance evidence. Owned per-declaration layer order does not certify the engine's
-  historical mount/directory/file ordering or authorize global prototype deletion/registration.
+- [x] Add owned native-format variant projection and subset/reordered variant overlays through
+  recipe v3/manifest schema 19, recorded in the 2026-11-09 template entry above.
+- [ ] Implement remaining native partial-file behaviors and global source-order/provenance evidence.
+  Owned per-declaration layer order does not certify the engine's historical mount/directory/file
+  ordering or authorize global prototype deletion/registration.
 - [ ] Complete source persistence/UI, portable rule/resource closure and the remaining R17 effects,
   ownership and publication requirements. No overlay or replay receipt grants activation authority.
 - [ ] After feature code, verify snapshot isolation/order, headers and partial-only behavior,
@@ -7006,9 +8815,11 @@ proof of original source provenance or a portable complete category-rule catalog
 - [x] Perform metadata reconstruction in normal source compilation, including recipe replays and
   whole/candidate native checks. Existing native configuration/resource recapture after source
   checks remains in force. Source/effective metadata comparisons use complete ordinal images.
-- [ ] Freeze the complete category inference inputs/resources for portable cross-context replay.
-  Current inference rules come from the receiving public category catalog and component attributes;
-  unchanged effective metadata is not evidence of an unchanged entire global rule catalog.
+- [x] Retain the complete category inference catalog and participating component/parent rule inputs
+  for exact receiving-context replay; schema 18/attachment schema 3 integration is recorded above.
+  Changed rules cannot pass solely because the resulting selected category set remains equal.
+- [ ] Finish executable-code/localization/resource provenance for fully portable metadata replay.
+  Retaining a public catalog and component attributes does not freeze all receiving runtime behavior.
 - [ ] Implement required cached/hook-dependent native metadata adapters and root/abstract/polymorphic
   source cases. If cached native visibility or hook-produced flags cannot be reconstructed from
   the supplied source/current supported rules, keep the mismatch explicit. Do not write internal
@@ -7727,6 +9538,9 @@ were changed by this rewrite. The old patched-engine test gates cannot certify t
   alone loses event-parser tags, and `ToYaml` does not recover that hidden storage. Capture raw authored
   declarations through a content-owned tagged representation, preserving canonical encoding,
   mutation isolation and declared inheritance operations; update dependent tests after code completion.
+  Raw author/map capture and copied-room extraction now share the bounded content event reader
+  recorded in the 2026-11-08 key-tag ledger. This removes the remaining extraction reparse through
+  inaccessible native key-tag storage; integrated inheritance/source/runtime verification remains open.
 - [x] Replace the engine flag-writer correction in content capture. Upstream flag serialization
   omits bit zero; captured cardinal masks must round-trip all bits through a content codec without
   changing the global serializer or interpreting arbitrary numeric fields as flags.

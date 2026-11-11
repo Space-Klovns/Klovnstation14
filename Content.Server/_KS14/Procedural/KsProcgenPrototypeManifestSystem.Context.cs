@@ -1,4 +1,5 @@
 using Robust.Shared.IoC;
+using System.Threading;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager;
@@ -26,6 +27,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
     {
         public KsProcgenNativeInputGuard? InputGuard { get; set; }
         public Action<int>? CaptureTraversalWork { get; }
+        public CancellationToken CancellationToken { get; }
         private readonly HashSet<string> _nativeInputPreflightGaps = new(StringComparer.Ordinal);
         public IEnumerable<string> NativeInputPreflightGaps => _nativeInputPreflightGaps;
         public void ObserveInputPreflightGap(string field) => _nativeInputPreflightGaps.Add(field);
@@ -34,12 +36,13 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         private readonly Action<KsProcgenResourceReference>? _resourceReference;
         public PrototypeContext(ISerializationManager serializationManager, Action<string?>? entityReference = null,
             Action<Type, string?>? prototypeReference = null, Action<KsProcgenResourceReference>? resourceReference = null,
-            Action<int>? captureTraversalWork = null)
+            Action<int>? captureTraversalWork = null, CancellationToken cancellationToken = default)
         {
             _entityReference = entityReference;
             _prototypeReference = prototypeReference;
             _resourceReference = resourceReference;
             CaptureTraversalWork = captureTraversalWork;
+            CancellationToken = cancellationToken;
             SerializerProvider = new(serializationManager);
             SerializerProvider.RegisterSerializer(this);
             KsProcgenNativeInputGuard.Register(SerializerProvider);

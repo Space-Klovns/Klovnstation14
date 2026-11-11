@@ -13,19 +13,17 @@ public sealed partial class KsProcgenProjectGenerationSystem
         _active = true;
         try
         {
-            Release(result.Stages);
-            foreach (var entry in result.Stages)
-                if (entry.Stage.Active) return false;
-            return true;
+            return Release(result.Stages, out _, chargeSearchWork: false).Count == 0;
         }
         finally { _active = false; }
     }
 
     private bool GenerateArea(KsProcgenProject project, KsProcgenProjectArea area, KsProcgenPrototypeManifest definitions,
         KsProcgenRoomMapManifest? maps, KsProcgenRoomEntityExtraction? extraction,
-        out KsProcgenStageHandle? stage, out KsProcgenIssue? issue, CancellationToken cancellationToken)
+        out KsProcgenStageHandle? stage, out KsProcgenIssue? issue, out bool alreadyInitialized,
+        out IReadOnlyList<KsProcgenHybridSearchAttempt> attempts, CancellationToken cancellationToken)
     {
-        stage = null; issue = null;
+        stage = null; issue = null; alreadyInitialized = false; attempts = [];
         switch (area.Request.CopyRequest().Mode)
         {
             case KsProcgenMode.Procedural:
@@ -38,9 +36,14 @@ public sealed partial class KsProcgenProjectGenerationSystem
                     cancellationToken: cancellationToken);
                 stage = source; return copied;
             case KsProcgenMode.Hybrid when maps != null && extraction != null:
-                var combined = _hybrids.TryGenerate(project, area.Id, maps, extraction, out var hybrid, out issue,
-                    generatedBudgets: new() { PrototypeCapture = extraction.Definitions.Limits }, cancellationToken: cancellationToken);
-                stage = hybrid; return combined;
+                var combined = _hybrids.SearchInitialization(project, area.Id, maps, extraction,
+                    maximumAllocations: 256, generatedBudgets: new() { PrototypeCapture = extraction.Definitions.Limits },
+                    cancellationToken: cancellationToken);
+                stage = combined.Stage; attempts = combined.AttemptReports;
+                alreadyInitialized = combined.Status == KsProcgenSourceSearchStatus.Initialized && stage != null;
+                issue = combined.Issue ?? (alreadyInitialized ? null :
+                    new("ProjectHybrid" + combined.Status, "The bounded hybrid initialization search did not retain an initialized scene."));
+                return alreadyInitialized;
             default:
                 issue = new("ProjectGenerationModeUnsupported", "This area requires a supported mode and captured room inputs.");
                 return false;
@@ -67,23 +70,37 @@ public sealed partial class KsProcgenProjectGenerationSystem
         return false;
     }
 
-    private void Release(IReadOnlyList<KsProcgenProjectAreaStage> stages)
+    private IReadOnlyList<KsProcgenProjectAreaStage> Release(IReadOnlyList<KsProcgenProjectAreaStage> stages,
+        out IReadOnlyList<KsProcgenProjectCleanupFailure> failures, bool chargeSearchWork = true)
     {
-        // Release in reverse order and continue after failure, preserving every still-active handle.
+        var remaining = new List<KsProcgenProjectAreaStage>();
+        var failed = new List<KsProcgenProjectCleanupFailure>();
+        // Active=false can precede a cleanup exception. Every recorded handle needs an actual
+        // retirement observation, including handles already retired by the initialization lifecycle.
         for (var index = stages.Count - 1; index >= 0; index--)
         {
-            var stage = stages[index].Stage;
-            if (!stage.Active) continue;
+            var entry = stages[index];
+            KsProcgenIssue? issue = null;
             try
             {
-                switch (stage)
+                var discarded = entry.Stage switch
                 {
-                    case KsProcgenOwnedStage generated: _generated.Discard(generated); break;
-                    case KsProcgenSourceStage source: _sources.Discard(source); break;
-                    case KsProcgenHybridStage hybrid: _hybrids.Discard(hybrid); break;
-                }
+                    KsProcgenOwnedStage generated => _generated.Discard(generated, out issue),
+                    KsProcgenSourceStage source => _sources.Discard(source, out issue, chargeSearchWork: chargeSearchWork),
+                    KsProcgenHybridStage hybrid => _hybrids.Discard(hybrid, out issue, chargeSearchWork: chargeSearchWork),
+                    _ => false,
+                };
+                if (discarded) continue;
             }
-            catch (Exception exception) { Log.Debug($"Project area cleanup failed: {exception}"); }
+            catch (Exception exception)
+            {
+                Log.Debug($"Project area cleanup failed: {exception}");
+                issue = new("ProjectAreaCleanupFailure", "Area cleanup threw before captured retirement could be verified.");
+            }
+            remaining.Add(entry);
+            failed.Add(new(entry.AreaId, issue?.Code ?? "ProjectAreaCleanupUnsupported"));
         }
+        remaining.Reverse(); failed.Reverse();
+        failures = failed.AsReadOnly(); return remaining.AsReadOnly();
     }
 }

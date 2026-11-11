@@ -24,7 +24,8 @@ public static class KsProcgenOwnedDiagnosticReportBuilder
             return new() { RequestId = requestId, Seed = request.Seed, Status = "BudgetExceeded", ReasonCode = "DiagnosticProjectionWorkBudget",
                 InputWorkTruncated = true, EntriesTruncated = true, GeometryTruncated = true, ProjectionInputElements = budget.InputElements,
                 Work = new(result.ExpandedCells, result.FurnishingProbes, result.OrderProbes, result.PartitionMerges,
-                    result.PartitionSeamProbes, result.FixtureSelections, result.ConfigurationProbes, result.LayoutProbes) };
+                    result.PartitionSeamProbes, result.FixtureSelections, result.ConfigurationProbes, result.LayoutProbes)
+                { SubdivisionProbes = result.SubdivisionProbes, SubdivisionSearchTruncated = result.SubdivisionSearchTruncated } };
         }
     }
 
@@ -52,7 +53,18 @@ public static class KsProcgenOwnedDiagnosticReportBuilder
                 outcome.AchievedCount.ToString(CultureInfo.InvariantCulture)));
         var constraintRecords = budget.Take(constraints);
         var stages = budget.Take(result.Stages);
-        var attempts = budget.Take(result.Attempts, attempt => attempt with { Fallbacks = budget.Take(attempt.Fallbacks) });
+        KsProcgenQuotaChoice? Quota(KsProcgenQuotaChoice? choice) =>
+            budget.Take(choice == null ? Array.Empty<KsProcgenQuotaChoice>() : [choice]).FirstOrDefault();
+        var utilityChoices = budget.Take(result.UtilityRoomChoices);
+        var partitionChoices = budget.Take(result.PartitionChoices);
+        var quotaChoice = Quota(result.QuotaChoice);
+        var attempts = budget.Take(result.Attempts, attempt => attempt with
+        {
+            Fallbacks = budget.Take(attempt.Fallbacks),
+            UtilityRoomChoices = budget.Take(attempt.UtilityRoomChoices),
+            PartitionChoices = budget.Take(attempt.PartitionChoices),
+            QuotaChoice = Quota(attempt.QuotaChoice),
+        });
         var goalAttempts = budget.Take(result.Partition?.SizeGoalAttempts ?? []);
         var fallbacks = budget.Take(result.Fallbacks);
         var sizes = budget.Take(result.SizeMix);
@@ -118,7 +130,10 @@ public static class KsProcgenOwnedDiagnosticReportBuilder
             EntriesTruncated = budget.EntriesTruncated, GeometryTruncated = budget.GeometryTruncated, EntriesWritten = budget.Entries,
             GeometryCellsWritten = budget.Cells, ProjectionInputElements = budget.InputElements,
             Work = new(result.ExpandedCells, result.FurnishingProbes, result.OrderProbes, result.PartitionMerges, result.PartitionSeamProbes,
-                result.FixtureSelections, result.ConfigurationProbes, result.LayoutProbes), Constraints = constraintRecords, Stages = stages, Attempts = attempts,
+                result.FixtureSelections, result.ConfigurationProbes, result.LayoutProbes)
+                { SubdivisionProbes = result.SubdivisionProbes, SubdivisionSearchTruncated = result.SubdivisionSearchTruncated },
+            Constraints = constraintRecords, Stages = stages, Attempts = attempts,
+            UtilityRoomChoices = utilityChoices, PartitionChoices = partitionChoices, QuotaChoice = quotaChoice,
             SizeGoalAttempts = goalAttempts, Fallbacks = fallbacks, SizeMix = sizes, RequestedCells = requested, FloorCells = floor, WallCells = walls,
             ProtectedCells = protectedCells, PreservedCells = preserved, VoidCells = voids, EntranceCells = entrances, WindowCells = windows,
             Doors = doors, Rooms = rooms, Entities = entities, Preferences = preferences, Distances = distances,

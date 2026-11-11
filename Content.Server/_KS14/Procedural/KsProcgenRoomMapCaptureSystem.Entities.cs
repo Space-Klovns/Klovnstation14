@@ -20,14 +20,17 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         IReadOnlyList<KsProcgenMapEntityReference> References, IReadOnlyList<string> Prototypes, IReadOnlyList<string> Uninspected,
         IReadOnlyList<KsProcgenPrototypeReference> TypedPrototypes, IReadOnlyList<KsProcgenResourceReference> Resources,
         IReadOnlyList<MappingDataNode> OverrideData, IReadOnlyList<KsProcgenMapReferenceLocation> ReferenceLocations,
-        IReadOnlyList<string> DefaultComponentTypes);
+        IReadOnlyList<string> DefaultComponentTypes, IReadOnlyDictionary<string, bool> DefaultNetworkFlags,
+        IReadOnlyList<KsProcgenMapReferenceSet> ReferenceSets,
+        IReadOnlyList<KsProcgenMapReferenceShape> ReferenceShapes);
     private sealed record SourcePose(SourceEntity Entity, int GridUid, Vector2 Position, double Rotation, int Depth);
     private readonly record struct SourceDefaults(Vector2 Position, double Rotation, bool Anchored, bool NoRotation, bool IsMap,
-        IReadOnlyList<string> ComponentTypes);
+        IReadOnlyList<string> ComponentTypes, IReadOnlyDictionary<string, bool> NetworkFlags);
     private sealed class EntityWork(KsProcgenRoomEntityExtractionLimits limits)
     {
         public readonly KsProcgenRoomEntityExtractionLimits Limits = limits;
         public int Used;
+        public int SourceYamlNodes;
         public int Output;
         public int ReferencePathCharacters;
         public int OverrideNodes;
@@ -35,7 +38,18 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         public int DefaultImageCharacters;
         public int DefaultPrototypeImages;
         public readonly Dictionary<string, SourceDefaults> Defaults = new(StringComparer.Ordinal);
+        public readonly Dictionary<string, IReadOnlyDictionary<string, MappingDataNode>> EffectiveDefaults = new(StringComparer.Ordinal);
+        public readonly Dictionary<string, (KsProcgenCapturedConstructorDefaults Capture, MappingDataNode Fields)?> Constructors = new(StringComparer.Ordinal);
+        public readonly List<string> ConstructorEntityReferences = new();
+        public readonly List<KsProcgenPrototypeReference> ConstructorTypedReferences = new();
+        public readonly List<KsProcgenResourceReference> ConstructorResources = new();
         public bool Spend() => Used++ < Limits.MaximumGraphWork;
+        public bool SpendMany(int amount)
+        {
+            if (amount < 0 || amount > Limits.MaximumGraphWork - Used)
+            { Used = Limits.MaximumGraphWork + 1; return false; }
+            Used += amount; return true;
+        }
     }
 
     public bool TryExtractRoomEntities(KsProcgenProject project, KsProcgenRoomMapManifest source,
@@ -61,7 +75,7 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
             var sources = new Dictionary<string, Dictionary<int, SourceEntity>>(StringComparer.Ordinal);
             foreach (var map in source.Maps)
             {
-                if (!TryReadSourceEntities(map, source.Definitions, work, cancellationToken, out var entities, out issue) ||
+                if (!TryReadSourceEntities(map, source.Definitions, source.Limits, work, cancellationToken, out var entities, out issue) ||
                     !TryResolveSourcePoses(map, entities!, work, cancellationToken, out var resolved, out issue)) return false;
                 poses.Add(map.ResourcePath, resolved!);
                 sources.Add(map.ResourcePath, entities!);
@@ -72,7 +86,8 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
             var typedIds = source.Definitions.TypedReferenceSeeds.Concat(sources.Values.SelectMany(entities => entities.Values).SelectMany(entity => entity.TypedPrototypes));
             var resourceReferences = source.Definitions.ResourceReferenceSeeds.Concat(sources.Values.SelectMany(entities => entities.Values).SelectMany(entity => entity.Resources));
             if (!_definitions.TryCaptureWithReferences(prototypeIds, tileIds, referenceIds, out var definitions, out issue, limits: source.Definitions.Limits,
-                    dependencyRoots: source.Definitions.DependencyRoots, typedReferenceSeeds: typedIds, resourceReferenceSeeds: resourceReferences)) return false;
+                    dependencyRoots: source.Definitions.DependencyRoots, typedReferenceSeeds: typedIds, resourceReferenceSeeds: resourceReferences,
+                    cancellationToken: cancellationToken)) return false;
             if (source.Definitions.ResolvedSources.Count != 0)
             {
                 if (!_definitions.TryBindResolvedSources(definitions!, source.Definitions.ResolvedSources.Select(binding => binding.CopyRequest()),
@@ -113,20 +128,50 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
                         requiredComponents.Add(name);
                     }
                     requiredComponents.ExceptWith(entity.Removed);
+                    if (!TryCaptureSourceConstructors(entity, requiredComponents, definitions!, work, cancellationToken,
+                            out var constructorImages, out var constructorFields, out var constructorGaps, out issue)) return false;
+                    bool SpendNetwork() { cancellationToken.ThrowIfCancellationRequested(); return work.Spend(); }
+                    if (!KsProcgenComponentNetworkContract.TryCapture(requiredComponents.Except(constructorGaps, StringComparer.Ordinal), entity.DefaultNetworkFlags,
+                            entity.OverrideData.ToDictionary(component => component.Get<ValueDataNode>("type").Value,
+                                StringComparer.Ordinal), Factory, _serialization, SpendNetwork, out var network, constructorDefaults: constructorFields))
+                        return EntityBudget(out issue);
+                    if (!TryCaptureEffectiveReferences(entity, definitions!, constructorFields, constructorGaps, work, cancellationToken,
+                            out var effective, out issue)) return false;
                     members.Add(new(entity.Uid, entity.PrototypeId, entity.Parent, entity.Position, entity.Rotation,
                         pose.Position, pose.Position - new Vector2((float) mask.SourceOrigin.X, (float) mask.SourceOrigin.Y),
-                        pose.Rotation, entity.Anchored, entity.NoRotation, entity.Overrides, entity.Removed, entity.References, entity.Uninspected,
-                        componentOverrides: images, referenceLocations: entity.ReferenceLocations, requiredComponentTypes: requiredComponents));
+                        pose.Rotation, entity.Anchored, entity.NoRotation, entity.Overrides, entity.Removed, effective.References, effective.Uninspected,
+                        componentOverrides: images, referenceLocations: effective.Locations, requiredComponentTypes: requiredComponents,
+                        componentNetwork: network, referenceSets: effective.Sets, referenceShapes: effective.Shapes,
+                        overrideReferenceContract: new(entity.ReferenceLocations, entity.ReferenceSets, entity.ReferenceShapes), constructorDefaults: constructorImages));
                 }
                 rooms.Add(new(mask, members));
+            }
+            if (work.ConstructorEntityReferences.Count != 0 || work.ConstructorTypedReferences.Count != 0 || work.ConstructorResources.Count != 0)
+            {
+                if (!_definitions.TryCaptureWithReferences(prototypeIds, tileIds,
+                        referenceIds.Concat(work.ConstructorEntityReferences), out var expanded, out issue,
+                        limits: source.Definitions.Limits, dependencyRoots: source.Definitions.DependencyRoots,
+                        typedReferenceSeeds: typedIds.Concat(work.ConstructorTypedReferences),
+                        resourceReferenceSeeds: resourceReferences.Concat(work.ConstructorResources),
+                        cancellationToken: cancellationToken)) return false;
+                if (source.Definitions.ResolvedSources.Count != 0)
+                {
+                    if (!_definitions.TryBindResolvedSources(expanded!, source.Definitions.ResolvedSources.Select(binding => binding.CopyRequest()),
+                            out var boundExpanded, out issue, cancellationToken: cancellationToken)) return false;
+                    expanded = boundExpanded;
+                }
+                definitions = expanded;
             }
             if (!_definitions.Matches(source.Definitions, out issue) || !_definitions.Matches(definitions!, out issue)) return false;
             extraction = new(source.ContentHash, definitions!, rooms, masks.CellProbes, work.Used,
                 defaultPrototypeImages: work.DefaultPrototypeImages, defaultImageCharacters: work.DefaultImageCharacters,
-                overrideNodes: work.OverrideNodes, overrideCharacters: work.OverrideCharacters, referencePathCharacters: work.ReferencePathCharacters); return true;
+                overrideNodes: work.OverrideNodes, overrideCharacters: work.OverrideCharacters, referencePathCharacters: work.ReferencePathCharacters,
+                sourceYamlNodes: work.SourceYamlNodes); return true;
         }
         catch (OperationCanceledException)
         { return Reject("RoomEntityExtractionCancelled", "Source entity extraction was cancelled.", out issue); }
+        catch (KsProcgenCapturedPrototypeException exception)
+        { return Reject(exception.Code, "Detached source/constructor inspection could not complete within its supported format and work policy.", out issue); }
         catch (Exception exception)
         {
             Log.Debug($"Source entity extraction failed: {exception}");
@@ -135,15 +180,15 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
     }
 
     private bool TryReadSourceEntities(KsProcgenCapturedRoomMap map, KsProcgenPrototypeManifest definitions,
-        EntityWork work, CancellationToken cancellationToken,
+        KsProcgenRoomMapCaptureLimits captureLimits, EntityWork work, CancellationToken cancellationToken,
         out Dictionary<int, SourceEntity>? entities, out KsProcgenIssue? issue)
     {
         entities = null; issue = null;
         using var stream = map.OpenRead();
         using var reader = new StreamReader(stream, new UTF8Encoding(false, true));
-        var root = (MappingDataNode) DataNodeParser.ParseYamlStream(reader).Single().Root;
+        if (!TryReadMapDocument(reader, captureLimits, ref work.SourceYamlNodes, cancellationToken, out var root, out issue)) return false;
         var result = new Dictionary<int, SourceEntity>();
-        foreach (var group in root.Get<SequenceDataNode>("entities").Cast<MappingDataNode>())
+        foreach (var group in root!.Get<SequenceDataNode>("entities").Cast<MappingDataNode>())
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!work.Spend()) return EntityBudget(out issue);
@@ -161,6 +206,8 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
                 var parent = 0; var overrides = new List<string>(); var removed = new List<string>();
                 var references = new List<KsProcgenMapEntityReference>(); var prototypeIds = new List<string>();
                 var referenceLocations = new List<KsProcgenMapReferenceLocation>();
+                var referenceSets = new List<KsProcgenMapReferenceSet>();
+                var referenceShapes = new List<KsProcgenMapReferenceShape>();
                 var typedPrototypes = new List<KsProcgenPrototypeReference>();
                 var resources = new List<KsProcgenResourceReference>();
                 var uninspected = new List<string>();
@@ -201,12 +248,12 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
                 var uid = row.Get<ValueDataNode>("uid").AsInt();
                 if (row.TryGet<SequenceDataNode>("components", out var componentNodes))
                 foreach (var component in componentNodes.Cast<MappingDataNode>())
-                    if (!TryInspectComponentReferences(uid, component, references, referenceLocations, prototypeIds, typedPrototypes, resources, uninspected, work, cancellationToken, out issue)) return false;
+                    if (!TryInspectComponentReferences(uid, component, references, referenceLocations, referenceSets, referenceShapes, prototypeIds, typedPrototypes, resources, uninspected, work, cancellationToken, out issue)) return false;
                 result.Add(uid, new(uid, prototypeId, parent, position, rotation, anchored, noRotation,
                     defaults.IsMap || overrides.Contains("Map"), overrides.AsReadOnly(), removed.AsReadOnly(),
                     references.AsReadOnly(), prototypeIds.AsReadOnly(), uninspected.AsReadOnly(), typedPrototypes.AsReadOnly(), resources.AsReadOnly(),
                     row.TryGet<SequenceDataNode>("components", out var data) ? data.Cast<MappingDataNode>().ToArray() : [], referenceLocations.AsReadOnly(),
-                    defaults.ComponentTypes));
+                    defaults.ComponentTypes, defaults.NetworkFlags, referenceSets.AsReadOnly(), referenceShapes.AsReadOnly()));
             }
         }
         entities = result; return true;

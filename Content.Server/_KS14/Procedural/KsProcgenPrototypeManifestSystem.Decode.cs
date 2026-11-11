@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Threading;
 using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Mapping;
 using Robust.Shared.Serialization.Markdown.Sequence;
@@ -10,32 +11,35 @@ public sealed partial class KsProcgenPrototypeManifestSystem
 {
     /// <summary>Inverse of the canonical writer, with no YAML parser, hooks or world allocation.</summary>
     internal static bool TryDecodeCanonicalBody(string text, KsProcgenPrototypeManifestLimits limits,
-        out DataNode? node, out string? issueCode)
-        => TryDecodeCanonicalBody(text, limits, out node, out issueCode, out _);
+        out DataNode? node, out string? issueCode, CancellationToken cancellationToken = default)
+        => TryDecodeCanonicalBody(text, limits, out node, out issueCode, out _, cancellationToken: cancellationToken);
 
     internal static bool TryDecodeCanonicalBody(string text, KsProcgenPrototypeManifestLimits limits,
-        out DataNode? node, out string? issueCode, out int visitedNodes)
+        out DataNode? node, out string? issueCode, out int visitedNodes, CancellationToken cancellationToken = default)
     {
         node = null; issueCode = null; visitedNodes = 0;
         if (text == null || limits == null || !ValidLimits(limits) || text.Length > limits.MaximumCharacters)
         { issueCode = "InvalidCanonicalPrototypeInput"; return false; }
-        var decoder = new CanonicalDecoder(text, limits);
+        var decoder = new CanonicalDecoder(text, limits, cancellationToken);
         try
         {
             var decoded = decoder.ReadNode(0);
             if (!decoder.AtEnd) throw new FormatException();
             // Reject alternate spellings, unsorted mappings and trailing data. The exact encoding
             // is the retained identity, rather than any equivalent permissive input language.
-            if (!TryCanonicalBody(decoded, limits, out var canonical, out issueCode, out _, out _) || canonical != text)
+            if (!TryCanonicalBody(decoded, limits, out var canonical, out issueCode, out _, out _, cancellationToken: cancellationToken) || canonical != text)
             { issueCode ??= "NonCanonicalPrototypeBody"; return false; }
+            cancellationToken.ThrowIfCancellationRequested();
             node = decoded; return true;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        { issueCode = "PrototypeImageDecodeCancelled"; return false; }
         catch (Exception exception) when (exception is FormatException or ArgumentException)
         { issueCode = "InvalidCanonicalPrototypeBody"; return false; }
         finally { visitedNodes = decoder.Nodes; }
     }
 
-    private sealed class CanonicalDecoder(string text, KsProcgenPrototypeManifestLimits limits)
+    private sealed class CanonicalDecoder(string text, KsProcgenPrototypeManifestLimits limits, CancellationToken cancellationToken)
     {
         private int _offset;
         private int _nodes;
@@ -72,6 +76,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
 
         public DataNode ReadNode(int depth)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (depth > limits.MaximumDepth || _nodes >= limits.MaximumNodes) throw new FormatException();
             _nodes++;
             var tag = ReadText();

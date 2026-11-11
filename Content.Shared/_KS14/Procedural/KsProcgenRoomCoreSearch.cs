@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 
@@ -38,7 +39,7 @@ public static partial class KsProcgenRoomCoreSearch
         int maximumVariantProbes = 64, int maximumPlacementProbes = 4096,
         int maximumExpandedCells = 4096, int maximumLandingProbes = 4096, bool requireConnectedCleanFloor = false,
         KsProcgenRoomPreferencePolicy? preferences = null, KsProcgenPreferenceBudget? preferenceBudget = null,
-        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null, CancellationToken cancellationToken = default)
     {
         var variants = 0;
         var placements = 0;
@@ -50,6 +51,7 @@ public static partial class KsProcgenRoomCoreSearch
             Status = status, Issue = new(code, "Selected room cores have no accepted complete supported placement."),
             VariantProbes = variants, PlacementProbes = placements, ExpandedCells = expanded, LandingProbes = landings,
         };
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenSupportedAccessStatus.Cancelled, "RoomCoreSearchCancelled");
         if (prototypeManager == null || componentFactory == null || string.IsNullOrWhiteSpace(roomId) || roomId.Length > 512 ||
             selections == null || selections.Count is < 1 or > 16 || !KsProcgenSupportedAccessPlanner.ValidMask(room) ||
             !preferenceBudget.Valid || preferences is { Valid: false } ||
@@ -74,6 +76,8 @@ public static partial class KsProcgenRoomCoreSearch
         KsProcgenRoomCoreSearchResult? terminal = null;
         bool Visit(int index)
         {
+            if (cancellationToken.IsCancellationRequested)
+            { terminal = Fail(KsProcgenSupportedAccessStatus.Cancelled, "RoomCoreSearchCancelled"); return false; }
             if (index < ordered.Length)
             {
                 var selection = ordered[index];
@@ -127,10 +131,12 @@ public static partial class KsProcgenRoomCoreSearch
                 maximumExpandedCells: maximumExpandedCells - expanded,
                 maximumLandingProbes: maximumLandingProbes - landings, allowedFloorCells: allowedRoots,
                 requireConnectedCleanFloor: requireConnectedCleanFloor,
-                rootPreferences: preferences?.Compile(composition, ordered, instances, capabilities!), preferenceBudget: preferenceBudget);
+                rootPreferences: preferences?.Compile(composition, ordered, instances, capabilities!), preferenceBudget: preferenceBudget, cancellationToken: cancellationToken);
             placements += placement.PlacementProbes;
             expanded += placement.ExpandedCells;
             landings += placement.LandingProbes;
+            if (cancellationToken.IsCancellationRequested)
+            { terminal = Fail(KsProcgenSupportedAccessStatus.Cancelled, "RoomCoreSearchCancelled"); return false; }
             if (placement.Status == KsProcgenSupportedAccessStatus.Candidate)
             {
                 if (accepted == null || placement.PreferenceScore.BetterThan(accepted.Placement!.PreferenceScore)) accepted = new()
@@ -147,6 +153,7 @@ public static partial class KsProcgenRoomCoreSearch
             return false;
         }
         Visit(0);
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenSupportedAccessStatus.Cancelled, "RoomCoreSearchCancelled");
         if (terminal?.Status is KsProcgenSupportedAccessStatus.InvalidInput or KsProcgenSupportedAccessStatus.UnsupportedContent) return terminal;
         return accepted == null ? terminal ?? Fail(KsProcgenSupportedAccessStatus.Rejected, "RoomCoreNoCompletePlacement") : new()
         {

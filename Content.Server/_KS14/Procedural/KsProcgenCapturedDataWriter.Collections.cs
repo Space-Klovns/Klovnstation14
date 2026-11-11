@@ -12,6 +12,19 @@ internal sealed partial class KsProcgenCapturedDataWriter
     {
         var type = value.GetType();
         if (value is string || value is not IEnumerable enumerable) return false;
+        // A definition may expose IEnumerable or a dictionary view as a convenience (Solution
+        // is one example). Its native mapping follows declared fields, not that runtime view.
+        if (KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out _))
+        {
+            if (node is MappingDataNode) return false;
+            // A custom sequence codec for a definition does not establish correspondence between
+            // its convenience enumerator and declared input-only fields. Require an explicit codec
+            // adapter when those fields need completion instead of silently dropping them.
+            if (NeedsCompletion(type, new()))
+                throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedDefinitionCollectionCodec",
+                    detail: type.FullName + " -> " + node.GetType().Name);
+            return true;
+        }
         var mapArguments = MapArguments(type);
         if (mapArguments != null && node is MappingDataNode mapping)
         {
@@ -42,10 +55,6 @@ internal sealed partial class KsProcgenCapturedDataWriter
             if (seen.Count != mapping.Count) throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedDictionaryShape");
             return true;
         }
-        // A data definition may expose IEnumerable as a convenience without using a sequence
-        // serialization contract (for example Solution). Its native mapping must be completed
-        // through declared fields, not reinterpreted as its enumeration of runtime contents.
-        if (node is MappingDataNode && KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out _)) return false;
         if (node is not SequenceDataNode sequence)
         {
             if (NeedsCompletion(declaredType, new()))

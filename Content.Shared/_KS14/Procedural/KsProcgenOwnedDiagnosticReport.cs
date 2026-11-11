@@ -20,7 +20,11 @@ public sealed record KsProcgenDiagnosticEntity(string RegionId, string PackId, s
     public bool FootprintTruncated { get; init; }
 }
 public sealed record KsProcgenDiagnosticWork(int ExpandedCells, int FurnishingProbes, int OrderProbes,
-    int PartitionMerges, int PartitionSeamProbes, int FixtureSelections, int ConfigurationProbes, int LayoutProbes);
+    int PartitionMerges, int PartitionSeamProbes, int FixtureSelections, int ConfigurationProbes, int LayoutProbes)
+{
+    public int SubdivisionProbes { get; init; }
+    public bool SubdivisionSearchTruncated { get; init; }
+}
 public sealed record KsProcgenDiagnosticMember(string MemberId, string PackId, string CoreId, int CopyIndex,
     string AssemblyId, string VariantId, string SourceMemberId, string Origin);
 public sealed record KsProcgenDiagnosticPreference(string RegionId, int MissedAuthoredRelations, long DistancePenalty, bool SearchTruncated);
@@ -33,7 +37,7 @@ public sealed record KsProcgenDiagnosticDistance(string RegionId, KsProcgenDiagn
 /// <summary>Detached bounded author review data; no field is a publication or engine-success receipt.</summary>
 public sealed class KsProcgenOwnedDiagnosticReport
 {
-    public int SchemaVersion => 3;
+    public int SchemaVersion => 4;
     public string RequestId { get; init; } = string.Empty;
     public int Seed { get; init; }
     public string Status { get; init; } = string.Empty;
@@ -56,6 +60,9 @@ public sealed class KsProcgenOwnedDiagnosticReport
     public IReadOnlyList<KsProcgenConstraintOutcome> Constraints { get; init; } = [];
     public IReadOnlyList<KsProcgenOwnedStageOutcome> Stages { get; init; } = [];
     public IReadOnlyList<KsProcgenOwnedConfigurationAttempt> Attempts { get; init; } = [];
+    public IReadOnlyList<KsProcgenUtilityRoomChoice> UtilityRoomChoices { get; init; } = [];
+    public IReadOnlyList<KsProcgenPartitionChoice> PartitionChoices { get; init; } = [];
+    public KsProcgenQuotaChoice? QuotaChoice { get; init; }
     public IReadOnlyList<KsProcgenSizeGoalPartitionAttempt> SizeGoalAttempts { get; init; } = [];
     public IReadOnlyList<KsProcgenOwnedFallback> Fallbacks { get; init; } = [];
     public IReadOnlyList<KsProcgenSizeMixOutcome> SizeMix { get; init; } = [];

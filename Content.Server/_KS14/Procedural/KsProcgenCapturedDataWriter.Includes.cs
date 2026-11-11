@@ -31,9 +31,9 @@ internal sealed partial class KsProcgenCapturedDataWriter
             if (member == null) throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedFieldDeclaration");
             var included = ReadMember(value, member);
             if (included == null) continue;
-            if (field.CustomSerializer != null)
+            if (IsDictionaryCodec(field))
             {
-                if (!IsDictionaryCodec(field) || WriteField(field, included) is not MappingDataNode dictionary)
+                if (WriteField(field, included) is not MappingDataNode dictionary)
                     throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedIncludedCodec",
                         detail: value.GetType().FullName + "." + field.MemberName);
                 foreach (var key in dictionary.Keys)
@@ -43,6 +43,9 @@ internal sealed partial class KsProcgenCapturedDataWriter
                 }
                 continue;
             }
+            if (field.CustomSerializer != null)
+                throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedIncludedCodec",
+                    detail: value.GetType().FullName + "." + field.MemberName);
             if (!KsProcgenNativeFieldSchema.TryGetSchema(included.GetType(), 4096, out var childFields))
                 throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedIncludedCodec");
             CollectIncludedTags(included, childFields, owners, depth + 1);

@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Procedural;
+using System.Threading;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Prototypes;
@@ -11,7 +12,8 @@ namespace Content.Server._KS14.Procedural;
 
 public sealed partial class KsProcgenPrototypeManifestSystem
 {
-    private sealed class ReferenceWork(KsProcgenPrototypeManifestLimits limits)
+    private sealed class ReferenceWork(KsProcgenPrototypeManifestLimits limits, CancellationToken cancellationToken = default,
+        ReplayAllowance? replayAllowance = null)
     {
         public readonly HashSet<(KsProcgenPrototypeBodyKind Kind, string Id)> Seen = new();
         public readonly SortedSet<(KsProcgenPrototypeBodyKind Kind, string Id)> Pending = new(
@@ -54,7 +56,9 @@ public sealed partial class KsProcgenPrototypeManifestSystem
 
         private bool Occurrence(string id)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (Issue != null) return false;
+            replayAllowance?.Spend(1);
             if (_occurrences++ >= limits.MaximumReferences)
             { Issue = new("PrototypeManifestReferenceBudget", "Root and typed dependency occurrences exceed the shared allowance."); return false; }
             if (string.IsNullOrWhiteSpace(id) || id.Length > 256)

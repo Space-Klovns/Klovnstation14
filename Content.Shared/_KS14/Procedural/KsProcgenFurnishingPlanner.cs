@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -11,6 +12,7 @@ public enum KsProcgenFurnishingStatus : byte
     MandatoryUnmet,
     BudgetExceeded,
     InvalidInput,
+    Cancelled,
 }
 
 /// <summary>Value-comparable occupied tiles of one proposed entity.</summary>
@@ -97,8 +99,9 @@ public static class KsProcgenFurnishingPlanner
         int maxCandidateProbes = 4_096,
         int maxRoomCells = 512,
         int maxRelationPathExpandedCells = 4_096,
-        bool meterCleanPaths = false)
+        bool meterCleanPaths = false, CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested) return Failure(KsProcgenFurnishingStatus.Cancelled, "FurnishingCancelled");
         if (prototypeManager == null || region == null || partition == null ||
             partition.Status is KsProcgenPartitionStatus.InvalidInput or KsProcgenPartitionStatus.BudgetExceeded or KsProcgenPartitionStatus.RequiredRoomRejected ||
             maxCandidateProbes <= 0 || maxCandidateProbes > 4_096 ||
@@ -166,12 +169,13 @@ public static class KsProcgenFurnishingPlanner
 
         // When enabled, the same allowance funds relation paths and every clean passage search.
         var relationPathBudget = new KsProcgenRelationPathBudget(
-            maximumExpandedCells: maxRelationPathExpandedCells, meterCleanPaths: meterCleanPaths);
+            maximumExpandedCells: maxRelationPathExpandedCells, meterCleanPaths: meterCleanPaths, cancellationToken: cancellationToken);
         var probes = 0;
         var mandatoryBacktracks = 0;
         KsProcgenFurnishingResult FailWithWork(KsProcgenFurnishingStatus status, string code) => new()
         {
-            Status = status, Issue = new(code, "Furnishing could not satisfy this room's content contract."),
+            Status = cancellationToken.IsCancellationRequested ? KsProcgenFurnishingStatus.Cancelled : status,
+            Issue = new(cancellationToken.IsCancellationRequested ? "FurnishingCancelled" : code, "Furnishing could not satisfy this room's content contract."),
             CandidateProbes = probes, RelationPathExpandedCells = relationPathBudget.RelationExpandedCells,
             CleanPathExpandedCells = relationPathBudget.CleanPathExpandedCells,
             CleanPathSearchTruncated = relationPathBudget.CleanPathSearchTruncated,
@@ -250,6 +254,7 @@ public static class KsProcgenFurnishingPlanner
 
         bool SearchMandatory(int taskIndex)
         {
+            if (cancellationToken.IsCancellationRequested) return false;
             if (taskIndex == mandatoryTasks.Count)
                 return true;
             var task = mandatoryTasks[taskIndex];
@@ -291,7 +296,8 @@ public static class KsProcgenFurnishingPlanner
                         initializedCores.UnionWith(savedCores);
                         preferenceSearchTruncated = savedPreferenceTruncation;
                         mandatoryBacktracks++;
-                        return new KsProcgenAssemblyContinuationResult(false, probes, mandatoryFailure != null);
+                        return new KsProcgenAssemblyContinuationResult(false, probes,
+                            mandatoryFailure != null || cancellationToken.IsCancellationRequested);
                     };
                 var placed = TryCore(task.PackId, core, floor, protectedCells, walls, occupied, blocked,
                     [], null, clusterIndex, seed, region.Id, maxCandidateProbes, relationPathBudget, ref probes,
@@ -454,6 +460,7 @@ public static class KsProcgenFurnishingPlanner
                     protectedCells.Add(cell);
         }
 
+        if (cancellationToken.IsCancellationRequested) return FailWithWork(KsProcgenFurnishingStatus.Cancelled, "FurnishingCancelled");
         return new KsProcgenFurnishingResult
         {
             Status = omissions.Count == 0 && !preferenceSearchTruncated &&
@@ -505,6 +512,7 @@ public static class KsProcgenFurnishingPlanner
         witnesses = [];
         foreach (var assembly in core.Variants)
         {
+            if (relationPathBudget.Cancelled) return false;
             // Unsupported variants are skipped whole; never salvage their members into another variant.
             if (assembly.Relations.Any(relation => !KsProcgenAssemblyRelationEvaluator.Supported(relation.Kind)) ||
                 assembly.Members.Any(member => member.Entry.Role == KsProcgenEntityRole.Seat &&
@@ -519,6 +527,7 @@ public static class KsProcgenFurnishingPlanner
                         clusterIndex, seed, regionId, maximumProbes, relationPathBudget, ref probes,
                         out var candidate, out var candidateAnchor, out exhausted, out var candidateWitnesses,
                         continuation: continuation);
+                if (relationPathBudget.Cancelled) { accepted = []; witnesses = []; acceptedAnchor = null; return false; }
                 if (placed)
                 {
                     var score = candidateWitnesses.Count(witness => witness.Severity == KsProcgenRelationSeverity.Preferred &&

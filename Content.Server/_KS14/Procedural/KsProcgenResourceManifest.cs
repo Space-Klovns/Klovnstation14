@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace Content.Server._KS14.Procedural;
 
@@ -28,7 +29,23 @@ public sealed class KsProcgenCapturedResource
     public int ByteCount => _bytes.Length;
     public byte[] CopyBytes() => (byte[]) _bytes.Clone();
     public Stream OpenRead() => new MemoryStream(_bytes, writable: false);
-    internal bool SameBytes(KsProcgenCapturedResource other) => Path == other.Path && _bytes.AsSpan().SequenceEqual(other._bytes);
+    internal bool SameBytes(KsProcgenCapturedResource other, Action<int>? accountBytes = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (ReferenceEquals(this, other)) return true;
+        if (Path != other.Path || _bytes.Length != other._bytes.Length) return false;
+        if (accountBytes == null && !cancellationToken.CanBeCanceled) return _bytes.AsSpan().SequenceEqual(other._bytes);
+        for (var offset = 0; offset < _bytes.Length;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = Math.Min(8192, _bytes.Length - offset);
+            accountBytes?.Invoke(count);
+            if (!_bytes.AsSpan(offset, count).SequenceEqual(other._bytes.AsSpan(offset, count))) return false;
+            offset += count;
+        }
+        return true;
+    }
 }
 
 internal interface IKsProcgenResourceObservationContext

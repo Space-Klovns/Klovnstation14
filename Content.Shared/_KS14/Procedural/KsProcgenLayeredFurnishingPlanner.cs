@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using Content.Shared.Wall;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
@@ -14,7 +15,7 @@ internal static partial class KsProcgenLayeredFurnishingPlanner
         KsProcgenThemedRegion region, KsProcgenPartitionResult partition, IReadOnlySet<Vector2i> inspectedWalls,
         int seed, int maximumProbes, int maximumExpandedCells, int maximumRoomCells,
         IReadOnlyList<KsProcgenRoomCoreSelection>? infrastructure = null,
-        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null, CancellationToken cancellationToken = default)
     {
         var probes = 0;
         var expanded = 0;
@@ -35,6 +36,7 @@ internal static partial class KsProcgenLayeredFurnishingPlanner
             Omissions = omitted.ToReadOnlyList(), CandidateProbes = probes, RelationPathExpandedCells = expanded,
             PreferenceSearchTruncated = truncated, ProtectedPassageCells = KsProcgenReadOnly.Copy(region.ProtectedPassageCells),
         };
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenFurnishingStatus.Cancelled, "FurnishingCancelled");
         var packs = SelectedPacks(region).OrderBy(pack => pack.Id == region.Theme.DominantEntityPackId ? 0 : 1)
             .ThenBy(pack => pack.Id, StringComparer.Ordinal).ToArray();
         var hardContents = infrastructure is { Count: > 0 } || region.UnplacedRequiredPacks.Count > 0 ||
@@ -112,11 +114,11 @@ internal static partial class KsProcgenLayeredFurnishingPlanner
                 ? KsProcgenRoomCoreSearch.SearchChoices(manager, factory, region.Id, selections, room, seed,
                     maximumChoiceProbes: choiceAllowance, maximumVariantProbes: variants, maximumPlacementProbes: placementAllowance,
                     maximumExpandedCells: Math.Min(65_536, maximumExpandedCells - expanded), maximumLandingProbes: landings,
-                    requireConnectedCleanFloor: true, preferences: preferences, preferenceBudget: preferenceBudget, capturedPrototypes: capturedPrototypes)
+                    requireConnectedCleanFloor: true, preferences: preferences, preferenceBudget: preferenceBudget, capturedPrototypes: capturedPrototypes, cancellationToken: cancellationToken)
                 : KsProcgenRoomCoreSearch.Search(manager, factory, region.Id, selections.Select(choice => choice.Options[0]).ToArray(), room, seed,
                     maximumVariantProbes: variants, maximumPlacementProbes: placementAllowance,
                     maximumExpandedCells: Math.Min(65_536, maximumExpandedCells - expanded), maximumLandingProbes: landings,
-                    requireConnectedCleanFloor: true, preferences: preferences, preferenceBudget: preferenceBudget, capturedPrototypes: capturedPrototypes);
+                    requireConnectedCleanFloor: true, preferences: preferences, preferenceBudget: preferenceBudget, capturedPrototypes: capturedPrototypes, cancellationToken: cancellationToken);
             probes += result.ChoiceProbes + result.VariantProbes + result.PlacementProbes + result.LandingProbes;
             expanded += result.ExpandedCells;
             preferenceTruncated |= result.PreferenceSearchTruncated;
@@ -125,6 +127,7 @@ internal static partial class KsProcgenLayeredFurnishingPlanner
         if (selections.Count > 0)
         {
             var required = Solve();
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenFurnishingStatus.Cancelled, "FurnishingCancelled");
             if (required.Status != KsProcgenSupportedAccessStatus.Candidate)
                 return Fail(required.Status == KsProcgenSupportedAccessStatus.BudgetExceeded ? KsProcgenFurnishingStatus.BudgetExceeded :
                     required.Status == KsProcgenSupportedAccessStatus.InvalidInput ? KsProcgenFurnishingStatus.InvalidInput :
@@ -154,6 +157,8 @@ internal static partial class KsProcgenLayeredFurnishingPlanner
                     item.PackId == packId && item.Core.Id == core.Id).Select(item => item.CopyIndex).DefaultIfEmpty(-1).Max() + 1)).ToArray();
             selections.Add(new(options));
             var result = Solve();
+            if (cancellationToken.IsCancellationRequested)
+            { fatal = Fail(KsProcgenFurnishingStatus.Cancelled, "FurnishingCancelled"); return false; }
             if (result.Status == KsProcgenSupportedAccessStatus.Candidate)
             {
                 accepted = result;
@@ -228,6 +233,7 @@ internal static partial class KsProcgenLayeredFurnishingPlanner
                 targetClusters = floorTarget + DominantInstances().Count - FloorInstanceCount();
             }
         }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenFurnishingStatus.Cancelled, "FurnishingCancelled");
         if (accepted == null) return Empty();
         return Project(accepted, room, region, omitted, probes, expanded, truncated, preferenceTruncated, targetClusters, DominantInstances().Count);
     }

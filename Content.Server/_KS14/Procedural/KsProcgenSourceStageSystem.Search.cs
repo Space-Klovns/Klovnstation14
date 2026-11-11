@@ -8,7 +8,7 @@ namespace Content.Server._KS14.Procedural;
 internal enum KsProcgenSourceSearchStatus : byte
 {
     GeometryObserved, InvalidInput, PreparationFailed, InitializationFailed, ObservationFailed,
-    Unsupported, AttemptLimit, Cancelled, EngineFailure, CleanupFailed,
+    Unsupported, AttemptLimit, Cancelled, EngineFailure, CleanupFailed, Initialized,
 }
 
 /// <summary>Internal source-only result; successful geometry does not certify doors, hulls or residual materialization.</summary>
@@ -79,7 +79,7 @@ public sealed partial class KsProcgenSourceStageSystem
                     if (observed.Observation.Status != KsProcgenRoomFixtureStatus.Rejected)
                         return Result(KsProcgenSourceSearchStatus.ObservationFailed, report: observed);
                     var rejected = stage.PackingDecision;
-                    if (!Discard(stage)) return Result(KsProcgenSourceSearchStatus.CleanupFailed);
+                    if (!Discard(stage, out issue)) return Result(KsProcgenSourceSearchStatus.CleanupFailed, issue: issue);
                     stage = null;
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!session!.Reject(rejected, out issue))
@@ -98,20 +98,21 @@ public sealed partial class KsProcgenSourceStageSystem
         return FinishSearchCleanup(Execute(), stage);
     }
 
-    /// <summary>Return any still-active cleanup ownership so callers can retry after contention ends.</summary>
+    /// <summary>Return unverified cleanup ownership, including already-inactive handles.</summary>
     internal KsProcgenSourceSearchResult FinishSearchCleanup(KsProcgenSourceSearchResult result, KsProcgenSourceStage? stage)
     {
         if (stage != null)
         {
             try
             {
-                if (!Discard(stage) && stage.Active)
-                    return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed, Stage = stage };
+                if (!Discard(stage, out var cleanupIssue))
+                    return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed, Stage = stage, Issue = cleanupIssue };
             }
             catch (Exception exception)
             {
                 Log.Debug($"Source geometry search cleanup failed: {exception}");
-                return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed, Stage = stage.Active ? stage : null };
+                return result with { Status = KsProcgenSourceSearchStatus.CleanupFailed, Stage = stage,
+                    Issue = new("SourceStageCleanupFailure", "Cleanup threw before captured retirement could be verified.") };
             }
         }
         return stage == null ? result : result with { Stage = null };

@@ -1,6 +1,8 @@
 using System.Linq;
 using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Mapping;
+using Robust.Shared.Serialization.Markdown.Sequence;
+using Robust.Shared.Serialization.Markdown.Value;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -29,7 +31,15 @@ internal static class KsProcgenTaggedMapping
             // Only scalar placeholders are converted here. Keep the actual captured children,
             // including explicit null flags and tags, instead of doing a YAML round-trip on them.
             result = new MappingDataNode(representation) { Tag = tag, IsNull = isNull };
-            foreach (var entry in entries) result[entry.Key] = entry.Value;
+            // The public Clear operation retains the constructor's key nodes. Add children in
+            // order without the indexer's repeated linear lookup of every placeholder's index.
+            result.Clear();
+            foreach (var entry in entries)
+            {
+                result.Add(entry.Key, entry.Value);
+                if (result.GetKeyNode(entry.Key).Tag != entry.Tag)
+                    throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedKeyMetadata");
+            }
         }
         else
         {
@@ -37,6 +47,31 @@ internal static class KsProcgenTaggedMapping
             foreach (var entry in entries) result.Add(entry.Key, entry.Value);
         }
         return result;
+    }
+
+    /// <summary>Detach known source nodes before handing them to an arbitrary native validator.</summary>
+    internal static DataNode Clone(DataNode source, Func<bool> spend, int maximumDepth, int depth = 0)
+    {
+        if (!spend()) throw new KsProcgenCapturedPrototypeException("RoomEntityExtractionGraphBudget");
+        if (depth > maximumDepth) throw new KsProcgenCapturedPrototypeException("RoomEntityOverrideDepthBudget");
+        switch (source)
+        {
+            case ValueDataNode scalar:
+                return new ValueDataNode(scalar.Value) { Tag = scalar.Tag, IsNull = scalar.IsNull };
+            case SequenceDataNode sequence:
+                var children = new SequenceDataNode { Tag = sequence.Tag, IsNull = sequence.IsNull };
+                foreach (var child in sequence) children.Add(Clone(child, spend, maximumDepth, depth: depth + 1));
+                return children;
+            case MappingDataNode mapping:
+                var entries = new List<(string Key, string? Tag, DataNode Value)>();
+                foreach (var (key, value) in mapping.Children)
+                {
+                    if (!spend()) throw new KsProcgenCapturedPrototypeException("RoomEntityExtractionGraphBudget");
+                    entries.Add((key, mapping.GetKeyNode(key).Tag, Clone(value, spend, maximumDepth, depth: depth + 1)));
+                }
+                return Create(entries, mapping.Tag, mapping.IsNull);
+            default: throw new KsProcgenCapturedPrototypeException("UnsupportedRoomEntitySourceNode");
+        }
     }
 
     internal static MappingDataNode WithoutType(MappingDataNode source) => Create(source.Children

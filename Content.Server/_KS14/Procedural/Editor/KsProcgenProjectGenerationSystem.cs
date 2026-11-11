@@ -11,11 +11,17 @@ internal enum KsProcgenProjectGenerationStatus : byte
 }
 
 internal sealed record KsProcgenProjectAreaStage(string AreaId, KsProcgenStageHandle Stage);
+internal sealed record KsProcgenProjectAreaAttempts(string AreaId, IReadOnlyList<KsProcgenHybridSearchAttempt> Attempts);
+internal sealed record KsProcgenProjectCleanupFailure(string AreaId, string Code);
 
 /// <summary>Stages are separate paused maps, not a joined map or an operational/publication receipt.</summary>
 internal sealed record KsProcgenProjectGenerationResult(KsProcgenProjectGenerationStatus Status,
     string? DocumentId, int? Revision, IReadOnlyList<KsProcgenProjectAreaStage> Stages,
-    string? FailedArea, KsProcgenIssue? Issue);
+    string? FailedArea, KsProcgenIssue? Issue)
+{
+    internal IReadOnlyList<KsProcgenProjectAreaAttempts> AttemptReports { get; init; } = [];
+    internal IReadOnlyList<KsProcgenProjectCleanupFailure> CleanupFailures { get; init; } = [];
+}
 
 /// <summary>
 /// Restores saved inputs before allocation and delegates to the existing native stage owners.
@@ -43,10 +49,14 @@ public sealed partial class KsProcgenProjectGenerationSystem : EntitySystem
         int expectedRevision, CancellationToken cancellationToken = default)
     {
         var stages = new List<KsProcgenProjectAreaStage>();
+        var attemptReports = new List<KsProcgenProjectAreaAttempts>();
+        IReadOnlyList<KsProcgenProjectAreaStage> pendingCleanup = [];
+        IReadOnlyList<KsProcgenProjectCleanupFailure> cleanupFailures = [];
         KsProcgenProject? project = null;
         string? areaId = null;
         KsProcgenProjectGenerationResult Result(KsProcgenProjectGenerationStatus status, KsProcgenIssue? issue = null) =>
-            new(status, project?.DocumentId, project?.Revision, Array.AsReadOnly(stages.ToArray()), areaId, issue);
+            new(status, project?.DocumentId, project?.Revision, Array.AsReadOnly(stages.ToArray()), areaId, issue)
+                { AttemptReports = Array.AsReadOnly(attemptReports.ToArray()) };
         if (_active || _operations.Active || string.IsNullOrWhiteSpace(expectedDocumentId) || expectedDocumentId.Length > 128 || expectedRevision < 0)
             return Result(KsProcgenProjectGenerationStatus.InvalidInput);
         _active = true;
@@ -67,16 +77,15 @@ public sealed partial class KsProcgenProjectGenerationSystem : EntitySystem
         finally
         {
             // Keep the reentrancy guard throughout cleanup and its synchronous callbacks.
-            try { if (!success) Release(stages); }
+            try { if (!success) pendingCleanup = Release(stages, out cleanupFailures); }
             finally { _active = false; }
         }
         if (success) return result;
-        var remaining = stages.Where(entry => entry.Stage.Active).ToArray();
         return result with
         {
-            Status = remaining.Length != 0 ? KsProcgenProjectGenerationStatus.CleanupFailed :
+            Status = pendingCleanup.Count != 0 ? KsProcgenProjectGenerationStatus.CleanupFailed :
                 cancellationToken.IsCancellationRequested ? KsProcgenProjectGenerationStatus.Cancelled : result.Status,
-            Stages = Array.AsReadOnly(remaining),
+            Stages = pendingCleanup, CleanupFailures = cleanupFailures,
         };
 
         KsProcgenProjectGenerationResult Execute()
@@ -115,21 +124,23 @@ public sealed partial class KsProcgenProjectGenerationSystem : EntitySystem
             {
                 areaId = area.Id;
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!_definitions.Matches(definitions, out issue))
+                if (!_definitions.Matches(definitions, out issue, cancellationToken: cancellationToken))
                     return Result(KsProcgenProjectGenerationStatus.ContextDrift, issue: issue);
-                var generated = GenerateArea(project, area, definitions, maps, extraction, out var stage, out issue, cancellationToken);
+                var generated = GenerateArea(project, area, definitions, maps, extraction, out var stage, out issue,
+                    out var alreadyInitialized, out var areaAttempts, cancellationToken);
+                if (areaAttempts.Count != 0) attemptReports.Add(new(area.Id, areaAttempts));
                 // Record any returned ownership even if a delegated call reports failure.
                 if (stage != null) stages.Add(new(area.Id, stage));
                 if (!generated || stage == null)
                     return Result(KsProcgenProjectGenerationStatus.GenerationFailed, issue: issue);
-                if (!Initialize(stage, out issue, cancellationToken))
+                if (!alreadyInitialized && !Initialize(stage, out issue, cancellationToken))
                     return Result(KsProcgenProjectGenerationStatus.InitializationFailed, issue: issue);
             }
             areaId = null;
             cancellationToken.ThrowIfCancellationRequested();
-            if (!_definitions.Matches(definitions, out issue))
+            if (!_definitions.Matches(definitions, out issue, cancellationToken: cancellationToken))
                 return Result(KsProcgenProjectGenerationStatus.ContextDrift, issue: issue);
-            if (extraction != null && !_definitions.Matches(extraction.Definitions, out issue))
+            if (extraction != null && !_definitions.Matches(extraction.Definitions, out issue, cancellationToken: cancellationToken))
                 return Result(KsProcgenProjectGenerationStatus.ContextDrift, issue: issue);
             foreach (var entry in stages)
             {

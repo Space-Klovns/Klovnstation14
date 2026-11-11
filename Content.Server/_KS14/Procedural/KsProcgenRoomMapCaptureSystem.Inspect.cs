@@ -10,9 +10,6 @@ using Robust.Shared.Serialization.Markdown.Sequence;
 using Robust.Shared.Serialization.Markdown.Value;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
-using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
-using YamlDotNet.RepresentationModel;
 
 namespace Content.Server._KS14.Procedural;
 
@@ -24,38 +21,9 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
     {
         captured = null; issue = null;
         var text = new UTF8Encoding(false, true).GetString(bytes);
-        // Preflight events before constructing recursive DataNodes. Aliases cannot expand a small
-        // resource into an unbounded graph; deep inputs never enter the recursive engine parser.
-        var parser = new Parser(new StringReader(text));
-        var depth = 0; var documents = 0;
-        while (parser.MoveNext())
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var current = parser.Current;
-            if (current is AnchorAlias || current is NodeEvent node && !node.Anchor.IsEmpty)
-            { issue = new("UnsupportedRoomMapAlias", "Room-map capture does not accept YAML anchors or aliases."); return false; }
-            if (current is DocumentStart && ++documents > 1)
-            { issue = new("InvalidRoomMapDocument", "A room resource must contain exactly one YAML document."); return false; }
-            if (current is NodeEvent && ++nodes > limits.MaximumYamlNodes)
-            { issue = new("RoomMapYamlNodeBudget", "Cumulative YAML nodes exceed the capture allowance."); return false; }
-            if (current is MappingStart or SequenceStart)
-            {
-                if (++depth > limits.MaximumYamlDepth)
-                { issue = new("RoomMapYamlDepthBudget", "YAML nesting exceeds the capture allowance."); return false; }
-            }
-            else if (current is MappingEnd or SequenceEnd) depth--;
-            if (current is Scalar scalar && scalar.Value.Length > limits.MaximumScalarCharacters)
-            { issue = new("RoomMapScalarBudget", "A YAML scalar exceeds the capture allowance."); return false; }
-        }
-        // The public representation-model constructor retains key tags in GetKeyNode. Upstream
-        // DataNodeParser stores those tags internally, where content cannot inspect/copy them.
-        var representation = new YamlStream();
-        representation.Load(new StringReader(text));
-        if (documents != 1 || representation.Documents.Count != 1 ||
-            representation.Documents[0].RootNode is not YamlMappingNode yamlRoot)
-        { issue = new("InvalidRoomMapDocument", "A room resource must contain one mapping document."); return false; }
-        var root = new MappingDataNode(yamlRoot);
-        if (!root.TryGet<MappingDataNode>("meta", out var meta) || !Integer(meta, "format", out var format) || format is not (6 or 7))
+        using var reader = new StringReader(text);
+        if (!TryReadMapDocument(reader, limits, ref nodes, cancellationToken, out var root, out issue)) return false;
+        if (!root!.TryGet<MappingDataNode>("meta", out var meta) || !Integer(meta, "format", out var format) || format is not (6 or 7))
         { issue = new("UnsupportedRoomMapFormat", "Static room capture currently supports map formats 6 and 7."); return false; }
         if (!root.TryGet<MappingDataNode>("tilemap", out var tileMap) || !root.TryGet<SequenceDataNode>("entities", out var groups))
         { issue = new("InvalidRoomMapStructure", "Map resources require tile and entity tables."); return false; }
@@ -111,6 +79,29 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         }
         captured = new(path, bytes, hash, format, fileEntities, entityIds, tileIds, components, grids);
         return true;
+    }
+
+    private static bool TryReadMapDocument(TextReader reader, KsProcgenRoomMapCaptureLimits limits,
+        ref int nodes, CancellationToken cancellationToken, out MappingDataNode? root, out KsProcgenIssue? issue)
+    {
+        root = null; issue = null;
+        var success = KsProcgenYamlDocumentReader.TryRead(reader, Math.Max(0, limits.MaximumYamlNodes - nodes),
+            limits.MaximumYamlDepth, limits.MaximumScalarCharacters, out var parsed, out var failure, out var parsedNodes,
+            out _, cancellationToken: cancellationToken);
+        nodes += parsedNodes;
+        if (success && parsed is MappingDataNode mapping) { root = mapping; return true; }
+        var issueCode = failure switch
+        {
+            KsProcgenYamlReadFailure.Alias => "UnsupportedRoomMapAlias",
+            KsProcgenYamlReadFailure.NodeBudget => "RoomMapYamlNodeBudget",
+            KsProcgenYamlReadFailure.DepthBudget => "RoomMapYamlDepthBudget",
+            KsProcgenYamlReadFailure.ScalarBudget => "RoomMapScalarBudget",
+            KsProcgenYamlReadFailure.Cancelled => "RoomMapCaptureCancelled",
+            KsProcgenYamlReadFailure.KeyMetadata => "UnsupportedRoomMapKeyMetadata",
+            _ => "InvalidRoomMapDocument",
+        };
+        issue = new(issueCode, "A room resource must contain one bounded mapping document with unique scalar keys and no anchors or aliases.");
+        return false;
     }
 
     private static bool Integer(MappingDataNode node, string key, out int value)

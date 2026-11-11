@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -16,6 +17,7 @@ public enum KsProcgenSupportedAccessStatus : byte
     Rejected,
     UnsupportedContent,
     BudgetExceeded,
+    Cancelled,
 }
 
 public sealed record KsProcgenSupportedFootprint(string MemberId, IReadOnlyList<Vector2i> Cells);
@@ -60,9 +62,9 @@ public static class KsProcgenSupportedAccessPlanner
         IReadOnlyList<KsProcgenFloorRootPose> floorRoots,
         IReadOnlyList<KsProcgenMemberOrientation> orientations, int assemblyQuarterTurns,
         KsProcgenRoomAccessMask room, int maximumExpandedCells = 4096, int maximumLandingProbes = 4096,
-        bool optimizePreferences = false, IReadOnlyList<KsProcgenSupportedAccess>? fixedAccess = null)
+        bool optimizePreferences = false, IReadOnlyList<KsProcgenSupportedAccess>? fixedAccess = null, CancellationToken cancellationToken = default)
     {
-        var budget = new KsProcgenRelationPathBudget(maximumExpandedCells: Math.Clamp(maximumExpandedCells, 0, 65_536));
+        var budget = new KsProcgenRelationPathBudget(maximumExpandedCells: Math.Clamp(maximumExpandedCells, 0, 65_536), cancellationToken: cancellationToken);
         var landingProbes = 0;
         KsProcgenSupportedAccessPlan Fail(KsProcgenSupportedAccessStatus status, string code) => new()
         {
@@ -70,6 +72,7 @@ public static class KsProcgenSupportedAccessPlanner
             ExpandedCells = budget.ExpandedCells,
             LandingProbes = landingProbes,
         };
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenSupportedAccessStatus.Cancelled, "SupportedAccessCancelled");
         if (maximumExpandedCells is < 0 or > 65_536 || maximumLandingProbes is < 0 or > 65_536 || !ValidMask(room))
             return Fail(KsProcgenSupportedAccessStatus.InvalidInput, "InvalidSupportedAccessMask");
         var poses = KsProcgenAssemblyPosePlanner.Plan(assembly, selectedMemberIds, capabilities,
@@ -297,6 +300,7 @@ public static class KsProcgenSupportedAccessPlanner
         var bestMissed = int.MaxValue;
         bool ChooseLandings(int index)
         {
+            if (cancellationToken.IsCancellationRequested) return false;
             if (index == choices.Count)
             {
                 completedModel = true;
@@ -315,6 +319,7 @@ public static class KsProcgenSupportedAccessPlanner
             var choice = choices[index];
             foreach (var candidate in choice.Landings)
             {
+                if (cancellationToken.IsCancellationRequested) return false;
                 if (fixedById != null && (fixedById[choice.Pose.Support.MemberId].Approach != candidate.Cell ||
                         fixedById[choice.Pose.Support.MemberId].AssociatedSeatMemberId != candidate.SeatId)) continue;
                 if (landingProbes >= maximumLandingProbes)
@@ -341,7 +346,9 @@ public static class KsProcgenSupportedAccessPlanner
             }
             return false;
         }
-        if (!ChooseLandings(0) && bestAccess == null)
+        var found = ChooseLandings(0);
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenSupportedAccessStatus.Cancelled, "SupportedAccessCancelled");
+        if (!found && bestAccess == null)
             return exhaustedCode != null ? Fail(KsProcgenSupportedAccessStatus.BudgetExceeded, exhaustedCode) :
                 Fail(KsProcgenSupportedAccessStatus.Rejected, completedModel ?
                     "SupportedSpatialRelationUnmet" : "SupportedCleanApproachUnavailable");
@@ -404,6 +411,7 @@ public static class KsProcgenSupportedAccessPlanner
             hash.AddInt(witness.PathDistance ?? -1);
             AddCells(witness.CleanPath.Cells);
         }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenSupportedAccessStatus.Cancelled, "SupportedAccessCancelled");
         return new()
         {
             Status = KsProcgenSupportedAccessStatus.Candidate, Poses = poses,

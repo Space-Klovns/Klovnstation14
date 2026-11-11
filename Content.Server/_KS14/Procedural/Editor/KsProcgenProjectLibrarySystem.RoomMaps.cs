@@ -57,7 +57,7 @@ public sealed partial class KsProcgenProjectLibrarySystem
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (maps == null || project == null || maps.DocumentId != project.DocumentId || maps.Revision != project.Revision ||
-                maps.ProjectDeclarationHash != project.DeclarationHash || !_definitions.Matches(maps.Definitions, out issue))
+                maps.ProjectDeclarationHash != project.DeclarationHash || !_definitions.Matches(maps.Definitions, out issue, cancellationToken: cancellationToken))
             { issue ??= new("ProjectRoomMapIdentityDrift", "Captured maps must belong to this project and native context."); return false; }
             var bindings = SourceBindings(maps.Bindings);
             var bytes = CopyRoomFiles(maps);
@@ -67,7 +67,8 @@ public sealed partial class KsProcgenProjectLibrarySystem
                 .Concat(KsProcgenPrototypeManifestSystem.ProjectCandidateTileIds(project));
             if (!_definitions.TryCaptureWithReferences(entities, tiles, maps.Definitions.EntityReferenceSeeds, out var native, out issue,
                     limits: maps.Definitions.Limits, dependencyRoots: maps.Definitions.DependencyRoots,
-                    typedReferenceSeeds: maps.Definitions.TypedReferenceSeeds, resourceReferenceSeeds: maps.Definitions.ResourceReferenceSeeds)) return false;
+                    typedReferenceSeeds: maps.Definitions.TypedReferenceSeeds, resourceReferenceSeeds: maps.Definitions.ResourceReferenceSeeds,
+                    cancellationToken: cancellationToken)) return false;
             if (maps.Definitions.ResolvedSources.Count != 0)
             {
                 if (!_definitions.TryBindResolvedSources(native!, maps.Definitions.ResolvedSources.Select(value => value.CopyRequest()),
@@ -86,7 +87,7 @@ public sealed partial class KsProcgenProjectLibrarySystem
                     { Path = value.ResourcePath, Fingerprint = value.Sha256, Bytes = value.CopyBytes() }).ToList(),
             };
             var storedNative = CapturePrototypeInputs(native!, cancellationToken);
-            if (!_definitions.Matches(native!, out issue)) return false;
+            if (!_definitions.Matches(native!, out issue, cancellationToken: cancellationToken)) return false;
             return TryStore(project, source, out key, out issue, cancellationToken, nativeInputs: storedNative, roomMaps: storedMaps);
         }
         catch (OperationCanceledException)

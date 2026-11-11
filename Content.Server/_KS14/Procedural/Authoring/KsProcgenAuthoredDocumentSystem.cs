@@ -2,10 +2,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using Content.Shared._KS14.Procedural;
-using Robust.Shared.Serialization.Markdown;
 using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
-using YamlDotNet.RepresentationModel;
 
 namespace Content.Server._KS14.Procedural.Authoring;
 
@@ -25,42 +22,27 @@ public sealed partial class KsProcgenAuthoredDocumentSystem : EntitySystem
         {
             cancellationToken.ThrowIfCancellationRequested();
             var text = Utf8.GetString(owned);
-            var parser = new Parser(new StringReader(text));
-            var depth = 0; var documents = 0; var nodes = 0; var semanticTags = false;
-            while (parser.MoveNext())
+            using var reader = new StringReader(text);
+            if (!KsProcgenYamlDocumentReader.TryRead(reader, limits.MaximumNodes, limits.MaximumDepth,
+                    limits.MaximumScalarCharacters, out var root, out var failure, out var nodes, out var semanticTags,
+                    cancellationToken: cancellationToken))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var current = parser.Current;
-                if (current is AnchorAlias || current is NodeEvent anchored && !anchored.Anchor.IsEmpty)
-                { issue = new("UnsupportedAuthoredSourceAlias", "Authored source capture does not expand anchors or aliases."); return false; }
-                if (current is DocumentStart && ++documents > 1)
-                { issue = new("InvalidAuthoredSourceDocument", "One source document is required."); return false; }
-                if (current is NodeEvent node)
+                var issueCode = failure switch
                 {
-                    if (++nodes > limits.MaximumNodes)
-                    { issue = new("AuthoredSourceNodeBudget", "Source nodes exceed their capture allowance."); return false; }
-                    semanticTags |= !node.Tag.IsEmpty && !node.Tag.IsNonSpecific;
-                }
-                if (current is MappingStart or SequenceStart)
-                {
-                    if (++depth > limits.MaximumDepth)
-                    { issue = new("AuthoredSourceDepthBudget", "Source nesting exceeds its capture allowance."); return false; }
-                }
-                else if (current is MappingEnd or SequenceEnd) depth--;
-                if (current is Scalar scalar && scalar.Value.Length > limits.MaximumScalarCharacters)
-                { issue = new("AuthoredSourceScalarBudget", "A source scalar exceeds its capture allowance."); return false; }
+                    KsProcgenYamlReadFailure.Alias => "UnsupportedAuthoredSourceAlias",
+                    KsProcgenYamlReadFailure.NodeBudget => "AuthoredSourceNodeBudget",
+                    KsProcgenYamlReadFailure.DepthBudget => "AuthoredSourceDepthBudget",
+                    KsProcgenYamlReadFailure.ScalarBudget => "AuthoredSourceScalarBudget",
+                    KsProcgenYamlReadFailure.Cancelled => "AuthoredSourceCancelled",
+                    KsProcgenYamlReadFailure.KeyMetadata => "UnsupportedAuthoredSourceKeyMetadata",
+                    KsProcgenYamlReadFailure.InvalidDocument => "InvalidAuthoredSourceDocument",
+                    _ => "InvalidAuthoredSource",
+                };
+                issue = new(issueCode, "Source must be one bounded YAML document with unique scalar mapping keys and no anchors or aliases.");
+                return false;
             }
-            if (documents != 1 || depth != 0)
-            { issue = new("InvalidAuthoredSourceDocument", "One complete source document is required."); return false; }
-            var yaml = new YamlStream();
-            yaml.Load(new StringReader(text));
-            cancellationToken.ThrowIfCancellationRequested();
-            if (yaml.Documents.Count != 1)
-            { issue = new("InvalidAuthoredSourceDocument", "One source document is required."); return false; }
-            // Unlike the event-parser mapping, this public representation retains key-tag nodes.
-            var root = yaml.Documents[0].RootNode.ToDataNode();
-            if (!KsProcgenPrototypeManifestSystem.TryCanonicalBody(root, CanonicalLimits(limits), out var canonical,
-                    out var code, out _, out _))
+            if (!KsProcgenPrototypeManifestSystem.TryCanonicalBody(root!, CanonicalLimits(limits), out var canonical,
+                    out var code, out _, out _, cancellationToken: cancellationToken))
             { issue = new(code!, "Source canonical projection exceeded its capture allowance."); return false; }
             cancellationToken.ThrowIfCancellationRequested();
             document = new(owned, canonical!, limits, nodes, semanticTags);

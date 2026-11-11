@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 
@@ -15,7 +16,7 @@ public static partial class KsProcgenRoomCoreSearch
         int maximumChoiceProbes = 4096, int maximumVariantProbes = 64, int maximumPlacementProbes = 4096,
         int maximumExpandedCells = 4096, int maximumLandingProbes = 4096, bool requireConnectedCleanFloor = false,
         KsProcgenRoomPreferencePolicy? preferences = null, KsProcgenPreferenceBudget? preferenceBudget = null,
-        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null, CancellationToken cancellationToken = default)
     {
         var choiceProbes = 0; var variants = 0; var placements = 0; var expanded = 0; var landings = 0;
         preferenceBudget ??= new();
@@ -25,6 +26,7 @@ public static partial class KsProcgenRoomCoreSearch
             ChoiceProbes = choiceProbes, VariantProbes = variants, PlacementProbes = placements,
             ExpandedCells = expanded, LandingProbes = landings,
         };
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenSupportedAccessStatus.Cancelled, "RoomCoreSearchCancelled");
         if (prototypeManager == null || componentFactory == null || string.IsNullOrWhiteSpace(roomId) || roomId.Length > 512 ||
             !KsProcgenSupportedAccessPlanner.ValidMask(room) || !preferenceBudget.Valid || preferences is { Valid: false } ||
             choices == null || choices.Count is < 1 or > 16 || maximumChoiceProbes is < 0 or > 65_536 ||
@@ -39,6 +41,8 @@ public static partial class KsProcgenRoomCoreSearch
         KsProcgenRoomCoreSearchResult? accepted = null; KsProcgenRoomCoreSearchResult? terminal = null;
         bool Visit(int index)
         {
+            if (cancellationToken.IsCancellationRequested)
+            { terminal = Fail(KsProcgenSupportedAccessStatus.Cancelled, "RoomCoreSearchCancelled"); return false; }
             if (index < choices.Count)
             {
                 foreach (var option in choices[index].Options)
@@ -58,9 +62,11 @@ public static partial class KsProcgenRoomCoreSearch
             var result = Search(prototypeManager, componentFactory, roomId, selected, room, seed,
                 maximumVariantProbes: maximumVariantProbes - variants, maximumPlacementProbes: maximumPlacementProbes - placements,
                 maximumExpandedCells: maximumExpandedCells - expanded, maximumLandingProbes: maximumLandingProbes - landings,
-                requireConnectedCleanFloor: requireConnectedCleanFloor, preferences: preferences, preferenceBudget: preferenceBudget, capturedPrototypes: capturedPrototypes);
+                requireConnectedCleanFloor: requireConnectedCleanFloor, preferences: preferences, preferenceBudget: preferenceBudget, capturedPrototypes: capturedPrototypes, cancellationToken: cancellationToken);
             variants += result.VariantProbes; placements += result.PlacementProbes;
             expanded += result.ExpandedCells; landings += result.LandingProbes;
+            if (cancellationToken.IsCancellationRequested)
+            { terminal = Fail(KsProcgenSupportedAccessStatus.Cancelled, "RoomCoreSearchCancelled"); return false; }
             if (result.Status == KsProcgenSupportedAccessStatus.Candidate)
             {
                 if (accepted == null || result.Placement!.PreferenceScore.BetterThan(accepted.Placement!.PreferenceScore))
@@ -77,6 +83,7 @@ public static partial class KsProcgenRoomCoreSearch
             return false;
         }
         Visit(0);
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenSupportedAccessStatus.Cancelled, "RoomCoreSearchCancelled");
         if (terminal?.Status is KsProcgenSupportedAccessStatus.InvalidInput or KsProcgenSupportedAccessStatus.UnsupportedContent) return terminal;
         return accepted == null ? terminal ?? Fail(KsProcgenSupportedAccessStatus.Rejected, "RoomCoreNoCompleteChoice") : new()
         {

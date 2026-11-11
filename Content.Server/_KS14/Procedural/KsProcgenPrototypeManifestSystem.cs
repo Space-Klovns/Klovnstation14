@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Maps;
 using Robust.Shared.Map;
@@ -43,9 +44,24 @@ public sealed record KsProcgenPrototypeManifestLimits
     internal int TraversalNodesPerImage => MaximumTraversalNodesPerImage ?? MaximumNodes;
     /// <summary>Optional shared writer allowance for constructing one manifest image; null preserves legacy policy.</summary>
     public long? MaximumCaptureTraversalNodes { get; init; }
+    /// <summary>Optional independent scoped-validation allowance; null preserves the MaximumNodes policy.</summary>
+    public int? MaximumValidationNodes { get; init; }
+    internal int ValidationNodeLimit => MaximumValidationNodes ?? MaximumNodes;
     public int MaximumCharacters { get; init; } = 4_194_304;
     public int MaximumDepth { get; init; } = 64;
     public int MaximumOwnedSourceBytes { get; init; } = 4_194_304;
+    /// <summary>Cumulative authored replay visits; null derives a bounded 16 * MaximumNodes allowance.</summary>
+    public long? MaximumSourceReplayWork { get; init; }
+    /// <summary>Cumulative authored canonical characters; null derives 16 * MaximumCharacters.</summary>
+    public long? MaximumSourceReplayCharacters { get; init; }
+    /// <summary>Cumulative native recapture work in a replay; null derives 128 * MaximumNodes.</summary>
+    public long? MaximumReplayContextWork { get; init; }
+    /// <summary>Cumulative native recapture characters; null derives 64 * MaximumCharacters.</summary>
+    public long? MaximumReplayContextCharacters { get; init; }
+    /// <summary>Cumulative authored admission/comparison bytes; null derives 64 * MaximumOwnedSourceBytes.</summary>
+    public long? MaximumSourceReplayBytes { get; init; }
+    /// <summary>Cumulative resource read/copy/hash/comparison bytes; null derives 64 * MaximumTotalBytes.</summary>
+    public long? MaximumReplayContextBytes { get; init; }
     public KsProcgenResourceCaptureLimits Resources { get; init; } = new();
 }
 
@@ -67,9 +83,13 @@ public sealed partial class KsProcgenPrototypeManifest
         int resourceOccurrences = 0, IEnumerable<KsProcgenResourceReference>? resourceReferenceSeeds = null,
         IEnumerable<string>? nativeInputPreflightGaps = null,
         IEnumerable<KsProcgenResolvedPrototypeSource>? resolvedSources = null, int validationNodes = 0,
-        long captureTraversalNodes = 0)
+        long captureTraversalNodes = 0, IEnumerable<KsProcgenPrototypeVariantMembership>? variantMemberships = null,
+        Action<int>? accountBytes = null, Action<int>? accountCharacters = null, CancellationToken cancellationToken = default)
     {
         Bodies = Array.AsReadOnly(bodies.ToArray()); Limits = limits;
+        VariantMemberships = Array.AsReadOnly((variantMemberships ?? [])
+            .OrderBy(membership => membership.Kind, StringComparer.Ordinal)
+            .ThenBy(membership => membership.PrototypeId, StringComparer.Ordinal).ToArray());
         Nodes = nodes; Characters = characters; ValidationNodes = validationNodes; CaptureTraversalNodes = captureTraversalNodes;
         ReferenceOccurrences = referenceOccurrences;
         Roots = Array.AsReadOnly((roots ?? Bodies.Where(body => body.Kind is KsProcgenPrototypeBodyKind.Entity or KsProcgenPrototypeBodyKind.Tile)
@@ -96,23 +116,49 @@ public sealed partial class KsProcgenPrototypeManifest
             .ThenBy(source => source.PrototypeId, StringComparer.Ordinal).ToArray());
         AuthoredSourceSets = Array.AsReadOnly(ResolvedSources.Select(source => source.AuthoredSet).OfType<KsProcgenAuthoredPrototypeSet>()
             .Distinct<KsProcgenAuthoredPrototypeSet>(ReferenceEqualityComparer.Instance).OrderBy(set => set.ContentHash, StringComparer.Ordinal).ToArray());
-        var text = new StringBuilder("ks-procgen-prototype-bodies-v17;public-native-declaration-key-tags-unverified;");
+        var ownedDocuments = new KsProcgenAuthoredDocumentInventory(maximumBytes: limits.MaximumOwnedSourceBytes,
+            cancellationToken: cancellationToken, accountBytes: accountBytes);
+        foreach (var set in AuthoredSourceSets)
+        foreach (var document in set.Documents) ownedDocuments.Intern(document);
+        foreach (var source in ResolvedSources) ownedDocuments.Intern(source.Source);
+        OwnedDocuments = ownedDocuments.Snapshot(); OwnedSourceBytes = ownedDocuments.ByteCount;
+        SourceMetadataCategoryCatalogs = Array.AsReadOnly(ResolvedSources.Select(source => source.MetadataInputs?.CanonicalCategoryCatalog)
+            .OfType<string>().Distinct(StringComparer.Ordinal).OrderBy(value => value, StringComparer.Ordinal).ToArray());
+        var catalogIndices = SourceMetadataCategoryCatalogs.Select((value, index) => (value, index))
+            .ToDictionary(pair => pair.value, pair => pair.index, StringComparer.Ordinal);
+        using var text = new KsProcgenFingerprintWriter(cancellationToken);
+        text.Append("ks-procgen-prototype-bodies-v23;public-native-declaration-key-tags-unverified;");
+        text.Append(OwnedDocuments.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
+        foreach (var document in OwnedDocuments) { Add(document.SourceSha256); Add(document.CanonicalBody); }
+        text.Append(VariantMemberships.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
+        foreach (var membership in VariantMemberships)
+        { Add(membership.Kind); Add(membership.PrototypeId); Add(membership.CanonicalCollection); }
+        text.Append(SourceMetadataCategoryCatalogs.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
+        foreach (var catalog in SourceMetadataCategoryCatalogs) Add(catalog);
         text.Append(AuthoredSourceSets.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
         foreach (var set in AuthoredSourceSets)
         {
             Add(set.ContentHash); text.Append(set.Declarations.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
             foreach (var row in set.Declarations)
             {
-                Add(row.Kind); Add(row.PrototypeId); Add(row.Source.SourceSha256); Add(row.Source.CanonicalBody);
-                text.Append(row.Overlays!.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
-                foreach (var layer in row.Overlays) { Add(layer.SourceSha256); Add(layer.CanonicalBody); }
+                Add(row.Kind); Add(row.PrototypeId); Document(row.Source);
+                Add(row.DeclarationIndex?.ToString(CultureInfo.InvariantCulture) ?? "mapping");
+                Add(row.VariantIndex?.ToString(CultureInfo.InvariantCulture) ?? "none");
+                text.Append(row.Layers!.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
+                foreach (var layer in row.Layers)
+                {
+                    Document(layer.Source);
+                    Add(layer.DeclarationIndex?.ToString(CultureInfo.InvariantCulture) ?? "mapping");
+                }
             }
         }
         text.Append(ResolvedSources.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
         foreach (var source in ResolvedSources)
         {
-            Add(source.Kind); Add(source.PrototypeId); Add(source.RuntimeType); Add(source.Source.SourceSha256);
-            Add(source.Source.CanonicalBody); Add(source.CanonicalBody); Add(source.CanonicalMetadata); Add(source.AuthoredSet?.ContentHash ?? string.Empty);
+            Add(source.Kind); Add(source.PrototypeId); Add(source.RuntimeType); Document(source.Source);
+            Add(source.CanonicalBody); Add(source.CanonicalMetadata); Add(source.AuthoredSet?.ContentHash ?? string.Empty);
+            Add(source.MetadataInputs is { } inputs ? catalogIndices[inputs.CanonicalCategoryCatalog].ToString(CultureInfo.InvariantCulture) : "none");
+            if (source.MetadataInputs is { } metadataInputs) Add(metadataInputs.CanonicalComponentRules);
             text.Append(source.NativeInputPreflightGaps.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
             foreach (var field in source.NativeInputPreflightGaps) Add(field);
         }
@@ -154,21 +200,37 @@ public sealed partial class KsProcgenPrototypeManifest
         foreach (var reference in ResourceReferences) { Add(((int) reference.Kind).ToString(CultureInfo.InvariantCulture)); Add(reference.Path); Add(reference.State ?? string.Empty); }
         text.Append(Resources.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
         foreach (var resource in Resources) { Add(resource.Path); Add(resource.Sha256); Add(resource.ByteCount.ToString(CultureInfo.InvariantCulture)); }
-        ContentHash = Convert.ToHexString(SHA256.HashData(new UTF8Encoding(false, true).GetBytes(text.ToString())));
-        void Add(string value) => text.Append(value.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(value);
+        ContentHash = text.Finish();
+        void Add(string value)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            accountCharacters?.Invoke(value.Length);
+            text.Append(value.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(value);
+        }
+        void Document(Authoring.KsProcgenAuthoredDocument document)
+        {
+            var index = ownedDocuments.Intern(document);
+            if (index >= OwnedDocuments.Count) throw new KsProcgenCapturedPrototypeException("OwnedDocumentInventoryDrift");
+            Add(index.ToString(CultureInfo.InvariantCulture));
+        }
     }
-    public int SchemaVersion => 17;
+    public const int CurrentSchemaVersion = 23;
+    public int SchemaVersion => CurrentSchemaVersion;
     /// <summary>Native event-parser declaration key tags have no public readback API.</summary>
     public bool NativeDeclarationKeyTagsVerified => false;
     /// <summary>Private native fields unavailable to direct preflight; public collection writers still have scoped guards.</summary>
     public IReadOnlyList<string> NativeInputPreflightGaps { get; }
     public IReadOnlyList<KsProcgenResolvedPrototypeSource> ResolvedSources { get; }
+    public IReadOnlyList<string> SourceMetadataCategoryCatalogs { get; }
     public IReadOnlyList<KsProcgenAuthoredPrototypeSet> AuthoredSourceSets { get; }
-    public int OwnedSourceBytes => ResolvedSources.Sum(source => source.Source.ByteCount) + AuthoredSourceSets.Sum(set => set.ByteCount);
+    public int OwnedSourceBytes { get; }
+    public IReadOnlyList<Authoring.KsProcgenAuthoredDocument> OwnedDocuments { get; }
     public IReadOnlyList<KsProcgenPrototypeRoot> Roots { get; }
     /// <summary>References from external declarations, distinct from explicit concrete spawn roots.</summary>
     public IReadOnlyList<string> EntityReferenceSeeds { get; }
     public IReadOnlyList<KsProcgenPrototypeBody> Bodies { get; }
+    /// <summary>Public native variant-query behavior, including explicit absence, for every captured concrete definition.</summary>
+    public IReadOnlyList<KsProcgenPrototypeVariantMembership> VariantMemberships { get; }
     public IReadOnlyList<KsProcgenPrototypeReference> DependencyRoots { get; }
     /// <summary>Typed references in external component overrides; they are not explicit spawn roots.</summary>
     public IReadOnlyList<KsProcgenPrototypeReference> TypedReferenceSeeds { get; }
@@ -200,26 +262,33 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
 
     public bool TryCapture(KsProcgenThemeCatalog catalog, out KsProcgenPrototypeManifest? manifest,
         out KsProcgenIssue? issue, KsProcgenPrototypeManifestLimits? limits = null,
-        IEnumerable<KsProcgenResolvedPrototypeSourceRequest>? resolvedSources = null)
+        IEnumerable<KsProcgenResolvedPrototypeSourceRequest>? resolvedSources = null, CancellationToken cancellationToken = default)
     {
         if (catalog == null)
         { manifest = null; issue = new("InvalidPrototypeManifestInput", "A captured candidate catalog is required."); return false; }
-        return TryCapture(CandidateEntityIds(catalog), CandidateTileIds(catalog), out manifest, out issue, limits: limits, resolvedSources: resolvedSources);
+        return TryCapture(CandidateEntityIds(catalog), CandidateTileIds(catalog), out manifest, out issue, limits: limits,
+            resolvedSources: resolvedSources, cancellationToken: cancellationToken);
     }
 
     internal static IEnumerable<string> CandidateEntityIds(KsProcgenThemeCatalog catalog) => catalog.CandidateEntityIds();
     internal static IEnumerable<string> CandidateTileIds(KsProcgenThemeCatalog catalog) => catalog.CandidateTileIds();
 
     internal static bool TryCanonicalBody(DataNode node, KsProcgenPrototypeManifestLimits limits,
-        out string? body, out string? issueCode, out int nodes, out int characters)
+        out string? body, out string? issueCode, out int nodes, out int characters, CancellationToken cancellationToken = default)
     {
         nodes = 0; characters = 0;
         if (!ValidLimits(limits)) { body = null; issueCode = "InvalidPrototypeManifestInput"; return false; }
-        var work = new CaptureWork(limits);
+        var work = new CaptureWork(limits, cancellationToken: cancellationToken);
         var text = new StringBuilder();
-        var success = work.Write(node, text, 0); nodes = work.Nodes; characters = work.Characters;
-        if (!success) { body = null; issueCode = work.IssueCode; return false; }
-        body = text.ToString(); issueCode = null; return true;
+        try
+        {
+            if (!work.Write(node, text, 0)) { body = null; issueCode = work.IssueCode; return false; }
+            cancellationToken.ThrowIfCancellationRequested();
+            body = text.ToString(); issueCode = null; return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        { body = null; issueCode = "PrototypeImageWriteCancelled"; return false; }
+        finally { nodes = work.Nodes; characters = work.Characters; }
     }
 
     public bool TryCapture(IEnumerable<string> entityIds, IEnumerable<string> tileIds,
@@ -227,26 +296,62 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
         KsProcgenPrototypeManifestLimits? limits = null, IEnumerable<KsProcgenPrototypeReference>? dependencyRoots = null,
         IEnumerable<KsProcgenPrototypeReference>? typedReferenceSeeds = null,
         IEnumerable<KsProcgenResourceReference>? resourceReferenceSeeds = null,
-        IEnumerable<KsProcgenResolvedPrototypeSourceRequest>? resolvedSources = null)
+        IEnumerable<KsProcgenResolvedPrototypeSourceRequest>? resolvedSources = null, CancellationToken cancellationToken = default)
     {
-        if (!TryCaptureWithReferences(entityIds, tileIds, [], out manifest, out issue, limits: limits, dependencyRoots: dependencyRoots,
-                typedReferenceSeeds: typedReferenceSeeds, resourceReferenceSeeds: resourceReferenceSeeds)) return false;
+        var replayBudget = resolvedSources == null ? null : new AuthoredReplayBudget(limits ?? new(), cancellationToken);
+        if (!TryCaptureWithReferencesBudgeted(entityIds, tileIds, [], out manifest, out issue, limits, dependencyRoots,
+                typedReferenceSeeds, resourceReferenceSeeds, cancellationToken, replayBudget)) return false;
         if (resolvedSources == null) return true;
         var native = manifest!;
         manifest = null;
-        return TryBindResolvedSources(native, resolvedSources, out manifest, out issue);
+        return TryBindResolvedSourcesCore(native, resolvedSources, out manifest, out issue, cancellationToken, replayBudget);
     }
 
     internal bool TryCaptureWithReferences(IEnumerable<string> entityIds, IEnumerable<string> tileIds, IEnumerable<string> entityReferences,
         out KsProcgenPrototypeManifest? manifest, out KsProcgenIssue? issue, KsProcgenPrototypeManifestLimits? limits = null,
         IEnumerable<KsProcgenPrototypeReference>? dependencyRoots = null,
         IEnumerable<KsProcgenPrototypeReference>? typedReferenceSeeds = null,
-        IEnumerable<KsProcgenResourceReference>? resourceReferenceSeeds = null)
+        IEnumerable<KsProcgenResourceReference>? resourceReferenceSeeds = null, CancellationToken cancellationToken = default) =>
+        TryCaptureWithReferencesBudgeted(entityIds, tileIds, entityReferences, out manifest, out issue, limits,
+            dependencyRoots, typedReferenceSeeds, resourceReferenceSeeds, cancellationToken, replayBudget: null);
+
+    private bool TryCaptureWithReferencesBudgeted(IEnumerable<string> entityIds, IEnumerable<string> tileIds, IEnumerable<string> entityReferences,
+        out KsProcgenPrototypeManifest? manifest, out KsProcgenIssue? issue, KsProcgenPrototypeManifestLimits? limits,
+        IEnumerable<KsProcgenPrototypeReference>? dependencyRoots, IEnumerable<KsProcgenPrototypeReference>? typedReferenceSeeds,
+        IEnumerable<KsProcgenResourceReference>? resourceReferenceSeeds, CancellationToken cancellationToken, AuthoredReplayBudget? replayBudget)
+    {
+        manifest = null; issue = null;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var captured = TryCaptureWithReferencesCore(entityIds, tileIds, entityReferences, out manifest, out issue, limits,
+                dependencyRoots, typedReferenceSeeds, resourceReferenceSeeds, cancellationToken, replayBudget);
+            cancellationToken.ThrowIfCancellationRequested();
+            return captured;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            manifest = null;
+            issue = new("PrototypeManifestCaptureCancelled", "Prototype input capture was cancelled.");
+            return false;
+        }
+        catch (KsProcgenCapturedPrototypeException exception)
+        {
+            manifest = null;
+            issue = new(exception.Code, "Native replay context exceeded its captured allowance.");
+            return false;
+        }
+    }
+
+    private bool TryCaptureWithReferencesCore(IEnumerable<string> entityIds, IEnumerable<string> tileIds, IEnumerable<string> entityReferences,
+        out KsProcgenPrototypeManifest? manifest, out KsProcgenIssue? issue, KsProcgenPrototypeManifestLimits? limits,
+        IEnumerable<KsProcgenPrototypeReference>? dependencyRoots, IEnumerable<KsProcgenPrototypeReference>? typedReferenceSeeds,
+        IEnumerable<KsProcgenResourceReference>? resourceReferenceSeeds, CancellationToken cancellationToken, AuthoredReplayBudget? replayBudget)
     {
         manifest = null; issue = null; limits ??= new();
         if (entityIds == null || tileIds == null || entityReferences == null || !ValidLimits(limits))
         { issue = new("InvalidPrototypeManifestInput", "Prototype capture needs bounded references and budgets."); return false; }
-        var references = new ReferenceWork(limits);
+        var references = new ReferenceWork(limits, cancellationToken: cancellationToken, replayAllowance: replayBudget?.Context);
         foreach (var reference in entityIds.Select(id => (Kind: KsProcgenPrototypeBodyKind.Entity, Id: id))
                      .Concat(tileIds.Select(id => (Kind: KsProcgenPrototypeBodyKind.Tile, Id: id))))
         {
@@ -284,7 +389,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
             if (references.Issue != null) { issue = references.Issue; return false; }
             typedSeeds.Add(seed);
         }
-        var resourceWork = new ResourceWork(limits.Resources);
+        var resourceWork = new ResourceWork(limits.Resources, cancellationToken: cancellationToken, replayAllowance: replayBudget?.Context);
         var resourceSeeds = new List<KsProcgenResourceReference>();
         foreach (var seed in resourceReferenceSeeds ?? [])
         {
@@ -294,7 +399,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
             TryResourcePath(seed.Path, out var canonical);
             resourceSeeds.Add(seed with { Path = canonical! });
         }
-        var work = new CaptureWork(limits);
+        var work = new CaptureWork(limits, cancellationToken: cancellationToken, replayAllowance: replayBudget?.Context);
         var context = new PrototypeContext(_serializationManager, entityReference: id =>
         {
             if (!string.IsNullOrEmpty(id)) references.Add(KsProcgenPrototypeBodyKind.Entity, id);
@@ -304,7 +409,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
             if (type == typeof(ContentTileDefinition)) references.Add(KsProcgenPrototypeBodyKind.Tile, id);
             else if (ProtoMan.TryGetKindFrom(type, out var kind)) references.AddDependency(kind, id);
             else references.Issue = new("UnsupportedPrototypeManifestKind", "A typed reference uses an unregistered prototype kind.");
-        }, resourceReference: resourceWork.Observe, captureTraversalWork: work.SpendCaptureTraversal);
+        }, resourceReference: resourceWork.Observe, captureTraversalWork: work.SpendCaptureTraversal, cancellationToken: cancellationToken);
         var bodies = new List<KsProcgenPrototypeBody>();
         var dependencies = new List<KsProcgenPrototypeDependencyBody>();
         var currentDefinition = string.Empty;
@@ -312,6 +417,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
         {
             while (references.Pending.Count > 0 || references.DependencyPending.Count > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (resourceWork.Issue != null) { issue = resourceWork.Issue; return false; }
                 if (references.Pending.Count == 0)
                 {
@@ -346,6 +452,9 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
                         reference.Id, 0, string.Empty, abstractBody.ToString(), string.Empty));
                     continue;
                 }
+                if (!ProtoMan.TryGetKindFrom(definitionType, out var definitionKind))
+                    throw new KsProcgenCapturedPrototypeException("UnsupportedPrototypeManifestKind");
+                CaptureNativeVariantMembership(definitionType, definitionKind, reference.Id, work, references, cancellationToken);
                 if (reference.Kind == KsProcgenPrototypeBodyKind.Entity)
                 {
                     if (!ProtoMan.TryIndex<EntityPrototype>(reference.Id, out var prototype))
@@ -404,18 +513,24 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
                 { issue = new(work.IssueCode!, "Runtime prototype metadata exhausted its shared structural allowance."); return false; }
                 bodies.Add(new(reference.Kind, reference.Id, tileId, canonical.ToString(), declared.ToString(), metadata.ToString()));
             }
-            if (!TryCaptureResources(resourceWork, limits.Resources, out var resourceFiles, out issue)) return false;
+            if (!TryCaptureResources(resourceWork, limits.Resources, out var resourceFiles, out issue, cancellationToken)) return false;
             var inputGaps = context.NativeInputPreflightGaps.OrderBy(field => field, StringComparer.Ordinal).ToArray();
             if (!work.Write(new SequenceDataNode(inputGaps.Select(field => (DataNode) new ValueDataNode(field)).ToArray()), new StringBuilder(), 0))
             { issue = new(work.IssueCode!, "Native input preflight diagnostics share the manifest allowance."); return false; }
+            CheckNativeVariantMemberships(work, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             manifest = new(bodies.OrderBy(body => body.Kind).ThenBy(body => body.PrototypeId, StringComparer.Ordinal), limits,
                 work.Nodes, work.Characters, references.Occurrences, roots: roots.Select(root => new KsProcgenPrototypeRoot(root.Kind, root.Id)), entityReferenceSeeds: seeds,
                 dependencyRoots: otherRoots, dependencies: dependencies, abstractTemplates: references.AbstractTemplates,
                 typedReferenceSeeds: typedSeeds, resourceReferences: resourceWork.References, resources: resourceFiles,
                 resourceOccurrences: resourceWork.Occurrences, resourceReferenceSeeds: resourceSeeds, nativeInputPreflightGaps: inputGaps,
-                validationNodes: work.ValidationNodes, captureTraversalNodes: work.CaptureTraversalNodes);
+                validationNodes: work.ValidationNodes, captureTraversalNodes: work.CaptureTraversalNodes,
+                variantMemberships: work.NativeVariantMemberships,
+                accountCharacters: replayBudget == null ? null : replayBudget.Context.Characters,
+                cancellationToken: cancellationToken);
             return true;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (KsProcgenCapturedPrototypeException exception)
         {
             Log.Debug($"Prototype manifest capture cannot complete {currentDefinition}: {exception}");
@@ -431,51 +546,79 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
     }
 
     /// <summary>Fresh ordinal body comparison, not hash equality alone or proof of instance state.</summary>
-    public bool Matches(KsProcgenPrototypeManifest manifest, out KsProcgenIssue? issue)
+    public bool Matches(KsProcgenPrototypeManifest manifest, out KsProcgenIssue? issue, CancellationToken cancellationToken = default) =>
+        MatchesCore(manifest, out issue, cancellationToken, replayBudget: null);
+
+    private bool MatchesCore(KsProcgenPrototypeManifest manifest, out KsProcgenIssue? issue,
+        CancellationToken cancellationToken, AuthoredReplayBudget? replayBudget)
     {
-        if (!TryCaptureWithReferences(manifest.Roots.Where(root => root.Kind == KsProcgenPrototypeBodyKind.Entity).Select(root => root.PrototypeId),
-                manifest.Roots.Where(root => root.Kind == KsProcgenPrototypeBodyKind.Tile).Select(root => root.PrototypeId),
-                manifest.EntityReferenceSeeds,
-                out var fresh, out issue, limits: manifest.Limits, dependencyRoots: manifest.DependencyRoots,
-                typedReferenceSeeds: manifest.TypedReferenceSeeds, resourceReferenceSeeds: manifest.ResourceReferenceSeeds)) return CaptureDrift(ref issue);
-        if (SameNativeManifest(manifest, fresh!)) return CheckSourcesAndNativeStability(manifest, fresh!, out issue);
-        issue = new("PrototypeManifestChanged", "Resolved referenced prototype bodies changed since capture.");
-        return false;
+        try
+        {
+            if (manifest == null)
+            { issue = new("InvalidPrototypeManifestInput", "A captured manifest is required."); return false; }
+            replayBudget ??= new(manifest.Limits, cancellationToken);
+            if (!TryNativeRecapture(manifest, out var fresh, out issue, cancellationToken: cancellationToken,
+                    replayBudget: replayBudget)) return CaptureDrift(ref issue);
+            if (SameNativeManifest(manifest, fresh!, replayAllowance: replayBudget.Context, cancellationToken: cancellationToken))
+                return CheckSourcesAndNativeStability(manifest, fresh!, out issue,
+                    cancellationToken: cancellationToken, replayBudget: replayBudget);
+            issue = new("PrototypeManifestChanged", "Resolved referenced prototype bodies changed since capture.");
+            return false;
+        }
+        catch (KsProcgenCapturedPrototypeException exception)
+        { issue = new(exception.Code, "Native replay comparison exceeded its shared allowance."); return false; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        { issue = new("PrototypeManifestCaptureCancelled", "Native replay comparison was cancelled."); return false; }
     }
 
-    private static bool SameNativeManifest(KsProcgenPrototypeManifest manifest, KsProcgenPrototypeManifest fresh) =>
+    private static bool SameNativeManifest(KsProcgenPrototypeManifest manifest, KsProcgenPrototypeManifest fresh,
+        ReplayAllowance? replayAllowance = null, CancellationToken cancellationToken = default) =>
         manifest.Roots.SequenceEqual(fresh.Roots) && manifest.EntityReferenceSeeds.SequenceEqual(fresh.EntityReferenceSeeds) &&
             manifest.NativeInputPreflightGaps.SequenceEqual(fresh.NativeInputPreflightGaps) &&
+            manifest.VariantMemberships.SequenceEqual(fresh.VariantMemberships) &&
             manifest.Bodies.SequenceEqual(fresh.Bodies) && manifest.DependencyRoots.SequenceEqual(fresh.DependencyRoots) &&
             manifest.Dependencies.SequenceEqual(fresh.Dependencies) && manifest.AbstractTemplates.SequenceEqual(fresh.AbstractTemplates) &&
             manifest.TypedReferenceSeeds.SequenceEqual(fresh.TypedReferenceSeeds) &&
             manifest.ResourceReferences.SequenceEqual(fresh.ResourceReferences) && manifest.ResourceReferenceSeeds.SequenceEqual(fresh.ResourceReferenceSeeds) &&
-            manifest.Resources.Count == fresh.Resources.Count && manifest.Resources.Zip(fresh.Resources).All(pair => pair.First.SameBytes(pair.Second));
+            manifest.Resources.Count == fresh.Resources.Count && manifest.Resources.Zip(fresh.Resources).All(pair => pair.First.SameBytes(pair.Second,
+                accountBytes: replayAllowance == null ? null : replayAllowance.Bytes, cancellationToken: cancellationToken));
 
     internal bool MatchesBody(KsProcgenPrototypeManifest manifest, KsProcgenPrototypeBodyKind kind,
         string prototypeId, out KsProcgenIssue? issue)
     {
-        if (kind != KsProcgenPrototypeBodyKind.Entity && kind != KsProcgenPrototypeBodyKind.Tile)
-        { issue = new("UnsupportedPrototypeManifestPlacementKind", "Only concrete entity and tile bodies can authorize placement."); return false; }
-        var expected = manifest.Bodies.FirstOrDefault(body => body.Kind == kind && body.PrototypeId == prototypeId);
-        if (expected == null)
-        { issue = new("UncapturedPrototypeReference", "A write references a definition outside the captured candidate pool."); return false; }
-        var ids = new[] { prototypeId };
-        if (!TryCapture(kind == KsProcgenPrototypeBodyKind.Entity ? ids : [],
-                kind == KsProcgenPrototypeBodyKind.Tile ? ids : [], out var fresh, out issue, limits: manifest.Limits)) return CaptureDrift(ref issue);
-        var retainedBodies = manifest.Bodies.ToDictionary(body => (body.Kind, body.PrototypeId));
-        var retainedDependencies = manifest.Dependencies.ToDictionary(body => new KsProcgenPrototypeReference(body.Kind, body.PrototypeId));
-        var retainedTemplates = manifest.AbstractTemplates.ToDictionary(body => new KsProcgenPrototypeReference(body.Kind, body.PrototypeId));
-        var retainedResources = manifest.Resources.ToDictionary(resource => resource.Path, StringComparer.Ordinal);
-        if (fresh!.NativeInputPreflightGaps.All(field => manifest.NativeInputPreflightGaps.Contains(field, StringComparer.Ordinal)) &&
-            fresh.Bodies.All(body => retainedBodies.TryGetValue((body.Kind, body.PrototypeId), out var retained) && retained == body) &&
-            fresh.Dependencies.All(body => retainedDependencies.TryGetValue(new(body.Kind, body.PrototypeId), out var retained) && retained == body) &&
-            fresh.AbstractTemplates.All(body => retainedTemplates.TryGetValue(new(body.Kind, body.PrototypeId), out var retained) && retained == body) &&
-            fresh.ResourceReferences.All(reference => manifest.ResourceReferences.Contains(reference)) &&
-            fresh.Resources.All(resource => retainedResources.TryGetValue(resource.Path, out var retained) && retained.SameBytes(resource)))
-            return CheckSourcesAndNativeStability(manifest, fresh, out issue, candidate: true);
-        issue = new("PrototypeManifestChanged", "A referenced prototype body changed before placement.");
-        return false;
+        try
+        {
+            if (kind != KsProcgenPrototypeBodyKind.Entity && kind != KsProcgenPrototypeBodyKind.Tile)
+            { issue = new("UnsupportedPrototypeManifestPlacementKind", "Only concrete entity and tile bodies can authorize placement."); return false; }
+            var expected = manifest.Bodies.FirstOrDefault(body => body.Kind == kind && body.PrototypeId == prototypeId);
+            if (expected == null)
+            { issue = new("UncapturedPrototypeReference", "A write references a definition outside the captured candidate pool."); return false; }
+            var ids = new[] { prototypeId };
+            var replayBudget = new AuthoredReplayBudget(manifest.Limits, CancellationToken.None);
+            if (!TryCaptureWithReferencesBudgeted(kind == KsProcgenPrototypeBodyKind.Entity ? ids : [],
+                    kind == KsProcgenPrototypeBodyKind.Tile ? ids : [], [], out var fresh, out issue, manifest.Limits,
+                    dependencyRoots: null, typedReferenceSeeds: null, resourceReferenceSeeds: null,
+                    cancellationToken: CancellationToken.None, replayBudget: replayBudget)) return CaptureDrift(ref issue);
+            var retainedBodies = manifest.Bodies.ToDictionary(body => (body.Kind, body.PrototypeId));
+            var retainedDependencies = manifest.Dependencies.ToDictionary(body => new KsProcgenPrototypeReference(body.Kind, body.PrototypeId));
+            var retainedTemplates = manifest.AbstractTemplates.ToDictionary(body => new KsProcgenPrototypeReference(body.Kind, body.PrototypeId));
+            var retainedResources = manifest.Resources.ToDictionary(resource => resource.Path, StringComparer.Ordinal);
+            var retainedVariants = manifest.VariantMemberships.ToDictionary(membership => (membership.Kind, membership.PrototypeId));
+            var retainedGaps = manifest.NativeInputPreflightGaps.ToHashSet(StringComparer.Ordinal);
+            var retainedResourceReferences = manifest.ResourceReferences.ToHashSet();
+            if (fresh!.NativeInputPreflightGaps.All(retainedGaps.Contains) &&
+                fresh.Bodies.All(body => retainedBodies.TryGetValue((body.Kind, body.PrototypeId), out var retained) && retained == body) &&
+                fresh.VariantMemberships.All(membership => retainedVariants.TryGetValue((membership.Kind, membership.PrototypeId), out var retained) && retained == membership) &&
+                fresh.Dependencies.All(body => retainedDependencies.TryGetValue(new(body.Kind, body.PrototypeId), out var retained) && retained == body) &&
+                fresh.AbstractTemplates.All(body => retainedTemplates.TryGetValue(new(body.Kind, body.PrototypeId), out var retained) && retained == body) &&
+                fresh.ResourceReferences.All(retainedResourceReferences.Contains) &&
+                fresh.Resources.All(resource => retainedResources.TryGetValue(resource.Path, out var retained) && retained.SameBytes(resource, accountBytes: replayBudget.Context.Bytes)))
+                return CheckSourcesAndNativeStability(manifest, fresh, out issue, candidate: true, replayBudget: replayBudget);
+            issue = new("PrototypeManifestChanged", "A referenced prototype body changed before placement.");
+            return false;
+        }
+        catch (KsProcgenCapturedPrototypeException exception)
+        { issue = new(exception.Code, "Native replay comparison exceeded its shared allowance."); return false; }
     }
 
     internal static bool ValidLimits(KsProcgenPrototypeManifestLimits limits) =>
@@ -483,9 +626,17 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
         limits.MaximumComponentsPerEntity is >= 1 and <= 512 && limits.MaximumNodes is >= 1 and <= 1_048_576 &&
         limits.MaximumTraversalNodesPerImage is null or >= 1 and <= 1_048_576 &&
         limits.MaximumCaptureTraversalNodes is null or >= 1 and <= 1_073_741_824 &&
+        limits.MaximumValidationNodes is null or >= 0 and <= 1_048_576 &&
         limits.MaximumCategoriesPerEntity is >= 0 and <= 256 &&
         limits.MaximumCharacters is >= 1 and <= 16_777_216 && limits.MaximumDepth is >= 1 and <= 128 &&
-        limits.MaximumOwnedSourceBytes is >= 1 and <= 16_777_216 && limits.Resources != null && ValidResourceLimits(limits.Resources);
+        limits.MaximumOwnedSourceBytes is >= 1 and <= 16_777_216 &&
+        limits.MaximumSourceReplayWork is null or >= 0 and <= 1_073_741_824 &&
+        limits.MaximumSourceReplayCharacters is null or >= 0 and <= 1_073_741_824 &&
+        limits.MaximumReplayContextWork is null or >= 0 and <= 1_073_741_824 &&
+        limits.MaximumReplayContextCharacters is null or >= 0 and <= 1_073_741_824 &&
+        limits.MaximumSourceReplayBytes is null or >= 0 and <= 34_359_738_368L &&
+        limits.MaximumReplayContextBytes is null or >= 0 and <= 34_359_738_368L &&
+        limits.Resources != null && ValidResourceLimits(limits.Resources);
 
     private static bool CaptureDrift(ref KsProcgenIssue? issue)
     {
@@ -510,7 +661,8 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
         return true;
     }
 
-    private sealed class CaptureWork(KsProcgenPrototypeManifestLimits limits)
+    private sealed class CaptureWork(KsProcgenPrototypeManifestLimits limits, CancellationToken cancellationToken = default,
+        ReplayAllowance? replayAllowance = null)
     {
         public int Nodes;
         public int Characters;
@@ -518,21 +670,43 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
         public long CaptureTraversalNodes;
         public void SpendCaptureTraversal(int amount)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (amount < 0 || amount > long.MaxValue - CaptureTraversalNodes ||
                 limits.MaximumCaptureTraversalNodes is { } maximum && amount > maximum - CaptureTraversalNodes)
                 throw new KsProcgenCapturedPrototypeException("PrototypeManifestTraversalBudget");
+            replayAllowance?.Spend(amount);
             CaptureTraversalNodes += amount;
         }
         public int AuthoredReferences;
+        public readonly List<KsProcgenPrototypeVariantMembership> NativeVariantMemberships = new();
+        public readonly HashSet<(string Kind, string CanonicalCollection)> NativeVariantReferenceGroups = new();
         public Dictionary<string, EntityCategoryPrototype>? SourceCategoryDefinitions;
+        public string? SourceCategoryCanonical;
         public readonly Dictionary<KsProcgenAuthoredPrototypeSet, Dictionary<(string Kind, string Id), string>> AuthoredSets = new(ReferenceEqualityComparer.Instance);
+        public readonly Dictionary<Authoring.KsProcgenAuthoredDocument, AuthoredImage> AuthoredImages = new(ReferenceEqualityComparer.Instance);
+        public readonly AuthoredChoiceCache AuthoredChoices = new();
         public int MaximumDepth => limits.MaximumDepth;
         public KsProcgenPrototypeManifestLimits Limits => limits;
         public string? IssueCode;
+        public void SpendReplayBytes(int bytes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            replayAllowance?.Bytes(bytes);
+        }
+
+        public void SpendAuthoredInput(int characters)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            replayAllowance?.Spend(1);
+            replayAllowance?.Characters(characters);
+        }
+
         public bool SpendValidation()
         {
-            if (ValidationNodes >= limits.MaximumNodes)
+            cancellationToken.ThrowIfCancellationRequested();
+            if (ValidationNodes >= limits.ValidationNodeLimit)
             { IssueCode = "PrototypeManifestValidationBudget"; return false; }
+            replayAllowance?.Spend(1);
             ValidationNodes++;
             return true;
         }
@@ -540,14 +714,17 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
         {
             if ((long) Characters + value.Length > limits.MaximumCharacters)
             { IssueCode = "PrototypeManifestCharacterBudget"; return false; }
+            replayAllowance?.Characters(value.Length);
             Characters += value.Length; text.Append(value); return true;
         }
         private bool Text(StringBuilder text, string? value) => value == null ? Add(text, "N;") :
             Add(text, value.Length.ToString(CultureInfo.InvariantCulture) + ":") && Add(text, value);
         public bool Write(DataNode node, StringBuilder text, int depth, bool normalizeEntity = false)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (depth > limits.MaximumDepth) { IssueCode = "PrototypeManifestDepthBudget"; return false; }
             if (Nodes >= limits.MaximumNodes) { IssueCode = "PrototypeManifestNodeBudget"; return false; }
+            replayAllowance?.Spend(1);
             Nodes++;
             if (!Text(text, node.Tag) || !Add(text, node.IsNull ? "1" : "0")) return false;
             switch (node)

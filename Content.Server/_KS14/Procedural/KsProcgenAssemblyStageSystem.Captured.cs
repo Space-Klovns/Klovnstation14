@@ -17,7 +17,7 @@ public sealed partial class KsProcgenAssemblyStageSystem
         if (cancellationToken.IsCancellationRequested)
         { issue = new("AssemblyStageCancelled", "Assembly input capture was cancelled."); return false; }
         if (!_definitions.TryCapture(candidateIds.Concat(terrain == null ? [] : new[] { terrain.WallPrototypeId }),
-                terrain == null ? [] : new[] { terrain.TilePrototypeId }, out var captured, out issue)) return false;
+                terrain == null ? [] : new[] { terrain.TilePrototypeId }, out var captured, out issue, cancellationToken: cancellationToken)) return false;
         if (terrain != null && !captured!.Bodies.Any(body => body.Kind == KsProcgenPrototypeBodyKind.Tile &&
                 body.PrototypeId == terrain.TilePrototypeId && body.RuntimeTileId == terrain.TileId))
         { issue = new("AssemblyStageTileIdentityDrift", "The prepared terrain must match its captured native tile identity."); return false; }
@@ -26,10 +26,10 @@ public sealed partial class KsProcgenAssemblyStageSystem
         {
             if (cancellationToken.IsCancellationRequested)
             { issue = new("AssemblyStageCancelled", "Assembly input capture was cancelled."); return false; }
-            if (!_definitions.TryCreatePrototypeSnapshot(captured, root.PrototypeId, out var prototype, out issue)) return false;
+            if (!_definitions.TryCreatePrototypeSnapshot(captured, root.PrototypeId, out var prototype, out issue, cancellationToken: cancellationToken)) return false;
             snapshots.Add(root.PrototypeId, prototype!);
         }
-        if (!_definitions.Matches(captured, out issue)) return false;
+        if (!_definitions.Matches(captured, out issue, cancellationToken: cancellationToken)) return false;
         definitions = captured; prototypes = snapshots;
         return true;
     }
@@ -50,7 +50,7 @@ public sealed partial class KsProcgenAssemblyStageSystem
 
     private static KsProcgenAssemblyStageResult CaptureFailure(KsProcgenIssue issue) =>
         Failure(issue.Code.EndsWith("Budget", StringComparison.Ordinal) ? KsProcgenAssemblyStageStatus.BudgetExceeded :
-            issue.Code == "AssemblyStageCancelled" ? KsProcgenAssemblyStageStatus.Cancelled :
+            issue.Code.EndsWith("Cancelled", StringComparison.Ordinal) ? KsProcgenAssemblyStageStatus.Cancelled :
             issue.Code.StartsWith("Unsupported", StringComparison.Ordinal) ? KsProcgenAssemblyStageStatus.UnsupportedContent :
             KsProcgenAssemblyStageStatus.InvalidInput, issue.Code);
 }

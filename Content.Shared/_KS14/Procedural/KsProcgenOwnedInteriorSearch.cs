@@ -1,5 +1,5 @@
 using System.Linq;
-using System.Globalization;
+using System.Threading;
 using Robust.Shared.Prototypes;
 using Robust.Shared.GameObjects;
 
@@ -11,10 +11,14 @@ public sealed record KsProcgenOwnedConfigurationAttempt(int Ordinal, string Conf
     int OrderProbes, int PartitionMerges, int FixtureSelections, IReadOnlyList<KsProcgenOwnedFallback> Fallbacks)
 {
     public int PartitionSeamProbes { get; init; }
+    public int SubdivisionProbes { get; init; }
+    public bool SubdivisionSearchTruncated { get; init; }
     public int PreferredMaximumRoomCells { get; init; }
     public bool SizeGoalsRequested { get; init; }
     public int InfrastructureHomeOrdinal { get; init; }
     public IReadOnlyList<KsProcgenUtilityRoomChoice> UtilityRoomChoices { get; init; } = [];
+    public IReadOnlyList<KsProcgenPartitionChoice> PartitionChoices { get; init; } = [];
+    public KsProcgenQuotaChoice? QuotaChoice { get; init; }
 }
 
 public static partial class KsProcgenOwnedInteriorPlanner
@@ -29,21 +33,23 @@ public static partial class KsProcgenOwnedInteriorPlanner
         KsProcgenOwnedPlanBudgets? budgets = null, KsProcgenThemeCatalog? content = null, IComponentFactory? componentFactory = null,
         KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null,
         bool deferGasBinding = false, bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true,
-        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null, CancellationToken cancellationToken = default,
+        int candidateOrdinal = 0)
     {
         if (snapshot == null)
             return new() { Status = KsProcgenOwnedPlanStatus.InvalidInput,
                 Issue = new("MissingRequestSnapshot", "Planning needs a retained canonical request snapshot.") };
         return Plan(prototypeManager, snapshot.CopyRequest(), themeId, context, exteriorFacts, budgets: budgets, content: content,
             componentFactory: componentFactory, gasContext: gasContext, electricalContext: electricalContext, deferGasBinding: deferGasBinding,
-            deferElectricalRouting: deferElectricalRouting, placeElectricalInfrastructure: placeElectricalInfrastructure, capturedPrototypes: capturedPrototypes);
+            deferElectricalRouting: deferElectricalRouting, placeElectricalInfrastructure: placeElectricalInfrastructure, capturedPrototypes: capturedPrototypes, cancellationToken: cancellationToken, candidateOrdinal: candidateOrdinal);
     }
 
     /// <summary>Explicit proposal from inspected paint. Snapshotting alone never starts generation.</summary>
     public static KsProcgenOwnedInteriorResult Plan(IPrototypeManager prototypeManager, KsProcgenAreaBlob blob, int seed,
         KsProcgenGroupRouteContext context, IReadOnlyList<KsProcgenExteriorWindowFact> exteriorFacts,
         KsProcgenOwnedPlanBudgets? budgets = null, IComponentFactory? componentFactory = null,
-        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null, CancellationToken cancellationToken = default,
+        int candidateOrdinal = 0)
     {
         if (blob.Profile.GenerationGoals != null && !KsProcgenAreaGoals.Valid(blob.Profile.GenerationGoals))
             return new() { Status = KsProcgenOwnedPlanStatus.InvalidInput,
@@ -54,7 +60,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
             return new() { Status = KsProcgenOwnedPlanStatus.InvalidInput,
                 Issue = new("InvalidOwnedInteriorInput", "The blob's subdivision preferences are invalid.") };
         return Plan(prototypeManager, blob.CreateRequest(seed), blob.Profile.Theme ?? string.Empty,
-            context, exteriorFacts, budgets: blob.CreateOwnedBudgets(budgets: budgets), componentFactory: componentFactory, capturedPrototypes: capturedPrototypes);
+            context, exteriorFacts, budgets: blob.CreateOwnedBudgets(budgets: budgets), componentFactory: componentFactory, capturedPrototypes: capturedPrototypes, cancellationToken: cancellationToken, candidateOrdinal: candidateOrdinal);
     }
 
     /// <summary>
@@ -68,7 +74,8 @@ public static partial class KsProcgenOwnedInteriorPlanner
         KsProcgenOwnedPlanBudgets? budgets = null, KsProcgenThemeCatalog? content = null, IComponentFactory? componentFactory = null,
         KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null,
         bool deferGasBinding = false, bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true,
-        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null)
+        IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes = null, CancellationToken cancellationToken = default,
+        int candidateOrdinal = 0)
     {
         budgets ??= new();
         if (capturedPrototypes != null && componentFactory == null)
@@ -77,10 +84,13 @@ public static partial class KsProcgenOwnedInteriorPlanner
         var stages = new List<KsProcgenOwnedStageOutcome>();
         var attempts = new List<KsProcgenOwnedConfigurationAttempt>();
         var expanded = 0;
+        var completeCandidates = 0;
         var furnishingProbes = 0;
         var orderProbes = 0;
         var partitionMerges = 0;
         var partitionSeamProbes = 0;
+        var subdivisionProbes = 0;
+        var subdivisionTruncated = false;
         var fixtureCount = 0;
         var configurationProbes = 0;
         KsProcgenOwnedInteriorResult Snapshot(KsProcgenOwnedInteriorResult outcome) => new()
@@ -89,16 +99,19 @@ public static partial class KsProcgenOwnedInteriorPlanner
             Floor = outcome.Floor, Partition = outcome.Partition, Themes = outcome.Themes, Structure = outcome.Structure,
             Furnishings = outcome.Furnishings, Lighting = outcome.Lighting, Access = outcome.Access, SizeMix = outcome.SizeMix, Gas = outcome.Gas, Electrical = outcome.Electrical,
             InfrastructureHomeCount = outcome.InfrastructureHomeCount, InfrastructureHomeOrdinal = outcome.InfrastructureHomeOrdinal,
-            UtilityRoomChoices = outcome.UtilityRoomChoices,
-            Fallbacks = outcome.Fallbacks, SemanticHash = outcome.SemanticHash,
+            UtilityRoomChoices = outcome.UtilityRoomChoices, PartitionChoices = outcome.PartitionChoices, QuotaChoice = outcome.QuotaChoice,
+            Fallbacks = outcome.Fallbacks, SemanticHash = outcome.SemanticHash, CandidateOrdinal = candidateOrdinal,
             ContentDeclarationHash = content != null && content.Theme.Id == themeId ? content.DeclarationHash : 0,
             Stages = KsProcgenReadOnly.Copy(stages), Attempts = KsProcgenReadOnly.Copy(attempts),
             ExpandedCells = expanded, FurnishingProbes = furnishingProbes, OrderProbes = orderProbes,
             PartitionMerges = partitionMerges, PartitionSeamProbes = partitionSeamProbes, FixtureSelections = fixtureCount,
-            ConfigurationProbes = configurationProbes,
+            ConfigurationProbes = configurationProbes, SubdivisionProbes = subdivisionProbes,
+            SubdivisionSearchTruncated = subdivisionTruncated,
         };
         KsProcgenOwnedInteriorResult Stop(KsProcgenOwnedPlanStatus status, string code) => Snapshot(new()
             { Status = status, Issue = new(code, "Complete configuration search could not validate an interior.") });
+        if (candidateOrdinal is < 0 or > 63) return Stop(KsProcgenOwnedPlanStatus.InvalidInput, "InvalidOwnedCandidateOrdinal");
+        if (cancellationToken.IsCancellationRequested) return Stop(KsProcgenOwnedPlanStatus.Cancelled, "OwnedPlanningCancelled");
         if (gasContext != null || electricalContext != null)
         {
             if (prototypeManager == null) return Stop(KsProcgenOwnedPlanStatus.InvalidInput, "InvalidOwnedInteriorInput");
@@ -113,6 +126,8 @@ public static partial class KsProcgenOwnedInteriorPlanner
             return Stop(KsProcgenOwnedPlanStatus.Rejected, issue!.Code);
 
         KsProcgenOwnedInteriorResult? last = null;
+        var geometrySearchTruncated = false;
+        var geometryFrontierTruncated = false;
         // Snapshot caller-owned profile order before search; a failed layout never contributes geometry.
         var roomSizes = new[] { budgets.PreferredMaximumRoomCells }.Concat(budgets.AlternativeMaximumRoomCells).ToArray();
         var layouts = roomSizes.Select(size => (Size: size, UseSizeGoals: false)).ToList();
@@ -121,6 +136,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
         foreach (var configuration in KsProcgenEntranceConfigurationOrder.Order(shape!.EntranceContract!.Configurations,
                      request.Seed, request.RequestId))
         {
+            if (cancellationToken.IsCancellationRequested) return Stop(KsProcgenOwnedPlanStatus.Cancelled, "OwnedPlanningCancelled");
             var exhaustedCode = configurationProbes >= budgets.MaximumConfigurationProbes ? "GroupFloorCandidateBudget" : null;
             if (exhaustedCode != null)
             {
@@ -135,18 +151,28 @@ public static partial class KsProcgenOwnedInteriorPlanner
             var firstLayout = true;
             foreach (var layout in layouts)
             {
-                var frontier = new Queue<Dictionary<string, int>>();
-                frontier.Enqueue(new(StringComparer.Ordinal));
+                var frontier = new Queue<Dictionary<KsProcgenGeometryChoiceKey, int>>();
+                frontier.Enqueue(new());
                 var seenChoices = new HashSet<string>(StringComparer.Ordinal) { string.Empty };
-                var unavailable = new Dictionary<string, int>(StringComparer.Ordinal);
+                var unavailable = new Dictionary<(KsProcgenGeometryChoiceKey Key, string Context), int>();
+                var dimensions = new HashSet<KsProcgenGeometryChoiceKey>();
+                bool IsUnavailable(IReadOnlyDictionary<KsProcgenGeometryChoiceKey, int> candidate) => dimensions.Any(dimension =>
+                    unavailable.TryGetValue((dimension, KsProcgenGeometryChoices.Identity(candidate, except: dimension)), out var bound) &&
+                    candidate.GetValueOrDefault(dimension) >= bound);
                 var truncatedChoices = false;
                 while (frontier.TryDequeue(out var geometryChoice))
                 {
-                    if (unavailable.Any(pair => (geometryChoice.TryGetValue(pair.Key, out var ordinal) ? ordinal : 0) >= pair.Value)) continue;
+                    if (cancellationToken.IsCancellationRequested) return Stop(KsProcgenOwnedPlanStatus.Cancelled, "OwnedPlanningCancelled");
+                    if (IsUnavailable(geometryChoice)) continue;
+                    var utilityOrdinals = KsProcgenGeometryChoices.NetworkOrdinals(geometryChoice, KsProcgenGeometryChoiceKind.Utility);
+                    var partitionOrdinals = KsProcgenGeometryChoices.NetworkOrdinals(geometryChoice, KsProcgenGeometryChoiceKind.Partition);
+                    var quotaCoordinate = geometryChoice.GetValueOrDefault(new(KsProcgenGeometryChoiceKind.Quota, string.Empty));
+                    int? quotaOrdinal = quotaCoordinate == 0 ? null : quotaCoordinate - 1;
                     var infrastructureHomes = 1;
                     KsProcgenOwnedInteriorResult? geometryOutcome = null;
                     for (var infrastructureHome = 0; infrastructureHome < infrastructureHomes; infrastructureHome++)
                     {
+                        if (cancellationToken.IsCancellationRequested) return Stop(KsProcgenOwnedPlanStatus.Cancelled, "OwnedPlanningCancelled");
                         var roomSize = layout.Size;
                         exhaustedCode = attempts.Count >= budgets.MaximumLayoutProbes ? "OwnedLayoutProbeBudget"
                             : furnishingProbes >= budgets.MaximumFurnishingProbes ? "OwnedFurnishingProbeBudget" : null;
@@ -169,13 +195,14 @@ public static partial class KsProcgenOwnedInteriorPlanner
                             MaximumOrderProbes = budgets.MaximumOrderProbes - orderProbes,
                             MaximumPartitionMerges = budgets.MaximumPartitionMerges - partitionMerges,
                             MaximumPartitionSeamProbes = budgets.MaximumPartitionSeamProbes - partitionSeamProbes,
+                            MaximumSubdivisionProbes = budgets.MaximumSubdivisionProbes - subdivisionProbes,
                             MaximumFurnishingProbes = budgets.MaximumFurnishingProbes - furnishingProbes,
                             MaximumLightingFixtures = budgets.MaximumLightingFixtures - fixtureCount,
                             PreferredMaximumRoomCells = roomSize,
                             AlternativeMaximumRoomCells = [],
                             UseSizeGoals = layout.UseSizeGoals,
                         };
-                        var outcome = PlanConfiguration(prototypeManager, request, themeId, context, exteriorFacts, configuration.Id, remaining, content!, componentFactory, gasContext, electricalContext, infrastructureHome, geometryChoice, deferGasBinding, deferElectricalRouting, placeElectricalInfrastructure, capturedPrototypes);
+                        var outcome = PlanConfiguration(prototypeManager, request, themeId, context, exteriorFacts, configuration.Id, remaining, content!, componentFactory, gasContext, electricalContext, infrastructureHome, utilityOrdinals, partitionOrdinals, quotaOrdinal, deferGasBinding, deferElectricalRouting, placeElectricalInfrastructure, capturedPrototypes, cancellationToken);
                         geometryOutcome = outcome;
                         infrastructureHomes = outcome.InfrastructureHomeCount;
                         expanded += outcome.ExpandedCells;
@@ -183,6 +210,8 @@ public static partial class KsProcgenOwnedInteriorPlanner
                         orderProbes += outcome.OrderProbes;
                         partitionMerges += outcome.PartitionMerges;
                         partitionSeamProbes += outcome.PartitionSeamProbes;
+                        subdivisionProbes += outcome.SubdivisionProbes;
+                        subdivisionTruncated |= outcome.SubdivisionSearchTruncated;
                         fixtureCount += outcome.FixtureSelections;
                         foreach (var stage in outcome.Stages)
                             stages.Add(stage with
@@ -191,43 +220,81 @@ public static partial class KsProcgenOwnedInteriorPlanner
                                 PreferredMaximumRoomCells = roomSize,
                                 SizeGoalsRequested = layout.UseSizeGoals,
                             });
-                        attempts.Add(new(attempts.Count, configuration.Id, outcome.Status, outcome.Issue?.Code, outcome.ExpandedCells,
+                        var deferCandidate = outcome.Status == KsProcgenOwnedPlanStatus.Candidate && completeCandidates++ < candidateOrdinal;
+                        attempts.Add(new(attempts.Count, configuration.Id,
+                            deferCandidate ? KsProcgenOwnedPlanStatus.Rejected : outcome.Status,
+                            deferCandidate ? "OwnedCandidateDeferred" : outcome.Issue?.Code, outcome.ExpandedCells,
                             outcome.FurnishingProbes, outcome.OrderProbes, outcome.PartitionMerges, outcome.FixtureSelections, outcome.Fallbacks)
                             { PartitionSeamProbes = outcome.PartitionSeamProbes, PreferredMaximumRoomCells = roomSize,
+                                SubdivisionProbes = outcome.SubdivisionProbes, SubdivisionSearchTruncated = outcome.SubdivisionSearchTruncated,
                                 SizeGoalsRequested = layout.UseSizeGoals, InfrastructureHomeOrdinal = infrastructureHome,
-                                UtilityRoomChoices = outcome.UtilityRoomChoices });
-                        if (outcome.Status is KsProcgenOwnedPlanStatus.Candidate or KsProcgenOwnedPlanStatus.InvalidInput or KsProcgenOwnedPlanStatus.BudgetExceeded)
+                                UtilityRoomChoices = outcome.UtilityRoomChoices, PartitionChoices = outcome.PartitionChoices,
+                                QuotaChoice = outcome.QuotaChoice });
+                        if (cancellationToken.IsCancellationRequested) return Stop(KsProcgenOwnedPlanStatus.Cancelled, "OwnedPlanningCancelled");
+                        if (!deferCandidate && (outcome.Status is KsProcgenOwnedPlanStatus.Cancelled or KsProcgenOwnedPlanStatus.Candidate or KsProcgenOwnedPlanStatus.InvalidInput or KsProcgenOwnedPlanStatus.BudgetExceeded))
                             return Snapshot(outcome);
-                        last = outcome;
+                        last = deferCandidate ? new() { Status = KsProcgenOwnedPlanStatus.Rejected,
+                            Issue = new("OwnedCandidateDeferred", "A prior complete portfolio candidate was skipped without refunding work.") } : outcome;
                         // Subdivision cannot repair a floor failure; advance the entrance configuration directly.
                         if (outcome.Stages.All(stage => stage.Stage == KsProcgenOwnedPlanStage.Floor)) break;
                     }
                     if (geometryOutcome == null || geometryOutcome.Stages.All(stage => stage.Stage == KsProcgenOwnedPlanStage.Floor)) break;
-                    foreach (var choice in geometryOutcome.UtilityRoomChoices)
+                    void MarkUnavailable(KsProcgenGeometryChoiceKey coordinate, int ordinal)
                     {
-                        if (!choice.Allocated && choice.IssueCode == "UtilityRoomNoPlacement")
-                        {
-                            if (!unavailable.TryGetValue(choice.NetworkId, out var bound) || choice.Ordinal < bound)
-                                unavailable[choice.NetworkId] = choice.Ordinal;
-                        }
+                        dimensions.Add(coordinate);
+                        var scope = (coordinate, KsProcgenGeometryChoices.Identity(geometryChoice, except: coordinate));
+                        if (!unavailable.TryGetValue(scope, out var bound) || ordinal < bound) unavailable[scope] = ordinal;
                     }
-                    foreach (var choice in geometryOutcome.UtilityRoomChoices.Where(choice => choice.Allocated)
-                                 .OrderBy(choice => choice.NetworkId, StringComparer.Ordinal))
+                    void Enqueue(KsProcgenGeometryChoiceKey coordinate, int ordinal, int? quotaSelection = null)
                     {
-                        if (choice.Ordinal >= 65_535) { truncatedChoices = true; continue; }
-                        var next = new Dictionary<string, int>(geometryChoice, StringComparer.Ordinal) { [choice.NetworkId] = choice.Ordinal + 1 };
-                        if (unavailable.Any(pair => (next.TryGetValue(pair.Key, out var ordinal) ? ordinal : 0) >= pair.Value)) continue;
-                        var key = string.Join(";", next.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair =>
-                            pair.Key.Length.ToString(CultureInfo.InvariantCulture) + ":" + pair.Key + "=" + pair.Value.ToString(CultureInfo.InvariantCulture)));
-                        if (seenChoices.Contains(key)) continue;
-                        if (seenChoices.Count >= budgets.MaximumLayoutProbes) { truncatedChoices = true; continue; }
+                        dimensions.Add(coordinate);
+                        if (ordinal > 65_535 || coordinate.Kind == KsProcgenGeometryChoiceKind.Quota &&
+                            ordinal > budgets.MaximumQuotaAssignments)
+                        { geometrySearchTruncated = true; return; }
+                        var next = new Dictionary<KsProcgenGeometryChoiceKey, int>(geometryChoice) { [coordinate] = ordinal };
+                        if (quotaSelection.HasValue) next[new(KsProcgenGeometryChoiceKind.Quota, string.Empty)] = quotaSelection.Value + 1;
+                        if (IsUnavailable(next)) return;
+                        var key = KsProcgenGeometryChoices.Identity(next);
+                        if (seenChoices.Contains(key)) return;
+                        if (seenChoices.Count >= budgets.MaximumLayoutProbes) { truncatedChoices = true; return; }
                         seenChoices.Add(key); frontier.Enqueue(next);
                     }
+                    foreach (var choice in geometryOutcome.UtilityRoomChoices)
+                    {
+                        var coordinate = new KsProcgenGeometryChoiceKey(KsProcgenGeometryChoiceKind.Utility, choice.NetworkId);
+                        if (!choice.Allocated && choice.IssueCode == "UtilityRoomNoPlacement") MarkUnavailable(coordinate, choice.Ordinal);
+                        else if (choice.Allocated) Enqueue(coordinate, choice.Ordinal + 1);
+                    }
+                    foreach (var choice in geometryOutcome.PartitionChoices)
+                    {
+                        geometrySearchTruncated |= choice.SearchTruncated;
+                        var coordinate = new KsProcgenGeometryChoiceKey(KsProcgenGeometryChoiceKind.Partition, choice.NetworkId);
+                        if (choice.Selected && choice.HasMore) Enqueue(coordinate, choice.Ordinal + 1,
+                            quotaSelection: geometryOutcome.QuotaChoice is { Selected: true, AllocationId.Length: > 0 } selectedQuota ? selectedQuota.Ordinal : null);
+                        else if (choice.IssueCode == "PartitionAlternativeSearchTruncated") geometrySearchTruncated = true;
+                        else if (choice.IssueCode == "PartitionAlternativeUnavailable") MarkUnavailable(coordinate, choice.Ordinal);
+                    }
+                    if (geometryOutcome.QuotaChoice is { } quota)
+                    {
+                        geometrySearchTruncated |= quota.SearchTruncated;
+                        var coordinate = new KsProcgenGeometryChoiceKey(KsProcgenGeometryChoiceKind.Quota, string.Empty);
+                        if (quota.Selected && quota.AllocationId.Length != 0)
+                            Enqueue(coordinate, quotaCoordinate == 0 && quota.Ordinal > 0 ? 1 : quota.Ordinal + 2);
+                        else if (!quota.Selected && quota.SearchTruncated) geometrySearchTruncated = true;
+                        else if (!quota.Selected) MarkUnavailable(coordinate, quota.Ordinal + 1);
+                    }
                 }
-                if (truncatedChoices) return Stop(KsProcgenOwnedPlanStatus.BudgetExceeded, "OwnedUtilityGeometryProbeBudget");
-                if (last?.Stages.All(stage => stage.Stage == KsProcgenOwnedPlanStage.Floor) == true) break;
+                // A bounded local queue is not a request-wide failure. Other room sizes and
+                // entrance configurations may still succeed within the remaining shared work.
+                geometryFrontierTruncated |= truncatedChoices;
+                if (last?.Stages.Count > 0 && last.Stages.All(stage => stage.Stage == KsProcgenOwnedPlanStage.Floor)) break;
             }
         }
+        if (cancellationToken.IsCancellationRequested) return Stop(KsProcgenOwnedPlanStatus.Cancelled, "OwnedPlanningCancelled");
+        if (geometryFrontierTruncated) return Stop(KsProcgenOwnedPlanStatus.BudgetExceeded, "OwnedGeometryChoiceBudget");
+        if (geometrySearchTruncated) return Stop(KsProcgenOwnedPlanStatus.BudgetExceeded, "OwnedPartitionAlternativeBudget");
+        if (completeCandidates > 0 && candidateOrdinal > 0)
+            return Stop(KsProcgenOwnedPlanStatus.Rejected, "OwnedCandidateAlternativeUnavailable");
         // Retain a specific terminal miss; only complete candidates carry an identity or placements.
         return last == null ? Stop(KsProcgenOwnedPlanStatus.Rejected, "NoOwnedInteriorConfiguration") : Snapshot(last);
     }
@@ -270,6 +337,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
                 budgets.AlternativeMaximumRoomCells) ||
             budgets.MaximumOrderProbes is < 0 or > 64 || budgets.MaximumPartitionMerges is < 0 or > 64 ||
             budgets.MaximumPartitionSeamProbes is < 0 or > 1_000_000 ||
+            budgets.MaximumSubdivisionProbes is < 0 or > 1_000_000 || budgets.MaximumSubdivisionLayouts is < 1 or > 64 || budgets.MaximumQuotaAssignments is < 1 or > 64 ||
             budgets.MaximumFurnishingProbes is < 1 or > 65_536 || budgets.MaximumLightingFixtures is < 0 or > 4_096 ||
             budgets.MaximumContentRoomCells is < 1 or > 512)
         {

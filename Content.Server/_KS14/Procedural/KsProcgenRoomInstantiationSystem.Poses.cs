@@ -25,6 +25,27 @@ public sealed partial class KsProcgenRoomInstantiationSystem
             if (entityProbes >= maximumEntityProbes || sourceWork?.Spend(KsProcgenSourceWorkKind.EligibilityMembers) == false)
                 return Reject("RoomPlacementProbeBudget", "Mounting checks exceeded their shared entity allowance.", out issue);
             entityProbes++;
+            if (!entity.HasComponentContract)
+                return Reject("RoomInstantiationComponentContractRequired", "Native room eligibility requires captured component membership.", out issue);
+            if (!entity.HasNetworkContract)
+                return Reject("RoomInstantiationNetworkContractRequired", "Native room eligibility requires captured network declarations.", out issue);
+            if (!entity.HasReferenceShapeContract)
+                return Reject("RoomInstantiationReferenceShapeContractRequired", "Native room eligibility requires captured reference-bearing shapes.", out issue);
+            if (!entity.HasEffectiveReferenceContract)
+                return Reject("RoomInstantiationEffectiveReferenceContractRequired", "Native room eligibility requires captured effective reference images.", out issue);
+            if (!entity.HasConstructorDefaultContract)
+                return Reject("RoomInstantiationConstructorContractRequired", "Native room eligibility requires captured constructor defaults.", out issue);
+            foreach (var flag in entity.ComponentNetwork)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (entityProbes >= maximumEntityProbes || sourceWork?.Spend(KsProcgenSourceWorkKind.EligibilityMembers) == false)
+                    return Reject("RoomPlacementProbeBudget", "Network eligibility exceeded its shared inspection allowance.", out issue);
+                entityProbes++;
+                if (!Factory.TryGetRegistration(flag.ComponentType, out _))
+                    return Reject("RoomInstantiationComponentRegistrationDrift", "A captured network component registration disappeared.", out issue);
+                if (KsProcgenComponentNetworkContract.UnsupportedChange(flag, Factory) is { } networkIssue)
+                    return Reject(networkIssue, "The native allocator cannot realize this source network override.", out issue);
+            }
             foreach (var component in entity.UninspectedComponentTypes)
             {
                 if (entityProbes >= maximumEntityProbes || sourceWork?.Spend(KsProcgenSourceWorkKind.EligibilityMembers) == false)
@@ -38,6 +59,16 @@ public sealed partial class KsProcgenRoomInstantiationSystem
         return true;
     }
 
+    private static bool MatchesPose(TransformComponent transformComponent, Vector2 position, double rotation, bool preservePose)
+    {
+        var actualPosition = transformComponent.LocalPosition;
+        var actualRotation = transformComponent.LocalRotation;
+        return float.IsFinite(actualPosition.X) && float.IsFinite(actualPosition.Y) && double.IsFinite(actualRotation.Theta) &&
+            float.IsFinite(position.X) && float.IsFinite(position.Y) && double.IsFinite(rotation) &&
+            (!preservePose || Vector2.Distance(actualPosition, position) <= 0.00001f &&
+                Math.Abs(Angle.ShortestDistance(actualRotation, new Angle(rotation)).Theta) <= 0.000001);
+    }
+
     private static bool TryPose(KsProcgenExtractedMapEntity entity, int gridYamlUid, Vector2i origin, int quarterTurns,
         out Vector2 position, out double rotation, out KsProcgenIssue? issue)
     {
@@ -45,6 +76,8 @@ public sealed partial class KsProcgenRoomInstantiationSystem
         var root = entity.ParentYamlUid == gridYamlUid;
         position = root ? RotatePoint(entity.RoomPosition, quarterTurns) + new Vector2(origin.X, origin.Y) : entity.LocalPosition;
         rotation = entity.LocalRotationRadians + (root ? KsProcgenRotation.ToEngineAngle(quarterTurns).Theta : 0.0);
+        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !double.IsFinite(rotation))
+            return Reject("RoomInstantiationNonFinitePose", "Captured placements require finite positions and rotations.", out issue);
         if (entity.Anchored && (!root || MathF.Abs(position.X - MathF.Floor(position.X) - 0.5f) > 0.00001f ||
                 MathF.Abs(position.Y - MathF.Floor(position.Y) - 0.5f) > 0.00001f))
             return Reject("RoomInstantiationAnchoredPoseUnsupported", "Anchored members must be grid roots at exact tile centers.", out issue);

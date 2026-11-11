@@ -36,6 +36,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         }
         if (prototype == null || prototype.ID != reference.PrototypeId)
         { issue = new("UnsupportedPrototypeManifestDependency", "A typed dependency must retain its registered identity."); return false; }
+        CaptureNativeVariantMembership(type, reference.Kind, reference.PrototypeId, work, references, context.CancellationToken);
         if (!TryObserveInheritance(type, prototype, declaration, references, out issue)) return false;
         var node = WriteCapturedData(prototype.GetType(), prototype, context, work.Limits);
         if (references.Issue != null) { issue = references.Issue; return false; }

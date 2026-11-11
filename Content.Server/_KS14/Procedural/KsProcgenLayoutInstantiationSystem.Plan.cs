@@ -30,6 +30,7 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
             AreaId = areaId; SourceContentHash = sourceHash; ExtractionContentHash = extraction.ContentHash;
             EntityCount = entityCount; TerrainCellCount = terrainCells; SourceTileProbes = probes;
             MaximumReferenceReadbackWork = maximumReferenceReadbackWork;
+            PreparationGraphWork = rooms.Sum(room => room.Entities.PreparationGraphWork);
             ImageCharacters = imageCharacters; Eligibility = eligibility;
             GeneratedCells = Array.AsReadOnly(packing.CellClaims
                 .Where(entry => entry.Claim.Disposition == KsProcgenCellDisposition.ProceduralFloor)
@@ -48,6 +49,7 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
         internal int SourceTileProbes { get; }
         internal int ImageCharacters { get; }
         internal int MaximumReferenceReadbackWork { get; }
+        internal int PreparationGraphWork { get; }
         internal KsProcgenNativeLayoutEligibility Eligibility { get; }
         internal IReadOnlyList<Vector2i> GeneratedCells { get; }
         internal KsProcgenLayoutConnectivity Connectivity { get; }

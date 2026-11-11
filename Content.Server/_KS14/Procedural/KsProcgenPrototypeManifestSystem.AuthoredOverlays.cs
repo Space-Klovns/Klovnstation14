@@ -13,13 +13,17 @@ public sealed partial class KsProcgenPrototypeManifestSystem
     private MappingDataNode ApplyAuthoredOverlays(KsProcgenAuthoredPrototypeDeclaration declaration,
         MappingDataNode root, CaptureWork work, CancellationToken cancellationToken)
     {
-        foreach (var source in declaration.Overlays ?? [])
+        foreach (var source in KsProcgenAuthoredPrototypeLayer.Select(declaration.Overlays, declaration.Layers))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!TryDecodeCanonicalBody(source.CanonicalBody, work.Limits, out var decoded, out _) ||
-                decoded is not MappingDataNode layer || layer.Tag != null ||
-                !layer.TryGet<ValueDataNode>("id", out var id) || id.IsNull || id.Value != declaration.PrototypeId || id.Tag != null ||
-                layer.GetKeyNode("id").Tag != null)
+            var layer = MaterializeAuthoredDocument(source.Source, work, cancellationToken, declarationIndex: source.DeclarationIndex);
+            if (layer.Tag != null) throw new KsProcgenCapturedPrototypeException("InvalidAuthoredPrototypeOverlay");
+            Charge(layer);
+            if (layer.Has("type") && (!layer.TryGet<ValueDataNode>("type", out var originalKind) || originalKind.Value != declaration.Kind))
+                throw new KsProcgenCapturedPrototypeException("InvalidAuthoredPrototypeOverlayKind");
+            layer = ProjectAuthoredOverlayVariant(layer, source.Source, declaration.PrototypeId, work, cancellationToken,
+                declarationIndex: source.DeclarationIndex);
+            if (!layer.TryGet<ValueDataNode>("id", out var id) || id.IsNull || id.Tag != null || layer.GetKeyNode("id").Tag != null)
                 throw new KsProcgenCapturedPrototypeException("InvalidAuthoredPrototypeOverlay");
             if (layer.Has("type") && (!layer.TryGet<ValueDataNode>("type", out var kind) || kind.Value != declaration.Kind ||
                 kind.Tag != null && !Tag(kind.Tag, "!PartialOnly") || layer.GetKeyNode("type").Tag != null))

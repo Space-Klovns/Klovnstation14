@@ -25,7 +25,7 @@ internal sealed partial class KsProcgenCapturedDataWriter(ISerializationManager 
     {
         var guardedContext = context as IKsProcgenNativeInputGuardContext;
         var previous = guardedContext?.InputGuard;
-        if (guardedContext != null) guardedContext.InputGuard = new(ReserveNativeCollection);
+        if (guardedContext != null) guardedContext.InputGuard = new(ReserveNativeCollection, inspect: InspectNativeCollection);
         try
         {
             InspectDeclaredStructure(value, 0, new(ReferenceEqualityComparer.Instance));
@@ -38,6 +38,15 @@ internal sealed partial class KsProcgenCapturedDataWriter(ISerializationManager 
         {
             if (guardedContext != null) guardedContext.InputGuard = previous;
         }
+    }
+
+    private void InspectNativeCollection(object value, int depth)
+    {
+        // Native writers expose their public collection input here, including collections held
+        // behind engine-private fields. Recheck before allocating that collection's output tree;
+        // no private parent storage is read and unresolved parent preflight gaps remain explicit.
+        InspectDeclaredStructure(value, depth, new(ReferenceEqualityComparer.Instance));
+        InspectWorldDefaults(value, depth, new(ReferenceEqualityComparer.Instance));
     }
 
     private void ReserveNativeCollection(long nodes, int depth)
@@ -93,6 +102,15 @@ internal sealed partial class KsProcgenCapturedDataWriter(ISerializationManager 
             }
             return;
         }
+        if (KsProcgenNativePairSchema.TryTypes(type, out var firstType, out var secondType))
+        {
+            if (node is not SequenceDataNode pair || pair.Count != 2 ||
+                !KsProcgenNativePairSchema.TryRead(value, out var first, out var second))
+                throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedPairShape");
+            Complete(firstType!, first, pair[0], depth + 1);
+            Complete(secondType!, second, pair[1], depth + 1);
+            return;
+        }
         if (CompleteCollection(declaredType, value, node, depth)) return;
         if (!KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out var fields))
         {
@@ -123,7 +141,8 @@ internal sealed partial class KsProcgenCapturedDataWriter(ISerializationManager 
             }
             if (flags)
             {
-                mapping[field.Tag] = WriteFlags(field.CustomSerializer!, fieldValue);
+                mapping[field.Tag] = fieldValue == null && Nullable.GetUnderlyingType(field.FieldType) == typeof(int)
+                    ? ValueDataNode.Null() : WriteFlags(field.CustomSerializer!, fieldValue);
                 continue;
             }
             if (attribute.ReadOnly) mapping[field.Tag] = WriteField(field, fieldValue);

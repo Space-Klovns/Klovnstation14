@@ -95,7 +95,7 @@ internal static class KsProcgenIrregularSizeGoalSubdivision
                         var end = vectors[variant][index + 1];
                         zones.Add(new($"{networkId}/SizeGoal/{index:D3}", KsProcgenZoneKind.RoomProposal,
                             KsProcgenGeometry.SortCells(cells.Where(cell => Coordinate(cell) - minimum >= start &&
-                                Coordinate(cell) - minimum < end))));
+                                Coordinate(cell) - minimum < end)), SizeGoalId: spatialGoals[index].Id));
                     }
                     layouts.Add(new(acrossX, KsProcgenReadOnly.Copy(zones)) { Reflected = reflected, WidthVariant = variant });
                 }

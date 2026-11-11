@@ -2,6 +2,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading;
+using Content.Shared._KS14.Procedural;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Mapping;
@@ -15,7 +16,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
     /// <summary>Reconstruct effective metadata as detached data, never through private prototype setters.</summary>
     private string BuildSourceMetadata(KsProcgenResolvedPrototypeSourceRequest request, EntityPrototype parsed,
         MappingDataNode root, KsProcgenPrototypeManifest native, CaptureWork work, PrototypeContext context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, out KsProcgenSourceMetadataInputs inputs)
     {
         var catalog = SourceCategoryCatalog(work, context, cancellationToken);
         // Native prototype construction supplies components even when the declaration omits them.
@@ -25,6 +26,8 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         var owned = request.AuthoredSet == null ? null : ResolveAuthoredSet(request.AuthoredSet, work, cancellationToken);
         var memo = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var active = new HashSet<string>(StringComparer.Ordinal);
+        var componentRules = new SortedDictionary<string, DataNode>(StringComparer.Ordinal);
+        var parentInputs = new SortedDictionary<string, DataNode>(StringComparer.Ordinal);
         var categories = Categories(request.PrototypeId, root, 0);
         var categoryNodes = new SequenceDataNode();
         foreach (var id in categories.OrderBy(id => id, StringComparer.Ordinal))
@@ -40,6 +43,16 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         };
         var text = new StringBuilder();
         if (!work.Write(metadata, text, 0)) throw new KsProcgenCapturedPrototypeException(work.IssueCode!);
+        var rules = new MappingDataNode
+        {
+            { "intrinsicComponents", new SequenceDataNode(intrinsicComponents.OrderBy(name => name, StringComparer.Ordinal)
+                .Select(name => (DataNode) new ValueDataNode(name)).ToArray()) },
+            { "componentRules", new MappingDataNode(componentRules.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)) },
+            { "parentDeclarations", new MappingDataNode(parentInputs.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)) },
+        };
+        var ruleText = new StringBuilder();
+        if (!work.Write(rules, ruleText, 0)) throw new KsProcgenCapturedPrototypeException(work.IssueCode!);
+        inputs = new(work.SourceCategoryCanonical!, ruleText.ToString());
         return text.ToString();
 
         HashSet<string> Categories(string id, MappingDataNode? supplied, int depth)
@@ -101,15 +114,33 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                     Spend();
                     if (!Factory.TryGetRegistration(name, out var registration))
                     {
-                        if (Factory.IsIgnored(name)) continue;
+                        if (Factory.IsIgnored(name))
+                        {
+                            componentRules.TryAdd(name, new MappingDataNode { { "ignored", new ValueDataNode("true") } });
+                            continue;
+                        }
                         throw new KsProcgenCapturedPrototypeException("UnknownSourceMetadataComponent");
+                    }
+                    var attribute = registration.Type.GetCustomAttribute<EntityCategoryAttribute>();
+                    if (!componentRules.ContainsKey(name))
+                    {
+                        var attributes = new SequenceDataNode();
+                        foreach (var category in attribute?.Categories ?? [])
+                        { Spend(); attributes.Add(new ValueDataNode(category)); }
+                        componentRules.Add(name, new MappingDataNode
+                        {
+                            { "ignored", new ValueDataNode("false") },
+                            { "runtimeType", new ValueDataNode(registration.Type.FullName ?? registration.Type.Name) },
+                            { "networked", new ValueDataNode(registration.Networked ? "true" : "false") },
+                            { "categories", attributes },
+                        });
                     }
                     foreach (var category in catalog.Values)
                     {
                         Spend();
                         if (category.Components?.Contains(name) == true) Add(category.ID);
                     }
-                    if (registration.Type.GetCustomAttribute<EntityCategoryAttribute>() is { } attribute)
+                    if (attribute != null)
                         foreach (var category in attribute.Categories) { Spend(); Add(category); }
                 }
             }
@@ -131,9 +162,12 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             if (owned != null) owned.TryGetValue((request.Kind, id), out text);
             else text = native.Bodies.FirstOrDefault(body => body.PrototypeId == id &&
                 body.Kind is KsProcgenPrototypeBodyKind.Entity or KsProcgenPrototypeBodyKind.EntityDeclaration)?.CanonicalDeclaration;
-            if (text == null || !TryDecodeCanonicalBody(text, work.Limits, out var node, out _) || node is not MappingDataNode mapping)
+            if (text == null) throw new KsProcgenCapturedPrototypeException("UncapturedSourceMetadataParent");
+            work.SpendAuthoredInput(text.Length);
+            if (!TryDecodeCanonicalBody(text, work.Limits, out var node, out _, cancellationToken: cancellationToken) || node is not MappingDataNode mapping)
                 throw new KsProcgenCapturedPrototypeException("UncapturedSourceMetadataParent");
             if (!work.Write(mapping, new StringBuilder(), 0)) throw new KsProcgenCapturedPrototypeException(work.IssueCode!);
+            parentInputs.TryAdd(id, new ValueDataNode(text));
             return mapping;
         }
 
@@ -156,17 +190,42 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             values.Add(category);
         }
         var result = new Dictionary<string, EntityCategoryPrototype>(StringComparer.Ordinal);
+        var images = new SequenceDataNode();
         foreach (var category in values.OrderBy(category => category.ID, StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (category.Components?.Count > work.Limits.MaximumComponentsPerEntity)
                 throw new KsProcgenCapturedPrototypeException("PrototypeManifestComponentBudget");
             var node = WriteCapturedData(typeof(EntityCategoryPrototype), category, context, work.Limits);
-            if (!work.Write(node, new StringBuilder(), 0)) throw new KsProcgenCapturedPrototypeException(work.IssueCode!);
+            var image = new StringBuilder();
+            if (!work.Write(node, image, 0)) throw new KsProcgenCapturedPrototypeException(work.IssueCode!);
+            // Preserve the exact input before a native reader sees the mutable private node.
+            images.Add(new ValueDataNode(image.ToString()));
             var copy = _serializationManager.Read<EntityCategoryPrototype>(node, context: context, skipHook: true, notNullableOverride: true);
             result.Add(copy.ID, copy);
         }
+        var canonical = new StringBuilder();
+        if (!work.Write(images, canonical, 0)) throw new KsProcgenCapturedPrototypeException(work.IssueCode!);
+        work.SourceCategoryCanonical = canonical.ToString();
         work.SourceCategoryDefinitions = result;
         return result;
+    }
+
+    /// <summary>Reobserve the entire catalog after native readers, including categories with no selected members.</summary>
+    private bool CheckSourceMetadataCatalogs(IEnumerable<KsProcgenResolvedPrototypeSource> sources, CaptureWork work,
+        CancellationToken cancellationToken, out KsProcgenIssue? issue)
+    {
+        issue = null;
+        var expected = sources.Select(source => source.MetadataInputs?.CanonicalCategoryCatalog).OfType<string>()
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (expected.Length == 0) return true;
+        work.SourceCategoryDefinitions = null;
+        work.SourceCategoryCanonical = null;
+        var context = new PrototypeContext(_serializationManager, captureTraversalWork: work.SpendCaptureTraversal,
+            cancellationToken: cancellationToken);
+        SourceCategoryCatalog(work, context, cancellationToken);
+        if (expected.All(catalog => catalog == work.SourceCategoryCanonical)) return true;
+        issue = new("ResolvedPrototypeSourceMetadataInputsDrift", "The category inference catalog changed during source processing.");
+        return false;
     }
 }

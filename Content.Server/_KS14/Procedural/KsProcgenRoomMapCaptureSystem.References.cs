@@ -15,7 +15,8 @@ namespace Content.Server._KS14.Procedural;
 public sealed partial class KsProcgenRoomMapCaptureSystem
 {
     private bool TryInspectComponentReferences(int owner, MappingDataNode component,
-        List<KsProcgenMapEntityReference> references, List<KsProcgenMapReferenceLocation> referenceLocations, List<string> prototypes, List<KsProcgenPrototypeReference> typedPrototypes, List<KsProcgenResourceReference> resources, List<string> uninspected,
+        List<KsProcgenMapEntityReference> references, List<KsProcgenMapReferenceLocation> referenceLocations,
+        List<KsProcgenMapReferenceSet> referenceSets, List<KsProcgenMapReferenceShape> referenceShapes, List<string> prototypes, List<KsProcgenPrototypeReference> typedPrototypes, List<KsProcgenResourceReference> resources, List<string> uninspected,
         EntityWork work, CancellationToken cancellationToken, out KsProcgenIssue? issue)
     {
         issue = null;
@@ -38,6 +39,25 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
                 referenceLocations.AddRange(located);
                 var schema = new KsProcgenDeclaredReferenceSchema(_reflection, name, context.Spend, work.Limits.MaximumOverrideDepth);
                 inspected = schema.TryInspect(registration.Type, fields, located);
+                if (inspected)
+                foreach (var set in schema.ReferenceSets)
+                {
+                    if (!context.Spend()) return EntityBudget(out issue);
+                    if (set.Path.Length > work.Limits.MaximumReferencePathCharacters - work.ReferencePathCharacters)
+                        return Reject("RoomEntityReferencePathBudget", "Reference set paths exhausted their cumulative character allowance.", out issue);
+                    work.ReferencePathCharacters += set.Path.Length;
+                    referenceSets.Add(set);
+                }
+                if (inspected)
+                foreach (var shape in schema.ReferenceShapes)
+                {
+                    if (!context.Spend()) return EntityBudget(out issue);
+                    var characters = shape.MetadataCharacters;
+                    if (characters > work.Limits.MaximumReferencePathCharacters - work.ReferencePathCharacters)
+                        return Reject("RoomEntityReferencePathBudget", "Reference shape metadata exhausted its cumulative character allowance.", out issue);
+                    work.ReferencePathCharacters += (int) characters;
+                    referenceShapes.Add(shape);
+                }
             }
             if (!inspected) uninspected.Add(name);
         }
@@ -142,7 +162,7 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         private ValidationNode Observe(ValueDataNode node, KsProcgenMapReferenceKind kind)
         {
             if (!Spend()) return new ErrorNode(node, "Source reference work exhausted.");
-            if (!node.IsNull && node.Value == "invalid")
+            if (KsProcgenSourceReferenceDefaults.IsDefault(kind, node))
             {
                 var invalid = new ValidatedValueNode(node);
                 _observations.Add(invalid, (kind, 0, false));
@@ -150,7 +170,7 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
             }
             if (node.IsNull || !int.TryParse(node.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var uid) || uid < 1)
             {
-                Issue = new("InvalidRoomMapComponentReference", $"Component {_component} requires invalid or positive map-local IDs.");
+                Issue = new("InvalidRoomMapComponentReference", $"Component {_component} requires a typed invalid/default marker or positive map-local ID.");
                 return new ErrorNode(node, Issue.Message);
             }
             _references.Add(new(_component, kind, uid));

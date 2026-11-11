@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 
 namespace Content.Server._KS14.Procedural.Authoring;
 
@@ -40,7 +41,22 @@ public sealed class KsProcgenAuthoredDocument
     public KsProcgenAuthoredDocumentLimits Limits { get; }
     public bool SourceKeyTagsCaptured => true;
     public bool NativeDeclarationBindingVerified => false;
-    internal bool SameBytes(KsProcgenAuthoredDocument other) => ReferenceEquals(this, other) || _source.AsSpan().SequenceEqual(other._source);
+    internal bool SameBytes(KsProcgenAuthoredDocument other, Action<int>? spend = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (ReferenceEquals(this, other)) return true;
+        if (_source.Length != other._source.Length) return false;
+        if (spend == null && !cancellationToken.CanBeCanceled) return _source.AsSpan().SequenceEqual(other._source);
+        for (var offset = 0; offset < _source.Length;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = Math.Min(16_384, _source.Length - offset);
+            spend?.Invoke(count);
+            if (!_source.AsSpan(offset, count).SequenceEqual(other._source.AsSpan(offset, count))) return false;
+            offset += count;
+        }
+        return true;
+    }
     public byte[] CopyBytes() => (byte[]) _source.Clone();
     public string CopyText() => new UTF8Encoding(false, true).GetString(_source);
 }

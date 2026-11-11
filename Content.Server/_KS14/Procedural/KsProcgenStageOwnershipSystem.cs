@@ -148,6 +148,21 @@ public sealed partial class KsProcgenStageOwnershipSystem : EntitySystem
         session.Stage = stage; stage.WasRetained = true;
     }
 
+    /// <summary>Observe actual retirement before search advances; Active alone is not a cleanup receipt.</summary>
+    internal string? RetirementIssue(KsProcgenStageHandle stage, KsProcgenSourceWorkLedger? sourceWork = null)
+    {
+        if (stage.Active || !stage.WasRetained) return "StageRetirementNotRetired";
+        if (sourceWork?.Spend(KsProcgenSourceWorkKind.SceneScans) == false) return "StageRetirementObservationBudget";
+        if (Exists(stage.MapUid) || _maps.TryGetMap(stage.MapId, out var actualMapUid) && actualMapUid == stage.MapUid)
+            return "StageRetirementMapRemaining";
+        foreach (var uid in stage.SpawnedEntities)
+        {
+            if (sourceWork?.Spend(KsProcgenSourceWorkKind.SceneScans) == false) return "StageRetirementObservationBudget";
+            if (Exists(uid)) return "StageRetirementMemberRemaining";
+        }
+        return null;
+    }
+
     /// <summary>Retired handles can finish cleaning late initialization allocations, never a reused map ID.</summary>
     internal bool Release(KsProcgenStageHandle? stage)
     {

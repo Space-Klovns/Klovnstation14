@@ -1,10 +1,11 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Prototypes;
 using Robust.Shared.GameObjects;
 
 namespace Content.Shared._KS14.Procedural;
 
-public enum KsProcgenOwnedPlanStatus : byte { Candidate, InvalidInput, Rejected, BudgetExceeded, FallbackDisallowed }
+public enum KsProcgenOwnedPlanStatus : byte { Candidate, InvalidInput, Rejected, BudgetExceeded, FallbackDisallowed, Cancelled }
 public enum KsProcgenOwnedPlanStage : byte { Floor, Partition, Themes, Structure, Furnishing, Lighting, InteriorAudit, GasBinding, Infrastructure, ElectricalRouting }
 public sealed record KsProcgenOwnedStageOutcome(KsProcgenOwnedPlanStage Stage, string? RegionId,
     bool Completed, string? ReasonCode, int ExpandedCells, int CandidateProbes)
@@ -14,6 +15,8 @@ public sealed record KsProcgenOwnedStageOutcome(KsProcgenOwnedPlanStage Stage, s
     public int PreferredMaximumRoomCells { get; init; }
     public bool SizeGoalsRequested { get; init; }
     public int PartitionSeamProbes { get; init; }
+    public int SubdivisionProbes { get; init; }
+    public bool SubdivisionSearchTruncated { get; init; }
 }
 public sealed record KsProcgenOwnedFallback(string Code, string? RegionId);
 
@@ -26,6 +29,9 @@ public sealed record KsProcgenOwnedPlanBudgets
     public int MaximumOrderProbes { get; init; } = 64;
     public int MaximumPartitionMerges { get; init; } = 64;
     public int MaximumPartitionSeamProbes { get; init; } = 262_144;
+    public int MaximumSubdivisionProbes { get; init; } = 4096;
+    public int MaximumSubdivisionLayouts { get; init; } = 8;
+    public int MaximumQuotaAssignments { get; init; } = 8;
     public int MaximumFurnishingProbes { get; init; } = 4_096;
     public int MaximumLightingFixtures { get; init; } = 64;
     public int PreferredMaximumRoomCells { get; init; } = 24;
@@ -41,6 +47,8 @@ public sealed record KsProcgenOwnedPlanBudgets
 public sealed class KsProcgenOwnedInteriorResult
 {
     public IReadOnlyList<KsProcgenUtilityRoomChoice> UtilityRoomChoices { get; init; } = [];
+    public IReadOnlyList<KsProcgenPartitionChoice> PartitionChoices { get; init; } = [];
+    public KsProcgenQuotaChoice? QuotaChoice { get; init; }
     public KsProcgenOwnedPlanStatus Status { get; init; }
     public KsProcgenIssue? Issue { get; init; }
     public KsProcgenGroupFloorSelection? Floor { get; init; }
@@ -65,12 +73,16 @@ public sealed class KsProcgenOwnedInteriorResult
     public int OrderProbes { get; init; }
     public int PartitionMerges { get; init; }
     public int PartitionSeamProbes { get; init; }
+    public int SubdivisionProbes { get; init; }
+    public bool SubdivisionSearchTruncated { get; init; }
     /// <summary>Provisional selections across every attempt, including discarded lights.</summary>
     public int FixtureSelections { get; init; }
     public IReadOnlyList<KsProcgenOwnedConfigurationAttempt> Attempts { get; init; } = [];
     public int ConfigurationProbes { get; init; }
     public int LayoutProbes => Attempts.Count;
     public ulong SemanticHash { get; init; }
+    /// <summary>Requested rank among complete candidates in this bounded deterministic portfolio.</summary>
+    public int CandidateOrdinal { get; init; }
     /// <summary>Retained planning declarations only; not an engine/content verification receipt.</summary>
     public ulong ContentDeclarationHash { get; init; }
     public bool GraphWorkFullyMetered => false;
@@ -93,16 +105,22 @@ public static partial class KsProcgenOwnedInteriorPlanner
         string themeId, KsProcgenGroupRouteContext context, IReadOnlyList<KsProcgenExteriorWindowFact> exteriorFacts,
         string configurationId, KsProcgenOwnedPlanBudgets budgets, KsProcgenThemeCatalog content, IComponentFactory? componentFactory,
         KsProcgenGasPlanningContext? gasContext, KsProcgenElectricalPlanningContext? electricalContext, int infrastructureHomeOrdinal,
-        IReadOnlyDictionary<string, int> utilityRoomOrdinals, bool deferGasBinding,
-        bool deferElectricalRouting, bool placeElectricalInfrastructure, IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes)
+        IReadOnlyDictionary<string, int> utilityRoomOrdinals, IReadOnlyDictionary<string, int> partitionOrdinals,
+        int? quotaOrdinal, bool deferGasBinding,
+        bool deferElectricalRouting, bool placeElectricalInfrastructure, IReadOnlyDictionary<string, EntityPrototype>? capturedPrototypes,
+        CancellationToken cancellationToken)
     {
         var infrastructureHomeCount = 1;
         IReadOnlyList<KsProcgenUtilityRoomChoice> utilityChoices = [];
+        IReadOnlyList<KsProcgenPartitionChoice> partitionChoices = [];
+        KsProcgenQuotaChoice? quotaChoice = null;
         var expanded = 0;
         var furnishingProbes = 0;
         var orderProbes = 0;
         var partitionMerges = 0;
         var partitionSeamProbes = 0;
+        var subdivisionProbes = 0;
+        var subdivisionTruncated = false;
         var fixtureCount = 0;
         var stages = new List<KsProcgenOwnedStageOutcome>();
         var fallbacks = new List<KsProcgenOwnedFallback>();
@@ -112,15 +130,16 @@ public static partial class KsProcgenOwnedInteriorPlanner
             Stages = KsProcgenReadOnly.Copy(stages), Fallbacks = KsProcgenReadOnly.Copy(fallbacks),
             ExpandedCells = expanded, FurnishingProbes = furnishingProbes,
             OrderProbes = orderProbes, PartitionMerges = partitionMerges, PartitionSeamProbes = partitionSeamProbes,
-            FixtureSelections = fixtureCount,
+            FixtureSelections = fixtureCount, SubdivisionProbes = subdivisionProbes,
+            SubdivisionSearchTruncated = subdivisionTruncated,
             InfrastructureHomeCount = infrastructureHomeCount, InfrastructureHomeOrdinal = infrastructureHomeOrdinal,
-            UtilityRoomChoices = utilityChoices,
+            UtilityRoomChoices = utilityChoices, PartitionChoices = partitionChoices, QuotaChoice = quotaChoice,
         };
         void Record(KsProcgenOwnedPlanStage stage, bool completed, string? code, int work, int probes = 0,
-            string? regionId = null, int seamProbes = 0)
+            string? regionId = null, int seamProbes = 0, int subdivisionWork = 0, bool subdivisionSearchTruncated = false)
         {
             expanded += work;
-            stages.Add(new(stage, regionId, completed, code, work, probes) { PartitionSeamProbes = seamProbes });
+            stages.Add(new(stage, regionId, completed, code, work, probes) { PartitionSeamProbes = seamProbes, SubdivisionProbes = subdivisionWork, SubdivisionSearchTruncated = subdivisionSearchTruncated });
         }
         KsProcgenOwnedInteriorResult Deny(KsProcgenOwnedPlanStage stage, string code, string? regionId)
         {
@@ -130,6 +149,8 @@ public static partial class KsProcgenOwnedInteriorPlanner
         static KsProcgenOwnedPlanStatus SceneStatus(KsProcgenEntranceSceneStatus status) => status == KsProcgenEntranceSceneStatus.BudgetExceeded
             ? KsProcgenOwnedPlanStatus.BudgetExceeded : status == KsProcgenEntranceSceneStatus.InvalidInput
                 ? KsProcgenOwnedPlanStatus.InvalidInput : KsProcgenOwnedPlanStatus.Rejected;
+        KsProcgenOwnedInteriorResult Cancelled() => Fail(KsProcgenOwnedPlanStatus.Cancelled, "OwnedPlanningCancelled");
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (!ValidateInput(prototypeManager, request, themeId, context, exteriorFacts, budgets, out var shape, out var issue,
                 content: content, gasContext: gasContext, electricalContext: electricalContext, deferGasBinding: deferGasBinding))
             return Fail(KsProcgenOwnedPlanStatus.InvalidInput, issue!.Code);
@@ -148,6 +169,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
         };
         Record(KsProcgenOwnedPlanStage.Floor, floor.Status == KsProcgenEntranceSceneStatus.Candidate, floor.Issue?.Code,
             floor.ExpandedCells, probes: floor.CandidateProbes);
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (floor.Status != KsProcgenEntranceSceneStatus.Candidate) return Fail(SceneStatus(floor.Status), floor.Issue!.Code);
         if (electricalContext?.Profile.Distribution?.MediumVoltageCirculationBackbone == true &&
             request.Utilities?.CableWriteCells is { } cableMask)
@@ -155,6 +177,11 @@ public static partial class KsProcgenOwnedInteriorPlanner
             var allowedCable = cableMask.ToHashSet(); var checkedCells = 0;
             foreach (var cell in floor.Accepted!.ProtectedCells)
             {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    Record(KsProcgenOwnedPlanStage.ElectricalRouting, false, "OwnedPlanningCancelled", checkedCells);
+                    return Cancelled();
+                }
                 if (checkedCells >= RemainingGraph())
                 {
                     Record(KsProcgenOwnedPlanStage.ElectricalRouting, false, "ElectricalRoutingWorkBudget", checkedCells);
@@ -172,12 +199,18 @@ public static partial class KsProcgenOwnedInteriorPlanner
             maximumMergeAttempts: budgets.MaximumPartitionMerges, maximumExpandedCells: RemainingGraph(),
             maximumSeamProbes: budgets.MaximumPartitionSeamProbes, useSizeGoals: budgets.UseSizeGoals,
             electricalDistribution: placeElectricalInfrastructure ? electricalContext?.Profile.Distribution : null,
-            utilityRoomOrdinals: utilityRoomOrdinals, preferredUtilityInteriorCells: placeElectricalInfrastructure ? electricalContext?.PreferredUtilityInteriorCells ?? 0 : 0);
-        utilityChoices = partition.UtilityRoomChoices;
+            utilityRoomOrdinals: utilityRoomOrdinals, preferredUtilityInteriorCells: placeElectricalInfrastructure ? electricalContext?.PreferredUtilityInteriorCells ?? 0 : 0,
+            maximumSubdivisionProbes: budgets.MaximumSubdivisionProbes, maximumSubdivisionLayouts: budgets.MaximumSubdivisionLayouts,
+            partitionOrdinals: partitionOrdinals, requiredQuotaOrdinal: quotaOrdinal, maximumQuotaAssignments: budgets.MaximumQuotaAssignments);
+        utilityChoices = partition.UtilityRoomChoices; partitionChoices = partition.PartitionChoices; quotaChoice = partition.QuotaChoice;
+        subdivisionProbes = partition.SubdivisionProbes;
+        subdivisionTruncated = partition.SubdivisionSearchTruncated;
         partitionMerges = partition.MergeAttempts;
         partitionSeamProbes = partition.SeamProbes;
         Record(KsProcgenOwnedPlanStage.Partition, partition.Status == KsProcgenEntranceSceneStatus.Candidate, partition.Issue?.Code,
-            partition.ExpandedCells, probes: partition.MergeAttempts, seamProbes: partition.SeamProbes);
+            partition.ExpandedCells, probes: partition.MergeAttempts, seamProbes: partition.SeamProbes,
+            subdivisionWork: subdivisionProbes, subdivisionSearchTruncated: subdivisionTruncated);
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (partition.Status != KsProcgenEntranceSceneStatus.Candidate) return Fail(SceneStatus(partition.Status), partition.Issue!.Code);
         foreach (var network in partition.Regions.Where(network => network.Partition.Status != KsProcgenPartitionStatus.Proposed))
         {
@@ -187,6 +220,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
         var themes = KsProcgenGroupThemePlanner.Plan(prototypeManager, themeId, request.Seed, partition, content: content,
             gasContext: gasContext, electricalContext: electricalContext, utilityContent: electricalContext?.UtilityContent);
         Record(KsProcgenOwnedPlanStage.Themes, themes.Status == KsProcgenThemeAssignmentStatus.Selected, themes.Issue?.Code, 0);
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (themes.Status != KsProcgenThemeAssignmentStatus.Selected)
             return Fail(themes.Status == KsProcgenThemeAssignmentStatus.InvalidInput ? KsProcgenOwnedPlanStatus.InvalidInput :
                 KsProcgenOwnedPlanStatus.Rejected, themes.Issue!.Code);
@@ -200,6 +234,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
             maximumExpandedCells: RemainingGraph(), emptyExterior: context.ExteriorIsEmptySpace);
         Record(KsProcgenOwnedPlanStage.Structure, structure.Status == KsProcgenGroupWindowStatus.Planned, structure.Issue?.Code,
             structure.ExpandedCells);
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (structure.Status != KsProcgenGroupWindowStatus.Planned)
             return Fail(structure.Status == KsProcgenGroupWindowStatus.BudgetExceeded ? KsProcgenOwnedPlanStatus.BudgetExceeded :
                 structure.Status == KsProcgenGroupWindowStatus.InvalidInput ? KsProcgenOwnedPlanStatus.InvalidInput :
@@ -211,6 +246,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
             infrastructureHomeCount = electricalContext.HomeCount(themes);
             var selected = electricalContext.TryInfrastructure(request, shape!, themes, infrastructureHomeOrdinal, out infrastructure, out issue);
             Record(KsProcgenOwnedPlanStage.Infrastructure, selected, issue?.Code, 0);
+            if (cancellationToken.IsCancellationRequested) return Cancelled();
             if (!selected) return Fail(KsProcgenOwnedPlanStatus.Rejected, issue!.Code);
         }
         var furnishings = new List<KsProcgenFurnishedRegion>();
@@ -218,6 +254,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
         var windowCells = structure.Windows.Select(window => window.Cell).ToHashSet();
         foreach (var region in themes.Regions.OrderBy(region => region.Id, StringComparer.Ordinal))
         {
+            if (cancellationToken.IsCancellationRequested) return Cancelled();
             if (furnishingProbes >= budgets.MaximumFurnishingProbes)
             {
                 Record(KsProcgenOwnedPlanStage.Furnishing, false, "OwnedFurnishingProbeBudget", 0, regionId: region.Id);
@@ -243,15 +280,16 @@ public static partial class KsProcgenOwnedInteriorPlanner
                 return Fail(KsProcgenOwnedPlanStatus.InvalidInput, "ElectricalComponentFactoryRequired");
             var proposal = componentFactory != null && (requiredInfrastructure.Count != 0 || KsProcgenLayeredFurnishingPlanner.Needed(protectedRegion))
                 ? KsProcgenLayeredFurnishingPlanner.Plan(prototypeManager, componentFactory, protectedRegion, contentPartition, inspectedWalls,
-                    request.Seed, Math.Min(4_096, budgets.MaximumFurnishingProbes - furnishingProbes), RemainingGraph(), budgets.MaximumContentRoomCells, infrastructure: requiredInfrastructure, capturedPrototypes: capturedPrototypes)
+                    request.Seed, Math.Min(4_096, budgets.MaximumFurnishingProbes - furnishingProbes), RemainingGraph(), budgets.MaximumContentRoomCells, infrastructure: requiredInfrastructure, capturedPrototypes: capturedPrototypes, cancellationToken: cancellationToken)
                 : KsProcgenFurnishingPlanner.Plan(prototypeManager, protectedRegion, contentPartition, request.Seed,
                 inspectedWalls: inspectedWalls, maxCandidateProbes: Math.Min(4_096, budgets.MaximumFurnishingProbes - furnishingProbes),
                 maxRoomCells: budgets.MaximumContentRoomCells,
-                maxRelationPathExpandedCells: Math.Min(65_536, RemainingGraph()), meterCleanPaths: true);
+                maxRelationPathExpandedCells: Math.Min(65_536, RemainingGraph()), meterCleanPaths: true, cancellationToken: cancellationToken);
             furnishingProbes += proposal.CandidateProbes;
             Record(KsProcgenOwnedPlanStage.Furnishing, proposal.Status is KsProcgenFurnishingStatus.Proposed or KsProcgenFurnishingStatus.Sparse,
                 proposal.Issue?.Code, proposal.RelationPathExpandedCells + proposal.CleanPathExpandedCells,
                 probes: proposal.CandidateProbes, regionId: region.Id);
+            if (cancellationToken.IsCancellationRequested) return Cancelled();
             if (proposal.Status is not (KsProcgenFurnishingStatus.Proposed or KsProcgenFurnishingStatus.Sparse))
                 return Fail(proposal.Status == KsProcgenFurnishingStatus.BudgetExceeded ? KsProcgenOwnedPlanStatus.BudgetExceeded :
                     proposal.Status == KsProcgenFurnishingStatus.InvalidInput ? KsProcgenOwnedPlanStatus.InvalidInput :
@@ -269,6 +307,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
         fixtureCount = lighting.FixtureCount;
         Record(KsProcgenOwnedPlanStage.Lighting, lighting.Status is not (KsProcgenLightingPlanStatus.InvalidInput or KsProcgenLightingPlanStatus.BudgetExceeded),
             lighting.Issue?.Code, lighting.ExpandedCells);
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (lighting.Status is KsProcgenLightingPlanStatus.InvalidInput or KsProcgenLightingPlanStatus.BudgetExceeded)
             return Fail(lighting.Status == KsProcgenLightingPlanStatus.BudgetExceeded ? KsProcgenOwnedPlanStatus.BudgetExceeded :
                 KsProcgenOwnedPlanStatus.InvalidInput, lighting.Issue!.Code);
@@ -283,6 +322,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
         furnishingProbes += access.LandingProbes;
         Record(KsProcgenOwnedPlanStage.InteriorAudit, access.Status == KsProcgenEntranceSceneStatus.Candidate, access.Issue?.Code, access.ExpandedCells,
             probes: access.LandingProbes);
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (access.Status != KsProcgenEntranceSceneStatus.Candidate) return Fail(SceneStatus(access.Status), access.Issue!.Code);
         KsProcgenElectricalPlan? electrical = null;
         if (electricalContext != null && !deferElectricalRouting)
@@ -292,6 +332,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
             var wired = electricalContext.TryPlan(electricalSnapshot!, shape!, themes, structure, furnishings, lighting, RemainingGraph(),
                 out electrical, out issue, out var electricalWork);
             Record(KsProcgenOwnedPlanStage.ElectricalRouting, wired, issue?.Code, electricalWork);
+            if (cancellationToken.IsCancellationRequested) return Cancelled();
             if (!wired) return Fail(issue!.Code.EndsWith("Budget", StringComparison.Ordinal) ? KsProcgenOwnedPlanStatus.BudgetExceeded :
                 KsProcgenOwnedPlanStatus.Rejected, issue.Code);
         }
@@ -304,6 +345,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
                 additionalPlacements: electrical?.Cables.Select(cable => new KsProcgenGasPlacement(cable.PrototypeId, cable.Cell, 0,
                     KsProcgenPlacementLayer.Floor)).ToArray());
             Record(KsProcgenOwnedPlanStage.GasBinding, gas.Status == KsProcgenGasBindingStatus.Bound, gas.Issue?.Code, gas.Work);
+            if (cancellationToken.IsCancellationRequested) return Cancelled();
             if (gas.Status != KsProcgenGasBindingStatus.Bound)
                 return Fail(gas.Status == KsProcgenGasBindingStatus.BudgetExceeded ? KsProcgenOwnedPlanStatus.BudgetExceeded :
                     gas.Status == KsProcgenGasBindingStatus.InvalidInput ? KsProcgenOwnedPlanStatus.InvalidInput :
@@ -316,9 +358,10 @@ public static partial class KsProcgenOwnedInteriorPlanner
             Stages = KsProcgenReadOnly.Copy(stages), Fallbacks = KsProcgenReadOnly.Copy(fallbacks),
             ExpandedCells = expanded, FurnishingProbes = furnishingProbes,
             OrderProbes = orderProbes, PartitionMerges = partitionMerges, PartitionSeamProbes = partitionSeamProbes,
-            FixtureSelections = fixtureCount,
+            FixtureSelections = fixtureCount, SubdivisionProbes = subdivisionProbes,
+            SubdivisionSearchTruncated = subdivisionTruncated,
             InfrastructureHomeCount = infrastructureHomeCount, InfrastructureHomeOrdinal = infrastructureHomeOrdinal,
-            UtilityRoomChoices = utilityChoices,
+            UtilityRoomChoices = utilityChoices, PartitionChoices = partitionChoices, QuotaChoice = quotaChoice,
             SemanticHash = DeferredGasHash(KsProcgenOwnedInteriorHash.Compute(request, themeId, floor, partition, themes, structure, furnishings, lighting, access, sizeMix, fallbacks,
                 gas: gas, electrical: electrical), deferGasBinding, deferElectricalRouting, placeElectricalInfrastructure),
         };

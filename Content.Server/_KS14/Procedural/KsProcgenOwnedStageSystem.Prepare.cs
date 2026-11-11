@@ -21,9 +21,10 @@ public sealed partial class KsProcgenOwnedStageSystem
         CancellationToken cancellationToken = default, KsProcgenThemeCatalog? utilityContent = null,
         bool requireStandaloneRetention = true, bool deferGasBinding = false,
         bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true,
-        KsProcgenPrototypeManifest? capturedDefinitions = null)
+        KsProcgenPrototypeManifest? capturedDefinitions = null, int candidateOrdinal = 0)
     {
         prepared = null;
+        if (candidateOrdinal is < 0 or > 63) return Failure(KsProcgenOwnedStageStatus.InvalidInput, "InvalidOwnedCandidateOrdinal");
         if (_operations.Active) return Failure(KsProcgenOwnedStageStatus.InvalidInput, "OwnedStageOperationActive");
         if (cancellationToken.IsCancellationRequested) return Failure(KsProcgenOwnedStageStatus.Cancelled, "OwnedStageCancelled");
         var budgets = stageBudgets ?? new();
@@ -60,14 +61,20 @@ public sealed partial class KsProcgenOwnedStageSystem
         var catalogs = utilityContent == null ? new[] { content } : new[] { content, utilityContent };
         if (!_prototypeManifestSystem.TrySelectCandidates(capturedDefinitions, catalogs.SelectMany(item => item.CandidateEntityIds())
                 .Concat(electricalProfile == null ? [] : KsProcgenPlanningSystem.ElectricalPrototypeIds(electricalProfile)),
-                catalogs.SelectMany(item => item.CandidateTileIds()), out var prototypes, out issue, limits: budgets.PrototypeCapture))
+                catalogs.SelectMany(item => item.CandidateTileIds()), out var prototypes, out issue, limits: budgets.PrototypeCapture,
+                cancellationToken: cancellationToken))
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return Failure(KsProcgenOwnedStageStatus.Cancelled, "PrototypeManifestCaptureCancelled");
             return Failure(issue!.Code.EndsWith("Budget", StringComparison.Ordinal) ? KsProcgenOwnedStageStatus.BudgetExceeded :
                 issue.Code.StartsWith("Unsupported", StringComparison.Ordinal) ? KsProcgenOwnedStageStatus.UnsupportedContent :
                 KsProcgenOwnedStageStatus.InvalidInput, issue.Code, message: issue.Message);
+        }
         var proposal = _planning.Propose(resolved, themeId, context, [], budgets: planningBudgets, content: content, utilityContent: utilityContent, deferGasBinding: deferGasBinding,
-            deferElectricalRouting: deferElectricalRouting, placeElectricalInfrastructure: placeElectricalInfrastructure, capturedDefinitions: prototypes);
+            deferElectricalRouting: deferElectricalRouting, placeElectricalInfrastructure: placeElectricalInfrastructure, capturedDefinitions: prototypes, cancellationToken: cancellationToken, candidateOrdinal: candidateOrdinal);
         if (proposal.Status != KsProcgenOwnedPlanStatus.Candidate)
-            return Failure(proposal.Status == KsProcgenOwnedPlanStatus.BudgetExceeded ? KsProcgenOwnedStageStatus.BudgetExceeded :
+            return Failure(proposal.Status == KsProcgenOwnedPlanStatus.Cancelled ? KsProcgenOwnedStageStatus.Cancelled :
+                proposal.Status == KsProcgenOwnedPlanStatus.BudgetExceeded ? KsProcgenOwnedStageStatus.BudgetExceeded :
                 proposal.Status == KsProcgenOwnedPlanStatus.InvalidInput ? KsProcgenOwnedStageStatus.InvalidInput :
                 KsProcgenOwnedStageStatus.Rejected, proposal.Issue!.Code, proposal: proposal);
         if (proposal.Gas?.Domains.Any(domain => domain.Demands.Any(demand =>
@@ -95,8 +102,9 @@ public sealed partial class KsProcgenOwnedStageSystem
             if (imageCharacters > budgets.MaximumPrototypeImageCharacters)
                 return Failure(KsProcgenOwnedStageStatus.BudgetExceeded, "OwnedStagePrototypeImageBudget", proposal: proposal);
         }
-        if (!_prototypeManifestSystem.Matches(prototypes!, out issue))
-            return Failure(KsProcgenOwnedStageStatus.Rejected, issue!.Code, proposal: proposal);
+        if (!_prototypeManifestSystem.Matches(prototypes!, out issue, cancellationToken: cancellationToken))
+            return Failure(cancellationToken.IsCancellationRequested ? KsProcgenOwnedStageStatus.Cancelled :
+                KsProcgenOwnedStageStatus.Rejected, issue!.Code, proposal: proposal);
         prepared = new(this, snapshot!, proposal, scene, prototypes!, budgets, (int) imageCharacters);
         return null;
     }

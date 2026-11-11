@@ -42,13 +42,22 @@ internal sealed partial class KsProcgenCapturedDataWriter
                 InspectDeclaredStructure(type.GetProperty("Value")!.GetValue(value), depth + 1, ancestors);
                 return;
             }
-            if (value is IEnumerable enumerable)
+            if (KsProcgenNativePairSchema.TryRead(value, out var first, out var second))
+            {
+                InspectDeclaredStructure(first, depth + 1, ancestors);
+                InspectDeclaredStructure(second, depth + 1, ancestors);
+                return;
+            }
+            // Data definitions can expose a convenience enumeration unrelated to their native
+            // mapping (Solution is one example). Inspect their serialized fields, not that view.
+            var definition = KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out var fields);
+            if (!definition && value is IEnumerable enumerable)
             {
                 foreach (var child in enumerable)
                     InspectDeclaredStructure(child, depth + 1, ancestors);
                 return;
             }
-            if (!KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out var fields)) return;
+            if (!definition) return;
             foreach (var field in fields)
             {
                 Spend(depth + 1);
@@ -112,6 +121,7 @@ internal sealed partial class KsProcgenCapturedDataWriter
     {
         var type = Nullable.GetUnderlyingType(declaredType) ?? declaredType;
         if (type == typeof(string) || type.IsPrimitive || type.IsEnum) return false;
+        if (KsProcgenNativePairSchema.TryTypes(type, out _, out _)) return true;
         if (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(ProtoId<>) ||
                                   type.GetGenericTypeDefinition() == typeof(EntProtoId<>))) return false;
         if (type == typeof(object) || type == typeof(DictionaryEntry) ||

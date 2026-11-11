@@ -36,9 +36,11 @@ public sealed partial class KsProcgenHybridElectricalSystem : EntitySystem
     [Dependency] private KsProcgenRoomTerrainSystem _terrain = default!;
 
     internal bool Prepare(KsProcgenProjectArea area, KsProcgenRoomEntityExtraction extraction,
-        out KsProcgenHybridElectricalPreparation? preparation, out KsProcgenIssue? issue)
+        out KsProcgenHybridElectricalPreparation? preparation, out KsProcgenIssue? issue, CancellationToken cancellationToken = default)
     {
         preparation = null;
+        if (cancellationToken.IsCancellationRequested)
+        { issue = new("HybridStageCancelled", "Hybrid electrical preparation was cancelled."); return false; }
         var editable = area.Request.CopyRequest();
         if (!KsProcgenElectricalProfiles.TryResolveSelection(ProtoMan, editable.ElectricalProfile, editable.Electrical,
                 area.Content.Theme.Electrical, out var profile, out issue)) return false;
@@ -46,7 +48,8 @@ public sealed partial class KsProcgenHybridElectricalSystem : EntitySystem
         var sourceIds = extraction.Rooms.SelectMany(room => room.Entities).Select(entity => entity.PrototypeId)
             .Where(id => id.Length != 0).Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).ToArray();
         if (!_planning.TryCaptureElectricalContext(area.Content, profile, out var context, out var manifest, out issue,
-                utilityContent: area.UtilityContent, additionalEntities: sourceIds, capturedDefinitions: extraction.Definitions)) return false;
+                utilityContent: area.UtilityContent, additionalEntities: sourceIds, capturedDefinitions: extraction.Definitions,
+                cancellationToken: cancellationToken)) return false;
         preparation = new(context!, manifest!); return true;
     }
 

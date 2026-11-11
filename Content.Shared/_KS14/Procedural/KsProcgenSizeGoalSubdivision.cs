@@ -3,22 +3,38 @@ using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
 
+public enum KsProcgenSizeGoalStrategy : byte { Strips, ConnectedTree }
+
 internal sealed record KsProcgenSizeGoalLayout(bool AcrossX, IReadOnlyList<KsProcgenZone> Zones)
 {
     public int WidthVariant { get; init; }
     public bool Reflected { get; init; }
+    public KsProcgenSizeGoalStrategy Strategy { get; init; }
 }
 
 /// <summary>
-/// Bounded rectangular strip heuristic for one owned entrance network. Inclusive size bands count
-/// final floors: every strip after the first loses one wall band except its door threshold.
-/// The seam solver still decides whether protected routes, approach tiles and connectivity permit
-/// these boundaries. This is not an arbitrary-shape partition search.
+/// Orders strip heuristics before bounded connected-mask alternatives. The initial proposal API
+/// preserves unmetered legacy strip callers; CreateSearch explicitly defers connected work until
+/// its caller needs another strategy. Final seams and room floor bands remain authoritative.
 /// </summary>
 internal static class KsProcgenSizeGoalSubdivision
 {
     internal static IReadOnlyList<KsProcgenSizeGoalLayout> Propose(string networkId, IReadOnlyList<Vector2i> cells,
         IReadOnlyList<KsProcgenRoomSizeGoal> goals, int minimumRoomCells, KsProcgenPartitionWorkBudget? workBudget = null)
+    {
+        var search = CreateSearch(networkId, cells, goals, minimumRoomCells, workBudget: workBudget);
+        return search.TryGetFirst(workBudget, out _) ? KsProcgenReadOnly.Copy(search) : [];
+    }
+
+    internal static KsProcgenSizeGoalSearch CreateSearch(string networkId, IReadOnlyList<Vector2i> cells,
+        IReadOnlyList<KsProcgenRoomSizeGoal> goals, int minimumRoomCells, KsProcgenPartitionWorkBudget? workBudget = null)
+    {
+        var strips = ProposeStrips(networkId, cells, goals, minimumRoomCells, workBudget);
+        return workBudget == null ? new(strips) : new(strips, networkId, cells, goals, minimumRoomCells);
+    }
+
+    private static IReadOnlyList<KsProcgenSizeGoalLayout> ProposeStrips(string networkId, IReadOnlyList<Vector2i> cells,
+        IReadOnlyList<KsProcgenRoomSizeGoal> goals, int minimumRoomCells, KsProcgenPartitionWorkBudget? workBudget)
     {
         var count = goals.Sum(goal => (long) goal.TargetCount);
         if (cells.Count == 0 || count is < 1 or > 256)
@@ -89,7 +105,7 @@ internal static class KsProcgenSizeGoalSubdivision
                         // enters semantic identity; discarded layout ordinals do not.
                         var spatialIndex = reflected ? ordered.Length - 1 - index : index;
                         proposed.Add(new($"{networkId}/SizeGoal/{spatialIndex:D3}", KsProcgenZoneKind.RoomProposal,
-                            KsProcgenGeometry.SortCells(selected)));
+                            KsProcgenGeometry.SortCells(selected), SizeGoalId: ordered[index].Id));
                         start = end;
                     }
                     layouts.Add(new(horizontal, proposed.OrderBy(zone => zone.Id, StringComparer.Ordinal).ToReadOnlyList())

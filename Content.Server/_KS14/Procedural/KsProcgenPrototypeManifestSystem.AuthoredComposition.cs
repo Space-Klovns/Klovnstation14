@@ -17,18 +17,26 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         CaptureWork work, CancellationToken cancellationToken)
     {
         if (work.AuthoredSets.TryGetValue(set, out var cached)) return cached;
-        if (set.DocumentCount > work.Limits.MaximumDefinitions)
+        if (set.DocumentCount > work.Limits.MaximumDefinitions || set.Declarations.Count > work.Limits.MaximumDefinitions)
             throw new KsProcgenCapturedPrototypeException("AuthoredPrototypeDefinitionBudget");
+        if (set.SourceReferenceCount > work.Limits.MaximumReferences - work.AuthoredReferences)
+            throw new KsProcgenCapturedPrototypeException("AuthoredPrototypeSourceReferenceBudget");
+        work.AuthoredReferences += set.SourceReferenceCount;
         var rows = new Dictionary<(string Kind, string Id), AuthoredRow>();
         foreach (var source in set.Declarations)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!ProtoMan.TryGetKindType(source.Kind, out var type) ||
-                !TryDecodeCanonicalBody(source.Source.CanonicalBody, work.Limits, out var node, out _) ||
-                node is not MappingDataNode root || root.Tag != null ||
-                !root.TryGet<ValueDataNode>("id", out var id) || id.IsNull || id.Value != source.PrototypeId)
+            if (!ProtoMan.TryGetKindType(source.Kind, out var type))
                 throw new KsProcgenCapturedPrototypeException("InvalidAuthoredPrototypeDeclaration");
+            var root = MaterializeAuthoredDocument(source.Source, work, cancellationToken, declarationIndex: source.DeclarationIndex);
+            if (root.Tag != null) throw new KsProcgenCapturedPrototypeException("InvalidAuthoredPrototypeDeclaration");
             Charge(root);
+            // Native loading resolves the kind before expanding variants; it cannot itself
+            // be selected by a CreateVariants mapping. The explicit owned kind must stay fixed.
+            if (root.Has("type") && (!root.TryGet<ValueDataNode>("type", out var originalKind) || originalKind.Value != source.Kind))
+                throw new KsProcgenCapturedPrototypeException("InvalidAuthoredPrototypeKind");
+            root = ProjectAuthoredVariant(root, source.Source, source.PrototypeId, source.VariantIndex, work, cancellationToken,
+                declarationIndex: source.DeclarationIndex);
             RejectPartialDirectives(root, cancellationToken);
             if (root.Has("type") && (!root.TryGet<ValueDataNode>("type", out var baseKind) || baseKind.Value != source.Kind))
                 throw new KsProcgenCapturedPrototypeException("InvalidAuthoredPrototypeKind");
@@ -86,10 +94,11 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                 if (height > work.MaximumDepth) throw new KsProcgenCapturedPrototypeException("AuthoredPrototypeParentDepthBudget");
                 // Each inheritance edge gets a fresh parent image; custom handlers cannot poison
                 // cached parent nodes subsequently used by a sibling declaration.
-                if (!TryDecodeCanonicalBody(parentText, work.Limits, out var parent, out var code))
+                work.SpendAuthoredInput(parentText.Length);
+                if (!TryDecodeCanonicalBody(parentText, work.Limits, out var parent, out var code, cancellationToken: cancellationToken))
                     throw new KsProcgenCapturedPrototypeException(code!);
                 Charge(parent!);
-                var composed = _serializationManager.PushComposition(row.Type, parent!, current, context: new PrototypeContext(_serializationManager));
+                var composed = _serializationManager.PushComposition(row.Type, parent!, current, context: new PrototypeContext(_serializationManager, cancellationToken: cancellationToken));
                 if (composed is not MappingDataNode mapping || ReferenceEquals(composed, current) || ReferenceEquals(composed, parent))
                     throw new KsProcgenCapturedPrototypeException("UnsupportedAuthoredCompositionShape");
                 current = mapping;

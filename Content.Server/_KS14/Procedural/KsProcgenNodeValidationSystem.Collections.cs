@@ -1,5 +1,4 @@
-using System.Collections.Frozen;
-using System.Collections.Immutable;
+using System.Linq;
 using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Mapping;
 using Robust.Shared.Serialization.Markdown.Sequence;
@@ -14,33 +13,40 @@ public sealed partial class KsProcgenNodeValidationSystem
         private bool TryCollection(Type type, DataNode node, int depth, out ValidationNode? result)
         {
             result = null;
+            if (KsProcgenNativePairSchema.TryTypes(type, out var first, out var second))
+            {
+                if (node is SequenceDataNode pair && pair.Count == 2)
+                    result = new ValidatedSequenceNode(new List<ValidationNode>
+                        { Validate(first!, pair[0], depth + 1), Validate(second!, pair[1], depth + 1) });
+                else if (node is MappingDataNode pairMap && pairMap.Count == 1)
+                {
+                    var entry = pairMap.Children.First();
+                    result = new ValidatedMappingNode(new Dictionary<ValidationNode, ValidationNode>
+                        { { Validate(first!, pairMap.GetKeyNode(entry.Key), depth + 1), Validate(second!, entry.Value, depth + 1) } });
+                }
+                else result = new ErrorNode(node, "Native pairs require exactly two sequence items or one mapping entry.");
+                return true;
+            }
             if (type.IsArray)
             {
-                result = type.GetArrayRank() == 1 ? Sequence(type.GetElementType()!, node, depth) :
-                    new ErrorNode(node, "Scoped validation does not support multidimensional array references.");
+                result = type.IsSZArray ? Sequence(type.GetElementType()!, node, depth) :
+                    new ErrorNode(node, "Scoped validation requires a one-dimensional zero-based native array.");
                 return true;
             }
-            if (!type.IsGenericType) return false;
-            var definition = type.GetGenericTypeDefinition();
-            var arguments = type.GetGenericArguments();
-            if (definition == typeof(List<>) || definition == typeof(IReadOnlyList<>) ||
-                definition == typeof(IReadOnlyCollection<>) || definition == typeof(ImmutableList<>) ||
-                definition == typeof(Queue<>) || definition == typeof(HashSet<>) || definition == typeof(SortedSet<>) ||
-                definition == typeof(ImmutableHashSet<>) || definition == typeof(FrozenSet<>))
+            if (KsProcgenNativeCollectionStorage.TrySequenceType(type, out var elementType, out _))
             {
-                result = Sequence(arguments[0], node, depth);
+                result = Sequence(elementType!, node, depth);
                 return true;
             }
-            if (definition != typeof(Dictionary<,>) && definition != typeof(SortedDictionary<,>) &&
-                definition != typeof(IReadOnlyDictionary<,>) && definition != typeof(FrozenDictionary<,>)) return false;
+            if (!KsProcgenNativeCollectionStorage.TryDictionaryType(type, out var keyType, out var valueType)) return false;
             if (node is not MappingDataNode mapping)
             { result = new ErrorNode(node, "Dictionary declaration requires a mapping."); return true; }
             var entries = new Dictionary<ValidationNode, ValidationNode>();
             foreach (var (key, value) in mapping.Children)
             {
                 if (!spend()) { result = new ErrorNode(node, "Scoped dictionary allowance exhausted."); return true; }
-                entries.Add(Validate(arguments[0], mapping.GetKeyNode(key), depth + 1),
-                    Validate(arguments[1], value, depth + 1));
+                entries.Add(Validate(keyType!, mapping.GetKeyNode(key), depth + 1),
+                    Validate(valueType!, value, depth + 1));
             }
             result = new ValidatedMappingNode(entries);
             return true;

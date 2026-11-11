@@ -2,6 +2,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Threading;
 using Content.Shared._KS14.Procedural;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Utility;
@@ -14,7 +15,8 @@ public sealed partial class KsProcgenPrototypeManifestSystem
 {
     [Dependency] private IResourceManager _resources = default!;
 
-    private sealed class ResourceWork(KsProcgenResourceCaptureLimits limits)
+    private sealed class ResourceWork(KsProcgenResourceCaptureLimits limits, CancellationToken cancellationToken = default,
+        ReplayAllowance? replayAllowance = null)
     {
         public readonly SortedSet<KsProcgenResourceReference> References = new(
             Comparer<KsProcgenResourceReference>.Create((first, second) =>
@@ -26,9 +28,29 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             }));
         public KsProcgenIssue? Issue;
         public int Occurrences;
+        public void Visit()
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            replayAllowance?.Spend(1);
+        }
+        public void Bytes(int amount)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            replayAllowance?.Bytes(amount);
+        }
+        public void Characters(int amount)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            replayAllowance?.Characters(amount);
+        }
+        public int ReadAllowance(int requested) => replayAllowance == null ? requested :
+            (int) Math.Min(requested, replayAllowance.RemainingBytes + 1);
+
         public void Observe(KsProcgenResourceReference reference)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (Issue != null) return;
+            Visit();
             if (Occurrences++ >= limits.MaximumReferences)
             { Issue = new("PrototypeResourceReferenceBudget", "Resource references exceed the shared occurrence allowance."); return; }
             if (!TryResourcePath(reference.Path, out var path) ||
@@ -41,15 +63,23 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                     $"Resources need bounded canonical content paths and state IDs: {reference.Kind}/{summary}");
                 return;
             }
+            Characters(path!.Length + (reference.State?.Length ?? 0));
             References.Add(reference with { Path = path! });
         }
     }
 
     private bool TryCaptureResources(ResourceWork work, KsProcgenResourceCaptureLimits limits,
-        out IReadOnlyList<KsProcgenCapturedResource>? resources, out KsProcgenIssue? issue)
+        out IReadOnlyList<KsProcgenCapturedResource>? resources, out KsProcgenIssue? issue, CancellationToken cancellationToken)
     {
         resources = null;
-        try { return TryCaptureResourceFiles(work, limits, out resources, out issue); }
+        try { return TryCaptureResourceFiles(work, limits, out resources, out issue, cancellationToken); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (KsProcgenCapturedPrototypeException exception)
+        {
+            resources = null;
+            issue = new(exception.Code, "Resource replay exceeded its shared allowance.");
+            return false;
+        }
         catch (Exception exception)
         {
             // Fail atomically, without reporting an unrelated prototype serialization error.
@@ -61,7 +91,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
     }
 
     private bool TryCaptureResourceFiles(ResourceWork work, KsProcgenResourceCaptureLimits limits,
-        out IReadOnlyList<KsProcgenCapturedResource>? resources, out KsProcgenIssue? issue)
+        out IReadOnlyList<KsProcgenCapturedResource>? resources, out KsProcgenIssue? issue, CancellationToken cancellationToken)
     {
         resources = null; issue = work.Issue;
         if (issue != null) return false;
@@ -71,6 +101,8 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         KsProcgenIssue? failure = null;
         bool Read(string path, out KsProcgenCapturedResource? file)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            work.Visit();
             if (files.TryGetValue(path, out file)) return true;
             file = null;
             if (files.Count >= limits.MaximumFiles)
@@ -84,14 +116,20 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                 var buffer = new byte[8192];
                 while (true)
                 {
-                    var count = input.Read(buffer, 0, Math.Min(buffer.Length, allowance - (int) output.Length + 1));
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var requested = Math.Min(buffer.Length, allowance - (int) output.Length + 1);
+                    var count = input.Read(buffer, 0, work.ReadAllowance(requested));
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (count == 0) break;
+                    work.Bytes(count);
                     if (output.Length + count > allowance)
                     { failure = new(allowance < limits.MaximumFileBytes ? "PrototypeResourceTotalByteBudget" : "PrototypeResourceFileByteBudget",
                         "Resource bytes exceed the shared file or aggregate allowance."); return false; }
                     output.Write(buffer, 0, count);
                 }
+                work.Bytes((int) output.Length); // Reserve the owned copy before allocating it.
                 var bytes = output.ToArray(); totalBytes += bytes.Length;
+                work.Bytes(bytes.Length); // Hash input is a separate byte-processing pass.
                 file = new(path, bytes, Convert.ToHexString(SHA256.HashData(bytes)));
                 files.Add(path, file);
             }
@@ -100,6 +138,8 @@ public sealed partial class KsProcgenPrototypeManifestSystem
 
         foreach (var reference in work.References)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            work.Visit();
             if (reference.Kind == KsProcgenResourceReferenceKind.Path)
             {
                 if (reference.Path.EndsWith('/'))
@@ -107,6 +147,9 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                     var any = false;
                     foreach (var entry in _resources.ContentFindFiles(new ResPath(reference.Path)))
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        work.Visit();
+                        work.Characters(entry.ToString().Length);
                         // Charge visible entries even when overlapping directories repeat a file.
                         // VFS enumeration itself is trusted engine preprocessing, not a resumable job.
                         if (directoryEntries++ >= limits.MaximumDirectoryEntries)
@@ -129,15 +172,18 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                 if (_resources.ContentFileExists(new ResPath(metadataPath)))
                 {
                     if (!Read(metadataPath, out metadata)) { issue = failure; return false; }
-                    using var stream = metadata!.OpenRead(); using var reader = new StreamReader(stream);
+                    work.Bytes(metadata!.ByteCount);
+                    using var stream = metadata.OpenRead(); using var reader = new StreamReader(stream);
                     json = reader.ReadToEnd();
                 }
                 else
                 {
                     var compiledPath = new ResPath(reference.Path).WithExtension("rsic").ToString();
                     if (!Read(compiledPath, out metadata)) { issue = failure; return false; }
+                    // Reserve inspection of the owned input; decoder internals are an atomic native boundary.
+                    work.Bytes(metadata!.ByteCount);
                     // Read metadata only; pixel/atlas decoding belongs to native client validation.
-                    using var stream = metadata!.OpenRead();
+                    using var stream = metadata.OpenRead();
                     var image = Image.Identify(stream);
                     var text = image.Metadata.GetPngMetadata().TextData.FirstOrDefault(item => item.Keyword == "robusttoolbox_rsic_meta");
                     if (text.Keyword == null) { issue = new("InvalidPrototypeRsi", "Compiled RSI has no native metadata entry."); return false; }
@@ -145,6 +191,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                 }
                 if (json.Length > limits.MaximumFileBytes)
                 { issue = new("PrototypeResourceMetadataBudget", "Expanded RSI metadata exceeds its character allowance."); return false; }
+                work.Characters(json.Length);
                 using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = limits.MaximumJsonDepth });
                 var root = document.RootElement;
                 if (!root.TryGetProperty("version", out var version) || version.GetInt32() != 1 ||
@@ -154,6 +201,8 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                 states = new(StringComparer.Ordinal);
                 foreach (var entry in entries.EnumerateArray())
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    work.Visit();
                     if (totalStates++ >= limits.MaximumRsiStates)
                     { issue = new("PrototypeResourceRsiStateBudget", "RSI states exceed the shared allowance."); return false; }
                     var name = entry.GetProperty("name").GetString();

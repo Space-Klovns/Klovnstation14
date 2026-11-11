@@ -37,6 +37,7 @@ public sealed class KsProcgenFloorAssemblySearch
     public int Probes { get; private set; }
     public int Backtracks { get; private set; }
     public bool Exhausted { get; private set; }
+    public bool Cancelled => _pathBudget.Cancelled;
     public IReadOnlyList<KsProcgenEntityProposal> Accepted { get; private set; } = [];
     public Vector2i? AcceptedAnchor { get; private set; }
     public IReadOnlyList<KsProcgenAssemblyRelationWitness> Witnesses { get; private set; } = [];
@@ -74,10 +75,17 @@ public sealed class KsProcgenFloorAssemblySearch
     }
 
     /// <summary>True means a fully satisfied candidate or search exhaustion stops further anchor exploration.</summary>
-    public bool ExploreAnchor(Vector2i anchor) => Search(0, anchor);
+    public bool ExploreAnchor(Vector2i anchor)
+    {
+        var stop = Search(0, anchor);
+        if (!Cancelled) return stop;
+        Accepted = []; AcceptedAnchor = null; Witnesses = [];
+        return true;
+    }
 
     private bool Search(int memberIndex, Vector2i anchor)
     {
+        if (Cancelled) return true;
         if (memberIndex == _members.Length)
             return EvaluateComplete(anchor);
         var member = _members[memberIndex];
@@ -116,6 +124,7 @@ public sealed class KsProcgenFloorAssemblySearch
             }
             foreach (var turn in orderedTurns)
             {
+                if (Cancelled) return true;
                 if (Probes >= _probeLimit)
                 {
                     Exhausted = true;

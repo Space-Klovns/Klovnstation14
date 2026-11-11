@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text;
+using System.Threading;
 using Content.Shared._KS14.Procedural;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -19,7 +20,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
 {
     [Dependency] private SharedTransformSystem _capturedTransforms = default!;
     internal bool TryCreatePrototypeSnapshot(KsProcgenPrototypeManifest manifest, string id,
-        out EntityPrototype? snapshot, out KsProcgenIssue? issue)
+        out EntityPrototype? snapshot, out KsProcgenIssue? issue, CancellationToken cancellationToken = default)
     {
         snapshot = null; issue = null;
         var body = manifest.Bodies.FirstOrDefault(body => body.Kind == KsProcgenPrototypeBodyKind.Entity && body.PrototypeId == id);
@@ -27,23 +28,28 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         { issue = new("UncapturedPrototypeReference", "Captured allocation needs an entity body in the manifest."); return false; }
         try
         {
-            if (!TryDecodeCanonicalBody(body.CanonicalBody, manifest.Limits, out var node, out var code) ||
-                !TryDecodeCanonicalBody(body.CanonicalMetadata, manifest.Limits, out var metadataNode, out code))
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!TryDecodeCanonicalBody(body.CanonicalBody, manifest.Limits, out var node, out var code, cancellationToken: cancellationToken) ||
+                !TryDecodeCanonicalBody(body.CanonicalMetadata, manifest.Limits, out var metadataNode, out code, cancellationToken: cancellationToken))
             { issue = new(code!, "Captured prototype data is not a valid bounded canonical image."); return false; }
             if (node is not MappingDataNode || metadataNode is not MappingDataNode metadata ||
                 !metadata.TryGet<SequenceDataNode>("categories", out var categories) || categories.Count > manifest.Limits.MaximumCategoriesPerEntity)
             { issue = new("UnsupportedCapturedPrototypeMetadata", "Captured metadata requires a bounded category registry."); return false; }
-            var context = new PrototypeContext(_serializationManager);
+            var context = new PrototypeContext(_serializationManager, cancellationToken: cancellationToken);
             var decoded = _serializationManager.Read<EntityPrototype>(node, context: context, notNullableOverride: true);
             if (decoded.ID != id || decoded.Abstract)
             { issue = new("CapturedPrototypeIdentityMismatch", "Decoded prototype identity must match a concrete captured entity."); return false; }
             _ = _serializationManager.Read<bool>(metadata["hideSpawnMenu"], context: context);
             foreach (var category in categories)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 _ = _serializationManager.Read<EntityCategoryPrototype>(category, context: context, notNullableOverride: true);
+            }
             if (!metadata.TryGet<MappingDataNode>("componentNetSync", out var network) || network.Count != decoded.Components.Count)
             { issue = new("UnsupportedCapturedPrototypeMetadata", "Every blueprint component needs its captured network flag."); return false; }
             foreach (var (name, entry) in decoded.Components)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!network.TryGetValue(name, out var flag))
                 { issue = new("UnsupportedCapturedPrototypeMetadata", "Captured network flag identities must match blueprint components."); return false; }
                 var enabled = _serializationManager.Read<bool>(flag, context: context);
@@ -54,9 +60,12 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             // This detached object is a component blueprint, never native instance metadata.
             // Resolved hide/category metadata stays in the manifest and is checked on the native
             // prototype at placement/readback; public engine APIs intentionally own those setters.
-            if (!MatchesSnapshot(manifest, decoded, out issue, includeMetadata: false)) return false;
+            if (!MatchesSnapshot(manifest, decoded, out issue, includeMetadata: false, cancellationToken: cancellationToken)) return false;
+            cancellationToken.ThrowIfCancellationRequested();
             snapshot = decoded; return true;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        { issue = new("PrototypeSnapshotCancelled", "Captured prototype reconstruction or inspection was cancelled."); return false; }
         catch (KsProcgenCapturedPrototypeException exception)
         { issue = new(exception.Code, "Captured prototype data cannot be completed through supported public codecs."); return false; }
         catch (Exception exception)
@@ -67,7 +76,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
     }
 
     internal bool MatchesSnapshot(KsProcgenPrototypeManifest manifest, EntityPrototype prototype, out KsProcgenIssue? issue,
-        bool includeMetadata = true)
+        bool includeMetadata = true, CancellationToken cancellationToken = default)
     {
         issue = null;
         var expected = manifest.Bodies.FirstOrDefault(body => body.Kind == KsProcgenPrototypeBodyKind.Entity && body.PrototypeId == prototype.ID);
@@ -75,7 +84,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         { issue = new("UncapturedPrototypeReference", "The instance metadata references an uncaptured prototype."); return false; }
         try
         {
-            var context = new PrototypeContext(_serializationManager); var work = new CaptureWork(manifest.Limits);
+            var context = new PrototypeContext(_serializationManager, cancellationToken: cancellationToken); var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken);
             var node = WriteCapturedData(prototype.GetType(), prototype, context, manifest.Limits);
             var canonical = new StringBuilder();
             var canonicalMetadata = new StringBuilder();
@@ -88,10 +97,18 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             }
             if (!work.Write(node, canonical, 0, normalizeEntity: true))
             { issue = new(work.IssueCode!, "Snapshot inspection exceeds the captured structural allowance."); return false; }
+            cancellationToken.ThrowIfCancellationRequested();
             if (canonical.ToString() == expected.CanonicalBody &&
-                (!includeMetadata || canonicalMetadata.ToString() == expected.CanonicalMetadata)) return true;
+                (!includeMetadata || canonicalMetadata.ToString() == expected.CanonicalMetadata))
+            {
+                if (includeMetadata && !MatchesEntityVariantMembership(manifest, prototype.ID, work, cancellationToken))
+                { issue = new("CapturedPrototypeVariantDrift", "The native prototype variant association differs from its captured receipt."); return false; }
+                return true;
+            }
             issue = new("CapturedPrototypeRoundtripDrift", "Reconstructed or instance prototype data differs from its captured image."); return false;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        { issue = new("PrototypeSnapshotCancelled", "Captured prototype reconstruction or inspection was cancelled."); return false; }
         catch (KsProcgenCapturedPrototypeException exception)
         { issue = new(exception.Code, "Instance prototype data cannot be completed through supported public codecs."); return false; }
         catch (Exception exception)
@@ -103,7 +120,8 @@ public sealed partial class KsProcgenPrototypeManifestSystem
 
     private DataNode WriteCapturedData(Type type, object value, PrototypeContext context, KsProcgenPrototypeManifestLimits limits) =>
         new KsProcgenCapturedDataWriter(_serializationManager, context, limits.TraversalNodesPerImage, limits.MaximumDepth,
-            inputPreflightGap: context.ObserveInputPreflightGap, captureTraversalWork: context.CaptureTraversalWork).Write(type, value);
+            cancellationToken: context.CancellationToken, inputPreflightGap: context.ObserveInputPreflightGap,
+            captureTraversalWork: context.CaptureTraversalWork).Write(type, value);
 
     internal EntityUid SpawnCaptured(KsProcgenPrototypeManifest manifest, string id, EntityCoordinates coordinates)
     {

@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -31,6 +32,8 @@ public readonly struct KsProcgenRelationPath : IEquatable<KsProcgenRelationPath>
 /// </summary>
 public sealed class KsProcgenRelationPathBudget
 {
+    private readonly CancellationToken _cancellationToken;
+    public bool Cancelled => _cancellationToken.IsCancellationRequested;
     public int MaximumExpandedCells { get; }
     public int ExpandedCells { get; private set; }
     public bool Truncated { get; private set; }
@@ -40,16 +43,18 @@ public sealed class KsProcgenRelationPathBudget
     public bool CleanPathSearchTruncated { get; private set; }
     public bool RelationPathSearchTruncated { get; private set; }
 
-    public KsProcgenRelationPathBudget(int maximumExpandedCells = 4096, bool meterCleanPaths = false)
+    public KsProcgenRelationPathBudget(int maximumExpandedCells = 4096, bool meterCleanPaths = false, CancellationToken cancellationToken = default)
     {
         if (maximumExpandedCells is < 0 or > 65_536)
             throw new ArgumentOutOfRangeException(nameof(maximumExpandedCells));
+        _cancellationToken = cancellationToken;
         MaximumExpandedCells = maximumExpandedCells;
         MeterCleanPaths = meterCleanPaths;
     }
 
     public bool Expand()
     {
+        if (Cancelled) return false;
         if (ExpandCore())
             return true;
         RelationPathSearchTruncated = true;
@@ -69,6 +74,7 @@ public sealed class KsProcgenRelationPathBudget
 
     public bool ExpandCleanPath()
     {
+        if (Cancelled) return false;
         if (!MeterCleanPaths)
             return true;
         if (!ExpandCore())

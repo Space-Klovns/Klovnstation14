@@ -114,13 +114,14 @@ public sealed partial class KsProcgenRoomMapCaptureSystem : EntitySystem
             KsProcgenPrototypeManifest? definitions = suppliedDefinitions;
             if (definitions == null)
             {
-                if (!_definitions.TryCapture(entityIds, tileIds, out definitions, out issue, limits: limits.Definitions)) return false;
+                if (!_definitions.TryCapture(entityIds, tileIds, out definitions, out issue, limits: limits.Definitions,
+                        cancellationToken: cancellationToken)) return false;
             }
             else
             {
                 if (definitions.Limits != limits.Definitions)
                 { issue = new("DetachedRoomMapDefinitionLimits", "Supplied definition limits must match the map capture policy."); return false; }
-                if (!_definitions.Matches(definitions, out issue)) return false;
+                if (!_definitions.Matches(definitions, out issue, cancellationToken: cancellationToken)) return false;
                 var entitiesCovered = definitions.Bodies.Where(body => body.Kind == KsProcgenPrototypeBodyKind.Entity)
                     .Select(body => body.PrototypeId).ToHashSet(StringComparer.Ordinal);
                 var tilesCovered = definitions.Bodies.Where(body => body.Kind == KsProcgenPrototypeBodyKind.Tile)
