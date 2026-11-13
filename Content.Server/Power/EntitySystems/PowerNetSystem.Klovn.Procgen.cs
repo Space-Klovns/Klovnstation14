@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Threading;
+using Content.Server._KS14.Procedural;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NodeContainer.NodeGroups;
 using Content.Server.Power.Components;
@@ -10,7 +11,10 @@ using Content.Shared.NodeContainer;
 namespace Content.Server.Power.EntitySystems;
 
 /// <summary>Scoped native reconnection only; no solver tick, battery sync or operating-power claim.</summary>
-internal sealed record KsOwnedPowerReconnectResult(string? IssueCode, int Work, int NetworkCount, int ReconnectedCount);
+internal sealed record KsOwnedPowerReconnectResult(string? IssueCode, int Work, int NetworkCount, int ReconnectedCount)
+{
+    internal IReadOnlyList<KsProcgenPowerNetworkInventory> Inventory { get; init; } = [];
+}
 
 public sealed partial class PowerNetSystem
 {
@@ -34,19 +38,27 @@ public sealed partial class PowerNetSystem
         IReadOnlyList<EntityUid> members, int maximumWork, CancellationToken cancellationToken = default) =>
         KsProcessOwnedPowerNetworks(gridUid, members, maximumWork, reconnect: false, cancellationToken);
 
+    internal KsOwnedPowerReconnectResult KsReadOwnedPowerInventory(EntityUid gridUid,
+        IReadOnlyList<EntityUid> members, int maximumWork, bool reconnect,
+        CancellationToken cancellationToken = default) =>
+        KsProcessOwnedPowerNetworks(gridUid, members, maximumWork, reconnect, cancellationToken, captureInventory: true);
+
     /// <summary>
     /// The caller supplies its complete inspected scene and retires it on post-mutation failure.
     /// Native reconnect methods raise no events or callbacks. All validation/work reservations precede
     /// the first write; only pending networks belonging wholly to this paused grid are reconnected.
     /// </summary>
     private KsOwnedPowerReconnectResult KsProcessOwnedPowerNetworks(EntityUid gridUid,
-        IReadOnlyList<EntityUid> members, int maximumWork, bool reconnect, CancellationToken cancellationToken)
+        IReadOnlyList<EntityUid> members, int maximumWork, bool reconnect, CancellationToken cancellationToken,
+        bool captureInventory = false)
     {
         var work = 0;
         var reconnected = 0;
         var budgetExceeded = false;
         var plans = new Dictionary<BaseNodeGroup, KsPowerNetworkPlan>();
-        KsOwnedPowerReconnectResult Result(string? code) => new(code, work, plans.Count, reconnected);
+        IReadOnlyList<KsProcgenPowerNetworkInventory> inventory = [];
+        KsOwnedPowerReconnectResult Result(string? code) => new(code, work, plans.Count, reconnected)
+            { Inventory = code == null ? inventory : [] };
         bool Spend(int amount = 1)
         {
             if (amount < 0 || amount > maximumWork - work) { budgetExceeded = true; return false; }
@@ -63,8 +75,10 @@ public sealed partial class PowerNetSystem
         var owners = new HashSet<EntityUid>(members);
         var loads = new Dictionary<PowerState.Load, PowerState.Network>();
         var supplies = new Dictionary<PowerState.Supply, PowerState.Network>();
+        var supplyOwners = new Dictionary<PowerState.Supply, EntityUid>();
         var charging = new Dictionary<PowerState.Battery, PowerState.Network>();
         var discharging = new Dictionary<PowerState.Battery, PowerState.Network>();
+        var batteryOwners = new Dictionary<PowerState.Battery, EntityUid>();
         var providers = new HashSet<ApcPowerProviderComponent>();
 
         bool Owns<T>(T component) where T : Component =>
@@ -75,8 +89,8 @@ public sealed partial class PowerNetSystem
             load.Paused && KsRegistered(_powerState.Loads, load.Id, load) &&
             (load.LinkedNetwork == plan.Network.Id || plan.Pending && load.LinkedNetwork == default) &&
             plan.Loads.Add(load.Id) && loads.TryAdd(load, plan.Network);
-        bool Supply(KsPowerNetworkPlan plan, PowerState.Supply supply) =>
-            supply.Paused && KsRegistered(_powerState.Supplies, supply.Id, supply) &&
+        bool Supply(KsPowerNetworkPlan plan, PowerState.Supply supply, EntityUid uid) =>
+            (!captureInventory || supplyOwners.TryAdd(supply, uid)) && supply.Paused && KsRegistered(_powerState.Supplies, supply.Id, supply) &&
             (supply.LinkedNetwork == plan.Network.Id || plan.Pending && supply.LinkedNetwork == default) &&
             plan.Supplies.Add(supply.Id) && supplies.TryAdd(supply, plan.Network);
         bool Battery(KsPowerNetworkPlan plan, EntityUid uid, bool charge)
@@ -84,6 +98,7 @@ public sealed partial class PowerNetSystem
             if (!TryComp<PowerNetworkBatteryComponent>(uid, out var component) || !Owns(component)) return false;
             var battery = component.NetworkBattery;
             if (!battery.Paused || !KsRegistered(_powerState.Batteries, battery.Id, battery)) return false;
+            if (captureInventory && !batteryOwners.TryAdd(battery, uid) && batteryOwners[battery] != uid) return false;
             var link = charge ? battery.LinkedNetworkCharging : battery.LinkedNetworkDischarging;
             if (link != plan.Network.Id && !(plan.Pending && link == default)) return false;
             return charge ? plan.BatteryLoads.Add(battery.Id) && charging.TryAdd(battery, plan.Network)
@@ -94,7 +109,7 @@ public sealed partial class PowerNetSystem
             foreach (var consumer in group.Consumers)
                 if (!Spend() || !Owns(consumer) || !ReferenceEquals(consumer.Net, group) || !Load(plan, consumer.NetworkLoad)) return false;
             foreach (var supplier in group.Suppliers)
-                if (!Spend() || !Owns(supplier) || !ReferenceEquals(supplier.Net, group) || !Supply(plan, supplier.NetworkSupply)) return false;
+                if (!Spend() || !Owns(supplier) || !ReferenceEquals(supplier.Net, group) || !Supply(plan, supplier.NetworkSupply, supplier.Owner)) return false;
             return true;
         }
         foreach (var uid in members)
@@ -230,9 +245,17 @@ public sealed partial class PowerNetSystem
         {
             var entries = (long) plan.Loads.Count + plan.Supplies.Count + plan.BatteryLoads.Count + plan.BatterySupplies.Count;
             writes += 4 + entries * (plan.Pending ? 4 : 2);
+            if (captureInventory) writes += 1 + entries;
         }
         if (writes > maximumWork - work || !Spend((int) writes)) return Result("OwnedPowerWorkBudget");
         if (cancellationToken.IsCancellationRequested) return Result("OwnedPowerCancelled");
+        if (captureInventory)
+        {
+            var capture = KsCapturePowerInventory(plans.Values, supplyOwners, batteryOwners, Spend, cancellationToken, out inventory);
+            if (capture != null) return Result(capture);
+        }
+        // Capture reads only scalar metrics; reconnect below changes lists/backlinks, not these
+        // values. Publish the snapshot only after the final independent native link comparison.
         // No callbacks/yields occur between this point and the final comparison.
         foreach (var plan in plans.Values.Where(plan => plan.Pending))
         {

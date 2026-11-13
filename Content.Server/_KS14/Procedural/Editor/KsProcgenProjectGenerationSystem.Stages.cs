@@ -9,45 +9,67 @@ public sealed partial class KsProcgenProjectGenerationSystem
     internal bool Discard(KsProcgenProjectGenerationResult result)
     {
         if (_active || _operations.Active || result == null || result.Stages == null ||
-            result.Stages.Count > KsProcgenProject.MaximumAreas) return false;
+            (long) result.Stages.Count + result.PendingAllocations.Count > KsProcgenProject.MaximumAreas) return false;
         _active = true;
         try
         {
-            return Release(result.Stages, out _, chargeSearchWork: false).Count == 0;
+            var provisional = ReleaseProvisional(result.PendingAllocations, out _, chargeSearchWork: false);
+            var retained = Release(result.Stages, out _, chargeSearchWork: false);
+            return provisional.Count == 0 && retained.Count == 0;
         }
         finally { _active = false; }
     }
 
-    private bool GenerateArea(KsProcgenProject project, KsProcgenProjectArea area, KsProcgenPrototypeManifest definitions,
-        KsProcgenRoomMapManifest? maps, KsProcgenRoomEntityExtraction? extraction,
-        out KsProcgenStageHandle? stage, out KsProcgenIssue? issue, out bool alreadyInitialized,
-        out IReadOnlyList<KsProcgenHybridSearchAttempt> attempts, CancellationToken cancellationToken)
+    private sealed record AreaGeneration(bool Succeeded, bool Initialized, KsProcgenStageHandle? Stage,
+        KsProcgenIssue? Issue, IReadOnlyList<KsProcgenNativeSearchAttempt> Attempts,
+        KsProcgenProvisionalCleanup? PendingCleanup);
+
+    private AreaGeneration GenerateArea(KsProcgenProject project, KsProcgenProjectArea area, KsProcgenPrototypeManifest definitions,
+        KsProcgenRoomMapManifest? maps, KsProcgenRoomEntityExtraction? extraction, CancellationToken cancellationToken)
     {
-        stage = null; issue = null; alreadyInitialized = false; attempts = [];
         switch (area.Request.CopyRequest().Mode)
         {
             case KsProcgenMode.Procedural:
-                var result = _generated.TryGenerate(area, stageBudgets: new() { PrototypeCapture = definitions.Limits },
-                    cancellationToken: cancellationToken, capturedDefinitions: definitions);
-                stage = result.Stage; issue = result.Issue;
-                return result.Status == KsProcgenOwnedStageStatus.PositionedPreview && stage != null;
+                var pure = _generated.SearchInitialization(area, definitions, maximumAllocations: 256,
+                    stageBudgets: new() { PrototypeCapture = definitions.Limits }, cancellationToken: cancellationToken);
+                var pureInitialized = pure.Status == KsProcgenSourceSearchStatus.Initialized && pure.Stage != null;
+                return new(pureInitialized, pureInitialized, pure.Stage,
+                    pure.Issue ?? (pureInitialized ? null : new("ProjectProcedural" + pure.Status,
+                        "The bounded procedural initialization search did not retain an initialized scene.")), pure.AttemptReports, pure.PendingCleanup);
             case KsProcgenMode.Prefabs when maps != null && extraction != null:
-                var copied = _sources.TryGenerate(project, area.Id, maps, extraction, out var source, out issue,
+                var copied = _sources.TryGenerate(project, area.Id, maps, extraction, out var source, out var issue,
                     cancellationToken: cancellationToken);
-                stage = source; return copied;
+                var pendingSource = _sources.PendingCleanup;
+                return new(copied, false, source, issue, [], pendingSource.Count == 0 ? null : pendingSource[0]);
             case KsProcgenMode.Hybrid when maps != null && extraction != null:
                 var combined = _hybrids.SearchInitialization(project, area.Id, maps, extraction,
                     maximumAllocations: 256, generatedBudgets: new() { PrototypeCapture = extraction.Definitions.Limits },
                     cancellationToken: cancellationToken);
-                stage = combined.Stage; attempts = combined.AttemptReports;
-                alreadyInitialized = combined.Status == KsProcgenSourceSearchStatus.Initialized && stage != null;
-                issue = combined.Issue ?? (alreadyInitialized ? null :
-                    new("ProjectHybrid" + combined.Status, "The bounded hybrid initialization search did not retain an initialized scene."));
-                return alreadyInitialized;
+                var combinedInitialized = combined.Status == KsProcgenSourceSearchStatus.Initialized && combined.Stage != null;
+                return new(combinedInitialized, combinedInitialized, combined.Stage,
+                    combined.Issue ?? (combinedInitialized ? null : new("ProjectHybrid" + combined.Status,
+                        "The bounded hybrid initialization search did not retain an initialized scene.")), combined.AttemptReports, combined.PendingCleanup);
             default:
-                issue = new("ProjectGenerationModeUnsupported", "This area requires a supported mode and captured room inputs.");
-                return false;
+                return new(false, false, null, new("ProjectGenerationModeUnsupported",
+                    "This area requires a supported mode and captured room inputs."), [], null);
         }
+    }
+
+    private IReadOnlyList<KsProcgenProjectProvisionalCleanup> ReleaseProvisional(
+        IReadOnlyList<KsProcgenProjectProvisionalCleanup> allocations,
+        out IReadOnlyList<KsProcgenProjectCleanupFailure> failures, bool chargeSearchWork = true)
+    {
+        var remaining = new List<KsProcgenProjectProvisionalCleanup>();
+        var failed = new List<KsProcgenProjectCleanupFailure>();
+        for (var index = allocations.Count - 1; index >= 0; index--)
+        {
+            var entry = allocations[index];
+            if (_provisionalCleanup.Discard(entry.Recovery, out var issue, chargeSearchWork: chargeSearchWork)) continue;
+            remaining.Add(entry);
+            failed.Add(new(entry.AreaId, issue?.Code ?? entry.Recovery.IssueCode));
+        }
+        remaining.Reverse(); failed.Reverse();
+        failures = failed.AsReadOnly(); return remaining.AsReadOnly();
     }
 
     private bool Initialize(KsProcgenStageHandle stage, out KsProcgenIssue? issue, CancellationToken cancellationToken)
@@ -85,7 +107,7 @@ public sealed partial class KsProcgenProjectGenerationSystem
             {
                 var discarded = entry.Stage switch
                 {
-                    KsProcgenOwnedStage generated => _generated.Discard(generated, out issue),
+                    KsProcgenOwnedStage generated => _generated.Discard(generated, out issue, chargeSearchWork: chargeSearchWork),
                     KsProcgenSourceStage source => _sources.Discard(source, out issue, chargeSearchWork: chargeSearchWork),
                     KsProcgenHybridStage hybrid => _hybrids.Discard(hybrid, out issue, chargeSearchWork: chargeSearchWork),
                     _ => false,

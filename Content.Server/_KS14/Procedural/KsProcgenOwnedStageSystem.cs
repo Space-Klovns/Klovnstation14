@@ -57,15 +57,19 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
 
     private KsProcgenOwnedStageResult Allocate(KsProcgenRequestSnapshot request,
         KsProcgenOwnedInteriorResult proposal, KsProcgenOwnedScene scene, KsProcgenPrototypeManifest prototypes, KsProcgenOwnedStageBudgets budgets,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, KsProcgenSourceWorkLedger? nativeWork, KsProcgenGeneratedPlanningWork? generatedWork)
     {
+        if (PendingCleanupFailure() is { } pendingFailure) return pendingFailure;
         if (!_operations.TryEnter(this)) return Failure(KsProcgenOwnedStageStatus.InvalidInput, "OwnedStageOperationActive");
         var mapId = MapId.Nullspace;
         var mapUid = EntityUid.Invalid;
         var allocations = new List<EntityUid>();
         var retained = false;
-        try
+        KsProcgenOwnedStageResult result;
+        KsProcgenProvisionalCleanup? pendingCleanup = null;
+        KsProcgenOwnedStageResult Execute()
         {
+            _operations.SetSourceWork(this, nativeWork);
             _operations.SetCapture(this, allocations);
             cancellationToken.ThrowIfCancellationRequested();
             mapUid = _maps.CreateMap(out mapId, runMapInit: false);
@@ -83,25 +87,37 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
             if (placementFailure != null) return placementFailure;
             cancellationToken.ThrowIfCancellationRequested();
             var stage = new KsProcgenOwnedStage(mapId, mapUid, grid.Owner, request, proposal.SemanticHash, scene, proposal.Gas, proposal.Electrical, budgets.MaximumElectricalWork,
-                prototypes, allocations, budgets.MaximumSpawnedEntities, entities.AsReadOnly(), assemblies.AsReadOnly());
+                prototypes, allocations, budgets.MaximumSpawnedEntities, entities.AsReadOnly(), assemblies.AsReadOnly(),
+                nativeWork: nativeWork, generatedWork: generatedWork);
             var contentsIssue = ContentsIssue(stage);
             if (contentsIssue != null) return Failure(KsProcgenOwnedStageStatus.Rejected, contentsIssue, proposal: proposal);
+            var positioned = new KsProcgenOwnedStageResult(KsProcgenOwnedStageStatus.PositionedPreview, null, stage, proposal);
             _ownership.Attach(stage);
             retained = true;
-            return new(KsProcgenOwnedStageStatus.PositionedPreview, null, stage, proposal);
+            return positioned;
         }
+        try { result = Execute(); }
         catch (KsProcgenCapturedPrototypeException exception)
-        { return Failure(KsProcgenOwnedStageStatus.Rejected, exception.Code, proposal: proposal); }
+        { result = Failure(KsProcgenOwnedStageStatus.Rejected, exception.Code, proposal: proposal); }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        { return Failure(KsProcgenOwnedStageStatus.Cancelled, "OwnedStageCancelled", proposal: proposal); }
-        catch (Exception)
-        { return Failure(KsProcgenOwnedStageStatus.EngineFailure, "OwnedStageEngineFailure", proposal: proposal); }
+        { result = Failure(KsProcgenOwnedStageStatus.Cancelled, "OwnedStageCancelled", proposal: proposal); }
+        catch (Exception exception)
+        {
+            Log.Debug($"Procedural materialization failed: {exception}");
+            result = Failure(KsProcgenOwnedStageStatus.EngineFailure, "OwnedStageEngineFailure", proposal: proposal);
+        }
         finally
         {
             _operations.SetCapture(this, null);
-            try { if (!retained) _ownership.Cleanup(mapId, mapUid, allocations); }
+            try
+            {
+                if (!retained)
+                    pendingCleanup = _provisionalCleanup.RecoverFailed(this, mapId, mapUid, allocations, nativeWork, request.RequestId);
+            }
             finally { _operations.Exit(this); }
         }
+        if (pendingCleanup != null) return result with { PendingCleanup = pendingCleanup };
+        return result;
     }
 
     public bool Verify(KsProcgenOwnedStage stage) => _ownership.Owns(stage) && ContentsIssue(stage) == null &&
@@ -118,7 +134,7 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
         members = new(); scannedEntities = 0;
         if (stage.WasRetained && !_ownership.Owns(stage)) return "OwnedStageNotOwned";
         var initialized = stage.InitializationPhase == KsProcgenStageInitializationPhase.Initialized;
-        if (stage.SpawnedEntityCount > stage.MaxSpawnedEntities) return "OwnedStageSpawnBudget";
+        if (stage.NativeWork?.AllocationOverrun == true || stage.SpawnedEntityCount > stage.MaxSpawnedEntities) return "OwnedStageSpawnBudget";
         if (!_prototypeManifestSystem.Matches(stage.Prototypes, out _)) return "OwnedStagePrototypeDrift";
         if (!_maps.TryGetMap(stage.MapId, out var mapUid) || mapUid != stage.MapUid ||
             EntityManager.IsQueuedForDeletion(stage.MapUid) || !_maps.IsPaused(stage.MapId) ||
@@ -134,7 +150,7 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
         foreach (var tile in stage.Scene.Tiles)
             if (_maps.GetTileRef(stage.GridUid, grid, tile.Cell).Tile.TypeId != tile.TileId) return "OwnedStageTerrainDrift";
         var treeIssue = _ownership.InspectMapMembers(stage, Math.Min(stage.MaxSpawnedEntities, maximumScannedEntities),
-            "OwnedStage", out members, out scannedEntities);
+            "OwnedStage", out members, out scannedEntities, sourceWork: stage.NativeWork);
         if (treeIssue != null) return treeIssue;
         var present = members.ToHashSet();
         foreach (var uid in stage.SpawnedEntities)
@@ -158,8 +174,11 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
         string? InspectElectrical(bool rebuild)
         {
             var issue = _ownedElectrical.Inspect(stage, stage.InitialElectrical ?? preparedElectrical, rebuild,
-                stage.MaximumElectricalWork - electricalWork, out var receipt, out var work, cancellationToken: cancellationToken);
+                stage.GeneratedWork?.RemainingElectricalWork ?? stage.MaximumElectricalWork - electricalWork,
+                out var receipt, out var work, cancellationToken: cancellationToken,
+                captureObservation: stage.InitialElectrical == null);
             electricalWork += work; preparedElectrical = receipt ?? preparedElectrical;
+            if (stage.GeneratedWork?.SpendElectrical(work) == false) return "OwnedElectricalWorkBudget";
             return issue;
         }
         var result = _lifecycle.TryInitialize(stage, "OwnedStage", afterInitialization =>
@@ -170,6 +189,7 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
             if (issue != null) return issue;
             if (stage.Gas != null)
             {
+                if (stage.GeneratedWork?.SpendGas(stage.Scene.Tiles.Count) == false) return "OwnedGasWorkBudget";
                 issue = _ownedAtmosphere.InitializeOrVerify(stage, afterInitialization, out var receipt);
                 preparedReceipt = receipt ?? preparedReceipt;
                 if (issue != null) return issue;
@@ -198,20 +218,23 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
             }, result.IssueCode!);
     }
 
-    public bool Discard(KsProcgenOwnedStage stage) => Discard(stage, out _);
+    public bool Discard(KsProcgenOwnedStage stage) => Discard(stage, out _, chargeSearchWork: false);
 
-    internal bool Discard(KsProcgenOwnedStage stage, out KsProcgenIssue? issue)
+    internal bool Discard(KsProcgenOwnedStage stage, out KsProcgenIssue? issue, bool chargeSearchWork = true)
     {
         issue = null;
-        if (!stage.WasRetained || stage.Active && !_ownership.Owns(stage) || !_operations.TryEnter(this))
+        if (!stage.WasRetained || !_operations.TryEnter(this))
         { issue = new("OwnedStageCleanupContext", "Captured stage cleanup is unavailable in the current ownership/operation context."); return false; }
         try
         {
-            _ownership.Release(stage);
-            if (_ownership.RetirementIssue(stage) is not { } code) return true;
+            _operations.SetSourceWork(this, stage.NativeWork);
+            _ownership.Release(stage, sourceWork: chargeSearchWork ? stage.NativeWork : null);
+            if (_ownership.RetirementIssue(stage, sourceWork: chargeSearchWork ? stage.NativeWork : null) is not { } code) return true;
             issue = new(code, "The captured map and all recorded members must be absent before cleanup is complete.");
             return false;
         }
+        catch (KsProcgenCleanupBudgetException)
+        { issue = new(KsProcgenCleanupBudgetException.IssueCode, "The original search cannot pay for captured cleanup; explicit recovery remains available."); return false; }
         finally { _operations.Exit(this); }
     }
 
@@ -219,8 +242,14 @@ public sealed partial class KsProcgenOwnedStageSystem : EntitySystem
     {
         if (_operations.Active) return 0;
         var stages = _ownership.Snapshot(KsProcgenStageKind.Owned).Cast<KsProcgenOwnedStage>().ToArray();
-        foreach (var stage in stages) Discard(stage);
-        return stages.Length;
+        var pendingCount = _ownership.PendingRetirementSnapshot(KsProcgenStageKind.Owned).Count;
+        foreach (var stage in stages)
+        {
+            try { Discard(stage); }
+            catch (Exception exception) { Log.Debug($"Stage disposal failed; captured recovery remains registered: {exception}"); }
+        }
+        _ownership.DiscardPendingRetirement(KsProcgenStageKind.Owned);
+        return stages.Length + pendingCount + DiscardProvisional();
     }
 
     [SubscribeLocalEvent]

@@ -18,6 +18,9 @@ public sealed partial class KsProcgenThemeEditorEui : BaseEui
     [Dependency] private IEntityManager _entities = default!;
     private readonly Guid _documentId = Guid.NewGuid();
     private int _revision;
+    private readonly KsProcgenThemeDraftHistory _history = new();
+    private Guid _acknowledgedOperation;
+    private string _savedKey = string.Empty;
     private KsProcgenThemeEditorValues _values;
     private string _status = "ks-procgen-theme-ready";
     private string _detail = string.Empty;
@@ -68,14 +71,57 @@ public sealed partial class KsProcgenThemeEditorEui : BaseEui
     {
         if (message is CloseEuiMessage) { base.HandleMessage(message); return; }
         if (!_admins.HasAdminFlag(Player, AdminFlags.Mapping)) { Close(); return; }
-        if (message is not KsProcgenThemeEditorSave save) return;
-        if (save.ExpectedRevision != _revision || _revision == int.MaxValue)
-        { _status = "ks-procgen-theme-conflict"; StateDirty(); return; }
-        if (_entities.System<KsProcgenThemeLibrarySystem>().TrySave(_documentId, _revision + 1, save.Values, out var key, out var issue))
+        // Keep the old save-only entry point session-bound for existing callers. Both paths
+        // use the same permissions, revision guard, catalog validation and immutable persistence.
+        var edit = message switch
         {
-            _revision++; _values = save.Values.Copy(); _status = "ks-procgen-theme-saved"; _detail = key!;
+            KsProcgenThemeEditorEdit update => update,
+            KsProcgenThemeEditorSave save => new KsProcgenThemeEditorEdit
+            {
+                DocumentId = _documentId, OperationId = Guid.NewGuid(), ExpectedRevision = save.ExpectedRevision,
+                Action = KsProcgenThemeEditorAction.Save, Values = save.Values,
+            },
+            _ => null,
+        };
+        if (edit == null) return;
+        if (edit.OperationId != Guid.Empty && edit.OperationId == _acknowledgedOperation) { StateDirty(); return; }
+        _acknowledgedOperation = edit.OperationId;
+        if (edit.OperationId == Guid.Empty || edit.DocumentId != _documentId ||
+            edit.ExpectedRevision != _revision || _revision == int.MaxValue)
+        { _status = "ks-procgen-theme-conflict"; _detail = string.Empty; StateDirty(); return; }
+        var restoring = edit.Action is KsProcgenThemeEditorAction.Undo or KsProcgenThemeEditorAction.Redo;
+        var redo = edit.Action == KsProcgenThemeEditorAction.Redo;
+        if (edit.Action is not (KsProcgenThemeEditorAction.UpdateDraft or KsProcgenThemeEditorAction.Save or
+                KsProcgenThemeEditorAction.Undo or KsProcgenThemeEditorAction.Redo))
+        { _status = "ks-procgen-theme-error"; _detail = "UnsupportedThemeEditorAction"; StateDirty(); return; }
+        var candidate = restoring ? _history.Peek(redo) : edit.Values?.Copy();
+        if (candidate == null)
+        {
+            _status = restoring ? "ks-procgen-theme-history-unavailable" : "ks-procgen-theme-error";
+            _detail = restoring ? string.Empty : "InvalidThemeEditorValues";
+            StateDirty(); return;
         }
-        else { _status = "ks-procgen-theme-error"; _detail = issue!.Code; }
+        var library = _entities.System<KsProcgenThemeLibrarySystem>();
+        KsProcgenIssue? issue;
+        string? key = null;
+        var accepted = edit.Action == KsProcgenThemeEditorAction.Save
+            ? library.TrySave(_documentId, _revision + 1, candidate, out key, out issue)
+            : library.TryValidate(_documentId, _revision + 1, candidate, out issue);
+        if (!accepted)
+        { _status = "ks-procgen-theme-error"; _detail = issue!.Code; StateDirty(); return; }
+        if (restoring) _history.Restore(redo, _values);
+        else _history.Record(_values, candidate);
+        _values = candidate;
+        _revision++;
+        _detail = string.Empty;
+        _status = edit.Action switch
+        {
+            KsProcgenThemeEditorAction.Save => "ks-procgen-theme-saved",
+            KsProcgenThemeEditorAction.Undo => "ks-procgen-theme-undone",
+            KsProcgenThemeEditorAction.Redo => "ks-procgen-theme-redone",
+            _ => "ks-procgen-theme-draft-updated",
+        };
+        if (key != null) { _savedKey = key; _detail = key; }
         StateDirty();
     }
 
@@ -91,7 +137,8 @@ public sealed partial class KsProcgenThemeEditorEui : BaseEui
             LightPacks = Choices<KsProcgenLightingPackPrototype>(), EntityPacks = Choices<KsProcgenEntityPackPrototype>(),
             AtmosphereProfiles = Choices<KsProcgenAtmosphereProfilePrototype>(),
             ElectricalProfiles = Choices<KsProcgenElectricalProfilePrototype>(),
-            Status = _status, Detail = _detail,
+            Status = _status, Detail = _detail, SavedKey = _savedKey,
+            AcknowledgedOperation = _acknowledgedOperation, CanUndo = _history.CanUndo, CanRedo = _history.CanRedo,
             CatalogTruncated = _prototypes.EnumeratePrototypes<KsProcgenTilePackPrototype>().Count() > maximumChoices ||
                 _prototypes.EnumeratePrototypes<KsProcgenWallPackPrototype>().Count() > maximumChoices ||
                 _prototypes.EnumeratePrototypes<KsProcgenLightingPackPrototype>().Count() > maximumChoices ||

@@ -21,16 +21,21 @@ public sealed partial class KsProcgenHybridStageSystem : EntitySystem
     [Dependency] private KsProcgenStageLifecycleSystem _lifecycle = default!;
     [Dependency] private KsProcgenPreviewOperationSystem _operations = default!;
     [Dependency] private SharedMapSystem _maps = default!;
+    [Dependency] private KsProcgenProvisionalCleanupSystem _provisionalCleanup = default!;
+    internal IReadOnlyList<KsProcgenProvisionalCleanup> PendingCleanup => _provisionalCleanup.Pending(this);
+
 
     internal bool TryGenerate(KsProcgenProject project, string areaId, KsProcgenRoomMapManifest source,
         KsProcgenRoomEntityExtraction extraction, out KsProcgenHybridStage? stage, out KsProcgenIssue? issue,
         int maximumAllocations = 256, KsProcgenLayoutInstantiationBudgets? sourceBudgets = null,
         KsProcgenOwnedPlanBudgets? planningBudgets = null, KsProcgenOwnedStageBudgets? generatedBudgets = null,
         CancellationToken cancellationToken = default, KsProcgenPackingSearchSession? packingSession = null,
-        KsProcgenSourceWorkLedger? sourceWork = null, KsProcgenHybridPlanningWork? generatedWork = null,
+        KsProcgenSourceWorkLedger? sourceWork = null, KsProcgenGeneratedPlanningWork? generatedWork = null,
         KsProcgenHybridResidualChoices? residualChoices = null, bool reusePendingCover = false)
     {
         stage = null; issue = null; sourceBudgets ??= new(); planningBudgets ??= new(); generatedBudgets ??= new();
+        if (PendingCleanup.Count != 0 || _generated.PendingCleanup.Count != 0)
+            return Reject("HybridProvisionalRecoveryRequired", out issue);
         if (_operations.Active || maximumAllocations is < 2 or > 256 || project == null ||
             !project.TryArea(areaId, out var area) || area!.Library == null)
             return Reject("InvalidHybridStageInput", out issue);
@@ -102,7 +107,11 @@ public sealed partial class KsProcgenHybridStageSystem : EntitySystem
         finally
         {
             _operations.SetCapture(this, null);
-            try { if (!retained) _ownership.Cleanup(mapId, mapUid, allocations); }
+            try
+            {
+                if (!retained)
+                    _provisionalCleanup.RecoverFailed(this, mapId, mapUid, allocations, sourceWork, areaId);
+            }
             finally { _operations.Exit(this); }
         }
     }
@@ -117,7 +126,8 @@ public sealed partial class KsProcgenHybridStageSystem : EntitySystem
         {
             if (stage.ElectricalPlacement == null) return null;
             var issue = _nativeElectrical.Inspect(ElectricalScene(stage), stage.InitialElectrical ?? preparedElectrical,
-                rebuild, stage.GeneratedWork.RemainingElectricalWork, out var receipt, out var used, cancellationToken: cancellationToken);
+                rebuild, stage.GeneratedWork.RemainingElectricalWork, out var receipt, out var used, cancellationToken: cancellationToken,
+                captureObservation: stage.InitialElectrical == null);
             electricalWork += used;
             if (!stage.GeneratedWork.SpendElectrical(used)) return "HybridElectricalWorkBudget";
             preparedElectrical = receipt ?? preparedElectrical; return issue;
@@ -158,23 +168,31 @@ public sealed partial class KsProcgenHybridStageSystem : EntitySystem
     internal bool Discard(KsProcgenHybridStage stage, out KsProcgenIssue? issue, bool chargeSearchWork = true)
     {
         issue = null;
-        if (!stage.WasRetained || stage.Active && !_ownership.Owns(stage) || !_operations.TryEnter(this))
+        if (!stage.WasRetained || !_operations.TryEnter(this))
         { issue = new("HybridStageCleanupContext", "Captured stage cleanup is unavailable in the current ownership/operation context."); return false; }
         try
         {
             _operations.SetSourceWork(this, stage.SourceWork);
-            _ownership.Release(stage);
+            _ownership.Release(stage, sourceWork: chargeSearchWork ? stage.SourceWork : null);
             if (_ownership.RetirementIssue(stage, sourceWork: chargeSearchWork ? stage.SourceWork : null) is not { } code) return true;
             issue = new(code, "The captured map and all recorded member identities must be absent before search can advance.");
             return false;
         }
+        catch (KsProcgenCleanupBudgetException)
+        { issue = new(KsProcgenCleanupBudgetException.IssueCode, "The original search cannot pay for captured cleanup; explicit recovery remains available."); return false; }
         finally { _operations.Exit(this); }
     }
 
     private void DiscardAll()
     {
         if (_operations.Active) return;
-        foreach (var stage in _ownership.Snapshot(KsProcgenStageKind.Hybrid).Cast<KsProcgenHybridStage>()) Discard(stage);
+        foreach (var stage in _ownership.Snapshot(KsProcgenStageKind.Hybrid).Cast<KsProcgenHybridStage>())
+        {
+            try { Discard(stage); }
+            catch (Exception exception) { Log.Debug($"Stage disposal failed; captured recovery remains registered: {exception}"); }
+        }
+        _ownership.DiscardPendingRetirement(KsProcgenStageKind.Hybrid);
+        _provisionalCleanup.DiscardAll(this);
     }
 
     [SubscribeLocalEvent]

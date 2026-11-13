@@ -22,7 +22,14 @@
         <CheckBox Name="Coherent" Text="{Loc 'ks-procgen-theme-coherent'}"/>
         <CheckBox Name="OpenCenter" Text="{Loc 'ks-procgen-theme-center'}"/>
         <CheckBox Name="LooseItems" Text="{Loc 'ks-procgen-theme-loose'}"/>
-        <Button Name="Save" Text="{Loc 'ks-procgen-theme-save'}"/>
+        <RichTextLabel Name="DraftStatus"/>
+        <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+            <Button Name="UpdateDraft" Text="{Loc 'ks-procgen-theme-update-draft'}" Disabled="True"/>
+            <Button Name="RestoreDraft" Text="{Loc 'ks-procgen-theme-restore-draft'}" Disabled="True"/>
+            <Button Name="Undo" Text="{Loc 'ks-procgen-theme-undo'}" Disabled="True"/>
+            <Button Name="Redo" Text="{Loc 'ks-procgen-theme-redo'}" Disabled="True"/>
+        </BoxContainer>
+        <Button Name="Save" Text="{Loc 'ks-procgen-theme-save'}" Disabled="True"/>
         <RichTextLabel Name="Status"/>
         <LineEdit Name="SavedKey" Editable="False"/>
         <Label Name="CatalogWarning" Text="{Loc 'ks-procgen-theme-truncated'}" Visible="False"/>

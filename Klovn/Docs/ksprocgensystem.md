@@ -2203,14 +2203,16 @@ committed implementation.
 
 ## 17. Piecemeal implementation tasks
 
-### Current capability index and full-completion objective (scope amended 2026-10-28; weights fixed 2026-10-17)
+### Capability weights, historical accounting and full-completion objective (weights fixed 2026-10-17)
 
-This is the current source/test-inventory assessment, superseding the historical 75% estimate
-for progress reporting. The full specification is now the completion target; the fixed weights
+The following 69/100 accounting is historical evidence from the earlier patched-engine configuration,
+not a current runtime-verified score. The unchanged-engine implementation and expanded acceptance
+exits require reassessment before a new percentage is reported. Later source/compilation entries
+record implemented prerequisites without automatically restoring historical runtime credit. The full specification is now the completion target; the fixed weights
 remain unchanged. Changing weights requires an explicit scope amendment. Partial helpers
 earn credit only within their tested domain. Shared end-to-end exits are not counted twice.
 The baseline is approximately **54/100**, with 45-65% uncertainty.
-Current credit is **69/100**: canonical request/version/utility pinning and scoped utility/consumer
+Historical credit was **69/100**: canonical request/version/utility pinning and scoped utility/consumer
 intent add two contract points (contracts 14/16). Owned support/container candidate integration and
 independent post-lighting layered access each add one interior point (interiors 15/18). These are
 planning exits, not runtime verification; no layout, engine, utility or editor points are counted
@@ -2271,7 +2273,7 @@ publishes no partial layout. This closes the bounded courtyard-fitting portion o
 all preservation/prefab/actor requirements in those fixtures. No additional engine, interior or
 utility point is counted for the same generated rooms. General non-strip/joint fitting remains open.
 
-| Capability / acceptance focus | Weight | Baseline points | Current points | Current support and missing exit |
+| Capability / acceptance focus | Weight | Baseline points | Historical points | Historical credited support and missing exit |
 | --- | ---: | ---: | ---: | --- |
 | Contracts, prototypes and authoring; A21/A31/A41/A43-A52 | 16 | 12 | 14 | Validated relational cores, paint/entrance contracts, gas/power profiles, revisioned utility drafts, canonical requests and scoped utility/consumer intent exist. R08 still needs complete content manifests and project assets. |
 | Layout, packing, routing and partitioning; A01-A12/A37-A42/A45-A50 | 22 | 15 | 18 | Cardinal geometry, atomic library alternatives, mixed size targets, owned configuration/subdivision retries and bounded strip strategies. The complete owned path now supports standalone rooted networks without entrance/host fabrication, including layered room contents. Complete utility-geometry retries now resolve later hard placement failures through native initialization with independent network choices. Writable generated-hull sharing supports compact native utility rooms. Hole-aware strip fitting now meets hard size/count goals through native generation, including several small rooms and request-wide quotas across courtyard islands. It still rejects hybrid/interior-fill; general joint fitting and work metering remain R09/R14. |
@@ -2279,7 +2281,7 @@ utility point is counted for the same generated rooms. General non-strip/joint f
 | Owned engine lifecycle, validation and publication; A13-A24/A34-A36/A61 | 20 | 9 | 12 | Disposable previews, callback checks, insertion and conservative clearance exist. Component-backed ownership/retirement and allocation capture now include the complete owned scene. The primary standalone entry freezes exact write intents before allocation and verifies terrain, structures, room poses and complete map membership after shared paused initialization. Hosted/hybrid capture, author sessions, isolation, actual operation and publication remain R10/R17. |
 | Atmosphere and electrical operation; A53-A61 | 12 | 2 | 7 | Current credit is 7/12: closed private-grid InitialOnly gas state/volume/edge checks and transactional filling, plus standalone WiredOnly native cable/converter groups, wall supports, actual receiver/provider membership and scoped registered solver lists/backlinks. The complete standalone schema-two path adds dedicated furnished closets/separate wall APCs and required MV/LV floor service with strict block auditing. Hosted/stable gas, live electrical sources, independent circuits, supply under load and working lighting remain R11-R13. |
 | Replay, editor and release workflow; A22-A24/A51/A62-A66 | 12 | 3 | 3 | Bounded canonical JSON, native map rendering, paint inspection, stable proposal identities and headless utility draft replacement exist. The bespoke SVG/gallery pipeline is retired. Native theme-pack/goal/profile selection and immutable server saves now exist as a partial authoring slice. Full content/context replay, project service, pack-content editors, undo/redo and apply remain R15/R16/R18. |
-| **Total** | **100** | **54** | **69** | Current verified progress assessment; the entire expanded specification must be implemented and verified. Complete bounded courtyard size fitting adds one layout point, with inspected-hull/hybrid/operation/editor work still open. |
+| **Total** | **100** | **54** | **69** | Historical patched-engine assessment; unchanged-engine reassessment is pending; the entire expanded specification must be implemented and verified. Complete bounded courtyard size fitting adds one layout point, with inspected-hull/hybrid/operation/editor work still open. |
 
 Implementation sequence: finish R08 schema/snapshot prerequisites, integrate through R09, then
 R10 lifecycle and operational adapters R11-R13/R17; R15 replay contracts and R16 headless/editor
@@ -6156,6 +6158,644 @@ with `--no-restore -m:1 -nr:false`, 568 warnings and zero errors. This is compil
 runtime acceptance or a weighted score increase. Engine and user development configuration remain
 unchanged. Runtime and full strategy/release verification remain open.
 
+### R10/R17 provisional procedural allocation recovery (2026-11-12)
+
+A procedural allocation can fail before an owned scene is attached. Previously its finally block
+attempted cleanup and returned no stage; a cleanup exception could replace the original failure and
+lose the last captured allocation identities. Preserve this earlier transaction phase explicitly.
+
+- [x] Separate procedural materialization outcome from final cleanup. Preserve the original
+  cancellation/prototype/engine/placement failure while catching cleanup and retirement-observation
+  failures independently. Construct the success result before acquiring retention. Never convert
+  a failed materialization into success merely because recorded cleanup later completes.
+- [x] Add an opaque server-only provisional cleanup handle bound to the allocating owned system.
+  Freeze map identity, recorded allocation UIDs, original request ID, native-work allowance and
+  cleanup reason. This is recovery ownership, not a complete scene, lifecycle receipt or apply
+  authority. An unretained scene no longer needs fabricated stage content to preserve cleanup data.
+- [x] Register unresolved provisional recovery with the owner. Block further pure preparation/
+  allocation and early native search until it is resolved, return the exact existing recovery handle,
+  and include it in round/shutdown disposal. Callers ignoring one failure result cannot silently
+  remove the owner's only record of captured remaining allocations.
+- [x] Share captured allocation retirement observation with retained-stage retirement. Check the
+  original map/root binding and every recorded UID through supported public lookup APIs. When
+  CreateMap throws before returning its UID, resolve the root only if its registry UID is already
+  in this transaction's recorded allocations. Retain an ambiguous unknown-root binding; never
+  delete a different map simply because its numeric MapId matches a reused ID.
+- [x] Propagate provisional recovery through public owned-stage results' internal recovery field,
+  procedural native search and stored-project results, independently of retained stages. Replace
+  the project area's growing out-parameter bundle with a typed private generation outcome. Hybrid
+  residual preparation blocked by an existing owned recovery returns that same opaque recovery to
+  the project batch too, preserving its original request identity.
+- [x] Dispose failed-area provisional allocations before rolling back earlier retained batch areas,
+  and retain both kinds of failure independently. Return per-area cleanup reasons even with zero
+  retained stages. Explicit project/owner disposal can verify recovery outside an exhausted search
+  observation allowance; automatic job cleanup still spends the original allowance and cannot
+  advance generation through unknown materialization failures.
+- [ ] After feature implementation, cover failure before map creation, CreateMap throwing after
+  recording a UID but before returning it, partial tile/entity placement, attachment rejection,
+  cleanup exceptions, observation-budget exhaustion and remaining/terminating recorded entities.
+  Verify original failure preservation, owner mismatch, ignored-result registry recovery, blocked
+  new preparation, original request provenance, reused/ambiguous MapIds, repeated disposal, round/
+  shutdown cleanup and mixed stored batches with no retained failed-area stage. Tests remain deferred.
+- [x] Extend captured provisional recovery to source-only and hybrid stage allocation, using the
+  shared registry described below. Keep complete original failure outcomes and project propagation.
+- [x] Extend provisional recovery to the tile, surface, container and assembly staging adapters;
+  return internal opaque recovery receipts and include their registries in owner disposal.
+- [x] Register inactive retained handles before clearing map ownership, retaining their original
+  mutable allocation recorder for late recorded initializer allocations. Recover independently of
+  callers retaining a failed project/search result. See the shared recovery follow-up below.
+- [x] Recover caller-observed retained-active ownership loss and protect conflicting replacement
+  sessions; meter captured cleanup traversal in automatic native jobs (follow-up below).
+- [x] Detect dropped/replaced sessions without a caller retaining their handle through map-backed
+  recovery and the bounded captured-map index described below.
+- [ ] Complete full native cleanup work bounds and global/unrecorded callback isolation. Recorded
+  recovery does not close arbitrary corruption of both session and recovery state or callback exits.
+- [ ] Finish R17 unrecorded/global constructor, allocation-event, initializer and deletion callback
+  side-effect isolation, complete cleanup work bounds and operational/publication acceptance.
+  Observing recorded UIDs absent does not prove that arbitrary callback side effects were undone.
+  These changes do not modify the engine or claim exhaustive global entity discovery.
+
+Compilation evidence: `.ks_procgen_provisional_cleanup_build3.log` records the final server
+Release build with `--no-restore -m:1 -nr:false`, 258 warnings and zero errors, including the root
+identity lookup, early pending-recovery guard and stored-project propagation. Build two caught a
+nullable registry-UID conversion in the new recovery branch; it was corrected before this final build.
+`git diff --check` passed. RobustToolbox and test sources remain unchanged; no tests were added or run.
+Runtime acceptance and weighted reassessment remain open; no percentage is inferred from compilation.
+
+### R10/R17 shared source/hybrid provisional recovery (2026-11-12)
+
+Source and hybrid allocators previously deleted provisional maps in an unguarded finally block.
+A deletion exception could replace the allocation failure and lose its captured UID list. Share the
+procedural recovery contract across all three stage owners instead of duplicating that failure path.
+
+- [x] Extract an opaque `KsProcgenProvisionalCleanup` receipt and the
+  `KsProcgenProvisionalCleanupSystem` registry. Keep immutable captured allocation identities,
+  map/root identity, original request identity, owner identity, work ledger and recovery reason.
+  The registry retains failed receipts independently of whether callers retain a result.
+- [x] Use the shared cleanup/retirement path in procedural, source and hybrid allocation finally
+  blocks while the original operation guard remains held. Catch deletion and observation failures
+  separately, preserve the original allocation outcome, and retain unresolved receipts. Only recover
+  a missing returned map UID from a registry root already present in the captured allocation list.
+- [x] Block fresh source/hybrid allocation and early search preparation while that owner has pending
+  recovery. Hybrid search also forwards pending procedural-owner recovery that blocks residual
+  planning. An unrelated generator's receipt never becomes that owner's scene or apply authority.
+- [x] Carry provisional receipts in source and hybrid search results, with `CleanupFailed` status
+  whenever recovery remains pending. Stored source/hybrid area outcomes carry those exact receipts
+  into per-area project recovery; remove the project adapter's string-based owned-failure special
+  case. Automatic project disposal uses original search observation work; explicit disposal can
+  verify retirement without refilling or resuming the exhausted generation job.
+- [x] Include source/hybrid provisional registries in their existing round/shutdown cleanup. Share
+  recovery through the receipt's original operation owner while preserving owned-wrapper mismatch
+  rejection. Repeated disposal still observes captured root/member retirement rather than assuming
+  that an earlier boolean or an inactive stage proves deletion.
+- [ ] After feature implementation, exercise source/hybrid partial placement, throwing map creation,
+  throwing cleanup, failed retirement observations, owner-blocked generation, ignored result handles,
+  repeated explicit disposal and mixed stored batches. Include a hybrid job blocked by a pending
+  procedural receipt, allocation work exhaustion, reused MapIds and terminating captured members.
+  No tests are added or run during this feature rewrite.
+- [x] Migrate tile, surface, container and assembly staging allocation to the same provisional
+  registry. Wrap each allocation outcome so its original status/issue is preserved and the recovery
+  receipt is attached after finally runs. Reject new staging before preparation when recovery is
+  pending. These primitive APIs have no authored request ID; their receipt records an empty request
+  identity rather than inventing one from a prototype name. Owner identity still binds recovery.
+- [x] Register retained stages centrally before `Release` clears ownership or external map/session
+  shutdown retires them. Keep the actual stage's original allocation recorder, so late initializer
+  allocations remain reachable. Remove a pending retained handle only after root/member retirement
+  is observed. Preserve initialization failure results even if their final `Release` cleanup throws.
+- [x] Include pending retained recovery in owner disposal and common round/shutdown recovery. Block
+  retention of the same kind until pending cleanup is verified; include pending retained handles
+  in the total retention limit. Standalone primitive releases observe retirement immediately, while
+  automatic native search still uses its original charged retirement observer. Manual recovery
+  neither refills nor resumes the original search.
+- [x] Permit explicit disposal of retained inactive primitive handles; report success only after
+  recorded root/member retirement is verified. Continue owner-wide disposal after an individual
+  cleanup throws, preserving that registered handle and attempting other stages/receipts. Include
+  assembly direct/search/room entry points and propagate the same receipt through room outcomes.
+- [ ] After feature implementation, cover all four primitive adapters and external map/component
+  retirement, including deletion exceptions, ignored initialization failures, late recorded
+  allocations and bounded retry through existing `DiscardAll` entry points. Verify retention limits
+  and successful primitive disposal without stale pending handles. Tests remain deferred.
+- [ ] Full native cleanup work bounds, arbitrary corruption of both ownership/recovery records,
+  unrecorded/global callback side effects and operational/publication gates remain open. This registry is recorded-identity recovery,
+  not proof of callback isolation or complete rollback.
+
+Compilation verification is pending for the complete batch. Intermediate server Release builds two
+and three passed with 258 warnings and zero errors. Build one caught a missing partial declaration
+on the new dependency-injected system. Build four caught a wrapper helper scoped to the assembly
+public entry point rather than its shared private allocation path; move it to the system and guard
+all assembly direct/search/room paths. Build five then passed with 258 warnings and zero errors.
+Final compilation after primitive explicit-disposal reconciliation passed:
+`.ks_procgen_shared_cleanup_build6.log`, server Release `--no-restore -m:1 -nr:false`, 258 warnings
+and zero errors. `git diff --check` and UTF-8/no-BOM/CRLF/trailing-whitespace checks on all 19 edited
+files passed. RobustToolbox remains clean at `3708c7a31094649d60cecdab11a0a6c3aa96223e`;
+test-source diffs remain empty. No tests were added or run. Compilation does not establish runtime
+acceptance, callback isolation, publication readiness or a weighted completion increase.
+
+### R10/R17 observed ownership loss and captured cleanup accounting (2026-11-12)
+
+A retained stage can lose its ownership component/map binding before a caller initializes or
+explicitly disposes it. The former `Active && !Owns` guards refused cleanup before registering
+recovery. Automatic native cleanup also walked/copied recorded allocation lists outside its
+cumulative work allowance. Preserve these failed transactions without claiming a second source
+of active ownership or unrestricted authority over replacement sessions.
+
+- [x] Register genuinely retained handles when initialization observes ownership loss. Central
+  `Release` registers and retires known handles even after their component/map ownership drifts;
+  all seven typed/primitive disposal paths reach it instead of rejecting that handle first.
+  An unretained/unknown handle still cannot acquire recovery authority.
+- [x] Check for a different retained session on the original map UID before deletion. Preserve the
+  displaced handle with `StageRetirementOwnershipConflict`, keep the replacement session and map
+  untouched, and apply the same conflict check to explicit pending-retirement recovery. Provisional
+  receipts cannot delete a map which currently has retained stage ownership, including failed
+  attachment paths. A reused numeric MapId still never authorizes deleting the replacement root.
+- [x] Independently recheck common ownership before returning an already-initialized stage, after
+  native MapInit and after the final kind-specific inspector. Return ownership drift instead of
+  success and retain cleanup ownership even if a callback removes/replaces the session. Inspectors
+  remain necessary for their own content invariants; this common check does not replace them.
+- [x] Add native `CleanupSteps` with validated `MaximumCleanupSteps` preparation allowance
+  (default 65,536; permitted 0..1,048,576). Reserve one step per captured entry plus the map binding
+  before each automatic cleanup pass. Counters remain cumulative and are not refunded when a
+  deletion callback throws or a later observation fails. Remove the separate allocation-list
+  Reverse/ToArray copy; iterate the recorded count backwards, leaving later appends on the receipt.
+  Charge exceptional missing-root registry lookup/membership scans too; retry root resolution on
+  explicit recovery if an earlier short allowance prevented it, before checking replacement owners.
+- [x] Charge automatic owned/source/hybrid disposal, failed provisional allocation/recovery,
+  initialization retirement and externally triggered component retirement to the original native
+  job allowance. Report `StageCleanupWorkBudget` on typed recovery; preserve the original allocation
+  or initialization failure and its registry entry when final cleanup cannot be paid for.
+- [x] Keep explicit recovery separate: it can retire captured identities without refilling native
+  search counters or resuming that search. Retention remains blocked while unresolved records
+  exist. Typed source/hybrid/procedural search does not silently reuse manual recovery allowances.
+- [ ] After feature implementation, exercise lost/removed/replaced sessions before initialization,
+  during preinspection, during MapInit and final readback; direct disposal of retained-active drift;
+  replacement session protection for both retained and failed-attachment provisional receipts;
+  exact/short/zero cleanup work, throwing deletion callbacks, ignored failures, late allocations,
+  reused MapIds, repeated explicit recovery and original failure preservation. Tests remain deferred.
+- [x] Detect dropped/replaced ownership without caller observation using the map-backed recovery
+  record and bounded map index described below.
+- [ ] Complete bounded native deletion/child traversal and arbitrary callback side-effect isolation. This work
+  meters the generator's captured-list traversal; it does not bound/preempt engine recursion,
+  native deletion events, uncaptured spawned entities or global side effects. Callback isolation,
+  operational validation, publication acceptance and weighted reassessment remain separate exits.
+
+Compilation evidence: `.ks_procgen_retirement_drift_build3.log`, final server Release build
+with `--no-restore -m:1 -nr:false`, 258 warnings and zero errors, including the final common
+ownership readback guard, missing-root recovery and layout budget validation. The preceding two
+builds also passed. `git diff --check` and UTF-8/no-BOM/CRLF/trailing-whitespace checks on all 15
+edited files passed. RobustToolbox remains clean at `3708c7a31094649d60cecdab11a0a6c3aa96223e`,
+and test-source diffs remain empty. No tests were added or run. Runtime cases above and weighted
+reassessment remain open; compilation is not operational/publication acceptance or a percentage
+increase.
+
+### R10/R17 map-backed recovery discovery without caller handles (2026-11-12)
+
+Caller-observed ownership loss now preserves a recovery receipt, but a session field could be
+cleared/replaced while its caller ignored the original handle. Keep an independent recovery record
+on the captured map and discover those failures without adding a parallel active-owner registry.
+
+- [x] Add server-only volatile `KsProcgenStageRecoveryComponent` data containing the original stage
+  handle. Attach it alongside the session component and verify both component identities, vacant
+  records and original map state after component-add callbacks, before retaining the stage.
+  Recovery state grants no initialization, scene validation or apply/publication authority.
+- [x] Require session and recovery records to agree for `Owns`, and reject terminating/queued roots.
+  Filter active snapshots by the component's actual map UID and full ownership, so an unrelated
+  component containing a copied handle cannot inflate the active count or impersonate its root.
+- [x] Index only captured map UIDs, bounded by the existing 64-stage retention limit. Recover the
+  handle from its entity component during discovery; do not maintain a second active handle map
+  or scan unrelated world entities. Run discovery on update, before retaining another stage and
+  during explicit pending-retirement recovery, registering loss without invoking deletion callbacks.
+- [x] Preserve original allocation recorders when the recovery component shuts down or its map
+  terminates; move genuine captured handles to pending retirement before clearing that record.
+  Invalidate only the original stage. Leave session fields available for their normal shutdown
+  handler regardless of native component callback order, and leave replacement sessions untouched.
+- [x] Treat conflicting recovery records as deletion conflicts too. Failed provisional attachment
+  cannot delete a map carrying either session or recovery ownership; displaced retained handles
+  cannot delete another recovery/session record. Native session retirement requires a genuinely
+  retained handle on its original root and checks replacement ownership before cleanup callbacks.
+  Existing explicit `DiscardAll` paths discover and retry ignored-handle failures; unresolved
+  records continue to block retention.
+- [ ] After feature implementation, cover dropped/replaced session fields with ignored result
+  handles, missing/removed recovery components, native component termination order, off-map recorded
+  children, copied session handles on other maps, queued roots, capacity bounds and unrelated-world
+  population. Verify no active authority comes from recovery alone, replacements remain untouched,
+  and explicit disposal observes actual retirement. Tests remain deferred.
+- [ ] Finish arbitrary corruption of both session/recovery records and callback isolation, complete
+  native deletion work bounds, operational validation and publication. This component is a volatile
+  recovery record, not a serialized save contract, callback rollback or a global entity census.
+
+Compilation evidence: `.ks_procgen_recovery_discovery_build2.log`, final server Release build
+`--no-restore -m:1 -nr:false`, 258 warnings and zero errors, including native retirement conflict
+checks. The first compilation passed too. `git diff --check` and UTF-8/no-BOM/CRLF/whitespace
+checks passed for all four edited files. RobustToolbox remains clean and test-source diffs remain
+empty. No tests were added or run. Runtime acceptance, operational/publication gates and weighted
+reassessment remain open; no completion percentage is inferred from compilation.
+
+### R16 revisioned theme draft history in the reusable editor (2026-11-12)
+
+The existing theme panel could save an immutable library revision but could not update/review a
+server draft or undo accepted changes. Add bounded history to that existing native authoring path,
+without a second preview implementation or authority to publish generated maps.
+
+- [x] Share draft validation and saved-revision validation in `KsProcgenThemeLibrarySystem` through
+  the same captured theme catalog. Updating or restoring a draft creates no file. Saving preserves
+  existing immutable document/revision keys, canonical source and atomic temporary-file rename.
+  Temporary cleanup failures are logged without replacing the original save result.
+- [x] Add typed update/save/undo/redo intentions carrying document ID, expected revision and operation
+  ID. Recheck Mapping permission for each request and close the session on permission loss. Reject
+  stale/wrong-document requests, unsupported actions, invalid values and exhausted revision space.
+  Acknowledgements identify the received operation; immediate duplicate operation delivery does not
+  repeat a write. This is not a complete cross-session replay/lease protocol.
+- [x] Keep copied server-owned history for up to 64 prior states; redo preserves the matching future
+  branch, a different accepted edit clears it, and unchanged values do not add duplicate history.
+  Every accepted action advances the revision, including undo/redo; saving after restoration cannot
+  overwrite an old saved revision. Failed validation/persistence does not advance values or history.
+  Historical choices are validated again against the receiving catalog before restoration.
+- [x] Add Update draft, Restore draft, Undo and Redo controls to the existing reusable panel and expose
+  editing intentions through its optional window host. History is disabled while unsent fields
+  differ from the accepted draft. Restore draft discards only those local field edits explicitly;
+  save/update submits them for validation. Display the last saved key independently of later history
+  messages and distinguish synchronized draft fields from persisted revisions.
+- [x] Preserve local fields on rejected/stale replies and when the user edits during an in-flight
+  undo/redo request. Only a matching operation acknowledgement can finish that pending action.
+  Prevent duplicate submissions while pending; ignore older server revisions. Register picker
+  callbacks once rather than accumulating handlers during restored-state refreshes. Preserve raw
+  loaded density/coverage when an unchanged slider displays a rounded percentage.
+- [x] Keep the save-only server entry point for existing session-bound callers, routed through the
+  same permission/revision/catalog/history checks. Session history is volatile; reopen saved keys
+  as independent editable copies. All existing window/panel detachment behavior remains available
+  to future sidebar/button hosts; no engine changes or bespoke rendering are introduced.
+- [ ] After feature implementation, cover accepted edits/undo/redo, bounded-history eviction, branching,
+  unchanged saves, immutable keys after restoration, stale/wrong-document/duplicate operation IDs,
+  malformed inputs, catalog drift, failed persistence, permission loss and window/sidebar rehosting.
+  Include unsent edits and edits during replies, no repeated picker subscriptions, exact loaded
+  fractions and the last-saved key. Complete an actual client UI walkthrough; tests remain deferred.
+- [ ] Finish general project/draft author service, cross-session leases/replay, content and assembly
+  editors, native generation jobs, diagnostic paging, cancellation/comparison and deliberate apply.
+  This theme history slice does not complete R16/A62-A66 or permit unverified operational preview.
+
+R18 accounting correction: label the section-17 69/100 table as historical patched-engine accounting,
+matching the existing top-level warning. Current unchanged-engine runtime reassessment remains
+pending. Compilation does not substitute for an acceptance-backed weighted capability audit.
+
+Compilation evidence: `.ks_procgen_theme_history_server_build2.log` and
+`.ks_procgen_theme_history_client_build2.log`, Release `--no-restore -m:1 -nr:false`, zero errors
+with 258 server warnings and 345 client warnings. The first server build passed; the first client
+build found stale assets referencing both the old SpaceWizards.NetSerializer package and the
+checked-out Robust.NetSerializer project. `.ks_procgen_theme_history_restore_client.log` records
+a successful local-cache-only client restore before the final rebuilds; no dependency version,
+project reference or engine source/pointer was changed. `git diff --check`, UTF-8/no-BOM/CRLF/
+whitespace and referenced localization-key checks passed for the ten edited files. RobustToolbox
+remains clean; test-source diffs remain empty. No tests were added or run. The client walkthrough,
+runtime acceptance and current weighted reassessment remain open.
+
+### R12 scoped native source/load/battery inventory (2026-11-12)
+
+The native electrical adapter verified registered network membership/backlinks but retained no
+actual source/load/battery scalar inventory. Add observation to that existing path as a prerequisite
+for capacity and operating-scenario validation, keeping its proof boundaries explicit.
+
+- [x] Add immutable per-network inventories of actual registered solver supplies, loads and charging/
+  discharging batteries. Preserve enabled/paused flags, source maximum/ramp/target watts, solver
+  desired and last-received load watts, battery charge/discharge permission, capacity/stored joules,
+  converter limits, efficiency and last received/delivered watts. Distinguish APC/LV networks from
+  other power networks. Native node IDs are volatile diagnostics, not stable replay/apply authority.
+- [x] Capture only members from the existing complete scoped native group/component/backlink
+  validation. Reuse those plans and registered native state objects; never scan unrelated solver
+  storage, drain global queues, tick the solver, sync batteries or override Powered/provider fields.
+- [x] Reserve capture work with the existing native work allowance before reconnect mutation. Reject
+  nonfinite/negative recorded power state and storage exceeding recorded capacity before writes;
+  retain explicit zero throughput as the native unlimited-throughput sentinel. Check cancellation
+  throughout bounded capture. Reconnection changes only native lists/backlinks, so captured scalar
+  values remain valid across the callback-free reconnect section. Publish inventory only after the
+  final independent link/list comparison succeeds; failure results expose no partial inventory.
+- [x] Keep topology-only native APIs unchanged by making inventory capture opt-in. Route actual
+  owned/hybrid electrical inspection through the inventory variant. Retain the immutable inventory
+  in initial electrical receipts and preserve it when cumulative work is reconciled. Later receipt
+  verification rechecks actual numeric state without rewriting the historical initial snapshot.
+- [x] Keep sources and battery energy in different collections. Solver desired load and last solver
+  delivery are not renamed as declared design demand or sustained operating supply. Both the
+  inventory and existing electrical receipt continue to report operating/supply verification false.
+  Required operating-supply profiles remain guarded; this snapshot cannot make them pass.
+- [ ] After feature implementation, cover disabled/zero/ramping supplies, paused desired load versus
+  declared nominal/peak demand, battery-only networks, converter membership on both voltage sides,
+  duplicate/foreign links, NaN/infinity/negative state, overcapacity storage, exact/short/zero budgets,
+  cancellation before reconnect, unchanged unrelated networks and immutable initial snapshots.
+  Reconcile native-stage integration budget expectations for the added opt-in capture work while
+  preserving topology-only budget contracts. Tests remain deferred.
+- [ ] Finish source fuel/availability, battery synchronization, load-scenario selection and sustained
+  scoped supply/overload validation; include hosted interfaces and independent-circuit operation.
+  Last-tick metrics and nameplate/ramp limits cannot prove supply under a future operating scenario.
+  Lighting, actor/device operation, callback isolation and publication remain separate exits.
+
+Compilation evidence: `.ks_procgen_power_inventory_build1.log`, server Release
+`--no-restore -m:1 -nr:false`, 258 warnings and zero errors. The existing native reconnect methods
+were inspected to confirm they mutate lists/backlinks rather than captured scalar metrics; no engine
+code or pointer was changed. Tests were not added or run. Runtime acceptance and the unchanged-engine
+weighted capability reassessment remain open; no completion percentage is inferred from this build.
+
+### R12 bound nominal and declared-peak native load scenarios (2026-11-12)
+
+A native inventory alone cannot choose the generator's design demand. Bind declared consumers to
+their actual inspected native load IDs, retain additional native loads, and build explicit demand
+cases before adding solver execution or claiming operating supply.
+
+- [x] Capture each planned consumer's actual registered load ID while validating its receiver/provider
+  binding. Reconcile those IDs against the complete scoped native network inventory, rejecting
+  duplicate/missing bindings and a changed actual nominal demand. Additional native loads remain
+  present, with their observed requested watts and no fabricated declaration/consumer identity.
+- [x] Build an immutable nominal case from the larger of actual component demand and declared nominal
+  demand, applying the electrical profile's demand margin. Preserve native enabled/paused flags,
+  network/load IDs, actual desired watts and declared nominal/peak values for subsequent operating
+  validation. In particular, do not turn disabled loads into proof that mandatory consumers work.
+- [x] Build a separate declared-peak case only with explicit peak data for every native load. Missing
+  data and peaks below the nominal baseline have explicit unavailable-case reasons. Apply the same
+  margin; reject per-load and per-network float-range overflow as an unavailable scenario. Expose
+  no partial scenario load subset as complete, and keep nominal/peak availability independent.
+- [x] Bind scenarios in the real owned/hybrid electrical initialization receipt and preserve them
+  through cumulative-work reconciliation. Spend the existing electrical allowance for declaration,
+  network and native-load processing; perform final declaration reconciliation by matched count,
+  without a second unmetered key scan. Repeated verification retains the historical initial receipt.
+- [x] Keep WiredOnly semantics: an unavailable design case does not claim infeasibility of wiring
+  or create operating acceptance. Scenario binding and existing receipts explicitly leave supply
+  verification false. IDs remain scoped observations, not client-provided apply/write authority.
+- [ ] After feature implementation, cover margin application, declared nominal above/below actual,
+  all native loads including unnamed direct consumers, explicit/missing/inadequate peaks, disabled
+  and paused receivers, zero demand, duplicate/missing native IDs, changed actual demand, overflow
+  within one network versus independent networks, exact/short budgets, cancellation and immutable
+  initial receipt preservation. Update integration budget expectations only for added real work.
+  No tests are added or run during this feature batch.
+- [x] Add bounded detached native scenario execution and cloned battery pre-sync projection as
+  described below, retaining a separate modeled result instead of operating evidence.
+- [ ] Inspect actual sources and fuel/availability, synchronize live native battery state and distinguish sustained capacity
+  from starting charge. Complete startup/observation windows, battery-only policy, hosted interfaces,
+  independent circuits and operating load/light/device acceptance. Binding demand cases is not
+  capacity/supply verification and does not enable the guarded operating-supply profiles.
+- [x] For detached native scenario execution, retain actual ramp rate/tolerance and required battery
+  parameters rather than substituting constructor defaults. Remap native diagnostic IDs to dense
+  private solver IDs: `GenIdStorage.FromEnumerable` sizes storage by the largest supplied index,
+  so unrelated world allocation history must not determine detached-scenario memory. Validate
+  converter cycles before native depth grouping; reserve bounded startup/observation work and keep
+  model output distinct from actual component/device operating evidence. Native solver inspection
+  confirms that battery charge/discharge links influence network depth and that its serial path
+  still uses the parallel manager's serial job entry point.
+
+Compilation evidence: `.ks_procgen_power_scenarios_build2.log`, final server Release
+`--no-restore -m:1 -nr:false`, 258 warnings and zero errors; the preceding build passed too.
+`git diff --check` and UTF-8/no-BOM/CRLF/whitespace checks passed for all four edited files.
+Native power component accessors were inspected: direct `DrawRate` and APC receiver `Load` both expose
+actual `NetworkLoad.DesiredPower`; stored battery energy uses watt-seconds in the native solver.
+RobustToolbox remains clean; test-source diffs remain empty. No tests were added or run. Runtime
+acceptance, scenario execution and weighted reassessment remain open; compilation gives no new
+operating-power or completion-percentage claim.
+
+### R12 detached native scenario execution and battery counterfactuals (2026-11-12)
+
+Demand cases now bind actual native loads, but no executable scenario existed. Execute the native
+battery/ramp solver on private state derived from an immutable initial electrical receipt. This is
+an explicit modeled prerequisite; live source, device and publication acceptance remain separate.
+
+- [x] Extend scoped inventory with actual source/battery ramp rates, tolerances, battery ramp targets
+  and downstream demand. Keep signed finite battery ramp targets, which the native algorithm can
+  legitimately produce. Retain raw native energy plus separately observed BatteryComponent capacity,
+  charge and charge rate. Read charge through the public native getter, without broadcasting global
+  pre/post-sync events or writing charge. Registration/member ownership still scopes these reads.
+- [x] Build private PowerState networks, loads, supplies and shared converter batteries. Allocate
+  dense private generation IDs and remap every network/list/backlink; never size storage by the
+  original world's largest ID or alias native objects/lists. Preserve enabled state and actual ramp/
+  converter limits, explicitly modeling future unpaused operation with chosen design load watts.
+- [x] Project the captured component battery capacity/charge into private native state, matching
+  the relevant native pre-sync transfer. This avoids treating an unsynchronized zero-capacity cache
+  as the actual battery. Reject partial component snapshots and nonzero independent charge-rate
+  dynamics, which this model does not execute; keep raw native cache evidence separately available.
+  Reject positive throughput limits explicitly: native pow3r stores that field but does not enforce
+  it in its arithmetic. Preserving an ignored field must not appear to certify that limit.
+- [x] Build network depth groups iteratively from converter links, preserving shared batteries on
+  both voltage sides. Reject cycles/self-loops and duplicate/inconsistent roles as unsupported,
+  before native arithmetic. Validate groups through the native validator, then use the existing
+  BatteryRampPegSolver and parallel manager's serial job path. No global solver tick/queues are used.
+- [x] Apply profile startup and observation tick windows with an explicit step duration. Record the
+  minimum received watts for each native load throughout the complete observation window, including
+  zero/disabled demand behavior. A disabled positive-demand load cannot count as served. Retain
+  selected relative tolerance, work/node bounds, profile windows, initial receipt plan identity and
+  verification tick/time in the result. Numeric instability fails without exposing partial success.
+- [x] Run independent captured-charge and empty-battery cases. Emptying affects only cloned stored
+  energy/receiving/supply state. Require both cases when battery-only policy is disallowed; report
+  battery dependence when initial charge serves loads but the empty-start case cannot. Report
+  initial/final stored joules and per-load minima separately for both completed cases.
+- [x] Bound snapshot/model node construction, graph traversal and full solver windows with a separate
+  nonrefundable model allowance; reserve both windows before the first step. Check cancellation in
+  construction, graph processing and between native ticks. A native tick is not internally preempted;
+  node/work bounds limit this synchronous headless operation. Exhaustion is not physical infeasibility.
+- [x] Add `KsProcgenStagePowerScenarioSystem.EvaluateInitial` for actual retained initialized owned/
+  hybrid scenes. Require current ownership, pause state, initialization and matching initial plan
+  identity, serialize through the common operation guard, and recheck ownership after evaluation.
+  Modeling failure does not destroy an otherwise valid wired scene. Results explicitly identify
+  historical input, constant captured source limits and projected pre-sync; supply verification
+  stays false. This is neither a client permission token nor a new rendering/preview subsystem.
+- [ ] After feature implementation, cover native staged source/load graphs, sparse original IDs,
+  shared converters and DAG branches, cycles, zero/disabled loads and supplies, exact ramp parameters,
+  component energy versus stale solver cache, empty/full initial charge, permitted/forbidden battery
+  dependence, startup versus observation shortages, nominal/peak cases, numeric instability,
+  exact/short node/work bounds, cancellation and owner drift. Verify all original solver objects,
+  queues, battery components, providers and Powered flags remain unchanged. Tests remain deferred.
+- [ ] Complete live source fuel/availability and battery/device operating adapters, independent and
+  hosted circuits, sustained service and working-light evidence. Constant-limit detached arithmetic
+  cannot prove fuel availability, actual delivered component power, breaker behavior or stable live
+  operation. Complete bounded asynchronous editor jobs and actual runtime acceptance before enabling
+  operating-supply profiles or publication. This model does not satisfy those gates by substitution.
+
+Compilation evidence: `.ks_procgen_native_power_scenarios_build3.log`, final server Release
+`--no-restore -m:1 -nr:false`, 258 warnings and zero errors, including the final throughput-limit
+guard. The first two builds passed too. `git diff --check` and UTF-8/no-BOM/CRLF/whitespace checks
+passed for all eight edited files. Native BatterySystem pre-sync and public GetCharge were inspected:
+charge is a read-only time/rate projection, while broadcast pre-sync writes every matching world
+battery regardless of pause. The new adapter does not broadcast it. RobustToolbox remains clean;
+test-source diffs remain empty. No tests were added or run. Actual native-scenario runtime cases,
+live operating acceptance and unchanged-engine weighted reassessment remain open; compilation is
+not a supply certificate or completion-percentage increase.
+
+### R12 opt-in native local-solid-fuel scenario model (2026-11-12)
+
+Constant captured supplier limits cannot show a fuel-fed source running out during the selected
+window. Extend the detached native model for the built-in local solid-fuel generator family, without
+raising live fuel/material events, consuming world material or claiming full operating acceptance.
+
+- [x] Bind every captured native supplier to its actual owned entity and prototype identity. For
+  native FuelGenerator/SolidFuelGeneratorAdapter pairs, capture on/anchored state, target power,
+  raw local material count, fractional material, multiplier, burn rate and the existing native fuel
+  efficiency calculation. Preserve unsupported/invalid source reasons inside observed metadata
+  rather than treating an invalid fuel model as failed wiring.
+- [x] Add an owner-system local material getter that reads one raw storage entry without cloning a
+  material dictionary or raising GetStoredMaterialsEvent. Native GetMaterialAmount calls that event
+  even in local-only mode; the scoped capture deliberately does not call it. Reject the known remote
+  ore-silo and mixed chemical adapters. Custom material/fuel/clog handlers remain outside this model.
+- [x] Add copied solid-fuel stepping inside the existing native GeneratorSystem partial. Check fuel
+  before burn, preserve the native target-output update order and float operation order, and reuse
+  RemoveFractionalFuel on copied scalar state. Guard nonfinite fuel arithmetic and integer conversion
+  bounds before native removal; exhaustion disables only the modeled source on the following step,
+  matching the native generator update. No generator switch, fuel-use or material-consumption event
+  is raised and no stored-material quantity is changed in the world.
+- [x] Add explicit `ModelLocalSolidFuel` scenario option. In this mode every source must have a
+  supported captured adapter, including sources whose output is currently zero/disabled; unknown
+  source startup behavior cannot silently become a modeled permanent-off source. Before every
+  native solver tick, step each case's independent fuel ledger and set only its private supply
+  enabled/maximum fields. Preserve separate fuel remainders/on-state for captured-charge and
+  empty-battery runs. Constant-limit mode remains separate and explicitly labeled in results.
+- [x] Refresh transient native source/load/battery observations during initial owned/hybrid final
+  checks, including the check after gas callbacks, before publishing the new initial receipt. Use
+  explicit capture opt-in so ordinary verification of an already committed receipt still preserves
+  that historical snapshot. Rebuild demand cases with the charged allowance for each refreshed
+  observation; do not silently reuse pre-gas fuel/source assumptions as the committed initial state.
+- [x] Use the existing reserved model-window allowance and per-tick cancellation boundaries. The
+  source step is bounded scalar work; original native source/load/battery objects, material stores,
+  queues, source on/off flags and powered-device state remain untouched by model evaluation.
+- [ ] After feature implementation, cover target-dependent efficiency, fractional fuel conversion,
+  exact/short fuel windows, fuel exhaustion during startup/observation and the following off step,
+  source on/off/anchoring, zero output/burn, unsupported/mixed/remote adapters, invalid numeric and
+  integer bounds, independent counterfactual ledgers, actual source-entity binding and unchanged
+  world fuel/material/provider state. Test zero/disabled unknown sources explicitly. No tests are
+  added or run during this feature batch.
+- [ ] Complete other source families (chemical/gas, solar, thermal, antimatter, radiation and module
+  sources), custom native fuel/material/clog/exhaust effects and actual source/device operating
+  adapters. A finite local-fuel model does not prove perpetual availability, live exhaust/atmosphere
+  behavior or callback isolation. Supply verification and publication remain guarded; this opt-in
+  model does not substitute for live R11/R12/R13/R17 acceptance or full editor jobs.
+
+Compilation evidence: `.ks_procgen_solid_fuel_server_build3.log`, final semantic server Release
+build `--no-restore -m:1 -nr:false`, 259 warnings and zero errors, including final-observation refresh.
+`.ks_procgen_solid_fuel_client_build1.log` passed with 290 warnings and zero errors for the shared local
+material read helper. Earlier server builds passed too. A final result-summary comment clarifies
+that both source modes are supported. `git diff --check` and UTF-8/no-BOM/CRLF/whitespace checks passed
+for all 14 edited files. GeneratorSystem.Update, SolidGetFuel/SolidUseFuel, RemoveFractionalFuel and
+material-provider events were inspected to bind copied arithmetic and avoid live material events.
+RobustToolbox remains clean; test-source diffs remain empty. No tests were added or run. Native fuel
+runtime cases, live operating acceptance and unchanged-engine weighted reassessment remain open;
+compilation does not certify operating supply or increase a completion percentage.
+
+### R12 opt-in bounded local chemical-fuel scenario model (2026-11-12)
+
+Extend the existing fuel-aware detached model to native chemical generators while preserving their
+actual fixed-point/fractional arithmetic. Normal solution lookup/removal raises access, reaction and
+change events; a model must not invoke them on world containers just to inspect fuel.
+
+- [x] Add a local paused-solution reader in the existing solution owner system. Validate manager
+  cache, current component identity, solution ID, contained owner, transform parent and actual
+  container membership. Support a direct solution on the source itself. Reject known redirect/access
+  modifiers, terminating/queued/nonpaused solution entities and oversized contents. Raise no events
+  and update neither manager nor adapter caches. Validate an existing adapter cache against the
+  actual local solution rather than accepting a cached foreign/stale reference.
+- [x] Capture bounded fuel-map/fractional inputs in native dictionary iteration order, raw reagent
+  cents, fuel multipliers, source on/anchored state, target/efficiency curve, temperature, solution UID
+  and native clog status. Reject null/data-bearing reagent variants rather than pretending native
+  prototype removal also removes data-sensitive variants. Validate nonnegative quantities, summed
+  volume, capacity and integer bounds; unsupported volume/overflow behavior needs the live adapter.
+- [x] For a running unclogged reactive solution, bound and charge inspection of the current reaction
+  catalog. Reject any potentially available reaction at captured temperature, conservatively ignoring
+  amount/mixer gates; a missing positive-amount reactant cannot appear by fuel removal. Nonreactive
+  or stopped/clogged sources need no reaction scan. Do not run reactions or simulate their effects.
+  Capture fuel rows in native order and keep unsupported-source reasons separate from wiring validity.
+- [x] Reuse native fractional-removal arithmetic on copied chemical state with FixedPoint2 conversions.
+  Preserve native fuel/clog checks, target output, per-reagent removal ratios and float operation order.
+  Stop a clogged/depleted modeled generator without a live switch, solution mutation, reaction,
+  solution-change notification or generator exhaust event. Both battery cases own separate ledgers.
+- [x] Add opt-in `ModelLocalChemicalFuel`, usable alongside the solid-fuel option for mixed source
+  families. Every source must match an enabled supported adapter in fuel-aware mode; mixed native
+  adapters remain unsupported. Retain per-case chemical remainders, solution identity and clog/on
+  state, with explicit result flags instead of a constant-limit label.
+- [x] Compartmentalize fuel preparation/stepping in a separate scenario-system partial. Reserve model
+  work for chemical reagent rows throughout both windows. Charge bounded catalog/solution capture
+  work before native reconnect writes; real work exhaustion remains a job budget failure, not a
+  partial successful inventory. Preserve live-supply/publication guards.
+- [ ] After feature implementation, cover exact native cents/fractional conversion, native map order,
+  mixed multipliers, clogging and exhaustion, direct versus contained solutions, null/custom reagent
+  data, stale/foreign caches, redirects/access vetoes, volume drift/overflow, reactive/no-reaction
+  mixtures, catalog/solution/model budgets, cancellation, mixed solid/chemical source sets and
+  independent counterfactual ledgers. Verify all live solutions, caches, contents and events remain
+  unchanged. Tests remain deferred.
+- [ ] **Specific native rewrite audit:** ChemicalGetFuel scales fractional buffers by Epsilon while
+  ChemicalUseFuel's mixture denominator/numerator add raw fractional counts to full reagent units.
+  The detached model deliberately matches those different conventions. Review their intended units
+  with dedicated native fixtures after feature implementation; if native behavior changes, update
+  the model and replay expectations together. Do not repair only the model and make it diverge from
+  in-game consumption.
+- [ ] Complete reactive mixtures, custom solution/access/fuel/exhaust behavior, remaining source
+  families, live source/device operation and editor acceptance. The model fixes temperature and
+  material context at observation; it is neither a live chemistry step nor operating-supply proof.
+  Actual source effects, atmosphere stability and publication remain R11/R12/R13/R17 gates.
+
+Compilation evidence: `.ks_procgen_chemical_fuel_server_build2.log`, final server Release
+`--no-restore -m:1 -nr:false`, 259 warnings and zero errors, including volume/null-data guards;
+`.ks_procgen_chemical_fuel_client_build1.log` passed with 290 warnings and zero errors for the shared
+local-solution reader. The first server build passed too. `git diff --check` and UTF-8/no-BOM/CRLF/
+whitespace checks passed for all 12 edited files. Native chemical GetFuel/GetClogged/UseFuel,
+data-sensitive reagent removal, solution access and reaction dispatch were inspected for the
+implementation. RobustToolbox remains clean and test-source diffs remain empty. No tests were
+added or run. Native runtime cases, live operating acceptance and unchanged-engine weighted
+reassessment remain open; compilation gives no supply certificate or percentage increase.
+
+### R14/R15 pure native initialization portfolios (2026-11-12)
+
+Stored procedural areas still used a single generated candidate even after hybrid jobs gained
+within-cover retries. Apply the same complete-candidate planning portfolio to pure initialization,
+with cumulative native work and a distinct actorless initialized result.
+
+- [x] Generalize KsProcgenHybridPlanningWork into KsProcgenGeneratedPlanningWork for pure and
+  hybrid jobs instead of creating a second planner/placement ledger. Share reported graph,
+  configuration/layout, furnishing, seam/subdivision, provisional fixture, terrain, image and
+  placement costs. Native electrical allowance is also reduced by already observed work.
+- [x] Thread the existing native allocation/scene-scan ledger through prepared pure scenes,
+  allocation, retained owned-stage handles, MapInit and cleanup. Clamp each new scene to remaining
+  allocations, count actual callback allocations and detect overruns. Failed/deleted attempts
+  cannot restore a fresh allocation allowance. Explicit manual cleanup remains separate from
+  automatic search advancement and never refunds the stopped generation request.
+- [x] Add procedural SearchInitialization over complete candidate ordinals 0..63, with at most
+  64 native attempts. Reuse captured content and immutable area inputs, reprepare single-use scenes,
+  charge failed/deferred preparation, and recheck the complete captured manifest before accepting
+  an initialized result. Known unavailable candidate portfolios and budget/truncation failures retain
+  their specific issues; a search attempt limit is not a feasibility proof.
+- [x] Use a shared explicit gas-topology/state retry policy for pure and hybrid initialization.
+  Retry only supported Rejected outcomes after observed retirement, then advance to the next
+  complete proposal. Unknown materialization/startup/power errors, drift, unsupported operations,
+  cancellation and resource exhaustion stop. A rejected scene leaves no reusable placement artifact.
+- [x] Share detached KsProcgenNativeSearchAttempt evidence across both modes. Preserve requested
+  procedural candidate ordinals, generation/initialization/aborted reasons and observed retirement;
+  hybrid records retain their cover/residual coordinates. No record contains native entity handles
+  or grants geometry/operation/publication authority.
+- [x] Route stored procedural areas through this initialized search with 256 cumulative allocations
+  per area. Preserve attempt histories for failed areas and skip duplicate initialization, as for
+  hybrid jobs. Keep inactive cleanup handles and typed per-area cleanup failures recoverable through
+  the same batch disposal path. Source-only stored areas remain on their existing initialization path.
+- [x] Charge pure native electrical scans/link observations across attempts and initial/readback
+  passes, and retain bounded gas-terrain observation admission. This reuses existing accounting;
+  it does not meter all opaque native atmosphere/serialization internals or establish full job CPU,
+  memory, callback-side-effect or cleanup bounds.
+- [ ] After feature implementation, verify a first procedural candidate failing native gas followed
+  by a valid partition, cumulative allocation/callback overrun, reported preparation and utility work,
+  exhausted and unavailable portfolios, full-manifest drift, cancellation, fresh one-use scenes,
+  actorless initialized status, stored mixed-mode batches and manual cleanup after budget exhaustion.
+  Include unchanged ordinal-zero controls, hybrid accounting after helper generalization, missing
+  capture context, unknown/fatal failures and complete detached attempt histories. Tests remain deferred.
+- [ ] Complete fixed-actor and operational validation for pure jobs, additional supported native
+  failure feedback, equivalent-geometry deduplication and fair/streamed portfolios. Materialization
+  failures without retained ownership now carry the newer procedural provisional-cleanup recovery
+  handle. The broader source/hybrid adapter migration and side-effect isolation stay open; unknown
+  materialization failures still stop rather than being retried through unverified cleanup.
+- [ ] Complete R19/R17 original ComponentAdd/constructor/serialization/deletion side-effect isolation,
+  full request work metering and release/runtime acceptance. Pure stages still expose false actor,
+  lighting, gas-closure and publication certification flags. Initialization is not actor accessibility,
+  stable utility operation or a joined-map publication certificate.
+
+Build verification initially stopped inside unchanged Robust.Shared before compiling content:
+`.ks_procgen_pure_native_retry_build1.log` reports duplicate Robust.NetSerializer/SpaceWizards.NetSerializer
+inputs from stale restored assets. Current engine source references the local serializer project.
+An offline cache-only restore with serial MSBuild completed in
+`.ks_procgen_pure_native_retry_restore2.log`, without source/package-version/engine changes; the earlier
+restore attempt exited without diagnostics. The refreshed assets contain the local Robust.NetSerializer
+project. `.ks_procgen_pure_native_retry_build2.log` records the completed server Release rebuild with
+`--no-restore -m:1 -nr:false`, 585 warnings and zero errors, including cold engine/shared compilation
+and the procedural retry code. `git diff --check` passed. RobustToolbox and test sources remain
+unchanged; no tests were added or run. Runtime acceptance and weighted reassessment remain open.
+
 ### R14/R15 stored-project hybrid retry integration (2026-11-11)
 
 GenerateStored previously delegated a hybrid area to one TryGenerate/TryInitialize pair. The
@@ -6170,7 +6810,8 @@ could not use it without falsely claiming to have observed an actor's accessibil
   allocation allowance per area and the saved extraction's capture limits. Keep bounded native
   attempts and complete within-cover residual retries. Recognize already initialized stages so the
   batch does not run another initialization/utility-readback pass with a fresh allowance afterward.
-  Procedural and source-only area behavior stays on its existing adapter.
+  The later pure-native portfolio entry migrates procedural areas too; source-only areas remain
+  on their existing adapter.
 - [x] Preserve detached per-area hybrid attempt histories in stored-project results, including
   failed areas that retained no stage. Keep their phase, cover/residual coordinates, original native
   reasons, verified retirement and cover rejection distinct from the overall batch status. Local

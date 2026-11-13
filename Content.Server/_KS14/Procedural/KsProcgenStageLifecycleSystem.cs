@@ -26,7 +26,10 @@ public sealed partial class KsProcgenStageLifecycleSystem : EntitySystem
     {
         KsProcgenStageInitializationResult Fail(KsProcgenStageInitializationStatus status, string code) => new(status, code);
         if (!_ownership.Owns(stage))
+        {
+            _ownership.RegisterOwnershipLoss(stage);
             return Fail(KsProcgenStageInitializationStatus.InvalidInput, prefix + "NotOwned");
+        }
         if (stage.Kind == KsProcgenStageKind.Tiles)
             return Fail(KsProcgenStageInitializationStatus.InvalidInput, prefix + "InitializationUnsupported");
         if (!_operations.TryEnter(this))
@@ -34,6 +37,7 @@ public sealed partial class KsProcgenStageLifecycleSystem : EntitySystem
         var retained = false;
         try
         {
+            if (stage is KsProcgenOwnedStage owned) _operations.SetSourceWork(this, owned.NativeWork);
             if (stage is KsProcgenSourceStage source) _operations.SetSourceWork(this, source.SourceWork);
             if (stage is KsProcgenHybridStage hybrid) _operations.SetSourceWork(this, hybrid.SourceWork);
             _operations.SetCapture(this, stage.SpawnedEntities);
@@ -46,6 +50,8 @@ public sealed partial class KsProcgenStageLifecycleSystem : EntitySystem
             if (_ownership.PauseIssue(stage, prefix) is { } memberPauseIssue)
                 return Fail(KsProcgenStageInitializationStatus.Rejected, memberPauseIssue);
             cancellationToken.ThrowIfCancellationRequested();
+            if (!_ownership.Owns(stage))
+                return Fail(KsProcgenStageInitializationStatus.Rejected, prefix + "OwnershipDrift");
             if (stage.InitializationPhase == KsProcgenStageInitializationPhase.Initialized)
             {
                 retained = true;
@@ -58,12 +64,15 @@ public sealed partial class KsProcgenStageLifecycleSystem : EntitySystem
             _maps.InitializeMap(stage.MapId, unpause: false);
             // An initializer can retire the ownership component. Never revive that session or
             // certify completion on a replacement map, but still clean late recorded allocations.
-            if (_ownership.Owns(stage))
-                stage.InitializationPhase = KsProcgenStageInitializationPhase.Initialized;
+            if (!_ownership.Owns(stage))
+                return Fail(KsProcgenStageInitializationStatus.Rejected, prefix + "OwnershipDrift");
+            stage.InitializationPhase = KsProcgenStageInitializationPhase.Initialized;
             cancellationToken.ThrowIfCancellationRequested();
             if (stage.SpawnedEntityCount > stage.MaxSpawnedEntities)
                 return Fail(KsProcgenStageInitializationStatus.BudgetExceeded, prefix + "InitializationSpawnBudget");
             var verification = inspect(true);
+            if (!_ownership.Owns(stage))
+                return Fail(KsProcgenStageInitializationStatus.Rejected, prefix + "OwnershipDrift");
             if (verification != null)
                 return Fail(KsProcgenStageInitializationStatus.Rejected, verification);
             cancellationToken.ThrowIfCancellationRequested();
@@ -85,7 +94,23 @@ public sealed partial class KsProcgenStageLifecycleSystem : EntitySystem
             {
                 // Exactly one cleanup attempt per failed transaction, even when inspection or
                 // initialization threw. Already-retired retained handles may own late allocations.
-                if (!retained) _ownership.Release(stage);
+                if (!retained)
+                {
+                    var sourceWork = stage switch
+                    {
+                        KsProcgenOwnedStage generated => generated.NativeWork,
+                        KsProcgenSourceStage source => source.SourceWork,
+                        KsProcgenHybridStage hybrid => hybrid.SourceWork,
+                        _ => null,
+                    };
+                    try { _ownership.Release(stage, sourceWork: sourceWork); }
+                    catch (Exception exception)
+                    {
+                        // Release registered the original handle before clearing ownership. Keep
+                        // the initialization outcome; cleanup failure cannot erase that recovery.
+                        Log.Debug($"Initialization retirement failed: {exception}");
+                    }
+                }
             }
             finally { _operations.Exit(this); }
         }

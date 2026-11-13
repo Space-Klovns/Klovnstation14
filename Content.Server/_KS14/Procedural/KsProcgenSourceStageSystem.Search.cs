@@ -14,7 +14,10 @@ internal enum KsProcgenSourceSearchStatus : byte
 /// <summary>Internal source-only result; successful geometry does not certify doors, hulls or residual materialization.</summary>
 internal sealed record KsProcgenSourceSearchResult(KsProcgenSourceSearchStatus Status, int Attempts,
     KsProcgenSourceStage? Stage, KsProcgenSourceConnectivityReport? Connectivity,
-    KsProcgenSourceWorkLedger? Work, KsProcgenPackingSearchSession? Session, KsProcgenIssue? Issue);
+    KsProcgenSourceWorkLedger? Work, KsProcgenPackingSearchSession? Session, KsProcgenIssue? Issue)
+{
+    internal KsProcgenProvisionalCleanup? PendingCleanup { get; init; }
+}
 
 public sealed partial class KsProcgenSourceStageSystem
 {
@@ -33,7 +36,15 @@ public sealed partial class KsProcgenSourceStageSystem
         var attempts = 0; KsProcgenSourceStage? stage = null; KsProcgenSourceWorkLedger? work = null;
         KsProcgenPackingSearchSession? session = null;
         KsProcgenSourceSearchResult Result(KsProcgenSourceSearchStatus status, KsProcgenIssue? issue = null,
-            KsProcgenSourceConnectivityReport? report = null) => new(status, attempts, null, report, work, session, issue);
+            KsProcgenSourceConnectivityReport? report = null)
+        {
+            var pending = PendingCleanup.FirstOrDefault();
+            return new(pending == null ? status : KsProcgenSourceSearchStatus.CleanupFailed,
+                attempts, null, report, work, session, issue) { PendingCleanup = pending };
+        }
+        if (PendingCleanup.Count != 0)
+            return Result(KsProcgenSourceSearchStatus.CleanupFailed,
+                issue: new("SourceProvisionalRecoveryRequired", "An earlier source allocation still requires recovery."));
         if (_operations.Active || maximumAttempts is < 1 or > 64 || maximumAllocations is < 2 or > 16_384 ||
             string.IsNullOrWhiteSpace(networkId) || networkId.Length > 256 || !Exists(actorUid))
             return Result(KsProcgenSourceSearchStatus.InvalidInput);

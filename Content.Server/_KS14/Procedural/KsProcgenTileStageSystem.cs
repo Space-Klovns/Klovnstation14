@@ -46,6 +46,7 @@ public sealed class KsProcgenTileStageResult
     public KsProcgenTileStageStatus Status { get; init; }
     public KsProcgenIssue? Issue { get; init; }
     public KsProcgenTileStage? Stage { get; init; }
+    internal KsProcgenProvisionalCleanup? PendingCleanup { get; init; }
 }
 
 /// <summary>
@@ -60,6 +61,9 @@ public sealed partial class KsProcgenTileStageSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
 
     [Dependency] private KsProcgenStageOwnershipSystem _ownership = default!;
+    [Dependency] private KsProcgenProvisionalCleanupSystem _provisionalCleanup = default!;
+    internal IReadOnlyList<KsProcgenProvisionalCleanup> PendingCleanup => _provisionalCleanup.Pending(this);
+
     [Dependency] private KsProcgenPreviewOperationSystem _operationSystem = default!;
     public int RetainedStageCount => _ownership.Count(KsProcgenStageKind.Tiles);
 
@@ -85,6 +89,14 @@ public sealed partial class KsProcgenTileStageSystem : EntitySystem
         int maxTiles = 4_096, int maxSpawnedEntities = MaximumSpawnedEntitiesPerStage,
         CancellationToken cancellationToken = default)
     {
+        KsProcgenTileStageResult WithPending(KsProcgenTileStageResult result) => new()
+        {
+            Status = result.Status, Issue = result.Issue, Stage = result.Stage,
+            PendingCleanup = PendingCleanup.FirstOrDefault(),
+        };
+        if (PendingCleanup.Count != 0)
+            return WithPending(Failure(KsProcgenTileStageStatus.InvalidPlan, "TileProvisionalRecoveryRequired"));
+
         if (_operationSystem.Active)
             return Failure(KsProcgenTileStageStatus.InvalidPlan, "TileStageOperationActive");
         if (cancellationToken.IsCancellationRequested)
@@ -141,53 +153,57 @@ public sealed partial class KsProcgenTileStageSystem : EntitySystem
         var retained = false;
         if (!_operationSystem.TryEnter(this))
             return Failure(KsProcgenTileStageStatus.InvalidPlan, "TileStageOperationActive");
-        try
+        KsProcgenTileStageResult Execute()
         {
-            _operationSystem.SetCapture(this, allocations);
-            cancellationToken.ThrowIfCancellationRequested();
-            mapUid = _mapSystem.CreateMap(out mapId, runMapInit: false);
-            _mapSystem.SetPaused(mapId, true);
-            if (allocations.Count >= maxSpawnedEntities)
-                return Failure(KsProcgenTileStageStatus.BudgetExceeded, "TileStageSpawnBudget");
-            var grid = _mapSystem.CreateGridEntity(mapId);
-            foreach (var (cell, tileId) in validated)
+            try
             {
+                _operationSystem.SetCapture(this, allocations);
                 cancellationToken.ThrowIfCancellationRequested();
-                if (allocations.Count > maxSpawnedEntities)
+                mapUid = _mapSystem.CreateMap(out mapId, runMapInit: false);
+                _mapSystem.SetPaused(mapId, true);
+                if (allocations.Count >= maxSpawnedEntities)
                     return Failure(KsProcgenTileStageStatus.BudgetExceeded, "TileStageSpawnBudget");
-                _mapSystem.SetTile(grid.Owner, grid.Comp, cell, new Tile(tileId));
-                cancellationToken.ThrowIfCancellationRequested();
-                if (allocations.Count > maxSpawnedEntities)
-                    return Failure(KsProcgenTileStageStatus.BudgetExceeded, "TileStageSpawnBudget");
+                var grid = _mapSystem.CreateGridEntity(mapId);
+                foreach (var (cell, tileId) in validated)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (allocations.Count > maxSpawnedEntities)
+                        return Failure(KsProcgenTileStageStatus.BudgetExceeded, "TileStageSpawnBudget");
+                    _mapSystem.SetTile(grid.Owner, grid.Comp, cell, new Tile(tileId));
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (allocations.Count > maxSpawnedEntities)
+                        return Failure(KsProcgenTileStageStatus.BudgetExceeded, "TileStageSpawnBudget");
+                }
+                if (allocations.Any(uid => uid != mapUid && uid != grid.Owner && Exists(uid)))
+                    return Failure(KsProcgenTileStageStatus.UnsupportedContent, "TileStageUnexpectedAllocation");
+                var stage = new KsProcgenTileStage(mapId, mapUid, grid.Owner,
+                    plan.SemanticHash, validated, allocations, maxSpawnedEntities);
+                if (_ownership.PauseIssue(stage, "TileStage") is { } pauseIssue)
+                    return Failure(KsProcgenTileStageStatus.UnsupportedContent, pauseIssue);
+                _ownership.Attach(stage);
+                retained = true;
+                return new KsProcgenTileStageResult
+                {
+                    Status = KsProcgenTileStageStatus.Staged,
+                    Stage = stage,
+                };
             }
-            if (allocations.Any(uid => uid != mapUid && uid != grid.Owner && Exists(uid)))
-                return Failure(KsProcgenTileStageStatus.UnsupportedContent, "TileStageUnexpectedAllocation");
-            var stage = new KsProcgenTileStage(mapId, mapUid, grid.Owner,
-                plan.SemanticHash, validated, allocations, maxSpawnedEntities);
-            if (_ownership.PauseIssue(stage, "TileStage") is { } pauseIssue)
-                return Failure(KsProcgenTileStageStatus.UnsupportedContent, pauseIssue);
-            _ownership.Attach(stage);
-            retained = true;
-            return new KsProcgenTileStageResult
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                Status = KsProcgenTileStageStatus.Staged,
-                Stage = stage,
-            };
+                return Failure(KsProcgenTileStageStatus.Cancelled, "TileStageCancelled");
+            }
+            catch (Exception)
+            {
+                return Failure(KsProcgenTileStageStatus.EngineFailure, "TileStageEngineFailure");
+            }
+            finally
+            {
+                _operationSystem.SetCapture(this, null);
+                try { if (!retained) _provisionalCleanup.RecoverFailed(this, mapId, mapUid, allocations, null, string.Empty); }
+                finally { _operationSystem.Exit(this); }
+            }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            return Failure(KsProcgenTileStageStatus.Cancelled, "TileStageCancelled");
-        }
-        catch (Exception)
-        {
-            return Failure(KsProcgenTileStageStatus.EngineFailure, "TileStageEngineFailure");
-        }
-        finally
-        {
-            _operationSystem.SetCapture(this, null);
-            try { if (!retained) _ownership.Cleanup(mapId, mapUid, allocations); }
-            finally { _operationSystem.Exit(this); }
-        }
+        return WithPending(Execute());
     }
 
     public bool Verify(KsProcgenTileStage stage)
@@ -209,8 +225,13 @@ public sealed partial class KsProcgenTileStageSystem : EntitySystem
 
     public bool Discard(KsProcgenTileStage stage)
     {
-        if (!_ownership.Owns(stage) || !_operationSystem.TryEnter(this)) return false;
-        try { return _ownership.Release(stage); }
+        if (stage == null || !stage.WasRetained || stage.Active && !_ownership.Owns(stage) ||
+            !_operationSystem.TryEnter(this)) return false;
+        try
+        {
+            _ownership.Release(stage);
+            return _ownership.RetirementIssue(stage) == null;
+        }
         finally { _operationSystem.Exit(this); }
     }
 
@@ -221,9 +242,14 @@ public sealed partial class KsProcgenTileStageSystem : EntitySystem
     {
         if (_operationSystem.Active) return 0;
         var stages = _ownership.Snapshot(KsProcgenStageKind.Tiles).Cast<KsProcgenTileStage>().ToArray();
+        var pendingCount = _ownership.PendingRetirementSnapshot(KsProcgenStageKind.Tiles).Count;
         foreach (var stage in stages)
-            Discard(stage);
-        return stages.Length;
+        {
+            try { Discard(stage); }
+            catch (Exception exception) { Log.Debug($"Stage disposal failed; captured recovery remains registered: {exception}"); }
+        }
+        _ownership.DiscardPendingRetirement(KsProcgenStageKind.Tiles);
+        return stages.Length + pendingCount + _provisionalCleanup.DiscardAll(this);
     }
 
     private static KsProcgenTileStageResult Failure(KsProcgenTileStageStatus status, string code) => new()

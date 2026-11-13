@@ -10,7 +10,7 @@ public sealed partial class KsProcgenHybridStageSystem
     private static readonly Vector2i[] Cardinal = [new(1, 0), new(0, 1), new(-1, 0), new(0, -1)];
 
     private bool PrepareResiduals(KsProcgenProjectArea area, KsProcgenLayoutInstantiationSystem.PreparedLayout copied,
-        KsProcgenHybridPlanningWork work, int remainingMembers, KsProcgenPrototypeManifest definitions,
+        KsProcgenGeneratedPlanningWork work, int remainingMembers, KsProcgenPrototypeManifest definitions,
         out IReadOnlyList<KsProcgenOwnedStageSystem.PreparedScene> residuals, out KsProcgenIssue? issue,
         CancellationToken cancellationToken, KsProcgenHybridResidualChoices? residualChoices = null,
         KsProcgenPackingResult? pendingCover = null)

@@ -57,7 +57,10 @@ public sealed class KsProcgenAssemblyStage : KsProcgenStageHandle
 }
 
 public sealed record KsProcgenAssemblyStageResult(
-    KsProcgenAssemblyStageStatus Status, KsProcgenIssue? Issue, KsProcgenAssemblyStage? Stage);
+    KsProcgenAssemblyStageStatus Status, KsProcgenIssue? Issue, KsProcgenAssemblyStage? Stage)
+{
+    internal KsProcgenProvisionalCleanup? PendingCleanup { get; init; }
+}
 
 /// <summary>
 /// Disposable support-only assembly stage using captured native defaults and exact proposed transforms.
@@ -71,6 +74,13 @@ public sealed partial class KsProcgenAssemblyStageSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private KsProcgenPreviewOperationSystem _operationSystem = default!;
     [Dependency] private KsProcgenStageOwnershipSystem _ownership = default!;
+    [Dependency] private KsProcgenProvisionalCleanupSystem _provisionalCleanup = default!;
+    internal IReadOnlyList<KsProcgenProvisionalCleanup> PendingCleanup => _provisionalCleanup.Pending(this);
+
+    private KsProcgenAssemblyStageResult WithPending(KsProcgenAssemblyStageResult result) =>
+        result with { PendingCleanup = PendingCleanup.FirstOrDefault() };
+
+
     [Dependency] private KsProcgenStageLifecycleSystem _lifecycle = default!;
     [Dependency] private KsProcgenAssemblyPlacementSystem _assemblyPlacementSystem = default!;
 
@@ -94,6 +104,9 @@ public sealed partial class KsProcgenAssemblyStageSystem : EntitySystem
         KsProcgenRoomAccessMask? accessMask = null, int maximumAccessExpandedCells = 4096,
         int maximumLandingProbes = 4096)
     {
+        if (PendingCleanup.Count != 0)
+            return WithPending(Failure(KsProcgenAssemblyStageStatus.InvalidInput, "AssemblyProvisionalRecoveryRequired"));
+
         if (_operationSystem.Active)
             return Failure(KsProcgenAssemblyStageStatus.InvalidInput, "AssemblyStageOperationActive");
         if (maxMembers is < 1 or > 64 || maxSpawnedEntities is < 1 or > MaximumSpawnedEntitiesPerStage ||
@@ -150,6 +163,9 @@ public sealed partial class KsProcgenAssemblyStageSystem : EntitySystem
         int maximumPlacementProbes = 4096, int maximumAccessExpandedCells = 4096,
         int maximumLandingProbes = 4096)
     {
+        if (PendingCleanup.Count != 0)
+            return WithPending(Failure(KsProcgenAssemblyStageStatus.InvalidInput, "AssemblyProvisionalRecoveryRequired"));
+
         if (_operationSystem.Active)
             return Failure(KsProcgenAssemblyStageStatus.InvalidInput, "AssemblyStageOperationActive");
         if (maxMembers is < 1 or > 64 || maxSpawnedEntities is < 1 or > MaximumSpawnedEntitiesPerStage ||
@@ -193,6 +209,9 @@ public sealed partial class KsProcgenAssemblyStageSystem : EntitySystem
         KsProcgenSupportedAccessPlan? access, CancellationToken cancellationToken, int maxSpawnedEntities,
         KsProcgenPrototypeManifest prototypes, KsProcgenRoomTerrain? terrain = null)
     {
+        if (PendingCleanup.Count != 0)
+            return WithPending(Failure(KsProcgenAssemblyStageStatus.InvalidInput, "AssemblyProvisionalRecoveryRequired"));
+
         if (assembly.Relations.Any(relation => selectedMemberIds.Contains(relation.Subject) &&
                 relation.Kind is not (KsProcgenRelationKind.OnSurface or KsProcgenRelationKind.InContainer)))
             return Failure(KsProcgenAssemblyStageStatus.UnsupportedContent, "UnsupportedAssemblyStageSpatialRelations");
@@ -205,100 +224,104 @@ public sealed partial class KsProcgenAssemblyStageSystem : EntitySystem
         var members = new Dictionary<string, EntityUid>(StringComparer.Ordinal);
         var spawnedEntities = new List<EntityUid>();
         var retained = false;
-        try
+        KsProcgenAssemblyStageResult Execute()
         {
-            _operationSystem.SetCapture(this, spawnedEntities);
-            cancellationToken.ThrowIfCancellationRequested();
-            mapUid = _mapSystem.CreateMap(out mapId, runMapInit: false);
-            _mapSystem.SetPaused(mapId, true);
-            var frameUid = mapUid;
-            EntityUid? gridUid = null;
-            var walls = new Dictionary<Vector2i, EntityUid>();
-            if (terrain != null)
-            {
-                var grid = _mapSystem.CreateGridEntity(mapId);
-                grid.Comp.CanSplit = false;
-                gridUid = frameUid = grid.Owner;
-                if (spawnedEntities.Count > maxSpawnedEntities)
-                    return Failure(KsProcgenAssemblyStageStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
-                foreach (var cell in terrain.Floor.Concat(terrain.Walls).OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (!_definitions.MatchesBody(prototypes, KsProcgenPrototypeBodyKind.Tile, terrain.TilePrototypeId, out nativeIssue))
-                        return CaptureFailure(nativeIssue!);
-                    _mapSystem.SetTile(grid.Owner, grid.Comp, cell, new Tile(terrain.TileId));
-                    // Tile callbacks can allocate entities; stop before invoking another callback.
-                    if (spawnedEntities.Count > maxSpawnedEntities)
-                        return Failure(KsProcgenAssemblyStageStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
-                }
-                foreach (var cell in terrain.Walls.OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
-                {
-                    if (spawnedEntities.Count >= maxSpawnedEntities)
-                        return Failure(KsProcgenAssemblyStageStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
-                    cancellationToken.ThrowIfCancellationRequested();
-                    walls.Add(cell, _definitions.SpawnCaptured(prototypes, terrain.WallPrototypeId,
-                        new EntityCoordinates(frameUid, new Vector2(cell.X + 0.5f, cell.Y + 0.5f))));
-                    if (spawnedEntities.Count > maxSpawnedEntities)
-                        return Failure(KsProcgenAssemblyStageStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
-                }
-            }
-            var placementIssue = _assemblyPlacementSystem.Place(poses, frameUid, members, spawnedEntities,
-                maxSpawnedEntities, cancellationToken,
-                validatePrototype: prototypeId => _definitions.MatchesBody(prototypes, KsProcgenPrototypeBodyKind.Entity,
-                    prototypeId, out var issue) ? null : issue!.Code,
-                spawnCaptured: (prototypeId, coordinates) => _definitions.SpawnCaptured(prototypes, prototypeId, coordinates));
-            if (placementIssue != null)
-                return Failure(placementIssue.Status switch
-                {
-                    KsProcgenAssemblyPlacementStatus.BudgetExceeded => KsProcgenAssemblyStageStatus.BudgetExceeded,
-                    KsProcgenAssemblyPlacementStatus.InvalidInput => KsProcgenAssemblyStageStatus.InvalidInput,
-                    _ => KsProcgenAssemblyStageStatus.Rejected,
-                }, placementIssue.Code);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (spawnedEntities.Count > maxSpawnedEntities)
-                return Failure(KsProcgenAssemblyStageStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
-            var stage = new KsProcgenAssemblyStage(mapId, mapUid, poses, members, spawnedEntities, maxSpawnedEntities, access, prototypes);
-            stage.GridUid = gridUid;
-            stage.Terrain = terrain;
-            if (access != null)
-            {
-                var definitions = assembly.Members.ToDictionary(member => member.Id, StringComparer.Ordinal);
-                stage.DeclaredBlockingCells = access.Footprints.Where(footprint =>
-                    definitions[footprint.MemberId].Entry.Movement != KsProcgenMovementClass.Clear)
-                    .SelectMany(footprint => footprint.Cells).ToFrozenSet();
-            }
-            foreach (var (cell, wallUid) in walls)
-                stage.Walls.Add(cell, wallUid);
-            var verificationIssue = ContentsIssue(stage);
-            if (verificationIssue != null)
-                return VerificationFailure(verificationIssue);
-            _ownership.Attach(stage);
-            retained = true;
-            return new(KsProcgenAssemblyStageStatus.PositionedPreview, null, stage);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            return Failure(KsProcgenAssemblyStageStatus.Cancelled, "AssemblyStageCancelled");
-        }
-        catch (KsProcgenCapturedPrototypeException exception)
-        { return VerificationFailure(exception.Code); }
-        catch (Exception)
-        {
-            return Failure(KsProcgenAssemblyStageStatus.EngineFailure, "AssemblyStageEngineFailure");
-        }
-        finally
-        {
-            _operationSystem.SetCapture(this, null);
             try
             {
-                if (!retained)
-                    Cleanup(mapId, mapUid, spawnedEntities);
+                _operationSystem.SetCapture(this, spawnedEntities);
+                cancellationToken.ThrowIfCancellationRequested();
+                mapUid = _mapSystem.CreateMap(out mapId, runMapInit: false);
+                _mapSystem.SetPaused(mapId, true);
+                var frameUid = mapUid;
+                EntityUid? gridUid = null;
+                var walls = new Dictionary<Vector2i, EntityUid>();
+                if (terrain != null)
+                {
+                    var grid = _mapSystem.CreateGridEntity(mapId);
+                    grid.Comp.CanSplit = false;
+                    gridUid = frameUid = grid.Owner;
+                    if (spawnedEntities.Count > maxSpawnedEntities)
+                        return Failure(KsProcgenAssemblyStageStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
+                    foreach (var cell in terrain.Floor.Concat(terrain.Walls).OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (!_definitions.MatchesBody(prototypes, KsProcgenPrototypeBodyKind.Tile, terrain.TilePrototypeId, out nativeIssue))
+                            return CaptureFailure(nativeIssue!);
+                        _mapSystem.SetTile(grid.Owner, grid.Comp, cell, new Tile(terrain.TileId));
+                        // Tile callbacks can allocate entities; stop before invoking another callback.
+                        if (spawnedEntities.Count > maxSpawnedEntities)
+                            return Failure(KsProcgenAssemblyStageStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
+                    }
+                    foreach (var cell in terrain.Walls.OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
+                    {
+                        if (spawnedEntities.Count >= maxSpawnedEntities)
+                            return Failure(KsProcgenAssemblyStageStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
+                        cancellationToken.ThrowIfCancellationRequested();
+                        walls.Add(cell, _definitions.SpawnCaptured(prototypes, terrain.WallPrototypeId,
+                            new EntityCoordinates(frameUid, new Vector2(cell.X + 0.5f, cell.Y + 0.5f))));
+                        if (spawnedEntities.Count > maxSpawnedEntities)
+                            return Failure(KsProcgenAssemblyStageStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
+                    }
+                }
+                var placementIssue = _assemblyPlacementSystem.Place(poses, frameUid, members, spawnedEntities,
+                    maxSpawnedEntities, cancellationToken,
+                    validatePrototype: prototypeId => _definitions.MatchesBody(prototypes, KsProcgenPrototypeBodyKind.Entity,
+                        prototypeId, out var issue) ? null : issue!.Code,
+                    spawnCaptured: (prototypeId, coordinates) => _definitions.SpawnCaptured(prototypes, prototypeId, coordinates));
+                if (placementIssue != null)
+                    return Failure(placementIssue.Status switch
+                    {
+                        KsProcgenAssemblyPlacementStatus.BudgetExceeded => KsProcgenAssemblyStageStatus.BudgetExceeded,
+                        KsProcgenAssemblyPlacementStatus.InvalidInput => KsProcgenAssemblyStageStatus.InvalidInput,
+                        _ => KsProcgenAssemblyStageStatus.Rejected,
+                    }, placementIssue.Code);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (spawnedEntities.Count > maxSpawnedEntities)
+                    return Failure(KsProcgenAssemblyStageStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
+                var stage = new KsProcgenAssemblyStage(mapId, mapUid, poses, members, spawnedEntities, maxSpawnedEntities, access, prototypes);
+                stage.GridUid = gridUid;
+                stage.Terrain = terrain;
+                if (access != null)
+                {
+                    var definitions = assembly.Members.ToDictionary(member => member.Id, StringComparer.Ordinal);
+                    stage.DeclaredBlockingCells = access.Footprints.Where(footprint =>
+                        definitions[footprint.MemberId].Entry.Movement != KsProcgenMovementClass.Clear)
+                        .SelectMany(footprint => footprint.Cells).ToFrozenSet();
+                }
+                foreach (var (cell, wallUid) in walls)
+                    stage.Walls.Add(cell, wallUid);
+                var verificationIssue = ContentsIssue(stage);
+                if (verificationIssue != null)
+                    return VerificationFailure(verificationIssue);
+                _ownership.Attach(stage);
+                retained = true;
+                return new(KsProcgenAssemblyStageStatus.PositionedPreview, null, stage);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return Failure(KsProcgenAssemblyStageStatus.Cancelled, "AssemblyStageCancelled");
+            }
+            catch (KsProcgenCapturedPrototypeException exception)
+            { return VerificationFailure(exception.Code); }
+            catch (Exception)
+            {
+                return Failure(KsProcgenAssemblyStageStatus.EngineFailure, "AssemblyStageEngineFailure");
             }
             finally
             {
-                _operationSystem.Exit(this);
+                _operationSystem.SetCapture(this, null);
+                try
+                {
+                    if (!retained)
+                        _provisionalCleanup.RecoverFailed(this, mapId, mapUid, spawnedEntities, null, string.Empty);
+                }
+                finally
+                {
+                    _operationSystem.Exit(this);
+                }
             }
         }
+        return WithPending(Execute());
     }
 
     private bool Owns(KsProcgenAssemblyStage stage) => _ownership.Owns(stage);
@@ -351,7 +374,7 @@ public sealed partial class KsProcgenAssemblyStageSystem : EntitySystem
 
     public bool Discard(KsProcgenAssemblyStage stage)
     {
-        if (!Owns(stage) || !_operationSystem.TryEnter(this))
+        if (stage == null || !stage.WasRetained || !_operationSystem.TryEnter(this))
             return false;
         try
         {
@@ -363,20 +386,26 @@ public sealed partial class KsProcgenAssemblyStageSystem : EntitySystem
         }
     }
 
-    private bool DiscardOwned(KsProcgenAssemblyStage stage) => _ownership.Release(stage);
+    private bool DiscardOwned(KsProcgenAssemblyStage stage)
+    {
+        _ownership.Release(stage);
+        return _ownership.RetirementIssue(stage) == null;
+    }
 
     public int DiscardAll()
     {
         if (_operationSystem.Active)
             return 0;
         var stages = _ownership.Snapshot(KsProcgenStageKind.Assembly).Cast<KsProcgenAssemblyStage>().ToArray();
+        var pendingCount = _ownership.PendingRetirementSnapshot(KsProcgenStageKind.Assembly).Count;
         foreach (var stage in stages)
-            Discard(stage);
-        return stages.Length;
+        {
+            try { Discard(stage); }
+            catch (Exception exception) { Log.Debug($"Stage disposal failed; captured recovery remains registered: {exception}"); }
+        }
+        _ownership.DiscardPendingRetirement(KsProcgenStageKind.Assembly);
+        return stages.Length + pendingCount + _provisionalCleanup.DiscardAll(this);
     }
-
-    private void Cleanup(MapId mapId, EntityUid mapUid, IEnumerable<EntityUid> spawnedEntities)
-        => _ownership.Cleanup(mapId, mapUid, spawnedEntities);
 
     private static KsProcgenAssemblyStageResult Failure(KsProcgenAssemblyStageStatus status, string code) =>
         new(status, new KsProcgenIssue(code, "Supported assembly transform preview could not be retained."), null);

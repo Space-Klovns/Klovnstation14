@@ -12,11 +12,16 @@ public sealed record KsProcgenElectricalConnectionState(string ConsumerId, Entit
 public sealed class KsProcgenInitialElectricalReceipt
 {
     internal KsProcgenInitialElectricalReceipt(ulong planHash, IEnumerable<KsProcgenElectricalConnectionState> connections,
-        int cableCount, int deviceCount, int work, GameTick tick, TimeSpan time)
+        int cableCount, int deviceCount, int work, GameTick tick, TimeSpan time,
+        IReadOnlyList<KsProcgenPowerNetworkInventory>? inventory = null, KsProcgenPowerLoadScenarios? loadScenarios = null)
     {
         PlanHash = planHash; Connections = Array.AsReadOnly(connections.OrderBy(item => item.ConsumerId, StringComparer.Ordinal).ToArray());
         CableCount = cableCount; DeviceCount = deviceCount; Work = work; VerifiedAtTick = tick; VerifiedAtTime = time;
+        Inventory = Array.AsReadOnly((inventory ?? []).ToArray());
+        LoadScenarios = loadScenarios;
     }
+    public KsProcgenPowerLoadScenarios? LoadScenarios { get; }
+    public IReadOnlyList<KsProcgenPowerNetworkInventory> Inventory { get; }
     public ulong PlanHash { get; }
     public IReadOnlyList<KsProcgenElectricalConnectionState> Connections { get; }
     public int CableCount { get; }
@@ -29,5 +34,5 @@ public sealed class KsProcgenInitialElectricalReceipt
     public bool NativePowerLinksVerified => true;
     public bool ElectricalSupplyVerified => false;
     internal KsProcgenInitialElectricalReceipt WithWork(int work) => new(PlanHash, Connections, CableCount, DeviceCount,
-        work, VerifiedAtTick, VerifiedAtTime);
+        work, VerifiedAtTick, VerifiedAtTime, inventory: Inventory, loadScenarios: LoadScenarios);
 }

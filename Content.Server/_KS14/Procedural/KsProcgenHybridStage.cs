@@ -11,7 +11,7 @@ internal sealed class KsProcgenHybridStage : KsProcgenStageHandle
         int maximumAllocations, KsProcgenRequestSnapshot request, KsProcgenRoomEntityExtraction extraction,
         KsProcgenInstantiatedLayout source, KsProcgenLayoutConnectivity connectivity,
         IReadOnlyList<KsProcgenOwnedStageSystem.PlacedScene> generated, int maximumReferenceWork,
-        KsProcgenSourceWorkLedger? work, KsProcgenHybridPlanningWork generatedWork, KsProcgenAtmosphereProfile? themeAtmosphere,
+        KsProcgenSourceWorkLedger? work, KsProcgenGeneratedPlanningWork generatedWork, KsProcgenAtmosphereProfile? themeAtmosphere,
         KsProcgenHybridElectricalPlacement? electrical)
         : base(mapId, mapUid, KsProcgenStageKind.Hybrid, allocations, maximumAllocations)
     {
@@ -28,7 +28,7 @@ internal sealed class KsProcgenHybridStage : KsProcgenStageHandle
 
     internal KsProcgenHybridElectricalPlacement? ElectricalPlacement { get; }
     internal KsProcgenInitialElectricalReceipt? InitialElectrical { get; set; }
-    internal KsProcgenHybridPlanningWork GeneratedWork { get; }
+    internal KsProcgenGeneratedPlanningWork GeneratedWork { get; }
     internal KsProcgenAtmosphereProfile? ThemeAtmosphere { get; }
     internal KsProcgenGasBindingResult? Gas { get; set; }
     internal KsProcgenInitialAtmosphereReceipt? InitialAtmosphere { get; set; }

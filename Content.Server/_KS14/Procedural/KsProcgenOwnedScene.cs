@@ -75,12 +75,13 @@ public sealed class KsProcgenOwnedStage : KsProcgenStageHandle
     internal KsProcgenOwnedStage(MapId mapId, EntityUid mapUid, EntityUid gridUid,
         KsProcgenRequestSnapshot request, ulong proposalHash, KsProcgenOwnedScene scene, KsProcgenGasBindingResult? gas, KsProcgenElectricalPlan? electrical, int maximumElectricalWork,
         KsProcgenPrototypeManifest prototypes, List<EntityUid> allocations, int maximumEntities, IReadOnlyList<EntityUid> entities,
-        IReadOnlyList<IReadOnlyDictionary<string, EntityUid>> assemblies)
+        IReadOnlyList<IReadOnlyDictionary<string, EntityUid>> assemblies,
+        KsProcgenSourceWorkLedger? nativeWork = null, KsProcgenGeneratedPlanningWork? generatedWork = null)
         : base(mapId, mapUid, KsProcgenStageKind.Owned, allocations, maximumEntities)
     {
         GridUid = gridUid; Request = request; ProposalHash = proposalHash; Scene = scene;
         Entities = entities; Assemblies = assemblies;
-        Prototypes = prototypes;
+        Prototypes = prototypes; NativeWork = nativeWork; GeneratedWork = generatedWork;
         Gas = gas; Electrical = electrical; MaximumElectricalWork = maximumElectricalWork;
     }
 
@@ -97,6 +98,8 @@ public sealed class KsProcgenOwnedStage : KsProcgenStageHandle
     /// <summary>Each dictionary is scoped to one room; member IDs may repeat in other rooms.</summary>
     public IReadOnlyList<IReadOnlyDictionary<string, EntityUid>> Assemblies { get; }
     internal KsProcgenOwnedScene Scene { get; }
+    internal KsProcgenSourceWorkLedger? NativeWork { get; }
+    internal KsProcgenGeneratedPlanningWork? GeneratedWork { get; }
     public bool EngineAccessVerified => false;
     public bool WorkingLightingVerified => false;
     public bool GasClosureVerified => false;
@@ -110,4 +113,7 @@ public enum KsProcgenOwnedStageStatus : byte
 }
 
 public sealed record KsProcgenOwnedStageResult(KsProcgenOwnedStageStatus Status, KsProcgenIssue? Issue,
-    KsProcgenOwnedStage? Stage, KsProcgenOwnedInteriorResult? Proposal);
+    KsProcgenOwnedStage? Stage, KsProcgenOwnedInteriorResult? Proposal)
+{
+    internal KsProcgenProvisionalCleanup? PendingCleanup { get; init; }
+}

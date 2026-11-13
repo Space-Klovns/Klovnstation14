@@ -3,8 +3,8 @@ using Content.Shared._KS14.Procedural;
 
 namespace Content.Server._KS14.Procedural;
 
-/// <summary>Nonrefundable reported procedural preparation work across residual blobs and cover attempts.</summary>
-internal sealed class KsProcgenHybridPlanningWork
+/// <summary>Nonrefundable reported procedural preparation work across procedural candidates, residual blobs and native attempts.</summary>
+internal sealed class KsProcgenGeneratedPlanningWork
 {
     private readonly KsProcgenOwnedPlanBudgets _planning;
     private readonly KsProcgenOwnedStageBudgets _placement;
@@ -24,7 +24,7 @@ internal sealed class KsProcgenHybridPlanningWork
         _gasWork += amount; return true;
     }
 
-    internal KsProcgenHybridPlanningWork(KsProcgenOwnedPlanBudgets planning, KsProcgenOwnedStageBudgets placement)
+    internal KsProcgenGeneratedPlanningWork(KsProcgenOwnedPlanBudgets planning, KsProcgenOwnedStageBudgets placement)
     {
         _planning = planning with { AlternativeMaximumRoomCells = Array.AsReadOnly(planning.AlternativeMaximumRoomCells.ToArray()) };
         _placement = placement;
@@ -48,6 +48,7 @@ internal sealed class KsProcgenHybridPlanningWork
         MaximumTerrainCells = Math.Max(0, _placement.MaximumTerrainCells - _terrain),
         MaximumPrototypeImageCharacters = Math.Max(0, _placement.MaximumPrototypeImageCharacters - _images),
         MaximumPlacementWork = Math.Max(0, _placement.MaximumPlacementWork - _placements),
+        MaximumElectricalWork = RemainingElectricalWork,
     };
 
     internal void Charge(KsProcgenOwnedStageSystem.PreparedScene? prepared, KsProcgenOwnedStageResult? failure)

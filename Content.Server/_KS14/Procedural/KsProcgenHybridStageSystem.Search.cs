@@ -4,21 +4,12 @@ using Content.Shared._KS14.Procedural;
 
 namespace Content.Server._KS14.Procedural;
 
-internal enum KsProcgenHybridAttemptPhase : byte { Generation, Initialization, Connectivity, Accepted, Aborted }
-
-/// <summary>Detached attempt evidence, never reusable scene geometry or permission to publish.</summary>
-internal sealed record KsProcgenHybridSearchAttempt(int Ordinal, KsProcgenHybridAttemptPhase Phase,
-    string? IssueCode, bool RetirementVerified, bool CoverRejected)
-{
-    internal int CoverOrdinal { get; init; } = -1;
-    internal IReadOnlyList<int> ResidualOrdinals { get; init; } = [];
-}
-
 internal sealed record KsProcgenHybridSearchResult(KsProcgenSourceSearchStatus Status, int Attempts,
     KsProcgenHybridStage? Stage, KsProcgenRoomFixtureReport? Connectivity,
     KsProcgenSourceWorkLedger? Work, KsProcgenPackingSearchSession? Session, KsProcgenIssue? Issue)
 {
-    internal IReadOnlyList<KsProcgenHybridSearchAttempt> AttemptReports { get; init; } = [];
+    internal KsProcgenProvisionalCleanup? PendingCleanup { get; init; }
+    internal IReadOnlyList<KsProcgenNativeSearchAttempt> AttemptReports { get; init; } = [];
 }
 
 public sealed partial class KsProcgenHybridStageSystem
@@ -52,15 +43,23 @@ public sealed partial class KsProcgenHybridStageSystem
     {
         sourceBudgets ??= new(); planningBudgets ??= new(); generatedBudgets ??= new(); connectivity ??= new();
         var attempts = 0; KsProcgenHybridStage? stage = null; KsProcgenSourceWorkLedger? work = null;
-        var reports = new List<KsProcgenHybridSearchAttempt>();
+        var reports = new List<KsProcgenNativeSearchAttempt>();
         var residualChoices = new KsProcgenHybridResidualChoices(maximumAttempts);
         var reusePendingCover = false;
-        void Record(KsProcgenHybridAttemptPhase phase, string? code) => reports.Add(new(attempts, phase, code, false, false)
+        void Record(KsProcgenNativeAttemptPhase phase, string? code) => reports.Add(new(attempts, phase, code, false, false)
             { CoverOrdinal = residualChoices.CoverOrdinal, ResidualOrdinals = residualChoices.Snapshot });
         KsProcgenPackingSearchSession? session = null;
         KsProcgenHybridSearchResult Result(KsProcgenSourceSearchStatus status, KsProcgenIssue? issue = null,
-            KsProcgenRoomFixtureReport? report = null) => new(status, attempts, null, report, work, session, issue)
-                { AttemptReports = Array.AsReadOnly(reports.ToArray()) };
+            KsProcgenRoomFixtureReport? report = null)
+        {
+            var pending = PendingCleanup.FirstOrDefault() ?? _generated.PendingCleanup.FirstOrDefault();
+            return new(pending == null ? status : KsProcgenSourceSearchStatus.CleanupFailed,
+                attempts, null, report, work, session, issue)
+                { AttemptReports = Array.AsReadOnly(reports.ToArray()), PendingCleanup = pending };
+        }
+        if (PendingCleanup.Count != 0 || _generated.PendingCleanup.Count != 0)
+            return Result(KsProcgenSourceSearchStatus.CleanupFailed,
+                issue: new("HybridProvisionalRecoveryRequired", "An earlier hybrid or generated allocation still requires recovery."));
         if (_operations.Active || maximumAttempts is < 1 or > 64 || maximumAllocations is < 2 or > 16_384 || actorUid.HasValue && !Exists(actorUid.Value) ||
             sourceBudgets.Packing == null || planningBudgets.AlternativeMaximumRoomCells == null ||
             planningBudgets.AlternativeMaximumRoomCells.Count > 63)
@@ -72,7 +71,7 @@ public sealed partial class KsProcgenHybridStageSystem
         };
         if (!KsProcgenSourceWorkLedger.TryCreate(sourceBudgets, maximumAllocations, out work, connectivity: connectivity))
             return Result(KsProcgenSourceSearchStatus.InvalidInput);
-        var generatedWork = new KsProcgenHybridPlanningWork(planningBudgets, generatedBudgets);
+        var generatedWork = new KsProcgenGeneratedPlanningWork(planningBudgets, generatedBudgets);
         KsProcgenHybridSearchResult Execute()
         {
             try
@@ -90,7 +89,7 @@ public sealed partial class KsProcgenHybridStageSystem
                             cancellationToken: cancellationToken, packingSession: session, sourceWork: work, generatedWork: generatedWork,
                             residualChoices: residualChoices, reusePendingCover: reusePendingCover))
                     {
-                        Record(KsProcgenHybridAttemptPhase.Generation, issue?.Code ?? "HybridGenerationFailed");
+                        Record(KsProcgenNativeAttemptPhase.Generation, issue?.Code ?? "HybridGenerationFailed");
                         // This exact miss is produced by residual preparation before allocation.
                         // Try other complete tuples; only then reject this pending source cover.
                         if (stage == null && issue?.Code == "OwnedCandidateAlternativeUnavailable" && session!.PendingSelection is { } pending)
@@ -110,9 +109,9 @@ public sealed partial class KsProcgenHybridStageSystem
                     if (initialized.Status != KsProcgenStageInitializationStatus.Initialized)
                     {
                         var failure = new KsProcgenIssue(initialized.IssueCode ?? "HybridStageInitializationFailed", "Combined scene initialization failed.");
-                        Record(KsProcgenHybridAttemptPhase.Initialization, failure.Code);
+                        Record(KsProcgenNativeAttemptPhase.Initialization, failure.Code);
                         if (cancellationToken.IsCancellationRequested || initialized.Status != KsProcgenStageInitializationStatus.Rejected ||
-                            !RetryableHybridInitialization(failure.Code) || work!.AllocationOverrun)
+                            !KsProcgenNativeRetryPolicy.GasInitialization(failure.Code) || work!.AllocationOverrun)
                             return Result(cancellationToken.IsCancellationRequested ? KsProcgenSourceSearchStatus.Cancelled :
                                 KsProcgenSourceSearchStatus.InitializationFailed, issue: failure);
                         var rejectedCover = stage!.PackingDecision;
@@ -134,7 +133,7 @@ public sealed partial class KsProcgenHybridStageSystem
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         if (!session!.Accept(stage!.PackingDecision)) return Result(KsProcgenSourceSearchStatus.EngineFailure);
-                        Record(KsProcgenHybridAttemptPhase.Accepted, null);
+                        Record(KsProcgenNativeAttemptPhase.Accepted, null);
                         var retained = stage; stage = null;
                         return new(KsProcgenSourceSearchStatus.Initialized, attempts, retained, null, work, session, null)
                             { AttemptReports = Array.AsReadOnly(reports.ToArray()) };
@@ -144,12 +143,12 @@ public sealed partial class KsProcgenHybridStageSystem
                     if (observed.Status == KsProcgenRoomFixtureStatus.Observed)
                     {
                         if (!session!.Accept(stage!.PackingDecision)) return Result(KsProcgenSourceSearchStatus.EngineFailure);
-                        Record(KsProcgenHybridAttemptPhase.Accepted, null);
+                        Record(KsProcgenNativeAttemptPhase.Accepted, null);
                         var retained = stage; stage = null;
                         return new(KsProcgenSourceSearchStatus.GeometryObserved, attempts, retained, observed, work, session, null)
                             { AttemptReports = Array.AsReadOnly(reports.ToArray()) };
                     }
-                    Record(KsProcgenHybridAttemptPhase.Connectivity, observed.Reason);
+                    Record(KsProcgenNativeAttemptPhase.Connectivity, observed.Reason);
                     if (observed.Status != KsProcgenRoomFixtureStatus.Rejected)
                         return Result(observed.Status == KsProcgenRoomFixtureStatus.UnsupportedContent
                             ? KsProcgenSourceSearchStatus.Unsupported : KsProcgenSourceSearchStatus.ObservationFailed, report: observed);
@@ -169,24 +168,18 @@ public sealed partial class KsProcgenHybridStageSystem
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                if (reports.Count < attempts) Record(KsProcgenHybridAttemptPhase.Aborted, "HybridStageCancelled");
+                if (reports.Count < attempts) Record(KsProcgenNativeAttemptPhase.Aborted, "HybridStageCancelled");
                 return Result(KsProcgenSourceSearchStatus.Cancelled);
             }
             catch (Exception exception)
             {
                 Log.Debug($"Combined hybrid search failed: {exception}");
-                if (reports.Count < attempts) Record(KsProcgenHybridAttemptPhase.Aborted, "HybridSearchEngineFailure");
+                if (reports.Count < attempts) Record(KsProcgenNativeAttemptPhase.Aborted, "HybridSearchEngineFailure");
                 return Result(KsProcgenSourceSearchStatus.EngineFailure);
             }
         }
         return FinishSearchCleanup(Execute(), stage);
     }
-
-    // Only candidate-dependent gas topology/state conflicts can advance this cover search.
-    // Drift, unsupported operation, unknown exceptions and resource exhaustion never enter here.
-    private static bool RetryableHybridInitialization(string code) => code is
-        "OwnedGasDomainLeaks" or "OwnedGasDomainSplit" or "ConflictingBoundGasAssignments" or
-        "ConflictingGasDomainStates" or "GasDomainWritePermissionRequired" or "GasRequestHasNoVolume";
 
     /// <summary>Return unverified cleanup ownership, including already-inactive handles.</summary>
     internal KsProcgenHybridSearchResult FinishSearchCleanup(KsProcgenHybridSearchResult result, KsProcgenHybridStage? stage)
@@ -204,7 +197,7 @@ public sealed partial class KsProcgenHybridStageSystem
                 Issue = new("HybridStageCleanupFailure", "Cleanup threw before captured retirement could be verified.") };
         }
         var reports = result.AttemptReports.ToArray();
-        if (reports.Length > 0 && reports[^1].Ordinal == result.Attempts && reports[^1].Phase != KsProcgenHybridAttemptPhase.Accepted)
+        if (reports.Length > 0 && reports[^1].Ordinal == result.Attempts && reports[^1].Phase != KsProcgenNativeAttemptPhase.Accepted)
             reports[^1] = reports[^1] with { RetirementVerified = true };
         return result with { Stage = null, AttemptReports = Array.AsReadOnly(reports) };
     }

@@ -10,10 +10,10 @@ namespace Content.Client._KS14.Procedural.Editor;
 public sealed partial class KsProcgenThemeEditorWindow : FancyWindow
 {
     public KsProcgenThemeEditorPanel Panel { get; }
-    public event Action<int, KsProcgenThemeEditorValues>? SaveRequested
+    public event Action<KsProcgenThemeEditorEdit>? EditRequested
     {
-        add => Panel.SaveRequested += value;
-        remove => Panel.SaveRequested -= value;
+        add => Panel.EditRequested += value;
+        remove => Panel.EditRequested -= value;
     }
 
     public KsProcgenThemeEditorWindow() : this(new KsProcgenThemeEditorPanel()) { }

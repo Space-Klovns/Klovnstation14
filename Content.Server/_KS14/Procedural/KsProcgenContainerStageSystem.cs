@@ -48,7 +48,10 @@ public sealed class KsProcgenContainerStage : KsProcgenStageHandle
 }
 
 public sealed record KsProcgenContainerStageResult(
-    KsProcgenContainerStageStatus Status, KsProcgenIssue? Issue, KsProcgenContainerStage? Stage);
+    KsProcgenContainerStageStatus Status, KsProcgenIssue? Issue, KsProcgenContainerStage? Stage)
+{
+    internal KsProcgenProvisionalCleanup? PendingCleanup { get; init; }
+}
 
 /// <summary>
 /// Disposable container-only assembly preview. Every member is newly spawned and owned here.
@@ -66,6 +69,9 @@ public sealed partial class KsProcgenContainerStageSystem : EntitySystem
     [Dependency] private KsProcgenPreviewOperationSystem _operationSystem = default!;
 
     [Dependency] private KsProcgenStageOwnershipSystem _ownership = default!;
+    [Dependency] private KsProcgenProvisionalCleanupSystem _provisionalCleanup = default!;
+    internal IReadOnlyList<KsProcgenProvisionalCleanup> PendingCleanup => _provisionalCleanup.Pending(this);
+
     [Dependency] private KsProcgenStageLifecycleSystem _lifecycle = default!;
 
     public int RetainedStageCount => _ownership.Count(KsProcgenStageKind.Container);
@@ -89,6 +95,10 @@ public sealed partial class KsProcgenContainerStageSystem : EntitySystem
         IReadOnlyCollection<string> selectedMemberIds, int maxMembers = 64,
         CancellationToken cancellationToken = default, int maxSpawnedEntities = MaximumSpawnedEntitiesPerStage)
     {
+        KsProcgenContainerStageResult WithPending(KsProcgenContainerStageResult result) => result with { PendingCleanup = PendingCleanup.FirstOrDefault() };
+        if (PendingCleanup.Count != 0)
+            return WithPending(Failure(KsProcgenContainerStageStatus.InvalidInput, "ContainerProvisionalRecoveryRequired"));
+
         if (_operationSystem.Active)
             return Failure(KsProcgenContainerStageStatus.InvalidInput, "ContainerStageOperationActive");
         if (maxMembers is < 1 or > 64)
@@ -122,70 +132,74 @@ public sealed partial class KsProcgenContainerStageSystem : EntitySystem
         var retained = false;
         if (!_operationSystem.TryEnter(this))
             return Failure(KsProcgenContainerStageStatus.InvalidInput, "ContainerStageOperationActive");
-        try
+        KsProcgenContainerStageResult Execute()
         {
-            _operationSystem.SetCapture(this, spawnedEntities);
-            cancellationToken.ThrowIfCancellationRequested();
-            mapUid = _mapSystem.CreateMap(out mapId, runMapInit: false);
-            _mapSystem.SetPaused(mapId, true);
-            foreach (var member in structure.Members)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                // Temporary preview positions only; no floor footprint/interaction validation is implied.
-                var memberUid = Spawn(member.EntityPrototypeId, new EntityCoordinates(mapUid, (float) members.Count * 2f, 0f));
-                members.Add(member.MemberId, memberUid);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (spawnedEntities.Count > maxSpawnedEntities)
-                    return Failure(KsProcgenContainerStageStatus.BudgetExceeded, "ContainerStageSpawnBudget");
-                if (member.Layer != KsProcgenPlacementLayer.Container)
-                    continue;
-                var parentUid = members[member.ParentMemberId!];
-                var preflight = _preflightSystem.Check(memberUid, parentUid, member.SlotId!);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (spawnedEntities.Count > maxSpawnedEntities)
-                    return Failure(KsProcgenContainerStageStatus.BudgetExceeded, "ContainerStageSpawnBudget");
-                if (preflight.Status != KsProcgenContainerPreflightStatus.Eligible)
-                    return Failure(KsProcgenContainerStageStatus.Rejected, preflight.Reason);
-                var inserted = preflight.UsesItemSlot ?
-                    _itemSlotsSystem.TryInsert(parentUid, member.SlotId!, memberUid, user: null) :
-                    _containerSystem.TryGetContainer(parentUid, member.SlotId!, out var container) &&
-                    _containerSystem.Insert(memberUid, container, force: false);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (spawnedEntities.Count > maxSpawnedEntities)
-                    return Failure(KsProcgenContainerStageStatus.BudgetExceeded, "ContainerStageSpawnBudget");
-                // Item-slot success alone is insufficient: its internal container insertion can fail.
-                if (!inserted || !Membership(memberUid, parentUid, member.SlotId!))
-                    return Failure(KsProcgenContainerStageStatus.Rejected, "ContainerStageInsertionFailed");
-            }
-            var stage = new KsProcgenContainerStage(mapId, mapUid, structure, members, spawnedEntities, maxSpawnedEntities);
-            if (!VerifyContents(stage))
-                return Failure(KsProcgenContainerStageStatus.Rejected, "ContainerStageVerificationFailed");
-            cancellationToken.ThrowIfCancellationRequested();
-            _ownership.Attach(stage);
-            retained = true;
-            return new(KsProcgenContainerStageStatus.InsertedPreview, null, stage);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            return Failure(KsProcgenContainerStageStatus.Cancelled, "ContainerStageCancelled");
-        }
-        catch (Exception)
-        {
-            return Failure(KsProcgenContainerStageStatus.EngineFailure, "ContainerStageEngineFailure");
-        }
-        finally
-        {
-            _operationSystem.SetCapture(this, null);
             try
             {
-                if (!retained)
-                    Cleanup(mapId, mapUid, spawnedEntities);
+                _operationSystem.SetCapture(this, spawnedEntities);
+                cancellationToken.ThrowIfCancellationRequested();
+                mapUid = _mapSystem.CreateMap(out mapId, runMapInit: false);
+                _mapSystem.SetPaused(mapId, true);
+                foreach (var member in structure.Members)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    // Temporary preview positions only; no floor footprint/interaction validation is implied.
+                    var memberUid = Spawn(member.EntityPrototypeId, new EntityCoordinates(mapUid, (float) members.Count * 2f, 0f));
+                    members.Add(member.MemberId, memberUid);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (spawnedEntities.Count > maxSpawnedEntities)
+                        return Failure(KsProcgenContainerStageStatus.BudgetExceeded, "ContainerStageSpawnBudget");
+                    if (member.Layer != KsProcgenPlacementLayer.Container)
+                        continue;
+                    var parentUid = members[member.ParentMemberId!];
+                    var preflight = _preflightSystem.Check(memberUid, parentUid, member.SlotId!);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (spawnedEntities.Count > maxSpawnedEntities)
+                        return Failure(KsProcgenContainerStageStatus.BudgetExceeded, "ContainerStageSpawnBudget");
+                    if (preflight.Status != KsProcgenContainerPreflightStatus.Eligible)
+                        return Failure(KsProcgenContainerStageStatus.Rejected, preflight.Reason);
+                    var inserted = preflight.UsesItemSlot ?
+                        _itemSlotsSystem.TryInsert(parentUid, member.SlotId!, memberUid, user: null) :
+                        _containerSystem.TryGetContainer(parentUid, member.SlotId!, out var container) &&
+                        _containerSystem.Insert(memberUid, container, force: false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (spawnedEntities.Count > maxSpawnedEntities)
+                        return Failure(KsProcgenContainerStageStatus.BudgetExceeded, "ContainerStageSpawnBudget");
+                    // Item-slot success alone is insufficient: its internal container insertion can fail.
+                    if (!inserted || !Membership(memberUid, parentUid, member.SlotId!))
+                        return Failure(KsProcgenContainerStageStatus.Rejected, "ContainerStageInsertionFailed");
+                }
+                var stage = new KsProcgenContainerStage(mapId, mapUid, structure, members, spawnedEntities, maxSpawnedEntities);
+                if (!VerifyContents(stage))
+                    return Failure(KsProcgenContainerStageStatus.Rejected, "ContainerStageVerificationFailed");
+                cancellationToken.ThrowIfCancellationRequested();
+                _ownership.Attach(stage);
+                retained = true;
+                return new(KsProcgenContainerStageStatus.InsertedPreview, null, stage);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return Failure(KsProcgenContainerStageStatus.Cancelled, "ContainerStageCancelled");
+            }
+            catch (Exception)
+            {
+                return Failure(KsProcgenContainerStageStatus.EngineFailure, "ContainerStageEngineFailure");
             }
             finally
             {
-                _operationSystem.Exit(this);
+                _operationSystem.SetCapture(this, null);
+                try
+                {
+                    if (!retained)
+                        _provisionalCleanup.RecoverFailed(this, mapId, mapUid, spawnedEntities, null, string.Empty);
+                }
+                finally
+                {
+                    _operationSystem.Exit(this);
+                }
             }
         }
+        return WithPending(Execute());
     }
 
     private bool Owns(KsProcgenContainerStage stage) => _ownership.Owns(stage);
@@ -265,7 +279,7 @@ public sealed partial class KsProcgenContainerStageSystem : EntitySystem
 
     public bool Discard(KsProcgenContainerStage stage)
     {
-        if (!Owns(stage) || _operationSystem.Active)
+        if (stage == null || !stage.WasRetained || _operationSystem.Active)
             return false;
         if (!_operationSystem.TryEnter(this))
             return false;
@@ -279,20 +293,26 @@ public sealed partial class KsProcgenContainerStageSystem : EntitySystem
         }
     }
 
-    private bool DiscardOwned(KsProcgenContainerStage stage) => _ownership.Release(stage);
+    private bool DiscardOwned(KsProcgenContainerStage stage)
+    {
+        _ownership.Release(stage);
+        return _ownership.RetirementIssue(stage) == null;
+    }
 
     public int DiscardAll()
     {
         if (_operationSystem.Active)
             return 0;
         var stages = _ownership.Snapshot(KsProcgenStageKind.Container).Cast<KsProcgenContainerStage>().ToArray();
+        var pendingCount = _ownership.PendingRetirementSnapshot(KsProcgenStageKind.Container).Count;
         foreach (var stage in stages)
-            Discard(stage);
-        return stages.Length;
+        {
+            try { Discard(stage); }
+            catch (Exception exception) { Log.Debug($"Stage disposal failed; captured recovery remains registered: {exception}"); }
+        }
+        _ownership.DiscardPendingRetirement(KsProcgenStageKind.Container);
+        return stages.Length + pendingCount + _provisionalCleanup.DiscardAll(this);
     }
-
-    private void Cleanup(MapId mapId, EntityUid mapUid, IEnumerable<EntityUid> members)
-        => _ownership.Cleanup(mapId, mapUid, members);
 
     private static KsProcgenContainerStageResult Failure(KsProcgenContainerStageStatus status, string code) =>
         new(status, new KsProcgenIssue(code, "Container assembly preview could not be retained."), null);

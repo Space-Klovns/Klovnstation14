@@ -29,6 +29,14 @@ public sealed partial class KsProcgenThemeEditorValues
         CoherentContents = CoherentContents, KeepCenterOpen = KeepCenterOpen, AllowLooseItems = AllowLooseItems,
     };
 
+    public bool SameValues(KsProcgenThemeEditorValues? other) => other != null &&
+        Name == other.Name && TilePack == other.TilePack && WallPack == other.WallPack &&
+        LightPack == other.LightPack && EntityPack == other.EntityPack &&
+        AtmosphereProfile == other.AtmosphereProfile && ElectricalProfile == other.ElectricalProfile &&
+        FurnishingDensity.Equals(other.FurnishingDensity) && LightingCoverage.Equals(other.LightingCoverage) &&
+        CoherentContents == other.CoherentContents && KeepCenterOpen == other.KeepCenterOpen &&
+        AllowLooseItems == other.AllowLooseItems;
+
     public bool TryBuild(Guid documentId, int revision, out KsProcgenContentDraft? draft, out KsProcgenIssue? issue)
     {
         draft = null;
@@ -71,11 +79,29 @@ public sealed class KsProcgenThemeEditorState : EuiStateBase
     public string Status = string.Empty;
     public string Detail = string.Empty;
     public bool CatalogTruncated;
+    public Guid AcknowledgedOperation;
+    public bool CanUndo;
+    public bool CanRedo;
+    public string SavedKey = string.Empty;
 }
 
 [Serializable, NetSerializable]
 public sealed class KsProcgenThemeEditorSave : EuiMessageBase
 {
     public int ExpectedRevision;
+    public KsProcgenThemeEditorValues Values = new();
+}
+
+[Serializable, NetSerializable]
+public enum KsProcgenThemeEditorAction : byte { UpdateDraft, Save, Undo, Redo }
+
+/// <summary>Session-bound editing intention; the server validates and owns the accepted revision.</summary>
+[Serializable, NetSerializable]
+public sealed class KsProcgenThemeEditorEdit : EuiMessageBase
+{
+    public Guid DocumentId;
+    public Guid OperationId;
+    public int ExpectedRevision;
+    public KsProcgenThemeEditorAction Action;
     public KsProcgenThemeEditorValues Values = new();
 }

@@ -14,6 +14,7 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
     {
         plan = null; issue = null; budgets ??= new();
         if (project == null || source == null || extraction == null || budgets.Packing == null ||
+            budgets.MaximumCleanupSteps is < 0 or > 1_048_576 ||
             budgets.MaximumRoomInstances is < 0 or > 512 || budgets.MaximumTerrainCells is < 0 or > 65_536 ||
             budgets.MaximumSourceTileProbes is < 0 or > 1_048_576 || budgets.MaximumImageCharacters is < 0 or > 67_108_864 ||
             budgets.MaximumReferenceReadbackWork is < 0 or > 4_194_304 ||

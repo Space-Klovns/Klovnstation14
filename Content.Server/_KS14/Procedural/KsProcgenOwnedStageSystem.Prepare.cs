@@ -21,9 +21,11 @@ public sealed partial class KsProcgenOwnedStageSystem
         CancellationToken cancellationToken = default, KsProcgenThemeCatalog? utilityContent = null,
         bool requireStandaloneRetention = true, bool deferGasBinding = false,
         bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true,
-        KsProcgenPrototypeManifest? capturedDefinitions = null, int candidateOrdinal = 0)
+        KsProcgenPrototypeManifest? capturedDefinitions = null, int candidateOrdinal = 0,
+        KsProcgenSourceWorkLedger? nativeWork = null, KsProcgenGeneratedPlanningWork? generatedWork = null)
     {
         prepared = null;
+        if (PendingCleanupFailure() is { } pendingFailure) return pendingFailure;
         if (candidateOrdinal is < 0 or > 63) return Failure(KsProcgenOwnedStageStatus.InvalidInput, "InvalidOwnedCandidateOrdinal");
         if (_operations.Active) return Failure(KsProcgenOwnedStageStatus.InvalidInput, "OwnedStageOperationActive");
         if (cancellationToken.IsCancellationRequested) return Failure(KsProcgenOwnedStageStatus.Cancelled, "OwnedStageCancelled");
@@ -105,7 +107,7 @@ public sealed partial class KsProcgenOwnedStageSystem
         if (!_prototypeManifestSystem.Matches(prototypes!, out issue, cancellationToken: cancellationToken))
             return Failure(cancellationToken.IsCancellationRequested ? KsProcgenOwnedStageStatus.Cancelled :
                 KsProcgenOwnedStageStatus.Rejected, issue!.Code, proposal: proposal);
-        prepared = new(this, snapshot!, proposal, scene, prototypes!, budgets, (int) imageCharacters);
+        prepared = new(this, snapshot!, proposal, scene, prototypes!, budgets, (int) imageCharacters, nativeWork, generatedWork);
         return null;
     }
 
@@ -122,13 +124,17 @@ public sealed partial class KsProcgenOwnedStageSystem
         private readonly KsProcgenPrototypeManifest _prototypes;
         private readonly KsProcgenOwnedStageBudgets _budgets;
         private int _consumed;
+        private readonly KsProcgenSourceWorkLedger? _nativeWork;
+        private readonly KsProcgenGeneratedPlanningWork? _generatedWork;
 
         internal PreparedScene(KsProcgenOwnedStageSystem owner, KsProcgenRequestSnapshot request,
             KsProcgenOwnedInteriorResult proposal, KsProcgenOwnedScene scene,
-            KsProcgenPrototypeManifest prototypes, KsProcgenOwnedStageBudgets budgets, int imageCharacters)
+            KsProcgenPrototypeManifest prototypes, KsProcgenOwnedStageBudgets budgets, int imageCharacters,
+            KsProcgenSourceWorkLedger? nativeWork, KsProcgenGeneratedPlanningWork? generatedWork)
         {
             _owner = owner; _request = request; _proposal = proposal; _scene = scene;
             _prototypes = prototypes; _budgets = budgets; ImageCharacters = imageCharacters;
+            _nativeWork = nativeWork; _generatedWork = generatedWork;
         }
 
         internal int PlacementWork => _scene.PlacementWork;
@@ -148,7 +154,7 @@ public sealed partial class KsProcgenOwnedStageSystem
                 return Failure(KsProcgenOwnedStageStatus.InvalidInput, "PreparedOwnedSceneConsumed");
             if (!consumer._prototypeManifestSystem.Matches(_prototypes, out var issue))
                 return Failure(KsProcgenOwnedStageStatus.Rejected, issue!.Code);
-            return consumer.Allocate(_request, _proposal, _scene, _prototypes, _budgets, cancellationToken);
+            return consumer.Allocate(_request, _proposal, _scene, _prototypes, _budgets, cancellationToken, _nativeWork, _generatedWork);
         }
 
         internal KsProcgenOwnedStageResult? Place(KsProcgenOwnedStageSystem consumer, EntityUid frameUid,

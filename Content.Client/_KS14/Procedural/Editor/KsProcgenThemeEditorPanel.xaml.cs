@@ -9,57 +9,129 @@ namespace Content.Client._KS14.Procedural.Editor;
 [GenerateTypedNameReferences]
 public sealed partial class KsProcgenThemeEditorPanel : ScrollContainer
 {
-    public event Action<int, KsProcgenThemeEditorValues>? SaveRequested;
+    public event Action<KsProcgenThemeEditorEdit>? EditRequested;
     private readonly Dictionary<OptionButton, string[]> _choices = new();
+    private Guid _documentId;
     private int _revision;
     private bool _loaded;
+    private bool _applyingState;
+    private bool _canUndo;
+    private bool _canRedo;
+    private KsProcgenThemeEditorValues _serverValues = new();
+    private KsProcgenThemeEditorValues _displayValues = new();
+    private float _displayDensity;
+    private float _displayCoverage;
+    private KsProcgenThemeEditorEdit? _pending;
 
     public KsProcgenThemeEditorPanel()
     {
         RobustXamlLoader.Load(this);
         Explanation.SetMessage(Loc.GetString("ks-procgen-theme-help"));
         UtilityExplanation.SetMessage(Loc.GetString("ks-procgen-theme-utilities-help"));
-        Density.OnValueChanged += _ => UpdateFractions();
-        Coverage.OnValueChanged += _ => UpdateFractions();
-        Save.OnPressed += _ =>
+        ThemeName.OnTextChanged += _ => UpdateButtons();
+        Density.OnValueChanged += _ => { UpdateFractions(); UpdateButtons(); };
+        Coverage.OnValueChanged += _ => { UpdateFractions(); UpdateButtons(); };
+        foreach (var button in new[] { Tiles, Walls, Lights, Entities, Atmosphere, Electricity })
+            button.OnItemSelected += args => { button.SelectId(args.Id); UpdateButtons(); };
+        foreach (var checkbox in new[] { Coherent, OpenCenter, LooseItems })
+            checkbox.OnToggled += _ => UpdateButtons();
+        Save.OnPressed += _ => Request(KsProcgenThemeEditorAction.Save);
+        UpdateDraft.OnPressed += _ => Request(KsProcgenThemeEditorAction.UpdateDraft);
+        Undo.OnPressed += _ => Request(KsProcgenThemeEditorAction.Undo);
+        Redo.OnPressed += _ => Request(KsProcgenThemeEditorAction.Redo);
+        RestoreDraft.OnPressed += _ =>
         {
-            Save.Disabled = true;
-            SaveRequested?.Invoke(_revision, new()
-            {
-                Name = ThemeName.Text, TilePack = Selected(Tiles), WallPack = Selected(Walls),
-                LightPack = Selected(Lights), EntityPack = Selected(Entities),
-                AtmosphereProfile = Selected(Atmosphere), ElectricalProfile = Selected(Electricity),
-                FurnishingDensity = Density.Value / 100f, LightingCoverage = Coverage.Value / 100f,
-                CoherentContents = Coherent.Pressed, KeepCenterOpen = OpenCenter.Pressed, AllowLooseItems = LooseItems.Pressed,
-            });
+            if (!_loaded || _pending != null) return;
+            WriteValues(_serverValues);
+            UpdateButtons();
         };
+    }
+
+    private void Request(KsProcgenThemeEditorAction action)
+    {
+        if (!_loaded || _pending != null) return;
+        var values = ReadValues();
+        if ((action is KsProcgenThemeEditorAction.Undo or KsProcgenThemeEditorAction.Redo) &&
+            !values.SameValues(_serverValues)) return;
+        _pending = new()
+        {
+            DocumentId = _documentId, OperationId = Guid.NewGuid(), ExpectedRevision = _revision,
+            Action = action, Values = values,
+        };
+        UpdateButtons();
+        EditRequested?.Invoke(_pending);
     }
 
     public void ApplyState(KsProcgenThemeEditorState state)
     {
+        if (_loaded && state.DocumentId == _documentId && state.Revision < _revision) return;
+        var acknowledged = _pending != null && state.AcknowledgedOperation == _pending.OperationId;
+        var restored = acknowledged && state.Revision > _revision &&
+            (_pending!.Action is KsProcgenThemeEditorAction.Undo or KsProcgenThemeEditorAction.Redo) &&
+            ReadValues().SameValues(_pending.Values);
+        if (!_loaded || state.DocumentId != _documentId || restored) WriteValues(state.Values, state: state);
+        _documentId = state.DocumentId;
         _revision = state.Revision;
-        if (!_loaded)
-        {
-            _loaded = true;
-            ThemeName.Text = state.Values.Name;
-            Fill(Tiles, state.TilePacks, state.Values.TilePack);
-            Fill(Walls, state.WallPacks, state.Values.WallPack);
-            Fill(Lights, state.LightPacks, state.Values.LightPack);
-            Fill(Entities, state.EntityPacks, state.Values.EntityPack);
-            Fill(Atmosphere, state.AtmosphereProfiles, state.Values.AtmosphereProfile);
-            Fill(Electricity, state.ElectricalProfiles, state.Values.ElectricalProfile);
-            Density.Value = state.Values.FurnishingDensity * 100f;
-            Coverage.Value = state.Values.LightingCoverage * 100f;
-            Coherent.Pressed = state.Values.CoherentContents;
-            OpenCenter.Pressed = state.Values.KeepCenterOpen;
-            LooseItems.Pressed = state.Values.AllowLooseItems;
-        }
-        // Preserve local unsaved edits on validation errors or revision conflicts.
-        Save.Disabled = false;
+        _serverValues = state.Values.Copy();
+        _canUndo = state.CanUndo;
+        _canRedo = state.CanRedo;
+        _loaded = true;
+        if (acknowledged) _pending = null;
+        // Validation/conflict responses preserve local fields. Edits made while undo/redo was in
+        // flight are preserved too, rather than overwritten by an otherwise valid history reply.
         CatalogWarning.Visible = state.CatalogTruncated;
         Status.SetMessage(Loc.GetString(state.Status, ("detail", state.Detail)));
-        if (state.Status == "ks-procgen-theme-saved") SavedKey.Text = state.Detail;
+        SavedKey.Text = state.SavedKey;
         UpdateFractions();
+        UpdateButtons();
+    }
+
+    private void WriteValues(KsProcgenThemeEditorValues values, KsProcgenThemeEditorState? state = null)
+    {
+        _applyingState = true;
+        try
+        {
+            ThemeName.Text = values.Name;
+            Fill(Tiles, state?.TilePacks ?? _choices[Tiles], values.TilePack);
+            Fill(Walls, state?.WallPacks ?? _choices[Walls], values.WallPack);
+            Fill(Lights, state?.LightPacks ?? _choices[Lights], values.LightPack);
+            Fill(Entities, state?.EntityPacks ?? _choices[Entities], values.EntityPack);
+            Fill(Atmosphere, state?.AtmosphereProfiles ?? _choices[Atmosphere], values.AtmosphereProfile);
+            Fill(Electricity, state?.ElectricalProfiles ?? _choices[Electricity], values.ElectricalProfile);
+            Density.Value = values.FurnishingDensity * 100f;
+            Coverage.Value = values.LightingCoverage * 100f;
+            Coherent.Pressed = values.CoherentContents;
+            OpenCenter.Pressed = values.KeepCenterOpen;
+            LooseItems.Pressed = values.AllowLooseItems;
+            _displayValues = values.Copy();
+            _displayDensity = Density.Value;
+            _displayCoverage = Coverage.Value;
+        }
+        finally { _applyingState = false; }
+    }
+
+    private KsProcgenThemeEditorValues ReadValues() => new()
+    {
+        Name = ThemeName.Text, TilePack = Selected(Tiles), WallPack = Selected(Walls),
+        LightPack = Selected(Lights), EntityPack = Selected(Entities),
+        AtmosphereProfile = Selected(Atmosphere), ElectricalProfile = Selected(Electricity),
+        // Preserve an unchanged loaded fraction even when the slider displays rounded percentages.
+        FurnishingDensity = Density.Value == _displayDensity ? _displayValues.FurnishingDensity : Density.Value / 100f,
+        LightingCoverage = Coverage.Value == _displayCoverage ? _displayValues.LightingCoverage : Coverage.Value / 100f,
+        CoherentContents = Coherent.Pressed, KeepCenterOpen = OpenCenter.Pressed, AllowLooseItems = LooseItems.Pressed,
+    };
+
+    private void UpdateButtons()
+    {
+        if (_applyingState || !_loaded) return;
+        var pending = _pending != null;
+        var dirty = !ReadValues().SameValues(_serverValues);
+        Save.Disabled = pending;
+        UpdateDraft.Disabled = pending || !dirty;
+        RestoreDraft.Disabled = pending || !dirty;
+        Undo.Disabled = pending || dirty || !_canUndo;
+        Redo.Disabled = pending || dirty || !_canRedo;
+        DraftStatus.SetMessage(Loc.GetString(dirty ? "ks-procgen-theme-local-edits" : "ks-procgen-theme-draft-synchronized"));
     }
 
     private void Fill(OptionButton button, string[] ids, string selected)
@@ -74,7 +146,6 @@ public sealed partial class KsProcgenThemeEditorPanel : ScrollContainer
             button.SetItemMetadata(index, choices[index]);
         }
         button.SelectId(choices.IndexOf(selected));
-        button.OnItemSelected += args => button.SelectId(args.Id);
     }
 
     private string Selected(OptionButton button) => _choices[button][button.SelectedId];

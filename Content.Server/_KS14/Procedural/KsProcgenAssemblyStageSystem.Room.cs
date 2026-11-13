@@ -5,7 +5,10 @@ using Content.Shared._KS14.Procedural;
 namespace Content.Server._KS14.Procedural;
 
 public sealed record KsProcgenRoomAssemblyStageResult(KsProcgenAssemblyStageStatus Status,
-    KsProcgenIssue? Issue, KsProcgenAssemblyStage? Stage, KsProcgenRoomCoreSearchResult? Search);
+    KsProcgenIssue? Issue, KsProcgenAssemblyStage? Stage, KsProcgenRoomCoreSearchResult? Search)
+{
+    internal KsProcgenProvisionalCleanup? PendingCleanup { get; init; }
+}
 
 public sealed partial class KsProcgenAssemblyStageSystem
 {
@@ -24,6 +27,9 @@ public sealed partial class KsProcgenAssemblyStageSystem
     {
         KsProcgenRoomAssemblyStageResult Fail(KsProcgenAssemblyStageStatus status, string code) =>
             new(status, new(code, "Room support preview did not pass preallocation checks."), null, null);
+        if (PendingCleanup.Count != 0)
+            return Fail(KsProcgenAssemblyStageStatus.InvalidInput, "AssemblyProvisionalRecoveryRequired") with
+                { PendingCleanup = PendingCleanup[0] };
         if (_operationSystem.Active)
             return Fail(KsProcgenAssemblyStageStatus.InvalidInput, "AssemblyStageOperationActive");
         if (maxMembers is < 1 or > 64 || maxSpawnedEntities is < 1 or > MaximumSpawnedEntitiesPerStage)
@@ -74,6 +80,6 @@ public sealed partial class KsProcgenAssemblyStageSystem
         var stage = StagePrepared(assembly, assembly.Members.Select(member => member.Id).ToArray(),
             search.Placement!.Access!.Poses!, search.Placement.Access, cancellationToken, maxSpawnedEntities, definitions!,
             terrain: terrain);
-        return new(stage.Status, stage.Issue, stage.Stage, search);
+        return new(stage.Status, stage.Issue, stage.Stage, search) { PendingCleanup = stage.PendingCleanup };
     }
 }

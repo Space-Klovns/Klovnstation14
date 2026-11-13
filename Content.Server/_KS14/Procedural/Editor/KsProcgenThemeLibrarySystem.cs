@@ -34,10 +34,7 @@ public sealed partial class KsProcgenThemeLibrarySystem : EntitySystem
         out string? key, out KsProcgenIssue? issue)
     {
         key = null;
-        if (documentId == Guid.Empty || revision < 1 || values == null ||
-            !values.TryBuild(documentId, revision, out var draft, out issue))
-        { issue = new("InvalidThemeEditorValues", "A valid theme revision is required."); return false; }
-        if (!KsProcgenThemeCatalog.TryCapture(ProtoMan, "Theme", out _, out issue, assets: draft)) return false;
+        if (!TryPrepare(documentId, revision, values, out var draft, out issue)) return false;
         if (!_authoredDocuments.TryExportContent(draft!, out var source, out issue)) return false;
         var saved = new StoredTheme
         {
@@ -66,8 +63,27 @@ public sealed partial class KsProcgenThemeLibrarySystem : EntitySystem
         { issue = new("ThemeEditorSaveFailed", "The theme revision could not be saved."); return false; }
         finally
         {
-            if (_resources.UserData.Exists(temporary)) _resources.UserData.Delete(temporary);
+            try
+            {
+                if (_resources.UserData.Exists(temporary)) _resources.UserData.Delete(temporary);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            { Log.Warning($"Could not remove temporary theme revision {temporary}: {exception.Message}"); }
         }
+    }
+
+    /// <summary>Validate a draft through the same captured catalog as save, without creating a file.</summary>
+    public bool TryValidate(Guid documentId, int revision, KsProcgenThemeEditorValues values, out KsProcgenIssue? issue) =>
+        TryPrepare(documentId, revision, values, out _, out issue);
+
+    private bool TryPrepare(Guid documentId, int revision, KsProcgenThemeEditorValues values,
+        out KsProcgenContentDraft? draft, out KsProcgenIssue? issue)
+    {
+        draft = null;
+        if (documentId == Guid.Empty || revision < 1 || values == null ||
+            !values.TryBuild(documentId, revision, out draft, out issue))
+        { issue = new("InvalidThemeEditorValues", "A valid theme revision is required."); return false; }
+        return KsProcgenThemeCatalog.TryCapture(ProtoMan, "Theme", out _, out issue, assets: draft);
     }
 
     public bool TryLoad(string key, out KsProcgenThemeEditorValues? values, out KsProcgenContentDraft? draft,

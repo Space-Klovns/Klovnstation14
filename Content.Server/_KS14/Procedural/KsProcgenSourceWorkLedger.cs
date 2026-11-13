@@ -4,7 +4,7 @@ internal enum KsProcgenSourceWorkKind : byte
 {
     EligibilityOrientations, EligibilityMembers, RoomInstances, TerrainTiles, SourceTileProbes,
     ImageCharacters, Allocations, ReferenceReadback, SceneScans, FixturePairs, NativeExpandedCells,
-    FloorProbes, WitnessSteps, RouteExpandedCells, RoutePassageSteps,
+    FloorProbes, WitnessSteps, RouteExpandedCells, RoutePassageSteps, CleanupSteps,
 }
 
 /// <summary>
@@ -15,7 +15,7 @@ internal enum KsProcgenSourceWorkKind : byte
 internal sealed class KsProcgenSourceWorkLedger
 {
     private readonly int[] _limits;
-    private readonly int[] _used = new int[15];
+    private readonly int[] _used = new int[Enum.GetValues<KsProcgenSourceWorkKind>().Length];
     internal bool AllocationOverrun => Used(KsProcgenSourceWorkKind.Allocations) > Limit(KsProcgenSourceWorkKind.Allocations);
 
     private KsProcgenSourceWorkLedger(int[] limits) => _limits = limits;
@@ -27,6 +27,7 @@ internal sealed class KsProcgenSourceWorkLedger
         if (preparation == null || preparation.MaximumEligibilityOrientationProbes is < 0 or > 4096 ||
             preparation.MaximumEligibilityMemberProbes is < 0 or > 65_536 || preparation.MaximumRoomInstances is < 0 or > 512 ||
             preparation.MaximumTerrainCells is < 0 or > 65_536 || preparation.MaximumSourceTileProbes is < 0 or > 1_048_576 ||
+            preparation.MaximumCleanupSteps is < 0 or > 1_048_576 ||
             preparation.MaximumImageCharacters is < 0 or > 67_108_864 || preparation.MaximumReferenceReadbackWork is < 0 or > 4_194_304 ||
             maximumAllocations is < 0 or > 16_384 || connectivity.MaximumScannedEntities is < 1 or > 131_072 ||
             connectivity.MaximumReferenceReadbackWork is < 0 or > 4_194_304 ||
@@ -39,7 +40,7 @@ internal sealed class KsProcgenSourceWorkLedger
             preparation.MaximumImageCharacters, maximumAllocations, preparation.MaximumReferenceReadbackWork,
             connectivity.MaximumScannedEntities, connectivity.MaximumFixturePairs, connectivity.MaximumExpandedCells,
             connectivity.MaximumFloorProbes, connectivity.MaximumWitnessSteps, connectivity.MaximumRouteExpandedCells,
-            connectivity.MaximumRoutePassageSteps });
+            connectivity.MaximumRoutePassageSteps, preparation.MaximumCleanupSteps });
         return true;
     }
 

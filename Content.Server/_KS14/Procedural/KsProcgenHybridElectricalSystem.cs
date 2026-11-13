@@ -56,7 +56,7 @@ public sealed partial class KsProcgenHybridElectricalSystem : EntitySystem
     internal bool Place(KsProcgenHybridElectricalPreparation preparation, KsProcgenProjectArea area,
         KsProcgenRequestSnapshot request, KsProcgenInstantiatedLayout source,
         IReadOnlyList<KsProcgenOwnedStageSystem.PlacedScene> generated, EntityUid gridUid, List<EntityUid> allocations,
-        int maximumAllocations, KsProcgenHybridPlanningWork work, out KsProcgenHybridElectricalPlacement? placed,
+        int maximumAllocations, KsProcgenGeneratedPlanningWork work, out KsProcgenHybridElectricalPlacement? placed,
         out KsProcgenIssue? issue, CancellationToken cancellationToken = default)
     {
         placed = null; issue = null;

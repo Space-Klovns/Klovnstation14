@@ -54,7 +54,10 @@ public sealed class KsProcgenSurfaceStage : KsProcgenStageHandle
 }
 
 public sealed record KsProcgenSurfaceStageResult(
-    KsProcgenSurfaceStageStatus Status, KsProcgenIssue? Issue, KsProcgenSurfaceStage? Stage);
+    KsProcgenSurfaceStageStatus Status, KsProcgenIssue? Issue, KsProcgenSurfaceStage? Stage)
+{
+    internal KsProcgenProvisionalCleanup? PendingCleanup { get; init; }
+}
 
 /// <summary>
 /// Spawns a disposable surface/item pair and applies the surface's centered drop offset (otherwise
@@ -71,6 +74,9 @@ public sealed partial class KsProcgenSurfaceStageSystem : EntitySystem
     [Dependency] private KsProcgenSurfacePreflightSystem _preflightSystem = default!;
     [Dependency] private KsProcgenPreviewOperationSystem _operationSystem = default!;
     [Dependency] private KsProcgenStageOwnershipSystem _ownership = default!;
+    [Dependency] private KsProcgenProvisionalCleanupSystem _provisionalCleanup = default!;
+    internal IReadOnlyList<KsProcgenProvisionalCleanup> PendingCleanup => _provisionalCleanup.Pending(this);
+
     [Dependency] private KsProcgenStageLifecycleSystem _lifecycle = default!;
 
     public int RetainedStageCount => _ownership.Count(KsProcgenStageKind.Surface);
@@ -93,6 +99,10 @@ public sealed partial class KsProcgenSurfaceStageSystem : EntitySystem
         int subjectQuarterTurns = 0, CancellationToken cancellationToken = default,
         int maxSpawnedEntities = MaximumSpawnedEntitiesPerStage)
     {
+        KsProcgenSurfaceStageResult WithPending(KsProcgenSurfaceStageResult result) => result with { PendingCleanup = PendingCleanup.FirstOrDefault() };
+        if (PendingCleanup.Count != 0)
+            return WithPending(Failure(KsProcgenSurfaceStageStatus.InvalidInput, "SurfaceProvisionalRecoveryRequired"));
+
         if (_operationSystem.Active)
             return Failure(KsProcgenSurfaceStageStatus.InvalidInput, "SurfaceStageOperationActive");
         if (subjectQuarterTurns is < 0 or > 3 || maxSpawnedEntities is < 1 or > MaximumSpawnedEntitiesPerStage ||
@@ -114,66 +124,70 @@ public sealed partial class KsProcgenSurfaceStageSystem : EntitySystem
         var mapUid = EntityUid.Invalid;
         var spawnedEntities = new List<EntityUid>();
         var retained = false;
-        try
+        KsProcgenSurfaceStageResult Execute()
         {
-            _operationSystem.SetCapture(this, spawnedEntities);
-            cancellationToken.ThrowIfCancellationRequested();
-            mapUid = _mapSystem.CreateMap(out mapId, runMapInit: false);
-            _mapSystem.SetPaused(mapId, true);
-            var surfaceUid = Spawn(surfacePrototypeId, new EntityCoordinates(mapUid, Vector2.Zero));
-            cancellationToken.ThrowIfCancellationRequested();
-            if (spawnedEntities.Count >= maxSpawnedEntities)
-                return Failure(KsProcgenSurfaceStageStatus.BudgetExceeded, "SurfaceStageSpawnBudget");
-            var subjectUid = Spawn(subjectPrototypeId, new EntityCoordinates(mapUid, 4f, 0f));
-            cancellationToken.ThrowIfCancellationRequested();
-            if (spawnedEntities.Count > maxSpawnedEntities)
-                return Failure(KsProcgenSurfaceStageStatus.BudgetExceeded, "SurfaceStageSpawnBudget");
-            var preflight = _preflightSystem.Check(subjectUid, surfaceUid);
-            if (preflight.Status != KsProcgenSurfacePreflightStatus.Candidate)
-                return Failure(preflight.Status == KsProcgenSurfacePreflightStatus.BudgetExceeded ?
-                    KsProcgenSurfaceStageStatus.BudgetExceeded : KsProcgenSurfaceStageStatus.Rejected, preflight.Reason);
-            var dropPosition = preflight.Centered ? preflight.PositionOffset : Vector2.Zero;
-            // This primitive only accepts bounded drop offsets; it does not infer a surface footprint.
-            if (Math.Abs(dropPosition.X) > 16f || Math.Abs(dropPosition.Y) > 16f)
-                return Failure(KsProcgenSurfaceStageStatus.Rejected, "SurfaceStageOffsetOutOfRange");
-            if (Transform(subjectUid).NoLocalRotation && subjectQuarterTurns != 0)
-                return Failure(KsProcgenSurfaceStageStatus.Rejected, "SurfaceStageRotationUnsupported");
-            _transformSystem.SetCoordinates(subjectUid, new EntityCoordinates(mapUid, dropPosition));
-            _transformSystem.SetLocalRotation(subjectUid, KsProcgenRotation.ToEngineAngle(subjectQuarterTurns));
-            cancellationToken.ThrowIfCancellationRequested();
-            if (spawnedEntities.Count > maxSpawnedEntities)
-                return Failure(KsProcgenSurfaceStageStatus.BudgetExceeded, "SurfaceStageSpawnBudget");
-            var stage = new KsProcgenSurfaceStage(mapId, mapUid, surfaceUid, subjectUid,
-                surfacePrototypeId, subjectPrototypeId, dropPosition, subjectQuarterTurns, spawnedEntities, maxSpawnedEntities);
-            var verificationIssue = ContentsIssue(stage);
-            if (verificationIssue != null)
-                return Failure(KsProcgenSurfaceStageStatus.Rejected, verificationIssue);
-            cancellationToken.ThrowIfCancellationRequested();
-            _ownership.Attach(stage);
-            retained = true;
-            return new(KsProcgenSurfaceStageStatus.PositionedPreview, null, stage);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            return Failure(KsProcgenSurfaceStageStatus.Cancelled, "SurfaceStageCancelled");
-        }
-        catch (Exception)
-        {
-            return Failure(KsProcgenSurfaceStageStatus.EngineFailure, "SurfaceStageEngineFailure");
-        }
-        finally
-        {
-            _operationSystem.SetCapture(this, null);
             try
             {
-                if (!retained)
-                    Cleanup(mapId, mapUid, spawnedEntities);
+                _operationSystem.SetCapture(this, spawnedEntities);
+                cancellationToken.ThrowIfCancellationRequested();
+                mapUid = _mapSystem.CreateMap(out mapId, runMapInit: false);
+                _mapSystem.SetPaused(mapId, true);
+                var surfaceUid = Spawn(surfacePrototypeId, new EntityCoordinates(mapUid, Vector2.Zero));
+                cancellationToken.ThrowIfCancellationRequested();
+                if (spawnedEntities.Count >= maxSpawnedEntities)
+                    return Failure(KsProcgenSurfaceStageStatus.BudgetExceeded, "SurfaceStageSpawnBudget");
+                var subjectUid = Spawn(subjectPrototypeId, new EntityCoordinates(mapUid, 4f, 0f));
+                cancellationToken.ThrowIfCancellationRequested();
+                if (spawnedEntities.Count > maxSpawnedEntities)
+                    return Failure(KsProcgenSurfaceStageStatus.BudgetExceeded, "SurfaceStageSpawnBudget");
+                var preflight = _preflightSystem.Check(subjectUid, surfaceUid);
+                if (preflight.Status != KsProcgenSurfacePreflightStatus.Candidate)
+                    return Failure(preflight.Status == KsProcgenSurfacePreflightStatus.BudgetExceeded ?
+                        KsProcgenSurfaceStageStatus.BudgetExceeded : KsProcgenSurfaceStageStatus.Rejected, preflight.Reason);
+                var dropPosition = preflight.Centered ? preflight.PositionOffset : Vector2.Zero;
+                // This primitive only accepts bounded drop offsets; it does not infer a surface footprint.
+                if (Math.Abs(dropPosition.X) > 16f || Math.Abs(dropPosition.Y) > 16f)
+                    return Failure(KsProcgenSurfaceStageStatus.Rejected, "SurfaceStageOffsetOutOfRange");
+                if (Transform(subjectUid).NoLocalRotation && subjectQuarterTurns != 0)
+                    return Failure(KsProcgenSurfaceStageStatus.Rejected, "SurfaceStageRotationUnsupported");
+                _transformSystem.SetCoordinates(subjectUid, new EntityCoordinates(mapUid, dropPosition));
+                _transformSystem.SetLocalRotation(subjectUid, KsProcgenRotation.ToEngineAngle(subjectQuarterTurns));
+                cancellationToken.ThrowIfCancellationRequested();
+                if (spawnedEntities.Count > maxSpawnedEntities)
+                    return Failure(KsProcgenSurfaceStageStatus.BudgetExceeded, "SurfaceStageSpawnBudget");
+                var stage = new KsProcgenSurfaceStage(mapId, mapUid, surfaceUid, subjectUid,
+                    surfacePrototypeId, subjectPrototypeId, dropPosition, subjectQuarterTurns, spawnedEntities, maxSpawnedEntities);
+                var verificationIssue = ContentsIssue(stage);
+                if (verificationIssue != null)
+                    return Failure(KsProcgenSurfaceStageStatus.Rejected, verificationIssue);
+                cancellationToken.ThrowIfCancellationRequested();
+                _ownership.Attach(stage);
+                retained = true;
+                return new(KsProcgenSurfaceStageStatus.PositionedPreview, null, stage);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return Failure(KsProcgenSurfaceStageStatus.Cancelled, "SurfaceStageCancelled");
+            }
+            catch (Exception)
+            {
+                return Failure(KsProcgenSurfaceStageStatus.EngineFailure, "SurfaceStageEngineFailure");
             }
             finally
             {
-                _operationSystem.Exit(this);
+                _operationSystem.SetCapture(this, null);
+                try
+                {
+                    if (!retained)
+                        _provisionalCleanup.RecoverFailed(this, mapId, mapUid, spawnedEntities, null, string.Empty);
+                }
+                finally
+                {
+                    _operationSystem.Exit(this);
+                }
             }
         }
+        return WithPending(Execute());
     }
 
     private bool Owns(KsProcgenSurfaceStage stage) => _ownership.Owns(stage);
@@ -236,7 +250,7 @@ public sealed partial class KsProcgenSurfaceStageSystem : EntitySystem
 
     public bool Discard(KsProcgenSurfaceStage stage)
     {
-        if (!Owns(stage) || !_operationSystem.TryEnter(this))
+        if (stage == null || !stage.WasRetained || !_operationSystem.TryEnter(this))
             return false;
         try
         {
@@ -248,20 +262,26 @@ public sealed partial class KsProcgenSurfaceStageSystem : EntitySystem
         }
     }
 
-    private bool DiscardOwned(KsProcgenSurfaceStage stage) => _ownership.Release(stage);
+    private bool DiscardOwned(KsProcgenSurfaceStage stage)
+    {
+        _ownership.Release(stage);
+        return _ownership.RetirementIssue(stage) == null;
+    }
 
     public int DiscardAll()
     {
         if (_operationSystem.Active)
             return 0;
         var stages = _ownership.Snapshot(KsProcgenStageKind.Surface).Cast<KsProcgenSurfaceStage>().ToArray();
+        var pendingCount = _ownership.PendingRetirementSnapshot(KsProcgenStageKind.Surface).Count;
         foreach (var stage in stages)
-            Discard(stage);
-        return stages.Length;
+        {
+            try { Discard(stage); }
+            catch (Exception exception) { Log.Debug($"Stage disposal failed; captured recovery remains registered: {exception}"); }
+        }
+        _ownership.DiscardPendingRetirement(KsProcgenStageKind.Surface);
+        return stages.Length + pendingCount + _provisionalCleanup.DiscardAll(this);
     }
-
-    private void Cleanup(MapId mapId, EntityUid mapUid, IEnumerable<EntityUid> spawnedEntities)
-        => _ownership.Cleanup(mapId, mapUid, spawnedEntities);
 
     private static KsProcgenSurfaceStageResult Failure(KsProcgenSurfaceStageStatus status, string code) =>
         new(status, new KsProcgenIssue(code, "Surface drop-coordinate preview could not be retained."), null);

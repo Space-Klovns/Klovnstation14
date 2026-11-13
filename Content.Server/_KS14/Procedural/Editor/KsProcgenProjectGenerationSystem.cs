@@ -11,8 +11,9 @@ internal enum KsProcgenProjectGenerationStatus : byte
 }
 
 internal sealed record KsProcgenProjectAreaStage(string AreaId, KsProcgenStageHandle Stage);
-internal sealed record KsProcgenProjectAreaAttempts(string AreaId, IReadOnlyList<KsProcgenHybridSearchAttempt> Attempts);
+internal sealed record KsProcgenProjectAreaAttempts(string AreaId, IReadOnlyList<KsProcgenNativeSearchAttempt> Attempts);
 internal sealed record KsProcgenProjectCleanupFailure(string AreaId, string Code);
+internal sealed record KsProcgenProjectProvisionalCleanup(string AreaId, KsProcgenProvisionalCleanup Recovery);
 
 /// <summary>Stages are separate paused maps, not a joined map or an operational/publication receipt.</summary>
 internal sealed record KsProcgenProjectGenerationResult(KsProcgenProjectGenerationStatus Status,
@@ -21,6 +22,7 @@ internal sealed record KsProcgenProjectGenerationResult(KsProcgenProjectGenerati
 {
     internal IReadOnlyList<KsProcgenProjectAreaAttempts> AttemptReports { get; init; } = [];
     internal IReadOnlyList<KsProcgenProjectCleanupFailure> CleanupFailures { get; init; } = [];
+    internal IReadOnlyList<KsProcgenProjectProvisionalCleanup> PendingAllocations { get; init; } = [];
 }
 
 /// <summary>
@@ -38,6 +40,7 @@ public sealed partial class KsProcgenProjectGenerationSystem : EntitySystem
     [Dependency] private KsProcgenHybridStageSystem _hybrids = default!;
     [Dependency] private KsProcgenStageOwnershipSystem _ownership = default!;
     [Dependency] private KsProcgenPreviewOperationSystem _operations = default!;
+    [Dependency] private KsProcgenProvisionalCleanupSystem _provisionalCleanup = default!;
     private bool _active;
 
     /// <summary>
@@ -50,13 +53,15 @@ public sealed partial class KsProcgenProjectGenerationSystem : EntitySystem
     {
         var stages = new List<KsProcgenProjectAreaStage>();
         var attemptReports = new List<KsProcgenProjectAreaAttempts>();
+        var provisional = new List<KsProcgenProjectProvisionalCleanup>();
+        IReadOnlyList<KsProcgenProjectProvisionalCleanup> pendingAllocations = [];
         IReadOnlyList<KsProcgenProjectAreaStage> pendingCleanup = [];
         IReadOnlyList<KsProcgenProjectCleanupFailure> cleanupFailures = [];
         KsProcgenProject? project = null;
         string? areaId = null;
         KsProcgenProjectGenerationResult Result(KsProcgenProjectGenerationStatus status, KsProcgenIssue? issue = null) =>
             new(status, project?.DocumentId, project?.Revision, Array.AsReadOnly(stages.ToArray()), areaId, issue)
-                { AttemptReports = Array.AsReadOnly(attemptReports.ToArray()) };
+                { AttemptReports = Array.AsReadOnly(attemptReports.ToArray()), PendingAllocations = Array.AsReadOnly(provisional.ToArray()) };
         if (_active || _operations.Active || string.IsNullOrWhiteSpace(expectedDocumentId) || expectedDocumentId.Length > 128 || expectedRevision < 0)
             return Result(KsProcgenProjectGenerationStatus.InvalidInput);
         _active = true;
@@ -77,15 +82,23 @@ public sealed partial class KsProcgenProjectGenerationSystem : EntitySystem
         finally
         {
             // Keep the reentrancy guard throughout cleanup and its synchronous callbacks.
-            try { if (!success) pendingCleanup = Release(stages, out cleanupFailures); }
+            try
+            {
+                if (!success)
+                {
+                    pendingAllocations = ReleaseProvisional(provisional, out var allocationFailures);
+                    pendingCleanup = Release(stages, out var retainedFailures);
+                    cleanupFailures = Array.AsReadOnly(allocationFailures.Concat(retainedFailures).ToArray());
+                }
+            }
             finally { _active = false; }
         }
         if (success) return result;
         return result with
         {
-            Status = pendingCleanup.Count != 0 ? KsProcgenProjectGenerationStatus.CleanupFailed :
+            Status = pendingCleanup.Count != 0 || pendingAllocations.Count != 0 ? KsProcgenProjectGenerationStatus.CleanupFailed :
                 cancellationToken.IsCancellationRequested ? KsProcgenProjectGenerationStatus.Cancelled : result.Status,
-            Stages = pendingCleanup, CleanupFailures = cleanupFailures,
+            Stages = pendingCleanup, PendingAllocations = pendingAllocations, CleanupFailures = cleanupFailures,
         };
 
         KsProcgenProjectGenerationResult Execute()
@@ -126,14 +139,14 @@ public sealed partial class KsProcgenProjectGenerationSystem : EntitySystem
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!_definitions.Matches(definitions, out issue, cancellationToken: cancellationToken))
                     return Result(KsProcgenProjectGenerationStatus.ContextDrift, issue: issue);
-                var generated = GenerateArea(project, area, definitions, maps, extraction, out var stage, out issue,
-                    out var alreadyInitialized, out var areaAttempts, cancellationToken);
-                if (areaAttempts.Count != 0) attemptReports.Add(new(area.Id, areaAttempts));
-                // Record any returned ownership even if a delegated call reports failure.
-                if (stage != null) stages.Add(new(area.Id, stage));
-                if (!generated || stage == null)
-                    return Result(KsProcgenProjectGenerationStatus.GenerationFailed, issue: issue);
-                if (!alreadyInitialized && !Initialize(stage, out issue, cancellationToken))
+                var generated = GenerateArea(project, area, definitions, maps, extraction, cancellationToken);
+                if (generated.Attempts.Count != 0) attemptReports.Add(new(area.Id, generated.Attempts));
+                // Keep both retained and provisional recovery even when delegated generation fails.
+                if (generated.Stage != null) stages.Add(new(area.Id, generated.Stage));
+                if (generated.PendingCleanup != null) provisional.Add(new(area.Id, generated.PendingCleanup));
+                if (!generated.Succeeded || generated.Stage == null)
+                    return Result(KsProcgenProjectGenerationStatus.GenerationFailed, issue: generated.Issue);
+                if (!generated.Initialized && !Initialize(generated.Stage, out issue, cancellationToken))
                     return Result(KsProcgenProjectGenerationStatus.InitializationFailed, issue: issue);
             }
             areaId = null;

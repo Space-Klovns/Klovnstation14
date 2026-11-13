@@ -28,16 +28,16 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
 
     internal string? Inspect(KsProcgenOwnedStage stage, KsProcgenInitialElectricalReceipt? expected,
         bool rebuildIfNeeded, int maximumWork, out KsProcgenInitialElectricalReceipt? receipt, out int work,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool captureObservation = false)
     {
         if (stage.Electrical == null) { receipt = null; work = 0; return null; }
         return Inspect(SceneFor(stage), expected, rebuildIfNeeded, maximumWork, out receipt, out work,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken, captureObservation: captureObservation);
     }
 
     internal string? Inspect(KsProcgenElectricalScene stage, KsProcgenInitialElectricalReceipt? expected,
         bool rebuildIfNeeded, int maximumWork, out KsProcgenInitialElectricalReceipt? receipt, out int work,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool captureObservation = false)
     {
         receipt = null; work = 0;
         if (stage.Electrical is not { } plan) return null;
@@ -189,6 +189,7 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
                     cable.Voltage == KsProcgenElectricalVoltage.Low && !lowRoots.Contains(node.NodeGroup!)) return "OwnedElectricalCableNetworkDrift";
             }
             var actual = new List<KsProcgenElectricalConnectionState>();
+            var nativeLoadIds = new Dictionary<string, long>(StringComparer.Ordinal);
             foreach (var consumer in plan.Consumers)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -206,6 +207,8 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
                 if (!Spend(extension.LinkedReceivers.Count + source.LinkedReceivers.Count)) return "OwnedElectricalWorkBudget";
                 if (extension.LinkedReceivers.Count(item => item.Owner == uid && ReferenceEquals(item.Comp, receiver)) != 1 ||
                     source.LinkedReceivers.Count(item => ReferenceEquals(item, power)) != 1) return "OwnedElectricalReceiverBacklinkDrift";
+                if (!nativeLoadIds.TryAdd(consumer.ConsumerId, power.NetworkLoad.Id.Combined))
+                    return "OwnedElectricalScenarioLoadBindingDrift";
                 actual.Add(new(consumer.ConsumerId, uid, provider.Owner, power.Load, consumer.NominalWatts, consumer.PeakWatts,
                     extension.TransferRange, receiver.ReceptionRange));
             }
@@ -236,14 +239,17 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
             if (expected != null && (expected.CableCount != cableIds.Count || expected.DeviceCount != plan.Devices.Count ||
                     !expected.Connections.SequenceEqual(actual.OrderBy(item => item.ConsumerId, StringComparer.Ordinal))))
                 return "OwnedElectricalReceiptDrift";
-            var powerLinks = expected == null
-                ? _powerNetworks.KsReconnectOwnedPowerNetworks(stage.GridUid, members, maximumWork - used, cancellationToken: cancellationToken)
-                : _powerNetworks.KsInspectOwnedPowerNetworks(stage.GridUid, members, maximumWork - used, cancellationToken: cancellationToken);
+            var powerLinks = _powerNetworks.KsReadOwnedPowerInventory(stage.GridUid, members, maximumWork - used,
+                reconnect: expected == null, cancellationToken: cancellationToken);
             if (!Spend(powerLinks.Work)) return "OwnedElectricalWorkBudget";
             cancellationToken.ThrowIfCancellationRequested();
             if (powerLinks.IssueCode != null) return powerLinks.IssueCode;
-            if (expected != null) return null;
-            prepared = new(plan.PlanHash, actual, cableIds.Count, plan.Devices.Count, used, _timing.CurTick, _timing.CurTime);
+            if (expected != null && !captureObservation) return null;
+            var scenarioIssue = KsProcgenPowerLoadScenarioBuilder.TryBuild(powerLinks.Inventory, actual, nativeLoadIds,
+                plan.Profile.DemandMargin, amount => Spend(amount), cancellationToken, out var loadScenarios);
+            if (scenarioIssue != null) return scenarioIssue;
+            prepared = new(plan.PlanHash, actual, cableIds.Count, plan.Devices.Count, used, _timing.CurTick, _timing.CurTime,
+                inventory: powerLinks.Inventory, loadScenarios: loadScenarios);
             return null;
         }
         var result = Run(out receipt); work = used; return result;

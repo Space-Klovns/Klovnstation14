@@ -6,6 +6,7 @@ namespace Content.Server._KS14.Procedural;
 
 internal sealed record KsProcgenLayoutInstantiationBudgets
 {
+    public int MaximumCleanupSteps { get; init; } = 65_536;
     public KsProcgenPackingBudgets Packing { get; init; } = new();
     public int MaximumRoomInstances { get; init; } = 256;
     public int MaximumTerrainCells { get; init; } = 65_536;
