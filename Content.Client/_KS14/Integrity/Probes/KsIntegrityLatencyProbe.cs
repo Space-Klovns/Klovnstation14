@@ -124,17 +124,17 @@ internal sealed class KsIntegrityLatencyProbe : KsIntegrityProbe
             {
                 case Subject.TypeAssembly:
                     for (var i = 0; i < types.Length; i++)
-                        sink += surface.GetAssembly(types[i]) == null ? 0 : 1;
+                        sink += surface.GetAssembly(types[i]) is null ? 0 : 1;
                     break;
 
                 case Subject.TypeBaseType:
                     for (var i = 0; i < types.Length; i++)
-                        sink += surface.GetBaseType(types[i]) == null ? 0 : 1;
+                        sink += surface.GetBaseType(types[i]) is null ? 0 : 1;
                     break;
 
                 default:
                     for (var i = 0; i < types.Length; i++)
-                        sink += surface.GetAssemblyList() == null ? 0 : 1;
+                        sink += surface.GetAssemblyList() is null ? 0 : 1;
                     break;
             }
 

@@ -261,7 +261,8 @@ internal sealed partial class KsIntegritySurface : IKsIntegritySurface
     public Type? GetThrowSiteType(Exception exception, out bool hasSite)
     {
         var site = exception.TargetSite;
-        hasSite = site != null;
+        // Pattern, not operator: the sandbox does not allow MethodBase's or Assembly's equality operators.
+        hasSite = site is not null;
         return site?.DeclaringType;
     }
 

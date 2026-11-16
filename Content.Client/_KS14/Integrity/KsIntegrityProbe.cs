@@ -154,7 +154,7 @@ internal sealed class KsIntegrityProbeContext
     /// </summary>
     public static string Describe(Type type, Assembly? reportedAssembly)
     {
-        var assemblyName = reportedAssembly == null ? "?" : KsIntegrityTypeIndex.NameOf(reportedAssembly) ?? "?";
+        var assemblyName = reportedAssembly is null ? "?" : KsIntegrityTypeIndex.NameOf(reportedAssembly) ?? "?";
         return $"{assemblyName}!{type.FullName ?? type.Name}";
     }
 
@@ -190,7 +190,7 @@ internal sealed class KsIntegrityProbeContext
                 Report(probe,
                     KsIntegrityFindingCode.AssemblyTypesUnreadable,
                     KsIntegritySeverity.Info,
-                    reportedAssembly == null ? "?" : KsIntegrityTypeIndex.NameOf(reportedAssembly) ?? "?");
+                    reportedAssembly is null ? "?" : KsIntegrityTypeIndex.NameOf(reportedAssembly) ?? "?");
                 return true;
 
             default:

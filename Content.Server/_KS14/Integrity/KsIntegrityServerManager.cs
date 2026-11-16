@@ -170,19 +170,26 @@ public sealed partial class KsIntegrityServerManager
         switch (args.NewStatus)
         {
             case SessionStatus.Connected:
-                var state = new SessionState { NextChallengeAt = _gameTiming.RealTime + FirstChallengeDelay };
-                if (_tokenStore.TryGetToken(args.Session.UserId, out var token))
-                    state.ExpectedToken = token;
-                else
-                    state.IssueToken = true;
-
-                _sessions[args.Session] = state;
+                _sessions[args.Session] = NewState(args.Session, FirstChallengeDelay);
                 break;
 
             case SessionStatus.Disconnected:
                 _sessions.Remove(args.Session);
                 break;
         }
+    }
+
+    private SessionState NewState(ICommonSession session, TimeSpan firstChallengeIn)
+    {
+        var state = new SessionState { NextChallengeAt = _gameTiming.RealTime + firstChallengeIn };
+
+        // An account that holds a token should return it. One that holds none is issued one.
+        if (_tokenStore.TryGetToken(session.UserId, out var token))
+            state.ExpectedToken = token;
+        else
+            state.IssueToken = true;
+
+        return state;
     }
 
     public void Update()
@@ -225,6 +232,31 @@ public sealed partial class KsIntegrityServerManager
 
         SendChallenge(session, state, probeMask);
         return true;
+    }
+
+    /// <summary>
+    ///     The nonce of <paramref name="session"/>'s open challenge. For tests, which have to answer one by hand.
+    /// </summary>
+    internal bool TryGetOpenChallengeNonce(ICommonSession session, out byte[] nonce)
+    {
+        if (_sessions.TryGetValue(session, out var state) && state.Challenge is { } challenge)
+        {
+            nonce = challenge.Nonce;
+            return true;
+        }
+
+        nonce = Array.Empty<byte>();
+        return false;
+    }
+
+    /// <summary>
+    ///     Starts <paramref name="session"/>'s state over, as if it had just connected. For tests, which share
+    ///         one connection between them.
+    /// </summary>
+    internal void ForgetSession(ICommonSession session)
+    {
+        if (_sessions.ContainsKey(session))
+            _sessions[session] = NewState(session, _challengeInterval);
     }
 
     private void SendChallenge(ICommonSession session, SessionState state, uint probeMask = KsIntegrityProbes.AllMask)
