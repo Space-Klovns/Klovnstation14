@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Client._KS14.AdminMusic;
+using Content.Client._KS14.Integrity;
 using Content.Client._KS14.IoC;
 using Content.Client._KS14.TTS;
 using Content.Client._KS14.Voice;
@@ -9,6 +10,7 @@ using Robust.Client;
 using Robust.Shared.Configuration;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Entry;
 
@@ -26,6 +28,7 @@ internal sealed partial class KsEntryPoint : GameClient
     [Dependency] private KsAdminMusicManager _adminMusicManager = default!;
     [Dependency] private KsVoiceNetManager _voiceNetManager = default!;
     [Dependency] private KsTtsPreviewManager _ttsPreviewManager = default!;
+    [Dependency] private KsIntegrityManager _integrityManager = default!;
 
     public override void PreInit()
     {
@@ -45,6 +48,7 @@ internal sealed partial class KsEntryPoint : GameClient
         _adminMusicManager.Initialise();
         _voiceNetManager.Initialize();
         _ttsPreviewManager.Initialize();
+        _integrityManager.Initialize();
     }
 
     /// <summary>
@@ -86,6 +90,14 @@ internal sealed partial class KsEntryPoint : GameClient
     {
         base.Init();
         _baseClient.PlayerJoinedServer += (_, _) => _systemCollectionHookManager.TryInit();
+    }
+
+    public override void Update(ModUpdateLevel level, FrameEventArgs frameEventArgs)
+    {
+        base.Update(level, frameEventArgs);
+
+        if (level == ModUpdateLevel.FramePostEngine)
+            _integrityManager.FrameUpdate();
     }
 
     public override void Shutdown()
