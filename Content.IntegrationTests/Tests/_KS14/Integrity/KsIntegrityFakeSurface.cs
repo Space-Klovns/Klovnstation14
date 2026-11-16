@@ -71,11 +71,6 @@ internal sealed class KsIntegrityFakeSurface : IKsIntegritySurface, IDisposable
     /// </summary>
     public bool VirtualUserData;
 
-    /// <summary>
-    ///     RceTripwirePatch: outgoing console commands the launcher does not know are dropped.
-    /// </summary>
-    public bool DropUnknownCommands;
-
     public KsIntegrityCanaryCounters Canaries;
 
     public readonly List<string> SentCommands = new();
@@ -284,8 +279,8 @@ internal sealed class KsIntegrityFakeSurface : IKsIntegritySurface, IDisposable
 
     public void SendServerCommand(string text)
     {
-        if (!DropUnknownCommands)
-            SentCommands.Add(text);
+        // The command echo is the manager's and the server's to test: no probe sends one.
+        SentCommands.Add(text);
     }
 
     public bool TryCallCanary(KsIntegrityCanary canary)
