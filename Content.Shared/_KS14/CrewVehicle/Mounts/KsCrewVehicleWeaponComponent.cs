@@ -31,6 +31,14 @@ public sealed partial class KsCrewVehicleWeaponComponent : Component
     public Angle? FireArc;
 
     /// <summary>
+    ///     Whether its hull's crew, seeing out from inside, have it drawn over the cabin with whatever else outside draws
+    ///         above the hull (<see cref="Interior.KsCrewVehicleInteriorComponent.AboveHullAlpha"/>). Off by default: a gun
+    ///         on the roof is part of the vehicle they sit in, and is left under the cabin with the rest of the hull.
+    /// </summary>
+    [DataField]
+    public bool DrawnOverCabin;
+
+    /// <summary>
     ///     The hull it is mounted on. Written at the hull's map init; a data field for the same reason as
     ///         <see cref="KsCrewVehicleMountsComponent.Weapons"/>.
     /// </summary>

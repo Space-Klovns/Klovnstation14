@@ -28,6 +28,7 @@ public sealed class KsCrewVehicleAboveHullTest : GameTest
     private readonly EntProtoId _rider = "KsCrewVehicleAboveHullTestRider";
     private readonly EntProtoId _floor = "KsCrewVehicleAboveHullTestFloor";
     private readonly EntProtoId _level = "KsCrewVehicleAboveHullTestLevel";
+    private readonly EntProtoId _armedHull = "KsCrewVehicleAboveHullTestArmedHull";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -54,6 +55,36 @@ public sealed class KsCrewVehicleAboveHullTest : GameTest
     sprite: Structures/Furniture/chairs.rsi
     state: chair
     drawdepth: FloorObjects
+
+# Two guns on its roof: one left under the cabin, as every vehicle weapon is unless it asks, one asking to be drawn over it.
+- type: entity
+  parent: KsCrewVehicleAboveHullTestHull
+  id: KsCrewVehicleAboveHullTestArmedHull
+  components:
+  - type: KsCrewVehicleMounts
+    mounts:
+      hidden:
+        prototype: KsCrewVehicleAboveHullTestGun
+        offset: 0,0.2
+      shown:
+        prototype: KsCrewVehicleAboveHullTestShownGun
+        offset: 0,-0.2
+
+- type: entity
+  id: KsCrewVehicleAboveHullTestGun
+  components:
+  - type: Sprite
+    sprite: Structures/Furniture/chairs.rsi
+    state: chair
+    drawdepth: OverMobs
+  - type: KsCrewVehicleWeapon
+
+- type: entity
+  parent: KsCrewVehicleAboveHullTestGun
+  id: KsCrewVehicleAboveHullTestShownGun
+  components:
+  - type: KsCrewVehicleWeapon
+    drawnOverCabin: true
 
 # The hull's own depth: above it only where it sorts after it, lower on screen.
 - type: entity
@@ -145,6 +176,69 @@ public sealed class KsCrewVehicleAboveHullTest : GameTest
 
             system.RestoreHidden();
             Assert.That(results.Select(sprite => sprite.Sprite.Comp.Color), Is.EqualTo(colors), "shown again as they were");
+        });
+    }
+
+    /// <summary>
+    ///     A turned hull's bounding box takes in its empty corners: what stands there, clear of the hull's sprite, is not
+    ///         drawn over the cabin, where it would skip the FOV and show through the cabin's walls. What does overlap
+    ///         the turned hull still is. Its own guns are left under the cabin, unless one asks.
+    /// </summary>
+    [Test]
+    public async Task OnlyWhatOverlapsTheTurnedHullAndIsNotItsOwnGun()
+    {
+        var testMap = await Pair.CreateTestMap();
+        var origin = testMap.MapCoords.Position + new Vector2(20f, 20f);
+        var turn = Angle.FromDegrees(45);
+
+        var serverUids = new Dictionary<string, EntityUid>();
+        await Server.WaitPost(() =>
+        {
+            var hull = Server.EntMan.SpawnEntity(_armedHull, new MapCoordinates(origin, testMap.MapId));
+            Server.EntMan.System<SharedTransformSystem>().SetWorldRotation(hull, turn);
+            serverUids["hull"] = hull;
+
+            void Spawn(string name, Vector2 hullLocal)
+            {
+                serverUids[name] = Server.EntMan.SpawnEntity(_rider, new MapCoordinates(origin + turn.RotateVec(hullLocal), testMap.MapId));
+            }
+
+            // The hull's sprite is three tiles square: at 45° it is a diamond reaching 2.12 out along each axis, and
+            //      so is its bounding box, whose corners are clear of it. The chair's sprite is a tile square.
+            Spawn("on the hull", new Vector2(0.3f, 0.3f));
+            Spawn("on its corner", new Vector2(1.3f, 1.3f));
+            serverUids["in the box corner"] = Server.EntMan.SpawnEntity(_rider,
+                new MapCoordinates(origin + new Vector2(2f, 2f), testMap.MapId));
+        });
+        await Pair.RunTicksSync(10);
+
+        var system = Client.System<KsCrewVehicleAboveHullSystem>();
+        EntityUid ClientUid(EntityUid serverUid) => Client.EntMan.GetEntity(Server.EntMan.GetNetEntity(serverUid));
+
+        await Client.WaitAssertion(() =>
+        {
+            var hull = ClientUid(serverUids["hull"]);
+            var results = new List<KsCrewVehicleAboveHullSprite>();
+            system.CollectAboveHull(hull, Client.EntMan.GetComponent<TransformComponent>(hull).MapID, Angle.Zero, results);
+
+            string Name(EntityUid clientUid)
+            {
+                foreach (var (name, serverUid) in serverUids)
+                {
+                    if (ClientUid(serverUid) == clientUid)
+                        return name;
+                }
+
+                return Client.EntMan.GetComponent<MetaDataComponent>(clientUid).EntityPrototype?.ID ?? "?";
+            }
+
+            var names = results.Select(sprite => Name(sprite.Sprite.Owner)).ToList();
+            Assert.That(names, Does.Contain("on the hull"), "precondition: what is on the turned hull is drawn over the cabin");
+            Assert.That(names, Does.Contain("on its corner"), "as is what overlaps it out at its corner");
+            Assert.That(names, Does.Not.Contain("in the box corner"),
+                "but not what stands in its bounding box's corner, clear of the hull itself");
+            Assert.That(names, Does.Not.Contain("KsCrewVehicleAboveHullTestGun"), "its own gun is left under the cabin");
+            Assert.That(names, Does.Contain("KsCrewVehicleAboveHullTestShownGun"), "unless it asks to be drawn over it");
         });
     }
 }

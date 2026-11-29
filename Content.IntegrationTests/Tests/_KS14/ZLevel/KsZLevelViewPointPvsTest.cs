@@ -1,4 +1,5 @@
 #nullable enable
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures.Attributes;
@@ -6,6 +7,7 @@ using Content.Server._KS14.ZLevel;
 using Robust.Server.GameObjects;
 using Robust.Shared;
 using Robust.Shared.Configuration;
+using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.UnitTesting.Pool;
@@ -115,6 +117,37 @@ public sealed class KsZLevelViewPointPvsTest : KsZLevelTestBase
         var afterwards = await SpawnBelowAsync(scene, 0f);
         await Pair.RunTicksSync(SettleTicks);
         Assert.That(await ClientHasAsync(afterwards), Is.False, "and nothing new below arrives");
+    }
+
+    /// <summary>
+    ///     A camera or a hull someone sees from is written to a map save, but what sees from it is not: neither its viewer
+    ///         component nor the subscribers loading the level below, which only make sense while a session sees from it.
+    ///         A loaded viewer seen from by nobody would load the levels below for nobody, for good.
+    /// </summary>
+    [Test]
+    public async Task ViewPointsAreNotWrittenToMapSaves()
+    {
+        var scene = await SetUpAsync();
+        var viewUid = await SubscribeViewAsync(scene);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsZLevelViewerComponent>(viewUid), Is.True, "precondition: seen from");
+            Assert.That(LiveSubscribers(), Is.EqualTo(1), "precondition: a subscriber loads the level below");
+
+            // The view entity itself, as a map save writes it. (A z-level map can't be saved whole: KsZLevelComponent's
+            //      stack fails to serialize, a separate matter.)
+            var writer = new StringWriter();
+            Assert.That(SEntMan.System<MapLoaderSystem>().TrySaveEntity(viewUid, writer), Is.True, "precondition: it saves");
+            Assert.That(writer.ToString(), Does.Not.Contain("KsZLevelViewer"), "no viewer saved with it");
+
+            // The subscribers below are never written at all: the serializer skips an entity whose prototype says so.
+            foreach (var subscriber in SEntMan.AllEntities<KsZLevelViewSubscriberComponent>())
+            {
+                Assert.That(SEntMan.GetComponent<MetaDataComponent>(subscriber.Owner).EntityPrototype?.MapSavable, Is.False,
+                    "a subscriber is not written to a map save");
+            }
+        });
     }
 
     [Test]

@@ -1,8 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using Content.Shared._KS14.CrewVehicle.Floor;
 using Content.Shared.Construction.EntitySystems;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 
 namespace Content.Shared._KS14.CrewVehicle.Interior;
 
@@ -14,6 +16,7 @@ public abstract partial class SharedKsCrewVehicleInteriorSystem : EntitySystem
 {
     [Dependency] private EntityQuery<KsCrewVehicleInteriorComponent> _interiorQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleInteriorMapComponent> _interiorMapQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private AnchorableSystem _anchorableSystem = default!;
     [Dependency] private KsCrewVehicleFloorTileSystem _floorTileSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
@@ -143,6 +146,32 @@ public abstract partial class SharedKsCrewVehicleInteriorSystem : EntitySystem
     public bool DrawsOutsideBackdrop(Entity<KsCrewVehicleInteriorMapComponent> interiorMap)
     {
         return interiorMap.Comp.OutsideBackdrop;
+    }
+
+    /// <summary>
+    ///     Where the interior's anchor is on its map, not on its grid, and how far the interior is turned there: its
+    ///         grid's turn on the map plus the cabin's on the grid (<see cref="KsCrewVehicleInteriorTransform.GetInteriorRotation"/>).
+    ///         What every mapping between a point on the interior map and the world outside takes.
+    /// </summary>
+    /// <remarks>
+    ///     An interior is loaded unrotated, usually at its map's origin, but nothing makes it so. With no grid at all,
+    ///         its coordinates are taken as the map's.
+    /// </remarks>
+    public void GetInteriorFrame(Entity<KsCrewVehicleInteriorMapComponent> interiorMap, out Vector2 anchor, out Angle interiorRotation)
+    {
+        anchor = interiorMap.Comp.Anchor;
+        interiorRotation = interiorMap.Comp.CabinRotation;
+        var mapChildren = Transform(interiorMap.Owner).ChildEnumerator;
+        while (mapChildren.MoveNext(out var childUid))
+        {
+            if (!_gridQuery.HasComp(childUid))
+                continue;
+
+            var (gridPosition, gridRotation) = _transformSystem.GetWorldPositionRotation(childUid);
+            anchor = gridPosition + gridRotation.RotateVec(interiorMap.Comp.Anchor);
+            interiorRotation = KsCrewVehicleInteriorTransform.GetInteriorRotation(gridRotation, interiorMap.Comp.CabinRotation);
+            return;
+        }
     }
 
     /// <summary>

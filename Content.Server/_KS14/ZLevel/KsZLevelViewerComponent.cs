@@ -7,7 +7,7 @@ namespace Content.Server._KS14.ZLevel;
 ///         eye target, a vehicle's outside viewer, a camera). While it is on a z-level, the levels below it, and above
 ///         if asked for, are sent to those sessions as they are to a mob standing there.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, UnsavedComponent]
 [Access(typeof(KsZLevelPvsSystem))]
 public sealed partial class KsZLevelViewerComponent : Component
 {

@@ -1,9 +1,12 @@
 using System.Numerics;
+using Content.Client._KS14.CrewVehicle.Interior;
+using Content.Shared._KS14.CrewVehicle;
 using Content.Shared._KS14.CrewVehicle.Mounts;
 using Content.Shared._KS14.CrewVehicle.Turret;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Graphics.RSI;
+using Robust.Shared.Map;
 
 namespace Content.Client._KS14.CrewVehicle.Turret;
 
@@ -14,7 +17,8 @@ namespace Content.Client._KS14.CrewVehicle.Turret;
 /// </summary>
 /// <remarks>
 ///     Which of the hull's four drawings is shown depends on the hull's rotation on screen, the eye's included, and the
-///         eye can turn in any frame, so this is a frame update. It does the work only for a turret in view whose hull
+///         eye can turn in any frame, so this is a frame update. From inside a vehicle the eye is the backdrop's, which
+///         turns with the hull (<see cref="GetDrawingEye"/>). It does the work only for a turret in view whose hull
 ///         drawing, hull rotation or own rotation changed since its offset was last set
 ///         (<see cref="KsCrewVehicleTurretSpriteCacheComponent"/>): a hull standing still under a still eye costs a
 ///         comparison a frame.
@@ -28,6 +32,7 @@ public sealed partial class KsCrewVehicleTurretSpriteSystem : EntitySystem
     private const float ViewMargin = 3f;
 
     [Dependency] private IEyeManager _eyeManager = default!;
+    [Dependency] private KsCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
@@ -35,14 +40,12 @@ public sealed partial class KsCrewVehicleTurretSpriteSystem : EntitySystem
     {
         base.FrameUpdate(frameTime);
 
-        var eye = _eyeManager.CurrentEye;
-        var eyeRotation = eye.Rotation;
-        var view = _eyeManager.GetWorldViewport().Enlarged(ViewMargin);
+        GetDrawingEye(out var mapId, out var eyeRotation, out var view);
         var query = EntityQueryEnumerator<KsCrewVehicleTurretSpriteComponent, KsCrewVehicleWeaponComponent, SpriteComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var turretSpriteComponent, out var weaponComponent, out var spriteComponent, out var transformComponent))
         {
             if (weaponComponent.Vehicle is not { } hullUid ||
-                transformComponent.MapID != eye.Position.MapId)
+                transformComponent.MapID != mapId)
                 continue;
 
             if (transformComponent.ParentUid != hullUid)
@@ -86,6 +89,44 @@ public sealed partial class KsCrewVehicleTurretSpriteSystem : EntitySystem
             var weaponRotation = hullRotation + transformComponent.LocalRotation;
             _spriteSystem.SetOffset((uid, spriteComponent), (-weaponRotation).RotateVec(toPivot));
         }
+    }
+
+    /// <summary>
+    ///     The eye the world this client looks at is drawn through: its own, or, from inside a crew vehicle whose outside
+    ///         is drawn behind the cabin, the backdrop's stand-in eye on the vehicle's map
+    ///         (<see cref="KsCrewVehicleInteriorTransform.GetBackdropEye"/>), turned with the hull so the cabin stays
+    ///         upright. The hull's drawing, and so the pivot, is the one that eye shows.
+    /// </summary>
+    private void GetDrawingEye(out MapId mapId, out Angle eyeRotation, out Box2 view)
+    {
+        var eye = _eyeManager.CurrentEye;
+        mapId = eye.Position.MapId;
+        eyeRotation = eye.Rotation;
+        view = _eyeManager.GetWorldViewport().Enlarged(ViewMargin);
+
+        if (!_interiorSystem.TryGetBackdropFrame(mapId,
+                out _,
+                out _,
+                out var backdropMapId,
+                out var anchor,
+                out var interiorRotation,
+                out var hullPosition,
+                out var hullRotation))
+            return;
+
+        KsCrewVehicleInteriorTransform.GetBackdropEye(eye.Position.Position + eye.Offset,
+            eye.Rotation,
+            anchor,
+            hullPosition,
+            hullRotation,
+            out var eyeCentre,
+            out eyeRotation,
+            interiorRotation);
+
+        // The same view turned about its centre: wide enough whichever way it is turned.
+        mapId = backdropMapId;
+        var reach = view.Size.Length() / 2f;
+        view = Box2.CenteredAround(eyeCentre, new Vector2(reach * 2f, reach * 2f));
     }
 
     /// <summary>

@@ -2,6 +2,8 @@
 using Content.IntegrationTests.Tests.Movement;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Climbing.Systems;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -97,5 +99,50 @@ public sealed class KsClimbDrawDepthTest : MovementTest
         Assert.That(Comp<ClimbingComponent>(Player).IsClimbing, Is.False, "precondition: climbed off");
         await Client.WaitAssertion(() =>
             Assert.That(ClientDepth(Player), Is.EqualTo(originalDepth), "its own depth back"));
+    }
+
+    /// <summary>
+    ///     A climber that dies on a high climbable, is taken off it dead and revived on the floor is drawn at its own depth
+    ///         again: the corpse's depth and the climb's raise don't save each other. Dead on the climbable, it is still
+    ///         drawn over it.
+    /// </summary>
+    [Test]
+    public async Task RevivedOffTheClimbableGetsItsOwnDepth()
+    {
+        var high = await SpawnTarget(_high);
+        await RunTicks(5);
+
+        int ClientDepth(NetEntity netEntity) => CEntMan.GetComponent<SpriteComponent>(ToClient(netEntity)).DrawDepth;
+        var climbSystem = SEntMan.System<ClimbSystem>();
+        var mobStateSystem = SEntMan.System<MobStateSystem>();
+
+        var originalDepth = 0;
+        await Client.WaitPost(() => originalDepth = ClientDepth(Player));
+
+        await Server.WaitPost(() => climbSystem.TryClimb(ToServer(Player), ToServer(Player), ToServer(high), out _));
+        await AwaitDoAfters();
+        await RunTicks(10);
+        await Server.WaitAssertion(() =>
+            Assert.That(climbSystem.KsIsClimbingOn(ToServer(Player), ToServer(high)), Is.True, "precondition: on the high one"));
+        await Client.WaitAssertion(() =>
+            Assert.That(ClientDepth(Player), Is.EqualTo(ClientDepth(high) + 1), "precondition: drawn over it"));
+
+        await Server.WaitPost(() => mobStateSystem.ChangeMobState(ToServer(Player), MobState.Dead));
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+            Assert.That(ClientDepth(Player), Is.EqualTo(ClientDepth(high) + 1), "dead on it, still drawn over it"));
+
+        // Taken off it, dead.
+        await Server.WaitPost(() => climbSystem.KsStopClimb(ToServer(Player)));
+        await RunTicks(10);
+        await Server.WaitAssertion(() =>
+            Assert.That(climbSystem.KsIsClimbingOn(ToServer(Player), ToServer(high)), Is.False, "precondition: off it"));
+        await Client.WaitAssertion(() =>
+            Assert.That(ClientDepth(Player), Is.LessThan(originalDepth), "a corpse off it is drawn as one"));
+
+        await Server.WaitPost(() => mobStateSystem.ChangeMobState(ToServer(Player), MobState.Alive));
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+            Assert.That(ClientDepth(Player), Is.EqualTo(originalDepth), "revived on the floor, its own depth back"));
     }
 }

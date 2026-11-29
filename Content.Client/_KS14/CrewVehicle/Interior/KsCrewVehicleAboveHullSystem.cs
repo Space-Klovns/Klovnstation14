@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Shared._KS14.CrewVehicle.Interior;
+using Content.Shared._KS14.CrewVehicle.Mounts;
 using Robust.Client.ComponentTrees;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -44,6 +45,7 @@ public sealed partial class KsCrewVehicleAboveHullSystem : EntitySystem
 
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleInteriorComponent> _interiorQuery = default!;
+    [Dependency] private EntityQuery<KsCrewVehicleWeaponComponent> _weaponQuery = default!;
 
     private List<(EntityUid Uid, SpriteTreeComponent Comp)> _trees = new();
     private List<Entity<SpriteComponent, TransformComponent>> _candidates = new();
@@ -179,12 +181,15 @@ public sealed partial class KsCrewVehicleAboveHullSystem : EntitySystem
 
     /// <summary>
     ///     Every sprite on the hull's map that overlaps its sprite and draws above it, in the order the engine would draw
-    ///         them, for an eye turned by <paramref name="eyeRotation"/>.
+    ///         them, for an eye turned by <paramref name="eyeRotation"/>. Not the hull's own weapons, unless they ask to be
+    ///         (<see cref="KsCrewVehicleWeaponComponent.DrawnOverCabin"/>).
     /// </summary>
     /// <remarks>
-    ///     Through the sprite tree the renderer itself draws from, approximately (its fattened boxes): a few too many
-    ///         candidates are cheap, and each is drawn where it really is. Above means sorting after the hull as the
-    ///         engine sorts sprites: by draw depth, then render order, then how low on screen, then uid.
+    ///     Candidates come from the sprite tree the renderer itself draws from, by the bounding box of the hull's turned
+    ///         sprite and approximately (the tree's fattened boxes); each is then kept only if its own sprite overlaps the
+    ///         hull's turned one. What is captured skips the FOV, so whatever is merely near the hull must not be. Above
+    ///         means sorting after the hull as the engine sorts sprites: by draw depth, then render order, then how low on
+    ///         screen, then uid.
     /// </remarks>
     public void CollectAboveHull(EntityUid hullUid, MapId mapId, Angle eyeRotation, List<KsCrewVehicleAboveHullSprite> results)
     {
@@ -231,11 +236,14 @@ public sealed partial class KsCrewVehicleAboveHullSystem : EntitySystem
 
             var (worldPosition, worldRotation) = _transformSystem.GetWorldPositionRotation(candidate.Comp2);
             var sprite = new Entity<SpriteComponent>(candidate.Owner, spriteComponent);
-            var viewBottom = GetViewBottom(
-                _spriteSystem.CalculateBounds(sprite, worldPosition, worldRotation, eyeRotation),
-                eyeRotation);
+            var candidateBounds = _spriteSystem.CalculateBounds(sprite, worldPosition, worldRotation, eyeRotation);
+            var viewBottom = GetViewBottom(candidateBounds, eyeRotation);
 
-            if (Compare(spriteComponent, viewBottom, candidate.Owner, hullSpriteComponent, hullViewBottom, hullUid) <= 0)
+            if (Compare(spriteComponent, viewBottom, candidate.Owner, hullSpriteComponent, hullViewBottom, hullUid) <= 0 ||
+                !Overlaps(candidateBounds, hullBounds) ||
+                _weaponQuery.TryComp(candidate.Owner, out var weaponComponent) &&
+                weaponComponent.Vehicle == hullUid &&
+                !weaponComponent.DrawnOverCabin)
                 continue;
 
             results.Add(new KsCrewVehicleAboveHullSprite(sprite, worldPosition, worldRotation, viewBottom));
@@ -266,6 +274,35 @@ public sealed partial class KsCrewVehicleAboveHullSystem : EntitySystem
             return cmp;
 
         return aUid.CompareTo(bUid);
+    }
+
+    /// <summary>
+    ///     Whether two turned boxes overlap, by separating axes: each box's two edge directions. The bounding boxes the
+    ///         tree is queried with take in a turned hull's empty corners, as far again as its width at 45°.
+    /// </summary>
+    private static bool Overlaps(Box2Rotated a, Box2Rotated b)
+    {
+        return !IsSeparatedAlong(a, b, a.Rotation.ToVec()) &&
+               !IsSeparatedAlong(a, b, a.Rotation.RotateVec(Vector2.UnitY)) &&
+               !IsSeparatedAlong(a, b, b.Rotation.ToVec()) &&
+               !IsSeparatedAlong(a, b, b.Rotation.RotateVec(Vector2.UnitY));
+    }
+
+    private static bool IsSeparatedAlong(Box2Rotated a, Box2Rotated b, Vector2 axis)
+    {
+        var (aMin, aMax) = Project(a, axis);
+        var (bMin, bMax) = Project(b, axis);
+        return aMax < bMin || bMax < aMin;
+    }
+
+    private static (float Min, float Max) Project(Box2Rotated box, Vector2 axis)
+    {
+        box.GetCorners(out var bottomLeft, out var bottomRight, out var topRight, out var topLeft);
+        var p0 = Vector2.Dot(bottomLeft, axis);
+        var p1 = Vector2.Dot(bottomRight, axis);
+        var p2 = Vector2.Dot(topRight, axis);
+        var p3 = Vector2.Dot(topLeft, axis);
+        return (MathF.Min(MathF.Min(p0, p1), MathF.Min(p2, p3)), MathF.Max(MathF.Max(p0, p1), MathF.Max(p2, p3)));
     }
 
     /// <summary>

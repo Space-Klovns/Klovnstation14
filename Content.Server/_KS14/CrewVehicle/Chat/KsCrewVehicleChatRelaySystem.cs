@@ -115,18 +115,30 @@ public sealed partial class KsCrewVehicleChatRelaySystem : EntitySystem
     }
 
     /// <summary>
-    ///     Where a point of the vehicle's interior map sits over the world outside. Interiors are loaded at their map's
-    ///         origin, unrotated, so a point's world position on the interior map is its interior-grid position.
+    ///     Where a point of the vehicle's interior map sits over the world outside, wherever on its map the interior's
+    ///         grid lies and however it is turned (<see cref="SharedKsCrewVehicleInteriorSystem.GetInteriorFrame"/>), as the
+    ///         client lays the interior over the backdrop.
     /// </summary>
-    private MapCoordinates InteriorToWorld(Entity<KsCrewVehicleInteriorComponent> vehicle, Vector2 interiorPoint)
+    private MapCoordinates InteriorToWorld(Entity<KsCrewVehicleInteriorComponent> vehicle, Vector2 interiorMapPoint)
     {
         var (hullPosition, hullRotation) = _transformSystem.GetWorldPositionRotation(vehicle.Owner);
-        // The interior's grid is loaded unrotated at the map's origin; the cabin on it may face any way.
-        var world = KsCrewVehicleInteriorTransform.InteriorToWorld(interiorPoint,
-            vehicle.Comp.InteriorAnchor,
+        Vector2 anchor;
+        Angle interiorRotation;
+        if (_interiorSystem.TryGetInteriorMap(vehicle.Comp.InteriorMap, out var interiorMap))
+        {
+            _interiorSystem.GetInteriorFrame(interiorMap.Value, out anchor, out interiorRotation);
+        }
+        else
+        {
+            anchor = vehicle.Comp.InteriorAnchor;
+            interiorRotation = KsCrewVehicleHullFrame.GetCabinRotation(vehicle.Comp.CabinFront);
+        }
+
+        var world = KsCrewVehicleInteriorTransform.InteriorToWorld(interiorMapPoint,
+            anchor,
             hullPosition,
             hullRotation,
-            interiorRotation: KsCrewVehicleHullFrame.GetCabinRotation(vehicle.Comp.CabinFront));
+            interiorRotation: interiorRotation);
         return new MapCoordinates(world, Transform(vehicle.Owner).MapID);
     }
 }

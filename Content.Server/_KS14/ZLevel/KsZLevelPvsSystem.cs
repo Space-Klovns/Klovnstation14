@@ -7,6 +7,7 @@ using Robust.Shared.Configuration;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.ZLevel;
@@ -28,6 +29,11 @@ public sealed partial class KsZLevelPvsSystem : EntitySystem
     ///     How close two view points of one session must be for one to stand in for the other.
     /// </summary>
     private const float SharedViewDistance = 1f;
+
+    /// <summary>
+    ///     What each subscriber is spawned as: an entity that is never written to a map save.
+    /// </summary>
+    private static readonly EntProtoId ViewSubscriberPrototype = "KsZLevelViewSubscriber";
 
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
@@ -250,9 +256,10 @@ public sealed partial class KsZLevelPvsSystem : EntitySystem
             var position = _transformSystem.GetWorldPosition(viewerTransformComponent);
             var scale = PvsScale(viewerUid);
 
-            // Off the stack entirely, so neither of them has anything to point at; or another view point of the same
-            //      players, at the same spot and at least as wide, already loads the same levels.
-            if (!_zLevelSystem.TryGetZLevel(viewerUid, out var zLevelEntity) ||
+            // Seen from by nobody; off the stack entirely, so neither of them has anything to point at; or another
+            //      view point of the same players, at the same spot and at least as wide, already loads the same levels.
+            if (viewerComponent.Sessions.Count == 0 ||
+                !_zLevelSystem.TryGetZLevel(viewerUid, out var zLevelEntity) ||
                 IsStoodInFor(viewer, viewerTransformComponent.MapUid, position, scale))
             {
                 RemoveBelowViewers(viewer, keep: 0);
@@ -404,7 +411,7 @@ public sealed partial class KsZLevelPvsSystem : EntitySystem
 
     private EntityUid SpawnSubscriber(Entity<KsZLevelViewerComponent> entity, bool above)
     {
-        var subscriberUid = Spawn(null);
+        var subscriberUid = Spawn(ViewSubscriberPrototype);
         Transform(subscriberUid).GridTraversal = false; // You know exactly where this is from
 
         // Without this the shutdown hook below never fires, and a subscriber deleted by anything other than us

@@ -1,3 +1,5 @@
+using Content.Client._KS14.Standing;
+using Content.Client.DamageState;
 using Content.Shared._KS14.Climbing;
 using Robust.Client.GameObjects;
 
@@ -8,6 +10,13 @@ namespace Content.Client._KS14.Climbing;
 ///         a table onto something drawn higher, a hull included, it is drawn over that. Its own depth comes back when
 ///         nothing it stands on is drawn at or above it.
 /// </summary>
+/// <remarks>
+///     The raise is laid over a base depth (<see cref="KsClimbDrawDepthComponent.OriginalDrawDepth"/>) that other systems
+///         keep changing: <see cref="DamageStateVisualizerSystem"/> drops a corpse to <c>DeadMobs</c>, saving the depth
+///         it had, and puts that back on revival; <see cref="KsDownedDrawDepthSystem"/> does the same for lying down.
+///         So that neither saves the raise as the mob's own depth, the raise is taken off before they look
+///         (<see cref="KsClimbDrawDepthBaseSystem"/>) and laid again after, over whatever base they left. A mob that dies on a hull and is revived on the floor is drawn at its own depth again.
+/// </remarks>
 public sealed partial class KsClimbDrawDepthSystem : EntitySystem
 {
     [Dependency] private SpriteSystem _spriteSystem = default!;
@@ -31,6 +40,23 @@ public sealed partial class KsClimbDrawDepthSystem : EntitySystem
     private void OnSurfacesShutdown(Entity<KsClimbSurfacesComponent> entity, ref ComponentShutdown args)
     {
         Restore(entity.Owner);
+    }
+
+    /// <summary>
+    ///     Whatever appearance handlers ran meanwhile saw the base depth (<see cref="KsClimbDrawDepthBaseSystem"/>) and
+    ///         may have changed it: the depth they left is the new base, and the raise goes back over it.
+    /// </summary>
+    [SubscribeLocalEvent(after: [typeof(DamageStateVisualizerSystem), typeof(KsDownedDrawDepthSystem)])]
+    private void OnSurfacesAppearanceChange(Entity<KsClimbSurfacesComponent> entity, ref AppearanceChangeEvent args)
+    {
+        if (!_drawDepthQuery.TryComp(entity, out var drawDepthComponent) ||
+            !_spriteQuery.TryComp(entity, out var spriteComponent))
+            return;
+
+        if (spriteComponent.DrawDepth != drawDepthComponent.AppliedDrawDepth)
+            drawDepthComponent.OriginalDrawDepth = spriteComponent.DrawDepth;
+
+        Apply(entity);
     }
 
     private void Apply(Entity<KsClimbSurfacesComponent> entity)
@@ -62,7 +88,8 @@ public sealed partial class KsClimbDrawDepthSystem : EntitySystem
             drawDepthComponent.OriginalDrawDepth = original;
         }
 
-        _spriteSystem.SetDrawDepth((entity.Owner, spriteComponent), highest.Value + 1);
+        drawDepthComponent.AppliedDrawDepth = highest.Value + 1;
+        _spriteSystem.SetDrawDepth((entity.Owner, spriteComponent), drawDepthComponent.AppliedDrawDepth);
     }
 
     private void Restore(EntityUid uid)
@@ -78,11 +105,38 @@ public sealed partial class KsClimbDrawDepthSystem : EntitySystem
 }
 
 /// <summary>
-///     On a climber drawn over what it stands on, on this client: the draw depth it had before.
+///     Takes a climber's raise off before the appearance handlers that save and restore draw depths look at it, so they
+///         see its own depth; <see cref="KsClimbDrawDepthSystem"/> lays it again after them.
 /// </summary>
-[RegisterComponent, Access(typeof(KsClimbDrawDepthSystem))]
+/// <remarks>
+///     A system of its own because one system's subscriptions to an event must all be ordered alike, and this one runs
+///         before <see cref="DamageStateVisualizerSystem"/> and <see cref="KsDownedDrawDepthSystem"/> while the other runs
+///         after them.
+/// </remarks>
+public sealed partial class KsClimbDrawDepthBaseSystem : EntitySystem
+{
+    [Dependency] private SpriteSystem _spriteSystem = default!;
+
+    [SubscribeLocalEvent(before: [typeof(DamageStateVisualizerSystem), typeof(KsDownedDrawDepthSystem)])]
+    private void OnAppearanceChange(Entity<KsClimbDrawDepthComponent> entity, ref AppearanceChangeEvent args)
+    {
+        if (args.Sprite is not { } spriteComponent || spriteComponent.DrawDepth != entity.Comp.AppliedDrawDepth)
+            return;
+
+        _spriteSystem.SetDrawDepth((entity.Owner, spriteComponent), entity.Comp.OriginalDrawDepth);
+    }
+}
+
+/// <summary>
+///     On a climber drawn over what it stands on, on this client: the draw depth it would have otherwise, and the one it
+///         is drawn at.
+/// </summary>
+[RegisterComponent, Access(typeof(KsClimbDrawDepthSystem), typeof(KsClimbDrawDepthBaseSystem))]
 public sealed partial class KsClimbDrawDepthComponent : Component
 {
     [ViewVariables(VVAccess.ReadOnly)]
     public int OriginalDrawDepth;
+
+    [ViewVariables(VVAccess.ReadOnly)]
+    public int AppliedDrawDepth;
 }

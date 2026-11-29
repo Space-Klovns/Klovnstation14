@@ -2,7 +2,6 @@ using System.Numerics;
 using Content.Shared._KS14.CrewVehicle;
 using Content.Shared._KS14.CrewVehicle.Interior;
 using Robust.Shared.Map;
-using Robust.Shared.Map.Components;
 
 namespace Content.Client._KS14.CrewVehicle.Interior;
 
@@ -12,7 +11,6 @@ namespace Content.Client._KS14.CrewVehicle.Interior;
 public sealed partial class KsCrewVehicleInteriorSystem : SharedKsCrewVehicleInteriorSystem
 {
     [Dependency] private EntityQuery<KsCrewVehicleInteriorMapComponent> _interiorMapQuery = default!;
-    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
@@ -66,23 +64,7 @@ public sealed partial class KsCrewVehicleInteriorSystem : SharedKsCrewVehicleInt
         backdropMapUid = vehicleMapUid;
         backdropMapId = vehicleTransform.MapID;
 
-        // The anchor is in the interior grid's coordinates. An interior is loaded unrotated, usually at the map's
-        //      origin, but nothing makes it so; with no grid at all, its coordinates are taken as the map's. The cabin
-        //      may face any way on its grid, which turns it further.
-        anchor = interiorMapComponent.Anchor;
-        interiorRotation = interiorMapComponent.CabinRotation;
-        var mapChildren = Transform(interiorMapUid.Value).ChildEnumerator;
-        while (mapChildren.MoveNext(out var childUid))
-        {
-            if (!_gridQuery.HasComp(childUid))
-                continue;
-
-            var (gridPosition, gridRotation) = _transformSystem.GetWorldPositionRotation(childUid);
-            anchor = gridPosition + gridRotation.RotateVec(interiorMapComponent.Anchor);
-            interiorRotation = KsCrewVehicleInteriorTransform.GetInteriorRotation(gridRotation, interiorMapComponent.CabinRotation);
-            break;
-        }
-
+        GetInteriorFrame(interiorMap, out anchor, out interiorRotation);
         return true;
     }
 }
