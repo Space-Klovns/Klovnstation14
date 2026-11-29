@@ -51,7 +51,7 @@ public sealed partial class KsWallHealerSystem
             _audioSystem.PlayPredicted(healer.Comp.EmaggedSound, healer, patient);
 
             if (ShouldGiveFeedback(healer.Comp.TreatmentCount, healer.Comp.SuccessFeedbackInterval))
-                _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-emagged-treatment"), healer, patient, type: PopupType.MediumCaution);
+                _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-emagged-treatment"), patient, patient, type: PopupType.MediumCaution);
 
             return;
         }
@@ -77,7 +77,10 @@ public sealed partial class KsWallHealerSystem
 
         if (total <= 0f)
         {
-            FailTreatment(healer, patient, anyEmptyPoolNeeded ? "ks-wall-healer-needs-recharge" : "ks-wall-healer-healthy");
+            if (anyEmptyPoolNeeded)
+                FailTreatment(healer, patient, "ks-wall-healer-needs-recharge");
+            else
+                FailTreatment(healer, patient, "ks-wall-healer-healthy", fromPatient: true);
             return;
         }
 
@@ -101,7 +104,7 @@ public sealed partial class KsWallHealerSystem
                     var remaining = GetRemainingAllowance(allowanceEntity);
                     if (remaining <= 0f)
                     {
-                        FailTreatment(healer, patient, "ks-wall-healer-allowance-spent", ("card", idCard.Owner));
+                        FailTreatment(healer, patient, "ks-wall-healer-allowance-spent", arguments: [("card", idCard.Owner)]);
                         return;
                     }
 
@@ -128,7 +131,7 @@ public sealed partial class KsWallHealerSystem
 
         if (treated <= 0f)
         {
-            FailTreatment(healer, patient, "ks-wall-healer-healthy");
+            FailTreatment(healer, patient, "ks-wall-healer-healthy", fromPatient: true);
             return;
         }
 
@@ -141,11 +144,20 @@ public sealed partial class KsWallHealerSystem
         _audioSystem.PlayPredicted(healer.Comp.TreatedSound, healer, patient);
 
         if (ShouldGiveFeedback(healer.Comp.TreatmentCount, healer.Comp.SuccessFeedbackInterval))
-            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-treated"), healer, patient);
+            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-treated"), patient, patient);
     }
 
-    private void FailTreatment(Entity<KsWallHealerComponent> healer, EntityUid patient, string messageId, params (string, object)[] arguments)
+    /// <summary>
+    ///     A treatment that did nothing: the station's refusal shows over the station, unless
+    ///         <paramref name="fromPatient"/>, for something about the patient themselves.
+    /// </summary>
+    private void FailTreatment(Entity<KsWallHealerComponent> healer,
+        EntityUid patient,
+        string messageId,
+        (string, object)[]? arguments = null,
+        bool fromPatient = false)
     {
+        arguments ??= [];
         _audioSystem.PlayPredicted(healer.Comp.FailedSound, healer, patient);
 
         if (!ShouldGiveFeedback(healer.Comp.TreatmentCount, healer.Comp.FailureFeedbackInterval))
@@ -154,7 +166,7 @@ public sealed partial class KsWallHealerSystem
         var messageArguments = new (string, object)[arguments.Length + 1];
         messageArguments[0] = ("healer", healer.Owner);
         arguments.CopyTo(messageArguments, 1);
-        _popupSystem.PopupEntity(KsPopupMessage.Create(messageId, messageArguments), healer, patient);
+        _popupSystem.PopupEntity(KsPopupMessage.Create(messageId, messageArguments), fromPatient ? patient : healer.Owner, patient);
     }
 
     /// <summary>

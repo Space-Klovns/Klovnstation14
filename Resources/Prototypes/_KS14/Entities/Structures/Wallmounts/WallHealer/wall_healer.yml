@@ -14,18 +14,22 @@
     - state: bar0
       map: [ "bruteFill" ]
       color: "#ECEC8D"
+      shader: unshaded
     - state: bar0
       map: [ "burnFill" ]
       color: "#8C93FF"
       offset: 0.125,0
+      shader: unshaded
     - state: bar0
       map: [ "toxinFill" ]
       color: "#8CDF24"
       offset: 0.25,0
+      shader: unshaded
     - state: bar0
       map: [ "bloodFill" ]
       color: "#C80000"
       offset: 0.375,0
+      shader: unshaded
     - state: bar_shadow
   - type: EmissiveLayers
     glowRadius: 0.1

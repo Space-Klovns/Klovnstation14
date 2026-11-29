@@ -3,6 +3,7 @@ using Content.Shared._KS14.Random.Helpers;
 using Content.Shared.Emag.Systems;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
+using Content.Shared.Stacks;
 using Content.Shared.Verbs;
 using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
@@ -24,14 +25,14 @@ public sealed partial class KsWallHealerSystem
         var container = _containerSystem.EnsureContainer<Container>(healer, healer.Comp.SupplyContainerId);
         if (!_containerSystem.Insert(args.Used, container))
         {
-            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-restock-failed", ("item", args.Used), ("healer", healer.Owner)), healer, args.User);
+            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-restock-failed", ("item", args.Used), ("healer", healer.Owner)), args.User, args.User);
             return;
         }
 
         _popupSystem.PopupEntity(
             KsPopupMessage.Create("ks-wall-healer-restock", ("item", args.Used), ("healer", healer.Owner)),
             KsPopupMessage.Create("ks-wall-healer-restock-others", ("user", args.User), ("item", args.Used), ("healer", healer.Owner)),
-            healer,
+            args.User,
             args.User);
     }
 
@@ -92,7 +93,7 @@ public sealed partial class KsWallHealerSystem
             _stackSystem.SetCount((item, stackComponent), 1);
 
             var remainder = PredictedSpawnInContainerOrDrop(ProtoMan.Index(stackComponent.StackTypeId).Spawn, healer, healer.Comp.SupplyContainerId);
-            _stackSystem.SetCount(remainder, remainderCount);
+            _stackSystem.SetCount(new Entity<StackComponent?>(remainder, null), remainderCount);
         }
 
         _containerSystem.Remove(item, container);
@@ -101,7 +102,7 @@ public sealed partial class KsWallHealerSystem
         _popupSystem.PopupEntity(
             KsPopupMessage.Create("ks-wall-healer-supply-taken", ("item", item), ("healer", healer.Owner)),
             KsPopupMessage.Create("ks-wall-healer-supply-taken-others", ("user", user), ("item", item), ("healer", healer.Owner)),
-            healer,
+            user,
             user);
         _audioSystem.PlayPredicted(healer.Comp.SupplySound, healer, user);
         return true;

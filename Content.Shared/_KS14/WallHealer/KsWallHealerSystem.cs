@@ -25,8 +25,10 @@ namespace Content.Shared._KS14.WallHealer;
 
 /// <summary>
 ///     Runs <see cref="KsWallHealerComponent"/>: putting hands in and taking them out, treating patients from the pools,
-///         recharging them, and handing out and restocking supplies. Everything a player does is predicted; only the
-///         recharge, which nobody causes, is left to the server.
+///         recharging them, and handing out and restocking supplies. Popups show over whoever acted or felt
+///         something; only the station's own answers (refusals, out of stock) show over the station.
+///     What players do is predicted. The recharge, which nobody causes, and someone else's hand going in are left to
+///         the server.
 /// </summary>
 public sealed partial class KsWallHealerSystem : EntitySystem
 {

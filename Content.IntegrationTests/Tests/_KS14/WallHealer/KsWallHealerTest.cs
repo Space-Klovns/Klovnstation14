@@ -135,8 +135,8 @@ public sealed class KsWallHealerTest : GameTest
 
         await server.WaitPost(() =>
         {
-            healerUid = server.EntMan.SpawnEntity(healerProto, new EntityCoordinates(testMap.Grid, 1.5f, 0.5f));
-            patientUid = server.EntMan.SpawnEntity(HumanProto, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+            healerUid = server.EntMan.SpawnAtPosition(healerProto, new EntityCoordinates(testMap.Grid, 1.5f, 0.5f));
+            patientUid = server.EntMan.SpawnAtPosition(HumanProto, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             server.EntMan.System<DamageableSystem>().ChangeDamage(patientUid, damage, ignoreResistances: true);
         });
 
@@ -273,7 +273,7 @@ public sealed class KsWallHealerTest : GameTest
         await server.WaitPost(() =>
         {
             Assert.That(server.EntMan.System<MobStateSystem>().IsCritical(patientUid), Is.True, "the test needs a downed patient");
-            medicUid = server.EntMan.SpawnEntity(HumanProto, new EntityCoordinates(server.EntMan.GetComponent<TransformComponent>(patientUid).Coordinates.EntityId, 0.5f, 1.5f));
+            medicUid = server.EntMan.SpawnAtPosition(HumanProto, new EntityCoordinates(server.EntMan.GetComponent<TransformComponent>(patientUid).Coordinates.EntityId, 0.5f, 1.5f));
         });
 
         await InsertHand(healerUid, medicUid, patientUid);
@@ -303,7 +303,7 @@ public sealed class KsWallHealerTest : GameTest
 
         await server.WaitPost(() =>
         {
-            var cardUid = server.EntMan.SpawnEntity(IdCardProto, server.EntMan.GetComponent<TransformComponent>(patientUid).Coordinates);
+            var cardUid = server.EntMan.SpawnAtPosition(IdCardProto, server.EntMan.GetComponent<TransformComponent>(patientUid).Coordinates);
             Assert.That(server.EntMan.System<InventorySystem>().TryEquip(patientUid, cardUid, "id", silent: true, force: true), Is.True);
         });
 
@@ -328,7 +328,7 @@ public sealed class KsWallHealerTest : GameTest
         TimeSpan recoveryTime = default;
         await server.WaitPost(() =>
         {
-            var cardUid = server.EntMan.SpawnEntity(_allowanceCardProto, server.EntMan.GetComponent<TransformComponent>(patientUid).Coordinates);
+            var cardUid = server.EntMan.SpawnAtPosition(_allowanceCardProto, server.EntMan.GetComponent<TransformComponent>(patientUid).Coordinates);
             Assert.That(server.EntMan.System<InventorySystem>().TryEquip(patientUid, cardUid, "id", silent: true, force: true), Is.True);
 
             var allowanceComponent = server.EntMan.GetComponent<KsWallHealerAllowanceComponent>(cardUid);
@@ -337,7 +337,7 @@ public sealed class KsWallHealerTest : GameTest
             var perTreatment = Healer(healerUid).Comp.Pools[0].Capacity * Healer(healerUid).Comp.TreatmentFraction;
             Assert.That(perTreatment, Is.GreaterThan(limit), "the test needs a treatment bigger than the allowance");
 
-            otherHealerUid = server.EntMan.SpawnEntity(_healerProto, new EntityCoordinates(server.EntMan.GetComponent<TransformComponent>(healerUid).Coordinates.EntityId, 0.5f, 1.5f));
+            otherHealerUid = server.EntMan.SpawnAtPosition(_healerProto, new EntityCoordinates(server.EntMan.GetComponent<TransformComponent>(healerUid).Coordinates.EntityId, 0.5f, 1.5f));
         });
 
         // Over this test's few seconds an allowance recovering over the test card's long recovery time barely moves.
@@ -419,8 +419,8 @@ public sealed class KsWallHealerTest : GameTest
 
         await server.WaitPost(() =>
         {
-            var stackUid = server.EntMan.SpawnEntity(GauzeProto, server.EntMan.GetComponent<TransformComponent>(healerUid).Coordinates);
-            server.EntMan.System<SharedStackSystem>().SetCount(stackUid, stocked);
+            var stackUid = server.EntMan.SpawnAtPosition(GauzeProto, server.EntMan.GetComponent<TransformComponent>(healerUid).Coordinates);
+            server.EntMan.System<SharedStackSystem>().SetCount(new Entity<StackComponent?>(stackUid, null), stocked);
             var containerSystem = server.EntMan.System<SharedContainerSystem>();
             var container = containerSystem.GetContainer(healerUid, Healer(healerUid).Comp.SupplyContainerId);
             Assert.That(containerSystem.Insert(stackUid, container), Is.True);

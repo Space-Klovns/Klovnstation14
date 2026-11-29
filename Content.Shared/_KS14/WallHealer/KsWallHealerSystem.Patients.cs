@@ -45,7 +45,7 @@ public sealed partial class KsWallHealerSystem
         if (healer.Comp.Patient == patient)
         {
             if (!self)
-                _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-remove-other", ("patient", patient), ("healer", healer.Owner)), healer, user);
+                _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-remove-other", ("patient", patient), ("healer", healer.Owner)), user, user);
 
             StopTreatment(healer);
             return true;
@@ -58,7 +58,7 @@ public sealed partial class KsWallHealerSystem
                     ("patient", patient),
                     ("current", currentPatient),
                     ("healer", healer.Owner)),
-                healer, user);
+                user, user);
             return false;
         }
 
@@ -70,7 +70,7 @@ public sealed partial class KsWallHealerSystem
 
         if (!self && !_interactionSystem.InRangeUnobstructed(patient, healer.Owner))
         {
-            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-too-far", ("patient", patient)), healer, user);
+            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-too-far", ("patient", patient)), user, user);
             return false;
         }
 
@@ -130,7 +130,7 @@ public sealed partial class KsWallHealerSystem
 
         if (!_doAfterSystem.TryStartDoAfter(doAfterArgs, out var doAfterId))
         {
-            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-insert-failed", ("patient", patient), ("healer", healer.Owner)), healer, inserter);
+            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wall-healer-insert-failed", ("patient", patient), ("healer", healer.Owner)), inserter, inserter);
             return;
         }
 
@@ -152,7 +152,7 @@ public sealed partial class KsWallHealerSystem
             _popupSystem.PopupEntity(
                 KsPopupMessage.Create("ks-wall-healer-insert-self", ("healer", healer.Owner), ("powered", powered)),
                 KsPopupMessage.Create("ks-wall-healer-insert-self-others", ("patient", patient), ("healer", healer.Owner), ("powered", powered)),
-                healer,
+                patient,
                 patient);
         }
         else
@@ -160,7 +160,7 @@ public sealed partial class KsWallHealerSystem
             _popupSystem.PopupEntity(
                 KsPopupMessage.Create("ks-wall-healer-insert-other", ("patient", patient), ("healer", healer.Owner), ("powered", powered)),
                 KsPopupMessage.Create("ks-wall-healer-insert-other-others", ("user", inserter), ("patient", patient), ("healer", healer.Owner), ("powered", powered)),
-                healer,
+                inserter,
                 inserter);
         }
 
@@ -182,7 +182,7 @@ public sealed partial class KsWallHealerSystem
                 _popupSystem.PopupEntity(
                     KsPopupMessage.Create("ks-wall-healer-remove-self", ("healer", healer.Owner)),
                     KsPopupMessage.Create("ks-wall-healer-remove-self-others", ("patient", args.User), ("healer", healer.Owner)),
-                    healer,
+                    args.User,
                     args.User);
             }
 
