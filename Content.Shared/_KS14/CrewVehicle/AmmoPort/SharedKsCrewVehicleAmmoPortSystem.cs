@@ -229,7 +229,8 @@ public abstract partial class SharedKsCrewVehicleAmmoPortSystem : EntitySystem
             return false;
         }
 
-        _handsSystem.PickupOrDrop(userUid, roundUid.Value);
+        // The round comes out where the weapon is, outside the hull: with no hand free it is put down by the one inside.
+        _handsSystem.PickupOrDrop(userUid, roundUid.Value, dropNear: true);
         _popupSystem.PopupEntity(KsPopupMessage.Create("ks-crew-vehicle-ammo-port-unloaded", ("round", roundUid.Value)), port.Owner, userUid);
         return true;
     }

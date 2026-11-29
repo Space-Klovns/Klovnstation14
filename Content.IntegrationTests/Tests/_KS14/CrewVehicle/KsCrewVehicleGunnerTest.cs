@@ -232,6 +232,38 @@ public sealed class KsCrewVehicleGunnerTest : KsCrewVehicleGunnerTestBase
         });
     }
 
+    /// <summary>
+    ///     A point so far off that its distance overflows a float is brought in as well, along its bearing, not let through.
+    /// </summary>
+    [Test]
+    public async Task AimTooFarToMeasureIsBroughtIn()
+    {
+        var (_, weapon) = await SeatGunnerAsync();
+        var muzzle = Vector2.Zero;
+        var range = 0f;
+        var direction = Vector2.Normalize(new Vector2(1f, -2f));
+        await Server.WaitPost(() =>
+        {
+            muzzle = MuzzlePosition(weapon);
+            range = SComp<KsCrewVehicleWeaponComponent>(weapon).MaxAimRange;
+            SEntMan.AddComponent<KsCrewVehicleGunnerTestShotRecorderComponent>(weapon);
+        });
+
+        // Finite, and valid as a point, but squaring it overflows.
+        var target = direction * 1e25f;
+        Assert.That(float.IsFinite(target.Length()), Is.False, "precondition: the aim's length overflows");
+        await RequestShotAsync(weapon, OutsideAt(target));
+
+        await Server.WaitAssertion(() =>
+        {
+            var aimedAts = SComp<KsCrewVehicleGunnerTestShotRecorderComponent>(weapon).AimedAt;
+            Assert.That(aimedAts, Has.Count.EqualTo(1), "the shot should fire");
+            var expected = muzzle + direction * range;
+            Assert.That((aimedAts[0] - expected).Length(), Is.LessThan(0.05f),
+                $"aimed at {aimedAts[0]}, expected {expected}: no further than {range} from the muzzle, on the same bearing");
+        });
+    }
+
     public enum GunnerState
     {
         Healthy,

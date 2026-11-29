@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
@@ -29,6 +30,18 @@ namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 public sealed class KsCrewVehicleAmmoPortTest : KsCrewVehicleGunnerTestBase
 {
     private readonly EntProtoId _ammoPort = "KsCrewVehicleGunnerTestAmmoPort";
+    private readonly EntProtoId _unloadingAmmoPort = "KsCrewVehicleAmmoPortTestUnloadingPort";
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsCrewVehicleGunnerTestAmmoPort
+  id: KsCrewVehicleAmmoPortTestUnloadingPort
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: KsCrewVehicleAmmoPort
+    canUnload: true
+";
     private readonly EntProtoId _cartridge = "KsCrewVehicleGunnerTestCartridge";
     private readonly EntProtoId _wrongCartridge = "KsCrewVehicleGunnerTestWrongCartridge";
     private readonly EntProtoId _ammoBox = "KsCrewVehicleGunnerTestAmmoBox";
@@ -181,7 +194,7 @@ public sealed class KsCrewVehicleAmmoPortTest : KsCrewVehicleGunnerTestBase
     /// <summary>
     ///     The player standing inside beside an ammo port on the hull's weapon, which has <paramref name="rounds"/> left.
     /// </summary>
-    private async Task<PortScene> SpawnPortAsync(int rounds)
+    private async Task<PortScene> SpawnPortAsync(int rounds, EntProtoId? portPrototype = null)
     {
         var scene = await SpawnHullAsync(Vector2.Zero, _gunnerHull);
         await PutInsideAsync(scene);
@@ -191,7 +204,7 @@ public sealed class KsCrewVehicleAmmoPortTest : KsCrewVehicleGunnerTestBase
         {
             var weapon = Weapon(scene.Hull);
             SEntMan.System<SharedGunSystem>().SetBallisticUnspawned(SEntity<BallisticAmmoProviderComponent>(weapon), rounds);
-            var port = SEntMan.SpawnAtPosition(_ammoPort, SComp<TransformComponent>(scene.PassengerSeat).Coordinates);
+            var port = SEntMan.SpawnAtPosition(portPrototype ?? _ammoPort, SComp<TransformComponent>(scene.PassengerSeat).Coordinates);
             portScene = new PortScene(scene, weapon, port);
         });
         await RunTicks(5);
@@ -294,6 +307,57 @@ public sealed class KsCrewVehicleAmmoPortTest : KsCrewVehicleGunnerTestBase
         {
             Assert.That(RoundsLeft(portScene.Weapon), Is.EqualTo(Capacity(portScene.Weapon)));
             Assert.That(RoundsLeft(box), Is.EqualTo(inBox), "a full weapon takes nothing from the box");
+        });
+    }
+
+    /// <summary>
+    ///     Unloading with both hands full puts the round down by the one inside, not where the weapon is, outside.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task UnloadWithFullHandsDropsTheRoundByTheLoader(bool handsFull)
+    {
+        var portScene = await SpawnPortAsync(rounds: 2, _unloadingAmmoPort);
+        var roundsBefore = 0;
+        await Server.WaitPost(() =>
+        {
+            roundsBefore = RoundsLeft(portScene.Weapon);
+            if (!handsFull)
+                return;
+
+            var handsSystem = SEntMan.System<SharedHandsSystem>();
+            for (var i = 0; i < 20; i++)
+            {
+                var filler = SEntMan.SpawnAtPosition(_ammoBox, SComp<TransformComponent>(SPlayer).Coordinates);
+                if (!handsSystem.TryPickupAnyHand(SPlayer, filler))
+                {
+                    SEntMan.DeleteEntity(filler);
+                    return;
+                }
+            }
+
+            Assert.Fail("precondition: the hands should fill");
+        });
+
+        var cartridges = new HashSet<EntityUid>();
+        await Server.WaitPost(() =>
+        {
+            foreach (var existing in SEntMan.AllEntities<CartridgeAmmoComponent>())
+                cartridges.Add(existing.Owner);
+            Assert.That(SEntMan.System<SharedKsCrewVehicleAmmoPortSystem>().TryUnload((portScene.Port, SComp<KsCrewVehicleAmmoPortComponent>(portScene.Port)), SPlayer),
+                "precondition: the unload went through");
+        });
+        await RunTicks(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(RoundsLeft(portScene.Weapon), Is.EqualTo(roundsBefore - 1), "precondition: a round came out");
+            var round = SEntMan.AllEntities<CartridgeAmmoComponent>().Select(entity => entity.Owner).Single(uid => !cartridges.Contains(uid));
+            var playerParent = SComp<TransformComponent>(SPlayer).ParentUid;
+            if (SEntMan.System<SharedHandsSystem>().IsHolding(SPlayer, round))
+                return;
+
+            Assert.That(SComp<TransformComponent>(round).ParentUid, Is.EqualTo(playerParent), "the round is put down where the loader is");
         });
     }
 

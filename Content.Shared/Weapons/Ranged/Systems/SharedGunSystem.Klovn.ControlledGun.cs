@@ -201,13 +201,29 @@ public abstract partial class SharedGunSystem
         if (fromMap.MapId != aimMap.MapId)
             return;
 
+        // A finite point far enough away has a length that overflows (and, past half the float range, so does the offset
+        //      itself): an aim that can't be measured is clamped along its bearing, taken from components scaled down first.
         var offset = aimMap.Position - fromMap.Position;
         var distance = offset.Length();
-        if (distance <= maxRange || !float.IsFinite(distance))
+        if (float.IsFinite(distance) && distance <= maxRange)
             return;
 
-        var clamped = new MapCoordinates(fromMap.Position + offset / distance * maxRange, fromMap.MapId);
+        var direction = float.IsFinite(distance)
+            ? offset / distance
+            : KsGetDirectionOfHugeOffset(aimMap.Position, fromMap.Position);
+        var clamped = new MapCoordinates(fromMap.Position + direction * maxRange, fromMap.MapId);
         gun.Comp.ShootCoordinates = TransformSystem.ToCoordinates(aimCoordinates.EntityId, clamped);
+    }
+
+    /// <summary>
+    ///     The unit direction from <paramref name="from"/> to <paramref name="to"/>, for points so far apart that their
+    ///         distance overflows a float: halved, then scaled by the larger component, so nothing overflows on the way.
+    /// </summary>
+    private static Vector2 KsGetDirectionOfHugeOffset(Vector2 to, Vector2 from)
+    {
+        var halfOffset = to * 0.5f - from * 0.5f;
+        var largest = MathF.Max(MathF.Abs(halfOffset.X), MathF.Abs(halfOffset.Y));
+        return largest > 0f ? Vector2.Normalize(halfOffset / largest) : Vector2.UnitX;
     }
 
     /// <summary>

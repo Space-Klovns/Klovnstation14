@@ -483,6 +483,21 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
                 continue;
             }
 
+            // One whose real target the round would not collide with is no collision: offered, it would use up one of the
+            //      hits a step allows, and move the round on to its edge, for something it never touched.
+            if (!_ghostQuery.TryComp(ghostUid, out var ghostComponent) ||
+                TerminatingOrDeleted(ghostComponent.Target))
+            {
+                continue;
+            }
+
+            // As when it is resolved: with the real target no longer ignored for the ghost standing in for it.
+            projectile.Comp.IgnoredRealTargets.Remove(ghostComponent.Target);
+            var wouldCollide = CanReallyCollide(projectile.Owner, ghostComponent.Target);
+            projectile.Comp.IgnoredRealTargets.Add(ghostComponent.Target);
+            if (!wouldCollide)
+                continue;
+
             var (ghostPosition, ghostRotation) = _transform.GetWorldPositionRotation(ghostTransformComponent);
             var centre = ghostPosition + ghostRotation.RotateVec(ghostShape.Position);
             if (TryGetCircleEntry(args.Origin, args.Step, centre, ghostShape.Radius + projectileHalfWidth, out var fraction))
