@@ -160,4 +160,24 @@ public sealed class KsCrewVehicleLossOfControlTest : KsCrewVehicleDriveTestBase
             Assert.That(SComp<KsCrewVehicleLossOfControlComponent>(scene.Hull).OutOfControl, Is.True,
                 "the next incapacitation rolls again"));
     }
+
+    /// <summary>
+    ///     Wandering at full throttle never drives the hull past the top speed the driver could reach: a turn mixed into
+    ///         the held throttle doesn't add to it.
+    /// </summary>
+    [Test]
+    public async Task WanderingNeverExceedsTopSpeed()
+    {
+        var (scene, _) = await StunAtSpeedAsync(_wanders, new Vector2(0f, 8f));
+        var topSpeed = 0f;
+        await Server.WaitPost(() => topSpeed = TopSpeed(scene.Hull));
+        var fastest = 0f;
+        for (var tick = 0; tick < TickRate * 3; tick++)
+        {
+            await RunTicks(1);
+            await Server.WaitPost(() => fastest = MathF.Max(fastest, HullVelocity(scene.Hull).Length()));
+        }
+
+        Assert.That(fastest, Is.LessThanOrEqualTo(topSpeed * 1.02f), "out of control, it runs no faster than it could be driven");
+    }
 }

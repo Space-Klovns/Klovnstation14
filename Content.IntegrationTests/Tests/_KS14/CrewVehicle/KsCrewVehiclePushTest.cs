@@ -160,6 +160,67 @@ public sealed class KsCrewVehiclePushTest : KsCrewVehicleDriveTestBase
     }
 
     /// <summary>
+    ///     Shoving another driven hull, the driver's client gives its own hull the speed the server does: it resolves the
+    ///         pair once, from the hull it predicts, not once more from the other hull it also sees driven, and keeps to
+    ///         the other hull's speed, which only the server's mover sets.
+    /// </summary>
+    [Test]
+    public async Task ShovingADrivenHullIsPredictedOnce()
+    {
+        var (ours, facing) = await DrivenAsync();
+        var theirs = await SpawnHullAsync(facing * 4f);
+        EntityUid otherDriver = default;
+        await Server.WaitPost(() =>
+            otherDriver = SEntMan.SpawnAtPosition(Human, SComp<TransformComponent>(theirs.DriverSeat).Coordinates));
+        await RunTicks(5);
+        await SitAsync(theirs.DriverSeat, otherDriver);
+
+        var clientHull = ToClient(ours.Hull);
+        var clientTheirs = ToClient(theirs.Hull);
+        var worst = 0f;
+        var shovingTicks = 0;
+        await SetMovementKey(DirectionFlag.North, Robust.Shared.Input.BoundKeyState.Down);
+        try
+        {
+            for (var tick = 0; tick < TickRate * 3; tick++)
+            {
+                await RunTicks(1);
+                var serverSpeed = 0f;
+                var serverTheirs = 0f;
+                var clientSpeed = 0f;
+                var clientTheirSpeed = 0f;
+                await Server.WaitPost(() =>
+                {
+                    serverSpeed = Vector2.Dot(HullVelocity(ours.Hull), facing);
+                    serverTheirs = Vector2.Dot(HullVelocity(theirs.Hull), facing);
+                });
+                await Client.WaitPost(() =>
+                {
+                    clientSpeed = Vector2.Dot(CEntMan.GetComponent<PhysicsComponent>(clientHull).LinearVelocity, facing);
+                    clientTheirSpeed = Vector2.Dot(CEntMan.GetComponent<PhysicsComponent>(clientTheirs).LinearVelocity, facing);
+                });
+
+                // Shoving, on both sides: the other hull under way.
+                if (serverTheirs > 0.5f && clientTheirSpeed > 0.5f)
+                {
+                    shovingTicks++;
+                    // The last of it, once both have settled to the speed they shove at: the client's view of the other
+                    //      hull is a state behind, so the start can't match tick for tick.
+                    if (tick >= TickRate * 5 / 2)
+                        worst = MathF.Max(worst, MathF.Abs(clientSpeed - serverSpeed) / MathF.Max(serverSpeed, 0.1f));
+                }
+            }
+        }
+        finally
+        {
+            await SetMovementKey(DirectionFlag.North, Robust.Shared.Input.BoundKeyState.Up);
+        }
+
+        Assert.That(shovingTicks, Is.GreaterThan(TickRate / 2), "precondition: the hulls were shoving for a while");
+        Assert.That(worst, Is.LessThan(0.05f), "the driver's client keeps its hull at the server's speed while shoving");
+    }
+
+    /// <summary>
     ///     Casings and dropped items lie under a hull's notice: it drives over them at full speed, leaving them where
     ///         they lie. They are kept colliding as they would be just after they land: an item at rest stops colliding
     ///         at all (<see cref="CollisionWakeComponent"/>), which would make this pass whatever the hull does.

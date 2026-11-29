@@ -234,8 +234,6 @@
     wallSelfDamage:
       types:
         Blunt: 20
-    smashSound:
-      collection: WindowShatter
     crashSound:
       collection: MetalSlam
     smashEffect: EffectSparks

@@ -41,7 +41,32 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
 - type: entity
   parent: KsCrewVehicleHullBase
   id: KsCrewVehicleSmashTestHullFromBase
+
+- type: entity
+  id: KsCrewVehicleSmashTestSpark
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: KsCrewVehicleDriveTestHull
+  id: KsCrewVehicleSmashTestHullSparks
+  components:
+  - type: KsCrewVehicleSmash
+    minSpeed: 2
+    walls:
+      tags:
+      - KsCrewVehicleDriveTestWall
+    smashDamage:
+      types:
+        Blunt: 100
+    smashSpeedRetained: 0.5
+    smashEffect: KsCrewVehicleSmashTestSpark
+    crashEffect: KsCrewVehicleSmashTestSpark
+    crashSound:
+      path: /Audio/Effects/thudswoosh.ogg
 ";
+    private const string CrashSoundFile = "/Audio/Effects/thudswoosh.ogg";
+    private readonly EntProtoId _sparkHull = "KsCrewVehicleSmashTestHullSparks";
+    private readonly EntProtoId _spark = "KsCrewVehicleSmashTestSpark";
     private sealed record Run(HullScene Scene, EntityUid Obstacle, Vector2 Facing);
 
     /// <summary>
@@ -67,6 +92,78 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
     private FixedPoint2 Damage(EntityUid uid) => SEntMan.System<DamageableSystem>().GetTotalDamage(uid);
 
     private bool CanMove(EntityUid hull) => SComp<InputMoverComponent>(hull).CanMove;
+
+    /// <summary>
+    ///     The crash sound plays where the hit was, not on the hull or what it hit: a sound on an entity goes when it
+    ///         does, cut off midway.
+    /// </summary>
+    [Test]
+    public async Task CrashSoundIsLeftWhereTheHitWas()
+    {
+        var run = await SetUpAsync(StrongBlockPrototype, _sparkHull);
+        var hull = run.Scene.Hull;
+        var parents = new System.Collections.Generic.List<EntityUid>();
+        await HoldAsync(hull, DirectionFlag.North, TickRate * 3, () =>
+        {
+            var query = SEntMan.AllEntityQueryEnumerator<Robust.Shared.Audio.Components.AudioComponent, TransformComponent>();
+            while (query.MoveNext(out _, out var audio, out var xform))
+            {
+                if (audio.FileName == CrashSoundFile)
+                    parents.Add(xform.ParentUid);
+            }
+
+            return parents.Count > 0;
+        });
+
+        Assert.That(parents, Is.Not.Empty, "precondition: the hull crashed into the block");
+        Assert.That(parents, Has.None.EqualTo(hull).And.None.EqualTo(run.Obstacle),
+            "the crash sound is on neither the hull nor what it hit");
+    }
+
+    /// <summary>
+    ///     A smash's sparks are the server's alone: a stand-in predicted on the driver's client would be deleted by the
+    ///         next state and the server's would play the animation over again.
+    /// </summary>
+    [Test]
+    public async Task SmashSparksAreTheServersOnly()
+    {
+        await SetUpAsync(BlockPrototype, _sparkHull);
+        var clientSideSparks = 0;
+        var serverSparks = 0;
+        await SetMovementKey(DirectionFlag.North, Robust.Shared.Input.BoundKeyState.Down);
+        try
+        {
+            for (var tick = 0; tick < TickRate * 3; tick++)
+            {
+                await RunTicks(1);
+                await Client.WaitPost(() =>
+                {
+                    var query = CEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+                    while (query.MoveNext(out var uid, out var metaData))
+                    {
+                        if (metaData.EntityPrototype?.ID == _spark.Id && CEntMan.IsClientSide(uid))
+                            clientSideSparks++;
+                    }
+                });
+                await Server.WaitPost(() =>
+                {
+                    var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+                    while (query.MoveNext(out _, out var metaData))
+                    {
+                        if (metaData.EntityPrototype?.ID == _spark.Id)
+                            serverSparks++;
+                    }
+                });
+            }
+        }
+        finally
+        {
+            await SetMovementKey(DirectionFlag.North, Robust.Shared.Input.BoundKeyState.Up);
+        }
+
+        Assert.That(serverSparks, Is.GreaterThan(0), "precondition: the hull hit the block hard enough for sparks");
+        Assert.That(clientSideSparks, Is.Zero, "the driver's client never spawns sparks of its own");
+    }
 
     [Test]
     public async Task FastHullSmashesThroughAWhitelistedObstacle()

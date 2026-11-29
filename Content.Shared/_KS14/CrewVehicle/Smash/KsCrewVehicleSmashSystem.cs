@@ -12,6 +12,7 @@ using Content.Shared.Tag;
 using Content.Shared.Vehicle.Components;
 using Content.Shared.Whitelist;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Events;
@@ -45,6 +46,7 @@ public sealed partial class KsCrewVehicleSmashSystem : EntitySystem
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private INetManager _netManager = default!;
     [Dependency] private KsCrewVehicleSmashedSystem _smashedSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedDestructibleSystem _destructibleSystem = default!;
@@ -160,7 +162,6 @@ public sealed partial class KsCrewVehicleSmashSystem : EntitySystem
             _smashedSystem.RecordPredictedSmash(hull.Owner, otherUid, velocity * hull.Comp.SmashSpeedRetained, hull.Comp.SmashedPassTime);
         }
 
-        _audioSystem.PlayPredicted(hull.Comp.SmashSound, otherUid, driverUid);
         SpawnEffect(hull.Comp.SmashEffect, otherUid);
         DamageSelf(hull, hull.Comp.SmashSelfDamage, origin);
     }
@@ -174,7 +175,8 @@ public sealed partial class KsCrewVehicleSmashSystem : EntitySystem
         EntityUid origin)
     {
         _physicsSystem.SetLinearVelocity(hull.Owner, Vector2.Zero, body: hullBody);
-        _audioSystem.PlayPredicted(hull.Comp.CrashSound, hull.Owner, driverUid);
+        // At the spot, not on either body: a sound parented to an entity is deleted with it, cut off midway.
+        _audioSystem.PlayPredicted(hull.Comp.CrashSound, _transformSystem.GetMoverCoordinates(otherUid), driverUid);
         SpawnEffect(hull.Comp.CrashEffect, otherUid);
         DamageSelf(hull, hull.Comp.WallSelfDamage, origin);
 
@@ -196,12 +198,13 @@ public sealed partial class KsCrewVehicleSmashSystem : EntitySystem
     }
 
     /// <summary>
-    ///     A one-shot effect where <paramref name="atUid"/> is: predicted, the first time through only.
+    ///     A one-shot effect where <paramref name="atUid"/> is, from the server only: a predicted stand-in would be
+    ///         deleted by the next state and the server's copy would play the animation again a round trip later.
     /// </summary>
     private void SpawnEffect(EntProtoId? effect, EntityUid atUid)
     {
-        if (effect is { } prototype && _gameTiming.IsFirstTimePredicted)
-            PredictedSpawnAtPosition(prototype, Transform(atUid).Coordinates);
+        if (effect is { } prototype && _netManager.IsServer)
+            SpawnAtPosition(prototype, Transform(atUid).Coordinates);
     }
 
     private void DamageSelf(Entity<KsCrewVehicleSmashComponent> hull, DamageSpecifier? damage, EntityUid origin)

@@ -71,9 +71,10 @@ public sealed partial class KsCrewVehicleSmashComponent : Component
     [DataField]
     public TimeSpan SelfDamageCooldown = TimeSpan.FromSeconds(1);
 
-    [DataField]
-    public SoundSpecifier? SmashSound;
-
+    /// <summary>
+    ///     Played where the hull hit something it didn't break. Breaking it plays nothing of ours: what breaks plays its
+    ///         own destruction sound.
+    /// </summary>
     [DataField]
     public SoundSpecifier? CrashSound;
 

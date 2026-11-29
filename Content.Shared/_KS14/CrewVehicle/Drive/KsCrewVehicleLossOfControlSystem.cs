@@ -45,7 +45,13 @@ public sealed partial class KsCrewVehicleLossOfControlSystem : EntitySystem
         if (!hull.Comp.OutOfControl)
             return;
 
-        args.Keys = new Vector2(Wander(hull) * MathF.Max(MathF.Abs(hull.Comp.Throttle), 1f), hull.Comp.Throttle);
+        // The keys' length is the speed asked for: a turn mixed into a held throttle keeps it at the throttle, or the hull
+        //      would run past the top speed the driver could reach; with no throttle, it turns on the spot.
+        var keys = new Vector2(Wander(hull), hull.Comp.Throttle);
+        var throttleSpeed = MathF.Abs(hull.Comp.Throttle);
+        if (throttleSpeed > 0f)
+            keys = Vector2.Normalize(keys) * throttleSpeed;
+        args.Keys = keys;
     }
 
     /// <summary>

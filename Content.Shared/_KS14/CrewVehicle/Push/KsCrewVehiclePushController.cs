@@ -93,8 +93,11 @@ public sealed partial class KsCrewVehiclePushController : VirtualController
                          otherBody.BodyType == BodyType.KinematicController &&
                          _relayTargetQuery.HasComp(otherUid) &&
                          _driveQuery.HasComp(otherUid) &&
-                         // Each pair once on the server; a client resolves it from the hull it predicts.
-                         (prediction || uid.Id < otherUid.Id))
+                         // Each pair once: the server from the lower id; a client from the hull it predicts, which a
+                         //      remote driver's hull, enumerated too, is not (or, if it predicts both, the lower id).
+                         (prediction
+                             ? hullBody.Predict && (!otherBody.Predict || uid.Id < otherUid.Id)
+                             : uid.Id < otherUid.Id))
                 {
                     Shove((uid, hullBody), position, (otherUid, otherBody), pushComponent, prediction, pushComponent.StuckDistance,
                         normal: null, frameTime: frameTime);
@@ -175,6 +178,12 @@ public sealed partial class KsCrewVehiclePushController : VirtualController
             return;
 
         var common = (hullMass * hullAlong + otherMass * otherAlong) / (hullMass + otherMass);
+
+        // Another driver's hull, seen from this client: its own mover, which brakes or drives it this step, runs only on
+        //      the server, so its speed here is the last state's, and sharing speed with it would overshoot. Keep to it
+        //      instead; the server's state brings how far it was shoved.
+        if (stuckDistance != null && !writeOther)
+            common = otherAlong;
 
         if (writeHull)
             PhysicsSystem.SetLinearVelocity(hull.Owner, hullVelocity + toward * (common - hullAlong), body: hull.Comp);
