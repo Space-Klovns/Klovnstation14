@@ -427,7 +427,7 @@ public sealed partial class KsCrewVehicleRideSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Does what physics callbacks found this step: those a crash threw off are dismounted and thrown, and those whose
+    ///     Does what physics callbacks found this step: those a crash threw off are put down beside the hull and thrown, and those whose
     ///         climb ended are unparented, if they really left the deck. Called after the solve by
     ///         <see cref="KsCrewVehicleRideController"/>; through copies, as dismounting can end a climb, which queues again.
     /// </summary>
@@ -446,7 +446,9 @@ public sealed partial class KsCrewVehicleRideSystem : EntitySystem
                     continue;
                 }
 
-                Dismount((pending.Rider, riderComponent));
+                // Beside the hull, on a clear spot, as climbing down puts it: left where it stood, it would be inside the
+                //      hull's hard body once its climb ends, and be pushed out of it, or wedged. Nowhere clear: where it is.
+                Dismount((pending.Rider, riderComponent), TryGetClimbDownSpot((pending.Rider, riderComponent)));
                 if (pending.Direction == Vector2.Zero)
                     continue;
 

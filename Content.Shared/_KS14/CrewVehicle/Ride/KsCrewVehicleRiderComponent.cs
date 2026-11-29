@@ -30,11 +30,9 @@ public sealed partial class KsCrewVehicleRiderComponent : Component
 }
 
 /// <summary>
-///     Raised, broadcast, on the server, for a rider a crash has thrown off its hull: the server's throw answers it.
+///     Raised, broadcast, on the server, for a rider a crash has thrown off its hull, once it is off and beside it: the
+///         server's throw answers it.
 /// </summary>
 /// <param name="Direction">Which way: the hull's travel before the crash stopped it.</param>
 [ByRefEvent]
-public record struct KsCrewVehicleThrowRiderEvent(EntityUid Hull, EntityUid Rider, System.Numerics.Vector2 Direction, float Force)
-{
-    public bool Thrown;
-}
+public readonly record struct KsCrewVehicleThrowRiderEvent(EntityUid Hull, EntityUid Rider, System.Numerics.Vector2 Direction, float Force);

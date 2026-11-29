@@ -595,8 +595,9 @@ public sealed class KsCrewVehicleRideTest : KsCrewVehicleDriveTestBase
     }
 
     /// <summary>
-    ///     A hard crash throws riders off along the hull's way, knocked down and marked to slam into what they hit. Controls:
-    ///         a crash below the hull's throw-off speed leaves them on; a rider that can't be thrown is only got off.
+    ///     A hard crash throws riders off along the hull's way, from beside the hull, knocked down and marked to slam into what
+    ///         they hit. Controls: a crash below the hull's throw-off speed leaves them on; a rider that can't be thrown is only
+    ///         put down beside it.
     /// </summary>
     [TestCase(CrashCase.Thrown)]
     [TestCase(CrashCase.CalmHull)]
@@ -622,11 +623,20 @@ public sealed class KsCrewVehicleRideTest : KsCrewVehicleDriveTestBase
         var thrown = false;
         var fastestAlong = 0f;
         var gotOff = false;
+        bool? insideHullOnGettingOff = null;
+        void NoteGettingOff()
+        {
+            gotOff |= !IsRider(rider, hull);
+            // On the tick it gets off, before anything has had a chance to push it out of the hull's body.
+            if (gotOff && insideHullOnGettingOff == null)
+                insideHullOnGettingOff = HardBox(rider).Intersects(HardBox(hull));
+        }
+
         await HoldAsync(hull, DirectionFlag.North, TickRate * 4, () =>
         {
             crashed |= SEntMan.HasComponent<Content.Shared._KS14.CrewVehicle.CrashLockout.KsCrewVehicleCrashLockedComponent>(hull);
             thrown |= SEntMan.HasComponent<KsThrownSlamComponent>(rider);
-            gotOff |= !IsRider(rider, hull);
+            NoteGettingOff();
             if (gotOff)
                 fastestAlong = MathF.Max(fastestAlong, Vector2.Dot(SEntMan.System<SharedPhysicsSystem>().GetMapLinearVelocity(rider), facing));
             return crashed && (gotOff || crashCase == CrashCase.CalmHull);
@@ -637,7 +647,7 @@ public sealed class KsCrewVehicleRideTest : KsCrewVehicleDriveTestBase
             await Server.WaitPost(() =>
             {
                 thrown |= SEntMan.HasComponent<KsThrownSlamComponent>(rider);
-                gotOff |= !IsRider(rider, hull);
+                NoteGettingOff();
                 if (gotOff)
                     fastestAlong = MathF.Max(fastestAlong, Vector2.Dot(SEntMan.System<SharedPhysicsSystem>().GetMapLinearVelocity(rider), facing));
             });
@@ -653,6 +663,7 @@ public sealed class KsCrewVehicleRideTest : KsCrewVehicleDriveTestBase
                     Assert.That(thrown, Is.True, "thrown, marked to slam into what it hits");
                     Assert.That(fastestAlong, Is.GreaterThan(0.5f), "along the hull's way");
                     Assert.That(SEntMan.System<Content.Shared.Standing.StandingStateSystem>().IsDown(rider), Is.True, "knocked down");
+                    Assert.That(insideHullOnGettingOff, Is.False, "put down beside the hull, not left inside its body");
                     break;
                 case CrashCase.CalmHull:
                     Assert.That(gotOff, Is.False, "control: below the throw-off speed the rider stays on");
@@ -660,6 +671,7 @@ public sealed class KsCrewVehicleRideTest : KsCrewVehicleDriveTestBase
                 case CrashCase.Unthrowable:
                     Assert.That(gotOff, Is.True, "a rider that can't be thrown still gets off");
                     Assert.That(thrown, Is.False, "and isn't thrown");
+                    Assert.That(insideHullOnGettingOff, Is.False, "put down beside the hull, not left inside its body");
                     break;
             }
         });

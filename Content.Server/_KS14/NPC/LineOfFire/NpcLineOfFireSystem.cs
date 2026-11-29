@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Server._KS14.NPC.TargetShape;
 using Content.Server._KS14.WeldedParts;
 using Content.Server.Interaction;
 using Content.Server.Weapons.Ranged.Systems;
@@ -60,6 +61,7 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private RayCastSystem _rayCastSystem = default!;
     [Dependency] private KsWeldedPartsSystem _weldedPartsSystem = default!;
+    [Dependency] private NpcTargetShapeSystem _npcTargetShapeSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -128,7 +130,7 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     public SharedInteractionSystem.Ignored IsLyingMob { get; private set; } = default!;
 
     /// <summary>
-    ///     What <see cref="CanRoundReach"/>'s ray passes through: any mob, the shooter and the target, and a welded vehicle
+    ///     What <see cref="CanRoundReach(EntityUid, EntityUid)"/>'s ray passes through: any mob, the shooter and the target, and a welded vehicle
     ///         friendly to the shooter, whose rounds pass through it (<c>KsWeldedPartsSystem</c>). Made once, not on every
     ///         cast; the two it reads are set just before each.
     /// </summary>
@@ -138,7 +140,22 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     private EntityUid _roundTargetUid;
 
     /// <summary>
-    ///     <see cref="CanRoundReach"/>'s hit, if any. Reused, so that it stops allocating once it has held one.
+    ///     What <see cref="HasLineOfFire(EntityUid, EntityUid, float)"/>'s rays to a vehicle's sample points pass through: any
+    ///         mob or welded vehicle (<see cref="IsMob"/>), the shooter, and the vehicle itself, whose hull every sample point
+    ///         is inside. Made once; the two it reads are set just before each cast.
+    /// </summary>
+    private SharedInteractionSystem.Ignored _isMobShooterOrShapeTarget = default!;
+
+    private EntityUid _shapeShooterUid;
+    private EntityUid _shapeTargetUid;
+
+    /// <summary>
+    ///     Where a vehicle's sample points are written, reused: main thread only.
+    /// </summary>
+    private readonly Vector2[] _shapeSamplePoints = new Vector2[NpcTargetShapeSystem.MaxSamplePoints];
+
+    /// <summary>
+    ///     <see cref="CanRoundReach(EntityUid, EntityUid)"/>'s hit, if any. Reused, so that it stops allocating once it has held one.
     /// </summary>
     private RayResult _roundRayResult = new();
 
@@ -152,6 +169,7 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
 
         // A welded vehicle hides no more than a mob does: it is Opaque, to be hit by lasers, as mobs are
         _isMob = uid => _mobStateQuery.HasComp(uid) || _weldedPartsSystem.TryGetWhole(uid, out _);
+        _isMobShooterOrShapeTarget = uid => uid == _shapeShooterUid || uid == _shapeTargetUid || _isMob(uid);
         _isMobPredicate = uid => _mobStateQuery.HasComp(uid);
         IsLyingMob = uid => _mobStateQuery.TryComp(uid, out var mobState) &&
             (mobState.CurrentState == MobState.Dead ||
@@ -287,11 +305,36 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether <paramref name="shooterUid"/> could hit <paramref name="targetUid"/> from where it stands.
+    ///     Whether <paramref name="shooterUid"/> could hit <paramref name="targetUid"/> from where it stands. A vehicle is hit
+    ///         anywhere on its hull: in range by its nearest part, and in line of fire if any of its sample points is
+    ///         (<see cref="NpcTargetShapeSystem"/>), not only its middle.
     /// </summary>
     public bool HasLineOfFire(EntityUid shooterUid, EntityUid targetUid, float range)
     {
-        return _interactionSystem.InRangeUnobstructed(shooterUid, targetUid, range, GetShotMask(shooterUid), _isMob);
+        if (!_npcTargetShapeSystem.HasShape(targetUid))
+            return _interactionSystem.InRangeUnobstructed(shooterUid, targetUid, range, GetShotMask(shooterUid), _isMob);
+
+        var from = _transformSystem.GetMapCoordinates(shooterUid);
+        if (from.MapId != Transform(targetUid).MapID || from.MapId == MapId.Nullspace)
+            return false;
+
+        if (range > 0f && _npcTargetShapeSystem.GetDistance(targetUid, from.Position) > range)
+            return false;
+
+        var mask = GetShotMask(shooterUid);
+        _shapeShooterUid = shooterUid;
+        _shapeTargetUid = targetUid;
+        var count = _npcTargetShapeSystem.GetSamplePoints(targetUid, _shapeSamplePoints);
+        var clear = false;
+        for (var i = 0; i < count && !clear; i++)
+        {
+            clear = _interactionSystem.InRangeUnobstructed(from, new MapCoordinates(_shapeSamplePoints[i], from.MapId), -1f, mask,
+                _isMobShooterOrShapeTarget);
+        }
+
+        _shapeShooterUid = EntityUid.Invalid;
+        _shapeTargetUid = EntityUid.Invalid;
+        return clear;
     }
 
     /// <inheritdoc cref="HasLineOfFire(EntityUid, EntityUid, float)"/>
@@ -314,8 +357,40 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     /// </remarks>
     public bool CanRoundReach(EntityUid shooterUid, EntityUid targetUid)
     {
+        if (!_npcTargetShapeSystem.HasShape(targetUid))
+            return CanRoundReach(shooterUid, targetUid, _transformSystem.GetMapCoordinates(targetUid));
+
+        return TryGetReachablePoint(shooterUid, targetUid, out _);
+    }
+
+    /// <summary>
+    ///     Where on <paramref name="targetUid"/> a round from <paramref name="shooterUid"/> would get to
+    ///         (<see cref="CanRoundReach(EntityUid, EntityUid)"/>), in world space: its middle if it can, else, for a vehicle,
+    ///         the first of its hull's sample points that it can (<see cref="NpcTargetShapeSystem.GetSamplePoints"/>). False if
+    ///         none: up to <see cref="NpcTargetShapeSystem.MaxSamplePoints"/> rays, for a vehicle.
+    /// </summary>
+    public bool TryGetReachablePoint(EntityUid shooterUid, EntityUid targetUid, out Vector2 point)
+    {
+        var mapId = Transform(targetUid).MapID;
+        var count = _npcTargetShapeSystem.GetSamplePoints(targetUid, _shapeSamplePoints);
+        for (var i = 0; i < count; i++)
+        {
+            point = _shapeSamplePoints[i];
+            if (CanRoundReach(shooterUid, targetUid, new MapCoordinates(point, mapId)))
+                return true;
+        }
+
+        point = default;
+        return false;
+    }
+
+    /// <summary>
+    ///     <see cref="CanRoundReach(EntityUid, EntityUid)"/> to one point, <paramref name="to"/>, on
+    ///         <paramref name="targetUid"/>.
+    /// </summary>
+    private bool CanRoundReach(EntityUid shooterUid, EntityUid targetUid, MapCoordinates to)
+    {
         var from = _transformSystem.GetMapCoordinates(shooterUid);
-        var to = _transformSystem.GetMapCoordinates(targetUid);
         if (from.MapId != to.MapId || from.MapId == MapId.Nullspace)
             return false;
 
@@ -366,7 +441,7 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     }
 
     /// <summary>
-    ///     <see cref="CanRoundReach"/>'s ray against one broadphase, the map's or a grid's, in that broadphase's frame, as
+    ///     <see cref="CanRoundReach(EntityUid, EntityUid)"/>'s ray against one broadphase, the map's or a grid's, in that broadphase's frame, as
     ///         <c>RayCastSystem.CastRayClosest(MapId, ...)</c> does it, but into a result kept between calls.
     /// </summary>
     private void CastRoundRay(Entity<BroadphaseComponent> broadphase, ref RoundRayState state)

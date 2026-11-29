@@ -25,7 +25,10 @@ public sealed partial class KsVehicleOperatorFactionsSystem : EntitySystem
     [Dependency] private EntityQuery<NpcFactionMemberComponent> _factionMemberQuery = default!;
     [Dependency] private EntityQuery<VehicleComponent> _vehicleQuery = default!;
 
-    private static readonly HashSet<ProtoId<NpcFactionPrototype>> NoFactions = new();
+    /// <summary>
+    ///     A driver with no faction member component at all. Read only: <see cref="SetFactions"/> copies what it is given.
+    /// </summary>
+    private readonly IReadOnlySet<ProtoId<NpcFactionPrototype>> _noFactions = new HashSet<ProtoId<NpcFactionPrototype>>();
 
     /// <summary>
     ///     A vehicle loaded with factions it should not have: saved while someone drove it, with the driver not saved too.
@@ -99,7 +102,7 @@ public sealed partial class KsVehicleOperatorFactionsSystem : EntitySystem
         SetFactions((vehicle, memberComponent), factions);
     }
 
-    private HashSet<ProtoId<NpcFactionPrototype>> GetFactions(Entity<KsVehicleOperatorFactionsComponent> vehicle)
+    private IReadOnlySet<ProtoId<NpcFactionPrototype>> GetFactions(Entity<KsVehicleOperatorFactionsComponent> vehicle)
     {
         if (!_vehicleQuery.TryComp(vehicle, out var vehicleComponent) ||
             vehicleComponent.Operator is not { } operatorUid ||
@@ -112,10 +115,10 @@ public sealed partial class KsVehicleOperatorFactionsSystem : EntitySystem
 
         return _factionMemberQuery.TryComp(operatorUid, out var operatorMemberComponent)
             ? operatorMemberComponent.Factions
-            : NoFactions;
+            : _noFactions;
     }
 
-    private void SetFactions(Entity<NpcFactionMemberComponent> member, HashSet<ProtoId<NpcFactionPrototype>> factions)
+    private void SetFactions(Entity<NpcFactionMemberComponent> member, IReadOnlySet<ProtoId<NpcFactionPrototype>> factions)
     {
         if (HasExactly(member, factions))
             return;
@@ -128,7 +131,7 @@ public sealed partial class KsVehicleOperatorFactionsSystem : EntitySystem
     /// <summary>
     ///     Whether <paramref name="member"/>'s factions are <paramref name="factions"/>, no more and no fewer.
     /// </summary>
-    private bool HasExactly(Entity<NpcFactionMemberComponent> member, HashSet<ProtoId<NpcFactionPrototype>> factions)
+    private bool HasExactly(Entity<NpcFactionMemberComponent> member, IReadOnlySet<ProtoId<NpcFactionPrototype>> factions)
     {
         if (member.Comp.Factions.Count != factions.Count)
             return false;

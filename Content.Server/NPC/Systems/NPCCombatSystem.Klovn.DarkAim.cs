@@ -34,10 +34,14 @@ public sealed partial class NPCCombatSystem
 
     /// <summary>
     ///     Turns <paramref name="targetSpot"/> about <paramref name="worldPos"/> by however far off <paramref name="uid"/>'s aim
-    ///         is going, for how dark <paramref name="targetUid"/> is to it.
+    ///         is going, for how dark <paramref name="targetUid"/> is to it. First, for a vehicle, it moves it onto a part of the
+    ///         hull a round gets to (<see cref="KsAimAtReachablePart"/>): both are where the shot goes, worked out just before
+    ///         the clear-shot check, so that the check judges the shot as it will really go.
     /// </summary>
     internal void KsApplyDarkAim(EntityUid uid, EntityUid targetUid, Vector2 worldPos, ref Vector2 targetSpot)
     {
+        KsAimAtReachablePart(uid, targetUid, ref targetSpot);
+
         // A lit bulb is never hard to see, however dark it is round its fixture.
         if (_npcLightShooterSystem.IsLight(targetUid))
             return;
