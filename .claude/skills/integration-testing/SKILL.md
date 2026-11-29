@@ -166,10 +166,6 @@ fails in a batch, or only after certain others. CLAUDE.md §6 says to fix a leak
 
 Leaks found here:
 
-- **A cvar set straight on the client's `IConfigurationManager`.** `OverrideCVar` stores the old value and puts it
-  back after the test (`GameTest.CVars.cs`); `SetCVar` doesn't. `net.predict_tick_bias` was set that way and never
-  restored, so every later test on the pair ran under simulated latency. Restore it in a `finally`, as
-  `KsPlaceOnTileTest` does; crew vehicle tests call `SimulateLatencyAsync`, which remembers the old bias for teardown.
 - **An input the server hasn't acknowledged.** Recycling the pair clears the client's processed inputs but not its
   pending ones (`ClientGameStateManager.Reset`), so a key-up still in flight replays into the next test. End such a
   test with `RunTicks(tickBias + 2)` (`KsPredictedSpawnTest`).
@@ -178,15 +174,20 @@ Leaks found here:
   the latency back.
 - **Static mutable state on a system**, which every pooled server in the process shares (CLAUDE.md §6).
 
+**Not a leak: a cvar.** The pair records every cvar a test changes, `SetCVar` included, and puts it back when the
+test returns the pair cleanly (`RevertModifiedCvars`, on recycle). It is still set during the test's own
+`[TearDown]`, though: a teardown that waits for inputs to be acknowledged runs under whatever tick bias the test
+left (`KsCrewVehicleDriveTestBase`'s `SimulateLatencyAsync` and `KsReleaseMovementKeys` handle it).
+
 Finding the leaker:
 
 1. Run the failing test after one suspect: `--filter "FullyQualifiedName~Suspect|FullyQualifiedName~Victim"`.
 2. Bisect the batch by halves until the smallest set that still fails is found.
-3. While hunting, assert the suspected state at the start of the victim (the cvar's value, the key state, the
-   pending inputs): the run then names the leak instead of failing strangely two tests later.
+3. While hunting, assert the suspected state at the start of the victim (the key state, the pending inputs, a
+   system's field): the run then names the leak instead of failing strangely two tests later.
 
 The rule: a test that changes pair-wide state restores it on teardown, preferably through a helper that does it
-(`OverrideCVar`, `SimulateLatencyAsync`) rather than a line the next author has to remember.
+(`KsReleaseMovementKeys`, `SimulateLatencyAsync`) rather than a line the next author has to remember.
 
 ## A test that never fails is worse than no test
 
