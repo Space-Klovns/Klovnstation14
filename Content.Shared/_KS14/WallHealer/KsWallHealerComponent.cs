@@ -103,7 +103,8 @@ public sealed partial class KsWallHealerComponent : Component
     public EntityUid? LastPatient;
 
     /// <summary>
-    ///     Treatments attempted on the current patient, so feedback is only shown every so often.
+    ///     Treatments attempted on the current patient, so feedback is only shown every so often. The quiet one given as
+    ///         the hand goes in isn't counted.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public int TreatmentCount;

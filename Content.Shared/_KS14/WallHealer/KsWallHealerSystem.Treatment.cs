@@ -15,16 +15,19 @@ public sealed partial class KsWallHealerSystem
 {
     /// <summary>
     ///     One treatment of the patient whose hand is in: as much as each pool can give, up to what the patient needs and
-    ///         what their ID card allows.
+    ///         what their ID card allows. A <paramref name="quiet"/> treatment says nothing and isn't counted: the one
+    ///         given as a hand goes in, whose message would land on top of the one for putting it in.
     /// </summary>
-    private void Treat(Entity<KsWallHealerComponent> healer, EntityUid patient)
+    private void Treat(Entity<KsWallHealerComponent> healer, EntityUid patient, bool quiet = false)
     {
         // Unpowered, it just sits there, and the wait isn't started.
         if (!_powerReceiverSystem.IsPowered(healer.Owner))
             return;
 
         healer.Comp.NextTreatment = _gameTiming.CurTime + healer.Comp.TreatmentInterval;
-        healer.Comp.TreatmentCount++;
+        if (!quiet)
+            healer.Comp.TreatmentCount++;
+
         Dirty(healer);
 
         if (!_injurableQuery.TryComp(patient, out var injurableComponent)
@@ -170,12 +173,12 @@ public sealed partial class KsWallHealerSystem
     }
 
     /// <summary>
-    ///     Feedback on the first of every <paramref name="interval"/> treatments, so a patient isn't told the same thing
-    ///         every few seconds.
+    ///     Feedback on the first of every <paramref name="interval"/> counted treatments, so a patient isn't told the
+    ///         same thing every few seconds; none before the first counted one.
     /// </summary>
     private static bool ShouldGiveFeedback(int treatmentCount, int interval)
     {
-        return interval <= 1 || (treatmentCount - 1) % interval == 0;
+        return treatmentCount > 0 && (interval <= 1 || (treatmentCount - 1) % interval == 0);
     }
 
     /// <summary>

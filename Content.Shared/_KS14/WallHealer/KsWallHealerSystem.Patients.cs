@@ -165,7 +165,7 @@ public sealed partial class KsWallHealerSystem
         }
 
         if (_gameTiming.CurTime >= healer.Comp.NextTreatment)
-            Treat(healer, patient);
+            Treat(healer, patient, quiet: true);
     }
 
     [SubscribeLocalEvent]
