@@ -11,6 +11,12 @@ namespace Content.Client._KS14.OverlayZIndex;
 public enum WorldSpaceBelowEntitiesZIndex
 {
     /// <summary>
+    ///     Draws what is above a crew vehicle's hull into a target of its own, then hides it for the rest of the pass.
+    ///         Before the ambient occlusion, whose stencil its render target would reset.
+    /// </summary>
+    CrewVehicleAboveHull,
+
+    /// <summary>
     ///     Before every overlay in this space that sets no <see cref="Overlay.ZIndex"/>.
     /// </summary>
     AmbientOcclusion,

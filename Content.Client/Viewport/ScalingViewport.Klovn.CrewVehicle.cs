@@ -31,11 +31,14 @@ namespace Content.Client.Viewport
     ///     The outside's light map is copied out after pass one, and <see cref="KsCrewVehicleInteriorLightOverlay"/> bleeds
     ///         it into pass two's: the engine clears the light target at the top of every pass, so nothing else carries
     ///         it across.
+    ///     Whatever outside draws above the hull would end up under the cabin, so pass one captures and hides it, and pass
+    ///         two lays it over the cabin, see-through (<see cref="KsCrewVehicleAboveHullOverlay"/>).
     /// </remarks>
     public sealed partial class ScalingViewport
     {
         private KsCrewVehicleInteriorSystem? _crewVehicleInteriorSystem;
         private KsCrewVehicleInteriorLightSystem? _crewVehicleLightSystem;
+        private KsCrewVehicleAboveHullSystem? _crewVehicleAboveHullSystem;
 
         /// <summary>
         ///     The outside's light map as the backdrop left it, at the light target's resolution.
@@ -58,6 +61,9 @@ namespace Content.Client.Viewport
 
             _crewVehicleLightSystem ??= _entityManager.System<KsCrewVehicleInteriorLightSystem>();
             _crewVehicleLightSystem.ClearOutsideLight(_viewport);
+
+            _crewVehicleAboveHullSystem ??= _entityManager.System<KsCrewVehicleAboveHullSystem>();
+            _crewVehicleAboveHullSystem.ClearCapture(_viewport);
         }
 
         /// <summary>
@@ -105,17 +111,28 @@ namespace Content.Client.Viewport
                 TransitHeight: 0f,
                 Composite: false);
 
-            if (!TryDrawZLevelStack(handle, drawBox, drawBoxGlobal, in view, firstPassClear: Color.Black))
+            // What draws above the hull is captured and hidden in the backdrop, to be drawn over the cabin in pass two
+            //      (KsCrewVehicleAboveHullOverlay); whatever happens, it is all shown again before anything else draws.
+            _crewVehicleAboveHullSystem ??= _entityManager.System<KsCrewVehicleAboveHullSystem>();
+            _crewVehicleAboveHullSystem.BeginBackdrop(_viewport!, interiorMap, backdropMapId);
+            try
             {
-                var standInEye = AimStandInEye(
-                    new MapCoordinates(fovPosition, backdropMapId),
-                    fovOffset,
-                    eyeRotation,
-                    eye.Scale,
-                    drawFov: eye.DrawFov,
-                    drawLight: eye.DrawLight);
+                if (!TryDrawZLevelStack(handle, drawBox, drawBoxGlobal, in view, firstPassClear: Color.Black))
+                {
+                    var standInEye = AimStandInEye(
+                        new MapCoordinates(fovPosition, backdropMapId),
+                        fovOffset,
+                        eyeRotation,
+                        eye.Scale,
+                        drawFov: eye.DrawFov,
+                        drawLight: eye.DrawLight);
 
-                RenderPass(standInEye, Color.Black);
+                    RenderPass(standInEye, Color.Black);
+                }
+            }
+            finally
+            {
+                _crewVehicleAboveHullSystem.EndBackdrop();
             }
 
             // Either way the last pass was the vehicle's own level, through the stand-in eye: the stack draws its top

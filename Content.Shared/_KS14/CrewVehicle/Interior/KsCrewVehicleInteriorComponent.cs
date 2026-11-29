@@ -53,6 +53,14 @@ public sealed partial class KsCrewVehicleInteriorComponent : Component
     public bool OutsideBackdrop = true;
 
     /// <summary>
+    ///     How opaque, seen from inside over the cabin, whatever outside is drawn above the hull is: riders on its roof,
+    ///         its roof gun, anyone sorting in front of it. Drawn together as one layer, so they don't show through each
+    ///         other. 0 leaves them hidden under the cabin. Only with <see cref="OutsideBackdrop"/>.
+    /// </summary>
+    [DataField]
+    public float AboveHullAlpha = 0.5f;
+
+    /// <summary>
     ///     The cabin's own dim ambient light, added to the interior's light map by the client's interior light overlay.
     ///         The interior map has no <c>MapLight</c> of its own. Black for none.
     /// </summary>
