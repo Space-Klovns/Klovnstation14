@@ -106,3 +106,18 @@
   - sprite:
       sprite: /Textures/_KS14/Effects/Particles/generic.rsi
       state: dot
+
+# Spray and foam thrown up wading or driving through knee-deep water: bigger, longer-lived and thrown further than a
+#   puddle's drops, a wake that spreads out behind. Pale blue-white over the water's own blue.
+- type: ksParticles
+  parent: KsGroundDustBase
+  id: KsGroundWake
+  count: 320
+  lifespan: { kind: num, a: 0.5, b: 0.9 }
+  fade: 0.45
+  color: "#E6F2FFE0"
+  position: { kind: circle, a: 0, b: 0.3 }
+  velocity: { kind: circle, a: 0.6, b: 1.8 }
+  friction: 0.85
+  scale: { kind: num, a: 0.35, b: 0.7 }
+  grow: 0.8

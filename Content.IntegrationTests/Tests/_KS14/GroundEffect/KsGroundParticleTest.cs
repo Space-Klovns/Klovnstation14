@@ -6,7 +6,10 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.GroundEffect;
+using Content.Shared._KS14.Particles;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Maps;
+using Content.Shared.Movement.Components;
 using NUnit.Framework;
 using Robust.Shared;
 using Robust.Shared.GameObjects;
@@ -38,6 +41,10 @@ public sealed class KsGroundParticleTest : GameTest
 
     private readonly EntProtoId _hull = "KsGroundParticleTestHull";
     private readonly EntProtoId _quadHull = "KsGroundParticleTestQuadHull";
+    private readonly EntProtoId _runnerHull = "KsGroundParticleTestRunner";
+    private readonly EntProtoId _waterSource = "KsGroundParticleTestWater";
+    private static readonly EntProtoId FloorWater = "FloorWaterEntity";
+    private static readonly ProtoId<KsGroundEffectPrototype> WadeEffect = "KsGroundEffectWade";
     // Tiles are registered once at startup, so a test can't bring its own: the strip is real snow, and every number
     //      below is read from the effect the snow tile names.
     private static readonly ProtoId<ContentTileDefinition> Snow = "FloorSnow";
@@ -62,6 +69,24 @@ public sealed class KsGroundParticleTest : GameTest
     - 0.5,-0.5
     - -0.5,0.5
     - 0.5,0.5
+
+# Throws up the ground only at a run, as a mob does.
+- type: entity
+  id: KsGroundParticleTestRunner
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: KsGroundEffectEmitter
+    minSpeed: 3.5
+
+# Anchored deep water, with no fixtures or footsteps to get in the way.
+- type: entity
+  id: KsGroundParticleTestWater
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Transform
+    anchored: true
+  - type: KsGroundEffectSource
+    effect: KsGroundEffectWade
 ";
 
     private KsGroundEffectPrototype SnowEffectPrototype => CProtoMan.Index(CProtoMan.Index(Snow).KsGroundEffect!.Value);
@@ -361,6 +386,73 @@ public sealed class KsGroundParticleTest : GameTest
             var tileDefinitionManager = Client.ResolveDependency<ITileDefinitionManager>();
             var registered = (ContentTileDefinition)tileDefinitionManager[Snow];
             Assert.That(registered.KsGroundEffect, Is.EqualTo(SnowEffect), "the registered tile definition has it too");
+        });
+    }
+
+    /// <summary>
+    ///     Knee-deep water is an anchored entity, not a tile: over plating, a row of it throws up its own effect,
+    ///         above a puddle's and the tile's, and at a walk too, below the emitter's own minimum speed.
+    /// </summary>
+    [Test]
+    public async Task DeepWaterEntityThrowsUpItsWakeAtAnyPace()
+    {
+        await OverrideCVar(Side.Client, KsCCVars.ParticlesGroundCull, false);
+        var testMap = await CreateStripAsync();
+
+        // Water over the plating past the strip, x in [StripLength + 4, StripLength + 14) on row 0.
+        const int waterStart = StripLength + 4;
+        const int waterEnd = StripLength + 14;
+        await Server.WaitPost(() =>
+        {
+            for (var x = waterStart; x < waterEnd; x++)
+            {
+                SEntMan.SpawnAtPosition(_waterSource, new EntityCoordinates(testMap.Grid, x + 0.5f, 0.5f));
+            }
+        });
+        await Pair.RunTicksSync(5);
+
+        var hullUid = await SpawnHullAsync(testMap, _runnerHull, x: StripLength + 1f);
+
+        await Client.WaitAssertion(() =>
+        {
+            var effect = CProtoMan.Index(WadeEffect);
+            var emitterComponent = CEntMan.GetComponent<KsGroundEffectEmitterComponent>(hullUid);
+            var walk = (effect.MinSpeed + emitterComponent.MinSpeed) / 2f;
+            Assert.That(walk, Is.LessThan(emitterComponent.MinSpeed), "precondition: a walk is below the runner's own minimum");
+
+            Assert.That(Drive(hullUid, StripLength + 1f, waterStart - 0.01f, walk), Is.Zero, "plating at a walk throws up nothing");
+            var inWater = Drive(hullUid, waterStart, waterEnd - 0.01f, walk);
+            var expected = KsGroundEffectMath.Density(effect.PerMetre, effect.MinSpeed, effect.FullSpeed, effect.SlowFactor, walk) *
+                           (waterEnd - waterStart);
+            Assert.That(inWater, Is.EqualTo(expected).Within(2), "the water's own wake, at a walk, by its density x distance");
+            Assert.That(Drive(hullUid, waterEnd + 0.01f, waterEnd + 6f, walk), Is.Zero, "nothing once out of the water");
+
+            var state = CEntMan.GetComponent<KsGroundEffectStateComponent>(hullUid);
+            var emitterUid = FirstEmitter(state);
+            Assert.That(CEntMan.GetComponent<KsParticlesComponent>(emitterUid).Prototype, Is.EqualTo(effect.Particles),
+                "the emitter is the wake's, not a puddle's or the tile's");
+        });
+    }
+
+    /// <summary>
+    ///     The entity partial reaches upstream's knee-deep water, and leaves the rest of it as it was.
+    /// </summary>
+    [Test]
+    public async Task FloorWaterPartialAppliesAndKeepsUpstreamData()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var water = CProtoMan.Index(FloorWater);
+            var factory = CEntMan.ComponentFactory;
+            Assert.Multiple(() =>
+            {
+                Assert.That(water.TryGetComponent<KsGroundEffectSourceComponent>(out var source, factory), Is.True, "the partial added the source");
+                Assert.That(source?.Effect, Is.EqualTo(WadeEffect));
+                Assert.That(water.TryGetComponent<SpeedModifierContactsComponent>(out _, factory), Is.True,
+                    "upstream's slowdown is still there");
+                Assert.That(water.TryGetComponent<DrainableSolutionComponent>(out _, factory), Is.True,
+                    "and its water");
+            });
         });
     }
 

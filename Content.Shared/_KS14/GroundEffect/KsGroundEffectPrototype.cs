@@ -6,8 +6,9 @@ namespace Content.Shared._KS14.GroundEffect;
 /// <summary>
 ///     Something the ground throws up when a wheel, a track or a foot crosses it fast enough: snow, dust, leaves, a
 ///         splash. A tile names one with <c>ksGroundEffect</c>; a puddle on a tile is <c>KsGroundEffectPuddle</c>,
-///         whatever the tile. The client feeds the particles where each <see cref="KsGroundEffectEmitterComponent"/>
-///         contact point moved since the last frame, so the count follows the distance covered, not the frame rate.
+///         whatever the tile; an anchored <see cref="KsGroundEffectSourceComponent"/> (deep water) overrides both.
+///         The client feeds the particles where each <see cref="KsGroundEffectEmitterComponent"/> contact point moved
+///         since the last frame, so the count follows the distance covered, not the frame rate.
 /// </summary>
 [Prototype]
 public sealed partial class KsGroundEffectPrototype : IPrototype
@@ -51,4 +52,11 @@ public sealed partial class KsGroundEffectPrototype : IPrototype
     /// </summary>
     [DataField]
     public float Throw = 0.25f;
+
+    /// <summary>
+    ///     Whether any pace counts, ignoring <see cref="KsGroundEffectEmitterComponent.MinSpeed"/>: a mob that only
+    ///         kicks up dust at a run still throws up deep water at a walk. <see cref="MinSpeed"/> still applies.
+    /// </summary>
+    [DataField]
+    public bool IgnoreEmitterMinSpeed;
 }

@@ -36,3 +36,14 @@
   perMetre: 5
   minSpeed: 1
   throw: 0.35
+
+# Knee-deep water (FloorWaterEntity, by its KsGroundEffectSource): a wake of spray, several times a puddle's, thrown
+#   wider and higher. Any pace counts, so a mob wading at a walk still throws it up.
+- type: ksGroundEffect
+  id: KsGroundEffectWade
+  particles: KsGroundWake
+  perMetre: 12
+  minSpeed: 0.5
+  slowFactor: 0.5
+  throw: 0.45
+  ignoreEmitterMinSpeed: true

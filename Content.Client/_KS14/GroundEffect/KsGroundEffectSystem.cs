@@ -18,9 +18,9 @@ namespace Content.Client._KS14.GroundEffect;
 
 /// <summary>
 ///     Throws up the ground under every <see cref="KsGroundEffectEmitterComponent"/> as it moves: each frame, each
-///         contact point that moved fast enough over a tile with a <see cref="KsGroundEffectPrototype"/> (or a puddle)
-///         emits particles along the stretch it covered, as many as the distance and speed say. Client only, nothing
-///         networked: the transform is read as it is drawn.
+///         contact point that moved fast enough over a tile with a <see cref="KsGroundEffectPrototype"/> (or a puddle,
+///         or deep water) emits particles along the stretch it covered, as many as the distance and speed say. Client
+///         only, nothing networked: the transform is read as it is drawn.
 /// </summary>
 /// <remarks>
 ///     Built to cost nearly nothing for what doesn't emit. An entity that stands still costs a compare; one on another
@@ -85,6 +85,7 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<PuddleComponent> _puddleQuery = default!;
+    [Dependency] private EntityQuery<KsGroundEffectSourceComponent> _sourceQuery = default!;
     [Dependency] private EntityQuery<AppearanceComponent> _appearanceQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<KsParticlesComponent> _particlesQuery = default!;
@@ -101,6 +102,11 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
     ///     The effect index of each tile type id, or -1.
     /// </summary>
     private short[] _effectByTileId = Array.Empty<short>();
+
+    /// <summary>
+    ///     The effect index of each effect id, for <see cref="KsGroundEffectSourceComponent"/>s.
+    /// </summary>
+    private readonly Dictionary<string, short> _effectIndexById = new();
 
     private short _puddleEffect = -1;
     private bool _tablesDirty = true;
@@ -184,7 +190,8 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
         _tablesDirty = false;
 
         var effects = new List<KsGroundEffectPrototype>();
-        var indexById = new Dictionary<string, short>();
+        var indexById = _effectIndexById;
+        indexById.Clear();
         foreach (var effect in ProtoMan.EnumeratePrototypes<KsGroundEffectPrototype>())
         {
             indexById[effect.ID] = (short)effects.Count;
@@ -369,7 +376,7 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
             }
 
             var effect = _effects[effectIndex];
-            var minSpeed = MathF.Max(effect.MinSpeed, emitterComponent.MinSpeed);
+            var minSpeed = effect.IgnoreEmitterMinSpeed ? effect.MinSpeed : MathF.Max(effect.MinSpeed, emitterComponent.MinSpeed);
             var perMetre = KsGroundEffectMath.Density(effect.PerMetre, minSpeed, effect.FullSpeed, effect.SlowFactor, contact.Speed) * density;
             var count = KsGroundEffectMath.TakeEmitCount(ref contact.Accumulator, perMetre, distance, PerFrameCap);
 
@@ -401,26 +408,40 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The effect index on a tile: a puddle's if there is one, else the tile's, else -1.
+    ///     The effect index on a tile: an anchored <see cref="KsGroundEffectSourceComponent"/>'s (deep water) if there
+    ///         is one, else a puddle's, else the tile's, else -1.
     /// </summary>
+    /// <remarks>
+    ///     One walk of the tile's anchored entities, a chunk lookup and a few component checks, and only when a contact
+    ///         enters the tile or every <see cref="RetileInterval"/>.
+    /// </remarks>
     private short ResolveEffect(EntityUid gridUid, MapGridComponent gridComponent, Vector2i tile, out Color tint)
     {
         tint = Color.White;
 
-        if (_puddleEffect >= 0)
+        var puddleUid = EntityUid.Invalid;
+        var anchored = _mapSystem.GetAnchoredEntities(gridUid, gridComponent, tile);
+        while (anchored.MoveNext(out var anchoredUid))
         {
-            var anchored = _mapSystem.GetAnchoredEntities(gridUid, gridComponent, tile);
-            while (anchored.MoveNext(out var anchoredUid))
+            if (_sourceQuery.TryComp(anchoredUid.Value, out var sourceComponent))
             {
-                if (!_puddleQuery.HasComp(anchoredUid.Value))
-                    continue;
+                if (_effectIndexById.TryGetValue(sourceComponent.Effect, out var sourceEffect))
+                    return sourceEffect;
 
-                if (_appearanceQuery.TryComp(anchoredUid.Value, out var appearanceComponent) &&
-                    _appearanceSystem.TryGetData<Color>(anchoredUid.Value, SolutionColorKey, out var color, appearanceComponent))
-                    tint = color.WithAlpha(1f);
-
-                return _puddleEffect;
+                continue;
             }
+
+            if (_puddleEffect >= 0 && !puddleUid.IsValid() && _puddleQuery.HasComp(anchoredUid.Value))
+                puddleUid = anchoredUid.Value;
+        }
+
+        if (puddleUid.IsValid())
+        {
+            if (_appearanceQuery.TryComp(puddleUid, out var appearanceComponent) &&
+                _appearanceSystem.TryGetData<Color>(puddleUid, SolutionColorKey, out var color, appearanceComponent))
+                tint = color.WithAlpha(1f);
+
+            return _puddleEffect;
         }
 
         if (!_mapSystem.TryGetTile(gridComponent, tile, out var tileData) || tileData.TypeId >= _effectByTileId.Length)
