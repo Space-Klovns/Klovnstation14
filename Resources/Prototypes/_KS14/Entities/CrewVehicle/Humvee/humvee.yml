@@ -165,6 +165,17 @@
     - 0.55,-0.85
     - -0.55,0.85
     - 0.55,0.85
+  # Whoever is inside is thrown against the hit (KsCrewVehicleHitRecoilSystem). Damage is what the hull finally took, past
+  #   its Metallic set (Piercing x0.7, Blunt x0.7 - 5, Structural x0.5; explosions skip the set):
+  #   .35 pistol 16 Piercing -> 11; .30 light rifle 23 -> 16 (the roof gun's own rounds); .45 magnum 40 -> 28;
+  #   shotgun slug 40 -> 28; tank HE shell direct hit 40 Blunt + 60 Structural -> 53, and its blast (Default
+  #   explosion, 15 damage per intensity, max intensity 10) up to 150 on each tile of the hull it reaches;
+  #   tank AP shell 120 Piercing + 900 Structural -> 534. Saturating at 150 puts the pistol at 7% of the kick (0.06
+  #   tile), the rifle at 11%, an HE hit at 35% and a blast on the hull at the full 0.8; AP is capped there too.
+  - type: KsCrewVehicleHitRecoil
+    minDamage: 5
+    saturationDamage: 150
+    maxKick: 0.8
   - type: Explosive
     explosionType: Default
     totalIntensity: 20

@@ -185,6 +185,14 @@
     - 1.1,-1.7
     - -1.1,1.7
     - 1.1,1.7
+  # Whoever is inside is thrown against the hit (KsCrewVehicleHitRecoilSystem), but only by shell-level hits. Against its
+  #   Metallic set (see the humvee for the factors): rifle 23 -> 16 and a magnum 28 are under the 60 floor; a tank HE
+  #   shell's direct hit is 53 (also under it), its blast up to 150 per tile of hull (30% of the kick); an AP shell
+  #   from another tank, 120 Piercing + 900 Structural -> 534, gives the full 0.6. Saturates at 500.
+  - type: KsCrewVehicleHitRecoil
+    minDamage: 60
+    saturationDamage: 500
+    maxKick: 0.6
   - type: Explosive
     explosionType: Default
     totalIntensity: 40
