@@ -156,6 +156,11 @@ dotnet test ... -c Debug --filter "FullyQualifiedName~KsPortalTravelTest.TestWal
   still found at `../../`: `-p:OutputPath="<repo>/bin/kstest/"`. Delete it afterwards.
 - **"NotExecuted: Test was dirty-disposed"** in a batch can hide a real assertion failure. Rerun that test alone
   (the `npc-htn` skill has the details).
+- **A filter selecting more than 2000 cases runs the whole assembly.** Above its `AssemblySelectLimit`, the NUnit
+  adapter runs every test and only reports the ones that match the filter. The run reports its own tests as passed,
+  then keeps running unreported ones until a timeout kills it, and the kill shows as "Test host process crashed".
+  Per-prototype tests reach that limit alone (`ConstructionComponentValid`, `TestDamageableComponents`). Append
+  `-- NUnit.AssemblySelectLimit=100000` to the `dotnet test` command.
 - **Parametrise** with `[TestCase(2.5f)]`, `[TestCase(6f)]` when a geometric rule could hold at one size and fail at
   another. The hallway test runs at two lengths for this reason.
 
