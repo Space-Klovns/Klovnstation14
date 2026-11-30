@@ -150,6 +150,15 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     private EntityUid _shapeTargetUid;
 
     /// <summary>
+    ///     What <see cref="InSight"/>'s rays to a vehicle's sample points pass through: the shooter, the vehicle itself, and
+    ///         whatever its caller's predicate lets through (<see cref="_shapeSightIgnored"/>). Made once; the three it reads
+    ///         are set just before each cast.
+    /// </summary>
+    private SharedInteractionSystem.Ignored _isShooterShapeTargetOrSightIgnored = default!;
+
+    private SharedInteractionSystem.Ignored? _shapeSightIgnored;
+
+    /// <summary>
     ///     Where a vehicle's sample points are written, reused: main thread only.
     /// </summary>
     private readonly Vector2[] _shapeSamplePoints = new Vector2[NpcTargetShapeSystem.MaxSamplePoints];
@@ -170,6 +179,8 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
         // A welded vehicle hides no more than a mob does: it is Opaque, to be hit by lasers, as mobs are
         _isMob = uid => _mobStateQuery.HasComp(uid) || _weldedPartsSystem.TryGetWhole(uid, out _);
         _isMobShooterOrShapeTarget = uid => uid == _shapeShooterUid || uid == _shapeTargetUid || _isMob(uid);
+        _isShooterShapeTargetOrSightIgnored = uid => uid == _shapeShooterUid || uid == _shapeTargetUid ||
+            _shapeSightIgnored is { } ignored && ignored(uid);
         _isMobPredicate = uid => _mobStateQuery.HasComp(uid);
         IsLyingMob = uid => _mobStateQuery.TryComp(uid, out var mobState) &&
             (mobState.CurrentState == MobState.Dead ||
@@ -321,7 +332,45 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
         if (range > 0f && _npcTargetShapeSystem.GetDistance(targetUid, from.Position) > range)
             return false;
 
-        var mask = GetShotMask(shooterUid);
+        return AnySamplePointClear(shooterUid, targetUid, from, GetShotMask(shooterUid), _isMobShooterOrShapeTarget);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="shooterUid"/> sees <paramref name="targetUid"/>, within <paramref name="range"/>, by what
+    ///         blocks light (<see cref="CollisionGroup.Opaque"/>), passing through whatever <paramref name="ignored"/> lets
+    ///         through: <see cref="IsMob"/> or <see cref="IsLyingMob"/>. A vehicle is seen by any part of its hull, as perception
+    ///         sees it (<see cref="NpcTargetShapeSystem"/>): in range by its nearest part, and in sight if any of its sample
+    ///         points is. Anything else is <c>InRangeUnobstructed</c> to it, as a turret's sight check always was.
+    /// </summary>
+    public bool InSight(EntityUid shooterUid, EntityUid targetUid, float range, SharedInteractionSystem.Ignored ignored)
+    {
+        if (!_npcTargetShapeSystem.HasShape(targetUid))
+            return _interactionSystem.InRangeUnobstructed(shooterUid, targetUid, range, CollisionGroup.Opaque, predicate: ignored);
+
+        var from = _transformSystem.GetMapCoordinates(shooterUid);
+        if (from.MapId != Transform(targetUid).MapID || from.MapId == MapId.Nullspace)
+            return false;
+
+        if (range > 0f && _npcTargetShapeSystem.GetDistance(targetUid, from.Position) > range)
+            return false;
+
+        _shapeSightIgnored = ignored;
+        var clear = AnySamplePointClear(shooterUid, targetUid, from, CollisionGroup.Opaque, _isShooterShapeTargetOrSightIgnored);
+        _shapeSightIgnored = null;
+        return clear;
+    }
+
+    /// <summary>
+    ///     Whether a ray by <paramref name="mask"/> from <paramref name="from"/> gets to any of <paramref name="targetUid"/>'s
+    ///         sample points, passing through what <paramref name="ignored"/> lets through, which may read
+    ///         <see cref="_shapeShooterUid"/> and <see cref="_shapeTargetUid"/>.
+    /// </summary>
+    private bool AnySamplePointClear(EntityUid shooterUid,
+        EntityUid targetUid,
+        MapCoordinates from,
+        CollisionGroup mask,
+        SharedInteractionSystem.Ignored ignored)
+    {
         _shapeShooterUid = shooterUid;
         _shapeTargetUid = targetUid;
         var count = _npcTargetShapeSystem.GetSamplePoints(targetUid, _shapeSamplePoints);
@@ -329,7 +378,7 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
         for (var i = 0; i < count && !clear; i++)
         {
             clear = _interactionSystem.InRangeUnobstructed(from, new MapCoordinates(_shapeSamplePoints[i], from.MapId), -1f, mask,
-                _isMobShooterOrShapeTarget);
+                ignored);
         }
 
         _shapeShooterUid = EntityUid.Invalid;

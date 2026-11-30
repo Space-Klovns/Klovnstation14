@@ -1,5 +1,8 @@
 using System.Numerics;
+using Content.Server.NPC.Pathfinding;
+using Content.Shared.NPC;
 using Content.Shared.Vehicle.Components;
+using Robust.Shared.Map;
 using Robust.Shared.Physics;
 
 namespace Content.Server._KS14.NPC.TargetShape;
@@ -17,6 +20,7 @@ namespace Content.Server._KS14.NPC.TargetShape;
 /// </remarks>
 public sealed partial class NpcTargetShapeSystem : EntitySystem
 {
+    [Dependency] private PathfindingSystem _pathfindingSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
@@ -117,5 +121,139 @@ public sealed partial class NpcTargetShapeSystem : EntitySystem
     public float GetDistance(EntityUid uid, Vector2 worldPosition)
     {
         return (GetNearestPoint(uid, worldPosition) - worldPosition).Length();
+    }
+
+    /// <summary>
+    ///     How far outside a vehicle's hull a spot to stand at beside it is (<see cref="TryGetApproachOffset"/>), in tiles, at
+    ///         the least: a mob's half-width and a little room.
+    /// </summary>
+    public const float ApproachClearance = 0.5f;
+
+    /// <summary>
+    ///     How much further out a spot is tried each time one is not free, and how many times. The navmesh walls off a whole
+    ///         tile that a hull leaves too narrow for a mob, so the free floor beside a hull can start most of a tile out.
+    /// </summary>
+    private const float ApproachClearanceStep = 0.25f;
+
+    private const int ApproachClearanceSteps = 3;
+
+    /// <summary>
+    ///     Most ways out from a hull <see cref="TryGetApproachOffset"/> weighs: straight out from its nearest part, from the
+    ///         middles of its four sides and from its four corners.
+    /// </summary>
+    private const int MaxApproachDirections = 9;
+
+    /// <summary>
+    ///     Each way out: the point on the hull's edge, and the way out from it, one tile long on each axis it goes along.
+    /// </summary>
+    private readonly (Vector2 Edge, Vector2 Out)[] _approachDirections = new (Vector2, Vector2)[MaxApproachDirections];
+
+    /// <summary>
+    ///     A spot to stand at beside <paramref name="uid"/>'s body, nearest <paramref name="worldPosition"/> and free to
+    ///         walk to by the navmesh, as an offset in the vehicle's own frame, so that it goes where the hull goes and turns
+    ///         as it turns. Each way out from the hull (straight out from the part nearest <paramref name="worldPosition"/>,
+    ///         the middle of each side, each corner) gives the nearest spot out that way that is free, from
+    ///         <see cref="ApproachClearance"/> out; the nearest of those wins. False for a target that is one point
+    ///         (<see cref="HasShape"/>), whose spot is itself, or when none is free.
+    /// </summary>
+    /// <remarks>
+    ///     A melee NPC can't go to a hull's middle: every tile under the hull is a wall on the navmesh, so a path there
+    ///         never ends, and it would never get to within arm's reach of the middle anyway.
+    /// </remarks>
+    public bool TryGetApproachOffset(EntityUid uid, Vector2 worldPosition, out Vector2 localOffset)
+    {
+        localOffset = default;
+        if (!TryGetLocalBounds(uid, out var bounds))
+            return false;
+
+        var (position, rotation) = _transformSystem.GetWorldPositionRotation(uid);
+        var local = (-rotation).RotateVec(worldPosition - position);
+        var middle = bounds.Center;
+
+        var count = 0;
+        _approachDirections[count++] = GetNearestWayOut(bounds, local);
+        _approachDirections[count++] = (new Vector2(bounds.Left, middle.Y), new Vector2(-1f, 0f));
+        _approachDirections[count++] = (new Vector2(bounds.Right, middle.Y), new Vector2(1f, 0f));
+        _approachDirections[count++] = (new Vector2(middle.X, bounds.Bottom), new Vector2(0f, -1f));
+        _approachDirections[count++] = (new Vector2(middle.X, bounds.Top), new Vector2(0f, 1f));
+        _approachDirections[count++] = (new Vector2(bounds.Left, bounds.Bottom), new Vector2(-1f, -1f));
+        _approachDirections[count++] = (new Vector2(bounds.Right, bounds.Bottom), new Vector2(1f, -1f));
+        _approachDirections[count++] = (new Vector2(bounds.Left, bounds.Top), new Vector2(-1f, 1f));
+        _approachDirections[count++] = (new Vector2(bounds.Right, bounds.Top), new Vector2(1f, 1f));
+
+        var found = false;
+        var bestDistanceSquared = float.MaxValue;
+        for (var i = 0; i < count; i++)
+        {
+            var (edge, wayOut) = _approachDirections[i];
+            for (var step = 0; step <= ApproachClearanceSteps; step++)
+            {
+                var spot = edge + wayOut * (ApproachClearance + step * ApproachClearanceStep);
+                if (!IsFreeToStand(uid, spot))
+                    continue;
+
+                // Only the nearest free spot this way out counts: one further out never stands in for it, however much
+                //      nearer the NPC it is
+                var distanceSquared = (spot - local).LengthSquared();
+                if (distanceSquared < bestDistanceSquared)
+                {
+                    localOffset = spot;
+                    bestDistanceSquared = distanceSquared;
+                    found = true;
+                }
+
+                break;
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    ///     Whether the spot <paramref name="localOffset"/> beside <paramref name="uid"/> (<see cref="TryGetApproachOffset"/>)
+    ///         is still free to stand at: the hull has moved or turned since, and something else may stand there now.
+    /// </summary>
+    public bool IsApproachOffsetFree(EntityUid uid, Vector2 localOffset)
+    {
+        return IsFreeToStand(uid, localOffset);
+    }
+
+    /// <summary>
+    ///     The part of <paramref name="bounds"/> nearest <paramref name="local"/>, in the same frame, and the way straight out
+    ///         from it: out through whichever side is nearer for a point inside.
+    /// </summary>
+    private static (Vector2 Edge, Vector2 Out) GetNearestWayOut(Box2 bounds, Vector2 local)
+    {
+        var nearest = new Vector2(Math.Clamp(local.X, bounds.Left, bounds.Right), Math.Clamp(local.Y, bounds.Bottom, bounds.Top));
+        var outward = local - nearest;
+        if (outward.LengthSquared() > 0.0001f)
+            return (nearest, Vector2.Normalize(outward));
+
+        var toLeft = local.X - bounds.Left;
+        var toRight = bounds.Right - local.X;
+        var toBottom = local.Y - bounds.Bottom;
+        var toTop = bounds.Top - local.Y;
+        var least = MathF.Min(MathF.Min(toLeft, toRight), MathF.Min(toBottom, toTop));
+        if (least == toLeft)
+            return (new Vector2(bounds.Left, local.Y), new Vector2(-1f, 0f));
+        if (least == toRight)
+            return (new Vector2(bounds.Right, local.Y), new Vector2(1f, 0f));
+        if (least == toBottom)
+            return (new Vector2(local.X, bounds.Bottom), new Vector2(0f, -1f));
+        return (new Vector2(local.X, bounds.Top), new Vector2(0f, 1f));
+    }
+
+    /// <summary>
+    ///     Whether the navmesh has floor that nothing solid covers at <paramref name="localOffset"/> in
+    ///         <paramref name="uid"/>'s frame, on the grid it is on.
+    /// </summary>
+    private bool IsFreeToStand(EntityUid uid, Vector2 localOffset)
+    {
+        if (_pathfindingSystem.GetPoly(new EntityCoordinates(uid, localOffset)) is not { } poly || !poly.IsValid())
+            return false;
+
+        return (poly.Data.Flags & PathfindingBreadcrumbFlag.Space) == 0 &&
+            poly.Data.CollisionLayer == 0 &&
+            poly.Data.CollisionMask == 0;
     }
 }

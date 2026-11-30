@@ -37,6 +37,7 @@ public sealed class KsNpcVehicleShapeTest : GameTest
     private readonly EntProtoId _hull = "KsNpcVehicleShapeTestHull";
     private readonly EntProtoId _shooter = "KsNpcVehicleShapeTestShooter";
     private readonly EntProtoId _gun = "KsNpcVehicleShapeTestGun";
+    private readonly EntProtoId _turret = "KsNpcVehicleShapeTestTurret";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -97,6 +98,38 @@ public sealed class KsNpcVehicleShapeTest : GameTest
     damage:
       types:
         Piercing: 10
+
+# A turret: its own gun, and it holds fire until a round would get there (KsHoldFireWhenBlocked), sight first.
+- type: entity
+  id: KsNpcVehicleShapeTestTurret
+  components:
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeCircle
+          radius: 0.35
+        density: 185
+        mask:
+        - MobMask
+        layer:
+        - MobLayer
+  - type: NpcFactionMember
+    factions:
+    - Syndicate
+  - type: CombatMode
+  - type: Gun
+    fireRate: 4
+    minAngle: 0
+    maxAngle: 0
+    selectedMode: SemiAuto
+    availableModes:
+    - SemiAuto
+  - type: BasicEntityAmmoProvider
+    proto: KsNpcVehicleShapeTestBeam
+    capacity: 1000
+    count: 1000
 
 - type: entity
   id: KsNpcVehicleShapeTestGun
@@ -251,6 +284,45 @@ public sealed class KsNpcVehicleShapeTest : GameTest
 
             Assert.That(rangedComponent.TargetInLOS, Is.True, "in line of fire by its ends");
             Assert.That(damage, Is.GreaterThan(FixedPoint2.Zero), "and hit, at a part of it a round gets to, not into the stub");
+        });
+    }
+
+    /// <summary>
+    ///     A turret, which tells sight from a shot (<c>KsHoldFireWhenBlocked</c>), sees the hull by any part of it too, and
+    ///         shoots it round the stub: its sight check went to the middle only, so a stub there hid a hull in plain view.
+    /// </summary>
+    [TestCase(Cover.MiddleHidden)]
+    [TestCase(Cover.Open)]
+    [TestCase(Cover.AllHidden)]
+    public async Task TestTurretSeesAnyPartOfItsHull(Cover cover)
+    {
+        var scene = await SetUpScene(cover, _turret);
+
+        await Server.WaitPost(() =>
+        {
+            AssertMiddleHidden(scene, cover);
+
+            var rangedComponent = SEntMan.EnsureComponent<NPCRangedCombatComponent>(scene.ViewerUid);
+            rangedComponent.KsHoldFireWhenBlocked = true;
+            rangedComponent.Target = scene.HullUid;
+        });
+
+        var tickRate = (float) Server.ResolveDependency<IGameTiming>().TickRate;
+        await Pair.RunTicksSync((int) (2f * tickRate));
+
+        await Server.WaitAssertion(() =>
+        {
+            var rangedComponent = SEntMan.GetComponent<NPCRangedCombatComponent>(scene.ViewerUid);
+            var damage = SEntMan.System<DamageableSystem>().GetTotalDamage(scene.HullUid);
+            if (cover == Cover.AllHidden)
+            {
+                Assert.That(rangedComponent.TargetInLOS, Is.False, "control: a wall hiding all of it hides it from the turret");
+                Assert.That(damage, Is.EqualTo(FixedPoint2.Zero), "control: and it holds fire");
+                return;
+            }
+
+            Assert.That(rangedComponent.TargetInLOS, Is.True, "the turret sees it by its ends");
+            Assert.That(damage, Is.GreaterThan(FixedPoint2.Zero), "and hits it, at a part of it a round gets to");
         });
     }
 }
