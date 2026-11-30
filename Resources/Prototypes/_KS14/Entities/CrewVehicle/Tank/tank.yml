@@ -1,14 +1,14 @@
 # The crewed tank: one crew member drives it and fires both its guns from the driver's seat, the cannon loaded one shell at
 #   a time at the breech inside. Its interior is Maps/_KS14/CrewVehicle/tank.yml (tank_empty.yml for the empty-racked
 #   variant); the pieces of it are in interior.yml beside this file. Shells and racks are in
-#   Entities/Objects/Weapons/Ammunition/TankShells/.
+#   Entities/Objects/Weapons/Guns/Ammunition/TankShells/.
 
 - type: entity
   parent: KsCrewVehicleHullBase
   id: KsCrewVehicleTank
   name: tank
-  description: A tracked, armoured fighting vehicle with a turret cannon and a machine gun beside it. Four fit inside; the driver aims and fires both guns.
   suffix: Full racks
+  description: A tracked, armoured fighting vehicle with a turret cannon and a machine gun beside it. Four fit inside; the driver aims and fires both guns.
   components:
   - type: Sprite
     sprite: _KS14/Vehicles/tank.rsi
@@ -92,7 +92,7 @@
     walkModifier: 0.15
     sprintModifier: 0.15
     mirrorClothingModifier: false
-  # The headlight starts just past the front of the hull, outside its occluder.
+  # The headlight starts just past the front of the hull.
   - type: PointLight
     enabled: false
     radius: 12

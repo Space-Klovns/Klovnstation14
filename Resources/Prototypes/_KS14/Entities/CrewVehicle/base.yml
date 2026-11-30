@@ -159,7 +159,7 @@
 # The hull of a crew vehicle, driven from the driver seat in its interior. Children give it a sprite, its body and
 #   contact fixtures, speeds, an interior and health. Parked it is a loose Dynamic body, solid to mobs and to driven
 #   vehicles; driven it is a kinematic controller (VehicleSystem.Klovn.BodyType.cs). It can't be thrown, nor pulled unless a
-#   child makes it Pullable (an engine then allows it only while off and nobody drives).
+#   child makes it Pullable (the engine then allows it only while off and nobody drives).
 #   Children's fixtures: `fix1`, the hard body, mask MobMask, layers MidImpassable, BulletImpassable and
 #   Opaque (lasers hit it; a weapon mounted on the hull passes it all the same) but never Impassable or HighImpassable,
 #   the layers items collide with, so casings and dropped things neither stop nor push it; `contact`, non-hard and a

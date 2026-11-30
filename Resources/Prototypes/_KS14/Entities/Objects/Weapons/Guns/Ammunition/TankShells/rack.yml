@@ -6,8 +6,8 @@
   id: KsTankShellRack
   categories: [ HideSpawnMenu ]
   name: shell rack
-  description: A rack for four tank shells.
   suffix: Empty
+  description: A rack for four tank shells.
   placement:
     mode: PlaceFree
   components:

@@ -80,8 +80,7 @@
     walkModifier: 0.25
     sprintModifier: 0.25
     mirrorClothingModifier: false
-  # The headlight starts just past the front bumper: it lights the road, not the bonnet, and stays outside the hull
-  #   occluder, which would put out a shadow-casting light inside it.
+  # The headlight starts just past the front bumper: it lights the road, not the bonnet.
   - type: PointLight
     enabled: false
     radius: 12

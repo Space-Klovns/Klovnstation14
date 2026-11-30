@@ -7,13 +7,13 @@
   </Box>
 
   ## Getting in and out
-  The only way in is the hatch at the back. Stand behind the tank and use it with [color=yellow][bold][keybind="ActivateItemInWorld"][/bold][/color], or pick [bold]Get in[/bold] from its menu. Hold still for a moment and you're inside, standing by the hatch. Whoever you're pulling comes in with you.
+  The only way in is the hatch in the left side of the hull. Stand beside the tank on its left and use it with [color=yellow][bold][keybind="ActivateItemInWorld"][/bold][/color], or pick [bold]Get in[/bold] from its menu. Hold still for a moment and you're inside, standing by the hatch. Whoever you're pulling comes in with you.
 
   It holds [color=orange][protodata="KsCrewVehicleTank" comp="KsCrewVehicleInterior" member="MaxOccupants" format="N0"/][/color]. When it's full, nobody else gets in.
 
-  To get out, stand up and use the hatch inside. You climb out behind the tank. You can't get out while it's moving, or if something is in the way behind it.
+  To get out, stand up and use the hatch inside. You climb out beside the tank, on its left. You can't get out while it's moving, or if something is in the way on that side.
 
-  Up to [color=orange][protodata="KsCrewVehicleTank" comp="KsCrewVehicleRideable" member="MaxRiders" format="N0"/][/color] more can climb onto the hull and ride on top. They get off by walking off the edge, and a hard crash throws them off.
+  Up to [color=orange][protodata="KsCrewVehicleTank" comp="KsCrewVehicleRideable" member="MaxRiders" format="N0"/][/color] more can climb onto the hull and ride on top. They get off by walking off the edge, and a hard crash throws them off, landing them beside the hull.
 
   ## Seats
   Click a seat with an empty hand to sit down. Only the [bold]driver's seat[/bold] looks out: sitting there, your view moves outside, above the tank, and zooms out. The tank has no windows. Anywhere else inside, sitting or standing, you see only the cabin.
@@ -21,7 +21,7 @@
   ## Driving
   Drive with your movement keys. [color=yellow][bold][keybind="MoveUp"][/bold][/color] drives forward and [color=yellow][bold][keybind="MoveDown"][/bold][/color] backs up, the way the tank faces. [color=yellow][bold][keybind="MoveLeft"][/bold][/color] and [color=yellow][bold][keybind="MoveRight"][/bold][/color] turn it.
 
-  It runs on tracks, so it turns on the spot, even standing still, but it's slow to get going and slow to turn. Your action bar has its [bold]horn[/bold], its [bold]headlights[/bold] and its [bold]engine[/bold] while you drive.
+  It runs on tracks, so it turns on the spot, even standing still, but it's slow to get going and slow to turn. Off the edge of the floor, over space or lattice, there's nothing to grip: it drifts on with whatever speed it had, and you can't steer or drive until it's back on a deck. Your action bar has its [bold]horn[/bold], its [bold]headlights[/bold] and its [bold]engine[/bold] while you drive.
 
   It's heavier than anything else on wheels: it runs people over, pushes crates, smashes through furniture and stops dead against walls, the same as the [textlink="humvee" link="KsHumvee"], and its armour takes crashes better.
 
@@ -56,7 +56,7 @@
   </Box>
 
   ## Damage
-  The hull soaks up a great deal. Blasts outside don't reach the crew inside. Once it's badly hurt it looks battered and smoke pours from the engine deck. Weld it to patch it up, a little with each pass.
+  The hull soaks up a great deal. Every hit on it shoves the view of everyone inside, or looking out from the driver's seat, away from where it came from, harder the harder the hit. The tank doesn't block anyone's view from outside. Blasts outside don't reach the crew inside. Once it's badly hurt it looks battered and smoke pours from the engine deck. Weld it to patch it up, a little with each pass.
 
   <Box>
     <GuideEntityEmbed Entity="Welder"/>

@@ -12,11 +12,13 @@ using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Vehicle.Components;
 using Content.Shared.Vehicle.Systems;
+using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using Robust.Shared.Utility;
 using Robust.UnitTesting.Pool;
 using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 using static Content.IntegrationTests.Tests._KS14.Vehicle.KsNpcVehicleTestPrototypes;
@@ -35,6 +37,9 @@ public sealed class KsNpcVehicleTargetPriorityTest : GameTest
     private static readonly ProtoId<DamageTypePrototype> BluntDamage = "Blunt";
 
     // The private module's operative gun query: run only where it is present.
+    // A file only the private module has: its presence says the module is checked out.
+    private static readonly ResPath ModuleSentinel = new("/Audio/_KsModule/LobbyMusic/melcom-cyberpunk.ogg");
+
     private readonly ProtoId<UtilityQueryPrototype> _operativeGunTargets = "KsOperativeNearbyGunTargets";
 
     // Only in this test's [TestPrototypes], so an instance field: the linter checks static ones only.
@@ -111,8 +116,11 @@ public sealed class KsNpcVehicleTargetPriorityTest : GameTest
     [Test]
     public async Task TestOperativeShootsTheHullFirst()
     {
-        if (!SProtoMan.HasIndex(_operativeGunTargets))
+        // Skip only where the private module is absent; with it present, a missing id is a failure.
+        if (!Server.Resolve<IResourceManager>().ContentFileExists(ModuleSentinel))
             Assert.Ignore("the operative HTN is in the private _KsModule submodule, which is not present");
+
+        Assert.That(SProtoMan.HasIndex(_operativeGunTargets), Is.True, "the _KsModule is present, so its operative query must exist");
 
         var (ownerUid, hullUid, mobUid) = await SetUpScene();
 

@@ -1,5 +1,6 @@
 # What each natural tile throws up under wheels, tracks and running feet (KsGroundEffectSystem). Every tile is listed
-#   by id, children of a listed parent included, so nothing hangs on partials reaching children.
+#   by id, children of a listed parent included, so nothing hangs on partials reaching children. Ids that exist only
+#   as aliases in tile_migrations.yml are not tiles and are left out: their targets are listed.
 
 # Snow
 - type: !PartialOnly tile
@@ -64,30 +65,6 @@
   ksGroundEffect: KsGroundEffectSand
 
 - type: !PartialOnly tile
-  id: FloorAsteroidCoarseSand0
-  ksGroundEffect: KsGroundEffectSand
-
-- type: !PartialOnly tile
-  id: FloorAsteroidCoarseSand1
-  ksGroundEffect: KsGroundEffectSand
-
-- type: !PartialOnly tile
-  id: FloorAsteroidCoarseSand2
-  ksGroundEffect: KsGroundEffectSand
-
-- type: !PartialOnly tile
-  id: FloorAsteroidCoarseSandDug
-  ksGroundEffect: KsGroundEffectSand
-
-- type: !PartialOnly tile
-  id: FloorAsteroidSandRocks
-  ksGroundEffect: KsGroundEffectSand
-
-- type: !PartialOnly tile
-  id: FloorAsteroidSandPebbles
-  ksGroundEffect: KsGroundEffectSand
-
-- type: !PartialOnly tile
   id: PlatingAsteroid
   ksGroundEffect: KsGroundEffectSand
 
@@ -101,27 +78,7 @@
   ksGroundEffect: KsGroundEffectSandRed
 
 - type: !PartialOnly tile
-  id: FloorAsteroidSandRocksRed
-  ksGroundEffect: KsGroundEffectSandRed
-
-- type: !PartialOnly tile
   id: FloorAsteroidIronsand
-  ksGroundEffect: KsGroundEffectSandRed
-
-- type: !PartialOnly tile
-  id: FloorAsteroidIronsand1
-  ksGroundEffect: KsGroundEffectSandRed
-
-- type: !PartialOnly tile
-  id: FloorAsteroidIronsand2
-  ksGroundEffect: KsGroundEffectSandRed
-
-- type: !PartialOnly tile
-  id: FloorAsteroidIronsand3
-  ksGroundEffect: KsGroundEffectSandRed
-
-- type: !PartialOnly tile
-  id: FloorAsteroidIronsand4
   ksGroundEffect: KsGroundEffectSandRed
 
 - type: !PartialOnly tile

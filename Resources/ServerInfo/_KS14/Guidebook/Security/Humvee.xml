@@ -13,6 +13,8 @@
 
   To get out, stand up from your seat and use one of the doors inside. You step out beside the matching door outside. You can't get out while the humvee is moving, or if something is in the way on that side.
 
+  Up to [color=orange][protodata="KsCrewVehicleHumvee" comp="KsCrewVehicleRideable" member="MaxRiders" format="N0"/][/color] more can climb onto the roof and ride on top. They get off by walking off the edge, and a hard crash throws them off, landing them beside the hull.
+
   ## Seats
   Click a seat with an empty hand to sit down. Sitting in the [bold]driver's seat[/bold] puts you at the wheel and on the gun: your view moves outside, above the humvee, and zooms out a little. From the passenger seats, and on your feet, you see the inside, and the world outside through its windows.
 
@@ -21,7 +23,7 @@
 
   It has wheels, so it steers only while it rolls, more sharply the faster it goes: standing still, the steering keys do nothing. Backing up, it turns the other way, as any car does.
 
-  Let go and it rolls to a stop. Your action bar has its [bold]horn[/bold] and its [bold]headlights[/bold] while you drive.
+  Let go and it rolls to a stop. Your action bar has its [bold]horn[/bold], its [bold]headlights[/bold] and its [bold]engine[/bold] while you drive. The engine takes a moment to start; switch it off and the humvee can be towed.
 
   The humvee is heavy, and what it hits notices:
   - [bold]People.[/bold] Slowly, you nudge them along ahead of you. Faster, you run them over: they're hurt and knocked down. Really fast, they're sent flying the way you're driving.
@@ -44,6 +46,8 @@
   </Box>
 
   ## Damage
+  Every hit on the hull shoves the view of everyone inside, or looking out from the driver's seat, away from where it came from, harder the harder the hit. The humvee doesn't block anyone's view from outside.
+
   The hull soaks up a lot. Once it's badly hurt it looks battered and smoke pours from the engine. Weld it to patch it up, a little with each pass.
 
   <Box>
