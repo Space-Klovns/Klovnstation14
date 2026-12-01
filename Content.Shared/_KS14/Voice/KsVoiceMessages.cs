@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared._KS14.Network;
 using Lidgren.Network;
 using Robust.Shared.Network;
@@ -32,6 +33,19 @@ public sealed class KsVoiceFrameMessage : NetMessage
 
     public byte[] Payload = [];
 
+    /// <summary>
+    ///     Whether <see cref="Position"/> is set: the talker is heard through a crew vehicle's hull, from the other
+    ///         side of it than the listener is on, so there is no place on the listener's map that their entity stands.
+    /// </summary>
+    public bool HasPosition;
+
+    /// <summary>
+    ///     Where the talker is heard from, on the listener's own map: over the vehicle's interior for a listener
+    ///         inside it, or on the world outside, where the talker sits over it, for one outside. Only with
+    ///         <see cref="HasPosition"/>.
+    /// </summary>
+    public Vector2 Position;
+
     public override void ReadFromBuffer(NetIncomingMessage buffer, IRobustSerializer serializer)
     {
         KsNetMessageLimits.AssertNotReceivedByServer(this);
@@ -40,6 +54,9 @@ public sealed class KsVoiceFrameMessage : NetMessage
         Sequence = buffer.ReadUInt16();
         Codec = (KsVoiceCodec)buffer.ReadByte();
         StreamStart = buffer.ReadBoolean();
+        HasPosition = buffer.ReadBoolean();
+        if (HasPosition)
+            Position = new Vector2(buffer.ReadFloat(), buffer.ReadFloat());
 
         var length = (int)buffer.ReadUInt16();
         KsNetMessageLimits.AssertAtMost(length, MaxPayloadBytes);
@@ -55,12 +72,19 @@ public sealed class KsVoiceFrameMessage : NetMessage
         buffer.Write(Sequence);
         buffer.Write((byte)Codec);
         buffer.Write(StreamStart);
+        buffer.Write(HasPosition);
+        if (HasPosition)
+        {
+            buffer.Write(Position.X);
+            buffer.Write(Position.Y);
+        }
+
         buffer.Write((ushort)Payload.Length);
         buffer.Write(Payload);
     }
 
     public override int EstimateBufferSize()
-        => 10 + Payload.Length;
+        => 18 + Payload.Length;
 }
 
 /// <summary>

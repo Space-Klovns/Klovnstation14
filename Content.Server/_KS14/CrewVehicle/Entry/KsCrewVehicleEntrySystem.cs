@@ -33,6 +33,11 @@ public sealed partial class KsCrewVehicleEntrySystem : SharedKsCrewVehicleEntryS
         if (pulled is { } pulledUid && IsLiving(pulledUid))
             _interiorSystem.TrackOccupant(pulledUid, vehicle);
 
+        // Whoever they carry, and whatever they pull (a locker with someone in it), brings its occupants too.
+        _interiorSystem.TrackOccupantsWithin(user, vehicle);
+        if (pulled is { } pulledEntity)
+            _interiorSystem.TrackOccupantsWithin(pulledEntity, vehicle);
+
         return true;
     }
 }

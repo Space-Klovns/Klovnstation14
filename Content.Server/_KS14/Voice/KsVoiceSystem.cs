@@ -1,8 +1,10 @@
+using System.Numerics;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Server.Administration.Logs;
 using Content.Server.Chat.Managers;
 using Content.Server.Popups;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.CrewVehicle.Interior;
 using Content.Shared._KS14.Voice;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Bed.Sleep;
@@ -15,6 +17,7 @@ using Content.Shared.Speech.Muting;
 using Robust.Server.Player;
 using Robust.Shared.Configuration;
 using Robust.Shared.Enums;
+using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Replays;
@@ -31,7 +34,8 @@ namespace Content.Server._KS14.Voice;
 ///         is not a ghost and passes <see cref="ActionBlockerSystem.CanSpeak"/> (so crit, death, sleep, mime vows and
 ///         admin freeze-mutes all silence voice exactly as they silence speech).
 ///         Listeners are the other in-game players within <see cref="KsCCVars.VoiceRange"/> on the same map, excluding
-///         incapacitated or sleeping ones; ghosts hear too. Relayed chunks also go into server-side replays
+///         incapacitated or sleeping ones; ghosts hear too. Across a crew vehicle's hull, inside and outside count as one
+///         place (<see cref="TryGetHeardThroughHull"/>). Relayed chunks also go into server-side replays
 ///         (<see cref="KsVoiceReplayFrameEvent"/>) unless <see cref="KsCCVars.VoiceRecordInReplays"/> is off.
 /// </summary>
 public sealed partial class KsVoiceSystem : EntitySystem
@@ -68,6 +72,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
+    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private PopupSystem _popupSystem = default!;
     [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;
@@ -78,6 +83,11 @@ public sealed partial class KsVoiceSystem : EntitySystem
 
     private readonly Dictionary<NetUserId, TalkerState> _talkers = [];
     private readonly List<INetChannel> _recipientChannels = [];
+
+    /// <summary>
+    ///     Listeners on the other side of a crew vehicle's hull from the talker, with where the talker is heard from.
+    /// </summary>
+    private readonly List<(INetChannel Channel, Vector2 Position)> _hullRecipients = [];
     private readonly List<NetUserId> _scratchUsers = [];
 
     private bool _enabled;
@@ -209,6 +219,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
         var speakerVisibilityMask = _metaQuery.Comp(speakerUid).VisibilityMask;
 
         _recipientChannels.Clear();
+        _hullRecipients.Clear();
         foreach (var listenerSession in _playerManager.Sessions)
         {
             if (listenerSession == speakerSession ||
@@ -221,13 +232,17 @@ public sealed partial class KsVoiceSystem : EntitySystem
             }
 
             var listenerCoordinates = _transformSystem.GetMapCoordinates(listenerUid);
-            if (listenerCoordinates.MapId != speakerCoordinates.MapId ||
-                (listenerCoordinates.Position - speakerCoordinates.Position).Length() > _range)
+            if (listenerCoordinates.MapId == speakerCoordinates.MapId)
             {
+                if ((listenerCoordinates.Position - speakerCoordinates.Position).Length() <= _range)
+                    _recipientChannels.Add(listenerSession.Channel);
+
                 continue;
             }
 
-            _recipientChannels.Add(listenerSession.Channel);
+            // Another map: only through a crew vehicle's hull is that still near.
+            if (TryGetHeardThroughHull(speakerUid, speakerCoordinates, listenerUid, listenerCoordinates, out var heardPosition))
+                _hullRecipients.Add((listenerSession.Channel, heardPosition));
         }
 
         RelayedChunkCount++;
@@ -245,19 +260,101 @@ public sealed partial class KsVoiceSystem : EntitySystem
             RecordedChunkCount++;
         }
 
-        if (_recipientChannels.Count == 0)
-            return;
-
-        var message = new KsVoiceFrameMessage
+        if (_recipientChannels.Count > 0)
         {
-            Source = speakerNetEntity,
-            Sequence = state.Sequence,
-            Codec = chunk.Codec,
-            StreamStart = chunk.StreamStart,
-            Payload = chunk.Payload,
-        };
+            var message = new KsVoiceFrameMessage
+            {
+                Source = speakerNetEntity,
+                Sequence = state.Sequence,
+                Codec = chunk.Codec,
+                StreamStart = chunk.StreamStart,
+                Payload = chunk.Payload,
+            };
 
-        _netManager.ServerSendToMany(message, _recipientChannels);
+            _netManager.ServerSendToMany(message, _recipientChannels);
+        }
+
+        // Each of these hears the talker from a place of their own, so each gets a message of their own.
+        foreach (var (channel, heardPosition) in _hullRecipients)
+        {
+            _netManager.ServerSendMessage(new KsVoiceFrameMessage
+            {
+                Source = speakerNetEntity,
+                Sequence = state.Sequence,
+                Codec = chunk.Codec,
+                StreamStart = chunk.StreamStart,
+                Payload = chunk.Payload,
+                HasPosition = true,
+                Position = heardPosition,
+            }, channel);
+        }
+
+        _hullRecipients.Clear();
+    }
+
+    /// <summary>
+    ///     Whether the listener hears the talker through a crew vehicle's hull, and from where on the listener's own map.
+    ///         Voice carries through the hull as speech does (<c>KsCrewVehicleChatRelaySystem</c>): distance is
+    ///         measured in the world outside, where whoever is inside sits over it, so someone inside hears what is said
+    ///         near the hull and is heard near it, within <see cref="KsCCVars.VoiceRange"/>.
+    /// </summary>
+    /// <remarks>
+    ///     Never both on the same map: that is the ordinary case, where the talker's own entity is where they are heard.
+    /// </remarks>
+    private bool TryGetHeardThroughHull(
+        EntityUid speakerUid,
+        MapCoordinates speakerCoordinates,
+        EntityUid listenerUid,
+        MapCoordinates listenerCoordinates,
+        out Vector2 heardPosition)
+    {
+        heardPosition = default;
+
+        // Where each side is over the world outside, when it is inside a vehicle.
+        MapCoordinates? speakerWorld = null;
+        if (_interiorSystem.TryGetVehicle(speakerUid, out var speakerVehicle))
+            speakerWorld = _interiorSystem.InteriorToWorld(speakerVehicle.Value, speakerCoordinates.Position);
+
+        Entity<KsCrewVehicleInteriorComponent>? listenerVehicle = null;
+        MapCoordinates? listenerWorld = null;
+        if (_interiorSystem.TryGetVehicle(listenerUid, out var foundVehicle))
+        {
+            listenerVehicle = foundVehicle;
+            listenerWorld = _interiorSystem.InteriorToWorld(foundVehicle.Value, listenerCoordinates.Position);
+        }
+
+        // The talker's place and the listener's on one common map: the outside world when they are in or beside
+        //      vehicles; a vehicle sat on another's interior map makes that map the common one instead.
+        MapCoordinates talkerCommon;
+        MapCoordinates listenerCommon;
+        if (speakerWorld is { } outsideTalker && outsideTalker.MapId == listenerCoordinates.MapId)
+        {
+            talkerCommon = outsideTalker;
+            listenerCommon = listenerCoordinates;
+        }
+        else if (listenerWorld is { } outsideListener && outsideListener.MapId == speakerCoordinates.MapId)
+        {
+            talkerCommon = speakerCoordinates;
+            listenerCommon = outsideListener;
+        }
+        else if (speakerWorld is { } worldTalker && listenerWorld is { } worldListener && worldTalker.MapId == worldListener.MapId)
+        {
+            talkerCommon = worldTalker;
+            listenerCommon = worldListener;
+        }
+        else
+        {
+            return false;
+        }
+
+        if ((listenerCommon.Position - talkerCommon.Position).Length() > _range)
+            return false;
+
+        // On the listener's own map: over the interior they are in, or the world they stand in.
+        heardPosition = listenerVehicle is { } vehicle && listenerCommon.MapId != listenerCoordinates.MapId
+            ? _interiorSystem.WorldToInterior(vehicle, talkerCommon.Position)
+            : talkerCommon.Position;
+        return true;
     }
 
     /// <summary>

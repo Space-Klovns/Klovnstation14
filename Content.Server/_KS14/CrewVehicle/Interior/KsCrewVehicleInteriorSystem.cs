@@ -95,7 +95,7 @@ public sealed partial class KsCrewVehicleInteriorSystem : SharedKsCrewVehicleInt
         // Parent changes during the load came before the link, so nobody placed in the map file was seen arriving.
         foreach (var grid in grids)
         {
-            TrackPresentOccupants(grid, vehicle);
+            TrackOccupantsWithin(grid, vehicle);
         }
 
         interiorMap = mapUid;
@@ -120,15 +120,26 @@ public sealed partial class KsCrewVehicleInteriorSystem : SharedKsCrewVehicleInt
         return _mobStateQuery.HasComp(uid) || _ghostQuery.HasComp(uid);
     }
 
-    private void TrackPresentOccupants(EntityUid parentUid, EntityUid vehicleUid)
+    /// <summary>
+    ///     Starts tracking everything under <paramref name="parentUid"/> that can be an occupant as inside
+    ///         <paramref name="vehicleUid"/>: whoever is shut in a locker, zipped into a bag, or carried by someone else
+    ///         too, however deep. <paramref name="parentUid"/> itself is not tracked.
+    /// </summary>
+    /// <remarks>
+    ///     What an entity holds or is shut in arrives with it without a parent change of its own, which is all
+    ///         <see cref="KsCrewVehiclePresenceSystem"/> reacts to, so something moved onto the interior (a locker
+    ///         pulled in through the door) has to look inside itself.
+    /// </remarks>
+    public void TrackOccupantsWithin(EntityUid parentUid, EntityUid vehicleUid)
     {
         var children = Transform(parentUid).ChildEnumerator;
         while (children.MoveNext(out var childUid))
         {
             if (CanBeOccupant(childUid))
                 TrackOccupant(childUid, vehicleUid);
-            else
-                TrackPresentOccupants(childUid, vehicleUid);
+
+            // An occupant is looked through too: it may be carrying a pet in a bag.
+            TrackOccupantsWithin(childUid, vehicleUid);
         }
     }
 

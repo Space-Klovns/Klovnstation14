@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Content.Shared._KS14.Audio;
@@ -97,6 +98,14 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
     /// </summary>
     private readonly Dictionary<NetEntity, KsVoiceSpeaker> _pendingSpeakers = [];
     private readonly List<NetEntity> _scratchPendingDone = [];
+
+    /// <summary>
+    ///     Talkers heard through a crew vehicle's hull, keyed by their entity, which this client may not know at all:
+    ///         whoever is inside is not sent to those outside. They are not played from their entity but from the place the
+    ///         server says (<see cref="KsVoiceFrameMessage.Position"/>), which it keeps up to date with every packet.
+    /// </summary>
+    private readonly Dictionary<NetEntity, KsVoiceSpeaker> _hullSpeakers = [];
+    private readonly List<NetEntity> _scratchHullDone = [];
     /// <summary>
     ///     Decoding space shared by every talker (all decoding happens on the main thread): the longest packet or
     ///         concealed gap, whichever is larger.
@@ -191,6 +200,9 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
     /// </summary>
     public int GetBufferedSamples(NetEntity speakerNetEntity)
     {
+        if (_hullSpeakers.TryGetValue(speakerNetEntity, out var hullSpeaker))
+            return hullSpeaker.BufferedSamples;
+
         if (_pendingSpeakers.TryGetValue(speakerNetEntity, out var pendingSpeaker))
             return pendingSpeaker.BufferedSamples;
 
@@ -213,6 +225,20 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Where a talker heard through a crew vehicle's hull is heard from, on this client's map, if they are heard that
+    ///         way now. For tests and diagnostics.
+    /// </summary>
+    public bool TryGetHullPosition(NetEntity speakerNetEntity, out Vector2 position)
+    {
+        position = default;
+        if (!_hullSpeakers.TryGetValue(speakerNetEntity, out var hullSpeaker) || hullSpeaker.HullPosition is not { } hullPosition)
+            return false;
+
+        position = hullPosition;
+        return true;
+    }
+
+    /// <summary>
     ///     Whether audio for this talker is waiting for their entity to reach this client. For tests and diagnostics.
     /// </summary>
     public bool IsWaitingForEntity(NetEntity speakerNetEntity)
@@ -225,7 +251,7 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
             _replayRecordingManager.RecordClientMessage(
                 new KsVoiceReplayFrameEvent(message.Source, message.Sequence, message.Codec, message.StreamStart, message.Payload));
 
-        HandleFrame(message.Source, message.Sequence, new KsVoicePacket(message.Codec, message.Payload, message.StreamStart));
+        HandleFrame(message);
     }
 
     /// <summary>
@@ -235,16 +261,23 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
     /// </summary>
     [SubscribeNetworkEvent]
     private void OnReplayFrame(KsVoiceReplayFrameEvent args)
-        => HandleFrame(args.Source, args.Sequence, new KsVoicePacket(args.Codec, args.Payload, args.StreamStart));
+        => HandleFrame(args.Source, args.Sequence, new KsVoicePacket(args.Codec, args.Payload, args.StreamStart), hullPosition: null);
 
     /// <summary>
     ///     Accepts one relayed voice frame, as if it had just arrived from the server. Public so tests can drive playback
     ///         without a network.
     /// </summary>
     public void HandleFrame(KsVoiceFrameMessage message)
-        => HandleFrame(message.Source, message.Sequence, new KsVoicePacket(message.Codec, message.Payload, message.StreamStart));
+        => HandleFrame(message.Source,
+            message.Sequence,
+            new KsVoicePacket(message.Codec, message.Payload, message.StreamStart),
+            message.HasPosition ? message.Position : null);
 
-    private void HandleFrame(NetEntity speakerNetEntity, ushort sequence, KsVoicePacket packet)
+    /// <param name="hullPosition">
+    ///     Where the talker is heard from when it is through a crew vehicle's hull, otherwise null: they are heard from
+    ///         wherever their entity is.
+    /// </param>
+    private void HandleFrame(NetEntity speakerNetEntity, ushort sequence, KsVoicePacket packet, Vector2? hullPosition)
     {
         ReceivedFrameCount++;
 
@@ -253,7 +286,9 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
 
         // Kept encoded until its turn: Opus is stateful, so packets have to be decoded in sequence order, which is
         //      only known once the jitter buffer has put them in it.
-        var speaker = ResolveSpeaker(speakerNetEntity);
+        var speaker = hullPosition is { } heardPosition
+            ? ResolveHullSpeaker(speakerNetEntity, heardPosition)
+            : ResolveSpeaker(speakerNetEntity);
         speaker.LastReceived = _gameTiming.RealTime;
         speaker.Receive(sequence, packet, _jitterSamples, _decodeScratch);
     }
@@ -274,6 +309,15 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
             _pendingSpeakers[speakerNetEntity] = pendingSpeaker = new KsVoiceSpeaker();
 
         return pendingSpeaker;
+    }
+
+    private KsVoiceSpeaker ResolveHullSpeaker(NetEntity speakerNetEntity, Vector2 heardPosition)
+    {
+        if (!_hullSpeakers.TryGetValue(speakerNetEntity, out var hullSpeaker))
+            _hullSpeakers[speakerNetEntity] = hullSpeaker = new KsVoiceSpeaker();
+
+        hullSpeaker.HullPosition = heardPosition;
+        return hullSpeaker;
     }
 
     private void OnBeforeReplayJump()
@@ -321,6 +365,38 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
             playbackComponent.Speaker = null;
             if (!playbackComponent.LocallyMuted)
                 RemCompDeferred(speakerUid, playbackComponent);
+        }
+
+        if (_hullSpeakers.Count > 0)
+            UpdateHullSpeakers(now, listenerCoordinates);
+    }
+
+    private void UpdateHullSpeakers(TimeSpan now, MapCoordinates listenerCoordinates)
+    {
+        _scratchHullDone.Clear();
+        foreach (var (speakerNetEntity, speaker) in _hullSpeakers)
+        {
+            // Their entity, when this client has it: the mask they wear, and whether they are muted here.
+            TryGetEntity(speakerNetEntity, out var knownUid);
+            var speakerUid = knownUid is { } uid && !TerminatingOrDeleted(uid) ? uid : EntityUid.Invalid;
+
+            speaker.DisposeFinished();
+            Schedule(speakerUid, speaker, now);
+            UpdateSources(speaker,
+                speakerUid,
+                speakerUid.IsValid() && IsLocallyMuted(speakerUid),
+                listenerCoordinates,
+                now,
+                hullPosition: speaker.HullPosition);
+
+            if (now - speaker.LastReceived > SpeakerTimeout && !speaker.HasSources)
+                _scratchHullDone.Add(speakerNetEntity);
+        }
+
+        foreach (var speakerNetEntity in _scratchHullDone)
+        {
+            _hullSpeakers[speakerNetEntity].Dispose();
+            _hullSpeakers.Remove(speakerNetEntity);
         }
     }
 
@@ -444,7 +520,7 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
 
         // What the talker wears does to their voice what it does to their emotes (a mask muffles both). Asked every
         //      chunk, so putting a mask on or off mid-sentence takes effect within 120 ms.
-        if (_emoteAudioEffectSystem.GetEffect(speakerUid, EmoteCategory.Vocal) is { } preset)
+        if (speakerUid.IsValid() && _emoteAudioEffectSystem.GetEffect(speakerUid, EmoteCategory.Vocal) is { } preset)
         {
             EffectedChunkCount++;
             _audioEffectSystem.TryAddEffect(source, preset);
@@ -457,10 +533,16 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
         speaker.PendingStart = chunk;
     }
 
-    private void UpdateSources(KsVoiceSpeaker speaker, EntityUid speakerUid, bool locallyMuted, MapCoordinates listenerCoordinates, TimeSpan now)
+    /// <param name="hullPosition">
+    ///     Where the talker is heard from on the listener's map when it is through a crew vehicle's hull, with no
+    ///         occlusion: the hull is what separates them, and speech is meant to carry through it.
+    /// </param>
+    private void UpdateSources(KsVoiceSpeaker speaker, EntityUid speakerUid, bool locallyMuted, MapCoordinates listenerCoordinates, TimeSpan now, Vector2? hullPosition = null)
     {
         var gain = locallyMuted ? 0f : _volume;
-        var speakerCoordinates = _transformSystem.GetMapCoordinates(speakerUid);
+        var speakerCoordinates = hullPosition is { } heardPosition
+            ? new MapCoordinates(heardPosition, listenerCoordinates.MapId)
+            : _transformSystem.GetMapCoordinates(speakerUid);
         var delta = speakerCoordinates.Position - listenerCoordinates.Position;
         var distance = delta.Length();
 
@@ -468,7 +550,7 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
                       speakerCoordinates.MapId == listenerCoordinates.MapId &&
                       distance <= _range;
 
-        if (!audible)
+        if (!audible || hullPosition != null)
         {
             speaker.Occlusion = 0f;
         }
@@ -524,6 +606,11 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
             pendingSpeaker.Dispose();
 
         _pendingSpeakers.Clear();
+
+        foreach (var hullSpeaker in _hullSpeakers.Values)
+            hullSpeaker.Dispose();
+
+        _hullSpeakers.Clear();
 
         var playbackEnumerator = EntityQueryEnumerator<KsVoicePlaybackComponent>();
         while (playbackEnumerator.MoveNext(out var speakerUid, out var playbackComponent))
@@ -597,6 +684,12 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
 
         public float Occlusion;
         public TimeSpan OcclusionRefreshAt;
+
+        /// <summary>
+        ///     Where this talker is heard from, when heard through a crew vehicle's hull; null for one heard where their
+        ///         entity is.
+        /// </summary>
+        public Vector2? HullPosition;
 
         public int BufferedSamples => _buffer.Count;
 

@@ -4,8 +4,12 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._KS14.CrewVehicle.Interior;
+using Content.Server.Engineering.Components;
+using Content.Server.Power.Components;
 using Content.Shared._KS14.CrewVehicle.Interior;
 using Content.Shared._KS14.RCD;
+using Content.Shared.Lock;
+using Content.Shared.Stacks;
 using Content.Shared.Tiles;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
@@ -26,6 +30,12 @@ public sealed class KsCrewVehicleNoBuildTest : InteractionTest
     private const string Wall = "Wall";
     private const string Girder = "Girder";
     private const string Anchorable = "KsCrewVehicleNoBuildTestAnchorable";
+    private const string Structure = "KsCrewVehicleNoBuildTestStructure";
+    private const string Flatpack = "KsCrewVehicleNoBuildTestFlatpack";
+    private const string Sandbags = "KsCrewVehicleNoBuildTestSandbags";
+    private const string Coil = "KsCrewVehicleNoBuildTestCoil";
+    private const string Carpet = "KsCrewVehicleNoBuildTestCarpet";
+    private const string Barrier = "KsCrewVehicleNoBuildTestBarrier";
     private readonly EntProtoId Hull = "KsCrewVehicleNoBuildTestHull";
 
     [TestPrototypes]
@@ -47,6 +57,95 @@ public sealed class KsCrewVehicleNoBuildTest : InteractionTest
   - type: Physics
   - type: Anchorable
     delay: 0
+
+- type: stack
+  id: KsCrewVehicleNoBuildTestCoilStack
+  name: test coil
+  spawn: KsCrewVehicleNoBuildTestCoil
+  maxCount: 10
+
+- type: stack
+  id: KsCrewVehicleNoBuildTestCarpetStack
+  name: test carpet
+  spawn: KsCrewVehicleNoBuildTestCarpet
+  maxCount: 10
+
+# What every placer below puts down: anchored, and in the way of nothing.
+- type: entity
+  id: KsCrewVehicleNoBuildTestStructure
+  components:
+  - type: Transform
+    anchored: true
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: ""-0.4,-0.4,0.4,0.4""
+        layer:
+        - MachineLayer
+        mask:
+        - MachineMask
+        hard: true
+
+- type: entity
+  parent: BaseItem
+  id: KsCrewVehicleNoBuildTestFlatpack
+  components:
+  - type: Flatpack
+    entity: KsCrewVehicleNoBuildTestStructure
+
+- type: entity
+  parent: BaseItem
+  id: KsCrewVehicleNoBuildTestSandbags
+  components:
+  - type: KsPlaceOnTile
+    prototype: KsCrewVehicleNoBuildTestStructure
+
+- type: entity
+  parent: BaseItem
+  id: KsCrewVehicleNoBuildTestCoil
+  components:
+  - type: Stack
+    stackType: KsCrewVehicleNoBuildTestCoilStack
+    count: 5
+  - type: CablePlacer
+    cablePrototypeID: KsCrewVehicleNoBuildTestStructure
+    overTile: true
+
+- type: entity
+  parent: BaseItem
+  id: KsCrewVehicleNoBuildTestCarpet
+  components:
+  - type: Stack
+    stackType: KsCrewVehicleNoBuildTestCarpetStack
+    count: 5
+  - type: SpawnAfterInteract
+    prototype: KsCrewVehicleNoBuildTestStructure
+
+# Deployed by locking it, which anchors it, as a security barrier is.
+- type: entity
+  id: KsCrewVehicleNoBuildTestBarrier
+  components:
+  - type: Transform
+    anchored: false
+  - type: Physics
+    bodyType: Dynamic
+    canCollide: false
+  - type: Fixtures
+    fixtures:
+      barrier:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.45
+        layer:
+        - WallLayer
+  - type: DeployableBarrier
+    fixture: barrier
+  - type: Lock
+    locked: false
 ";
 
     private EntityUid _interiorMap;
@@ -144,5 +243,130 @@ public sealed class KsCrewVehicleNoBuildTest : InteractionTest
             Assert.That(message, Is.EqualTo(KsCrewVehicleNoBuildSystem.NoBuildMessage));
             Assert.That(noBuildZoneSystem.IsBlocked(MapId, out _), Is.False, "the control: the outside map is not blocked");
         });
+    }
+
+    private int CountStructures()
+    {
+        return SEntMan.AllEntities<MetaDataComponent>().Count(entity => entity.Comp.EntityPrototype?.ID == Structure);
+    }
+
+    /// <summary>
+    ///     Clicks the target tile with a fresh <paramref name="itemPrototype"/> in hand, as a player clicks the floor.
+    /// </summary>
+    private async Task ClickTileWith(string itemPrototype)
+    {
+        await PlaceInHands(itemPrototype);
+        await Interact(null, TargetCoords);
+    }
+
+    /// <summary>
+    ///     Every way an item puts an anchored structure down, inside a vehicle (refused, told why, and the item kept) and
+    ///         outside it as the control (built).
+    /// </summary>
+    [TestCase(Sandbags, true)]
+    [TestCase(Sandbags, false)]
+    [TestCase(Coil, true)]
+    [TestCase(Coil, false)]
+    [TestCase(Carpet, true)]
+    [TestCase(Carpet, false)]
+    public async Task PlacingAStructureFromAnItem(string item, bool inside)
+    {
+        await PlaceAsync(inside);
+
+        // The control clicks relative to the grid, as a client does: the cable and spawn-on-click placers find the grid
+        //      from the click's parent, and the test map's default is relative to the map.
+        if (!inside)
+            TargetCoords = SEntMan.GetNetCoordinates(new EntityCoordinates(MapData.Grid.Owner, 1.5f, 0.5f));
+
+        await ClickTileWith(item);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountStructures(), Is.EqualTo(inside ? 0 : 1),
+                inside ? "nothing was built inside the vehicle" : "the control: it builds outside");
+            if (inside)
+                Assert.That(HandSys.GetActiveItem((SPlayer, Hands)), Is.Not.Null, "the item was not used up");
+        });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task UnpackingAFlatpack(bool inside)
+    {
+        await PlaceAsync(inside);
+
+        await SpawnTarget(Flatpack);
+        await InteractUsing("Multitool");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountStructures(), Is.EqualTo(inside ? 0 : 1),
+                inside ? "nothing was unpacked inside the vehicle" : "the control: it unpacks outside");
+            Assert.That(SEntMan.EntityExists(STarget), Is.EqualTo(inside), "the flatpack is kept when it is refused, used up when it is not");
+        });
+    }
+
+    /// <summary>
+    ///     A coil used on something that takes it still does that inside a vehicle: only a click that would have laid
+    ///         cable is refused. Another coil takes it by merging the stacks, which is the click that a refusal made
+    ///         before the target got it would break, and the same coil clicked on the floor is the control.
+    /// </summary>
+    [TestCase(Coil)]
+    [TestCase(Carpet)]
+    public async Task AnItemUsedOnSomethingThatTakesItStillDoesThat(string item)
+    {
+        await PlaceAsync(true);
+
+        await SpawnTarget(item);
+        var targetCountBefore = SEntMan.GetComponent<StackComponent>(STarget!.Value).Count;
+
+        // Placing one in hand and clicking the one on the floor with it.
+        await InteractUsing(item);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountStructures(), Is.Zero, "nothing was built");
+            var stacks = SEntMan.AllEntities<StackComponent>()
+                .Where(entity => SEntMan.GetComponent<MetaDataComponent>(entity).EntityPrototype?.ID == item)
+                .ToList();
+            Assert.That(stacks, Has.Count.EqualTo(1), "the two stacks merged into one: the click reached the target");
+            Assert.That(stacks[0].Comp.Count, Is.GreaterThan(targetCountBefore), "and it holds what both did");
+        });
+    }
+
+    /// <summary>
+    ///     What the no-build gate for cable and spawn-on-click placers is subscribed on: every one of them is a stack, or
+    ///         the gate does not see it.
+    /// </summary>
+    [Test]
+    public void EveryServerPlacerIsAStack()
+    {
+        var factory = Server.ResolveDependency<IComponentFactory>();
+        var protoMan = Server.ResolveDependency<IPrototypeManager>();
+
+        var notStacks = protoMan.EnumeratePrototypes<EntityPrototype>()
+            .Where(prototype => !prototype.Abstract &&
+                                (prototype.TryGetComponent<CablePlacerComponent>(out _, factory) ||
+                                 prototype.TryGetComponent<SpawnAfterInteractComponent>(out _, factory)) &&
+                                !prototype.TryGetComponent<StackComponent>(out _, factory))
+            .Select(prototype => prototype.ID)
+            .ToList();
+
+        Assert.That(notStacks, Is.Empty, "placers that are not stacks, which KsCrewVehicleNoBuildServerSystem does not cover");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task DeployingABarrier(bool inside)
+    {
+        await PlaceAsync(inside);
+        await SpawnTarget(Barrier);
+
+        var locked = false;
+        await Server.WaitPost(() => locked = SEntMan.System<LockSystem>().TryLock(STarget!.Value, SPlayer, skipDoAfter: true));
+        await RunTicks(5);
+
+        Assert.That(locked, Is.EqualTo(!inside), "locking is what deploys it");
+        AssertAnchored(!inside);
     }
 }

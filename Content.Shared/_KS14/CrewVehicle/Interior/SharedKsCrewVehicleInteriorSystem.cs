@@ -175,6 +175,54 @@ public abstract partial class SharedKsCrewVehicleInteriorSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Where a point of the vehicle's interior map sits over the world outside, wherever on its map the interior's
+    ///         grid lies and however it is turned (<see cref="GetInteriorFrame"/>), as the client lays the interior over
+    ///         the backdrop.
+    /// </summary>
+    public MapCoordinates InteriorToWorld(Entity<KsCrewVehicleInteriorComponent> vehicle, Vector2 interiorMapPoint)
+    {
+        GetCurrentInteriorFrame(vehicle, out var anchor, out var interiorRotation);
+        var (hullPosition, hullRotation) = _transformSystem.GetWorldPositionRotation(vehicle.Owner);
+        var world = KsCrewVehicleInteriorTransform.InteriorToWorld(interiorMapPoint,
+            anchor,
+            hullPosition,
+            hullRotation,
+            interiorRotation: interiorRotation);
+        return new MapCoordinates(world, Transform(vehicle.Owner).MapID);
+    }
+
+    /// <summary>
+    ///     The point of the vehicle's interior map that sits over <paramref name="worldPoint"/> outside: the inverse of
+    ///         <see cref="InteriorToWorld"/>.
+    /// </summary>
+    public Vector2 WorldToInterior(Entity<KsCrewVehicleInteriorComponent> vehicle, Vector2 worldPoint)
+    {
+        GetCurrentInteriorFrame(vehicle, out var anchor, out var interiorRotation);
+        var (hullPosition, hullRotation) = _transformSystem.GetWorldPositionRotation(vehicle.Owner);
+        return KsCrewVehicleInteriorTransform.WorldToInterior(worldPoint,
+            anchor,
+            hullPosition,
+            hullRotation,
+            interiorRotation: interiorRotation);
+    }
+
+    /// <summary>
+    ///     <see cref="GetInteriorFrame"/> of the vehicle's interior if it has been loaded, or else the frame the vehicle
+    ///         says it will have.
+    /// </summary>
+    private void GetCurrentInteriorFrame(Entity<KsCrewVehicleInteriorComponent> vehicle, out Vector2 anchor, out Angle interiorRotation)
+    {
+        if (TryGetInteriorMap(vehicle.Comp.InteriorMap, out var interiorMap))
+        {
+            GetInteriorFrame(interiorMap.Value, out anchor, out interiorRotation);
+            return;
+        }
+
+        anchor = vehicle.Comp.InteriorAnchor;
+        interiorRotation = KsCrewVehicleHullFrame.GetCabinRotation(vehicle.Comp.CabinFront);
+    }
+
+    /// <summary>
     ///     Sets the networked count of living occupants, which only the server keeps.
     /// </summary>
     protected void SetLivingOccupants(Entity<KsCrewVehicleInteriorComponent> vehicle, int count)

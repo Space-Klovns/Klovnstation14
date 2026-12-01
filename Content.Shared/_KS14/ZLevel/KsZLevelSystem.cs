@@ -68,9 +68,45 @@ public sealed partial class KsZLevelSystem : EntitySystem
             return;
         }
 
-        // Inited with data
-        DebugTools.Assert(entity.Comp.AssociatedStack.Contains(entity), "Upon initialising with a non-empty stack, z-level entity was not in its own stack");
-        entity.Comp.Node = entity.Comp.AssociatedStack.Find(entity)!;
+        // Inited with data: loaded from a map file, with the stack that was saved (KsZLevelStackSerializer)
+        RebuildLoadedStack(entity);
+    }
+
+    /// <summary>
+    ///     Turns the list of members that a loaded z-level came with into the stack it is in: the members that really
+    ///         are z-levels, in one list that every one of them points at. The loaded list is only entities, one copy
+    ///         per member, so there are as many lists as members until this puts them together.
+    /// </summary>
+    /// <remarks>
+    ///     Whichever member initialises first does it for all of them, and each member after it does it again with the
+    ///         same members, which changes nothing.
+    /// </remarks>
+    private void RebuildLoadedStack(Entity<KsZLevelComponent> entity)
+    {
+        var stack = new LinkedList<Entity<KsZLevelComponent>>();
+        var includesEntity = false;
+        foreach (var loadedMember in entity.Comp.AssociatedStack)
+        {
+            if (loadedMember.Owner == entity.Owner)
+            {
+                stack.AddLast(entity);
+                includesEntity = true;
+            }
+            else if (_zLevelQuery.TryComp(loadedMember.Owner, out var memberComponent) &&
+                     memberComponent.LifeStage <= ComponentLifeStage.Running)
+            {
+                stack.AddLast((loadedMember.Owner, memberComponent));
+            }
+        }
+
+        if (!includesEntity)
+            stack.AddLast(entity);
+
+        for (var node = stack.First; node != null; node = node.Next)
+        {
+            node.Value.Comp.AssociatedStack = stack;
+            node.Value.Comp.Node = node;
+        }
     }
 
     [SubscribeLocalEvent]

@@ -14,6 +14,7 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
 using NUnit.Framework;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -389,5 +390,112 @@ public sealed class KsCrewVehicleEntryTest : GameTest
             Assert.That(SComp<KsCrewVehicleOccupantComponent>(mob).Vehicle, Is.EqualTo(hull), "a mob there is inside, door or not");
             Assert.That(SEntMan.HasComponent<KsCrewVehicleOccupantComponent>(crate), Is.False, "the control: an item there is not");
         });
+    }
+
+    private const string HoldingContainer = "ks-test-holding";
+
+    /// <summary>
+    ///     A mob inside a container held by <paramref name="holder"/>.
+    /// </summary>
+    private EntityUid Shut(EntityUid holder, MapCoordinates at)
+    {
+        var containerSystem = SEntMan.System<SharedContainerSystem>();
+        var mob = SEntMan.Spawn(Mob, at);
+        var container = containerSystem.EnsureContainer<Container>(holder, HoldingContainer);
+        Assert.That(containerSystem.Insert(mob, container), Is.True, "precondition: the mob is shut in");
+        return mob;
+    }
+
+    /// <summary>
+    ///     A mob shut in a container, with no parent change of its own on the interior since the container holds it,
+    ///         is still inside the vehicle, however its container got there. The control is one shut in a container
+    ///         that stayed outside.
+    /// </summary>
+    /// <param name="how">How the container reached the interior.</param>
+    [TestCase("spawned")]
+    [TestCase("teleported")]
+    [TestCase("pulled")]
+    [TestCase("carried")]
+    public async Task AMobShutInAContainerOnTheInteriorIsAnOccupant(string how)
+    {
+        var (mapId, hull, left, _) = await SpawnHullAsync(Hull);
+        EntityUid user = default;
+        EntityUid shutIn = default;
+        EntityUid outsider = default;
+        var outside = new MapCoordinates(left, mapId);
+        await Server.WaitPost(() =>
+        {
+            Assert.That(Interiors.EnsureInterior(Vehicle(hull), out var interiorMap), Is.True);
+            var inside = new MapCoordinates(new Vector2(2.5f, 1.5f), SComp<MapComponent>(interiorMap!.Value).MapId);
+
+            user = SEntMan.Spawn(Mob, outside);
+            outsider = Shut(SEntMan.Spawn(Crate, outside), outside);
+            switch (how)
+            {
+                case "spawned":
+                    shutIn = Shut(SEntMan.Spawn(Crate, inside), inside);
+                    break;
+                case "teleported":
+                    var crate = SEntMan.Spawn(Crate, outside);
+                    shutIn = Shut(crate, outside);
+                    SEntMan.System<SharedTransformSystem>().SetMapCoordinates(crate, inside);
+                    break;
+                case "pulled":
+                    var pulledCrate = SEntMan.Spawn(Crate, outside);
+                    shutIn = Shut(pulledCrate, outside);
+                    Assert.That(SEntMan.System<PullingSystem>().TryStartPull(user, pulledCrate), Is.True);
+                    break;
+                case "carried":
+                    var carriedCrate = SEntMan.Spawn(Crate, outside);
+                    shutIn = Shut(carriedCrate, outside);
+                    var carrierContainer = SEntMan.System<SharedContainerSystem>().EnsureContainer<Container>(user, HoldingContainer);
+                    Assert.That(SEntMan.System<SharedContainerSystem>().Insert(carriedCrate, carrierContainer), Is.True);
+                    break;
+            }
+        });
+
+        if (how is "pulled" or "carried")
+            await EnterAsync(user, hull);
+        else
+            await Pair.RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<TransformComponent>(shutIn).MapUid, Is.EqualTo(SComp<KsCrewVehicleInteriorComponent>(hull).InteriorMap),
+                "precondition: it is on the interior");
+            Assert.That(SEntMan.System<SharedContainerSystem>().IsEntityInContainer(shutIn), Is.True, "precondition: still shut in");
+            Assert.That(SComp<KsCrewVehicleOccupantComponent>(shutIn).Vehicle, Is.EqualTo(hull), "it is inside the vehicle");
+            Assert.That(SEntMan.HasComponent<KsCrewVehicleOccupantComponent>(outsider), Is.False, "the control: one left outside is not");
+        });
+    }
+
+    /// <summary>
+    ///     What leaves in a container is no longer inside: the container's own move takes its occupant out of the
+    ///         vehicle's count.
+    /// </summary>
+    [Test]
+    public async Task AMobShutInAContainerIsNoLongerInsideOnceItLeaves()
+    {
+        var (mapId, hull, left, _) = await SpawnHullAsync(Hull);
+        EntityUid crate = default;
+        EntityUid shutIn = default;
+        await Server.WaitPost(() =>
+        {
+            Assert.That(Interiors.EnsureInterior(Vehicle(hull), out var interiorMap), Is.True);
+            var inside = new MapCoordinates(new Vector2(2.5f, 1.5f), SComp<MapComponent>(interiorMap!.Value).MapId);
+            crate = SEntMan.Spawn(Crate, inside);
+            shutIn = Shut(crate, inside);
+        });
+        await Pair.RunTicksSync(2);
+
+        await Server.WaitPost(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsCrewVehicleOccupantComponent>(shutIn), Is.True, "precondition: inside");
+            SEntMan.System<SharedTransformSystem>().SetMapCoordinates(crate, new MapCoordinates(left, mapId));
+        });
+        await Pair.RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.HasComponent<KsCrewVehicleOccupantComponent>(shutIn), Is.False, "out with its container, no longer inside"));
     }
 }

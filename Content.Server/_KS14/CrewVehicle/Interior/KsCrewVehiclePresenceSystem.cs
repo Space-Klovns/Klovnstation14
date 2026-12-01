@@ -10,6 +10,8 @@ namespace Content.Server._KS14.CrewVehicle.Interior;
 /// <remarks>
 ///     Reacts to parent changes, which every arrival makes (a spawn raises one at startup), never to a scan. The
 ///         check runs from <see cref="Update"/>: the change is reported from inside the transform system, mid-move.
+///     What an arrival holds or is shut in (a mob in a locker or a bag) makes no parent change of its own, so each
+///         arrival is looked through for them.
 /// </remarks>
 public sealed partial class KsCrewVehiclePresenceSystem : EntitySystem
 {
@@ -71,8 +73,12 @@ public sealed partial class KsCrewVehiclePresenceSystem : EntitySystem
                 continue;
             }
 
+            var vehicleUid = interiorMap.Value.Comp.Vehicle;
             if (!_occupantQuery.HasComp(uid) && _interiorSystem.CanBeOccupant(uid))
-                _interiorSystem.TrackOccupant(uid, interiorMap.Value.Comp.Vehicle);
+                _interiorSystem.TrackOccupant(uid, vehicleUid);
+
+            // Whoever is shut in it or carried by it came along without a parent change of their own.
+            _interiorSystem.TrackOccupantsWithin(uid, vehicleUid);
         }
 
         _draining.Clear();
