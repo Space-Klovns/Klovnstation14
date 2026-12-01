@@ -247,9 +247,22 @@ public sealed class KsTguiStatusIconTest : GameTest
         var uiManager = Client.ResolveDependency<IUserInterfaceManager>();
         var icon = Icon(window);
 
+        // A press goes to the control holding the mouse or keyboard focus before it is hit tested, so a window or field
+        //      an earlier test left focused on the pooled client takes it instead and the window never moves.
+        uiManager.KeyboardFocused?.ReleaseKeyboardFocus();
+        uiManager.ControlFocused = null;
+
         var spot = new ScreenCoordinates(icon.GlobalPixelPosition + icon.PixelSize / 2f, window.Window!.Id);
         var hit = uiManager.MouseGetControl(spot);
         Assert.That(hit, Is.Not.Null.And.Not.SameAs(icon), "The icon must not take the press.");
+        var insideWindow = false;
+        for (var ancestor = hit; ancestor != null; ancestor = ancestor.Parent)
+            insideWindow |= ancestor == window;
+
+        Assert.That(insideWindow, Is.True, $"The press must land inside the window, not on {hit!.GetType().Name} in {hit.Parent?.GetType().Name}: something left over from another test covers the icon.");
+
+        var receiver = uiManager.ControlFocused ?? uiManager.KeyboardFocused ?? hit;
+        Assert.That(receiver, Is.SameAs(hit), $"The press goes to the focused control {receiver!.GetType().Name} instead of the one under the pointer.");
         for (var ancestor = hit; ancestor != null; ancestor = ancestor.Parent)
             Assert.That(ancestor, Is.Not.SameAs(icon), "Nor anything inside it.");
 
