@@ -23,9 +23,10 @@ public sealed partial class KsCrewVehicleHornComponent : Component
 
     /// <summary>
     ///     The vehicle's horn action, made in its own action container when it is initialised. The client hands it to a
-    ///         driver it predicts, so this is networked.
+    ///         driver it predicts, so this is networked. Saved with the map: the action is in the vehicle's container, and
+    ///         a loaded vehicle doesn't run its map init again to make another.
     /// </summary>
-    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
+    [DataField, ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public EntityUid? ActionEntity;
 }
 

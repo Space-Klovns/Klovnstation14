@@ -9,6 +9,7 @@ using Content.Shared._KS14.CrewVehicle.Gunner;
 using Content.Shared._KS14.CrewVehicle.Mounts;
 using Content.Shared._KS14.CrewVehicle.Turret;
 using Content.Shared.Actions.Components;
+using Content.Shared.Weapons.Ranged.Components;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -291,6 +292,36 @@ public sealed class KsCrewVehicleCoaxTest : KsCrewVehicleGunnerTestBase
                 "with the coaxial gun selected, the aim turns its turret");
             var expected = (target - WorldPosition(coax.Turret)).ToWorldAngle() - HullRotation(coax.Scene.Hull);
             Assert.That(Off(aimComponent!.TargetAngle, expected), Is.LessThan(0.01), "toward the point aimed at");
+        });
+    }
+
+    /// <summary>
+    ///     Switching weapon with the trigger held lets go of the weapon switched from: its shot counter stays set otherwise,
+    ///         which a semi-automatic weapon takes for a trigger still pulled, so its next gunner's first click would be eaten.
+    /// </summary>
+    [Test]
+    public async Task SwitchingWeaponLetsGoOfTheOldTrigger()
+    {
+        var coax = await SpawnCoaxAsync();
+        await SeatPlayerAsync(coax, coax.SeatA);
+
+        await Server.WaitPost(() =>
+        {
+            Assert.That(Selected(SPlayer), Is.EqualTo(coax.Turret), "precondition: the turret is selected");
+            ReceiveFrom(ServerSession, ShotAt(coax.Turret, OutsideAt(OffTo(coax.Turret, 0))));
+        });
+        await RunTicks(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Rounds(coax.Turret), Has.Count.EqualTo(1), "precondition: the turret fired");
+            Assert.That(SComp<GunComponent>(coax.Turret).ShotCounter, Is.GreaterThan(0), "precondition: its trigger is held");
+        });
+
+        await CycleAsync(coax.SeatA);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Selected(SPlayer), Is.EqualTo(coax.Coax), "the coaxial gun is selected");
+            Assert.That(SComp<GunComponent>(coax.Turret).ShotCounter, Is.Zero, "the turret's trigger is let go of");
         });
     }
 

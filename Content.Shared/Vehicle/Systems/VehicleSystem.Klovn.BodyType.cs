@@ -1,7 +1,11 @@
+using Content.Shared.Actions;
+using Content.Shared.Actions.Components;
+using Content.Shared.Movement.Components;
 using Content.Shared.Vehicle.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Events;
 using Robust.Shared.Physics.Systems;
 
 namespace Content.Shared.Vehicle.Systems;
@@ -30,6 +34,10 @@ public sealed partial class VehicleSystem
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
 
+    [Dependency] private SharedActionsSystem _actionsSystem = default!;
+
+    [Dependency] private EntityQuery<ActionComponent> _actionQuery = default!;
+    [Dependency] private EntityQuery<ActionsContainerComponent> _actionsContainerQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
 
     // Transient work list: vehicles to park or to check after loading, drained each update.
@@ -54,18 +62,35 @@ public sealed partial class VehicleSystem
     }
 
     /// <summary>
-    ///     A parked vehicle doesn't move itself: keeps <c>SharedMoverController.HandleMobMovement</c>'s body-type assert
-    ///         away from it.
+    ///     A vehicle that isn't a kinematic controller doesn't move itself: keeps
+    ///         <c>SharedMoverController.HandleMobMovement</c>'s body-type assert away from it. A parked one never is; a
+    ///         driven one is for the moment between something making it Dynamic and the update that makes it a
+    ///         controller again.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnKsCanRunParked(Entity<VehicleComponent> ent, ref VehicleCanRunEvent args)
     {
-        if (ent.Comp.Operator == null &&
-            _physicsQuery.TryComp(ent.Owner, out var physicsComponent) &&
-            physicsComponent.BodyType != BodyType.KinematicController)
-        {
+        if (!_physicsQuery.TryComp(ent.Owner, out var physicsComponent))
+            return;
+
+        var wrongBodyType = ent.Comp.Operator == null
+            ? physicsComponent.BodyType != BodyType.KinematicController
+            : physicsComponent.BodyType == BodyType.Dynamic;
+
+        if (wrongBodyType)
             args.CanRun = false;
-        }
+    }
+
+    /// <summary>
+    ///     Whatever makes a driven vehicle's body Dynamic (a shove, a smite), it goes back to a controller. Queued rather
+    ///         than set here: this is raised from inside the body type's own setter. Only that change: a parked vehicle's
+    ///         body type is its own business (anchoring one makes it Static).
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnKsBodyTypeChanged(Entity<VehicleComponent> ent, ref PhysicsBodyTypeChangedEvent args)
+    {
+        if (ent.Comp.Operator != null && args.New == BodyType.Dynamic)
+            KsQueueBodyTypeCheck(ent.Owner);
     }
 
     /// <summary>
@@ -127,6 +152,23 @@ public sealed partial class VehicleSystem
         {
             ent.Comp.Operator = null;
             DirtyFields(ent.Owner, ent.Comp, null, nameof(VehicleComponent.Operator));
+
+            // The relay that carried the lost operator's keys was saved with it, pointing at someone who isn't there.
+            if (_movementRelayQuery.HasComp(ent.Owner))
+                RemComp<MovementRelayTargetComponent>(ent.Owner);
+
+            KsReleaseLostOperatorActions(ent.Owner);
+
+            changed = true;
+        }
+
+        // Driven: a controller, if the vehicle is one whose parked type is another (a driver made it Dynamic, say).
+        if (ent.Comp.Operator != null &&
+            KsGetParkedBodyType(ent.Owner) != null &&
+            _physicsQuery.TryComp(ent.Owner, out var drivenPhysicsComponent) &&
+            drivenPhysicsComponent.BodyType == BodyType.Dynamic)
+        {
+            _physicsSystem.SetBodyType(ent.Owner, BodyType.KinematicController, body: drivenPhysicsComponent);
             changed = true;
         }
 
@@ -143,6 +185,27 @@ public sealed partial class VehicleSystem
         // Only on a change: on a vehicle spawned parked, nothing here differs and nothing may be modified.
         if (changed)
             RefreshCanRun(ent.AsNullable());
+    }
+
+    /// <summary>
+    ///     The vehicle's own actions (a horn, a headlight) that were saved held by the operator who is gone are held by
+    ///         nobody again, so the next one to drive can be given them.
+    /// </summary>
+    private void KsReleaseLostOperatorActions(EntityUid vehicleUid)
+    {
+        if (!_actionsContainerQuery.TryComp(vehicleUid, out var actionsContainerComponent))
+            return;
+
+        foreach (var containedUid in actionsContainerComponent.Container.ContainedEntities)
+        {
+            if (_actionQuery.TryComp(containedUid, out var actionComponent) &&
+                actionComponent.AttachedEntity is { } attachedUid &&
+                !Exists(attachedUid))
+            {
+                // The action's own system clears it from an entity that isn't there any more, without complaint.
+                _actionsSystem.RemoveAction((attachedUid, null), (containedUid, actionComponent));
+            }
+        }
     }
 
     /// <summary>

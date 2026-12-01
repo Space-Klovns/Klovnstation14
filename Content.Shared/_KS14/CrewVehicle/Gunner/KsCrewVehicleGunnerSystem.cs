@@ -7,6 +7,7 @@ using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
 using Content.Shared.Alert;
 using Content.Shared.Buckle.Components;
+using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.Prototypes;
@@ -38,6 +39,7 @@ public sealed partial class KsCrewVehicleGunnerSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsCrewVehicleTurretSystem _turretSystem = default!;
 
+    [Dependency] private EntityQuery<GunComponent> _gunQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleGunnerComponent> _gunnerQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleViewerComponent> _viewerQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleViewSeatComponent> _viewSeatQuery = default!;
@@ -136,13 +138,21 @@ public sealed partial class KsCrewVehicleGunnerSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Standing up, by any route, takes back the seat's actions and the ammo alert.
+    ///     Standing up, by any route, takes back the seat's actions and the ammo alert, and lets go of the triggers.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnGunnerShutdown(Entity<KsCrewVehicleGunnerComponent> gunner, ref ComponentShutdown args)
     {
-        // The server's state carries both.
-        if (_gameTiming.ApplyingState || TerminatingOrDeleted(gunner.Owner))
+        // The server's state carries all of it.
+        if (_gameTiming.ApplyingState)
+            return;
+
+        // A gunner who is going, deleted mid-burst or not, leaves nothing held: the stop request that would let go of
+        //      the trigger no longer finds their gun, and a held one stops a semi-automatic or burst weapon firing for
+        //      the next gunner until it is let go.
+        ReleaseTriggers(gunner);
+
+        if (TerminatingOrDeleted(gunner.Owner))
             return;
 
         _alertsSystem.ClearAlert(gunner.Owner, gunner.Comp.AmmoAlert);
@@ -155,6 +165,18 @@ public sealed partial class KsCrewVehicleGunnerSystem : EntitySystem
             // Removing an action from someone it isn't attached to logs an error.
             if (_actionsSystem.GetAction(actionUid, logError: false) is { } action && action.Comp.AttachedEntity == gunner.Owner)
                 _actionsSystem.RemoveProvidedAction(gunner.Owner, gunner.Comp.Seat, actionUid);
+        }
+    }
+
+    /// <summary>
+    ///     Lets go of the trigger of each of the gunner's weapons, as if nobody pulled it.
+    /// </summary>
+    private void ReleaseTriggers(Entity<KsCrewVehicleGunnerComponent> gunner)
+    {
+        foreach (var weaponUid in gunner.Comp.Weapons)
+        {
+            if (!TerminatingOrDeleted(weaponUid) && _gunQuery.TryComp(weaponUid, out var gunComponent))
+                _gunSystem.KsReleaseTrigger((weaponUid, gunComponent));
         }
     }
 
@@ -189,6 +211,11 @@ public sealed partial class KsCrewVehicleGunnerSystem : EntitySystem
         args.Handled = true;
         if (gunnerComponent.Selected == weaponUid)
             return;
+
+        // Switching away mid-burst lets go of the old weapon's trigger: a stop request resolves the gun through the
+        //      gunner's selection, so it would never find that one again, and its shot counter would stay set.
+        if (gunnerComponent.Selected is { } previousUid && !TerminatingOrDeleted(previousUid) && _gunQuery.TryComp(previousUid, out var previousGun))
+            _gunSystem.KsReleaseTrigger((previousUid, previousGun));
 
         gunnerComponent.Selected = weaponUid;
         Dirty(args.Performer, gunnerComponent);
