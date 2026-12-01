@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
-using Content.Shared._KS14.Throwing;
 using Content.Shared.Buckle;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
@@ -13,7 +12,7 @@ using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Random;
 
-namespace Content.Server._KS14.Throwing;
+namespace Content.Shared._KS14.Throwing;
 
 /// <summary>
 ///     How far and how fast a mob was thrown.
@@ -22,7 +21,8 @@ public readonly record struct KsMobThrow(float Distance, float Speed);
 
 /// <summary>
 ///     Sends a mob with <see cref="KsThrowableMobComponent"/> flying, marked to slam into what it hits: away from an
-///         explosion, or along whatever struck it. Unpredicted: the server's throw reaches every client as state.
+///         explosion, or along whatever struck it. Shared so that a client can predict a throw its own prediction causes
+///         (the driver's, of a mob its hull runs into); the rest are the server's, which reaches every client as state.
 /// </summary>
 public sealed partial class KsMobThrowSystem : EntitySystem
 {
@@ -42,7 +42,8 @@ public sealed partial class KsMobThrowSystem : EntitySystem
 
     /// <summary>
     ///     Throws a mob away from <paramref name="epicenter"/>, as fast and as far as <paramref name="force"/> and its
-    ///         <see cref="KsThrowableMobComponent"/> say. Standing on the epicentre, it goes any way at all.
+    ///         <see cref="KsThrowableMobComponent"/> say. Standing on the epicentre, it goes any way at all, rolled on the
+    ///         server: only the server throws away from an epicentre.
     /// </summary>
     public bool TryThrowMob(Entity<TransformComponent?> mob,
         MapCoordinates epicenter,
@@ -57,7 +58,7 @@ public sealed partial class KsMobThrowSystem : EntitySystem
         if (direction.IsLengthZero())
             direction = _robustRandom.NextVector2();
 
-        return TryThrowMob(mob, direction, force, out thrown);
+        return TryThrowMob(mob, direction, force, out thrown, predicted: false);
     }
 
     /// <summary>
@@ -65,10 +66,14 @@ public sealed partial class KsMobThrowSystem : EntitySystem
     ///         <see cref="KsThrowableMobComponent"/> say.
     /// </summary>
     /// <param name="direction">Which way; its length doesn't matter.</param>
+    /// <param name="predicted">Whether this is a throw its caller makes on a client as well as on the server, the same
+    ///     one: the client then predicts the mob's flight, and the server's state confirms it. Whoever passes it makes
+    ///     the same call, with the same arguments, on both sides.</param>
     public bool TryThrowMob(Entity<TransformComponent?> mob,
         Vector2 direction,
         float force,
-        [NotNullWhen(true)] out KsMobThrow? thrown)
+        [NotNullWhen(true)] out KsMobThrow? thrown,
+        bool predicted = false)
     {
         thrown = null;
 
@@ -97,7 +102,7 @@ public sealed partial class KsMobThrowSystem : EntitySystem
         var distance = MathF.Min(force * throwableComponent.DistancePerForce, throwableComponent.MaxDistance);
         var speed = MathF.Min(force * throwableComponent.SpeedPerForce, throwableComponent.MaxSpeed);
         _throwingSystem.TryThrow(mob, direction.Normalized() * distance, physicsComponent, transformComponent,
-            baseThrowSpeed: speed, predicted: false);
+            baseThrowSpeed: speed, predicted: predicted);
         _thrownSlamSystem.MarkThrown(mob, throwableComponent.Slam);
 
         // A throw adds to the speed they already had, from running or from another blast a moment ago. The cap is on

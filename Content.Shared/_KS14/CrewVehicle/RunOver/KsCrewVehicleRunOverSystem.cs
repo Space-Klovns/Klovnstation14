@@ -23,7 +23,7 @@ namespace Content.Shared._KS14.CrewVehicle.RunOver;
 ///         driven over.
 /// </summary>
 /// <remarks>
-///     Predicted by the driver's client, which predicts the hull, except the throw, which is the server's
+///     Predicted by the driver's client, which predicts the hull, and the throw with it
 ///         (<see cref="KsCrewVehicleThrowStruckMobEvent"/>). Nothing here is random.
 /// </remarks>
 public sealed partial class KsCrewVehicleRunOverSystem : EntitySystem
@@ -105,16 +105,11 @@ public sealed partial class KsCrewVehicleRunOverSystem : EntitySystem
         var ev = new KsCrewVehicleThrowStruckMobEvent(hull.Owner, mobUid, Vector2.Normalize(velocity),
             closingSpeed * hull.Comp.ThrowForcePerSpeed);
         RaiseLocalEvent(ref ev);
-
-        // The throw is the server's, and whether a mob can be thrown is a server component's to say: a predicting
-        //      client takes it that it is, and the server's state corrects the rare mob that can't.
-        if (!ev.Thrown && !_netManager.IsClient)
+        if (!ev.Thrown)
             return false;
 
         var struckComponent = EnsureComp<KsCrewVehicleStruckComponent>(mobUid);
         struckComponent.Until = _gameTiming.CurTime + hull.Comp.StruckIgnoreTime;
-        // The server's own throw has begun; a predicting client's marker waits for the server's word.
-        struckComponent.Launched = ev.Thrown;
         _audioSystem.PlayPredicted(hull.Comp.ThrowSound, mobUid, _vehicleQuery.CompOrNull(hull.Owner)?.Operator);
 
         // Its flight is predicted with the hull on the driver's client, so it is seen going off ahead, not inside.
@@ -127,15 +122,6 @@ public sealed partial class KsCrewVehicleRunOverSystem : EntitySystem
     /// <summary>
     ///     Whether <paramref name="mobUid"/> was just thrown by a hull and is still to be left alone.
     /// </summary>
-    /// <summary>
-    ///     Whether <paramref name="mobUid"/> was struck and its throw hasn't begun yet: until then it is carried at the
-    ///         hull's leading edge, and never once the throw has begun, however it ended.
-    /// </summary>
-    public bool IsAwaitingThrow(EntityUid mobUid)
-    {
-        return IsStruck(mobUid) && _struckQuery.TryComp(mobUid, out var struckComponent) && !struckComponent.Launched;
-    }
-
     public bool IsStruck(EntityUid mobUid)
     {
         return _struckQuery.TryComp(mobUid, out var struckComponent) &&

@@ -1,4 +1,4 @@
-using Content.Server._KS14.Throwing;
+using Content.Shared._KS14.Throwing;
 using Content.Shared.Database;
 using Robust.Shared.Map;
 

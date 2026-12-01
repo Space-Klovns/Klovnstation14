@@ -1,4 +1,4 @@
-using Content.Server._KS14.Throwing;
+using Content.Shared._KS14.Throwing;
 using Content.Shared._KS14.CrewVehicle.Ride;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Database;

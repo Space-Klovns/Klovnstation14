@@ -82,19 +82,14 @@ public sealed partial class KsCrewVehicleRunOverComponent : Component
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause, UnsavedComponent, Access(typeof(KsCrewVehicleRunOverSystem))]
 public sealed partial class KsCrewVehicleStruckComponent : Component
 {
-    /// <summary>
-    ///     Whether the server's throw has begun. A struck mob is carried only before that.
-    /// </summary>
-    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
-    public bool Launched;
-
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField, AutoPausedField]
     public TimeSpan Until;
 }
 
 /// <summary>
-///     Raised, broadcast, when a crew vehicle strikes a standing mob hard enough to throw it, for the server's throw to
-///         answer. <see cref="Thrown"/> is false if the mob can't be thrown; it is then run over instead.
+///     Raised, broadcast, when a crew vehicle strikes a standing mob hard enough to throw it, for the throw to answer,
+///         on the server and on the driver's predicting client alike. <see cref="Thrown"/> is false if the mob can't be
+///         thrown; it is then run over instead.
 /// </summary>
 /// <param name="Direction">Which way: the hull's travel.</param>
 [ByRefEvent]

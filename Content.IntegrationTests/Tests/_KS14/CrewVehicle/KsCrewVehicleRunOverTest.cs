@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.Server.Atmos.Components;
@@ -8,6 +9,9 @@ using Content.Shared._KS14.CrewVehicle;
 using Content.Shared._KS14.CrewVehicle.RunOver;
 using Content.Shared.FixedPoint;
 using Content.Shared.Standing;
+using Content.Shared.Throwing;
+using Content.Shared._KS14.Throwing;
+using Robust.Shared.Physics.Components;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
@@ -220,7 +224,7 @@ public sealed class KsCrewVehicleRunOverTest : KsCrewVehicleDriveTestBase
             Assert.That(TopSpeed(hull), Is.GreaterThan(SComp<KsCrewVehicleRunOverComponent>(hull).ThrowSpeed ?? float.PositiveInfinity),
                 "precondition: this hull is fast enough to throw");
             if (!throwable)
-                SEntMan.RemoveComponent<Content.Server._KS14.Throwing.KsThrowableMobComponent>(course.Mob);
+                SEntMan.RemoveComponent<Content.Shared._KS14.Throwing.KsThrowableMobComponent>(course.Mob);
         });
 
         var hits = 0;
@@ -330,6 +334,136 @@ public sealed class KsCrewVehicleRunOverTest : KsCrewVehicleDriveTestBase
     }
 
     /// <summary>
+    ///     A mob a driven hull throws leaves its carry and flies on the driver's client on the very tick it does on the
+    ///         server (the client predicts the throw, a round trip of <paramref name="latencyTicks"/> ahead of the server's
+    ///         word), is thrown once, and stays where the server has it. Control: a mob the server can't throw is never
+    ///         shown flying.
+    /// </summary>
+    [TestCase(6, true)]
+    [TestCase(6, false)]
+    [TestCase(2, true)]
+    public async Task DriversClientThrowsAStruckMobOnTheTickTheServerDoes(int latencyTicks, bool throwable)
+    {
+        var course = await SetUpAsync(ThrowerHullPrototype);
+        var hull = course.Scene.Hull;
+        var clientMob = ToClient(course.Mob);
+        if (!throwable)
+        {
+            await Server.WaitPost(() => SEntMan.RemoveComponent<KsThrowableMobComponent>(course.Mob));
+            await RunTicks(5);
+            await Client.WaitAssertion(() =>
+                Assert.That(CEntMan.HasComponent<KsThrowableMobComponent>(clientMob), Is.False, "precondition: the client agrees it can't be thrown"));
+        }
+
+        await SimulateLatencyAsync(latencyTicks);
+
+        var serverPositions = new Dictionary<uint, Vector2>();
+        var clientPositions = new Dictionary<uint, Vector2>();
+        var serverHullPositions = new Dictionary<uint, Vector2>();
+        var clientHullPositions = new Dictionary<uint, Vector2>();
+        uint? serverThrownTick = null, clientThrownTick = null, serverFlyingTick = null, clientFlyingTick = null;
+        var serverPeak = 0f;
+        var clientPeak = 0f;
+        var clientEverThrown = false;
+        var clientEverFlew = false;
+        await SetMovementKey(DirectionFlag.North, Robust.Shared.Input.BoundKeyState.Down);
+        for (var tick = 0; tick < TickRate * 3; tick++)
+        {
+            await RunTicks(1);
+            await Server.WaitPost(() =>
+            {
+                var velocity = SComp<PhysicsComponent>(course.Mob).LinearVelocity;
+                var along = Vector2.Dot(velocity, course.Facing);
+                serverPeak = MathF.Max(serverPeak, along);
+                serverPositions[STiming.CurTick.Value] = HullPosition(course.Mob);
+                serverHullPositions[STiming.CurTick.Value] = HullPosition(hull);
+                if (SEntMan.HasComponent<ThrownItemComponent>(course.Mob))
+                    serverThrownTick ??= STiming.CurTick.Value;
+                if (along > Vector2.Dot(HullVelocity(hull), course.Facing) + 1f)
+                    serverFlyingTick ??= STiming.CurTick.Value;
+            });
+            await Client.WaitPost(() =>
+            {
+                var velocity = CEntMan.GetComponent<PhysicsComponent>(clientMob).LinearVelocity;
+                var along = Vector2.Dot(velocity, course.Facing);
+                clientPeak = MathF.Max(clientPeak, along);
+                clientPositions[CTiming.CurTick.Value] = CEntMan.GetComponent<TransformComponent>(clientMob).LocalPosition;
+                clientHullPositions[CTiming.CurTick.Value] = CEntMan.GetComponent<TransformComponent>(ToClient(hull)).LocalPosition;
+                if (CEntMan.HasComponent<ThrownItemComponent>(clientMob))
+                {
+                    clientThrownTick ??= CTiming.CurTick.Value;
+                    clientEverThrown = true;
+                }
+
+                if (along > Vector2.Dot(CEntMan.GetComponent<PhysicsComponent>(ToClient(hull)).LinearVelocity, course.Facing) + 1f)
+                {
+                    clientFlyingTick ??= CTiming.CurTick.Value;
+                    clientEverFlew = true;
+                }
+            });
+        }
+
+        await SetMovementKey(DirectionFlag.North, Robust.Shared.Input.BoundKeyState.Up);
+        TestContext.Out.WriteLine($"server thrown {serverThrownTick} flying {serverFlyingTick} peak {serverPeak}; client thrown {clientThrownTick} flying {clientFlyingTick} peak {clientPeak}");
+        if (!throwable)
+        {
+            Assert.That(serverThrownTick, Is.Null, "precondition: the server threw nothing");
+            Assert.That(clientEverThrown, Is.False, "the client doesn't show a throw the server didn't make");
+            Assert.That(clientEverFlew, Is.False, "nor the mob flying");
+            return;
+        }
+
+        Assert.That(serverThrownTick, Is.Not.Null, "precondition: the server threw the mob");
+        Assert.That(serverFlyingTick, Is.Not.Null, "precondition: it left its carry");
+        Assert.That(clientThrownTick, Is.Not.Null, "the driver's client throws it too");
+        Assert.That(clientFlyingTick, Is.Not.Null, "and sees it leave its carry");
+        Assert.That((long)clientThrownTick!.Value - serverThrownTick!.Value, Is.InRange(-1L, 1L),
+            "the throw begins on the client on the tick it does on the server, not a round trip later");
+        Assert.That((long)clientFlyingTick!.Value - serverFlyingTick!.Value, Is.InRange(-1L, 1L),
+            "and so does the mob's flight");
+        Assert.That(clientPeak, Is.LessThanOrEqualTo(serverPeak + 0.5f), "it is thrown once, not twice");
+
+        // The two sides sample on either side of a tick, a constant offset that the hull driving up to the mob shows, and
+        //      that the mob's samples are then read with.
+        var shift = 0;
+        var bestHullError = float.PositiveInfinity;
+        for (var candidate = -2; candidate <= 2; candidate++)
+        {
+            var hullError = 0f;
+            for (var driveTick = serverThrownTick.Value - 20; driveTick < serverThrownTick.Value - 5; driveTick++)
+            {
+                if (serverHullPositions.TryGetValue(driveTick, out var serverPosition) &&
+                    clientHullPositions.TryGetValue((uint)(driveTick + candidate), out var clientPosition))
+                {
+                    hullError += (serverPosition - clientPosition).Length();
+                }
+                else
+                {
+                    hullError = float.PositiveInfinity;
+                }
+            }
+
+            if (hullError >= bestHullError)
+                continue;
+
+            bestHullError = hullError;
+            shift = candidate;
+        }
+
+        // Where it was on each tick of its flight, as the client predicted it then and as the server had it: no snap-back,
+        //      beyond the tick a throw's first step may differ by.
+        var worstError = 0f;
+        for (var flightTick = serverThrownTick.Value; flightTick < serverThrownTick.Value + TickRate; flightTick++)
+        {
+            if (serverPositions.TryGetValue(flightTick, out var serverPosition) && clientPositions.TryGetValue((uint)(flightTick + shift), out var clientPosition))
+                worstError = MathF.Max(worstError, (serverPosition - clientPosition).Length());
+        }
+
+        TestContext.Out.WriteLine($"sampling shift {shift}, worst error {worstError}");
+        Assert.That(worstError, Is.LessThanOrEqualTo(1.5f * serverPeak / TickRate), "and the mob is where the server has it");
+    }
+
+    /// <summary>
     ///     A thrown mob whose flight is cut short (by a wall, here by stopping it) is down in front of the hull while it is
     ///         still struck: the hull must drive on over it, not carry it along on its front.
     /// </summary>
@@ -373,7 +507,7 @@ public sealed class KsCrewVehicleRunOverTest : KsCrewVehicleDriveTestBase
             await RunTicks(1);
             await Server.WaitPost(() =>
             {
-                if (SEntMan.TryGetComponent<KsCrewVehicleStruckComponent>(course.Mob, out var struckComponent) && struckComponent.Launched)
+                if (SEntMan.HasComponent<KsCrewVehicleStruckComponent>(course.Mob))
                     carriedFurthest = MathF.Max(carriedFurthest, Vector2.Dot(HullPosition(course.Mob) - stoppedAt, course.Facing));
             });
         }

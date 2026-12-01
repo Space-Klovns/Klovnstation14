@@ -2,9 +2,8 @@
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
-using Content.Server._KS14.Throwing;
-using Content.Server.Gravity;
 using Content.Shared._KS14.Throwing;
+using Content.Server.Gravity;
 using Content.Shared.Gravity;
 using NUnit.Framework;
 using Robust.Shared.Containers;

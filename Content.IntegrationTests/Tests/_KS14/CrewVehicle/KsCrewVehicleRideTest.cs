@@ -614,7 +614,7 @@ public sealed class KsCrewVehicleRideTest : KsCrewVehicleDriveTestBase
         });
         var rider = await MountedRiderAsync(hull, new Vector2(1.3f, 0f));
         if (crashCase == CrashCase.Unthrowable)
-            await Server.WaitPost(() => SEntMan.RemoveComponent<Content.Server._KS14.Throwing.KsThrowableMobComponent>(rider));
+            await Server.WaitPost(() => SEntMan.RemoveComponent<Content.Shared._KS14.Throwing.KsThrowableMobComponent>(rider));
 
         await PutInsideAsync(scene);
         await SitAsync(scene.DriverSeat);
