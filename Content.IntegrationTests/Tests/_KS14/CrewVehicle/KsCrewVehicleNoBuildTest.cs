@@ -60,13 +60,13 @@ public sealed class KsCrewVehicleNoBuildTest : InteractionTest
 
 - type: stack
   id: KsCrewVehicleNoBuildTestCoilStack
-  name: test coil
+  name: stack-lv-cable
   spawn: KsCrewVehicleNoBuildTestCoil
   maxCount: 10
 
 - type: stack
   id: KsCrewVehicleNoBuildTestCarpetStack
-  name: test carpet
+  name: stack-cloth
   spawn: KsCrewVehicleNoBuildTestCarpet
   maxCount: 10
 

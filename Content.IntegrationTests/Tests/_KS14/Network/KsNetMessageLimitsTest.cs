@@ -157,7 +157,8 @@ public sealed class KsNetMessageLimitsTest : GameTest
         voice.Write(new NetEntity(1));
         voice.Write((ushort)0);
         voice.Write((byte)0);
-        voice.Write(false);
+        voice.Write(false); // StreamStart
+        voice.Write(false); // HasPosition
         voice.Write((ushort)KsVoiceFrameMessage.MaxPayloadBytes);
 
         Assert.Multiple(() =>
