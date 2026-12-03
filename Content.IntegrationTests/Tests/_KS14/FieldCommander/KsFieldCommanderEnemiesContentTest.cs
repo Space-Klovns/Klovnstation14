@@ -203,9 +203,11 @@ public sealed class KsFieldCommanderEnemiesContentTest : GameTest
 
     /// <summary>
     ///     Two breachers come with an ordinary elite, which leads the squad they join, and are ordered, as the commander orders
-    ///         its units, to a spot inside a sealed room of the walls defenders build. They blow a wall and go through the hole to
-    ///         the spot. They used to stand at the hole: the spot counted as searched once seen from it. Before that they did not
-    ///         blow anything at all, going by the leader's settings, which have no charges in them.
+    ///         its units, to a spot inside a sealed room of the walls defenders build. They blow a wall and the squad goes through the
+    ///         hole to the spot. They used to stand at the hole: the spot counted as searched once seen from it. Before that they did not
+    ///         blow anything at all, going by the leader's settings, which have no charges in them. The room is small enough that
+    ///         everything in it is seen from the hole, so a squad that only looked at the spot has nothing left to search and stops
+    ///         there: in a bigger room the squad sweeps in, and gets near the spot whether or not it was sent.
     /// </summary>
     [Test]
     public async Task BreachersGoThroughTheHoleToTheirOrder()
@@ -241,11 +243,11 @@ public sealed class KsFieldCommanderEnemiesContentTest : GameTest
             SEntMan.System<AtmosphereSystem>().SetMapAtmosphere(map.MapUid, false, new GasMixture(moles, Atmospherics.T20C));
             SEntMan.RemoveComponent<Content.Shared.Atmos.Components.GridAtmosphereComponent>(gridUid);
 
-            for (var x = -1; x <= 7; x++)
+            for (var x = -1; x <= 6; x++)
             {
                 for (var y = -1; y <= 6; y++)
                 {
-                    if (x is > -1 and < 7 && y is > -1 and < 6)
+                    if (x is > -1 and < 6 && y is > -1 and < 6)
                         continue;
 
                     wallUids.Add(SpawnAt(SEntMan, FieldWall, gridUid, x, y));
@@ -270,8 +272,16 @@ public sealed class KsFieldCommanderEnemiesContentTest : GameTest
         var blown = false;
         var reached = false;
 
+        // Looked at a few times a second, not once: a member that has got to the spot has done what it was sent for and turns
+        //      away, so a look a whole second apart can come after it has left, within a tile of the spot and seen two off.
+        const int looksPerSecond = 5;
+
+        // The order's own range is a tile: a member sent to the spot stops within it. Sweeping the room, a member can wander within
+        //      two tiles of the spot without having been sent, so that would not tell the two apart.
+        const float orderReachedDistance = 1.25f;
+
         // Orders every so often, as the commander gives them, until one of them gets there.
-        for (var second = 0; second < 120 && !reached; second++)
+        for (var look = 0; look < 120 * looksPerSecond && !reached; look++)
         {
             await Server.WaitPost(() =>
             {
@@ -281,7 +291,7 @@ public sealed class KsFieldCommanderEnemiesContentTest : GameTest
                     Assert.That(squadEntity.Value.Comp.Leader, Is.EqualTo(escortUid), "the test needs the escort leading the breachers");
                 }
 
-                if (second % 20 == 0)
+                if (look % (20 * looksPerSecond) == 0)
                 {
                     foreach (var unitUid in breacherUids.Append(escortUid))
                     {
@@ -291,19 +301,21 @@ public sealed class KsFieldCommanderEnemiesContentTest : GameTest
 
                 blown |= wallUids.Any(wallUid => !SEntMan.EntityExists(wallUid));
 
-                foreach (var breacherUid in breacherUids)
+                // Any of the squad: the spot goes to whichever member is nearest and not busy, so a test of one member's walk
+                //      is a test of which that was, and the escort was the one now and then.
+                foreach (var unitUid in breacherUids.Append(escortUid))
                 {
-                    reached |= SEntMan.GetComponent<TransformComponent>(breacherUid).Coordinates
-                        .TryDistance(SEntMan, transformSystem, target, out var distance) && distance < 2f;
+                    reached |= SEntMan.GetComponent<TransformComponent>(unitUid).Coordinates
+                        .TryDistance(SEntMan, transformSystem, target, out var distance) && distance < orderReachedDistance;
                 }
             });
 
-            await RunSeconds(1f);
+            await RunSeconds(1f / looksPerSecond);
         }
 
         Assert.That(squadChecked, "the breachers should join the escort's squad");
         Assert.That(blown, "the breachers should blow a wall of the room their order is in");
-        Assert.That(reached, "and go through the hole to where they were sent, not stand at it");
+        Assert.That(reached, "and the squad should go through the hole to where it was sent, not stand at it");
     }
 
     [Test]

@@ -1,0 +1,8 @@
+# What loads a z-level below (or the one above) for whoever sees from a viewer above it, spawned and moved by
+# KsZLevelPvsSystem. Never written to a map save: it exists only while that viewer is seen from.
+- type: entity
+  id: KsZLevelViewSubscriber
+  categories: [ HideSpawnMenu ]
+  name: z-level view point
+  description: Where a z-level is seen from by someone above it. You should not be able to see this.
+  save: false

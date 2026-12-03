@@ -50,6 +50,8 @@ internal sealed partial class BuckleSystem : SharedBuckleSystem
         if (newDir == oldDir)
             return;
 
+        // KS14 start: refreshed through KsDrawDepthSystem, with the other things that move a sprite's depth
+        /*
         var isNorth = newDir == Direction.North;
 
         foreach (var buckledEntity in ent.Comp.BuckledEntities)
@@ -72,6 +74,9 @@ internal sealed partial class BuckleSystem : SharedBuckleSystem
                 buckle.OriginalDrawDepth = null;
             }
         }
+        */
+        KsRefreshBuckledDrawDepths(ent);
+        // KS14 end
     }
 
     [SubscribeLocalEvent]
@@ -90,6 +95,8 @@ internal sealed partial class BuckleSystem : SharedBuckleSystem
     [SubscribeLocalEvent]
     private void OnBuckledEvent(Entity<BuckleComponent> ent, ref BuckledEvent args)
     {
+        // KS14 start: refreshed through KsDrawDepthSystem, with the other things that move a sprite's depth
+        /*
         if (!args.Strap.Comp.ModifyBuckleDrawDepth)
             return;
 
@@ -106,6 +113,9 @@ internal sealed partial class BuckleSystem : SharedBuckleSystem
 
         ent.Comp.OriginalDrawDepth ??= buckledSprite.DrawDepth;
         _sprite.SetDrawDepth((ent.Owner, buckledSprite), strapSprite.DrawDepth - 1);
+        */
+        _ksDrawDepthSystem.Refresh(ent.Owner);
+        // KS14 end
     }
 
     /// <summary>
@@ -114,6 +124,8 @@ internal sealed partial class BuckleSystem : SharedBuckleSystem
     [SubscribeLocalEvent]
     private void OnUnbuckledEvent(Entity<BuckleComponent> ent, ref UnbuckledEvent args)
     {
+        // KS14 start: refreshed through KsDrawDepthSystem, with the other things that move a sprite's depth
+        /*
         if (!args.Strap.Comp.ModifyBuckleDrawDepth)
             return;
 
@@ -125,11 +137,17 @@ internal sealed partial class BuckleSystem : SharedBuckleSystem
 
         _sprite.SetDrawDepth((ent.Owner, buckledSprite), ent.Comp.OriginalDrawDepth.Value);
         ent.Comp.OriginalDrawDepth = null;
+        */
+        _ksDrawDepthSystem.Refresh(ent.Owner);
+        // KS14 end
     }
 
-    [SubscribeLocalEvent]
+    // KS14: after the handlers that change a sprite's base depth (see KsDrawDepthSystem)
+    [SubscribeLocalEvent(after: [typeof(Content.Client.DamageState.DamageStateVisualizerSystem), typeof(Content.Client._KS14.Standing.KsDownedDrawDepthSystem)])]
     private void OnAppearanceChange(Entity<BuckleComponent> ent, ref AppearanceChangeEvent args)
     {
+        KsRefreshDrawDepthOnAppearance(ent); // KS14: a buckle that arrives as state raises no BuckledEvent here
+
         if (!TryComp<RotationVisualsComponent>(ent, out var rotVisuals))
             return;
 

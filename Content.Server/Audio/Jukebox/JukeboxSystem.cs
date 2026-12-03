@@ -1,4 +1,5 @@
 using System.Linq; // _sin
+using Content.Server._KS14.Audio.Jukebox; // KS14
 using Content.Server.Chat.Systems; // _sin
 using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
@@ -324,6 +325,10 @@ public sealed partial class JukeboxSystem : SharedJukeboxSystem
                         // Параллельные таймеры запускаются в блоке isPlaying
                         comp.WasPaused = false;
                         Dirty(uid, comp);
+                        // KS14 start: a stream the update started, not a player's message
+                        var ksStreamChanged = new KsJukeboxStreamChangedEvent();
+                        RaiseLocalEvent(uid, ref ksStreamChanged);
+                        // KS14 end
                     }
                 }
 
@@ -424,6 +429,10 @@ public sealed partial class JukeboxSystem : SharedJukeboxSystem
                 {
                     comp.AudioStream = null;
                     Dirty(uid, comp);
+                    // KS14 start: a stream the update ended, as the track ran out
+                    var ksStreamChanged = new KsJukeboxStreamChangedEvent();
+                    RaiseLocalEvent(uid, ref ksStreamChanged);
+                    // KS14 end
                 }
             }
 

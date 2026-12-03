@@ -6,7 +6,7 @@ namespace Content.Server._KS14.NPC.Queries.Considerations;
 
 /// <summary>
 ///     1 if the owner's next round would get to the target by what the round collides with, 0 if something is in the way:
-///         glass stops a bullet and not a laser, and mobs do not count (<see cref="NpcLineOfFireSystem.CanRoundReach"/>).
+///         glass stops a bullet and not a laser, and mobs do not count (<see cref="NpcLineOfFireSystem.CanRoundReach(EntityUid, EntityUid)"/>).
 ///         Not <see cref="TargetInLOSCon"/>: a turret sees through a window it cannot shoot through. The same check that has
 ///         a turret hold fire, so a target this scores 0 is one it would only aim at.
 /// </summary>
