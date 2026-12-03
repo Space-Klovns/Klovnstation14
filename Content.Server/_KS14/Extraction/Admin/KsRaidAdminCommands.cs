@@ -3,6 +3,7 @@ using System.Linq;
 using Content.Server._KS14.Extraction.Deployment;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Power;
+using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server.Administration;
 using Content.Shared._KS14.Extraction;
@@ -220,6 +221,47 @@ public sealed partial class KsRaidPowerCommand : KsRaidAdminCommandBase
                 [new CompletionOption("on"), new CompletionOption("off")],
                 Loc.GetString("ks-raid-power-command-completion"))
             : CompletionResult.Empty;
+    }
+}
+
+/// <summary>
+///     <c>ks_raid_response</c>: sends the site's response force into the open raid now, whatever its triggers and however
+///         little time is left: the power cut and the rifts after the rule's delay, then the squads.
+/// </summary>
+[AdminCommand(AdminFlags.Round)]
+public sealed partial class KsRaidResponseCommand : KsRaidAdminCommandBase
+{
+    [Dependency] private KsRaidResponseSystem _responseSystem = default!;
+
+    public override string Command => "ks_raid_response";
+
+    protected override LocId DescriptionId => "ks-raid-response-command-desc";
+    protected override LocId HelpId => "ks-raid-response-command-help";
+
+    public override void Execute(IConsoleShell shell, string argStr, string[] args)
+    {
+        if (args.Length != 0)
+        {
+            WriteUsage(shell);
+            return;
+        }
+
+        if (!TryGetRaid(shell, out var rule, out var raidMap))
+            return;
+
+        if (rule.Comp.Phase != KsRaidPhase.Active)
+        {
+            shell.WriteError(Loc.GetString("ks-raid-response-command-not-active"));
+            return;
+        }
+
+        if (!_responseSystem.TryFire(raidMap.Owner))
+        {
+            shell.WriteError(Loc.GetString("ks-raid-response-command-refused"));
+            return;
+        }
+
+        shell.WriteLine(Loc.GetString("ks-raid-response-command-done"));
     }
 }
 

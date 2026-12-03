@@ -26,6 +26,12 @@ ks-raid-power-command-done = { $on ->
 }
 ks-raid-power-command-completion = <on|off>
 
+ks-raid-response-command-desc = Отправляет группу реагирования объекта в открытый рейд сейчас, независимо от её триггеров.
+ks-raid-response-command-help = Использование: ks_raid_response. Как от триггера, но при любом оставшемся времени: после задержки правила отключается питание (если оно ещё есть) и открываются разрывы, затем через них выходят отряды и идут к центру. Один раз за рейд.
+ks-raid-response-command-not-active = Нет открытого рейда: отправлять реагирование некуда.
+ks-raid-response-command-refused = У этого рейда нет реагирования, или оно уже отправлено или отменено.
+ks-raid-response-command-done = Группа реагирования в пути.
+
 ks-raid-state-command-desc = Выводит текущий рейд: его место в раунде, фазу, тему, сид, оставшееся время, комнаты, NPC и питание.
 ks-raid-state-command-help = Использование: ks_raid_state. Сид — тот, что создал именно эту карту: передайте его ks_raid_regenerate вместе с темой, чтобы создать её снова.
 ks-raid-state-command-phase = Рейд { $raid } из { $total }, фаза: { $phase ->

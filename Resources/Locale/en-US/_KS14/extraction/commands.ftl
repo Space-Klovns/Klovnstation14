@@ -26,6 +26,12 @@ ks-raid-power-command-done = { $on ->
 }
 ks-raid-power-command-completion = <on|off>
 
+ks-raid-response-command-desc = Sends the site's response force into the open raid now, whatever its triggers.
+ks-raid-response-command-help = Usage: ks_raid_response. As a trigger would, but whatever the time left: after the rule's delay the power is cut (unless already down) and the rifts open, then the squads come through and make for the centre. Once a raid.
+ks-raid-response-command-not-active = No raid is open: there is nothing to send the response into.
+ks-raid-response-command-refused = This raid has no response, or it was already sent or called off.
+ks-raid-response-command-done = The response is on its way.
+
 ks-raid-state-command-desc = Prints the current raid: its place in the round, phase, theme, seed, time left, rooms, NPCs and power.
 ks-raid-state-command-help = Usage: ks_raid_state. The seed is the one that made this very map: give it to ks_raid_regenerate with the theme to make it again.
 ks-raid-state-command-phase = Raid { $raid } of { $total }, phase: { $phase ->

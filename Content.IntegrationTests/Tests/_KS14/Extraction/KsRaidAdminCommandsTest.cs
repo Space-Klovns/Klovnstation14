@@ -4,6 +4,7 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Power;
+using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server.Administration.Managers;
 using Content.Server.NPC.HTN;
@@ -38,6 +39,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
     private readonly ProtoId<KsRaidThemePrototype> _otherTheme = KsRaidTestPrototypes.Ids.ZonedThemeId;
     private readonly ProtoId<KsRaidThemePrototype> _longRuleTheme = KsRaidTestPrototypes.Ids.ThemeId;
     private readonly EntProtoId _mob = KsRaidTestPrototypes.Ids.MobId;
+    private readonly EntProtoId _responseRule = KsRaidTestPrototypes.Ids.ResponseRuleId;
 
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
 
@@ -152,7 +154,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
         await MakeCallerAdmin();
         var noRule = Localize("ks-raid-admin-no-rule");
 
-        foreach (var command in new[] { "ks_raid_regenerate", "ks_raid_time 10", "ks_raid_power off", "ks_raid_state", "ks_raid_tp insertion" })
+        foreach (var command in new[] { "ks_raid_regenerate", "ks_raid_time 10", "ks_raid_power off", "ks_raid_state", "ks_raid_tp insertion", "ks_raid_response" })
         {
             AssertRefusedWith(await RunDirect(command), noRule);
         }
@@ -162,7 +164,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
     public async Task EveryCommandHasHelpAndCompletionInTheCallersLanguage()
     {
         var host = Server.ResolveDependency<IConsoleHost>();
-        var commands = new[] { "ks_raid_regenerate", "ks_raid_time", "ks_raid_power", "ks_raid_state", "ks_raid_tp" };
+        var commands = new[] { "ks_raid_regenerate", "ks_raid_time", "ks_raid_power", "ks_raid_state", "ks_raid_tp", "ks_raid_response" };
 
         await Server.WaitAssertion(() =>
         {
@@ -336,6 +338,37 @@ public sealed class KsRaidAdminCommandsTest : GameTest
         }
 
         AssertRefusedWith(await RunDirect("ks_raid_power maybe"), Localize("shell-wrong-arguments-number"));
+    }
+
+    [Test]
+    public async Task ResponseSendsTheResponseForceOnceARaid()
+    {
+        await MakeCallerAdmin();
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _responseRule);
+        var raidMapUid = await WaitForRaid(ruleUid);
+
+        var lines = await Run("ks_raid_response");
+        Assert.That(lines.Where(line => line.Error), Is.Empty, "the command should not refuse");
+        Assert.That(lines.Select(line => line.Text), Does.Contain(Localize("ks-raid-response-command-done")));
+        await Server.WaitAssertion(() =>
+        {
+            var state = SComp<KsRaidResponseStateComponent>(raidMapUid);
+            Assert.That(state.Phase, Is.EqualTo(KsRaidResponsePhase.Triggered), "the response should be on its way");
+            Assert.That(state.TriggerIndex, Is.EqualTo(-1), "an admin, not a trigger, should have sent it");
+        });
+
+        AssertRefusedWith(await RunDirect("ks_raid_response"), Localize("ks-raid-response-command-refused"));
+        AssertRefusedWith(await RunDirect("ks_raid_response now"), Localize("shell-wrong-arguments-number"));
+    }
+
+    [Test]
+    public async Task ResponseRefusesOnARaidWithoutOne()
+    {
+        await MakeCallerAdmin();
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _longRule);
+        await WaitForRaid(ruleUid);
+
+        AssertRefusedWith(await RunDirect("ks_raid_response"), Localize("ks-raid-response-command-refused"));
     }
 
     [Test]

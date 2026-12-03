@@ -62,3 +62,17 @@ public readonly record struct KsRaidScoreChangedEvent(EntityUid RuleUid, NetUser
 /// </summary>
 [ByRefEvent]
 public readonly record struct KsRaidPowerChangedEvent(EntityUid RuleUid, EntityUid RaidMapUid, bool Powered);
+
+/// <summary>
+///     The raid's response force was set off: by the rule's response trigger <paramref name="TriggerIndex"/>, or by an
+///         admin (-1). It arrives at <paramref name="ArriveAt"/>. Raised at most once a raid; nothing tells the
+///         contractors but what listens to this (their chronometers) and what they see and hear on the map.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidResponseTriggeredEvent(EntityUid RuleUid, EntityUid RaidMapUid, int TriggerIndex, TimeSpan ArriveAt);
+
+/// <summary>
+///     The response force is on the raid map: <paramref name="Squads"/> squads, <paramref name="Members"/> mobs in all.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidResponseInsertedEvent(EntityUid RuleUid, EntityUid RaidMapUid, int Squads, int Members);

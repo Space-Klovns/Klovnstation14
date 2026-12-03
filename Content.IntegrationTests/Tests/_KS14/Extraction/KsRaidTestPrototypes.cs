@@ -42,6 +42,12 @@ public sealed class KsRaidTestIds
     public readonly EntProtoId GatedRuleId = "KsTestExtractionRuleGated";
     public readonly EntProtoId WorkLightId = "KsTestRaidWorkLight";
     public readonly EntProtoId BusLightId = "KsTestRaidBusLight";
+    public readonly EntProtoId ResponseRuleId = "KsTestExtractionRuleResponse";
+    public readonly EntProtoId QuietResponseRuleId = "KsTestExtractionRuleResponseQuiet";
+    public readonly EntProtoId ResponderId = "KsTestRaidResponder";
+    public readonly EntProtoId ResponseGarrisonId = "KsTestRaidResponseGarrison";
+    public readonly EntProtoId ResponseBystanderId = "KsTestRaidResponseBystander";
+    public readonly EntProtoId ResponseLootId = "KsTestRaidResponseLoot";
 }
 
 /// <summary>
@@ -767,5 +773,154 @@ public static class KsRaidTestPrototypes
   id: KsTestExtractionOwnerMob
   components:
   - type: MobState
+
+# The response force. The powered, cored test dungeon, with loot in the outer zone and in the core, for the item trigger.
+- type: entity
+  parent: BaseItem
+  id: KsTestRaidResponseLoot
+
+- type: entityTable
+  id: KsTestRaidResponseLootTable
+  table: !type:AllSelector
+    children:
+    - id: KsTestRaidResponseLoot
+
+- type: ksRaidTheme
+  id: KsTestRaidThemeResponse
+  dungeon: KsTestRaidConfigPowered
+  requireCore: true
+  insertionCount: 2
+  extractionCount: 1
+  minExtractionDistance: 2
+  minReachableRooms: 3
+  npcSafeDistance: 0
+  power:
+    generator: KsTestBusGenerator
+    injector: KsTestBusInjector
+    cable: CableApcExtension
+    feed:
+      components:
+      - PoweredLight
+  zones:
+  - maxDistanceFraction: 0.5
+    loot: KsTestRaidResponseLootTable
+    lootRollsPerRoom: 2
+  - powered: true
+  - powered: true
+    loot: KsTestRaidResponseLootTable
+    lootRollsPerRoom: 2
+
+- type: npcFaction
+  id: KsTestRaidResponseGarrison
+
+- type: npcFaction
+  id: KsTestRaidResponseBystander
+
+# Hears orders, and dies.
+- type: entity
+  id: KsTestRaidResponder
+  components:
+  - type: MobState
+  - type: NpcSensors
+
+- type: entity
+  id: KsTestRaidResponseGarrison
+  components:
+  - type: MobState
+  - type: NpcFactionMember
+    factions:
+    - KsTestRaidResponseGarrison
+
+- type: entity
+  id: KsTestRaidResponseBystander
+  components:
+  - type: MobState
+  - type: NpcFactionMember
+    factions:
+    - KsTestRaidResponseBystander
+
+# Every kind of trigger, in this order: a contractor in the core (0), core loot taken (1), two of the garrison killed by
+#   contractors (2), the power lost (3), and 120 s left (4).
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleResponse
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeResponse
+  - type: KsRaidResponse
+    triggers:
+    - !type:KsRaidResponseZoneEntered {}
+    - !type:KsRaidResponseItemTaken {}
+    - !type:KsRaidResponseGarrisonKilled
+      count: 2
+      factions:
+      - KsTestRaidResponseGarrison
+    - !type:KsRaidResponsePowerLost {}
+    - !type:KsRaidResponseTimeRemaining
+      remaining: 120
+    delay: 2
+    telegraphTime: 1
+    minRemaining: 30
+    squadCount: 2
+    squad:
+    - KsTestRaidResponder
+    - KsTestRaidResponder
+    - KsTestRaidResponder
+    - KsTestRaidResponder
+    telegraph: KsRaidResponseRift
+    minInsertionDistance: 4
+    extractionClearance: 2
+    contractorClearance: 4
+    contractorSightRange: 6
+    minSeparation: 90
+    squadSpread: 2
+    arriveRadius: 2
+    reorderInterval: 2
+    maxTravelTime: 600
+    checkInterval: 0.25
+    arrivalComponents:
+    - type: NpcHome
+      hearingLeash: 5
+
+# A response with nothing to set it off.
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleResponseQuiet
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeResponse
+  - type: KsRaidResponse
+    delay: 2
+    telegraphTime: 1
+    minRemaining: 30
+    squad:
+    - KsTestRaidResponder
+    telegraph: KsRaidResponseRift
+    minInsertionDistance: 4
+    extractionClearance: 2
+    contractorClearance: 4
+    checkInterval: 0.25
 ";
 }

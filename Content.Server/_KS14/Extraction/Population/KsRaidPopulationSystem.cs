@@ -294,6 +294,19 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         }
     }
 
+    /// <summary>
+    ///     Readies one NPC brought onto a raid map after it opened, as <see cref="PrepareNpcs"/> readies those there at
+    ///         the start: no ghost role on offer, and awake.
+    /// </summary>
+    public void PrepareNpc(EntityUid uid)
+    {
+        RemComp<GhostRoleComponent>(uid);
+        RemComp<GhostTakeoverAvailableComponent>(uid);
+
+        if (TryComp<HTNComponent>(uid, out var htnComponent))
+            _npcSystem.WakeNPC(uid, component: htnComponent);
+    }
+
     private static void Shuffle<T>(List<T> list, System.Random random)
     {
         for (var i = list.Count - 1; i > 0; i--)
