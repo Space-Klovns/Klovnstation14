@@ -34,6 +34,12 @@ public sealed partial class KsRaidEntry
     /// </summary>
     [DataField]
     public List<TimeSpan> Warnings = new();
+
+    /// <summary>
+    ///     Generates this raid from this seed, to make the same raid again; from the rule's random seed when unset.
+    /// </summary>
+    [DataField]
+    public int? Seed;
 }
 
 /// <summary>

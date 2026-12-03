@@ -104,6 +104,12 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             rooms.Add(room);
         }
 
+        if (rooms.Count < theme.Zones.Count)
+        {
+            failure = $"{rooms.Count} rooms can be walked to, fewer than the theme's {theme.Zones.Count} zones";
+            return false;
+        }
+
         var insertionCandidates = new List<Vector2i>();
         foreach (var room in rooms)
         {
@@ -125,7 +131,6 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         var insertions = PickSpreadOut(tiles, insertionCandidates, theme.InsertionCount, random);
         var distance = WalkingDistance(tiles, insertions);
 
-        var deepestZone = 0;
         foreach (var room in rooms)
         {
             room.Distance = int.MaxValue;
@@ -133,8 +138,13 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             {
                 room.Distance = Math.Min(room.Distance, distance[tile]);
             }
+        }
 
-            room.Zone = GetZone(theme, room.Distance);
+        AssignZones(rooms, theme);
+
+        var deepestZone = 0;
+        foreach (var room in rooms)
+        {
             deepestZone = Math.Max(deepestZone, room.Zone);
         }
 
@@ -181,17 +191,93 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The first zone whose <see cref="KsRaidZone.MaxDistance"/> covers the distance; the last one otherwise.
+    ///     Puts each room in a zone by its <see cref="KsRaidRoom.Distance"/>, as a fraction of the farthest room's: the
+    ///         first zone whose <see cref="KsRaidZone.MaxDistanceFraction"/> covers it, the last one otherwise. Then
+    ///         no zone is left empty: where one would be, the boundary next to it moves by as few rooms as it takes,
+    ///         keeping every nearer room in a zone no deeper than every farther one. Needs at least as many rooms as
+    ///         zones.
     /// </summary>
-    public static int GetZone(KsRaidThemePrototype theme, int distance)
+    public static void AssignZones(List<KsRaidRoom> rooms, KsRaidThemePrototype theme)
+    {
+        var zoneCount = theme.Zones.Count;
+        if (zoneCount == 0 || rooms.Count < zoneCount)
+        {
+            foreach (var room in rooms)
+            {
+                room.Zone = zoneCount == 0 ? 0 : GetZone(theme, room.Distance, MaxRoomDistance(rooms));
+            }
+
+            return;
+        }
+
+        // Nearest first; rooms as far as each other keep the layout's order, so one seed gives one result.
+        var order = new List<int>(rooms.Count);
+        for (var index = 0; index < rooms.Count; index++)
+        {
+            order.Add(index);
+        }
+
+        order.Sort((first, second) =>
+        {
+            var byDistance = rooms[first].Distance.CompareTo(rooms[second].Distance);
+            return byDistance != 0 ? byDistance : first.CompareTo(second);
+        });
+
+        // firstOfZone[zone]: position in that order of the zone's first room. Zones by distance never decrease
+        // along it, so counting the rooms of nearer zones gives it.
+        var farthest = MaxRoomDistance(rooms);
+        var firstOfZone = new int[zoneCount + 1];
+        foreach (var index in order)
+        {
+            var zone = GetZone(theme, rooms[index].Distance, farthest);
+            for (var deeper = zone + 1; deeper <= zoneCount; deeper++)
+            {
+                firstOfZone[deeper]++;
+            }
+        }
+
+        // Each zone starts at least one room after the one before it and leaves at least one room for each zone
+        // after it.
+        firstOfZone[0] = 0;
+        firstOfZone[zoneCount] = rooms.Count;
+        for (var zone = 1; zone < zoneCount; zone++)
+        {
+            firstOfZone[zone] = Math.Clamp(firstOfZone[zone], firstOfZone[zone - 1] + 1, rooms.Count - (zoneCount - zone));
+        }
+
+        for (var zone = 0; zone < zoneCount; zone++)
+        {
+            for (var position = firstOfZone[zone]; position < firstOfZone[zone + 1]; position++)
+            {
+                rooms[order[position]].Zone = zone;
+            }
+        }
+    }
+
+    /// <summary>
+    ///     The first zone whose <see cref="KsRaidZone.MaxDistanceFraction"/> of <paramref name="farthest"/> covers the
+    ///         distance; the last one otherwise.
+    /// </summary>
+    public static int GetZone(KsRaidThemePrototype theme, int distance, int farthest)
     {
         for (var zone = 0; zone < theme.Zones.Count; zone++)
         {
-            if (distance <= theme.Zones[zone].MaxDistance)
+            if (distance <= theme.Zones[zone].MaxDistanceFraction * farthest)
                 return zone;
         }
 
         return Math.Max(0, theme.Zones.Count - 1);
+    }
+
+    private static int MaxRoomDistance(List<KsRaidRoom> rooms)
+    {
+        var farthest = 0;
+        foreach (var room in rooms)
+        {
+            farthest = Math.Max(farthest, room.Distance);
+        }
+
+        return farthest;
     }
 
     /// <summary>

@@ -41,6 +41,7 @@ public sealed class KsRaidLayoutTest : GameTest
 
     private readonly ProtoId<KsRaidThemePrototype> _handBuiltTheme = KsRaidTestPrototypes.HandBuiltThemeId;
     private readonly EntProtoId _mobBlocker = KsRaidTestPrototypes.MobBlockerId;
+    private readonly ProtoId<KsRaidThemePrototype> _zonedTheme = KsRaidTestPrototypes.ZonedThemeId;
 
     // The real things whose passability is the subject.
     private static readonly EntProtoId DoorPrototype = "AirlockGlass";
@@ -277,6 +278,177 @@ public sealed class KsRaidLayoutTest : GameTest
 
             SEntMan.DeleteEntity(mapUid);
         });
+    }
+
+    /// <summary>
+    ///     A row of 3 by 3 rooms that open into each other, laid out by hand: the same theme on a short row and a long
+    ///         one puts rooms in every zone, each by its distance as a fraction of the farthest room's, so the zones
+    ///         stretch with the map. The short row is far shorter than any fixed zone distance would allow for.
+    /// </summary>
+    [TestCase(4)]
+    [TestCase(30)]
+    public async Task ZonesScaleWithTheMap(int roomCount)
+    {
+        var theme = SProtoMan.Index(_zonedTheme);
+        var rooms = new List<HashSet<Vector2i>>();
+        for (var room = 0; room < roomCount; room++)
+        {
+            rooms.Add(Rect(room * 3, 0, room * 3 + 2, 2));
+        }
+
+        await LayOutByHand(theme, rooms, new HashSet<Vector2i>(), raidMap =>
+        {
+            AssertEveryZoneHoldsARoom(theme, raidMap);
+
+            var farthest = 0;
+            foreach (var room in raidMap.Rooms)
+            {
+                farthest = Math.Max(farthest, room.Distance);
+            }
+
+            // Rooms open into each other every few steps, so each zone's share of the distance holds rooms of its
+            // own and no room needs moving: each is in the zone its fraction of the farthest distance names.
+            foreach (var room in raidMap.Rooms)
+            {
+                var expected = theme.Zones.Count - 1;
+                for (var zone = 0; zone < theme.Zones.Count; zone++)
+                {
+                    if (room.Distance <= theme.Zones[zone].MaxDistanceFraction * farthest)
+                    {
+                        expected = zone;
+                        break;
+                    }
+                }
+
+                Assert.That(room.Zone, Is.EqualTo(expected),
+                    $"the room at {room.Bounds}, {room.Distance} steps out of the farthest room's {farthest}, is in zone {room.Zone}");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     Five rooms together and one far down a corridor: by distance alone the middle zone would hold nothing, as
+    ///         every room is either near or far. It is given the rooms nearest its edge instead, and nearer rooms
+    ///         still never stand in a deeper zone than farther ones.
+    /// </summary>
+    [Test]
+    public async Task EveryZoneHoldsARoomWhenDistancesLeaveAGap()
+    {
+        var theme = SProtoMan.Index(_zonedTheme);
+        var rooms = new List<HashSet<Vector2i>>();
+        for (var room = 0; room < 5; room++)
+        {
+            rooms.Add(Rect(room * 3, 0, room * 3 + 2, 2));
+        }
+
+        const int corridorLength = 40;
+        var corridor = Rect(15, 1, 15 + corridorLength - 1, 1);
+        rooms.Add(Rect(15 + corridorLength, 0, 17 + corridorLength, 2));
+
+        await LayOutByHand(theme, rooms, corridor, raidMap =>
+        {
+            var distances = raidMap.Rooms.ConvertAll(room => room.Distance);
+            distances.Sort();
+            var farthest = distances[^1];
+            var middleBand = distances.FindAll(distance => distance > theme.Zones[0].MaxDistanceFraction * farthest
+                                                           && distance <= theme.Zones[1].MaxDistanceFraction * farthest);
+            Assert.That(middleBand, Is.Empty, $"no room should be in the middle of the distances, or this does not test an empty zone (distances {string.Join(" ", distances)})");
+
+            AssertEveryZoneHoldsARoom(theme, raidMap);
+        });
+    }
+
+    private static void AssertEveryZoneHoldsARoom(KsRaidThemePrototype theme, KsRaidMapComponent raidMap)
+    {
+        var description = string.Join(", ", raidMap.Rooms.ConvertAll(room => $"{room.Distance} steps: zone {room.Zone}"));
+        for (var zone = 0; zone < theme.Zones.Count; zone++)
+        {
+            Assert.That(raidMap.Rooms.Exists(room => room.Zone == zone), Is.True, $"no room in zone {zone} ({description})");
+        }
+
+        Assert.That(raidMap.DeepestZone, Is.EqualTo(theme.Zones.Count - 1));
+
+        foreach (var nearer in raidMap.Rooms)
+        {
+            foreach (var farther in raidMap.Rooms)
+            {
+                if (nearer.Distance < farther.Distance)
+                    Assert.That(nearer.Zone, Is.LessThanOrEqualTo(farther.Zone), $"a room {nearer.Distance} steps out is in a deeper zone than one {farther.Distance} steps out ({description})");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Floors the rooms and the extra tiles on a new map, lays it out with the theme and calls
+    ///         <paramref name="check"/> on the result, then deletes the map.
+    /// </summary>
+    private async Task LayOutByHand(
+        KsRaidThemePrototype theme,
+        List<HashSet<Vector2i>> roomTiles,
+        HashSet<Vector2i> extraFloor,
+        Action<KsRaidMapComponent> check)
+    {
+        var mapSystem = Server.System<SharedMapSystem>();
+
+        await Server.WaitAssertion(() =>
+        {
+            var mapUid = mapSystem.CreateMap(out _);
+            var grid = SEntMan.EnsureComponent<MapGridComponent>(mapUid);
+            var floor = new Tile(Server.ResolveDependency<ITileDefinitionManager>()[FloorTile].TileId);
+
+            var rooms = new List<DungeonRoom>();
+            foreach (var tiles in roomTiles)
+            {
+                foreach (var tile in tiles)
+                {
+                    mapSystem.SetTile(mapUid, grid, tile, floor);
+                }
+
+                rooms.Add(ToRoomAnywhere(tiles));
+            }
+
+            foreach (var tile in extraFloor)
+            {
+                mapSystem.SetTile(mapUid, grid, tile, floor);
+            }
+
+            var raidMap = SEntMan.EnsureComponent<KsRaidMapComponent>(mapUid);
+            var built = Server.System<KsRaidLayoutSystem>().TryBuildLayout((mapUid, grid, raidMap), rooms, theme, new System.Random(1), out var failure);
+            Assert.That(built, Is.True, $"the layout failed: {failure}");
+            Assert.That(raidMap.Rooms, Has.Count.EqualTo(roomTiles.Count), "every room should be played");
+
+            check(raidMap);
+
+            SEntMan.DeleteEntity(mapUid);
+        });
+    }
+
+    private static HashSet<Vector2i> Rect(int fromX, int fromY, int toX, int toY)
+    {
+        var tiles = new HashSet<Vector2i>();
+        for (var x = fromX; x <= toX; x++)
+        {
+            for (var y = fromY; y <= toY; y++)
+            {
+                tiles.Add(new Vector2i(x, y));
+            }
+        }
+
+        return tiles;
+    }
+
+    private static DungeonRoom ToRoomAnywhere(HashSet<Vector2i> tiles)
+    {
+        var min = new Vector2i(int.MaxValue, int.MaxValue);
+        var max = new Vector2i(int.MinValue, int.MinValue);
+        foreach (var tile in tiles)
+        {
+            min = new Vector2i(Math.Min(min.X, tile.X), Math.Min(min.Y, tile.Y));
+            max = new Vector2i(Math.Max(max.X, tile.X), Math.Max(max.Y, tile.Y));
+        }
+
+        var bounds = new Box2i(min, max + Vector2i.One);
+        return new DungeonRoom(tiles, bounds.Center, bounds, new HashSet<Vector2i>());
     }
 
     private static HashSet<Vector2i> Box(int fromX, int toX)

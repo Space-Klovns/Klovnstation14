@@ -17,9 +17,10 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 /// <summary>
-///     Content: one full raid of each of the module's themes is made, populated and opened, and every zone that has a
-///         room to stand in holds NPCs of the faction its theme means it to. The module's data is not static, so the
-///         YAML linter does not demand it of public checkouts; without the module the test is ignored.
+///     Content: full raids of each of the module's themes are made, populated and opened, from a few fixed seeds each,
+///         and every zone of the theme has a room, and holds NPCs of the faction its theme means it to where a room
+///         of it has space beyond the safe radius. The module's data is not static, so the YAML linter does not
+///         demand it of public checkouts; without the module the test is ignored.
 /// </summary>
 [TestFixture]
 public sealed class KsRaidModuleThemesTest : GameTest
@@ -32,6 +33,9 @@ public sealed class KsRaidModuleThemesTest : GameTest
     private readonly string[] _factionOfZone = ["Syndicate", "KsNanoTrasenOperative", "KsRedacted"];
 
     private const float GenerationCapSeconds = 120f;
+
+    // Fixed, so a failure is the same failure on every run; far apart, as a failed attempt tries the next seed.
+    private static readonly int[] Seeds = [1000, 2000, 3000];
 
     [Test]
     public async Task EveryThemeGeneratesAndPopulates()
@@ -57,7 +61,16 @@ public sealed class KsRaidModuleThemesTest : GameTest
         var factionSystem = Server.System<NpcFactionSystem>();
         var mapSystem = Server.System<SharedMapSystem>();
 
-        // One raid per theme, whatever the module's rule lists.
+        // One raid per theme and seed, whatever the module's rule lists.
+        var raidsToMake = new List<(KsRaidThemePrototype Theme, int Seed)>();
+        foreach (var theme in themes)
+        {
+            foreach (var seed in Seeds)
+            {
+                raidsToMake.Add((theme, seed));
+            }
+        }
+
         await Server.WaitPost(() =>
         {
             // The rule's own systems alone write its raids; the list is reached by reflection, as a test of
@@ -65,15 +78,15 @@ public sealed class KsRaidModuleThemesTest : GameTest
             var rule = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
             var raids = (List<KsRaidEntry>) typeof(KsExtractionRuleComponent).GetField(nameof(KsExtractionRuleComponent.Raids))!.GetValue(rule)!;
             raids.Clear();
-            foreach (var theme in themes)
+            foreach (var (theme, seed) in raidsToMake)
             {
-                raids.Add(new KsRaidEntry { Duration = TimeSpan.FromMinutes(10), Themes = [theme.ID] });
+                raids.Add(new KsRaidEntry { Duration = TimeSpan.FromMinutes(10), Themes = [theme.ID], Seed = seed });
             }
         });
 
-        for (var raid = 0; raid < themes.Count; raid++)
+        for (var raid = 0; raid < raidsToMake.Count; raid++)
         {
-            var theme = themes[raid];
+            var (theme, seed) = raidsToMake[raid];
 
             await Server.WaitPost(() => ruleSystem.SkipIntermission((ruleUid, SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid))));
             await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
@@ -81,7 +94,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
             await Server.WaitAssertion(() =>
             {
                 var rule = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
-                Assert.That(rule.RaidIndex, Is.EqualTo(raid), $"the raid of {theme.ID} could not be made");
+                Assert.That(rule.RaidIndex, Is.EqualTo(raid), $"the raid of {theme.ID} from seed {seed} could not be made");
 
                 var mapUid = rule.RaidMapUid!.Value;
                 var raidMap = SEntMan.GetComponent<KsRaidMapComponent>(mapUid);
@@ -113,27 +126,35 @@ public sealed class KsRaidModuleThemesTest : GameTest
                         npcsOfZone[room.Zone]++;
                 }
 
-                TestContext.Out.WriteLine($"{theme.ID} room distances: {string.Join(" ", distances)}; farthest tile {System.Linq.Enumerable.Max(raidMap.Distance.Values)}");
-                TestContext.Out.WriteLine($"{theme.ID}: {raidMap.Rooms.Count} rooms, zones {string.Join(", ", roomsOfZone.Keys)}, NPCs of the zone's faction by zone {string.Join("/", npcsOfZone)}");
+                var roomsByZone = new int[theme.Zones.Count];
+                foreach (var (zone, rooms) in roomsOfZone)
+                {
+                    roomsByZone[zone] = rooms.Count;
+                }
+
+                var label = $"{theme.ID} seed {seed} (map seed {raidMap.Seed})";
+                TestContext.Out.WriteLine($"{label} room distances: {string.Join(" ", distances)}; farthest tile {System.Linq.Enumerable.Max(raidMap.Distance.Values)}");
+                TestContext.Out.WriteLine($"{label}: {raidMap.Rooms.Count} rooms, rooms by zone {string.Join("/", roomsByZone)}, NPCs of the zone's faction by zone {string.Join("/", npcsOfZone)}");
 
                 for (var zone = 0; zone < theme.Zones.Count; zone++)
                 {
+                    // Every zone has a room on every map, whatever its size: later content (the core's generator room)
+                    // is placed in one.
+                    Assert.That(roomsOfZone.TryGetValue(zone, out var rooms), Is.True, $"{label}: no room in zone {zone} (room distances {string.Join(" ", distances)})");
+
                     if (theme.Zones[zone].Npcs.Count == 0)
                         continue;
 
-                    // The zones' distances are set for this theme's maps: a map with no room in one is a theme to retune.
-                    Assert.That(roomsOfZone.TryGetValue(zone, out var rooms), Is.True, $"{theme.ID}: no room in zone {zone} (room distances {string.Join(" ", distances)})");
-
                     var hasSpace = rooms!.Exists(room => room.Tiles.Exists(tile => raidMap.Distance[tile] > theme.NpcSafeDistance));
                     if (hasSpace)
-                        Assert.That(npcsOfZone[zone], Is.GreaterThan(0), $"{theme.ID}: no {_factionOfZone[zone]} NPC in the {rooms!.Count} rooms of zone {zone}");
+                        Assert.That(npcsOfZone[zone], Is.GreaterThan(0), $"{label}: no {_factionOfZone[zone]} NPC in the {rooms!.Count} rooms of zone {zone}");
                 }
 
                 ruleSystem.ForceEndRaid((ruleUid, rule));
             });
 
             await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid,
-                raid + 1 < themes.Count ? KsRaidPhase.Intermission : KsRaidPhase.Finished,
+                raid + 1 < raidsToMake.Count ? KsRaidPhase.Intermission : KsRaidPhase.Finished,
                 (float) SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).CollapseGrace.TotalSeconds * 2f + 5f);
         }
     }

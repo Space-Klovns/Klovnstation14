@@ -15,6 +15,7 @@ public static class KsRaidTestPrototypes
     public const string IsolatedThemeId = "KsTestRaidThemeIsolated";
     public const string BeaconId = "KsTestRaidBeacon";
     public const string HandBuiltThemeId = "KsTestRaidThemeHandBuilt";
+    public const string ZonedThemeId = "KsTestRaidThemeZoned";
     public const string MobBlockerId = "KsTestRaidMobBlocker";
     public const string OwnerMobId = "KsTestExtractionOwnerMob";
     public const string PadId = "KsTestRaidPad";
@@ -82,8 +83,8 @@ public static class KsRaidTestPrototypes
   minReachableRooms: 3
   npcSafeDistance: 10
   zones:
-  - maxDistance: 10
-  - maxDistance: 30
+  - maxDistanceFraction: 0.2
+  - maxDistanceFraction: 0.6
   - {}
 
 - type: ksRaidTheme
@@ -103,6 +104,19 @@ public static class KsRaidTestPrototypes
   minExtractionDistance: 2
   minReachableRooms: 2
   zones:
+  - {}
+
+# For layouts on grids built by hand, in three zones by distance.
+- type: ksRaidTheme
+  id: KsTestRaidThemeZoned
+  dungeon: KsTestRaidConfig
+  insertionCount: 1
+  extractionCount: 1
+  minExtractionDistance: 2
+  minReachableRooms: 3
+  zones:
+  - maxDistanceFraction: 0.34
+  - maxDistanceFraction: 0.67
   - {}
 
 # Stops a walking mob without the Impassable layer, as airlocks and machines do.
@@ -229,8 +243,8 @@ public static class KsRaidTestPrototypes
   minReachableRooms: 3
   npcSafeDistance: 14
   zones:
-  - maxDistance: 6
-  - maxDistance: 30
+  - maxDistanceFraction: 0.15
+  - maxDistanceFraction: 0.6
     npcBudgetPerRoom: 3
     npcs:
     - entity: KsTestRaidNpcA

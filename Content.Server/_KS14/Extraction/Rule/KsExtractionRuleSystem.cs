@@ -135,7 +135,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         var theme = RobustRandom.Pick(raid.Themes);
 
         // Generation tries seed, seed + 1, ...: a hash keeps one raid's tries from being the next raid's seed.
-        var seed = HashCode.Combine(rule.Comp.BaseSeed, rule.Comp.RaidIndex);
+        var seed = raid.Seed ?? HashCode.Combine(rule.Comp.BaseSeed, rule.Comp.RaidIndex);
 
         rule.Comp.Phase = KsRaidPhase.Generating;
         _generationSystem.Start(rule, theme, seed, rule.Comp.RaidIndex);

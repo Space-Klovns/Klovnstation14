@@ -70,7 +70,9 @@ public sealed partial class KsRaidThemePrototype : IPrototype
     public int MaxNpcs = 60;
 
     /// <summary>
-    ///     Ascending by <see cref="KsRaidZone.MaxDistance"/>; the last catches the rest.
+    ///     From the insertions inwards, ascending by <see cref="KsRaidZone.MaxDistanceFraction"/>; the last catches the
+    ///         rest. Every raid has at least one room in each, so a layout with fewer reachable rooms than zones is
+    ///         retried.
     /// </summary>
     [DataField(required: true)]
     public List<KsRaidZone> Zones = new();
@@ -82,8 +84,13 @@ public sealed partial class KsRaidThemePrototype : IPrototype
 [DataDefinition]
 public sealed partial class KsRaidZone
 {
+    /// <summary>
+    ///     The zone holds the rooms at most this far from the nearest insertion, as a fraction of the distance of the
+    ///         farthest room, so zones scale with the map. Where this would leave a zone empty, the rooms nearest its
+    ///         edge are moved into it, so none ever is.
+    /// </summary>
     [DataField]
-    public int MaxDistance = int.MaxValue;
+    public float MaxDistanceFraction = 1f;
 
     [DataField]
     public float NpcBudgetPerRoom;
