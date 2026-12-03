@@ -76,3 +76,10 @@ public readonly record struct KsRaidResponseTriggeredEvent(EntityUid RuleUid, En
 /// </summary>
 [ByRefEvent]
 public readonly record struct KsRaidResponseInsertedEvent(EntityUid RuleUid, EntityUid RaidMapUid, int Squads, int Members);
+
+/// <summary>
+///     A mob went out into raw bluespace, or came back from it (<c>KsRaidDecoherenceSystem.IsExposed</c>). Broadcast,
+///         for what the mob carries (its chronometer).
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidExposureChangedEvent(EntityUid MobUid, bool Exposed);

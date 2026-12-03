@@ -207,6 +207,49 @@ public sealed class KsRaidTraderTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     Two uses of a bag of loot in one tick, as a client sending two messages can make: the loot inside is only
+    ///         queued for deletion after the first, so it must not be paid for again.
+    /// </summary>
+    [Test]
+    public async Task BagSoldTwiceInOneTickPaysOnce()
+    {
+        await SetUpWorld();
+        EntityUid hatchUid = default;
+        EntityUid bagUid = default;
+        EntityUid inBagUid = default;
+        var expectedBagSale = 0;
+
+        await Server.WaitAssertion(() =>
+        {
+            hatchUid = SSpawnAtPosition(_hatchProto, _map.GridCoords);
+            inBagUid = SSpawnAtPosition(_lootItem, _map.GridCoords);
+            StartRaid();
+
+            bagUid = SSpawnAtPosition(_lootBag, _map.GridCoords);
+            var containerSystem = SEntMan.System<SharedContainerSystem>();
+            Assert.That(containerSystem.Insert(inBagUid, containerSystem.EnsureContainer<Container>(bagUid, "ks_test_loot_bag")),
+                "precondition: the loot is in the bag");
+
+            expectedBagSale = (int) Math.Floor(Price(inBagUid) * SellRate);
+            Assert.That(expectedBagSale, Is.GreaterThan(0), "precondition: the loot is worth scrip");
+            Assert.That(Server.System<SharedHandsSystem>().TryPickupAnyHand(_a1, bagUid), "precondition: held");
+        });
+
+        await Server.WaitPost(() =>
+        {
+            Sell(hatchUid, _a1, bagUid);
+            Sell(hatchUid, _a1, bagUid);
+        });
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(inBagUid), "precondition: the loot in the bag was sold");
+            Assert.That(GetScrip(), Is.EqualTo(StartingScrip + expectedBagSale), "the loot in the bag was paid for twice");
+        });
+    }
+
     [Test]
     public async Task ScripMirroredAndSurvivesNewBody()
     {

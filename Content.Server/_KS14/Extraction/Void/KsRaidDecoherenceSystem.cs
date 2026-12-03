@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Extraction.Deployment;
+using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.PopupLocalization;
@@ -71,6 +72,28 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
         _moved.Add(args.Entity);
     }
 
+    /// <summary>
+    ///     A mob that stops decohering while still out there (deleted, or taken off the raid map) is no longer exposed.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnDecoherenceShutdown(Entity<KsRaidDecoherenceComponent> mob, ref ComponentShutdown args)
+    {
+        SetExposed(mob, false);
+    }
+
+    /// <summary>
+    ///     The only way <see cref="KsRaidDecoherenceComponent.Exposed"/> changes, so its change is always told.
+    /// </summary>
+    private void SetExposed(Entity<KsRaidDecoherenceComponent> mob, bool exposed)
+    {
+        if (mob.Comp.Exposed == exposed)
+            return;
+
+        mob.Comp.Exposed = exposed;
+        var ev = new KsRaidExposureChangedEvent(mob.Owner, exposed);
+        RaiseLocalEvent(ref ev);
+    }
+
     [SubscribeLocalEvent]
     private void OnRoundRestartCleanup(RoundRestartCleanupEvent args)
     {
@@ -119,7 +142,7 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
         if (raidMapComponent == null)
         {
             if (_decoherenceQuery.TryComp(mobUid, out var leavingDecoherenceComponent))
-                leavingDecoherenceComponent.Exposed = false;
+                SetExposed((mobUid, leavingDecoherenceComponent), false);
 
             return;
         }
@@ -133,7 +156,7 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
             decoherenceComponent.NextUpdate = now + settings.UpdateInterval;
         }
 
-        decoherenceComponent.Exposed = true;
+        SetExposed((mobUid, decoherenceComponent), true);
     }
 
     /// <param name="raidMapComponent">The raid map the item is parented to; null when it is not.</param>
@@ -201,7 +224,7 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
             return;
 
         mob.Comp.Level = 0f;
-        mob.Comp.Exposed = false;
+        SetExposed(mob, false);
 
         _stunSystem.TryUpdateParalyzeDuration(mob.Owner, settings.RelocationStun);
 

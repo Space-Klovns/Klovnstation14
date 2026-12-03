@@ -62,8 +62,14 @@ public sealed partial class KsRaidSellPointSystem : SharedKsRaidSellPointSystem
         }
     }
 
+    /// <summary>
+    ///     What was sold earlier this tick is only queued for deletion, still in its container: it is left out.
+    /// </summary>
     private void CollectBottomUp(EntityUid uid, List<EntityUid> collected)
     {
+        if (EntityManager.IsQueuedForDeletion(uid))
+            return;
+
         if (_containerManagerQuery.TryComp(uid, out var containerManagerComponent))
         {
             foreach (var container in _containerSystem.GetAllContainers(uid, containerManager: containerManagerComponent))
@@ -107,6 +113,8 @@ public sealed partial class KsRaidSellPointSystem : SharedKsRaidSellPointSystem
             }
         }
 
+        // Its loot is spent now, not when the deletion lands at the end of the tick.
+        _lootSystem.RemoveLootUnits(uid, loot);
         QueueDel(uid);
     }
 }

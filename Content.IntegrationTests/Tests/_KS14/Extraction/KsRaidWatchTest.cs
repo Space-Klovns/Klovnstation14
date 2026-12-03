@@ -9,7 +9,9 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Devices;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
@@ -238,6 +240,72 @@ public sealed class KsRaidWatchTest : GameTest
         }
 
         Assert.That(buzzed, Is.True, "on the raid map it buzzes the time left, without a warning");
+    }
+
+    /// <summary>
+    ///     Who holds a watch is kept as it moves between containers: put away in a bag it goes quiet, however long the
+    ///         wait, and taken out into a hand it buzzes again.
+    /// </summary>
+    [Test]
+    public async Task WatchPutInABagIsQuietUntilTakenOut()
+    {
+        await SetUp();
+
+        var buzzInterval = TimeSpan.Zero;
+        await Server.WaitPost(() =>
+        {
+            Assert.That(SProtoMan.Index(_watch).TryGetComponent<KsRaidWatchComponent>(out var watchPrototype, Server.EntMan.ComponentFactory), Is.True);
+            buzzInterval = watchPrototype!.BuzzInterval;
+        });
+
+        await StartRaid(TimeSpan.FromMinutes(10), _raidMapUid);
+
+        var capTicks = KsRaidTestHelpers.SecondsToTicks(Pair, (float) buzzInterval.TotalSeconds * 3f + 1f);
+        Assert.That(await BuzzesWithin(capTicks), Is.True, "precondition: worn on the raid map, it buzzes");
+
+        // Into a bag the wearer holds.
+        EntityUid bagUid = default;
+        await Server.WaitPost(() =>
+        {
+            bagUid = SSpawnAtPosition(null, _map.GridCoords);
+            var containerSystem = SEntMan.System<SharedContainerSystem>();
+            Assert.That(SEntMan.System<InventorySystem>().TryUnequip(_wearerUid, GlovesSlot, force: true), Is.True);
+            Assert.That(containerSystem.Insert(_watchUid, containerSystem.EnsureContainer<Container>(bagUid, "ks_test_bag")), Is.True,
+                "precondition: the watch is in the bag");
+        });
+
+        // Long enough for the earlier popups to fade and for several buzzes it must not make.
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 6f + (float) buzzInterval.TotalSeconds * 3f));
+        Assert.That(await CountAllLabels(), Is.Zero, "a watch in a bag still buzzes its old wearer");
+
+        // Out into a hand.
+        await Server.WaitPost(() =>
+        {
+            var containerSystem = SEntMan.System<SharedContainerSystem>();
+            Assert.That(containerSystem.Remove(_watchUid, containerSystem.GetContainer(bagUid, "ks_test_bag")), Is.True);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(_wearerUid, _watchUid), Is.True, "precondition: held");
+        });
+
+        Assert.That(await BuzzesWithin(capTicks), Is.True, "taken out into a hand, it buzzes again");
+    }
+
+    /// <summary>
+    ///     Whether a buzz, whatever time it tells, shows within the ticks.
+    /// </summary>
+    private async Task<bool> BuzzesWithin(int capTicks)
+    {
+        var text = Message("ks-extraction-watch-buzz", ("minutes", MinutesSentinel), ("seconds", SecondsSentinel));
+        var start = text[..text.IndexOf(MinutesSentinel.ToString(), StringComparison.Ordinal)];
+        Assert.That(start, Is.Not.Empty, "precondition: the buzz has words before its time");
+
+        var buzzed = false;
+        for (var tick = 0; tick < capTicks && !buzzed; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await Client.WaitPost(() => buzzed = CEntMan.System<PopupSystem>().WorldLabels.Any(label => label.Text.StartsWith(start, StringComparison.Ordinal)));
+        }
+
+        return buzzed;
     }
 
     [Test]

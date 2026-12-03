@@ -6,6 +6,7 @@ using Content.Shared.Item;
 using Content.Shared.Popups;
 using Content.Shared.Strip.Components;
 using Robust.Shared.Containers;
+using Robust.Shared.GameStates;
 using Robust.Shared.Network;
 
 namespace Content.Shared._KS14.Extraction.Ownership;
@@ -62,7 +63,30 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
     {
         return actorUid != body.Owner
                && _bodyQuery.TryComp(actorUid, out var actorBodyComponent)
-               && actorBodyComponent.UserId == body.Comp.UserId;
+               && IsSamePlayer(actorBodyComponent, body.Comp);
+    }
+
+    /// <summary>
+    ///     Whether two bodies are the same player's. A client knows only its own player's bodies, so it answers for
+    ///         those alone, which is all it predicts: its own player's actions.
+    /// </summary>
+    private bool IsSamePlayer(KsRaidBodyComponent firstBodyComponent, KsRaidBodyComponent secondBodyComponent)
+    {
+        if (_netManager.IsClient)
+            return firstBodyComponent.IsLocalPlayers && secondBodyComponent.IsLocalPlayers;
+
+        return firstBodyComponent.UserId == secondBodyComponent.UserId;
+    }
+
+    /// <summary>
+    ///     Whether the item's last holder was a body of the receiver's player. On a client, as <see cref="IsSamePlayer"/>.
+    /// </summary>
+    private bool IsHeldBySamePlayer(KsRaidLastHolderComponent lastHolderComponent, KsRaidBodyComponent receiverBodyComponent)
+    {
+        if (_netManager.IsClient)
+            return lastHolderComponent.HeldByLocalPlayer && receiverBodyComponent.IsLocalPlayers;
+
+        return lastHolderComponent.UserId == receiverBodyComponent.UserId;
     }
 
     /// <summary>
@@ -73,11 +97,11 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
         var node = itemUid;
         while (node != receiver.Owner)
         {
-            if (_bodyQuery.TryComp(node, out var nodeBodyComponent) && nodeBodyComponent.UserId == receiver.Comp.UserId)
+            if (_bodyQuery.TryComp(node, out var nodeBodyComponent) && IsSamePlayer(nodeBodyComponent, receiver.Comp))
                 return true;
 
             if (_lastHolderQuery.TryComp(node, out var lastHolderComponent)
-                && lastHolderComponent.UserId == receiver.Comp.UserId
+                && IsHeldBySamePlayer(lastHolderComponent, receiver.Comp)
                 && lastHolderComponent.BodyUid != receiver.Owner)
                 return true;
 
@@ -112,6 +136,53 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
 
             node = parent.Owner;
         }
+    }
+
+    /// <summary>
+    ///     Each player is sent whether the body is theirs. The answer is about the player's account, which the body
+    ///         keeps for good, and not about the body they are in, so it can't go stale when they change body.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnBodyGetState(Entity<KsRaidBodyComponent> body, ref ComponentGetState args)
+    {
+        // A replay (no player) is told nobody's.
+        var isMine = args.Player is { } session && session.UserId == body.Comp.UserId;
+        args.State = new KsRaidBodyComponentState(isMine);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnBodyHandleState(Entity<KsRaidBodyComponent> body, ref ComponentHandleState args)
+    {
+        if (args.Current is not KsRaidBodyComponentState state)
+            return;
+
+        body.Comp.IsLocalPlayers = state.IsMine;
+    }
+
+    /// <summary>
+    ///     Each player is sent whether one of their own bodies held the item last, and which; about anyone else's, nothing.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnLastHolderGetState(Entity<KsRaidLastHolderComponent> item, ref ComponentGetState args)
+    {
+        var heldByMe = args.Player is { } session && session.UserId == item.Comp.UserId;
+
+        // A deleted body goes as none, which is still not the receiver.
+        NetEntity? bodyNetEntity = null;
+        if (heldByMe && item.Comp.BodyUid is { } bodyUid && TryGetNetEntity(bodyUid, out var netEntity))
+            bodyNetEntity = netEntity;
+
+        args.State = new KsRaidLastHolderComponentState(heldByMe, bodyNetEntity);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnLastHolderHandleState(Entity<KsRaidLastHolderComponent> item, ref ComponentHandleState args)
+    {
+        if (args.Current is not KsRaidLastHolderComponentState state)
+            return;
+
+        item.Comp.HeldByLocalPlayer = state.HeldByMe;
+        item.Comp.BodyUid = EnsureEntity<KsRaidLastHolderComponent>(state.BodyNetEntity, item.Owner);
     }
 
     [SubscribeLocalEvent]

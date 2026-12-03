@@ -30,6 +30,7 @@ public sealed partial class KsExtractionRuleSystem
     // Transient work lists: what is acted on is collected first, as acting moves it off the map being walked.
     private readonly List<EntityUid> _evacuatingBodies = new();
     private readonly List<EntityUid> _evacuatingGhosts = new();
+    private readonly List<EntityUid> _purgeTargets = new();
 
     /// <summary>
     ///     One hit of the purge, on every living mob on the raid map.
@@ -39,14 +40,25 @@ public sealed partial class KsExtractionRuleSystem
         if (rule.Comp.RaidMapUid is not { } mapUid || rule.Comp.PurgeDamage.Empty)
             return;
 
+        // Collected first: a death can spawn or delete mobs (a split, a gib), which must not happen mid-walk.
+        _purgeTargets.Clear();
         var query = EntityQueryEnumerator<MobStateComponent, DamageableComponent, TransformComponent>();
-        while (query.MoveNext(out var mobUid, out var mobStateComponent, out var damageableComponent, out var transformComponent))
+        while (query.MoveNext(out var mobUid, out var mobStateComponent, out _, out var transformComponent))
         {
-            if (transformComponent.MapUid != mapUid || _mobStateSystem.IsDead(mobUid, component: mobStateComponent))
+            if (transformComponent.MapUid == mapUid && !_mobStateSystem.IsDead(mobUid, component: mobStateComponent))
+                _purgeTargets.Add(mobUid);
+        }
+
+        foreach (var mobUid in _purgeTargets)
+        {
+            // An earlier one's death may have taken this one with it.
+            if (TerminatingOrDeleted(mobUid))
                 continue;
 
-            _damageableSystem.TryChangeDamage((mobUid, damageableComponent), rule.Comp.PurgeDamage, ignoreResistances: true, interruptsDoAfters: true);
+            _damageableSystem.TryChangeDamage(mobUid, rule.Comp.PurgeDamage, ignoreResistances: true, interruptsDoAfters: true);
         }
+
+        _purgeTargets.Clear();
     }
 
     /// <summary>
@@ -71,6 +83,8 @@ public sealed partial class KsExtractionRuleSystem
 
             if (_ghostQuery.HasComp(uid))
                 _evacuatingGhosts.Add(uid);
+            // A mob only visited holds no mind of its own, so it is not taken for a body: its visitor goes back to
+            // their own body when it is deleted with the map (KsRaidCollapseTest.VisitorGoesBackToTheirOwnBody).
             else if (mindContainerComponent.HasMind)
                 _evacuatingBodies.Add(uid);
         }
