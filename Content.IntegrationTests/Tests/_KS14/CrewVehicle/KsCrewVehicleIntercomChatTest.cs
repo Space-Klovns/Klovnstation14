@@ -72,10 +72,10 @@ public sealed class KsCrewVehicleIntercomChatTest : GameTest
         return session;
     }
 
-    private Dictionary<ICommonSession, ChatSystem.ICChatRecipientData> Recipients(EntityUid speaker, float voiceRange)
+    private Dictionary<ICommonSession, ChatSystem.ICChatRecipientData> Recipients(EntityUid speaker, float voiceRange, ChatChannel channel = ChatChannel.Local)
     {
         var recipients = new Dictionary<ICommonSession, ChatSystem.ICChatRecipientData>();
-        SEntMan.EventBus.RaiseEvent(EventSource.Local, new ExpandICChatRecipientsEvent(speaker, voiceRange, recipients));
+        SEntMan.EventBus.RaiseEvent(EventSource.Local, new ExpandICChatRecipientsEvent(speaker, voiceRange, recipients, channel));
         return recipients;
     }
 
@@ -113,6 +113,28 @@ public sealed class KsCrewVehicleIntercomChatTest : GameTest
     }
 
     [Test]
+    public async Task LoocAndEmotesAreNotAmplified()
+    {
+        _outsideMapId = (await Pair.CreateTestMap()).MapId;
+        var (hull, speaker) = await SpawnHumveeWithSpeakerAsync(Vector2.Zero);
+        var chatRange = SComp<KsCrewVehicleIntercomComponent>(hull).ChatRange;
+        var distance = (SharedChatSystem.VoiceRange + chatRange) / 2f;
+        Assert.That(distance, Is.GreaterThan(SharedChatSystem.VoiceRange), "precondition: the intercom reaches further than a voice");
+        var heard = await AddListenerAsync(new MapCoordinates(new Vector2(distance, 0f), _outsideMapId));
+
+        await Server.WaitAssertion(() =>
+        {
+            SetIntercom(hull, true);
+            Assert.That(Recipients(speaker, SharedChatSystem.VoiceRange, ChatChannel.Local), Contains.Key(heard),
+                "the control: speech is heard at the amplified range");
+            Assert.That(Recipients(speaker, SharedChatSystem.VoiceRange, ChatChannel.LOOC), Does.Not.ContainKey(heard),
+                "LOOC shares speech's range, and is not amplified");
+            Assert.That(Recipients(speaker, SharedChatSystem.VoiceRange, ChatChannel.Emotes), Does.Not.ContainKey(heard),
+                "an emote shares speech's range, and is not amplified");
+        });
+    }
+
+    [Test]
     public async Task WhispersAreNotAmplified()
     {
         _outsideMapId = (await Pair.CreateTestMap()).MapId;
@@ -125,7 +147,7 @@ public sealed class KsCrewVehicleIntercomChatTest : GameTest
         await Server.WaitAssertion(() =>
         {
             SetIntercom(hull, true);
-            var recipients = Recipients(speaker, SharedChatSystem.WhisperMuffledRange);
+            var recipients = Recipients(speaker, SharedChatSystem.WhisperMuffledRange, ChatChannel.Whisper);
             Assert.That(recipients, Contains.Key(near), "the control: a whisper is heard close by through the hull");
             Assert.That(recipients, Does.Not.ContainKey(far), "a whisper does not go out through the loudspeaker");
         });

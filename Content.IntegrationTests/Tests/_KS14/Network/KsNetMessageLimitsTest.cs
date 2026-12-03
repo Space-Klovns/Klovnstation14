@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Administration.Managers;
 using Content.Server.Preferences.Managers;
@@ -251,6 +252,51 @@ public sealed class KsNetMessageLimitsTest : GameTest
             Assert.That(previews.Previews, Has.Count.EqualTo(2));
             Assert.That(previews.Previews[1].Data, Has.Length.EqualTo(40_000));
             Assert.That(voice.Payload, Has.Length.EqualTo(KsVoiceFrameMessage.MaxPayloadBytes));
+        });
+    }
+
+    /// <summary>
+    ///     A voice frame heard through a crew vehicle's hull carries the range it is heard at, which keeps its value
+    ///         within what a client should play at: whatever a buffer holds, it is read finite and in range.
+    /// </summary>
+    [Test]
+    public void AVoiceFramesHullRangeIsKeptAndClamped()
+    {
+        var sent = RoundTrip(new KsVoiceFrameMessage
+        {
+            Source = new NetEntity(7),
+            HasPosition = true,
+            Position = new Vector2(3f, 4f),
+            HullRange = 20f,
+            Payload = new byte[4],
+        });
+
+        KsVoiceFrameMessage ReadRaw(float range)
+        {
+            var buffer = NewBuffer();
+            buffer.Write(new NetEntity(1));
+            buffer.Write((ushort)0);
+            buffer.Write((byte)0);
+            buffer.Write(false); // StreamStart
+            buffer.Write(true); // HasPosition
+            buffer.Write(3f);
+            buffer.Write(4f);
+            buffer.Write(range);
+            buffer.Write((ushort)0);
+
+            var read = new KsVoiceFrameMessage();
+            read.ReadFromBuffer(Incoming(buffer), null);
+            return read;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sent.Position, Is.EqualTo(new Vector2(3f, 4f)));
+            Assert.That(sent.HullRange, Is.EqualTo(20f), "a range within limits is kept");
+            Assert.That(ReadRaw(1e9f).HullRange, Is.EqualTo(KsVoiceFrameMessage.MaxHullRange), "a huge range is capped");
+            Assert.That(ReadRaw(float.PositiveInfinity).HullRange, Is.Zero, "infinity is no range");
+            Assert.That(ReadRaw(float.NaN).HullRange, Is.Zero, "NaN is no range");
+            Assert.That(ReadRaw(-5f).HullRange, Is.Zero, "a negative range is none");
         });
     }
 

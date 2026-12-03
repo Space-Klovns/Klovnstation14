@@ -239,6 +239,20 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
     }
 
     /// <summary>
+    ///     How far a talker heard through a crew vehicle's hull is heard from there: what their sources are capped at.
+    ///         For tests and diagnostics.
+    /// </summary>
+    public bool TryGetHullRange(NetEntity speakerNetEntity, out float range)
+    {
+        range = default;
+        if (!_hullSpeakers.TryGetValue(speakerNetEntity, out var hullSpeaker) || hullSpeaker.HullPosition == null)
+            return false;
+
+        range = MaxDistanceOf(hullSpeaker);
+        return true;
+    }
+
+    /// <summary>
     ///     Whether audio for this talker is waiting for their entity to reach this client. For tests and diagnostics.
     /// </summary>
     public bool IsWaitingForEntity(NetEntity speakerNetEntity)
@@ -271,13 +285,17 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
         => HandleFrame(message.Source,
             message.Sequence,
             new KsVoicePacket(message.Codec, message.Payload, message.StreamStart),
-            message.HasPosition ? message.Position : null);
+            message.HasPosition ? message.Position : null,
+            message.HasPosition ? KsVoiceFrameMessage.SanitizeHullRange(message.HullRange) : 0f);
 
     /// <param name="hullPosition">
     ///     Where the talker is heard from when it is through a crew vehicle's hull, otherwise null: they are heard from
     ///         wherever their entity is.
     /// </param>
-    private void HandleFrame(NetEntity speakerNetEntity, ushort sequence, KsVoicePacket packet, Vector2? hullPosition)
+    /// <param name="hullRange">
+    ///     How far they are heard from there when that is not the voice range setting's, otherwise zero.
+    /// </param>
+    private void HandleFrame(NetEntity speakerNetEntity, ushort sequence, KsVoicePacket packet, Vector2? hullPosition, float hullRange = 0f)
     {
         ReceivedFrameCount++;
 
@@ -287,7 +305,7 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
         // Kept encoded until its turn: Opus is stateful, so packets have to be decoded in sequence order, which is
         //      only known once the jitter buffer has put them in it.
         var speaker = hullPosition is { } heardPosition
-            ? ResolveHullSpeaker(speakerNetEntity, heardPosition)
+            ? ResolveHullSpeaker(speakerNetEntity, heardPosition, hullRange)
             : ResolveSpeaker(speakerNetEntity);
         speaker.LastReceived = _gameTiming.RealTime;
         speaker.Receive(sequence, packet, _jitterSamples, _decodeScratch);
@@ -311,12 +329,13 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
         return pendingSpeaker;
     }
 
-    private KsVoiceSpeaker ResolveHullSpeaker(NetEntity speakerNetEntity, Vector2 heardPosition)
+    private KsVoiceSpeaker ResolveHullSpeaker(NetEntity speakerNetEntity, Vector2 heardPosition, float hullRange)
     {
         if (!_hullSpeakers.TryGetValue(speakerNetEntity, out var hullSpeaker))
             _hullSpeakers[speakerNetEntity] = hullSpeaker = new KsVoiceSpeaker();
 
         hullSpeaker.HullPosition = heardPosition;
+        hullSpeaker.HullRange = hullRange;
         return hullSpeaker;
     }
 
@@ -512,7 +531,7 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
         }
 
         source.Global = false;
-        source.MaxDistance = _range;
+        source.MaxDistance = MaxDistanceOf(speaker);
         source.ReferenceDistance = 1f;
         source.RolloffFactor = 1f;
         source.Gain = 0f;
@@ -537,8 +556,16 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
     ///     Where the talker is heard from on the listener's map when it is through a crew vehicle's hull, with no
     ///         occlusion: the hull is what separates them, and speech is meant to carry through it.
     /// </param>
+    /// <summary>
+    ///     How far a talker is heard, which their sources are capped at: the voice range setting, unless the server said
+    ///         otherwise (a crew vehicle's intercom).
+    /// </summary>
+    private float MaxDistanceOf(KsVoiceSpeaker speaker)
+        => speaker.HullRange > 0f ? speaker.HullRange : _range;
+
     private void UpdateSources(KsVoiceSpeaker speaker, EntityUid speakerUid, bool locallyMuted, MapCoordinates listenerCoordinates, TimeSpan now, Vector2? hullPosition = null)
     {
+        var maxDistance = MaxDistanceOf(speaker);
         var gain = locallyMuted ? 0f : _volume;
         var speakerCoordinates = hullPosition is { } heardPosition
             ? new MapCoordinates(heardPosition, listenerCoordinates.MapId)
@@ -548,7 +575,7 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
 
         var audible = speakerCoordinates.MapId != MapId.Nullspace &&
                       speakerCoordinates.MapId == listenerCoordinates.MapId &&
-                      distance <= _range;
+                      distance <= maxDistance;
 
         if (!audible || hullPosition != null)
         {
@@ -565,7 +592,7 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
         foreach (var chunk in speaker.Chunks)
         {
             chunk.Source.Gain = audible ? gain : 0f;
-            chunk.Source.MaxDistance = _range;
+            chunk.Source.MaxDistance = maxDistance;
             chunk.Source.Position = distance < 0.01f ? listenerCoordinates.Position : speakerCoordinates.Position;
             chunk.Source.Occlusion = occlusion;
         }
@@ -690,6 +717,12 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
         ///         entity is.
         /// </summary>
         public Vector2? HullPosition;
+
+        /// <summary>
+        ///     How far this talker is heard from <see cref="HullPosition"/> when that is not the voice range setting
+        ///         (a crew vehicle's intercom), otherwise zero.
+        /// </summary>
+        public float HullRange;
 
         public int BufferedSamples => _buffer.Count;
 

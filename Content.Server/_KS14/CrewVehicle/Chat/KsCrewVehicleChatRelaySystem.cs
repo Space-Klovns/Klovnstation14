@@ -57,9 +57,9 @@ public sealed partial class KsCrewVehicleChatRelaySystem : EntitySystem
             speakersVehicle = vehicle.Value.Owner;
             speakerPosition = _interiorSystem.InteriorToWorld(vehicle.Value, _transformSystem.GetWorldPosition(speakerTransform));
 
-            // A whisper is told from speech by its range, the shortest: only a voice at least as far-reaching as
-            //      ordinary speech goes out through the loudspeaker, from the hull.
-            if (ev.VoiceRange >= SharedChatSystem.VoiceRange && _intercomSystem.TryGetEnabledIntercom(ev.Source, out var intercom))
+            // Only in-character speech goes out through the loudspeaker, from the hull: not a whisper, and not LOOC or an
+            //      emote, which share speech's range.
+            if (ev.Channel == ChatChannel.Local && _intercomSystem.TryGetEnabledIntercom(ev.Source, out var intercom))
             {
                 range = MathF.Max(ev.VoiceRange, intercom.Comp.ChatRange);
                 speakerPosition = _transformSystem.GetMapCoordinates(intercom.Owner);

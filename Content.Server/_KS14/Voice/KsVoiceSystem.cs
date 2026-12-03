@@ -4,6 +4,7 @@ using Content.Server.Administration.Logs;
 using Content.Server.Chat.Managers;
 using Content.Server.Popups;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.CrewVehicle.Intercom;
 using Content.Shared._KS14.CrewVehicle.Interior;
 using Content.Shared._KS14.Voice;
 using Content.Shared.ActionBlocker;
@@ -72,6 +73,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
+    [Dependency] private KsCrewVehicleIntercomSystem _intercomSystem = default!;
     [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private PopupSystem _popupSystem = default!;
@@ -87,7 +89,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
     /// <summary>
     ///     Listeners on the other side of a crew vehicle's hull from the talker, with where the talker is heard from.
     /// </summary>
-    private readonly List<(INetChannel Channel, Vector2 Position)> _hullRecipients = [];
+    private readonly List<(INetChannel Channel, Vector2 Position, float Range)> _hullRecipients = [];
     private readonly List<NetUserId> _scratchUsers = [];
 
     private bool _enabled;
@@ -243,8 +245,8 @@ public sealed partial class KsVoiceSystem : EntitySystem
             }
 
             // Another map: only through a crew vehicle's hull is that still near.
-            if (TryGetHeardThroughHull(speakerUid, speakerCoordinates, earUid, listenerCoordinates, out var heardPosition))
-                _hullRecipients.Add((listenerSession.Channel, heardPosition));
+            if (TryGetHeardThroughHull(speakerUid, speakerCoordinates, earUid, listenerCoordinates, out var heardPosition, out var heardRange))
+                _hullRecipients.Add((listenerSession.Channel, heardPosition, heardRange));
         }
 
         RelayedChunkCount++;
@@ -277,7 +279,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
         }
 
         // Each of these hears the talker from a place of their own, so each gets a message of their own.
-        foreach (var (channel, heardPosition) in _hullRecipients)
+        foreach (var (channel, heardPosition, heardRange) in _hullRecipients)
         {
             _netManager.ServerSendMessage(new KsVoiceFrameMessage
             {
@@ -288,6 +290,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
                 Payload = chunk.Payload,
                 HasPosition = true,
                 Position = heardPosition,
+                HullRange = heardRange,
             }, channel);
         }
 
@@ -319,16 +322,26 @@ public sealed partial class KsVoiceSystem : EntitySystem
     ///         near the hull and is heard near it, within <see cref="KsCCVars.VoiceRange"/>.
     /// </summary>
     /// <remarks>
-    ///     Never both on the same map: that is the ordinary case, where the talker's own entity is where they are heard.
+    ///     <para>
+    ///         Never both on the same map: that is the ordinary case, where the talker's own entity is where they are heard.
+    ///     </para>
+    ///     <para>
+    ///         A talker inside a vehicle whose intercom is on is heard from the hull, which is where it comes out of, as far
+    ///             as the intercom's voice range. <paramref name="heardRange"/> is that range when it is more than
+    ///             <see cref="KsCCVars.VoiceRange"/>, which the client would otherwise cap the voice at, and zero
+    ///             otherwise.
+    ///     </para>
     /// </remarks>
     private bool TryGetHeardThroughHull(
         EntityUid speakerUid,
         MapCoordinates speakerCoordinates,
         EntityUid listenerUid, // the listener's ear entity (GetEarEntity), where their eye is
         MapCoordinates listenerCoordinates,
-        out Vector2 heardPosition)
+        out Vector2 heardPosition,
+        out float heardRange)
     {
         heardPosition = default;
+        heardRange = 0f;
 
         // Where each side is over the world outside, when it is inside a vehicle.
         MapCoordinates? speakerWorld = null;
@@ -347,6 +360,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
         //      vehicles; a vehicle sat on another's interior map makes that map the common one instead.
         MapCoordinates talkerCommon;
         MapCoordinates listenerCommon;
+        var talkerIsOverTheWorld = true;
         if (speakerWorld is { } outsideTalker && outsideTalker.MapId == listenerCoordinates.MapId)
         {
             talkerCommon = outsideTalker;
@@ -354,6 +368,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
         }
         else if (listenerWorld is { } outsideListener && outsideListener.MapId == speakerCoordinates.MapId)
         {
+            talkerIsOverTheWorld = false;
             talkerCommon = speakerCoordinates;
             listenerCommon = outsideListener;
         }
@@ -367,7 +382,20 @@ public sealed partial class KsVoiceSystem : EntitySystem
             return false;
         }
 
-        if ((listenerCommon.Position - talkerCommon.Position).Length() > _range)
+        var range = _range;
+        if (talkerIsOverTheWorld && _intercomSystem.TryGetEnabledIntercom(speakerUid, out var intercom))
+        {
+            // Out of the loudspeaker, not from where the talker sits.
+            var hullCoordinates = _transformSystem.GetMapCoordinates(intercom.Owner);
+            if (hullCoordinates.MapId == talkerCommon.MapId)
+            {
+                talkerCommon = hullCoordinates;
+                range = MathF.Max(range, KsVoiceFrameMessage.SanitizeHullRange(intercom.Comp.VoiceRange));
+                heardRange = range > _range ? range : 0f;
+            }
+        }
+
+        if ((listenerCommon.Position - talkerCommon.Position).Length() > range)
             return false;
 
         // On the listener's own map: over the interior they are in, or the world they stand in.

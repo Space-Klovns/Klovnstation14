@@ -575,7 +575,7 @@ public sealed partial class ChatSystem : SharedChatSystem
         _translation.TryBeginLocal(ChatChannel.Whisper, ksPlain, ksTranslationSource ?? source, out translation);
         // KS14 End
 
-        foreach (var (session, data) in GetRecipients(source, WhisperMuffledRange))
+        foreach (var (session, data) in GetRecipients(source, WhisperMuffledRange, ChatChannel.Whisper /* KS14: added arg */))
         {
             EntityUid listener;
 
@@ -796,7 +796,7 @@ public sealed partial class ChatSystem : SharedChatSystem
             _translation.TryBeginLocal(channel, ksTranslationText, ksTranslationSource ?? source, out translation); // BS: Preserve holopad speaker identity.
         // KS14 End
 
-        foreach (var (session, data) in GetRecipients(source, VoiceRange))
+        foreach (var (session, data) in GetRecipients(source, VoiceRange, channel /* KS14: added arg */))
         {
             var entRange = MessageRangeCheck(session, data, range);
             if (entRange == MessageRangeCheckResult.Disallowed)
@@ -952,7 +952,7 @@ public sealed partial class ChatSystem : SharedChatSystem
     /// <summary>
     ///     Returns list of players and ranges for all players withing some range. Also returns observers with a range of -1.
     /// </summary>
-    private Dictionary<ICommonSession, ICChatRecipientData> GetRecipients(EntityUid source, float voiceGetRange)
+    private Dictionary<ICommonSession, ICChatRecipientData> GetRecipients(EntityUid source, float voiceGetRange, ChatChannel? ksChannel = null /* KS14: added param */)
     {
         // TODO proper speech occlusion
 
@@ -985,7 +985,7 @@ public sealed partial class ChatSystem : SharedChatSystem
                 recipients.Add(player, new ICChatRecipientData(-1, true));
         }
 
-        RaiseLocalEvent(new ExpandICChatRecipientsEvent(source, voiceGetRange, recipients));
+        RaiseLocalEvent(new ExpandICChatRecipientsEvent(source, voiceGetRange, recipients, ksChannel /* KS14: added arg */));
         return recipients;
     }
 
@@ -1030,7 +1030,7 @@ public sealed partial class ChatSystem : SharedChatSystem
 ///     This event is raised before chat messages are sent out to clients. This enables some systems to send the chat
 ///     messages to otherwise out-of view entities (e.g. for multiple viewports from cameras).
 /// </summary>
-public record ExpandICChatRecipientsEvent(EntityUid Source, float VoiceRange, Dictionary<ICommonSession, ChatSystem.ICChatRecipientData> Recipients)
+public record ExpandICChatRecipientsEvent(EntityUid Source, float VoiceRange, Dictionary<ICommonSession, ChatSystem.ICChatRecipientData> Recipients, ChatChannel? Channel = null /* KS14: added, which chat channel the message is on; null when not told */)
 {
 }
 
