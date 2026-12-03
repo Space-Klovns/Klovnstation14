@@ -8,6 +8,7 @@ using Content.Server.AlertLevel;
 using DependencyAttribute = Robust.Shared.IoC.DependencyAttribute;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Station;
+using Content.Server._KS14.NPC.Dangers;
 
 namespace Content.Server._KS14.TeslaGate;
 
@@ -19,6 +20,7 @@ public sealed partial class TeslaGateSystem : SharedTeslaGateSystem
     [Dependency] private SharedStationSystem _stationSystem = default!;
 
     [Dependency] private EntityQuery<TeslaGateGarrisonComponent> _garrisonQuery = default!;
+    [Dependency] private EntityQuery<NpcTileDangerComponent> _tileDangerQuery = default!;
 
     public override void Update(float frameTime)
     {
@@ -33,6 +35,8 @@ public sealed partial class TeslaGateSystem : SharedTeslaGateSystem
             var onStandby = false;
             if (_garrisonQuery.TryComp(uid, out var garrisonComponent))
                 onStandby = UpdateGarrison((uid, teslaGateComponent, garrisonComponent), canShock);
+
+            UpdateNpcDanger(teslaGate, garrisonComponent);
 
             // Power loss, a switch-off or a standing-down garrison must always end a shock, even with the safety wire cut.
             if (teslaGateComponent.CurrentlyShocking && (!canShock || onStandby))
@@ -61,6 +65,33 @@ public sealed partial class TeslaGateSystem : SharedTeslaGateSystem
             if (canShock)
                 ZapEmAll(teslaGate);
         }
+    }
+
+    /// <summary>
+    ///     Keeps the gate's tile an impassable danger to NPCs while it is armed, standby for the garrison included: to
+    ///         anyone else it is as good as live, and may be by the time they reach it. The garrison's own factions are
+    ///         exempt, so they path through and it stands down as they come. Here rather than on each change: power, the
+    ///         switch, the wires and the shock cycle all arm and disarm it, and this loop already looks at all of them.
+    /// </summary>
+    private void UpdateNpcDanger(Entity<TeslaGateComponent> teslaGate, TeslaGateGarrisonComponent? garrisonComponent)
+    {
+        var dangers = IsArmed(teslaGate, ignoreStandby: true) ? NpcTileDangerKind.Shock : NpcTileDangerKind.None;
+
+        if (_tileDangerQuery.TryComp(teslaGate.Owner, out var tileDangerComponent))
+        {
+            tileDangerComponent.Dangers = dangers;
+            return;
+        }
+
+        // Added when first armed, not at spawn: most gates on a station never are.
+        if (dangers == NpcTileDangerKind.None)
+            return;
+
+        tileDangerComponent = AddComp<NpcTileDangerComponent>(teslaGate.Owner);
+        tileDangerComponent.Dangers = dangers;
+
+        if (garrisonComponent != null)
+            tileDangerComponent.ExemptFactions.UnionWith(garrisonComponent.Factions);
     }
 
     // HELP

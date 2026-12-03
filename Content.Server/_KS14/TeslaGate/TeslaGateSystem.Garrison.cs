@@ -108,12 +108,17 @@ public sealed partial class TeslaGateSystem
     ///     Whether the gate is, or will be at its next pulse, able to shock: switched on, powered, not standing down, and
     ///         with its safety wire intact (or already mid-shock).
     /// </summary>
-    public bool IsArmed(Entity<TeslaGateComponent> teslaGate)
+    /// <param name="ignoreStandby">
+    ///     Count a gate standing down for its garrison as armed: it arms again moments after the garrison has gone, and
+    ///         to anyone else it is as good as live.
+    /// </param>
+    public bool IsArmed(Entity<TeslaGateComponent> teslaGate, bool ignoreStandby = false)
     {
         if (!teslaGate.Comp.Enabled || !CanStartWork(teslaGate.Owner))
             return false;
 
-        if (_garrisonQuery.TryComp(teslaGate.Owner, out var garrisonComponent) &&
+        if (!ignoreStandby &&
+            _garrisonQuery.TryComp(teslaGate.Owner, out var garrisonComponent) &&
             garrisonComponent.Phase != TeslaGateGarrisonPhase.Live)
             return false;
 

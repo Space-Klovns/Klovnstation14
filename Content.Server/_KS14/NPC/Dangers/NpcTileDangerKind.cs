@@ -25,4 +25,11 @@ public enum NpcTileDangerKind : byte
     ///         to one the flash cannot blind (eye protection, no eyes): see <c>PathfindingSystem.GetAvoidedDangers</c>.
     /// </summary>
     Flash = 1 << 2,
+
+    /// <summary>
+    ///     Shocks whoever steps on: an armed tesla gate. Impassable rather than costly, and avoided by every NPC, with or
+    ///         without <see cref="NpcAvoidsTileDangerComponent"/>, bar those of the factions its source exempts. See
+    ///         <c>PathfindingSystem.ImpassableDangers</c>.
+    /// </summary>
+    Shock = 1 << 3,
 }
