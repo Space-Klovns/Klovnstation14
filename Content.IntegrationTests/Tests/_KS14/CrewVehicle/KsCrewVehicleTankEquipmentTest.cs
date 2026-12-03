@@ -16,6 +16,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Collision.Shapes;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
@@ -98,27 +99,28 @@ public sealed class KsCrewVehicleTankEquipmentTest : KsCrewVehicleDriveTestBase
 
     /// <summary>
     ///     A start a <paramref name="distance"/> short of <paramref name="box"/>'s face that something walking in
-    ///         <paramref name="direction"/> meets, in line with its middle.
+    ///         <paramref name="direction"/> meets, in line with a point <paramref name="fraction"/> of the way along it.
     /// </summary>
-    private static Vector2 StartFacing(Box2 box, DirectionFlag direction, float distance)
+    private static Vector2 StartFacing(Box2 box, DirectionFlag direction, float distance, float fraction = 0.5f)
     {
         return direction switch
         {
-            DirectionFlag.East => new Vector2(box.Left - distance, box.Center.Y),
-            DirectionFlag.North => new Vector2(box.Center.X, box.Bottom - distance),
+            DirectionFlag.East => new Vector2(box.Left - distance, box.Bottom + fraction * box.Height),
+            DirectionFlag.North => new Vector2(box.Left + fraction * box.Width, box.Bottom - distance),
             _ => throw new ArgumentOutOfRangeException(nameof(direction)),
         };
     }
 
     /// <summary>
     ///     Walking into each box of each piece of equipment stops the mob at its edge, as far from it as the mob's own
-    ///         radius: the console's two boxes from the west, the breech's two from the south.
+    ///         radius: the console's two boxes and the platform's edge above them from the west, the breech's guard from
+    ///         the south.
     /// </summary>
-    [TestCase("KsCrewVehicleInteriorDriverConsoleTank", "fix1", DirectionFlag.East)]
-    [TestCase("KsCrewVehicleInteriorDriverConsoleTank", "fix2", DirectionFlag.East)]
-    [TestCase("KsCrewVehicleAmmoPortTankCannon", "fix1", DirectionFlag.North)]
-    [TestCase("KsCrewVehicleAmmoPortTankCannon", "fix2", DirectionFlag.North)]
-    public async Task WalkingIntoEquipmentStopsAtItsEdge(string prototypeId, string fixtureName, DirectionFlag direction)
+    [TestCase("KsCrewVehicleInteriorDriverConsoleTank", "fix1", DirectionFlag.East, 0.5f)]
+    [TestCase("KsCrewVehicleInteriorDriverConsoleTank", "fix2", DirectionFlag.East, 0.5f)]
+    [TestCase("KsCrewVehicleInteriorDriverConsoleTank", "fix4", DirectionFlag.East, 0.5f)]
+    [TestCase("KsCrewVehicleAmmoPortTankCannon", "fix1", DirectionFlag.North, 0.9f)]
+    public async Task WalkingIntoEquipmentStopsAtItsEdge(string prototypeId, string fixtureName, DirectionFlag direction, float fraction)
     {
         var scene = await SpawnHullAsync(new Vector2(0f, 5f), Tank);
 
@@ -134,7 +136,7 @@ public sealed class KsCrewVehicleTankEquipmentTest : KsCrewVehicleDriveTestBase
         });
 
         // A little way off its face, in line with its middle.
-        await PlaceAsync(scene, StartFacing(box, direction, 1f));
+        await PlaceAsync(scene, StartFacing(box, direction, 1f, fraction));
 
         await SetMovementKey(direction, Robust.Shared.Input.BoundKeyState.Down);
         await RunTicks(TickRate * 2);
@@ -152,11 +154,83 @@ public sealed class KsCrewVehicleTankEquipmentTest : KsCrewVehicleDriveTestBase
     }
 
     /// <summary>
+    ///     The radius of the probe that walks into the ledges, in metres: small enough to reach a ledge box a mob's
+    ///         circle can't (the kick plate beside the wall, the breech's base).
+    /// </summary>
+    private const float ProbeRadius = 0.02f;
+
+    /// <summary>
+    ///     The ledges the equipment is attached to (the kick plate under the console, the breech's base) are solid like
+    ///         the rest of it: a small body that hits one from the open side stops at its face. A mob can't be the
+    ///         walker here, as these are in space a mob's circle doesn't fit in (a hand's breadth off the wall, under
+    ///         the breech's guard); so the walker is a probe with a mob's collision groups.
+    /// </summary>
+    /// <param name="fraction">
+    ///     Where along the face it hits, from one end of the box to the other: clear of the other boxes.
+    /// </param>
+    [TestCase("KsCrewVehicleInteriorDriverConsoleTank", "fix3", DirectionFlag.West, 0.5f)]
+    [TestCase("KsCrewVehicleAmmoPortTankCannon", "fix2", DirectionFlag.North, 0.8f)]
+    [TestCase("KsCrewVehicleAmmoPortTankCannon", "fix3", DirectionFlag.North, 0.95f)]
+    public async Task WalkingIntoALedgeStopsAtItsEdge(string prototypeId, string fixtureName, DirectionFlag direction, float fraction)
+    {
+        var scene = await SpawnHullAsync(new Vector2(0f, 5f), Tank);
+
+        var box = default(Box2);
+        await Server.WaitAssertion(() =>
+        {
+            var boxes = HardBoxes(FindInCabin(scene, prototypeId));
+            Assert.That(boxes, Contains.Key(fixtureName), "precondition: the piece has this ledge box, a mob bumps into it");
+            box = boxes[fixtureName];
+        });
+
+        // Half a metre off its face, in line with the point along it, heading for it.
+        var (start, velocity) = direction switch
+        {
+            DirectionFlag.East => (new Vector2(box.Left - 0.5f, box.Bottom + fraction * box.Height), Vector2.UnitX),
+            DirectionFlag.West => (new Vector2(box.Right + 0.5f, box.Bottom + fraction * box.Height), -Vector2.UnitX),
+            DirectionFlag.North => (new Vector2(box.Left + fraction * box.Width, box.Bottom - 0.5f), Vector2.UnitY),
+            _ => throw new ArgumentOutOfRangeException(nameof(direction)),
+        };
+
+        var probe = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+        {
+            var physics = Server.System<Robust.Shared.Physics.Systems.SharedPhysicsSystem>();
+            probe = SEntMan.SpawnAttachedTo(null, new Robust.Shared.Map.EntityCoordinates(scene.InteriorGrid, start));
+            var body = SEntMan.EnsureComponent<PhysicsComponent>(probe);
+            SEntMan.EnsureComponent<FixturesComponent>(probe);
+            Server.System<Robust.Shared.Physics.Systems.FixtureSystem>().TryCreateFixture(probe,
+                new PhysShapeCircle(ProbeRadius, Vector2.Zero), "probe", hard: true,
+                collisionLayer: (int)CollisionGroup.MobLayer, collisionMask: (int)CollisionGroup.MobMask);
+            physics.SetBodyType(probe, BodyType.Dynamic, body: body);
+            physics.SetCanCollide(probe, true, body: body);
+            // In the air and undamped: the floor's friction would stop it short of any ledge.
+            physics.SetBodyStatus(probe, body, BodyStatus.InAir);
+            physics.SetLinearDamping(probe, body, 0f);
+            physics.SetLinearVelocity(probe, velocity * 2f, body: body);
+        });
+        await RunTicks(TickRate * 2);
+
+        await Server.WaitAssertion(() =>
+        {
+            var position = Transform.GetWorldPosition(probe);
+            var (expected, reached) = direction switch
+            {
+                DirectionFlag.East => (box.Left - ProbeRadius, position.X),
+                DirectionFlag.West => (box.Right + ProbeRadius, position.X),
+                _ => (box.Bottom - ProbeRadius, position.Y),
+            };
+            Assert.That(reached, Is.EqualTo(expected).Within(0.02f),
+                $"{prototypeId} {fixtureName} stops it at its face ({expected}), got {position}");
+        });
+    }
+
+    /// <summary>
     ///     Each piece can be climbed onto, from beside it, and the climber ends up standing on it.
     /// </summary>
-    [TestCase("KsCrewVehicleInteriorDriverConsoleTank", "fix1", DirectionFlag.East)]
-    [TestCase("KsCrewVehicleAmmoPortTankCannon", "fix2", DirectionFlag.North)]
-    public async Task EquipmentCanBeClimbedOnto(string prototypeId, string fixtureName, DirectionFlag direction)
+    [TestCase("KsCrewVehicleInteriorDriverConsoleTank", "fix1", DirectionFlag.East, 0.5f)]
+    [TestCase("KsCrewVehicleAmmoPortTankCannon", "fix1", DirectionFlag.North, 0.9f)]
+    public async Task EquipmentCanBeClimbedOnto(string prototypeId, string fixtureName, DirectionFlag direction, float fraction)
     {
         var scene = await SpawnHullAsync(new Vector2(0f, 5f), Tank);
 
@@ -171,7 +245,7 @@ public sealed class KsCrewVehicleTankEquipmentTest : KsCrewVehicleDriveTestBase
         });
 
         // Close enough to reach it, on its open side.
-        await PlaceAsync(scene, StartFacing(boxes[fixtureName], direction, 0.5f));
+        await PlaceAsync(scene, StartFacing(boxes[fixtureName], direction, 0.5f, fraction));
         Assert.That(Comp<ClimbingComponent>(Player).IsClimbing, Is.False, "precondition: not yet climbing");
 
         await Server.WaitPost(() =>
