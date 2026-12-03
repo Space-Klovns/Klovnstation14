@@ -71,8 +71,8 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        _config.OnValueChanged(KsCCVars.GunImpulseMultiplier, x => _gunImpulse = x, invokeImmediately: true);
-        _config.OnValueChanged(KsCCVars.GunPenetrationMinShots, x => _gunPenetrationMinShots = x, invokeImmediately: true);
+        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_config, KsCCVars.GunImpulseMultiplier, x => _gunImpulse = x, invokeImmediately: true);
+        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_config, KsCCVars.GunPenetrationMinShots, x => _gunPenetrationMinShots = x, invokeImmediately: true);
         _query = GetEntityQuery<ProjectileComponent>();
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
         _fixturesQuery = GetEntityQuery<FixturesComponent>();
