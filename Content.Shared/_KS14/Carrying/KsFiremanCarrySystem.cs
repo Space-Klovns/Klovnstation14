@@ -274,7 +274,7 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnCarriedShutdown(EntityUid uid, KsBeingCarriedComponent component, ComponentShutdown args)
+    private void OnCarriedShutdown(EntityUid uid, KsBeingCarriedComponent component, ref ComponentShutdown args)
     {
         // Visuals listen for this rather than the shutdown, which only one system may subscribe to.
         var ended = new KsCarryEndedEvent(component.Carrier);
@@ -369,7 +369,7 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnCarrierShutdown(EntityUid uid, KsCarryingComponent component, ComponentShutdown args)
+    private void OnCarrierShutdown(EntityUid uid, KsCarryingComponent component, ref ComponentShutdown args)
     {
         if (_gameTiming.ApplyingState)
             return;
