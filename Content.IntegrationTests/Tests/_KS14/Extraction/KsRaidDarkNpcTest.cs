@@ -29,10 +29,11 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// <summary>
 ///     Content: the raid's NPCs, set up for a raid with no ambient light, do not go after a hostile they could not aim at.
 ///         Every NPC the module's raids place is spawned, each on a map of its own, beside a hostile: brightly lit, dimly
-///         lit (in light a stock operative sees by, but too dim to aim at), and, for the scavengers, unlit in melee
-///         reach. The NanoTrasen paramilitary are asked what their perception sees; the scavengers, which see through
-///         their target queries, what every query their plans use picks. Controls: the lit hostile is found, and the
-///         stock NPC each raid kind is made from does find the dim one (or the unlit one in reach). The module's data is
+///         lit (in light a stock operative sees by, but too dim to aim at), and, for the scavengers, unlit close up and
+///         unlit at range. The NanoTrasen paramilitary are asked what their perception sees; the scavengers, which see
+///         through their target queries, what every query their plans use picks: as an operative's, theirs ignore the
+///         light close up (within the perception default's proximity range) and not beyond it. Controls: the lit hostile
+///         is found, and the stock NPC each raid kind is made from does find the dim one (or the unlit one at range). The module's data is
 ///         not static, so the YAML linter does not demand it of public checkouts; without the module the test is
 ///         ignored.
 /// </summary>
@@ -76,6 +77,11 @@ public sealed class KsRaidDarkNpcTest : GameTest
     ///     How far the hostile stands at range: past any NPC's proximity range, inside its sight.
     /// </summary>
     private const float RangeTiles = 6f;
+
+    /// <summary>
+    ///     How far an unlit hostile stands to be inside an NPC's proximity range: half of the perception component's default.
+    /// </summary>
+    private static readonly float CloseTiles = new NpcPerceptionComponent().ProximityRange / 2f;
 
     private enum Lighting : byte
     {
@@ -139,12 +145,16 @@ public sealed class KsRaidDarkNpcTest : GameTest
                 Assert.That(await QueriesPick(npc, Lighting.Lit, RangeTiles, dimOffset), Is.True, $"{npc.Id}: a lit hostile at range should be picked");
                 Assert.That(await QueriesPick(npc, Lighting.Dim, RangeTiles, dimOffset), Is.False,
                     $"{npc.Id}: a hostile too dimly lit to aim at should not be picked");
-                Assert.That(await QueriesPick(npc, Lighting.Dark, 1f, dimOffset), Is.False,
-                    $"{npc.Id}: an unlit hostile in melee reach should not be picked");
+                Assert.That(CloseTiles, Is.LessThan(RangeTiles), "setup: the close hostile is closer than the one at range");
+                Assert.That(new NpcPerceptionComponent().ProximityRange, Is.LessThan(RangeTiles), "setup: the far one is beyond the proximity range");
+                Assert.That(await QueriesPick(npc, Lighting.Dark, RangeTiles, dimOffset), Is.False,
+                    $"{npc.Id}: an unlit hostile beyond the proximity range should not be picked");
+                Assert.That(await QueriesPick(npc, Lighting.Dark, CloseTiles, dimOffset), Is.True,
+                    $"{npc.Id}: an unlit hostile inside the proximity range should be picked, as an operative sees one");
 
-                // Control: the stock footsoldier, whose queries ask for no light, picks the unlit one in reach.
-                Assert.That(await QueriesPick(StockFootsoldierPrototype, Lighting.Dark, 1f, dimOffset), Is.True,
-                    "control: the stock footsoldier should pick an unlit hostile in reach, or the scene proves nothing");
+                // Control: the stock footsoldier, whose queries ask for no light, picks the unlit one at range.
+                Assert.That(await QueriesPick(StockFootsoldierPrototype, Lighting.Dark, RangeTiles, dimOffset), Is.True,
+                    "control: the stock footsoldier should pick an unlit hostile at range, or the scene proves nothing");
             }
             else
             {

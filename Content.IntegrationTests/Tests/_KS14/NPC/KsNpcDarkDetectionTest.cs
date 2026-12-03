@@ -74,16 +74,17 @@ public sealed class KsNpcDarkDetectionTest : GameTest
     trackSpeed: 0.5
     proximityRange: 1
 
-# A raid scavenger's way of seeing: no sight of its own, the target queries do it, and the dark aim penalty applies at any range.
+# A raid scavenger's way of seeing: no sight of its own, the target queries do it, and the dark aim penalty applies beyond
+#   the default proximity range, as for an operative.
 - type: entity
   parent: KsSquadTestMobLoner
   id: KsDarkDetectionTestScavenger
   components:
   - type: NpcPerception
-    proximityRange: 0
     minimumLightLevel: 0.1
     darkAimLightLevel: 0.1
 
+# A raid scavenger's query: a target is picked when lit, or close, the proximity range being the default as the operatives have it.
 - type: utilityQuery
   id: KsDarkDetectionTestLitTargets
   query:
@@ -93,20 +94,6 @@ public sealed class KsNpcDarkDetectionTest : GameTest
     curve: !type:BoolCurve
   - !type:TargetVisibleInLightCon
     minimumLightLevel: 0.1
-    proximityRange: 0
-    curve: !type:BoolCurve
-
-# Control: the same light, but a target within 2.5 m is seen however dark, as the operatives have it.
-- type: utilityQuery
-  id: KsDarkDetectionTestLitOrCloseTargets
-  query:
-  - !type:NearbyHostilesQuery
-  considerations:
-  - !type:TargetIsAliveCon
-    curve: !type:BoolCurve
-  - !type:TargetVisibleInLightCon
-    minimumLightLevel: 0.1
-    proximityRange: 2.5
     curve: !type:BoolCurve
 
 # Control: what a scavenger picks from today.
@@ -127,7 +114,6 @@ public sealed class KsNpcDarkDetectionTest : GameTest
     private readonly EntProtoId _scavenger = "KsDarkDetectionTestScavenger";
     private readonly EntProtoId _nanoTrasenMob = NanoTrasenMob;
     private readonly ProtoId<UtilityQueryPrototype> _litTargets = "KsDarkDetectionTestLitTargets";
-    private readonly ProtoId<UtilityQueryPrototype> _litOrCloseTargets = "KsDarkDetectionTestLitOrCloseTargets";
     private readonly ProtoId<UtilityQueryPrototype> _anyTargets = "KsDarkDetectionTestAnyTargets";
 
     private static EntityUid SpawnAtX(IEntityManager entManager, EntProtoId prototype, EntityUid gridUid, float x, float y)
@@ -259,8 +245,8 @@ public sealed class KsNpcDarkDetectionTest : GameTest
     }
 
     /// <summary>
-    ///     A scavenger-style NPC does not pick a target in the dark, from afar or in melee reach, and does pick a lit one; it
-    ///         shoots badly at the dark one, at any range.
+    ///     A scavenger-style NPC does not pick a target in the dark from afar, and does pick one inside the proximity range and
+    ///         a lit one; it shoots badly at the dark one from afar and not close up.
     /// </summary>
     [Test]
     public async Task TestScavengerNeedsLightToPickATarget()
@@ -282,8 +268,8 @@ public sealed class KsNpcDarkDetectionTest : GameTest
             var distanceToReach = (SEntMan.GetComponent<TransformComponent>(scene.DarkReachScavengerUid).LocalPosition
                 - SEntMan.GetComponent<TransformComponent>(scene.DarkTargetUid).LocalPosition).Length();
             Assert.That(distanceToReach, Is.LessThan(1.5f), "setup: the scavenger stands in melee reach of the dark target");
-            Assert.That(distanceToReach, Is.LessThan(SProtoMan.Index(_litOrCloseTargets).Considerations.OfType<TargetVisibleInLightCon>().Single().ProximityRange),
-                "setup: and within the control query's proximity range");
+            Assert.That(distanceToReach, Is.LessThan(new NpcPerceptionComponent().ProximityRange),
+                "setup: and within the default proximity range");
 
             Assert.Multiple(() =>
             {
@@ -294,15 +280,13 @@ public sealed class KsNpcDarkDetectionTest : GameTest
                 Assert.That(Picks(scene.FarScavengerUid, _litTargets), Does.Contain(scene.LitTargetUid),
                     "a lit one is");
 
-                Assert.That(Picks(scene.DarkReachScavengerUid, _litOrCloseTargets), Does.Contain(scene.DarkTargetUid),
-                    "control: with the operatives' proximity range, an unlit target in reach is seen");
-                Assert.That(Picks(scene.DarkReachScavengerUid, _litTargets), Does.Not.Contain(scene.DarkTargetUid),
-                    "an unlit target in melee reach is not picked");
+                Assert.That(Picks(scene.DarkReachScavengerUid, _litTargets), Does.Contain(scene.DarkTargetUid),
+                    "an unlit target inside the proximity range is picked, as an operative sees one");
                 Assert.That(Picks(scene.LitReachScavengerUid, _litTargets), Does.Contain(scene.LitTargetUid),
                     "a lit one in melee reach is");
 
                 Assert.That(combat.GetDarkAimSpread(scene.FarScavengerUid, scene.DarkTargetUid), Is.Not.Null, "it shoots badly at the dark one at range");
-                Assert.That(combat.GetDarkAimSpread(scene.DarkReachScavengerUid, scene.DarkTargetUid), Is.Not.Null, "and in reach");
+                Assert.That(combat.GetDarkAimSpread(scene.DarkReachScavengerUid, scene.DarkTargetUid), Is.Null, "and well inside the proximity range");
                 Assert.That(combat.GetDarkAimSpread(scene.FarScavengerUid, scene.LitTargetUid), Is.Null, "not at a lit one");
             });
         });
