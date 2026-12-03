@@ -437,7 +437,7 @@ public sealed class KsCrewVehicleGunnerTest : KsCrewVehicleGunnerTestBase
     {
         await Server.WaitAssertion(() =>
         {
-            var mountSystem = SEntMan.System<SharedKsCrewVehicleMountSystem>();
+            var mountSystem = SEntMan.System<KsSharedCrewVehicleMountSystem>();
             var uninitialisedMap = SEntMan.System<SharedMapSystem>().CreateMap(out _, runMapInit: false);
             var waitingHull = SEntMan.SpawnAtPosition(_gunnerHull, new EntityCoordinates(uninitialisedMap, Vector2.Zero));
             Assert.That(mountSystem.TryGetWeapon(waitingHull, MountId, out _), Is.False, "nothing is mounted before map init");

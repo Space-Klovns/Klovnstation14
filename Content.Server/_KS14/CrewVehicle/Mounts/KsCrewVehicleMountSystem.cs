@@ -10,7 +10,7 @@ namespace Content.Server._KS14.CrewVehicle.Mounts;
 /// <remarks>
 ///     Server only: the client initialises networked entities too, and would make copies of its own.
 /// </remarks>
-public sealed partial class KsCrewVehicleMountSystem : SharedKsCrewVehicleMountSystem
+public sealed partial class KsCrewVehicleMountSystem : KsSharedCrewVehicleMountSystem
 {
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsCrewVehicleMountsComponent> vehicle, ref MapInitEvent args)

@@ -15,7 +15,7 @@ namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 ///     An interior that shows no outside (<see cref="KsCrewVehicleInteriorComponent.OutsideBackdrop"/>): its occupants'
 ///         client draws no backdrop behind it; an ordinary one does.
 /// </summary>
-[TestOf(typeof(SharedKsCrewVehicleInteriorSystem))]
+[TestOf(typeof(KsSharedCrewVehicleInteriorSystem))]
 public sealed class KsCrewVehicleBackdropTest : KsCrewVehicleDriveTestBase
 {
     private readonly EntProtoId _sealedHull = "KsCrewVehicleBackdropTestHullSealed";
@@ -53,7 +53,7 @@ public sealed class KsCrewVehicleBackdropTest : KsCrewVehicleDriveTestBase
             var mapUid = CEntMan.GetComponent<TransformComponent>(CPlayer).MapUid;
             Assert.That(CEntMan.TryGetComponent<KsCrewVehicleInteriorMapComponent>(mapUid, out var interiorMapComponent),
                 "precondition: the client knows it is on an interior map");
-            draws = CEntMan.System<SharedKsCrewVehicleInteriorSystem>().DrawsOutsideBackdrop((mapUid!.Value, interiorMapComponent!));
+            draws = CEntMan.System<KsSharedCrewVehicleInteriorSystem>().DrawsOutsideBackdrop((mapUid!.Value, interiorMapComponent!));
         });
         return draws;
     }

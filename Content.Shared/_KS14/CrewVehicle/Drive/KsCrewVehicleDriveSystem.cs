@@ -29,7 +29,7 @@ public sealed partial class KsCrewVehicleDriveSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private Floor.KsCrewVehicleFloorTileSystem _floorTileSystem = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedGravitySystem _gravitySystem = default!;
     [Dependency] private SharedMoverController _moverController = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;

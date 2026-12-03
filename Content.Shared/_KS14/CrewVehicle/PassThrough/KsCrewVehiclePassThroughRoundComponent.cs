@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.CrewVehicle.PassThrough;
 /// <remarks>
 ///     Server only: what flies through a cabin is the server's, predicted by nobody.
 /// </remarks>
-[RegisterComponent, UnsavedComponent, Access(typeof(SharedKsCrewVehiclePassThroughSystem))]
+[RegisterComponent, UnsavedComponent, Access(typeof(KsSharedCrewVehiclePassThroughSystem))]
 public sealed partial class KsCrewVehiclePassThroughRoundComponent : Component
 {
     /// <summary>

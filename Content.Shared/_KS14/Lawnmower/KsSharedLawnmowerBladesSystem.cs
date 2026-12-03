@@ -27,11 +27,10 @@ using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Lawnmower;
 
-// TODO KS14: rename this to KsSharedLawnmowerBladesSystem and note in CONTRIBUTING.md how `Shared` prefix goes after the `Ks` prefix
 /// <summary>
 ///     Runs the mower's blades. The rider's client predicts its own mower; the server handles the rest.
 /// </summary>
-public abstract partial class SharedKsLawnmowerBladesSystem : EntitySystem
+public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
 {
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private EmagSystem _emagSystem = default!;

@@ -9,7 +9,7 @@ namespace Content.Server._KS14.CrewVehicle.Entry;
 /// <summary>
 ///     The server's part of getting in: loading the interior and moving the player, and whoever they pull, onto it.
 /// </summary>
-public sealed partial class KsCrewVehicleEntrySystem : SharedKsCrewVehicleEntrySystem
+public sealed partial class KsCrewVehicleEntrySystem : KsSharedCrewVehicleEntrySystem
 {
     [Dependency] private KsCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;

@@ -18,7 +18,7 @@ public sealed partial class KsCrewVehicleEngineAudioSystem : EntitySystem
 {
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
 
     [Dependency] private EntityQuery<KsCrewVehicleEngineComponent> _engineQuery = default!;
 

@@ -10,7 +10,7 @@ namespace Content.Shared._KS14.Perks;
 ///     Asking (<see cref="RequestChoice"/>) is separate from storing and applying the answer: the asker hears of it in
 ///         <see cref="KsPerkChosenEvent"/>, and decides what to do with it.
 /// </remarks>
-public abstract partial class SharedKsPerkChoiceSystem : EntitySystem
+public abstract partial class KsSharedPerkChoiceSystem : EntitySystem
 {
     /// <summary>
     ///     The client BUI class, found by name.
@@ -19,7 +19,7 @@ public abstract partial class SharedKsPerkChoiceSystem : EntitySystem
 
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
-    [Dependency] private SharedKsPerkSystem _perkSystem = default!;
+    [Dependency] private KsSharedPerkSystem _perkSystem = default!;
     [Dependency] private EntityQuery<KsPerkChoiceComponent> _choiceQuery = default!;
 
     /// <summary>

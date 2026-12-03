@@ -21,7 +21,7 @@ public sealed partial class KsCrewVehicleTurretSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private ISharedPlayerManager _playerManager = default!;
-    [Dependency] private SharedKsCrewVehicleMountSystem _mountSystem = default!;
+    [Dependency] private KsSharedCrewVehicleMountSystem _mountSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<KsCrewVehicleCoaxialComponent> _coaxialQuery = default!;

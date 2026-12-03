@@ -11,7 +11,7 @@ using Robust.Shared.GameObjects;
 namespace Content.IntegrationTests.Tests._KS14.Translation;
 
 /// <summary>
-///     Integration tests for <see cref="KsTranslationSystem"/> using a <see cref="FakeKsTranslator"/>
+///     Integration tests for <see cref="KsTranslationSystem"/> using a <see cref="KsFakeTranslator"/>
 ///     swapped in for the real DeepL backend. Drives the per-reader translation core directly with the
 ///     pooled client's channel as the reader and an explicit speaker language, which is deterministic and
 ///     needs no live network. The client-side swap/marker rendering is covered by manual smoke testing.
@@ -33,7 +33,7 @@ public sealed class KsTranslationTests : GameTest
         await Server.WaitPost(() =>
         {
             var translation = Server.System<KsTranslationSystem>();
-            translation.Translator = new FakeKsTranslator();
+            translation.Translator = new KsFakeTranslator();
             var dwarf = SEntMan.SpawnEntity("MobDwarf", map.GridCoords);
             Server.PlayerMan.SetAttachedEntity(ServerSession!, dwarf);
             var chat = Server.System<ChatSystem>();
@@ -53,7 +53,7 @@ public sealed class KsTranslationTests : GameTest
     [TestCase(true)]
     public async Task RadioTranslatesOriginalUnlessJammed(bool jammed)
     {
-        var fake = new FakeKsTranslator();
+        var fake = new KsFakeTranslator();
         await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "DE");
         await Pair.RunTicksSync(10);
 
@@ -99,7 +99,7 @@ public sealed class KsTranslationTests : GameTest
     [Test]
     public async Task SkipsSameBaseLanguage()
     {
-        var fake = new FakeKsTranslator();
+        var fake = new KsFakeTranslator();
         await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "EN-GB");
         await Pair.RunTicksSync(10);
 
@@ -123,7 +123,7 @@ public sealed class KsTranslationTests : GameTest
     [Test]
     public async Task TranslatesCrossLanguage()
     {
-        var fake = new FakeKsTranslator();
+        var fake = new KsFakeTranslator();
         await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "DE");
         await Pair.RunTicksSync(10);
 
@@ -150,7 +150,7 @@ public sealed class KsTranslationTests : GameTest
     [Test]
     public async Task CachesRepeatedMessage()
     {
-        var fake = new FakeKsTranslator();
+        var fake = new KsFakeTranslator();
         await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "DE");
         await Pair.RunTicksSync(10);
 
@@ -178,7 +178,7 @@ public sealed class KsTranslationTests : GameTest
     public async Task DedupCollapsesConcurrentReaders()
     {
         var gate = new TaskCompletionSource();
-        var fake = new FakeKsTranslator { Gate = gate.Task };
+        var fake = new KsFakeTranslator { Gate = gate.Task };
         await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "DE");
         await Pair.RunTicksSync(10);
 
@@ -201,7 +201,7 @@ public sealed class KsTranslationTests : GameTest
     [Test]
     public async Task CooldownBlocksRapidMessages()
     {
-        var fake = new FakeKsTranslator();
+        var fake = new KsFakeTranslator();
         await OverrideCVar(Side.Server, KsCCVars.TranslateEnabled, true);
         await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "DE");
         await Pair.RunTicksSync(10);
@@ -228,7 +228,7 @@ public sealed class KsTranslationTests : GameTest
     [Test]
     public async Task CooldownAllowsSameTextCompanion()
     {
-        var fake = new FakeKsTranslator();
+        var fake = new KsFakeTranslator();
         await OverrideCVar(Side.Server, KsCCVars.TranslateEnabled, true);
         await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "DE");
         await Pair.RunTicksSync(10);
@@ -255,7 +255,7 @@ public sealed class KsTranslationTests : GameTest
     [Test]
     public async Task ContextThreadsToTranslator()
     {
-        var fake = new FakeKsTranslator();
+        var fake = new KsFakeTranslator();
         await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "DE");
         await Pair.RunTicksSync(10);
 
@@ -285,7 +285,7 @@ public sealed class KsTranslationTests : GameTest
     [Test]
     public async Task GlossaryCollectedFromPrototypes()
     {
-        var fake = new FakeKsTranslator();
+        var fake = new KsFakeTranslator();
 
         await Server.WaitPost(() =>
         {

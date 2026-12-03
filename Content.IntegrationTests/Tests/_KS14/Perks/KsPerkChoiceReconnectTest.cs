@@ -23,7 +23,7 @@ namespace Content.IntegrationTests.Tests._KS14.Perks;
 ///         back in their body.
 /// </remarks>
 [TestFixture]
-[TestOf(typeof(SharedKsPerkChoiceSystem))]
+[TestOf(typeof(KsSharedPerkChoiceSystem))]
 public sealed class KsPerkChoiceReconnectTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { DummyTicker = false, Connected = true, Dirty = true };
@@ -49,7 +49,7 @@ public sealed class KsPerkChoiceReconnectTest : GameTest
             bodyUid = server.EntMan.SpawnAtPosition(_body, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             var mindUid = mindSystem.GetMind(session.UserId) ?? mindSystem.CreateMind(session.UserId);
             mindSystem.TransferTo(mindUid, bodyUid);
-            Assert.That(server.System<SharedKsPerkChoiceSystem>().RequestChoice(bodyUid, new[] { _perkA, _perkB }), Is.True);
+            Assert.That(server.System<KsSharedPerkChoiceSystem>().RequestChoice(bodyUid, new[] { _perkA, _perkB }), Is.True);
         });
 
         await Pair.RunTicksSync(5);
@@ -63,7 +63,7 @@ public sealed class KsPerkChoiceReconnectTest : GameTest
         await server.WaitAssertion(() =>
         {
             Assert.That(server.PlayerMan.Sessions.Single().AttachedEntity, Is.EqualTo(bodyUid), $"the player should be in their body {when}");
-            Assert.That(server.System<SharedKsPerkChoiceSystem>().IsChoosing(bodyUid), Is.True, $"the choice should be pending {when}");
+            Assert.That(server.System<KsSharedPerkChoiceSystem>().IsChoosing(bodyUid), Is.True, $"the choice should be pending {when}");
             Assert.That(server.System<SharedUserInterfaceSystem>().IsUiOpen(bodyUid, KsPerkChoiceUiKey.Key, bodyUid), Is.True,
                 $"the picker isn't open on the server {when}");
         });
@@ -88,8 +88,8 @@ public sealed class KsPerkChoiceReconnectTest : GameTest
 
         await server.WaitAssertion(() =>
         {
-            Assert.That(server.System<SharedKsPerkChoiceSystem>().IsChoosing(bodyUid), Is.False, "picking should end the choice");
-            Assert.That(server.System<SharedKsPerkSystem>().HasPerk(bodyUid, perk), Is.True, "the picked perk should be given");
+            Assert.That(server.System<KsSharedPerkChoiceSystem>().IsChoosing(bodyUid), Is.False, "picking should end the choice");
+            Assert.That(server.System<KsSharedPerkSystem>().HasPerk(bodyUid, perk), Is.True, "the picked perk should be given");
         });
     }
 

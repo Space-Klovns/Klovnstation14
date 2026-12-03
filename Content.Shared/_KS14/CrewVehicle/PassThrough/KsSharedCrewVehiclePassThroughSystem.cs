@@ -16,7 +16,7 @@ namespace Content.Shared._KS14.CrewVehicle.PassThrough;
 ///     Entry is decided here, on both sides, so a client's kept copy of its own shot ends at the hull as the server's
 ///         round does. What flies inside, and out again, is the server's alone (<c>KsCrewVehiclePassThroughSystem</c>).
 /// </remarks>
-public abstract partial class SharedKsCrewVehiclePassThroughSystem : EntitySystem
+public abstract partial class KsSharedCrewVehiclePassThroughSystem : EntitySystem
 {
     [Dependency] private EntityQuery<KsCrewVehiclePassThroughRoundComponent> _roundQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleInteriorPartComponent> _interiorPartQuery = default!;

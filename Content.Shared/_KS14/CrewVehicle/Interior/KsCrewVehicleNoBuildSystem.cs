@@ -39,7 +39,7 @@ namespace Content.Shared._KS14.CrewVehicle.Interior;
 public sealed partial class KsCrewVehicleNoBuildSystem : EntitySystem
 {
     [Dependency] private SharedContainerSystem _containerSystem = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedToolSystem _toolSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;

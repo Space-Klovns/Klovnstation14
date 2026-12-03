@@ -24,7 +24,7 @@ public sealed partial class ClimbSystem
     }
 
     [SubscribeLocalEvent]
-    private void OnKsClimbStartCollide(Entity<ClimbingComponent> entity, ref StartCollideEvent args)
+    private void KsOnClimbStartCollide(Entity<ClimbingComponent> entity, ref StartCollideEvent args)
     {
         if (args.OurFixtureId != ClimbingFixtureName)
             return;
@@ -44,7 +44,7 @@ public sealed partial class ClimbSystem
     }
 
     [SubscribeLocalEvent]
-    private void OnKsStartClimb(Entity<ClimbingComponent> entity, ref StartClimbEvent args)
+    private void KsOnStartClimb(Entity<ClimbingComponent> entity, ref StartClimbEvent args)
     {
         // A body asleep doesn't update its contacts: one that stops on what it climbed would never find it touched.
         _physics.WakeBody(entity.Owner);
@@ -52,7 +52,7 @@ public sealed partial class ClimbSystem
     }
 
     [SubscribeLocalEvent]
-    private void OnKsEndClimb(Entity<ClimbingComponent> entity, ref EndClimbEvent args)
+    private void KsOnEndClimb(Entity<ClimbingComponent> entity, ref EndClimbEvent args)
     {
         KsRefreshClimbSurfaces(entity, ending: null);
     }

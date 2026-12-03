@@ -3,7 +3,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.LockOn;
 
-public sealed partial class SharedKsTargetLockOnSystem : EntitySystem
+public sealed partial class KsSharedTargetLockOnSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;

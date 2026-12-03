@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.CrewVehicle.Interior;
 /// <remarks>
 ///     Networked, as <see cref="Doorway"/> is set per door in the map file, so the client predicts getting out.
 /// </remarks>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(SharedKsCrewVehicleInteriorSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(KsSharedCrewVehicleInteriorSystem))]
 public sealed partial class KsCrewVehicleExitComponent : Component
 {
     /// <summary>

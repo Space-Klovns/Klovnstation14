@@ -24,7 +24,7 @@ namespace Content.Server._KS14.ZLevel.Transit;
 ///         grid are none of them things a client may guess at. What the client does run is the progress
 ///         through the gap, which lives on the shared half.
 /// </remarks>
-public sealed partial class KsZLevelGapSystem : SharedKsZLevelGapSystem
+public sealed partial class KsZLevelGapSystem : KsSharedZLevelGapSystem
 {
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private ServerChunkEntitySystem _chunkEntitySystem = default!;

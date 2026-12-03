@@ -21,12 +21,12 @@ namespace Content.Shared._KS14.CrewVehicle.Entry;
 ///         (<see cref="CompleteEnter"/>): it loads the interior and moves the player to another map, neither of which
 ///         a client can do.
 /// </remarks>
-public abstract partial class SharedKsCrewVehicleEntrySystem : EntitySystem
+public abstract partial class KsSharedCrewVehicleEntrySystem : EntitySystem
 {
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;

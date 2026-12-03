@@ -32,7 +32,7 @@ namespace Content.Server._KS14.CrewVehicle.PassThrough;
 ///             carried out after physics the same tick: the round, queued for deletion by its hit, is still there to copy.
 ///     </para>
 /// </remarks>
-public sealed partial class KsCrewVehiclePassThroughSystem : SharedKsCrewVehiclePassThroughSystem
+public sealed partial class KsCrewVehiclePassThroughSystem : KsSharedCrewVehiclePassThroughSystem
 {
     [Dependency] private KsRiderProjectileSystem _riderProjectileSystem = default!;
     [Dependency] private PredictedProjectileSystem _predictedProjectileSystem = default!;

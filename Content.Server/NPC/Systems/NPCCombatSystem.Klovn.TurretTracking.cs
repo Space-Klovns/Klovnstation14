@@ -10,7 +10,7 @@ namespace Content.Server.NPC.Systems;
 // Turret tracking, lock-on and laser sight hooks for ranged NPCs. Partial so the upstream file stays minimal.
 public sealed partial class NPCCombatSystem
 {
-    [Dependency] private SharedKsTargetLockOnSystem _lockOnSystem = default!;
+    [Dependency] private KsSharedTargetLockOnSystem _lockOnSystem = default!;
     [Dependency] private KsLaserSightSystem _laserSightSystem = default!;
 
     [Dependency] private EntityQuery<KsNpcAimTrackingComponent> _aimTrackingQuery = default!;

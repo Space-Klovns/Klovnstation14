@@ -10,7 +10,7 @@ namespace Content.Shared._KS14.CrewVehicle.Mounts;
 ///         ammo ports name them by mount id.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-[Access(typeof(SharedKsCrewVehicleMountSystem))]
+[Access(typeof(KsSharedCrewVehicleMountSystem))]
 public sealed partial class KsCrewVehicleMountsComponent : Component
 {
     /// <summary>

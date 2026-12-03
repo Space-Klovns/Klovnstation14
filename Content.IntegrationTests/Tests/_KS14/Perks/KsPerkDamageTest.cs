@@ -308,7 +308,7 @@ public sealed class KsPerkDamageTest : GameTest
             server.System<SharedHandsSystem>().AddHand(shooterUid, "hand", HandLocation.Middle);
             Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(shooterUid, gunUid, checkActionBlocker: false), "the shooter should hold the gun");
             if (perk is { } perkId)
-                Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(shooterUid, perkId), "the test perk should be given");
+                Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(shooterUid, perkId), "the test perk should be given");
         });
 
         await Pair.RunTicksSync(2);
@@ -516,7 +516,7 @@ public sealed class KsPerkDamageTest : GameTest
         var entMan = server.EntMan;
         var scene = await SetUp(_rampPerk, _rifle);
         await server.WaitPost(() =>
-            Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(scene.ShooterUid, _explosivePerk), "the second test perk should be given"));
+            Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(scene.ShooterUid, _explosivePerk), "the second test perk should be given"));
         await Fire(scene, new Vector2(0.5f, 6f));
 
         void GetStates()

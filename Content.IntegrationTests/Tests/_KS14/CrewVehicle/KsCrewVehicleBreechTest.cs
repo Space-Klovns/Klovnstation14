@@ -18,7 +18,7 @@ namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 ///     A one-round weapon's ammo port, a breech: examining it names the round in it, and that round can be taken back
 ///         out. Every number comes from the test prototypes.
 /// </summary>
-[TestOf(typeof(SharedKsCrewVehicleAmmoPortSystem))]
+[TestOf(typeof(KsSharedCrewVehicleAmmoPortSystem))]
 public sealed class KsCrewVehicleBreechTest : KsCrewVehicleGunnerTestBase
 {
     private readonly EntProtoId _breechHull = "KsCrewVehicleBreechTestHull";
@@ -108,7 +108,7 @@ public sealed class KsCrewVehicleBreechTest : KsCrewVehicleGunnerTestBase
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.System<SharedKsCrewVehicleAmmoPortSystem>().TryUnload(SEntity<KsCrewVehicleAmmoPortComponent>(port), SPlayer),
+            Assert.That(SEntMan.System<KsSharedCrewVehicleAmmoPortSystem>().TryUnload(SEntity<KsCrewVehicleAmmoPortComponent>(port), SPlayer),
                 "the round comes out");
             Assert.That(RoundsLeft(weapon), Is.Zero, "the weapon is empty");
             Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(SPlayer, shell), "and the same round is in the hand");

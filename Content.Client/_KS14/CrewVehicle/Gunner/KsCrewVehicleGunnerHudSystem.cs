@@ -19,8 +19,8 @@ namespace Content.Client._KS14.CrewVehicle.Gunner;
 public sealed partial class KsCrewVehicleGunnerHudSystem : EntitySystem
 {
     [Dependency] private IPlayerManager _playerManager = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
-    [Dependency] private SharedKsCrewVehicleMountSystem _mountSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleMountSystem _mountSystem = default!;
 
     [Dependency] private EntityQuery<ActionComponent> _actionQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleGunnerComponent> _gunnerQuery = default!;

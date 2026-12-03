@@ -66,7 +66,7 @@ public sealed class KsTranslationRelayTest : GameTest
         var receiverMap = await Pair.CreateTestMap();
         var speaker = await Server.AddDummySession();
         var distantObserver = broadcast ? await Server.AddDummySession() : null;
-        var fake = new FakeKsTranslator();
+        var fake = new KsFakeTranslator();
         var gate = new TaskCompletionSource();
         fake.Gate = gate.Task;
         await OverrideCVar(Side.Server, KsCCVars.TranslateEnabled, true);
@@ -218,7 +218,7 @@ public sealed class KsTranslationRelayTest : GameTest
     {
         var speaker = await Server.AddDummySession();
         var gate = new TaskCompletionSource();
-        var fake = new FakeKsTranslator { Gate = gate.Task };
+        var fake = new KsFakeTranslator { Gate = gate.Task };
         var received = new List<string>();
         KsTranslationContext context = null!;
         await OverrideCVar(Side.Server, KsCCVars.TranslateEnabled, true);
@@ -283,7 +283,7 @@ public sealed class KsTranslationRelayTest : GameTest
     {
         var sender = await Server.AddDummySession();
         var gate = new TaskCompletionSource();
-        var fake = new FakeKsTranslator { Gate = gate.Task };
+        var fake = new KsFakeTranslator { Gate = gate.Task };
         await OverrideCVar(Side.Server, KsCCVars.TranslateEnabled, true);
         await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "RU");
         await Server.WaitPost(() =>
@@ -350,7 +350,7 @@ public sealed class KsTranslationRelayTest : GameTest
     public async Task AHelpTranslatesBothDirectionsWithoutAnotherBwoink(bool playerToAdmin)
     {
         var sender = await Server.AddDummySession();
-        var fake = new FakeKsTranslator();
+        var fake = new KsFakeTranslator();
         var gate = new TaskCompletionSource();
         fake.Gate = gate.Task;
         await OverrideCVar(Side.Server, KsCCVars.TranslateEnabled, true);

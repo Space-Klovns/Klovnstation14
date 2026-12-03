@@ -27,15 +27,15 @@ namespace Content.Shared._KS14.CrewVehicle.AmmoPort;
 ///     All of it is predicted: the interaction, the do-after, why not, and the rounds moved
 ///         (<see cref="SharedGunSystem.KsTryTransferBallisticRound"/>, which leaves one case to the server).
 /// </remarks>
-public abstract partial class SharedKsCrewVehicleAmmoPortSystem : EntitySystem
+public abstract partial class KsSharedCrewVehicleAmmoPortSystem : EntitySystem
 {
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private SharedGunSystem _gunSystem = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedHandsSystem _handsSystem = default!;
     [Dependency] private ContentLocalizationManager _contentLocalizationManager = default!;
-    [Dependency] protected SharedKsCrewVehicleMountSystem MountSystem = default!;
+    [Dependency] protected KsSharedCrewVehicleMountSystem MountSystem = default!;
     [Dependency] private EntityQuery<BallisticAmmoProviderComponent> _ballisticQuery = default!;
     [Dependency] private EntityQuery<CartridgeAmmoComponent> _cartridgeQuery = default!;
     [Dependency] private EntityQuery<StackComponent> _stackQuery = default!;

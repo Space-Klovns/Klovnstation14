@@ -13,4 +13,4 @@ namespace Content.Client._KS14.ZLevel.Transit;
 ///         its anchor. That is the whole of why the platform now stays fixed underfoot while the world below
 ///         recedes, and it is why this class is empty.
 /// </remarks>
-public sealed partial class KsZLevelGapSystem : SharedKsZLevelGapSystem;
+public sealed partial class KsZLevelGapSystem : KsSharedZLevelGapSystem;

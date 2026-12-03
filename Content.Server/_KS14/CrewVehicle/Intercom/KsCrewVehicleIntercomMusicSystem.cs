@@ -39,7 +39,7 @@ public sealed partial class KsCrewVehicleIntercomMusicSystem : EntitySystem
 
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private EntityQuery<AudioComponent> _audioQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleIntercomComponent> _intercomQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleIntercomMusicComponent> _musicQuery = default!;

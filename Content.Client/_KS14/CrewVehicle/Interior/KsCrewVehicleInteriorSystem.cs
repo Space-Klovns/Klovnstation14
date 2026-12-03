@@ -8,7 +8,7 @@ namespace Content.Client._KS14.CrewVehicle.Interior;
 /// <summary>
 ///     The client only looks interiors up; it never loads them.
 /// </summary>
-public sealed partial class KsCrewVehicleInteriorSystem : SharedKsCrewVehicleInteriorSystem
+public sealed partial class KsCrewVehicleInteriorSystem : KsSharedCrewVehicleInteriorSystem
 {
     [Dependency] private EntityQuery<KsCrewVehicleInteriorMapComponent> _interiorMapQuery = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;

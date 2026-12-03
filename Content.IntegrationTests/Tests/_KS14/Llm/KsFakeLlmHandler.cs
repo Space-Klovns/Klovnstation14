@@ -15,7 +15,7 @@ namespace Content.IntegrationTests.Tests._KS14.Llm;
 ///         <c>/props</c>, records every chat-completion request body, and replies to each with the next scripted
 ///         response - or a plain text reply once the script runs out. Called from background threads.
 /// </summary>
-public sealed class FakeKsLlmHandler : HttpMessageHandler
+public sealed class KsFakeLlmHandler : HttpMessageHandler
 {
     public const int ContextSize = 4096;
 

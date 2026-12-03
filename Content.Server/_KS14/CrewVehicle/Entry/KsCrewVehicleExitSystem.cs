@@ -7,7 +7,7 @@ namespace Content.Server._KS14.CrewVehicle.Entry;
 /// <summary>
 ///     The server's part of getting out: moving the player, and whoever they pull, out beside the hull.
 /// </summary>
-public sealed partial class KsCrewVehicleExitSystem : SharedKsCrewVehicleExitSystem
+public sealed partial class KsCrewVehicleExitSystem : KsSharedCrewVehicleExitSystem
 {
     [Dependency] private KsCrewVehicleInteriorSystem _interiorSystem = default!;
 

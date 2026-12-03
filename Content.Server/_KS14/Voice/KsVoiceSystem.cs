@@ -74,7 +74,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private KsCrewVehicleIntercomSystem _intercomSystem = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private PopupSystem _popupSystem = default!;
     [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;

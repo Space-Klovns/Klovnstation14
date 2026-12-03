@@ -15,7 +15,7 @@ namespace Content.Shared._KS14.CrewVehicle.Interior;
 ///         prototype's data anyway, and <see cref="InteriorMap"/> is only ever known to the server. Clients find a
 ///         vehicle from the inside through <see cref="KsCrewVehicleInteriorMapComponent"/>.
 /// </remarks>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(SharedKsCrewVehicleInteriorSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(KsSharedCrewVehicleInteriorSystem))]
 public sealed partial class KsCrewVehicleInteriorComponent : Component
 {
     /// <summary>

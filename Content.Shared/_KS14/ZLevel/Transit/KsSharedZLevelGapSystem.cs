@@ -11,7 +11,7 @@ namespace Content.Shared._KS14.ZLevel.Transit;
 ///         the progress: it is driven from a clock both sides already agree on, so the ride is smooth between
 ///         server states instead of stepping once per snapshot.
 /// </remarks>
-public abstract partial class SharedKsZLevelGapSystem : EntitySystem
+public abstract partial class KsSharedZLevelGapSystem : EntitySystem
 {
     [Dependency] private KsZLevelSystem _zLevelSystem = default!;
 

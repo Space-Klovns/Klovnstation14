@@ -11,7 +11,7 @@ namespace Content.Shared._KS14.CrewVehicle.Interior;
 ///         that will not exist when it is loaded again.
 /// </remarks>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, UnsavedComponent]
-[Access(typeof(SharedKsCrewVehicleInteriorSystem))]
+[Access(typeof(KsSharedCrewVehicleInteriorSystem))]
 public sealed partial class KsCrewVehicleInteriorMapComponent : Component
 {
     /// <summary>

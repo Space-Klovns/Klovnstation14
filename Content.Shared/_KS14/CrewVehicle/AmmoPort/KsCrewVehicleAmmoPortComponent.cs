@@ -11,7 +11,7 @@ namespace Content.Shared._KS14.CrewVehicle.AmmoPort;
 ///         examines it.
 /// </remarks>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-[Access(typeof(SharedKsCrewVehicleAmmoPortSystem))]
+[Access(typeof(KsSharedCrewVehicleAmmoPortSystem))]
 public sealed partial class KsCrewVehicleAmmoPortComponent : Component
 {
     /// <summary>

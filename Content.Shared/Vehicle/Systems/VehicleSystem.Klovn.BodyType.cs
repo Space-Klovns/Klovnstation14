@@ -45,7 +45,7 @@ public sealed partial class VehicleSystem
     private readonly List<EntityUid> _ksBodyTypeChecksDraining = new();
 
     [SubscribeLocalEvent]
-    private void OnKsOperatorSetBodyType(Entity<VehicleComponent> ent, ref VehicleOperatorSetEvent args)
+    private void KsOnOperatorSetBodyType(Entity<VehicleComponent> ent, ref VehicleOperatorSetEvent args)
     {
         if (TerminatingOrDeleted(ent.Owner))
             return;
@@ -68,7 +68,7 @@ public sealed partial class VehicleSystem
     ///         controller again.
     /// </summary>
     [SubscribeLocalEvent]
-    private void OnKsCanRunParked(Entity<VehicleComponent> ent, ref VehicleCanRunEvent args)
+    private void KsOnCanRunParked(Entity<VehicleComponent> ent, ref VehicleCanRunEvent args)
     {
         if (!_physicsQuery.TryComp(ent.Owner, out var physicsComponent))
             return;
@@ -87,7 +87,7 @@ public sealed partial class VehicleSystem
     ///         body type is its own business (anchoring one makes it Static).
     /// </summary>
     [SubscribeLocalEvent]
-    private void OnKsBodyTypeChanged(Entity<VehicleComponent> ent, ref PhysicsBodyTypeChangedEvent args)
+    private void KsOnBodyTypeChanged(Entity<VehicleComponent> ent, ref PhysicsBodyTypeChangedEvent args)
     {
         if (ent.Comp.Operator != null && args.New == BodyType.Dynamic)
             KsQueueBodyTypeCheck(ent.Owner);
@@ -97,7 +97,7 @@ public sealed partial class VehicleSystem
     ///     Unanchoring an input mover makes it a kinematic controller (<c>SharedMoverController.OnAnchorState</c>).
     /// </summary>
     [SubscribeLocalEvent]
-    private void OnKsAnchorStateChanged(Entity<VehicleComponent> ent, ref AnchorStateChangedEvent args)
+    private void KsOnAnchorStateChanged(Entity<VehicleComponent> ent, ref AnchorStateChangedEvent args)
     {
         if (!args.Anchored)
             KsQueueBodyTypeCheck(ent.Owner);
@@ -107,7 +107,7 @@ public sealed partial class VehicleSystem
     ///     A map saved while someone drove holds a kinematic body and an operator that wasn't saved with it.
     /// </summary>
     [SubscribeLocalEvent]
-    private void OnKsVehicleStartup(Entity<VehicleComponent> ent, ref ComponentStartup args)
+    private void KsOnVehicleStartup(Entity<VehicleComponent> ent, ref ComponentStartup args)
     {
         KsQueueBodyTypeCheck(ent.Owner);
     }

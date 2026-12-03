@@ -19,7 +19,7 @@ namespace Content.Server._KS14.CrewVehicle.Interior;
 ///     Loads each crew vehicle's interior map the first time it is needed, refusing one that does not fit its vehicle,
 ///         and keeps track of what is inside.
 /// </summary>
-public sealed partial class KsCrewVehicleInteriorSystem : SharedKsCrewVehicleInteriorSystem
+public sealed partial class KsCrewVehicleInteriorSystem : KsSharedCrewVehicleInteriorSystem
 {
     [Dependency] private MapLoaderSystem _mapLoaderSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;

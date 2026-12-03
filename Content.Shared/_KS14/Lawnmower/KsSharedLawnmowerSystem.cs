@@ -12,7 +12,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Lawnmower;
 
-public sealed partial class SharedKsLawnmowerSystem : EntitySystem
+public sealed partial class KsSharedLawnmowerSystem : EntitySystem
 {
     [Dependency] private ContentLocalizationManager _contentLocalization = default!;
     [Dependency] private EmagSystem _emagSystem = default!;

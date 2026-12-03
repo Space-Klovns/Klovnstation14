@@ -10,7 +10,7 @@ namespace Content.IntegrationTests.Tests._KS14.Translation;
 ///     Deterministic <see cref="IKsTranslator"/> test double. Records every request and returns a sentinel
 ///     transform. An optional <see cref="Gate"/> lets a test hold a call in-flight to exercise dedup.
 /// </summary>
-public sealed class FakeKsTranslator : IKsTranslator
+public sealed class KsFakeTranslator : IKsTranslator
 {
     public readonly List<(string Text, string Source, string Target, string? Context)> Requests = new();
 

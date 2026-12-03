@@ -12,7 +12,7 @@ namespace Content.Shared._KS14.CrewVehicle.Interior;
 ///     Finds the vehicle a crew vehicle interior belongs to. Loading interiors is the server's
 ///         <c>KsCrewVehicleInteriorSystem</c>.
 /// </summary>
-public abstract partial class SharedKsCrewVehicleInteriorSystem : EntitySystem
+public abstract partial class KsSharedCrewVehicleInteriorSystem : EntitySystem
 {
     [Dependency] private EntityQuery<KsCrewVehicleInteriorComponent> _interiorQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleInteriorMapComponent> _interiorMapQuery = default!;

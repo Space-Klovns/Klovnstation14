@@ -23,7 +23,7 @@ namespace Content.Shared._KS14.Perks;
 ///         body holds is networked, so <see cref="HasPerk"/> works on both sides. Ability systems react to their own
 ///         component being added and removed, or to <see cref="KsPerkAddedEvent"/> and <see cref="KsPerkRemovedEvent"/>.
 /// </remarks>
-public abstract partial class SharedKsPerkSystem : EntitySystem
+public abstract partial class KsSharedPerkSystem : EntitySystem
 {
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;

@@ -15,7 +15,7 @@ namespace Content.Shared._KS14.CrewVehicle.Intercom;
 public sealed partial class KsCrewVehicleIntercomSystem : EntitySystem
 {
     [Dependency] private SharedAudioSystem _audioSystem = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private IViewVariablesManager _viewVariablesManager = default!;
     [Dependency] private EntityQuery<KsCrewVehicleIntercomComponent> _intercomQuery = default!;

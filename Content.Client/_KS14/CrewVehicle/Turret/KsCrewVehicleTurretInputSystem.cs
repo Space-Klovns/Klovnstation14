@@ -24,7 +24,7 @@ public sealed partial class KsCrewVehicleTurretInputSystem : EntitySystem
     [Dependency] private IInputManager _inputManager = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
-    [Dependency] private SharedKsCrewVehicleMountSystem _mountSystem = default!;
+    [Dependency] private KsSharedCrewVehicleMountSystem _mountSystem = default!;
     [Dependency] private KsCrewVehicleTurretSystem _turretSystem = default!;
 
     [Dependency] private EntityQuery<KsCrewVehicleGunnerComponent> _gunnerQuery = default!;

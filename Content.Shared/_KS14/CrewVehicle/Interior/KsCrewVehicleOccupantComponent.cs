@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.CrewVehicle.Interior;
 ///     Server-side bookkeeping, so not networked: a client finds the vehicle it is in through the interior map's
 ///         <see cref="KsCrewVehicleInteriorMapComponent"/>.
 /// </remarks>
-[RegisterComponent, UnsavedComponent, Access(typeof(SharedKsCrewVehicleInteriorSystem))]
+[RegisterComponent, UnsavedComponent, Access(typeof(KsSharedCrewVehicleInteriorSystem))]
 public sealed partial class KsCrewVehicleOccupantComponent : Component
 {
     /// <summary>

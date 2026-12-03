@@ -20,11 +20,11 @@ namespace Content.Shared._KS14.CrewVehicle.Entry;
 ///     The try, its refusals and the do-after are predicted. What happens when the do-after ends is the server's
 ///         (<see cref="CompleteExit"/>): it moves the player to another map.
 /// </remarks>
-public abstract partial class SharedKsCrewVehicleExitSystem : EntitySystem
+public abstract partial class KsSharedCrewVehicleExitSystem : EntitySystem
 {
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;

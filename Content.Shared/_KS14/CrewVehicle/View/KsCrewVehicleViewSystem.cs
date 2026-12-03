@@ -34,7 +34,7 @@ public sealed partial class KsCrewVehicleViewSystem : EntitySystem
     private const string CursorOffsetComponentName = "EyeCursorOffset";
 
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedEyeSystem _eyeSystem = default!;
     [Dependency] private SharedContentEyeSystem _contentEyeSystem = default!;
     [Dependency] private SharedMoverController _moverController = default!;

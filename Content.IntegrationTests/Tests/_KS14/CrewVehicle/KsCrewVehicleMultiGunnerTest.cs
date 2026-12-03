@@ -466,7 +466,7 @@ public sealed class KsCrewVehicleMultiGunnerTest : KsCrewVehicleGunnerTestBase
             var weapon = SEntity<KsCrewVehicleWeaponComponent>(multi.Rear);
             var turretSystem = SEntMan.System<KsCrewVehicleTurretSystem>();
             Assert.That(turretSystem.TryAim(weapon, Transform.ToCoordinates(MapData.Grid.Owner, new MapCoordinates(outside, MapId))));
-            var rest = SEntMan.System<SharedKsCrewVehicleMountSystem>().GetRestRotation(weapon);
+            var rest = SEntMan.System<KsSharedCrewVehicleMountSystem>().GetRestRotation(weapon);
             var aimed = SComp<KsCrewVehicleTurretAimComponent>(multi.Rear).TargetAngle;
             Assert.That(Math.Abs(Angle.ShortestDistance(rest, aimed).Theta), Is.EqualTo(halfArc).Within(0.001),
                 "an aim outside the arc is kept at its edge");

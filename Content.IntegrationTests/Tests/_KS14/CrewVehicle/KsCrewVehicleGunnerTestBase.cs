@@ -259,7 +259,7 @@ public abstract class KsCrewVehicleGunnerTestBase : KsCrewVehicleDriveTestBase
 
     protected EntityUid Weapon(EntityUid hull)
     {
-        Assert.That(SEntMan.System<SharedKsCrewVehicleMountSystem>().TryGetWeapon(hull, MountId, out var weaponUid), Is.True,
+        Assert.That(SEntMan.System<KsSharedCrewVehicleMountSystem>().TryGetWeapon(hull, MountId, out var weaponUid), Is.True,
             "precondition: the hull has its weapon");
         return weaponUid!.Value;
     }
@@ -283,7 +283,7 @@ public abstract class KsCrewVehicleGunnerTestBase : KsCrewVehicleDriveTestBase
 
     protected Vector2 MuzzlePosition(EntityUid weapon)
     {
-        var muzzle = SEntMan.System<SharedKsCrewVehicleMountSystem>().GetMuzzleCoordinates(SEntity<KsCrewVehicleWeaponComponent>(weapon));
+        var muzzle = SEntMan.System<KsSharedCrewVehicleMountSystem>().GetMuzzleCoordinates(SEntity<KsCrewVehicleWeaponComponent>(weapon));
         return Transform.ToMapCoordinates(muzzle).Position;
     }
 
@@ -379,7 +379,7 @@ public abstract class KsCrewVehicleGunnerTestBase : KsCrewVehicleDriveTestBase
 
     protected EntityUid Weapon(EntityUid hull, string mountId)
     {
-        Assert.That(SEntMan.System<SharedKsCrewVehicleMountSystem>().TryGetWeapon(hull, mountId, out var weaponUid), Is.True,
+        Assert.That(SEntMan.System<KsSharedCrewVehicleMountSystem>().TryGetWeapon(hull, mountId, out var weaponUid), Is.True,
             $"precondition: the hull has its {mountId} weapon");
         return weaponUid!.Value;
     }

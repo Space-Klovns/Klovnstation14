@@ -172,7 +172,7 @@ public sealed class KsCrewVehicleVoiceRelayTest : GameTest
 
             // On the interior's own map, as far from the listener as the talker is from the hull's centre outside.
             Assert.That(Vector2.Distance(near.Position!.Value, Anchor), Is.EqualTo(3f).Within(0.01f));
-            Assert.That(near.Position.Value, Is.EqualTo(SEntMan.System<SharedKsCrewVehicleInteriorSystem>().WorldToInterior(Vehicle(hull), new Vector2(3f, 0f))),
+            Assert.That(near.Position.Value, Is.EqualTo(SEntMan.System<KsSharedCrewVehicleInteriorSystem>().WorldToInterior(Vehicle(hull), new Vector2(3f, 0f))),
                 "the place over the interior that the talker sits over outside");
             Assert.That(far.Frames, Is.Zero, "the control: not heard from far away");
         });

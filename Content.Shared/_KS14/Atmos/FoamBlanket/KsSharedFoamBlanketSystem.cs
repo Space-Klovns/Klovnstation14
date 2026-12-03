@@ -27,7 +27,7 @@ namespace Content.Shared._KS14.Atmos.FoamBlanket;
 ///     What only the server can see (atmos hotspots, the flammable component's fire state) is behind
 ///         <see cref="SmotherTileAtmos"/> and <see cref="IsBurning"/>.
 /// </remarks>
-public abstract partial class SharedKsFoamBlanketSystem : EntitySystem
+public abstract partial class KsSharedFoamBlanketSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private INetManager _netManager = default!;

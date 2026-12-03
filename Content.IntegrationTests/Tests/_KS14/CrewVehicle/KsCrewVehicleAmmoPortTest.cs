@@ -26,7 +26,7 @@ namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 /// <summary>
 ///     Loading a mounted weapon from inside, through its ammo port. Every number comes from the test prototypes.
 /// </summary>
-[TestOf(typeof(SharedKsCrewVehicleAmmoPortSystem))]
+[TestOf(typeof(KsSharedCrewVehicleAmmoPortSystem))]
 public sealed class KsCrewVehicleAmmoPortTest : KsCrewVehicleGunnerTestBase
 {
     private readonly EntProtoId _ammoPort = "KsCrewVehicleGunnerTestAmmoPort";
@@ -344,7 +344,7 @@ public sealed class KsCrewVehicleAmmoPortTest : KsCrewVehicleGunnerTestBase
         {
             foreach (var existing in SEntMan.AllEntities<CartridgeAmmoComponent>())
                 cartridges.Add(existing.Owner);
-            Assert.That(SEntMan.System<SharedKsCrewVehicleAmmoPortSystem>().TryUnload((portScene.Port, SComp<KsCrewVehicleAmmoPortComponent>(portScene.Port)), SPlayer),
+            Assert.That(SEntMan.System<KsSharedCrewVehicleAmmoPortSystem>().TryUnload((portScene.Port, SComp<KsCrewVehicleAmmoPortComponent>(portScene.Port)), SPlayer),
                 "precondition: the unload went through");
         });
         await RunTicks(5);

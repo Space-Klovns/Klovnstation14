@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.CrewVehicle.Mounts;
 ///         is the shooter of its own shots: their damage is its doing, and so its gunner's.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-[Access(typeof(SharedKsCrewVehicleMountSystem))]
+[Access(typeof(KsSharedCrewVehicleMountSystem))]
 public sealed partial class KsCrewVehicleWeaponComponent : Component
 {
     /// <summary>

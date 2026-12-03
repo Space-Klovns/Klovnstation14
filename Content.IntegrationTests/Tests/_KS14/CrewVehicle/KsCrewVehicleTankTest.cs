@@ -28,7 +28,7 @@ namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 ///     The crewed tank as it ships: its guns, its seats and its breech, and what its two shells do. Every number comes
 ///         from its prototypes.
 /// </summary>
-[TestOf(typeof(SharedKsCrewVehicleAmmoPortSystem))]
+[TestOf(typeof(KsSharedCrewVehicleAmmoPortSystem))]
 public sealed class KsCrewVehicleTankTest : KsCrewVehicleGunnerTestBase
 {
     private static readonly EntProtoId Tank = "KsCrewVehicleTank";
@@ -138,7 +138,7 @@ public sealed class KsCrewVehicleTankTest : KsCrewVehicleGunnerTestBase
             Assert.That(RoundsLeft(cannon), Is.EqualTo(Capacity(cannon)), "a full breech takes no second shell");
             Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(SPlayer, ap), "which stays in hand");
 
-            Assert.That(SEntMan.System<SharedKsCrewVehicleAmmoPortSystem>().TryUnload(SEntity<KsCrewVehicleAmmoPortComponent>(breech), SPlayer),
+            Assert.That(SEntMan.System<KsSharedCrewVehicleAmmoPortSystem>().TryUnload(SEntity<KsCrewVehicleAmmoPortComponent>(breech), SPlayer),
                 "the shell in it can be taken out");
             Assert.That(RoundsLeft(cannon), Is.Zero);
             Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(SPlayer, he), "into the other hand");

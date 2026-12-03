@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.CrewVehicle.Mounts;
 ///     Finds a crew vehicle's mounted weapons and where their shots leave. Spawning them is the server's
 ///         <c>KsCrewVehicleMountSystem</c>.
 /// </summary>
-public abstract partial class SharedKsCrewVehicleMountSystem : EntitySystem
+public abstract partial class KsSharedCrewVehicleMountSystem : EntitySystem
 {
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] protected EntityQuery<KsCrewVehicleMountsComponent> MountsQuery = default!;

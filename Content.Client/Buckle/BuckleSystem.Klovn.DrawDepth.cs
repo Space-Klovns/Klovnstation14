@@ -38,7 +38,7 @@ internal sealed partial class BuckleSystem
     ///         along.
     /// </summary>
     [SubscribeLocalEvent]
-    private void OnKsStrapDrawDepthChanged(Entity<StrapComponent> ent, ref KsDrawDepthChangedEvent args)
+    private void OnStrapKsDrawDepthChanged(Entity<StrapComponent> ent, ref KsDrawDepthChangedEvent args)
     {
         KsRefreshBuckledDrawDepths(ent);
     }

@@ -514,7 +514,7 @@ Nanotrasen, Syndicate or Wizard.
 ```csharp
 // do this: FancyWindow has the property; any other window (a DefaultWindow, as StoreMenu is) uses the extension
 window.KsTheme = KsTguiWindowTheme.Syndicate;
-storeMenu.SetKsTheme(KsTguiWindowTheme.Wizard);   // KsTguiWindowThemes, in Content.Client._KS14.Tgui
+storeMenu.KsSetTheme(KsTguiWindowTheme.Wizard);   // KsTguiWindowThemes, in Content.Client._KS14.Tgui
 
 // not this: the sheet is replaced and nothing remembers why, so the toggle, a rebuild and a reopened window all lose it
 window.Stylesheet = stylesheetManager.KsGetThemedSheet(KsTguiWindowTheme.Syndicate);
@@ -524,7 +524,7 @@ window.Stylesheet = stylesheetManager.KsGetThemedSheet(KsTguiWindowTheme.Syndica
   `KsTguiAdminWindows.WindowTypes` (by exact type, so upstream's and the engine's windows need no edit; a private nested
   window goes in `NestedWindowTypeNames`). `KsTguiChromeUIController.SyncWindow` applies it as a window opens. Put a window
   there only if no regular player is shown it. A plain `DefaultWindow` that has to be admin-themed (the player's ahelp) is
-  given `SetKsTheme` where it is made. admin.scss sets `--candystripe-even` too, which no other theme does, so
+  given `KsSetTheme` where it is made. admin.scss sets `--candystripe-even` too, which no other theme does, so
   `KsTguiThemePalette.CandystripeEven` is clear by default and the stripe controls draw it when it is not.
 - **Data-driven for stores**: `StoreComponent.KsUiTheme` (`ksUiTheme:`, default Syndicate), read by `StoreBoundUserInterface`.
   Say it in a `Partials/` prototype (`Prototypes/_KS14/Store/Partials/ui_theme.yml`), not by editing the upstream file.

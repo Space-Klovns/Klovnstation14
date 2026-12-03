@@ -10,7 +10,7 @@ using Content.Shared.Popups;
 
 namespace Content.Shared._KS14.Plumbing.IvPump;
 
-public abstract partial class SharedKsPlumbingIvPumpSystem : EntitySystem
+public abstract partial class KsSharedPlumbingIvPumpSystem : EntitySystem
 {
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;

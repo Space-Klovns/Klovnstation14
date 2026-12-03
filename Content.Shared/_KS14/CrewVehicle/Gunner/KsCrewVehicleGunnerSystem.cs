@@ -23,7 +23,7 @@ namespace Content.Shared._KS14.CrewVehicle.Gunner;
 /// <remarks>
 ///     A gunner looks out through the hull (a gunner seat is also a view seat), so the point they click is already on
 ///         the hull's map. The weapon is the shooter of its own shots: its rounds pass through the hull
-///         (<see cref="SharedKsCrewVehicleMountSystem"/> answers which hull), and their damage is the weapon's doing,
+///         (<see cref="KsSharedCrewVehicleMountSystem"/> answers which hull), and their damage is the weapon's doing,
 ///         which the server's kill credit pays to the gunner.
 /// </remarks>
 public sealed partial class KsCrewVehicleGunnerSystem : EntitySystem
@@ -34,8 +34,8 @@ public sealed partial class KsCrewVehicleGunnerSystem : EntitySystem
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedGunSystem _gunSystem = default!;
-    [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
-    [Dependency] private SharedKsCrewVehicleMountSystem _mountSystem = default!;
+    [Dependency] private KsSharedCrewVehicleInteriorSystem _interiorSystem = default!;
+    [Dependency] private KsSharedCrewVehicleMountSystem _mountSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsCrewVehicleTurretSystem _turretSystem = default!;
 

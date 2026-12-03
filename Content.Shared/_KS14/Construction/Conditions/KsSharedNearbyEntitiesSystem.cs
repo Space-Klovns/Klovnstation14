@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.Construction.Conditions;
 ///     Checks <see cref="KsNearbyEntitiesCondition"/> against what item crafting would let the user use. Which
 ///         entities those are is decided by the server's construction system, so only the server checks it.
 /// </summary>
-public abstract partial class SharedKsNearbyEntitiesSystem : EntitySystem
+public abstract partial class KsSharedNearbyEntitiesSystem : EntitySystem
 {
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
     [Dependency] private SharedToolSystem _toolSystem = default!;
