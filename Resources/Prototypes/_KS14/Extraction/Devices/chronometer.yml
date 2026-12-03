@@ -1,0 +1,31 @@
+# Buzzes its holder at each raid warning, and tells the time left on examine. No Clock component: its examine would
+# add the station's time.
+- type: entity
+  parent: BaseItem
+  id: KsRaidChronometer
+  name: chronometer
+  description: Slaved to the damping cycle. It counts down to the next purge, to the second.
+  components:
+  - type: Sprite
+    sprite: Objects/Devices/wristwatch.rsi
+    state: wristwatch
+  - type: Item
+    sprite: Objects/Devices/wristwatch.rsi
+    size: Tiny
+  - type: Clothing
+    sprite: Objects/Devices/wristwatch.rsi
+    slots:
+    - gloves
+  - type: KsRaidWatch
+    buzzSound:
+      path: /Audio/Machines/twobeep.ogg
+    purgeSound:
+      path: /Audio/Machines/warning_buzzer.ogg
+    crackleSound:
+      path: /Audio/Effects/sparks2.ogg
+      params:
+        volume: -6
+    responseSound:
+      path: /Audio/Machines/buzz-two.ogg
+    powerSound:
+      path: /Audio/Machines/quickbeep.ogg
