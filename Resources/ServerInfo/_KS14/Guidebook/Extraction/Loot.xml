@@ -1,0 +1,24 @@
+<Document>
+  # Loot and score
+  <Box>
+    <GuideEntityEmbed Entity="KsRaidSellHatch"/>
+    <GuideEntityEmbed Entity="KsRaidTallyBoard"/>
+  </Box>
+
+  ## What counts
+  Only what you find inside counts: whatever is lying in the facility when the raid opens. The gear you walked in with does not count, and neither does anything you bought from the fence. Things made inside after the raid has begun do not count either.
+
+  Loot counts once. When you extract, everything you are carrying that counts and has not been scored yet is added to your score, by its worth. Carry the same loot through a second raid and it adds nothing.
+
+  Your score is only for those who make it out: dying earns nothing, and nothing is added until you are back on the Pobeg.
+
+  ## The tally board
+  The tally board on the Pobeg lists who has brought back what, best first. Only contractors with at least one successful extraction are on it. The same list is read out when the round ends.
+
+  ## The fence
+  The fence buys what you bring back, through the [bold]fence's hatch[/bold] on the Pobeg. Use an item on the hatch to push it through, and the fence pays in scrip. A bag works too: the hatch takes what counts out of it.
+  - The hatch pays for worth, and takes only what counts. Anything you did not find inside, and anything your earlier bodies carried, is pushed back.
+  - Selling pays scrip, not score. Extract first, then sell: the extraction scores the haul while the item is still in your hands, the hatch turns it into scrip afterwards.
+  - Scrip is spent at the [bold]fence's counter[/bold], where every new body gets one free basic kit (a light, a crowbar and something for the first scrape), and the rest of the stock is sold for scrip: basic medical supplies, flares, and a sidearm with ammunition.
+  - Your scrip is yours, and it survives your death.
+</Document>

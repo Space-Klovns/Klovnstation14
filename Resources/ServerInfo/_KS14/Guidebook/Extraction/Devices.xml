@@ -1,0 +1,25 @@
+<Document>
+  # Your devices
+  Every contractor starts with two devices in their pockets.
+
+  <Box>
+    <GuideEntityEmbed Entity="KsRaidChronometer"/>
+    <GuideEntityEmbed Entity="KsRaidBeaconLocator"/>
+  </Box>
+
+  ## Chronometer
+  The chronometer is slaved to the damping cycle, the cycle that ends each raid with a purge. Examine it and it tells you how long is left, to the second. Between raids its dial is still.
+
+  It only talks to you while you wear it or hold it. Keep it in a pocket or on your wrist, not at the bottom of a bag. What it does:
+  - [bold]A buzz[/bold] with the time left: at set warnings as the end of the raid nears, and now and then in between while you are inside.
+  - [bold]A scream[/bold] when the purge begins. It is too late to walk anywhere by then.
+  - [bold]A crackle[/bold], over and over, when you are out in raw bluespace. The digits swim and it will not tell you the time. See [textlink="the facility" link="KsExtractionFacility"].
+  - [bold]A stutter[/bold] when something has changed in the facility: either the facility's power has gone or come back, or something out there has answered.
+
+  A stutter that tells you "something answered" means you are no longer alone in there. Do not wait around to find out what.
+
+  ## Beacon locator
+  The locator is a pinpointer. Switch it on in your hand and it points at the nearest live extraction beacon on the map you are on. Walk, and it keeps looking: the nearest beacon changes as you move.
+
+  It points at nothing on the Pobeg, and nothing once the raid has closed and the beacons are dead. It only knows about beacons, not about the way to them: walls and locked doors are your problem.
+</Document>

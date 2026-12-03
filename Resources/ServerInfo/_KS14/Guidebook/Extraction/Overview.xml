@@ -1,0 +1,28 @@
+<Document>
+  # Escape from SS-X04
+  You are a contractor on the salvage tender [bold]Pobeg[/bold], a ship holding station outside a place that does not officially exist. Step through the teleporter into SS-X04, take what is worth taking, and get back out before the facility is purged. Whatever you carry out is yours. Whatever you leave behind is not coming back.
+
+  <Box>
+    <GuideEntityEmbed Entity="KsRaidDeployPad"/>
+    <GuideEntityEmbed Entity="KsRaidExtractionBeacon"/>
+  </Box>
+
+  ## The loop
+  - [bold]Deploy.[/bold] The deploy pad on the Pobeg is dark until a raid is open. Use it while a raid is open and hold still for a few seconds: if you move or get hurt, the jump fails. You arrive in one of the facility's outer rooms.
+  - [bold]Raid.[/bold] Every raid is a freshly generated facility, so no two runs have the same layout. The window is fixed and known to the second: your [textlink="chronometer" link="KsExtractionDevices"] counts it for you.
+  - [bold]Extract.[/bold] Extraction beacons stand in the outer rooms. Use one and hold still next to it for several seconds, and it pulls you back to the Pobeg. The beacons only work while the raid is open.
+  - [bold]Purge.[/bold] When the window closes, the facility is flooded with hard radiation and the beacons go dead. Anyone still inside is lost.
+  - [bold]Again.[/bold] A short pause, then the next raid opens on a new facility. The round is a fixed run of raids, and ends after the last one.
+
+  ## Dying
+  Dying in the facility costs you that body and everything on it. After a short wait you can come back as a new contractor on the Pobeg, and the next raid is waiting.
+
+  Your new body is not your old one. It cannot loot your earlier bodies, and cannot take what they were carrying: your hands simply refuse. Another contractor can take it. See [textlink="Loot and score" link="KsExtractionLoot"] for what a haul is worth.
+
+  ## What to read next
+  - [textlink="Your devices" link="KsExtractionDevices"]: the chronometer and the beacon locator.
+  - [textlink="Loot and score" link="KsExtractionLoot"]: what counts, the tally board and the fence.
+  - [textlink="The facility" link="KsExtractionFacility"]: who holds which rooms, security, power, the raw bluespace outside, and the Redacted.
+  - [textlink="Staying unseen" link="KsExtractionStealth"]: how the garrison notices you in the dark.
+  - [textlink="SS-X04" link="KsExtractionLore"]: what this place is.
+</Document>
