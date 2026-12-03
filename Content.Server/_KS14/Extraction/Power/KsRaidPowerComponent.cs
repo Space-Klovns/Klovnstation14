@@ -1,0 +1,39 @@
+namespace Content.Server._KS14.Extraction.Power;
+
+/// <summary>
+///     On a raid map with power (<c>KsRaidThemePrototype.Power</c>): its plant and what the plant feeds. Raid maps are
+///         never saved, so none of this is a <c>[DataField]</c>.
+/// </summary>
+[RegisterComponent, Access(typeof(KsRaidPowerSystem))]
+public sealed partial class KsRaidPowerComponent : Component
+{
+    [ViewVariables]
+    public EntityUid? Generator;
+
+    /// <summary>
+    ///     The bus source: the map's bus is live while this is powered.
+    /// </summary>
+    [ViewVariables]
+    public EntityUid? Injector;
+
+    /// <summary>
+    ///     Index into <c>KsRaidMapComponent.Rooms</c> of the room the plant stands in.
+    /// </summary>
+    [ViewVariables]
+    public int PlantRoom = -1;
+
+    /// <summary>
+    ///     The generator's tile, then the injector's.
+    /// </summary>
+    [ViewVariables]
+    public List<Vector2i> PlantTiles = new();
+
+    /// <summary>
+    ///     How many entities were put on the bus, and how many cut off from all power, by the theme's feed.
+    /// </summary>
+    [ViewVariables]
+    public int FedCount;
+
+    [ViewVariables]
+    public int CutOffCount;
+}

@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._KS14.Extraction.Population;
+using Content.Server._KS14.Extraction.Power;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Procedural;
 using Content.Server.Shuttles.Components;
@@ -49,6 +50,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private readonly ProtectedGridSystem _protectedGridSystem;
     private readonly KsRaidLayoutSystem _layoutSystem;
     private readonly KsRaidPopulationSystem _populationSystem;
+    private readonly KsRaidPowerSystem _powerSystem;
 
     public readonly EntityUid RuleUid;
     private readonly ProtoId<KsRaidThemePrototype> _themeId;
@@ -71,6 +73,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         ProtectedGridSystem protectedGridSystem,
         KsRaidLayoutSystem layoutSystem,
         KsRaidPopulationSystem populationSystem,
+        KsRaidPowerSystem powerSystem,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
         DungeonConfig dungeonConfig,
@@ -91,6 +94,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _protectedGridSystem = protectedGridSystem;
         _layoutSystem = layoutSystem;
         _populationSystem = populationSystem;
+        _powerSystem = powerSystem;
         RuleUid = ruleUid;
         _themeId = themeId;
         _dungeonConfig = dungeonConfig;
@@ -123,6 +127,15 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
                     grid.Comp.CanSplit = false;
 
                     SpawnExtractionPoints(raidMapComponent, grid);
+
+                    // Before the population, which then keeps off the plant's tiles; own stream as well.
+                    if (!_powerSystem.TryPower((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 29)), out failure))
+                    {
+                        _sawmill.Info($"Raid map attempt {attempt + 1} of {attempts} for theme {_themeId} (seed {seed}) was discarded: {failure}");
+                        DeleteMap(mapUid);
+                        await SuspendIfOutOfTime();
+                        continue;
+                    }
 
                     // Own stream: the layout's draws do not shift what the population gets.
                     var population = _populationSystem.Populate((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 17)));

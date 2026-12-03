@@ -1,0 +1,70 @@
+# Lights of the raid facility that need no wiring: the core's corridor lights, fed by the containment bus, and the
+# outer zone's self-contained work lights.
+
+- type: entity
+  parent: AlwaysPoweredActiveEmergencyLightViolet
+  id: KsBusLightViolet
+  suffix: Containment bus, Violet
+  description: A light fed by the facility's containment bus. It goes out with the bus.
+  components:
+  - type: KsPowerBusLoad
+
+- type: entity
+  parent: AlwaysPoweredActiveEmergencyLightRed
+  id: KsBusLightRed
+  suffix: Containment bus, Red
+  description: A light fed by the facility's containment bus. It goes out with the bus.
+  components:
+  - type: KsPowerBusLoad
+
+- type: entity
+  parent: AlwaysPoweredLightSodium
+  id: KsBusLightSodium
+  suffix: Containment bus, Sodium
+  description: A light fed by the facility's containment bus. It goes out with the bus.
+  components:
+  - type: KsPowerBusLoad
+
+# A floodlight on its own battery, left by whoever camps out here. Not an item, so never loot; shot out, it is gone.
+- type: entity
+  parent: BaseStructure
+  id: KsRaidWorkLight
+  name: work light
+  description: A floodlight on a stand, running off its own battery.
+  components:
+  - type: Sprite
+    sprite: Objects/Misc/Lights/lights.rsi
+    layers:
+    - state: floodlight
+    - state: floodlight-on
+      shader: unshaded
+  - type: PointLight
+    radius: 6
+    energy: 2.5
+    color: "#ffd9a0"
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.2,-0.5,0.2,0.5"
+        density: 50
+        mask:
+        - HighImpassable
+  - type: Damageable
+    damageModifierSet: Metallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 10
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: GlassBreak
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]

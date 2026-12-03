@@ -1,19 +1,20 @@
-# What KsCoreDressingDunGen mounts along a structural core's corridors, one entry per light.
+# What KsCoreDressingDunGen mounts along a structural core's corridors, one entry per light. Fed by the raid's
+# containment bus (Power/lights.yml): they go out with the plant.
 
 - type: entityTable
   id: KsCoreLightsViolet
   table: !type:AllSelector
     children:
-    - id: AlwaysPoweredActiveEmergencyLightViolet
+    - id: KsBusLightViolet
 
 - type: entityTable
   id: KsCoreLightsRed
   table: !type:AllSelector
     children:
-    - id: AlwaysPoweredActiveEmergencyLightRed
+    - id: KsBusLightRed
 
 - type: entityTable
   id: KsCoreLightsSodium
   table: !type:AllSelector
     children:
-    - id: AlwaysPoweredLightSodium
+    - id: KsBusLightSodium

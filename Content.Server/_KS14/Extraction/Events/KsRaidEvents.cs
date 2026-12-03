@@ -54,3 +54,11 @@ public readonly record struct KsRaidExtractedEvent(EntityUid RuleUid, EntityUid 
 
 [ByRefEvent]
 public readonly record struct KsRaidScoreChangedEvent(EntityUid RuleUid, NetUserId UserId, int Score);
+
+/// <summary>
+///     The raid facility's power came up or went down: its bus (<c>KsPowerBusSystem</c>) went live or dead, by
+///         sabotage, repair, <c>KsRaidPowerSystem.TrySwitchPower</c>, or the map unpausing when the raid opens. Every
+///         fed light has been switched by the time this is raised.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidPowerChangedEvent(EntityUid RuleUid, EntityUid RaidMapUid, bool Powered);

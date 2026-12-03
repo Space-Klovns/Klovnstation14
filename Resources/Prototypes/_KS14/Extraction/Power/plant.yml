@@ -1,0 +1,96 @@
+# The raid facility's power plant (KsRaidPowerSystem): a generator and the containment bus injector beside it, on a
+# low-voltage cable of their own. The bus is live while the injector is powered; every bus load on the map with it.
+
+- type: entity
+  parent: BaseMachine
+  id: KsRaidPlantGenerator
+  name: containment plant generator
+  description: A sealed generator that drives the facility's containment bus. Its switch is on the side.
+  components:
+  - type: Transform
+    anchored: true
+    noRot: true
+  - type: Sprite
+    sprite: Structures/Power/Generation/rtg.rsi
+    snapCardinals: true
+    layers:
+    - state: rtg
+    - state: rtg_glow
+      shader: unshaded
+  - type: AmbientSound
+    range: 5
+    sound:
+      path: /Audio/Ambience/Objects/engine_hum.ogg
+  - type: NodeContainer
+    examinable: true
+    nodes:
+      output:
+        !type:CableDeviceNode
+        nodeGroupID: Apc
+  # Far more than the injector draws, and at once: any machine of the room that links to the plant's cable cannot
+  # brown the injector out.
+  - type: PowerSupplier
+    voltage: Apc
+    supplyRate: 100000
+    supplyRampRate: 100000
+    supplyRampTolerance: 100000
+  - type: KsPowerSwitch
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 300
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+
+- type: entity
+  parent: BaseMachinePowered
+  id: KsRaidPlantInjector
+  name: containment bus injector
+  description: Drives the generator's power into the containment bus, which every powered fixture of the facility draws from. Its switch is on the front.
+  components:
+  - type: Transform
+    anchored: true
+    noRot: true
+  - type: Sprite
+    sprite: Structures/Power/substation.rsi
+    snapCardinals: true
+    layers:
+    - state: substation
+    - state: screen
+      shader: unshaded
+      map: [ "enum.PowerDeviceVisualLayers.Powered" ]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        enum.PowerDeviceVisualLayers.Powered:
+          True: { visible: true }
+          False: { visible: false }
+  - type: ApcPowerReceiver
+    powerLoad: 2000
+  # Its own tile's cable only: nothing but the plant's cable feeds it.
+  - type: ExtensionCableReceiver
+    receptionRange: 0
+  - type: PointLight
+    radius: 1.5
+    energy: 1.2
+    color: "#5b8cff"
+    castShadows: false
+  - type: LitOnPowered
+  - type: AmbientSound
+    enabled: false
+    range: 4
+    sound:
+      path: /Audio/Ambience/Objects/gravity_gen_hum.ogg
+  - type: AmbientOnPowered
+  - type: KsPowerSwitch
+  - type: KsPowerBusSource
+    onlinePopup: ks-power-bus-online
+    offlinePopup: ks-power-bus-offline
+    onlineSound:
+      path: /Audio/Machines/reclaimer_startup.ogg

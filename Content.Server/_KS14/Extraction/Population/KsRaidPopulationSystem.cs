@@ -21,8 +21,8 @@ namespace Content.Server._KS14.Extraction.Population;
 public readonly record struct KsRaidPopulation(int Npcs, int Items);
 
 /// <summary>
-///     Fills a freshly laid-out raid map: each reachable room gets NPCs by its zone's budget and loot by its zone's
-///         table. Nothing is put near an insertion, nothing on a tile that is blocked or cannot be walked to, and
+///     Fills a freshly laid-out raid map: each reachable room gets NPCs by its zone's budget, and loot and lights by its
+///         zone's tables. Nothing is put near an insertion, nothing on a tile that is blocked or cannot be walked to, and
 ///         the theme caps the NPCs of a whole raid.
 /// </summary>
 /// <remarks>
@@ -177,6 +177,21 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
 
                     SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[0]));
                     items++;
+                }
+            }
+        }
+
+        // Lights last: they light what is there, and take no tile from the NPCs or the loot.
+        if (zone.Lights is { } lightTable)
+        {
+            for (var roll = 0; roll < zone.LightRollsPerRoom; roll++)
+            {
+                foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(lightTable), random))
+                {
+                    if (!TryTakeTiles(grid, candidates, reserved, 1, out var tiles))
+                        return new KsRaidPopulation(npcs, items);
+
+                    SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[0]));
                 }
             }
         }

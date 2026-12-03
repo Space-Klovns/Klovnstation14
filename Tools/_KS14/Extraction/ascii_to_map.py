@@ -3,7 +3,10 @@
 
 Usage (from anywhere; paths in a source file are relative to the repository root):
     python3 ascii_to_map.py                  # every *.ascii next to this script
-    python3 ascii_to_map.py hub.ascii        # one source
+    python3 ascii_to_map.py ssx04.ascii      # one source
+
+The hub (Resources/Maps/_KsModule/Extraction/hub.yml) is no longer generated: it is a hand-mapped file. The
+`@map grid` mode is kept for anyone who wants to rough out another station map.
     python3 ascii_to_map.py --no-check ...   # skip the self-check
 
 Source format (one tile per character, top row first, origin bottom-left; lines starting with ';' are comments):

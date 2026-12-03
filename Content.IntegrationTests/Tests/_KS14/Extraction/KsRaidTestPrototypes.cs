@@ -36,6 +36,10 @@ public sealed class KsRaidTestIds
     public readonly EntProtoId NpcBId = "KsTestRaidNpcB";
     public readonly EntProtoId LootId = "KsTestRaidLoot";
     public readonly EntProtoId VoidItemId = "KsTestRaidVoidItem";
+    public readonly EntProtoId PoweredRuleId = "KsTestExtractionRulePowered";
+    public readonly ProtoId<KsRaidThemePrototype> PoweredThemeId = "KsTestRaidThemePowered";
+    public readonly EntProtoId WorkLightId = "KsTestRaidWorkLight";
+    public readonly EntProtoId BusLightId = "KsTestRaidBusLight";
 }
 
 /// <summary>
@@ -480,6 +484,121 @@ public static class KsRaidTestPrototypes
     - duration: 600
       themes:
       - KsTestRaidThemeCapped
+
+# Power: the cored test dungeon (KsDungeonGenerationTest's preset and layout) with AutoCabling joining every atlas APC
+# and light into one network, as the raid configs do, and the core's corridors lit by a bus light. The plant is the
+# bus test's (KsPowerBusTest). Outer zone unpowered, with a work light in every room; the rest powered.
+- type: entityTable
+  id: KsTestRaidBusLights
+  table: !type:AllSelector
+    children:
+    - id: KsTestRaidBusLight
+
+- type: entityTable
+  id: KsTestRaidWorkLights
+  table: !type:AllSelector
+    children:
+    - id: KsTestRaidWorkLight
+
+- type: entity
+  id: KsTestRaidBusLight
+  components:
+  - type: Transform
+    anchored: true
+  - type: PointLight
+  - type: KsPowerBusLoad
+
+- type: entity
+  id: KsTestRaidWorkLight
+  components:
+  - type: Transform
+    anchored: true
+  - type: PointLight
+
+- type: dungeonConfig
+  id: KsTestRaidConfigPowered
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - KsTestDungeonCorePreset
+  - !type:KsCoreDunGen
+    cores:
+    - KsTestDungeonCore
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SalvageExperiment
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+  - !type:KsCorridorNetworkDunGen
+    width: 3
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonDoor
+  - !type:KsCoreDressingDunGen
+    wall: WallPlastitanium
+    tile: FloorSteel
+    lights: KsTestRaidBusLights
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    tile: FloorSteel
+  - !type:AutoCablingDunGen
+    entity: CableApcExtension
+
+- type: ksRaidTheme
+  id: KsTestRaidThemePowered
+  dungeon: KsTestRaidConfigPowered
+  requireCore: true
+  insertionCount: 2
+  extractionCount: 1
+  minExtractionDistance: 2
+  minReachableRooms: 3
+  npcSafeDistance: 0
+  power:
+    generator: KsTestBusGenerator
+    injector: KsTestBusInjector
+    cable: CableApcExtension
+    feed:
+      components:
+      - PoweredLight
+  zones:
+  - maxDistanceFraction: 0.5
+    lights: KsTestRaidWorkLights
+    lightRollsPerRoom: 1
+  - powered: true
+  - powered: true
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRulePowered
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemePowered
+    - duration: 600
+      themes:
+      - KsTestRaidThemePowered
+    - duration: 600
+      themes:
+      - KsTestRaidThemePowered
 
 - type: entity
   id: KsTestExtractionOwnerMob

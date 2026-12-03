@@ -1,0 +1,122 @@
+using Content.Server.Popups;
+using Content.Server.Power.Components;
+using Content.Shared._KS14.PopupLocalization;
+using Content.Shared._KS14.Power.Bus;
+using Content.Shared.Power;
+using Content.Shared.Power.Components;
+using Content.Shared.Power.EntitySystems;
+using Robust.Server.Audio;
+using Robust.Server.GameObjects;
+
+namespace Content.Server._KS14.Power.Bus;
+
+/// <summary>
+///     The wireless power bus: per map, every <see cref="KsPowerBusLoadComponent"/> has power exactly while some
+///         <see cref="KsPowerBusSourceComponent"/> on that map is powered. Driven by the sources' power changing,
+///         never polled.
+/// </summary>
+/// <remarks>
+///     A load with a power receiver is switched through <c>NeedsPower</c> (false while live: powered with no cable;
+///         true while dead: nothing feeds it), never <c>PowerDisabled</c>, which belongs to whatever else switches the
+///         machine (a power wire, a switch): such a machine stays off when the bus comes back.
+/// </remarks>
+public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
+{
+    [Dependency] private SharedPowerReceiverSystem _powerReceiverSystem = default!;
+    [Dependency] private PointLightSystem _pointLightSystem = default!;
+    [Dependency] private PopupSystem _popupSystem = default!;
+    [Dependency] private AudioSystem _audioSystem = default!;
+    [Dependency] private EntityQuery<KsPowerBusMapComponent> _busMapQuery = default!;
+    [Dependency] private EntityQuery<ApcPowerReceiverComponent> _receiverQuery = default!;
+    [Dependency] private EntityQuery<PointLightComponent> _pointLightQuery = default!;
+
+    /// <summary>
+    ///     Whether the power bus of <paramref name="mapUid"/> is live.
+    /// </summary>
+    public bool IsLive(EntityUid mapUid)
+    {
+        return _busMapQuery.TryComp(mapUid, out var busMapComponent) && busMapComponent.LiveSources.Count > 0;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSourcePowerChanged(Entity<KsPowerBusSourceComponent> entity, ref PowerChangedEvent args)
+    {
+        if (args.Powered)
+            Register(entity);
+        else
+            Unregister(entity);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSourceShutdown(Entity<KsPowerBusSourceComponent> entity, ref ComponentShutdown args)
+    {
+        Unregister(entity);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnLoadMapInit(Entity<KsPowerBusLoadComponent> entity, ref MapInitEvent args)
+    {
+        // Nothing but the bus feeds a load: no cable, atlas or otherwise, and no battery of its own.
+        RemComp<ExtensionCableReceiverComponent>(entity);
+        RemComp<ApcPowerReceiverBatteryComponent>(entity);
+
+        Apply(entity, Transform(entity).MapUid is { } mapUid && IsLive(mapUid));
+    }
+
+    private void Register(Entity<KsPowerBusSourceComponent> source)
+    {
+        if (source.Comp.RegisteredMap != null || Transform(source).MapUid is not { } mapUid || TerminatingOrDeleted(mapUid))
+            return;
+
+        var busMapComponent = EnsureComp<KsPowerBusMapComponent>(mapUid);
+        source.Comp.RegisteredMap = mapUid;
+        if (busMapComponent.LiveSources.Add(source) && busMapComponent.LiveSources.Count == 1)
+            SetBus(mapUid, live: true);
+    }
+
+    private void Unregister(Entity<KsPowerBusSourceComponent> source)
+    {
+        if (source.Comp.RegisteredMap is not { } mapUid)
+            return;
+
+        source.Comp.RegisteredMap = null;
+        if (!_busMapQuery.TryComp(mapUid, out var busMapComponent) || TerminatingOrDeleted(mapUid))
+            return;
+
+        if (busMapComponent.LiveSources.Remove(source) && busMapComponent.LiveSources.Count == 0)
+            SetBus(mapUid, live: false);
+    }
+
+    private void SetBus(EntityUid mapUid, bool live)
+    {
+        var loadQuery = AllEntityQuery<KsPowerBusLoadComponent, TransformComponent>();
+        while (loadQuery.MoveNext(out var loadUid, out var loadComponent, out var transformComponent))
+        {
+            if (transformComponent.MapUid == mapUid)
+                Apply((loadUid, loadComponent), live);
+        }
+
+        var sourceQuery = AllEntityQuery<KsPowerBusSourceComponent, TransformComponent>();
+        while (sourceQuery.MoveNext(out var sourceUid, out var sourceComponent, out var transformComponent))
+        {
+            if (transformComponent.MapUid != mapUid || TerminatingOrDeleted(sourceUid))
+                continue;
+
+            if ((live ? sourceComponent.OnlinePopup : sourceComponent.OfflinePopup) is { } popup)
+                _popupSystem.PopupEntity(KsPopupMessage.Create(popup, ("machine", sourceUid)), sourceUid);
+
+            _audioSystem.PlayPvs(live ? sourceComponent.OnlineSound : sourceComponent.OfflineSound, sourceUid);
+        }
+
+        var ev = new KsPowerBusChangedEvent(mapUid, live);
+        RaiseLocalEvent(ref ev);
+    }
+
+    private void Apply(Entity<KsPowerBusLoadComponent> load, bool live)
+    {
+        if (_receiverQuery.TryComp(load, out var receiverComponent))
+            _powerReceiverSystem.SetNeedsPower(load, !live, receiver: receiverComponent);
+        else if (_pointLightQuery.TryComp(load, out var pointLightComponent))
+            _pointLightSystem.SetEnabled(load, live, comp: pointLightComponent);
+    }
+}
