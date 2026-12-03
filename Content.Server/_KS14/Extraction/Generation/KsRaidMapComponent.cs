@@ -8,7 +8,7 @@ namespace Content.Server._KS14.Extraction.Generation;
 ///     On a raid map entity: what it was made from and where things on it are. Raid maps are never saved, so none of
 ///         this is a <c>[DataField]</c>.
 /// </summary>
-[RegisterComponent, Access(typeof(KsRaidGenerationJob), Other = AccessPermissions.Read)]
+[RegisterComponent, Access(typeof(KsRaidGenerationJob), typeof(KsRaidLayoutSystem), Other = AccessPermissions.ReadExecute)]
 public sealed partial class KsRaidMapComponent : Component
 {
     [ViewVariables]
@@ -32,6 +32,15 @@ public sealed partial class KsRaidMapComponent : Component
     [ViewVariables]
     public List<Vector2i> InsertionTiles = new();
 
+    /// <summary>
+    ///     Where the extraction points stand, one tile each, as many as the theme asks for.
+    /// </summary>
+    [ViewVariables]
+    public List<Vector2i> ExtractionTiles = new();
+
+    /// <summary>
+    ///     The extraction point entities spawned on <see cref="ExtractionTiles"/>; empty when the rule names none.
+    /// </summary>
     [ViewVariables]
     public List<EntityUid> ExtractionPoints = new();
 
@@ -47,6 +56,9 @@ public sealed partial class KsRaidMapComponent : Component
     [ViewVariables]
     public List<KsRaidRoom> Rooms = new();
 
+    /// <summary>
+    ///     The highest <see cref="KsRaidRoom.Zone"/> of any room.
+    /// </summary>
     [ViewVariables]
     public int DeepestZone;
 }

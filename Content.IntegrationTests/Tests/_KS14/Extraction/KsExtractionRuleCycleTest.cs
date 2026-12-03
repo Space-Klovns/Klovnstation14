@@ -79,31 +79,44 @@ public sealed class KsExtractionRuleCycleTest : GameTest
     }
 
     /// <summary>
-    ///     A raid map that is still being made when the rule ends must not turn up afterwards. The stub job finishes
-    ///         in the tick it starts, so the generation is started and cut off inside one tick.
+    ///     A raid map that is still being made when the rule ends must not turn up afterwards, nor be left behind: the
+    ///         rule is ended while its map exists and its dungeon is still being generated.
     /// </summary>
     [Test]
     public async Task EndingTheRuleWhileGeneratingLeavesNoMap()
     {
-        EntityUid ruleUid = default;
+        var probe = Server.System<KsRaidEventProbeSystem>();
+        probe.Clear();
+
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+
+        var capTicks = KsRaidTestHelpers.SecondsToTicks(Pair, CycleCapSeconds);
+        for (var tick = 0; tick < capTicks && SEntMan.Count<KsRaidMapComponent>() == 0; tick++)
+        {
+            await Pair.RunTicksSync(1);
+        }
+
         await Server.WaitPost(() =>
         {
-            var ticker = Server.System<GameTicker>();
-            Assert.That(ticker.StartGameRule(_rule, out ruleUid), Is.True);
+            Assert.That(SEntMan.Count<KsRaidMapComponent>(), Is.EqualTo(1), "a raid map should be in the making");
+            Assert.That(KsRaidTestHelpers.GetPhase(Pair, ruleUid), Is.EqualTo(KsRaidPhase.Generating), "the map should still be being made");
 
-            var rule = new Entity<KsExtractionRuleComponent>(ruleUid, SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid));
-            Server.System<KsRaidGenerationSystem>().Start(rule, _theme, seed: 1, raidIndex: 0);
-            Assert.That(Server.System<KsRaidGenerationSystem>().RunningJobs, Is.EqualTo(1));
-
-            Assert.That(ticker.EndGameRule(ruleUid), Is.True);
+            Assert.That(Server.System<GameTicker>().EndGameRule(ruleUid), Is.True);
             Assert.That(Server.System<KsRaidGenerationSystem>().RunningJobs, Is.Zero, "ending the rule should cancel the job it had running");
         });
 
-        await Pair.RunTicksSync(20);
+        // The cancelled job waits for its dungeon before deleting the map, so this takes as long as generating does.
+        for (var tick = 0; tick < capTicks && SEntMan.Count<KsRaidMapComponent>() != 0; tick++)
+        {
+            await Pair.RunTicksSync(1);
+        }
+
+        await Pair.RunTicksSync(5);
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.Count<KsRaidMapComponent>(), Is.Zero, "a raid that was still being made should not appear after the rule ended");
+            Assert.That(SEntMan.Count<KsRaidMapComponent>(), Is.Zero, "the map of a cancelled generation should be deleted");
+            Assert.That(probe.Records, Is.Empty, "a raid that was still being made should not start after the rule ended");
             Assert.That(Server.System<KsRaidGenerationSystem>().RunningJobs, Is.Zero);
         });
     }

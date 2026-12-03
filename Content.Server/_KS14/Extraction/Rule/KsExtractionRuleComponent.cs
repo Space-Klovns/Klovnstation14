@@ -69,6 +69,12 @@ public sealed partial class KsExtractionRuleComponent : Component
     [DataField]
     public TimeSpan? RoundEndCountdown;
 
+    /// <summary>
+    ///     Spawned on each extraction tile of a raid map. Null: the tiles are picked but nothing stands on them.
+    /// </summary>
+    [DataField]
+    public EntProtoId? ExtractionPoint;
+
     [ViewVariables]
     public KsRaidPhase Phase;
 

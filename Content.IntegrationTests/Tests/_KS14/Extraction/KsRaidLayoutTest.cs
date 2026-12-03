@@ -1,0 +1,398 @@
+#nullable enable
+using System.Collections.Generic;
+using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Rule;
+using Content.Server.Atmos.EntitySystems;
+using Content.Server.GameTicking;
+using Content.Shared._KS14.Extraction;
+using Content.Shared.Climbing.Components;
+using Content.Shared.Doors.Components;
+using Content.Shared.Gravity;
+using Content.Shared.Parallax;
+using Content.Shared.Physics;
+using Content.Shared.Procedural;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Prototypes;
+using Robust.UnitTesting.Pool;
+
+namespace Content.IntegrationTests.Tests._KS14.Extraction;
+
+/// <summary>
+///     Raid maps made by real dungeon generation: where players go in and out, how far apart those are, what happens
+///         when a dungeon is unplayable, and the map's environment. Mechanism tests, on the test rule and themes;
+///         every walking distance is measured here again, independently of the layout system.
+/// </summary>
+[TestFixture]
+[TestOf(typeof(KsRaidLayoutSystem))]
+public sealed class KsRaidLayoutTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
+
+    private readonly EntProtoId _rule = KsRaidTestPrototypes.RuleId;
+    private readonly EntProtoId _isolatedRule = KsRaidTestPrototypes.IsolatedRuleId;
+    private readonly EntProtoId _beacon = KsRaidTestPrototypes.BeaconId;
+    private readonly ProtoId<KsRaidThemePrototype> _theme = KsRaidTestPrototypes.ThemeId;
+    private readonly ProtoId<KsRaidThemePrototype> _isolatedTheme = KsRaidTestPrototypes.IsolatedThemeId;
+
+    private readonly ProtoId<KsRaidThemePrototype> _handBuiltTheme = KsRaidTestPrototypes.HandBuiltThemeId;
+    private readonly EntProtoId _mobBlocker = KsRaidTestPrototypes.MobBlockerId;
+
+    // The real things whose passability is the subject.
+    private static readonly EntProtoId DoorPrototype = "AirlockGlass";
+    private static readonly EntProtoId WallPrototype = "WallSolid";
+    private const string FloorTile = "FloorSteel";
+
+    // Module data: not static, so the YAML linter does not demand it of public checkouts.
+    private readonly EntProtoId _moduleRule = "KsExtractionRule";
+
+    /// <summary>
+    ///     Game time a raid may take to generate, every attempt included. Generation is time-sliced, so this is
+    ///         generous rather than tuned.
+    /// </summary>
+    private const float GenerationCapSeconds = 120f;
+
+    private static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
+
+    [Test]
+    public async Task InsertionsAndExtractionsAreMutuallyReachable()
+    {
+        var theme = SProtoMan.Index(_theme);
+
+        await ForEachRaid(raidMap =>
+        {
+            Assert.That(raidMap.Comp.InsertionTiles, Has.Count.EqualTo(theme.InsertionCount), "as many insertions as the theme asks for");
+            Assert.That(raidMap.Comp.ExtractionTiles, Has.Count.EqualTo(theme.ExtractionCount), "as many extraction tiles as the theme asks for");
+            Assert.That(raidMap.Comp.ExtractionPoints, Has.Count.EqualTo(theme.ExtractionCount), "an extraction point on each extraction tile");
+
+            var walked = WalkFrom(raidMap.Owner, new List<Vector2i> { raidMap.Comp.InsertionTiles[0] });
+
+            foreach (var insertion in raidMap.Comp.InsertionTiles)
+            {
+                Assert.That(walked.ContainsKey(insertion), Is.True, $"insertion {insertion} cannot be walked to from insertion {raidMap.Comp.InsertionTiles[0]}");
+            }
+
+            foreach (var beaconUid in raidMap.Comp.ExtractionPoints)
+            {
+                Assert.That(SEntMan.GetComponent<MetaDataComponent>(beaconUid).EntityPrototype?.ID, Is.EqualTo(_beacon.Id), "the rule's extraction point is what stands there");
+
+                var beaconTile = GetTile(raidMap.Owner, beaconUid);
+                Assert.That(raidMap.Comp.ExtractionTiles, Does.Contain(beaconTile), "each extraction point stands on an extraction tile");
+                Assert.That(walked.ContainsKey(beaconTile), Is.True, $"extraction point at {beaconTile} cannot be walked to from an insertion");
+            }
+        });
+    }
+
+    [Test]
+    public async Task ExtractionsRespectMinDistance()
+    {
+        var theme = SProtoMan.Index(_theme);
+
+        await ForEachRaid(raidMap =>
+        {
+            var walked = WalkFrom(raidMap.Owner, raidMap.Comp.InsertionTiles);
+
+            foreach (var beaconUid in raidMap.Comp.ExtractionPoints)
+            {
+                var beaconTile = GetTile(raidMap.Owner, beaconUid);
+                Assert.That(walked.TryGetValue(beaconTile, out var steps), Is.True, $"extraction point at {beaconTile} cannot be walked to");
+                Assert.That(steps, Is.GreaterThanOrEqualTo(theme.MinExtractionDistance),
+                    $"extraction point at {beaconTile} is {steps} steps from the nearest insertion, the theme asks for at least {theme.MinExtractionDistance}");
+            }
+
+            // The distance field everything else reads is the same walk.
+            Assert.That(raidMap.Comp.Distance, Has.Count.EqualTo(walked.Count), "the stored distance field covers different tiles from walking it again");
+            foreach (var (tile, steps) in walked)
+            {
+                Assert.That(raidMap.Comp.Distance.GetValueOrDefault(tile, -1), Is.EqualTo(steps), $"the stored distance of {tile} differs from walking it again");
+            }
+        });
+    }
+
+    [Test]
+    public async Task IsolatedRoomsRetryThenGiveUp()
+    {
+        var theme = SProtoMan.Index(_isolatedTheme);
+        var probe = Server.System<KsRaidEventProbeSystem>();
+        probe.Clear();
+
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _isolatedRule);
+        await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Finished, GenerationCapSeconds);
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(probe.MapsSeen, Has.Count.EqualTo(theme.GenerationAttempts), "each attempt should make a map of its own, and no more attempts than the theme allows");
+            Assert.That(probe.MostMapsAtOnce, Is.EqualTo(1), "a discarded map should be deleted before the next attempt");
+            Assert.That(probe.Records, Is.Empty, "a raid that could not be made should never start");
+            Assert.That(SEntMan.Count<KsRaidMapComponent>(), Is.Zero, "no discarded raid map should be left");
+            Assert.That(Server.System<KsRaidGenerationSystem>().RunningJobs, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task RaidMapEnvironment()
+    {
+        var theme = SProtoMan.Index(_theme);
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+
+        // Every tick until the raid opens, whatever raid map exists is paused.
+        var capTicks = KsRaidTestHelpers.SecondsToTicks(Pair, GenerationCapSeconds);
+        var mapsSeenWhileGenerating = 0;
+        for (var tick = 0; tick < capTicks && KsRaidTestHelpers.GetPhase(Pair, ruleUid) != KsRaidPhase.Active; tick++)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                var query = SEntMan.AllEntityQueryEnumerator<KsRaidMapComponent>();
+                while (query.MoveNext(out var mapUid, out _))
+                {
+                    mapsSeenWhileGenerating++;
+                    Assert.That(SEntMan.GetComponent<MetaDataComponent>(mapUid).EntityPaused, Is.True, "a raid map should stay paused until the raid opens");
+                }
+            });
+
+            await Pair.RunTicksSync(1);
+        }
+
+        Assert.That(mapsSeenWhileGenerating, Is.Positive, "the map should have been seen while it was made");
+        Assert.That(KsRaidTestHelpers.GetPhase(Pair, ruleUid), Is.EqualTo(KsRaidPhase.Active), "the raid never opened");
+
+        await Server.WaitAssertion(() =>
+        {
+            var mapUid = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
+            var raidMap = SEntMan.GetComponent<KsRaidMapComponent>(mapUid);
+
+            Assert.That(SEntMan.GetComponent<MetaDataComponent>(mapUid).EntityPaused, Is.False, "the open raid's map should run");
+            Assert.That(SEntMan.GetComponent<GravityComponent>(mapUid).Enabled, Is.True, "the raid map should have gravity");
+            Assert.That(SEntMan.GetComponent<ParallaxComponent>(mapUid).Parallax, Is.EqualTo(theme.Parallax), "the raid map should show the theme's parallax");
+
+            var atmosphereSystem = Server.System<AtmosphereSystem>();
+            foreach (var room in raidMap.Rooms)
+            {
+                var air = atmosphereSystem.GetTileMixture(mapUid, mapUid, room.Tiles[0]);
+                Assert.That(atmosphereSystem.IsMixtureProbablySafe(air), Is.True, $"the air in the room at {room.Bounds} should be breathable");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     Content: each raid of the module's rule opens, so its themes make playable raids. A theme that cannot is
+    ///         otherwise only an admin alert in game. Waits are skipped through the rule's own test hooks.
+    /// </summary>
+    [Test]
+    public async Task ModuleRuleRaidsOpen()
+    {
+        if (!SProtoMan.HasIndex(_moduleRule))
+        {
+            Assert.Ignore($"{_moduleRule} is module data and the module is not here.");
+            return;
+        }
+
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _moduleRule);
+        var ruleSystem = Server.System<KsExtractionRuleSystem>();
+        var raids = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).Raids.Count;
+
+        for (var raid = 0; raid < raids; raid++)
+        {
+            await Server.WaitPost(() => ruleSystem.SkipIntermission((ruleUid, SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid))));
+            await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
+
+            await Server.WaitPost(() =>
+            {
+                var rule = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
+                Assert.That(rule.RaidIndex, Is.EqualTo(raid), $"raid {raid} of {_moduleRule} could not be made");
+                ruleSystem.ForceEndRaid((ruleUid, rule));
+            });
+
+            await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid,
+                raid + 1 < raids ? KsRaidPhase.Intermission : KsRaidPhase.Finished,
+                (float) SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).CollapseGrace.TotalSeconds * 2f + 5f);
+        }
+    }
+
+    /// <summary>
+    ///     On a grid built by hand: rooms A and B joined by an airlock, and a larger room C shut off from both. The
+    ///         layout plays A and B (a closed door can be walked through), and nothing of C (what stops a mob shuts
+    ///         a room off, whatever its collision layers).
+    /// </summary>
+    [Test]
+    public async Task LayoutKeepsTheRoomsThatCanBeWalkedBetween()
+    {
+        var theme = SProtoMan.Index(_handBuiltTheme);
+        var mapSystem = Server.System<SharedMapSystem>();
+
+        // y 0..2. A: x 0..2. Airlock at (3, 1), walls at (3, 0) and (3, 2). B: x 4..6. Walls at x 7, but for (7, 1),
+        // which holds something that stops mobs without being Impassable. C: x 8..12.
+        var roomA = Box(0, 2);
+        var roomB = Box(4, 6);
+        var roomC = Box(8, 12);
+
+        await Server.WaitAssertion(() =>
+        {
+            var mapUid = mapSystem.CreateMap(out _);
+            var grid = SEntMan.EnsureComponent<MapGridComponent>(mapUid);
+            var floor = new Tile(Server.ResolveDependency<ITileDefinitionManager>()[FloorTile].TileId);
+
+            for (var x = 0; x <= 12; x++)
+            {
+                for (var y = 0; y <= 2; y++)
+                {
+                    mapSystem.SetTile(mapUid, grid, new Vector2i(x, y), floor);
+                }
+            }
+
+            var doorUid = SEntMan.SpawnAtPosition(DoorPrototype, mapSystem.GridTileToLocal(mapUid, grid, new Vector2i(3, 1)));
+            var doorBody = SEntMan.GetComponent<PhysicsComponent>(doorUid);
+            Assert.That(SEntMan.GetComponent<TransformComponent>(doorUid).Anchored && doorBody.CanCollide && doorBody.Hard
+                        && (doorBody.CollisionLayer & (int) CollisionGroup.MobMask) != 0,
+                Is.True, $"the closed airlock should be solid, or this test does not test doors (anchored {SEntMan.GetComponent<TransformComponent>(doorUid).Anchored}, collide {doorBody.CanCollide}, hard {doorBody.Hard}, layer {doorBody.CollisionLayer})");
+            foreach (var wall in new[] { new Vector2i(3, 0), new Vector2i(3, 2), new Vector2i(7, 0), new Vector2i(7, 2) })
+            {
+                SEntMan.SpawnAtPosition(WallPrototype, mapSystem.GridTileToLocal(mapUid, grid, wall));
+            }
+
+            SEntMan.SpawnAtPosition(_mobBlocker, mapSystem.GridTileToLocal(mapUid, grid, new Vector2i(7, 1)));
+
+            var raidMap = SEntMan.EnsureComponent<KsRaidMapComponent>(mapUid);
+            var rooms = new List<DungeonRoom> { ToRoom(roomA), ToRoom(roomB), ToRoom(roomC) };
+
+            var built = Server.System<KsRaidLayoutSystem>().TryBuildLayout((mapUid, grid, raidMap), rooms, theme, new System.Random(1), out var failure);
+            Assert.That(built, Is.True, $"the layout failed: {failure}");
+
+            var playedBounds = raidMap.Rooms.ConvertAll(room => room.Bounds);
+            Assert.That(playedBounds, Is.EquivalentTo(new[] { ToRoom(roomA).Bounds, ToRoom(roomB).Bounds }),
+                "rooms joined by a closed airlock should both be played, and the walled-off room not");
+
+            Assert.That(raidMap.Distance.ContainsKey(new Vector2i(3, 1)), Is.True, "the airlock's tile should be walkable");
+            foreach (var tile in roomC)
+            {
+                Assert.That(raidMap.Distance.ContainsKey(tile), Is.False, $"{tile} of the walled-off room should not be walkable from an insertion");
+                Assert.That(raidMap.InsertionTiles, Does.Not.Contain(tile));
+                Assert.That(raidMap.ExtractionTiles, Does.Not.Contain(tile));
+            }
+
+            SEntMan.DeleteEntity(mapUid);
+        });
+    }
+
+    private static HashSet<Vector2i> Box(int fromX, int toX)
+    {
+        var tiles = new HashSet<Vector2i>();
+        for (var x = fromX; x <= toX; x++)
+        {
+            for (var y = 0; y <= 2; y++)
+            {
+                tiles.Add(new Vector2i(x, y));
+            }
+        }
+
+        return tiles;
+    }
+
+    private static DungeonRoom ToRoom(HashSet<Vector2i> tiles)
+    {
+        var minX = int.MaxValue;
+        var maxX = int.MinValue;
+        foreach (var tile in tiles)
+        {
+            minX = Math.Min(minX, tile.X);
+            maxX = Math.Max(maxX, tile.X);
+        }
+
+        var bounds = new Box2i(minX, 0, maxX + 1, 3);
+        return new DungeonRoom(tiles, bounds.Center, bounds, new HashSet<Vector2i>());
+    }
+
+    /// <summary>
+    ///     Runs the test rule and calls <paramref name="check"/> on the map of each of its raids as it opens.
+    /// </summary>
+    private async Task ForEachRaid(Action<Entity<KsRaidMapComponent>> check)
+    {
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+        var raids = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).Raids.Count;
+
+        for (var raid = 0; raid < raids; raid++)
+        {
+            await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
+
+            await Server.WaitAssertion(() =>
+            {
+                var rule = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
+                Assert.That(rule.RaidIndex, Is.EqualTo(raid));
+
+                var mapUid = rule.RaidMapUid!.Value;
+                check((mapUid, SEntMan.GetComponent<KsRaidMapComponent>(mapUid)));
+
+                Server.System<KsExtractionRuleSystem>().ForceEndRaid((ruleUid, rule));
+            });
+
+            await Pair.RunTicksSync(1);
+        }
+    }
+
+    private Vector2i GetTile(EntityUid mapUid, EntityUid uid)
+    {
+        var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+        return Server.System<SharedMapSystem>().TileIndicesFor(mapUid, grid, SEntMan.GetComponent<TransformComponent>(uid).Coordinates);
+    }
+
+    /// <summary>
+    ///     Steps by foot from the nearest source over floor where nothing anchored stops a walking mob, doors and
+    ///         climbables excepted.
+    /// </summary>
+    private Dictionary<Vector2i, int> WalkFrom(EntityUid mapUid, List<Vector2i> sources)
+    {
+        var mapSystem = Server.System<SharedMapSystem>();
+        var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+
+        bool CanStand(Vector2i tile)
+        {
+            if (!mapSystem.TryGetTileRef(mapUid, grid, tile, out var tileRef) || tileRef.Tile.IsEmpty)
+                return false;
+
+            var anchored = mapSystem.GetAnchoredEntities(mapUid, grid, tile);
+            while (anchored.MoveNext(out var anchoredUid))
+            {
+                if (SEntMan.TryGetComponent<PhysicsComponent>(anchoredUid, out var body)
+                    && body.CanCollide
+                    && body.Hard
+                    && (body.CollisionLayer & (int) CollisionGroup.MobMask) != 0
+                    && !SEntMan.HasComponent<DoorComponent>(anchoredUid)
+                    && !SEntMan.HasComponent<ClimbableComponent>(anchoredUid))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        var walked = new Dictionary<Vector2i, int>();
+        var queue = new Queue<Vector2i>();
+        foreach (var source in sources)
+        {
+            Assert.That(CanStand(source), Is.True, $"{source} cannot be stood on");
+            if (walked.TryAdd(source, 0))
+                queue.Enqueue(source);
+        }
+
+        while (queue.TryDequeue(out var tile))
+        {
+            foreach (var offset in Neighbours)
+            {
+                var next = tile + offset;
+                if (!walked.ContainsKey(next) && CanStand(next))
+                {
+                    walked[next] = walked[tile] + 1;
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        return walked;
+    }
+}

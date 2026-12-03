@@ -1,0 +1,355 @@
+using System.Diagnostics.CodeAnalysis;
+using Content.Shared._KS14.Extraction;
+using Content.Shared.Climbing.Components;
+using Content.Shared.Doors.Components;
+using Content.Shared.Physics;
+using Content.Shared.Procedural;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Physics.Components;
+
+namespace Content.Server._KS14.Extraction.Generation;
+
+/// <summary>
+///     Reads a freshly generated raid map and decides where things go on it: which rooms can be walked to, where
+///         players are put in, where they get out, and how far by foot every tile is from the nearest way in. The
+///         results go on <see cref="KsRaidMapComponent"/>; everything else reads them from there.
+/// </summary>
+/// <remarks>
+///     Walking distance is a four-neighbour breadth-first search over passable tiles. Every random choice comes from
+///         the <see cref="System.Random"/> passed in, and every candidate list is sorted first, so one seed gives one
+///         layout.
+/// </remarks>
+public sealed partial class KsRaidLayoutSystem : EntitySystem
+{
+    [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
+    [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
+    [Dependency] private EntityQuery<ClimbableComponent> _climbableQuery = default!;
+
+    private static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
+
+    [Flags]
+    private enum KsRaidTileFlags : byte
+    {
+        None = 0,
+
+        /// <summary>
+        ///     A person can get onto it: floor, and nothing anchored on it that stops a walking mob, other than doors
+        ///         (they open) and climbables (tables can be vaulted).
+        /// </summary>
+        Passable = 1 << 0,
+
+        Door = 1 << 1,
+
+        /// <summary>
+        ///     Nothing anchored on it that a standing mob would collide with, tables included.
+        /// </summary>
+        MobFree = 1 << 2,
+    }
+
+    /// <summary>
+    ///     Builds the layout of a generated raid map from its dungeon rooms and writes it to the map's component.
+    ///         False, with the reason, when the map is not good enough to play on; the component is left untouched.
+    /// </summary>
+    public bool TryBuildLayout(
+        Entity<MapGridComponent, KsRaidMapComponent> raidMap,
+        IReadOnlyList<DungeonRoom> dungeonRooms,
+        KsRaidThemePrototype theme,
+        System.Random random,
+        [NotNullWhen(false)] out string? failure)
+    {
+        var tiles = ClassifyTiles((raidMap.Owner, raidMap.Comp1));
+
+        // Rooms in the order the dungeon gave them; each tile belongs to the first room that claims it.
+        var roomOfTile = new Dictionary<Vector2i, int>();
+        for (var roomIndex = 0; roomIndex < dungeonRooms.Count; roomIndex++)
+        {
+            foreach (var tile in dungeonRooms[roomIndex].Tiles)
+            {
+                roomOfTile.TryAdd(tile, roomIndex);
+            }
+        }
+
+        // The walkable network that links the most rooms is the facility; anything cut off from it is not played.
+        var component = FindLargestComponent(tiles, dungeonRooms, roomOfTile, out var reachableRoomIndices);
+        if (reachableRoomIndices.Count < theme.MinReachableRooms)
+        {
+            failure = $"{reachableRoomIndices.Count} rooms can be walked between, the theme needs {theme.MinReachableRooms}";
+            return false;
+        }
+
+        var rooms = new List<KsRaidRoom>();
+        foreach (var roomIndex in reachableRoomIndices)
+        {
+            var dungeonRoom = dungeonRooms[roomIndex];
+            var room = new KsRaidRoom { Bounds = dungeonRoom.Bounds };
+
+            foreach (var tile in dungeonRoom.Tiles)
+            {
+                if (component.Contains(tile)
+                    && roomOfTile[tile] == roomIndex
+                    && (tiles[tile] & KsRaidTileFlags.Door) == 0)
+                {
+                    room.Tiles.Add(tile);
+                }
+            }
+
+            if (room.Tiles.Count == 0)
+                continue;
+
+            room.Tiles.Sort(CompareTiles);
+            rooms.Add(room);
+        }
+
+        var insertionCandidates = new List<Vector2i>();
+        foreach (var room in rooms)
+        {
+            foreach (var tile in room.Tiles)
+            {
+                if ((tiles[tile] & KsRaidTileFlags.MobFree) != 0)
+                    insertionCandidates.Add(tile);
+            }
+        }
+
+        insertionCandidates.Sort(CompareTiles);
+
+        if (insertionCandidates.Count < theme.InsertionCount)
+        {
+            failure = $"{insertionCandidates.Count} free room tiles for {theme.InsertionCount} insertions";
+            return false;
+        }
+
+        var insertions = PickSpreadOut(tiles, insertionCandidates, theme.InsertionCount, random);
+        var distance = WalkingDistance(tiles, insertions);
+
+        var deepestZone = 0;
+        foreach (var room in rooms)
+        {
+            room.Distance = int.MaxValue;
+            foreach (var tile in room.Tiles)
+            {
+                room.Distance = Math.Min(room.Distance, distance[tile]);
+            }
+
+            room.Zone = GetZone(theme, room.Distance);
+            deepestZone = Math.Max(deepestZone, room.Zone);
+        }
+
+        var extractionCandidates = new List<Vector2i>();
+        foreach (var tile in insertionCandidates)
+        {
+            if (distance[tile] >= theme.MinExtractionDistance)
+                extractionCandidates.Add(tile);
+        }
+
+        if (extractionCandidates.Count < theme.ExtractionCount)
+        {
+            failure = $"{extractionCandidates.Count} free room tiles at least {theme.MinExtractionDistance} steps from an insertion, for {theme.ExtractionCount} extractions";
+            return false;
+        }
+
+        var extractions = PickSpreadOut(tiles, extractionCandidates, theme.ExtractionCount, random);
+
+        var raidMapComponent = raidMap.Comp2;
+        raidMapComponent.InsertionTiles = insertions;
+        raidMapComponent.ExtractionTiles = extractions;
+        raidMapComponent.Distance = distance;
+        raidMapComponent.Rooms = rooms;
+        raidMapComponent.DeepestZone = deepestZone;
+
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    ///     The first zone whose <see cref="KsRaidZone.MaxDistance"/> covers the distance; the last one otherwise.
+    /// </summary>
+    public static int GetZone(KsRaidThemePrototype theme, int distance)
+    {
+        for (var zone = 0; zone < theme.Zones.Count; zone++)
+        {
+            if (distance <= theme.Zones[zone].MaxDistance)
+                return zone;
+        }
+
+        return Math.Max(0, theme.Zones.Count - 1);
+    }
+
+    /// <summary>
+    ///     Every non-empty tile of the grid, with what stands on it.
+    /// </summary>
+    private Dictionary<Vector2i, KsRaidTileFlags> ClassifyTiles(Entity<MapGridComponent> grid)
+    {
+        var tiles = new Dictionary<Vector2i, KsRaidTileFlags>();
+        const int mobMask = (int) CollisionGroup.MobMask;
+        const int mobLayer = (int) CollisionGroup.MobLayer;
+
+        var tileEnumerator = _mapSystem.GetAllTiles(grid.Owner, grid.Comp);
+        while (tileEnumerator.MoveNext(out var tileRef))
+        {
+            var flags = KsRaidTileFlags.Passable | KsRaidTileFlags.MobFree;
+
+            var anchored = _mapSystem.GetAnchoredEntities(grid.Owner, grid.Comp, tileRef.Value.GridIndices);
+            while (anchored.MoveNext(out var anchoredUid))
+            {
+                if (!_physicsQuery.TryComp(anchoredUid, out var body) || !body.CanCollide || !body.Hard)
+                    continue;
+
+                var isDoor = _doorQuery.HasComp(anchoredUid);
+                if (isDoor)
+                    flags |= KsRaidTileFlags.Door;
+
+                // Not only the Impassable layer: airlocks, machines and some walls block mobs through the Mid and
+                // High layers alone.
+                if ((body.CollisionLayer & mobMask) != 0 && !isDoor && !_climbableQuery.HasComp(anchoredUid))
+                    flags &= ~KsRaidTileFlags.Passable;
+
+                if ((body.CollisionLayer & mobMask) != 0 || (body.CollisionMask & mobLayer) != 0)
+                    flags &= ~KsRaidTileFlags.MobFree;
+            }
+
+            tiles[tileRef.Value.GridIndices] = flags;
+        }
+
+        return tiles;
+    }
+
+    /// <summary>
+    ///     Splits the passable tiles into walkable networks and returns the one that touches the most rooms, with
+    ///         the indices of those rooms in ascending order.
+    /// </summary>
+    private static HashSet<Vector2i> FindLargestComponent(
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        IReadOnlyList<DungeonRoom> dungeonRooms,
+        Dictionary<Vector2i, int> roomOfTile,
+        out List<int> roomIndices)
+    {
+        var visited = new HashSet<Vector2i>();
+        var best = new HashSet<Vector2i>();
+        roomIndices = new List<int>();
+
+        for (var roomIndex = 0; roomIndex < dungeonRooms.Count; roomIndex++)
+        {
+            var roomTiles = new List<Vector2i>(dungeonRooms[roomIndex].Tiles);
+            roomTiles.Sort(CompareTiles);
+
+            foreach (var start in roomTiles)
+            {
+                if (visited.Contains(start) || !IsPassable(tiles, start))
+                    continue;
+
+                var component = new HashSet<Vector2i>();
+                var touched = new SortedSet<int>();
+                var queue = new Queue<Vector2i>();
+                queue.Enqueue(start);
+                visited.Add(start);
+
+                while (queue.TryDequeue(out var tile))
+                {
+                    component.Add(tile);
+                    if (roomOfTile.TryGetValue(tile, out var touchedRoom))
+                        touched.Add(touchedRoom);
+
+                    foreach (var offset in Neighbours)
+                    {
+                        var next = tile + offset;
+                        if (IsPassable(tiles, next) && visited.Add(next))
+                            queue.Enqueue(next);
+                    }
+                }
+
+                if (touched.Count <= roomIndices.Count)
+                    continue;
+
+                best = component;
+                roomIndices = new List<int>(touched);
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    ///     Farthest-point sampling: the first pick is random, each next one is the candidate farthest by foot from
+    ///         those already picked (ties broken at random).
+    /// </summary>
+    private static List<Vector2i> PickSpreadOut(
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        List<Vector2i> candidates,
+        int count,
+        System.Random random)
+    {
+        var picked = new List<Vector2i>();
+        if (count <= 0)
+            return picked;
+
+        picked.Add(candidates[random.Next(candidates.Count)]);
+
+        var farthest = new List<Vector2i>();
+        while (picked.Count < count)
+        {
+            var distance = WalkingDistance(tiles, picked);
+            var best = -1;
+            farthest.Clear();
+
+            foreach (var candidate in candidates)
+            {
+                // Every candidate is in the same network as the picks, so each has a distance.
+                var candidateDistance = distance[candidate];
+                if (candidateDistance < best)
+                    continue;
+
+                if (candidateDistance > best)
+                {
+                    best = candidateDistance;
+                    farthest.Clear();
+                }
+
+                farthest.Add(candidate);
+            }
+
+            picked.Add(farthest[random.Next(farthest.Count)]);
+        }
+
+        return picked;
+    }
+
+    /// <summary>
+    ///     Steps by foot from the nearest source, for every passable tile that can be walked to from one.
+    /// </summary>
+    private static Dictionary<Vector2i, int> WalkingDistance(Dictionary<Vector2i, KsRaidTileFlags> tiles, List<Vector2i> sources)
+    {
+        var distance = new Dictionary<Vector2i, int>();
+        var queue = new Queue<Vector2i>();
+
+        foreach (var source in sources)
+        {
+            if (distance.TryAdd(source, 0))
+                queue.Enqueue(source);
+        }
+
+        while (queue.TryDequeue(out var tile))
+        {
+            var nextDistance = distance[tile] + 1;
+            foreach (var offset in Neighbours)
+            {
+                var next = tile + offset;
+                if (IsPassable(tiles, next) && distance.TryAdd(next, nextDistance))
+                    queue.Enqueue(next);
+            }
+        }
+
+        return distance;
+    }
+
+    private static bool IsPassable(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
+    {
+        return tiles.TryGetValue(tile, out var flags) && (flags & KsRaidTileFlags.Passable) != 0;
+    }
+
+    private static int CompareTiles(Vector2i first, Vector2i second)
+    {
+        var byX = first.X.CompareTo(second.X);
+        return byX != 0 ? byX : first.Y.CompareTo(second.Y);
+    }
+}

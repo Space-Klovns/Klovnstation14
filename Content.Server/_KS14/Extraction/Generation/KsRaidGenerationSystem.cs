@@ -1,6 +1,7 @@
 using System.Threading;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server.Procedural;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.GameTicking;
 using Robust.Server.GameObjects;
@@ -23,7 +24,8 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private MetaDataSystem _metaDataSystem = default!;
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
-    [Dependency] private ITileDefinitionManager _tileDefinitionManager = default!;
+    [Dependency] private DungeonSystem _dungeonSystem = default!;
+    [Dependency] private KsRaidLayoutSystem _layoutSystem = default!;
 
     // Transient work: the queue that runs the jobs and the jobs in flight.
     private readonly JobQueue _queue = new(JobTime);
@@ -67,12 +69,15 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             EntityManager,
             ProtoMan,
             Loc,
+            Log,
             _mapSystem,
             _metaDataSystem,
             _atmosphereSystem,
-            _tileDefinitionManager,
+            _dungeonSystem,
+            _layoutSystem,
             rule.Owner,
             theme,
+            rule.Comp.ExtractionPoint,
             seed,
             raidIndex,
             cancel.Token);
@@ -82,7 +87,8 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Stops the rule's running job, if any, and deletes a map it had already finished but not handed over.
+    ///     Stops the rule's running job, if any, and deletes a map it had already finished but not handed over. A job
+    ///         stopped while its dungeon is still being generated deletes its own map once that is done.
     /// </summary>
     public void Cancel(EntityUid ruleUid)
     {

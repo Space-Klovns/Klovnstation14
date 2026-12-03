@@ -29,6 +29,11 @@ public sealed partial class KsRaidEventProbeSystem : EntitySystem
     /// </summary>
     public int MostMapsAtOnce;
 
+    /// <summary>
+    ///     Every raid map seen at the end of any tick, kept or discarded.
+    /// </summary>
+    public readonly HashSet<EntityUid> MapsSeen = new();
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
@@ -39,9 +44,10 @@ public sealed partial class KsRaidEventProbeSystem : EntitySystem
 
         var count = 0;
         var query = AllEntityQuery<KsRaidMapComponent>();
-        while (query.MoveNext(out _, out _))
+        while (query.MoveNext(out var mapUid, out _))
         {
             count++;
+            MapsSeen.Add(mapUid);
         }
 
         MostMapsAtOnce = Math.Max(MostMapsAtOnce, count);
@@ -51,6 +57,7 @@ public sealed partial class KsRaidEventProbeSystem : EntitySystem
     {
         Records.Clear();
         MostMapsAtOnce = 0;
+        MapsSeen.Clear();
     }
 
     [SubscribeLocalEvent]

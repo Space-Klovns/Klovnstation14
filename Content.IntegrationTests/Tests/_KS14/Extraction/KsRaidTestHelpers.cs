@@ -45,6 +45,11 @@ public static class KsRaidTestHelpers
         Assert.Fail($"the rule never reached {phase} within {capSeconds} s, it was in {GetPhase(pair, ruleUid)}");
     }
 
+    public static int SecondsToTicks(TestPair pair, float seconds)
+    {
+        return (int) (seconds * (float) pair.Server.ResolveDependency<IGameTiming>().TickRate);
+    }
+
     public static KsRaidPhase GetPhase(TestPair pair, EntityUid ruleUid)
     {
         return pair.Server.EntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).Phase;
