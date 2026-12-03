@@ -126,13 +126,18 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
             ("extractions", component.Extractions)));
     }
 
-    private void BeginGeneration(Entity<KsExtractionRuleComponent> rule)
+    /// <param name="themeOverride">The theme to make the raid from; one of the raid's at random when unset.</param>
+    /// <param name="seedOverride">The seed to make it from; the raid's own when unset.</param>
+    private void BeginGeneration(
+        Entity<KsExtractionRuleComponent> rule,
+        ProtoId<KsRaidThemePrototype>? themeOverride = null,
+        int? seedOverride = null)
     {
         var raid = rule.Comp.Raids[rule.Comp.RaidIndex];
-        var theme = RobustRandom.Pick(raid.Themes);
+        var theme = themeOverride ?? RobustRandom.Pick(raid.Themes);
 
         // Generation tries seed, seed + 1, ...: a hash keeps one raid's tries from being the next raid's seed.
-        var seed = raid.Seed ?? HashCode.Combine(rule.Comp.BaseSeed, rule.Comp.RaidIndex);
+        var seed = seedOverride ?? raid.Seed ?? HashCode.Combine(rule.Comp.BaseSeed, rule.Comp.RaidIndex);
 
         SetPhase(rule, KsRaidPhase.Generating, rule.Comp.PhaseEnd);
         _generationSystem.Start(rule, theme, seed, rule.Comp.RaidIndex);
