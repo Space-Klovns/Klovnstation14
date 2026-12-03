@@ -108,6 +108,8 @@ public sealed partial class NpcPerceptionComponent : Component
 
     /// <summary>
     ///     The least light, from 0 to 1, a hostile needs to be spotted from further than <see cref="ProximityRange"/>.
+    ///         Set it to <see cref="DarkAimLightLevel"/> and nothing is ever seen that it then shoots at badly for the dark:
+    ///         between the two, a hostile is seen though it looks black on a screen.
     /// </summary>
     [DataField]
     public float MinimumLightLevel = 0.03f;
@@ -130,6 +132,14 @@ public sealed partial class NpcPerceptionComponent : Component
     /// </summary>
     [DataField]
     public float TrackSpeed = 0.5f;
+
+    /// <summary>
+    ///     The longest a watched hostile is tracked in the dark by its movement alone, from the last time it was easy to
+    ///         see (<see cref="NpcContact.LastConspicuous"/>). Past it, a hostile still walking in the dark is lost like
+    ///         one standing still. Null for no limit: anything moving at <see cref="TrackSpeed"/> is followed for ever.
+    /// </summary>
+    [DataField]
+    public TimeSpan? MaxDarkTrackTime;
 
     #endregion
 
