@@ -4,7 +4,10 @@ using Content.Server._KS14.Power;
 using Content.Server._KS14.Power.Bus;
 using Content.Shared._KS14.Power;
 using Content.Shared._KS14.Power.Bus;
+using Content.Shared._KS14.TeslaGate;
 using Content.Shared.Input;
+using Content.Shared.Light;
+using Content.Shared.Power;
 using NUnit.Framework;
 using Robust.Client.GameObjects;
 using Robust.Client.Input;
@@ -37,6 +40,8 @@ public sealed class KsPowerBusTest : GameTest
     private readonly EntProtoId _selfLight = "KsTestBusSelfLight";
 
     private static readonly EntProtoId CablePrototype = "CableApcExtension";
+    private static readonly EntProtoId BusLightPrototype = "KsBusLightViolet";
+    private static readonly EntProtoId BusGatePrototype = "KsTeslaGateBusFed";
     private static readonly EntProtoId HumanPrototype = "MobHuman";
 
     /// <summary>
@@ -117,6 +122,9 @@ public sealed class KsPowerBusTest : GameTest
   - type: Transform
     anchored: true
   - type: PointLight
+    enabled: false
+  - type: ApcPowerReceiver
+  - type: LitOnPowered
   - type: KsPowerBusLoad
 
 - type: entity
@@ -155,6 +163,8 @@ public sealed class KsPowerBusTest : GameTest
     private static readonly Vector2i FedLightTile = new(5, 0);
     private static readonly Vector2i PlainLightTile = new(6, 0);
     private static readonly Vector2i SelfLightTile = new(7, 0);
+    private static readonly Vector2i BusLightTile = new(8, 0);
+    private static readonly Vector2i BusGateTile = new(9, 0);
 
     private async Task<Rig> BuildRig(bool withPlant)
     {
@@ -164,7 +174,7 @@ public sealed class KsPowerBusTest : GameTest
         await Server.WaitPost(() =>
         {
             var mapSystem = SEntMan.System<SharedMapSystem>();
-            for (var x = 0; x <= SelfLightTile.X; x++)
+            for (var x = 0; x <= BusGateTile.X; x++)
             {
                 mapSystem.SetTile(testMap.Grid, new Vector2i(x, 0), testMap.Tile.Tile);
             }
@@ -308,6 +318,89 @@ public sealed class KsPowerBusTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SComp<Robust.Server.GameObjects.PointLightComponent>(controlUid).Enabled, Is.True, "precondition: the stray cable lights the same light off the bus");
+        });
+    }
+
+    /// <summary>
+    ///     What a player sees of the bus's loads follows it, through the same power change as losing cable power: the
+    ///         facility's own bus light loses its glow and its light when the plant is switched off and gets them back
+    ///         when it is switched on, and a fed gate stops arcing and arcs again. Read on the client, from the
+    ///         appearance data and sprite layers it draws.
+    /// </summary>
+    [Test]
+    public async Task FedLoadsLookUnpoweredWhileTheBusIsDown()
+    {
+        var rig = await BuildRig(withPlant: true);
+        EntityUid lightUid = default;
+        EntityUid gateUid = default;
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            lightUid = SEntMan.SpawnAtPosition(BusLightPrototype, mapSystem.GridTileToLocal(rig.Grid.Owner, rig.Grid.Comp, BusLightTile));
+            gateUid = SEntMan.SpawnAtPosition(BusGatePrototype, mapSystem.GridTileToLocal(rig.Grid.Owner, rig.Grid.Comp, BusGateTile));
+        });
+
+        await Pair.RunTicksSync(SettleTicks);
+
+        // Long enough for the gate to arc once from whenever it was armed, from its own cycle.
+        var gateComponent = SComp<TeslaGateComponent>(gateUid);
+        var arcWindowTicks = (int)Math.Ceiling((gateComponent.PulseInterval + gateComponent.ShockLength).TotalSeconds * Server.Timing.TickRate) + SettleTicks;
+
+        await AssertLoadsLook(lightUid, gateUid, live: true, arcWindowTicks, "while the plant runs");
+
+        var switchSystem = Server.System<KsPowerSwitchSystem>();
+        await Server.WaitPost(() => switchSystem.SetOn(rig.Generator, false));
+        await Pair.RunTicksSync(SettleTicks);
+        await AssertLoadsLook(lightUid, gateUid, live: false, arcWindowTicks, "after the plant was switched off");
+
+        await Server.WaitPost(() => switchSystem.SetOn(rig.Generator, true));
+        await Pair.RunTicksSync(SettleTicks);
+        await AssertLoadsLook(lightUid, gateUid, live: true, arcWindowTicks, "after the plant was switched back on");
+    }
+
+    private async Task AssertLoadsLook(EntityUid lightUid, EntityUid gateUid, bool live, int arcWindowTicks, string when)
+    {
+        var clientLightUid = ToClientUid(lightUid);
+        var clientGateUid = ToClientUid(gateUid);
+        var appearanceSystem = CEntMan.System<SharedAppearanceSystem>();
+        var spriteSystem = CEntMan.System<SpriteSystem>();
+
+        bool LightGlowing()
+        {
+            var spriteEntity = (clientLightUid, CComp<SpriteComponent>(clientLightUid));
+            return spriteSystem.LayerMapTryGet(spriteEntity, PoweredLightLayers.Glow, out var index, logMissing: false)
+                && spriteSystem.TryGetLayer(spriteEntity, index, out var layer, logMissing: false)
+                && layer.Visible;
+        }
+
+        bool GateArcing()
+        {
+            var spriteEntity = (clientGateUid, CComp<SpriteComponent>(clientGateUid));
+            return spriteSystem.LayerMapTryGet(spriteEntity, "electricity", out var index, logMissing: false)
+                && spriteSystem.TryGetLayer(spriteEntity, index, out var layer, logMissing: false)
+                && layer.Visible;
+        }
+
+        // The gate arcs only now and then: watch it for a whole cycle.
+        var arced = false;
+        for (var tick = 0; tick < arcWindowTicks && !arced; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await Client.WaitPost(() => arced = GateArcing());
+        }
+
+        Assert.That(arced, Is.EqualTo(live), $"the fed gate should {(live ? "" : "not ")}arc on the client {when}");
+
+        await Client.WaitAssertion(() =>
+        {
+            foreach (var clientUid in new[] { clientGateUid, clientLightUid })
+            {
+                Assert.That(appearanceSystem.TryGetData<bool>(clientUid, PowerDeviceVisuals.Powered, out var powered) && powered, Is.EqualTo(live),
+                    $"the client should see {CEntMan.ToPrettyString(clientUid)} as {(live ? "powered" : "unpowered")} {when}");
+            }
+
+            Assert.That(LightGlowing(), Is.EqualTo(live), $"the bus light's glow should be {(live ? "shown" : "hidden")} on the client {when}");
+            Assert.That(CComp<Robust.Client.GameObjects.PointLightComponent>(clientLightUid).Enabled, Is.EqualTo(live), $"the bus light should shine {(live ? "" : "no more ")}on the client {when}");
         });
     }
 

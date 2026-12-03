@@ -1,29 +1,43 @@
 # Lights of the raid facility that need no wiring: the core's corridor lights, fed by the containment bus, and the
 # outer zone's self-contained work lights.
 
+# A bus load is switched through its power receiver, so these lights go out as any machine does that loses power:
+# the light by LitOnPowered, the glow layer by the powered appearance. Unlit until the power network first powers them,
+# so first among the parents: the first parent's fields win.
 - type: entity
-  parent: AlwaysPoweredActiveEmergencyLightViolet
+  abstract: true
+  id: KsBaseBusLight
+  components:
+  - type: PointLight
+    enabled: false
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        enum.PoweredLightLayers.Glow:
+          True: { visible: true }
+          False: { visible: false }
+  - type: ApcPowerReceiver
+  - type: LitOnPowered
+  - type: KsPowerBusLoad
+
+- type: entity
+  parent: [ KsBaseBusLight, AlwaysPoweredActiveEmergencyLightViolet ]
   id: KsBusLightViolet
   suffix: Containment bus, Violet
   description: A light fed by the facility's containment bus. It goes out with the bus.
-  components:
-  - type: KsPowerBusLoad
 
 - type: entity
-  parent: AlwaysPoweredActiveEmergencyLightRed
+  parent: [ KsBaseBusLight, AlwaysPoweredActiveEmergencyLightRed ]
   id: KsBusLightRed
   suffix: Containment bus, Red
   description: A light fed by the facility's containment bus. It goes out with the bus.
-  components:
-  - type: KsPowerBusLoad
 
 - type: entity
-  parent: AlwaysPoweredLightSodium
+  parent: [ KsBaseBusLight, AlwaysPoweredLightSodium ]
   id: KsBusLightSodium
   suffix: Containment bus, Sodium
   description: A light fed by the facility's containment bus. It goes out with the bus.
-  components:
-  - type: KsPowerBusLoad
 
 # A floodlight on its own battery, left by whoever camps out here. Not an item, so never loot; shot out, it is gone.
 - type: entity

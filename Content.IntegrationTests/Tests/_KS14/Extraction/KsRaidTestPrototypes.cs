@@ -508,6 +508,9 @@ public static class KsRaidTestPrototypes
   - type: Transform
     anchored: true
   - type: PointLight
+    enabled: false
+  - type: ApcPowerReceiver
+  - type: LitOnPowered
   - type: KsPowerBusLoad
 
 - type: entity

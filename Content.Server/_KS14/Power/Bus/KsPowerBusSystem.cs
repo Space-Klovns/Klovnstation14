@@ -6,7 +6,6 @@ using Content.Shared.Power;
 using Content.Shared.Power.Components;
 using Content.Shared.Power.EntitySystems;
 using Robust.Server.Audio;
-using Robust.Server.GameObjects;
 
 namespace Content.Server._KS14.Power.Bus;
 
@@ -16,19 +15,19 @@ namespace Content.Server._KS14.Power.Bus;
 ///         never polled.
 /// </summary>
 /// <remarks>
-///     A load with a power receiver is switched through <c>NeedsPower</c> (false while live: powered with no cable;
-///         true while dead: nothing feeds it), never <c>PowerDisabled</c>, which belongs to whatever else switches the
-///         machine (a power wire, a switch): such a machine stays off when the bus comes back.
+///     A load is switched through its power receiver's <c>NeedsPower</c> (false while live: powered with no cable;
+///         true while dead: nothing feeds it), so the power network raises the same <see cref="PowerChangedEvent"/> for
+///         it as for a machine losing or regaining cable power, and everything that follows power (lights, sprites,
+///         gates, generators) follows the bus with no code of its own. Never <c>PowerDisabled</c>, which belongs to
+///         whatever else switches the machine (a power wire, a switch): such a machine stays off when the bus comes back.
 /// </remarks>
 public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
 {
     [Dependency] private SharedPowerReceiverSystem _powerReceiverSystem = default!;
-    [Dependency] private PointLightSystem _pointLightSystem = default!;
     [Dependency] private PopupSystem _popupSystem = default!;
     [Dependency] private AudioSystem _audioSystem = default!;
     [Dependency] private EntityQuery<KsPowerBusMapComponent> _busMapQuery = default!;
     [Dependency] private EntityQuery<ApcPowerReceiverComponent> _receiverQuery = default!;
-    [Dependency] private EntityQuery<PointLightComponent> _pointLightQuery = default!;
 
     /// <summary>
     ///     Whether the power bus of <paramref name="mapUid"/> is live.
@@ -89,6 +88,8 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
 
     private void SetBus(EntityUid mapUid, bool live)
     {
+        // Every load, paused ones included: a source can leave the bus while its map is paused (deleted, or its component
+        // removed), and that map's loads must be dead when it unpauses, not live until the next change.
         var loadQuery = AllEntityQuery<KsPowerBusLoadComponent, TransformComponent>();
         while (loadQuery.MoveNext(out var loadUid, out var loadComponent, out var transformComponent))
         {
@@ -96,7 +97,8 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
                 Apply((loadUid, loadComponent), live);
         }
 
-        var sourceQuery = AllEntityQuery<KsPowerBusSourceComponent, TransformComponent>();
+        // Popups and sounds only: none for a paused map, where nobody is.
+        var sourceQuery = EntityQueryEnumerator<KsPowerBusSourceComponent, TransformComponent>();
         while (sourceQuery.MoveNext(out var sourceUid, out var sourceComponent, out var transformComponent))
         {
             if (transformComponent.MapUid != mapUid || TerminatingOrDeleted(sourceUid))
@@ -114,9 +116,9 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
 
     private void Apply(Entity<KsPowerBusLoadComponent> load, bool live)
     {
-        if (_receiverQuery.TryComp(load, out var receiverComponent))
+        // Logs a load with no receiver: nothing else would show that the bus cannot switch it.
+        ApcPowerReceiverComponent? receiverComponent = null;
+        if (_receiverQuery.Resolve(load.Owner, ref receiverComponent))
             _powerReceiverSystem.SetNeedsPower(load, !live, receiver: receiverComponent);
-        else if (_pointLightQuery.TryComp(load, out var pointLightComponent))
-            _pointLightSystem.SetEnabled(load, live, comp: pointLightComponent);
     }
 }
