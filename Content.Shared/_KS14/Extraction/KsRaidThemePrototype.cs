@@ -63,6 +63,13 @@ public sealed partial class KsRaidThemePrototype : IPrototype
     public int NpcSafeDistance = 12;
 
     /// <summary>
+    ///     The most NPCs one raid map is populated with, whatever the zones' budgets add up to. Rooms are filled in
+    ///         random order, so a cap that is reached leaves some rooms empty, not a whole zone.
+    /// </summary>
+    [DataField]
+    public int MaxNpcs = 60;
+
+    /// <summary>
     ///     Ascending by <see cref="KsRaidZone.MaxDistance"/>; the last catches the rest.
     /// </summary>
     [DataField(required: true)]

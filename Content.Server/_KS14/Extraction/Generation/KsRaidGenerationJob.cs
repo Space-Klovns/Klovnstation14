@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._KS14.Extraction.Population;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Procedural;
 using Content.Shared._KS14.Extraction;
@@ -18,7 +19,7 @@ namespace Content.Server._KS14.Extraction.Generation;
 
 /// <summary>
 ///     Makes one raid map: a paused map-grid with the theme's air, light, gravity and parallax, the theme's dungeon
-///         generated on it, and its layout worked out. A map whose layout fails is deleted and generated again from
+///         generated on it, its layout worked out, and its rooms populated. A map whose layout fails is deleted and generated again from
 ///         the next seed, up to the theme's number of attempts; the result is null if none worked.
 /// </summary>
 /// <remarks>
@@ -37,6 +38,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private readonly AtmosphereSystem _atmosphereSystem;
     private readonly DungeonSystem _dungeonSystem;
     private readonly KsRaidLayoutSystem _layoutSystem;
+    private readonly KsRaidPopulationSystem _populationSystem;
 
     public readonly EntityUid RuleUid;
     private readonly ProtoId<KsRaidThemePrototype> _themeId;
@@ -55,6 +57,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         AtmosphereSystem atmosphereSystem,
         DungeonSystem dungeonSystem,
         KsRaidLayoutSystem layoutSystem,
+        KsRaidPopulationSystem populationSystem,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
         EntProtoId? extractionPoint,
@@ -71,6 +74,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _atmosphereSystem = atmosphereSystem;
         _dungeonSystem = dungeonSystem;
         _layoutSystem = layoutSystem;
+        _populationSystem = populationSystem;
         RuleUid = ruleUid;
         _themeId = themeId;
         _extractionPoint = extractionPoint;
@@ -97,6 +101,10 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
                 if (_layoutSystem.TryBuildLayout((mapUid, grid, raidMap), rooms, theme, new System.Random(seed), out var failure))
                 {
                     SpawnExtractionPoints((mapUid, grid, raidMap));
+
+                    // Own stream: the layout's draws do not shift what the population gets.
+                    var population = _populationSystem.Populate((mapUid, grid, raidMap), theme, new System.Random(unchecked(seed * 31 + 17)));
+                    _sawmill.Info($"Raid map for theme {_themeId} (seed {seed}) populated with {population.Npcs} NPCs and {population.Items} items in {raidMap.Rooms.Count} rooms");
                     return mapUid;
                 }
 

@@ -1,0 +1,262 @@
+using Content.Server._KS14.Extraction.Generation;
+using Content.Server.Ghost.Roles.Components;
+using Content.Server.NPC.Components;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.Systems;
+using Content.Shared._KS14.Extraction;
+using Content.Shared.EntityTable;
+using Content.Shared.Maps;
+using Content.Shared.Physics;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+
+namespace Content.Server._KS14.Extraction.Population;
+
+/// <summary>
+///     What <see cref="KsRaidPopulationSystem.Populate"/> put on a raid map.
+/// </summary>
+/// <param name="Npcs">NPC entities spawned: a spawner entity counts as one per copy, whatever it makes.</param>
+/// <param name="Items">Loot entities spawned.</param>
+public readonly record struct KsRaidPopulation(int Npcs, int Items);
+
+/// <summary>
+///     Fills a freshly laid-out raid map: each reachable room gets NPCs by its zone's budget and loot by its zone's
+///         table. Nothing is put near an insertion, nothing on a tile that is blocked or cannot be walked to, and
+///         the theme caps the NPCs of a whole raid.
+/// </summary>
+/// <remarks>
+///     Runs after the layout and before the raid opens, while the map is still paused. Every random choice comes from
+///         the <see cref="System.Random"/> passed in and every list is sorted or shuffled from it, so one seed gives
+///         one population.
+/// </remarks>
+public sealed partial class KsRaidPopulationSystem : EntitySystem
+{
+    [Dependency] private EntityTableSystem _entityTable = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private TurfSystem _turfSystem = default!;
+    [Dependency] private NPCSystem _npcSystem = default!;
+
+    /// <summary>
+    ///     Populates every room of the raid map, then strips ghost roles from everything on it and wakes every NPC.
+    /// </summary>
+    public KsRaidPopulation Populate(
+        Entity<MapGridComponent, KsRaidMapComponent> raidMap,
+        KsRaidThemePrototype theme,
+        System.Random random)
+    {
+        var reserved = new HashSet<Vector2i>(raidMap.Comp2.InsertionTiles);
+        reserved.UnionWith(raidMap.Comp2.ExtractionTiles);
+
+        // Rooms in the order the layout gave them, then shuffled: a reached cap leaves random rooms empty.
+        var rooms = new List<KsRaidRoom>(raidMap.Comp2.Rooms);
+        Shuffle(rooms, random);
+
+        var npcs = 0;
+        var items = 0;
+        foreach (var room in rooms)
+        {
+            var spawned = PopulateRoom(
+                (raidMap.Owner, raidMap.Comp1),
+                room,
+                theme,
+                raidMap.Comp2.Distance,
+                reserved,
+                Math.Max(0, theme.MaxNpcs - npcs),
+                random);
+
+            npcs += spawned.Npcs;
+            items += spawned.Items;
+        }
+
+        PrepareNpcs(raidMap.Owner);
+        return new KsRaidPopulation(npcs, items);
+    }
+
+    /// <summary>
+    ///     Fills one room. <paramref name="reserved"/> holds the tiles that stay empty and receives the tiles used.
+    ///         At most <paramref name="npcCap"/> NPCs are spawned.
+    /// </summary>
+    public KsRaidPopulation PopulateRoom(
+        Entity<MapGridComponent> grid,
+        KsRaidRoom room,
+        KsRaidThemePrototype theme,
+        IReadOnlyDictionary<Vector2i, int> distance,
+        HashSet<Vector2i> reserved,
+        int npcCap,
+        System.Random random)
+    {
+        if (room.Zone < 0 || room.Zone >= theme.Zones.Count)
+            return default;
+
+        var zone = theme.Zones[room.Zone];
+
+        // Tiles outside the safe radius, in random order; blocked ones are weeded out as they come up.
+        var candidates = new List<Vector2i>();
+        foreach (var tile in room.Tiles)
+        {
+            if (distance.TryGetValue(tile, out var steps) && steps > theme.NpcSafeDistance && !reserved.Contains(tile))
+                candidates.Add(tile);
+        }
+
+        Shuffle(candidates, random);
+
+        var npcs = 0;
+        var budget = zone.NpcBudgetPerRoom;
+        var affordable = new List<KsRaidNpcEntry>();
+        while (npcs < npcCap)
+        {
+            affordable.Clear();
+            var totalWeight = 0f;
+            foreach (var entry in zone.Npcs)
+            {
+                if (entry.Cost <= budget && entry.Weight > 0f && entry.Count > 0)
+                {
+                    affordable.Add(entry);
+                    totalWeight += entry.Weight;
+                }
+            }
+
+            if (affordable.Count == 0)
+                break;
+
+            var pick = (float) random.NextDouble() * totalWeight;
+            var chosen = affordable[^1];
+            foreach (var entry in affordable)
+            {
+                pick -= entry.Weight;
+                if (pick < 0f)
+                {
+                    chosen = entry;
+                    break;
+                }
+            }
+
+            if (!TryTakeTiles(grid, candidates, reserved, Math.Min(chosen.Count, npcCap - npcs), out var tiles))
+                break;
+
+            foreach (var tile in tiles)
+            {
+                SpawnAtPosition(chosen.Entity, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile));
+                npcs++;
+            }
+
+            budget -= chosen.Cost;
+        }
+
+        var items = 0;
+        if (zone.Loot is { } lootTable)
+        {
+            for (var roll = 0; roll < zone.LootRollsPerRoom; roll++)
+            {
+                foreach (var prototype in _entityTable.GetSpawns(ProtoMan.Index(lootTable), random))
+                {
+                    if (!TryTakeTiles(grid, candidates, reserved, 1, out var tiles))
+                        return new KsRaidPopulation(npcs, items);
+
+                    SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[0]));
+                    items++;
+                }
+            }
+        }
+
+        return new KsRaidPopulation(npcs, items);
+    }
+
+    /// <summary>
+    ///     Takes <paramref name="count"/> unblocked tiles off the front of <paramref name="candidates"/>, the first
+    ///         at random and the rest the nearest to it, and marks them used. False, taking nothing, when there
+    ///         are not that many.
+    /// </summary>
+    private bool TryTakeTiles(
+        Entity<MapGridComponent> grid,
+        List<Vector2i> candidates,
+        HashSet<Vector2i> reserved,
+        int count,
+        out List<Vector2i> tiles)
+    {
+        tiles = new List<Vector2i>();
+
+        // Free tiles are found lazily: checking a tile costs a physics query, and most rooms need only a few.
+        var free = new List<Vector2i>();
+        while (free.Count < count && candidates.Count > 0)
+        {
+            var tile = candidates[^1];
+            candidates.RemoveAt(candidates.Count - 1);
+
+            if (!_turfSystem.IsTileBlocked(grid.Owner, tile, CollisionGroup.MobMask, grid.Comp))
+                free.Add(tile);
+        }
+
+        if (free.Count < count)
+        {
+            // Not enough room left: give back what was found, so a smaller entry may still fit.
+            candidates.AddRange(free);
+            return false;
+        }
+
+        // The first tile found is the anchor; a group stands around it.
+        var anchor = free[0];
+        free.Sort((first, second) => Distance(anchor, first).CompareTo(Distance(anchor, second)));
+        for (var i = 0; i < count; i++)
+        {
+            tiles.Add(free[i]);
+            reserved.Add(free[i]);
+        }
+
+        // Found but not used: still free.
+        for (var i = count; i < free.Count; i++)
+        {
+            candidates.Add(free[i]);
+        }
+
+        return true;
+    }
+
+    private static int Distance(Vector2i first, Vector2i second)
+    {
+        return Math.Abs(first.X - second.X) + Math.Abs(first.Y - second.Y);
+    }
+
+    /// <summary>
+    ///     Ghost roles are never offered on a raid map (what the dungeon and the spawners make is not ours to hold
+    ///         back), and every NPC on it is awake, so they act the moment the raid opens.
+    /// </summary>
+    private void PrepareNpcs(EntityUid mapUid)
+    {
+        var ghostRoles = new List<EntityUid>();
+        var ghostRoleQuery = AllEntityQuery<GhostRoleComponent, TransformComponent>();
+        while (ghostRoleQuery.MoveNext(out var uid, out _, out var xform))
+        {
+            if (xform.MapUid == mapUid)
+                ghostRoles.Add(uid);
+        }
+
+        foreach (var uid in ghostRoles)
+        {
+            RemComp<GhostRoleComponent>(uid);
+            RemComp<GhostTakeoverAvailableComponent>(uid);
+        }
+
+        var npcs = new List<(EntityUid Uid, HTNComponent Htn)>();
+        var npcQuery = AllEntityQuery<HTNComponent, TransformComponent>();
+        while (npcQuery.MoveNext(out var uid, out var htn, out var xform))
+        {
+            if (xform.MapUid == mapUid)
+                npcs.Add((uid, htn));
+        }
+
+        foreach (var (uid, htn) in npcs)
+        {
+            _npcSystem.WakeNPC(uid, htn);
+        }
+    }
+
+    private static void Shuffle<T>(List<T> list, System.Random random)
+    {
+        for (var i = list.Count - 1; i > 0; i--)
+        {
+            var j = random.Next(i + 1);
+            (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+}

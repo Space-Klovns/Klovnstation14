@@ -21,6 +21,14 @@ public static class KsRaidTestPrototypes
     public const string MobId = "KsTestRaidMob";
     public const string RespawnRuleId = "KsTestExtractionGhostRespawn";
     public const string LongRuleId = "KsTestExtractionRuleLong";
+    public const string PopulatedRuleId = "KsTestExtractionRulePopulated";
+    public const string PopulatedThemeId = "KsTestRaidThemePopulated";
+    public const string CappedRuleId = "KsTestExtractionRuleCapped";
+    public const string CappedThemeId = "KsTestRaidThemeCapped";
+    public const string CrowdedRuleId = "KsTestExtractionRuleCrowded";
+    public const string NpcAId = "KsTestRaidNpcA";
+    public const string NpcBId = "KsTestRaidNpcB";
+    public const string LootId = "KsTestRaidLoot";
 
     [TestPrototypes]
     private const string All = @"
@@ -210,6 +218,162 @@ public static class KsRaidTestPrototypes
     - duration: 3
       themes:
       - KsTestRaidThemeIsolated
+
+# Population. Zone 0 is the safe radius and holds nothing, zone 1 holds A (alone and in pairs), zone 2 holds B and loot.
+- type: ksRaidTheme
+  id: KsTestRaidThemePopulated
+  dungeon: KsTestRaidConfig
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 8
+  minReachableRooms: 3
+  npcSafeDistance: 14
+  zones:
+  - maxDistance: 6
+  - maxDistance: 30
+    npcBudgetPerRoom: 3
+    npcs:
+    - entity: KsTestRaidNpcA
+    - entity: KsTestRaidNpcA
+      count: 2
+      cost: 2
+  - npcBudgetPerRoom: 2
+    npcs:
+    - entity: KsTestRaidNpcB
+    loot: KsTestRaidLootTable
+    lootRollsPerRoom: 2
+
+# Budgets far past the cap, and rooms to take it: the cap is what stops the filling.
+- type: ksRaidTheme
+  id: KsTestRaidThemeCapped
+  dungeon: KsTestRaidConfig
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 8
+  minReachableRooms: 3
+  npcSafeDistance: 2
+  maxNpcs: 3
+  zones:
+  - npcBudgetPerRoom: 50
+    npcs:
+    - entity: KsTestRaidNpcA
+
+# Every free tile of every room is taken, whatever the safe radius: only the tiles kept for insertions and extractions
+# can stay empty.
+- type: ksRaidTheme
+  id: KsTestRaidThemeCrowded
+  dungeon: KsTestRaidConfig
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 8
+  minReachableRooms: 3
+  npcSafeDistance: -1
+  maxNpcs: 100000
+  zones:
+  - npcBudgetPerRoom: 100000
+    npcs:
+    - entity: KsTestRaidNpcA
+
+# Dies to nothing, asleep from the start as a dungeon's mobs are, and offers itself to ghosts.
+- type: entity
+  id: KsTestRaidNpcA
+  components:
+  - type: MobState
+  - type: Damageable
+  - type: HTN
+    enabled: false
+    rootTask:
+      task: IdleCompound
+  - type: KsRaidTestSleeper
+  - type: GhostRole
+  - type: GhostTakeoverAvailable
+
+- type: entity
+  id: KsTestRaidNpcB
+  components:
+  - type: MobState
+  - type: Damageable
+  - type: HTN
+    enabled: false
+    rootTask:
+      task: IdleCompound
+  - type: KsRaidTestSleeper
+  - type: GhostRole
+
+- type: entity
+  id: KsTestRaidLoot
+  components:
+  - type: Transform
+
+- type: entityTable
+  id: KsTestRaidLootTable
+  table: !type:AllSelector
+    children:
+    - id: KsTestRaidLoot
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRulePopulated
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    intermission: 0.5
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemePopulated
+    - duration: 600
+      themes:
+      - KsTestRaidThemePopulated
+    - duration: 600
+      themes:
+      - KsTestRaidThemePopulated
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleCrowded
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeCrowded
+    - duration: 600
+      themes:
+      - KsTestRaidThemeCrowded
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleCapped
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeCapped
 
 - type: entity
   id: KsTestExtractionOwnerMob

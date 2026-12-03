@@ -1,4 +1,5 @@
 using System.Threading;
+using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Procedural;
@@ -26,6 +27,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private DungeonSystem _dungeonSystem = default!;
     [Dependency] private KsRaidLayoutSystem _layoutSystem = default!;
+    [Dependency] private KsRaidPopulationSystem _populationSystem = default!;
 
     // Transient work: the queue that runs the jobs and the jobs in flight.
     private readonly JobQueue _queue = new(JobTime);
@@ -75,6 +77,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             _atmosphereSystem,
             _dungeonSystem,
             _layoutSystem,
+            _populationSystem,
             rule.Owner,
             theme,
             rule.Comp.ExtractionPoint is { } extractionPoint ? (EntProtoId?) extractionPoint : null,
