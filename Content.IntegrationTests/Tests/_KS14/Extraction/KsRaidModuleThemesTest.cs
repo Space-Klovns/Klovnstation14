@@ -48,11 +48,17 @@ public sealed class KsRaidModuleThemesTest : GameTest
             return;
         }
 
+        // The themes the module's own rule draws its raids from.
+        Assert.That(SProtoMan.Index(_moduleRule).TryGetComponent<KsExtractionRuleComponent>(out var moduleRule, SEntMan.ComponentFactory), Is.True);
         var themes = new List<KsRaidThemePrototype>();
-        foreach (var theme in SProtoMan.EnumeratePrototypes<KsRaidThemePrototype>())
+        foreach (var raidEntry in moduleRule!.Raids)
         {
-            if (!theme.ID.StartsWith("KsTest"))
-                themes.Add(theme);
+            foreach (var themeId in raidEntry.Themes)
+            {
+                var theme = SProtoMan.Index(themeId);
+                if (!themes.Contains(theme))
+                    themes.Add(theme);
+            }
         }
 
         themes.Sort((first, second) => string.CompareOrdinal(first.ID, second.ID));
@@ -101,7 +107,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
                 var mapUid = rule.RaidMapUid!.Value;
                 var raidMap = SEntMan.GetComponent<KsRaidMapComponent>(mapUid);
                 var gridUid = raidMap.GridUid;
-                var grid = SEntMan.GetComponent<MapGridComponent>(gridUid);
+                var gridComponent = SEntMan.GetComponent<MapGridComponent>(gridUid);
                 Assert.That(raidMap.Theme.Id, Is.EqualTo(theme.ID));
 
                 var roomsOfZone = new Dictionary<int, List<KsRaidRoom>>();
@@ -121,16 +127,16 @@ public sealed class KsRaidModuleThemesTest : GameTest
                 var npcsOfZone = new int[theme.Zones.Count];
                 int scavengers = 0, basicNt = 0, eliteNt = 0, redacted = 0;
                 var query = SEntMan.AllEntityQueryEnumerator<NpcFactionMemberComponent, TransformComponent>();
-                while (query.MoveNext(out var uid, out _, out var xform))
+                while (query.MoveNext(out var uid, out _, out var transformComponent))
                 {
-                    if (xform.MapUid != mapUid)
+                    if (transformComponent.MapUid != mapUid)
                         continue;
 
                     if (factionSystem.IsMember(uid, _redacted))
                         redacted++;
                     else if (factionSystem.IsMember(uid, _nanoTrasen))
                     {
-                        if (SEntMan.TryGetComponent<NpcSquadMemberComponent>(uid, out var squad) && squad.CanLead)
+                        if (SEntMan.TryGetComponent<NpcSquadMemberComponent>(uid, out var squadMemberComponent) && squadMemberComponent.CanLead)
                             eliteNt++;
                         else
                             basicNt++;
@@ -140,21 +146,28 @@ public sealed class KsRaidModuleThemesTest : GameTest
                     else
                         continue;
 
-                    var tile = mapSystem.TileIndicesFor(gridUid, grid, xform.Coordinates);
+                    var tile = mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
                     var room = raidMap.Rooms.Find(candidate => candidate.Tiles.Contains(tile));
                     if (room != null)
                         npcsOfZone[room.Zone]++;
                 }
 
-                // What the theme lets a raid hold of the NanoTrasen kinds that have a cap.
-                var eliteCap = 0;
+                // What the theme lets a raid hold of its capped kinds, which the elites are: a cap is per entity and
+                // per raid, whichever zones list it, so each entity counts once, at the largest cap any entry gives it.
+                var capOfEntity = new Dictionary<EntProtoId, int>();
                 foreach (var zone in theme.Zones)
                 {
                     foreach (var entry in zone.Npcs)
                     {
-                        if (entry.MaxPerRaid is { } max && entry.Entity.Id.Contains("OperativeNt"))
-                            eliteCap += max;
+                        if (entry.MaxPerRaid is { } max)
+                            capOfEntity[entry.Entity] = Math.Max(max, capOfEntity.GetValueOrDefault(entry.Entity));
                     }
+                }
+
+                var eliteCap = 0;
+                foreach (var cap in capOfEntity.Values)
+                {
+                    eliteCap += cap;
                 }
 
                 var roomsByZone = new int[theme.Zones.Count];

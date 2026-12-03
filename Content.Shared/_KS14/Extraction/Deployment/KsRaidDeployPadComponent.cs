@@ -9,7 +9,7 @@ namespace Content.Shared._KS14.Extraction.Deployment;
 ///         opens, closes and is cleared away. What the round's raids are doing is networked, so a client predicts
 ///         the pad starting, or refusing, and what it says on examine.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(SharedKsRaidDeployPadSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause, Access(typeof(SharedKsRaidDeployPadSystem))]
 public sealed partial class KsRaidDeployPadComponent : Component
 {
     [DataField]
@@ -37,7 +37,7 @@ public sealed partial class KsRaidDeployPadComponent : Component
     ///     When the open raid closes (<see cref="KsRaidPadState.Open"/>) or the next one opens
     ///         (<see cref="KsRaidPadState.Waiting"/>); null otherwise.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables, AutoNetworkedField, AutoPausedField]
     public TimeSpan? StateEnd;
 }
 

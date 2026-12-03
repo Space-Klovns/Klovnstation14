@@ -34,8 +34,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
 
         component.BaseSeed = RobustRandom.Next();
         component.RaidIndex = 0;
-        component.Phase = KsRaidPhase.Intermission;
-        component.PhaseEnd = Timing.CurTime + component.FirstRaidDelay;
+        SetPhase((uid, component), KsRaidPhase.Intermission, Timing.CurTime + component.FirstRaidDelay);
     }
 
     protected override void Ended(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, GameRuleEndedEvent args)
@@ -47,7 +46,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         if (component.RaidMapUid != null)
             TearDownRaid((uid, component));
 
-        component.Phase = KsRaidPhase.Finished;
+        SetPhase((uid, component), KsRaidPhase.Finished, component.PhaseEnd);
     }
 
     protected override void ActiveTick(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, float frameTime)
@@ -84,9 +83,8 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
                 if (now < component.PhaseEnd)
                     break;
 
-                component.Phase = KsRaidPhase.Collapsing;
-                component.PhaseEnd = now + component.CollapseGrace;
                 component.NextPurgeDamage = now;
+                SetPhase(rule, KsRaidPhase.Collapsing, now + component.CollapseGrace);
 
                 var endingEv = new KsRaidEndingEvent(uid, activeMapUid, component.RaidIndex);
                 RaiseLocalEvent(ref endingEv);
@@ -113,8 +111,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
                     break;
                 }
 
-                component.Phase = KsRaidPhase.Intermission;
-                component.PhaseEnd = now + component.Intermission;
+                SetPhase(rule, KsRaidPhase.Intermission, now + component.Intermission);
                 break;
         }
     }
@@ -137,7 +134,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         // Generation tries seed, seed + 1, ...: a hash keeps one raid's tries from being the next raid's seed.
         var seed = raid.Seed ?? HashCode.Combine(rule.Comp.BaseSeed, rule.Comp.RaidIndex);
 
-        rule.Comp.Phase = KsRaidPhase.Generating;
+        SetPhase(rule, KsRaidPhase.Generating, rule.Comp.PhaseEnd);
         _generationSystem.Start(rule, theme, seed, rule.Comp.RaidIndex);
     }
 
@@ -170,8 +167,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
             _chatManager.SendAdminAlert(Loc.GetString("ks-extraction-admin-generation-failed", ("raid", component.RaidIndex + 1)));
 
             component.RaidIndex++;
-            component.Phase = KsRaidPhase.Intermission;
-            component.PhaseEnd = now;
+            SetPhase((ruleUid, component), KsRaidPhase.Intermission, now);
             return;
         }
 
@@ -180,8 +176,6 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         component.RaidMapUid = raidMapUid;
         _mapSystem.SetPaused(raidMapUid, false);
 
-        component.Phase = KsRaidPhase.Active;
-        component.PhaseEnd = now + raid.Duration;
         component.SortedWarnings = new List<TimeSpan>(raid.Warnings);
         component.SortedWarnings.Sort((first, second) => second.CompareTo(first));
 
@@ -191,13 +185,15 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
             component.NextWarning++;
         }
 
+        SetPhase((ruleUid, component), KsRaidPhase.Active, now + raid.Duration);
+
         var startedEv = new KsRaidStartedEvent(ruleUid, raidMapUid, component.RaidIndex, component.PhaseEnd);
         RaiseLocalEvent(ref startedEv);
     }
 
     private void Finish(Entity<KsExtractionRuleComponent> rule)
     {
-        rule.Comp.Phase = KsRaidPhase.Finished;
+        SetPhase(rule, KsRaidPhase.Finished, rule.Comp.PhaseEnd);
         _roundEndSystem.EndRound(rule.Comp.RoundEndCountdown);
     }
 
@@ -217,6 +213,18 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
 
         QueueDel(mapUid);
         rule.Comp.RaidMapUid = null;
+    }
+
+    /// <summary>
+    ///     Moves the rule to a phase, or the end of its phase, and says so.
+    /// </summary>
+    private void SetPhase(Entity<KsExtractionRuleComponent> rule, KsRaidPhase phase, TimeSpan phaseEnd)
+    {
+        rule.Comp.Phase = phase;
+        rule.Comp.PhaseEnd = phaseEnd;
+
+        var ev = new KsRaidPhaseChangedEvent(rule.Owner, phase, phaseEnd, rule.Comp.RaidIndex < rule.Comp.Raids.Count);
+        RaiseLocalEvent(ref ev);
     }
 
     [SubscribeLocalEvent]
@@ -350,7 +358,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     public void ForceEndRaid(Entity<KsExtractionRuleComponent> rule)
     {
         if (rule.Comp.Phase == KsRaidPhase.Active)
-            rule.Comp.PhaseEnd = Timing.CurTime;
+            SetPhase(rule, KsRaidPhase.Active, Timing.CurTime);
     }
 
     /// <summary>
@@ -359,6 +367,6 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     public void SkipIntermission(Entity<KsExtractionRuleComponent> rule)
     {
         if (rule.Comp.Phase == KsRaidPhase.Intermission)
-            rule.Comp.PhaseEnd = Timing.CurTime;
+            SetPhase(rule, KsRaidPhase.Intermission, Timing.CurTime);
     }
 }

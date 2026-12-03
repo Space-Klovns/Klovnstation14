@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server.GameTicking;
 using Content.Shared._KS14.Extraction.Ownership;
@@ -59,9 +60,17 @@ public sealed partial class KsRaidScoringSystem : EntitySystem
     }
 
     /// <summary>
+    ///     A player's entry, if they have one.
+    /// </summary>
+    public bool TryGetEntry(Entity<KsRaidLedgerComponent> ledger, NetUserId userId, [NotNullWhen(true)] out KsRaidLedgerEntry? entry)
+    {
+        return ledger.Comp.Entries.TryGetValue(userId, out entry);
+    }
+
+    /// <summary>
     ///     A player's entry, made with the starting scrip when they have none yet.
     /// </summary>
-    public KsRaidLedgerEntry GetEntry(Entity<KsRaidLedgerComponent> ledger, NetUserId userId)
+    public KsRaidLedgerEntry EnsureEntry(Entity<KsRaidLedgerComponent> ledger, NetUserId userId)
     {
         if (!ledger.Comp.Entries.TryGetValue(userId, out var entry))
         {
@@ -77,7 +86,7 @@ public sealed partial class KsRaidScoringSystem : EntitySystem
     /// </summary>
     public void AddScore(Entity<KsRaidLedgerComponent> ledger, Entity<KsRaidBodyComponent> body, int delta)
     {
-        var entry = GetEntry(ledger, body.Comp.UserId);
+        var entry = EnsureEntry(ledger, body.Comp.UserId);
         entry.Score += delta;
         entry.Extractions++;
         entry.Name = MetaData(body.Owner).EntityName;
@@ -91,15 +100,15 @@ public sealed partial class KsRaidScoringSystem : EntitySystem
     /// </summary>
     public void AddScrip(Entity<KsRaidLedgerComponent> ledger, Entity<KsRaidBodyComponent> body, int delta)
     {
-        var entry = GetEntry(ledger, body.Comp.UserId);
+        var entry = EnsureEntry(ledger, body.Comp.UserId);
         entry.Scrip += delta;
         Mirror(ledger, body.Owner, entry);
     }
 
     private void Mirror(Entity<KsRaidLedgerComponent> ledger, EntityUid bodyUid, KsRaidLedgerEntry entry)
     {
-        var vendorUser = EnsureComp<CMVendorUserComponent>(bodyUid);
-        _automatedVendorSystem.SetExtraPoints((bodyUid, vendorUser), ledger.Comp.PointsType, entry.Scrip);
+        var vendorUserComponent = EnsureComp<CMVendorUserComponent>(bodyUid);
+        _automatedVendorSystem.SetExtraPoints((bodyUid, vendorUserComponent), ledger.Comp.PointsType, entry.Scrip);
     }
 
     [SubscribeLocalEvent]
@@ -121,10 +130,10 @@ public sealed partial class KsRaidScoringSystem : EntitySystem
     private double SumUnscoredValue(EntityUid holderUid)
     {
         var value = 0d;
-        if (!_containerManagerQuery.TryComp(holderUid, out var containerManager))
+        if (!_containerManagerQuery.TryComp(holderUid, out var containerManagerComponent))
             return value;
 
-        foreach (var container in _containerSystem.GetAllContainers(holderUid, containerManager))
+        foreach (var container in _containerSystem.GetAllContainers(holderUid, containerManager: containerManagerComponent))
         {
             foreach (var containedUid in container.ContainedEntities)
             {
@@ -145,7 +154,7 @@ public sealed partial class KsRaidScoringSystem : EntitySystem
         if (!TryGetLedger(out var ledger))
             return;
 
-        var entry = GetEntry(ledger, args.UserId);
+        var entry = EnsureEntry(ledger, args.UserId);
         entry.Name = MetaData(args.BodyUid).EntityName;
         Mirror(ledger, args.BodyUid, entry);
     }
@@ -157,7 +166,7 @@ public sealed partial class KsRaidScoringSystem : EntitySystem
             return;
 
         if (_bodyQuery.TryComp(args.Actor, out var bodyComponent))
-            GetEntry(ledger, bodyComponent.UserId).Scrip = args.Remaining;
+            EnsureEntry(ledger, bodyComponent.UserId).Scrip = args.Remaining;
     }
 
     // A class event, raised on nothing in particular.

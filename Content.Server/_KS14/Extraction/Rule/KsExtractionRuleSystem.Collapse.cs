@@ -40,12 +40,12 @@ public sealed partial class KsExtractionRuleSystem
             return;
 
         var query = EntityQueryEnumerator<MobStateComponent, DamageableComponent, TransformComponent>();
-        while (query.MoveNext(out var mobUid, out var mobState, out var damageable, out var xform))
+        while (query.MoveNext(out var mobUid, out var mobStateComponent, out var damageableComponent, out var transformComponent))
         {
-            if (xform.MapUid != mapUid || _mobStateSystem.IsDead(mobUid, mobState))
+            if (transformComponent.MapUid != mapUid || _mobStateSystem.IsDead(mobUid, component: mobStateComponent))
                 continue;
 
-            _damageableSystem.TryChangeDamage((mobUid, damageable), rule.Comp.PurgeDamage, ignoreResistances: true, interruptsDoAfters: true);
+            _damageableSystem.TryChangeDamage((mobUid, damageableComponent), rule.Comp.PurgeDamage, ignoreResistances: true, interruptsDoAfters: true);
         }
     }
 
@@ -64,37 +64,37 @@ public sealed partial class KsExtractionRuleSystem
 
         // All, not only unpaused: nothing may be left on a map about to be deleted.
         var mindQuery = AllEntityQuery<MindContainerComponent, TransformComponent>();
-        while (mindQuery.MoveNext(out var uid, out var mindContainer, out var xform))
+        while (mindQuery.MoveNext(out var uid, out var mindContainerComponent, out var transformComponent))
         {
-            if (xform.MapUid != mapUid)
+            if (transformComponent.MapUid != mapUid)
                 continue;
 
             if (_ghostQuery.HasComp(uid))
                 _evacuatingGhosts.Add(uid);
-            else if (mindContainer.HasMind)
+            else if (mindContainerComponent.HasMind)
                 _evacuatingBodies.Add(uid);
         }
 
         foreach (var bodyUid in _evacuatingBodies)
         {
-            if (!_mindSystem.TryGetMind(bodyUid, out var mindId, out var mind))
+            if (!_mindSystem.TryGetMind(bodyUid, out var mindId, out var mindComponent))
                 continue;
 
-            if (_mobStateQuery.TryComp(bodyUid, out var mobState) && !_mobStateSystem.IsDead(bodyUid, mobState))
-                _mobStateSystem.ChangeMobState(bodyUid, MobState.Dead, mobState);
+            if (_mobStateQuery.TryComp(bodyUid, out var mobStateComponent) && !_mobStateSystem.IsDead(bodyUid, component: mobStateComponent))
+                _mobStateSystem.ChangeMobState(bodyUid, MobState.Dead, component: mobStateComponent);
 
             // As when a body is deleted: a player looking on from elsewhere stays where they are, for good.
-            if (mind.VisitingEntity is { } visitingUid && visitingUid != bodyUid && !TerminatingOrDeleted(visitingUid))
+            if (mindComponent.VisitingEntity is { } visitingUid && visitingUid != bodyUid && !TerminatingOrDeleted(visitingUid))
             {
-                _mindSystem.TransferTo(mindId, visitingUid, mind: mind);
-                if (_ghostQuery.TryComp(visitingUid, out var visitingGhost))
-                    _ghostSystem.SetCanReturnToBody((visitingUid, visitingGhost), false);
+                _mindSystem.TransferTo(mindId, visitingUid, mind: mindComponent);
+                if (_ghostQuery.TryComp(visitingUid, out var visitingGhostComponent))
+                    _ghostSystem.SetCanReturnToBody((visitingUid, visitingGhostComponent), false);
 
                 // A ghost on the raid map was collected with the rest.
                 continue;
             }
 
-            _ghostSystem.SpawnGhost((mindId, mind), destination, canReturn: false);
+            _ghostSystem.SpawnGhost((mindId, mindComponent), spawnPosition: destination, canReturn: false);
         }
 
         foreach (var ghostUid in _evacuatingGhosts)
@@ -116,12 +116,12 @@ public sealed partial class KsExtractionRuleSystem
 
         var candidates = new ValueList<EntityCoordinates>();
         var query = EntityQueryEnumerator<KsRaidReturnPointComponent, TransformComponent>();
-        while (query.MoveNext(out _, out _, out var xform))
+        while (query.MoveNext(out _, out _, out var transformComponent))
         {
-            if (xform.MapUid is not { } mapUid || _raidMapQuery.HasComp(mapUid))
+            if (transformComponent.MapUid is not { } mapUid || _raidMapQuery.HasComp(mapUid))
                 continue;
 
-            candidates.Add(xform.Coordinates);
+            candidates.Add(transformComponent.Coordinates);
         }
 
         if (candidates.Count == 0)

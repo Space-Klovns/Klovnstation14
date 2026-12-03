@@ -1,8 +1,22 @@
+using Content.Server._KS14.Extraction.Rule;
 using Robust.Shared.Network;
 
 namespace Content.Server._KS14.Extraction.Events;
 
 // The extraction mode's contract between its areas. All are broadcast, raised with RaiseLocalEvent(ref ev).
+
+/// <summary>
+///     The rule entered a phase, or the end of its current one moved (an admin ending a raid or an intermission early).
+///         Raised before the phase's own event (<see cref="KsRaidStartedEvent"/>, <see cref="KsRaidEndingEvent"/>), so
+///         anything that shows the phase has it by then.
+/// </summary>
+/// <param name="PhaseEnd">The rule's <see cref="KsExtractionRuleComponent.PhaseEnd"/>.</param>
+/// <param name="RaidsLeft">
+///     Whether the rule's <see cref="KsExtractionRuleComponent.RaidIndex"/> still names one of its raids: in an
+///         intermission, whether another raid is to come.
+/// </param>
+[ByRefEvent]
+public readonly record struct KsRaidPhaseChangedEvent(EntityUid RuleUid, KsRaidPhase Phase, TimeSpan PhaseEnd, bool RaidsLeft);
 
 /// <summary>
 ///     A raid became active: populated, and the deploy pad is open. Raised after population and before the pad

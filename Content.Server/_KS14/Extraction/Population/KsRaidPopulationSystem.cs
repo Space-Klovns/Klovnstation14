@@ -32,7 +32,7 @@ public readonly record struct KsRaidPopulation(int Npcs, int Items);
 /// </remarks>
 public sealed partial class KsRaidPopulationSystem : EntitySystem
 {
-    [Dependency] private EntityTableSystem _entityTable = default!;
+    [Dependency] private EntityTableSystem _entityTableSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
@@ -170,7 +170,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         {
             for (var roll = 0; roll < zone.LootRollsPerRoom; roll++)
             {
-                foreach (var prototype in _entityTable.GetSpawns(ProtoMan.Index(lootTable), random))
+                foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(lootTable), random))
                 {
                     if (!TryTakeTiles(grid, candidates, reserved, 1, out var tiles))
                         return new KsRaidPopulation(npcs, items);
@@ -205,7 +205,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
             var tile = candidates[^1];
             candidates.RemoveAt(candidates.Count - 1);
 
-            if (!_turfSystem.IsTileBlocked(grid.Owner, tile, CollisionGroup.MobMask, grid.Comp))
+            if (!_turfSystem.IsTileBlocked(grid.Owner, tile, CollisionGroup.MobMask, grid: grid.Comp))
                 free.Add(tile);
         }
 
@@ -247,9 +247,9 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     {
         var ghostRoles = new List<EntityUid>();
         var ghostRoleQuery = AllEntityQuery<GhostRoleComponent, TransformComponent>();
-        while (ghostRoleQuery.MoveNext(out var uid, out _, out var xform))
+        while (ghostRoleQuery.MoveNext(out var uid, out _, out var transformComponent))
         {
-            if (xform.MapUid == mapUid)
+            if (transformComponent.MapUid == mapUid)
                 ghostRoles.Add(uid);
         }
 
@@ -259,17 +259,17 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
             RemComp<GhostTakeoverAvailableComponent>(uid);
         }
 
-        var npcs = new List<(EntityUid Uid, HTNComponent Htn)>();
+        var npcs = new List<Entity<HTNComponent>>();
         var npcQuery = AllEntityQuery<HTNComponent, TransformComponent>();
-        while (npcQuery.MoveNext(out var uid, out var htn, out var xform))
+        while (npcQuery.MoveNext(out var uid, out var htnComponent, out var transformComponent))
         {
-            if (xform.MapUid == mapUid)
-                npcs.Add((uid, htn));
+            if (transformComponent.MapUid == mapUid)
+                npcs.Add((uid, htnComponent));
         }
 
-        foreach (var (uid, htn) in npcs)
+        foreach (var (uid, htnComponent) in npcs)
         {
-            _npcSystem.WakeNPC(uid, htn);
+            _npcSystem.WakeNPC(uid, component: htnComponent);
         }
     }
 

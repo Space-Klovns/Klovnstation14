@@ -14,12 +14,22 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 ///         and the map it was on as the event was raised.
 /// </summary>
 public readonly record struct KsRaidEventRecord(
-    string Kind,
+    KsRaidEventKind Kind,
     int RaidIndex,
     EntityUid MapUid,
     bool MapExists,
     EntityUid MobUid = default,
     EntityUid? MobMapUid = null);
+
+public enum KsRaidEventKind : byte
+{
+    Started,
+    Warning,
+    Ending,
+    Ended,
+    Deployed,
+    Extracted,
+}
 
 /// <summary>
 ///     Records every extraction event, and how many raid maps exist at most at once. The test assembly's systems are
@@ -70,31 +80,31 @@ public sealed partial class KsRaidEventProbeSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnStarted(ref KsRaidStartedEvent args)
     {
-        Records.Add(new KsRaidEventRecord("Started", args.RaidIndex, args.RaidMapUid, Exists(args.RaidMapUid)));
+        Records.Add(new KsRaidEventRecord(KsRaidEventKind.Started, args.RaidIndex, args.RaidMapUid, Exists(args.RaidMapUid)));
     }
 
     [SubscribeLocalEvent]
     private void OnWarning(ref KsRaidWarningEvent args)
     {
-        Records.Add(new KsRaidEventRecord("Warning", -1, args.RaidMapUid, Exists(args.RaidMapUid)));
+        Records.Add(new KsRaidEventRecord(KsRaidEventKind.Warning, -1, args.RaidMapUid, Exists(args.RaidMapUid)));
     }
 
     [SubscribeLocalEvent]
     private void OnEnding(ref KsRaidEndingEvent args)
     {
-        Records.Add(new KsRaidEventRecord("Ending", args.RaidIndex, args.RaidMapUid, Exists(args.RaidMapUid)));
+        Records.Add(new KsRaidEventRecord(KsRaidEventKind.Ending, args.RaidIndex, args.RaidMapUid, Exists(args.RaidMapUid)));
     }
 
     [SubscribeLocalEvent]
     private void OnEnded(ref KsRaidEndedEvent args)
     {
-        Records.Add(new KsRaidEventRecord("Ended", args.RaidIndex, args.RaidMapUid, Exists(args.RaidMapUid)));
+        Records.Add(new KsRaidEventRecord(KsRaidEventKind.Ended, args.RaidIndex, args.RaidMapUid, Exists(args.RaidMapUid)));
     }
 
     [SubscribeLocalEvent]
     private void OnDeployed(ref KsRaidDeployedEvent args)
     {
-        Records.Add(new KsRaidEventRecord("Deployed", -1, args.RaidMapUid, Exists(args.RaidMapUid), args.MobUid, Transform(args.MobUid).MapUid));
+        Records.Add(new KsRaidEventRecord(KsRaidEventKind.Deployed, -1, args.RaidMapUid, Exists(args.RaidMapUid), args.MobUid, Transform(args.MobUid).MapUid));
     }
 
     [SubscribeLocalEvent]
@@ -102,6 +112,6 @@ public sealed partial class KsRaidEventProbeSystem : EntitySystem
     {
         // The rule cycle test raises one with no mob.
         var mobMapUid = Exists(args.MobUid) ? Transform(args.MobUid).MapUid : null;
-        Records.Add(new KsRaidEventRecord("Extracted", -1, EntityUid.Invalid, false, args.MobUid, mobMapUid));
+        Records.Add(new KsRaidEventRecord(KsRaidEventKind.Extracted, -1, EntityUid.Invalid, false, args.MobUid, mobMapUid));
     }
 }

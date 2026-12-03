@@ -32,14 +32,16 @@ public sealed class KsRaidPopulationTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
 
-    private readonly EntProtoId _rule = KsRaidTestPrototypes.PopulatedRuleId;
-    private readonly EntProtoId _cappedRule = KsRaidTestPrototypes.CappedRuleId;
-    private readonly EntProtoId _crowdedRule = KsRaidTestPrototypes.CrowdedRuleId;
-    private readonly ProtoId<KsRaidThemePrototype> _theme = KsRaidTestPrototypes.PopulatedThemeId;
-    private readonly ProtoId<KsRaidThemePrototype> _cappedTheme = KsRaidTestPrototypes.CappedThemeId;
-    private readonly EntProtoId _npcA = KsRaidTestPrototypes.NpcAId;
-    private readonly EntProtoId _npcB = KsRaidTestPrototypes.NpcBId;
-    private readonly EntProtoId _loot = KsRaidTestPrototypes.LootId;
+    private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.PopulatedRuleId;
+    private readonly EntProtoId _cappedRule = KsRaidTestPrototypes.Ids.CappedRuleId;
+    private readonly EntProtoId _crowdedRule = KsRaidTestPrototypes.Ids.CrowdedRuleId;
+    private readonly EntProtoId _perRaidRule = KsRaidTestPrototypes.Ids.PerRaidRuleId;
+    private readonly ProtoId<KsRaidThemePrototype> _perRaidTheme = KsRaidTestPrototypes.Ids.PerRaidThemeId;
+    private readonly ProtoId<KsRaidThemePrototype> _theme = KsRaidTestPrototypes.Ids.PopulatedThemeId;
+    private readonly ProtoId<KsRaidThemePrototype> _cappedTheme = KsRaidTestPrototypes.Ids.CappedThemeId;
+    private readonly EntProtoId _npcA = KsRaidTestPrototypes.Ids.NpcAId;
+    private readonly EntProtoId _npcB = KsRaidTestPrototypes.Ids.NpcBId;
+    private readonly EntProtoId _loot = KsRaidTestPrototypes.Ids.LootId;
 
     private const float GenerationCapSeconds = 120f;
 
@@ -78,7 +80,7 @@ public sealed class KsRaidPopulationTest : GameTest
         var theme = SProtoMan.Index(_theme);
         var zoneOfA = ZoneHolding(theme, _npcA);
         var zoneOfB = ZoneHolding(theme, _npcB);
-        var zoneOfLoot = zoneOfB;
+        var zoneOfLoot = ZoneWithLoot(theme);
 
         var seenA = 0;
         var seenB = 0;
@@ -123,7 +125,7 @@ public sealed class KsRaidPopulationTest : GameTest
         {
             var walked = WalkFrom(raidMap.Owner, raidMap.Comp.InsertionTiles);
             var gridUid = raidMap.Comp.GridUid;
-            var grid = SEntMan.GetComponent<MapGridComponent>(gridUid);
+            var gridComponent = SEntMan.GetComponent<MapGridComponent>(gridUid);
             var npcTiles = new HashSet<Vector2i>();
 
             foreach (var placed in GetPlaced(raidMap.Owner))
@@ -132,7 +134,7 @@ public sealed class KsRaidPopulationTest : GameTest
                 Assert.That(walked.ContainsKey(placed.Tile), Is.True, $"{placed.Prototype} at {placed.Tile} cannot be walked to from an insertion");
                 Assert.That(raidMap.Comp.InsertionTiles, Does.Not.Contain(placed.Tile), $"{placed.Prototype} stands on an insertion");
                 Assert.That(raidMap.Comp.ExtractionTiles, Does.Not.Contain(placed.Tile), $"{placed.Prototype} stands on an extraction tile");
-                Assert.That(turfSystem.IsTileBlocked(gridUid, placed.Tile, CollisionGroup.MobMask, grid), Is.False,
+                Assert.That(turfSystem.IsTileBlocked(gridUid, placed.Tile, CollisionGroup.MobMask, grid: gridComponent), Is.False,
                     $"{placed.Prototype} was put on {placed.Tile}, which something blocks");
 
                 if (placed.Prototype != _loot.Id)
@@ -140,15 +142,15 @@ public sealed class KsRaidPopulationTest : GameTest
             }
 
             var ghostRoles = SEntMan.AllEntityQueryEnumerator<GhostRoleComponent, TransformComponent>();
-            while (ghostRoles.MoveNext(out var uid, out _, out var xform))
+            while (ghostRoles.MoveNext(out var uid, out _, out var transformComponent))
             {
-                Assert.That(xform.MapUid, Is.Not.EqualTo(raidMap.Owner), $"{SEntMan.ToPrettyString(uid)} on the raid map still offers a ghost role");
+                Assert.That(transformComponent.MapUid, Is.Not.EqualTo(raidMap.Owner), $"{SEntMan.ToPrettyString(uid)} on the raid map still offers a ghost role");
             }
 
             var takeovers = SEntMan.AllEntityQueryEnumerator<GhostTakeoverAvailableComponent, TransformComponent>();
-            while (takeovers.MoveNext(out var uid, out _, out var xform))
+            while (takeovers.MoveNext(out var uid, out _, out var transformComponent))
             {
-                Assert.That(xform.MapUid, Is.Not.EqualTo(raidMap.Owner), $"{SEntMan.ToPrettyString(uid)} on the raid map still offers a ghost takeover");
+                Assert.That(transformComponent.MapUid, Is.Not.EqualTo(raidMap.Owner), $"{SEntMan.ToPrettyString(uid)} on the raid map still offers a ghost takeover");
             }
         });
 
@@ -214,10 +216,23 @@ public sealed class KsRaidPopulationTest : GameTest
     [Test]
     public async Task EntryCappedPerRaidIsPlacedOnceAndNotCrowdedOut()
     {
+        var perRaidTheme = SProtoMan.Index(_perRaidTheme);
+        var maxPerRaidA = 0;
+        foreach (var zone in perRaidTheme.Zones)
+        {
+            foreach (var entry in zone.Npcs)
+            {
+                if (entry.Entity == _npcA && entry.MaxPerRaid is { } max)
+                    maxPerRaidA += max;
+            }
+        }
+
+        Assert.That(maxPerRaidA, Is.Positive, $"setup: {_perRaidTheme} caps {_npcA} per raid");
+
         var seenA = 0;
         var seenB = 0;
 
-        await ForEachRaid(KsRaidTestPrototypes.PerRaidRuleId, raidMap =>
+        await ForEachRaid(_perRaidRule, raidMap =>
         {
             var a = 0;
             var b = 0;
@@ -230,7 +245,7 @@ public sealed class KsRaidPopulationTest : GameTest
             }
 
             // The inner zone's budget would place A in every one of its rooms; the outer zone's would fill the cap.
-            Assert.That(a, Is.EqualTo(1), "an entry capped to one per raid is placed exactly once");
+            Assert.That(a, Is.EqualTo(maxPerRaidA), "an entry capped per raid is placed up to its cap, and no more");
             Assert.That(b, Is.GreaterThan(0));
             seenA += a;
             seenB += b;
@@ -238,6 +253,13 @@ public sealed class KsRaidPopulationTest : GameTest
 
         Assert.That(seenA, Is.Positive);
         Assert.That(seenB, Is.Positive);
+    }
+
+    private static int ZoneWithLoot(KsRaidThemePrototype theme)
+    {
+        var zone = theme.Zones.FindIndex(candidate => candidate.Loot != null);
+        Assert.That(zone, Is.Not.Negative, $"no zone of {theme.ID} has a loot table");
+        return zone;
     }
 
     private static int ZoneHolding(KsRaidThemePrototype theme, EntProtoId npc)
@@ -259,19 +281,19 @@ public sealed class KsRaidPopulationTest : GameTest
     {
         var mapSystem = Server.System<SharedMapSystem>();
         var gridUid = SEntMan.GetComponent<KsRaidMapComponent>(mapUid).GridUid;
-        var grid = SEntMan.GetComponent<MapGridComponent>(gridUid);
+        var gridComponent = SEntMan.GetComponent<MapGridComponent>(gridUid);
         var placed = new List<Placed>();
 
         var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var meta, out var xform))
+        while (query.MoveNext(out var uid, out var metaDataComponent, out var transformComponent))
         {
-            if (xform.MapUid != mapUid || meta.EntityPrototype?.ID is not { } prototype)
+            if (transformComponent.MapUid != mapUid || metaDataComponent.EntityPrototype?.ID is not { } prototype)
                 continue;
 
             if (prototype != _npcA.Id && prototype != _npcB.Id && prototype != _loot.Id)
                 continue;
 
-            placed.Add(new Placed(uid, prototype, mapSystem.TileIndicesFor(gridUid, grid, xform.Coordinates)));
+            placed.Add(new Placed(uid, prototype, mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates)));
         }
 
         return placed;
@@ -322,10 +344,10 @@ public sealed class KsRaidPopulationTest : GameTest
             var anchored = mapSystem.GetAnchoredEntities(gridUid, grid, tile);
             while (anchored.MoveNext(out var anchoredUid))
             {
-                if (SEntMan.TryGetComponent<PhysicsComponent>(anchoredUid, out var body)
-                    && body.CanCollide
-                    && body.Hard
-                    && (body.CollisionLayer & (int) CollisionGroup.MobMask) != 0
+                if (SEntMan.TryGetComponent<PhysicsComponent>(anchoredUid, out var physicsComponent)
+                    && physicsComponent.CanCollide
+                    && physicsComponent.Hard
+                    && (physicsComponent.CollisionLayer & (int) CollisionGroup.MobMask) != 0
                     && !SEntMan.HasComponent<DoorComponent>(anchoredUid)
                     && !SEntMan.HasComponent<ClimbableComponent>(anchoredUid))
                 {

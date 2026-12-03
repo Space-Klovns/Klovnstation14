@@ -27,9 +27,9 @@ public sealed class KsRaidCollapseTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
 
-    private readonly EntProtoId _rule = KsRaidTestPrototypes.LongRuleId;
-    private readonly EntProtoId _respawnRule = KsRaidTestPrototypes.RespawnRuleId;
-    private readonly EntProtoId _mob = KsRaidTestPrototypes.MobId;
+    private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.LongRuleId;
+    private readonly EntProtoId _respawnRule = KsRaidTestPrototypes.Ids.RespawnRuleId;
+    private readonly EntProtoId _mob = KsRaidTestPrototypes.Ids.MobId;
 
     private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
 

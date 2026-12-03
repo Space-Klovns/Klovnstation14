@@ -13,13 +13,13 @@ namespace Content.Shared._KS14.Extraction.Scoring;
 /// </summary>
 public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
 {
-    public const string ClosedMessage = "ks-extraction-fence-closed";
-    public const string RefusedMessage = "ks-extraction-fence-refused";
-    public const string SoldMessage = "ks-extraction-fence-sold";
+    protected static readonly LocId ClosedMessage = "ks-extraction-fence-closed";
+    protected static readonly LocId RefusedMessage = "ks-extraction-fence-refused";
+    protected static readonly LocId SoldMessage = "ks-extraction-fence-sold";
 
-    [Dependency] private SharedPopupSystem _popupSystem = default!;
-    [Dependency] private SharedAudioSystem _audioSystem = default!;
-    [Dependency] private EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
+    [Dependency] protected SharedPopupSystem _popupSystem = default!;
+    [Dependency] protected SharedAudioSystem _audioSystem = default!;
+    [Dependency] protected EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
 
     [SubscribeLocalEvent]
     private void OnInteractUsing(Entity<KsRaidSellPointComponent> sellPoint, ref InteractUsingEvent args)
@@ -31,7 +31,7 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
 
         if (!_bodyQuery.HasComp(args.User))
         {
-            Refuse(sellPoint, args.User, RefusedMessage, args.Used);
+            Refuse(sellPoint, args.User, RefusedMessage, itemUid: args.Used);
             return;
         }
 
@@ -39,16 +39,29 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The refusal, popup and sound. Predicted: called from both sides, the server's copy is matched to the client's.
+    ///     The refusal, popup and sound.
     /// </summary>
-    protected void Refuse(Entity<KsRaidSellPointComponent> sellPoint, EntityUid userUid, string messageKey, EntityUid? itemUid = null)
+    /// <param name="predicted">
+    ///     Whether the user's client runs this too, and has shown it at once: the server's copy is then matched to it.
+    ///         False for a refusal only the server can know, whose sound the server plays to the user as well.
+    /// </param>
+    protected void Refuse(
+        Entity<KsRaidSellPointComponent> sellPoint,
+        EntityUid userUid,
+        LocId messageKey,
+        EntityUid? itemUid = null,
+        bool predicted = true)
     {
         var message = itemUid is { } item
             ? KsPopupMessage.Create(messageKey, ("item", item))
             : KsPopupMessage.Create(messageKey);
 
         _popupSystem.PopupEntity(message, sellPoint.Owner, userUid);
-        _audioSystem.PlayPredicted(sellPoint.Comp.RefuseSound, sellPoint.Owner, userUid);
+
+        if (predicted)
+            _audioSystem.PlayPredicted(sellPoint.Comp.RefuseSound, sellPoint.Owner, userUid);
+        else
+            _audioSystem.PlayPvs(sellPoint.Comp.RefuseSound, sellPoint.Owner);
     }
 
     /// <summary>

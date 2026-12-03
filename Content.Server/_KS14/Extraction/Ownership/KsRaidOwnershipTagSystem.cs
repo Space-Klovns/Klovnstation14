@@ -65,10 +65,10 @@ public sealed partial class KsRaidOwnershipTagSystem : EntitySystem
     {
         _ownershipSystem.Stamp(itemUid, body);
 
-        if (!TryComp<ContainerManagerComponent>(itemUid, out var containerManager))
+        if (!TryComp<ContainerManagerComponent>(itemUid, out var containerManagerComponent))
             return;
 
-        foreach (var container in _containerSystem.GetAllContainers(itemUid, containerManager))
+        foreach (var container in _containerSystem.GetAllContainers(itemUid, containerManager: containerManagerComponent))
         {
             foreach (var containedUid in container.ContainedEntities)
             {

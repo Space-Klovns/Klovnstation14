@@ -210,10 +210,10 @@ public sealed class KsSpeczoneTest : GameTest
 
             var grids = new List<Entity<MapGridComponent>>();
             var query = SEntMan.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
-            while (query.MoveNext(out var gridUid, out var grid, out var transform))
+            while (query.MoveNext(out var gridUid, out var gridComponent, out var transformComponent))
             {
-                if (transform.MapUid == speczone.Owner)
-                    grids.Add((gridUid, grid));
+                if (transformComponent.MapUid == speczone.Owner)
+                    grids.Add((gridUid, gridComponent));
             }
 
             Assert.That(grids, Is.Not.Empty, "precondition: the speczone has a grid");
@@ -227,16 +227,16 @@ public sealed class KsSpeczoneTest : GameTest
                     "a speczone's tile should not be removable");
             }
 
-            var outsideTransform = SEntMan.GetComponent<TransformComponent>(outsider);
-            var outsideGridUid = outsideTransform.GridUid!.Value;
-            var outsideGrid = SEntMan.GetComponent<MapGridComponent>(outsideGridUid);
-            var outsideIndices = mapSystem.TileIndicesFor(outsideGridUid, outsideGrid, outsideTransform.Coordinates);
+            var outsideTransformComponent = SEntMan.GetComponent<TransformComponent>(outsider);
+            var outsideGridUid = outsideTransformComponent.GridUid!.Value;
+            var outsideGridComponent = SEntMan.GetComponent<MapGridComponent>(outsideGridUid);
+            var outsideIndices = mapSystem.TileIndicesFor(outsideGridUid, outsideGridComponent, outsideTransformComponent.Coordinates);
 
             // A second tile, so the grid is not emptied and deleted.
-            var outsideTile = mapSystem.GetTileRef(outsideGridUid, outsideGrid, outsideIndices).Tile;
-            mapSystem.SetTile(outsideGridUid, outsideGrid, outsideIndices + new Vector2i(1, 0), outsideTile);
-            mapSystem.SetTile(outsideGridUid, outsideGrid, outsideIndices, Tile.Empty);
-            Assert.That(mapSystem.GetTileRef(outsideGridUid, outsideGrid, outsideIndices).Tile.IsEmpty, Is.True,
+            var outsideTile = mapSystem.GetTileRef(outsideGridUid, outsideGridComponent, outsideIndices).Tile;
+            mapSystem.SetTile(outsideGridUid, outsideGridComponent, outsideIndices + new Vector2i(1, 0), outsideTile);
+            mapSystem.SetTile(outsideGridUid, outsideGridComponent, outsideIndices, Tile.Empty);
+            Assert.That(mapSystem.GetTileRef(outsideGridUid, outsideGridComponent, outsideIndices).Tile.IsEmpty, Is.True,
                 "the control: a tile outside a speczone is removed");
         });
     }

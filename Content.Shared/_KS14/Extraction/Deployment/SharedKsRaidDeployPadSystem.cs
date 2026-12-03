@@ -16,13 +16,13 @@ namespace Content.Shared._KS14.Extraction.Deployment;
 public abstract partial class SharedKsRaidDeployPadSystem : EntitySystem
 {
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
-    [Dependency] private SharedPopupSystem _popupSystem = default!;
+    [Dependency] protected SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private IGameTiming _timing = default!;
 
-    private const string ClosedMessage = "ks-extraction-pad-closed";
-    private const string ChargingMessage = "ks-extraction-pad-charging";
-    private const string ExamineMessage = "ks-extraction-pad-examine";
+    private static readonly LocId ClosedMessage = "ks-extraction-pad-closed";
+    private static readonly LocId ChargingMessage = "ks-extraction-pad-charging";
+    private static readonly LocId ExamineMessage = "ks-extraction-pad-examine";
 
     [SubscribeLocalEvent]
     private void OnActivate(Entity<KsRaidDeployPadComponent> entity, ref ActivateInWorldEvent args)
@@ -48,7 +48,7 @@ public abstract partial class SharedKsRaidDeployPadSystem : EntitySystem
         if (!_doAfterSystem.TryStartDoAfter(doAfter))
             return;
 
-        _popupSystem.PopupEntity(KsPopupMessage.Create(ChargingMessage, ("user", args.User)), entity, PopupType.Medium);
+        _popupSystem.PopupEntity(KsPopupMessage.Create(ChargingMessage, ("user", args.User)), entity, type: PopupType.Medium);
         _audioSystem.PlayPredicted(entity.Comp.ChargeSound, entity, args.User);
     }
 
@@ -84,21 +84,28 @@ public abstract partial class SharedKsRaidDeployPadSystem : EntitySystem
         if (!args.IsInDetailsRange)
             return;
 
-        args.PushMarkup(Loc.GetString(ExamineMessage, ("state", StateKey(entity.Comp.State)), ("minutes", GetMinutes(entity.Comp))));
+        args.PushMarkup(Loc.GetString(ExamineMessage, ("state", entity.Comp.State), ("minutes", GetMinutes(entity.Comp))));
     }
 
     /// <summary>
-    ///     The pad stays dark, saying why. Predicted: the user's client shows it at once, the server's copy is matched
-    ///         to it.
+    ///     The pad stays dark, saying why.
     /// </summary>
-    protected void Refuse(Entity<KsRaidDeployPadComponent> pad, EntityUid userUid)
+    /// <param name="predicted">
+    ///     Whether the user's client runs this too, and has shown it at once: the server's copy is then matched to it.
+    ///         False for a refusal only the server can know, whose sound the server plays to the user as well.
+    /// </param>
+    protected void Refuse(Entity<KsRaidDeployPadComponent> pad, EntityUid userUid, bool predicted = true)
     {
         _popupSystem.PopupEntity(
-            KsPopupMessage.Create(ClosedMessage, ("state", StateKey(pad.Comp.State)), ("minutes", GetMinutes(pad.Comp))),
+            KsPopupMessage.Create(ClosedMessage, ("state", pad.Comp.State), ("minutes", GetMinutes(pad.Comp))),
             pad,
             userUid,
-            PopupType.SmallCaution);
-        _audioSystem.PlayPredicted(pad.Comp.RefuseSound, pad, userUid);
+            type: PopupType.SmallCaution);
+
+        if (predicted)
+            _audioSystem.PlayPredicted(pad.Comp.RefuseSound, pad, userUid);
+        else
+            _audioSystem.PlayPvs(pad.Comp.RefuseSound, pad);
     }
 
     /// <summary>
@@ -122,20 +129,5 @@ public abstract partial class SharedKsRaidDeployPadSystem : EntitySystem
         return pad.StateEnd is { } end
             ? Math.Max(1, (int) Math.Ceiling((end - _timing.CurTime).TotalMinutes))
             : 0;
-    }
-
-    /// <summary>
-    ///     The selector the locale strings choose by.
-    /// </summary>
-    private static string StateKey(KsRaidPadState state)
-    {
-        return state switch
-        {
-            KsRaidPadState.Open => "open",
-            KsRaidPadState.Closing => "closing",
-            KsRaidPadState.Waiting => "waiting",
-            KsRaidPadState.Preparing => "preparing",
-            _ => "offline",
-        };
     }
 }

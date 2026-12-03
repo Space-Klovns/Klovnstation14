@@ -35,9 +35,7 @@ public sealed class KsRaidScoringTest : GameTest
     private readonly EntProtoId _lootStackItem = "KsTestLootStackItem";
     private readonly EntProtoId _lootBag = "KsTestLootBag";
     private readonly EntProtoId _ruleProto = "KsTestLootRule";
-    private static readonly EntProtoId HumanProto = "MobHuman";
-
-    private const float ScoreRate = 2f;
+    private static readonly EntProtoId HumanPrototype = "MobHuman";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -119,7 +117,7 @@ public sealed class KsRaidScoringTest : GameTest
 
     private EntityUid SpawnOwnedHuman(NetUserId userId)
     {
-        var mobUid = SSpawnAtPosition(HumanProto, _map.GridCoords);
+        var mobUid = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
         SEntMan.System<KsRaidOwnershipSystem>().SetOwner(mobUid, userId);
         return mobUid;
     }
@@ -143,7 +141,7 @@ public sealed class KsRaidScoringTest : GameTest
             var container = SEntMan.System<SharedContainerSystem>().EnsureContainer<Container>(bagUid, LootBagContainer);
             Assert.That(SEntMan.System<SharedContainerSystem>().Insert(inBagUid, container), "precondition: the item went into the bag");
 
-            var npcUid = SSpawnAtPosition(HumanProto, _map.GridCoords);
+            var npcUid = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
             wornUid = SSpawnAtPosition(_lootClothing, _map.GridCoords);
             Assert.That(SEntMan.System<Content.Shared.Inventory.InventorySystem>().TryEquip(npcUid, wornUid, "jumpsuit", silent: true, force: true),
                 "precondition: the clothing was worn");
@@ -193,7 +191,7 @@ public sealed class KsRaidScoringTest : GameTest
             Assert.That(containerSystem.Insert(carriedInUid, containerSystem.EnsureContainer<Container>(bagUid, LootBagContainer)),
                 "precondition: the unstamped item is in the bag");
 
-            expected = Math.Round((Price(itemUid) + Price(stackUid)) * ScoreRate);
+            expected = Math.Round((Price(itemUid) + Price(stackUid)) * SEntMan.GetComponent<KsRaidLedgerComponent>(_ruleUid).ScoreRate);
             Assert.That(expected, Is.GreaterThan(0), "precondition: the loot is worth something");
 
             Extract(mobUid);
@@ -204,13 +202,13 @@ public sealed class KsRaidScoringTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(scoring.TryGetLedger(out var ledger));
-            Assert.That(scoring.GetEntry(ledger, userId).Score, Is.EqualTo((int) expected),
+            Assert.That(ledger.Comp.Entries[userId].Score, Is.EqualTo((int) expected),
                 "the score is the stamped loot's price at the ledger's rate; the unstamped item adds nothing");
             Assert.That(probe.Changes, Does.Contain((userId, (int) expected)), "the score change was announced");
 
             Extract(mobUid);
-            Assert.That(scoring.GetEntry(ledger, userId).Score, Is.EqualTo((int) expected), "scored loot scores again");
-            Assert.That(scoring.GetEntry(ledger, userId).Extractions, Is.EqualTo(2), "each extraction is a run");
+            Assert.That(ledger.Comp.Entries[userId].Score, Is.EqualTo((int) expected), "scored loot scores again");
+            Assert.That(ledger.Comp.Entries[userId].Extractions, Is.EqualTo(2), "each extraction is a run");
         });
     }
 
@@ -230,8 +228,8 @@ public sealed class KsRaidScoringTest : GameTest
 
             var scoring = SEntMan.System<KsRaidScoringSystem>();
             Assert.That(scoring.TryGetLedger(out var ledger));
-            Assert.That(scoring.GetEntry(ledger, userId).Score, Is.EqualTo(0));
-            Assert.That(scoring.GetEntry(ledger, userId).Extractions, Is.EqualTo(1), "the run still counts");
+            Assert.That(ledger.Comp.Entries[userId].Score, Is.EqualTo(0));
+            Assert.That(ledger.Comp.Entries[userId].Extractions, Is.EqualTo(1), "the run still counts");
         });
     }
 

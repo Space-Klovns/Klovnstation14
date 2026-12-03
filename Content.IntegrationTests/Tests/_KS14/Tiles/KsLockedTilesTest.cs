@@ -161,19 +161,19 @@ public sealed class KsLockedTilesTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var after = TilesOf(grid);
-            var wall = SEntMan.GetComponent<TransformComponent>(wallUid);
+            var wallTransformComponent = SEntMan.GetComponent<TransformComponent>(wallUid);
 
             if (locked)
             {
                 Assert.That(after, Is.EquivalentTo(before), "no locked tile should change, and none be added");
-                Assert.That(wall.Anchored, Is.True, "the wall on a locked tile should stay anchored");
-                Assert.That(wall.ParentUid, Is.EqualTo(grid.Owner), "and on the grid");
+                Assert.That(wallTransformComponent.Anchored, Is.True, "the wall on a locked tile should stay anchored");
+                Assert.That(wallTransformComponent.ParentUid, Is.EqualTo(grid.Owner), "and on the grid");
             }
             else
             {
                 Assert.That(after[underWall].IsEmpty, Is.True, "the control: an unlocked tile goes");
                 Assert.That(after[new Vector2i(Half + 1, 0)].IsEmpty, Is.False, "the control: and one is added");
-                Assert.That(wall.Anchored, Is.False, "the control: what stood on it comes loose");
+                Assert.That(wallTransformComponent.Anchored, Is.False, "the control: what stood on it comes loose");
             }
         });
     }

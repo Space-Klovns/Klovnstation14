@@ -47,7 +47,7 @@ public sealed partial class KsRaidEntry
 ///         the round after the last. Settings of other areas (scoring, trading) are on their own components on the
 ///         same entity.
 /// </summary>
-[RegisterComponent, Access(typeof(KsExtractionRuleSystem), Other = AccessPermissions.Read)]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsExtractionRuleSystem), Other = AccessPermissions.Read)]
 public sealed partial class KsExtractionRuleComponent : Component
 {
     [DataField(required: true)]
@@ -72,7 +72,7 @@ public sealed partial class KsExtractionRuleComponent : Component
     public TimeSpan CollapseGrace = TimeSpan.FromSeconds(20);
 
     /// <summary>
-    ///     Dealt to every living mob on the raid map each <see cref="PurgeDamageInterval"/> of the purge, through
+    ///     Dealt to every living mob on the raid map each <see cref="PurgeDamageInterval"/> of the purge, ignoring
     ///         resistances. Meant to kill within <see cref="CollapseGrace"/>; whoever still has a living body on the map
     ///         when it is deleted dies then.
     /// </summary>
@@ -106,13 +106,13 @@ public sealed partial class KsExtractionRuleComponent : Component
     /// <summary>
     ///     Intermission: the next generation. Active: the raid's end. Collapsing: the map's deletion.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables, AutoPausedField]
     public TimeSpan PhaseEnd;
 
     /// <summary>
     ///     Collapsing: when the purge next deals damage.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables, AutoPausedField]
     public TimeSpan NextPurgeDamage;
 
     /// <summary>

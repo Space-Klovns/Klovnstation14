@@ -168,18 +168,30 @@ public sealed class KsDungeonGenerationTest : GameTest
 
     public override PoolSettings PoolSettings => new() { Dirty = true };
 
-    [Test]
-    [TestCase("Experiment", false)]
-    [TestCase("LavaBrig", false)]
-    [TestCase("SnowyLabs", false)]
-    [TestCase("Haunted", false)]
-    [TestCase("Mineshaft", false)]
-    [TestCase("KsRaidSealedExperiment", true)]
-    [TestCase("KsRaidSealedLavaBrig", true)]
-    [TestCase("KsRaidSealedSnowyLabs", true)]
-    public async Task ConfigGeneratesRoomsOverSeeds(string configId, bool isSealed)
+    // Upstream's configs the mode's are made from, and the mode's sealed copies of them. Static, so the YAML linter checks
+    // every one exists.
+    private static readonly ProtoId<DungeonConfigPrototype>[] StockConfigs = ["Experiment", "LavaBrig", "SnowyLabs", "Haunted", "Mineshaft"];
+
+    private static readonly ProtoId<DungeonConfigPrototype>[] SealedConfigs = ["KsRaidSealedExperiment", "KsRaidSealedLavaBrig", "KsRaidSealedSnowyLabs"];
+
+    private static IEnumerable<TestCaseData> Configs()
     {
-        await GeneratesRoomsOverSeeds(SProtoMan.Index<DungeonConfigPrototype>(configId), isSealed);
+        foreach (var config in StockConfigs)
+        {
+            yield return new TestCaseData(config, false);
+        }
+
+        foreach (var config in SealedConfigs)
+        {
+            yield return new TestCaseData(config, true);
+        }
+    }
+
+    [Test]
+    [TestCaseSource(nameof(Configs))]
+    public async Task ConfigGeneratesRoomsOverSeeds(ProtoId<DungeonConfigPrototype> configId, bool isSealed)
+    {
+        await GeneratesRoomsOverSeeds(SProtoMan.Index(configId), isSealed);
     }
 
     [Test]
@@ -724,10 +736,10 @@ public sealed class KsDungeonGenerationTest : GameTest
         var anchored = Server.System<MapSystem>().GetAnchoredEntities(mapUid, grid, tile);
         while (anchored.MoveNext(out var anchoredUid))
         {
-            if (SEntMan.TryGetComponent<PhysicsComponent>(anchoredUid, out var body)
-                && body.CanCollide
-                && body.Hard
-                && (body.CollisionLayer & (int) CollisionGroup.MobMask) != 0
+            if (SEntMan.TryGetComponent<PhysicsComponent>(anchoredUid, out var physicsComponent)
+                && physicsComponent.CanCollide
+                && physicsComponent.Hard
+                && (physicsComponent.CollisionLayer & (int) CollisionGroup.MobMask) != 0
                 && !SEntMan.HasComponent<DoorComponent>(anchoredUid)
                 && !SEntMan.HasComponent<ClimbableComponent>(anchoredUid))
             {

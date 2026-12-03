@@ -1,38 +1,50 @@
+using Content.Shared._KS14.Extraction;
+using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 /// <summary>
+///     The typed ids of <see cref="KsRaidTestPrototypes"/>. Instance fields, reached through
+///         <see cref="KsRaidTestPrototypes.Ids"/>: these prototypes exist only in tests, and the YAML linter checks every
+///         static id field against the game's prototypes.
+/// </summary>
+public sealed class KsRaidTestIds
+{
+    public readonly EntProtoId RuleId = "KsTestExtractionRule";
+    public readonly ProtoId<KsRaidThemePrototype> ThemeId = "KsTestRaidTheme";
+    public readonly EntProtoId IsolatedRuleId = "KsTestExtractionRuleIsolated";
+    public readonly ProtoId<KsRaidThemePrototype> IsolatedThemeId = "KsTestRaidThemeIsolated";
+    public readonly EntProtoId BeaconId = "KsTestRaidBeacon";
+    public readonly ProtoId<KsRaidThemePrototype> HandBuiltThemeId = "KsTestRaidThemeHandBuilt";
+    public readonly ProtoId<KsRaidThemePrototype> ZonedThemeId = "KsTestRaidThemeZoned";
+    public readonly EntProtoId MobBlockerId = "KsTestRaidMobBlocker";
+    public readonly EntProtoId OwnerMobId = "KsTestExtractionOwnerMob";
+    public readonly EntProtoId PadId = "KsTestRaidPad";
+    public readonly EntProtoId MobId = "KsTestRaidMob";
+    public readonly EntProtoId RespawnRuleId = "KsTestExtractionGhostRespawn";
+    public readonly EntProtoId LongRuleId = "KsTestExtractionRuleLong";
+    public readonly EntProtoId PopulatedRuleId = "KsTestExtractionRulePopulated";
+    public readonly ProtoId<KsRaidThemePrototype> PopulatedThemeId = "KsTestRaidThemePopulated";
+    public readonly EntProtoId CappedRuleId = "KsTestExtractionRuleCapped";
+    public readonly ProtoId<KsRaidThemePrototype> CappedThemeId = "KsTestRaidThemeCapped";
+    public readonly EntProtoId CrowdedRuleId = "KsTestExtractionRuleCrowded";
+    public readonly EntProtoId PerRaidRuleId = "KsTestExtractionRulePerRaid";
+    public readonly ProtoId<KsRaidThemePrototype> PerRaidThemeId = "KsTestRaidThemePerRaid";
+    public readonly EntProtoId NpcAId = "KsTestRaidNpcA";
+    public readonly EntProtoId NpcBId = "KsTestRaidNpcB";
+    public readonly EntProtoId LootId = "KsTestRaidLoot";
+    public readonly EntProtoId VoidItemId = "KsTestRaidVoidItem";
+}
+
+/// <summary>
 ///     The prototypes the extraction mechanism tests share. Every pair loads every <c>[TestPrototypes]</c> field of the
-///         assembly, so they are declared once, here, and the fixtures only name their ids. Geometry comes from
-///         upstream's room presets; nothing here is the module's data.
+///         assembly, so they are declared once, here, and the fixtures only name their ids, through <see cref="Ids"/>.
+///         Geometry comes from upstream's room presets; nothing here is the module's data.
 /// </summary>
 public static class KsRaidTestPrototypes
 {
-    public const string RuleId = "KsTestExtractionRule";
-    public const string ThemeId = "KsTestRaidTheme";
-    public const string IsolatedRuleId = "KsTestExtractionRuleIsolated";
-    public const string IsolatedThemeId = "KsTestRaidThemeIsolated";
-    public const string BeaconId = "KsTestRaidBeacon";
-    public const string HandBuiltThemeId = "KsTestRaidThemeHandBuilt";
-    public const string ZonedThemeId = "KsTestRaidThemeZoned";
-    public const string MobBlockerId = "KsTestRaidMobBlocker";
-    public const string OwnerMobId = "KsTestExtractionOwnerMob";
-    public const string PadId = "KsTestRaidPad";
-    public const string MobId = "KsTestRaidMob";
-    public const string RespawnRuleId = "KsTestExtractionGhostRespawn";
-    public const string LongRuleId = "KsTestExtractionRuleLong";
-    public const string PopulatedRuleId = "KsTestExtractionRulePopulated";
-    public const string PopulatedThemeId = "KsTestRaidThemePopulated";
-    public const string CappedRuleId = "KsTestExtractionRuleCapped";
-    public const string CappedThemeId = "KsTestRaidThemeCapped";
-    public const string CrowdedRuleId = "KsTestExtractionRuleCrowded";
-    public const string PerRaidRuleId = "KsTestExtractionRulePerRaid";
-    public const string PerRaidThemeId = "KsTestRaidThemePerRaid";
-    public const string NpcAId = "KsTestRaidNpcA";
-    public const string NpcBId = "KsTestRaidNpcB";
-    public const string LootId = "KsTestRaidLoot";
-    public const string VoidItemId = "KsTestRaidVoidItem";
+    public static readonly KsRaidTestIds Ids = new();
 
     [TestPrototypes]
     private const string All = @"

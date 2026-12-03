@@ -112,7 +112,7 @@ public sealed class KsRaidOwnershipTest : GameTest
 
             Assert.That(inventory.CanUnequip(_a2, _a1, JumpsuitSlot, out var reason), Is.False,
                 "The same player's new body could take its old body's clothes.");
-            Assert.That(reason, Is.EqualTo(KsRaidOwnershipSystem.RefuseStripKey));
+            Assert.That(reason, Is.EqualTo(KsRaidOwnershipSystem.RefuseStripKey.Id));
             Assert.That(inventory.CanUnequip(_b, _a1, JumpsuitSlot, out reason), Is.True,
                 "Another player was refused too: " + reason);
         });

@@ -26,9 +26,9 @@ public sealed class KsRaidDeployExtractTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
 
-    private readonly EntProtoId _rule = KsRaidTestPrototypes.LongRuleId;
-    private readonly EntProtoId _pad = KsRaidTestPrototypes.PadId;
-    private readonly EntProtoId _mob = KsRaidTestPrototypes.MobId;
+    private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.LongRuleId;
+    private readonly EntProtoId _pad = KsRaidTestPrototypes.Ids.PadId;
+    private readonly EntProtoId _mob = KsRaidTestPrototypes.Ids.MobId;
 
     private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
 
@@ -68,7 +68,7 @@ public sealed class KsRaidDeployExtractTest : GameTest
             Assert.That(MapOf(mobUid), Is.EqualTo(raidMapUid), "the pad should send the mob into the raid");
             Assert.That(raidMap.InsertionTiles, Does.Contain(TileOf(raidMap.GridUid, mobUid)), "the mob should land on an insertion tile");
 
-            var deployed = probe.Records.Where(record => record.Kind == "Deployed").ToList();
+            var deployed = probe.Records.Where(record => record.Kind == KsRaidEventKind.Deployed).ToList();
             Assert.That(deployed, Has.Count.EqualTo(1), "one deployment should be announced");
             Assert.That(deployed[0].MobUid, Is.EqualTo(mobUid));
             Assert.That(deployed[0].MapUid, Is.EqualTo(raidMapUid));
@@ -97,7 +97,7 @@ public sealed class KsRaidDeployExtractTest : GameTest
             var returnPosition = transformSystem.GetWorldPosition(returnPointUid);
             Assert.That((mobPosition - returnPosition).Length(), Is.LessThan(0.01f), "the mob should stand on the return point");
 
-            var extracted = probe.Records.Where(record => record.Kind == "Extracted").ToList();
+            var extracted = probe.Records.Where(record => record.Kind == KsRaidEventKind.Extracted).ToList();
             Assert.That(extracted, Has.Count.EqualTo(1), "one extraction should be announced");
             Assert.That(extracted[0].MobUid, Is.EqualTo(mobUid));
             Assert.That(extracted[0].MobMapUid, Is.EqualTo(testMap.MapUid), "the mob should already be back when it is announced");
@@ -143,7 +143,7 @@ public sealed class KsRaidDeployExtractTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(MapOf(mobUid), Is.EqualTo(testMap.MapUid), "the mob should never have left");
-            Assert.That(probe.Records.Any(record => record.Kind == "Deployed"), Is.False, "nobody should have been deployed");
+            Assert.That(probe.Records.Any(record => record.Kind == KsRaidEventKind.Deployed), Is.False, "nobody should have been deployed");
         });
     }
 

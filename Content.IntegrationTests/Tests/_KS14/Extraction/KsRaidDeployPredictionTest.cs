@@ -32,10 +32,10 @@ public sealed class KsRaidDeployPredictionTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
 
-    private readonly EntProtoId _rule = KsRaidTestPrototypes.LongRuleId;
-    private readonly EntProtoId _pad = KsRaidTestPrototypes.PadId;
+    private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.LongRuleId;
+    private readonly EntProtoId _pad = KsRaidTestPrototypes.Ids.PadId;
 
-    private static readonly EntProtoId Human = "MobHuman";
+    private static readonly EntProtoId HumanPrototype = "MobHuman";
     private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
 
     private const float GenerationCapSeconds = 120f;
@@ -58,7 +58,7 @@ public sealed class KsRaidDeployPredictionTest : GameTest
         {
             SEntMan.SpawnAtPosition(ReturnPointPrototype, testMap.GridCoords);
             padUid = SEntMan.SpawnAtPosition(_pad, testMap.GridCoords);
-            mobUid = SEntMan.SpawnAtPosition(Human, testMap.GridCoords);
+            mobUid = SEntMan.SpawnAtPosition(HumanPrototype, testMap.GridCoords);
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, mobUid);
         });
 
@@ -83,7 +83,7 @@ public sealed class KsRaidDeployPredictionTest : GameTest
         {
             Assert.That(SComp<DoAfterComponent>(mobUid).DoAfters, Is.Empty, "the server should start nothing for a refused use");
             Assert.That(SComp<TransformComponent>(mobUid).MapUid, Is.EqualTo(testMap.MapUid), "a refused use should move nobody");
-            Assert.That(probe.Records.Any(record => record.Kind == "Deployed"), Is.False, "a refused use should deploy nobody");
+            Assert.That(probe.Records.Any(record => record.Kind == KsRaidEventKind.Deployed), Is.False, "a refused use should deploy nobody");
         });
 
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);

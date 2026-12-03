@@ -9,7 +9,8 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 /// <summary>
 ///     What the contractors' faction fights. Hostility needs both factions to list each other, so each pair is read
-///         through the faction system, which asks both. A content test: it is the faction data that is checked.
+///         through the faction system, which asks both. A content test: it is the faction data that is checked. The
+///         contractors' faction is the module's, so without the module the tests are ignored.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(NpcFactionSystem))]
@@ -29,9 +30,16 @@ public sealed class KsContractorFactionTest : GameTest
         "Xenoborg",
     ];
 
+    private void RequireModule()
+    {
+        if (!SProtoMan.HasIndex(_contractor))
+            Assert.Ignore("The contractors' faction is module data and the module is not here.");
+    }
+
     [Test]
     public async Task ContractorsAndTheFightingFactionsAreHostileToEachOther()
     {
+        RequireModule();
         await Server.WaitAssertion(() =>
         {
             var factions = Server.System<NpcFactionSystem>();
@@ -45,6 +53,7 @@ public sealed class KsContractorFactionTest : GameTest
     [Test]
     public async Task ContractorsAreNotHostileToTheirOwnOrToNanoTrasen()
     {
+        RequireModule();
         await Server.WaitAssertion(() =>
         {
             var factions = Server.System<NpcFactionSystem>();
@@ -70,6 +79,7 @@ public sealed class KsContractorFactionTest : GameTest
     [Test]
     public async Task TheFactionsKeepTheirOtherHostility()
     {
+        RequireModule();
         await Server.WaitAssertion(() =>
         {
             var factions = Server.System<NpcFactionSystem>();

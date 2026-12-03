@@ -30,8 +30,8 @@ public sealed class KsRaidDecoherenceTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
 
-    private readonly EntProtoId _rule = KsRaidTestPrototypes.LongRuleId;
-    private readonly EntProtoId _item = KsRaidTestPrototypes.VoidItemId;
+    private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.LongRuleId;
+    private readonly EntProtoId _item = KsRaidTestPrototypes.Ids.VoidItemId;
 
     // The subject: a real mob, with hands, gravity and status effects.
     private static readonly EntProtoId Mob = "MobHuman";
@@ -50,9 +50,9 @@ public sealed class KsRaidDecoherenceTest : GameTest
         await Server.WaitPost(() =>
         {
             _mapUid = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
-            var raidMap = SEntMan.GetComponent<KsRaidMapComponent>(_mapUid);
-            _gridUid = raidMap.GridUid;
-            _settings = SProtoMan.Index(raidMap.Theme).Decoherence;
+            var raidMapComponent = SEntMan.GetComponent<KsRaidMapComponent>(_mapUid);
+            _gridUid = raidMapComponent.GridUid;
+            _settings = SProtoMan.Index(raidMapComponent.Theme).Decoherence;
         });
     }
 
@@ -138,13 +138,13 @@ public sealed class KsRaidDecoherenceTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            var xform = SEntMan.GetComponent<TransformComponent>(mobUid);
-            Assert.That(xform.GridUid, Is.EqualTo(_gridUid), "it should land in the facility");
+            var transformComponent = SEntMan.GetComponent<TransformComponent>(mobUid);
+            Assert.That(transformComponent.GridUid, Is.EqualTo(_gridUid), "it should land in the facility");
 
-            var raidMap = SEntMan.GetComponent<KsRaidMapComponent>(_mapUid);
-            var grid = SEntMan.GetComponent<MapGridComponent>(_gridUid);
-            var tile = Server.System<SharedMapSystem>().TileIndicesFor(_gridUid, grid, xform.Coordinates);
-            Assert.That(raidMap.Rooms.Exists(room => room.Zone == raidMap.DeepestZone && room.Tiles.Contains(tile)), Is.True,
+            var raidMapComponent = SEntMan.GetComponent<KsRaidMapComponent>(_mapUid);
+            var gridComponent = SEntMan.GetComponent<MapGridComponent>(_gridUid);
+            var tile = Server.System<SharedMapSystem>().TileIndicesFor(_gridUid, gridComponent, transformComponent.Coordinates);
+            Assert.That(raidMapComponent.Rooms.Exists(room => room.Zone == raidMapComponent.DeepestZone && room.Tiles.Contains(tile)), Is.True,
                 $"it should land in a room of the deepest zone, not at {tile}");
 
             Assert.That(SEntMan.HasComponent<StunnedComponent>(mobUid), Is.True, "it should be stunned");

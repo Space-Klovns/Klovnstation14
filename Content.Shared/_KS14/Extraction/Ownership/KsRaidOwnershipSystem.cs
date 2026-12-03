@@ -16,8 +16,8 @@ namespace Content.Shared._KS14.Extraction.Ownership;
 /// </summary>
 public sealed partial class KsRaidOwnershipSystem : EntitySystem
 {
-    public const string RefuseStripKey = "ks-extraction-ownership-refuse-strip";
-    public const string RefusePickupKey = "ks-extraction-ownership-refuse-pickup";
+    public static readonly LocId RefuseStripKey = "ks-extraction-ownership-refuse-strip";
+    public static readonly LocId RefusePickupKey = "ks-extraction-ownership-refuse-pickup";
 
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
@@ -30,9 +30,9 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
     /// </summary>
     public void SetOwner(EntityUid bodyUid, NetUserId userId)
     {
-        var body = EnsureComp<KsRaidBodyComponent>(bodyUid);
-        body.UserId = userId;
-        Dirty(bodyUid, body);
+        var bodyComponent = EnsureComp<KsRaidBodyComponent>(bodyUid);
+        bodyComponent.UserId = userId;
+        Dirty(bodyUid, bodyComponent);
 
         var ev = new KsRaidBodyAssignedEvent(bodyUid, userId);
         RaiseLocalEvent(ref ev);
@@ -46,13 +46,13 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
         if (_netManager.IsClient)
             return;
 
-        var lastHolder = EnsureComp<KsRaidLastHolderComponent>(itemUid);
-        if (lastHolder.BodyUid == body.Owner && lastHolder.UserId == body.Comp.UserId)
+        var lastHolderComponent = EnsureComp<KsRaidLastHolderComponent>(itemUid);
+        if (lastHolderComponent.BodyUid == body.Owner && lastHolderComponent.UserId == body.Comp.UserId)
             return;
 
-        lastHolder.BodyUid = body.Owner;
-        lastHolder.UserId = body.Comp.UserId;
-        Dirty(itemUid, lastHolder);
+        lastHolderComponent.BodyUid = body.Owner;
+        lastHolderComponent.UserId = body.Comp.UserId;
+        Dirty(itemUid, lastHolderComponent);
     }
 
     /// <summary>
@@ -61,8 +61,8 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
     public bool IsOtherSelf(EntityUid actorUid, Entity<KsRaidBodyComponent> body)
     {
         return actorUid != body.Owner
-               && _bodyQuery.TryComp(actorUid, out var actorBody)
-               && actorBody.UserId == body.Comp.UserId;
+               && _bodyQuery.TryComp(actorUid, out var actorBodyComponent)
+               && actorBodyComponent.UserId == body.Comp.UserId;
     }
 
     /// <summary>
@@ -73,12 +73,12 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
         var node = itemUid;
         while (node != receiver.Owner)
         {
-            if (_bodyQuery.TryComp(node, out var nodeBody) && nodeBody.UserId == receiver.Comp.UserId)
+            if (_bodyQuery.TryComp(node, out var nodeBodyComponent) && nodeBodyComponent.UserId == receiver.Comp.UserId)
                 return true;
 
-            if (_lastHolderQuery.TryComp(node, out var lastHolder)
-                && lastHolder.UserId == receiver.Comp.UserId
-                && lastHolder.BodyUid != receiver.Owner)
+            if (_lastHolderQuery.TryComp(node, out var lastHolderComponent)
+                && lastHolderComponent.UserId == receiver.Comp.UserId
+                && lastHolderComponent.BodyUid != receiver.Owner)
                 return true;
 
             if (!_containerSystem.TryGetContainingContainer(node, out var container))
@@ -98,9 +98,9 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
         var node = container.Owner;
         while (true)
         {
-            if (_bodyQuery.TryComp(node, out var body))
+            if (_bodyQuery.TryComp(node, out var bodyComponent))
             {
-                receiver = (node, body);
+                receiver = (node, bodyComponent);
                 return true;
             }
 

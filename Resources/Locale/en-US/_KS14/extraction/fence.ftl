@@ -8,5 +8,8 @@ ks-extraction-board-examine-line = { $rank }. { ESCAPE($name) }: { $score } ({ $
    *[other] { $extractions } runs
 })
 ks-extraction-roundend-header = [bold]The fence's tally:[/bold]
-ks-extraction-roundend-line = { $rank }. { ESCAPE($name) }: { $score } points, { $scrip } scrip left
+ks-extraction-roundend-line = { $rank }. { ESCAPE($name) }: { $score } { $score ->
+    [one] point
+   *[other] points
+}, { $scrip } scrip left
 ks-extraction-roundend-none = Nobody brought anything back.

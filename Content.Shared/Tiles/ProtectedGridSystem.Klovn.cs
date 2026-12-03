@@ -31,30 +31,26 @@ public sealed partial class ProtectedGridSystem
     private readonly HashSet<EntityUid> _droppedItems = new();
     private EntityUid? _restoringGridUid;
 
-    private void InitializeKlovn()
-    {
-        SubscribeLocalEvent<ProtectedGridComponent, TileChangedEvent>(OnTileChanged);
-    }
-
     /// <summary>
     ///     Locks or unlocks every tile of the grid; locking gives it a <see cref="ProtectedGridComponent"/> if it has
     ///         none.
     /// </summary>
     public void SetTilesLocked(EntityUid gridUid, bool locked)
     {
-        ProtectedGridComponent? protectedGrid;
+        ProtectedGridComponent? protectedGridComponent;
         if (locked)
-            protectedGrid = EnsureComp<ProtectedGridComponent>(gridUid);
-        else if (!TryComp(gridUid, out protectedGrid))
+            protectedGridComponent = EnsureComp<ProtectedGridComponent>(gridUid);
+        else if (!TryComp(gridUid, out protectedGridComponent))
             return;
 
-        if (protectedGrid.TilesLocked == locked)
+        if (protectedGridComponent.TilesLocked == locked)
             return;
 
-        protectedGrid.TilesLocked = locked;
-        Dirty(gridUid, protectedGrid);
+        protectedGridComponent.TilesLocked = locked;
+        Dirty(gridUid, protectedGridComponent);
     }
 
+    [SubscribeLocalEvent]
     private void OnTileChanged(Entity<ProtectedGridComponent> entity, ref TileChangedEvent args)
     {
         // The undoing below, heard again: it puts back what the others never heard was gone.
@@ -114,9 +110,9 @@ public sealed partial class ProtectedGridSystem
         _entityLookupSystem.GetLocalEntitiesIntersecting(gridUid, change.GridIndices, _droppedItems, flags: LookupFlags.Uncontained);
         foreach (var itemUid in _droppedItems)
         {
-            var metaData = MetaData(itemUid);
-            if (metaData.EntityPrototype?.ID == oldDefinition.ItemDropPrototypeName.Id
-                && metaData.EntityLastModifiedTick == _timing.CurTick)
+            var metaDataComponent = MetaData(itemUid);
+            if (metaDataComponent.EntityPrototype?.ID == oldDefinition.ItemDropPrototypeName.Id
+                && metaDataComponent.EntityLastModifiedTick == _timing.CurTick)
             {
                 QueueDel(itemUid);
             }

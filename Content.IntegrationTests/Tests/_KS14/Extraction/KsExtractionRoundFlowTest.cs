@@ -1,5 +1,6 @@
 #nullable enable
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server.GameTicking;
 using Content.Server.GameTicking.Presets;
 using System.Linq;
@@ -42,7 +43,7 @@ public sealed class KsExtractionRoundFlowTest : GameTest
             Assert.Ignore("The extraction hub lives in the private module, and it is not there.");
 
         var ticker = Server.System<GameTicker>();
-        Server.CfgMan.SetCVar(CCVars.GameMap, _hubMap.Id);
+        await OverrideCVar(Side.Server, CCVars.GameMap, _hubMap.Id);
 
         Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.PreRoundLobby));
         ticker.ToggleReadyAll(true);
@@ -81,7 +82,7 @@ public sealed class KsExtractionRoundFlowTest : GameTest
             Assert.Ignore("The extraction hub lives in the private module, and it is not there.");
 
         var ticker = Server.System<GameTicker>();
-        Server.CfgMan.SetCVar(CCVars.GameMap, _hubMap.Id);
+        await OverrideCVar(Side.Server, CCVars.GameMap, _hubMap.Id);
 
         // Not ready, so the round starts without them and they join late, as from the lobby's menu.
         await Pair.WaitCommand($"forcepreset {_preset.Id}");

@@ -22,8 +22,8 @@ public sealed class KsExtractionRuleOwnerTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
 
-    private readonly EntProtoId _rule = KsRaidTestPrototypes.RuleId;
-    private readonly EntProtoId _mob = KsRaidTestPrototypes.OwnerMobId;
+    private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.RuleId;
+    private readonly EntProtoId _mob = KsRaidTestPrototypes.Ids.OwnerMobId;
 
     private async Task<EntityUid> SpawnPlayerBody()
     {

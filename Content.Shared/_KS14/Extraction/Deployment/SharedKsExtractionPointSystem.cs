@@ -18,9 +18,9 @@ public abstract partial class SharedKsExtractionPointSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
 
-    private const string DeadMessage = "ks-extraction-beacon-dead";
-    private const string ChargingMessage = "ks-extraction-beacon-charging";
-    private const string ExamineMessage = "ks-extraction-beacon-examine";
+    private static readonly LocId DeadMessage = "ks-extraction-beacon-dead";
+    private static readonly LocId ChargingMessage = "ks-extraction-beacon-charging";
+    private static readonly LocId ExamineMessage = "ks-extraction-beacon-examine";
 
     [SubscribeLocalEvent]
     private void OnActivate(Entity<KsExtractionPointComponent> entity, ref ActivateInWorldEvent args)
@@ -47,7 +47,7 @@ public abstract partial class SharedKsExtractionPointSystem : EntitySystem
         if (!_doAfterSystem.TryStartDoAfter(doAfter))
             return;
 
-        _popupSystem.PopupEntity(KsPopupMessage.Create(ChargingMessage, ("user", args.User)), entity, PopupType.Medium);
+        _popupSystem.PopupEntity(KsPopupMessage.Create(ChargingMessage, ("user", args.User)), entity, type: PopupType.Medium);
         _audioSystem.PlayPredicted(entity.Comp.ChargeSound, entity, args.User);
     }
 
@@ -87,12 +87,20 @@ public abstract partial class SharedKsExtractionPointSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The point is dead. Predicted: the user's client shows it at once, the server's copy is matched to it.
+    ///     The point is dead.
     /// </summary>
-    protected void Refuse(Entity<KsExtractionPointComponent> point, EntityUid userUid)
+    /// <param name="predicted">
+    ///     Whether the user's client runs this too, and has shown it at once: the server's copy is then matched to it.
+    ///         False for a refusal only the server can know, whose sound the server plays to the user as well.
+    /// </param>
+    protected void Refuse(Entity<KsExtractionPointComponent> point, EntityUid userUid, bool predicted = true)
     {
-        _popupSystem.PopupEntity(KsPopupMessage.Create(DeadMessage), point, userUid, PopupType.SmallCaution);
-        _audioSystem.PlayPredicted(point.Comp.RefuseSound, point, userUid);
+        _popupSystem.PopupEntity(KsPopupMessage.Create(DeadMessage), point, userUid, type: PopupType.SmallCaution);
+
+        if (predicted)
+            _audioSystem.PlayPredicted(point.Comp.RefuseSound, point, userUid);
+        else
+            _audioSystem.PlayPvs(point.Comp.RefuseSound, point);
     }
 
     /// <summary>

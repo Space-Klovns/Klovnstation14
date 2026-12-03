@@ -189,11 +189,11 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
         if (!Resolve(raidMap.Owner, ref raidMap.Comp, logMissing: false)
             || raidMap.Comp.InsertionTiles.Count == 0
-            || !_gridQuery.TryComp(raidMap.Comp.GridUid, out var grid))
+            || !_gridQuery.TryComp(raidMap.Comp.GridUid, out var gridComponent))
             return false;
 
         var tile = _random.Pick(raidMap.Comp.InsertionTiles);
-        coordinates = _mapSystem.GridTileToLocal(raidMap.Comp.GridUid, grid, tile);
+        coordinates = _mapSystem.GridTileToLocal(raidMap.Comp.GridUid, gridComponent, tile);
         return true;
     }
 
@@ -211,7 +211,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         coordinates = default;
 
         if (!Resolve(raidMap.Owner, ref raidMap.Comp, logMissing: false)
-            || !_gridQuery.TryComp(raidMap.Comp.GridUid, out var grid))
+            || !_gridQuery.TryComp(raidMap.Comp.GridUid, out var gridComponent))
             return false;
 
         var rooms = new ValueList<KsRaidRoom>();
@@ -230,11 +230,11 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         {
             var room = rooms[_random.Next(rooms.Count)];
             tile = room.Tiles[_random.Next(room.Tiles.Count)];
-            if (!_turfSystem.IsTileBlocked(gridUid, tile, CollisionGroup.MobMask, grid))
+            if (!_turfSystem.IsTileBlocked(gridUid, tile, CollisionGroup.MobMask, grid: gridComponent))
                 break;
         }
 
-        coordinates = _mapSystem.GridTileToLocal(gridUid, grid, tile);
+        coordinates = _mapSystem.GridTileToLocal(gridUid, gridComponent, tile);
         return true;
     }
 
@@ -345,7 +345,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             var anchored = _mapSystem.GetAnchoredEntities(grid.Owner, grid.Comp, tileRef.Value.GridIndices);
             while (anchored.MoveNext(out var anchoredUid))
             {
-                if (!_physicsQuery.TryComp(anchoredUid, out var body) || !body.CanCollide || !body.Hard)
+                if (!_physicsQuery.TryComp(anchoredUid, out var physicsComponent) || !physicsComponent.CanCollide || !physicsComponent.Hard)
                     continue;
 
                 var isDoor = _doorQuery.HasComp(anchoredUid);
@@ -354,10 +354,10 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
                 // Not only the Impassable layer: airlocks, machines and some walls block mobs through the Mid and
                 // High layers alone.
-                if ((body.CollisionLayer & mobMask) != 0 && !isDoor && !_climbableQuery.HasComp(anchoredUid))
+                if ((physicsComponent.CollisionLayer & mobMask) != 0 && !isDoor && !_climbableQuery.HasComp(anchoredUid))
                     flags &= ~KsRaidTileFlags.Passable;
 
-                if ((body.CollisionLayer & mobMask) != 0 || (body.CollisionMask & mobLayer) != 0)
+                if ((physicsComponent.CollisionLayer & mobMask) != 0 || (physicsComponent.CollisionMask & mobLayer) != 0)
                     flags &= ~KsRaidTileFlags.MobFree;
             }
 

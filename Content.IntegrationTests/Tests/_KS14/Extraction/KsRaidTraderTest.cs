@@ -39,7 +39,7 @@ public sealed class KsRaidTraderTest : GameTest
     private readonly EntProtoId _ruleProto = "KsTestTraderRule";
     private readonly EntProtoId _lootItem = "KsTestLootItem";
     private readonly EntProtoId _lootBag = "KsTestLootBag";
-    private static readonly EntProtoId HumanProto = "MobHuman";
+    private static readonly EntProtoId HumanPrototype = "MobHuman";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -90,8 +90,8 @@ public sealed class KsRaidTraderTest : GameTest
         await Server.WaitPost(() =>
         {
             _ruleUid = SSpawnAtPosition(_ruleProto, _map.GridCoords);
-            _a1 = SSpawnAtPosition(HumanProto, _map.GridCoords);
-            _a2 = SSpawnAtPosition(HumanProto, _map.GridCoords);
+            _a1 = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
+            _a2 = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
 
             // The test map has no air, and the waits are long: the bodies must outlast them.
             SEntMan.System<Content.Shared.Damage.Systems.SharedGodmodeSystem>().EnableGodmode(_a1);
@@ -117,7 +117,7 @@ public sealed class KsRaidTraderTest : GameTest
     {
         var scoring = SEntMan.System<KsRaidScoringSystem>();
         Assert.That(scoring.TryGetLedger(out var ledger));
-        return scoring.GetEntry(ledger, _userU).Scrip;
+        return scoring.TryGetEntry(ledger, _userU, out var entry) ? entry.Scrip : ledger.Comp.StartingScrip;
     }
 
     private int GetMirroredScrip(EntityUid bodyUid)
@@ -315,7 +315,7 @@ public sealed class KsRaidTraderTest : GameTest
             // Two tie, so the name decides; the fourth does not fit the board.
             foreach (var (name, score) in new[] { ("Zed", 80), ("Amy", 80), ("Bob", 50), ("Cy", 20) })
             {
-                var bodyUid = SSpawnAtPosition(HumanProto, _map.GridCoords);
+                var bodyUid = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
                 SEntMan.System<MetaDataSystem>().SetEntityName(bodyUid, name);
                 ownership.SetOwner(bodyUid, new NetUserId(Guid.NewGuid()));
                 scoring.AddScore(ledger, (bodyUid, SEntMan.GetComponent<KsRaidBodyComponent>(bodyUid)), score);
@@ -342,7 +342,7 @@ public sealed class KsRaidTraderTest : GameTest
 
             foreach (var (name, score) in new[] { ("Quillon", 1234), ("Mabeth", 567) })
             {
-                var bodyUid = SSpawnAtPosition(HumanProto, _map.GridCoords);
+                var bodyUid = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
                 SEntMan.System<MetaDataSystem>().SetEntityName(bodyUid, name);
                 ownership.SetOwner(bodyUid, new NetUserId(Guid.NewGuid()));
                 scoring.AddScore(ledger, (bodyUid, SEntMan.GetComponent<KsRaidBodyComponent>(bodyUid)), score);

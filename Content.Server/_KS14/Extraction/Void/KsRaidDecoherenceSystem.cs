@@ -38,7 +38,7 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
     [Dependency] private EntityQuery<ItemComponent> _itemQuery = default!;
 
-    private const string RelocatedMessage = "ks-extraction-decoherence-relocated";
+    private static readonly LocId RelocatedMessage = "ks-extraction-decoherence-relocated";
 
     // Transient work: what moved onto or off a raid map since the last update, and the copy being worked through.
     private readonly HashSet<EntityUid> _moved = new();
@@ -49,7 +49,7 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
     /// </summary>
     public bool IsExposed(EntityUid mobUid)
     {
-        return _decoherenceQuery.TryComp(mobUid, out var decoherence) && decoherence.Exposed;
+        return _decoherenceQuery.TryComp(mobUid, out var decoherenceComponent) && decoherenceComponent.Exposed;
     }
 
     /// <summary>
@@ -57,7 +57,7 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
     /// </summary>
     public float GetLevel(EntityUid mobUid)
     {
-        return _decoherenceQuery.TryComp(mobUid, out var decoherence) ? Math.Max(0f, decoherence.Level) : 0f;
+        return _decoherenceQuery.TryComp(mobUid, out var decoherenceComponent) ? Math.Max(0f, decoherenceComponent.Level) : 0f;
     }
 
     [SubscribeLocalEvent]
@@ -102,50 +102,50 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
                 continue;
 
             var parentUid = Transform(uid).ParentUid;
-            _raidMapQuery.TryComp(parentUid, out var raidMap);
+            _raidMapQuery.TryComp(parentUid, out var raidMapComponent);
 
             if (_mobStateQuery.HasComp(uid))
-                SetMobExposed(uid, raidMap, now);
+                SetMobExposed(uid, raidMapComponent, now);
             else if (_itemQuery.HasComp(uid))
-                SetItemExposed(uid, raidMap, now);
+                SetItemExposed(uid, raidMapComponent, now);
         }
 
         _working.Clear();
     }
 
-    /// <param name="raidMap">The raid map the mob is parented to; null when it is not.</param>
-    private void SetMobExposed(EntityUid mobUid, KsRaidMapComponent? raidMap, TimeSpan now)
+    /// <param name="raidMapComponent">The raid map the mob is parented to; null when it is not.</param>
+    private void SetMobExposed(EntityUid mobUid, KsRaidMapComponent? raidMapComponent, TimeSpan now)
     {
-        if (raidMap == null)
+        if (raidMapComponent == null)
         {
-            if (_decoherenceQuery.TryComp(mobUid, out var leaving))
-                leaving.Exposed = false;
+            if (_decoherenceQuery.TryComp(mobUid, out var leavingDecoherenceComponent))
+                leavingDecoherenceComponent.Exposed = false;
 
             return;
         }
 
-        if (!TryGetSettings(raidMap, out var settings))
+        if (!TryGetSettings(raidMapComponent, out var settings))
             return;
 
-        if (!_decoherenceQuery.TryComp(mobUid, out var decoherence))
+        if (!_decoherenceQuery.TryComp(mobUid, out var decoherenceComponent))
         {
-            decoherence = AddComp<KsRaidDecoherenceComponent>(mobUid);
-            decoherence.NextUpdate = now + settings.UpdateInterval;
+            decoherenceComponent = AddComp<KsRaidDecoherenceComponent>(mobUid);
+            decoherenceComponent.NextUpdate = now + settings.UpdateInterval;
         }
 
-        decoherence.Exposed = true;
+        decoherenceComponent.Exposed = true;
     }
 
-    /// <param name="raidMap">The raid map the item is parented to; null when it is not.</param>
-    private void SetItemExposed(EntityUid itemUid, KsRaidMapComponent? raidMap, TimeSpan now)
+    /// <param name="raidMapComponent">The raid map the item is parented to; null when it is not.</param>
+    private void SetItemExposed(EntityUid itemUid, KsRaidMapComponent? raidMapComponent, TimeSpan now)
     {
-        if (raidMap == null)
+        if (raidMapComponent == null)
         {
             RemComp<KsRaidDecoheringItemComponent>(itemUid);
             return;
         }
 
-        if (HasComp<KsRaidDecoheringItemComponent>(itemUid) || !TryGetSettings(raidMap, out var settings))
+        if (HasComp<KsRaidDecoheringItemComponent>(itemUid) || !TryGetSettings(raidMapComponent, out var settings))
             return;
 
         AddComp<KsRaidDecoheringItemComponent>(itemUid).DeleteAt = now + settings.ItemLossDelay;
@@ -154,39 +154,39 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
     private void UpdateMobs(TimeSpan now)
     {
         var query = EntityQueryEnumerator<KsRaidDecoherenceComponent, TransformComponent>();
-        while (query.MoveNext(out var mobUid, out var decoherence, out var xform))
+        while (query.MoveNext(out var mobUid, out var decoherenceComponent, out var transformComponent))
         {
-            if (now < decoherence.NextUpdate || decoherence.LifeStage > ComponentLifeStage.Running)
+            if (now < decoherenceComponent.NextUpdate || decoherenceComponent.LifeStage > ComponentLifeStage.Running)
                 continue;
 
             // Off the raid map altogether (extracted, or the raid is over): nothing more to do.
-            if (xform.MapUid is not { } mapUid
-                || !_raidMapQuery.TryComp(mapUid, out var raidMap)
-                || !TryGetSettings(raidMap, out var settings))
+            if (transformComponent.MapUid is not { } mapUid
+                || !_raidMapQuery.TryComp(mapUid, out var raidMapComponent)
+                || !TryGetSettings(raidMapComponent, out var settings))
             {
-                RemCompDeferred(mobUid, decoherence);
+                RemCompDeferred(mobUid, decoherenceComponent);
                 continue;
             }
 
-            decoherence.NextUpdate = now + settings.UpdateInterval;
+            decoherenceComponent.NextUpdate = now + settings.UpdateInterval;
             var seconds = (float) settings.UpdateInterval.TotalSeconds;
 
-            if (!decoherence.Exposed)
+            if (!decoherenceComponent.Exposed)
             {
-                decoherence.Level -= settings.DecayPerSecond * seconds;
-                if (decoherence.Level <= 0f)
-                    RemCompDeferred(mobUid, decoherence);
+                decoherenceComponent.Level -= settings.DecayPerSecond * seconds;
+                if (decoherenceComponent.Level <= 0f)
+                    RemCompDeferred(mobUid, decoherenceComponent);
 
                 continue;
             }
 
-            decoherence.Level = Math.Min(1f, decoherence.Level + settings.GainPerSecond * seconds);
+            decoherenceComponent.Level = Math.Min(1f, decoherenceComponent.Level + settings.GainPerSecond * seconds);
 
             if (!settings.DamagePerSecond.Empty)
-                _damageableSystem.TryChangeDamage(mobUid, settings.DamagePerSecond * (decoherence.Level * seconds), ignoreResistances: true);
+                _damageableSystem.TryChangeDamage(mobUid, settings.DamagePerSecond * (decoherenceComponent.Level * seconds), ignoreResistances: true);
 
-            if (decoherence.Level >= 1f)
-                Relocate((mobUid, decoherence), (mapUid, raidMap), settings);
+            if (decoherenceComponent.Level >= 1f)
+                Relocate((mobUid, decoherenceComponent), (mapUid, raidMapComponent), settings);
         }
     }
 
@@ -208,22 +208,22 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
         if (!settings.RelocationDamage.Empty)
             _damageableSystem.TryChangeDamage(mob.Owner, settings.RelocationDamage, ignoreResistances: true);
 
-        _popupSystem.PopupEntity(KsPopupMessage.Create(RelocatedMessage), mob.Owner, mob.Owner, PopupType.LargeCaution);
+        _popupSystem.PopupEntity(KsPopupMessage.Create(RelocatedMessage), mob.Owner, mob.Owner, type: PopupType.LargeCaution);
     }
 
     private void UpdateItems(TimeSpan now)
     {
         var query = EntityQueryEnumerator<KsRaidDecoheringItemComponent>();
-        while (query.MoveNext(out var itemUid, out var decohering))
+        while (query.MoveNext(out var itemUid, out var decoheringItemComponent))
         {
-            if (now >= decohering.DeleteAt)
+            if (now >= decoheringItemComponent.DeleteAt)
                 QueueDel(itemUid);
         }
     }
 
-    private bool TryGetSettings(KsRaidMapComponent raidMap, [NotNullWhen(true)] out KsRaidDecoherenceSettings? settings)
+    private bool TryGetSettings(KsRaidMapComponent raidMapComponent, [NotNullWhen(true)] out KsRaidDecoherenceSettings? settings)
     {
-        settings = ProtoMan.TryIndex(raidMap.Theme, out var theme) ? theme.Decoherence : null;
+        settings = ProtoMan.TryIndex(raidMapComponent.Theme, out var theme) ? theme.Decoherence : null;
         return settings != null;
     }
 }

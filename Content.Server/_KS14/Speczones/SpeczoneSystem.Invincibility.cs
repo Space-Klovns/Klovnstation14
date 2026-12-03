@@ -25,7 +25,9 @@ public sealed partial class SpeczoneSystem : SharedSpeczoneSystem
     {
         // Nothing breaks, pries or blows a speczone's floor away; what stands on it is handled below.
         foreach (var grid in grids)
+        {
             _protectedGridSystem.SetTilesLocked(grid.Owner, true);
+        }
 
         var loadAsSavedQuery = GetEntityQuery<SpeczoneLoadAsSavedComponent>();
         var airtightQuery = GetEntityQuery<AirtightComponent>();

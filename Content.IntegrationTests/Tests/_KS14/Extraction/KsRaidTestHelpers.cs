@@ -23,17 +23,17 @@ public static class KsRaidTestHelpers
     {
         var entMan = pair.Server.EntMan;
         var npcSystem = pair.Server.System<NPCSystem>();
-        var sleepers = new List<(EntityUid, HTNComponent)>();
+        var sleepers = new List<Entity<HTNComponent>>();
         var query = entMan.AllEntityQueryEnumerator<HTNComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var htn, out var xform))
+        while (query.MoveNext(out var uid, out var htnComponent, out var transformComponent))
         {
-            if (xform.MapUid == mapUid)
-                sleepers.Add((uid, htn));
+            if (transformComponent.MapUid == mapUid)
+                sleepers.Add((uid, htnComponent));
         }
 
-        foreach (var (uid, htn) in sleepers)
+        foreach (var (uid, htnComponent) in sleepers)
         {
-            npcSystem.SleepNPC(uid, htn);
+            npcSystem.SleepNPC(uid, component: htnComponent);
         }
     }
 

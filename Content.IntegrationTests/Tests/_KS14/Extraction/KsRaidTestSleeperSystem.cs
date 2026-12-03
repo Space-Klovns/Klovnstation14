@@ -23,7 +23,7 @@ public sealed partial class KsRaidTestSleeperSystem : EntitySystem
     private void OnMapInit(Entity<KsRaidTestSleeperComponent> ent, ref MapInitEvent args)
     {
         // The test assembly's systems are registered on both sides; NPCs, and their system, are the server's alone.
-        if (_netManager.IsServer && TryComp<HTNComponent>(ent, out var htn))
-            EntityManager.System<NPCSystem>().SleepNPC(ent, htn);
+        if (_netManager.IsServer && TryComp<HTNComponent>(ent, out var htnComponent))
+            EntityManager.System<NPCSystem>().SleepNPC(ent, component: htnComponent);
     }
 }

@@ -10,10 +10,10 @@ using Content.Shared.Atmos.Components;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
 using Content.Shared.Gravity;
+using Content.Shared.Maps;
 using Content.Shared.Parallax;
 using Content.Shared.Physics;
 using Content.Shared.Procedural;
-using Content.Shared.Tiles;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -36,20 +36,20 @@ public sealed class KsRaidLayoutTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
 
-    private readonly EntProtoId _rule = KsRaidTestPrototypes.RuleId;
-    private readonly EntProtoId _isolatedRule = KsRaidTestPrototypes.IsolatedRuleId;
-    private readonly EntProtoId _beacon = KsRaidTestPrototypes.BeaconId;
-    private readonly ProtoId<KsRaidThemePrototype> _theme = KsRaidTestPrototypes.ThemeId;
-    private readonly ProtoId<KsRaidThemePrototype> _isolatedTheme = KsRaidTestPrototypes.IsolatedThemeId;
+    private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.RuleId;
+    private readonly EntProtoId _isolatedRule = KsRaidTestPrototypes.Ids.IsolatedRuleId;
+    private readonly EntProtoId _beacon = KsRaidTestPrototypes.Ids.BeaconId;
+    private readonly ProtoId<KsRaidThemePrototype> _theme = KsRaidTestPrototypes.Ids.ThemeId;
+    private readonly ProtoId<KsRaidThemePrototype> _isolatedTheme = KsRaidTestPrototypes.Ids.IsolatedThemeId;
 
-    private readonly ProtoId<KsRaidThemePrototype> _handBuiltTheme = KsRaidTestPrototypes.HandBuiltThemeId;
-    private readonly EntProtoId _mobBlocker = KsRaidTestPrototypes.MobBlockerId;
-    private readonly ProtoId<KsRaidThemePrototype> _zonedTheme = KsRaidTestPrototypes.ZonedThemeId;
+    private readonly ProtoId<KsRaidThemePrototype> _handBuiltTheme = KsRaidTestPrototypes.Ids.HandBuiltThemeId;
+    private readonly EntProtoId _mobBlocker = KsRaidTestPrototypes.Ids.MobBlockerId;
+    private readonly ProtoId<KsRaidThemePrototype> _zonedTheme = KsRaidTestPrototypes.Ids.ZonedThemeId;
 
     // The real things whose passability is the subject.
     private static readonly EntProtoId DoorPrototype = "AirlockGlass";
     private static readonly EntProtoId WallPrototype = "WallSolid";
-    private const string FloorTile = "FloorSteel";
+    private static readonly ProtoId<ContentTileDefinition> FloorTile = "FloorSteel";
 
     // Module data: not static, so the YAML linter does not demand it of public checkouts.
     private readonly EntProtoId _moduleRule = "KsExtractionRule";
@@ -176,9 +176,8 @@ public sealed class KsRaidLayoutTest : GameTest
             Assert.That(SEntMan.HasComponent<MapGridComponent>(mapUid), Is.False, "the raid map should be a plain map, not a grid");
             Assert.That(SEntMan.GetComponent<TransformComponent>(gridUid).ParentUid, Is.EqualTo(mapUid), "the facility should be a grid on the raid map");
             Assert.That(SEntMan.GetComponent<GravityComponent>(gridUid).Enabled, Is.True, "the facility should have gravity");
-            Assert.That(SEntMan.TryGetComponent<GravityComponent>(mapUid, out var mapGravity) && mapGravity.Enabled, Is.False, "the void around it should have none");
+            Assert.That(SEntMan.TryGetComponent<GravityComponent>(mapUid, out var mapGravityComponent) && mapGravityComponent.Enabled, Is.False, "the void around it should have none");
             Assert.That(SEntMan.GetComponent<PhysicsComponent>(gridUid).BodyType, Is.EqualTo(BodyType.Static), "the facility should be pinned in place");
-            Assert.That(SEntMan.GetComponent<ProtectedGridComponent>(gridUid).TilesLocked, Is.True, "the facility's tiles should be locked");
             Assert.That(SEntMan.HasComponent<GridAtmosphereComponent>(gridUid), Is.False, "the facility should breathe the map's air, with no atmosphere of its own");
             Assert.That(SEntMan.GetComponent<ParallaxComponent>(mapUid).Parallax, Is.EqualTo(theme.Parallax), "the raid map should show the theme's parallax");
 
@@ -188,6 +187,14 @@ public sealed class KsRaidLayoutTest : GameTest
                 var air = atmosphereSystem.GetTileMixture(gridUid, mapUid, room.Tiles[0]);
                 Assert.That(atmosphereSystem.IsMixtureProbablySafe(air), Is.True, $"the air in the room at {room.Bounds} should be breathable");
             }
+
+            // The facility's floor can't be taken away: a tile cleared from it comes straight back.
+            var mapSystem = Server.System<SharedMapSystem>();
+            var gridComponent = SEntMan.GetComponent<MapGridComponent>(gridUid);
+            var lockedTile = raidMap.Rooms[0].Tiles[0];
+            var tileBefore = mapSystem.GetTileRef(gridUid, gridComponent, lockedTile).Tile;
+            mapSystem.SetTile(gridUid, gridComponent, lockedTile, Tile.Empty);
+            Assert.That(mapSystem.GetTileRef(gridUid, gridComponent, lockedTile).Tile, Is.EqualTo(tileBefore), "the facility's tiles should be locked");
         });
     }
 
@@ -260,10 +267,10 @@ public sealed class KsRaidLayoutTest : GameTest
             }
 
             var doorUid = SEntMan.SpawnAtPosition(DoorPrototype, mapSystem.GridTileToLocal(gridUid, grid, new Vector2i(3, 1)));
-            var doorBody = SEntMan.GetComponent<PhysicsComponent>(doorUid);
-            Assert.That(SEntMan.GetComponent<TransformComponent>(doorUid).Anchored && doorBody.CanCollide && doorBody.Hard
-                        && (doorBody.CollisionLayer & (int) CollisionGroup.MobMask) != 0,
-                Is.True, $"the closed airlock should be solid, or this test does not test doors (anchored {SEntMan.GetComponent<TransformComponent>(doorUid).Anchored}, collide {doorBody.CanCollide}, hard {doorBody.Hard}, layer {doorBody.CollisionLayer})");
+            var doorPhysicsComponent = SEntMan.GetComponent<PhysicsComponent>(doorUid);
+            Assert.That(SEntMan.GetComponent<TransformComponent>(doorUid).Anchored && doorPhysicsComponent.CanCollide && doorPhysicsComponent.Hard
+                        && (doorPhysicsComponent.CollisionLayer & (int) CollisionGroup.MobMask) != 0,
+                Is.True, $"the closed airlock should be solid, or this test does not test doors (anchored {SEntMan.GetComponent<TransformComponent>(doorUid).Anchored}, collide {doorPhysicsComponent.CanCollide}, hard {doorPhysicsComponent.Hard}, layer {doorPhysicsComponent.CollisionLayer})");
             foreach (var wall in new[] { new Vector2i(3, 0), new Vector2i(3, 2), new Vector2i(7, 0), new Vector2i(7, 2) })
             {
                 SEntMan.SpawnAtPosition(WallPrototype, mapSystem.GridTileToLocal(gridUid, grid, wall));
@@ -545,10 +552,10 @@ public sealed class KsRaidLayoutTest : GameTest
             var anchored = mapSystem.GetAnchoredEntities(gridUid, grid, tile);
             while (anchored.MoveNext(out var anchoredUid))
             {
-                if (SEntMan.TryGetComponent<PhysicsComponent>(anchoredUid, out var body)
-                    && body.CanCollide
-                    && body.Hard
-                    && (body.CollisionLayer & (int) CollisionGroup.MobMask) != 0
+                if (SEntMan.TryGetComponent<PhysicsComponent>(anchoredUid, out var physicsComponent)
+                    && physicsComponent.CanCollide
+                    && physicsComponent.Hard
+                    && (physicsComponent.CollisionLayer & (int) CollisionGroup.MobMask) != 0
                     && !SEntMan.HasComponent<DoorComponent>(anchoredUid)
                     && !SEntMan.HasComponent<ClimbableComponent>(anchoredUid))
                 {

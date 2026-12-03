@@ -22,8 +22,8 @@ public sealed class KsExtractionRuleCycleTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
 
-    private readonly EntProtoId _rule = KsRaidTestPrototypes.RuleId;
-    private readonly ProtoId<KsRaidThemePrototype> _theme = KsRaidTestPrototypes.ThemeId;
+    private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.RuleId;
+    private readonly ProtoId<KsRaidThemePrototype> _theme = KsRaidTestPrototypes.Ids.ThemeId;
 
     /// <summary>
     ///     Game time the whole test rule takes, with generous room for generation.
@@ -41,11 +41,11 @@ public sealed class KsExtractionRuleCycleTest : GameTest
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Finished, CycleCapSeconds);
         await Pair.RunTicksSync(5);
 
-        var kinds = probe.Records.ConvertAll(record => record.Kind + record.RaidIndex);
+        var kinds = probe.Records.ConvertAll(record => (record.Kind, record.RaidIndex));
         Assert.That(kinds, Is.EqualTo(new[]
             {
-                "Started0", "Warning-1", "Ending0", "Ended0",
-                "Started1", "Warning-1", "Ending1", "Ended1",
+                (KsRaidEventKind.Started, 0), (KsRaidEventKind.Warning, -1), (KsRaidEventKind.Ending, 0), (KsRaidEventKind.Ended, 0),
+                (KsRaidEventKind.Started, 1), (KsRaidEventKind.Warning, -1), (KsRaidEventKind.Ending, 1), (KsRaidEventKind.Ended, 1),
             }),
             "each raid should start, warn once, end and be torn down, in that order, one raid after the other");
 
