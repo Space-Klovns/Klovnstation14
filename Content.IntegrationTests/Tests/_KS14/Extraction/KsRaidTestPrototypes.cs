@@ -27,6 +27,8 @@ public static class KsRaidTestPrototypes
     public const string CappedRuleId = "KsTestExtractionRuleCapped";
     public const string CappedThemeId = "KsTestRaidThemeCapped";
     public const string CrowdedRuleId = "KsTestExtractionRuleCrowded";
+    public const string PerRaidRuleId = "KsTestExtractionRulePerRaid";
+    public const string PerRaidThemeId = "KsTestRaidThemePerRaid";
     public const string NpcAId = "KsTestRaidNpcA";
     public const string NpcBId = "KsTestRaidNpcB";
     public const string LootId = "KsTestRaidLoot";
@@ -272,6 +274,27 @@ public static class KsRaidTestPrototypes
     npcs:
     - entity: KsTestRaidNpcA
 
+# The outer zone could fill the whole NPC cap with B, and the inner zone's budget could place A in every room: A is
+# capped to one per raid, and that one must not be crowded out by B.
+- type: ksRaidTheme
+  id: KsTestRaidThemePerRaid
+  dungeon: KsTestRaidConfig
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 8
+  minReachableRooms: 3
+  npcSafeDistance: 2
+  maxNpcs: 6
+  zones:
+  - maxDistanceFraction: 0.5
+    npcBudgetPerRoom: 50
+    npcs:
+    - entity: KsTestRaidNpcB
+  - npcBudgetPerRoom: 5
+    npcs:
+    - entity: KsTestRaidNpcA
+      maxPerRaid: 1
+
 # Every free tile of every room is taken, whatever the safe radius: only the tiles kept for insertions and extractions
 # can stay empty.
 - type: ksRaidTheme
@@ -370,6 +393,30 @@ public static class KsRaidTestPrototypes
     - duration: 600
       themes:
       - KsTestRaidThemeCrowded
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRulePerRaid
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemePerRaid
+    - duration: 600
+      themes:
+      - KsTestRaidThemePerRaid
+    - duration: 600
+      themes:
+      - KsTestRaidThemePerRaid
 
 - type: entity
   parent: BaseGameRule

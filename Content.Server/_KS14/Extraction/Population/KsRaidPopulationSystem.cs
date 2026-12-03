@@ -9,6 +9,7 @@ using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Extraction.Population;
 
@@ -51,6 +52,19 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         var rooms = new List<KsRaidRoom>(raidMap.Comp2.Rooms);
         Shuffle(rooms, random);
 
+        // Zones holding an entry with a per-raid cap go first (the sort is stable, so the shuffle holds within each
+        // group): what is capped to a few per raid, a squad above all, is placed before the NPC cap or the free tiles
+        // can run out on the plentiful kinds.
+        var capped = new HashSet<int>();
+        for (var zone = 0; zone < theme.Zones.Count; zone++)
+        {
+            if (theme.Zones[zone].Npcs.Exists(entry => entry.MaxPerRaid != null))
+                capped.Add(zone);
+        }
+
+        rooms.Sort((first, second) => capped.Contains(second.Zone).CompareTo(capped.Contains(first.Zone)));
+
+        var placed = new Dictionary<EntProtoId, int>();
         var npcs = 0;
         var items = 0;
         foreach (var room in rooms)
@@ -62,6 +76,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
                 raidMap.Comp2.Distance,
                 reserved,
                 Math.Max(0, theme.MaxNpcs - npcs),
+                placed,
                 random);
 
             npcs += spawned.Npcs;
@@ -74,7 +89,8 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
 
     /// <summary>
     ///     Fills one room. <paramref name="reserved"/> holds the tiles that stay empty and receives the tiles used.
-    ///         At most <paramref name="npcCap"/> NPCs are spawned.
+    ///         At most <paramref name="npcCap"/> NPCs are spawned. <paramref name="placed"/> counts what the raid has
+    ///         of each entity so far, for <see cref="KsRaidNpcEntry.MaxPerRaid"/>, and is added to.
     /// </summary>
     public KsRaidPopulation PopulateRoom(
         Entity<MapGridComponent> grid,
@@ -83,6 +99,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         IReadOnlyDictionary<Vector2i, int> distance,
         HashSet<Vector2i> reserved,
         int npcCap,
+        Dictionary<EntProtoId, int> placed,
         System.Random random)
     {
         if (room.Zone < 0 || room.Zone >= theme.Zones.Count)
@@ -109,7 +126,10 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
             var totalWeight = 0f;
             foreach (var entry in zone.Npcs)
             {
-                if (entry.Cost <= budget && entry.Weight > 0f && entry.Count > 0)
+                if (entry.Cost <= budget
+                    && entry.Weight > 0f
+                    && entry.Count > 0
+                    && (entry.MaxPerRaid is not { } maxPerRaid || placed.GetValueOrDefault(entry.Entity) + entry.Count <= maxPerRaid))
                 {
                     affordable.Add(entry);
                     totalWeight += entry.Weight;
@@ -138,6 +158,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
             {
                 SpawnAtPosition(chosen.Entity, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile));
                 npcs++;
+                placed[chosen.Entity] = placed.GetValueOrDefault(chosen.Entity) + 1;
             }
 
             budget -= chosen.Cost;

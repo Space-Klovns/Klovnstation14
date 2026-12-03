@@ -206,6 +206,7 @@ public sealed class KsRaidLayoutTest : GameTest
             {
                 var rule = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
                 Assert.That(rule.RaidIndex, Is.EqualTo(raid), $"raid {raid} of {_moduleRule} could not be made");
+                KsRaidTestHelpers.SleepNpcs(Pair, rule.RaidMapUid!.Value);
                 ruleSystem.ForceEndRaid((ruleUid, rule));
             });
 

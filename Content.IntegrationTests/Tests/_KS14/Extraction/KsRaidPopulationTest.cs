@@ -210,6 +210,35 @@ public sealed class KsRaidPopulationTest : GameTest
         Assert.That(seen, Is.EqualTo(theme.MaxNpcs), "a raid with budget to spare should be filled up to the cap and no further");
     }
 
+    [Test]
+    public async Task EntryCappedPerRaidIsPlacedOnceAndNotCrowdedOut()
+    {
+        var seenA = 0;
+        var seenB = 0;
+
+        await ForEachRaid(KsRaidTestPrototypes.PerRaidRuleId, raidMap =>
+        {
+            var a = 0;
+            var b = 0;
+            foreach (var placed in GetPlaced(raidMap.Owner))
+            {
+                if (placed.Prototype == _npcA.Id)
+                    a++;
+                else if (placed.Prototype == _npcB.Id)
+                    b++;
+            }
+
+            // The inner zone's budget would place A in every one of its rooms; the outer zone's would fill the cap.
+            Assert.That(a, Is.EqualTo(1), "an entry capped to one per raid is placed exactly once");
+            Assert.That(b, Is.GreaterThan(0));
+            seenA += a;
+            seenB += b;
+        });
+
+        Assert.That(seenA, Is.Positive);
+        Assert.That(seenB, Is.Positive);
+    }
+
     private static int ZoneHolding(KsRaidThemePrototype theme, EntProtoId npc)
     {
         for (var zone = 0; zone < theme.Zones.Count; zone++)

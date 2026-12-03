@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Server._KS14.NPC.Squad;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.NPC.Components;
+using Content.Shared.NPC.Prototypes;
 using Content.Shared.NPC.Systems;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
@@ -18,8 +20,8 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 /// <summary>
 ///     Content: full raids of each of the module's themes are made, populated and opened, from a few fixed seeds each,
-///         and every zone of the theme has a room, and holds NPCs of the faction its theme means it to where a room
-///         of it has space beyond the safe radius. The module's data is not static, so the YAML linter does not
+///         and every zone of the theme has a room, and holds NPCs where a room of it has space beyond the safe radius. Each raid has
+///         no Redacted yet, more scavengers than NanoTrasen paramilitary, and elites within the cap. The module's data is not static, so the YAML linter does not
 ///         demand it of public checkouts; without the module the test is ignored.
 /// </summary>
 [TestFixture]
@@ -28,9 +30,9 @@ public sealed class KsRaidModuleThemesTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
 
     private readonly EntProtoId _moduleRule = "KsExtractionRule";
-
-    // Outer zones are garrisoned by the Syndicate, middle ones by NanoTrasen paramilitary, core ones by the Redacted.
-    private readonly string[] _factionOfZone = ["Syndicate", "KsNanoTrasenOperative", "KsRedacted"];
+    private readonly ProtoId<NpcFactionPrototype> _redacted = "KsRedacted";
+    private readonly ProtoId<NpcFactionPrototype> _nanoTrasen = "KsNanoTrasenOperative";
+    private readonly ProtoId<NpcFactionPrototype> _syndicate = "Syndicate";
 
     private const float GenerationCapSeconds = 120f;
 
@@ -113,17 +115,45 @@ public sealed class KsRaidModuleThemesTest : GameTest
                 var distances = raidMap.Rooms.ConvertAll(room => room.Distance);
                 distances.Sort();
 
+                // Zone of each NPC, and what kind: Redacted, NanoTrasen elite (the ones that lead a squad), NanoTrasen
+                // basic, or scavenger (what is left of the Syndicate).
                 var npcsOfZone = new int[theme.Zones.Count];
+                int scavengers = 0, basicNt = 0, eliteNt = 0, redacted = 0;
                 var query = SEntMan.AllEntityQueryEnumerator<NpcFactionMemberComponent, TransformComponent>();
                 while (query.MoveNext(out var uid, out _, out var xform))
                 {
                     if (xform.MapUid != mapUid)
                         continue;
 
+                    if (factionSystem.IsMember(uid, _redacted))
+                        redacted++;
+                    else if (factionSystem.IsMember(uid, _nanoTrasen))
+                    {
+                        if (SEntMan.TryGetComponent<NpcSquadMemberComponent>(uid, out var squad) && squad.CanLead)
+                            eliteNt++;
+                        else
+                            basicNt++;
+                    }
+                    else if (factionSystem.IsMember(uid, _syndicate))
+                        scavengers++;
+                    else
+                        continue;
+
                     var tile = mapSystem.TileIndicesFor(mapUid, grid, xform.Coordinates);
                     var room = raidMap.Rooms.Find(candidate => candidate.Tiles.Contains(tile));
-                    if (room != null && factionSystem.IsMember(uid, _factionOfZone[room.Zone]))
+                    if (room != null)
                         npcsOfZone[room.Zone]++;
+                }
+
+                // What the theme lets a raid hold of the NanoTrasen kinds that have a cap.
+                var eliteCap = 0;
+                foreach (var zone in theme.Zones)
+                {
+                    foreach (var entry in zone.Npcs)
+                    {
+                        if (entry.MaxPerRaid is { } max && entry.Entity.Id.Contains("OperativeNt"))
+                            eliteCap += max;
+                    }
                 }
 
                 var roomsByZone = new int[theme.Zones.Count];
@@ -134,21 +164,25 @@ public sealed class KsRaidModuleThemesTest : GameTest
 
                 var label = $"{theme.ID} seed {seed} (map seed {raidMap.Seed})";
                 TestContext.Out.WriteLine($"{label} room distances: {string.Join(" ", distances)}; farthest tile {System.Linq.Enumerable.Max(raidMap.Distance.Values)}");
-                TestContext.Out.WriteLine($"{label}: {raidMap.Rooms.Count} rooms, rooms by zone {string.Join("/", roomsByZone)}, NPCs of the zone's faction by zone {string.Join("/", npcsOfZone)}");
+                TestContext.Out.WriteLine($"{label}: {raidMap.Rooms.Count} rooms, rooms by zone {string.Join("/", roomsByZone)}, NPCs by zone {string.Join("/", npcsOfZone)}");
+                TestContext.Out.WriteLine($"{label}: COUNTS scavengers {scavengers}, basic NT {basicNt}, elite NT {eliteNt}, Redacted {redacted}");
 
                 for (var zone = 0; zone < theme.Zones.Count; zone++)
                 {
                     // Every zone has a room on every map, whatever its size: later content (the core's generator room)
                     // is placed in one.
                     Assert.That(roomsOfZone.TryGetValue(zone, out var rooms), Is.True, $"{label}: no room in zone {zone} (room distances {string.Join(" ", distances)})");
-
-                    if (theme.Zones[zone].Npcs.Count == 0)
-                        continue;
-
-                    var hasSpace = rooms!.Exists(room => room.Tiles.Exists(tile => raidMap.Distance[tile] > theme.NpcSafeDistance));
-                    if (hasSpace)
-                        Assert.That(npcsOfZone[zone], Is.GreaterThan(0), $"{label}: no {_factionOfZone[zone]} NPC in the {rooms!.Count} rooms of zone {zone}");
+                    Assert.That(npcsOfZone[zone], Is.GreaterThan(0), $"{label}: no NPC in the {rooms!.Count} rooms of zone {zone}");
                 }
+
+                // The Redacted come later, as a response force; scavengers are the bulk; elites stay within their cap.
+                Assert.That(redacted, Is.EqualTo(0), $"{label}: Redacted at raid start");
+                Assert.That(scavengers, Is.GreaterThan(basicNt + eliteNt), $"{label}: scavengers {scavengers} against NT {basicNt + eliteNt}");
+                Assert.That(eliteNt, Is.LessThanOrEqualTo(eliteCap), $"{label}: elite NT");
+
+                // Armed NPCs of opposed factions would shoot each other through the collapse, and a bullet that meets a body
+                // being deleted logs an error that is not what this test is about.
+                KsRaidTestHelpers.SleepNpcs(Pair, mapUid);
 
                 ruleSystem.ForceEndRaid((ruleUid, rule));
             });

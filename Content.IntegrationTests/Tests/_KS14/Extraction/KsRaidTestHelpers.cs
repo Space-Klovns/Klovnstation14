@@ -1,7 +1,10 @@
 #nullable enable
+using System.Collections.Generic;
 using Content.IntegrationTests.Pair;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server.GameTicking;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.Systems;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -11,6 +14,29 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 public static class KsRaidTestHelpers
 {
+    /// <summary>
+    ///     Puts every NPC on the map to sleep. Armed NPCs of opposed factions shoot each other through a collapse, and
+    ///         a bullet whose shooter is deleted with the map logs an error that tests of other things must not fail on.
+    ///         Call it on the server thread.
+    /// </summary>
+    public static void SleepNpcs(TestPair pair, EntityUid mapUid)
+    {
+        var entMan = pair.Server.EntMan;
+        var npcSystem = pair.Server.System<NPCSystem>();
+        var sleepers = new List<(EntityUid, HTNComponent)>();
+        var query = entMan.AllEntityQueryEnumerator<HTNComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var htn, out var xform))
+        {
+            if (xform.MapUid == mapUid)
+                sleepers.Add((uid, htn));
+        }
+
+        foreach (var (uid, htn) in sleepers)
+        {
+            npcSystem.SleepNPC(uid, htn);
+        }
+    }
+
     /// <summary>
     ///     Starts the rule, as a preset does.
     /// </summary>

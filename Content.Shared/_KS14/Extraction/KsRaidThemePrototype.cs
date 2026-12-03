@@ -125,6 +125,15 @@ public sealed partial class KsRaidNpcEntry
     /// </summary>
     [DataField]
     public int Count = 1;
+
+    /// <summary>
+    ///     The most of this entity one raid holds, over all its zones; a group of <see cref="Count"/> is never
+    ///         started if it would pass this. Unset is no limit. Zones with such an entry are filled before the
+    ///         others, so neither <see cref="KsRaidThemePrototype.MaxNpcs"/> nor a crowd of other kinds takes the
+    ///         tiles first.
+    /// </summary>
+    [DataField]
+    public int? MaxPerRaid;
 }
 
 [DataDefinition]
