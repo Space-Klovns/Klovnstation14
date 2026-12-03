@@ -112,6 +112,7 @@ namespace Content.Client.Viewport
         /// </returns>
         private bool TryDrawZLevels(IRenderHandle handle, UIBox2i drawBox, UIBox2i drawBoxGlobal)
         {
+            ResolveZLevelSystems();
             _mapsToIterate.Clear();
 
             if (!_mapSystem.TryGetMap(_eye?.Position.MapId, out var topMapUid) ||
@@ -710,6 +711,19 @@ namespace Content.Client.Viewport
         }
 
         /// <summary>
+        ///     Looks the z-level systems up again. Every connection makes new systems while this viewport lives on, so
+        ///         a copy kept from the first would draw with shut-down systems and keep that connection's whole entity
+        ///         world alive. Each lookup is one dictionary read.
+        /// </summary>
+        private void ResolveZLevelSystems()
+        {
+            _mapSystem = _entityManager.System<MapSystem>();
+            _zLevelSystem = _entityManager.System<KsZLevelSystem>();
+            _gapSystem = _entityManager.System<KsZLevelGapSystem>();
+            _lightBufferSystem = _entityManager.System<KsZLevelLightBufferSystem>();
+        }
+
+        /// <summary>
         ///     Rebuilds the state the z-level passes need, alongside the viewport itself.
         /// </summary>
         /// <remarks>
@@ -718,10 +732,7 @@ namespace Content.Client.Viewport
         /// </remarks>
         private void RegenerateZLevelState(Vector2i size, TextureSampleParameters sampleParameters)
         {
-            _mapSystem ??= _entityManager.System<MapSystem>();
-            _zLevelSystem ??= _entityManager.System<KsZLevelSystem>();
-            _gapSystem ??= _entityManager.System<KsZLevelGapSystem>();
-            _lightBufferSystem ??= _entityManager.System<KsZLevelLightBufferSystem>();
+            ResolveZLevelSystems();
 
             // Subscribed here rather than read per frame, and only once however often this is regenerated.
             if (_gapLevelsCVarHandler == null)
