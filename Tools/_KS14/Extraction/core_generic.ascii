@@ -18,81 +18,87 @@ c FloorBlueCircuit
 W * WallReinforced
 t * TableReinforced
 r * Rack
+; Wall lights, one digit per wall the fixture hangs on (rotation is the way it faces): 1 north, 2 west, 3 south, 4 east.
+; The raid's power plant feeds the lights of the powered zones, so a core is lit while the plant runs.
+1 * Poweredlight@0
+2 * Poweredlight@90
+3 * Poweredlight@180
+4 * Poweredlight@270
 
 ; ---------------------------------------------------------------- 5x5
 @room KsCoreGeneric5x5a FloorDark
-c...c
+c1..c
 .W.W.
 .....
 .W.W.
-c...c
+c..3c
 
 @room KsCoreGeneric5x5b FloorDark
-..c..
+1.c..
 .t.t.
 c...c
 .t.t.
-..c..
+..c.3
 
 ; ---------------------------------------------------------------- 7x5
 @room KsCoreGeneric7x5a FloorDark
-.r...r.
+1r...r.
 .......
 ..ccc..
 .......
-.r...r.
+.r...r3
 
 @room KsCoreGeneric7x5b FloorDark
-W.....W
+W1....W
 ...t...
 .c...c.
 ...t...
-W.....W
+W....3W
 
 ; ---------------------------------------------------------------- 7x7
 @room KsCoreGeneric7x7a FloorDark
-c.....c
+c1....c
 .W...W.
 ...t...
 ..ctc..
 ...t...
 .W...W.
-c.....c
+c....3c
 
 @room KsCoreGeneric7x7b FloorDark
-.......
+1......
 .r.c.r.
 .......
 .cc.cc.
 .......
 .r.c.r.
-.......
+......3
 
 ; ---------------------------------------------------------------- 5x11
 @room KsCoreGeneric5x11a FloorDark
-.....
+1....
 .r.r.
-.....
+2....
 ..c..
 .W.W.
 .....
 .W.W.
 ..c..
-.....
+....4
 .r.r.
-.....
+....3
 
 ; ---------------------------------------------------------------- connectors (3x5)
 @connector KsDungeonConnectorGeneric3x5a FloorDark tag=KsDungeonConnectorGeneric
-.I.
+1I.
 .c.
 ...
 .c.
-.O.
+.O3
 
 @connector KsDungeonConnectorGeneric3x5b FloorDark tag=KsDungeonConnectorGeneric
 W.W
 ..I
 .c.
 ...
-.O.
+.O3

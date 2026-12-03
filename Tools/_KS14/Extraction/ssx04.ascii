@@ -39,6 +39,8 @@ b * Barricade
 p * PottedPlantRandom
 f * filingCabinetRandom
 s * Stool
+B * Bed
+L * LockerSteel
 ; Security fixtures (bus loads of the raid's plant): Z a tesla gate; } { ^ v a forcefield generator facing east, west,
 ; north, south. A pair faces each other with only free floor between, closes off a row of the room, and leaves the
 ; four edge middles connected around it.
@@ -47,6 +49,12 @@ Z * KsRaidTeslaGate
 { * KsRaidPersonnelShieldGen@270
 ^ * KsRaidPersonnelShieldGen@180
 v * KsRaidPersonnelShieldGen@0
+; Wall lights, one digit per wall the fixture hangs on (rotation is the way it faces): 1 north, 2 west, 3 south, 4 east.
+; The power plant feeds the lights of the powered zones only, so in the outer zone they stay dark.
+1 * Poweredlight@0
+2 * Poweredlight@90
+3 * Poweredlight@180
+4 * Poweredlight@270
 
 ; ---------------------------------------------------------------- 3x5
 @room KsSsx04Lab3x5a FloorWhite
@@ -54,7 +62,7 @@ A.C
 t.t
 ...
 t.t
-..p
+3.p
 
 @room KsSsx04Garrison3x5b FloorDark
 r.r
@@ -75,7 +83,7 @@ r.r
 A.C
 t.t
 t.t
-...
+2..
 P.U
 ...
 ...
@@ -84,22 +92,22 @@ t.i
 t.t
 ...
 p.p
-...
+..3
 
 @room KsSsx04Storage3x13b FloorSteel
 k.k
 r.r
 k.k
-...
+2..
 r.r
 k.k
 ...
 k.k
 r.r
-...
+..4
 k.k
 r.r
-...
+..3
 
 @room KsSsx04Garrison3x13c FloorDark
 r.r
@@ -141,11 +149,11 @@ t...t
 Pi.Ui
 
 @room KsSsx04Core5x5b FloorBlueCircuit tag=KsSsx04Core
-.....
+1....
 .ggg.
 .gag.
 .ggg.
-.....
+....3
 
 @room KsSsx04Garrison5x5c FloorDark
 rb.br
@@ -176,28 +184,28 @@ i...p
 ff.ff
 
 @room KsSsx04Core5x11b FloorBlueCircuit tag=KsSsx04Core,KsSsx04CoreGenerator
-.....
+1....
 .G.G.
-.ggg.
+2ggg.
 .gag.
 .ggg.
 .....
 .....
 .CAC.
-.ttt.
+.ttt4
 .....
-..s..
+..s.3
 
 @room KsSsx04Garrison5x11c FloorDark
-rr.rr
+BB.BB
 .....
 bb.bb
 .....
+.b...
 .....
-.....
+...b.
 .....
 bb.bb
-.....
 .....
 rr.rr
 
@@ -206,13 +214,13 @@ kk.kk
 rr.rr
 .....
 kk.kk
-rr.rr
+LL.LL
 .....
 kk.kk
 rr.rr
 .....
 kk.kk
-rr.rr
+LL.LL
 
 ; ---------------------------------------------------------------- 5x17
 @room KsSsx04Lab5x17a FloorWhite
@@ -223,9 +231,9 @@ tt.tt
 P...U
 .....
 tt.tt
+.T...
 .....
-.....
-.....
+...T.
 tt.tt
 .....
 i...P
@@ -239,7 +247,7 @@ p...p
 .....
 .ggg.
 .gag.
-.ggg.
+2ggg.
 .....
 G...G
 .....
@@ -247,14 +255,14 @@ G...G
 .....
 G...G
 .....
-.ggg.
+.ggg4
 .gag.
 .ggg.
 .....
-.....
+....3
 
 @room KsSsx04Garrison5x17c FloorDark
-rr.rr
+BB.BB
 .....
 b...b
 .....
@@ -297,14 +305,14 @@ t.....t
 PUi.iUP
 
 @room KsSsx04Core7x5b FloorBlueCircuit tag=KsSsx04Core
-.......
+1......
 .ggggg.
 .gaGag.
 .ggggg.
-.......
+......3
 
 @room KsSsx04Garrison7x5c FloorDark
-rr...rr
+BB...BB
 .b...b.
 .......
 .b...b.
@@ -328,13 +336,13 @@ tt...tt
 PUi.iUP
 
 @room KsSsx04Core7x7b FloorBlueCircuit tag=KsSsx04Core
-.......
+1......
 .ggZgg.
 .g...g.
 .g.a.g.
 .g...g.
 .ggggg.
-.......
+......3
 
 @room KsSsx04Garrison7x7c FloorDark
 rr...rr
@@ -530,15 +538,15 @@ kkk.kkk
 
 ; ---------------------------------------------------------------- connectors (3x5)
 @connector KsSsx04Connector3x5a FloorDark tag=KsSsx04Connector
-.I.
-b.b
+1I.
+T.T
 ...
 b.b
-.O.
+.O3
 
 @connector KsSsx04Connector3x5b FloorDark tag=KsSsx04Connector
 r.r
 ..I
 ...
-b.b
-.O.
+T.b
+.O3
