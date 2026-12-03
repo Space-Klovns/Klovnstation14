@@ -31,3 +31,17 @@ ks-crew-vehicle-ride-verb-climb-down = Слезть
 ks-crew-vehicle-ride-full = Наверху больше нет места.
 ks-crew-vehicle-ride-nowhere-to-climb-down = Слезть некуда: всё вокруг занято.
 ks-crew-vehicle-ride-climb-down-first = Сначала слезьте.
+
+ks-crew-vehicle-intercom-verb = { $enabled ->
+    [true] Выключить интерком
+   *[false] Включить интерком
+}
+ks-crew-vehicle-intercom-examine = Интерком [color=yellow]{ $enabled ->
+    [true] включён
+   *[false] выключен
+}[/color].
+ks-crew-vehicle-intercom-switched = { $enabled ->
+    [true] Вы включаете интерком.
+   *[false] Вы выключаете интерком.
+}
+ks-crew-vehicle-intercom-none = В этой машине нет интеркома.

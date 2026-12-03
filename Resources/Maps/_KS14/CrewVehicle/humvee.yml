@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 11/25/2026 00:00:00
-  entityCount: 35
+  entityCount: 36
 maps:
 - 1
 grids:
@@ -113,6 +113,14 @@ entities:
     - type: Transform
       rot: 1.5707963267948966 rad
       pos: 0.95,2.2
+      parent: 2
+- proto: KsCrewVehicleInteriorDashHumvee
+  entities:
+  - uid: 36
+    components:
+    - type: Transform
+      rot: 1.5707963267948966 rad
+      pos: 1.04375,2.075
       parent: 2
 - proto: KsCrewVehicleInteriorDomeLightHumvee
   entities:

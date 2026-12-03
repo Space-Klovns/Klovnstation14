@@ -34,3 +34,17 @@ ks-crew-vehicle-ride-verb-climb-down = Climb down
 ks-crew-vehicle-ride-full = There's no room left on { THE($vehicle) }.
 ks-crew-vehicle-ride-nowhere-to-climb-down = There's nowhere clear to climb down to.
 ks-crew-vehicle-ride-climb-down-first = Climb down first.
+
+ks-crew-vehicle-intercom-verb = { $enabled ->
+    [true] Turn the intercom off
+   *[false] Turn the intercom on
+}
+ks-crew-vehicle-intercom-examine = The intercom is [color=yellow]{ $enabled ->
+    [true] on
+   *[false] off
+}[/color].
+ks-crew-vehicle-intercom-switched = { $enabled ->
+    [true] You turn the intercom on.
+   *[false] You turn the intercom off.
+}
+ks-crew-vehicle-intercom-none = This vehicle has no intercom.

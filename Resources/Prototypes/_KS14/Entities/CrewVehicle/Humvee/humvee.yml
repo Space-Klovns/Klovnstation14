@@ -104,6 +104,10 @@
   - type: KsCrewVehicleHorn
     sound:
       path: /Audio/_KS14/CrewVehicle/Humvee/horn.ogg
+  # Switched at the dash: what is said and played in the cabin is then broadcast from the hull, 20 tiles round.
+  - type: KsCrewVehicleIntercom
+    toggleSound:
+      path: /Audio/Machines/button.ogg
   - type: KsCrewVehicleInterior
     interiorPath: /Maps/_KS14/CrewVehicle/humvee.yml
     # The cabin is the rear of the hull: the bonnet ahead of it is engine.

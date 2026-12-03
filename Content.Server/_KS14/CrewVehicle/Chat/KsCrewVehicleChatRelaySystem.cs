@@ -1,6 +1,8 @@
 using System.Numerics;
 using Content.Server.Chat.Systems;
+using Content.Shared._KS14.CrewVehicle.Intercom;
 using Content.Shared._KS14.CrewVehicle.Interior;
+using Content.Shared.Chat;
 using Content.Shared.Ghost;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
@@ -20,6 +22,11 @@ namespace Content.Server._KS14.CrewVehicle.Chat;
 ///             line-of-sight check cannot see from one map to another.
 ///     </para>
 ///     <para>
+///         With the vehicle's intercom on (<see cref="KsCrewVehicleIntercomComponent"/>), ordinary speech from inside is
+///             heard as far as the intercom's chat range, measured from the hull, which is where it comes out of: a
+///             loudspeaker. Whispers are not amplified.
+///     </para>
+///     <para>
 ///         Spoken voice (<c>KsVoiceSystem</c>) does not raise <see cref="ExpandICChatRecipientsEvent"/>; it carries
 ///             through the hull by the same maths, on its own.
 ///     </para>
@@ -27,6 +34,7 @@ namespace Content.Server._KS14.CrewVehicle.Chat;
 public sealed partial class KsCrewVehicleChatRelaySystem : EntitySystem
 {
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
+    [Dependency] private KsCrewVehicleIntercomSystem _intercomSystem = default!;
     [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<GhostHearingComponent> _ghostHearingQuery = default!;
@@ -41,13 +49,23 @@ public sealed partial class KsCrewVehicleChatRelaySystem : EntitySystem
         var speakerTransform = Transform(ev.Source);
         EntityUid? speakersVehicle = null;
         MapCoordinates speakerPosition;
+        var range = ev.VoiceRange;
 
         if (_interiorSystem.TryGetVehicle(ev.Source, out var vehicle))
         {
             // Inside: heard where the speaker sits over the world, by those around the hull.
             speakersVehicle = vehicle.Value.Owner;
             speakerPosition = _interiorSystem.InteriorToWorld(vehicle.Value, _transformSystem.GetWorldPosition(speakerTransform));
-            AddOutsideListeners(ev, speakerPosition);
+
+            // A whisper is told from speech by its range, the shortest: only a voice at least as far-reaching as
+            //      ordinary speech goes out through the loudspeaker, from the hull.
+            if (ev.VoiceRange >= SharedChatSystem.VoiceRange && _intercomSystem.TryGetEnabledIntercom(ev.Source, out var intercom))
+            {
+                range = MathF.Max(ev.VoiceRange, intercom.Comp.ChatRange);
+                speakerPosition = _transformSystem.GetMapCoordinates(intercom.Owner);
+            }
+
+            AddOutsideListeners(ev, speakerPosition, range);
         }
         else
         {
@@ -60,27 +78,27 @@ public sealed partial class KsCrewVehicleChatRelaySystem : EntitySystem
         // Then by those inside any other vehicle near enough. A component lookup in voice range: it costs what is
         //      within those few tiles, not the number of vehicles or players in the round.
         _nearbyVehicles.Clear();
-        _entityLookupSystem.GetEntitiesInRange(speakerPosition, ev.VoiceRange, _nearbyVehicles);
+        _entityLookupSystem.GetEntitiesInRange(speakerPosition, range, _nearbyVehicles);
         foreach (var nearby in _nearbyVehicles)
         {
             if (nearby.Owner != speakersVehicle)
-                AddOccupantListeners(ev, nearby, speakerPosition);
+                AddOccupantListeners(ev, nearby, speakerPosition, range);
         }
 
         _nearbyVehicles.Clear();
     }
 
-    private void AddOutsideListeners(ExpandICChatRecipientsEvent ev, MapCoordinates speakerPosition)
+    private void AddOutsideListeners(ExpandICChatRecipientsEvent ev, MapCoordinates speakerPosition, float range)
     {
         if (speakerPosition.MapId == MapId.Nullspace)
             return;
 
         _nearbyListeners.Clear();
-        _entityLookupSystem.GetEntitiesInRange(speakerPosition, ev.VoiceRange, _nearbyListeners);
+        _entityLookupSystem.GetEntitiesInRange(speakerPosition, range, _nearbyListeners);
         foreach (var listener in _nearbyListeners)
         {
             var distance = Vector2.Distance(_transformSystem.GetWorldPosition(listener.Owner), speakerPosition.Position);
-            AddRecipient(ev, listener, distance);
+            AddRecipient(ev, listener, distance, range);
         }
 
         _nearbyListeners.Clear();
@@ -88,7 +106,8 @@ public sealed partial class KsCrewVehicleChatRelaySystem : EntitySystem
 
     private void AddOccupantListeners(ExpandICChatRecipientsEvent ev,
         Entity<KsCrewVehicleInteriorComponent> vehicle,
-        MapCoordinates speakerPosition)
+        MapCoordinates speakerPosition,
+        float range)
     {
         if (!_interiorSystem.TryGetInteriorMap(vehicle.Comp.InteriorMap, out var interiorMap))
             return;
@@ -100,13 +119,13 @@ public sealed partial class KsCrewVehicleChatRelaySystem : EntitySystem
                 continue;
 
             var listenerPosition = _interiorSystem.InteriorToWorld(vehicle, _transformSystem.GetWorldPosition(transform));
-            AddRecipient(ev, (uid, actorComponent), Vector2.Distance(listenerPosition.Position, speakerPosition.Position));
+            AddRecipient(ev, (uid, actorComponent), Vector2.Distance(listenerPosition.Position, speakerPosition.Position), range);
         }
     }
 
-    private void AddRecipient(ExpandICChatRecipientsEvent ev, Entity<ActorComponent> listener, float distance)
+    private void AddRecipient(ExpandICChatRecipientsEvent ev, Entity<ActorComponent> listener, float distance, float range)
     {
-        if (distance > ev.VoiceRange)
+        if (distance > range)
             return;
 
         ev.Recipients.TryAdd(listener.Comp.PlayerSession,
