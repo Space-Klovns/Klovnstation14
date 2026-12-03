@@ -332,7 +332,7 @@ public sealed partial class DungeonJob : Job<List<Dungeon>>
                 break;
             default:
                 // KS14 start: fork-owned layers (DungeonJob.Klovn.Layers.cs)
-                if (await RunKlovnLayer(dungeons, layer, reservedTiles, random))
+                if (await RunKlovnLayer(dungeons, position, layer, reservedTiles, random))
                     break;
                 // KS14 end
                 throw new NotImplementedException();

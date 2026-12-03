@@ -7,8 +7,11 @@ using System.Security.Cryptography;
 using System.Text;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Procedural;
+using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
+using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Content.Shared.Procedural;
 using Content.Shared.Procedural.DungeonGenerators;
@@ -43,6 +46,13 @@ public sealed class KsDungeonGenerationTest : GameTest
     private readonly ProtoId<DungeonConfigPrototype> _linked = "KsTestDungeonLinked";
 
     private readonly ProtoId<DungeonConfigPrototype> _network = "KsTestDungeonNetwork";
+
+    private readonly ProtoId<DungeonConfigPrototype> _cored = "KsTestDungeonCored";
+
+    private readonly ProtoId<DungeonConfigPrototype> _coredThree = "KsTestDungeonCoredThree";
+
+    // What the cored test configs wall their outside with; the core's own wall comes from their dressing layer.
+    private readonly EntProtoId _outerWall = "WallSolid";
 
     // The module's atlas config; private data, so only tested where the module is checked out (and not static, so the
     // YAML linter does not demand it of public checkouts).
@@ -147,6 +157,116 @@ public sealed class KsDungeonGenerationTest : GameTest
   - !type:EntranceFlankDunGen
     tile: FloorSteel
     contents: KsTestDungeonWindow
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    tile: FloorSteel
+
+# A hole of side 24 in the middle of four upstream packs, eight tiles back from it.
+- type: dungeonPreset
+  id: KsTestDungeonCorePreset
+  ksCoreHole: 25,25,49,49
+  roomPacks:
+  - 29,57,46,74
+  - 29,0,46,17
+  - 57,29,74,46
+  - 0,29,17,46
+
+# A 5x5 room in the middle and two in opposite corners; a connector slot on each side.
+- type: ksDungeonCore
+  id: KsTestDungeonCore
+  halfExtent: 12
+  rooms:
+  - bounds: -2,-2,3,3
+    role: Generator
+  - bounds: -10,-10,-5,-5
+  - bounds: 5,5,10,10
+  connectors:
+  - bounds: -1,7,2,12
+    outward: North
+  - bounds: -1,-12,2,-7
+    outward: South
+  - bounds: 7,-1,12,2
+    outward: East
+  - bounds: -12,-1,-7,2
+    outward: West
+
+# Every link, door and loop the layers can make, so the region rules are tried as hard as they can be.
+- type: dungeonConfig
+  id: KsTestDungeonCored
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - KsTestDungeonCorePreset
+  - !type:KsCoreDunGen
+    cores:
+    - KsTestDungeonCore
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SalvageExperiment
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+  - !type:KsRoomLinkDunGen
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+    maxGap: 5
+    linkChance: 1
+  - !type:KsCorridorNetworkDunGen
+    width: 3
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+    extraEntranceChance: 1
+    maxEntrancesPerRoom: 4
+    loopFraction: 1
+    loopMinDetour: 1.5
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonDoor
+  - !type:EntranceFlankDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonWindow
+  - !type:KsCoreDressingDunGen
+    wall: WallPlastitanium
+    tile: FloorSteel
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    tile: FloorSteel
+
+- type: dungeonConfig
+  id: KsTestDungeonCoredThree
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - KsTestDungeonCorePreset
+  - !type:KsCoreDunGen
+    cores:
+    - KsTestDungeonCore
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SalvageExperiment
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+    minConnectors: 3
+    maxConnectors: 3
+  - !type:KsCorridorNetworkDunGen
+    width: 3
+    tile: FloorSteel
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonDoor
   - !type:BoundaryWallDunGen
     wall: WallSolid
     tile: FloorSteel
@@ -508,6 +628,405 @@ public sealed class KsDungeonGenerationTest : GameTest
     }
 
     /// <summary>
+    ///     The core can only be walked into through a connector room: a walk from the outer rooms with every connector
+    ///         room and its doors shut reaches nothing inside the core's square; with them open it reaches a core room.
+    /// </summary>
+    [Test]
+    public async Task CoreIsEnclosed()
+    {
+        var config = SProtoMan.Index(_cored);
+
+        foreach (var seed in Seeds)
+        {
+            await Generate(config, seed, isSealed: true, inspect: (mapUid, dungeons) =>
+            {
+                var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+                var (dungeon, core) = SingleCore(dungeons, seed);
+                var outerStarts = new List<Vector2i>();
+                var connectorTiles = new HashSet<Vector2i>();
+
+                foreach (var connector in core.Connectors)
+                {
+                    connectorTiles.UnionWith(dungeon.Rooms[connector.Room].Tiles);
+                    connectorTiles.Add(connector.OuterDoor);
+                    connectorTiles.Add(connector.InnerDoor);
+                }
+
+                for (var roomIndex = 0; roomIndex < dungeon.Rooms.Count; roomIndex++)
+                {
+                    if (dungeon.KsRegionOf(roomIndex) == KsDungeonRegion.Outer)
+                        outerStarts.AddRange(dungeon.Rooms[roomIndex].Tiles.Where(tile => CanStand(mapUid, grid, tile)));
+                }
+
+                var shut = Walk(mapUid, grid, outerStarts, blocked: connectorTiles);
+                var inside = shut.Where(core.Contains).ToList();
+                Assert.That(inside, Is.Empty,
+                    $"seed {seed}: the core is reached around its connectors at {string.Join(", ", inside.Take(5).Select(tile => Describe(mapUid, tile)))}");
+
+                var open = Walk(mapUid, grid, outerStarts);
+                var coreRoomTiles = core.CoreRooms.SelectMany(roomIndex => dungeon.Rooms[roomIndex].Tiles);
+                Assert.That(coreRoomTiles.Any(open.Contains), Is.True, $"seed {seed}: no core room can be walked to even through the connectors");
+            });
+        }
+    }
+
+    /// <summary>
+    ///     A connector room has exactly the two doors its prototype declares, where the prototype puts them on the room
+    ///         (turned however it was placed), the outer one just outside the core and the inner one inside it.
+    /// </summary>
+    [Test]
+    public async Task ConnectorsUseTheirDeclaredDoors()
+    {
+        var joinedSeen = false;
+
+        foreach (var configId in new[] { _cored, _coredThree })
+        {
+            var config = SProtoMan.Index(configId);
+
+            foreach (var seed in Seeds)
+            {
+                await Generate(config, seed, inspect: (mapUid, dungeons) =>
+                {
+                    var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+                    var (dungeon, core) = SingleCore(dungeons, seed);
+                    Assert.That(core.Connectors, Is.Not.Empty, $"{configId} seed {seed}: no connector was placed");
+
+                    foreach (var connector in core.Connectors)
+                    {
+                        var room = dungeon.Rooms[connector.Room];
+                        var prototype = SProtoMan.Index(connector.Prototype);
+                        var where = $"{configId} seed {seed}: connector {connector.Prototype} at {room.Bounds}";
+
+                        // A door no corridor could reach is walled, and the connector is not joined.
+                        Assert.That(room.Entrances, Is.SubsetOf(new[] { connector.OuterDoor, connector.InnerDoor }),
+                            $"{where} has doors other than its two");
+                        if (connector.Joined)
+                            Assert.That(room.Entrances, Has.Count.EqualTo(2), $"{where} is joined but has lost a door");
+                        joinedSeen |= connector.Joined;
+                        Assert.That(DeclaredDoorsMatch(room, SProtoMan.Index(prototype.Room).Size, prototype, connector.OuterDoor, connector.InnerDoor), Is.True,
+                            $"{where}: doors {connector.OuterDoor} and {connector.InnerDoor} are not where {prototype.ID} declares them");
+                        Assert.That(core.DepthOf(connector.OuterDoor), Is.EqualTo(-1), $"{where}: the outer door is not just outside the core");
+                        Assert.That(core.Contains(connector.InnerDoor), Is.True, $"{where}: the inner door is not inside the core");
+                        foreach (var door in room.Entrances)
+                        {
+                            Assert.That(HasDoor(mapUid, grid, door), Is.True, $"{where}: door tile {door} holds no door: {Describe(mapUid, door)}");
+                        }
+                    }
+                });
+            }
+        }
+
+        Assert.That(joinedSeen, Is.True, "no connector was joined, so where its doors go is untested");
+    }
+
+    /// <summary>
+    ///     As many connectors as the layer asks for, each on a different side of the core while there are sides left.
+    /// </summary>
+    [Test]
+    public async Task ConnectorCountFollowsData()
+    {
+        var config = SProtoMan.Index(_coredThree);
+        var wanted = config.Layers.OfType<KsCoreDunGen>().Single().MaxConnectors;
+
+        foreach (var seed in Seeds)
+        {
+            await Generate(config, seed, inspect: (_, dungeons) =>
+            {
+                var (_, core) = SingleCore(dungeons, seed);
+                Assert.That(core.Connectors, Has.Count.EqualTo(wanted), $"seed {seed}: wrong number of connectors");
+                Assert.That(core.Connectors.Select(connector => connector.Outward).Distinct().Count(), Is.EqualTo(wanted),
+                    $"seed {seed}: connectors share a side while sides were left ({string.Join(", ", core.Connectors.Select(connector => connector.Outward))})");
+            });
+        }
+    }
+
+    /// <summary>
+    ///     Outer rooms and corridors stay outside the core's square, core corridors inside it, and nothing joins the
+    ///         two but connector rooms: every link is between rooms of one region, every corridor between doors on one
+    ///         side of the edge.
+    /// </summary>
+    [Test]
+    public async Task RegionsDoNotMix()
+    {
+        var config = SProtoMan.Index(_cored);
+        var sawCoreCorridor = false;
+
+        foreach (var seed in Seeds)
+        {
+            await Generate(config, seed, inspect: (_, dungeons) =>
+            {
+                var (dungeon, core) = SingleCore(dungeons, seed);
+
+                for (var roomIndex = 0; roomIndex < dungeon.Rooms.Count; roomIndex++)
+                {
+                    var region = dungeon.KsRegionOf(roomIndex);
+                    foreach (var tile in dungeon.Rooms[roomIndex].Tiles)
+                    {
+                        if (region == KsDungeonRegion.Outer)
+                            Assert.That(core.Contains(tile), Is.False, $"seed {seed}: outer room tile {tile} is inside the core");
+                        else
+                            Assert.That(core.Contains(tile), Is.True, $"seed {seed}: {region} room tile {tile} is outside the core");
+                    }
+                }
+
+                foreach (var tile in dungeon.CorridorTiles)
+                {
+                    var isCore = core.CoreCorridorTiles.Contains(tile);
+                    Assert.That(core.Contains(tile), Is.EqualTo(isCore),
+                        isCore ? $"seed {seed}: core corridor tile {tile} is outside the core" : $"seed {seed}: outer corridor tile {tile} is inside the core");
+                }
+
+                sawCoreCorridor |= core.CoreCorridorTiles.Count > 0;
+
+                foreach (var connection in dungeon.KsConnections)
+                {
+                    Assert.That(core.Contains(connection.DoorA), Is.EqualTo(core.Contains(connection.DoorB)),
+                        $"seed {seed}: {connection.Kind} from {connection.DoorA} to {connection.DoorB} crosses the core's edge");
+
+                    if (connection.Kind != KsDungeonConnectionKind.Link)
+                        continue;
+
+                    Assert.That(dungeon.KsRegionOf(connection.RoomA), Is.EqualTo(dungeon.KsRegionOf(connection.RoomB)),
+                        $"seed {seed}: a link joins rooms of different regions");
+                    Assert.That(dungeon.KsRegionOf(connection.RoomA), Is.Not.EqualTo(KsDungeonRegion.Connector),
+                        $"seed {seed}: a link was made to a connector room");
+                }
+            });
+        }
+
+        Assert.That(sawCoreCorridor, Is.True, "no core had corridors, so the core side is untested");
+    }
+
+    /// <summary>
+    ///     The core has its own look: its corridors have the config's core floor, and every wall beside its floor is
+    ///         the dressing layer's wall, none of the outside's.
+    /// </summary>
+    [Test]
+    public async Task CoreLooksDifferent()
+    {
+        var config = SProtoMan.Index(_cored);
+        // Core corridors are the network's and the links' passages between core rooms.
+        var coreTiles = new[]
+        {
+            config.Layers.OfType<KsCorridorNetworkDunGen>().Single().CoreTile!.Value.Id,
+            config.Layers.OfType<KsRoomLinkDunGen>().Single().CoreTile!.Value.Id,
+        };
+        var coreWall = config.Layers.OfType<KsCoreDressingDunGen>().Single().Wall;
+        var tileDefinitionManager = Server.ResolveDependency<ITileDefinitionManager>();
+
+        foreach (var seed in Seeds)
+        {
+            await Generate(config, seed, inspect: (mapUid, dungeons) =>
+            {
+                var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+                var mapSystem = Server.System<MapSystem>();
+                var (dungeon, core) = SingleCore(dungeons, seed);
+                var coreFloor = new HashSet<Vector2i>(core.CoreCorridorTiles);
+                foreach (var roomIndex in core.CoreRooms)
+                {
+                    coreFloor.UnionWith(dungeon.Rooms[roomIndex].Tiles);
+                }
+
+                foreach (var tile in core.CoreCorridorTiles)
+                {
+                    Assert.That(mapSystem.TryGetTileRef(mapUid, grid, tile, out var tileRef), Is.True);
+                    Assert.That(coreTiles, Does.Contain(tileDefinitionManager[tileRef.Tile.TypeId].ID), $"seed {seed}: core corridor tile {tile} has the wrong floor");
+                }
+
+                var coreWalls = 0;
+                foreach (var tile in coreFloor)
+                {
+                    foreach (var side in Sides)
+                    {
+                        foreach (var prototype in AnchoredPrototypes(mapUid, grid, tile + side))
+                        {
+                            Assert.That(prototype, Is.Not.EqualTo(_outerWall.Id), $"seed {seed}: an outside wall stands beside core floor: {Describe(mapUid, tile + side)}");
+
+                            if (prototype == coreWall.Id)
+                                coreWalls++;
+                        }
+                    }
+                }
+
+                Assert.That(coreWalls, Is.Positive, $"seed {seed}: no core wall beside core floor, so the look is untested");
+            });
+        }
+    }
+
+    /// <summary>
+    ///     Content: every core layout a config can pick fits every preset it can be built in (the config's own, and any
+    ///         raid theme's in their place), and its slots are sound: inside the square, apart from each other,
+    ///         connectors flush with the edge on their outward side, enough of them for the layer's count. No preset
+    ///         puts a room pack in its hole.
+    /// </summary>
+    [Test]
+    public async Task CoreFitsTheHole()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var checkedPairs = 0;
+
+            foreach (var config in SProtoMan.EnumeratePrototypes<DungeonConfigPrototype>())
+            {
+                var coreLayers = config.Layers.OfType<KsCoreDunGen>().ToList();
+                if (coreLayers.Count == 0)
+                    continue;
+
+                var presets = config.Layers.OfType<PrefabDunGen>().SelectMany(prefab => prefab.Presets).ToHashSet();
+                foreach (var theme in SProtoMan.EnumeratePrototypes<KsRaidThemePrototype>())
+                {
+                    if (theme.Dungeon == config.ID && theme.Presets != null)
+                        presets.UnionWith(theme.Presets);
+                }
+
+                foreach (var layer in coreLayers)
+                {
+                    foreach (var coreId in layer.Cores)
+                    {
+                        var core = SProtoMan.Index(coreId);
+                        CheckCoreSlots(config.ID, core, layer);
+
+                        foreach (var presetId in presets)
+                        {
+                            var preset = SProtoMan.Index(presetId);
+                            var where = $"{config.ID}: core {core.ID} in preset {preset.ID}";
+                            Assert.That(preset.KsCoreHole, Is.Not.Null, $"{where}: the preset leaves no hole");
+
+                            var hole = preset.KsCoreHole!.Value;
+                            Assert.That(hole.Width == hole.Height && hole.Width % 2 == 0, Is.True, $"{where}: the hole {hole} is not an even square");
+                            Assert.That(core.HalfExtent * 2, Is.LessThanOrEqualTo(hole.Width), $"{where}: the core is bigger than the hole {hole}");
+
+                            foreach (var pack in preset.RoomPacks)
+                            {
+                                Assert.That(pack.Right <= hole.Left || pack.Left >= hole.Right || pack.Top <= hole.Bottom || pack.Bottom >= hole.Top, Is.True,
+                                    $"{where}: room pack {pack} reaches into the hole {hole}");
+                            }
+
+                            checkedPairs++;
+                        }
+                    }
+                }
+            }
+
+            Assert.That(checkedPairs, Is.Positive, "no config builds a core, so nothing was checked");
+        });
+    }
+
+    private static void CheckCoreSlots(string configId, KsDungeonCorePrototype core, KsCoreDunGen layer)
+    {
+        var where = $"{configId}: core {core.ID}";
+        var halfExtent = core.HalfExtent;
+        var square = new Box2i(-halfExtent, -halfExtent, halfExtent, halfExtent);
+        var claimed = new Dictionary<Vector2i, string>();
+
+        Assert.That(core.Rooms, Is.Not.Empty, $"{where} has no room slot");
+        Assert.That(core.Connectors, Has.Count.AtLeast(layer.MaxConnectors), $"{where} has fewer connector slots than the layer may want");
+        Assert.That(core.Rooms.Count(slot => slot.Role == KsDungeonCoreRoomRole.Generator), Is.AtMost(1), $"{where} has more than one generator slot");
+
+        void Claim(Box2i bounds, string what)
+        {
+            Assert.That(bounds.Left >= square.Left && bounds.Bottom >= square.Bottom && bounds.Right <= square.Right && bounds.Top <= square.Top, Is.True,
+                $"{where}: {what} {bounds} is not inside the core");
+
+            for (var x = bounds.Left; x < bounds.Right; x++)
+            {
+                for (var y = bounds.Bottom; y < bounds.Top; y++)
+                {
+                    Assert.That(claimed.TryAdd(new Vector2i(x, y), what), Is.True, $"{where}: {what} {bounds} overlaps {claimed.GetValueOrDefault(new Vector2i(x, y))}");
+                }
+            }
+        }
+
+        foreach (var slot in core.Rooms)
+        {
+            Claim(slot.Bounds, "room slot");
+        }
+
+        foreach (var slot in core.Connectors)
+        {
+            Claim(slot.Bounds, "connector slot");
+
+            var flush = slot.Outward switch
+            {
+                Direction.North => slot.Bounds.Top == square.Top,
+                Direction.South => slot.Bounds.Bottom == square.Bottom,
+                Direction.East => slot.Bounds.Right == square.Right,
+                Direction.West => slot.Bounds.Left == square.Left,
+                _ => false,
+            };
+
+            Assert.That(flush, Is.True, $"{where}: connector slot {slot.Bounds} is not flush with the core's {slot.Outward} edge");
+        }
+    }
+
+    /// <summary>
+    ///     The one dungeon with a core, and its core.
+    /// </summary>
+    private static (Dungeon Dungeon, KsDungeonCore Core) SingleCore(List<Dungeon> dungeons, int seed)
+    {
+        var cored = dungeons.Where(dungeon => dungeon.KsCore != null).ToList();
+        Assert.That(cored, Has.Count.EqualTo(1), $"seed {seed}: expected one dungeon with a core");
+        return (cored[0], cored[0].KsCore!);
+    }
+
+    /// <summary>
+    ///     Whether a connector room's two doors are where its prototype declares them, for some quarter turn of the room
+    ///         that fits its bounds: the tile just beyond the declared edge tile, worked out here from the prototype
+    ///         alone.
+    /// </summary>
+    private static bool DeclaredDoorsMatch(DungeonRoom room, Vector2i size, KsDungeonConnectorRoomPrototype prototype, Vector2i outerDoor, Vector2i innerDoor)
+    {
+        var min = room.Bounds.BottomLeft;
+        var worldSize = room.Bounds.Size + Vector2i.One; // Bounds are inclusive
+
+        for (var turns = 0; turns < 4; turns++)
+        {
+            var turnedSize = turns % 2 == 0 ? size : new Vector2i(size.Y, size.X);
+            if (turnedSize != worldSize)
+                continue;
+
+            Vector2i ToWorld(Vector2i local) => turns switch
+            {
+                0 => min + local,
+                1 => min + new Vector2i(size.Y - 1 - local.Y, local.X),
+                2 => min + new Vector2i(size.X - 1 - local.X, size.Y - 1 - local.Y),
+                _ => min + new Vector2i(local.Y, size.X - 1 - local.X),
+            };
+
+            if (ToWorld(DoorLocal(prototype.Outer, size)) == outerDoor && ToWorld(DoorLocal(prototype.Inner, size)) == innerDoor)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     A declared door in the room's own tiles, as drawn: just beyond its edge.
+    /// </summary>
+    private static Vector2i DoorLocal(KsConnectorDoor door, Vector2i size)
+    {
+        return door.Side switch
+        {
+            Direction.South => new Vector2i(door.Offset, -1),
+            Direction.North => new Vector2i(door.Offset, size.Y),
+            Direction.West => new Vector2i(-1, door.Offset),
+            _ => new Vector2i(size.X, door.Offset),
+        };
+    }
+
+    private List<string> AnchoredPrototypes(EntityUid mapUid, MapGridComponent grid, Vector2i tile)
+    {
+        var prototypes = new List<string>();
+        var anchored = Server.System<MapSystem>().GetAnchoredEntities(mapUid, grid, tile);
+        while (anchored.MoveNext(out var anchoredUid))
+        {
+            prototypes.Add(SEntMan.GetComponent<MetaDataComponent>(anchoredUid.Value).EntityPrototype?.ID ?? "?");
+        }
+
+        return prototypes;
+    }
+
+    /// <summary>
     ///     Rooms, links, corridors and loops in a generated dungeon, and how many rooms connect to more than one thing.
     /// </summary>
     private static string Summarise(List<Dungeon> dungeons)
@@ -690,16 +1209,17 @@ public sealed class KsDungeonGenerationTest : GameTest
     }
 
     /// <summary>
-    ///     Every tile a walking mob reaches from <paramref name="startTiles"/>.
+    ///     Every tile a walking mob reaches from <paramref name="startTiles"/>, never stepping onto
+    ///         <paramref name="blocked"/>.
     /// </summary>
-    private HashSet<Vector2i> Walk(EntityUid mapUid, MapGridComponent grid, IEnumerable<Vector2i> startTiles)
+    private HashSet<Vector2i> Walk(EntityUid mapUid, MapGridComponent grid, IEnumerable<Vector2i> startTiles, HashSet<Vector2i>? blocked = null)
     {
         var reached = new HashSet<Vector2i>();
         var queue = new Queue<Vector2i>();
 
         foreach (var tile in startTiles)
         {
-            if (reached.Add(tile))
+            if (blocked?.Contains(tile) != true && reached.Add(tile))
                 queue.Enqueue(tile);
         }
 
@@ -709,7 +1229,7 @@ public sealed class KsDungeonGenerationTest : GameTest
             {
                 var next = tile + offset;
 
-                if (!reached.Contains(next) && CanStand(mapUid, grid, next))
+                if (!reached.Contains(next) && blocked?.Contains(next) != true && CanStand(mapUid, grid, next))
                 {
                     reached.Add(next);
                     queue.Enqueue(next);

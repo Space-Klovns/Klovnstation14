@@ -10,6 +10,7 @@ using Content.Shared._KS14.Extraction;
 using Content.Shared.Atmos;
 using Content.Shared.Gravity;
 using Content.Shared.Parallax;
+using Content.Shared.Procedural;
 using Content.Shared.Tiles;
 using Robust.Server.GameObjects;
 using Robust.Shared.CPUJob.JobQueues;
@@ -51,6 +52,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
 
     public readonly EntityUid RuleUid;
     private readonly ProtoId<KsRaidThemePrototype> _themeId;
+    private readonly DungeonConfig _dungeonConfig;
     private readonly EntProtoId? _extractionPoint;
     private readonly int _seed;
     private readonly int _raidIndex;
@@ -71,6 +73,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         KsRaidPopulationSystem populationSystem,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
+        DungeonConfig dungeonConfig,
         EntProtoId? extractionPoint,
         int seed,
         int raidIndex,
@@ -90,6 +93,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _populationSystem = populationSystem;
         RuleUid = ruleUid;
         _themeId = themeId;
+        _dungeonConfig = dungeonConfig;
         _extractionPoint = extractionPoint;
         _seed = seed;
         _raidIndex = raidIndex;
@@ -98,7 +102,6 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     protected override async Task<EntityUid?> Process()
     {
         var theme = _prototypeManager.Index(_themeId);
-        var config = _prototypeManager.Index(theme.Dungeon);
         var attempts = Math.Max(1, theme.GenerationAttempts);
 
         for (var attempt = 0; attempt < attempts; attempt++)
@@ -108,10 +111,11 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
 
             try
             {
-                var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(config, grid.Owner, grid.Comp, Vector2i.Zero, seed));
+                var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(_dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed));
                 var rooms = dungeons.SelectMany(dungeon => dungeon.Rooms).ToList();
+                var core = KsRaidLayoutSystem.FlattenCore(dungeons);
 
-                if (_layoutSystem.TryBuildLayout((mapUid, raidMapComponent), grid, rooms, theme, new System.Random(seed), out var failure))
+                if (_layoutSystem.TryBuildLayout((mapUid, raidMapComponent), grid, rooms, theme, new System.Random(seed), out var failure, core: core))
                 {
                     // From here on no tile of the facility changes, so it never splits into pieces: nothing breaks
                     // through to the void but walls.

@@ -7,6 +7,8 @@ using Content.Server.Procedural;
 using Content.Server.Shuttles.Systems;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.GameTicking;
+using Content.Shared.Procedural;
+using Content.Shared.Procedural.DungeonGenerators;
 using Content.Shared.Tiles;
 using Robust.Server.GameObjects;
 using Robust.Shared.CPUJob.JobQueues;
@@ -14,6 +16,7 @@ using Robust.Shared.CPUJob.JobQueues.Queues;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Events;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Manager;
 
 namespace Content.Server._KS14.Extraction.Generation;
 
@@ -34,6 +37,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
     [Dependency] private ProtectedGridSystem _protectedGridSystem = default!;
     [Dependency] private KsRaidLayoutSystem _layoutSystem = default!;
     [Dependency] private KsRaidPopulationSystem _populationSystem = default!;
+    [Dependency] private ISerializationManager _serializationManager = default!;
 
     // Transient work: the queue that runs the jobs and the jobs in flight.
     private readonly JobQueue _queue = new(JobTime);
@@ -88,6 +92,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             _populationSystem,
             rule.Owner,
             theme,
+            GetDungeonConfig(ProtoMan.Index(theme)),
             rule.Comp.ExtractionPoint is { } extractionPoint ? (EntProtoId?) extractionPoint : null,
             seed,
             raidIndex,
@@ -95,6 +100,26 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
 
         _jobs.Add((job, cancel));
         _queue.EnqueueJob(job);
+    }
+
+    /// <summary>
+    ///     The dungeon config a theme's raids are generated from: its config, or where the theme names presets of its
+    ///         own, a copy of the config with those in place of every <see cref="PrefabDunGen"/>'s.
+    /// </summary>
+    public DungeonConfig GetDungeonConfig(KsRaidThemePrototype theme)
+    {
+        DungeonConfig config = ProtoMan.Index(theme.Dungeon);
+        if (theme.Presets == null)
+            return config;
+
+        var copy = _serializationManager.CreateCopy(config, notNullableOverride: true);
+        foreach (var layer in copy.Layers)
+        {
+            if (layer is PrefabDunGen prefab)
+                prefab.Presets = new List<ProtoId<DungeonPresetPrototype>>(theme.Presets);
+        }
+
+        return copy;
     }
 
     /// <summary>

@@ -19,11 +19,12 @@ public sealed partial class DungeonJob
     /// </summary>
     private async Task<bool> RunKlovnLayer(
         List<Dungeon> dungeons,
+        Vector2i position,
         IDunGenLayer layer,
         HashSet<Vector2i> reservedTiles,
         Random random)
     {
-        if (layer is not (KsRoomLinkDunGen or KsCorridorNetworkDunGen))
+        if (layer is not (KsRoomLinkDunGen or KsCorridorNetworkDunGen or KsCoreDunGen or KsCoreDressingDunGen))
             return false;
 
         if (dungeons.Count == 0)
@@ -39,6 +40,12 @@ public sealed partial class DungeonJob
                 break;
             case KsCorridorNetworkDunGen network:
                 await KsPostGen(network, dungeons[^1], reservedTiles, random);
+                break;
+            case KsCoreDunGen core:
+                await KsPostGen(core, dungeons[^1], position, reservedTiles, random);
+                break;
+            case KsCoreDressingDunGen dressing:
+                await KsPostGen(dressing, dungeons[^1], reservedTiles, random);
                 break;
         }
 

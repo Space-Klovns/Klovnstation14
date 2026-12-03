@@ -1,0 +1,19 @@
+# What KsCoreDressingDunGen mounts along a structural core's corridors, one entry per light.
+
+- type: entityTable
+  id: KsCoreLightsViolet
+  table: !type:AllSelector
+    children:
+    - id: AlwaysPoweredActiveEmergencyLightViolet
+
+- type: entityTable
+  id: KsCoreLightsRed
+  table: !type:AllSelector
+    children:
+    - id: AlwaysPoweredActiveEmergencyLightRed
+
+- type: entityTable
+  id: KsCoreLightsSodium
+  table: !type:AllSelector
+    children:
+    - id: AlwaysPoweredLightSodium

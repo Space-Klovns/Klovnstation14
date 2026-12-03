@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Procedural;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared.Procedural;
@@ -26,7 +27,118 @@ public sealed partial class Dungeon
     ///     The room packs <c>PrefabDunGen</c> placed, in slot order.
     /// </summary>
     public readonly List<ProtoId<DungeonRoomPackPrototype>> KsPacks = new();
+
+    /// <summary>
+    ///     The structural core <c>KsCoreDunGen</c> built in this dungeon, if one did.
+    /// </summary>
+    public KsDungeonCore? KsCore;
+
+    /// <summary>
+    ///     Which part of the dungeon a room is in: the core's rooms, its connector rooms, or everything else.
+    /// </summary>
+    public KsDungeonRegion KsRegionOf(int roomIndex)
+    {
+        if (KsCore == null)
+            return KsDungeonRegion.Outer;
+
+        if (KsCore.CoreRooms.Contains(roomIndex))
+            return KsDungeonRegion.Core;
+
+        return KsCore.IsConnector(roomIndex) ? KsDungeonRegion.Connector : KsDungeonRegion.Outer;
+    }
 }
+
+public enum KsDungeonRegion : byte
+{
+    Outer,
+    Connector,
+    Core,
+}
+
+/// <summary>
+///     A dungeon's structural core: a square of its own, walled off from the rest, entered only through its connector
+///         rooms.
+/// </summary>
+public sealed class KsDungeonCore
+{
+    /// <summary>
+    ///     The core's square, in grid tiles, exclusive of its right and top.
+    /// </summary>
+    public Box2i Bounds;
+
+    public ProtoId<KsDungeonCorePrototype> Layout;
+
+    /// <summary>
+    ///     The core's rooms, as indices into <see cref="Dungeon.Rooms"/>, connector rooms not included.
+    /// </summary>
+    public readonly List<int> CoreRooms = new();
+
+    /// <summary>
+    ///     The room in the layout's generator slot, if it has one.
+    /// </summary>
+    public int? GeneratorRoom;
+
+    public readonly List<KsDungeonConnector> Connectors = new();
+
+    /// <summary>
+    ///     Every corridor tile inside the core, widened.
+    /// </summary>
+    public readonly HashSet<Vector2i> CoreCorridorTiles = new();
+
+    /// <summary>
+    ///     Whether a tile is inside the core's square.
+    /// </summary>
+    public bool Contains(Vector2i tile)
+    {
+        return tile.X >= Bounds.Left && tile.X < Bounds.Right && tile.Y >= Bounds.Bottom && tile.Y < Bounds.Top;
+    }
+
+    /// <summary>
+    ///     How many tiles a tile is from the core's edge: 0 for a tile on its outermost ring, more further in, and
+    ///         negative outside (-1 just beyond the edge).
+    /// </summary>
+    public int DepthOf(Vector2i tile)
+    {
+        var inside = Math.Min(
+            Math.Min(tile.X - Bounds.Left, Bounds.Right - 1 - tile.X),
+            Math.Min(tile.Y - Bounds.Bottom, Bounds.Top - 1 - tile.Y));
+
+        if (inside >= 0)
+            return inside;
+
+        // Outside: the Chebyshev distance to the square, negated.
+        var outsideX = Math.Max(Math.Max(Bounds.Left - tile.X, tile.X - (Bounds.Right - 1)), 0);
+        var outsideY = Math.Max(Math.Max(Bounds.Bottom - tile.Y, tile.Y - (Bounds.Top - 1)), 0);
+        return -Math.Max(outsideX, outsideY);
+    }
+
+    /// <summary>
+    ///     Whether a room index is one of the core's connector rooms.
+    /// </summary>
+    public bool IsConnector(int roomIndex)
+    {
+        foreach (var connector in Connectors)
+        {
+            if (connector.Room == roomIndex)
+                return true;
+        }
+
+        return false;
+    }
+}
+
+/// <summary>
+///     A connector room of a core: its index into <see cref="Dungeon.Rooms"/>, the connector room prototype it was
+///         made from, its door out of the core (<paramref name="OuterDoor"/>, just beyond the core's edge, opening
+///         <paramref name="Outward"/>) and its door into it. <paramref name="Joined"/>: a corridor reached both doors.
+/// </summary>
+public record struct KsDungeonConnector(
+    int Room,
+    ProtoId<KsDungeonConnectorRoomPrototype> Prototype,
+    Vector2i OuterDoor,
+    Vector2i InnerDoor,
+    Direction Outward,
+    bool Joined);
 
 public enum KsDungeonConnectionKind : byte
 {

@@ -23,6 +23,13 @@ public sealed partial class KsRoomLinkDunGen : IDunGenLayer
     public ProtoId<ContentTileDefinition> Tile;
 
     /// <summary>
+    ///     Floor for passages between rooms of a structural core (<see cref="KsCoreDunGen"/>), which count as the core's
+    ///         corridors. Null: <see cref="Tile"/>.
+    /// </summary>
+    [DataField]
+    public ProtoId<ContentTileDefinition>? CoreTile;
+
+    /// <summary>
     ///     Largest number of empty tiles between two facing room edges that still links them.
     /// </summary>
     [DataField]

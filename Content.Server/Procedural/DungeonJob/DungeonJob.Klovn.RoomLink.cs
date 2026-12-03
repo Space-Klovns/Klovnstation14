@@ -69,6 +69,7 @@ public sealed partial class DungeonJob
         var doors = new HashSet<Vector2i>(dungeon.Entrances);
         var roomDoors = new List<Vector2i>();
         var tileDef = (ContentTileDefinition) _tileDefManager[gen.Tile];
+        var coreTileDef = (ContentTileDefinition) _tileDefManager[gen.CoreTile ?? gen.Tile];
         var setTiles = new List<(Vector2i, Tile)>();
 
         foreach (var candidate in candidates)
@@ -111,12 +112,16 @@ public sealed partial class DungeonJob
             dungeon.KsDoorTiles.Add(candidate.DoorB);
 
             var step = KsSides[candidate.SideIndex].ToIntVec();
+            var inCore = dungeon.KsRegionOf(candidate.RoomA) == KsDungeonRegion.Core;
 
             for (var k = 1; k < candidate.Gap - 1; k++)
             {
                 var passageTile = candidate.DoorA + step * k;
-                setTiles.Add((passageTile, _tile.GetVariantTile(tileDef, random)));
+                setTiles.Add((passageTile, _tile.GetVariantTile(inCore ? coreTileDef : tileDef, random)));
                 dungeon.CorridorTiles.Add(passageTile);
+
+                if (inCore)
+                    dungeon.KsCore!.CoreCorridorTiles.Add(passageTile);
             }
 
             dungeon.KsConnections.Add(new KsDungeonConnection(
@@ -173,6 +178,10 @@ public sealed partial class DungeonJob
             return false;
 
         var doorB = doorA + step * (gap - 1);
+
+        // Links stay on one side of a core's edge, and connector rooms keep their two fixed doors only.
+        if (!KsLinkStaysInRegion(dungeon, roomA, roomB, doorA, step, gap))
+            return false;
 
         if (!room.Exterior.Contains(doorA) || !dungeon.Rooms[roomB].Exterior.Contains(doorB))
             return false;
@@ -237,6 +246,32 @@ public sealed partial class DungeonJob
         foreach (var other in doors)
         {
             if (other != partnerDoor && KsChebyshev(other, door) <= 1)
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether a link between two rooms keeps to one region of the dungeon: both rooms outside a core, or both in
+    ///         it, never a connector room; every tile of the run in the core for core rooms, and none of it in or
+    ///         touching the core for the rest.
+    /// </summary>
+    private static bool KsLinkStaysInRegion(Dungeon dungeon, int roomA, int roomB, Vector2i doorA, Vector2i step, int gap)
+    {
+        if (dungeon.KsCore is not { } core)
+            return true;
+
+        var region = dungeon.KsRegionOf(roomA);
+
+        if (region == KsDungeonRegion.Connector || dungeon.KsRegionOf(roomB) != region)
+            return false;
+
+        for (var k = 0; k < gap; k++)
+        {
+            var depth = core.DepthOf(doorA + step * k);
+
+            if (region == KsDungeonRegion.Core ? depth < 0 : depth >= -1)
                 return false;
         }
 

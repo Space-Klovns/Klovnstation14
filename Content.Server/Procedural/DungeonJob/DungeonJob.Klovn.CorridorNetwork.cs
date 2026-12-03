@@ -14,7 +14,7 @@ public sealed partial class DungeonJob
     /// <summary>
     ///     A door corridors may start or end at: a room's entrance that is not one end of a link.
     /// </summary>
-    private readonly record struct KsCorridorDoor(int Room, Vector2i Tile, Direction Side);
+    private readonly record struct KsCorridorDoor(int Room, Vector2i Tile, Direction Side, KsDungeonRegion Region);
 
     /// <summary>
     ///     A pair of corridor doors in different rooms, by index into the door list.
@@ -30,6 +30,7 @@ public sealed partial class DungeonJob
         var roomByTile = KsRoomIndexByTile(dungeon);
         var exteriorRoomsByTile = KsExteriorRoomsByTile(dungeon);
         var roomDoors = new List<Vector2i>();
+        var regions = new KsCorridorRegions(dungeon, gen);
 
         // Rooms joined so far; links count.
         var componentOf = new int[rooms.Count];
@@ -68,6 +69,26 @@ public sealed partial class DungeonJob
 
         var doors = new HashSet<Vector2i>(dungeon.Entrances);
 
+        // A door PrefabDunGen gave a room that opens into the band kept clear around a core leads nowhere.
+        for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
+        {
+            var room = rooms[roomIndex];
+
+            for (var i = room.Entrances.Count - 1; i >= 0; i--)
+            {
+                var entrance = room.Entrances[i];
+
+                if (linkDoors.Contains(entrance) || dungeon.KsDoorTiles.Contains(entrance))
+                    continue;
+
+                if (KsSideOf(room, entrance) is not { } side || regions.DoorAllowed(roomIndex, entrance + side.ToIntVec()))
+                    continue;
+
+                room.Entrances.RemoveAt(i);
+                doors.Remove(entrance);
+            }
+        }
+
         // 0. Extra entrances, drawn for every side of every room in a fixed order.
         for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
         {
@@ -83,7 +104,7 @@ public sealed partial class DungeonJob
                 if (!wanted || roomDoors.Count >= gen.MaxEntrancesPerRoom)
                     continue;
 
-                KsTryAddCorridorDoor(dungeon, roomIndex, side, roomByTile, exteriorRoomsByTile, passageZone, reservedTiles, doors, roomDoors);
+                KsTryAddCorridorDoor(dungeon, roomIndex, side, roomByTile, exteriorRoomsByTile, passageZone, reservedTiles, doors, roomDoors, regions);
             }
         }
 
@@ -110,11 +131,12 @@ public sealed partial class DungeonJob
             {
                 KsRoomDoors(dungeon, roomIndex, roomDoors);
 
-                if (KsTryAddCorridorDoor(dungeon, roomIndex, side, roomByTile, exteriorRoomsByTile, passageZone, reservedTiles, doors, roomDoors))
+                if (KsTryAddCorridorDoor(dungeon, roomIndex, side, roomByTile, exteriorRoomsByTile, passageZone, reservedTiles, doors, roomDoors, regions))
                 {
                     groupHasDoor.Add(group);
                     break;
                 }
+
             }
         }
 
@@ -122,18 +144,28 @@ public sealed partial class DungeonJob
         var corridorDoors = new List<KsCorridorDoor>();
         var corridorDoorTiles = new HashSet<Vector2i>();
 
-        for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
+        // Adds every entrance not yet listed; returns whether there were any.
+        bool CollectCorridorDoors()
         {
-            foreach (var entrance in rooms[roomIndex].Entrances)
-            {
-                if (linkDoors.Contains(entrance) || !corridorDoorTiles.Add(entrance))
-                    continue;
+            var before = corridorDoors.Count;
 
-                var side = KsSideOf(rooms[roomIndex], entrance) ??
-                           (entrance + _grid.TileSizeHalfVector - rooms[roomIndex].Center).ToWorldAngle().GetCardinalDir();
-                corridorDoors.Add(new KsCorridorDoor(roomIndex, entrance, side));
+            for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
+            {
+                foreach (var entrance in rooms[roomIndex].Entrances)
+                {
+                    if (linkDoors.Contains(entrance) || !corridorDoorTiles.Add(entrance))
+                        continue;
+
+                    var side = KsSideOf(rooms[roomIndex], entrance) ??
+                               (entrance + _grid.TileSizeHalfVector - rooms[roomIndex].Center).ToWorldAngle().GetCardinalDir();
+                    corridorDoors.Add(new KsCorridorDoor(roomIndex, entrance, side, regions.RegionOfDoor(roomIndex, entrance)));
+                }
             }
+
+            return corridorDoors.Count > before;
         }
+
+        CollectCorridorDoors();
 
         var excludedTiles = new HashSet<Vector2i>(dungeon.RoomExteriorTiles);
         excludedTiles.UnionWith(dungeon.RoomTiles);
@@ -170,14 +202,27 @@ public sealed partial class DungeonJob
             deterredTiles.Remove(door.Tile + door.Side.ToIntVec());
         }
 
+        // Corridors outside the core and inside it are built, widened and floored apart.
         var corridorTiles = new HashSet<Vector2i>();
+        var coreCorridorTiles = new HashSet<Vector2i>();
+        var allCorridorTiles = new HashSet<Vector2i>();
         var path = new List<Vector2i>();
 
-        float Cost(Vector2i tile)
+        float OuterCost(Vector2i tile)
+        {
+            return Cost(tile, corridorTiles);
+        }
+
+        float CoreCost(Vector2i tile)
+        {
+            return Cost(tile, coreCorridorTiles);
+        }
+
+        float Cost(Vector2i tile, HashSet<Vector2i> regionTiles)
         {
             var mod = 1f;
 
-            if (corridorTiles.Contains(tile))
+            if (regionTiles.Contains(tile))
                 mod *= 0.1f;
 
             if (deterredTiles.Contains(tile))
@@ -188,19 +233,24 @@ public sealed partial class DungeonJob
 
         bool TryBuild(KsCorridorEdge edge)
         {
+            var isCore = corridorDoors[edge.DoorA].Region == KsDungeonRegion.Core;
+            var regionTiles = isCore ? coreCorridorTiles : corridorTiles;
+
             if (!_dungeon.KsTryFindCorridorPath(
                     corridorDoors[edge.DoorA].Tile,
                     corridorDoors[edge.DoorB].Tile,
                     gen.PathLimit,
                     excludedTiles,
-                    corridorTiles,
-                    Cost,
-                    path))
+                    regionTiles,
+                    isCore ? CoreCost : OuterCost,
+                    path,
+                    isForbidden: isCore ? regions.CoreForbidden : regions.OuterForbidden))
             {
                 return false;
             }
 
-            corridorTiles.UnionWith(path);
+            regionTiles.UnionWith(path);
+            allCorridorTiles.UnionWith(path);
             return true;
         }
 
@@ -214,27 +264,35 @@ public sealed partial class DungeonJob
         // Every pair of corridor doors in different rooms, shortest first, ties broken by position.
         var edges = new List<KsCorridorEdge>();
 
-        for (var a = 0; a < corridorDoors.Count; a++)
+        void BuildEdges()
         {
-            for (var b = a + 1; b < corridorDoors.Count; b++)
-            {
-                if (corridorDoors[a].Room == corridorDoors[b].Room)
-                    continue;
+            edges.Clear();
 
-                var (first, second) = KsTileOrder(corridorDoors[a].Tile, corridorDoors[b].Tile) <= 0 ? (a, b) : (b, a);
-                edges.Add(new KsCorridorEdge(first, second, (corridorDoors[b].Tile - corridorDoors[a].Tile).Length));
+            for (var a = 0; a < corridorDoors.Count; a++)
+            {
+                for (var b = a + 1; b < corridorDoors.Count; b++)
+                {
+                    // Never between rooms' own doors, and never across a core's edge: a connector room is the only way.
+                    if (corridorDoors[a].Room == corridorDoors[b].Room || corridorDoors[a].Region != corridorDoors[b].Region)
+                        continue;
+
+                    var (first, second) = KsTileOrder(corridorDoors[a].Tile, corridorDoors[b].Tile) <= 0 ? (a, b) : (b, a);
+                    edges.Add(new KsCorridorEdge(first, second, (corridorDoors[b].Tile - corridorDoors[a].Tile).Length));
+                }
             }
+
+            edges.Sort((x, y) =>
+            {
+                var comparison = x.Length.CompareTo(y.Length);
+                if (comparison != 0)
+                    return comparison;
+
+                comparison = KsTileOrder(corridorDoors[x.DoorA].Tile, corridorDoors[y.DoorA].Tile);
+                return comparison != 0 ? comparison : KsTileOrder(corridorDoors[x.DoorB].Tile, corridorDoors[y.DoorB].Tile);
+            });
         }
 
-        edges.Sort((x, y) =>
-        {
-            var comparison = x.Length.CompareTo(y.Length);
-            if (comparison != 0)
-                return comparison;
-
-            comparison = KsTileOrder(corridorDoors[x.DoorA].Tile, corridorDoors[y.DoorA].Tile);
-            return comparison != 0 ? comparison : KsTileOrder(corridorDoors[x.DoorB].Tile, corridorDoors[y.DoorB].Tile);
-        });
+        BuildEdges();
 
         var builtEdges = new HashSet<(int, int)>();
         var reachedDoors = new HashSet<int>();
@@ -249,37 +307,95 @@ public sealed partial class DungeonJob
 
         var treeEdges = 0;
 
-        foreach (var edge in edges)
+        async Task<bool> JoinGroups()
         {
-            if (groups <= 1)
-                break;
+            foreach (var edge in edges)
+            {
+                if (groups <= 1)
+                    break;
 
-            var roomA = corridorDoors[edge.DoorA].Room;
-            var roomB = corridorDoors[edge.DoorB].Room;
+                var roomA = corridorDoors[edge.DoorA].Room;
+                var roomB = corridorDoors[edge.DoorB].Room;
 
-            if (KsFind(componentOf, roomA) == KsFind(componentOf, roomB))
-                continue;
+                if (KsFind(componentOf, roomA) == KsFind(componentOf, roomB))
+                    continue;
 
-            await SuspendDungeon();
+                await SuspendDungeon();
 
-            if (!ValidateResume())
-                return;
+                if (!ValidateResume())
+                    return false;
 
-            if (!TryBuild(edge))
-                continue;
+                if (!TryBuild(edge))
+                    continue;
 
-            KsUnion(componentOf, roomA, roomB);
-            groups--;
-            treeEdges++;
-            builtEdges.Add((edge.DoorA, edge.DoorB));
-            reachedDoors.Add(edge.DoorA);
-            reachedDoors.Add(edge.DoorB);
-            Record(KsDungeonConnectionKind.Corridor, edge);
+                KsUnion(componentOf, roomA, roomB);
+                groups--;
+                treeEdges++;
+                builtEdges.Add((edge.DoorA, edge.DoorB));
+                reachedDoors.Add(edge.DoorA);
+                reachedDoors.Add(edge.DoorB);
+                Record(KsDungeonConnectionKind.Corridor, edge);
+            }
+
+            return true;
+        }
+
+        if (!await JoinGroups())
+            return;
+
+        // A group whose doors no corridor could reach (its space boxed in by walls and passages) gets a door on every
+        // side that can take one, and the tree is tried again for it.
+        if (groups > 1)
+        {
+            var roomsOfGroup = new Dictionary<int, int>();
+            for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
+            {
+                var group = KsFind(componentOf, roomIndex);
+                roomsOfGroup[group] = roomsOfGroup.GetValueOrDefault(group) + 1;
+            }
+
+            var mainGroup = -1;
+            foreach (var (group, count) in roomsOfGroup)
+            {
+                if (mainGroup == -1 || count > roomsOfGroup[mainGroup] || count == roomsOfGroup[mainGroup] && group < mainGroup)
+                    mainGroup = group;
+            }
+
+            for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
+            {
+                if (KsFind(componentOf, roomIndex) == mainGroup)
+                    continue;
+
+                foreach (var side in KsSides)
+                {
+                    KsRoomDoors(dungeon, roomIndex, roomDoors);
+                    KsTryAddCorridorDoor(dungeon, roomIndex, side, roomByTile, exteriorRoomsByTile, passageZone, reservedTiles, doors, roomDoors, regions);
+                }
+            }
+
+            var firstNew = corridorDoors.Count;
+            if (CollectCorridorDoors())
+            {
+                for (var i = firstNew; i < corridorDoors.Count; i++)
+                {
+                    deterredTiles.Remove(corridorDoors[i].Tile + corridorDoors[i].Side.ToIntVec());
+                }
+
+                BuildEdges();
+
+                if (!await JoinGroups())
+                    return;
+            }
         }
 
         // 3. A door the tree passes by is reached; one it missed gets a corridor of its own, or stops being a door.
+        // A connector's doors are its only reason to exist: they get a corridor however far it has to go. One that
+        // still gets none is walled like any other door to nowhere, and the connector is left unjoined.
         var widened = new HashSet<Vector2i>(corridorTiles);
         WidenCorridor(dungeon, gen.Width, widened);
+        var widenedCore = new HashSet<Vector2i>(coreCorridorTiles);
+        WidenCorridor(dungeon, regions.CoreWidth, widenedCore);
+        widened.UnionWith(widenedCore);
         var removedDoors = new List<KsCorridorDoor>();
 
         for (var doorIndex = 0; doorIndex < corridorDoors.Count; doorIndex++)
@@ -290,10 +406,11 @@ public sealed partial class DungeonJob
                 continue;
 
             var joined = false;
+            var isConnectorDoor = regions.IsConnector(door.Room);
 
             foreach (var edge in edges)
             {
-                if (edge.Length > gen.LoopMaxLength)
+                if (!isConnectorDoor && edge.Length > gen.LoopMaxLength)
                     break;
 
                 if (edge.DoorA != doorIndex && edge.DoorB != doorIndex)
@@ -314,7 +431,7 @@ public sealed partial class DungeonJob
 
                 // Later doors this spur passes by are reached too.
                 var spur = new HashSet<Vector2i>(path);
-                WidenCorridor(dungeon, gen.Width, spur);
+                WidenCorridor(dungeon, door.Region == KsDungeonRegion.Core ? regions.CoreWidth : gen.Width, spur);
                 widened.UnionWith(spur);
 
                 joined = true;
@@ -366,7 +483,7 @@ public sealed partial class DungeonJob
                 var straight = Math.Abs(end.X - start.X) + Math.Abs(end.Y - start.Y);
                 var detour = (int) Math.Ceiling(gen.LoopMinDetour * straight);
 
-                if (KsWalkIsShorterThan(dungeon, corridorTiles, doors, start, end, detour))
+                if (KsWalkIsShorterThan(dungeon, allCorridorTiles, doors, start, end, detour))
                     continue;
 
                 if (!TryBuild(edge))
@@ -378,11 +495,13 @@ public sealed partial class DungeonJob
             }
         }
 
-        // 5. As CorridorDunGen from here.
+        // 5. As CorridorDunGen from here, the core's corridors with their own width and floor.
         WidenCorridor(dungeon, gen.Width, corridorTiles);
+        WidenCorridor(dungeon, regions.CoreWidth, coreCorridorTiles);
 
         var setTiles = new List<(Vector2i, Tile)>();
         var tileDef = (ContentTileDefinition) _tileDefManager[gen.Tile];
+        var coreTileDef = (ContentTileDefinition) _tileDefManager[gen.CoreTile ?? gen.Tile];
 
         foreach (var tile in corridorTiles)
         {
@@ -392,8 +511,36 @@ public sealed partial class DungeonJob
             setTiles.Add((tile, _tile.GetVariantTile(tileDef, random)));
         }
 
+        foreach (var tile in coreCorridorTiles)
+        {
+            if (reservedTiles.Contains(tile))
+                continue;
+
+            setTiles.Add((tile, _tile.GetVariantTile(coreTileDef, random)));
+        }
+
         _maps.SetTiles(_gridUid, _grid, setTiles);
         dungeon.CorridorTiles.UnionWith(corridorTiles);
+        dungeon.CorridorTiles.UnionWith(coreCorridorTiles);
+
+        if (dungeon.KsCore is { } core)
+        {
+            core.CoreCorridorTiles.UnionWith(coreCorridorTiles);
+
+            // A connector is joined when a corridor runs past each of its doors.
+            for (var i = 0; i < core.Connectors.Count; i++)
+            {
+                var connector = core.Connectors[i];
+                var connectorRoom = rooms[connector.Room];
+                var innerSide = KsSideOf(connectorRoom, connector.InnerDoor);
+
+                connector.Joined = corridorTiles.Contains(connector.OuterDoor + connector.Outward.ToIntVec()) &&
+                                   innerSide is { } side &&
+                                   coreCorridorTiles.Contains(connector.InnerDoor + side.ToIntVec());
+                core.Connectors[i] = connector;
+            }
+        }
+
         dungeon.Rebuild();
         BuildCorridorExterior(dungeon);
     }
@@ -412,7 +559,8 @@ public sealed partial class DungeonJob
         HashSet<Vector2i> passageZone,
         HashSet<Vector2i> reservedTiles,
         HashSet<Vector2i> doors,
-        List<Vector2i> roomDoors)
+        List<Vector2i> roomDoors,
+        KsCorridorRegions regions)
     {
         var room = dungeon.Rooms[roomIndex];
 
@@ -427,6 +575,10 @@ public sealed partial class DungeonJob
         var outside = tile + step;
 
         if (reservedTiles.Contains(tile) || passageZone.Contains(tile) || passageZone.Contains(outside))
+            return false;
+
+        // Connector rooms keep their two fixed doors only; any other door opens onto its own side of a core's edge.
+        if (!regions.DoorAllowed(roomIndex, outside))
             return false;
 
         // As SetDungeonEntrance, and stricter: the door must open onto space a corridor can use.
@@ -538,5 +690,106 @@ public sealed partial class DungeonJob
             componentOf[rootB] = rootA;
         else
             componentOf[rootA] = rootB;
+    }
+
+    /// <summary>
+    ///     Where the corridor network may go around a dungeon's structural core (<see cref="Dungeon.KsCore"/>), if it
+    ///         has one. Outside corridors keep a band clear around the core's edge, inside ones stay a band in from it,
+    ///         so the two never share floor; a short lane straight out from each connector door crosses its band.
+    /// </summary>
+    private sealed class KsCorridorRegions
+    {
+        private readonly Dungeon _dungeon;
+        private readonly KsDungeonCore? _core;
+        private readonly int _outerBand;
+        private readonly int _coreBand;
+        private readonly HashSet<Vector2i> _lanes = new();
+
+        public readonly float CoreWidth;
+        public readonly Func<Vector2i, bool> OuterForbidden;
+        public readonly Func<Vector2i, bool> CoreForbidden;
+
+        public KsCorridorRegions(Dungeon dungeon, KsCorridorNetworkDunGen gen)
+        {
+            _dungeon = dungeon;
+            _core = dungeon.KsCore;
+            CoreWidth = gen.CoreWidth ?? gen.Width;
+
+            // A corridor's floor reaches ceil(width / 2) - 1 tiles past its path and its wall one more, so paths this
+            // far from the edge leave walls a tile clear of it on each side.
+            _outerBand = (int) Math.Ceiling(gen.Width / 2f) + 1;
+            _coreBand = (int) Math.Ceiling(CoreWidth / 2f) + 1;
+
+            OuterForbidden = IsOuterForbidden;
+            CoreForbidden = IsCoreForbidden;
+
+            if (_core == null)
+                return;
+
+            foreach (var connector in _core.Connectors)
+            {
+                for (var k = 1; k < _outerBand; k++)
+                {
+                    _lanes.Add(connector.OuterDoor + connector.Outward.ToIntVec() * k);
+                }
+
+                if (KsSideOf(dungeon.Rooms[connector.Room], connector.InnerDoor) is not { } innerSide)
+                    continue;
+
+                for (var k = 1; k <= _coreBand; k++)
+                {
+                    _lanes.Add(connector.InnerDoor + innerSide.ToIntVec() * k);
+                }
+            }
+        }
+
+        public bool IsConnector(int roomIndex)
+        {
+            return _core != null && _core.IsConnector(roomIndex);
+        }
+
+        /// <summary>
+        ///     The region a corridor from this door runs in: its room's, or for a connector's door the side of the edge
+        ///         it opens onto.
+        /// </summary>
+        public KsDungeonRegion RegionOfDoor(int roomIndex, Vector2i door)
+        {
+            var region = _dungeon.KsRegionOf(roomIndex);
+
+            if (region != KsDungeonRegion.Connector || _core == null)
+                return region;
+
+            foreach (var connector in _core.Connectors)
+            {
+                if (connector.Room == roomIndex && connector.OuterDoor == door)
+                    return KsDungeonRegion.Outer;
+            }
+
+            return KsDungeonRegion.Core;
+        }
+
+        /// <summary>
+        ///     Whether a new door of a room may open onto <paramref name="outside"/>: never on a connector room, and
+        ///         otherwise only where its own region's corridors may go.
+        /// </summary>
+        public bool DoorAllowed(int roomIndex, Vector2i outside)
+        {
+            return _dungeon.KsRegionOf(roomIndex) switch
+            {
+                KsDungeonRegion.Connector => false,
+                KsDungeonRegion.Core => !IsCoreForbidden(outside),
+                _ => !IsOuterForbidden(outside),
+            };
+        }
+
+        private bool IsOuterForbidden(Vector2i tile)
+        {
+            return _core != null && _core.DepthOf(tile) >= -_outerBand && !_lanes.Contains(tile);
+        }
+
+        private bool IsCoreForbidden(Vector2i tile)
+        {
+            return _core != null && _core.DepthOf(tile) < _coreBand && !_lanes.Contains(tile);
+        }
     }
 }

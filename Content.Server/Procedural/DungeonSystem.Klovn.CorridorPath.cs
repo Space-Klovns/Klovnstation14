@@ -8,7 +8,8 @@ public sealed partial class DungeonSystem
     /// <summary>
     ///     One edge of <see cref="GetCorridorNodes"/>: the same search, costs and tie-breaks, for a single pair of
     ///         tiles, reporting whether <paramref name="end"/> was reached. On success <paramref name="path"/> holds the
-    ///         tiles strictly between the two ends, from the end back to the start.
+    ///         tiles strictly between the two ends, from the end back to the start. <paramref name="isForbidden"/> rules
+    ///         out tiles beyond <paramref name="forbiddenTiles"/>, for regions too large to list.
     /// </summary>
     public bool KsTryFindCorridorPath(
         Vector2i start,
@@ -17,7 +18,8 @@ public sealed partial class DungeonSystem
         HashSet<Vector2i> forbiddenTiles,
         HashSet<Vector2i> corridorTiles,
         Func<Vector2i, float>? tileCallback,
-        List<Vector2i> path)
+        List<Vector2i> path,
+        Func<Vector2i, bool>? isForbidden = null)
     {
         path.Clear();
 
@@ -55,7 +57,7 @@ public sealed partial class DungeonSystem
 
                     var neighbor = new Vector2i(node.X + x, node.Y + y);
 
-                    if (neighbor != end && forbiddenTiles.Contains(neighbor))
+                    if (neighbor != end && (forbiddenTiles.Contains(neighbor) || isForbidden?.Invoke(neighbor) == true))
                         continue;
 
                     var tileCost = SharedPathfindingSystem.ManhattanDistance(node, neighbor);

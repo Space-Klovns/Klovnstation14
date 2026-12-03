@@ -6,6 +6,9 @@
 # Unlike upstream's, rooms connect to more than one thing: PrefabDunGen also uses the tight packs in room_packs.yml,
 # KsRoomLinkDunGen joins facing rooms with a door (or a short passage with a door at each end), and
 # KsCorridorNetworkDunGen replaces CorridorDunGen, adding extra entrances and loops to the corridors.
+# Each has a structural core in the middle (KsCoreDunGen, layouts in cores.yml, rooms from the public generic core
+# atlas): walled off, with its own floor, walls and lights (KsCoreDressingDunGen), entered only through connector rooms.
+# The presets (presets.yml) leave the hole it needs; a raid theme may name others of the same kind.
 
 - type: dungeonConfig
   id: KsRaidSealedExperiment
@@ -15,10 +18,8 @@
       tags:
       - SalvageExperiment
     presets:
-    - Bucket
-    - Wow
-    - SpaceShip
-    - Tall
+    - KsRaidCoreRing5
+    - KsRaidCoreRing12
     ksPacks:
     - LargeArea0
     - LargeArea1
@@ -28,14 +29,32 @@
     - KsTightArea1
     - KsTightArea2
 
+  - !type:KsCoreDunGen
+    cores:
+    - KsCoreCross
+    - KsCoreRing
+    - KsCoreWide
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SalvageExperiment
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+    fallbackTile: FloorSteel
+
   - !type:KsRoomLinkDunGen
     tile: FloorSteel
+    coreTile: FloorBlueCircuit
     maxGap: 5
     linkChance: 0.75
 
   - !type:KsCorridorNetworkDunGen
     width: 3
     tile: FloorSteel
+    coreTile: FloorBlueCircuit
     extraEntranceChance: 0.35
     maxEntrancesPerRoom: 3
     loopFraction: 0.33
@@ -47,6 +66,11 @@
   - !type:EntranceFlankDunGen
     tile: FloorSteel
     contents: BaseWindow
+
+  - !type:KsCoreDressingDunGen
+    wall: WallPlastitanium
+    tile: FloorSteel
+    lights: KsCoreLightsViolet
 
   - !type:WallMountDunGen
     contents: ScienceLabsWalls
@@ -98,10 +122,8 @@
       tags:
       - LavaBrig
     presets:
-    - Bucket
-    - Wow
-    - SpaceShip
-    - Tall
+    - KsRaidCoreRing5
+    - KsRaidCoreRing12
     ksPacks:
     - LargeArea0
     - LargeArea1
@@ -111,14 +133,32 @@
     - KsTightArea1
     - KsTightArea2
 
+  - !type:KsCoreDunGen
+    cores:
+    - KsCoreCross
+    - KsCoreRing
+    - KsCoreWide
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - LavaBrig
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+    fallbackTile: FloorSteel
+
   - !type:KsRoomLinkDunGen
     tile: FloorDark
+    coreTile: FloorRedCircuit
     maxGap: 5
     linkChance: 0.75
 
   - !type:KsCorridorNetworkDunGen
     width: 3
     tile: FloorDark
+    coreTile: FloorRedCircuit
     extraEntranceChance: 0.35
     maxEntrancesPerRoom: 3
     loopFraction: 0.33
@@ -130,6 +170,11 @@
   - !type:EntranceFlankDunGen
     tile: FloorDark
     contents: BaseWindow
+
+  - !type:KsCoreDressingDunGen
+    wall: WallPlastitanium
+    tile: FloorDark
+    lights: KsCoreLightsRed
 
   - !type:WallMountDunGen
     contents: ScienceLabsWalls
@@ -181,10 +226,8 @@
       tags:
       - SnowyLabs
     presets:
-    - Bucket
-    - Wow
-    - SpaceShip
-    - Tall
+    - KsRaidCoreRing5
+    - KsRaidCoreRing12
     ksPacks:
     - LargeArea0
     - LargeArea1
@@ -194,14 +237,32 @@
     - KsTightArea1
     - KsTightArea2
 
+  - !type:KsCoreDunGen
+    cores:
+    - KsCoreCross
+    - KsCoreRing
+    - KsCoreWide
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SnowyLabs
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+    fallbackTile: FloorSteel
+
   - !type:KsRoomLinkDunGen
     tile: FloorSteel
+    coreTile: FloorGreenCircuit
     maxGap: 5
     linkChance: 0.75
 
   - !type:KsCorridorNetworkDunGen
     width: 3
     tile: FloorSteel
+    coreTile: FloorGreenCircuit
     extraEntranceChance: 0.35
     maxEntrancesPerRoom: 3
     loopFraction: 0.33
@@ -213,6 +274,11 @@
   - !type:EntranceFlankDunGen
     tile: FloorSteel
     contents: BaseWindow
+
+  - !type:KsCoreDressingDunGen
+    wall: WallReinforced
+    tile: FloorSteel
+    lights: KsCoreLightsSodium
 
   - !type:WallMountDunGen
     contents: SnowyLabsWalls

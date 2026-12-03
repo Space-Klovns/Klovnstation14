@@ -2,6 +2,11 @@
 ; Rooms are interior only (no outer wall): the dungeon config builds boundary walls and doors around them.
 ; Keep the middle tile of each of the four edges open: that is where a room's entrance goes.
 ; Kinds: Lab (white), Core (resonator cage, circuit floor), Garrison (dark), Storage (steel).
+; Core rooms carry tag KsSsx04Core instead of KsSsx04: they appear only in the structural core (KsCoreDunGen, layout
+; KsCoreSsx04 in ssx04_config.yml), never among the outer rooms. Core5x11b, with its generators, is also the core's
+; generator room (KsSsx04CoreGenerator).
+; Connector rooms (@connector, tag KsSsx04Connector) are the only ways into the core: O marks the edge tile behind the
+; door out of the core, I the one behind the door into it. The four-edge-middles rule does not apply to them.
 ; Sizes are the ones the LargeArea* room packs ask for: 3x5 3x13 5x3 5x5 5x11 5x17 7x3 7x5 7x7.
 ; Blank<n> rooms: empty floor-only placeholders, two per size, registered under the same tag so the dungeon uses them.
 ; A mapper fills them in place in the atlas map (open it in the map editor, keep the room size). Do not rerun the script afterwards: it rewrites the atlas.
@@ -26,7 +31,7 @@ A * ComputerAnalysisConsole
 C * ComputerResearchAndDevelopment
 P * Protolathe
 U * Autolathe
-I * CircuitImprinter
+i * CircuitImprinter
 a * RandomArtifactSpawner
 G * GeneratorRTG
 g * Grille ReinforcedWindow
@@ -67,7 +72,7 @@ P.U
 ...
 ...
 ...
-t.I
+t.i
 t.t
 ...
 p.p
@@ -125,9 +130,9 @@ AA.CC
 t...t
 .....
 t...t
-PI.UI
+Pi.Ui
 
-@room KsSsx04Core5x5b FloorBlueCircuit
+@room KsSsx04Core5x5b FloorBlueCircuit tag=KsSsx04Core
 .....
 .ggg.
 .gag.
@@ -158,11 +163,11 @@ P...U
 .....
 tt.tt
 .....
-I...p
+i...p
 .....
 ff.ff
 
-@room KsSsx04Core5x11b FloorBlueCircuit
+@room KsSsx04Core5x11b FloorBlueCircuit tag=KsSsx04Core,KsSsx04CoreGenerator
 .....
 .G.G.
 .ggg.
@@ -215,13 +220,13 @@ tt.tt
 .....
 tt.tt
 .....
-I...P
+i...P
 .....
 tt.tt
 .....
 pp.pp
 
-@room KsSsx04Core5x17b FloorBlueCircuit
+@room KsSsx04Core5x17b FloorBlueCircuit tag=KsSsx04Core
 p...p
 .....
 .ggg.
@@ -281,9 +286,9 @@ AAC.CAA
 t.....t
 .......
 t.....t
-PUI.IUP
+PUi.iUP
 
-@room KsSsx04Core7x5b FloorBlueCircuit
+@room KsSsx04Core7x5b FloorBlueCircuit tag=KsSsx04Core
 .......
 .ggggg.
 .gaGag.
@@ -312,9 +317,9 @@ tt...tt
 .......
 tt...tt
 .......
-PUI.IUP
+PUi.iUP
 
-@room KsSsx04Core7x7b FloorBlueCircuit
+@room KsSsx04Core7x7b FloorBlueCircuit tag=KsSsx04Core
 .......
 .gg.gg.
 .g...g.
@@ -514,3 +519,18 @@ kkk.kkk
 .......
 .......
 .......
+
+; ---------------------------------------------------------------- connectors (3x5)
+@connector KsSsx04Connector3x5a FloorDark tag=KsSsx04Connector
+.I.
+b.b
+...
+b.b
+.O.
+
+@connector KsSsx04Connector3x5b FloorDark tag=KsSsx04Connector
+r.r
+..I
+...
+b.b
+.O.

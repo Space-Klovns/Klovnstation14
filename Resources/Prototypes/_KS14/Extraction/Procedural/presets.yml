@@ -1,0 +1,33 @@
+# Room pack presets with a hole for a structural core (KsCoreDunGen): ksCoreHole is a square of the preset no pack
+# covers (tiles, right and top excluded); the core follows it wherever PrefabDunGen turns the preset. Every slot is a
+# 17x17 pack about eight tiles back from the hole, room for a corridor round the core and the clear band its corridors
+# keep from the core's edge. Neighbouring slots are 3 tiles apart, as in upstream's presets, and every pack lies at
+# y >= 0 (upstream's DungeonTests.TestDungeonPresets).
+# A theme picks its size with its presets field: KsRaidCoreRing5 for a small raid, KsRaidCoreRing12 for a full server.
+
+- type: dungeonPreset
+  id: KsRaidCoreRing5
+  ksCoreHole: 24,24,52,52
+  roomPacks:
+  - 20,60,37,77
+  - 40,60,57,77
+  - 0,30,17,47
+  - 60,30,77,47
+  - 30,0,47,17
+
+- type: dungeonPreset
+  id: KsRaidCoreRing12
+  ksCoreHole: 24,24,52,52
+  roomPacks:
+  - 0,60,17,77
+  - 20,60,37,77
+  - 40,60,57,77
+  - 60,60,77,77
+  - 0,40,17,57
+  - 60,40,77,57
+  - 0,20,17,37
+  - 60,20,77,37
+  - 0,0,17,17
+  - 20,0,37,17
+  - 40,0,57,17
+  - 60,0,77,17

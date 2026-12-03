@@ -18,6 +18,7 @@ public sealed class KsRaidTestIds
     public readonly EntProtoId BeaconId = "KsTestRaidBeacon";
     public readonly ProtoId<KsRaidThemePrototype> HandBuiltThemeId = "KsTestRaidThemeHandBuilt";
     public readonly ProtoId<KsRaidThemePrototype> ZonedThemeId = "KsTestRaidThemeZoned";
+    public readonly ProtoId<KsRaidThemePrototype> CoredThemeId = "KsTestRaidThemeCored";
     public readonly EntProtoId MobBlockerId = "KsTestRaidMobBlocker";
     public readonly EntProtoId OwnerMobId = "KsTestExtractionOwnerMob";
     public readonly EntProtoId PadId = "KsTestRaidPad";
@@ -138,6 +139,20 @@ public static class KsRaidTestPrototypes
   id: KsTestRaidThemeZoned
   dungeon: KsTestRaidConfig
   insertionCount: 1
+  extractionCount: 1
+  minExtractionDistance: 2
+  minReachableRooms: 3
+  zones:
+  - maxDistanceFraction: 0.34
+  - maxDistanceFraction: 0.67
+  - {}
+
+# For layouts with a structural core on grids built by hand: three zones, a core required.
+- type: ksRaidTheme
+  id: KsTestRaidThemeCored
+  dungeon: KsTestRaidConfig
+  requireCore: true
+  insertionCount: 2
   extractionCount: 1
   minExtractionDistance: 2
   minReachableRooms: 3

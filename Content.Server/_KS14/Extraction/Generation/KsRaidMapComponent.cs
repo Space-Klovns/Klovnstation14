@@ -72,7 +72,46 @@ public sealed partial class KsRaidMapComponent : Component
     /// </summary>
     [ViewVariables]
     public int DeepestZone;
+
+    /// <summary>
+    ///     The structural core's square in grid tiles, exclusive of its right and top; null when the map has none.
+    /// </summary>
+    [ViewVariables]
+    public Box2i? CoreBounds;
+
+    /// <summary>
+    ///     The core's connector rooms that can be walked to: the only ways into the core.
+    /// </summary>
+    [ViewVariables]
+    public List<KsRaidConnector> Connectors = new();
+
+    /// <summary>
+    ///     Index into <see cref="Rooms"/> of the core's generator room, if it has one that can be walked to.
+    /// </summary>
+    [ViewVariables]
+    public int? GeneratorRoom;
 }
+
+public enum KsRaidRoomRole : byte
+{
+    /// <summary>
+    ///     Outside the core, or on a map without one.
+    /// </summary>
+    Outer,
+
+    /// <summary>
+    ///     A connector room: the way from outside into the core.
+    /// </summary>
+    Connector,
+
+    Core,
+}
+
+/// <summary>
+///     A connector room of the core: <paramref name="Room"/> indexes <see cref="KsRaidMapComponent.Rooms"/>;
+///         <paramref name="OuterDoor"/> opens out of the core, <paramref name="InnerDoor"/> into it.
+/// </summary>
+public readonly record struct KsRaidConnector(int Room, Vector2i OuterDoor, Vector2i InnerDoor);
 
 /// <summary>
 ///     A room of a raid map that can be walked to from an insertion.
@@ -92,4 +131,11 @@ public sealed class KsRaidRoom
     public int Distance;
 
     public int Zone;
+
+    public KsRaidRoomRole Role;
+
+    /// <summary>
+    ///     The core's generator room.
+    /// </summary>
+    public bool IsGenerator;
 }

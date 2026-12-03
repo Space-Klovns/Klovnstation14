@@ -59,14 +59,27 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///         map's component. False, with the reason, when the map is not good enough to play on; the component is
     ///         left untouched.
     /// </summary>
+    /// <param name="core">
+    ///     The dungeon's structural core, its room indices into <paramref name="dungeonRooms"/>; null if it has none.
+    ///         Its rooms are the deepest zone and its connector rooms the one before; nobody is put in there, and
+    ///         nobody gets out there unless the theme allows it. The map fails unless the core can be walked into
+    ///         through a connector, and only through one.
+    /// </param>
     public bool TryBuildLayout(
         Entity<KsRaidMapComponent> raidMap,
         Entity<MapGridComponent> grid,
         IReadOnlyList<DungeonRoom> dungeonRooms,
         KsRaidThemePrototype theme,
         System.Random random,
-        [NotNullWhen(false)] out string? failure)
+        [NotNullWhen(false)] out string? failure,
+        KsDungeonCore? core = null)
     {
+        if (theme.RequireCore && core == null)
+        {
+            failure = "the theme needs a structural core and the dungeon has none";
+            return false;
+        }
+
         var tiles = ClassifyTiles(grid);
 
         // Rooms in the order the dungeon gave them; each tile belongs to the first room that claims it.
@@ -88,10 +101,16 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         }
 
         var rooms = new List<KsRaidRoom>();
+        var raidRoomOf = new Dictionary<int, int>();
         foreach (var roomIndex in reachableRoomIndices)
         {
             var dungeonRoom = dungeonRooms[roomIndex];
-            var room = new KsRaidRoom { Bounds = dungeonRoom.Bounds };
+            var room = new KsRaidRoom
+            {
+                Bounds = dungeonRoom.Bounds,
+                Role = GetRole(core, roomIndex),
+                IsGenerator = core?.GeneratorRoom == roomIndex,
+            };
 
             foreach (var tile in dungeonRoom.Tiles)
             {
@@ -107,26 +126,45 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
                 continue;
 
             room.Tiles.Sort(CompareTiles);
+            raidRoomOf[roomIndex] = rooms.Count;
             rooms.Add(room);
         }
 
-        if (rooms.Count < theme.Zones.Count)
+        // With a core, the outer rooms share every zone but the deepest.
+        var outerZoneCount = core == null ? theme.Zones.Count : Math.Max(theme.Zones.Count - 1, 1);
+        var outerRoomCount = rooms.FindAll(room => room.Role == KsRaidRoomRole.Outer).Count;
+        if (outerRoomCount < outerZoneCount)
         {
-            failure = $"{rooms.Count} rooms can be walked to, fewer than the theme's {theme.Zones.Count} zones";
+            failure = $"{outerRoomCount} rooms outside any core can be walked to, fewer than the {outerZoneCount} zones they fill";
             return false;
         }
 
+        var connectors = new List<KsRaidConnector>();
+        if (core != null && !CheckCore(core, dungeonRooms, tiles, component, rooms, raidRoomOf, connectors, out failure))
+            return false;
+
+        // Nobody is put into the core or its connectors; extraction points stay out of them unless the theme says.
         var insertionCandidates = new List<Vector2i>();
+        var extractionPool = new List<Vector2i>();
         foreach (var room in rooms)
         {
+            var isOuter = room.Role == KsRaidRoomRole.Outer;
+            if (!isOuter && !theme.AllowCoreExtraction)
+                continue;
+
             foreach (var tile in room.Tiles)
             {
-                if ((tiles[tile] & KsRaidTileFlags.MobFree) != 0)
+                if ((tiles[tile] & KsRaidTileFlags.MobFree) == 0)
+                    continue;
+
+                extractionPool.Add(tile);
+                if (isOuter)
                     insertionCandidates.Add(tile);
             }
         }
 
         insertionCandidates.Sort(CompareTiles);
+        extractionPool.Sort(CompareTiles);
 
         if (insertionCandidates.Count < theme.InsertionCount)
         {
@@ -146,7 +184,22 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             }
         }
 
-        AssignZones(rooms, theme);
+        if (core == null)
+        {
+            AssignZones(rooms, theme);
+        }
+        else
+        {
+            AssignZones(rooms.FindAll(room => room.Role == KsRaidRoomRole.Outer), theme, outerZoneCount);
+
+            foreach (var room in rooms)
+            {
+                if (room.Role == KsRaidRoomRole.Core)
+                    room.Zone = Math.Max(theme.Zones.Count - 1, 0);
+                else if (room.Role == KsRaidRoomRole.Connector)
+                    room.Zone = Math.Max(theme.Zones.Count - 2, 0);
+            }
+        }
 
         var deepestZone = 0;
         foreach (var room in rooms)
@@ -155,7 +208,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         }
 
         var extractionCandidates = new List<Vector2i>();
-        foreach (var tile in insertionCandidates)
+        foreach (var tile in extractionPool)
         {
             if (distance[tile] >= theme.MinExtractionDistance)
                 extractionCandidates.Add(tile);
@@ -175,6 +228,144 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         raidMapComponent.Distance = distance;
         raidMapComponent.Rooms = rooms;
         raidMapComponent.DeepestZone = deepestZone;
+        raidMapComponent.CoreBounds = core?.Bounds;
+        raidMapComponent.Connectors = connectors;
+        raidMapComponent.GeneratorRoom = core?.GeneratorRoom is { } generator && raidRoomOf.TryGetValue(generator, out var generatorRoom)
+            ? generatorRoom
+            : null;
+
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    ///     The structural core of whichever dungeon has one, its room indices shifted to index every dungeon's rooms
+    ///         one after another, as the layout is given them. Null if none has a core.
+    /// </summary>
+    public static KsDungeonCore? FlattenCore(List<Dungeon> dungeons)
+    {
+        var offset = 0;
+        foreach (var dungeon in dungeons)
+        {
+            if (dungeon.KsCore is { } core)
+            {
+                var flattened = new KsDungeonCore
+                {
+                    Bounds = core.Bounds,
+                    Layout = core.Layout,
+                    GeneratorRoom = core.GeneratorRoom + offset,
+                };
+
+                foreach (var roomIndex in core.CoreRooms)
+                {
+                    flattened.CoreRooms.Add(roomIndex + offset);
+                }
+
+                foreach (var connector in core.Connectors)
+                {
+                    flattened.Connectors.Add(connector with { Room = connector.Room + offset });
+                }
+
+                flattened.CoreCorridorTiles.UnionWith(core.CoreCorridorTiles);
+                return flattened;
+            }
+
+            offset += dungeon.Rooms.Count;
+        }
+
+        return null;
+    }
+
+    private static KsRaidRoomRole GetRole(KsDungeonCore? core, int roomIndex)
+    {
+        if (core == null)
+            return KsRaidRoomRole.Outer;
+
+        if (core.CoreRooms.Contains(roomIndex))
+            return KsRaidRoomRole.Core;
+
+        return core.IsConnector(roomIndex) ? KsRaidRoomRole.Connector : KsRaidRoomRole.Outer;
+    }
+
+    /// <summary>
+    ///     The core's guarantees: some core room can be walked to, through a connector whose corridors reached both
+    ///         its doors, and nothing outside reaches the core without passing through a connector room. Fills
+    ///         <paramref name="connectors"/> with the connectors that can be walked to.
+    /// </summary>
+    private static bool CheckCore(
+        KsDungeonCore core,
+        IReadOnlyList<DungeonRoom> dungeonRooms,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        HashSet<Vector2i> component,
+        List<KsRaidRoom> rooms,
+        Dictionary<int, int> raidRoomOf,
+        List<KsRaidConnector> connectors,
+        [NotNullWhen(false)] out string? failure)
+    {
+        if (!rooms.Exists(room => room.Role == KsRaidRoomRole.Core))
+        {
+            failure = "no room of the core can be walked to";
+            return false;
+        }
+
+        var joined = false;
+        var blocked = new HashSet<Vector2i>();
+        foreach (var connector in core.Connectors)
+        {
+            blocked.UnionWith(dungeonRooms[connector.Room].Tiles);
+            blocked.Add(connector.OuterDoor);
+            blocked.Add(connector.InnerDoor);
+
+            if (!raidRoomOf.TryGetValue(connector.Room, out var raidRoom))
+                continue;
+
+            connectors.Add(new KsRaidConnector(raidRoom, connector.OuterDoor, connector.InnerDoor));
+            joined |= connector.Joined && component.Contains(connector.OuterDoor) && component.Contains(connector.InnerDoor);
+        }
+
+        if (!joined)
+        {
+            failure = "no connector room joins the core to the rest";
+            return false;
+        }
+
+        // Everything inside: the core's rooms and corridors.
+        var coreTiles = new HashSet<Vector2i>(core.CoreCorridorTiles);
+        foreach (var roomIndex in core.CoreRooms)
+        {
+            coreTiles.UnionWith(dungeonRooms[roomIndex].Tiles);
+        }
+
+        // Walk from every outer room with the connectors shut.
+        var queue = new Queue<Vector2i>();
+        var visited = new HashSet<Vector2i>();
+        foreach (var room in rooms)
+        {
+            if (room.Role != KsRaidRoomRole.Outer)
+                continue;
+
+            foreach (var tile in room.Tiles)
+            {
+                if (!blocked.Contains(tile) && visited.Add(tile))
+                    queue.Enqueue(tile);
+            }
+        }
+
+        while (queue.TryDequeue(out var tile))
+        {
+            if (coreTiles.Contains(tile))
+            {
+                failure = $"the core can be reached around the connectors, at {tile}";
+                return false;
+            }
+
+            foreach (var offset in Neighbours)
+            {
+                var next = tile + offset;
+                if (!blocked.Contains(next) && IsPassable(tiles, next) && visited.Add(next))
+                    queue.Enqueue(next);
+            }
+        }
 
         failure = null;
         return true;
@@ -247,12 +438,21 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     /// </summary>
     public static void AssignZones(List<KsRaidRoom> rooms, KsRaidThemePrototype theme)
     {
-        var zoneCount = theme.Zones.Count;
+        AssignZones(rooms, theme, theme.Zones.Count);
+    }
+
+    /// <summary>
+    ///     <see cref="AssignZones(List{KsRaidRoom}, KsRaidThemePrototype)"/> over the theme's first
+    ///         <paramref name="zoneCount"/> zones only, the last of them catching the rest.
+    /// </summary>
+    public static void AssignZones(List<KsRaidRoom> rooms, KsRaidThemePrototype theme, int zoneCount)
+    {
+        zoneCount = Math.Min(zoneCount, theme.Zones.Count);
         if (zoneCount == 0 || rooms.Count < zoneCount)
         {
             foreach (var room in rooms)
             {
-                room.Zone = zoneCount == 0 ? 0 : GetZone(theme, room.Distance, MaxRoomDistance(rooms));
+                room.Zone = zoneCount == 0 ? 0 : GetZone(theme, room.Distance, MaxRoomDistance(rooms), zoneCount);
             }
 
             return;
@@ -277,7 +477,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         var firstOfZone = new int[zoneCount + 1];
         foreach (var index in order)
         {
-            var zone = GetZone(theme, rooms[index].Distance, farthest);
+            var zone = GetZone(theme, rooms[index].Distance, farthest, zoneCount);
             for (var deeper = zone + 1; deeper <= zoneCount; deeper++)
             {
                 firstOfZone[deeper]++;
@@ -308,13 +508,18 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     /// </summary>
     public static int GetZone(KsRaidThemePrototype theme, int distance, int farthest)
     {
-        for (var zone = 0; zone < theme.Zones.Count; zone++)
+        return GetZone(theme, distance, farthest, theme.Zones.Count);
+    }
+
+    private static int GetZone(KsRaidThemePrototype theme, int distance, int farthest, int zoneCount)
+    {
+        for (var zone = 0; zone < zoneCount; zone++)
         {
             if (distance <= theme.Zones[zone].MaxDistanceFraction * farthest)
                 return zone;
         }
 
-        return Math.Max(0, theme.Zones.Count - 1);
+        return Math.Max(0, zoneCount - 1);
     }
 
     private static int MaxRoomDistance(List<KsRaidRoom> rooms)

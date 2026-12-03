@@ -1,0 +1,98 @@
+; Generic structural-core rooms (KsCoreDunGen), public: any raid config can use them, whatever its theme.
+; Core rooms (tag KsDungeonCoreGeneric) come in every size the public core layouts ask for (Resources/Prototypes/_KS14/
+; Extraction/Procedural/cores.yml): 5x5, 7x5, 7x7, 5x11. Plain dark floor with circuit strips; rough, a mapper may
+; touch them up. Keep the middle tile of each edge open and the four joined, as for any atlas room.
+; Connector rooms (@connector, tag KsDungeonConnectorGeneric) are the only ways into a core: O marks the edge tile
+; behind the door out of the core, I the one behind the door into it. No airlock inside, so a gate or forcefield pair
+; fits across the middle.
+@map atlas
+@output Resources/Maps/_KS14/Extraction/Dungeon/core_generic.yml
+@atlas /Maps/_KS14/Extraction/Dungeon/core_generic.yml
+@rooms Resources/Prototypes/_KS14/Extraction/Procedural/core_generic_rooms.yml
+@roomtag KsDungeonCoreGeneric
+@gap 2
+@legend
+; char tile entities ('*' = the room's own floor)
+. *
+c FloorBlueCircuit
+W * WallReinforced
+t * TableReinforced
+r * Rack
+
+; ---------------------------------------------------------------- 5x5
+@room KsCoreGeneric5x5a FloorDark
+c...c
+.W.W.
+.....
+.W.W.
+c...c
+
+@room KsCoreGeneric5x5b FloorDark
+..c..
+.t.t.
+c...c
+.t.t.
+..c..
+
+; ---------------------------------------------------------------- 7x5
+@room KsCoreGeneric7x5a FloorDark
+.r...r.
+.......
+..ccc..
+.......
+.r...r.
+
+@room KsCoreGeneric7x5b FloorDark
+W.....W
+...t...
+.c...c.
+...t...
+W.....W
+
+; ---------------------------------------------------------------- 7x7
+@room KsCoreGeneric7x7a FloorDark
+c.....c
+.W...W.
+...t...
+..ctc..
+...t...
+.W...W.
+c.....c
+
+@room KsCoreGeneric7x7b FloorDark
+.......
+.r.c.r.
+.......
+.cc.cc.
+.......
+.r.c.r.
+.......
+
+; ---------------------------------------------------------------- 5x11
+@room KsCoreGeneric5x11a FloorDark
+.....
+.r.r.
+.....
+..c..
+.W.W.
+.....
+.W.W.
+..c..
+.....
+.r.r.
+.....
+
+; ---------------------------------------------------------------- connectors (3x5)
+@connector KsDungeonConnectorGeneric3x5a FloorDark tag=KsDungeonConnectorGeneric
+.I.
+.c.
+...
+.c.
+.O.
+
+@connector KsDungeonConnectorGeneric3x5b FloorDark tag=KsDungeonConnectorGeneric
+W.W
+..I
+.c.
+...
+.O.

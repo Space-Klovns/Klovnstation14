@@ -8,7 +8,8 @@ namespace Content.Shared._KS14.Procedural;
 ///     Replaces <c>CorridorDunGen</c> for rooms with several doors: adds extra entrances, joins the rooms (not their
 ///         doors) with a spanning tree of corridors, gives every door the tree missed a corridor of its own or removes
 ///         it, then adds loops where they save a long walk. Rooms already joined by <see cref="KsRoomLinkDunGen"/>
-///         count as joined.
+///         count as joined. With a structural core, corridors stay on their own side of its edge: the core's join
+///         only core doors, the rest only outer ones, and a connector room is the only thing joining the two.
 /// </summary>
 public sealed partial class KsCorridorNetworkDunGen : IDunGenLayer
 {
@@ -26,6 +27,18 @@ public sealed partial class KsCorridorNetworkDunGen : IDunGenLayer
 
     [DataField(required: true)]
     public ProtoId<ContentTileDefinition> Tile;
+
+    /// <summary>
+    ///     Floor of the corridors inside a structural core (<see cref="KsCoreDunGen"/>). Null: <see cref="Tile"/>.
+    /// </summary>
+    [DataField]
+    public ProtoId<ContentTileDefinition>? CoreTile;
+
+    /// <summary>
+    ///     Width of the corridors inside a structural core. Null: <see cref="Width"/>.
+    /// </summary>
+    [DataField]
+    public float? CoreWidth;
 
     /// <summary>
     ///     Chance per side without a door to add one at its middle, up to <see cref="MaxEntrancesPerRoom"/>.

@@ -20,6 +20,27 @@ public sealed partial class KsRaidThemePrototype : IPrototype
     [DataField(required: true)]
     public ProtoId<DungeonConfigPrototype> Dungeon;
 
+    /// <summary>
+    ///     Room pack presets to build this raid from, in place of those its <see cref="Dungeon"/> config's
+    ///         <c>PrefabDunGen</c> lists; how big the raid is. Null: the config's own.
+    /// </summary>
+    [DataField]
+    public List<ProtoId<DungeonPresetPrototype>>? Presets;
+
+    /// <summary>
+    ///     A raid map without a structural core (<c>KsCoreDunGen</c>), or whose core cannot be walked into through a
+    ///         connector room, is generated again.
+    /// </summary>
+    [DataField]
+    public bool RequireCore;
+
+    /// <summary>
+    ///     Whether extraction points may stand in the core and its connector rooms. Off, whatever is taken from the
+    ///         core has to be carried back out.
+    /// </summary>
+    [DataField]
+    public bool AllowCoreExtraction;
+
     [DataField]
     public Color AmbientLight = Color.FromHex("#4a4f63");
 
@@ -72,7 +93,8 @@ public sealed partial class KsRaidThemePrototype : IPrototype
     /// <summary>
     ///     From the insertions inwards, ascending by <see cref="KsRaidZone.MaxDistanceFraction"/>; the last catches the
     ///         rest. Every raid has at least one room in each, so a layout with fewer reachable rooms than zones is
-    ///         retried.
+    ///         retried. With a structural core the deepest zone is exactly the core's rooms and the one before it
+    ///         holds its connector rooms, besides the outer rooms that fall in it.
     /// </summary>
     [DataField(required: true)]
     public List<KsRaidZone> Zones = new();
