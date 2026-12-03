@@ -53,6 +53,8 @@ public sealed class KsCrewVehicleLobbyViewTest : KsCrewVehicleViewTestBase
                                       $"{ServerSession!.ViewSubscriptions.Count} view subscription(s)");
         });
         Assert.That(viewersInside, Is.EqualTo(1), "precondition: one viewer for the one occupant with a player");
+        Assert.That(subscribersInside, Is.GreaterThan(0),
+            "precondition: with a level below, the occupant has z-level subscribers, or the checks below on them pass as 0 == 0");
 
         // To the lobby: no body.
         await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession!, null));

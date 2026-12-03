@@ -261,8 +261,10 @@ public sealed class KsTguiStatusIconTest : GameTest
 
         Assert.That(insideWindow, Is.True, $"The press must land inside the window, not on {hit!.GetType().Name} in {hit.Parent?.GetType().Name}: something left over from another test covers the icon.");
 
-        var receiver = uiManager.ControlFocused ?? uiManager.KeyboardFocused ?? hit;
-        Assert.That(receiver, Is.SameAs(hit), $"The press goes to the focused control {receiver!.GetType().Name} instead of the one under the pointer.");
+        // With nothing focused the press goes to what is under the pointer, which is what the checks above were about:
+        //      one that clearing did not clear would take it instead, and this names it.
+        var receiver = uiManager.ControlFocused ?? uiManager.KeyboardFocused;
+        Assert.That(receiver, Is.Null, $"The press goes to the focused control {receiver?.GetType().Name} instead of the one under the pointer.");
         for (var ancestor = hit; ancestor != null; ancestor = ancestor.Parent)
             Assert.That(ancestor, Is.Not.SameAs(icon), "Nor anything inside it.");
 

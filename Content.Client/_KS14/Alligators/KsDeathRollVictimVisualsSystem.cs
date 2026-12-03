@@ -1,6 +1,8 @@
 using Content.Client.Rotation;
 using Content.Shared._KS14.Alligators;
-using Content.Shared.Buckle.Components;
+using Content.Client._KS14.SpriteDepth;
+using Content.Client._KS14.Standing;
+using Content.Client.DamageState;
 using Content.Shared.Rotation;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -10,7 +12,8 @@ namespace Content.Client._KS14.Alligators;
 
 /// <summary>
 ///     Draws a death roll's victim feet-first in the alligator's jaws and rolls them over and over,
-///     ignoring the facing and lying angle they would otherwise have, and keeps them drawn under the alligator.
+///     ignoring the facing and lying angle they would otherwise have, and keeps them drawn under the alligator
+///     (a contributor to <see cref="KsDrawDepthSystem"/>).
 /// </summary>
 public sealed partial class KsDeathRollVictimVisualsSystem : EntitySystem
 {
@@ -21,6 +24,9 @@ public sealed partial class KsDeathRollVictimVisualsSystem : EntitySystem
     [Dependency] private RotationVisualizerSystem _rotationVisualizerSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
+    [Dependency] private KsDrawDepthSystem _drawDepthSystem = default!;
+
+    [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
 
     /// <summary>
     ///     The key <see cref="RotationVisualizerSystem"/> plays its stand-up and lie-down animation under.
@@ -54,16 +60,46 @@ public sealed partial class KsDeathRollVictimVisualsSystem : EntitySystem
                 : 0;
             spriteComponent.DirectionOverride = RollFacings[(int)(((step % RollFacings.Length) + RollFacings.Length) % RollFacings.Length)];
             spriteComponent.EnableDirectionOverride = true;
-
-            // Both are mobs, so the victim would be drawn over the alligator whenever they are lower on screen.
-            // Buckling only puts them under it for a north-facing strap, and undoes that on every other turn.
-            if (TryComp<SpriteComponent>(alligatorUid, out var alligatorSprite))
-            {
-                // Buckling may have lowered the depth already: keep the depth it saved, not the lowered one.
-                component.OriginalDrawDepth ??= CompOrNull<BuckleComponent>(uid)?.OriginalDrawDepth ?? spriteComponent.DrawDepth;
-                _spriteSystem.SetDrawDepth((uid, spriteComponent), alligatorSprite.DrawDepth - 1);
-            }
         }
+    }
+
+    // ComponentStartup is a by-value class event, which has no Entity<T> handler form.
+    [SubscribeLocalEvent]
+    private void OnStartup(EntityUid uid, KsDeathRollVictimComponent component, ComponentStartup args)
+    {
+        _drawDepthSystem.Refresh(uid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHandleState(Entity<KsDeathRollVictimComponent> victim, ref AfterAutoHandleStateEvent args)
+    {
+        _drawDepthSystem.Refresh(victim.Owner);
+    }
+
+    // The depth the alligator's own contributors (a table it climbed, a hull) give it is the one to be under.
+    [SubscribeLocalEvent(after: [typeof(DamageStateVisualizerSystem), typeof(KsDownedDrawDepthSystem)])]
+    private void OnAppearanceChange(Entity<KsDeathRollVictimComponent> victim, ref AppearanceChangeEvent args)
+    {
+        _drawDepthSystem.Refresh(victim.Owner);
+    }
+
+    /// <summary>
+    ///     Both are mobs, so the victim would be drawn over the alligator whenever they are lower on screen: draw them
+    ///         under it, whichever way it faces. A contributor to <see cref="KsDrawDepthSystem"/>, which keeps the depth they
+    ///         have without it, and puts it back when the roll ends.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnGetDrawDepth(Entity<KsDeathRollVictimComponent> victim, ref KsGetDrawDepthEvent args)
+    {
+        // Still there while it shuts down, and no longer rolling anyone.
+        if (victim.Comp.LifeStage > ComponentLifeStage.Running ||
+            victim.Comp.Alligator is not { } alligatorUid ||
+            !_spriteQuery.TryComp(alligatorUid, out var alligatorSprite))
+        {
+            return;
+        }
+
+        args.LimitBelow(alligatorSprite.DrawDepth - 1);
     }
 
     [SubscribeLocalEvent]
@@ -73,12 +109,7 @@ public sealed partial class KsDeathRollVictimVisualsSystem : EntitySystem
             return;
 
         spriteComponent.EnableDirectionOverride = false;
-
-        if (victim.Comp.OriginalDrawDepth is { } originalDrawDepth)
-        {
-            _spriteSystem.SetDrawDepth((victim.Owner, spriteComponent), originalDrawDepth);
-            victim.Comp.OriginalDrawDepth = null;
-        }
+        _drawDepthSystem.Refresh((victim.Owner, spriteComponent));
 
         // Hand the rotation back: turn to whatever angle standing or lying calls for now.
         if (!TryComp<RotationVisualsComponent>(victim.Owner, out var rotationVisualsComponent))
