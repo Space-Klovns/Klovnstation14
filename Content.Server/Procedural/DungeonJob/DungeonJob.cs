@@ -214,6 +214,21 @@ public sealed partial class DungeonJob : Job<List<Dungeon>>
         // Some may or may not return dungeons.
         // It's clamplicated but yeah procgen layering moment I'll take constructive feedback.
 
+        // KS14 start: layers that act on the last dungeon have nothing to act on when none exist yet
+        // (an earlier layer was skipped or returned nothing); upstream threw ArgumentOutOfRange on dungeons[^1].
+        if (dungeons.Count == 0 &&
+            layer is AutoCablingDunGen or BiomeMarkerLayerDunGen or BiomeDunGen or BoundaryWallDunGen
+                or CornerClutterDunGen or CorridorClutterDunGen or CorridorDunGen or CorridorDecalSkirtingDunGen
+                or EntranceFlankDunGen or JunctionDunGen or MiddleConnectionDunGen or DungeonEntranceDunGen
+                or ExternalWindowDunGen or InternalWindowDunGen or MobsDunGen or RoomEntranceDunGen
+                or WallMountDunGen or WormCorridorDunGen
+                or PrototypeDunGen { InheritDungeons: DungeonInheritance.Last })
+        {
+            _sawmill.Warning($"Skipping {layer.GetType()} for {_gen} with seed {_seed}: no dungeon to act on");
+            return;
+        }
+        // KS14 end
+
         switch (layer)
         {
             case AutoCablingDunGen cabling:

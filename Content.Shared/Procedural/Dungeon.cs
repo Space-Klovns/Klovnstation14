@@ -5,7 +5,7 @@ namespace Content.Shared.Procedural;
 /// </summary>
 public sealed class Dungeon
 {
-    public static Dungeon Empty = new Dungeon();
+    public static Dungeon Empty => new Dungeon(); // KS14: shared static field -> property returning a new instance; callers mutate it
 
     private List<DungeonRoom> _rooms;
     private HashSet<Vector2i> _allTiles = new();
