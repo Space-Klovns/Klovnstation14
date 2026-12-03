@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 11/28/2026 00:00:00
-  entityCount: 38
+  entityCount: 39
 maps:
 - 1
 grids:
@@ -115,6 +115,13 @@ entities:
     components:
     - type: Transform
       pos: 2,1.5
+      parent: 2
+- proto: KsCrewVehicleInteriorDriverConsoleTank
+  entities:
+  - uid: 39
+    components:
+    - type: Transform
+      pos: 2.5,0.5
       parent: 2
 - proto: KsCrewVehicleInteriorHatchLightTank
   entities:

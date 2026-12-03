@@ -36,6 +36,7 @@ public sealed class KsCrewVehicleTankTest : KsCrewVehicleGunnerTestBase
     private static readonly EntProtoId ApShell = "KsTankShellAP";
     private static readonly EntProtoId RifleRound = "CartridgeLightRifle";
     private static readonly EntProtoId RifleBox = "MagazineBoxLightRifle";
+    private static readonly EntProtoId TankCrewSeat = "KsCrewVehicleSeatTankCrew";
 
     private EntityUid Port(HullScene scene, string mountId)
     {
@@ -104,6 +105,17 @@ public sealed class KsCrewVehicleTankTest : KsCrewVehicleGunnerTestBase
     {
         var scene = await SpawnHullAsync(new Vector2(0f, 5f), Tank);
         await PutInsideAsync(scene);
+
+        // Loaded from the crew seat beside it: the breech is out of reach of the driver's seat.
+        await Server.WaitPost(() =>
+        {
+            var crewSeat = SEntMan.AllEntities<MetaDataComponent>()
+                .First(seat => seat.Comp.EntityPrototype?.ID == TankCrewSeat.Id &&
+                               SEntMan.GetComponent<TransformComponent>(seat).MapUid ==
+                               SEntMan.GetComponent<TransformComponent>(scene.InteriorGrid).MapUid).Owner;
+            Transform.SetCoordinates(SPlayer, SEntMan.GetComponent<TransformComponent>(crewSeat).Coordinates);
+        });
+        await RunTicks(5);
 
         EntityUid breech = default, loader = default, cannon = default, coax = default;
         await Server.WaitPost(() =>
