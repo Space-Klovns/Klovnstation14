@@ -2,7 +2,7 @@ using Content.Shared._KS14.Construction.Conditions;
 
 namespace Content.Client._KS14.Construction.Conditions;
 
-public sealed partial class KsNearbyEntitiesSystem : SharedKsNearbyEntitiesSystem
+public sealed partial class KsNearbyEntitiesSystem : KsSharedNearbyEntitiesSystem
 {
     /// <summary>
     ///     Item crafting is started and checked by the server, which tells the user what is missing.

@@ -9,7 +9,7 @@ public sealed partial class KsLawnmowerAppearanceSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
-    [Dependency] private SharedKsLawnmowerSystem _lawnMowerSystem = default!;
+    [Dependency] private KsSharedLawnmowerSystem _lawnMowerSystem = default!;
 
     public override void Initialize()
     {

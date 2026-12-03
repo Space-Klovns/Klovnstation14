@@ -69,13 +69,13 @@ public sealed partial class KsPlaceOnTileSystem : EntitySystem
             return;
         }
 
-        if (!CanPlace(entity, args.ClickLocation))
+        if (!CanPlace(entity, args.ClickLocation, out var refusalMessage))
         {
             if (!clickedTile)
                 return;
 
             args.Handled = true;
-            _popupSystem.PopupCoordinates(KsPopupMessage.Create(entity.Comp.BlockedPopup), args.ClickLocation, args.User);
+            _popupSystem.PopupCoordinates(KsPopupMessage.Create(refusalMessage ?? entity.Comp.BlockedPopup), args.ClickLocation, args.User);
             return;
         }
 
@@ -121,9 +121,9 @@ public sealed partial class KsPlaceOnTileSystem : EntitySystem
         }
 
         // Someone may have built there, or walled it off, while this one was busy.
-        if (!CanPlace(entity, coordinates))
+        if (!CanPlace(entity, coordinates, out var refusalMessage))
         {
-            _popupSystem.PopupCoordinates(KsPopupMessage.Create(entity.Comp.BlockedPopup), coordinates, args.User);
+            _popupSystem.PopupCoordinates(KsPopupMessage.Create(refusalMessage ?? entity.Comp.BlockedPopup), coordinates, args.User);
             return;
         }
 
@@ -131,12 +131,23 @@ public sealed partial class KsPlaceOnTileSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether <paramref name="entity"/> could build on the tile at <paramref name="coordinates"/> now.
+    ///     Whether <paramref name="entity"/> could build on the tile at <paramref name="coordinates"/> now, with, when
+    ///         something other than the tile refuses it (<see cref="KsCanPlaceOnTileEvent"/>), what the builder is to be told.
     /// </summary>
-    public bool CanPlace(Entity<KsPlaceOnTileComponent> entity, EntityCoordinates coordinates)
+    public bool CanPlace(Entity<KsPlaceOnTileComponent> entity, EntityCoordinates coordinates, out LocId? refusalMessage)
     {
+        refusalMessage = null;
+
         if (!TryGetPlacement(coordinates, out var grid, out var tileRef))
             return false;
+
+        var canPlaceEvent = new KsCanPlaceOnTileEvent(coordinates);
+        RaiseLocalEvent(ref canPlaceEvent);
+        if (canPlaceEvent.Cancelled)
+        {
+            refusalMessage = canPlaceEvent.Message;
+            return false;
+        }
 
         if (!entity.Comp.RequireFreeTile)
             return true;

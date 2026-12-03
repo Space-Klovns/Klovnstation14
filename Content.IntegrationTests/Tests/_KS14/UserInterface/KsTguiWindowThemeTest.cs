@@ -299,7 +299,7 @@ public sealed class KsTguiWindowThemeTest : GameTest
         {
             var uiManager = Client.ResolveDependency<IUserInterfaceManager>();
             var menu = uiManager.WindowRoot.Children.OfType<StoreMenu>().Single();
-            Assert.That(menu.GetKsTheme(), Is.EqualTo(expected));
+            Assert.That(menu.KsGetTheme(), Is.EqualTo(expected));
 
             var sheet = ((StylesheetManager)Client.ResolveDependency<IStylesheetManager>()).KsGetThemedSheet(expected);
             Assert.That(menu.Stylesheet, Is.SameAs(sheet));
@@ -326,7 +326,7 @@ public sealed class KsTguiWindowThemeTest : GameTest
         await Client.WaitAssertion(() =>
         {
             var menu = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<CommunicationsConsoleMenu>().Single();
-            Assert.That(menu.GetKsTheme(), Is.EqualTo(expected));
+            Assert.That(menu.KsGetTheme(), Is.EqualTo(expected));
         });
     }
 }

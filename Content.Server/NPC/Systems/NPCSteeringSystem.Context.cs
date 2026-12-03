@@ -857,7 +857,7 @@ public sealed partial class NPCSteeringSystem
             if (!_physicsQuery.TryGetComponent(nearbyEnt, out var otherBody) ||
                 !otherBody.Hard ||
                 !otherBody.CanCollide ||
-                otherBody.BodyType == BodyType.KinematicController ||
+                KsIsIgnoredController(nearbyEnt, otherBody) /* KS14: otherBody.BodyType == BodyType.KinematicController -> not a vehicle */ ||
                 (mask & otherBody.CollisionLayer) == 0x0 &&
                 (layer & otherBody.CollisionMask) == 0x0)
             {
@@ -889,7 +889,8 @@ public sealed partial class NPCSteeringSystem
             // KS14 end
             // Check if we can smash. Should also check if we can even damage the entity at some point.
             else if (checkSmash &&
-                     _destructibleQuery.HasComponent(nearbyEnt))
+                     _destructibleQuery.HasComponent(nearbyEnt) &&
+                     !_vehicleQuery.HasComp(nearbyEnt) /* KS14: added, a hull is gone round, not smashed through */)
                 nearbyEntities.Remove(nearbyEnt);
         }
     }

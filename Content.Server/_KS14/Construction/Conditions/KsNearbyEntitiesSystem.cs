@@ -3,7 +3,7 @@ using Content.Shared._KS14.Construction.Conditions;
 
 namespace Content.Server._KS14.Construction.Conditions;
 
-public sealed partial class KsNearbyEntitiesSystem : SharedKsNearbyEntitiesSystem
+public sealed partial class KsNearbyEntitiesSystem : KsSharedNearbyEntitiesSystem
 {
     [Dependency] private ConstructionSystem _constructionSystem = default!;
 

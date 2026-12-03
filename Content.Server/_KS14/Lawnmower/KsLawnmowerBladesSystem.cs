@@ -22,7 +22,7 @@ using Robust.Shared.Utility;
 
 namespace Content.Server._KS14.Lawnmower;
 
-public sealed partial class KsLawnmowerBladesSystem : SharedKsLawnmowerBladesSystem
+public sealed partial class KsLawnmowerBladesSystem : KsSharedLawnmowerBladesSystem
 {
     [Dependency] private DecalSystem _decalSystem = default!;
     [Dependency] private DamageableSystem _damageableSystem = default!;

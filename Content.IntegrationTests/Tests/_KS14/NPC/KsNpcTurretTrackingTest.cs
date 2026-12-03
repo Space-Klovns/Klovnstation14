@@ -77,7 +77,7 @@ public sealed class KsNpcTurretTrackingTest : GameTest
     public async Task TestLockOnGatesFiring()
     {
         var (entManager, gridUid) = await SetUpOpenGrid();
-        var lockSystem = entManager.System<SharedKsTargetLockOnSystem>();
+        var lockSystem = entManager.System<KsSharedTargetLockOnSystem>();
         EntityUid shooterUid = default;
         EntityUid targetUid = default;
         EntityUid gunUid = default;
@@ -117,7 +117,7 @@ public sealed class KsNpcTurretTrackingTest : GameTest
     public async Task TestLockDroppedAfterGrace()
     {
         var (entManager, gridUid) = await SetUpOpenGrid();
-        var lockSystem = entManager.System<SharedKsTargetLockOnSystem>();
+        var lockSystem = entManager.System<KsSharedTargetLockOnSystem>();
         EntityUid shooterUid = default;
         EntityUid targetUid = default;
 

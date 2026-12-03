@@ -29,6 +29,7 @@ namespace Content.Server.Engineering.EntitySystems
 
         private async void HandleAfterInteract(EntityUid uid, SpawnAfterInteractComponent component, AfterInteractEvent args)
         {
+            if (args.Handled) return; // KS14: nothing is spawned on a click that something ahead of this handled (the crew vehicle no-build gate)
             if (!args.CanReach && !component.IgnoreDistance)
                 return;
             if (string.IsNullOrEmpty(component.Prototype))

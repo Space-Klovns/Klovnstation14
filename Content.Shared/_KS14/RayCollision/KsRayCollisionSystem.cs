@@ -25,7 +25,8 @@ namespace Content.Shared._KS14.RayCollision;
 ///             what a collision means is for whoever opted it in. If it is still on its way after that (it went through,
 ///             or was reflected), the way it now goes is looked along as well, from where it was moved up to: physics
 ///             moves it a whole step from there, and that step would otherwise be one nothing looked along. At most
-///             <see cref="MaxHitsPerStep"/> a step.
+///             <see cref="MaxHitsPerStep"/> a step. What the ray can't see, having no hard fixture, may still be offered
+///             as nearer by <see cref="KsRayCollisionLookAheadEvent"/> (a lag-compensation ghost).
 ///     </para>
 ///     <para>
 ///         A ray finds what it enters, not what it starts inside. So the first time an entity is looked ahead of on a
@@ -316,25 +317,27 @@ public sealed partial class KsRayCollisionSystem : EntitySystem
                 });
 
             // What it was aimed at, if that is nearer and no ray could find it.
-            var fraction = result.Hit ? result.Results[0].Fraction : float.PositiveInfinity;
+            var fraction = result.Hit ? result.Results[0].Fraction : 1f;
+            EntityUid? nearestUid = result.Hit ? result.Results[0].Entity : null;
             if (TryGetAimedAtFraction(rayCollisionComponent, transformComponent.MapID, origin, step, out var aimedAtFraction) &&
                 aimedAtFraction < fraction)
             {
-                hitUid = rayCollisionComponent.AimedAt!.Value;
+                nearestUid = rayCollisionComponent.AimedAt!.Value;
                 fraction = aimedAtFraction;
             }
-            else if (result.Hit)
-            {
-                hitUid = result.Results[0].Entity;
-            }
-            else
-            {
-                _sweeping = null;
-                _sweepingFixture = null;
-                return false;
-            }
 
-            point = origin + step * MathF.Max(0f, fraction - ContactMargin / step.Length());
+            _sweeping = null;
+            _sweepingFixture = null;
+
+            // What it would collide with that the ray can't see: the hit so far stands unless an answer is nearer.
+            var lookAhead = new KsRayCollisionLookAheadEvent(transformComponent.MapID, origin, step, fraction, nearestUid);
+            RaiseLocalEvent(uid, ref lookAhead);
+
+            if (lookAhead.HitUid is not { } lookAheadHitUid)
+                return false;
+
+            hitUid = lookAheadHitUid;
+            point = origin + step * MathF.Max(0f, lookAhead.Fraction - ContactMargin / step.Length());
         }
 
         _sweeping = null;

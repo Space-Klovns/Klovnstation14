@@ -27,7 +27,7 @@ namespace Content.Client.Chemistry.UI
         {
             base.Open();
 
-            if (TryOpenKsTgui()) // KS14
+            if (KsTryOpenTgui()) // KS14
                 return;
 
             // Setup window layout/elements

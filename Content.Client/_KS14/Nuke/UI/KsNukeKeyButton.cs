@@ -1,6 +1,7 @@
 using Content.Client.Resources;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
+using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 
 namespace Content.Client._KS14.Nuke.UI;
@@ -19,8 +20,6 @@ public enum KsNukeKeyColor : byte
 public sealed partial class KsNukeKeyButton : ContainerButton
 {
     private const string FontPath = "/Fonts/RobotoMono/RobotoMono-Bold.ttf";
-
-    private static readonly Color DisabledTint = Color.FromHex("#A8A595");
 
     [Dependency] private IResourceCache _resourceCache = default!;
 
@@ -75,55 +74,11 @@ public sealed partial class KsNukeKeyButton : ContainerButton
 
     private void UpdateStyle()
     {
-        var key = (_keyColor, DrawMode);
-        if (!Styles.TryGetValue(key, out var style))
-        {
-            style = BuildStyle(_keyColor, DrawMode);
-            Styles.Add(key, style);
-        }
+        // Resolved here, not injected: the ContainerButton constructor calls DrawModeChanged before ours runs.
+        var style = IoCManager.Resolve<IUserInterfaceManager>().GetUIController<KsNukeKeyStyleUIController>()
+            .GetStyle(_keyColor, DrawMode);
 
         StyleBoxOverride = style.Box;
         _label.FontColorOverride = style.TextColor;
-    }
-
-    /// <summary>
-    ///     Every key of a colour shares one box per draw mode, the way stylesheet buttons share theirs.
-    /// </summary>
-    private static readonly Dictionary<(KsNukeKeyColor, DrawModeEnum), (KsBevelStyleBox Box, Color TextColor)> Styles = new();
-
-    private static (KsBevelStyleBox Box, Color TextColor) BuildStyle(KsNukeKeyColor keyColor, DrawModeEnum drawMode)
-    {
-        var (face, highlight, shadow, hover, text) = keyColor switch
-        {
-            KsNukeKeyColor.Yellow => ("#9E9A00", "#F2EE0E", "#4F4D00", "#B5B10A", "#1E1D00"),
-            KsNukeKeyColor.Orange => ("#C4651C", "#F59A3A", "#62300A", "#D8772C", "#241000"),
-            _ => ("#E8E4C9", "#FFFFFF", "#8C8875", "#F7F6EE", "#2F2E26"),
-        };
-
-        var box = new KsBevelStyleBox
-        {
-            Face = Color.FromHex(face),
-            Highlight = Color.FromHex(highlight),
-            Shadow = Color.FromHex(shadow),
-        };
-        var textColor = Color.FromHex(text);
-
-        switch (drawMode)
-        {
-            case DrawModeEnum.Hover:
-                box.Face = Color.FromHex(hover);
-                break;
-            case DrawModeEnum.Pressed:
-                (box.Highlight, box.Shadow) = (box.Shadow, box.Highlight);
-                break;
-            case DrawModeEnum.Disabled:
-                box.Face = Color.InterpolateBetween(box.Face, DisabledTint, 0.6f);
-                box.Highlight = Color.InterpolateBetween(box.Highlight, DisabledTint, 0.6f);
-                box.Shadow = Color.InterpolateBetween(box.Shadow, DisabledTint, 0.6f);
-                textColor = Color.InterpolateBetween(textColor, DisabledTint, 0.6f);
-                break;
-        }
-
-        return (box, textColor);
     }
 }
