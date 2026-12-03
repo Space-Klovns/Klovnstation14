@@ -40,9 +40,9 @@ public sealed class KsVoiceFrameMessage : NetMessage
     public bool HasPosition;
 
     /// <summary>
-    ///     Where the talker is heard from, on the listener's own map: over the vehicle's interior for a listener
-    ///         inside it, or on the world outside, where the talker sits over it, for one outside. Only with
-    ///         <see cref="HasPosition"/>.
+    ///     Where the talker is heard from, on the map the listener's eye is on: over the vehicle's interior for a
+    ///         listener inside it, or on the world outside, where the talker sits over it, for one outside or one
+    ///         whose view seat has the eye out there. Only with <see cref="HasPosition"/>.
     /// </summary>
     public Vector2 Position;
 

@@ -231,7 +231,9 @@ public sealed partial class KsVoiceSystem : EntitySystem
                 continue;
             }
 
-            var listenerCoordinates = _transformSystem.GetMapCoordinates(listenerUid);
+            // From where their eye is: that is the point the client plays everything against, and the map it is on.
+            var earUid = GetEarEntity(listenerUid);
+            var listenerCoordinates = _transformSystem.GetMapCoordinates(earUid);
             if (listenerCoordinates.MapId == speakerCoordinates.MapId)
             {
                 if ((listenerCoordinates.Position - speakerCoordinates.Position).Length() <= _range)
@@ -241,7 +243,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
             }
 
             // Another map: only through a crew vehicle's hull is that still near.
-            if (TryGetHeardThroughHull(speakerUid, speakerCoordinates, listenerUid, listenerCoordinates, out var heardPosition))
+            if (TryGetHeardThroughHull(speakerUid, speakerCoordinates, earUid, listenerCoordinates, out var heardPosition))
                 _hullRecipients.Add((listenerSession.Channel, heardPosition));
         }
 
@@ -293,7 +295,25 @@ public sealed partial class KsVoiceSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether the listener hears the talker through a crew vehicle's hull, and from where on the listener's own map.
+    ///     The entity a listener hears from: whatever their eye is targeted at, otherwise themself. The client plays
+    ///         voice against its eye, and a crew vehicle's view seat targets the occupant's eye at the hull on the world
+    ///         outside while their body sits on the interior's map.
+    /// </summary>
+    private EntityUid GetEarEntity(EntityUid listenerUid)
+    {
+        if (_eyeQuery.TryComp(listenerUid, out var eyeComponent) &&
+            eyeComponent.Target is { } targetUid &&
+            targetUid.IsValid() &&
+            !TerminatingOrDeleted(targetUid))
+        {
+            return targetUid;
+        }
+
+        return listenerUid;
+    }
+
+    /// <summary>
+    ///     Whether the listener hears the talker through a crew vehicle's hull, and from where on the map their eye is on.
     ///         Voice carries through the hull as speech does (<c>KsCrewVehicleChatRelaySystem</c>): distance is
     ///         measured in the world outside, where whoever is inside sits over it, so someone inside hears what is said
     ///         near the hull and is heard near it, within <see cref="KsCCVars.VoiceRange"/>.
@@ -304,7 +324,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
     private bool TryGetHeardThroughHull(
         EntityUid speakerUid,
         MapCoordinates speakerCoordinates,
-        EntityUid listenerUid,
+        EntityUid listenerUid, // the listener's ear entity (GetEarEntity), where their eye is
         MapCoordinates listenerCoordinates,
         out Vector2 heardPosition)
     {
