@@ -60,7 +60,7 @@ namespace Content.Client.Singularity
                 return false;
             if (args.Viewport.Eye == null)
                 return false;
-            if (_xformSystem is null && !_entMan.TrySystem(out _xformSystem))
+            if (/* KS14: resolved every draw, as this overlay outlives the systems; cached, it kept the first connection's world alive */ !_entMan.TrySystem(out _xformSystem))
                 return false;
 
             _count = 0;
