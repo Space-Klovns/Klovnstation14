@@ -4,6 +4,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Deployment;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared.DoAfter;
 using Content.Shared.Interaction;
 using Robust.Shared.GameObjects;

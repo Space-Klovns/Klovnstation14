@@ -19,3 +19,7 @@
     energy: 2
     color: "#4fb3ff"
   - type: KsExtractionPoint
+    chargeSound:
+      path: /Audio/Machines/high_tech_confirm.ogg
+    refuseSound:
+      path: /Audio/Machines/custom_deny.ogg

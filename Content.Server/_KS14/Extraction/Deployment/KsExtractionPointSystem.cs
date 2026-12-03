@@ -1,66 +1,44 @@
 using Content.Server._KS14.Extraction.Events;
+using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
-using Content.Shared._KS14.Extraction;
-using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.DoAfter;
-using Content.Shared.Examine;
-using Content.Shared.Interaction;
-using Content.Shared.Popups;
+using Content.Shared._KS14.Extraction.Deployment;
 
 namespace Content.Server._KS14.Extraction.Deployment;
 
 /// <summary>
-///     Takes whoever holds on to an extraction point long enough out of the raid, to a return point, while the raid
-///         it stands in is open.
+///     The server's side of the extraction point: keeps each point's networked liveness up to date, and takes whoever
+///         holds on to one long enough out of the raid, to a return point, while the raid it stands in is open.
 /// </summary>
-public sealed partial class KsExtractionPointSystem : EntitySystem
+public sealed partial class KsExtractionPointSystem : SharedKsExtractionPointSystem
 {
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
     [Dependency] private KsRaidTravelSystem _travelSystem = default!;
-    [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
-    [Dependency] private SharedPopupSystem _popupSystem = default!;
 
-    private const string DeadMessage = "ks-extraction-beacon-dead";
-    private const string ChargingMessage = "ks-extraction-beacon-charging";
-    private const string ExamineMessage = "ks-extraction-beacon-examine";
-
-    [SubscribeLocalEvent]
-    private void OnActivate(Entity<KsExtractionPointComponent> entity, ref ActivateInWorldEvent args)
+    public override void Initialize()
     {
-        if (args.Handled || !args.Complex)
-            return;
+        base.Initialize();
 
-        args.Handled = true;
-
-        if (!IsLive(entity))
-        {
-            _popupSystem.PopupEntity(KsPopupMessage.Create(DeadMessage), entity, args.User, PopupType.SmallCaution);
-            return;
-        }
-
-        var doAfter = new DoAfterArgs(EntityManager, args.User, entity.Comp.ExtractDelay, new KsRaidExtractDoAfterEvent(), entity, target: entity)
-        {
-            BreakOnMove = true,
-            BreakOnDamage = true,
-            NeedHand = false,
-            DistanceThreshold = 1.5f,
-        };
-
-        if (_doAfterSystem.TryStartDoAfter(doAfter))
-            _popupSystem.PopupEntity(KsPopupMessage.Create(ChargingMessage, ("user", args.User)), entity, PopupType.Medium);
+        // The rule and generation change phase in their updates: syncing after them, the points say so the same tick.
+        UpdatesAfter.Add(typeof(KsExtractionRuleSystem));
+        UpdatesAfter.Add(typeof(KsRaidGenerationSystem));
     }
 
-    [SubscribeLocalEvent]
-    private void OnExtractDoAfter(Entity<KsExtractionPointComponent> entity, ref KsRaidExtractDoAfterEvent args)
+    public override void Update(float frameTime)
     {
-        if (args.Handled || args.Cancelled)
-            return;
+        base.Update(frameTime);
 
-        args.Handled = true;
+        // A few points a raid; liveness is only dirtied when it changes.
+        var query = EntityQueryEnumerator<KsExtractionPointComponent, TransformComponent>();
+        while (query.MoveNext(out var pointUid, out var point, out var xform))
+        {
+            SetLive((pointUid, point), xform.MapUid is { } mapUid && _ruleSystem.IsActiveRaidMap(mapUid));
+        }
+    }
 
-        // The raid may have ended while the point locked on.
-        if (!TryExtract(args.User, entity))
-            _popupSystem.PopupEntity(KsPopupMessage.Create(DeadMessage), entity, args.User, PopupType.SmallCaution);
+    protected override void Extract(Entity<KsExtractionPointComponent> point, EntityUid userUid)
+    {
+        if (!TryExtract(userUid, point))
+            Refuse(point, userUid);
     }
 
     /// <summary>
@@ -79,19 +57,5 @@ public sealed partial class KsExtractionPointSystem : EntitySystem
         var ev = new KsRaidExtractedEvent(rule.Owner, mobUid);
         RaiseLocalEvent(ref ev);
         return true;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnExamined(Entity<KsExtractionPointComponent> entity, ref ExaminedEvent args)
-    {
-        if (!args.IsInDetailsRange)
-            return;
-
-        args.PushMarkup(Loc.GetString(ExamineMessage, ("live", IsLive(entity))));
-    }
-
-    private bool IsLive(EntityUid pointUid)
-    {
-        return Transform(pointUid).MapUid is { } mapUid && _ruleSystem.IsActiveRaidMap(mapUid);
     }
 }

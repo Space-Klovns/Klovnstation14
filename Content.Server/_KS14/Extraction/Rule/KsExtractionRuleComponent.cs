@@ -1,4 +1,4 @@
-using Content.Server._KS14.Extraction.Deployment;
+using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.Damage;
 using Robust.Shared.Prototypes;

@@ -1,71 +1,56 @@
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
-using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.DoAfter;
-using Content.Shared.Examine;
-using Content.Shared.Interaction;
 using Content.Shared.Popups;
 using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Extraction.Deployment;
 
 /// <summary>
-///     Sends whoever stands on a deploy pad long enough into the open raid, at one of its insertion tiles. The pad
-///         speaks through popups rather than chat, so what it says follows each player's language.
+///     The server's side of the deploy pad: keeps each pad's networked raid state up to date, sends whoever stands on
+///         a pad long enough into the open raid at one of its insertion tiles, and has every pad say when a raid opens,
+///         closes and is cleared away. The pad speaks through popups rather than chat, so what it says follows each
+///         player's language.
 /// </summary>
-public sealed partial class KsRaidDeployPadSystem : EntitySystem
+public sealed partial class KsRaidDeployPadSystem : SharedKsRaidDeployPadSystem
 {
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
     [Dependency] private KsRaidLayoutSystem _layoutSystem = default!;
     [Dependency] private KsRaidTravelSystem _travelSystem = default!;
-    [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
 
-    private const string ClosedMessage = "ks-extraction-pad-closed";
-    private const string ChargingMessage = "ks-extraction-pad-charging";
     private const string OpenMessage = "ks-extraction-pad-open";
     private const string ClosingMessage = "ks-extraction-pad-closing";
     private const string CyclingMessage = "ks-extraction-pad-cycling";
-    private const string ExamineMessage = "ks-extraction-pad-examine";
 
-    [SubscribeLocalEvent]
-    private void OnActivate(Entity<KsRaidDeployPadComponent> entity, ref ActivateInWorldEvent args)
+    public override void Initialize()
     {
-        if (args.Handled || !args.Complex)
-            return;
+        base.Initialize();
 
-        args.Handled = true;
-
-        if (!_ruleSystem.TryGetActiveRaid(out _, out _))
-        {
-            PopupClosed(entity, args.User);
-            return;
-        }
-
-        var doAfter = new DoAfterArgs(EntityManager, args.User, entity.Comp.DeployDelay, new KsRaidDeployDoAfterEvent(), entity, target: entity)
-        {
-            BreakOnMove = true,
-            BreakOnDamage = true,
-            NeedHand = false,
-        };
-
-        if (_doAfterSystem.TryStartDoAfter(doAfter))
-            _popupSystem.PopupEntity(KsPopupMessage.Create(ChargingMessage, ("user", args.User)), entity, PopupType.Medium);
+        // The rule and generation change phase in their updates: syncing after them, the pads say so the same tick.
+        UpdatesAfter.Add(typeof(KsExtractionRuleSystem));
+        UpdatesAfter.Add(typeof(KsRaidGenerationSystem));
     }
 
-    [SubscribeLocalEvent]
-    private void OnDeployDoAfter(Entity<KsRaidDeployPadComponent> entity, ref KsRaidDeployDoAfterEvent args)
+    public override void Update(float frameTime)
     {
-        if (args.Handled || args.Cancelled)
-            return;
+        base.Update(frameTime);
 
-        args.Handled = true;
+        // A handful of pads; the state is only dirtied when it changes.
+        var (state, stateEnd) = GetRaidState();
+        var query = EntityQueryEnumerator<KsRaidDeployPadComponent>();
+        while (query.MoveNext(out var padUid, out var pad))
+        {
+            SetState((padUid, pad), state, stateEnd);
+        }
+    }
 
-        // The raid may have closed while the pad charged.
-        if (!TryDeploy(args.User))
-            PopupClosed(entity, args.User);
+    protected override void Deploy(Entity<KsRaidDeployPadComponent> pad, EntityUid userUid)
+    {
+        if (!TryDeploy(userUid))
+            Refuse(pad, userUid);
     }
 
     /// <summary>
@@ -82,16 +67,6 @@ public sealed partial class KsRaidDeployPadSystem : EntitySystem
         var ev = new KsRaidDeployedEvent(rule.Owner, mobUid, raidMap.Owner);
         RaiseLocalEvent(ref ev);
         return true;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnExamined(Entity<KsRaidDeployPadComponent> entity, ref ExaminedEvent args)
-    {
-        if (!args.IsInDetailsRange)
-            return;
-
-        var (state, minutes) = GetState();
-        args.PushMarkup(Loc.GetString(ExamineMessage, ("state", state), ("minutes", minutes)));
     }
 
     [SubscribeLocalEvent]
@@ -121,38 +96,21 @@ public sealed partial class KsRaidDeployPadSystem : EntitySystem
         }
     }
 
-    private void PopupClosed(EntityUid padUid, EntityUid userUid)
-    {
-        var (state, minutes) = GetState();
-        _popupSystem.PopupEntity(KsPopupMessage.Create(ClosedMessage, ("state", state), ("minutes", minutes)), padUid, userUid, PopupType.SmallCaution);
-    }
-
     /// <summary>
-    ///     What the pad says about the round's raids: a state for the locale selectors, and the minutes, rounded up,
-    ///         until the open raid closes or the next one opens (0 where neither applies).
+    ///     What the round's raids are doing, and until when where that is known.
     /// </summary>
-    private (string State, int Minutes) GetState()
+    private (KsRaidPadState State, TimeSpan? StateEnd) GetRaidState()
     {
         if (!_ruleSystem.TryGetActiveRule(out var rule))
-            return ("offline", 0);
+            return (KsRaidPadState.Offline, null);
 
-        switch (rule.Comp.Phase)
+        return rule.Comp.Phase switch
         {
-            case KsRaidPhase.Active:
-                return ("open", ToMinutes(_ruleSystem.GetTimeRemaining(rule.AsNullable())));
-            case KsRaidPhase.Collapsing:
-                return ("closing", 0);
-            case KsRaidPhase.Intermission when rule.Comp.RaidIndex < rule.Comp.Raids.Count:
-                return ("waiting", ToMinutes(_ruleSystem.GetTimeUntilNextRaid(rule.AsNullable())));
-            case KsRaidPhase.Generating:
-                return ("preparing", 0);
-            default:
-                return ("offline", 0);
-        }
-    }
-
-    private static int ToMinutes(TimeSpan? time)
-    {
-        return time is { } value ? Math.Max(1, (int) Math.Ceiling(value.TotalMinutes)) : 0;
+            KsRaidPhase.Active => (KsRaidPadState.Open, rule.Comp.PhaseEnd),
+            KsRaidPhase.Collapsing => (KsRaidPadState.Closing, null),
+            KsRaidPhase.Intermission when rule.Comp.RaidIndex < rule.Comp.Raids.Count => (KsRaidPadState.Waiting, rule.Comp.PhaseEnd),
+            KsRaidPhase.Generating => (KsRaidPadState.Preparing, null),
+            _ => (KsRaidPadState.Offline, null),
+        };
     }
 }
