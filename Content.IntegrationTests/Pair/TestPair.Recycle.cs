@@ -19,6 +19,7 @@ public sealed partial class TestPair
     {
         await base.Cleanup();
         await ResetModifiedPreferences();
+        await ReleaseLeakedClientSprites(); // KS14: every client sprite otherwise lives as long as the pair
     }
 
     private async Task ResetModifiedPreferences()
