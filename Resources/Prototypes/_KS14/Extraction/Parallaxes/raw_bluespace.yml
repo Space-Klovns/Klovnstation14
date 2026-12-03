@@ -1,0 +1,23 @@
+# Raw bluespace, the void around a raid facility.
+# STAND-IN: these are the Kettle station's nebula images, so a client can stand on a raid map. They are replaced by
+#     goonstation's icons/misc/parallax.dmi states void, void_clouds_1 and void_clouds_2 (raw_bluespace.rsi) in M7b.
+- type: parallax
+  id: KsRawBluespace
+  layers:
+  - texture:
+      !type:ImageParallaxTextureSource
+      path: "/Textures/Parallaxes/KettleParallaxBG.png"
+    slowness: 1
+    scale: 1, 1
+  - texture:
+      !type:ImageParallaxTextureSource
+      path: "/Textures/Parallaxes/KettleParallaxNeb.png"
+    slowness: 0.95
+    scrolling: 0.5, 0.2
+    scale: 1, 1
+  - texture:
+      !type:ImageParallaxTextureSource
+      path: "/Textures/Parallaxes/KettleParallaxNeb.png"
+    slowness: 0.9
+    scrolling: -0.3, -0.4
+    scale: 2, 2

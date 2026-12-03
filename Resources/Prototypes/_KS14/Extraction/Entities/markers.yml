@@ -1,0 +1,10 @@
+# Where people taken out of a raid are put, by an extraction beacon or when the raid map is cleared away.
+- type: entity
+  parent: MarkerBase
+  id: KsRaidReturnPoint
+  name: raid return point
+  description: Marks where people taken out of a raid are put.
+  components:
+  - type: Sprite
+    state: blue
+  - type: KsRaidReturnPoint

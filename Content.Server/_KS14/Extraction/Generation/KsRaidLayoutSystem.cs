@@ -4,8 +4,10 @@ using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
 using Content.Shared.Physics;
 using Content.Shared.Procedural;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Random;
 
 namespace Content.Server._KS14.Extraction.Generation;
 
@@ -22,6 +24,7 @@ namespace Content.Server._KS14.Extraction.Generation;
 public sealed partial class KsRaidLayoutSystem : EntitySystem
 {
     [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private IRobustRandom _random = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
     [Dependency] private EntityQuery<ClimbableComponent> _climbableQuery = default!;
@@ -158,6 +161,22 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         raidMapComponent.DeepestZone = deepestZone;
 
         failure = null;
+        return true;
+    }
+
+    /// <summary>
+    ///     Where to put someone sent into the raid: the middle of one of its insertion tiles, at random.
+    /// </summary>
+    public bool TryPickInsertionTile(Entity<KsRaidMapComponent?, MapGridComponent?> raidMap, out EntityCoordinates coordinates)
+    {
+        coordinates = default;
+
+        if (!Resolve(raidMap.Owner, ref raidMap.Comp1, ref raidMap.Comp2, logMissing: false)
+            || raidMap.Comp1.InsertionTiles.Count == 0)
+            return false;
+
+        var tile = _random.Pick(raidMap.Comp1.InsertionTiles);
+        coordinates = _mapSystem.GridTileToLocal(raidMap.Owner, raidMap.Comp2, tile);
         return true;
     }
 

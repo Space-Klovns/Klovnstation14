@@ -1,0 +1,22 @@
+# Sends whoever stands on it into the open raid. Can't be moved, broken or walked into.
+- type: entity
+  id: KsRaidDeployPad
+  name: deploy pad
+  description: A bluespace launch pad wired to the open raid. Stand on it and hold still.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: Structures/Machines/holopad.rsi
+    drawdepth: HighFloorObjects
+    snapCardinals: true
+    state: base
+  - type: PointLight
+    radius: 1.5
+    energy: 1.5
+    color: "#4fb3ff"
+  - type: KsRaidDeployPad

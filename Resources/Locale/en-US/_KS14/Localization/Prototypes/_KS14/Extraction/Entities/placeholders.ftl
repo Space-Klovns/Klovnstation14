@@ -1,12 +1,4 @@
 # Resources\Prototypes\_KS14\Extraction\Entities\placeholders.yml
-ent-KsRaidDeployPad = deploy pad
-    .desc = Placeholder for the deploy pad.
-
-# Resources\Prototypes\_KS14\Extraction\Entities\placeholders.yml
-ent-KsRaidReturnPoint = return point
-    .desc = Placeholder for the return point.
-
-# Resources\Prototypes\_KS14\Extraction\Entities\placeholders.yml
 ent-KsRaidSellHatch = sell hatch
     .desc = Placeholder for the sell hatch.
 

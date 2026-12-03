@@ -1,4 +1,6 @@
+using Content.Server._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction;
+using Content.Shared.Damage;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Extraction.Rule;
@@ -64,6 +66,17 @@ public sealed partial class KsExtractionRuleComponent : Component
     public TimeSpan CollapseGrace = TimeSpan.FromSeconds(20);
 
     /// <summary>
+    ///     Dealt to every living mob on the raid map each <see cref="PurgeDamageInterval"/> of the purge, through
+    ///         resistances. Meant to kill within <see cref="CollapseGrace"/>; whoever still has a living body on the map
+    ///         when it is deleted dies then.
+    /// </summary>
+    [DataField]
+    public DamageSpecifier PurgeDamage = new();
+
+    [DataField]
+    public TimeSpan PurgeDamageInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>
     ///     Null: the round end countdown cvar's default.
     /// </summary>
     [DataField]
@@ -73,7 +86,7 @@ public sealed partial class KsExtractionRuleComponent : Component
     ///     Spawned on each extraction tile of a raid map. Null: the tiles are picked but nothing stands on them.
     /// </summary>
     [DataField]
-    public EntProtoId? ExtractionPoint;
+    public EntProtoId<KsExtractionPointComponent>? ExtractionPoint;
 
     [ViewVariables]
     public KsRaidPhase Phase;
@@ -89,6 +102,12 @@ public sealed partial class KsExtractionRuleComponent : Component
     /// </summary>
     [ViewVariables]
     public TimeSpan PhaseEnd;
+
+    /// <summary>
+    ///     Collapsing: when the purge next deals damage.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan NextPurgeDamage;
 
     /// <summary>
     ///     Index into <see cref="SortedWarnings"/> of the next one due.

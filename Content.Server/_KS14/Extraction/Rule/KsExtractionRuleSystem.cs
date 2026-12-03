@@ -86,11 +86,20 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
 
                 component.Phase = KsRaidPhase.Collapsing;
                 component.PhaseEnd = now + component.CollapseGrace;
+                component.NextPurgeDamage = now;
 
                 var endingEv = new KsRaidEndingEvent(uid, activeMapUid, component.RaidIndex);
                 RaiseLocalEvent(ref endingEv);
                 break;
             case KsRaidPhase.Collapsing:
+                while (component.NextPurgeDamage <= now && component.NextPurgeDamage < component.PhaseEnd)
+                {
+                    ApplyPurgeDamage(rule);
+                    component.NextPurgeDamage += component.PurgeDamageInterval > TimeSpan.Zero
+                        ? component.PurgeDamageInterval
+                        : component.CollapseGrace;
+                }
+
                 if (now < component.PhaseEnd)
                     break;
 
@@ -193,14 +202,16 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     }
 
     /// <summary>
-    ///     Deletes the raid map. Runs from <see cref="ActiveTick"/> or a rule ending, never from an engine callback.
+    ///     Takes every player off the raid map and deletes it. Runs from <see cref="ActiveTick"/> or a rule ending,
+    ///         never from an engine callback.
     /// </summary>
     private void TearDownRaid(Entity<KsExtractionRuleComponent> rule)
     {
         if (rule.Comp.RaidMapUid is not { } mapUid)
             return;
 
-        // M3b: purge damage and taking everyone still on the map to the return point go here, before the event.
+        Evacuate(mapUid);
+
         var endedEv = new KsRaidEndedEvent(rule.Owner, mapUid, rule.Comp.RaidIndex);
         RaiseLocalEvent(ref endedEv);
 
@@ -249,6 +260,22 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         return TryGetRule(mapUid, out var rule)
                && rule.Comp.Phase == KsRaidPhase.Active
                && rule.Comp.RaidMapUid == mapUid;
+    }
+
+    /// <summary>
+    ///     The extraction rule running this round, whatever phase it is in.
+    /// </summary>
+    public bool TryGetActiveRule(out Entity<KsExtractionRuleComponent> rule)
+    {
+        var query = QueryActiveRules();
+        while (query.MoveNext(out var ruleUid, out _, out var component, out _))
+        {
+            rule = (ruleUid, component);
+            return true;
+        }
+
+        rule = default;
+        return false;
     }
 
     /// <summary>

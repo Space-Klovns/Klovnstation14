@@ -17,6 +17,10 @@ public static class KsRaidTestPrototypes
     public const string HandBuiltThemeId = "KsTestRaidThemeHandBuilt";
     public const string MobBlockerId = "KsTestRaidMobBlocker";
     public const string OwnerMobId = "KsTestExtractionOwnerMob";
+    public const string PadId = "KsTestRaidPad";
+    public const string MobId = "KsTestRaidMob";
+    public const string RespawnRuleId = "KsTestExtractionGhostRespawn";
+    public const string LongRuleId = "KsTestExtractionRuleLong";
 
     [TestPrototypes]
     private const string All = @"
@@ -111,7 +115,44 @@ public static class KsRaidTestPrototypes
         - HumanoidBlockLayer
 
 - type: entity
+  parent: KsRaidExtractionBeacon
   id: KsTestRaidBeacon
+  components:
+  - type: KsExtractionPoint
+    extractDelay: 0.5
+
+- type: entity
+  parent: KsRaidDeployPad
+  id: KsTestRaidPad
+  components:
+  - type: KsRaidDeployPad
+    deployDelay: 0.5
+
+# Can use the pad and the beacon, and dies of the purge.
+- type: entity
+  id: KsTestRaidMob
+  components:
+  - type: MindContainer
+  - type: MobState
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      100: Dead
+  - type: Damageable
+  - type: Injurable
+    damageContainer: Biological
+  - type: DoAfter
+  - type: ComplexInteraction
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionGhostRespawn
+  components:
+  - type: KsGhostRespawnOverrideRule
+    enabled: true
+    alwaysStartTimer: false
+    cooldown: 0
+    penalty: 0
 
 - type: entity
   parent: BaseGameRule
@@ -121,6 +162,10 @@ public static class KsRaidTestPrototypes
     firstRaidDelay: 0
     intermission: 0.5
     collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
     roundEndCountdown: 600
     extractionPoint: KsTestRaidBeacon
     raids:
@@ -134,6 +179,25 @@ public static class KsRaidTestPrototypes
       - KsTestRaidTheme
       warnings:
       - 1
+
+# One raid that lasts until a test ends it.
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleLong
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidTheme
 
 - type: entity
   parent: BaseGameRule

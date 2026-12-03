@@ -10,9 +10,16 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 /// <summary>
 ///     What the probe saw of one extraction event: its kind, the raid index where the event has one (else -1), and
-///         whether the raid map was a live entity when the event was raised.
+///         whether the raid map was a live entity when the event was raised. Deployed and Extracted also give the mob,
+///         and the map it was on as the event was raised.
 /// </summary>
-public readonly record struct KsRaidEventRecord(string Kind, int RaidIndex, EntityUid MapUid, bool MapExists);
+public readonly record struct KsRaidEventRecord(
+    string Kind,
+    int RaidIndex,
+    EntityUid MapUid,
+    bool MapExists,
+    EntityUid MobUid = default,
+    EntityUid? MobMapUid = null);
 
 /// <summary>
 ///     Records every extraction event, and how many raid maps exist at most at once. The test assembly's systems are
@@ -82,5 +89,19 @@ public sealed partial class KsRaidEventProbeSystem : EntitySystem
     private void OnEnded(ref KsRaidEndedEvent args)
     {
         Records.Add(new KsRaidEventRecord("Ended", args.RaidIndex, args.RaidMapUid, Exists(args.RaidMapUid)));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDeployed(ref KsRaidDeployedEvent args)
+    {
+        Records.Add(new KsRaidEventRecord("Deployed", -1, args.RaidMapUid, Exists(args.RaidMapUid), args.MobUid, Transform(args.MobUid).MapUid));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnExtracted(ref KsRaidExtractedEvent args)
+    {
+        // The rule cycle test raises one with no mob.
+        var mobMapUid = Exists(args.MobUid) ? Transform(args.MobUid).MapUid : null;
+        Records.Add(new KsRaidEventRecord("Extracted", -1, EntityUid.Invalid, false, args.MobUid, mobMapUid));
     }
 }

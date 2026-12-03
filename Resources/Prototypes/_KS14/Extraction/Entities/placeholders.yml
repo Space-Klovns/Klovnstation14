@@ -2,28 +2,6 @@
 #     own them are built. Each owner replaces its entity here with the real one and deletes it from this file (and from
 #     the ent- file Localization/Prototypes/_KS14/Extraction/Entities/placeholders.ftl).
 
-# Owner: core, milestone M3a (deploy pad). Becomes an interactable pad that sends the player into the open raid.
-- type: entity
-  parent: MarkerBase
-  id: KsRaidDeployPad
-  name: deploy pad
-  description: Placeholder for the deploy pad.
-  components:
-  - type: Sprite
-    sprite: Markers/cross.rsi
-    state: green
-
-# Owner: core, milestone M3a. A marker that raid exits and evacuations put people back at; has no behaviour of its own.
-- type: entity
-  parent: MarkerBase
-  id: KsRaidReturnPoint
-  name: return point
-  description: Placeholder for the return point.
-  components:
-  - type: Sprite
-    sprite: Markers/cross.rsi
-    state: blue
-
 # Owner: loop area (scoring and trading). Becomes the hatch where raid loot is sold.
 - type: entity
   parent: BaseStructure

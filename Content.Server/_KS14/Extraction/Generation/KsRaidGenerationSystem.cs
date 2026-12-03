@@ -77,7 +77,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             _layoutSystem,
             rule.Owner,
             theme,
-            rule.Comp.ExtractionPoint,
+            rule.Comp.ExtractionPoint is { } extractionPoint ? (EntProtoId?) extractionPoint : null,
             seed,
             raidIndex,
             cancel.Token);
