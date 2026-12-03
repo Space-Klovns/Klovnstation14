@@ -27,9 +27,9 @@ namespace Content.Shared._KS14.CrewVehicle.Interior;
 /// <remarks>
 ///     <para>
 ///         Everything that puts an anchored structure down from an item does it from an interaction on the item, with
-///             nothing in common to hook but where the structure lands. So each such path is stopped at its start by
-///             <see cref="IsBuildForbidden"/>, before the system that would build gets the click, and is told why. A path
-///             added later needs one handler like these, or it bypasses the rule.
+///             nothing in common to hook but where the structure lands. So each such path is stopped by
+///             <see cref="IsBuildForbidden"/>, at its start or where it asks whether it may build, and the builder is told
+///             why. A path added later needs one handler like these, or it bypasses the rule.
 ///     </para>
 ///     <para>
 ///         Not covered on purpose: bolting down what is already there is not building something (a nuke's anchor, a
@@ -72,7 +72,7 @@ public sealed partial class KsCrewVehicleNoBuildSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCanStartConstruction(ref KsCanStartConstructionEvent args)
     {
-        if (args.Cancelled || !_interiorSystem.TryGetInteriorMap(_transformSystem.GetMap(args.Location), out _))
+        if (args.Cancelled || !IsBuildForbidden(args.Location))
             return;
 
         args.Cancelled = true;
@@ -108,13 +108,12 @@ public sealed partial class KsCrewVehicleNoBuildSystem : EntitySystem
         _popupSystem.PopupEntity(KsPopupMessage.Create(NoBuildMessage), usedUid, userUid);
     }
 
-    // The flatpack below is stopped in BeforeRangedInteractEvent, raised on the tool before it is used on anything: the
-    //      engine takes one subscription per component and event pair, and SharedFlatpackSystem already holds the one for
-    //      InteractUsingEvent, so there is no ordering ahead of it there. BeforeRangedInteractEvent is a by-value class
-    //      event: the (uid, component, args) handler form (RA0054).
-
     // Unpacking is an interaction of the flatpack and a tool, handled (and the machine spawned anchored) by
     //      SharedFlatpackSystem; the same conditions as its own, so a flatpack hit with something else is left alone.
+    //      Stopped in BeforeRangedInteractEvent, raised on the tool before it is used on anything: the engine takes one
+    //      subscription per component and event pair, and SharedFlatpackSystem already holds the one for
+    //      InteractUsingEvent, so there is no ordering ahead of it there. A by-value class event: the
+    //      (uid, component, args) handler form (RA0054).
     [SubscribeLocalEvent]
     private void OnToolBeforeRangedInteract(EntityUid uid, ToolComponent component, BeforeRangedInteractEvent args)
     {

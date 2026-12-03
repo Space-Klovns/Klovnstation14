@@ -103,7 +103,7 @@
 # The dashboard, cut out of the floor plan's art and drawn exactly over where it was (the floor plan, KsCrewVehicleInteriorChassisHumvee,
 #   still draws it too, under this). A jukebox is built into it, which the primary click opens, and the hull's intercom is
 #   switched from its alternative verb: whoever can reach it can. It is behind the windscreen's panes, beyond the seats, so
-#   nobody walks there and it needs no body.
+#   nobody walks there: its body is not solid, only long enough to reach it anywhere along its length.
 - type: entity
   parent: KsCrewVehicleInteriorBase
   id: KsCrewVehicleInteriorDashHumvee

@@ -247,13 +247,13 @@
     color: '#FF8060'
 
 # The driver's console, standing on its raised platform at the front right: its screens and stick on the platform's west
-#   edge, facing the driver's seat, with the platform's edge that runs on to the breech. Placed at the middle of its tile (2.5,0.5);
-#   its layers are the two tiles it is drawn on, the platform's floor showing round it, and the boxes are its outline as
-#   drawn: the sloped panel (x 2.22 to 2.66, y 0.41 to 1.28 on the grid) and the stick's base under it (x 2.03 to
-#   2.66, y 0.16 to 0.41). It stands on the kick plate along the south wall, boxed too (x 2 to 3, y 0 to 0.16), and
+#   edge, facing the driver's seat, with the platform's edge that runs on to the breech. Placed at the middle of its tile
+#   (2.5,0.5); its layers are the two tiles it is drawn on, the platform's floor showing round it, and the boxes are its
+#   outline as drawn: the sloped panel (x 2.22 to 2.66, y 0.41 to 1.28 on the grid) and the stick's base under it (x 2.03
+#   to 2.66, y 0.16 to 0.41). It stands on the kick plate along the south wall, boxed too (x 2 to 3, y 0 to 0.16), and
 #   the platform's raised west edge goes up from its panel (x 2.22 to 2.38, y 1.28 to 2.0: the sprite's line is the
 #   box's west face, which is 5 pixels deep) to the breech's base (see KsCrewVehicleAmmoPortTankCannon). Solid and
-#   climbable like a table. Drawn over the floor and under everything else, as the floor plan's layers were.
+#   climbable like a table. Drawn over the floor and under everything else.
 - type: entity
   parent: KsCrewVehicleInteriorBase
   id: KsCrewVehicleInteriorDriverConsoleTank

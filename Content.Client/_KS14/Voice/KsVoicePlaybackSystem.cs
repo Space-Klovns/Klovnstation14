@@ -552,10 +552,6 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
         speaker.PendingStart = chunk;
     }
 
-    /// <param name="hullPosition">
-    ///     Where the talker is heard from on the listener's map when it is through a crew vehicle's hull, with no
-    ///         occlusion: the hull is what separates them, and speech is meant to carry through it.
-    /// </param>
     /// <summary>
     ///     How far a talker is heard, which their sources are capped at: the voice range setting, unless the server said
     ///         otherwise (a crew vehicle's intercom).
@@ -563,6 +559,10 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
     private float MaxDistanceOf(KsVoiceSpeaker speaker)
         => speaker.HullRange > 0f ? speaker.HullRange : _range;
 
+    /// <param name="hullPosition">
+    ///     Where the talker is heard from on the listener's map when it is through a crew vehicle's hull, with no
+    ///         occlusion: the hull is what separates them, and speech is meant to carry through it.
+    /// </param>
     private void UpdateSources(KsVoiceSpeaker speaker, EntityUid speakerUid, bool locallyMuted, MapCoordinates listenerCoordinates, TimeSpan now, Vector2? hullPosition = null)
     {
         var maxDistance = MaxDistanceOf(speaker);

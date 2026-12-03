@@ -11,6 +11,7 @@ using NUnit.Framework;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
@@ -255,15 +256,58 @@ public sealed class KsCrewVehicleIntercomMusicTest : KsCrewVehicleDriveTestBase
         });
     }
 
+    /// <summary>
+    ///     The copy is played attached to the hull, which is what takes it along to another map and deletes it with the
+    ///         hull; one played at the hull's place would stay behind.
+    /// </summary>
+    [Test]
+    public async Task MovingTheHullToAnotherMapTakesWhatItPlaysAlong()
+    {
+        var (scene, _) = await PlayingAsync(intercomOn: true);
+        var otherMapId = (await Pair.CreateTestMap()).MapId;
+        EntityUid played = default;
+        await Server.WaitPost(() =>
+        {
+            played = SComp<KsCrewVehicleIntercomMusicComponent>(scene.Hull).Stream!.Value;
+            SEntMan.System<SharedTransformSystem>().SetMapCoordinates(scene.Hull, new MapCoordinates(Vector2.Zero, otherMapId));
+        });
+        await RunTicks(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(played), Is.True, "it plays on");
+            Assert.That(SComp<TransformComponent>(played).MapID, Is.EqualTo(otherMapId), "on the map the hull went to");
+        });
+    }
+
     [Test]
     public async Task DeletingTheHullDeletesWhatItPlays()
     {
         var (scene, _) = await PlayingAsync(intercomOn: true);
         EntityUid played = default;
-        await Server.WaitPost(() => played = PlayingFrom(scene).Single().Owner);
+        await Server.WaitPost(() => played = SComp<KsCrewVehicleIntercomMusicComponent>(scene.Hull).Stream!.Value);
 
         await Server.WaitPost(() => SEntMan.DeleteEntity(scene.Hull));
         await RunTicks(3);
         await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(played), Is.False, "the music goes with the hull"));
+    }
+
+    /// <summary>
+    ///     The intercom taken off a hull that stays: nothing is left to switch the music off, so it stops then.
+    /// </summary>
+    [Test]
+    public async Task RemovingTheIntercomStopsIt()
+    {
+        var (scene, _) = await PlayingAsync(intercomOn: true);
+        EntityUid played = default;
+        await Server.WaitPost(() => played = SComp<KsCrewVehicleIntercomMusicComponent>(scene.Hull).Stream!.Value);
+
+        await Server.WaitPost(() => SEntMan.RemoveComponent<KsCrewVehicleIntercomComponent>(scene.Hull));
+        await RunTicks(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(played), Is.False, "no music from a hull without an intercom");
+            Assert.That(SEntMan.HasComponent<KsCrewVehicleIntercomMusicComponent>(scene.Hull), Is.False, "and nothing is left on the hull");
+        });
     }
 }

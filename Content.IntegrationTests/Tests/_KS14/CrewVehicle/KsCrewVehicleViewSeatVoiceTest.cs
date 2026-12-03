@@ -1,7 +1,9 @@
 #nullable enable
+using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.Client._KS14.Voice;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Voice;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.CrewVehicle.View;
@@ -12,8 +14,6 @@ using Robust.Client.Graphics;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
-using System.Linq;
-using Content.IntegrationTests.Fixtures.Attributes;
 
 namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 

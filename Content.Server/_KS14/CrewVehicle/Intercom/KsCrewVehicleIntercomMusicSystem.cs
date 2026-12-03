@@ -123,10 +123,10 @@ public sealed partial class KsCrewVehicleIntercomMusicSystem : EntitySystem
         _scratchHulls.Clear();
     }
 
-    private void RefreshFor(EntityUid panelUid, EntityUid? excludedDash = null)
+    private void RefreshFor(EntityUid panelUid)
     {
         if (_interiorSystem.TryGetVehicle(panelUid, out var vehicle))
-            Refresh(vehicle.Value.Owner, excludedDash);
+            Refresh(vehicle.Value.Owner);
     }
 
     /// <summary>

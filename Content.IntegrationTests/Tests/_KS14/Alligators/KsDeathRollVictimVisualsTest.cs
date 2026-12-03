@@ -11,6 +11,7 @@ using Content.Shared.CombatMode;
 using Content.Shared.Gravity;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Standing;
 using Content.Shared.Stunnable;
 using Content.Shared.Weapons.Melee;
 using Robust.Client.GameObjects;
@@ -194,6 +195,42 @@ public sealed class KsDeathRollVictimVisualsTest : GameTest
             Assert.That(CComp<SpriteComponent>(clientVictimUid).DrawDepth,
                 Is.EqualTo(CComp<SpriteComponent>(clientControlUid).DrawDepth),
                 "the victim has the depth they would have without the roll");
+        });
+    }
+
+    /// <summary>
+    ///     The alligator's depth moving mid-roll without the draw-depth coordinator (lying down) takes the
+    ///         victim along, still under it.
+    /// </summary>
+    [Test]
+    public async Task VictimFollowsTheAlligatorsDepthMidRoll()
+    {
+        var map = await Pair.CreateTestMap();
+        var (alligatorUid, victimUid, _) = await GrabAsync(map, AlligatorPrototype);
+        await Pair.RunTicksSync(10);
+        var clientVictimUid = ToClientUid(victimUid);
+        var clientAlligatorUid = ToClientUid(alligatorUid);
+
+        var depthBefore = 0;
+        await Client.WaitPost(() =>
+        {
+            depthBefore = CComp<SpriteComponent>(clientAlligatorUid).DrawDepth;
+            Assert.That(CComp<SpriteComponent>(clientVictimUid).DrawDepth, Is.LessThan(depthBefore),
+                "precondition: under the alligator as the roll begins");
+        });
+
+        // Laid down as anything that floors a mob does it, without the stun's conditions in the way.
+        await Server.WaitPost(() => Assert.That(
+            SEntMan.System<StandingStateSystem>().Down(alligatorUid, playSound: false, dropHeldItems: false, force: true), Is.True));
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitPost(() =>
+        {
+            Assert.That(CEntMan.HasComponent<KsDeathRollVictimComponent>(clientVictimUid), Is.True, "precondition: still rolling");
+            var alligatorDepth = CComp<SpriteComponent>(clientAlligatorUid).DrawDepth;
+            Assert.That(alligatorDepth, Is.LessThan(depthBefore), "precondition: lying down lowered the alligator");
+            Assert.That(CComp<SpriteComponent>(clientVictimUid).DrawDepth, Is.LessThan(alligatorDepth),
+                "the victim followed the alligator down, and is still under it");
         });
     }
 

@@ -131,16 +131,8 @@ public sealed partial class KsPlaceOnTileSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether <paramref name="entity"/> could build on the tile at <paramref name="coordinates"/> now.
-    /// </summary>
-    public bool CanPlace(Entity<KsPlaceOnTileComponent> entity, EntityCoordinates coordinates)
-    {
-        return CanPlace(entity, coordinates, out _);
-    }
-
-    /// <summary>
-    ///     <see cref="CanPlace(Entity{KsPlaceOnTileComponent}, EntityCoordinates)"/>, with, when something else than the
-    ///         tile refuses it (<see cref="KsCanPlaceOnTileEvent"/>), what the builder is to be told.
+    ///     Whether <paramref name="entity"/> could build on the tile at <paramref name="coordinates"/> now, with, when
+    ///         something other than the tile refuses it (<see cref="KsCanPlaceOnTileEvent"/>), what the builder is to be told.
     /// </summary>
     public bool CanPlace(Entity<KsPlaceOnTileComponent> entity, EntityCoordinates coordinates, out LocId? refusalMessage)
     {

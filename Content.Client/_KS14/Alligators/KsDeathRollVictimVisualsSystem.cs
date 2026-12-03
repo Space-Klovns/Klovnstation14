@@ -1,8 +1,9 @@
-using Content.Client.Rotation;
-using Content.Shared._KS14.Alligators;
 using Content.Client._KS14.SpriteDepth;
 using Content.Client._KS14.Standing;
 using Content.Client.DamageState;
+using Content.Client.Rotation;
+using Content.Shared._KS14.Alligators;
+using Content.Shared.Buckle.Components;
 using Content.Shared.Rotation;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -27,6 +28,7 @@ public sealed partial class KsDeathRollVictimVisualsSystem : EntitySystem
     [Dependency] private KsDrawDepthSystem _drawDepthSystem = default!;
 
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
+    [Dependency] private EntityQuery<KsDeathRollVictimComponent> _victimQuery = default!;
 
     /// <summary>
     ///     The key <see cref="RotationVisualizerSystem"/> plays its stand-up and lie-down animation under.
@@ -76,11 +78,26 @@ public sealed partial class KsDeathRollVictimVisualsSystem : EntitySystem
         _drawDepthSystem.Refresh(victim.Owner);
     }
 
-    // The depth the alligator's own contributors (a table it climbed, a hull) give it is the one to be under.
+    // The victim's own base depth moves when they lie down or die: lay the limit again over the new one.
     [SubscribeLocalEvent(after: [typeof(DamageStateVisualizerSystem), typeof(KsDownedDrawDepthSystem)])]
     private void OnAppearanceChange(Entity<KsDeathRollVictimComponent> victim, ref AppearanceChangeEvent args)
     {
         _drawDepthSystem.Refresh(victim.Owner);
+    }
+
+    /// <summary>
+    ///     The alligator is the victim's strap. A depth its own contributors give it reaches the victim through
+    ///         <see cref="KsDrawDepthChangedEvent"/>, but one set straight on its sprite (lying down) raises
+    ///         nothing: follow that from the same appearance change, after the systems that set it.
+    /// </summary>
+    [SubscribeLocalEvent(after: [typeof(DamageStateVisualizerSystem), typeof(KsDownedDrawDepthSystem)])]
+    private void OnStrapAppearanceChange(Entity<StrapComponent> strap, ref AppearanceChangeEvent args)
+    {
+        foreach (var buckledUid in strap.Comp.BuckledEntities)
+        {
+            if (_victimQuery.HasComp(buckledUid))
+                _drawDepthSystem.Refresh(buckledUid);
+        }
     }
 
     /// <summary>

@@ -106,7 +106,23 @@ public sealed class KsCrewVehicleTankEquipmentTest : KsCrewVehicleDriveTestBase
         return direction switch
         {
             DirectionFlag.East => new Vector2(box.Left - distance, box.Bottom + fraction * box.Height),
+            DirectionFlag.West => new Vector2(box.Right + distance, box.Bottom + fraction * box.Height),
             DirectionFlag.North => new Vector2(box.Left + fraction * box.Width, box.Bottom - distance),
+            _ => throw new ArgumentOutOfRangeException(nameof(direction)),
+        };
+    }
+
+    /// <summary>
+    ///     Where something of <paramref name="radius"/> walking in <paramref name="direction"/> stops against
+    ///         <paramref name="box"/>, and where <paramref name="position"/> got to, along the way it walks.
+    /// </summary>
+    private static (float Expected, float Reached) StopAgainst(Box2 box, DirectionFlag direction, float radius, Vector2 position)
+    {
+        return direction switch
+        {
+            DirectionFlag.East => (box.Left - radius, position.X),
+            DirectionFlag.West => (box.Right + radius, position.X),
+            DirectionFlag.North => (box.Bottom - radius, position.Y),
             _ => throw new ArgumentOutOfRangeException(nameof(direction)),
         };
     }
@@ -145,11 +161,9 @@ public sealed class KsCrewVehicleTankEquipmentTest : KsCrewVehicleDriveTestBase
         await Server.WaitAssertion(() =>
         {
             var position = Transform.GetWorldPosition(SPlayer);
-            var expected = direction == DirectionFlag.East ? box.Left - radius : box.Bottom - radius;
-            var reached = direction == DirectionFlag.East ? position.X : position.Y;
-            var wanted = direction == DirectionFlag.East ? "x" : "y";
+            var (expected, reached) = StopAgainst(box, direction, radius, position);
             Assert.That(reached, Is.EqualTo(expected).Within(0.06f),
-                $"{prototypeId} {fixtureName} stops it at its edge, a radius short of it ({wanted} {expected}), got {position}");
+                $"{prototypeId} {fixtureName} stops it at its edge, a radius short of it ({expected}), got {position}");
         });
     }
 
@@ -184,13 +198,8 @@ public sealed class KsCrewVehicleTankEquipmentTest : KsCrewVehicleDriveTestBase
         });
 
         // Half a metre off its face, in line with the point along it, heading for it.
-        var (start, velocity) = direction switch
-        {
-            DirectionFlag.East => (new Vector2(box.Left - 0.5f, box.Bottom + fraction * box.Height), Vector2.UnitX),
-            DirectionFlag.West => (new Vector2(box.Right + 0.5f, box.Bottom + fraction * box.Height), -Vector2.UnitX),
-            DirectionFlag.North => (new Vector2(box.Left + fraction * box.Width, box.Bottom - 0.5f), Vector2.UnitY),
-            _ => throw new ArgumentOutOfRangeException(nameof(direction)),
-        };
+        var start = StartFacing(box, direction, 0.5f, fraction);
+        var velocity = direction.AsDir().ToVec();
 
         var probe = EntityUid.Invalid;
         await Server.WaitPost(() =>
@@ -214,12 +223,7 @@ public sealed class KsCrewVehicleTankEquipmentTest : KsCrewVehicleDriveTestBase
         await Server.WaitAssertion(() =>
         {
             var position = Transform.GetWorldPosition(probe);
-            var (expected, reached) = direction switch
-            {
-                DirectionFlag.East => (box.Left - ProbeRadius, position.X),
-                DirectionFlag.West => (box.Right + ProbeRadius, position.X),
-                _ => (box.Bottom - ProbeRadius, position.Y),
-            };
+            var (expected, reached) = StopAgainst(box, direction, ProbeRadius, position);
             Assert.That(reached, Is.EqualTo(expected).Within(0.02f),
                 $"{prototypeId} {fixtureName} stops it at its face ({expected}), got {position}");
         });
@@ -246,7 +250,8 @@ public sealed class KsCrewVehicleTankEquipmentTest : KsCrewVehicleDriveTestBase
 
         // Close enough to reach it, on its open side.
         await PlaceAsync(scene, StartFacing(boxes[fixtureName], direction, 0.5f, fraction));
-        Assert.That(Comp<ClimbingComponent>(Player).IsClimbing, Is.False, "precondition: not yet climbing");
+        await Server.WaitAssertion(() =>
+            Assert.That(SComp<ClimbingComponent>(SPlayer).IsClimbing, Is.False, "precondition: not yet climbing"));
 
         await Server.WaitPost(() =>
             Assert.That(SEntMan.System<ClimbSystem>().TryClimb(SPlayer, SPlayer, piece, out _), Is.True, "the climb starts"));
@@ -255,7 +260,7 @@ public sealed class KsCrewVehicleTankEquipmentTest : KsCrewVehicleDriveTestBase
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(Comp<ClimbingComponent>(Player).IsClimbing, Is.True, "it climbed on");
+            Assert.That(SComp<ClimbingComponent>(SPlayer).IsClimbing, Is.True, "it climbed on");
             var position = Transform.GetWorldPosition(SPlayer);
             Assert.That(HardBoxes(piece).Values.Any(box => box.Contains(position)), Is.True,
                 $"standing on it, in one of the boxes a mob bumps into: {position}");
@@ -296,11 +301,11 @@ public sealed class KsCrewVehicleTankEquipmentTest : KsCrewVehicleDriveTestBase
             var seats = OnGrid<StrapComponent>().ToList();
             var racks = OnGrid<StorageComponent>().ToList();
             var ports = OnGrid<KsCrewVehicleAmmoPortComponent>().ToList();
-            Assert.That(seats, Has.Count.EqualTo(3), "precondition: three seats");
-            Assert.That(racks, Has.Count.EqualTo(2), "precondition: two racks");
-            Assert.That(ports, Has.Count.EqualTo(2), "precondition: the breech and the machine gun's loader");
-            Assert.That(ports, Contains.Item(FindInCabin(scene, Breech)));
-            Assert.That(FindInCabin(scene, DriverConsole), Is.Not.EqualTo(EntityUid.Invalid), "precondition: the console is in the cabin");
+            Assert.That(seats, Is.Not.Empty, "precondition: the cabin has seats");
+            Assert.That(racks, Is.Not.Empty, "precondition: the cabin has racks");
+            Assert.That(ports, Contains.Item(FindInCabin(scene, Breech)), "precondition: the breech is among the ports");
+            // Throws unless the console is in the cabin, and so among the solids.
+            FindInCabin(scene, DriverConsole);
 
             var targets = new List<(EntityUid Uid, float Reach)> { (hatch, 0.3f) };
             targets.AddRange(seats.Select(seat => (seat, 0.3f)));

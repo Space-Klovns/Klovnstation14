@@ -1,10 +1,12 @@
 #nullable enable
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.Shared._KS14.CrewVehicle.Drive;
 using Content.Shared._KS14.CrewVehicle.Intercom;
+using Content.Shared._KS14.CrewVehicle.Interior;
 using Content.Shared.Audio.Jukebox;
 using Content.Shared.Examine;
 using Content.Shared.Interaction;
@@ -19,7 +21,6 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 using ClientPopupSystem = Content.Client.Popups.PopupSystem;
 using ClientVerbSystem = Content.Client.Verbs.VerbSystem;
-using Content.Shared._KS14.CrewVehicle.Interior;
 
 namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 
@@ -166,6 +167,13 @@ public sealed class KsCrewVehicleIntercomTest : KsCrewVehicleDriveTestBase
 
         Assert.That(serverOn, "precondition: the server switched it on");
         Assert.That(clientLed, "the client should show it on before the server's state reaches it");
+
+        // The client's own popup and the server's copy of it are one.
+        await RunTicks(5);
+        var switchedOn = Client.ResolveDependency<ILocalizationManager>().GetString("ks-crew-vehicle-intercom-switched", ("enabled", true));
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.System<ClientPopupSystem>().WorldLabels.Count(label => label.Text == switchedOn), Is.EqualTo(1),
+                "the switcher is told once"));
     }
 
     /// <summary>
@@ -231,7 +239,7 @@ public sealed class KsCrewVehicleIntercomTest : KsCrewVehicleDriveTestBase
     [Test]
     public async Task PanelWithoutAnIntercomOnItsHullRefusesTheInterior()
     {
-        var errors = new System.Collections.Generic.List<string>();
+        var errors = new List<string>();
         await Server.WaitPost(() => errors = RefusedInterior(_bareHull));
         Assert.That(errors, Has.Some.Contains("intercom"), "the refusal says why: " + string.Join("; ", errors));
     }

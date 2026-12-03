@@ -18,6 +18,7 @@ public sealed partial class KsCrewVehicleIntercomSystem : EntitySystem
     [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private IViewVariablesManager _viewVariablesManager = default!;
+    [Dependency] private EntityQuery<KsCrewVehicleIntercomComponent> _intercomQuery = default!;
 
     public override void Initialize()
     {
@@ -66,24 +67,18 @@ public sealed partial class KsCrewVehicleIntercomSystem : EntitySystem
     /// </summary>
     public bool TryGetEnabledIntercom(EntityUid insideUid, out Entity<KsCrewVehicleIntercomComponent> intercom)
     {
-        intercom = default;
-        if (!_interiorSystem.TryGetVehicle(insideUid, out var vehicle) ||
-            !TryComp<KsCrewVehicleIntercomComponent>(vehicle.Value.Owner, out var intercomComponent) ||
-            !intercomComponent.Enabled)
-            return false;
-
-        intercom = (vehicle.Value.Owner, intercomComponent);
-        return true;
+        return TryGetIntercom(insideUid, out intercom) && intercom.Comp.Enabled;
     }
 
     /// <summary>
-    ///     Whether <paramref name="panelUid"/>'s vehicle has an intercom, with it.
+    ///     Whether <paramref name="insideUid"/>, anything on a crew vehicle's interior, is inside a vehicle with an
+    ///         intercom, on or off.
     /// </summary>
-    private bool TryGetIntercom(EntityUid panelUid, out Entity<KsCrewVehicleIntercomComponent> intercom)
+    private bool TryGetIntercom(EntityUid insideUid, out Entity<KsCrewVehicleIntercomComponent> intercom)
     {
         intercom = default;
-        if (!_interiorSystem.TryGetVehicle(panelUid, out var vehicle) ||
-            !TryComp<KsCrewVehicleIntercomComponent>(vehicle.Value.Owner, out var intercomComponent))
+        if (!_interiorSystem.TryGetVehicle(insideUid, out var vehicle) ||
+            !_intercomQuery.TryComp(vehicle.Value.Owner, out var intercomComponent))
             return false;
 
         intercom = (vehicle.Value.Owner, intercomComponent);
@@ -147,7 +142,7 @@ public sealed partial class KsCrewVehicleIntercomSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnGetInteriorErrors(Entity<KsCrewVehicleIntercomPanelComponent> panel, ref KsGetCrewVehicleInteriorErrorsEvent args)
     {
-        if (!HasComp<KsCrewVehicleIntercomComponent>(args.Vehicle.Owner))
+        if (!_intercomQuery.HasComp(args.Vehicle.Owner))
             args.Validation.AddError($"intercom panel {ToPrettyString(panel)} switches an intercom, which {ToPrettyString(args.Vehicle.Owner)} does not have");
     }
 }

@@ -5,9 +5,9 @@ namespace Content.Server._KS14.CrewVehicle.Intercom;
 ///         hull, and the jukebox stream it follows.
 /// </summary>
 /// <remarks>
-///     Runtime state only, added and removed by <see cref="KsCrewVehicleIntercomMusicSystem"/>.
+///     Runtime state only, never saved, added and removed by <see cref="KsCrewVehicleIntercomMusicSystem"/>.
 /// </remarks>
-[RegisterComponent, Access(typeof(KsCrewVehicleIntercomMusicSystem))]
+[RegisterComponent, UnsavedComponent, Access(typeof(KsCrewVehicleIntercomMusicSystem))]
 public sealed partial class KsCrewVehicleIntercomMusicComponent : Component
 {
     /// <summary>

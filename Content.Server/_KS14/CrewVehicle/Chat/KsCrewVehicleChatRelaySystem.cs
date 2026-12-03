@@ -22,9 +22,9 @@ namespace Content.Server._KS14.CrewVehicle.Chat;
 ///             line-of-sight check cannot see from one map to another.
 ///     </para>
 ///     <para>
-///         With the vehicle's intercom on (<see cref="KsCrewVehicleIntercomComponent"/>), ordinary speech from inside is
-///             heard as far as the intercom's chat range, measured from the hull, which is where it comes out of: a
-///             loudspeaker. Whispers are not amplified.
+///         With the vehicle's intercom on (<see cref="KsCrewVehicleIntercomComponent"/>), in-character speech from
+///             inside is heard as far as the intercom's chat range, measured from the hull, which is where it comes out
+///             of: a loudspeaker. Whispers, emotes and LOOC are not amplified.
 ///     </para>
 ///     <para>
 ///         Spoken voice (<c>KsVoiceSystem</c>) does not raise <see cref="ExpandICChatRecipientsEvent"/>; it carries

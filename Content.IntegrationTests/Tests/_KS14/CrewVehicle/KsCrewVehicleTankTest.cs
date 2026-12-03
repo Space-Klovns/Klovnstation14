@@ -104,16 +104,15 @@ public sealed class KsCrewVehicleTankTest : KsCrewVehicleGunnerTestBase
     public async Task BreechTakesOneShellAtATime()
     {
         var scene = await SpawnHullAsync(new Vector2(0f, 5f), Tank);
-        await PutInsideAsync(scene);
 
         // Loaded from the crew seat beside it: the breech is out of reach of the driver's seat.
         await Server.WaitPost(() =>
         {
+            var interiorMap = SComp<TransformComponent>(scene.InteriorGrid).MapUid;
             var crewSeat = SEntMan.AllEntities<MetaDataComponent>()
-                .First(seat => seat.Comp.EntityPrototype?.ID == TankCrewSeat.Id &&
-                               SEntMan.GetComponent<TransformComponent>(seat).MapUid ==
-                               SEntMan.GetComponent<TransformComponent>(scene.InteriorGrid).MapUid).Owner;
-            Transform.SetCoordinates(SPlayer, SEntMan.GetComponent<TransformComponent>(crewSeat).Coordinates);
+                .Single(seat => seat.Comp.EntityPrototype?.ID == TankCrewSeat.Id &&
+                                SComp<TransformComponent>(seat).MapUid == interiorMap).Owner;
+            Transform.SetCoordinates(SPlayer, SComp<TransformComponent>(crewSeat).Coordinates);
         });
         await RunTicks(5);
 
