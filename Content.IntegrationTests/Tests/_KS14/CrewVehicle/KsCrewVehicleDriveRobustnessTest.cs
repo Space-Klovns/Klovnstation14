@@ -25,7 +25,7 @@ public sealed class KsCrewVehicleDriveRobustnessTest : KsCrewVehicleDriveTestBas
 {
     /// <summary>
     ///     The flashlight's own "toggle" verb would let anyone beside the hull switch its headlight; only the driver has
-    ///         it, from the action bar.
+    ///         it, from the action bar and still from the verb menu.
     /// </summary>
     [Test]
     public async Task OnlyTheDriverSwitchesTheHeadlight()
@@ -45,8 +45,10 @@ public sealed class KsCrewVehicleDriveRobustnessTest : KsCrewVehicleDriveTestBas
         var toggleText = string.Empty;
         await Server.WaitPost(() => toggleText = Server.ResolveDependency<ILocalizationManager>().GetString("toggle-flashlight-verb-get-data-text"));
 
+        // Forced: what is asked is who the headlight system leaves the verb to, not whether the user could reach the hull
+        //      from where they stand (the driver sits in the interior, off the hull's map).
         bool HasToggleVerb(EntityUid target, EntityUid user) =>
-            SEntMan.System<SharedVerbSystem>().GetLocalVerbs(target, user, typeof(ActivationVerb)).Any(verb => verb.Text == toggleText);
+            SEntMan.System<SharedVerbSystem>().GetLocalVerbs(target, user, typeof(ActivationVerb), force: true).Any(verb => verb.Text == toggleText);
 
         await Server.WaitAssertion(() =>
         {
@@ -61,6 +63,7 @@ public sealed class KsCrewVehicleDriveRobustnessTest : KsCrewVehicleDriveTestBas
         {
             Assert.That(SComp<VehicleComponent>(scene.Hull).Operator, Is.EqualTo(SPlayer), "precondition: driven");
             Assert.That(HasToggleVerb(scene.Hull, bystander), Is.False, "still not, while someone drives");
+            Assert.That(HasToggleVerb(scene.Hull, SPlayer), Is.True, "the driver keeps the flashlight's verb: only the others lose it");
             Assert.That(SComp<UnpoweredFlashlightComponent>(scene.Hull).LightOn, Is.False, "the light is untouched");
         });
     }

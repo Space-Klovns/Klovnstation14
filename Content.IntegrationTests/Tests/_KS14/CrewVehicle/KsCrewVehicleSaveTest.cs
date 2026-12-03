@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -20,11 +21,11 @@ using Robust.Shared.EntitySerialization;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
-using Robust.Shared.Log;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
+using Serilog.Events;
 
 namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 
@@ -81,36 +82,37 @@ public sealed class KsCrewVehicleSaveTest : KsCrewVehicleDriveTestBase
     private string Save(bool driverIsLeftOut = false)
     {
         var writer = new StringWriter();
-        using (QuietSerializer(driverIsLeftOut))
+        var allowed = new List<string>();
+
+        // Only what the engine says of a reference to the driver, by their uid, is let through: any other error of the
+        //      serializer (a vehicle's own reference to something it lost) still fails the test.
+        bool Judge(string sawmillName, LogEvent message)
+        {
+            if (!driverIsLeftOut || sawmillName != "entity_serializer" || message.Level != LogEventLevel.Error)
+                return false;
+
+            var rendered = message.RenderMessage();
+            if (!rendered.Contains($"reference to a missing entity: {SPlayer} while serializing", StringComparison.Ordinal))
+                return false;
+
+            allowed.Add(rendered);
+            return true;
+        }
+
+        Pair.ServerLogHandler.JudgeLog += Judge;
+        try
         {
             Assert.That(SEntMan.System<MapLoaderSystem>().TrySaveGrid(MapData.Grid.Owner, writer), Is.True, "precondition: the grid saves");
         }
+        finally
+        {
+            Pair.ServerLogHandler.JudgeLog -= Judge;
+        }
+
+        if (driverIsLeftOut)
+            Assert.That(allowed, Is.Not.Empty, "the save of a mid-drive hull reports the driver left out: the test is judging what it says it is");
 
         return writer.ToString();
-    }
-
-    private IDisposable QuietSerializer(bool quiet)
-    {
-        var logManager = Server.ResolveDependency<ILogManager>();
-        var sawmills = quiet ? new[] { logManager.GetSawmill("entity_serializer") } : Array.Empty<ISawmill>();
-        var levels = sawmills.Select(sawmill => sawmill.Level).ToArray();
-        foreach (var sawmill in sawmills)
-        {
-            sawmill.Level = LogLevel.Fatal;
-        }
-
-        return new RestoreLevels(sawmills, levels);
-    }
-
-    private sealed class RestoreLevels(ISawmill[] sawmills, LogLevel?[] levels) : IDisposable
-    {
-        public void Dispose()
-        {
-            for (var index = 0; index < sawmills.Length; index++)
-            {
-                sawmills[index].Level = levels[index];
-            }
-        }
     }
 
     /// <summary>

@@ -21,7 +21,8 @@ namespace Content.Shared._KS14.CrewVehicle.Interior;
 ///         from an item (flatpacks, sandbags and other <see cref="KsPlaceOnTileComponent"/> structures, deployable
 ///         barriers). RCDs are refused by the server marking each interior map blocked when it loads
 ///         (<c>KsNoBuildZoneSystem.SetBlocked</c>), and cable and spawn-on-click placers by
-///         <c>KsCrewVehicleNoBuildServerSystem</c>.
+///         <c>KsCrewVehicleNoBuildServerSystem</c>. A <see cref="KsPlaceOnTileComponent"/> item is refused in the place
+///         that would build it (<see cref="KsCanPlaceOnTileEvent"/>), so it is still used on a stack or a crate there.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -39,7 +40,6 @@ public sealed partial class KsCrewVehicleNoBuildSystem : EntitySystem
 {
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedKsCrewVehicleInteriorSystem _interiorSystem = default!;
-    [Dependency] private KsPlaceOnTileSystem _placeOnTileSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedToolSystem _toolSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -79,6 +79,19 @@ public sealed partial class KsCrewVehicleNoBuildSystem : EntitySystem
         args.Message = NoBuildMessage;
     }
 
+    // Sandbags, barbed wire, inflatables and the like, which spawn their structure anchored on the clicked tile. Asked
+    //      by KsPlaceOnTileSystem only when it would place, so the same item used on a stack to merge with or a crate to
+    //      go into inside a vehicle is left to that interaction, and the refusal is predicted with the placing.
+    [SubscribeLocalEvent]
+    private void OnCanPlaceOnTile(ref KsCanPlaceOnTileEvent args)
+    {
+        if (args.Cancelled || !IsBuildForbidden(args.Location))
+            return;
+
+        args.Cancelled = true;
+        args.Message = NoBuildMessage;
+    }
+
     /// <summary>
     ///     Whether putting a structure down at <paramref name="location"/> is forbidden, for being inside a crew vehicle.
     /// </summary>
@@ -95,12 +108,10 @@ public sealed partial class KsCrewVehicleNoBuildSystem : EntitySystem
         _popupSystem.PopupEntity(KsPopupMessage.Create(NoBuildMessage), usedUid, userUid);
     }
 
-    // The placers below are stopped in BeforeRangedInteractEvent, raised on the item before it is used on anything: the
-    //      engine takes one subscription per component and event pair, and each placer's own system already holds the
-    //      one for AfterInteractEvent (InteractUsingEvent for a flatpack), so there is no ordering ahead of it there. The
-    //      cost is that the item is refused whatever it is clicked on, where the placer itself would let some clicks
-    //      through to the ordinary interaction. BeforeRangedInteractEvent is a by-value class event: the
-    //      (uid, component, args) handler form (RA0054).
+    // The flatpack below is stopped in BeforeRangedInteractEvent, raised on the tool before it is used on anything: the
+    //      engine takes one subscription per component and event pair, and SharedFlatpackSystem already holds the one for
+    //      InteractUsingEvent, so there is no ordering ahead of it there. BeforeRangedInteractEvent is a by-value class
+    //      event: the (uid, component, args) handler form (RA0054).
 
     // Unpacking is an interaction of the flatpack and a tool, handled (and the machine spawned anchored) by
     //      SharedFlatpackSystem; the same conditions as its own, so a flatpack hit with something else is left alone.
@@ -118,23 +129,6 @@ public sealed partial class KsCrewVehicleNoBuildSystem : EntitySystem
 
         args.Handled = true;
         Refuse(flatpackUid, args.User);
-    }
-
-    // Sandbags, barbed wire, inflatables and the like, which spawn their structure anchored on the clicked tile. Only
-    //      where KsPlaceOnTileSystem would build, which leaves a table to put the item on.
-    [SubscribeLocalEvent]
-    private void OnPlaceOnTileBeforeRangedInteract(EntityUid uid, KsPlaceOnTileComponent component, BeforeRangedInteractEvent args)
-    {
-        // As KsPlaceOnTileSystem's own: an item clicked in a storage window names no place.
-        if (args.Handled ||
-            !args.CanReach ||
-            args.Target is { } targetUid && _containerSystem.IsEntityOrParentInContainer(targetUid) ||
-            !IsBuildForbidden(args.ClickLocation) ||
-            !_placeOnTileSystem.CanPlace((uid, component), args.ClickLocation))
-            return;
-
-        args.Handled = true;
-        Refuse(uid, args.User);
     }
 
     // A deployable barrier is deployed by locking it, which anchors it. Refusing that is refusing the lock, which
