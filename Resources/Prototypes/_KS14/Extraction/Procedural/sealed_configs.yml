@@ -3,6 +3,9 @@
 # Entity tables are upstream's, referenced rather than copied. No copies of Mineshaft (no boundary wall) or Haunted: its
 # rooms have entrances no corridor layer joins, BoundaryWallDunGen leaves every entrance unwalled, and with no
 # RoomEntranceDunGen to fill them those entrances are holes to the void.
+# Unlike upstream's, rooms connect to more than one thing: PrefabDunGen also uses the tight packs in room_packs.yml,
+# KsRoomLinkDunGen joins facing rooms with a door (or a short passage with a door at each end), and
+# KsCorridorNetworkDunGen replaces CorridorDunGen, adding extra entrances and loops to the corridors.
 
 - type: dungeonConfig
   id: KsRaidSealedExperiment
@@ -16,10 +19,26 @@
     - Wow
     - SpaceShip
     - Tall
+    ksPacks:
+    - LargeArea0
+    - LargeArea1
+    - LargeArea2
+    - LargeArea3
+    - KsTightArea0
+    - KsTightArea1
+    - KsTightArea2
 
-  - !type:CorridorDunGen
+  - !type:KsRoomLinkDunGen
+    tile: FloorSteel
+    maxGap: 5
+    linkChance: 0.75
+
+  - !type:KsCorridorNetworkDunGen
     width: 3
     tile: FloorSteel
+    extraEntranceChance: 0.35
+    maxEntrancesPerRoom: 3
+    loopFraction: 0.33
 
   - !type:RoomEntranceDunGen
     tile: FloorSteel
@@ -83,10 +102,26 @@
     - Wow
     - SpaceShip
     - Tall
+    ksPacks:
+    - LargeArea0
+    - LargeArea1
+    - LargeArea2
+    - LargeArea3
+    - KsTightArea0
+    - KsTightArea1
+    - KsTightArea2
 
-  - !type:CorridorDunGen
+  - !type:KsRoomLinkDunGen
+    tile: FloorDark
+    maxGap: 5
+    linkChance: 0.75
+
+  - !type:KsCorridorNetworkDunGen
     width: 3
     tile: FloorDark
+    extraEntranceChance: 0.35
+    maxEntrancesPerRoom: 3
+    loopFraction: 0.33
 
   - !type:RoomEntranceDunGen
     tile: FloorDark
@@ -150,10 +185,26 @@
     - Wow
     - SpaceShip
     - Tall
+    ksPacks:
+    - LargeArea0
+    - LargeArea1
+    - LargeArea2
+    - LargeArea3
+    - KsTightArea0
+    - KsTightArea1
+    - KsTightArea2
 
-  - !type:CorridorDunGen
+  - !type:KsRoomLinkDunGen
+    tile: FloorSteel
+    maxGap: 5
+    linkChance: 0.75
+
+  - !type:KsCorridorNetworkDunGen
     width: 3
     tile: FloorSteel
+    extraEntranceChance: 0.35
+    maxEntrancesPerRoom: 3
+    loopFraction: 0.33
 
   - !type:RoomEntranceDunGen
     tile: FloorSteel

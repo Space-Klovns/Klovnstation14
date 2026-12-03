@@ -331,6 +331,10 @@ public sealed partial class DungeonJob : Job<List<Dungeon>>
                 await PostGen(worm, dungeons[^1], reservedTiles, random);
                 break;
             default:
+                // KS14 start: fork-owned layers (DungeonJob.Klovn.Layers.cs)
+                if (await RunKlovnLayer(dungeons, layer, reservedTiles, random))
+                    break;
+                // KS14 end
                 throw new NotImplementedException();
         }
     }

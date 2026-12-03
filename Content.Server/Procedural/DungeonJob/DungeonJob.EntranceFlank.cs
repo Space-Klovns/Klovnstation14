@@ -32,6 +32,11 @@ public sealed partial class DungeonJob
                     if (!dungeon.RoomExteriorTiles.Contains(neighbor))
                         continue;
 
+                    // KS14 start: never flank onto a fork-made door (two doors may sit side by side)
+                    if (dungeon.KsDoorTiles.Contains(neighbor))
+                        continue;
+                    // KS14 end
+
                     if (reservedTiles.Contains(neighbor))
                         continue;
 

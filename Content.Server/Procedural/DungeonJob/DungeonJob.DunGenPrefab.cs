@@ -25,6 +25,11 @@ public sealed partial class DungeonJob
 
         foreach (var pack in _prototype.EnumeratePrototypes<DungeonRoomPackPrototype>())
         {
+            // KS14 start: pack filter (DungeonJob.Klovn.Layers.cs); stock configs keep every pack that is not opt-in
+            if (!KsPackAllowed(prefab, pack))
+                continue;
+            // KS14 end
+
             var size = pack.Size;
             var sizePacks = roomPackProtos.GetOrNew(size);
             sizePacks.Add(pack);
@@ -71,6 +76,7 @@ public sealed partial class DungeonJob
 
         var tiles = new List<(Vector2i, Tile)>();
         var dungeon = new Dungeon();
+        dungeon.KsPreset = preset; // KS14: recorded for fork layers and tests
         var availablePacks = new List<DungeonRoomPackPrototype>();
         var chosenPacks = new DungeonRoomPackPrototype?[gen.RoomPacks.Count];
         var packTransforms = new Matrix3x2[gen.RoomPacks.Count];
@@ -152,6 +158,7 @@ public sealed partial class DungeonJob
 
             // If we're not the first pack then connect to our edges.
             chosenPacks[i] = pack;
+            dungeon.KsPacks.Add(pack.ID); // KS14: recorded for fork layers and tests
             packTransforms[i] = packTransform;
         }
 

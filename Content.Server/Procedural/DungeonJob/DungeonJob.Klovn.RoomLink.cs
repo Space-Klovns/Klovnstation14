@@ -1,0 +1,245 @@
+using System.Threading.Tasks;
+using Content.Shared._KS14.Procedural;
+using Content.Shared.Maps;
+using Content.Shared.Procedural;
+using Robust.Shared.Map;
+using Robust.Shared.Random;
+
+namespace Content.Server.Procedural.DungeonJob;
+
+// Same-folder partial of DungeonJob (CONTRIBUTING §3).
+public sealed partial class DungeonJob
+{
+    /// <summary>
+    ///     A possible link: room A's side midpoint <see cref="DoorA"/>, walked out along <see cref="Side"/>, meets
+    ///         room B after <see cref="Gap"/> empty tiles; <see cref="DoorB"/> is the last of them.
+    /// </summary>
+    private readonly record struct KsLinkCandidate(
+        int Gap,
+        bool Aligned,
+        int RoomA,
+        int RoomB,
+        int SideIndex,
+        Vector2i DoorA,
+        Vector2i DoorB);
+
+    /// <summary>
+    ///     <see cref="KsRoomLinkDunGen"/>
+    /// </summary>
+    private async Task KsPostGen(KsRoomLinkDunGen gen, Dungeon dungeon, HashSet<Vector2i> reservedTiles, Random random)
+    {
+        var rooms = dungeon.Rooms;
+        var roomByTile = KsRoomIndexByTile(dungeon);
+        var exteriorRoomsByTile = KsExteriorRoomsByTile(dungeon);
+        var candidates = new List<KsLinkCandidate>();
+
+        for (var roomA = 0; roomA < rooms.Count; roomA++)
+        {
+            for (var sideIndex = 0; sideIndex < KsSides.Length; sideIndex++)
+            {
+                if (KsTryGetLinkCandidate(gen, dungeon, roomA, sideIndex, roomByTile, exteriorRoomsByTile, reservedTiles, out var candidate))
+                    candidates.Add(candidate);
+            }
+        }
+
+        // Shortest first, then those that land on the partner's own midpoint, then a fixed order.
+        candidates.Sort((x, y) =>
+        {
+            var comparison = x.Gap.CompareTo(y.Gap);
+            if (comparison != 0)
+                return comparison;
+
+            comparison = x.Aligned.CompareTo(y.Aligned);
+            if (comparison != 0)
+                return -comparison;
+
+            comparison = Math.Min(x.RoomA, x.RoomB).CompareTo(Math.Min(y.RoomA, y.RoomB));
+            if (comparison != 0)
+                return comparison;
+
+            comparison = Math.Max(x.RoomA, x.RoomB).CompareTo(Math.Max(y.RoomA, y.RoomB));
+            if (comparison != 0)
+                return comparison;
+
+            comparison = x.SideIndex.CompareTo(y.SideIndex);
+            return comparison != 0 ? comparison : x.RoomA.CompareTo(y.RoomA);
+        });
+
+        var linkedPairs = new HashSet<(int, int)>();
+        var doors = new HashSet<Vector2i>(dungeon.Entrances);
+        var roomDoors = new List<Vector2i>();
+        var tileDef = (ContentTileDefinition) _tileDefManager[gen.Tile];
+        var setTiles = new List<(Vector2i, Tile)>();
+
+        foreach (var candidate in candidates)
+        {
+            // Drawn for every candidate, so the stream never depends on what was taken before.
+            if (!random.Prob(gen.LinkChance))
+                continue;
+
+            var pair = (Math.Min(candidate.RoomA, candidate.RoomB), Math.Max(candidate.RoomA, candidate.RoomB));
+
+            if (linkedPairs.Contains(pair))
+                continue;
+
+            if (!KsDoorFits(dungeon, candidate.RoomA, candidate.DoorA, candidate.DoorB, gen.MaxEntrancesPerRoom, doors, roomDoors) ||
+                !KsDoorFits(dungeon, candidate.RoomB, candidate.DoorB, candidate.DoorA, gen.MaxEntrancesPerRoom, doors, roomDoors))
+            {
+                continue;
+            }
+
+            linkedPairs.Add(pair);
+
+            if (candidate.Gap == 1)
+            {
+                // One tile in both walls: listed on one room only, so it gets one door.
+                if (!doors.Contains(candidate.DoorA))
+                    rooms[pair.Item1].Entrances.Add(candidate.DoorA);
+            }
+            else
+            {
+                if (!doors.Contains(candidate.DoorA))
+                    rooms[candidate.RoomA].Entrances.Add(candidate.DoorA);
+
+                if (!doors.Contains(candidate.DoorB))
+                    rooms[candidate.RoomB].Entrances.Add(candidate.DoorB);
+            }
+
+            doors.Add(candidate.DoorA);
+            doors.Add(candidate.DoorB);
+            dungeon.KsDoorTiles.Add(candidate.DoorA);
+            dungeon.KsDoorTiles.Add(candidate.DoorB);
+
+            var step = KsSides[candidate.SideIndex].ToIntVec();
+
+            for (var k = 1; k < candidate.Gap - 1; k++)
+            {
+                var passageTile = candidate.DoorA + step * k;
+                setTiles.Add((passageTile, _tile.GetVariantTile(tileDef, random)));
+                dungeon.CorridorTiles.Add(passageTile);
+            }
+
+            dungeon.KsConnections.Add(new KsDungeonConnection(
+                KsDungeonConnectionKind.Link,
+                candidate.RoomA,
+                candidate.RoomB,
+                candidate.DoorA,
+                candidate.DoorB));
+
+            await SuspendDungeon();
+
+            if (!ValidateResume())
+                return;
+        }
+
+        _maps.SetTiles(_gridUid, _grid, setTiles);
+        dungeon.Rebuild();
+    }
+
+    /// <summary>
+    ///     Walks out from the middle of one side of <paramref name="roomA"/> and returns the link to the first room
+    ///         met, if one can be made there.
+    /// </summary>
+    private bool KsTryGetLinkCandidate(
+        KsRoomLinkDunGen gen,
+        Dungeon dungeon,
+        int roomA,
+        int sideIndex,
+        Dictionary<Vector2i, int> roomByTile,
+        Dictionary<Vector2i, List<int>> exteriorRoomsByTile,
+        HashSet<Vector2i> reservedTiles,
+        out KsLinkCandidate candidate)
+    {
+        candidate = default;
+        var side = KsSides[sideIndex];
+        var step = side.ToIntVec();
+        var room = dungeon.Rooms[roomA];
+        var doorA = KsSideDoor(room, side);
+        var gap = -1;
+        var roomB = -1;
+
+        for (var k = 0; k <= gen.MaxGap; k++)
+        {
+            if (!roomByTile.TryGetValue(doorA + step * k, out var met))
+                continue;
+
+            gap = k;
+            roomB = met;
+            break;
+        }
+
+        // Nothing in reach, or rooms with no wall between them.
+        if (gap < 1 || roomB == roomA)
+            return false;
+
+        var doorB = doorA + step * (gap - 1);
+
+        if (!room.Exterior.Contains(doorA) || !dungeon.Rooms[roomB].Exterior.Contains(doorB))
+            return false;
+
+        // Doors may only border the two rooms they join; the passage between them may border none.
+        for (var k = 0; k < gap; k++)
+        {
+            var tile = doorA + step * k;
+
+            if (reservedTiles.Contains(tile))
+                return false;
+
+            var isDoor = k == 0 || k == gap - 1;
+
+            if (exteriorRoomsByTile.TryGetValue(tile, out var bordered))
+            {
+                if (!isDoor)
+                    return false;
+
+                foreach (var borderedRoom in bordered)
+                {
+                    if (borderedRoom != roomA && borderedRoom != roomB)
+                        return false;
+                }
+            }
+        }
+
+        // Atlas rooms keep their side midpoints open; checked, not trusted. B is entered wherever the line meets it.
+        if (!KsTileFree(doorA - step) || !KsTileFree(doorA + step * gap))
+            return false;
+
+        var aligned = doorB == KsSideDoor(dungeon.Rooms[roomB], side.GetOpposite());
+        candidate = new KsLinkCandidate(gap, aligned, roomA, roomB, sideIndex, doorA, doorB);
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="door"/> can be a door of <paramref name="roomIndex"/>: an existing door there is
+    ///         reused; otherwise the room must be under its door cap, and no other door may touch it (its flank
+    ///         windows would land on that door), except <paramref name="partnerDoor"/> at the other end of the link.
+    /// </summary>
+    private static bool KsDoorFits(
+        Dungeon dungeon,
+        int roomIndex,
+        Vector2i door,
+        Vector2i partnerDoor,
+        int maxDoors,
+        HashSet<Vector2i> doors,
+        List<Vector2i> roomDoors)
+    {
+        KsRoomDoors(dungeon, roomIndex, roomDoors);
+
+        if (roomDoors.Contains(door))
+            return true;
+
+        if (doors.Contains(door))
+            return true;
+
+        if (roomDoors.Count >= maxDoors)
+            return false;
+
+        foreach (var other in doors)
+        {
+            if (other != partnerDoor && KsChebyshev(other, door) <= 1)
+                return false;
+        }
+
+        return true;
+    }
+}
