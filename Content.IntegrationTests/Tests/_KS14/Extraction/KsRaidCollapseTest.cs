@@ -10,7 +10,6 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
-using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
 using ServerGhostRespawnSystem = Content.Server._KS14.GhostRespawn.GhostRespawnSystem;
@@ -59,7 +58,7 @@ public sealed class KsRaidCollapseTest : GameTest
         EntityUid mobUid = default, mindUid = default;
         await Server.WaitPost(() =>
         {
-            Assert.That(Server.System<KsRaidLayoutSystem>().TryPickInsertionTile(new Entity<KsRaidMapComponent?, MapGridComponent?>(raidMapUid, null, null), out var insertion), Is.True);
+            Assert.That(Server.System<KsRaidLayoutSystem>().TryPickInsertionTile(raidMapUid, out var insertion), Is.True);
             mobUid = SEntMan.SpawnEntity(_mob, insertion);
 
             var mindSystem = SEntMan.System<SharedMindSystem>();

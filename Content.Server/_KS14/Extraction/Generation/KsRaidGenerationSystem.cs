@@ -2,13 +2,17 @@ using System.Threading;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server.Atmos.EntitySystems;
+using Content.Shared.Atmos.Components;
 using Content.Server.Procedural;
+using Content.Server.Shuttles.Systems;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.GameTicking;
+using Content.Shared.Tiles;
 using Robust.Server.GameObjects;
 using Robust.Shared.CPUJob.JobQueues;
 using Robust.Shared.CPUJob.JobQueues.Queues;
 using Robust.Shared.Map;
+using Robust.Shared.Physics.Events;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Extraction.Generation;
@@ -26,6 +30,8 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
     [Dependency] private MetaDataSystem _metaDataSystem = default!;
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private DungeonSystem _dungeonSystem = default!;
+    [Dependency] private ShuttleSystem _shuttleSystem = default!;
+    [Dependency] private ProtectedGridSystem _protectedGridSystem = default!;
     [Dependency] private KsRaidLayoutSystem _layoutSystem = default!;
     [Dependency] private KsRaidPopulationSystem _populationSystem = default!;
 
@@ -76,6 +82,8 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             _metaDataSystem,
             _atmosphereSystem,
             _dungeonSystem,
+            _shuttleSystem,
+            _protectedGridSystem,
             _layoutSystem,
             _populationSystem,
             rule.Owner,
@@ -108,6 +116,16 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
 
             cancel.Dispose();
         }
+    }
+
+    /// <summary>
+    ///     Automatic atmos gives a grid that grows past a few tiles an atmosphere of its own, vacuum to start with: the
+    ///         facility's rooms breathe the raid map's air instead, with nothing to simulate.
+    /// </summary>
+    [SubscribeLocalEvent(after: [typeof(AutomaticAtmosSystem)])]
+    private void OnFacilityMassDataChanged(Entity<KsRaidFacilityComponent> entity, ref MassDataChangedEvent args)
+    {
+        RemCompDeferred<GridAtmosphereComponent>(entity.Owner);
     }
 
     [SubscribeLocalEvent]

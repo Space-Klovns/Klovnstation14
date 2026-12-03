@@ -122,7 +122,8 @@ public sealed class KsRaidPopulationTest : GameTest
         await ForEachRaid(_rule, raidMap =>
         {
             var walked = WalkFrom(raidMap.Owner, raidMap.Comp.InsertionTiles);
-            var grid = SEntMan.GetComponent<MapGridComponent>(raidMap.Owner);
+            var gridUid = raidMap.Comp.GridUid;
+            var grid = SEntMan.GetComponent<MapGridComponent>(gridUid);
             var npcTiles = new HashSet<Vector2i>();
 
             foreach (var placed in GetPlaced(raidMap.Owner))
@@ -131,7 +132,7 @@ public sealed class KsRaidPopulationTest : GameTest
                 Assert.That(walked.ContainsKey(placed.Tile), Is.True, $"{placed.Prototype} at {placed.Tile} cannot be walked to from an insertion");
                 Assert.That(raidMap.Comp.InsertionTiles, Does.Not.Contain(placed.Tile), $"{placed.Prototype} stands on an insertion");
                 Assert.That(raidMap.Comp.ExtractionTiles, Does.Not.Contain(placed.Tile), $"{placed.Prototype} stands on an extraction tile");
-                Assert.That(turfSystem.IsTileBlocked(raidMap.Owner, placed.Tile, CollisionGroup.MobMask, grid), Is.False,
+                Assert.That(turfSystem.IsTileBlocked(gridUid, placed.Tile, CollisionGroup.MobMask, grid), Is.False,
                     $"{placed.Prototype} was put on {placed.Tile}, which something blocks");
 
                 if (placed.Prototype != _loot.Id)
@@ -257,7 +258,8 @@ public sealed class KsRaidPopulationTest : GameTest
     private List<Placed> GetPlaced(EntityUid mapUid)
     {
         var mapSystem = Server.System<SharedMapSystem>();
-        var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+        var gridUid = SEntMan.GetComponent<KsRaidMapComponent>(mapUid).GridUid;
+        var grid = SEntMan.GetComponent<MapGridComponent>(gridUid);
         var placed = new List<Placed>();
 
         var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
@@ -269,7 +271,7 @@ public sealed class KsRaidPopulationTest : GameTest
             if (prototype != _npcA.Id && prototype != _npcB.Id && prototype != _loot.Id)
                 continue;
 
-            placed.Add(new Placed(uid, prototype, mapSystem.TileIndicesFor(mapUid, grid, xform.Coordinates)));
+            placed.Add(new Placed(uid, prototype, mapSystem.TileIndicesFor(gridUid, grid, xform.Coordinates)));
         }
 
         return placed;
@@ -309,14 +311,15 @@ public sealed class KsRaidPopulationTest : GameTest
     private Dictionary<Vector2i, int> WalkFrom(EntityUid mapUid, List<Vector2i> sources)
     {
         var mapSystem = Server.System<SharedMapSystem>();
-        var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+        var gridUid = SEntMan.GetComponent<KsRaidMapComponent>(mapUid).GridUid;
+        var grid = SEntMan.GetComponent<MapGridComponent>(gridUid);
 
         bool CanStand(Vector2i tile)
         {
-            if (!mapSystem.TryGetTileRef(mapUid, grid, tile, out var tileRef) || tileRef.Tile.IsEmpty)
+            if (!mapSystem.TryGetTileRef(gridUid, grid, tile, out var tileRef) || tileRef.Tile.IsEmpty)
                 return false;
 
-            var anchored = mapSystem.GetAnchoredEntities(mapUid, grid, tile);
+            var anchored = mapSystem.GetAnchoredEntities(gridUid, grid, tile);
             while (anchored.MoveNext(out var anchoredUid))
             {
                 if (SEntMan.TryGetComponent<PhysicsComponent>(anchoredUid, out var body)

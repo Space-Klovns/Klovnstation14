@@ -21,6 +21,7 @@ using Robust.Shared.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
 
@@ -189,6 +190,54 @@ public sealed class KsSpeczoneTest : GameTest
             Assert.That(kept, Is.EqualTo(1), "the wall marked as saved was left alone");
 
             Assert.That(SEntMan.HasComponent<DamageableComponent>(outsideWall), Is.True, "the control: the same wall outside a speczone is untouched");
+        });
+    }
+
+    /// <summary>
+    ///     Every grid a speczone loads has its tiles locked: a floor tile set to space comes straight back. The tile
+    ///         under the same kind of thing outside a speczone goes.
+    /// </summary>
+    [Test]
+    public async Task LoadedGridTilesCannotBeRemoved()
+    {
+        var outsider = await SpawnOutsideEntityAsync();
+        await StartRoundAsync();
+
+        await Server.WaitAssertion(() =>
+        {
+            var speczone = GetTestSpeczone();
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+
+            var grids = new List<Entity<MapGridComponent>>();
+            var query = SEntMan.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
+            while (query.MoveNext(out var gridUid, out var grid, out var transform))
+            {
+                if (transform.MapUid == speczone.Owner)
+                    grids.Add((gridUid, grid));
+            }
+
+            Assert.That(grids, Is.Not.Empty, "precondition: the speczone has a grid");
+            foreach (var grid in grids)
+            {
+                var tiles = mapSystem.GetAllTiles(grid.Owner, grid.Comp);
+                Assert.That(tiles.MoveNext(out var tileRef), Is.True, "precondition: the grid has a tile");
+
+                mapSystem.SetTile(grid.Owner, grid.Comp, tileRef!.Value.GridIndices, Tile.Empty);
+                Assert.That(mapSystem.GetTileRef(grid.Owner, grid.Comp, tileRef.Value.GridIndices).Tile, Is.EqualTo(tileRef.Value.Tile),
+                    "a speczone's tile should not be removable");
+            }
+
+            var outsideTransform = SEntMan.GetComponent<TransformComponent>(outsider);
+            var outsideGridUid = outsideTransform.GridUid!.Value;
+            var outsideGrid = SEntMan.GetComponent<MapGridComponent>(outsideGridUid);
+            var outsideIndices = mapSystem.TileIndicesFor(outsideGridUid, outsideGrid, outsideTransform.Coordinates);
+
+            // A second tile, so the grid is not emptied and deleted.
+            var outsideTile = mapSystem.GetTileRef(outsideGridUid, outsideGrid, outsideIndices).Tile;
+            mapSystem.SetTile(outsideGridUid, outsideGrid, outsideIndices + new Vector2i(1, 0), outsideTile);
+            mapSystem.SetTile(outsideGridUid, outsideGrid, outsideIndices, Tile.Empty);
+            Assert.That(mapSystem.GetTileRef(outsideGridUid, outsideGrid, outsideIndices).Tile.IsEmpty, Is.True,
+                "the control: a tile outside a speczone is removed");
         });
     }
 

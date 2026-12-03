@@ -4,7 +4,6 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Popups;
-using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Extraction.Deployment;
 
@@ -60,7 +59,7 @@ public sealed partial class KsRaidDeployPadSystem : SharedKsRaidDeployPadSystem
     public bool TryDeploy(EntityUid mobUid)
     {
         if (!_ruleSystem.TryGetActiveRaid(out var rule, out var raidMap)
-            || !_layoutSystem.TryPickInsertionTile(new Entity<KsRaidMapComponent?, MapGridComponent?>(raidMap.Owner, raidMap.Comp, null), out var destination)
+            || !_layoutSystem.TryPickInsertionTile(raidMap.AsNullable(), out var destination)
             || !_travelSystem.TryTravel(mobUid, destination))
             return false;
 

@@ -4,10 +4,13 @@ using System.Threading.Tasks;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Procedural;
+using Content.Server.Shuttles.Components;
+using Content.Server.Shuttles.Systems;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.Atmos;
 using Content.Shared.Gravity;
 using Content.Shared.Parallax;
+using Content.Shared.Tiles;
 using Robust.Server.GameObjects;
 using Robust.Shared.CPUJob.JobQueues;
 using Robust.Shared.Localization;
@@ -18,8 +21,9 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.Extraction.Generation;
 
 /// <summary>
-///     Makes one raid map: a paused map-grid with the theme's air, light, gravity and parallax, the theme's dungeon
-///         generated on it, its layout worked out, and its rooms populated. A map whose layout fails is deleted and generated again from
+///     Makes one raid map: a paused map with the theme's air, light and parallax, and on it the facility, a grid of its
+///         own with gravity, pinned in place, that the theme's dungeon is generated on; then its layout is worked out,
+///         its tiles locked and its rooms populated. A map whose layout fails is deleted and generated again from
 ///         the next seed, up to the theme's number of attempts; the result is null if none worked.
 /// </summary>
 /// <remarks>
@@ -37,6 +41,8 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private readonly MetaDataSystem _metaDataSystem;
     private readonly AtmosphereSystem _atmosphereSystem;
     private readonly DungeonSystem _dungeonSystem;
+    private readonly ShuttleSystem _shuttleSystem;
+    private readonly ProtectedGridSystem _protectedGridSystem;
     private readonly KsRaidLayoutSystem _layoutSystem;
     private readonly KsRaidPopulationSystem _populationSystem;
 
@@ -56,6 +62,8 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         MetaDataSystem metaDataSystem,
         AtmosphereSystem atmosphereSystem,
         DungeonSystem dungeonSystem,
+        ShuttleSystem shuttleSystem,
+        ProtectedGridSystem protectedGridSystem,
         KsRaidLayoutSystem layoutSystem,
         KsRaidPopulationSystem populationSystem,
         EntityUid ruleUid,
@@ -73,6 +81,8 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _metaDataSystem = metaDataSystem;
         _atmosphereSystem = atmosphereSystem;
         _dungeonSystem = dungeonSystem;
+        _shuttleSystem = shuttleSystem;
+        _protectedGridSystem = protectedGridSystem;
         _layoutSystem = layoutSystem;
         _populationSystem = populationSystem;
         RuleUid = ruleUid;
@@ -91,19 +101,24 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         for (var attempt = 0; attempt < attempts; attempt++)
         {
             var seed = unchecked(_seed + attempt);
-            var (mapUid, grid, raidMap) = CreateRaidMap(theme, seed, attempt + 1);
+            var (mapUid, raidMap, grid) = CreateRaidMap(theme, seed, attempt + 1);
 
             try
             {
-                var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(config, mapUid, grid, Vector2i.Zero, seed));
+                var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(config, grid.Owner, grid.Comp, Vector2i.Zero, seed));
                 var rooms = dungeons.SelectMany(dungeon => dungeon.Rooms).ToList();
 
-                if (_layoutSystem.TryBuildLayout((mapUid, grid, raidMap), rooms, theme, new System.Random(seed), out var failure))
+                if (_layoutSystem.TryBuildLayout((mapUid, raidMap), grid, rooms, theme, new System.Random(seed), out var failure))
                 {
-                    SpawnExtractionPoints((mapUid, grid, raidMap));
+                    // From here on no tile of the facility changes, so it never splits into pieces: nothing breaks
+                    // through to the void but walls.
+                    _protectedGridSystem.SetTilesLocked(grid.Owner, true);
+                    grid.Comp.CanSplit = false;
+
+                    SpawnExtractionPoints(raidMap, grid);
 
                     // Own stream: the layout's draws do not shift what the population gets.
-                    var population = _populationSystem.Populate((mapUid, grid, raidMap), theme, new System.Random(unchecked(seed * 31 + 17)));
+                    var population = _populationSystem.Populate((mapUid, raidMap), grid, theme, new System.Random(unchecked(seed * 31 + 17)));
                     _sawmill.Info($"Raid map for theme {_themeId} (seed {seed}) populated with {population.Npcs} NPCs and {population.Items} items in {raidMap.Rooms.Count} rooms");
                     return mapUid;
                 }
@@ -125,18 +140,16 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         return null;
     }
 
-    private (EntityUid MapUid, MapGridComponent Grid, KsRaidMapComponent RaidMap) CreateRaidMap(KsRaidThemePrototype theme, int seed, int attempt)
+    private (EntityUid MapUid, KsRaidMapComponent RaidMap, Entity<MapGridComponent> Grid) CreateRaidMap(KsRaidThemePrototype theme, int seed, int attempt)
     {
         var mapUid = _mapSystem.CreateMap(out var mapId, runMapInit: false);
-        var grid = _entityManager.EnsureComponent<MapGridComponent>(mapUid);
 
-        // Server culture: the name is for admins.
+        // Server culture: the names are for admins.
         _metaDataSystem.SetEntityName(mapUid, _localizationManager.GetString("ks-extraction-raid-map-name"));
 
-        var gravity = _entityManager.EnsureComponent<GravityComponent>(mapUid);
-        gravity.Enabled = true;
-        _entityManager.Dirty(mapUid, gravity);
-
+        // The map's own air, read by every tile of the facility (which never has an atmosphere of its own, see
+        // KsRaidFacilityComponent) and by the void alike: breathable rooms with no atmosphere simulation to run. The
+        // void is no vacuum; decoherence is its harm.
         var moles = new float[Atmospherics.AdjustedNumberOfGases];
         moles[(int) Gas.Oxygen] = Atmospherics.OxygenMolesStandard;
         moles[(int) Gas.Nitrogen] = Atmospherics.NitrogenMolesStandard;
@@ -150,7 +163,24 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         parallax.Parallax = theme.Parallax;
         _entityManager.Dirty(mapUid, parallax);
 
+        // Gravity on the facility only: off it, in the void, everything floats.
+        var grid = _mapSystem.CreateGridEntity(mapUid);
+        _metaDataSystem.SetEntityName(grid.Owner, _localizationManager.GetString("ks-extraction-raid-grid-name"));
+
+        _entityManager.EnsureComponent<KsRaidFacilityComponent>(grid.Owner);
+
+        var gravity = _entityManager.EnsureComponent<GravityComponent>(grid.Owner);
+        gravity.Enabled = true;
+        gravity.Inherent = true;
+        _entityManager.Dirty(grid.Owner, gravity);
+
+        // Pinned: a static body, which nothing pushes, turns or flies.
+        if (_entityManager.TryGetComponent<ShuttleComponent>(grid.Owner, out var shuttle))
+            shuttle.Enabled = false;
+        _shuttleSystem.Disable(grid.Owner);
+
         var raidMap = _entityManager.EnsureComponent<KsRaidMapComponent>(mapUid);
+        raidMap.GridUid = grid.Owner;
         raidMap.RuleUid = RuleUid;
         raidMap.RaidIndex = _raidIndex;
         raidMap.Theme = _themeId;
@@ -161,18 +191,18 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _mapSystem.InitializeMap(mapId);
         _mapSystem.SetPaused(mapUid, true);
 
-        return (mapUid, grid, raidMap);
+        return (mapUid, raidMap, grid);
     }
 
-    private void SpawnExtractionPoints(Entity<MapGridComponent, KsRaidMapComponent> raidMap)
+    private void SpawnExtractionPoints(KsRaidMapComponent raidMap, Entity<MapGridComponent> grid)
     {
         if (_extractionPoint is not { } extractionPoint)
             return;
 
-        foreach (var tile in raidMap.Comp2.ExtractionTiles)
+        foreach (var tile in raidMap.ExtractionTiles)
         {
-            var coordinates = _mapSystem.GridTileToLocal(raidMap.Owner, raidMap.Comp1, tile);
-            raidMap.Comp2.ExtractionPoints.Add(_entityManager.SpawnAtPosition(extractionPoint, coordinates));
+            var coordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile);
+            raidMap.ExtractionPoints.Add(_entityManager.SpawnAtPosition(extractionPoint, coordinates));
         }
     }
 

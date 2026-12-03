@@ -41,15 +41,16 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     ///     Populates every room of the raid map, then strips ghost roles from everything on it and wakes every NPC.
     /// </summary>
     public KsRaidPopulation Populate(
-        Entity<MapGridComponent, KsRaidMapComponent> raidMap,
+        Entity<KsRaidMapComponent> raidMap,
+        Entity<MapGridComponent> grid,
         KsRaidThemePrototype theme,
         System.Random random)
     {
-        var reserved = new HashSet<Vector2i>(raidMap.Comp2.InsertionTiles);
-        reserved.UnionWith(raidMap.Comp2.ExtractionTiles);
+        var reserved = new HashSet<Vector2i>(raidMap.Comp.InsertionTiles);
+        reserved.UnionWith(raidMap.Comp.ExtractionTiles);
 
         // Rooms in the order the layout gave them, then shuffled: a reached cap leaves random rooms empty.
-        var rooms = new List<KsRaidRoom>(raidMap.Comp2.Rooms);
+        var rooms = new List<KsRaidRoom>(raidMap.Comp.Rooms);
         Shuffle(rooms, random);
 
         // Zones holding an entry with a per-raid cap go first (the sort is stable, so the shuffle holds within each
@@ -70,10 +71,10 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         foreach (var room in rooms)
         {
             var spawned = PopulateRoom(
-                (raidMap.Owner, raidMap.Comp1),
+                grid,
                 room,
                 theme,
-                raidMap.Comp2.Distance,
+                raidMap.Comp.Distance,
                 reserved,
                 Math.Max(0, theme.MaxNpcs - npcs),
                 placed,

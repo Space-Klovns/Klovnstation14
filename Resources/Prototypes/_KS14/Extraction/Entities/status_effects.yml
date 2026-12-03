@@ -1,8 +1,0 @@
-# Raw bluespace outside the facility takes the weight out of whoever stands in it. Refreshed while they are exposed,
-#     and left to run out.
-- type: entity
-  parent: MobStatusEffectBase
-  id: KsStatusEffectRawBluespaceWeightless
-  name: raw bluespace weightlessness
-  components:
-  - type: WeightlessnessStatusEffect

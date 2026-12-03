@@ -8,11 +8,22 @@ namespace Content.Server._KS14.Extraction.Generation;
 ///     On a raid map entity: what it was made from and where things on it are. Raid maps are never saved, so none of
 ///         this is a <c>[DataField]</c>.
 /// </summary>
+/// <remarks>
+///     The map itself is plain: air, light and parallax, no grid. The facility is a grid of its own on it,
+///         <see cref="GridUid"/>, pinned in place with its tiles locked; every tile below is a tile of that grid.
+///         Anything parented straight to the map is outside the facility, in raw bluespace.
+/// </remarks>
 [RegisterComponent, Access(typeof(KsRaidGenerationJob), typeof(KsRaidLayoutSystem), Other = AccessPermissions.ReadExecute)]
 public sealed partial class KsRaidMapComponent : Component
 {
     [ViewVariables]
     public EntityUid RuleUid;
+
+    /// <summary>
+    ///     The facility's grid.
+    /// </summary>
+    [ViewVariables]
+    public EntityUid GridUid;
 
     [ViewVariables]
     public int RaidIndex;

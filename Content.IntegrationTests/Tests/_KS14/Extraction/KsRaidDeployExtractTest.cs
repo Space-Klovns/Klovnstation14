@@ -66,7 +66,7 @@ public sealed class KsRaidDeployExtractTest : GameTest
         {
             var raidMap = SEntMan.GetComponent<KsRaidMapComponent>(raidMapUid);
             Assert.That(MapOf(mobUid), Is.EqualTo(raidMapUid), "the pad should send the mob into the raid");
-            Assert.That(raidMap.InsertionTiles, Does.Contain(TileOf(raidMapUid, mobUid)), "the mob should land on an insertion tile");
+            Assert.That(raidMap.InsertionTiles, Does.Contain(TileOf(raidMap.GridUid, mobUid)), "the mob should land on an insertion tile");
 
             var deployed = probe.Records.Where(record => record.Kind == "Deployed").ToList();
             Assert.That(deployed, Has.Count.EqualTo(1), "one deployment should be announced");

@@ -5,6 +5,7 @@ using Content.Shared.Construction.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Doors.Components;
 using Content.Shared.RCD.Components;
+using Content.Shared.Tiles;
 using Content.Shared.Wires;
 using Robust.Shared.Map.Components;
 
@@ -15,11 +16,17 @@ namespace Content.Server._KS14.Speczones;
 
 public sealed partial class SpeczoneSystem : SharedSpeczoneSystem
 {
+    [Dependency] private ProtectedGridSystem _protectedGridSystem = default!;
+
     /// <summary>
-    ///     Recursively processes invincibility of all the entities on the grids specified.
+    ///     Locks the tiles of the grids specified, and recursively processes invincibility of all the entities on them.
     /// </summary>
     private void StartInvincibilityProcessingHierarchy(HashSet<Entity<MapGridComponent>> grids)
     {
+        // Nothing breaks, pries or blows a speczone's floor away; what stands on it is handled below.
+        foreach (var grid in grids)
+            _protectedGridSystem.SetTilesLocked(grid.Owner, true);
+
         var loadAsSavedQuery = GetEntityQuery<SpeczoneLoadAsSavedComponent>();
         var airtightQuery = GetEntityQuery<AirtightComponent>();
         var damageableQuery = GetEntityQuery<DamageableComponent>();

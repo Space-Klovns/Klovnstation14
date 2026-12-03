@@ -6,16 +6,19 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.GameTicking;
 using Content.Shared._KS14.Extraction;
+using Content.Shared.Atmos.Components;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
 using Content.Shared.Gravity;
 using Content.Shared.Parallax;
 using Content.Shared.Physics;
 using Content.Shared.Procedural;
+using Content.Shared.Tiles;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
@@ -167,14 +170,22 @@ public sealed class KsRaidLayoutTest : GameTest
             var mapUid = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
             var raidMap = SEntMan.GetComponent<KsRaidMapComponent>(mapUid);
 
+            var gridUid = raidMap.GridUid;
+
             Assert.That(SEntMan.GetComponent<MetaDataComponent>(mapUid).EntityPaused, Is.False, "the open raid's map should run");
-            Assert.That(SEntMan.GetComponent<GravityComponent>(mapUid).Enabled, Is.True, "the raid map should have gravity");
+            Assert.That(SEntMan.HasComponent<MapGridComponent>(mapUid), Is.False, "the raid map should be a plain map, not a grid");
+            Assert.That(SEntMan.GetComponent<TransformComponent>(gridUid).ParentUid, Is.EqualTo(mapUid), "the facility should be a grid on the raid map");
+            Assert.That(SEntMan.GetComponent<GravityComponent>(gridUid).Enabled, Is.True, "the facility should have gravity");
+            Assert.That(SEntMan.TryGetComponent<GravityComponent>(mapUid, out var mapGravity) && mapGravity.Enabled, Is.False, "the void around it should have none");
+            Assert.That(SEntMan.GetComponent<PhysicsComponent>(gridUid).BodyType, Is.EqualTo(BodyType.Static), "the facility should be pinned in place");
+            Assert.That(SEntMan.GetComponent<ProtectedGridComponent>(gridUid).TilesLocked, Is.True, "the facility's tiles should be locked");
+            Assert.That(SEntMan.HasComponent<GridAtmosphereComponent>(gridUid), Is.False, "the facility should breathe the map's air, with no atmosphere of its own");
             Assert.That(SEntMan.GetComponent<ParallaxComponent>(mapUid).Parallax, Is.EqualTo(theme.Parallax), "the raid map should show the theme's parallax");
 
             var atmosphereSystem = Server.System<AtmosphereSystem>();
             foreach (var room in raidMap.Rooms)
             {
-                var air = atmosphereSystem.GetTileMixture(mapUid, mapUid, room.Tiles[0]);
+                var air = atmosphereSystem.GetTileMixture(gridUid, mapUid, room.Tiles[0]);
                 Assert.That(atmosphereSystem.IsMixtureProbablySafe(air), Is.True, $"the air in the room at {room.Bounds} should be breathable");
             }
         });
@@ -236,33 +247,34 @@ public sealed class KsRaidLayoutTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var mapUid = mapSystem.CreateMap(out _);
-            var grid = SEntMan.EnsureComponent<MapGridComponent>(mapUid);
+            var (gridUid, grid) = mapSystem.CreateGridEntity(mapUid);
+            grid.CanSplit = false; // as generation does: the rooms are laid before what joins them
             var floor = new Tile(Server.ResolveDependency<ITileDefinitionManager>()[FloorTile].TileId);
 
             for (var x = 0; x <= 12; x++)
             {
                 for (var y = 0; y <= 2; y++)
                 {
-                    mapSystem.SetTile(mapUid, grid, new Vector2i(x, y), floor);
+                    mapSystem.SetTile(gridUid, grid, new Vector2i(x, y), floor);
                 }
             }
 
-            var doorUid = SEntMan.SpawnAtPosition(DoorPrototype, mapSystem.GridTileToLocal(mapUid, grid, new Vector2i(3, 1)));
+            var doorUid = SEntMan.SpawnAtPosition(DoorPrototype, mapSystem.GridTileToLocal(gridUid, grid, new Vector2i(3, 1)));
             var doorBody = SEntMan.GetComponent<PhysicsComponent>(doorUid);
             Assert.That(SEntMan.GetComponent<TransformComponent>(doorUid).Anchored && doorBody.CanCollide && doorBody.Hard
                         && (doorBody.CollisionLayer & (int) CollisionGroup.MobMask) != 0,
                 Is.True, $"the closed airlock should be solid, or this test does not test doors (anchored {SEntMan.GetComponent<TransformComponent>(doorUid).Anchored}, collide {doorBody.CanCollide}, hard {doorBody.Hard}, layer {doorBody.CollisionLayer})");
             foreach (var wall in new[] { new Vector2i(3, 0), new Vector2i(3, 2), new Vector2i(7, 0), new Vector2i(7, 2) })
             {
-                SEntMan.SpawnAtPosition(WallPrototype, mapSystem.GridTileToLocal(mapUid, grid, wall));
+                SEntMan.SpawnAtPosition(WallPrototype, mapSystem.GridTileToLocal(gridUid, grid, wall));
             }
 
-            SEntMan.SpawnAtPosition(_mobBlocker, mapSystem.GridTileToLocal(mapUid, grid, new Vector2i(7, 1)));
+            SEntMan.SpawnAtPosition(_mobBlocker, mapSystem.GridTileToLocal(gridUid, grid, new Vector2i(7, 1)));
 
             var raidMap = SEntMan.EnsureComponent<KsRaidMapComponent>(mapUid);
             var rooms = new List<DungeonRoom> { ToRoom(roomA), ToRoom(roomB), ToRoom(roomC) };
 
-            var built = Server.System<KsRaidLayoutSystem>().TryBuildLayout((mapUid, grid, raidMap), rooms, theme, new System.Random(1), out var failure);
+            var built = Server.System<KsRaidLayoutSystem>().TryBuildLayout((mapUid, raidMap), (gridUid, grid), rooms, theme, new System.Random(1), out var failure);
             Assert.That(built, Is.True, $"the layout failed: {failure}");
 
             var playedBounds = raidMap.Rooms.ConvertAll(room => room.Bounds);
@@ -394,7 +406,8 @@ public sealed class KsRaidLayoutTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var mapUid = mapSystem.CreateMap(out _);
-            var grid = SEntMan.EnsureComponent<MapGridComponent>(mapUid);
+            var (gridUid, grid) = mapSystem.CreateGridEntity(mapUid);
+            grid.CanSplit = false; // as generation does: the rooms are laid before what joins them
             var floor = new Tile(Server.ResolveDependency<ITileDefinitionManager>()[FloorTile].TileId);
 
             var rooms = new List<DungeonRoom>();
@@ -402,7 +415,7 @@ public sealed class KsRaidLayoutTest : GameTest
             {
                 foreach (var tile in tiles)
                 {
-                    mapSystem.SetTile(mapUid, grid, tile, floor);
+                    mapSystem.SetTile(gridUid, grid, tile, floor);
                 }
 
                 rooms.Add(ToRoomAnywhere(tiles));
@@ -410,11 +423,11 @@ public sealed class KsRaidLayoutTest : GameTest
 
             foreach (var tile in extraFloor)
             {
-                mapSystem.SetTile(mapUid, grid, tile, floor);
+                mapSystem.SetTile(gridUid, grid, tile, floor);
             }
 
             var raidMap = SEntMan.EnsureComponent<KsRaidMapComponent>(mapUid);
-            var built = Server.System<KsRaidLayoutSystem>().TryBuildLayout((mapUid, grid, raidMap), rooms, theme, new System.Random(1), out var failure);
+            var built = Server.System<KsRaidLayoutSystem>().TryBuildLayout((mapUid, raidMap), (gridUid, grid), rooms, theme, new System.Random(1), out var failure);
             Assert.That(built, Is.True, $"the layout failed: {failure}");
             Assert.That(raidMap.Rooms, Has.Count.EqualTo(roomTiles.Count), "every room should be played");
 
@@ -509,8 +522,9 @@ public sealed class KsRaidLayoutTest : GameTest
 
     private Vector2i GetTile(EntityUid mapUid, EntityUid uid)
     {
-        var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
-        return Server.System<SharedMapSystem>().TileIndicesFor(mapUid, grid, SEntMan.GetComponent<TransformComponent>(uid).Coordinates);
+        var gridUid = SEntMan.GetComponent<KsRaidMapComponent>(mapUid).GridUid;
+        var grid = SEntMan.GetComponent<MapGridComponent>(gridUid);
+        return Server.System<SharedMapSystem>().TileIndicesFor(gridUid, grid, SEntMan.GetComponent<TransformComponent>(uid).Coordinates);
     }
 
     /// <summary>
@@ -520,14 +534,15 @@ public sealed class KsRaidLayoutTest : GameTest
     private Dictionary<Vector2i, int> WalkFrom(EntityUid mapUid, List<Vector2i> sources)
     {
         var mapSystem = Server.System<SharedMapSystem>();
-        var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+        var gridUid = SEntMan.GetComponent<KsRaidMapComponent>(mapUid).GridUid;
+        var grid = SEntMan.GetComponent<MapGridComponent>(gridUid);
 
         bool CanStand(Vector2i tile)
         {
-            if (!mapSystem.TryGetTileRef(mapUid, grid, tile, out var tileRef) || tileRef.Tile.IsEmpty)
+            if (!mapSystem.TryGetTileRef(gridUid, grid, tile, out var tileRef) || tileRef.Tile.IsEmpty)
                 return false;
 
-            var anchored = mapSystem.GetAnchoredEntities(mapUid, grid, tile);
+            var anchored = mapSystem.GetAnchoredEntities(gridUid, grid, tile);
             while (anchored.MoveNext(out var anchoredUid))
             {
                 if (SEntMan.TryGetComponent<PhysicsComponent>(anchoredUid, out var body)

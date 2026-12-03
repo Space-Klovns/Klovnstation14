@@ -100,7 +100,8 @@ public sealed class KsRaidModuleThemesTest : GameTest
 
                 var mapUid = rule.RaidMapUid!.Value;
                 var raidMap = SEntMan.GetComponent<KsRaidMapComponent>(mapUid);
-                var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+                var gridUid = raidMap.GridUid;
+                var grid = SEntMan.GetComponent<MapGridComponent>(gridUid);
                 Assert.That(raidMap.Theme.Id, Is.EqualTo(theme.ID));
 
                 var roomsOfZone = new Dictionary<int, List<KsRaidRoom>>();
@@ -139,7 +140,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
                     else
                         continue;
 
-                    var tile = mapSystem.TileIndicesFor(mapUid, grid, xform.Coordinates);
+                    var tile = mapSystem.TileIndicesFor(gridUid, grid, xform.Coordinates);
                     var room = raidMap.Rooms.Find(candidate => candidate.Tiles.Contains(tile));
                     if (room != null)
                         npcsOfZone[room.Zone]++;

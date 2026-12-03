@@ -2,8 +2,10 @@ using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
+using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Content.Shared.Procedural;
+using Robust.Shared.Collections;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
@@ -25,9 +27,11 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 {
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
     [Dependency] private EntityQuery<ClimbableComponent> _climbableQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     private static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
 
@@ -51,17 +55,19 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Builds the layout of a generated raid map from its dungeon rooms and writes it to the map's component.
-    ///         False, with the reason, when the map is not good enough to play on; the component is left untouched.
+    ///     Builds the layout of a generated raid map from the dungeon rooms on its facility grid and writes it to the
+    ///         map's component. False, with the reason, when the map is not good enough to play on; the component is
+    ///         left untouched.
     /// </summary>
     public bool TryBuildLayout(
-        Entity<MapGridComponent, KsRaidMapComponent> raidMap,
+        Entity<KsRaidMapComponent> raidMap,
+        Entity<MapGridComponent> grid,
         IReadOnlyList<DungeonRoom> dungeonRooms,
         KsRaidThemePrototype theme,
         System.Random random,
         [NotNullWhen(false)] out string? failure)
     {
-        var tiles = ClassifyTiles((raidMap.Owner, raidMap.Comp1));
+        var tiles = ClassifyTiles(grid);
 
         // Rooms in the order the dungeon gave them; each tile belongs to the first room that claims it.
         var roomOfTile = new Dictionary<Vector2i, int>();
@@ -163,7 +169,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
         var extractions = PickSpreadOut(tiles, extractionCandidates, theme.ExtractionCount, random);
 
-        var raidMapComponent = raidMap.Comp2;
+        var raidMapComponent = raidMap.Comp;
         raidMapComponent.InsertionTiles = insertions;
         raidMapComponent.ExtractionTiles = extractions;
         raidMapComponent.Distance = distance;
@@ -177,16 +183,58 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     /// <summary>
     ///     Where to put someone sent into the raid: the middle of one of its insertion tiles, at random.
     /// </summary>
-    public bool TryPickInsertionTile(Entity<KsRaidMapComponent?, MapGridComponent?> raidMap, out EntityCoordinates coordinates)
+    public bool TryPickInsertionTile(Entity<KsRaidMapComponent?> raidMap, out EntityCoordinates coordinates)
     {
         coordinates = default;
 
-        if (!Resolve(raidMap.Owner, ref raidMap.Comp1, ref raidMap.Comp2, logMissing: false)
-            || raidMap.Comp1.InsertionTiles.Count == 0)
+        if (!Resolve(raidMap.Owner, ref raidMap.Comp, logMissing: false)
+            || raidMap.Comp.InsertionTiles.Count == 0
+            || !_gridQuery.TryComp(raidMap.Comp.GridUid, out var grid))
             return false;
 
-        var tile = _random.Pick(raidMap.Comp1.InsertionTiles);
-        coordinates = _mapSystem.GridTileToLocal(raidMap.Owner, raidMap.Comp2, tile);
+        var tile = _random.Pick(raidMap.Comp.InsertionTiles);
+        coordinates = _mapSystem.GridTileToLocal(raidMap.Comp.GridUid, grid, tile);
+        return true;
+    }
+
+    /// <summary>
+    ///     How many random tiles of the deepest zone are tried for one nothing stands on, before any of them will do.
+    /// </summary>
+    private const int RelocationTries = 16;
+
+    /// <summary>
+    ///     Where raw bluespace puts back what has decohered fully, the pocket's energy minimum: a tile of a room of
+    ///         the deepest zone, at random, one nothing stands on where such a tile turns up.
+    /// </summary>
+    public bool TryPickRelocationTile(Entity<KsRaidMapComponent?> raidMap, out EntityCoordinates coordinates)
+    {
+        coordinates = default;
+
+        if (!Resolve(raidMap.Owner, ref raidMap.Comp, logMissing: false)
+            || !_gridQuery.TryComp(raidMap.Comp.GridUid, out var grid))
+            return false;
+
+        var rooms = new ValueList<KsRaidRoom>();
+        foreach (var room in raidMap.Comp.Rooms)
+        {
+            if (room.Zone == raidMap.Comp.DeepestZone && room.Tiles.Count > 0)
+                rooms.Add(room);
+        }
+
+        if (rooms.Count == 0)
+            return false;
+
+        var gridUid = raidMap.Comp.GridUid;
+        var tile = Vector2i.Zero;
+        for (var attempt = 0; attempt < RelocationTries; attempt++)
+        {
+            var room = rooms[_random.Next(rooms.Count)];
+            tile = room.Tiles[_random.Next(room.Tiles.Count)];
+            if (!_turfSystem.IsTileBlocked(gridUid, tile, CollisionGroup.MobMask, grid))
+                break;
+        }
+
+        coordinates = _mapSystem.GridTileToLocal(gridUid, grid, tile);
         return true;
     }
 

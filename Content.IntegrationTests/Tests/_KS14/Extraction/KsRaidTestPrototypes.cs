@@ -32,6 +32,7 @@ public static class KsRaidTestPrototypes
     public const string NpcAId = "KsTestRaidNpcA";
     public const string NpcBId = "KsTestRaidNpcB";
     public const string LootId = "KsTestRaidLoot";
+    public const string VoidItemId = "KsTestRaidVoidItem";
 
     [TestPrototypes]
     private const string All = @"
@@ -84,6 +85,18 @@ public static class KsRaidTestPrototypes
   minExtractionDistance: 8
   minReachableRooms: 3
   npcSafeDistance: 10
+  decoherence:
+    updateInterval: 0.5
+    gainPerSecond: 0.5
+    decayPerSecond: 0.25
+    damagePerSecond:
+      types:
+        Cellular: 2
+    relocationDamage:
+      types:
+        Blunt: 1
+    relocationStun: 2
+    itemLossDelay: 2
   zones:
   - maxDistanceFraction: 0.2
   - maxDistanceFraction: 0.6
@@ -120,6 +133,11 @@ public static class KsRaidTestPrototypes
   - maxDistanceFraction: 0.34
   - maxDistanceFraction: 0.67
   - {}
+
+# A plain item, for what raw bluespace does to loose things.
+- type: entity
+  parent: BaseItem
+  id: KsTestRaidVoidItem
 
 # Stops a walking mob without the Impassable layer, as airlocks and machines do.
 - type: entity
