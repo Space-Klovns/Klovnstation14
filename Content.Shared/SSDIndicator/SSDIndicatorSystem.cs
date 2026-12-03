@@ -27,8 +27,8 @@ public sealed partial class SSDIndicatorSystem : EntitySystem
         SubscribeLocalEvent<SSDIndicatorComponent, PlayerDetachedEvent>(OnPlayerDetached);
         SubscribeLocalEvent<SSDIndicatorComponent, MapInitEvent>(OnMapInit);
 
-        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_cfg, CCVars.ICSSDSleep, obj => _icSsdSleep = obj, true);
-        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_cfg, CCVars.ICSSDSleepTime, obj => _icSsdSleepTime = obj, true);
+        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_cfg, CCVars.ICSSDSleep, obj => _icSsdSleep = obj, invokeImmediately: true /* KS14: named */);
+        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_cfg, CCVars.ICSSDSleepTime, obj => _icSsdSleepTime = obj, invokeImmediately: true /* KS14: named */);
     }
 
     private void OnPlayerAttached(EntityUid uid, SSDIndicatorComponent component, PlayerAttachedEvent args)

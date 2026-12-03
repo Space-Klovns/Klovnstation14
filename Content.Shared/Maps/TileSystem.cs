@@ -40,7 +40,7 @@ public sealed partial class TileSystem : EntitySystem
         SubscribeLocalEvent<TileHistoryComponent, ComponentHandleState>(OnHandleState);
         SubscribeLocalEvent<TileHistoryComponent, FloorTileAttemptEvent>(OnFloorTileAttempt);
 
-        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_cfg, CCVars.TileStackLimit, t => _tileStackLimit = t, true);
+        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_cfg, CCVars.TileStackLimit, t => _tileStackLimit = t, invokeImmediately: true /* KS14: named */);
     }
 
     private void OnHandleState(EntityUid uid, TileHistoryComponent component, ref ComponentHandleState args)

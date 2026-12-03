@@ -25,6 +25,7 @@ public sealed partial class GasTileHeatBlurOverlaySystem : EntitySystem
     public override void Shutdown()
     {
         base.Shutdown();
+        /* _overlayMan.RemoveOverlay<GasTileHeatBlurOverlay>(); */ // KS14: removed, replaced below
         Content.Client._KS14.Graphics.KsOverlayManagerExtensions.KsRemoveAndDisposeOverlay<GasTileHeatBlurOverlay>(_overlayMan); // KS14: disposed too, or its cvar subscription keeps it and its systems alive
     }
 }

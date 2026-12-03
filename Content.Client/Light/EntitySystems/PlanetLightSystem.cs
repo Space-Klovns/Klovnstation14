@@ -34,7 +34,7 @@ public sealed partial class PlanetLightSystem : EntitySystem
             else
             {
                 _overlayMan.RemoveOverlay<AmbientOcclusionOverlay>();
-                _overlayMan.RemoveOverlay<Content.Client._KS14.Light.KsSurfaceAmbientOcclusionOverlay>(); // KS14
+                Content.Client._KS14.Graphics.KsOverlayManagerExtensions.KsRemoveAndDisposeOverlay<Content.Client._KS14.Light.KsSurfaceAmbientOcclusionOverlay>(_overlayMan); // KS14: disposed too, freeing its unique shader
                 // KS14 start: removing an overlay doesn't dispose it, and only disposing it lets go of its cvar
                 //      subscriptions and render targets.
                 _ksAmbientOcclusionOverlay?.Dispose();
@@ -57,7 +57,7 @@ public sealed partial class PlanetLightSystem : EntitySystem
         Subs.CVar/* KS14: unsubscribed at shutdown */(_cfgManager, CCVars.AmbientOcclusion, val =>
         {
             AmbientOcclusion = val;
-        }, true);
+        }, invokeImmediately: true /* KS14: named */);
 
         _overlayMan.AddOverlay(new BeforeLightTargetOverlay());
         _overlayMan.AddOverlay(new RoofOverlay(EntityManager));

@@ -56,11 +56,16 @@ namespace Content.Client.Singularity
                 return false;
             // KS14 end
 
+            // KS14 start: looked up every draw, before any early return: this overlay outlives the systems, and a copy
+            //      kept from an old connection kept that connection's whole world alive.
+            var hasTransformSystem = _entMan.TrySystem(out _xformSystem);
+            // KS14 end
+
             if (_reducedMotion)
                 return false;
             if (args.Viewport.Eye == null)
                 return false;
-            if (/* KS14: resolved every draw, as this overlay outlives the systems; cached, it kept the first connection's world alive */ !_entMan.TrySystem(out _xformSystem))
+            if (!hasTransformSystem || _xformSystem is null /* KS14: was _xformSystem is null && !_entMan.TrySystem(out _xformSystem) */)
                 return false;
 
             _count = 0;

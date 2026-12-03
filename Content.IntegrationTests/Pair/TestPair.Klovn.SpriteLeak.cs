@@ -32,6 +32,10 @@ public sealed partial class TestPair
     /// </exception>
     public async Task ReleaseLeakedClientSprites()
     {
+        // A client that has died has nothing left to release, and waiting on it would only throw over whatever killed it.
+        if (!Client.IsAlive)
+            return;
+
         await Client.WaitPost(() =>
         {
             var resourceCache = Client.ResolveDependency<IResourceCache>();
