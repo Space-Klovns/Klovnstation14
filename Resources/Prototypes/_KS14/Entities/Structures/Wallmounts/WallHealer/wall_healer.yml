@@ -9,6 +9,7 @@
     sprite: _KS14/Structures/Wallmounts/wall_healer.rsi
     layers:
     - state: wall_healer
+      map: [ "enum.KsWallHealerVisualLayers.Casing" ]
     - state: open
       map: [ "enum.WiresVisualLayers.MaintenancePanel" ]
     - state: bar0
@@ -132,9 +133,13 @@
   components:
   - type: KsWallHealer
     treatmentInterval: 2
-    rechargeInterval: 60
+    rechargeRate: 0.0016667 # empty to full in ten minutes
     requiresIdCard: false
-    usesIdAllowance: false
+    allowance: null
+    casingState: wall_healer_emergency # red-striped
+  - type: Icon
+    sprite: _KS14/Structures/Wallmounts/wall_healer.rsi
+    state: wall_healer_emergency
   - type: Construction
     node: emergencyHealer
 

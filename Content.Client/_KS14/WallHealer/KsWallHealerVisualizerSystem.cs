@@ -1,21 +1,36 @@
 using Content.Shared._KS14.WallHealer;
 using Robust.Client.GameObjects;
+using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.WallHealer;
 
 /// <summary>
-///     Shows how full each of a wall healer's pools is, on the sprite layer the pool names.
+///     Shows how full each of a wall healer's pools is, on the sprite layer the pool names. A recharge is worked out
+///         when read, so nothing announces it; recharging stations are looked at again every so often.
 /// </summary>
 public sealed partial class KsWallHealerVisualizerSystem : EntitySystem
 {
+    [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private KsWallHealerSystem _wallHealerSystem = default!;
 
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
 
+    /// <summary>
+    ///     How often recharging stations' bars are brought up to date. A bar step takes far longer to fill.
+    /// </summary>
+    private static readonly TimeSpan RechargeRefreshInterval = TimeSpan.FromSeconds(0.5);
+
+    private TimeSpan _nextRechargeRefresh;
+
     [SubscribeLocalEvent]
     private void OnStartup(Entity<KsWallHealerComponent> healer, ref ComponentStartup args)
     {
+        if (healer.Comp.CasingState is { } casingState
+            && _spriteQuery.TryComp(healer, out var spriteComponent)
+            && _spriteSystem.LayerMapTryGet((healer.Owner, spriteComponent), KsWallHealerVisualLayers.Casing, out var casingLayer, false))
+            _spriteSystem.LayerSetRsiState((healer.Owner, spriteComponent), casingLayer, casingState);
+
         UpdatePoolLayers(healer);
     }
 
@@ -29,6 +44,23 @@ public sealed partial class KsWallHealerVisualizerSystem : EntitySystem
     private void OnPoolsChanged(Entity<KsWallHealerComponent> healer, ref KsWallHealerPoolsChangedEvent args)
     {
         UpdatePoolLayers(healer);
+    }
+
+    public override void FrameUpdate(float frameTime)
+    {
+        base.FrameUpdate(frameTime);
+
+        if (_gameTiming.RealTime < _nextRechargeRefresh)
+            return;
+
+        _nextRechargeRefresh = _gameTiming.RealTime + RechargeRefreshInterval;
+
+        var query = EntityQueryEnumerator<KsWallHealerComponent>();
+        while (query.MoveNext(out var uid, out var healerComponent))
+        {
+            if (healerComponent.RechargeStart != null)
+                UpdatePoolLayers((uid, healerComponent));
+        }
     }
 
     private void UpdatePoolLayers(Entity<KsWallHealerComponent> healer)

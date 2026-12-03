@@ -13,6 +13,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Stacks;
+using Robust.Client.GameObjects;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -51,8 +52,8 @@ public sealed class KsWallHealerTest : GameTest
     treatmentFraction: 0.25
     treatmentInterval: 0.5
     selfInsertDelay: 0.1
-    rechargeInterval: 1
-    rechargeFraction: 0.5
+    rechargeRate: 0.1
+    allowance: null
 
 - type: entity
   parent: KsTestWallHealer
@@ -61,18 +62,38 @@ public sealed class KsWallHealerTest : GameTest
   - type: KsWallHealer
     requiresIdCard: true
 
+- type: ksWallHealerAllowance
+  id: KsTestWallHealerAllowance
+  name: ks-wall-healer-allowance-standard
+  limit: 3
+  recoveryTime: 30
+
+- type: ksWallHealerAllowance
+  id: KsTestWallHealerOtherAllowance
+  name: ks-wall-healer-allowance-standard
+  limit: 3
+  recoveryTime: 30
+
 - type: entity
-  parent: PassengerIDCard
-  id: KsTestAllowanceIdCard
+  parent: KsTestWallHealer
+  id: KsTestWallHealerLimited
   components:
-  - type: KsWallHealerAllowance
-    limit: 3
-    recoveryTime: 30
+  - type: KsWallHealer
+    allowance: KsTestWallHealerAllowance
+
+- type: entity
+  parent: KsTestWallHealer
+  id: KsTestWallHealerOtherLimited
+  components:
+  - type: KsWallHealer
+    allowance: KsTestWallHealerOtherAllowance
 ";
 
     private readonly EntProtoId _healerProto = "KsTestWallHealer";
     private readonly EntProtoId _requiresIdHealerProto = "KsTestWallHealerRequiresId";
-    private readonly EntProtoId _allowanceCardProto = "KsTestAllowanceIdCard";
+    private readonly EntProtoId _limitedHealerProto = "KsTestWallHealerLimited";
+    private readonly EntProtoId _otherLimitedHealerProto = "KsTestWallHealerOtherLimited";
+    private readonly ProtoId<KsWallHealerAllowancePrototype> _testAllowance = "KsTestWallHealerAllowance";
     private static readonly EntProtoId HumanProto = "MobHuman";
     private static readonly EntProtoId IdCardProto = "PassengerIDCard";
     private static readonly EntProtoId GauzeProto = "Gauze";
@@ -88,6 +109,11 @@ public sealed class KsWallHealerTest : GameTest
     private Entity<KsWallHealerComponent> Healer(EntityUid uid)
     {
         return (uid, Pair.Server.EntMan.GetComponent<KsWallHealerComponent>(uid));
+    }
+
+    private float PoolAmount(EntityUid healerUid, int poolIndex)
+    {
+        return Pair.Server.EntMan.System<KsWallHealerSystem>().GetPoolAmount(Healer(healerUid), poolIndex);
     }
 
     private DamageSpecifier Damage(EntityUid uid)
@@ -210,11 +236,11 @@ public sealed class KsWallHealerTest : GameTest
             Assert.That((float)(DamageOf(after, Piercing) + DamageOf(after, Slash)), Is.EqualTo(40f - perTreatment).Within(0.02f));
             Assert.That((float)DamageOf(after, Piercing), Is.EqualTo(10f - perTreatment * 0.25f).Within(0.02f), "split by the share of each type");
             Assert.That(DamageOf(after, Heat), Is.GreaterThanOrEqualTo(FixedPoint2.New(10)), "heat was healed, though it isn't in the pool");
-            Assert.That(healer.Comp.PoolAmounts[0], Is.EqualTo(healer.Comp.Pools[0].Capacity - perTreatment).Within(0.02f));
+            Assert.That(PoolAmount(healerUid, 0), Is.EqualTo(healer.Comp.Pools[0].Capacity - perTreatment).Within(0.02f));
 
             var perBloodTreatment = healer.Comp.Pools[1].Capacity * healer.Comp.TreatmentFraction;
             Assert.That(BloodVolume(patientUid) - bloodBefore, Is.GreaterThanOrEqualTo(perBloodTreatment - 0.05f), "a treatment's worth of blood wasn't restored");
-            Assert.That(healer.Comp.PoolAmounts[1], Is.EqualTo(healer.Comp.Pools[1].Capacity - perBloodTreatment).Within(0.05f), "the blood pool wasn't drawn on");
+            Assert.That(PoolAmount(healerUid, 1), Is.EqualTo(healer.Comp.Pools[1].Capacity - perBloodTreatment).Within(0.05f), "the blood pool wasn't drawn on");
         });
 
         await WaitOneTreatment(healerUid);
@@ -255,7 +281,7 @@ public sealed class KsWallHealerTest : GameTest
         {
             Assert.That(BloodVolume(patientUid), Is.GreaterThanOrEqualTo(targetVolume - 0.05f), "blood wasn't brought to the target");
             var healer = Healer(healerUid);
-            Assert.That(healer.Comp.PoolAmounts[1], Is.EqualTo(healer.Comp.Pools[1].Capacity - shortBy).Within(0.05f), "the pool paid for more blood than it gave");
+            Assert.That(PoolAmount(healerUid, 1), Is.EqualTo(healer.Comp.Pools[1].Capacity - shortBy).Within(0.05f), "the pool paid for more blood than it gave");
         });
     }
 
@@ -298,7 +324,7 @@ public sealed class KsWallHealerTest : GameTest
         await server.WaitAssertion(() =>
         {
             Assert.That(DamageOf(Damage(patientUid), Piercing), Is.EqualTo(FixedPoint2.New(20)), "treated without an ID card");
-            Assert.That(Healer(healerUid).Comp.PoolAmounts[0], Is.EqualTo(Healer(healerUid).Comp.Pools[0].Capacity));
+            Assert.That(PoolAmount(healerUid, 0), Is.EqualTo(Healer(healerUid).Comp.Pools[0].Capacity));
         });
 
         await server.WaitPost(() =>
@@ -314,46 +340,69 @@ public sealed class KsWallHealerTest : GameTest
     }
 
     /// <summary>
-    ///     The ID card's allowance caps treatment from every station, and recovers with time.
+    ///     A patient with a passenger ID card, beside a station drawing on the test allowance.
+    /// </summary>
+    private async Task<(EntityUid Healer, EntityUid Patient)> SpawnLimitedHealerAndCardHolder(DamageSpecifier damage)
+    {
+        var server = Pair.Server;
+        var (healerUid, patientUid) = await SpawnHealerAndPatient(_limitedHealerProto, damage);
+
+        await server.WaitPost(() =>
+        {
+            var cardUid = server.EntMan.SpawnAtPosition(IdCardProto, server.EntMan.GetComponent<TransformComponent>(patientUid).Coordinates);
+            Assert.That(server.EntMan.System<InventorySystem>().TryEquip(patientUid, cardUid, "id", silent: true, force: true), Is.True);
+
+            var perTreatment = Healer(healerUid).Comp.Pools[0].Capacity * Healer(healerUid).Comp.TreatmentFraction;
+            Assert.That(perTreatment, Is.GreaterThan(TestAllowance.Limit), "the test needs a treatment bigger than the allowance");
+        });
+
+        return (healerUid, patientUid);
+    }
+
+    private KsWallHealerAllowancePrototype TestAllowance => Pair.Server.ProtoMan.Index(_testAllowance);
+
+    /// <summary>
+    ///     Another station beside <paramref name="healerUid"/>.
+    /// </summary>
+    private async Task<EntityUid> SpawnSecondHealer(EntProtoId healerProto, EntityUid healerUid)
+    {
+        var server = Pair.Server;
+        EntityUid otherHealerUid = default;
+        await server.WaitPost(() =>
+        {
+            var gridUid = server.EntMan.GetComponent<TransformComponent>(healerUid).Coordinates.EntityId;
+            otherHealerUid = server.EntMan.SpawnAtPosition(healerProto, new EntityCoordinates(gridUid, 0.5f, 1.5f));
+        });
+
+        return otherHealerUid;
+    }
+
+    // Over these tests' few seconds an allowance recovering over the test allowance's long recovery time barely moves.
+    private const float RecoveryTolerance = 0.25f;
+
+    /// <summary>
+    ///     The ID card's allowance caps treatment from every station drawing on it, and recovers with time.
     /// </summary>
     [Test]
     public async Task IdAllowanceLimitsTreatmentAcrossStationsAndRecovers()
     {
         var server = Pair.Server;
         var damage = new DamageSpecifier { DamageDict = { [Piercing] = 30 } };
-        var (healerUid, patientUid) = await SpawnHealerAndPatient(_healerProto, damage);
-
-        EntityUid otherHealerUid = default;
-        var limit = 0f;
-        TimeSpan recoveryTime = default;
-        await server.WaitPost(() =>
-        {
-            var cardUid = server.EntMan.SpawnAtPosition(_allowanceCardProto, server.EntMan.GetComponent<TransformComponent>(patientUid).Coordinates);
-            Assert.That(server.EntMan.System<InventorySystem>().TryEquip(patientUid, cardUid, "id", silent: true, force: true), Is.True);
-
-            var allowanceComponent = server.EntMan.GetComponent<KsWallHealerAllowanceComponent>(cardUid);
-            limit = allowanceComponent.Limit;
-            recoveryTime = allowanceComponent.RecoveryTime;
-            var perTreatment = Healer(healerUid).Comp.Pools[0].Capacity * Healer(healerUid).Comp.TreatmentFraction;
-            Assert.That(perTreatment, Is.GreaterThan(limit), "the test needs a treatment bigger than the allowance");
-
-            otherHealerUid = server.EntMan.SpawnAtPosition(_healerProto, new EntityCoordinates(server.EntMan.GetComponent<TransformComponent>(healerUid).Coordinates.EntityId, 0.5f, 1.5f));
-        });
-
-        // Over this test's few seconds an allowance recovering over the test card's long recovery time barely moves.
-        const float recoveryTolerance = 0.25f;
+        var (healerUid, patientUid) = await SpawnLimitedHealerAndCardHolder(damage);
+        var otherHealerUid = await SpawnSecondHealer(_limitedHealerProto, healerUid);
+        var limit = TestAllowance.Limit;
 
         await InsertOwnHand(healerUid, patientUid);
 
         await server.WaitAssertion(() =>
-            Assert.That((float)DamageOf(Damage(patientUid), Piercing), Is.EqualTo(30f - limit).Within(recoveryTolerance), "the allowance didn't cap the treatment"));
+            Assert.That((float)DamageOf(Damage(patientUid), Piercing), Is.EqualTo(30f - limit).Within(RecoveryTolerance), "the allowance didn't cap the treatment"));
 
         await WaitOneTreatment(healerUid);
 
         await server.WaitAssertion(() =>
-            Assert.That((float)DamageOf(Damage(patientUid), Piercing), Is.EqualTo(30f - limit).Within(recoveryTolerance), "treated past a spent allowance"));
+            Assert.That((float)DamageOf(Damage(patientUid), Piercing), Is.EqualTo(30f - limit).Within(RecoveryTolerance), "treated past a spent allowance"));
 
-        // Another station draws on the same card.
+        // Another station draws on the same allowance.
         await server.WaitPost(() => server.EntMan.System<KsWallHealerSystem>().StopTreatment(Healer(healerUid)));
         await InsertOwnHand(otherHealerUid, patientUid);
 
@@ -361,14 +410,38 @@ public sealed class KsWallHealerTest : GameTest
         await server.WaitAssertion(() =>
         {
             spentDamage = DamageOf(Damage(patientUid), Piercing);
-            Assert.That((float)spentDamage, Is.EqualTo(30f - limit).Within(recoveryTolerance), "another station ignored the spent allowance");
+            Assert.That((float)spentDamage, Is.EqualTo(30f - limit).Within(RecoveryTolerance), "another station ignored the spent allowance");
         });
 
         // A tenth of the recovery time brings back a tenth of the limit.
-        await Pair.RunTicksSync(SecondsToTicks((float)recoveryTime.TotalSeconds / 10f));
+        await Pair.RunTicksSync(SecondsToTicks((float)TestAllowance.RecoveryTime.TotalSeconds / 10f));
 
         await server.WaitAssertion(() =>
             Assert.That((float)DamageOf(Damage(patientUid), Piercing), Is.LessThan((float)spentDamage - limit / 20f), "the allowance never recovered"));
+    }
+
+    /// <summary>
+    ///     A station drawing on a different allowance treats a patient who has used up another one.
+    /// </summary>
+    [Test]
+    public async Task DifferentAllowancesAreSeparate()
+    {
+        var server = Pair.Server;
+        var damage = new DamageSpecifier { DamageDict = { [Piercing] = 30 } };
+        var (healerUid, patientUid) = await SpawnLimitedHealerAndCardHolder(damage);
+        var otherHealerUid = await SpawnSecondHealer(_otherLimitedHealerProto, healerUid);
+        var limit = TestAllowance.Limit;
+
+        await InsertOwnHand(healerUid, patientUid);
+        await server.WaitPost(() => server.EntMan.System<KsWallHealerSystem>().StopTreatment(Healer(healerUid)));
+
+        await server.WaitAssertion(() =>
+            Assert.That((float)DamageOf(Damage(patientUid), Piercing), Is.EqualTo(30f - limit).Within(RecoveryTolerance), "the allowance didn't cap the treatment"));
+
+        await InsertOwnHand(otherHealerUid, patientUid);
+
+        await server.WaitAssertion(() =>
+            Assert.That((float)DamageOf(Damage(patientUid), Piercing), Is.EqualTo(30f - 2 * limit).Within(RecoveryTolerance), "the other allowance was spent too"));
     }
 
     /// <summary>
@@ -386,7 +459,7 @@ public sealed class KsWallHealerTest : GameTest
         var drained = 0f;
         await server.WaitPost(() =>
         {
-            drained = Healer(healerUid).Comp.PoolAmounts[0];
+            drained = PoolAmount(healerUid, 0);
             var transformSystem = server.EntMan.System<SharedTransformSystem>();
             var coordinates = server.EntMan.GetComponent<TransformComponent>(patientUid).Coordinates;
             transformSystem.SetCoordinates(patientUid, coordinates.Offset(new System.Numerics.Vector2(0f, 4f)));
@@ -401,10 +474,48 @@ public sealed class KsWallHealerTest : GameTest
             Assert.That(drained, Is.LessThan(Healer(healerUid).Comp.Pools[0].Capacity), "nothing was drained to recharge");
         });
 
-        await Pair.RunTicksSync(SecondsToTicks((float)Healer(healerUid).Comp.RechargeInterval.TotalSeconds));
+        await Pair.RunTicksSync(SecondsToTicks(0.5f));
 
         await server.WaitAssertion(() =>
-            Assert.That(Healer(healerUid).Comp.PoolAmounts[0], Is.GreaterThan(drained), "the station never recharged"));
+        {
+            Assert.That(PoolAmount(healerUid, 0), Is.GreaterThan(drained), "the station never recharged");
+            Assert.That(PoolAmount(healerUid, 0), Is.LessThan(Healer(healerUid).Comp.Pools[0].Capacity), "the test station recharged too fast to see");
+            Assert.That(server.EntMan.HasComponent<KsActiveWallHealerComponent>(healerUid), Is.True, "the server stopped watching a recharging station");
+        });
+
+        // From empty, the test station's rate fills it in ten seconds.
+        await Pair.RunTicksSync(SecondsToTicks(1f / Healer(healerUid).Comp.RechargeRate));
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(PoolAmount(healerUid, 0), Is.EqualTo(Healer(healerUid).Comp.Pools[0].Capacity), "the station didn't recharge to full");
+            Assert.That(server.EntMan.HasComponent<KsActiveWallHealerComponent>(healerUid), Is.False, "the server still watches a full, idle station");
+        });
+    }
+
+    /// <summary>
+    ///     A variant's <see cref="KsWallHealerComponent.CasingState"/> replaces the casing on the client, and a station
+    ///         without one keeps its sprite's own.
+    /// </summary>
+    [TestCase("KsWallHealerEmergency", "wall_healer_emergency")]
+    [TestCase("KsWallHealer", "wall_healer")]
+    public async Task CasingFollowsTheVariant(string prototype, string expectedState)
+    {
+        var testMap = await Pair.CreateTestMap();
+
+        EntityUid serverUid = default;
+        await Pair.Server.WaitPost(() => serverUid = Pair.Server.EntMan.SpawnAtPosition(prototype, testMap.GridCoords));
+        await Pair.RunTicksSync(5);
+
+        var client = Pair.Client;
+        var clientUid = client.EntMan.GetEntity(Pair.Server.EntMan.GetNetEntity(serverUid));
+        await client.WaitAssertion(() =>
+        {
+            var spriteSystem = client.System<SpriteSystem>();
+            var entity = (clientUid, client.EntMan.GetComponent<SpriteComponent>(clientUid));
+            Assert.That(spriteSystem.LayerMapTryGet(entity, KsWallHealerVisualLayers.Casing, out var casingLayer, false), "no casing layer");
+            Assert.That(spriteSystem.LayerGetRsiState(entity, casingLayer).Name, Is.EqualTo(expectedState));
+        });
     }
 
     /// <summary>

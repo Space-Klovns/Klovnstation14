@@ -4,6 +4,7 @@ using Content.Shared.Stacks;
 using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.WallHealer;
 
@@ -26,7 +27,8 @@ public sealed partial class KsWallHealerComponent : Component
     public List<KsWallHealerPool> Pools = new();
 
     /// <summary>
-    ///     How much each of <see cref="Pools"/> holds now, by index. Filled on map init.
+    ///     How much each of <see cref="Pools"/> held at <see cref="RechargeStart"/>, by index, or holds now while it
+    ///         isn't recharging. Read through <see cref="KsWallHealerSystem.GetPoolAmount"/>. Filled on map init.
     /// </summary>
     [DataField, AutoNetworkedField]
     public List<float> PoolAmounts = new();
@@ -44,19 +46,18 @@ public sealed partial class KsWallHealerComponent : Component
     public float TreatmentFraction = 0.1f;
 
     /// <summary>
-    ///     How much a pool refills each recharge, as a fraction of its capacity.
+    ///     How fast the pools refill while nobody is using the station and it is powered, as a fraction of their capacity
+    ///         per second. The default refills an empty pool in five minutes.
     /// </summary>
     [DataField]
-    public float RechargeFraction = 0.1f;
-
-    [DataField]
-    public TimeSpan RechargeInterval = TimeSpan.FromSeconds(30);
+    public float RechargeRate = 1f / 300f;
 
     /// <summary>
-    ///     When the pools next recharge, if nobody is using the station and it is powered.
+    ///     When the pools started recharging from <see cref="PoolAmounts"/>, or null while they aren't: someone's hand is
+    ///         in, or it is unpowered.
     /// </summary>
     [DataField, AutoNetworkedField, AutoPausedField]
-    public TimeSpan NextRecharge;
+    public TimeSpan? RechargeStart;
 
     #endregion
 
@@ -144,12 +145,12 @@ public sealed partial class KsWallHealerComponent : Component
     public bool RequiresIdCard;
 
     /// <summary>
-    ///     Whether treatment is taken from the patient's ID card's <see cref="KsWallHealerAllowanceComponent"/>, shared by
-    ///         every station that uses it. A patient without an ID card is then not limited, unless
+    ///     The allowance treatment is taken from, on the patient's ID card, shared by every station that uses the same
+    ///         one. Null for no limit. A patient without an ID card is then not limited either, unless
     ///         <see cref="RequiresIdCard"/> is set.
     /// </summary>
     [DataField]
-    public bool UsesIdAllowance = true;
+    public ProtoId<KsWallHealerAllowancePrototype>? Allowance = "KsWallHealerStandard";
 
     #endregion
 
@@ -176,6 +177,13 @@ public sealed partial class KsWallHealerComponent : Component
     #endregion
 
     #region Visuals
+
+    /// <summary>
+    ///     The state of the sprite layer mapped to <see cref="KsWallHealerVisualLayers.Casing"/>, or null to keep the
+    ///         sprite's own. Lets a variant change its casing without repeating every layer.
+    /// </summary>
+    [DataField]
+    public string? CasingState;
 
     /// <summary>
     ///     The state prefix of a pool's fill layer. The prefix followed by 0 is a full pool, followed by
@@ -207,4 +215,10 @@ public sealed partial class KsWallHealerComponent : Component
     public SoundSpecifier SupplySound = new SoundPathSpecifier("/Audio/Machines/machine_vend.ogg");
 
     #endregion
+}
+
+[Serializable, NetSerializable]
+public enum KsWallHealerVisualLayers : byte
+{
+    Casing,
 }

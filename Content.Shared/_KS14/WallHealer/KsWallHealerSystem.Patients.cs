@@ -138,6 +138,11 @@ public sealed partial class KsWallHealerSystem
         if (healer.Comp.LastPatient != patient)
             healer.Comp.NextTreatment = _gameTiming.CurTime;
 
+        // Recharging and treating don't mix.
+        StopRecharging(healer);
+        if (_netManager.IsServer)
+            EnsureComp<KsActiveWallHealerComponent>(healer);
+
         healer.Comp.Patient = patient;
         healer.Comp.TreatmentDoAfter = doAfterId.Value.Index;
         healer.Comp.LastPatient = null;
@@ -215,13 +220,10 @@ public sealed partial class KsWallHealerSystem
         healer.Comp.LastPatient = healer.Comp.Patient;
         healer.Comp.Patient = null;
         healer.Comp.TreatmentDoAfter = null;
-
-        // It only recharges after a full interval with nobody using it.
-        var earliestRecharge = _gameTiming.CurTime + healer.Comp.RechargeInterval;
-        if (healer.Comp.NextRecharge < earliestRecharge)
-            healer.Comp.NextRecharge = earliestRecharge;
-
         Dirty(healer);
+
+        if (_powerReceiverSystem.IsPowered(healer.Owner))
+            StartRecharging(healer);
     }
 
     private bool IsTreating(Entity<KsWallHealerComponent> healer, EntityUid patient)

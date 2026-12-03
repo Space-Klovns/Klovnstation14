@@ -2,7 +2,7 @@
 
 ks-wall-healer-examine-supplies = It has [color=lightblue]{ $count }[/color] { $item } in stock. [color=gray]Alt-click[/color] to take one.
 ks-wall-healer-examine-patient = { CAPITALIZE(THE($patient)) } currently { CONJUGATE-HAVE($patient) } { POSS-ADJ($patient) } hand in it.
-ks-wall-healer-examine-allowance = Its first aid allowance has [color=lightblue]{ NATURALFIXED($remaining, 1) }[/color] of { NATURALFIXED($limit, 1) } left.
+ks-wall-healer-examine-allowance = Its { $allowance } allowance has [color=lightblue]{ NATURALFIXED($remaining, 1) }[/color] of { NATURALFIXED($limit, 1) } left.
 
 ## Putting hands in and taking them out
 
@@ -65,3 +65,7 @@ construction-graph-tag-ks-wall-healer-emergency-electronics = emergency first ai
 construction-graph-component-ks-health-analyzer = health analyzer
 construction-graph-tag-ks-syringe = syringe
 construction-graph-tag-ks-surgery-tool = surgical tool
+
+## Allowances
+
+ks-wall-healer-allowance-standard = DeForest first aid

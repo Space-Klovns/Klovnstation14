@@ -1,34 +1,40 @@
 using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.WallHealer;
 
 /// <summary>
-///     How much treatment an ID card's holder can still get from wall healers. Added to an ID card the first time a
-///         healer charges it. What has been spent recovers steadily, so the allowance is worked out when it is read
-///         from <see cref="Spent"/> and <see cref="SpentAt"/>, rather than ticked up.
+///     What an ID card's holder has spent of each wall healer allowance. Added to an ID card the first time a healer
+///         charges it. What has been spent recovers steadily, so what is left is worked out when it is read rather
+///         than ticked up.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 [Access(typeof(KsWallHealerSystem))]
 public sealed partial class KsWallHealerAllowanceComponent : Component
 {
     /// <summary>
-    ///     The most treatment the card allows when nothing has been spent, in the units of a healer's pools.
-    /// </summary>
-    [DataField]
-    public float Limit = 100f;
-
-    /// <summary>
-    ///     How long a fully spent allowance takes to recover.
-    /// </summary>
-    [DataField]
-    public TimeSpan RecoveryTime = TimeSpan.FromMinutes(10);
-
-    /// <summary>
-    ///     How much had been spent at <see cref="SpentAt"/>.
+    ///     What has been spent of each allowance. One never spent from, or fully recovered since, may be left out.
     /// </summary>
     [DataField, AutoNetworkedField]
+    public Dictionary<ProtoId<KsWallHealerAllowancePrototype>, KsWallHealerAllowanceSpending> Spending = new();
+}
+
+/// <summary>
+///     How much of an allowance had been spent at <see cref="SpentAt"/>.
+/// </summary>
+[DataDefinition, Serializable, NetSerializable]
+public partial record struct KsWallHealerAllowanceSpending
+{
+    [DataField]
     public float Spent;
 
-    [DataField, AutoNetworkedField, AutoPausedField]
+    [DataField]
     public TimeSpan SpentAt;
+
+    public KsWallHealerAllowanceSpending(float spent, TimeSpan spentAt)
+    {
+        Spent = spent;
+        SpentAt = spentAt;
+    }
 }

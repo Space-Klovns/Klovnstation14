@@ -2,7 +2,7 @@
 
 ks-wall-healer-examine-supplies = В запасе: [color=lightblue]{ $count }[/color] — { $item }. [color=gray]Alt-клик[/color], чтобы взять.
 ks-wall-healer-examine-patient = Сейчас в ней рука { $patient }.
-ks-wall-healer-examine-allowance = Остаток лимита первой помощи: [color=lightblue]{ NATURALFIXED($remaining, 1) }[/color] из { NATURALFIXED($limit, 1) }.
+ks-wall-healer-examine-allowance = Остаток лимита «{ $allowance }»: [color=lightblue]{ NATURALFIXED($remaining, 1) }[/color] из { NATURALFIXED($limit, 1) }.
 
 ## Putting hands in and taking them out
 
@@ -65,3 +65,7 @@ construction-graph-tag-ks-wall-healer-emergency-electronics = электрони
 construction-graph-component-ks-health-analyzer = анализатор здоровья
 construction-graph-tag-ks-syringe = шприц
 construction-graph-tag-ks-surgery-tool = хирургический инструмент
+
+## Allowances
+
+ks-wall-healer-allowance-standard = первая помощь DeForest

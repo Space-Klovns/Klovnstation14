@@ -19,6 +19,7 @@ using Content.Shared.Stacks;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.WallHealer;
@@ -27,13 +28,15 @@ namespace Content.Shared._KS14.WallHealer;
 ///     Runs <see cref="KsWallHealerComponent"/>: putting hands in and taking them out, treating patients from the pools,
 ///         recharging them, and handing out and restocking supplies. Popups show over whoever acted or felt
 ///         something; only the station's own answers (refusals, out of stock) show over the station.
-///     What players do is predicted. The recharge, which nobody causes, and someone else's hand going in are left to
-///         the server.
+///     What players do is predicted. The recharge is worked out when it is read, from when it started, so it needs no
+///         update; the server only watches stations marked <see cref="KsActiveWallHealerComponent"/>. Someone else's
+///         hand going in is left to the server.
 /// </summary>
 public sealed partial class KsWallHealerSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private INetManager _netManager = default!;
+    [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private ContentLocalizationManager _contentLocalizationManager = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedBloodstreamSystem _bloodstreamSystem = default!;
@@ -54,6 +57,7 @@ public sealed partial class KsWallHealerSystem : EntitySystem
     [Dependency] private EntityQuery<DamageableComponent> _damageableQuery = default!;
     [Dependency] private EntityQuery<HandsComponent> _handsQuery = default!;
     [Dependency] private EntityQuery<InjurableComponent> _injurableQuery = default!;
+    [Dependency] private EntityQuery<KsActiveWallHealerComponent> _activeQuery = default!;
     [Dependency] private EntityQuery<StackComponent> _stackQuery = default!;
 
     /// <summary>
@@ -74,24 +78,41 @@ public sealed partial class KsWallHealerSystem : EntitySystem
                 healer.Comp.PoolAmounts.Add(pool.Capacity * healer.Comp.InitialFill);
         }
 
-        healer.Comp.NextRecharge = _gameTiming.CurTime;
         Dirty(healer);
         RaisePoolsChanged(healer);
+
+        if (_powerReceiverSystem.IsPowered(healer.Owner))
+            StartRecharging(healer);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnInit(Entity<KsWallHealerComponent> healer, ref ComponentInit args)
+    {
+        // A station loaded mid-recharge from a save, whose start is from another round's clock.
+        if (_netManager.IsClient || healer.Comp.RechargeStart is not { } rechargeStart)
+            return;
+
+        if (rechargeStart > _gameTiming.CurTime)
+        {
+            healer.Comp.RechargeStart = _gameTiming.CurTime;
+            Dirty(healer);
+        }
+
+        if (GetRechargeTime(healer) is { } rechargeTime)
+            WatchRecharge(healer, rechargeTime);
     }
 
     [SubscribeLocalEvent]
     private void OnPowerChanged(Entity<KsWallHealerComponent> healer, ref PowerChangedEvent args)
     {
-        // Losing power puts the recharge off until a while after it comes back.
+        // The client raises it while applying the receiver's state; the station's own state follows from the server.
+        if (_gameTiming.ApplyingState)
+            return;
+
         if (!args.Powered)
-            return;
-
-        var earliestRecharge = _gameTiming.CurTime + healer.Comp.RechargeInterval / 2;
-        if (healer.Comp.NextRecharge >= earliestRecharge)
-            return;
-
-        healer.Comp.NextRecharge = earliestRecharge;
-        Dirty(healer);
+            StopRecharging(healer);
+        else if (healer.Comp.Patient == null)
+            StartRecharging(healer);
     }
 
     [SubscribeLocalEvent]
@@ -121,8 +142,8 @@ public sealed partial class KsWallHealerSystem : EntitySystem
         _pendingInserts.Clear();
 
         var curTime = _gameTiming.CurTime;
-        var query = EntityQueryEnumerator<KsWallHealerComponent>();
-        while (query.MoveNext(out var uid, out var healerComponent))
+        var query = EntityQueryEnumerator<KsActiveWallHealerComponent, KsWallHealerComponent>();
+        while (query.MoveNext(out var uid, out var activeComponent, out var healerComponent))
         {
             var healer = new Entity<KsWallHealerComponent>(uid, healerComponent);
 
@@ -135,15 +156,23 @@ public sealed partial class KsWallHealerSystem : EntitySystem
                 continue;
             }
 
-            if (curTime < healerComponent.NextRecharge || !_powerReceiverSystem.IsPowered(uid))
+            if (activeComponent.RechargedAt is { } rechargedAt && curTime < rechargedAt)
                 continue;
 
-            // Full or not, it looks again an interval later rather than every tick.
-            healerComponent.NextRecharge = curTime + healerComponent.RechargeInterval;
-            Dirty(healer);
+            // Recharged, or nothing left to watch. A full station stops recharging, so clients stop looking at it.
+            if (activeComponent.RechargedAt != null)
+            {
+                StopRecharging(healer);
 
-            if (Refill(healer, healerComponent.RechargeFraction) > 0f)
+                // Full by now, whatever rounding left.
+                for (var i = 0; i < healerComponent.Pools.Count && i < healerComponent.PoolAmounts.Count; i++)
+                    healerComponent.PoolAmounts[i] = MathF.Max(healerComponent.PoolAmounts[i], healerComponent.Pools[i].Capacity);
+
+                RaisePoolsChanged(healer);
                 _audioSystem.PlayPvs(healerComponent.RechargedSound, uid);
+            }
+
+            RemCompDeferred<KsActiveWallHealerComponent>(uid);
         }
     }
 
@@ -159,13 +188,5 @@ public sealed partial class KsWallHealerSystem : EntitySystem
             if (healer.Comp.Patient is { } patient && !TerminatingOrDeleted(patient))
                 args.PushMarkup(Loc.GetString("ks-wall-healer-examine-patient", ("patient", patient)));
         }
-    }
-
-    [SubscribeLocalEvent]
-    private void OnAllowanceExamined(Entity<KsWallHealerAllowanceComponent> card, ref ExaminedEvent args)
-    {
-        args.PushMarkup(Loc.GetString("ks-wall-healer-examine-allowance",
-            ("remaining", GetRemainingAllowance(card)),
-            ("limit", card.Comp.Limit)));
     }
 }

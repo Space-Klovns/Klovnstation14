@@ -20,6 +20,9 @@ public sealed partial class KsWallHealerSystem
     /// </summary>
     private void Treat(Entity<KsWallHealerComponent> healer, EntityUid patient, bool quiet = false)
     {
+        // Treatment draws on what the pools hold, not on a recharge still being worked out.
+        StopRecharging(healer);
+
         // Unpowered, it just sits there, and the wait isn't started.
         if (!_powerReceiverSystem.IsPowered(healer.Owner))
             return;
@@ -88,7 +91,7 @@ public sealed partial class KsWallHealerSystem
         }
 
         Entity<KsWallHealerAllowanceComponent>? allowance = null;
-        if (healer.Comp.RequiresIdCard || healer.Comp.UsesIdAllowance)
+        if (healer.Comp.RequiresIdCard || healer.Comp.Allowance != null)
         {
             var hasIdCard = _idCardSystem.TryFindIdCard(patient, out var idCard);
             if (!hasIdCard && healer.Comp.RequiresIdCard)
@@ -97,14 +100,14 @@ public sealed partial class KsWallHealerSystem
                 return;
             }
 
-            if (hasIdCard && healer.Comp.UsesIdAllowance)
+            if (hasIdCard && healer.Comp.Allowance is { } allowanceId)
             {
                 allowance = ResolveAllowance(idCard);
 
                 // Only the server adds the allowance, so a client's first prediction for a card goes unlimited.
                 if (allowance is { } allowanceEntity)
                 {
-                    var remaining = GetRemainingAllowance(allowanceEntity);
+                    var remaining = GetRemainingAllowance(allowanceEntity, allowanceId);
                     if (remaining <= 0f)
                     {
                         FailTreatment(healer, patient, "ks-wall-healer-allowance-spent", arguments: [("card", idCard.Owner)]);
@@ -138,8 +141,8 @@ public sealed partial class KsWallHealerSystem
             return;
         }
 
-        if (allowance is { } spentAllowance)
-            SpendAllowance(spentAllowance, treated);
+        if (allowance is { } spentAllowance && healer.Comp.Allowance is { } spentAllowanceId)
+            SpendAllowance(spentAllowance, spentAllowanceId, treated);
 
         Dirty(healer);
         RaisePoolsChanged(healer);
@@ -296,34 +299,84 @@ public sealed partial class KsWallHealerSystem
     }
 
     /// <summary>
-    ///     Refills every pool by <paramref name="fraction"/> of its capacity, up to full, returning how much went in.
+    ///     How much a pool holds now, after what it has recharged since <see cref="KsWallHealerComponent.RechargeStart"/>.
     /// </summary>
-    public float Refill(Entity<KsWallHealerComponent> healer, float fraction)
+    public float GetPoolAmount(Entity<KsWallHealerComponent> healer, int poolIndex)
     {
-        var refilled = 0f;
+        if (poolIndex >= healer.Comp.PoolAmounts.Count)
+            return 0f;
+
+        var amount = healer.Comp.PoolAmounts[poolIndex];
+        if (healer.Comp.RechargeStart is not { } rechargeStart || healer.Comp.RechargeRate <= 0f)
+            return amount;
+
+        var capacity = healer.Comp.Pools[poolIndex].Capacity;
+        var recharged = capacity * healer.Comp.RechargeRate * (float)(_gameTiming.CurTime - rechargeStart).TotalSeconds;
+
+        // Never down to capacity, if it somehow holds more.
+        return MathF.Max(amount, MathF.Min(amount + MathF.Max(recharged, 0f), capacity));
+    }
+
+    /// <summary>
+    ///     Starts the pools recharging from what they hold now, unless they already are. On the server, marks the station
+    ///         to chime once they are full.
+    /// </summary>
+    private void StartRecharging(Entity<KsWallHealerComponent> healer)
+    {
+        if (healer.Comp.RechargeStart != null || GetRechargeTime(healer) is not { } rechargeTime)
+            return;
+
+        healer.Comp.RechargeStart = _gameTiming.CurTime;
+        Dirty(healer);
+        WatchRecharge(healer, rechargeTime);
+    }
+
+    /// <summary>
+    ///     On the server, marks the station to finish recharging after <paramref name="rechargeTime"/>.
+    /// </summary>
+    private void WatchRecharge(Entity<KsWallHealerComponent> healer, TimeSpan rechargeTime)
+    {
+        if (_netManager.IsServer)
+            EnsureComp<KsActiveWallHealerComponent>(healer).RechargedAt = _gameTiming.CurTime + rechargeTime;
+    }
+
+    /// <summary>
+    ///     How long the pools take to fill from what they hold now, or null if they are full or never refill. The pool
+    ///         furthest from full decides.
+    /// </summary>
+    private TimeSpan? GetRechargeTime(Entity<KsWallHealerComponent> healer)
+    {
+        if (healer.Comp.RechargeRate <= 0f)
+            return null;
+
+        var secondsToFull = 0f;
         for (var i = 0; i < healer.Comp.Pools.Count && i < healer.Comp.PoolAmounts.Count; i++)
         {
             var capacity = healer.Comp.Pools[i].Capacity;
-            var before = healer.Comp.PoolAmounts[i];
-            var after = MathF.Min(before + capacity * fraction, capacity);
-            if (after <= before)
-                continue;
-
-            healer.Comp.PoolAmounts[i] = after;
-            refilled += after - before;
+            if (capacity > 0f)
+                secondsToFull = MathF.Max(secondsToFull, (capacity - GetPoolAmount(healer, i)) / (capacity * healer.Comp.RechargeRate));
         }
 
-        if (refilled <= 0f)
-            return refilled;
-
-        Dirty(healer);
-        RaisePoolsChanged(healer);
-        return refilled;
+        return secondsToFull > 0f ? TimeSpan.FromSeconds(secondsToFull) : null;
     }
 
-    public float GetPoolAmount(Entity<KsWallHealerComponent> healer, int poolIndex)
+    /// <summary>
+    ///     Stops the pools recharging, keeping what they have recharged so far.
+    /// </summary>
+    private void StopRecharging(Entity<KsWallHealerComponent> healer)
     {
-        return poolIndex < healer.Comp.PoolAmounts.Count ? healer.Comp.PoolAmounts[poolIndex] : 0f;
+        if (healer.Comp.RechargeStart == null)
+            return;
+
+        for (var i = 0; i < healer.Comp.PoolAmounts.Count; i++)
+            healer.Comp.PoolAmounts[i] = GetPoolAmount(healer, i);
+
+        healer.Comp.RechargeStart = null;
+        Dirty(healer);
+
+        // The update drops the mark once there's no patient either.
+        if (_activeQuery.TryComp(healer, out var activeComponent))
+            activeComponent.RechargedAt = null;
     }
 
     /// <summary>
