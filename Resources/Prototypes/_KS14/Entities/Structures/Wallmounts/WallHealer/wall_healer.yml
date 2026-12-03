@@ -10,6 +10,14 @@
     layers:
     - state: wall_healer
       map: [ "enum.KsWallHealerVisualLayers.Casing" ]
+    # semi-unshaded casing lights, set by casingLightsState: half lit by the room, half always on; only the unshaded half glows
+    - map: [ "enum.KsWallHealerVisualLayers.CasingLights" ]
+      visible: false
+      color: "#ffffff80"
+    - map: [ "enum.KsWallHealerVisualLayers.CasingLightsUnshaded" ]
+      visible: false
+      shader: unshaded
+      color: "#ffffff80"
     - state: open
       map: [ "enum.WiresVisualLayers.MaintenancePanel" ]
     - state: bar0
@@ -40,6 +48,7 @@
     - burnFill
     - toxinFill
     - bloodFill
+    - enum.KsWallHealerVisualLayers.CasingLightsUnshaded
   - type: KsEmissiveAppearanceToggle # the bars stay visible when unpowered, but don't glow
     key: enum.PowerDeviceVisuals.Powered
   - type: Appearance
@@ -137,6 +146,7 @@
     requiresIdCard: false
     allowance: null
     casingState: wall_healer_emergency # red-striped
+    casingLightsState: wall_healer_emergency_emissive # its red parts
   - type: Icon
     sprite: _KS14/Structures/Wallmounts/wall_healer.rsi
     state: wall_healer_emergency

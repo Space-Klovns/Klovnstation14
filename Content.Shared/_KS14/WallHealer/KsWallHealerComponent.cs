@@ -186,6 +186,13 @@ public sealed partial class KsWallHealerComponent : Component
     public string? CasingState;
 
     /// <summary>
+    ///     A mask state for the lights on the casing, or null for none. It's drawn twice, half lit by the room and half
+    ///         always on and glowing, so the lights stay faintly visible in the dark.
+    /// </summary>
+    [DataField]
+    public string? CasingLightsState;
+
+    /// <summary>
     ///     The state prefix of a pool's fill layer. The prefix followed by 0 is a full pool, followed by
     ///         <see cref="FillSteps"/> an empty one.
     /// </summary>
@@ -221,4 +228,6 @@ public sealed partial class KsWallHealerComponent : Component
 public enum KsWallHealerVisualLayers : byte
 {
     Casing,
+    CasingLights,
+    CasingLightsUnshaded,
 }

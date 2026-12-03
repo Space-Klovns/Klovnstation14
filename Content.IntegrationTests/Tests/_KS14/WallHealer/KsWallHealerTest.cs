@@ -495,11 +495,12 @@ public sealed class KsWallHealerTest : GameTest
 
     /// <summary>
     ///     A variant's <see cref="KsWallHealerComponent.CasingState"/> replaces the casing on the client, and a station
-    ///         without one keeps its sprite's own.
+    ///         without one keeps its sprite's own. Its <see cref="KsWallHealerComponent.CasingLightsState"/> shows both
+    ///         halves of the casing lights, and a station without one shows neither.
     /// </summary>
-    [TestCase("KsWallHealerEmergency", "wall_healer_emergency")]
-    [TestCase("KsWallHealer", "wall_healer")]
-    public async Task CasingFollowsTheVariant(string prototype, string expectedState)
+    [TestCase("KsWallHealerEmergency", "wall_healer_emergency", "wall_healer_emergency_emissive")]
+    [TestCase("KsWallHealer", "wall_healer", null)]
+    public async Task CasingFollowsTheVariant(string prototype, string expectedState, string? expectedLightsState)
     {
         var testMap = await Pair.CreateTestMap();
 
@@ -515,6 +516,15 @@ public sealed class KsWallHealerTest : GameTest
             var entity = (clientUid, client.EntMan.GetComponent<SpriteComponent>(clientUid));
             Assert.That(spriteSystem.LayerMapTryGet(entity, KsWallHealerVisualLayers.Casing, out var casingLayer, false), "no casing layer");
             Assert.That(spriteSystem.LayerGetRsiState(entity, casingLayer).Name, Is.EqualTo(expectedState));
+
+            foreach (var key in new[] { KsWallHealerVisualLayers.CasingLights, KsWallHealerVisualLayers.CasingLightsUnshaded })
+            {
+                Assert.That(spriteSystem.LayerMapTryGet(entity, key, out var lightsLayer, false), $"no {key} layer");
+                Assert.That(spriteSystem.TryGetLayer(entity, lightsLayer, out var layer, false));
+                Assert.That(layer!.Visible, Is.EqualTo(expectedLightsState != null), $"{key} visibility");
+                if (expectedLightsState != null)
+                    Assert.That(spriteSystem.LayerGetRsiState(entity, lightsLayer).Name, Is.EqualTo(expectedLightsState));
+            }
         });
     }
 

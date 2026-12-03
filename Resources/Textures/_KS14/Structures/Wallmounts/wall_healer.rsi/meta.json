@@ -1,7 +1,7 @@
 {
   "version": 1,
   "license": "CC-BY-SA-3.0",
-  "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/6f89788b07b6d163a15293bc7883682b46e003bb/icons/obj/machines/wall_healer.dmi, modified for Klovnstation 14: bar1-bar7 darken the emptied part of the bar much further, so it stands apart from what is left, and wall_healer_emergency is wall_healer recoloured red with a striped header",
+  "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/6f89788b07b6d163a15293bc7883682b46e003bb/icons/obj/machines/wall_healer.dmi, modified for Klovnstation 14: bar1-bar7 darken the emptied part of the bar much further, so it stands apart from what is left; wall_healer_emergency is wall_healer recoloured red with a striped header; wall_healer_emergency_emissive is its red parts alone",
   "size": {
     "x": 32,
     "y": 32
@@ -12,6 +12,9 @@
     },
     {
       "name": "wall_healer_emergency"
+    },
+    {
+      "name": "wall_healer_emergency_emissive"
     },
     {
       "name": "bar_shadow"

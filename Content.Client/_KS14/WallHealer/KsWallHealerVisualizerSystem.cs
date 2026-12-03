@@ -26,12 +26,32 @@ public sealed partial class KsWallHealerVisualizerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnStartup(Entity<KsWallHealerComponent> healer, ref ComponentStartup args)
     {
-        if (healer.Comp.CasingState is { } casingState
-            && _spriteQuery.TryComp(healer, out var spriteComponent)
-            && _spriteSystem.LayerMapTryGet((healer.Owner, spriteComponent), KsWallHealerVisualLayers.Casing, out var casingLayer, false))
-            _spriteSystem.LayerSetRsiState((healer.Owner, spriteComponent), casingLayer, casingState);
+        if (_spriteQuery.TryComp(healer, out var spriteComponent))
+        {
+            Entity<SpriteComponent?> sprite = (healer.Owner, spriteComponent);
+            if (healer.Comp.CasingState is { } casingState)
+                SetLayerState(sprite, KsWallHealerVisualLayers.Casing, casingState);
+
+            if (healer.Comp.CasingLightsState is { } lightsState)
+            {
+                SetLayerState(sprite, KsWallHealerVisualLayers.CasingLights, lightsState);
+                SetLayerState(sprite, KsWallHealerVisualLayers.CasingLightsUnshaded, lightsState);
+            }
+        }
 
         UpdatePoolLayers(healer);
+    }
+
+    /// <summary>
+    ///     Shows the layer mapped to <paramref name="key"/> with <paramref name="state"/>, if the sprite has it.
+    /// </summary>
+    private void SetLayerState(Entity<SpriteComponent?> sprite, KsWallHealerVisualLayers key, string state)
+    {
+        if (!_spriteSystem.LayerMapTryGet(sprite, key, out var layer, false))
+            return;
+
+        _spriteSystem.LayerSetRsiState(sprite, layer, state);
+        _spriteSystem.LayerSetVisible(sprite, layer, true);
     }
 
     [SubscribeLocalEvent]
