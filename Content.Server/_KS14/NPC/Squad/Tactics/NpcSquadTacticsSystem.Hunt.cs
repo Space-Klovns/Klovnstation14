@@ -66,7 +66,11 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Starts hunting whichever hostile a member lost most recently, if any was lost recently enough to go after.
     /// </summary>
-    private bool TryStartHunt(EntityUid issuerUid, NpcSquadTacticsSettings settings, TimeSpan now, [NotNullWhen(true)] out NpcHunt? hunt)
+    private bool TryStartHunt(EntityUid issuerUid,
+        EntityUid? leaderUid,
+        NpcSquadTacticsSettings settings,
+        TimeSpan now,
+        [NotNullWhen(true)] out NpcHunt? hunt)
     {
         hunt = null;
 
@@ -86,6 +90,10 @@ public sealed partial class NpcSquadTacticsSystem
         }
 
         if (spotterUid is not { } spotter)
+            return false;
+
+        // Lost beyond the chase leash of whoever walks for the group: let go of, not gone after.
+        if (!_npcHomeSystem.IsWithinChaseLeash(GetWalker(leaderUid), latest.LastKnownCoordinates))
             return false;
 
         if (!_npcPerceptionSystem.TryGetPredictedCoordinates(spotter, targetUid, out var predictedCoordinates))
@@ -114,6 +122,14 @@ public sealed partial class NpcSquadTacticsSystem
             now - disturbanceComponent.ReportedAt > settings.HuntStartAge ||
             TerminatingOrDeleted(disturbanceComponent.Coordinates.EntityId))
             return false;
+
+        // Heard beyond the hearing leash of whoever walks for the group (a squadmate posted further out heard it): not
+        //      looked into. Dropped now, rather than asked about again every update until it is stale.
+        if (!_npcHomeSystem.IsWithinHearingLeash(GetWalker(leaderUid), disturbanceComponent.Coordinates))
+        {
+            RemComp<NpcPendingDisturbanceComponent>(issuerUid);
+            return false;
+        }
 
         var newHunt = CreateHunt(targetUid: null, settings, disturbanceComponent.Coordinates, disturbanceComponent.Coordinates, now);
 
@@ -172,6 +188,15 @@ public sealed partial class NpcSquadTacticsSystem
         //      or the wire, with the squad waiting about beside it. The hunt starts over once it is through. Nor in the middle of
         //      softening the room, which is soon over, and would leave a grenade in someone's hand.
         if (hunt.Phase is not (NpcHuntPhase.Exhausted or NpcHuntPhase.Blast or NpcHuntPhase.Soften) && now - hunt.StartedAt >= settings.HuntTimeout)
+            Exhaust(leaderUid, hunt, now);
+
+        // A hostile whose guess has gone past the chase leash of whoever walks for the group is given up on, as at the end
+        //      of a hunt: hold the area (from the edge of the leash, which they walk no further than), then stand down. Not a
+        //      disturbance, whose spot never moves and was within the hearing leash to start with, and not in the middle of
+        //      a blast or softening the room, as for the timeout.
+        if (hunt.TargetUid != null &&
+            hunt.Phase is NpcHuntPhase.Watch or NpcHuntPhase.Stage or NpcHuntPhase.Search &&
+            !_npcHomeSystem.IsWithinChaseLeash(GetWalker(leaderUid), hunt.PredictedCoordinates))
             Exhaust(leaderUid, hunt, now);
 
         if (hunt.Phase == NpcHuntPhase.Watch)

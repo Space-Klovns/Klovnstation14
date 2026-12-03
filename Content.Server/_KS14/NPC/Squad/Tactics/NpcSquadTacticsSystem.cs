@@ -1,10 +1,13 @@
+using Content.Server._KS14.NPC.Components;
 using Content.Server._KS14.NPC.Hands;
 using Content.Server._KS14.NPC.Doors;
+using Content.Server._KS14.NPC.Home;
 using Content.Server._KS14.NPC.Meters;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Recovery;
 using Content.Server._KS14.NPC.Systems;
 using Content.Server._KS14.NPC.Utility;
+using Content.Server.NPC.HTN;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Doors.Components;
 using Content.Shared.GameTicking;
@@ -53,11 +56,15 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private NpcDoorSystem _npcDoorSystem = default!;
     [Dependency] private NpcHandsSystem _npcHandsSystem = default!;
+    [Dependency] private NpcHomeSystem _npcHomeSystem = default!;
     [Dependency] private SharedEntityStorageSystem _entityStorageSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<NpcHuntComponent> _huntQuery = default!;
+    [Dependency] private EntityQuery<NpcHomeComponent> _homeQuery = default!;
+    [Dependency] private EntityQuery<HTNComponent> _htnQuery = default!;
+    [Dependency] private EntityQuery<NpcSensorsComponent> _sensorsQuery = default!;
     [Dependency] private EntityQuery<NpcPendingDisturbanceComponent> _pendingDisturbanceQuery = default!;
     [Dependency] private EntityQuery<NpcOrderComponent> _orderQuery = default!;
     [Dependency] private EntityQuery<NpcSquadMemberComponent> _squadMemberQuery = default!;
@@ -231,7 +238,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
             hunt = null;
         }
 
-        if (hunt == null && !TryStartHunt(issuerUid, settings, now, out hunt))
+        if (hunt == null && !TryStartHunt(issuerUid, leaderUid, settings, now, out hunt))
             TryStartDisturbanceHunt(issuerUid, leaderUid, settings, now, out hunt);
 
         if (hunt != null)
