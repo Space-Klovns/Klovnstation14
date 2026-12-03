@@ -1,0 +1,16 @@
+# The hatch where raid loot is sold: use an item on it. Placeholder sprite until the art lands.
+- type: entity
+  parent: BaseStructure
+  id: KsRaidSellHatch
+  name: fence's hatch
+  description: A slot in the bulkhead. Whatever you push through comes back as scrip, if the fence wants it.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/fax_machine.rsi
+    state: icon
+  - type: InteractionOutline
+  - type: KsRaidSellPoint
+    sellSound:
+      path: /Audio/Machines/chime.ogg
+    refuseSound:
+      path: /Audio/Machines/buzz-sigh.ogg

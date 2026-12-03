@@ -1,0 +1,11 @@
+# What a fence sells for scrip. The stock is the mode's own: the module's fence extends this.
+- type: entity
+  abstract: true
+  parent: ColMarTechScenarioBase
+  id: KsRaidTraderBase
+  name: fence's counter
+  description: Pay in scrip. Everything here was somebody else's once.
+  components:
+  - type: CMAutomatedVendor
+    pointsType: KsRaidScrip
+    sections: []

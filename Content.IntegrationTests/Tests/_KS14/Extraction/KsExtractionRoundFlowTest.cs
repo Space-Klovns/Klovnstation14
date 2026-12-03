@@ -2,6 +2,7 @@
 using Content.IntegrationTests.Fixtures;
 using Content.Server.GameTicking;
 using Content.Server.GameTicking.Presets;
+using System.Linq;
 using Content.Server.Mind;
 using Content.Server.Station.Systems;
 using Content.Shared._KS14.Extraction.Ownership;
@@ -66,6 +67,54 @@ public sealed class KsExtractionRoundFlowTest : GameTest
                 "contractors fight as their own faction");
             Assert.That(SEntMan.GetComponent<KsRaidBodyComponent>(body.Value).UserId, Is.EqualTo(ServerSession.UserId),
                 "the body is the player's own");
+        });
+    }
+
+    /// <summary>
+    ///     The lobby lists jobs by department, so a job in none can't be picked ("no job slots"): every job the hub offers
+    ///         is in one, and a late join as the contractor spawns the player on the hub.
+    /// </summary>
+    [Test]
+    public async Task LateJoinSpawnsContractorOnHub()
+    {
+        if (!SProtoMan.HasIndex(_hubMap))
+            Assert.Ignore("The extraction hub lives in the private module, and it is not there.");
+
+        var ticker = Server.System<GameTicker>();
+        Server.CfgMan.SetCVar(CCVars.GameMap, _hubMap.Id);
+
+        // Not ready, so the round starts without them and they join late, as from the lobby's menu.
+        await Pair.WaitCommand($"forcepreset {_preset.Id}");
+        await Pair.RunTicksSync(10);
+        if (ticker.RunLevel != GameRunLevel.InRound)
+            await Server.WaitPost(() => ticker.StartRound());
+        await Pair.RunTicksSync(10);
+        Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound), "the round should have started");
+
+        await Server.WaitAssertion(() =>
+        {
+            var stationSystem = Server.System<StationSystem>();
+            var stationJobs = Server.System<StationJobsSystem>();
+            var stations = stationSystem.GetStations();
+            Assert.That(stations, Is.Not.Empty, "the hub should be a station");
+
+            var departmentJobs = SProtoMan.EnumeratePrototypes<DepartmentPrototype>().SelectMany(department => department.Roles).ToHashSet();
+            foreach (var station in stations)
+            {
+                foreach (var (jobId, slots) in stationJobs.GetJobs(station))
+                {
+                    if (slots is 0)
+                        continue;
+
+                    Assert.That(departmentJobs, Does.Contain(jobId), $"the hub offers {jobId}, which is in no department, so the lobby can't list it");
+                }
+            }
+
+            ticker.MakeJoinGame(ServerSession!, stations[0], _job);
+
+            var body = ServerSession!.AttachedEntity;
+            Assert.That(SEntMan.EntityExists(body), Is.True, "the late join gave the player no body");
+            Assert.That(stationSystem.GetOwningStation(body!.Value), Is.EqualTo((EntityUid?) stations[0]), "the body should be on the hub");
         });
     }
 }
