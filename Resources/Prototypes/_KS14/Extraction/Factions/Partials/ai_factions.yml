@@ -1,0 +1,41 @@
+# The upstream factions' side of KsContractor's hostility (see _KS14/ai_factions.yml): both sides must list the other.
+
+- type: !PartialOnly npcFaction
+  id: Syndicate
+  hostile:
+  - KsContractor
+
+- type: !PartialOnly npcFaction
+  id: SimpleHostile
+  hostile:
+  - KsContractor
+
+- type: !PartialOnly npcFaction
+  id: Xeno
+  hostile:
+  - KsContractor
+
+- type: !PartialOnly npcFaction
+  id: Zombie
+  hostile:
+  - KsContractor
+
+- type: !PartialOnly npcFaction
+  id: Dragon
+  hostile:
+  - KsContractor
+
+- type: !PartialOnly npcFaction
+  id: AllHostile
+  hostile:
+  - KsContractor
+
+- type: !PartialOnly npcFaction
+  id: Wizard
+  hostile:
+  - KsContractor
+
+- type: !PartialOnly npcFaction
+  id: Xenoborg
+  hostile:
+  - KsContractor

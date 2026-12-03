@@ -11,7 +11,9 @@
   - AllHostile
   - Wizard
   - Xenoborg
-  - KsRedacted
+  - KsContractor
+
+# The NT paramilitary and the Redacted were once hostile to each other, for testing; they are not any more.
 
 # Hostile to everyone that can fight back. Not to Passive, Mouse, SimpleNeutral or PetsNT: they are no threat, and would
 #   only have a squad wasting ammo and grenades on mice and stacking up on monkeys.
@@ -19,12 +21,29 @@
   id: KsRedacted
   hostile:
   - NanoTrasen
-  - KsNanoTrasenOperative
+  - KsContractor
   - Syndicate
   - SimpleHostile
   - Xeno
   - Zombie
   - Revolutionary
+  - Dragon
+  - AllHostile
+  - Wizard
+  - Xenoborg
+
+# What a player of the extraction mode plays as: hostile to the NT paramilitary, the Redacted and every other faction
+#   that fights, and not to NanoTrasen itself, nor to its own faction (fighting each other is the players' own choice).
+#   Hostility needs both sides to list the other: the upstream factions' halves are in Extraction/Factions/Partials.
+- type: npcFaction
+  id: KsContractor
+  hostile:
+  - KsNanoTrasenOperative
+  - KsRedacted
+  - Syndicate
+  - SimpleHostile
+  - Xeno
+  - Zombie
   - Dragon
   - AllHostile
   - Wizard

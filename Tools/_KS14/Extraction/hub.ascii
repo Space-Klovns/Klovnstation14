@@ -1,0 +1,49 @@
+; The salvage tender Pobeg: the extraction mode's hub. Rough; a mapper touches it up later.
+; Format is documented at the top of ascii_to_map.py. One character per tile, top row first, origin bottom-left.
+@map grid
+@output Resources/Maps/_KsModule/Extraction/hub.yml
+@name Pobeg
+@station KsExtractionHub
+@ambient #C8CCDCFF
+@legend
+; char tile entities
+% Plating WallReinforced
+# Plating WallSolid
+. FloorSteel
+, FloorDark
+D FloorSteel AirlockGlass
+P FloorDark KsRaidDeployPad
+R FloorDark KsRaidReturnPoint
+S FloorSteel SpawnPointKsContractor
+L FloorSteel SpawnPointLateJoinKsContractor
+O FloorSteel SpawnPointObserver
+H FloorSteel KsRaidSellHatch
+V FloorSteel KsRaidFenceTrader
+B FloorSteel KsRaidTallyBoard
+T FloorSteel Table
+r FloorSteel Rack
+l FloorSteel LockerScienceFilled
+b FloorSteel Bed
+p FloorSteel PottedPlantRandom
+@layout
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%p,,,,,,,p#p.......p#rrr...rrr%
+%,,,,,,,,,#.........#.........%
+%,,,,P,,,,#..S.S.S..#.........%
+%,,,,,,,,,#.........#TTTTHTTTT%
+%,,R,,,R,,D.........D.V.....V.%
+%,,,,,,,,,#..L.L.L..#.........%
+%,,,,,,,,,#.........#.........%
+%,,,,,,,,,#p...O...p#..B......%
+%####D#########D#########D####%
+%.............................%
+%.............................%
+%######D##############D#######%
+%llllll.rrrrrr#b.b.b..........%
+%.............#...............%
+%.TTTT...TTTT.#..TTT.....TTT..%
+%.............#...............%
+%.rr.......rr.#b.b.b.......b.b%
+%.............#...............%
+%p...........p#p.............p%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

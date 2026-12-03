@@ -1,0 +1,79 @@
+#nullable enable
+using System.Collections.Generic;
+using Content.Server._KS14.Extraction.Events;
+using Content.Server._KS14.Extraction.Generation;
+using Robust.Shared.GameObjects;
+using Robust.Shared.IoC;
+using Robust.Shared.Network;
+
+namespace Content.IntegrationTests.Tests._KS14.Extraction;
+
+/// <summary>
+///     What the probe saw of one extraction event: its kind, the raid index where the event has one (else -1), and
+///         whether the raid map was a live entity when the event was raised.
+/// </summary>
+public readonly record struct KsRaidEventRecord(string Kind, int RaidIndex, EntityUid MapUid, bool MapExists);
+
+/// <summary>
+///     Records every extraction event, and how many raid maps exist at most at once. The test assembly's systems are
+///         registered on both sides; only the server half is used.
+/// </summary>
+public sealed partial class KsRaidEventProbeSystem : EntitySystem
+{
+    [Dependency] private INetManager _netManager = default!;
+
+    public readonly List<KsRaidEventRecord> Records = new();
+
+    /// <summary>
+    ///     The most raid maps seen at any one tick.
+    /// </summary>
+    public int MostMapsAtOnce;
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        // The raid map component is the server's alone.
+        if (!_netManager.IsServer)
+            return;
+
+        var count = 0;
+        var query = AllEntityQuery<KsRaidMapComponent>();
+        while (query.MoveNext(out _, out _))
+        {
+            count++;
+        }
+
+        MostMapsAtOnce = Math.Max(MostMapsAtOnce, count);
+    }
+
+    public void Clear()
+    {
+        Records.Clear();
+        MostMapsAtOnce = 0;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnStarted(ref KsRaidStartedEvent args)
+    {
+        Records.Add(new KsRaidEventRecord("Started", args.RaidIndex, args.RaidMapUid, Exists(args.RaidMapUid)));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnWarning(ref KsRaidWarningEvent args)
+    {
+        Records.Add(new KsRaidEventRecord("Warning", -1, args.RaidMapUid, Exists(args.RaidMapUid)));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnEnding(ref KsRaidEndingEvent args)
+    {
+        Records.Add(new KsRaidEventRecord("Ending", args.RaidIndex, args.RaidMapUid, Exists(args.RaidMapUid)));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnEnded(ref KsRaidEndedEvent args)
+    {
+        Records.Add(new KsRaidEventRecord("Ended", args.RaidIndex, args.RaidMapUid, Exists(args.RaidMapUid)));
+    }
+}

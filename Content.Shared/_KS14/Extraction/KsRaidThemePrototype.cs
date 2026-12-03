@@ -1,0 +1,148 @@
+using Content.Shared.Atmos;
+using Content.Shared.Damage;
+using Content.Shared.EntityTable;
+using Content.Shared.Procedural;
+using Robust.Shared.Prototypes;
+
+namespace Content.Shared._KS14.Extraction;
+
+/// <summary>
+///     What one raid is made of: the dungeon it is generated from, how it is lit and aired, where players are put in
+///         and taken out, and what stands in each zone by distance from the insertion points. A kind of its own so
+///         the client knows it, as every prototype kind must exist on both sides.
+/// </summary>
+[Prototype]
+public sealed partial class KsRaidThemePrototype : IPrototype
+{
+    [IdDataField]
+    public string ID { get; private set; } = default!;
+
+    [DataField(required: true)]
+    public ProtoId<DungeonConfigPrototype> Dungeon;
+
+    [DataField]
+    public Color AmbientLight = Color.FromHex("#4a4f63");
+
+    /// <summary>
+    ///     The air is the standard oxygen and nitrogen mixture at this temperature.
+    /// </summary>
+    [DataField]
+    public float Temperature = Atmospherics.T20C;
+
+    /// <summary>
+    ///     Client parallax id (<c>ParallaxComponent</c> holds a string, as parallax is client-dependent).
+    /// </summary>
+    [DataField]
+    public string Parallax = "KsRawBluespace";
+
+    [DataField]
+    public int InsertionCount = 2;
+
+    [DataField]
+    public int ExtractionCount = 2;
+
+    /// <summary>
+    ///     Steps by foot from the nearest insertion that an extraction point must be at least.
+    /// </summary>
+    [DataField]
+    public int MinExtractionDistance = 40;
+
+    [DataField]
+    public int MinReachableRooms = 6;
+
+    /// <summary>
+    ///     Seeds <c>seed</c>, <c>seed + 1</c>, ... are tried this many times before generation gives up.
+    /// </summary>
+    [DataField]
+    public int GenerationAttempts = 3;
+
+    /// <summary>
+    ///     No NPC stands on a tile this many steps or fewer from an insertion.
+    /// </summary>
+    [DataField]
+    public int NpcSafeDistance = 12;
+
+    /// <summary>
+    ///     Ascending by <see cref="KsRaidZone.MaxDistance"/>; the last catches the rest.
+    /// </summary>
+    [DataField(required: true)]
+    public List<KsRaidZone> Zones = new();
+
+    [DataField]
+    public KsRaidDecoherenceSettings Decoherence = new();
+}
+
+[DataDefinition]
+public sealed partial class KsRaidZone
+{
+    [DataField]
+    public int MaxDistance = int.MaxValue;
+
+    [DataField]
+    public float NpcBudgetPerRoom;
+
+    [DataField]
+    public List<KsRaidNpcEntry> Npcs = new();
+
+    [DataField]
+    public ProtoId<EntityTablePrototype>? Loot;
+
+    [DataField]
+    public int LootRollsPerRoom;
+}
+
+[DataDefinition]
+public sealed partial class KsRaidNpcEntry
+{
+    /// <summary>
+    ///     A mob, or a spawner entity that makes one.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId Entity;
+
+    [DataField]
+    public float Cost = 1f;
+
+    [DataField]
+    public float Weight = 1f;
+
+    /// <summary>
+    ///     How many are spawned together, on nearby tiles of one room.
+    /// </summary>
+    [DataField]
+    public int Count = 1;
+}
+
+[DataDefinition]
+public sealed partial class KsRaidDecoherenceSettings
+{
+    [DataField]
+    public TimeSpan UpdateInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    ///     Level 0 to 1, per second spent outside the facility.
+    /// </summary>
+    [DataField]
+    public float GainPerSecond = 0.04f;
+
+    [DataField]
+    public float DecayPerSecond = 0.01f;
+
+    /// <summary>
+    ///     At level 1, scaled linearly by the level.
+    /// </summary>
+    [DataField]
+    public DamageSpecifier DamagePerSecond = new();
+
+    [DataField]
+    public EntProtoId WeightlessEffect = "KsStatusEffectRawBluespaceWeightless";
+
+    [DataField]
+    public DamageSpecifier RelocationDamage = new();
+
+    [DataField]
+    public TimeSpan RelocationStun = TimeSpan.FromSeconds(6);
+
+    [DataField]
+    public TimeSpan ItemLossDelay = TimeSpan.FromSeconds(5);
+}
