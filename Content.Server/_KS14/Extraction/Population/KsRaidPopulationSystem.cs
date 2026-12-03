@@ -1,4 +1,5 @@
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Security;
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
@@ -22,7 +23,7 @@ public readonly record struct KsRaidPopulation(int Npcs, int Items);
 
 /// <summary>
 ///     Fills a freshly laid-out raid map: each reachable room gets NPCs by its zone's budget, and loot and lights by its
-///         zone's tables. Nothing is put near an insertion, nothing on a tile that is blocked or cannot be walked to, and
+///         zone's tables. Nothing is put near an insertion, nothing on a security fixture or its field, nothing on a tile that is blocked or cannot be walked to, and
 ///         the theme caps the NPCs of a whole raid.
 /// </summary>
 /// <remarks>
@@ -36,6 +37,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
+    [Dependency] private EntityQuery<KsRaidSecurityComponent> _securityQuery = default!;
 
     /// <summary>
     ///     Populates every room of the raid map, then strips ghost roles from everything on it and wakes every NPC.
@@ -48,6 +50,10 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     {
         var reserved = new HashSet<Vector2i>(raidMap.Comp.InsertionTiles);
         reserved.UnionWith(raidMap.Comp.ExtractionTiles);
+
+        // Security fixtures, and the fields between generators, stay clear.
+        if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))
+            reserved.UnionWith(securityComponent.ReservedTiles);
 
         // Rooms in the order the layout gave them, then shuffled: a reached cap leaves random rooms empty.
         var rooms = new List<KsRaidRoom>(raidMap.Comp.Rooms);

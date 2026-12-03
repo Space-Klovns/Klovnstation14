@@ -39,6 +39,14 @@ b * Barricade
 p * PottedPlantRandom
 f * filingCabinetRandom
 s * Stool
+; Security fixtures (bus loads of the raid's plant): Z a tesla gate; } { ^ v a forcefield generator facing east, west,
+; north, south. A pair faces each other with only free floor between, closes off a row of the room, and leaves the
+; four edge middles connected around it.
+Z * KsRaidTeslaGate
+} * KsRaidPersonnelShieldGen@90
+{ * KsRaidPersonnelShieldGen@270
+^ * KsRaidPersonnelShieldGen@180
+v * KsRaidPersonnelShieldGen@0
 
 ; ---------------------------------------------------------------- 3x5
 @room KsSsx04Lab3x5a FloorWhite
@@ -321,7 +329,7 @@ PUi.iUP
 
 @room KsSsx04Core7x7b FloorBlueCircuit tag=KsSsx04Core
 .......
-.gg.gg.
+.ggZgg.
 .g...g.
 .g.a.g.
 .g...g.
@@ -332,7 +340,7 @@ PUi.iUP
 rr...rr
 .......
 ..bbb..
-.......
+.}...{.
 ..bbb..
 .......
 rr...rr

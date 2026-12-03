@@ -109,6 +109,91 @@ public sealed partial class KsRaidThemePrototype : IPrototype
     /// </summary>
     [DataField]
     public KsRaidPowerSettings? Power;
+
+    /// <summary>
+    ///     What guards the connector rooms, the only ways into the core, at their outer doors. Null: nothing does.
+    /// </summary>
+    [DataField]
+    public KsRaidConnectorSecurity? ConnectorSecurity;
+}
+
+/// <summary>
+///     How each connector room of the core is guarded at its outer door: by a gate on the tile just inside the door,
+///         or by a pair of forcefield generators on the two ends of a row of the room, a little way in. A connector
+///         that has no row for the pair gets the gate instead.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidConnectorSecurity
+{
+    /// <summary>
+    ///     Stands on the tile inside the outer door, so whoever comes through the door touches it. Never hard.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId Gate;
+
+    /// <summary>
+    ///     One of a pair facing each other across a row of the room; the field they make is a wall until either is
+    ///         switched off. Carries a <c>KsFieldGenerator</c>; the row is no longer than its range.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId ShieldGenerator;
+
+    /// <summary>
+    ///     The odds, relative to <see cref="ShieldGeneratorWeight"/>, that a guarded connector gets the gate.
+    /// </summary>
+    [DataField]
+    public float GateWeight = 1f;
+
+    [DataField]
+    public float ShieldGeneratorWeight = 1f;
+
+    /// <summary>
+    ///     The chance, 0 to 1, that a connector is guarded at all.
+    /// </summary>
+    [DataField]
+    public float Chance = 1f;
+
+    /// <summary>
+    ///     How many tiles in from the outer door the row of the forcefield pair is, counting the tile inside the door as
+    ///         1; the next rows in are tried if this one has no room for the pair. At least 2, as the gate's tile is 1.
+    /// </summary>
+    [DataField]
+    public int ShieldRowDepth = 2;
+}
+
+/// <summary>
+///     Gates in the narrow places of a zone: single tiles of passage between walls, outside every room.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidPassageSecurity
+{
+    [DataField(required: true)]
+    public EntProtoId Gate;
+
+    /// <summary>
+    ///     The chance, 0 to 1, that a fitting passage gets a gate.
+    /// </summary>
+    [DataField]
+    public float Chance = 0.5f;
+
+    /// <summary>
+    ///     The most gates one zone gets in its passages.
+    /// </summary>
+    [DataField]
+    public int MaxPerZone = 3;
+
+    /// <summary>
+    ///     Gates stand at least this many tiles apart (the larger of the two axes), and from every other fixture and
+    ///         the power plant.
+    /// </summary>
+    [DataField]
+    public int MinSpacing = 6;
+
+    /// <summary>
+    ///     A passage is at least this many steps by foot from every insertion.
+    /// </summary>
+    [DataField]
+    public int SafeDistance = 12;
 }
 
 /// <summary>
@@ -182,6 +267,12 @@ public sealed partial class KsRaidZone
 
     [DataField]
     public int LightRollsPerRoom;
+
+    /// <summary>
+    ///     Gates in the passages of this zone. Null: none.
+    /// </summary>
+    [DataField]
+    public KsRaidPassageSecurity? PassageSecurity;
 }
 
 [DataDefinition]

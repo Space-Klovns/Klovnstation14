@@ -7,13 +7,10 @@ using Content.Server.Power.Components;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Power;
 using Content.Shared._KS14.Power.Bus;
-using Content.Shared.Doors.Components;
-using Content.Shared.Physics;
 using Content.Shared.Power;
 using Content.Shared.Power.Components;
 using Content.Shared.Whitelist;
 using Robust.Shared.Map.Components;
-using Robust.Shared.Physics.Components;
 
 namespace Content.Server._KS14.Extraction.Power;
 
@@ -31,34 +28,15 @@ namespace Content.Server._KS14.Extraction.Power;
 public sealed partial class KsRaidPowerSystem : EntitySystem
 {
     [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
     [Dependency] private EntityWhitelistSystem _entityWhitelistSystem = default!;
     [Dependency] private KsPowerBusSystem _powerBusSystem = default!;
     [Dependency] private KsPowerSwitchSystem _powerSwitchSystem = default!;
-    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
-    [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
     [Dependency] private EntityQuery<CableComponent> _cableQuery = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _raidPowerQuery = default!;
 
-    private static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
-
-    [Flags]
-    private enum KsPlantTileFlags : byte
-    {
-        None = 0,
-
-        /// <summary>
-        ///     Nothing anchored on it that a standing mob would collide with.
-        /// </summary>
-        Free = 1 << 0,
-
-        Door = 1 << 1,
-
-        /// <summary>
-        ///     Something anchored on it that stops a mob, other than a door: a wall, a machine.
-        /// </summary>
-        Blocked = 1 << 2,
-    }
+    private static readonly Vector2i[] Neighbours = KsRaidTileSystem.Neighbours;
 
     /// <summary>
     ///     Whether the raid map's facility has power now.
@@ -112,7 +90,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         if (theme.Power is not { } power)
             return true;
 
-        var tiles = ClassifyTiles(grid);
+        var tiles = _raidTileSystem.ClassifyTiles(grid);
         var reserved = new HashSet<Vector2i>(raidMap.Comp.InsertionTiles);
         reserved.UnionWith(raidMap.Comp.ExtractionTiles);
 
@@ -179,7 +157,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
     private static bool TryPickPlantSpot(
         KsRaidMapComponent raidMapComponent,
         List<int> rooms,
-        Dictionary<Vector2i, KsPlantTileFlags> tiles,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> reserved,
         System.Random random,
         out int roomIndex,
@@ -195,18 +173,18 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
 
                 bool Usable(Vector2i tile)
                 {
-                    if (!roomTiles.Contains(tile) || reserved.Contains(tile) || (Flags(tiles, tile) & KsPlantTileFlags.Free) == 0)
+                    if (!roomTiles.Contains(tile) || reserved.Contains(tile) || (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Free) == 0)
                         return false;
 
                     var touchesWall = false;
                     foreach (var offset in Neighbours)
                     {
                         var neighbour = tile + offset;
-                        var flags = Flags(tiles, neighbour);
-                        if ((flags & KsPlantTileFlags.Door) != 0)
+                        var flags = KsRaidTileSystem.GetFlags(tiles, neighbour);
+                        if ((flags & KsRaidTileFlags.Door) != 0)
                             return false;
 
-                        touchesWall |= !roomTiles.Contains(neighbour) && (flags & KsPlantTileFlags.Blocked) != 0;
+                        touchesWall |= !roomTiles.Contains(neighbour) && (flags & KsRaidTileFlags.Blocked) != 0;
                     }
 
                     return !againstWall || touchesWall;
@@ -249,14 +227,14 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
     /// </summary>
     private static HashSet<Vector2i> ReachableFromDoors(
         HashSet<Vector2i> roomTiles,
-        Dictionary<Vector2i, KsPlantTileFlags> tiles,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
         Vector2i? firstTaken,
         Vector2i? secondTaken)
     {
         bool Open(Vector2i tile) => roomTiles.Contains(tile)
                                     && tile != firstTaken
                                     && tile != secondTaken
-                                    && (Flags(tiles, tile) & KsPlantTileFlags.Free) != 0;
+                                    && (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Free) != 0;
 
         var reached = new HashSet<Vector2i>();
         var queue = new Queue<Vector2i>();
@@ -267,7 +245,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
 
             foreach (var offset in Neighbours)
             {
-                if ((Flags(tiles, tile + offset) & KsPlantTileFlags.Door) != 0 && reached.Add(tile))
+                if ((KsRaidTileSystem.GetFlags(tiles, tile + offset) & KsRaidTileFlags.Door) != 0 && reached.Add(tile))
                     queue.Enqueue(tile);
             }
         }
@@ -342,7 +320,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         if (power.Feed == null)
             return;
 
-        var zoneOfTile = GetZoneOfTiles(raidMap.Comp1, grid);
+        var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMap.Comp1, grid);
 
         var matches = new List<(EntityUid Uid, Vector2i Tile)>();
         var children = Transform(grid).ChildEnumerator;
@@ -374,90 +352,5 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
                 raidMap.Comp2.CutOffCount++;
             }
         }
-    }
-
-    /// <summary>
-    ///     The zone of every tile of the facility: a room's tiles are its zone, the core's square is the deepest, and
-    ///         everything else (corridors, walls) takes the zone of the room it is nearest by steps over the grid.
-    /// </summary>
-    private Dictionary<Vector2i, int> GetZoneOfTiles(KsRaidMapComponent raidMapComponent, Entity<MapGridComponent> grid)
-    {
-        var gridTiles = new HashSet<Vector2i>();
-        var tileEnumerator = _mapSystem.GetAllTiles(grid.Owner, grid.Comp);
-        while (tileEnumerator.MoveNext(out var tileRef))
-        {
-            gridTiles.Add(tileRef.Value.GridIndices);
-        }
-
-        var zoneOfTile = new Dictionary<Vector2i, int>();
-        if (raidMapComponent.CoreBounds is { } coreBounds)
-        {
-            foreach (var tile in gridTiles)
-            {
-                if (coreBounds.Contains(tile))
-                    zoneOfTile[tile] = raidMapComponent.DeepestZone;
-            }
-        }
-
-        var queue = new Queue<Vector2i>();
-        foreach (var room in raidMapComponent.Rooms)
-        {
-            foreach (var tile in room.Tiles)
-            {
-                if (zoneOfTile.TryAdd(tile, room.Zone))
-                    queue.Enqueue(tile);
-            }
-        }
-
-        while (queue.TryDequeue(out var tile))
-        {
-            foreach (var offset in Neighbours)
-            {
-                var next = tile + offset;
-                if (gridTiles.Contains(next) && zoneOfTile.TryAdd(next, zoneOfTile[tile]))
-                    queue.Enqueue(next);
-            }
-        }
-
-        return zoneOfTile;
-    }
-
-    private Dictionary<Vector2i, KsPlantTileFlags> ClassifyTiles(Entity<MapGridComponent> grid)
-    {
-        const int mobMask = (int) CollisionGroup.MobMask;
-        const int mobLayer = (int) CollisionGroup.MobLayer;
-
-        var tiles = new Dictionary<Vector2i, KsPlantTileFlags>();
-        var tileEnumerator = _mapSystem.GetAllTiles(grid.Owner, grid.Comp);
-        while (tileEnumerator.MoveNext(out var tileRef))
-        {
-            var flags = KsPlantTileFlags.Free;
-            var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tileRef.Value.GridIndices);
-            while (anchored.MoveNext(out var anchoredUid))
-            {
-                if (!_physicsQuery.TryComp(anchoredUid, out var physicsComponent) || !physicsComponent.CanCollide || !physicsComponent.Hard)
-                    continue;
-
-                if ((physicsComponent.CollisionLayer & mobMask) != 0 || (physicsComponent.CollisionMask & mobLayer) != 0)
-                    flags &= ~KsPlantTileFlags.Free;
-
-                if (_doorQuery.HasComp(anchoredUid))
-                    flags |= KsPlantTileFlags.Door;
-                else if ((physicsComponent.CollisionLayer & mobMask) != 0)
-                    flags |= KsPlantTileFlags.Blocked;
-            }
-
-            tiles[tileRef.Value.GridIndices] = flags;
-        }
-
-        return tiles;
-    }
-
-    /// <summary>
-    ///     A tile off the grid is solid: nothing stands there and nothing walks there.
-    /// </summary>
-    private static KsPlantTileFlags Flags(Dictionary<Vector2i, KsPlantTileFlags> tiles, Vector2i tile)
-    {
-        return tiles.TryGetValue(tile, out var flags) ? flags : KsPlantTileFlags.Blocked;
     }
 }

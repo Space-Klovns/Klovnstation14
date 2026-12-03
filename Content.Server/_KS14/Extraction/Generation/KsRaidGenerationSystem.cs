@@ -2,6 +2,7 @@ using System.Threading;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Server._KS14.Extraction.Security;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared.Atmos.Components;
 using Content.Server.Procedural;
@@ -39,6 +40,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
     [Dependency] private KsRaidLayoutSystem _layoutSystem = default!;
     [Dependency] private KsRaidPopulationSystem _populationSystem = default!;
     [Dependency] private KsRaidPowerSystem _powerSystem = default!;
+    [Dependency] private KsRaidSecuritySystem _securitySystem = default!;
     [Dependency] private ISerializationManager _serializationManager = default!;
 
     // Transient work: the queue that runs the jobs and the jobs in flight.
@@ -93,6 +95,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             _layoutSystem,
             _populationSystem,
             _powerSystem,
+            _securitySystem,
             rule.Owner,
             theme,
             GetDungeonConfig(ProtoMan.Index(theme)),

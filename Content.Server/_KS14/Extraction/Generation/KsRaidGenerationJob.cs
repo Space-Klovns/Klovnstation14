@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Power;
+using Content.Server._KS14.Extraction.Security;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Procedural;
 using Content.Server.Shuttles.Components;
@@ -51,6 +52,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private readonly KsRaidLayoutSystem _layoutSystem;
     private readonly KsRaidPopulationSystem _populationSystem;
     private readonly KsRaidPowerSystem _powerSystem;
+    private readonly KsRaidSecuritySystem _securitySystem;
 
     public readonly EntityUid RuleUid;
     private readonly ProtoId<KsRaidThemePrototype> _themeId;
@@ -74,6 +76,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         KsRaidLayoutSystem layoutSystem,
         KsRaidPopulationSystem populationSystem,
         KsRaidPowerSystem powerSystem,
+        KsRaidSecuritySystem securitySystem,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
         DungeonConfig dungeonConfig,
@@ -95,6 +98,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _layoutSystem = layoutSystem;
         _populationSystem = populationSystem;
         _powerSystem = powerSystem;
+        _securitySystem = securitySystem;
         RuleUid = ruleUid;
         _themeId = themeId;
         _dungeonConfig = dungeonConfig;
@@ -136,6 +140,10 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
                         await SuspendIfOutOfTime();
                         continue;
                     }
+
+                    // After the plant, which the fixtures keep clear of, and before the population, which keeps clear of
+                    // them; own stream.
+                    _securitySystem.Place((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 41)));
 
                     // Own stream: the layout's draws do not shift what the population gets.
                     var population = _populationSystem.Populate((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 17)));

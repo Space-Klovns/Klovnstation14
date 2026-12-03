@@ -38,6 +38,8 @@ public sealed class KsRaidTestIds
     public readonly EntProtoId VoidItemId = "KsTestRaidVoidItem";
     public readonly EntProtoId PoweredRuleId = "KsTestExtractionRulePowered";
     public readonly ProtoId<KsRaidThemePrototype> PoweredThemeId = "KsTestRaidThemePowered";
+    public readonly EntProtoId ShieldedRuleId = "KsTestExtractionRuleShielded";
+    public readonly EntProtoId GatedRuleId = "KsTestExtractionRuleGated";
     public readonly EntProtoId WorkLightId = "KsTestRaidWorkLight";
     public readonly EntProtoId BusLightId = "KsTestRaidBusLight";
 }
@@ -599,6 +601,164 @@ public static class KsRaidTestPrototypes
     - duration: 600
       themes:
       - KsTestRaidThemePowered
+
+# The powered dungeon with one-tile corridors, whose passages are single tiles between walls.
+- type: dungeonConfig
+  id: KsTestRaidConfigNarrow
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - KsTestDungeonCorePreset
+  - !type:KsCoreDunGen
+    cores:
+    - KsTestDungeonCore
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SalvageExperiment
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+  - !type:KsCorridorNetworkDunGen
+    width: 1
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonDoor
+  - !type:KsCoreDressingDunGen
+    wall: WallPlastitanium
+    tile: FloorSteel
+    lights: KsTestRaidBusLights
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    tile: FloorSteel
+  - !type:AutoCablingDunGen
+    entity: CableApcExtension
+
+# Security: the powered theme with its connector rooms guarded and zone 1 populated. Shielded has no gates at its
+# connectors (forcefield pairs where a row fits, gates where none does), Gated nothing but gates, and gates in the
+# passages of zone 1 alone.
+- type: entity
+  parent: KsAtmosShieldGenEnabled
+  id: KsTestRaidShieldGen
+  components:
+  - type: Transform
+    anchored: true
+  - type: KsPowerBusLoad
+
+- type: ksRaidTheme
+  id: KsTestRaidThemeShielded
+  dungeon: KsTestRaidConfigPowered
+  requireCore: true
+  insertionCount: 2
+  extractionCount: 1
+  minExtractionDistance: 2
+  minReachableRooms: 3
+  npcSafeDistance: 0
+  power:
+    generator: KsTestBusGenerator
+    injector: KsTestBusInjector
+    cable: CableApcExtension
+  connectorSecurity:
+    gate: KsTeslaGateBusFed
+    shieldGenerator: KsTestRaidShieldGen
+    gateWeight: 0
+  zones:
+  - maxDistanceFraction: 0.5
+  - powered: true
+    npcBudgetPerRoom: 3
+    npcs:
+    - entity: KsTestRaidNpcA
+    loot: KsTestRaidLootTable
+    lootRollsPerRoom: 3
+  - powered: true
+
+- type: ksRaidTheme
+  id: KsTestRaidThemeGated
+  dungeon: KsTestRaidConfigNarrow
+  requireCore: true
+  insertionCount: 2
+  extractionCount: 1
+  minExtractionDistance: 2
+  minReachableRooms: 3
+  npcSafeDistance: 0
+  power:
+    generator: KsTestBusGenerator
+    injector: KsTestBusInjector
+    cable: CableApcExtension
+  connectorSecurity:
+    gate: KsTeslaGateBusFed
+    shieldGenerator: KsTestRaidShieldGen
+    shieldGeneratorWeight: 0
+  zones:
+  - maxDistanceFraction: 0.5
+  - powered: true
+    npcBudgetPerRoom: 3
+    npcs:
+    - entity: KsTestRaidNpcA
+    loot: KsTestRaidLootTable
+    lootRollsPerRoom: 3
+    passageSecurity:
+      gate: KsTeslaGateBusFed
+      chance: 1
+      maxPerZone: 100
+      minSpacing: 2
+      safeDistance: 3
+  - powered: true
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleShielded
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeShielded
+    - duration: 600
+      themes:
+      - KsTestRaidThemeShielded
+    - duration: 600
+      themes:
+      - KsTestRaidThemeShielded
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleGated
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeGated
+    - duration: 600
+      themes:
+      - KsTestRaidThemeGated
+    - duration: 600
+      themes:
+      - KsTestRaidThemeGated
 
 - type: entity
   id: KsTestExtractionOwnerMob
