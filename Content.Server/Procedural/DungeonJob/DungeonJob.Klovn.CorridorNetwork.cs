@@ -12,9 +12,10 @@ namespace Content.Server.Procedural.DungeonJob;
 public sealed partial class DungeonJob
 {
     /// <summary>
-    ///     A door corridors may start or end at: a room's entrance that is not one end of a link.
+    ///     A door corridors may start or end at: a room's entrance that is not one end of a link, and the area a
+    ///         corridor from it runs in (<see cref="KsCorridorRegions.AreaOfDoor"/>).
     /// </summary>
-    private readonly record struct KsCorridorDoor(int Room, Vector2i Tile, Direction Side, KsDungeonRegion Region);
+    private readonly record struct KsCorridorDoor(int Room, Vector2i Tile, Direction Side, KsDungeonArea Area);
 
     /// <summary>
     ///     A pair of corridor doors in different rooms, by index into the door list.
@@ -158,7 +159,7 @@ public sealed partial class DungeonJob
 
                     var side = KsSideOf(rooms[roomIndex], entrance) ??
                                (entrance + _grid.TileSizeHalfVector - rooms[roomIndex].Center).ToWorldAngle().GetCardinalDir();
-                    corridorDoors.Add(new KsCorridorDoor(roomIndex, entrance, side, regions.RegionOfDoor(roomIndex, entrance)));
+                    corridorDoors.Add(new KsCorridorDoor(roomIndex, entrance, side, regions.AreaOfDoor(roomIndex, entrance)));
                 }
             }
 
@@ -233,7 +234,8 @@ public sealed partial class DungeonJob
 
         bool TryBuild(KsCorridorEdge edge)
         {
-            var isCore = corridorDoors[edge.DoorA].Region == KsDungeonRegion.Core;
+            var area = corridorDoors[edge.DoorA].Area;
+            var isCore = area.Region == KsDungeonRegion.Core;
             var regionTiles = isCore ? coreCorridorTiles : corridorTiles;
 
             if (!_dungeon.KsTryFindCorridorPath(
@@ -244,7 +246,7 @@ public sealed partial class DungeonJob
                     regionTiles,
                     isCore ? CoreCost : OuterCost,
                     path,
-                    isForbidden: isCore ? regions.CoreForbidden : regions.OuterForbidden))
+                    isForbidden: regions.ForbiddenFor(area)))
             {
                 return false;
             }
@@ -272,8 +274,8 @@ public sealed partial class DungeonJob
             {
                 for (var b = a + 1; b < corridorDoors.Count; b++)
                 {
-                    // Never between rooms' own doors, and never across a core's edge: a connector room is the only way.
-                    if (corridorDoors[a].Room == corridorDoors[b].Room || corridorDoors[a].Region != corridorDoors[b].Region)
+                    // Never between rooms' own doors, and never between areas: a connector or gate room is the only way.
+                    if (corridorDoors[a].Room == corridorDoors[b].Room || corridorDoors[a].Area != corridorDoors[b].Area)
                         continue;
 
                     var (first, second) = KsTileOrder(corridorDoors[a].Tile, corridorDoors[b].Tile) <= 0 ? (a, b) : (b, a);
@@ -399,7 +401,7 @@ public sealed partial class DungeonJob
         widened.UnionWith(widenedCore);
         var removedDoors = new List<KsCorridorDoor>();
 
-        bool TryBuildSpur(KsCorridorEdge edge, KsDungeonRegion region)
+        bool TryBuildSpur(KsCorridorEdge edge, KsDungeonArea area)
         {
             if (!TryBuild(edge))
                 return false;
@@ -411,7 +413,7 @@ public sealed partial class DungeonJob
 
             // Later doors this spur passes by are reached too.
             var spur = new HashSet<Vector2i>(path);
-            WidenCorridor(dungeon, region == KsDungeonRegion.Core ? regions.CoreWidth : gen.Width, spur);
+            WidenCorridor(dungeon, area.Region == KsDungeonRegion.Core ? regions.CoreWidth : gen.Width, spur);
             widened.UnionWith(spur);
             return true;
         }
@@ -439,22 +441,22 @@ public sealed partial class DungeonJob
                 if (!ValidateResume())
                     return;
 
-                if (TryBuildSpur(edge, door.Region))
+                if (TryBuildSpur(edge, door.Area))
                 {
                     joined = true;
                     break;
                 }
             }
 
-            // A connector door no corridor reaches, as its region's doors are all on the far side of something (link
-            // passages, the rooms themselves): the rooms of its region, nearest first, get a door on every side that
-            // can take one, until a corridor reaches it from one of them.
+            // A connector or gate door no corridor reaches, as its area's doors are all on the far side of something
+            // (link passages, the rooms themselves): the rooms of its area, nearest first, get a door on every side
+            // that can take one, until a corridor reaches it from one of them.
             if (!joined && isConnectorDoor)
             {
                 var regionRooms = new List<int>();
                 for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
                 {
-                    if (dungeon.KsRegionOf(roomIndex) == door.Region)
+                    if (regions.AreaOfRoom(roomIndex) == door.Area)
                         regionRooms.Add(roomIndex);
                 }
 
@@ -494,7 +496,7 @@ public sealed partial class DungeonJob
                         if (!ValidateResume())
                             return;
 
-                        if (TryBuildSpur(edge, door.Region))
+                        if (TryBuildSpur(edge, door.Area))
                         {
                             joined = true;
                             break;
@@ -779,23 +781,28 @@ public sealed partial class DungeonJob
     ///     Where the corridor network may go around a dungeon's structural core (<see cref="Dungeon.KsCore"/>), if it
     ///         has one. Outside corridors keep a band clear around the core's edge, inside ones stay a band in from it,
     ///         so the two never share floor; a short lane straight out from each connector door crosses its band.
+    ///         On a map with a belt (<see cref="Dungeon.KsSectors"/>) the same holds for every area: a corridor keeps to
+    ///         its own, a band clear of every other, and lanes run straight out from gate doors too.
     /// </summary>
     private sealed class KsCorridorRegions
     {
         private readonly Dungeon _dungeon;
         private readonly KsDungeonCore? _core;
+        private readonly KsDungeonSectors? _sectors;
         private readonly int _outerBand;
         private readonly int _coreBand;
         private readonly HashSet<Vector2i> _lanes = new();
+        private readonly Dictionary<KsDungeonArea, Func<Vector2i, bool>> _areaForbidden = new();
 
         public readonly float CoreWidth;
-        public readonly Func<Vector2i, bool> OuterForbidden;
-        public readonly Func<Vector2i, bool> CoreForbidden;
+        private readonly Func<Vector2i, bool> _outerForbidden;
+        private readonly Func<Vector2i, bool> _coreForbidden;
 
         public KsCorridorRegions(Dungeon dungeon, KsCorridorNetworkDunGen gen)
         {
             _dungeon = dungeon;
             _core = dungeon.KsCore;
+            _sectors = dungeon.KsSectors;
             CoreWidth = gen.CoreWidth ?? gen.Width;
 
             // A corridor's floor reaches ceil(width / 2) - 1 tiles past its path and its wall one more, so paths this
@@ -803,8 +810,8 @@ public sealed partial class DungeonJob
             _outerBand = (int) Math.Ceiling(gen.Width / 2f) + 1;
             _coreBand = (int) Math.Ceiling(CoreWidth / 2f) + 1;
 
-            OuterForbidden = IsOuterForbidden;
-            CoreForbidden = IsCoreForbidden;
+            _outerForbidden = IsOuterForbidden;
+            _coreForbidden = IsCoreForbidden;
 
             if (_core == null)
                 return;
@@ -824,6 +831,25 @@ public sealed partial class DungeonJob
                     _lanes.Add(connector.InnerDoor + innerSide.ToIntVec() * k);
                 }
             }
+
+            if (_sectors == null)
+                return;
+
+            foreach (var gate in _sectors.Gates)
+            {
+                var gateRoom = dungeon.Rooms[gate.Room];
+
+                foreach (var door in new[] { gate.DoorA, gate.DoorB })
+                {
+                    if (KsSideOf(gateRoom, door) is not { } side)
+                        continue;
+
+                    for (var k = 1; k < _outerBand; k++)
+                    {
+                        _lanes.Add(door + side.ToIntVec() * k);
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -832,45 +858,77 @@ public sealed partial class DungeonJob
         /// </summary>
         public bool IsConnector(int roomIndex)
         {
-            return (_core != null && _core.IsConnector(roomIndex)) || (_dungeon.KsSectors != null && _dungeon.KsSectors.IsGate(roomIndex));
+            return (_core != null && _core.IsConnector(roomIndex)) || (_sectors != null && _sectors.IsGate(roomIndex));
         }
 
         /// <summary>
-        ///     The region a corridor from this door runs in: its room's, or for a connector's door the side of the edge
-        ///         it opens onto.
+        ///     The area a room's corridors run in: <see cref="Dungeon.KsAreaOf"/> on a map with a belt, else its region
+        ///         with no sector.
         /// </summary>
-        public KsDungeonRegion RegionOfDoor(int roomIndex, Vector2i door)
+        public KsDungeonArea AreaOfRoom(int roomIndex)
+        {
+            return _sectors != null ? _dungeon.KsAreaOf(roomIndex) : new KsDungeonArea(_dungeon.KsRegionOf(roomIndex), -1);
+        }
+
+        /// <summary>
+        ///     The area a corridor from this door runs in: its room's, or for a connector's or gate's door the area it
+        ///         opens onto.
+        /// </summary>
+        public KsDungeonArea AreaOfDoor(int roomIndex, Vector2i door)
         {
             var region = _dungeon.KsRegionOf(roomIndex);
 
-            // Both doors of a gate open outside the core. The network does not tell the belt and sectors apart yet.
-            if (region == KsDungeonRegion.Gate)
-                return KsDungeonRegion.Outer;
+            if (region == KsDungeonRegion.Gate && _sectors != null)
+            {
+                foreach (var gate in _sectors.Gates)
+                {
+                    if (gate.Room == roomIndex)
+                        return door == gate.DoorA ? gate.AreaA : gate.AreaB;
+                }
+            }
 
             if (region != KsDungeonRegion.Connector || _core == null)
-                return region;
+                return AreaOfRoom(roomIndex);
 
             foreach (var connector in _core.Connectors)
             {
                 if (connector.Room == roomIndex && connector.OuterDoor == door)
-                    return KsDungeonRegion.Outer;
+                    return _sectors?.AreaAt(door) ?? new KsDungeonArea(KsDungeonRegion.Outer, -1);
             }
 
-            return KsDungeonRegion.Core;
+            return KsDungeonArea.Core;
         }
 
         /// <summary>
-        ///     Whether a new door of a room may open onto <paramref name="outside"/>: never on a connector room, and
-        ///         otherwise only where its own region's corridors may go.
+        ///     What a corridor of an area may not cross. Without a belt: the core's band for the core, the outer band
+        ///         for everything else.
+        /// </summary>
+        public Func<Vector2i, bool> ForbiddenFor(KsDungeonArea area)
+        {
+            if (_sectors == null)
+                return area.Region == KsDungeonRegion.Core ? _coreForbidden : _outerForbidden;
+
+            if (!_areaForbidden.TryGetValue(area, out var forbidden))
+            {
+                forbidden = tile => IsAreaForbidden(area, tile);
+                _areaForbidden[area] = forbidden;
+            }
+
+            return forbidden;
+        }
+
+        /// <summary>
+        ///     Whether a new door of a room may open onto <paramref name="outside"/>: never on a connector or gate room,
+        ///         and otherwise only where its own area's corridors may go.
         /// </summary>
         public bool DoorAllowed(int roomIndex, Vector2i outside)
         {
-            return _dungeon.KsRegionOf(roomIndex) switch
-            {
-                KsDungeonRegion.Connector or KsDungeonRegion.Gate => false,
-                KsDungeonRegion.Core => !IsCoreForbidden(outside),
-                _ => !IsOuterForbidden(outside),
-            };
+            var region = _dungeon.KsRegionOf(roomIndex);
+
+            if (region is KsDungeonRegion.Connector or KsDungeonRegion.Gate)
+                return false;
+
+            return !ForbiddenFor(AreaOfRoom(roomIndex))(outside);
         }
 
         private bool IsOuterForbidden(Vector2i tile)
@@ -881,6 +939,22 @@ public sealed partial class DungeonJob
         private bool IsCoreForbidden(Vector2i tile)
         {
             return _core != null && _core.DepthOf(tile) < _coreBand && !_lanes.Contains(tile);
+        }
+
+        /// <summary>
+        ///     Outside its area, or a band or less from another one and not on a lane. The core's band is its own
+        ///         width's, as without a belt; every other area's is the outer one.
+        /// </summary>
+        private bool IsAreaForbidden(KsDungeonArea area, Vector2i tile)
+        {
+            if (_sectors!.AreaAt(tile) != area)
+                return true;
+
+            if (_lanes.Contains(tile))
+                return false;
+
+            var band = area.Region == KsDungeonRegion.Core ? _coreBand : _outerBand;
+            return _sectors.DistanceToOtherArea(tile) <= band;
         }
     }
 }

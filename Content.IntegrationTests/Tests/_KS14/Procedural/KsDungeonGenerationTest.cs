@@ -1300,6 +1300,205 @@ public sealed class KsDungeonGenerationTest : GameTest
         Assert.That(joinedSeen, Is.True, "no gate was joined, so where its doors go is untested");
     }
 
+    /// <summary>
+    ///     Over seeds on the sectored test config: every room but connectors and gates lies in one area; every link
+    ///         joins two rooms of one area, its passage inside that area and, outside the core, touching no other;
+    ///         every corridor, spur and loop runs between two doors in one area; and no corridor floor comes within
+    ///         two tiles of another area, but by the lanes straight out of connector and gate doors. Connector and gate
+    ///         rooms are the only floor between areas.
+    /// </summary>
+    [Test]
+    public async Task NoConnectionCrossesAWall()
+    {
+        var config = SProtoMan.Index(_sectored);
+        var network = config.Layers.OfType<KsCorridorNetworkDunGen>().Single();
+
+        // How far a lane runs out of a connector or gate door: the band corridors keep from another area, half the
+        // widest corridor and a tile for its wall.
+        var laneReach = (int) Math.Ceiling(Math.Max(network.Width, network.CoreWidth ?? network.Width) / 2f) + 1;
+
+        // A corridor's floor keeps room on its own side for its wall and a tile of void, so two areas' walls never touch.
+        const int floorClearance = 3;
+
+        var corridorAreas = new HashSet<KsDungeonArea>();
+        var sawLink = false;
+
+        foreach (var seed in SectorSeeds)
+        {
+            await Generate(config, seed, inspect: (_, dungeons) =>
+            {
+                var (dungeon, core) = SingleCore(dungeons, seed);
+                var where = $"seed {seed}";
+                Assert.That(dungeon.KsSectors, Is.Not.Null, $"{where}: no sectors were recorded");
+                var sectors = dungeon.KsSectors!;
+
+                for (var roomIndex = 0; roomIndex < dungeon.Rooms.Count; roomIndex++)
+                {
+                    if (dungeon.KsRegionOf(roomIndex) is KsDungeonRegion.Connector or KsDungeonRegion.Gate)
+                        continue;
+
+                    var area = dungeon.KsAreaOf(roomIndex);
+                    var strays = dungeon.Rooms[roomIndex].Tiles.Where(tile => sectors.AreaAt(tile) != area).ToList();
+                    Assert.That(strays, Is.Empty, $"{where}: room {roomIndex} of {area} has tiles in other areas, at {string.Join(", ", strays.Take(5))}");
+                }
+
+                var fixedDoors = new List<Vector2i>();
+                foreach (var connector in core.Connectors)
+                {
+                    fixedDoors.Add(connector.OuterDoor);
+                    fixedDoors.Add(connector.InnerDoor);
+                }
+
+                foreach (var gate in sectors.Gates)
+                {
+                    fixedDoors.Add(gate.DoorA);
+                    fixedDoors.Add(gate.DoorB);
+                }
+
+                var passageTiles = new HashSet<Vector2i>();
+
+                foreach (var connection in dungeon.KsConnections)
+                {
+                    var areaA = sectors.AreaAt(connection.DoorA);
+                    var areaB = sectors.AreaAt(connection.DoorB);
+                    Assert.That(areaA, Is.EqualTo(areaB),
+                        $"{where}: {connection.Kind} from {connection.DoorA} ({areaA}) to {connection.DoorB} ({areaB}) crosses between areas");
+
+                    if (connection.Kind != KsDungeonConnectionKind.Link)
+                    {
+                        corridorAreas.Add(areaA);
+                        continue;
+                    }
+
+                    sawLink = true;
+                    var linkArea = dungeon.KsAreaOf(connection.RoomA);
+                    Assert.That(dungeon.KsAreaOf(connection.RoomB), Is.EqualTo(linkArea), $"{where}: a link joins rooms of {linkArea} and {dungeon.KsAreaOf(connection.RoomB)}");
+                    Assert.That(linkArea.Region is KsDungeonRegion.Connector or KsDungeonRegion.Gate, Is.False, $"{where}: a link was made to a {linkArea.Region} room");
+
+                    // The passage: the straight run strictly between its two doors.
+                    var step = connection.DoorB - connection.DoorA;
+                    var length = Math.Abs(step.X) + Math.Abs(step.Y);
+                    if (length == 0)
+                        continue;
+
+                    step = new Vector2i(Math.Sign(step.X), Math.Sign(step.Y));
+                    for (var k = 1; k < length; k++)
+                    {
+                        var tile = connection.DoorA + step * k;
+                        passageTiles.Add(tile);
+                        Assert.That(sectors.AreaAt(tile), Is.EqualTo(linkArea), $"{where}: link passage tile {tile} of {linkArea} is in {sectors.AreaAt(tile)}");
+
+                        if (linkArea.Region != KsDungeonRegion.Core)
+                            Assert.That(sectors.DistanceToOtherArea(tile), Is.GreaterThan(1), $"{where}: link passage tile {tile} of {linkArea} touches another area");
+                    }
+                }
+
+                foreach (var tile in dungeon.CorridorTiles)
+                {
+                    if (passageTiles.Contains(tile) || fixedDoors.Any(door => Math.Max(Math.Abs(tile.X - door.X), Math.Abs(tile.Y - door.Y)) <= laneReach))
+                        continue;
+
+                    Assert.That(sectors.DistanceToOtherArea(tile), Is.GreaterThanOrEqualTo(floorClearance),
+                        $"{where}: corridor tile {tile} in {sectors.AreaAt(tile)} is {sectors.DistanceToOtherArea(tile)} from another area");
+                }
+            });
+        }
+
+        Assert.That(sawLink, Is.True, "no link was made, so links are untested");
+        Assert.That(corridorAreas, Has.Count.EqualTo(6), $"corridors ran in only {string.Join(", ", corridorAreas)}, so the rest are untested");
+    }
+
+    /// <summary>
+    ///     Over seeds on the sectored test config: a walk from the rooms of one area, with every connector and gate room
+    ///         and its doors shut, never leaves that area. Control: with them open, a walk reaches every area the
+    ///         joined connectors and gates link to its own, and on some seed that is all six.
+    /// </summary>
+    [Test]
+    public async Task AreasAreEnclosed()
+    {
+        var config = SProtoMan.Index(_sectored);
+        var sawAllJoined = false;
+
+        foreach (var seed in SectorSeeds)
+        {
+            await Generate(config, seed, inspect: (mapUid, dungeons) =>
+            {
+                var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+                var (dungeon, core) = SingleCore(dungeons, seed);
+                var where = $"seed {seed}";
+                Assert.That(dungeon.KsSectors, Is.Not.Null, $"{where}: no sectors were recorded");
+                var sectors = dungeon.KsSectors!;
+
+                var shutTiles = new HashSet<Vector2i>();
+                var crossings = new List<(KsDungeonArea, KsDungeonArea)>();
+
+                foreach (var connector in core.Connectors)
+                {
+                    shutTiles.UnionWith(dungeon.Rooms[connector.Room].Tiles);
+                    shutTiles.Add(connector.OuterDoor);
+                    shutTiles.Add(connector.InnerDoor);
+
+                    if (connector.Joined)
+                        crossings.Add((sectors.AreaAt(connector.OuterDoor), sectors.AreaAt(connector.InnerDoor)));
+                }
+
+                foreach (var gate in sectors.Gates)
+                {
+                    shutTiles.UnionWith(dungeon.Rooms[gate.Room].Tiles);
+                    shutTiles.Add(gate.DoorA);
+                    shutTiles.Add(gate.DoorB);
+
+                    if (gate.Joined)
+                        crossings.Add((gate.AreaA, gate.AreaB));
+                }
+
+                var startsByArea = new Dictionary<KsDungeonArea, List<Vector2i>>();
+
+                for (var roomIndex = 0; roomIndex < dungeon.Rooms.Count; roomIndex++)
+                {
+                    if (dungeon.KsRegionOf(roomIndex) is KsDungeonRegion.Connector or KsDungeonRegion.Gate)
+                        continue;
+
+                    var area = dungeon.KsAreaOf(roomIndex);
+                    if (!startsByArea.TryGetValue(area, out var starts))
+                        startsByArea[area] = starts = new List<Vector2i>();
+
+                    starts.AddRange(dungeon.Rooms[roomIndex].Tiles.Where(tile => CanStand(mapUid, grid, tile)));
+                }
+
+                Assert.That(startsByArea, Has.Count.EqualTo(6), $"{where}: rooms in only {string.Join(", ", startsByArea.Keys)}");
+
+                foreach (var (area, starts) in startsByArea)
+                {
+                    var shut = Walk(mapUid, grid, starts, blocked: shutTiles);
+                    var strays = shut.Where(tile => sectors.AreaAt(tile) != area).ToList();
+                    Assert.That(strays, Is.Empty,
+                        $"{where}: {area} is walked out of around its gates and connectors at {string.Join(", ", strays.Take(5).Select(tile => $"{sectors.AreaAt(tile)} {Describe(mapUid, tile)}"))}");
+                }
+
+                // The areas the joined crossings link to the first area, and those a walk with them open reaches.
+                var (firstArea, firstStarts) = startsByArea.First();
+                var linked = new HashSet<KsDungeonArea> { firstArea };
+                for (var grown = true; grown;)
+                {
+                    grown = false;
+                    foreach (var (areaA, areaB) in crossings)
+                    {
+                        if (linked.Contains(areaA) != linked.Contains(areaB))
+                            grown |= linked.Add(areaA) | linked.Add(areaB);
+                    }
+                }
+
+                var open = Walk(mapUid, grid, firstStarts);
+                var reached = open.Select(sectors.AreaAt).ToHashSet();
+                Assert.That(reached, Is.SupersetOf(linked), $"{where}: from {firstArea}, joined gates and connectors link {string.Join(", ", linked)} but a walk reaches {string.Join(", ", reached)}");
+                sawAllJoined |= linked.Count == startsByArea.Count;
+            });
+        }
+
+        Assert.That(sawAllJoined, Is.True, "no seed had every area joined, so the walk through gates is untested");
+    }
+
     private static void CheckCoreSlots(string configId, KsDungeonCorePrototype core, KsCoreDunGen layer)
     {
         var where = $"{configId}: core {core.ID}";

@@ -255,7 +255,8 @@ public sealed partial class DungeonJob
     /// <summary>
     ///     Whether a link between two rooms keeps to one region of the dungeon: both rooms outside a core, or both in
     ///         it, never a connector or gate room; every tile of the run in the core for core rooms, and none of it in or
-    ///         touching the core for the rest.
+    ///         touching the core for the rest. On a map with a belt (<see cref="Dungeon.KsSectors"/>) the same holds
+    ///         for areas: both rooms in one, and every tile of the run in it, outside the core not touching another.
     /// </summary>
     private static bool KsLinkStaysInRegion(Dungeon dungeon, int roomA, int roomB, Vector2i doorA, Vector2i step, int gap)
     {
@@ -267,11 +268,40 @@ public sealed partial class DungeonJob
         if (region is KsDungeonRegion.Connector or KsDungeonRegion.Gate || dungeon.KsRegionOf(roomB) != region)
             return false;
 
+        if (dungeon.KsSectors is { } sectors)
+            return KsLinkStaysInArea(dungeon, sectors, roomA, roomB, doorA, step, gap);
+
         for (var k = 0; k < gap; k++)
         {
             var depth = core.DepthOf(doorA + step * k);
 
             if (region == KsDungeonRegion.Core ? depth < 0 : depth >= -1)
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     <see cref="KsLinkStaysInRegion"/> on a map with a belt: both rooms in one area, every tile of the run in it,
+    ///         and outside the core none of them touching another area. Inside the core, its edge ring is as allowed as
+    ///         it is without a belt.
+    /// </summary>
+    private static bool KsLinkStaysInArea(Dungeon dungeon, KsDungeonSectors sectors, int roomA, int roomB, Vector2i doorA, Vector2i step, int gap)
+    {
+        var area = dungeon.KsAreaOf(roomA);
+
+        if (dungeon.KsAreaOf(roomB) != area)
+            return false;
+
+        for (var k = 0; k < gap; k++)
+        {
+            var tile = doorA + step * k;
+
+            if (sectors.AreaAt(tile) != area)
+                return false;
+
+            if (area.Region != KsDungeonRegion.Core && sectors.DistanceToOtherArea(tile) <= 1)
                 return false;
         }
 
