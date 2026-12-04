@@ -119,7 +119,7 @@ public sealed partial class KsRaidHazardSystem
     ///     The doors of the room, each with the way from it into the room, sorted. A door opening on the room from two
     ///         sides is listed for each.
     /// </summary>
-    private static List<(Vector2i Door, Vector2i IntoRoom)> GetRoomDoors(
+    internal static List<(Vector2i Door, Vector2i IntoRoom)> GetRoomDoors(
         KsRaidMapComponent raidMap,
         KsRaidRoom room,
         Dictionary<Vector2i, KsRaidTileFlags> tiles)

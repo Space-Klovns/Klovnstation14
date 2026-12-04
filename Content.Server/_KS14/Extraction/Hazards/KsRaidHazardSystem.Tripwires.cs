@@ -17,7 +17,7 @@ public sealed partial class KsRaidHazardSystem
     [Dependency] private EntityQuery<KsRaidSecurityComponent> _securityQuery = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _powerQuery = default!;
 
-    private static readonly Angle WorldVecOffset = Angle.FromDegrees(90);
+    internal static readonly Angle WorldVecOffset = Angle.FromDegrees(90);
 
     /// <summary>
     ///     Puts tripwire posts across the passages of every zone that asks for them, per group: a section of corridor
@@ -296,7 +296,7 @@ public sealed partial class KsRaidHazardSystem
         return postUid;
     }
 
-    private static void Shuffle<T>(List<T> list, System.Random random)
+    internal static void Shuffle<T>(List<T> list, System.Random random)
     {
         for (var index = list.Count - 1; index > 0; index--)
         {

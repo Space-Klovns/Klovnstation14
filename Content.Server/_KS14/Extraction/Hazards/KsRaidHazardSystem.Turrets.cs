@@ -217,7 +217,7 @@ public sealed partial class KsRaidHazardSystem
         return site.Kind == TurretSiteKind.Entrance ? settings.EntranceWeight : settings.CornerWeight;
     }
 
-    private static int CompareTiles(Vector2i first, Vector2i second)
+    internal static int CompareTiles(Vector2i first, Vector2i second)
     {
         var byX = first.X.CompareTo(second.X);
         return byX != 0 ? byX : first.Y.CompareTo(second.Y);
@@ -736,7 +736,7 @@ public sealed partial class KsRaidHazardSystem
     ///     Hangs a sign on one of the two wall tiles that flank a door, on the side the door is entered from
     ///         (<paramref name="outward"/>): the first that is a wall with nothing mounted on it. Nothing if neither is.
     /// </summary>
-    private void PlaceSign(
+    internal void PlaceSign(
         Entity<MapGridComponent> grid,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> signed,

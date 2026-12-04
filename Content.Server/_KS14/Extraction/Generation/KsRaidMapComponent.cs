@@ -14,7 +14,7 @@ namespace Content.Server._KS14.Extraction.Generation;
 ///         <see cref="GridUid"/>, pinned in place with its tiles locked; every tile below is a tile of that grid.
 ///         Anything parented straight to the map is outside the facility, in raw bluespace.
 /// </remarks>
-[RegisterComponent, Access(typeof(KsRaidGenerationJob), typeof(KsRaidLayoutSystem), Other = AccessPermissions.ReadExecute)]
+[RegisterComponent, Access(typeof(KsRaidGenerationJob), typeof(KsRaidLayoutSystem), typeof(Hazards.KsRaidBreachSystem), Other = AccessPermissions.ReadExecute)]
 public sealed partial class KsRaidMapComponent : Component
 {
     [ViewVariables]
