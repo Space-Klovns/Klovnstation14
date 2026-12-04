@@ -8,7 +8,9 @@ using Content.Server.AlertLevel;
 using DependencyAttribute = Robust.Shared.IoC.DependencyAttribute;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Station;
+using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.NPC.Dangers;
+using Content.Server.NPC.Pathfinding;
 
 namespace Content.Server._KS14.TeslaGate;
 
@@ -18,9 +20,11 @@ public sealed partial class TeslaGateSystem : SharedTeslaGateSystem
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private SharedStationSystem _stationSystem = default!;
+    [Dependency] private PathfindingSystem _pathfindingSystem = default!;
 
     [Dependency] private EntityQuery<TeslaGateGarrisonComponent> _garrisonQuery = default!;
     [Dependency] private EntityQuery<NpcTileDangerComponent> _tileDangerQuery = default!;
+    [Dependency] private EntityQuery<KsRaidFacilityComponent> _raidFacilityQuery = default!;
 
     public override void Update(float frameTime)
     {
@@ -79,7 +83,8 @@ public sealed partial class TeslaGateSystem : SharedTeslaGateSystem
 
         if (_tileDangerQuery.TryComp(teslaGate.Owner, out var tileDangerComponent))
         {
-            tileDangerComponent.Dangers = dangers;
+            // Does nothing unless it armed or disarmed.
+            _pathfindingSystem.SetTileDangers((teslaGate.Owner, tileDangerComponent), dangers);
             return;
         }
 
@@ -88,10 +93,11 @@ public sealed partial class TeslaGateSystem : SharedTeslaGateSystem
             return;
 
         tileDangerComponent = AddComp<NpcTileDangerComponent>(teslaGate.Owner);
-        tileDangerComponent.Dangers = dangers;
 
         if (garrisonComponent != null)
             tileDangerComponent.ExemptFactions.UnionWith(garrisonComponent.Factions);
+
+        _pathfindingSystem.SetTileDangers((teslaGate.Owner, tileDangerComponent), dangers);
     }
 
     // HELP
@@ -172,8 +178,10 @@ public sealed partial class TeslaGateSystem : SharedTeslaGateSystem
         {
             var teslaGate = (uid, teslaGateComponent);
 
-            // Gates without a station (raid facilities) ignore alert levels.
-            if (_stationSystem.GetOwningStation(uid) != alertStation)
+            // Another station's gates follow that station's alert level; raid facility gates follow none. A gate on no
+            //      station's grid (a shuttle, a split-off piece) follows any, as gates always have.
+            if (_stationSystem.GetOwningStation(uid) is { } owningStation && owningStation != alertStation ||
+                Transform(uid).GridUid is { } gridUid && _raidFacilityQuery.HasComp(gridUid))
                 continue;
 
             if (teslaGateComponent.IsForceHacked)

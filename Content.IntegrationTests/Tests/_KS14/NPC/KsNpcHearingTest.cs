@@ -35,6 +35,7 @@ public sealed class KsNpcHearingTest : GameTest
     private readonly EntProtoId _leashedHearingMob = "KsHearingTestMobLeashedHearing";
     private readonly EntProtoId _cappedLonerMob = "KsHearingTestMobCappedLoner";
     private readonly EntProtoId _cappedSquadMob = "KsHearingTestMobCappedSquad";
+    private readonly EntProtoId _onePlaceMob = "KsHearingTestMobOnePlace";
     private readonly EntProtoId _wall = TestWall;
 
     [TestPrototypes]
@@ -80,6 +81,15 @@ public sealed class KsNpcHearingTest : GameTest
   - type: NpcHearing
     maxRespondingSquads: 2
     claimTime: 1
+
+- type: entity
+  parent: KsHearingTestMobPlain
+  id: KsHearingTestMobOnePlace
+  components:
+  - type: NpcHearing
+    maxRespondingSquads: 1
+    claimRadius: 10
+    claimTime: 30
 
 - type: entity
   parent: KsSquadTestMobSyndicate
@@ -314,6 +324,84 @@ public sealed class KsNpcHearingTest : GameTest
         {
             scene.SensorSystem.DoDisturbance(scene.Source, radius);
             Assert.That(Heard(scene, farUid), "once the answers have run out, the next nearest should answer");
+        });
+    }
+
+    /// <summary>
+    ///     A group answering one fight that hears another, more than <see cref="NpcHearingComponent.ClaimRadius"/> off,
+    ///         goes on taking its place at the first rather than move it: the first fight still counts it, and one more
+    ///         group than there are places does not come. All the claims are gone through once a disturbance, however
+    ///         many hear it.
+    /// </summary>
+    [Test]
+    public async Task TestAGroupAnsweringOneFightKeepsItsPlace()
+    {
+        var scene = await SetUp();
+        EntityUid firstUid = default;
+        EntityUid secondUid = default;
+
+        await Pair.Server.WaitPost(() =>
+        {
+            firstUid = Spawn(scene, _onePlaceMob, -4f, 0f);
+            secondUid = Spawn(scene, _onePlaceMob, 6f, 0f);
+        });
+
+        await Pair.RunTicksSync(5);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var hearingComponent = scene.EntManager.GetComponent<NpcHearingComponent>(firstUid);
+            var claimRadius = hearingComponent.ClaimRadius;
+            Assert.That(hearingComponent.MaxRespondingSquads, Is.EqualTo(1), "the test's own setup: one place");
+
+            // The fight, heard by the first only: it is 4 tiles off, the second 6.
+            var sweepsBefore = scene.SensorSystem.ClaimSweeps;
+            scene.SensorSystem.DoDisturbance(scene.Source, 5f);
+            Assert.That(Heard(scene, firstUid), "the first should answer the fight");
+            Assert.That(Heard(scene, secondUid), Is.False, "the test's own setup: the second is out of earshot");
+            Assert.That(scene.SensorSystem.ClaimSweeps - sweepsBefore, Is.EqualTo(1), "the claims should be gone through once a disturbance");
+            ClearHeard(scene, [firstUid, secondUid]);
+
+            // Another fight, further than the claim radius from the first, heard by the first only.
+            var otherFight = scene.At(-(claimRadius + 2f), 0f);
+            scene.SensorSystem.DoDisturbance(otherFight, claimRadius - 1f);
+            Assert.That(Heard(scene, firstUid), Is.False, "answering one fight, it should not answer another");
+            ClearHeard(scene, [firstUid, secondUid]);
+
+            // The first fight again, near the second this time and out of the first's earshot: its one place is taken.
+            scene.SensorSystem.DoDisturbance(scene.At(3f, 0f), 4f);
+            Assert.That(Heard(scene, firstUid), Is.False, "the test's own setup: the first is out of earshot");
+            Assert.That(Heard(scene, secondUid), Is.False,
+                "the first fight's one place is still taken by the first group, so the second should not answer");
+        });
+    }
+
+    /// <summary>
+    ///     Several hear one disturbance: the claims are still gone through once.
+    /// </summary>
+    [Test]
+    public async Task TestClaimsAreGoneThroughOnceADisturbance()
+    {
+        var scene = await SetUp();
+        var uids = new List<EntityUid>();
+
+        await Pair.Server.WaitPost(() =>
+        {
+            for (var x = 2; x <= 6; x += 2)
+            {
+                uids.Add(Spawn(scene, _cappedLonerMob, x, 0f));
+            }
+        });
+
+        await Pair.RunTicksSync(5);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var sweepsBefore = scene.SensorSystem.ClaimSweeps;
+            scene.SensorSystem.DoDisturbance(scene.Source, 8f);
+            Assert.That(Heard(scene, uids[0]), "the test's own setup: the nearest hears it");
+            Assert.That(scene.SensorSystem.ClaimSweeps - sweepsBefore, Is.EqualTo(1),
+                $"{uids.Count} heard one disturbance, and the claims were gone through more than once");
         });
     }
 

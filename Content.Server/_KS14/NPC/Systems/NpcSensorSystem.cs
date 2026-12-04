@@ -124,12 +124,15 @@ public sealed partial class NpcSensorSystem : SharedNpcSensorSystem
         // Nearest first, so the nearest squads take the places.
         _cappedHearers.Sort(static (first, second) => first.DistanceSquared.CompareTo(second.DistanceSquared));
 
+        GatherClaims(sourceMapCoordinates);
+
         foreach (var (listener, _) in _cappedHearers)
         {
-            if (TryAnswer((listener.Owner, listener.Comp2), sourceMapCoordinates, coordinates))
+            if (TryAnswer((listener.Owner, listener.Comp2), coordinates))
                 AddEffect((listener.Owner, listener.Comp1), DisturbanceCoordinatesSensorKey, coordinates);
         }
 
         _cappedHearers.Clear();
+        _liveClaims.Clear();
     }
 }

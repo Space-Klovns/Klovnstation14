@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
@@ -328,6 +329,75 @@ public sealed class KsNpcTeslaGateTest : GameTest
         Assert.That(pathed, Is.EqualTo(paths), paths
             ? "a fire on the way should have it take a path"
             : "a fire off its way should leave it walking straight at its target");
+    }
+
+    /// <summary>
+    ///     NPCs that mind nothing but what is impassable never have fires, gas fires and blasts swept for, however many of
+    ///         them are on their way somewhere and whatever burns: only one that minds fire does. An armed gate among them
+    ///         is still a wall, kept without a sweep, and is not rebuilt while nothing about it changes.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TestNpcsMindingOnlyGatesCauseNoSweep(bool withGate)
+    {
+        var (entManager, gridUid) = await SetUpWall(secondDoorway: true);
+        var pathfindingSystem = entManager.System<PathfindingSystem>();
+        var npcUids = new List<EntityUid>();
+
+        await Pair.Server.WaitPost(() =>
+        {
+            for (var y = -2; y <= 2; y += 2)
+            {
+                npcUids.Add(SpawnAt(entManager, _outsider, gridUid, -4, y));
+            }
+
+            // Something burning, which none of them minds.
+            SpawnAt(entManager, _fire, gridUid, 0, 4);
+
+            if (withGate)
+                SpawnAt(entManager, _gate, gridUid, 2, GateY);
+        });
+
+        await Settle(entManager);
+
+        var sweepsBefore = 0;
+        var rebuildsBefore = 0;
+        await Pair.Server.WaitPost(() =>
+        {
+            sweepsBefore = pathfindingSystem.TileDangerSweeps;
+            rebuildsBefore = pathfindingSystem.ImpassableDangerRebuilds;
+        });
+
+        for (var i = 0; i < npcUids.Count; i++)
+        {
+            await StartSteering(entManager, npcUids[i], TileCentre(gridUid, 4, -2 + i * 2));
+        }
+
+        var tickRate = (float) Pair.Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+        await Pair.RunTicksSync((int) (4f * tickRate));
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(pathfindingSystem.TileDangerSweeps - sweepsBefore, Is.EqualTo(0),
+                "NPCs that mind only impassable dangers had fires swept for");
+            Assert.That(pathfindingSystem.ImpassableDangerRebuilds - rebuildsBefore, Is.EqualTo(0),
+                "the impassable dangers were rebuilt with nothing about them changed");
+
+            if (withGate)
+            {
+                Assert.That(pathfindingSystem.IsDangerous(gridUid, new Vector2i(2, GateY), NpcTileDangerKind.Shock),
+                    "the armed gate should still be an impassable danger");
+            }
+        });
+
+        // The control: one that minds fire does have them swept for, so the count is live.
+        EntityUid avoiderUid = default;
+        await Pair.Server.WaitPost(() => avoiderUid = SpawnAt(entManager, _avoider, gridUid, -4, -4));
+        await StartSteering(entManager, avoiderUid, TileCentre(gridUid, 4, -4));
+        await Pair.RunTicksSync((int) (2f * tickRate));
+
+        await Pair.Server.WaitAssertion(() => Assert.That(pathfindingSystem.TileDangerSweeps, Is.GreaterThan(sweepsBefore),
+            "an NPC that minds fire should have fires swept for"));
     }
 
     public enum FireWhere : byte

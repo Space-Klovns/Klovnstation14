@@ -94,24 +94,31 @@ public sealed partial class NpcSensorSystem
     }
 
     /// <summary>
-    ///     Whether <paramref name="listener"/> answers a fight at <paramref name="source"/>, claiming it for its squad (or
-    ///         itself, on its own) if it does. One in a fight already answers without taking a place; a squad answering
-    ///         this fight already answers again; any other answers only while fewer than
-    ///         <see cref="NpcHearingComponent.MaxRespondingSquads"/> squads not hostile to it answer one near there.
+    ///     A live claim, as gathered for one disturbance by <see cref="GatherClaims"/>.
     /// </summary>
-    private bool TryAnswer(Entity<NpcHearingComponent> listener, MapCoordinates source, EntityCoordinates sourceCoordinates)
+    private record struct LiveClaim(EntityUid ClaimUid, EntityUid ClaimantUid, float DistanceSquared);
+
+    /// <summary>
+    ///     Every live claim, with how far it is from the disturbance being heard: gathered once for it, not once per
+    ///         listener, and kept up to date as listeners claim it.
+    /// </summary>
+    private readonly List<LiveClaim> _liveClaims = new();
+
+    /// <summary>
+    ///     How many times every claim has been gone through. For tests.
+    /// </summary>
+    internal int ClaimSweeps { get; private set; }
+
+    /// <summary>
+    ///     Fills <see cref="_liveClaims"/> for a disturbance at <paramref name="source"/>, removing those that ran out.
+    /// </summary>
+    private void GatherClaims(MapCoordinates source)
     {
-        if (_npcPerceptionSystem.InCombatContact(listener.Owner) || _npcSquadSystem.IsEngaged(listener.Owner, EngagedWindow))
-            return true;
-
-        var issuerUid = _npcSquadSystem.TryGetSquad(listener.Owner, out var squadEntity) ? squadEntity.Value.Owner : listener.Owner;
-        var now = _gameTiming.CurTime;
-        var claimRadiusSquared = listener.Comp.ClaimRadius * listener.Comp.ClaimRadius;
-
-        var answering = 0;
-        var ownClaim = false;
+        ClaimSweeps++;
+        _liveClaims.Clear();
         _expiredClaims.Clear();
 
+        var now = _gameTiming.CurTime;
         var claimEnumerator = EntityQueryEnumerator<NpcDisturbanceClaimComponent>();
         while (claimEnumerator.MoveNext(out var claimUid, out var claimComponent))
         {
@@ -123,38 +130,77 @@ public sealed partial class NpcSensorSystem
                 continue;
             }
 
-            if (!IsNear(claimComponent, source, claimRadiusSquared))
-                continue;
-
-            if (claimUid == issuerUid)
-            {
-                ownClaim = true;
-                continue;
-            }
-
-            if (!_npcFactionSystem.IsEntityHostile(listener.Owner, claimComponent.ClaimantUid))
-                answering++;
+            _liveClaims.Add(new LiveClaim(claimUid, claimComponent.ClaimantUid, DistanceSquared(claimComponent, source)));
         }
 
         foreach (var expiredUid in _expiredClaims)
         {
             RemComp<NpcDisturbanceClaimComponent>(expiredUid);
         }
+    }
 
-        if (!ownClaim && answering >= listener.Comp.MaxRespondingSquads)
+    /// <summary>
+    ///     Whether <paramref name="listener"/> answers a fight at <paramref name="source"/>, claiming it for its squad (or
+    ///         itself, on its own) if it does. One in a fight already answers without taking a place; a squad answering
+    ///         this fight already answers again; a squad answering another fight does not, so as to go on counting there;
+    ///         any other answers only while fewer than <see cref="NpcHearingComponent.MaxRespondingSquads"/> squads not
+    ///         hostile to it answer one near there. Reads <see cref="_liveClaims"/>, gathered for this disturbance.
+    /// </summary>
+    private bool TryAnswer(Entity<NpcHearingComponent> listener, EntityCoordinates sourceCoordinates)
+    {
+        if (_npcPerceptionSystem.InCombatContact(listener.Owner) || _npcSquadSystem.IsEngaged(listener.Owner, EngagedWindow))
+            return true;
+
+        var issuerUid = _npcSquadSystem.TryGetSquad(listener.Owner, out var squadEntity) ? squadEntity.Value.Owner : listener.Owner;
+        var claimRadiusSquared = listener.Comp.ClaimRadius * listener.Comp.ClaimRadius;
+
+        var answering = 0;
+        var ownClaimIndex = -1;
+
+        for (var i = 0; i < _liveClaims.Count; i++)
+        {
+            var claim = _liveClaims[i];
+
+            if (claim.ClaimUid == issuerUid)
+            {
+                ownClaimIndex = i;
+                continue;
+            }
+
+            if (claim.DistanceSquared <= claimRadiusSquared &&
+                !_npcFactionSystem.IsEntityHostile(listener.Owner, claim.ClaimantUid))
+                answering++;
+        }
+
+        if (ownClaimIndex >= 0)
+        {
+            // Answering another fight: it keeps its place there rather than move it here, where it would stop counting.
+            if (_liveClaims[ownClaimIndex].DistanceSquared > claimRadiusSquared)
+                return false;
+        }
+        else if (answering >= listener.Comp.MaxRespondingSquads)
+        {
             return false;
+        }
 
         var ownClaimComponent = EnsureComp<NpcDisturbanceClaimComponent>(issuerUid);
         ownClaimComponent.Coordinates = _transformSystem.GetMoverCoordinates(sourceCoordinates);
-        ownClaimComponent.ExpiresAt = now + listener.Comp.ClaimTime;
+        ownClaimComponent.ExpiresAt = _gameTiming.CurTime + listener.Comp.ClaimTime;
         ownClaimComponent.ClaimantUid = listener.Owner;
+
+        // Where the disturbance is: those hearing it after this one count it.
+        var ownClaim = new LiveClaim(issuerUid, listener.Owner, 0f);
+        if (ownClaimIndex >= 0)
+            _liveClaims[ownClaimIndex] = ownClaim;
+        else
+            _liveClaims.Add(ownClaim);
+
         return true;
     }
 
-    private bool IsNear(NpcDisturbanceClaimComponent claimComponent, MapCoordinates spot, float radiusSquared)
+    private float DistanceSquared(NpcDisturbanceClaimComponent claimComponent, MapCoordinates spot)
     {
         var claimMapCoordinates = _transformSystem.ToMapCoordinates(claimComponent.Coordinates, logError: false);
-        return claimMapCoordinates.MapId == spot.MapId &&
-            (claimMapCoordinates.Position - spot.Position).LengthSquared() <= radiusSquared;
+        return claimMapCoordinates.MapId == spot.MapId ? (claimMapCoordinates.Position - spot.Position).LengthSquared() : float.PositiveInfinity;
     }
 }

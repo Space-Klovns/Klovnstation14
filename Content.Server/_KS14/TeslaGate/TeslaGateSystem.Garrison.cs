@@ -1,3 +1,4 @@
+using Content.Server._KS14.NPC.Perception;
 using Content.Shared._KS14.TeslaGate;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Components;
@@ -5,13 +6,28 @@ using Content.Shared.NPC.Systems;
 
 namespace Content.Server._KS14.TeslaGate;
 
-// Garrison standby: gates stand down for living garrison mobs nearby, and arm again once they are gone.
+// Garrison standby: gates stand down for living garrison mobs nearby and in sight, and arm again once they are gone.
 public sealed partial class TeslaGateSystem
 {
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
+
+    [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
+
+    /// <summary>
+    ///     Tiles added to the detection radius for the sight check: the lookup takes in a mob whose body is in range though
+    ///         its centre is not.
+    /// </summary>
+    private const float LineOfSightSlack = 1f;
+
+    /// <summary>
+    ///     Tiles from the gate's centre within which a garrison mob is on a tile touching the gate's, diagonals included,
+    ///         and stands it down without a sight check.
+    /// </summary>
+    private const float BesideGateDistance = 1.5f;
 
     private readonly HashSet<Entity<NpcFactionMemberComponent>> _nearbyFactionMembers = [];
 
@@ -69,12 +85,21 @@ public sealed partial class TeslaGateSystem
     private bool IsGarrisonNearby(Entity<TeslaGateComponent, TeslaGateGarrisonComponent> teslaGate)
     {
         _nearbyFactionMembers.Clear();
-        _entityLookupSystem.GetEntitiesInRange(Transform(teslaGate.Owner).Coordinates, teslaGate.Comp2.DetectionRadius, _nearbyFactionMembers);
+        var gateMapCoordinates = _transformSystem.GetMapCoordinates(teslaGate.Owner);
+        _entityLookupSystem.GetEntitiesInRange(gateMapCoordinates, teslaGate.Comp2.DetectionRadius, _nearbyFactionMembers);
 
         foreach (var member in _nearbyFactionMembers)
         {
-            if (_mobStateSystem.IsAlive(member.Owner) &&
-                _npcFactionSystem.IsMemberOfAny((member.Owner, member.Comp), teslaGate.Comp2.Factions))
+            if (!_mobStateSystem.IsAlive(member.Owner) ||
+                !_npcFactionSystem.IsMemberOfAny((member.Owner, member.Comp), teslaGate.Comp2.Factions))
+                continue;
+
+            // In sight of the gate, too, the dearest check and so the last: a guard behind a wall holds nothing open. One
+            //      touching the gate's tile needs none: a ray past the corner of the wall the gate is set in would find it.
+            var memberMapCoordinates = _transformSystem.GetMapCoordinates(member.Owner);
+            if (memberMapCoordinates.MapId == gateMapCoordinates.MapId &&
+                (memberMapCoordinates.Position - gateMapCoordinates.Position).LengthSquared() <= BesideGateDistance * BesideGateDistance ||
+                _npcLineOfSightSystem.InLineOfSight(gateMapCoordinates, memberMapCoordinates, teslaGate.Comp2.DetectionRadius + LineOfSightSlack))
                 return true;
         }
 

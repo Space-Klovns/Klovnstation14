@@ -1,5 +1,6 @@
 #nullable enable
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Power;
 using Content.Server._KS14.Power.Bus;
 using Content.Server._KS14.TeslaGate;
@@ -10,6 +11,7 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Prototypes;
 using Content.Shared.Power.EntitySystems;
+using Content.Shared.Station.Components;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -34,6 +36,7 @@ public sealed class KsTeslaGateTest : GameTest
     private readonly EntProtoId _outsiderMob = "KsTestGateOutsiderMob";
     private readonly EntProtoId _busGenerator = "KsTestGateBusGenerator";
     private readonly EntProtoId _busInjector = "KsTestGateBusInjector";
+    private readonly EntProtoId _wall = Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers.TestWall;
 
     private static readonly EntProtoId CablePrototype = "CableApcExtension";
     private static readonly EntProtoId BusFedGatePrototype = "KsTeslaGateBusFed";
@@ -205,8 +208,30 @@ public sealed class KsTeslaGateTest : GameTest
 
     private float Damage(EntityUid mob) => (float) SEntMan.System<DamageableSystem>().GetTotalDamage(mob);
 
-    [Test]
-    public async Task AlertLevelOnAnotherMapDoesNotTouchGate()
+    public enum GateGrid
+    {
+        /// <summary>The station whose alert level changed owns the gate's grid.</summary>
+        SameStation,
+
+        /// <summary>No station owns it: a shuttle, or a piece split off.</summary>
+        NoStation,
+
+        /// <summary>Another station owns it.</summary>
+        OtherStation,
+
+        /// <summary>A raid facility.</summary>
+        RaidFacility,
+    }
+
+    /// <summary>
+    ///     A station's alert level switches the gates on its own grids and on no station's, as gates always followed it, but
+    ///         not another station's, nor a raid facility's.
+    /// </summary>
+    [TestCase(GateGrid.SameStation, true)]
+    [TestCase(GateGrid.NoStation, true)]
+    [TestCase(GateGrid.OtherStation, false)]
+    [TestCase(GateGrid.RaidFacility, false)]
+    public async Task AlertLevelSwitchesOnlyItsOwnAndUnownedGates(GateGrid gateGrid, bool follows)
     {
         var grid = await BuildFloor(4);
         EntityUid gate = default;
@@ -217,9 +242,23 @@ public sealed class KsTeslaGateTest : GameTest
             gate = SpawnAt(_gate, grid, 1.5f);
             SEntMan.System<SharedTeslaGateSystem>().Disable((gate, SComp<TeslaGateComponent>(gate)));
 
-            // A station on no map the gate shares; the alert handler only needs it to carry an alert level.
+            // Stations on no map; the alert handler only needs one to carry an alert level, and a grid to name it.
             station = SEntMan.SpawnEntity(null, MapCoordinates.Nullspace);
             SEntMan.AddComponent<AlertLevelComponent>(station);
+
+            switch (gateGrid)
+            {
+                case GateGrid.SameStation:
+                    SEntMan.AddComponent<StationMemberComponent>(grid.Owner).Station = station;
+                    break;
+                case GateGrid.OtherStation:
+                    var otherStation = SEntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+                    SEntMan.AddComponent<StationMemberComponent>(grid.Owner).Station = otherStation;
+                    break;
+                case GateGrid.RaidFacility:
+                    SEntMan.AddComponent<KsRaidFacilityComponent>(grid.Owner);
+                    break;
+            }
         });
 
         Assert.That(SComp<TeslaGateComponent>(gate).EnabledAlertLevels, Does.Contain("red"), "precondition: a red alert would switch the gate on");
@@ -228,7 +267,9 @@ public sealed class KsTeslaGateTest : GameTest
             SEntMan.EventBus.RaiseEvent(EventSource.Local, new AlertLevelChangedEvent(station, "red")));
         await Pair.RunTicksSync(2);
 
-        Assert.That(SComp<TeslaGateComponent>(gate).Enabled, Is.False, "an alert level of another station switched on a gate that is not on that station");
+        Assert.That(SComp<TeslaGateComponent>(gate).Enabled, Is.EqualTo(follows), follows
+            ? $"a gate on a grid with {gateGrid} did not follow the alert level"
+            : $"a gate on a grid with {gateGrid} followed another station's alert level");
     }
 
     [Test]
@@ -371,6 +412,37 @@ public sealed class KsTeslaGateTest : GameTest
         Assert.That(await RunUntil(() => garrison.Phase != TeslaGateGarrisonPhase.Live, garrison.CheckInterval * 8), Is.False,
             $"{kind} stood the gate down");
         Assert.That(await RunUntil(() => Damage(rig.Victim) > damageBefore, rig.GateComponent.PulseInterval * 4), "the gate stopped shocking");
+    }
+
+    /// <summary>
+    ///     A living garrison mob in range stands the gate down only in sight of it: one behind a wall holds nothing open.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task GarrisonMobBehindAWallDoesNotStandTheGateDown(bool wall)
+    {
+        var rig = await BuildGarrisonRig();
+        var garrison = rig.GarrisonComponent;
+        const float mobX = 4.5f;
+        Assert.That(garrison.DetectionRadius, Is.GreaterThan(mobX - 1.5f), "the test's own setup: the mob is in range");
+
+        await Server.WaitPost(() =>
+        {
+            if (wall)
+            {
+                for (var y = 0; y < 3; y++)
+                {
+                    SpawnAt(_wall, rig.Grid, 3.5f, y + 0.5f);
+                }
+            }
+
+            SpawnAt(_garrisonMob, rig.Grid, mobX);
+        });
+
+        var stoodDown = await RunUntil(() => garrison.Phase != TeslaGateGarrisonPhase.Live, garrison.CheckInterval * 8);
+        Assert.That(stoodDown, Is.EqualTo(!wall), wall
+            ? "a garrison mob behind a wall stood the gate down"
+            : "a garrison mob in range, in plain sight, did not stand the gate down");
     }
 
     [Test]

@@ -1,3 +1,4 @@
+using Content.Server.NPC.Pathfinding;
 using Content.Shared.NPC.Prototypes;
 using Robust.Shared.Prototypes;
 
@@ -12,8 +13,10 @@ public sealed partial class NpcTileDangerComponent : Component
 {
     /// <summary>
     ///     What the tile poses. <see cref="NpcTileDangerKind.None"/> while the source is inactive: an unpowered tesla gate.
+    ///         Changed only through <see cref="PathfindingSystem.SetTileDangers"/>, which keeps the impassable dangers up to
+    ///         date with it.
     /// </summary>
-    [DataField]
+    [DataField, Access(typeof(PathfindingSystem), Other = AccessPermissions.Read), ViewVariables(VVAccess.ReadOnly)]
     public NpcTileDangerKind Dangers = NpcTileDangerKind.Fire;
 
     /// <summary>
