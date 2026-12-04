@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
 using Content.Shared.Maps;
@@ -65,6 +66,13 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///         nobody gets out there unless the theme allows it. The map fails unless every connector joins the
     ///         core to the rest, there are as many as its layer asks for, and the core is walked into only through them.
     /// </param>
+    /// <param name="sectors">
+    ///     The dungeon's belt, sectors and gates, its room indices into <paramref name="dungeonRooms"/>; null if it
+    ///         has none. A theme with ring zones needs a quartered map and the other way round. The map fails unless
+    ///         every gate joins its two areas, as many were built as the layer drew, and areas meet only through gate
+    ///         and connector rooms. Each sector is given an outer zone at random, and insertions go only into the
+    ///         outer ring, far enough by foot from the core (<see cref="KsRaidThemePrototype.MinCoreWalkRatio"/>).
+    /// </param>
     public bool TryBuildLayout(
         Entity<KsRaidMapComponent> raidMap,
         Entity<MapGridComponent> grid,
@@ -72,11 +80,27 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         KsRaidThemePrototype theme,
         System.Random random,
         [NotNullWhen(false)] out string? failure,
-        KsDungeonCore? core = null)
+        KsDungeonCore? core = null,
+        KsDungeonSectors? sectors = null)
     {
         if (theme.RequireCore && core == null)
         {
             failure = "the theme needs a structural core and the dungeon has none";
+            return false;
+        }
+
+        if (GetRingZonesProblem(theme) is { } ringProblem)
+        {
+            failure = ringProblem;
+            return false;
+        }
+
+        var ringZones = HasRingZones(theme);
+        if (ringZones != (sectors is { Quartered: true }))
+        {
+            failure = ringZones
+                ? "theme and preset disagree on sectors: the theme has ring zones and the map no sectors"
+                : "theme and preset disagree on sectors: the map has sectors and the theme distance zones";
             return false;
         }
 
@@ -100,6 +124,15 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             return false;
         }
 
+        var gateOfRoom = new Dictionary<int, KsDungeonGate>();
+        if (sectors != null)
+        {
+            foreach (var gate in sectors.Gates)
+            {
+                gateOfRoom[gate.Room] = gate;
+            }
+        }
+
         var rooms = new List<KsRaidRoom>();
         var raidRoomOf = new Dictionary<int, int>();
         foreach (var roomIndex in reachableRoomIndices)
@@ -108,9 +141,12 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             var room = new KsRaidRoom
             {
                 Bounds = dungeonRoom.Bounds,
-                Role = GetRole(core, roomIndex),
+                Role = GetRole(core, gateOfRoom, roomIndex),
                 IsGenerator = core?.GeneratorRoom == roomIndex,
             };
+
+            if (sectors != null)
+                (room.Ring, room.Sector) = GetRingAndSector(sectors, room.Role, gateOfRoom, roomIndex, dungeonRoom);
 
             foreach (var tile in dungeonRoom.Tiles)
             {
@@ -130,10 +166,11 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             rooms.Add(room);
         }
 
-        // With a core, the outer rooms share every zone but the deepest.
+        // With a core, the outer rooms share every zone but the deepest. Ring zones go by sector, and a kind may be in
+        // no sector at all.
         var outerZoneCount = core == null ? theme.Zones.Count : Math.Max(theme.Zones.Count - 1, 1);
         var outerRoomCount = rooms.FindAll(room => room.Role == KsRaidRoomRole.Outer).Count;
-        if (outerRoomCount < outerZoneCount)
+        if (!ringZones && outerRoomCount < outerZoneCount)
         {
             failure = $"{outerRoomCount} rooms outside any core can be walked to, fewer than the {outerZoneCount} zones they fill";
             return false;
@@ -143,14 +180,37 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         if (core != null && !CheckCore(core, dungeonRooms, tiles, component, rooms, raidRoomOf, connectors, out failure))
             return false;
 
-        // Nobody is put into the core or its connectors; extraction points stay out of them unless the theme says.
+        var gates = new List<KsRaidGate>();
+        if (sectors != null && core != null && !CheckSectors(sectors, core, dungeonRooms, tiles, rooms, raidRoomOf, component, connectors, gates, out failure))
+            return false;
+
+        // Ring zones: each sector a kind, at random; the rest by ring.
+        var raidSectors = new List<KsRaidSector>();
+        if (ringZones)
+        {
+            if (!TryDrawSectorZones(theme, random, out var zoneOfSector, out failure))
+                return false;
+
+            AssignRingZones(rooms, theme, zoneOfSector, raidSectors);
+        }
+
+        // Nobody is put into the core, its connectors or a gate; extraction points stay out of them unless the theme
+        // says, and never stand in a gate. On a sectored map nobody is put into the belt either, nor into a sector
+        // whose kind avoids it while another will take them.
         var insertionCandidates = new List<Vector2i>();
+        var avoidedInsertionCandidates = new List<Vector2i>();
         var extractionPool = new List<Vector2i>();
         foreach (var room in rooms)
         {
+            if (room.Role == KsRaidRoomRole.Gate)
+                continue;
+
             var isOuter = room.Role == KsRaidRoomRole.Outer;
             if (!isOuter && !theme.AllowCoreExtraction)
                 continue;
+
+            var insertable = isOuter && (!ringZones || room.Ring == KsRaidRing.Outer);
+            var avoided = ringZones && theme.Zones[room.Zone].AvoidInsertions;
 
             foreach (var tile in room.Tiles)
             {
@@ -158,9 +218,26 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
                     continue;
 
                 extractionPool.Add(tile);
-                if (isOuter)
+                if (!insertable)
+                    continue;
+
+                if (avoided)
+                    avoidedInsertionCandidates.Add(tile);
+                else
                     insertionCandidates.Add(tile);
             }
+        }
+
+        if (insertionCandidates.Count == 0)
+            insertionCandidates = avoidedInsertionCandidates;
+
+        // Far enough by foot from the core: every way in is a walk round to a connector, never a straight run.
+        if (ringZones && theme.MinCoreWalkRatio > 0f && core != null)
+        {
+            var coreWalk = WalkingDistance(tiles, connectors.ConvertAll(connector => connector.InnerDoor));
+            var coreBounds = core.Bounds;
+            insertionCandidates = insertionCandidates.FindAll(tile =>
+                coreWalk.TryGetValue(tile, out var walk) && walk >= theme.MinCoreWalkRatio * DistanceToBox(tile, coreBounds));
         }
 
         insertionCandidates.Sort(CompareTiles);
@@ -168,7 +245,9 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
         if (insertionCandidates.Count < theme.InsertionCount)
         {
-            failure = $"{insertionCandidates.Count} free room tiles for {theme.InsertionCount} insertions";
+            failure = ringZones && theme.MinCoreWalkRatio > 0f
+                ? $"{insertionCandidates.Count} free outer-ring room tiles walk at least {theme.MinCoreWalkRatio} times their distance to the core, for {theme.InsertionCount} insertions"
+                : $"{insertionCandidates.Count} free room tiles for {theme.InsertionCount} insertions";
             return false;
         }
 
@@ -184,11 +263,12 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             }
         }
 
-        if (core == null)
+        // Ring zones were assigned by ring and sector above.
+        if (!ringZones && core == null)
         {
             AssignZones(rooms, theme);
         }
-        else
+        else if (!ringZones)
         {
             AssignZones(rooms.FindAll(room => room.Role == KsRaidRoomRole.Outer), theme, outerZoneCount);
 
@@ -196,7 +276,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             {
                 if (room.Role == KsRaidRoomRole.Core)
                     room.Zone = Math.Max(theme.Zones.Count - 1, 0);
-                else if (room.Role == KsRaidRoomRole.Connector)
+                else if (room.Role is KsRaidRoomRole.Connector or KsRaidRoomRole.Gate)
                     room.Zone = Math.Max(theme.Zones.Count - 2, 0);
             }
         }
@@ -222,6 +302,8 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
         var extractions = PickSpreadOut(tiles, extractionCandidates, theme.ExtractionCount, random);
 
+        FindNeighbours(rooms, tiles, component);
+
         var raidMapComponent = raidMap.Comp;
         raidMapComponent.InsertionTiles = insertions;
         raidMapComponent.ExtractionTiles = extractions;
@@ -233,6 +315,9 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         raidMapComponent.GeneratorRoom = core?.GeneratorRoom is { } generator && raidRoomOf.TryGetValue(generator, out var generatorRoom)
             ? generatorRoom
             : null;
+        raidMapComponent.BeltBounds = sectors?.Belt;
+        raidMapComponent.Gates = gates;
+        raidMapComponent.Sectors = raidSectors;
 
         failure = null;
         return true;
@@ -277,7 +362,93 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         return null;
     }
 
-    private static KsRaidRoomRole GetRole(KsDungeonCore? core, int roomIndex)
+    /// <summary>
+    ///     The belt, sectors and gates of whichever dungeon has them, their room indices shifted as in
+    ///         <see cref="FlattenCore"/>. Null if none has them.
+    /// </summary>
+    public static KsDungeonSectors? FlattenSectors(List<Dungeon> dungeons)
+    {
+        var offset = 0;
+        foreach (var dungeon in dungeons)
+        {
+            if (dungeon.KsSectors is { } sectors)
+            {
+                var flattened = new KsDungeonSectors
+                {
+                    Core = sectors.Core,
+                    Belt = sectors.Belt,
+                    Centre = sectors.Centre,
+                    Quartered = sectors.Quartered,
+                    PlannedBeltGates = sectors.PlannedBeltGates,
+                };
+
+                Array.Copy(sectors.PlannedBulkheadGates, flattened.PlannedBulkheadGates, flattened.PlannedBulkheadGates.Length);
+
+                foreach (var gate in sectors.Gates)
+                {
+                    flattened.Gates.Add(gate with { Room = gate.Room + offset });
+                }
+
+                return flattened;
+            }
+
+            offset += dungeon.Rooms.Count;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Whether the theme's zones are ring zones (<see cref="KsRaidZone.Ring"/>), for a sectored map.
+    /// </summary>
+    public static bool HasRingZones(KsRaidThemePrototype theme)
+    {
+        return theme.Zones.Count > 0 && theme.Zones.TrueForAll(zone => zone.Ring != null);
+    }
+
+    /// <summary>
+    ///     What is wrong with a theme's ring zones, if anything: rings on some zones and not others; not exactly one
+    ///         belt zone and one core zone, the core's last; no outer zone; more sectors asked for than there are.
+    /// </summary>
+    public static string? GetRingZonesProblem(KsRaidThemePrototype theme)
+    {
+        var ringed = theme.Zones.FindAll(zone => zone.Ring != null).Count;
+        if (ringed == 0)
+            return null;
+
+        if (ringed != theme.Zones.Count)
+            return $"theme {theme.ID} sets a ring on {ringed} of its {theme.Zones.Count} zones, not on all or none";
+
+        var outer = theme.Zones.FindAll(zone => zone.Ring == KsRaidRing.Outer);
+        if (outer.Count == 0)
+            return $"theme {theme.ID} has no outer ring zone";
+
+        if (theme.Zones.FindAll(zone => zone.Ring == KsRaidRing.Belt).Count != 1)
+            return $"theme {theme.ID} has not exactly one belt zone";
+
+        if (theme.Zones.FindAll(zone => zone.Ring == KsRaidRing.Core).Count != 1 || theme.Zones[^1].Ring != KsRaidRing.Core)
+            return $"theme {theme.ID} has not exactly one core zone, last";
+
+        var leastSectors = 0;
+        var mostSectors = 0;
+        foreach (var zone in outer)
+        {
+            if (zone.MinSectors > zone.MaxSectors)
+                return $"theme {theme.ID} has an outer zone of at least {zone.MinSectors} sectors and at most {zone.MaxSectors}";
+
+            leastSectors += zone.MinSectors;
+            mostSectors += zone.SectorWeight > 0f ? zone.MaxSectors : zone.MinSectors;
+        }
+
+        if (leastSectors > SectorCount || mostSectors < SectorCount)
+            return $"theme {theme.ID}'s outer zones take {leastSectors} to {mostSectors} sectors, not {SectorCount}";
+
+        return null;
+    }
+
+    private const int SectorCount = 4;
+
+    private static KsRaidRoomRole GetRole(KsDungeonCore? core, Dictionary<int, KsDungeonGate> gateOfRoom, int roomIndex)
     {
         if (core == null)
             return KsRaidRoomRole.Outer;
@@ -285,7 +456,417 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         if (core.CoreRooms.Contains(roomIndex))
             return KsRaidRoomRole.Core;
 
+        if (gateOfRoom.ContainsKey(roomIndex))
+            return KsRaidRoomRole.Gate;
+
         return core.IsConnector(roomIndex) ? KsRaidRoomRole.Connector : KsRaidRoomRole.Outer;
+    }
+
+    /// <summary>
+    ///     The ring and sector of a room of a map with a belt: core rooms the core; connectors and belt gates the belt;
+    ///         bulkhead gates the outer ring and their lower-numbered sector; any other room where it stands.
+    /// </summary>
+    private static (KsRaidRing Ring, int Sector) GetRingAndSector(
+        KsDungeonSectors sectors,
+        KsRaidRoomRole role,
+        Dictionary<int, KsDungeonGate> gateOfRoom,
+        int roomIndex,
+        DungeonRoom dungeonRoom)
+    {
+        switch (role)
+        {
+            case KsRaidRoomRole.Core:
+                return (KsRaidRing.Core, -1);
+            case KsRaidRoomRole.Connector:
+                return (KsRaidRing.Belt, -1);
+            case KsRaidRoomRole.Gate:
+                var gate = gateOfRoom[roomIndex];
+                return gate.Wall == KsGateWall.Belt ? (KsRaidRing.Belt, -1) : (KsRaidRing.Outer, gate.AreaA.Sector);
+        }
+
+        var area = sectors.AreaAt(dungeonRoom.Bounds.BottomLeft);
+        return area.Region switch
+        {
+            KsDungeonRegion.Core => (KsRaidRing.Core, -1),
+            KsDungeonRegion.Belt => (KsRaidRing.Belt, -1),
+            _ => (KsRaidRing.Outer, area.Sector),
+        };
+    }
+
+    /// <summary>
+    ///     The sectored map's guarantees: every gate room that can be walked to was reached by corridors at both its
+    ///         doors; the belt and every sector with rooms can be walked into, through at least one belt gate and one
+    ///         gate across each bulkhead that the layer drew any for; and the rooms of one area (the core, the belt, a sector) reach those of another only
+    ///         through a gate or connector room. Fills <paramref name="gates"/> with the gates that can be walked to.
+    /// </summary>
+    private static bool CheckSectors(
+        KsDungeonSectors sectors,
+        KsDungeonCore core,
+        IReadOnlyList<DungeonRoom> dungeonRooms,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        List<KsRaidRoom> rooms,
+        Dictionary<int, int> raidRoomOf,
+        HashSet<Vector2i> component,
+        List<KsRaidConnector> connectors,
+        List<KsRaidGate> gates,
+        [NotNullWhen(false)] out string? failure)
+    {
+        var blocked = new HashSet<Vector2i>();
+        var beltGates = 0;
+        var bulkheadGates = new int[SectorCount];
+        foreach (var gate in sectors.Gates)
+        {
+            blocked.UnionWith(dungeonRooms[gate.Room].Tiles);
+            blocked.Add(gate.DoorA);
+            blocked.Add(gate.DoorB);
+
+            // A gate in a piece of the facility cut off from the rest is not played, like the rest of that piece.
+            if (!raidRoomOf.TryGetValue(gate.Room, out var raidRoom))
+                continue;
+
+            var problem = !gate.Joined ? "no corridor reached both its doors"
+                : !component.Contains(gate.DoorA) ? $"its door {gate.DoorA} cannot be walked to"
+                : !component.Contains(gate.DoorB) ? $"its door {gate.DoorB} cannot be walked to"
+                : null;
+
+            if (problem != null)
+            {
+                failure = $"gate room {gate.Room} ({gate.Prototype}) does not join {gate.AreaA} to {gate.AreaB}: {problem}";
+                return false;
+            }
+
+            gates.Add(new KsRaidGate(raidRoom, gate.Wall, gate.Bulkhead, gate.DoorA, gate.DoorB));
+            if (gate.Wall == KsGateWall.Belt)
+                beltGates++;
+            else if (gate.Bulkhead >= 0 && gate.Bulkhead < SectorCount)
+                bulkheadGates[gate.Bulkhead]++;
+        }
+
+        // Every sector and the belt the dungeon put rooms in can be walked into, through a belt gate and across each
+        // bulkhead the layer drew gates for: it may have built fewer than it drew (the angle rule), and some may be cut
+        // off with what is not played.
+        var sectorBuilt = new bool[SectorCount];
+        var sectorWalked = new bool[SectorCount];
+        bool beltBuilt = false, beltWalked = false;
+        var gateRooms = new HashSet<int>();
+        foreach (var gate in sectors.Gates)
+        {
+            gateRooms.Add(gate.Room);
+        }
+
+        for (var roomIndex = 0; roomIndex < dungeonRooms.Count; roomIndex++)
+        {
+            if (gateRooms.Contains(roomIndex) || core.IsConnector(roomIndex) || core.CoreRooms.Contains(roomIndex))
+                continue;
+
+            var walked = raidRoomOf.ContainsKey(roomIndex);
+            var area = sectors.AreaAt(dungeonRooms[roomIndex].Bounds.BottomLeft);
+            if (area.Region == KsDungeonRegion.Belt)
+            {
+                beltBuilt = true;
+                beltWalked |= walked;
+            }
+            else if (area.Region == KsDungeonRegion.Outer && area.Sector >= 0 && area.Sector < SectorCount)
+            {
+                sectorBuilt[area.Sector] = true;
+                sectorWalked[area.Sector] |= walked;
+            }
+        }
+
+        if (beltBuilt && !beltWalked)
+        {
+            failure = "no room of the belt can be walked to";
+            return false;
+        }
+
+        for (var sector = 0; sector < SectorCount; sector++)
+        {
+            if (sectorBuilt[sector] && !sectorWalked[sector])
+            {
+                failure = $"no room of sector {sector} can be walked to";
+                return false;
+            }
+        }
+
+        if (sectors.PlannedBeltGates > 0 && beltGates == 0)
+        {
+            failure = $"no belt gate can be walked through, of the {sectors.PlannedBeltGates} drawn";
+            return false;
+        }
+
+        for (var bulkhead = 0; bulkhead < SectorCount; bulkhead++)
+        {
+            if (sectors.PlannedBulkheadGates[bulkhead] > 0 && bulkheadGates[bulkhead] == 0)
+            {
+                failure = $"no gate across bulkhead {bulkhead} can be walked through, of the {sectors.PlannedBulkheadGates[bulkhead]} drawn";
+                return false;
+            }
+        }
+
+        foreach (var connector in connectors)
+        {
+            blocked.UnionWith(rooms[connector.Room].Tiles);
+            blocked.Add(connector.OuterDoor);
+            blocked.Add(connector.InnerDoor);
+        }
+
+        // Each room's area; gates and connectors are blocked, so never reached.
+        var raidRoomOfTile = new Dictionary<Vector2i, int>();
+        var areaOfRoom = new KsDungeonArea[rooms.Count];
+        for (var index = 0; index < rooms.Count; index++)
+        {
+            var room = rooms[index];
+            areaOfRoom[index] = room.Ring switch
+            {
+                KsRaidRing.Core => KsDungeonArea.Core,
+                KsRaidRing.Belt => KsDungeonArea.Belt,
+                _ => new KsDungeonArea(KsDungeonRegion.Outer, room.Sector),
+            };
+
+            foreach (var tile in room.Tiles)
+            {
+                raidRoomOfTile.TryAdd(tile, index);
+            }
+        }
+
+        // One fill from each room tile not yet walked, with the gates and connectors shut: it meets one area only.
+        var visited = new HashSet<Vector2i>();
+        var queue = new Queue<Vector2i>();
+        for (var index = 0; index < rooms.Count; index++)
+        {
+            var room = rooms[index];
+            if (room.Role is KsRaidRoomRole.Gate or KsRaidRoomRole.Connector)
+                continue;
+
+            var area = areaOfRoom[index];
+            foreach (var start in room.Tiles)
+            {
+                if (blocked.Contains(start) || !visited.Add(start))
+                    continue;
+
+                queue.Enqueue(start);
+                while (queue.TryDequeue(out var tile))
+                {
+                    if (raidRoomOfTile.TryGetValue(tile, out var reachedRoom) && areaOfRoom[reachedRoom] != area)
+                    {
+                        failure = $"{area} reaches {areaOfRoom[reachedRoom]} other than through a gate, at {tile}";
+                        return false;
+                    }
+
+                    foreach (var offset in Neighbours)
+                    {
+                        var next = tile + offset;
+                        if (!blocked.Contains(next) && IsPassable(tiles, next) && visited.Add(next))
+                            queue.Enqueue(next);
+                    }
+                }
+            }
+        }
+
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    ///     Draws the kind of each sector from the theme's outer zones: first every zone's
+    ///         <see cref="KsRaidZone.MinSectors"/>, each in a free sector at random, then the rest by
+    ///         <see cref="KsRaidZone.SectorWeight"/> among the zones short of their <see cref="KsRaidZone.MaxSectors"/>.
+    ///         <paramref name="zoneOfSector"/> is indexed by sector.
+    /// </summary>
+    private static bool TryDrawSectorZones(
+        KsRaidThemePrototype theme,
+        System.Random random,
+        out int[] zoneOfSector,
+        [NotNullWhen(false)] out string? failure)
+    {
+        zoneOfSector = new int[SectorCount];
+        Array.Fill(zoneOfSector, -1);
+        var sectorsOfZone = new int[theme.Zones.Count];
+
+        var freeSectors = new List<int>();
+        for (var sector = 0; sector < SectorCount; sector++)
+        {
+            freeSectors.Add(sector);
+        }
+
+        for (var zone = 0; zone < theme.Zones.Count; zone++)
+        {
+            if (theme.Zones[zone].Ring != KsRaidRing.Outer)
+                continue;
+
+            for (var count = 0; count < theme.Zones[zone].MinSectors; count++)
+            {
+                if (freeSectors.Count == 0)
+                {
+                    failure = $"theme {theme.ID}'s outer zones ask for more than {SectorCount} sectors";
+                    return false;
+                }
+
+                var pick = random.Next(freeSectors.Count);
+                zoneOfSector[freeSectors[pick]] = zone;
+                freeSectors.RemoveAt(pick);
+                sectorsOfZone[zone]++;
+            }
+        }
+
+        foreach (var sector in freeSectors)
+        {
+            var totalWeight = 0f;
+            for (var zone = 0; zone < theme.Zones.Count; zone++)
+            {
+                if (CanTakeSector(theme.Zones[zone], sectorsOfZone[zone]))
+                    totalWeight += theme.Zones[zone].SectorWeight;
+            }
+
+            if (totalWeight <= 0f)
+            {
+                failure = $"theme {theme.ID} has no outer zone left for sector {sector}";
+                return false;
+            }
+
+            var roll = (float) random.NextDouble() * totalWeight;
+            var chosen = -1;
+            for (var zone = 0; zone < theme.Zones.Count; zone++)
+            {
+                if (!CanTakeSector(theme.Zones[zone], sectorsOfZone[zone]))
+                    continue;
+
+                chosen = zone;
+                roll -= theme.Zones[zone].SectorWeight;
+                if (roll < 0f)
+                    break;
+            }
+
+            zoneOfSector[sector] = chosen;
+            sectorsOfZone[chosen]++;
+        }
+
+        failure = null;
+        return true;
+    }
+
+    private static bool CanTakeSector(KsRaidZone zone, int sectors)
+    {
+        return zone.Ring == KsRaidRing.Outer && zone.SectorWeight > 0f && sectors < zone.MaxSectors;
+    }
+
+    /// <summary>
+    ///     Puts every room in its ring's zone, an outer-ring room in its sector's, and lists each sector's rooms in
+    ///         <paramref name="raidSectors"/>.
+    /// </summary>
+    private static void AssignRingZones(List<KsRaidRoom> rooms, KsRaidThemePrototype theme, int[] zoneOfSector, List<KsRaidSector> raidSectors)
+    {
+        var beltZone = theme.Zones.FindIndex(zone => zone.Ring == KsRaidRing.Belt);
+        var coreZone = theme.Zones.FindIndex(zone => zone.Ring == KsRaidRing.Core);
+
+        foreach (var zone in zoneOfSector)
+        {
+            raidSectors.Add(new KsRaidSector { Zone = zone });
+        }
+
+        for (var index = 0; index < rooms.Count; index++)
+        {
+            var room = rooms[index];
+            switch (room.Ring)
+            {
+                case KsRaidRing.Core:
+                    room.Zone = coreZone;
+                    break;
+                case KsRaidRing.Belt:
+                    room.Zone = beltZone;
+                    break;
+                default:
+                    // Every outer-ring tile of a quartered map is in a sector.
+                    room.Zone = zoneOfSector[room.Sector];
+                    if (room.Role != KsRaidRoomRole.Gate)
+                        raidSectors[room.Sector].Rooms.Add(index);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Straight-line distance from a tile's centre to the nearest point of a box of tiles (exclusive of its right
+    ///         and top); 0 inside it.
+    /// </summary>
+    private static float DistanceToBox(Vector2i tile, Box2i box)
+    {
+        var x = tile.X + 0.5f;
+        var y = tile.Y + 0.5f;
+        var dx = Math.Max(Math.Max(box.Left - x, x - box.Right), 0f);
+        var dy = Math.Max(Math.Max(box.Bottom - y, y - box.Top), 0f);
+        return MathF.Sqrt(dx * dx + dy * dy);
+    }
+
+    /// <summary>
+    ///     Fills every room's <see cref="KsRaidRoom.Neighbours"/>: two rooms are neighbours if they touch, or touch the
+    ///         same stretch of passable tiles that are in no room (corridors, passages, doors). One pass over tiles.
+    /// </summary>
+    private static void FindNeighbours(List<KsRaidRoom> rooms, Dictionary<Vector2i, KsRaidTileFlags> tiles, HashSet<Vector2i> component)
+    {
+        var roomOfTile = new Dictionary<Vector2i, int>();
+        var neighbours = new SortedSet<int>[rooms.Count];
+        for (var index = 0; index < rooms.Count; index++)
+        {
+            neighbours[index] = new SortedSet<int>();
+            foreach (var tile in rooms[index].Tiles)
+            {
+                roomOfTile.TryAdd(tile, index);
+            }
+        }
+
+        // Rooms that touch each other.
+        foreach (var (tile, room) in roomOfTile)
+        {
+            foreach (var offset in Neighbours)
+            {
+                if (roomOfTile.TryGetValue(tile + offset, out var other) && other != room)
+                    neighbours[room].Add(other);
+            }
+        }
+
+        // Rooms that touch the same stretch of floor outside every room.
+        var visited = new HashSet<Vector2i>();
+        var queue = new Queue<Vector2i>();
+        var touched = new List<int>();
+        foreach (var start in component)
+        {
+            if (roomOfTile.ContainsKey(start) || !visited.Add(start))
+                continue;
+
+            touched.Clear();
+            queue.Enqueue(start);
+            while (queue.TryDequeue(out var tile))
+            {
+                foreach (var offset in Neighbours)
+                {
+                    var next = tile + offset;
+                    if (roomOfTile.TryGetValue(next, out var room))
+                    {
+                        if (!touched.Contains(room))
+                            touched.Add(room);
+                    }
+                    else if (component.Contains(next) && IsPassable(tiles, next) && visited.Add(next))
+                    {
+                        queue.Enqueue(next);
+                    }
+                }
+            }
+
+            foreach (var first in touched)
+            {
+                foreach (var second in touched)
+                {
+                    if (first != second)
+                        neighbours[first].Add(second);
+                }
+            }
+        }
+
+        for (var index = 0; index < rooms.Count; index++)
+        {
+            rooms[index].Neighbours = new List<int>(neighbours[index]);
+        }
     }
 
     /// <summary>

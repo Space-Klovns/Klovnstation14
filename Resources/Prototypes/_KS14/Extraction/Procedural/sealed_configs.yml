@@ -29,6 +29,9 @@
     - KsTightArea0
     - KsTightArea1
     - KsTightArea2
+    - KsBeltArea0
+    - KsBeltArea1
+    - KsBeltArea2
 
   - !type:KsCoreDunGen
     cores:
@@ -45,6 +48,13 @@
       tags:
       - KsDungeonConnectorGeneric
     fallbackTile: FloorSteel
+
+  # Cuts a sectored preset (KsRaidSectorRing20) into belt and sectors and puts gate rooms between them; nothing
+  # for the ring presets.
+  - !type:KsSectorDunGen
+    gateRooms:
+      tags:
+      - KsDungeonConnectorGeneric
 
   - !type:KsRoomLinkDunGen
     tile: FloorSteel
@@ -133,6 +143,9 @@
     - KsTightArea0
     - KsTightArea1
     - KsTightArea2
+    - KsBeltArea0
+    - KsBeltArea1
+    - KsBeltArea2
 
   - !type:KsCoreDunGen
     cores:
@@ -149,6 +162,13 @@
       tags:
       - KsDungeonConnectorGeneric
     fallbackTile: FloorSteel
+
+  # Cuts a sectored preset (KsRaidSectorRing20) into belt and sectors and puts gate rooms between them; nothing
+  # for the ring presets.
+  - !type:KsSectorDunGen
+    gateRooms:
+      tags:
+      - KsDungeonConnectorGeneric
 
   - !type:KsRoomLinkDunGen
     tile: FloorDark
@@ -237,6 +257,9 @@
     - KsTightArea0
     - KsTightArea1
     - KsTightArea2
+    - KsBeltArea0
+    - KsBeltArea1
+    - KsBeltArea2
 
   - !type:KsCoreDunGen
     cores:
@@ -253,6 +276,13 @@
       tags:
       - KsDungeonConnectorGeneric
     fallbackTile: FloorSteel
+
+  # Cuts a sectored preset (KsRaidSectorRing20) into belt and sectors and puts gate rooms between them; nothing
+  # for the ring presets.
+  - !type:KsSectorDunGen
+    gateRooms:
+      tags:
+      - KsDungeonConnectorGeneric
 
   - !type:KsRoomLinkDunGen
     tile: FloorSteel

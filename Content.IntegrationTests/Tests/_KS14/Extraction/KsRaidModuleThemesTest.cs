@@ -1,7 +1,9 @@
 #nullable enable
 using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Extraction.Admin;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.NPC.Squad;
 using Content.Shared._KS14.Extraction;
@@ -20,8 +22,10 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 /// <summary>
 ///     Content: full raids of each of the module's themes are made, populated and opened, from a few fixed seeds each,
-///         and every zone of the theme has a room, and holds NPCs where a room of it has space beyond the safe radius. Each raid has
-///         no Redacted yet, more scavengers than NanoTrasen paramilitary, and elites within the cap. The module's data is not static, so the YAML linter does not
+///         and every zone of the theme has a room (a sector kind only if a sector was drawn as it), and holds NPCs where a
+///         room of it has space beyond the safe radius; gate rooms hold none. Each raid has
+///         no Redacted yet, more scavengers than NanoTrasen paramilitary, and elites within the cap; the response, the
+///         decoherence re-localisation and <c>ks_raid_tp</c> find their places. The module's data is not static, so the YAML linter does not
 ///         demand it of public checkouts; without the module the test is ignored.
 /// </summary>
 [TestFixture]
@@ -42,8 +46,20 @@ public sealed class KsRaidModuleThemesTest : GameTest
     // Fixed, so a failure is the same failure on every run; far apart, as a failed attempt tries the next seed.
     private static readonly int[] Seeds = [1000, 2000, 3000];
 
+    // Seeds for the layout-only run over the sectored themes: more, as each is only a dungeon and a layout.
+    private static readonly int[] LayoutSeeds = [11, 12, 13, 14, 15, 16, 17, 18];
+
+    // Generation is time-sliced across ticks; a generous cap, not a tuned wait.
+    private const int MaxTicksPerDungeon = 20000;
+
+    /// <summary>
+    ///     Each sectored theme of the module's rule, generated and laid out from several seeds as a raid attempt is:
+    ///         few are discarded (a raid tries the next seed, so a discard costs a whole generation), and every
+    ///         insertion's walk to the core is at least the theme's ratio times its straight distance. The discards and
+    ///         their reasons are written to the test output.
+    /// </summary>
     [Test]
-    public async Task EveryThemeGeneratesAndPopulates()
+    public async Task SectoredThemesLayOutOverSeeds()
     {
         if (!SProtoMan.HasIndex(_moduleRule))
         {
@@ -51,7 +67,63 @@ public sealed class KsRaidModuleThemesTest : GameTest
             return;
         }
 
-        // The themes the module's own rule draws its raids from.
+        var themes = GetModuleThemes().FindAll(KsRaidLayoutSystem.HasRingZones);
+        Assert.That(themes, Is.Not.Empty, "the module has no sectored raid theme");
+
+        var tooOftenDiscarded = new List<string>();
+        foreach (var theme in themes)
+        {
+            var discarded = 0;
+            var lines = new List<string>();
+            foreach (var seed in LayoutSeeds)
+            {
+                var label = $"{theme.ID} seed {seed}";
+                var (ticks, layoutMilliseconds) = await KsRaidTestHelpers.LayOutTheme(Pair, theme, seed, MaxTicksPerDungeon, (built, failure, raidMap, dungeons) =>
+                {
+                    if (!built)
+                    {
+                        discarded++;
+                        lines.Add($"{label}: discarded: {failure}");
+                        return;
+                    }
+
+                    var walk = KsRaidTestHelpers.WalkOver(raidMap.Comp, raidMap.Comp.Connectors.ConvertAll(connector => connector.InnerDoor));
+                    var leastRatio = float.MaxValue;
+                    foreach (var insertion in raidMap.Comp.InsertionTiles)
+                    {
+                        var straight = KsRaidTestHelpers.DistanceToBox(insertion, raidMap.Comp.CoreBounds!.Value);
+                        Assert.That(walk.TryGetValue(insertion, out var steps), Is.True, $"{label}: insertion {insertion} cannot walk to the core");
+                        Assert.That(steps, Is.GreaterThanOrEqualTo(theme.MinCoreWalkRatio * straight),
+                            $"{label}: insertion {insertion} walks {steps} to the core, {straight:0.0} away in a straight line");
+                        leastRatio = MathF.Min(leastRatio, steps / MathF.Max(straight, 1f));
+                    }
+
+                    lines.Add($"{label}: {raidMap.Comp.Rooms.Count} rooms of {System.Linq.Enumerable.Sum(dungeons, dungeon => dungeon.Rooms.Count)}, {raidMap.Comp.Gates.Count} gates, sector zones {string.Join("/", raidMap.Comp.Sectors.ConvertAll(sector => sector.Zone))}, least insertion walk ratio {leastRatio:0.00}");
+                });
+
+                lines.Add($"{label}: dungeon {ticks} ticks, layout {layoutMilliseconds:0} ms");
+            }
+
+            foreach (var line in lines)
+            {
+                TestContext.Out.WriteLine(line);
+            }
+
+            TestContext.Out.WriteLine($"{theme.ID}: {discarded} of {LayoutSeeds.Length} seeds discarded");
+
+            // Under one in three: a raid then takes under 1.5 generations on average.
+            if (discarded * 3 >= LayoutSeeds.Length)
+                tooOftenDiscarded.Add($"{theme.ID}: {discarded} of {LayoutSeeds.Length} seeds discarded");
+        }
+
+        Assert.That(tooOftenDiscarded, Is.Empty);
+    }
+
+    /// <summary>
+    ///     The themes the module's own rule draws its raids from, by id.
+    /// </summary>
+    private List<KsRaidThemePrototype> GetModuleThemes()
+    {
         Assert.That(SProtoMan.Index(_moduleRule).TryGetComponent<KsExtractionRuleComponent>(out var moduleRule, SEntMan.ComponentFactory), Is.True);
         var themes = new List<KsRaidThemePrototype>();
         foreach (var raidEntry in moduleRule!.Raids)
@@ -65,12 +137,28 @@ public sealed class KsRaidModuleThemesTest : GameTest
         }
 
         themes.Sort((first, second) => string.CompareOrdinal(first.ID, second.ID));
+        return themes;
+    }
+
+    [Test]
+    public async Task EveryThemeGeneratesAndPopulates()
+    {
+        if (!SProtoMan.HasIndex(_moduleRule))
+        {
+            Assert.Ignore($"{_moduleRule} is module data and the module is not here.");
+            return;
+        }
+
+        var themes = GetModuleThemes();
         Assert.That(themes, Is.Not.Empty, "the module has no raid theme");
 
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _moduleRule);
         var ruleSystem = Server.System<KsExtractionRuleSystem>();
         var factionSystem = Server.System<NpcFactionSystem>();
         var mapSystem = Server.System<SharedMapSystem>();
+        var responseSystem = Server.System<KsRaidResponseSystem>();
+        var layoutSystem = Server.System<KsRaidLayoutSystem>();
+        var adminSystem = Server.System<KsRaidAdminSystem>();
 
         // One raid per theme and seed, whatever the module's rule lists.
         var raidsToMake = new List<(KsRaidThemePrototype Theme, int Seed)>();
@@ -128,7 +216,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
                 // Zone of each NPC, and what kind: Redacted, NanoTrasen elite (the ones that lead a squad), NanoTrasen
                 // basic, or scavenger (what is left of the Syndicate).
                 var npcsOfZone = new int[theme.Zones.Count];
-                int scavengers = 0, basicNt = 0, eliteNt = 0, redacted = 0;
+                int scavengers = 0, basicNt = 0, eliteNt = 0, redacted = 0, npcsInGates = 0;
                 var query = SEntMan.AllEntityQueryEnumerator<NpcFactionMemberComponent, TransformComponent>();
                 while (query.MoveNext(out var uid, out _, out var transformComponent))
                 {
@@ -153,6 +241,10 @@ public sealed class KsRaidModuleThemesTest : GameTest
                     var room = raidMap.Rooms.Find(candidate => candidate.Tiles.Contains(tile));
                     if (room != null)
                         npcsOfZone[room.Zone]++;
+
+                    // Gate rooms are passed through, never held.
+                    if (room is { Role: KsRaidRoomRole.Gate })
+                        npcsInGates++;
                 }
 
                 // What the theme lets a raid hold of its capped kinds, which the elites are: a cap is per entity and
@@ -184,13 +276,19 @@ public sealed class KsRaidModuleThemesTest : GameTest
                 TestContext.Out.WriteLine($"{label}: {raidMap.Rooms.Count} rooms, rooms by zone {string.Join("/", roomsByZone)}, NPCs by zone {string.Join("/", npcsOfZone)}");
                 TestContext.Out.WriteLine($"{label}: COUNTS scavengers {scavengers}, basic NT {basicNt}, elite NT {eliteNt}, Redacted {redacted}");
 
+                var ringZones = KsRaidLayoutSystem.HasRingZones(theme);
                 for (var zone = 0; zone < theme.Zones.Count; zone++)
                 {
-                    // Every zone has a room on every map, whatever its size: later content (the core's generator room)
-                    // is placed in one.
+                    // A sector kind no sector was drawn as has no room; every other zone has one on every map, whatever
+                    // its size: later content (the core's generator room) is placed in one.
+                    if (ringZones && theme.Zones[zone].Ring == KsRaidRing.Outer && !raidMap.Sectors.Exists(sector => sector.Zone == zone))
+                        continue;
+
                     Assert.That(roomsOfZone.TryGetValue(zone, out var rooms), Is.True, $"{label}: no room in zone {zone} (room distances {string.Join(" ", distances)})");
                     Assert.That(npcsOfZone[zone], Is.GreaterThan(0), $"{label}: no NPC in the {rooms!.Count} rooms of zone {zone}");
                 }
+
+                Assert.That(npcsInGates, Is.Zero, $"{label}: NPCs in gate rooms");
 
                 // A core can be entered: both doors of every connector, and every core room walked to.
                 var coreProblems = KsRaidTestHelpers.FindCoreAccessProblems(Pair, mapUid);
@@ -208,6 +306,34 @@ public sealed class KsRaidModuleThemesTest : GameTest
                 Assert.That(redacted, Is.EqualTo(0), $"{label}: Redacted at raid start");
                 Assert.That(scavengers, Is.GreaterThan(basicNt + eliteNt), $"{label}: scavengers {scavengers} against NT {basicNt + eliteNt}");
                 Assert.That(eliteNt, Is.LessThanOrEqualTo(eliteCap), $"{label}: elite NT");
+
+                // The readers of the zones and rooms, on this layout: the response lands its squads outside the core
+                // and its gates, decoherence drops the lost into the core, and an admin can be put at every
+                // insertion and connector.
+                var sites = responseSystem.PickSites(mapUid);
+                Assert.That(sites, Is.Not.Empty, $"{label}: no site for the response");
+                foreach (var site in sites)
+                {
+                    var siteRoom = raidMap.Rooms.Find(candidate => candidate.Tiles.Contains(site.Anchor));
+                    Assert.That(siteRoom?.Role, Is.EqualTo(KsRaidRoomRole.Outer), $"{label}: response site at {site.Anchor}");
+                }
+
+                Assert.That(layoutSystem.TryPickRelocationTile((mapUid, raidMap), out var relocation), Is.True, $"{label}: nowhere to re-localise to");
+                var relocationTile = mapSystem.TileIndicesFor(gridUid, gridComponent, relocation);
+                var relocationRoom = raidMap.Rooms.Find(candidate => candidate.Tiles.Contains(relocationTile));
+                Assert.That(relocationRoom?.Zone, Is.EqualTo(raidMap.DeepestZone), $"{label}: re-localised to {relocationTile}");
+                if (ringZones)
+                    Assert.That(relocationRoom!.Role, Is.EqualTo(KsRaidRoomRole.Core), $"{label}: re-localised to {relocationTile}");
+
+                for (var index = 0; index < raidMap.InsertionTiles.Count; index++)
+                {
+                    Assert.That(adminSystem.TryGetTeleportDestination((mapUid, raidMap), KsRaidTeleportTarget.Insertion, index, EntityUid.Invalid, out _), Is.True, $"{label}: ks_raid_tp insertion {index}");
+                }
+
+                for (var index = 0; index < raidMap.Connectors.Count; index++)
+                {
+                    Assert.That(adminSystem.TryGetTeleportDestination((mapUid, raidMap), KsRaidTeleportTarget.Connector, index, EntityUid.Invalid, out _), Is.True, $"{label}: ks_raid_tp connector {index}");
+                }
 
                 // Armed NPCs of opposed factions would shoot each other through the collapse, and a bullet that meets a body
                 // being deleted logs an error that is not what this test is about.

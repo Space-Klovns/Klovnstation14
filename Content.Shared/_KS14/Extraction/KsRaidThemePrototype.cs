@@ -73,6 +73,13 @@ public sealed partial class KsRaidThemePrototype : IPrototype
     public int MinReachableRooms = 6;
 
     /// <summary>
+    ///     On a sectored map: an insertion tile's walk to the nearest connector room's inner door is at least this many
+    ///         times its straight distance to the core's square, so no way in leads straight to the core. 0: off.
+    /// </summary>
+    [DataField]
+    public float MinCoreWalkRatio;
+
+    /// <summary>
     ///     Seeds <c>seed</c>, <c>seed + 1</c>, ... are tried this many times before generation gives up.
     /// </summary>
     [DataField]
@@ -92,10 +99,15 @@ public sealed partial class KsRaidThemePrototype : IPrototype
     public int MaxNpcs = 60;
 
     /// <summary>
-    ///     From the insertions inwards, ascending by <see cref="KsRaidZone.MaxDistanceFraction"/>; the last catches the
-    ///         rest. Every raid has at least one room in each, so a layout with fewer reachable rooms than zones is
-    ///         retried. With a structural core the deepest zone is exactly the core's rooms and the one before it
-    ///         holds its connector rooms, besides the outer rooms that fall in it.
+    ///     Distance zones (no <see cref="KsRaidZone.Ring"/> set): from the insertions inwards, ascending by
+    ///         <see cref="KsRaidZone.MaxDistanceFraction"/>; the last catches the rest. Every raid has at least one
+    ///         room in each, so a layout with fewer reachable rooms than zones is retried. With a structural core the
+    ///         deepest zone is exactly the core's rooms and the one before it holds its connector rooms, besides the
+    ///         outer rooms that fall in it.
+    ///     Ring zones (<see cref="KsRaidZone.Ring"/> set on every one), for a sectored map: the
+    ///         <see cref="KsRaidRing.Outer"/> zones are the kinds a sector can be, one drawn for each sector; then
+    ///         exactly one <see cref="KsRaidRing.Belt"/> zone and one <see cref="KsRaidRing.Core"/> zone, the core's
+    ///         last. A kind may be in no sector of a raid, so its zone has no room.
     /// </summary>
     [DataField(required: true)]
     public List<KsRaidZone> Zones = new();
@@ -228,16 +240,58 @@ public sealed partial class KsRaidPowerSettings
     public EntityWhitelist? Feed;
 }
 
+/// <summary>
+///     Which ring of a sectored map a zone is: the sectors outside the belt, the belt round the core, or the core.
+/// </summary>
+public enum KsRaidRing : byte
+{
+    Outer,
+    Belt,
+    Core,
+}
+
 [DataDefinition]
 public sealed partial class KsRaidZone
 {
     /// <summary>
-    ///     The zone holds the rooms at most this far from the nearest insertion, as a fraction of the distance of the
-    ///         farthest room, so zones scale with the map. Where this would leave a zone empty, the rooms nearest its
-    ///         edge are moved into it, so none ever is.
+    ///     Distance zones only: the zone holds the rooms at most this far from the nearest insertion, as a fraction of
+    ///         the distance of the farthest room, so zones scale with the map. Where this would leave a zone empty, the
+    ///         rooms nearest its edge are moved into it, so none ever is.
     /// </summary>
     [DataField]
     public float MaxDistanceFraction = 1f;
+
+    /// <summary>
+    ///     Null: a distance zone (<see cref="MaxDistanceFraction"/>). Set on every zone of a theme or on none; see
+    ///         <see cref="KsRaidThemePrototype.Zones"/>.
+    /// </summary>
+    [DataField]
+    public KsRaidRing? Ring;
+
+    /// <summary>
+    ///     <see cref="KsRaidRing.Outer"/> only: the relative odds that a sector is this kind.
+    /// </summary>
+    [DataField]
+    public float SectorWeight = 1f;
+
+    /// <summary>
+    ///     <see cref="KsRaidRing.Outer"/> only: the most sectors of one raid that are this kind.
+    /// </summary>
+    [DataField]
+    public int MaxSectors = 4;
+
+    /// <summary>
+    ///     <see cref="KsRaidRing.Outer"/> only: the fewest sectors of one raid that are this kind, drawn before the
+    ///         rest.
+    /// </summary>
+    [DataField]
+    public int MinSectors;
+
+    /// <summary>
+    ///     <see cref="KsRaidRing.Outer"/> only: nobody is put in here while any other sector will take them.
+    /// </summary>
+    [DataField]
+    public bool AvoidInsertions;
 
     [DataField]
     public float NpcBudgetPerRoom;

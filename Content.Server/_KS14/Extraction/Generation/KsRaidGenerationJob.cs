@@ -174,8 +174,9 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(_dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed));
         var rooms = dungeons.SelectMany(dungeon => dungeon.Rooms).ToList();
         var core = KsRaidLayoutSystem.FlattenCore(dungeons);
+        var sectors = KsRaidLayoutSystem.FlattenSectors(dungeons);
 
-        if (!_layoutSystem.TryBuildLayout((mapUid, raidMapComponent), grid, rooms, theme, new System.Random(seed), out var failure, core: core))
+        if (!_layoutSystem.TryBuildLayout((mapUid, raidMapComponent), grid, rooms, theme, new System.Random(seed), out var failure, core: core, sectors: sectors))
             return failure;
 
         // From here on no tile of the facility changes, so it never splits into pieces: nothing breaks through to the

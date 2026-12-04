@@ -79,21 +79,23 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))
             reserved.UnionWith(securityComponent.ReservedTiles);
 
-        // Rooms in the order the layout gave them, then shuffled: a reached cap leaves random rooms empty.
+        // Rooms in the order the layout gave them, then shuffled: a reached cap leaves random rooms empty. Gate rooms
+        // are passed through, never held: nobody and nothing is put in them.
         var rooms = new List<KsRaidRoom>(raidMap.Comp.Rooms);
+        rooms.RemoveAll(room => room.Role == KsRaidRoomRole.Gate);
         Shuffle(rooms, random);
 
-        // Zones holding an entry with a per-raid cap go first (the sort is stable, so the shuffle holds within each
-        // group): what is capped to a few per raid, a squad above all, is placed before the NPC cap or the free tiles
-        // can run out on the plentiful kinds.
-        var capped = new HashSet<int>();
-        for (var zone = 0; zone < theme.Zones.Count; zone++)
+        // What is capped to a few per raid, a squad above all, keeps its places under the NPC cap until it is placed,
+        // so the plentiful kinds cannot crowd it out; rooms stay in random order, so no zone fills before another.
+        var capOfEntity = new Dictionary<EntProtoId, int>();
+        foreach (var zone in theme.Zones)
         {
-            if (theme.Zones[zone].Npcs.Exists(entry => entry.MaxPerRaid != null))
-                capped.Add(zone);
+            foreach (var entry in zone.Npcs)
+            {
+                if (entry.MaxPerRaid is { } maxPerRaid)
+                    capOfEntity[entry.Entity] = Math.Max(maxPerRaid, capOfEntity.GetValueOrDefault(entry.Entity));
+            }
         }
-
-        rooms.Sort((first, second) => capped.Contains(second.Zone).CompareTo(capped.Contains(first.Zone)));
 
         var placed = new Dictionary<EntProtoId, int>();
         var npcs = 0;
@@ -107,6 +109,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
                 reserved,
                 Math.Max(0, theme.MaxNpcs - npcs),
                 placed,
+                capOfEntity,
                 random);
 
             foreach (var spawn in spawns)
@@ -124,8 +127,9 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     /// <summary>
     ///     Fills one room. <paramref name="reserved"/> holds the tiles that stay empty and receives the tiles used.
     ///         At most <paramref name="npcCap"/> NPCs are spawned. <paramref name="placed"/> counts what the raid has
-    ///         of each entity so far, for <see cref="KsRaidNpcEntry.MaxPerRaid"/>, and is added to. Lazy, as
-    ///         <see cref="Populate"/> is.
+    ///         of each entity so far, for <see cref="KsRaidNpcEntry.MaxPerRaid"/>, and is added to; what
+    ///         <paramref name="capOfEntity"/> still allows of the capped entities is kept out of the cap for the rest.
+    ///         Lazy, as <see cref="Populate"/> is.
     /// </summary>
     private IEnumerable<KsRaidSpawn> PopulateRoom(
         Entity<MapGridComponent> grid,
@@ -135,6 +139,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         HashSet<Vector2i> reserved,
         int npcCap,
         Dictionary<EntProtoId, int> placed,
+        Dictionary<EntProtoId, int> capOfEntity,
         System.Random random)
     {
         if (room.Zone < 0 || room.Zone >= theme.Zones.Count)
@@ -157,6 +162,15 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         var affordable = new List<KsRaidNpcEntry>();
         while (npcs < npcCap)
         {
+            // The places the capped entities may still take are not for the uncapped ones.
+            var stillCapped = 0;
+            foreach (var (entity, cap) in capOfEntity)
+            {
+                stillCapped += Math.Max(0, cap - placed.GetValueOrDefault(entity));
+            }
+
+            var uncappedCap = npcCap - stillCapped;
+
             affordable.Clear();
             var totalWeight = 0f;
             foreach (var entry in zone.Npcs)
@@ -164,7 +178,9 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
                 if (entry.Cost <= budget
                     && entry.Weight > 0f
                     && entry.Count > 0
-                    && (entry.MaxPerRaid is not { } maxPerRaid || placed.GetValueOrDefault(entry.Entity) + entry.Count <= maxPerRaid))
+                    && (entry.MaxPerRaid is { } maxPerRaid
+                        ? placed.GetValueOrDefault(entry.Entity) + entry.Count <= maxPerRaid
+                        : npcs < uncappedCap))
                 {
                     affordable.Add(entry);
                     totalWeight += entry.Weight;
@@ -186,7 +202,8 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
                 }
             }
 
-            if (!TryTakeTiles(grid, candidates, reserved, Math.Min(chosen.Count, npcCap - npcs), out var tiles))
+            var spaceLeft = chosen.MaxPerRaid == null ? uncappedCap - npcs : npcCap - npcs;
+            if (!TryTakeTiles(grid, candidates, reserved, Math.Min(chosen.Count, spaceLeft), out var tiles))
                 break;
 
             foreach (var tile in tiles)

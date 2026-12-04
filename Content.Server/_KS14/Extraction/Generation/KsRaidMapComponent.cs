@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Procedural;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
@@ -90,12 +91,31 @@ public sealed partial class KsRaidMapComponent : Component
     /// </summary>
     [ViewVariables]
     public int? GeneratorRoom;
+
+    /// <summary>
+    ///     The belt's outer square in grid tiles, exclusive of its right and top (the belt is this less
+    ///         <see cref="CoreBounds"/>); null on a map without one.
+    /// </summary>
+    [ViewVariables]
+    public Box2i? BeltBounds;
+
+    /// <summary>
+    ///     The gate rooms that can be walked to: the only ways between the belt and a sector, or two sectors.
+    /// </summary>
+    [ViewVariables]
+    public List<KsRaidGate> Gates = new();
+
+    /// <summary>
+    ///     Index = sector number (0 north-east, 1 north-west, 2 south-west, 3 south-east); empty on an unquartered map.
+    /// </summary>
+    [ViewVariables]
+    public List<KsRaidSector> Sectors = new();
 }
 
 public enum KsRaidRoomRole : byte
 {
     /// <summary>
-    ///     Outside the core, or on a map without one.
+    ///     Outside the core, or on a map without one: in a sector or the belt.
     /// </summary>
     Outer,
 
@@ -105,6 +125,29 @@ public enum KsRaidRoomRole : byte
     Connector,
 
     Core,
+
+    /// <summary>
+    ///     A gate room: the way between the belt and a sector, or two sectors.
+    /// </summary>
+    Gate,
+}
+
+/// <summary>
+///     A gate room of a sectored map: <paramref name="Room"/> indexes <see cref="KsRaidMapComponent.Rooms"/>;
+///         <paramref name="Bulkhead"/> is -1 for a belt gate. <paramref name="DoorA"/> is the outer door of a belt
+///         gate, the lower-numbered sector's of a bulkhead gate.
+/// </summary>
+public readonly record struct KsRaidGate(int Room, KsGateWall Wall, int Bulkhead, Vector2i DoorA, Vector2i DoorB);
+
+/// <summary>
+///     One sector of a quartered map: the zone drawn for it and its rooms (indices into
+///         <see cref="KsRaidMapComponent.Rooms"/>, ascending, gate rooms not among them).
+/// </summary>
+public sealed class KsRaidSector
+{
+    public int Zone;
+
+    public readonly List<int> Rooms = new();
 }
 
 /// <summary>
@@ -138,4 +181,22 @@ public sealed class KsRaidRoom
     ///     The core's generator room.
     /// </summary>
     public bool IsGenerator;
+
+    /// <summary>
+    ///     On a sectored map, the ring the room is in: core rooms the core, connector rooms and belt gates the belt,
+    ///         bulkhead gates the outer ring. <see cref="KsRaidRing.Outer"/> on any other map.
+    /// </summary>
+    public KsRaidRing Ring;
+
+    /// <summary>
+    ///     The sector of an outer-ring room on a quartered map (a bulkhead gate's is its lower-numbered sector's); -1
+    ///         otherwise.
+    /// </summary>
+    public int Sector = -1;
+
+    /// <summary>
+    ///     Indices into <see cref="KsRaidMapComponent.Rooms"/> of the rooms reached from this one without crossing a
+    ///         third room's tiles, ascending.
+    /// </summary>
+    public List<int> Neighbours = new();
 }

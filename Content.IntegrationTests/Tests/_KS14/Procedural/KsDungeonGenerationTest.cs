@@ -829,6 +829,44 @@ public sealed class KsDungeonGenerationTest : GameTest
     }
 
     /// <summary>
+    ///     Content: on every sealed raid config the corridor network is one place a mob can walk all of: every door
+    ///         a corridor, spur or loop was built to can be walked to from every other, through rooms, links and
+    ///         connectors. Some rooms are cut in two by their own walls (SnowyLabs' SnowyLab17x5c, SnowyLab7x5b and
+    ///         others), and some atlas doors open onto a crystal or rock inside the room: neither joins what it seems
+    ///         to. A link between two pockets no corridor reaches may be left cut off.
+    /// </summary>
+    [Test]
+    public async Task CorridorsAreOneWalkableNetwork()
+    {
+        foreach (var configId in SealedConfigs)
+        {
+            var config = SProtoMan.Index(configId);
+
+            foreach (var seed in SectorSeeds)
+            {
+                await Generate(config, seed, isSealed: true, inspect: (mapUid, dungeons) =>
+                {
+                    var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+                    var corridorDoors = dungeons
+                        .SelectMany(dungeon => dungeon.KsConnections)
+                        .Where(connection => connection.Kind != KsDungeonConnectionKind.Link)
+                        .SelectMany(connection => new[] { connection.DoorA, connection.DoorB })
+                        .Distinct()
+                        .OrderBy(tile => tile.X)
+                        .ThenBy(tile => tile.Y)
+                        .ToList();
+                    Assert.That(corridorDoors, Is.Not.Empty, $"{configId} seed {seed}: no corridor");
+
+                    var reached = Walk(mapUid, grid, corridorDoors.Take(1));
+                    var cutOff = corridorDoors.Where(tile => !reached.Contains(tile)).ToList();
+                    Assert.That(cutOff, Is.Empty,
+                        $"{configId} seed {seed}: {cutOff.Count} corridor doors cannot be walked to from {corridorDoors[0]}, such as {string.Join(", ", cutOff.Take(3).Select(tile => Describe(mapUid, tile)))}");
+                });
+            }
+        }
+    }
+
+    /// <summary>
     ///     Loops are built: as a graph over rooms the connections have more edges than a tree.
     /// </summary>
     [Test]

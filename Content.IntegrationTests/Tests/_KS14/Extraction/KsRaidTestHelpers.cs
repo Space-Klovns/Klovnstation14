@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Content.IntegrationTests.Pair;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
@@ -8,11 +9,14 @@ using Content.Server._KS14.Extraction.Security;
 using Content.Server.GameTicking;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
+using Content.Server.Procedural;
+using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Power.Bus;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
 using Content.Shared.Light.Components;
 using Content.Shared.Physics;
+using Content.Shared.Procedural;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -26,6 +30,118 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 public static class KsRaidTestHelpers
 {
+    /// <summary>
+    ///     What one raid attempt does before it places anything: generates the theme's dungeon from
+    ///         <paramref name="seed"/> on a new map and lays it out with the same seed. <paramref name="check"/> runs on
+    ///         the server thread with whether the layout was built, why not, the raid map and the dungeons; then the map
+    ///         is deleted. Fails the test if generation takes more than <paramref name="maxTicks"/> ticks. Returns the
+    ///         ticks the dungeon took and the milliseconds the layout took, all on one tick. <paramref name="check"/>
+    ///         runs off the test's thread, so what it writes to <see cref="TestContext.Out"/> is lost: collect it.
+    /// </summary>
+    public static async Task<(int Ticks, double LayoutMilliseconds)> LayOutTheme(
+        TestPair pair,
+        KsRaidThemePrototype theme,
+        int seed,
+        int maxTicks,
+        Action<bool, string?, Entity<KsRaidMapComponent>, List<Dungeon>> check)
+    {
+        var server = pair.Server;
+        var entityManager = server.EntMan;
+        var mapSystem = entityManager.System<SharedMapSystem>();
+
+        var mapUid = EntityUid.Invalid;
+        MapGridComponent? gridComponent = null;
+        Task<List<Dungeon>>? task = null;
+
+        await server.WaitPost(() =>
+        {
+            mapUid = mapSystem.CreateMap(out _, runMapInit: false);
+            gridComponent = entityManager.EnsureComponent<MapGridComponent>(mapUid);
+            var config = entityManager.System<KsRaidGenerationSystem>().GetDungeonConfig(theme);
+            task = entityManager.System<DungeonSystem>().GenerateDungeonAsync(config, mapUid, gridComponent, Vector2i.Zero, seed);
+        });
+
+        var ticks = 0;
+        for (; ticks < maxTicks && !task!.IsCompleted; ticks++)
+        {
+            await pair.RunTicksSync(1);
+        }
+
+        Assert.That(task!.IsCompleted, Is.True, $"{theme.ID} seed {seed}: the dungeon was not generated in {maxTicks} ticks");
+        var dungeons = await task;
+
+        var layoutMilliseconds = 0.0;
+        await server.WaitAssertion(() =>
+        {
+            var raidMapComponent = entityManager.EnsureComponent<KsRaidMapComponent>(mapUid);
+            var rooms = dungeons.SelectMany(dungeon => dungeon.Rooms).ToList();
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            var built = entityManager.System<KsRaidLayoutSystem>().TryBuildLayout(
+                (mapUid, raidMapComponent),
+                (mapUid, gridComponent!),
+                rooms,
+                theme,
+                new System.Random(seed),
+                out var failure,
+                core: KsRaidLayoutSystem.FlattenCore(dungeons),
+                sectors: KsRaidLayoutSystem.FlattenSectors(dungeons));
+            layoutMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
+
+            try
+            {
+                check(built, failure, (mapUid, raidMapComponent), dungeons);
+            }
+            finally
+            {
+                entityManager.DeleteEntity(mapUid);
+            }
+        });
+
+        return (ticks, layoutMilliseconds);
+    }
+
+    private static readonly Vector2i[] WalkOffsets = [Vector2i.Up, Vector2i.Down, Vector2i.Left, Vector2i.Right];
+
+    /// <summary>
+    ///     Steps by foot from the nearest of <paramref name="sources"/> over the tiles a raid map's layout found it can
+    ///         be walked on (<see cref="KsRaidMapComponent.Distance"/>'s), four ways.
+    /// </summary>
+    public static Dictionary<Vector2i, int> WalkOver(KsRaidMapComponent raidMapComponent, IEnumerable<Vector2i> sources)
+    {
+        var walk = new Dictionary<Vector2i, int>();
+        var queue = new Queue<Vector2i>();
+        foreach (var source in sources)
+        {
+            if (walk.TryAdd(source, 0))
+                queue.Enqueue(source);
+        }
+
+        while (queue.TryDequeue(out var tile))
+        {
+            foreach (var offset in WalkOffsets)
+            {
+                var next = tile + offset;
+                if (raidMapComponent.Distance.ContainsKey(next) && walk.TryAdd(next, walk[tile] + 1))
+                    queue.Enqueue(next);
+            }
+        }
+
+        return walk;
+    }
+
+    /// <summary>
+    ///     Straight-line distance from a tile's centre to the nearest point of a box of tiles (exclusive of its right
+    ///         and top).
+    /// </summary>
+    public static float DistanceToBox(Vector2i tile, Box2i box)
+    {
+        var x = tile.X + 0.5f;
+        var y = tile.Y + 0.5f;
+        var dx = MathF.Max(MathF.Max(box.Left - x, x - box.Right), 0f);
+        var dy = MathF.Max(MathF.Max(box.Bottom - y, y - box.Top), 0f);
+        return MathF.Sqrt(dx * dx + dy * dy);
+    }
+
     /// <summary>
     ///     Puts every NPC on the map to sleep. Armed NPCs of opposed factions shoot each other through a collapse, and
     ///         a bullet whose shooter is deleted with the map logs an error that tests of other things must not fail on.

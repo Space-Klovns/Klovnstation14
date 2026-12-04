@@ -71,17 +71,67 @@ public sealed partial class KsRaidTileSystem : EntitySystem
             }
         }
 
+        // On a sectored map a tile takes the zone of the nearest room of its own area (core, belt or sector), never
+        // of one across a wall between areas; then whatever is left, the nearest room's.
+        var sectored = raidMapComponent.BeltBounds != null && raidMapComponent.CoreBounds != null;
+        if (sectored)
+        {
+            Spread(raidMapComponent, gridTiles, zoneOfTile, queue, withinArea: true);
+
+            foreach (var tile in zoneOfTile.Keys)
+            {
+                queue.Enqueue(tile);
+            }
+        }
+
+        Spread(raidMapComponent, gridTiles, zoneOfTile, queue, withinArea: false);
+        return zoneOfTile;
+    }
+
+    private static void Spread(
+        KsRaidMapComponent raidMapComponent,
+        HashSet<Vector2i> gridTiles,
+        Dictionary<Vector2i, int> zoneOfTile,
+        Queue<Vector2i> queue,
+        bool withinArea)
+    {
         while (queue.TryDequeue(out var tile))
         {
             foreach (var offset in Neighbours)
             {
                 var next = tile + offset;
-                if (gridTiles.Contains(next) && zoneOfTile.TryAdd(next, zoneOfTile[tile]))
-                    queue.Enqueue(next);
+                if (!gridTiles.Contains(next) || zoneOfTile.ContainsKey(next))
+                    continue;
+
+                if (withinArea && GetArea(raidMapComponent, next) != GetArea(raidMapComponent, tile))
+                    continue;
+
+                zoneOfTile[next] = zoneOfTile[tile];
+                queue.Enqueue(next);
             }
         }
+    }
 
-        return zoneOfTile;
+    /// <summary>
+    ///     The area of a tile of a sectored map: -2 the core's square, -1 the belt, else the sector (0 north-east, 1
+    ///         north-west, 2 south-west, 3 south-east; 4 outside the belt of an unquartered map).
+    /// </summary>
+    private static int GetArea(KsRaidMapComponent raidMapComponent, Vector2i tile)
+    {
+        var core = raidMapComponent.CoreBounds!.Value;
+        if (core.ContainsTile(tile))
+            return -2;
+
+        if (raidMapComponent.BeltBounds!.Value.ContainsTile(tile))
+            return -1;
+
+        if (raidMapComponent.Sectors.Count == 0)
+            return 4;
+
+        // The axes through the core's centre, as the dungeon's sectors (KsDungeonSectors.Centre).
+        var east = tile.X >= (core.Left + core.Right) / 2;
+        var north = tile.Y >= (core.Bottom + core.Top) / 2;
+        return north ? (east ? 0 : 1) : (east ? 3 : 2);
     }
 
     public Dictionary<Vector2i, KsRaidTileFlags> ClassifyTiles(Entity<MapGridComponent> grid)
