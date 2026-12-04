@@ -1,4 +1,6 @@
 #nullable enable
+using System.Collections.Generic;
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Scoring;
@@ -36,6 +38,8 @@ public sealed class KsRaidScoringTest : GameTest
     private readonly EntProtoId _lootBag = "KsTestLootBag";
     private readonly EntProtoId _ruleProto = "KsTestLootRule";
     private static readonly EntProtoId HumanPrototype = "MobHuman";
+    private readonly EntProtoId _filledMob = "KsTestLootFilledMob";
+    private readonly EntProtoId _filledBackpack = "KsTestLootFilledBackpack";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -70,6 +74,28 @@ public sealed class KsRaidScoringTest : GameTest
     count: 10
   - type: StackPrice
     price: 10
+
+# A mob that spawns with a pocket filled, and a rucksack that spawns full: how a scavenger and a hauler are made.
+- type: entity
+  parent: MobHuman
+  id: KsTestLootFilledMob
+  components:
+  - type: EntityTableContainerFill
+    containers:
+      pocket1: !type:AllSelector
+        children:
+        - id: KsTestLootItem
+
+- type: entity
+  parent: ClothingBackpack
+  id: KsTestLootFilledBackpack
+  components:
+  - type: EntityTableContainerFill
+    containers:
+      storagebase: !type:AllSelector
+        children:
+        - id: KsTestLootItem
+          amount: 3
 
 # Holds things in a container of its own, so what is inside it is nothing but contained.
 - type: entity
@@ -120,6 +146,38 @@ public sealed class KsRaidScoringTest : GameTest
         var mobUid = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
         SEntMan.System<KsRaidOwnershipSystem>().SetOwner(mobUid, userId);
         return mobUid;
+    }
+
+    [Test]
+    public async Task StartStampsWhatAMobSpawnedCarrying()
+    {
+        await SetUpMap();
+        var pocketUids = new List<EntityUid>();
+        var backpackContentUids = new List<EntityUid>();
+
+        await Server.WaitAssertion(() =>
+        {
+            var mobUid = SSpawnAtPosition(_filledMob, _map.GridCoords);
+            var backpackUid = SSpawnAtPosition(_filledBackpack, _map.GridCoords);
+            var inventorySystem = SEntMan.System<Content.Shared.Inventory.InventorySystem>();
+            Assert.That(inventorySystem.TryEquip(mobUid, backpackUid, "back", silent: true, force: true),
+                "precondition: the rucksack was worn");
+
+            var containerSystem = SEntMan.System<SharedContainerSystem>();
+            Assert.That(containerSystem.TryGetContainer(mobUid, "pocket1", out var pocketContainer), Is.True);
+            pocketUids.AddRange(pocketContainer!.ContainedEntities);
+            Assert.That(containerSystem.TryGetContainer(backpackUid, "storagebase", out var storageContainer), Is.True);
+            backpackContentUids.AddRange(storageContainer!.ContainedEntities);
+            Assert.That(pocketUids, Is.Not.Empty, "precondition: the pocket was filled on spawn");
+            Assert.That(backpackContentUids, Has.Count.GreaterThan(1), "precondition: the rucksack was filled on spawn");
+
+            StartRaid();
+
+            foreach (var carriedUid in pocketUids.Concat(backpackContentUids))
+            {
+                Assert.That(_lootSystem.GetLoot(carriedUid), Is.EqualTo(1), "an item a mob spawned carrying, in a pocket or a rucksack");
+            }
+        });
     }
 
     [Test]
