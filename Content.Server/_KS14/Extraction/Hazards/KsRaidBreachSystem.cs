@@ -15,12 +15,13 @@ namespace Content.Server._KS14.Extraction.Hazards;
 ///         <see cref="KsRaidZone.Breaches"/>.
 /// </summary>
 /// <remarks>
-///     A band of floor across a room, <see cref="KsRaidZoneBreaches.Width"/> tiles wide and from wall to wall, is
-///         taken out, so raw bluespace shows through. The room's walls stay. A band across a room with a door on each
-///         side is a <see cref="KsRaidBreachKind.Cut"/>: a shortcut, with the walk round still there. A band that
-///         leaves two or three rows at a doorless end is an <see cref="KsRaidBreachKind.Island"/>: the way to the
-///         loot on it is across. Every carve is checked by flood fill first and given up if it would cut anything
-///         off, so it may only shrink the layout.
+///     A band of floor across a room, <see cref="KsRaidZoneBreaches.Width"/> rows of the room's floor (however
+///         ragged: inner walls, pillars and steps in the outline are only floor that is not the room's), is taken out,
+///         so raw bluespace shows through. The room's walls stay. A band that leaves every piece of the room with a
+///         door is a <see cref="KsRaidBreachKind.Cut"/>: a shortcut, with the walk round still there. A band that
+///         leaves a doorless pocket is an <see cref="KsRaidBreachKind.Island"/>: the way to the loot on it is across.
+///         Every carve is checked by flood fill first and given up if it would cut anything off, so it may only shrink
+///         the layout.
 /// </remarks>
 public sealed partial class KsRaidBreachSystem : EntitySystem
 {
@@ -34,30 +35,38 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     [Dependency] private EntityQuery<NpcTileDangerComponent> _tileDangerQuery = default!;
 
     /// <summary>
-    ///     The least rows a side of a cut keeps: its edge row against the void and two more.
+    ///     The least rows an island reaches back from the band, so it is a strip rather than a nook.
     /// </summary>
-    private const int MinCutSideRows = 3;
-
     private const int MinIslandRows = 2;
 
-    private const int MaxIslandRows = 3;
+    /// <summary>
+    ///     The most rows an island reaches back from the band.
+    /// </summary>
+    private const int MaxIslandRows = 6;
 
+    /// <summary>
+    ///     The least tiles of an island, so the loot has somewhere to lie.
+    /// </summary>
+    private const int MinIslandTiles = 6;
+
+    /// <summary>
+    ///     The least a band spans along its rows.
+    /// </summary>
     private const int MinBandLength = 3;
 
     /// <summary>
-    ///     A band across one room, as its rows. A band "along x" is made of rows of constant y.
+    ///     A band across one room: some of the room's floor in <see cref="KsRaidZoneBreaches.Width"/> rows, and the
+    ///         pocket that taking it out leaves with no door (none for a cut). A band "along x" is made of rows of
+    ///         constant y.
     /// </summary>
-    /// <param name="Start">The first row of the band; the rows either side of it are the edge rows.</param>
-    /// <param name="IslandOnLowSide">For an island: whether it is the side of the lower rows.</param>
-    private readonly record struct BandCandidate(
-        bool RowsAlongX,
-        int Start,
-        KsRaidBreachKind Kind,
-        bool IslandOnLowSide,
-        int ColumnMin,
-        int ColumnMax,
-        int RowMin,
-        int RowMax);
+    private sealed class BandCandidate
+    {
+        public bool RowsAlongX;
+        public int Start;
+        public KsRaidBreachKind Kind;
+        public List<Vector2i> Band = new();
+        public List<Vector2i> Island = new();
+    }
 
     /// <summary>
     ///     Cuts the breaches the theme asks for out of the layout. It may only shrink the layout, never split it.
@@ -136,7 +145,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     {
         var room = raidMap.Comp.Rooms[roomIndex];
         var doors = KsRaidHazardSystem.GetRoomDoors(raidMap.Comp, room, tiles);
-        var candidates = GetCandidates(raidMap.Comp, room, doors, settings);
+        var candidates = GetCandidates(room, doors, settings);
 
         while (candidates.Count > 0)
         {
@@ -151,7 +160,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             var candidate = ofKind[random.Next(ofKind.Count)];
             candidates.Remove(candidate);
 
-            if (!TryPlan(raidMap.Comp, room, settings, voidTiles, candidate, out var plan))
+            if (!TryPlan(raidMap.Comp, settings, voidTiles, candidate, out var plan))
                 continue;
 
             Apply(raidMap, grid, settings, hazardComponent, tiles, signed, voidTiles, roomIndex, doors, plan, random);
@@ -159,11 +168,6 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         }
 
         return false;
-    }
-
-    private static Vector2i At(bool rowsAlongX, int row, int column)
-    {
-        return rowsAlongX ? new Vector2i(column, row) : new Vector2i(row, column);
     }
 
     private static int RowOf(bool rowsAlongX, Vector2i tile)
@@ -177,76 +181,56 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Every band across the room that the theme's rules allow, before anything is checked by flood fill: wall to
-    ///         wall over full rows, nowhere near a door, and leaving each side either a cut's worth of rows with a door
-    ///         in it, or (for an island) two or three rows with no door and a side with a door to cross from.
+    ///     Every band across the room that the theme's rules allow, judged on the room's own floor before the layout is
+    ///         flood filled. For each axis and each run of <see cref="KsRaidZoneBreaches.Width"/> rows, the band is the
+    ///         room's floor in those rows: all of it, and each connected piece of it when an inner wall or pillar parts
+    ///         them. Rows need not be one run, nor the room a rectangle. The band keeps clear of every door, and taking
+    ///         it out leaves either every piece of the room with a door (a cut, which splits the room or only holes it),
+    ///         or one doorless pocket besides (an island, a strip of <see cref="MinIslandRows"/> to
+    ///         <see cref="MaxIslandRows"/> rows and at most half the room).
     /// </summary>
     private static List<BandCandidate> GetCandidates(
-        KsRaidMapComponent raidMap,
         KsRaidRoom room,
         List<(Vector2i Door, Vector2i IntoRoom)> doors,
         KsRaidZoneBreaches settings)
     {
         var candidates = new List<BandCandidate>();
+        if (room.Tiles.Count == 0 || doors.Count == 0)
+            return candidates;
+
         var width = Math.Max(1, settings.Width);
+        var roomTiles = new HashSet<Vector2i>(room.Tiles);
+        var doorTiles = new List<Vector2i>();
+        var entrances = new HashSet<Vector2i>();
+        foreach (var (door, intoRoom) in doors)
+        {
+            doorTiles.Add(door);
+            doorTiles.Add(door + intoRoom);
+            entrances.Add(door + intoRoom);
+        }
 
         foreach (var rowsAlongX in new[] { true, false })
         {
-            var rows = new Dictionary<int, (int Min, int Max, int Count)>();
-            foreach (var tile in room.Tiles)
+            var rowMin = room.Tiles.Min(tile => RowOf(rowsAlongX, tile));
+            var rowMax = room.Tiles.Max(tile => RowOf(rowsAlongX, tile));
+
+            for (var start = rowMin; start + width - 1 <= rowMax; start++)
             {
-                var row = RowOf(rowsAlongX, tile);
-                var column = ColumnOf(rowsAlongX, tile);
-                rows[row] = rows.TryGetValue(row, out var extent)
-                    ? (Math.Min(extent.Min, column), Math.Max(extent.Max, column), extent.Count + 1)
-                    : (column, column, 1);
-            }
-
-            if (rows.Count == 0)
-                continue;
-
-            var rowMin = rows.Keys.Min();
-            var rowMax = rows.Keys.Max();
-            var doorRows = doors.ConvertAll(door => RowOf(rowsAlongX, door.Door + door.IntoRoom));
-
-            for (var start = rowMin + MinIslandRows; start + width - 1 <= rowMax - MinIslandRows; start++)
-            {
-                var edgeLow = start - 1;
-                var edgeHigh = start + width;
-                if (!TryGetBandColumns(raidMap, rows, rowsAlongX, edgeLow, edgeHigh, out var columnMin, out var columnMax))
+                var bandStart = start;
+                var slice = room.Tiles.FindAll(tile => RowOf(rowsAlongX, tile) >= bandStart && RowOf(rowsAlongX, tile) < bandStart + width);
+                if (slice.Count == 0)
                     continue;
 
-                // Rows of the room below the low edge row and above the high one, the edge rows included.
-                var depthLow = start - rowMin;
-                var depthHigh = rowMax - edgeHigh + 1;
+                slice.Sort(KsRaidHazardSystem.CompareTiles);
+                var bands = new List<List<Vector2i>> { slice };
+                var pieces = GetPieces(slice, new HashSet<Vector2i>(slice));
+                if (pieces.Count > 1)
+                    bands.AddRange(pieces);
 
-                var doorLow = false;
-                var doorHigh = false;
-                var nearDoor = false;
-                foreach (var doorRow in doorRows)
+                foreach (var band in bands)
                 {
-                    if (doorRow >= edgeLow && doorRow <= edgeHigh)
-                        nearDoor = true;
-                    else if (doorRow < edgeLow)
-                        doorLow = true;
-                    else
-                        doorHigh = true;
-                }
-
-                if (nearDoor)
-                    continue;
-
-                if (doorLow && doorHigh && depthLow >= MinCutSideRows && depthHigh >= MinCutSideRows)
-                {
-                    candidates.Add(new BandCandidate(rowsAlongX, start, KsRaidBreachKind.Cut, false, columnMin, columnMax, rowMin, rowMax));
-                }
-                else if (!doorLow && doorHigh && depthLow is >= MinIslandRows and <= MaxIslandRows && depthHigh >= MinCutSideRows)
-                {
-                    candidates.Add(new BandCandidate(rowsAlongX, start, KsRaidBreachKind.Island, true, columnMin, columnMax, rowMin, rowMax));
-                }
-                else if (!doorHigh && doorLow && depthHigh is >= MinIslandRows and <= MaxIslandRows && depthLow >= MinCutSideRows)
-                {
-                    candidates.Add(new BandCandidate(rowsAlongX, start, KsRaidBreachKind.Island, false, columnMin, columnMax, rowMin, rowMax));
+                    if (TryClassify(roomTiles, doorTiles, entrances, rowsAlongX, start, width, band) is { } candidate)
+                        candidates.Add(candidate);
                 }
             }
         }
@@ -255,44 +239,120 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether the rows from <paramref name="edgeLow"/> to <paramref name="edgeHigh"/> are all there, run over the
-    ///         same full stretch of columns of at least <see cref="MinBandLength"/>, with a wall (nothing that can be
-    ///         walked on) past both ends of every one of them.
+    ///     What taking <paramref name="band"/> out of the room would make of it, judged on the room's own floor: a cut,
+    ///         an island, or nothing allowed.
     /// </summary>
-    private static bool TryGetBandColumns(
-        KsRaidMapComponent raidMap,
-        Dictionary<int, (int Min, int Max, int Count)> rows,
+    private static BandCandidate? TryClassify(
+        HashSet<Vector2i> roomTiles,
+        List<Vector2i> doorTiles,
+        HashSet<Vector2i> entrances,
         bool rowsAlongX,
-        int edgeLow,
-        int edgeHigh,
-        out int columnMin,
-        out int columnMax)
+        int start,
+        int width,
+        List<Vector2i> band)
     {
-        columnMin = 0;
-        columnMax = 0;
-        for (var row = edgeLow; row <= edgeHigh; row++)
+        var columnMin = band.Min(tile => ColumnOf(rowsAlongX, tile));
+        var columnMax = band.Max(tile => ColumnOf(rowsAlongX, tile));
+        if (columnMax - columnMin + 1 < MinBandLength)
+            return null;
+
+        // Nowhere near a door: neither the door nor the tile inside it touches the band, corners included.
+        foreach (var doorTile in doorTiles)
         {
-            if (!rows.TryGetValue(row, out var extent) || extent.Count != extent.Max - extent.Min + 1)
-                return false;
-
-            if (row == edgeLow)
+            foreach (var tile in band)
             {
-                columnMin = extent.Min;
-                columnMax = extent.Max;
-            }
-            else if (extent.Min != columnMin || extent.Max != columnMax)
-            {
-                return false;
-            }
-
-            if (raidMap.Distance.ContainsKey(At(rowsAlongX, row, columnMin - 1))
-                || raidMap.Distance.ContainsKey(At(rowsAlongX, row, columnMax + 1)))
-            {
-                return false;
+                if (Math.Abs(tile.X - doorTile.X) <= 1 && Math.Abs(tile.Y - doorTile.Y) <= 1)
+                    return null;
             }
         }
 
-        return columnMax - columnMin + 1 >= MinBandLength;
+        var bandTiles = new HashSet<Vector2i>(band);
+        var rest = new List<Vector2i>();
+        foreach (var tile in roomTiles)
+        {
+            if (!bandTiles.Contains(tile))
+                rest.Add(tile);
+        }
+
+        rest.Sort(KsRaidHazardSystem.CompareTiles);
+        List<Vector2i>? pocket = null;
+        var withDoor = 0;
+        foreach (var piece in GetPieces(rest, new HashSet<Vector2i>(rest)))
+        {
+            if (piece.Exists(entrances.Contains))
+            {
+                withDoor++;
+                continue;
+            }
+
+            // Two pockets: one of them would be stranded with no loot and no way in.
+            if (pocket != null)
+                return null;
+
+            pocket = piece;
+        }
+
+        if (withDoor == 0)
+            return null;
+
+        var candidate = new BandCandidate
+        {
+            RowsAlongX = rowsAlongX,
+            Start = start,
+            Kind = pocket == null ? KsRaidBreachKind.Cut : KsRaidBreachKind.Island,
+            Band = band,
+        };
+
+        if (pocket == null)
+            return candidate;
+
+        // How far back from the band the pocket reaches, in rows.
+        var depth = 0;
+        foreach (var tile in pocket)
+        {
+            var row = RowOf(rowsAlongX, tile);
+            depth = Math.Max(depth, row < start ? start - row : row - (start + width - 1));
+        }
+
+        if (depth < MinIslandRows || depth > MaxIslandRows || pocket.Count < MinIslandTiles || pocket.Count * 2 > roomTiles.Count)
+            return null;
+
+        candidate.Island = pocket;
+        return candidate;
+    }
+
+    /// <summary>
+    ///     The four-way connected pieces of <paramref name="tiles"/>, each in the order of <paramref name="ordered"/>,
+    ///         which is the order they are found in.
+    /// </summary>
+    private static List<List<Vector2i>> GetPieces(List<Vector2i> ordered, HashSet<Vector2i> tiles)
+    {
+        var pieces = new List<List<Vector2i>>();
+        var seen = new HashSet<Vector2i>();
+        var queue = new Queue<Vector2i>();
+        foreach (var first in ordered)
+        {
+            if (!seen.Add(first))
+                continue;
+
+            var piece = new List<Vector2i>();
+            queue.Enqueue(first);
+            while (queue.TryDequeue(out var tile))
+            {
+                piece.Add(tile);
+                foreach (var offset in KsRaidTileSystem.Neighbours)
+                {
+                    var next = tile + offset;
+                    if (tiles.Contains(next) && seen.Add(next))
+                        queue.Enqueue(next);
+                }
+            }
+
+            piece.Sort(KsRaidHazardSystem.CompareTiles);
+            pieces.Add(piece);
+        }
+
+        return pieces;
     }
 
     private sealed class BreachPlan
@@ -306,46 +366,41 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
 
     /// <summary>
     ///     Flood fills the layout without the tiles the candidate would take: every tile of it that could be walked to
-    ///         must still be, from the first insertion, with the band's edge rows (and those of every breach before it)
-    ///         kept off as the NPCs keep off them; and a cut must still be a detour of at least
-    ///         <see cref="KsRaidZoneBreaches.MinDetour"/> steps between its halves.
+    ///         must still be, from the first insertion, with the band's edge (and that of every breach before it) kept
+    ///         off as the NPCs keep off them; an island must be cut off by the band alone, whatever the room's doors
+    ///         said; and a cut must still be a detour of at least <see cref="KsRaidZoneBreaches.MinDetour"/> steps
+    ///         between its sides.
     /// </summary>
     private static bool TryPlan(
         KsRaidMapComponent raidMap,
-        KsRaidRoom room,
         KsRaidZoneBreaches settings,
         HashSet<Vector2i> voidTiles,
         BandCandidate candidate,
         out BreachPlan plan)
     {
-        plan = new BreachPlan { Kind = candidate.Kind };
-        var width = Math.Max(1, settings.Width);
-        var edgeLow = candidate.Start - 1;
-        var edgeHigh = candidate.Start + width;
-
-        for (var row = candidate.Start; row < edgeHigh; row++)
+        plan = new BreachPlan
         {
-            for (var column = candidate.ColumnMin; column <= candidate.ColumnMax; column++)
+            Kind = candidate.Kind,
+            Band = new List<Vector2i>(candidate.Band),
+            Island = new List<Vector2i>(candidate.Island),
+        };
+
+        // The edge: every tile of the layout against the band, the island's included.
+        var bandTiles = new HashSet<Vector2i>(plan.Band);
+        var edge = new HashSet<Vector2i>();
+        foreach (var tile in plan.Band)
+        {
+            foreach (var offset in KsRaidTileSystem.Neighbours)
             {
-                plan.Band.Add(At(candidate.RowsAlongX, row, column));
+                var next = tile + offset;
+                if (!bandTiles.Contains(next) && raidMap.Distance.ContainsKey(next))
+                    edge.Add(next);
             }
         }
 
-        for (var column = candidate.ColumnMin; column <= candidate.ColumnMax; column++)
-        {
-            plan.Edge.Add(At(candidate.RowsAlongX, edgeLow, column));
-            plan.Edge.Add(At(candidate.RowsAlongX, edgeHigh, column));
-        }
-
-        if (candidate.Kind == KsRaidBreachKind.Island)
-        {
-            foreach (var tile in room.Tiles)
-            {
-                var row = RowOf(candidate.RowsAlongX, tile);
-                if (candidate.IslandOnLowSide ? row <= edgeLow : row >= edgeHigh)
-                    plan.Island.Add(tile);
-            }
-        }
+        plan.Edge = edge.ToList();
+        if (plan.Edge.Count == 0)
+            return false;
 
         var removed = new HashSet<Vector2i>(plan.Band);
         removed.UnionWith(plan.Island);
@@ -358,6 +413,15 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         var reach = Walk(raidMap, new[] { first }, removed);
         if (!ReachesEverything(raidMap, reach, removed) || !ReachesAll(reach, raidMap.InsertionTiles) || !ReachesAll(reach, raidMap.ExtractionTiles))
             return false;
+
+        // An island is one only if the band alone cuts it off: a band across part of a room can leave its side joined to
+        // the rest round the end of an inner wall.
+        if (candidate.Kind == KsRaidBreachKind.Island)
+        {
+            var reachPastBand = Walk(raidMap, new[] { first }, new HashSet<Vector2i>(plan.Band));
+            if (plan.Island.Exists(reachPastBand.ContainsKey))
+                return false;
+        }
 
         // As the NPCs see it: the edge rows are not for walking on either.
         var keepOff = new HashSet<Vector2i>(removed);
@@ -372,13 +436,11 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
 
         if (candidate.Kind == KsRaidBreachKind.Cut)
         {
-            var lowEdge = new List<Vector2i>();
-            var highEdge = new List<Vector2i>();
-            for (var column = candidate.ColumnMin; column <= candidate.ColumnMax; column++)
-            {
-                lowEdge.Add(At(candidate.RowsAlongX, edgeLow, column));
-                highEdge.Add(At(candidate.RowsAlongX, edgeHigh, column));
-            }
+            var width = Math.Max(1, settings.Width);
+            var lowEdge = plan.Edge.FindAll(tile => RowOf(candidate.RowsAlongX, tile) < candidate.Start);
+            var highEdge = plan.Edge.FindAll(tile => RowOf(candidate.RowsAlongX, tile) >= candidate.Start + width);
+            if (lowEdge.Count == 0 || highEdge.Count == 0)
+                return false;
 
             // Walking round from one half to the other is a trip, or the shortcut is no shortcut.
             var round = Walk(raidMap, lowEdge, removed);

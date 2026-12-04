@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Admin;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.NPC.Squad;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Hazards;
 using Content.Shared.NPC.Components;
 using Content.Shared.NPC.Prototypes;
 using Content.Shared.NPC.Systems;
@@ -24,7 +26,8 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// <summary>
 ///     Content: full raids of each of the module's themes are made, populated and opened, from a few fixed seeds each,
 ///         and every zone of the theme has a room (a sector kind only if a sector was drawn as it), and holds NPCs where a
-///         room of it has space beyond the safe radius; gate rooms hold none. Each raid has
+///         room of it has space beyond the safe radius, unless it lists nobody; gate rooms hold none. Its hazards are
+///         only where the theme asks, and turrets come with exactly one console and keep clear of the insertions. Each raid has
 ///         no Redacted yet, more scavengers (standing or yet to arrive) than NanoTrasen paramilitary, and elites within the cap; the response, the
 ///         decoherence re-localisation and <c>ks_raid_tp</c> find their places. The module's data is not static, so the YAML linter does not
 ///         demand it of public checkouts; without the module the test is ignored.
@@ -55,7 +58,8 @@ public sealed class KsRaidModuleThemesTest : GameTest
 
     /// <summary>
     ///     Each sectored theme of the module's rule, generated and laid out from several seeds as a raid attempt is:
-    ///         few are discarded (a raid tries the next seed, so a discard costs a whole generation), and every
+    ///         few are discarded (a raid tries the next seed, so a discard costs a whole generation), every outer kind is
+    ///         in no fewer and no more sectors than it allows, and drawn in some raid over the seeds, and every
     ///         insertion's walk to the core is at least the theme's ratio times its straight distance. The discards and
     ///         their reasons are written to the test output.
     /// </summary>
@@ -72,10 +76,14 @@ public sealed class KsRaidModuleThemesTest : GameTest
         Assert.That(themes, Is.Not.Empty, "the module has no sectored raid theme");
 
         var tooOftenDiscarded = new List<string>();
+        var kindsNeverDrawn = new List<string>();
         foreach (var theme in themes)
         {
             var discarded = 0;
             var lines = new List<string>();
+
+            // Raids of this theme with at least one sector of each zone (only outer zones are sector kinds).
+            var raidsWithKind = new int[theme.Zones.Count];
             foreach (var seed in LayoutSeeds)
             {
                 var label = $"{theme.ID} seed {seed}";
@@ -86,6 +94,24 @@ public sealed class KsRaidModuleThemesTest : GameTest
                         discarded++;
                         lines.Add($"{label}: discarded: {failure}");
                         return;
+                    }
+
+                    // Each outer kind is in as many sectors as it allows, at least as many as it demands.
+                    var sectorsOfKind = new int[theme.Zones.Count];
+                    foreach (var sector in raidMap.Comp.Sectors)
+                    {
+                        sectorsOfKind[sector.Zone]++;
+                    }
+
+                    for (var zone = 0; zone < theme.Zones.Count; zone++)
+                    {
+                        if (theme.Zones[zone].Ring != KsRaidRing.Outer)
+                            continue;
+
+                        Assert.That(sectorsOfKind[zone], Is.InRange(theme.Zones[zone].MinSectors, theme.Zones[zone].MaxSectors),
+                            $"{label}: {sectorsOfKind[zone]} sectors of zone {zone}");
+                        if (sectorsOfKind[zone] > 0)
+                            raidsWithKind[zone]++;
                     }
 
                     var walk = KsRaidTestHelpers.WalkOver(raidMap.Comp, raidMap.Comp.Connectors.ConvertAll(connector => connector.InnerDoor));
@@ -112,12 +138,28 @@ public sealed class KsRaidModuleThemesTest : GameTest
 
             TestContext.Out.WriteLine($"{theme.ID}: {discarded} of {LayoutSeeds.Length} seeds discarded");
 
+            // Every kind a sector can be drawn as is drawn in some raid over the seeds.
+            for (var zone = 0; zone < theme.Zones.Count; zone++)
+            {
+                var kind = theme.Zones[zone];
+                if (kind.Ring != KsRaidRing.Outer)
+                    continue;
+
+                TestContext.Out.WriteLine($"{theme.ID}: zone {zone} drawn in {raidsWithKind[zone]} of {LayoutSeeds.Length - discarded} raids");
+                if (raidsWithKind[zone] == 0 && (kind.MinSectors > 0 || kind.SectorWeight > 0f && kind.MaxSectors > 0))
+                    kindsNeverDrawn.Add($"{theme.ID}: zone {zone} drawn in no raid of {LayoutSeeds.Length - discarded}");
+            }
+
             // Under one in three: a raid then takes under 1.5 generations on average.
             if (discarded * 3 >= LayoutSeeds.Length)
                 tooOftenDiscarded.Add($"{theme.ID}: {discarded} of {LayoutSeeds.Length} seeds discarded");
         }
 
-        Assert.That(tooOftenDiscarded, Is.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(tooOftenDiscarded, Is.Empty);
+            Assert.That(kindsNeverDrawn, Is.Empty);
+        });
     }
 
     /// <summary>
@@ -139,6 +181,76 @@ public sealed class KsRaidModuleThemesTest : GameTest
 
         themes.Sort((first, second) => string.CompareOrdinal(first.ID, second.ID));
         return themes;
+    }
+
+    /// <summary>
+    ///     The hazards of one raid: where there are turrets there is exactly one control console, the one they answer to,
+    ///         and no turret stands within its zone's clearance of an insertion or extraction; nothing is placed in a
+    ///         zone that does not ask for it. The counts are written to the test output.
+    /// </summary>
+    private void CheckHazards(KsRaidThemePrototype theme, Entity<KsRaidMapComponent> raidMap, string label)
+    {
+        SEntMan.TryGetComponent<KsRaidHazardComponent>(raidMap.Owner, out var hazardComponent);
+        var turrets = hazardComponent?.Turrets ?? new List<EntityUid>();
+        var tripwires = hazardComponent?.Tripwires.Count ?? 0;
+        var hotRooms = hazardComponent?.HotRooms ?? new List<int>();
+        var breaches = hazardComponent?.Breaches ?? new List<KsRaidBreach>();
+        TestContext.Out.WriteLine($"{label}: HAZARDS turrets {turrets.Count}, tripwires {tripwires}, hot rooms {hotRooms.Count}, breaches {breaches.Count} ({breaches.FindAll(breach => breach.Kind == KsRaidBreachKind.Island).Count} islands)");
+
+        var transformSystem = Server.System<SharedTransformSystem>();
+        var mapSystem = Server.System<SharedMapSystem>();
+        var gridComponent = SEntMan.GetComponent<MapGridComponent>(raidMap.Comp.GridUid);
+
+        // Hot rooms and breaches only in zones that ask for them.
+        foreach (var roomIndex in hotRooms)
+        {
+            Assert.That(theme.Zones[raidMap.Comp.Rooms[roomIndex].Zone].HotRooms, Is.Not.Null, $"{label}: hot room {roomIndex} in a zone without hot rooms");
+        }
+
+        foreach (var breach in breaches)
+        {
+            Assert.That(theme.Zones[raidMap.Comp.Rooms[breach.Room].Zone].Breaches, Is.Not.Null, $"{label}: breach in room {breach.Room}, in a zone without breaches");
+        }
+
+        // The consoles on the map, by the theme's console prototype.
+        var consoles = new List<EntityUid>();
+        var consoleQuery = SEntMan.AllEntityQueryEnumerator<KsRaidTurretConsoleComponent, MetaDataComponent, TransformComponent>();
+        while (consoleQuery.MoveNext(out var consoleUid, out _, out var metaDataComponent, out var consoleTransform))
+        {
+            if (consoleTransform.MapUid == raidMap.Owner && metaDataComponent.EntityPrototype?.ID == theme.TurretControl?.Console.Id)
+                consoles.Add(consoleUid);
+        }
+
+        if (turrets.Count == 0)
+        {
+            Assert.That(consoles, Is.Empty, $"{label}: a turret console and no turrets");
+            return;
+        }
+
+        Assert.That(theme.TurretControl, Is.Not.Null, $"{label}: turrets and no turret control in the theme");
+        Assert.That(consoles, Has.Count.EqualTo(1), $"{label}: turret consoles");
+        Assert.That(hazardComponent!.Console, Is.EqualTo(consoles[0]), $"{label}: the map's console");
+
+        var zoneOfTile = Server.System<KsRaidTileSystem>().GetZoneOfTiles(raidMap.Comp, (raidMap.Comp.GridUid, gridComponent));
+        foreach (var turretUid in turrets)
+        {
+            // One already shot apart in the opening ticks is no longer anybody's problem.
+            if (!SEntMan.TryGetComponent<KsRaidTurretComponent>(turretUid, out var turretComponent))
+                continue;
+
+            Assert.That(turretComponent.Console, Is.EqualTo(consoles[0]), $"{label}: turret {turretUid} answers to another console");
+
+            var tile = mapSystem.TileIndicesFor(raidMap.Comp.GridUid, gridComponent, transformSystem.GetMoverCoordinates(turretUid));
+            Assert.That(zoneOfTile.TryGetValue(tile, out var zone), Is.True, $"{label}: turret at {tile}, in no zone");
+            var settings = theme.Zones[zone].Turrets;
+            Assert.That(settings, Is.Not.Null, $"{label}: turret at {tile} in zone {zone}, which has no turrets");
+
+            foreach (var fixture in System.Linq.Enumerable.Concat(raidMap.Comp.InsertionTiles, raidMap.Comp.ExtractionTiles))
+            {
+                var distance = (tile - fixture).Length;
+                Assert.That(distance, Is.GreaterThan(settings!.Clearance), $"{label}: turret at {tile} is {distance:0.0} from {fixture}");
+            }
+        }
     }
 
     [Test]
@@ -189,7 +301,18 @@ public sealed class KsRaidModuleThemesTest : GameTest
             var (theme, seed) = raidsToMake[raid];
 
             await Server.WaitPost(() => ruleSystem.SkipIntermission((ruleUid, SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid))));
-            await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
+
+            // Counted here rather than by the helper, for the output: generation and population, sliced across ticks.
+            var generationTicks = 0;
+            var generationCapTicks = KsRaidTestHelpers.SecondsToTicks(Pair, GenerationCapSeconds);
+            while (KsRaidTestHelpers.GetPhase(Pair, ruleUid) != KsRaidPhase.Active && generationTicks < generationCapTicks)
+            {
+                await Pair.RunTicksSync(1);
+                generationTicks++;
+            }
+
+            Assert.That(KsRaidTestHelpers.GetPhase(Pair, ruleUid), Is.EqualTo(KsRaidPhase.Active),
+                $"the raid of {theme.ID} from seed {seed} was not made in {GenerationCapSeconds} s");
 
             await Server.WaitAssertion(() =>
             {
@@ -222,6 +345,10 @@ public sealed class KsRaidModuleThemesTest : GameTest
                 while (query.MoveNext(out var uid, out _, out var transformComponent))
                 {
                     if (transformComponent.MapUid != mapUid)
+                        continue;
+
+                    // A turret takes the garrison's side, but is a hazard, counted below, not one of the people.
+                    if (SEntMan.HasComponent<KsRaidTurretComponent>(uid))
                         continue;
 
                     if (factionSystem.IsMember(uid, _redacted))
@@ -275,7 +402,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
                 var label = $"{theme.ID} seed {seed} (map seed {raidMap.Seed})";
                 TestContext.Out.WriteLine($"{label} room distances: {string.Join(" ", distances)}; farthest tile {System.Linq.Enumerable.Max(raidMap.Distance.Values)}");
                 TestContext.Out.WriteLine($"{label}: {raidMap.Rooms.Count} rooms, rooms by zone {string.Join("/", roomsByZone)}, NPCs by zone {string.Join("/", npcsOfZone)}");
-                TestContext.Out.WriteLine($"{label}: COUNTS scavengers {scavengers}, basic NT {basicNt}, elite NT {eliteNt}, Redacted {redacted}");
+                TestContext.Out.WriteLine($"{label}: COUNTS scavengers {scavengers}, basic NT {basicNt}, elite NT {eliteNt}, Redacted {redacted}, generation {generationTicks} ticks, sector zones {string.Join("/", raidMap.Sectors.ConvertAll(sector => sector.Zone))}");
 
                 var ringZones = KsRaidLayoutSystem.HasRingZones(theme);
                 for (var zone = 0; zone < theme.Zones.Count; zone++)
@@ -286,10 +413,15 @@ public sealed class KsRaidModuleThemesTest : GameTest
                         continue;
 
                     Assert.That(roomsOfZone.TryGetValue(zone, out var rooms), Is.True, $"{label}: no room in zone {zone} (room distances {string.Join(" ", distances)})");
-                    Assert.That(npcsOfZone[zone], Is.GreaterThan(0), $"{label}: no NPC in the {rooms!.Count} rooms of zone {zone}");
+
+                    // A zone that lists nobody holds nobody.
+                    if (theme.Zones[zone].Npcs.Count != 0)
+                        Assert.That(npcsOfZone[zone], Is.GreaterThan(0), $"{label}: no NPC in the {rooms!.Count} rooms of zone {zone}");
                 }
 
                 Assert.That(npcsInGates, Is.Zero, $"{label}: NPCs in gate rooms");
+
+                CheckHazards(theme, (mapUid, raidMap), label);
 
                 // A core can be entered: both doors of every connector, and every core room walked to.
                 var coreProblems = KsRaidTestHelpers.FindCoreAccessProblems(Pair, mapUid);

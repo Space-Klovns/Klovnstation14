@@ -207,6 +207,19 @@ public sealed class KsRaidBreachTest : GameTest
         return room;
     }
 
+    private static KsRaidRoom MakeRoom(List<Vector2i> tiles)
+    {
+        var room = new KsRaidRoom
+        {
+            Bounds = new Box2i(tiles.Min(tile => tile.X), tiles.Min(tile => tile.Y), tiles.Max(tile => tile.X) + 1, tiles.Max(tile => tile.Y) + 1),
+            Zone = 0,
+            Role = KsRaidRoomRole.Outer,
+        };
+
+        room.Tiles.AddRange(tiles);
+        return room;
+    }
+
     private static Dictionary<Vector2i, int> Flood(HashSet<Vector2i> walkable, Vector2i source)
     {
         var distance = new Dictionary<Vector2i, int> { [source] = 0 };
@@ -225,11 +238,8 @@ public sealed class KsRaidBreachTest : GameTest
         return distance;
     }
 
-    private async Task<Facility> Build()
+    private Task<Facility> Build()
     {
-        var testMap = await Pair.CreateTestMap();
-        var facility = new Facility { Grid = testMap.Grid };
-
         var rooms = new List<KsRaidRoom>
         {
             MakeRoom(10, 2, 20, 8),     // the only way on
@@ -254,13 +264,33 @@ public sealed class KsRaidBreachTest : GameTest
             floor.Add(new Vector2i(38, y));
         }
 
+        return Build(rooms, floor, Doors, Right, Top, Insertion, Extraction);
+    }
+
+    /// <summary>
+    ///     Builds a facility: <paramref name="corridors"/> and the rooms' tiles are floor, <paramref name="doors"/> are
+    ///         airlocks, everything else in the rectangle is wall, and the layout is the walk from the insertion.
+    /// </summary>
+    private async Task<Facility> Build(
+        List<KsRaidRoom> rooms,
+        HashSet<Vector2i> corridors,
+        Vector2i[] doors,
+        int right,
+        int top,
+        Vector2i insertion,
+        Vector2i extraction)
+    {
+        var testMap = await Pair.CreateTestMap();
+        var facility = new Facility { Grid = testMap.Grid };
+
+        var floor = new HashSet<Vector2i>(corridors);
         foreach (var room in rooms)
         {
             floor.UnionWith(room.Tiles);
         }
 
         facility.Walkable = new HashSet<Vector2i>(floor);
-        facility.Walkable.UnionWith(Doors);
+        facility.Walkable.UnionWith(doors);
 
         await Server.WaitPost(() =>
         {
@@ -269,14 +299,14 @@ public sealed class KsRaidBreachTest : GameTest
             var raidMapComponent = SEntMan.AddComponent<KsRaidMapComponent>(testMap.MapUid);
             facility.RaidMap = (testMap.MapUid, raidMapComponent);
 
-            for (var x = 0; x <= Right; x++)
+            for (var x = 0; x <= right; x++)
             {
-                for (var y = 0; y <= Top; y++)
+                for (var y = 0; y <= top; y++)
                 {
                     var tile = new Vector2i(x, y);
                     mapSystem.SetTile(testMap.Grid, tile, testMap.Tile.Tile);
                     var coordinates = mapSystem.GridTileToLocal(testMap.Grid.Owner, testMap.Grid.Comp, tile);
-                    if (Doors.Contains(tile))
+                    if (doors.Contains(tile))
                         SEntMan.SpawnAtPosition(_doorPrototype, coordinates);
                     else if (!floor.Contains(tile))
                         SEntMan.SpawnAtPosition(_wallPrototype, coordinates);
@@ -289,7 +319,7 @@ public sealed class KsRaidBreachTest : GameTest
                 }
             }
 
-            foreach (var (tile, steps) in Flood(facility.Walkable, Insertion))
+            foreach (var (tile, steps) in Flood(facility.Walkable, insertion))
             {
                 raidMapComponent.Distance.Add(tile, steps);
             }
@@ -300,8 +330,8 @@ public sealed class KsRaidBreachTest : GameTest
             }
 
             raidMapComponent.Rooms.AddRange(rooms);
-            raidMapComponent.InsertionTiles.Add(Insertion);
-            raidMapComponent.ExtractionTiles.Add(Extraction);
+            raidMapComponent.InsertionTiles.Add(insertion);
+            raidMapComponent.ExtractionTiles.Add(extraction);
         });
 
         await Pair.RunTicksSync(2);
@@ -654,5 +684,113 @@ public sealed class KsRaidBreachTest : GameTest
         });
 
         await Remove(facility);
+    }
+
+    // The ragged facility: rooms as upstream's maps have them, whose rows are never one clean run.
+    private const int RaggedRight = 34;
+    private const int RaggedTop = 21;
+    private const int RaggedRoomPillared = 0;
+    private static readonly Vector2i RaggedInsertion = new(1, 5);
+    private static readonly Vector2i RaggedExtraction = new(30, 5);
+    private static readonly Vector2i[] RaggedDoors = [new(11, 7), new(23, 7)];
+
+    /// <summary>
+    ///     A corridor with two dead-end rooms off it, each with one door at the bottom. The first is stepped (its top
+    ///         part narrower) with a pillar in the middle, so none of its rows across the doorless end is one run from
+    ///         wall to wall. The second has no second door but an archway at its top end, onto a corridor that loops
+    ///         back: by its doors its top end is a doorless pocket, yet it can be walked to, so it is no island (a band
+    ///         between it and the archway is a cut).
+    /// </summary>
+    private Task<Facility> BuildRagged()
+    {
+        var pillared = new List<Vector2i>();
+        for (var x = 10; x <= 17; x++)
+        {
+            for (var y = 8; y <= 16; y++)
+            {
+                var pillar = x == 13 && y is 11 or 12;
+                var stepped = x < 12 && y >= 13;
+                if (!pillar && !stepped)
+                    pillared.Add(new Vector2i(x, y));
+            }
+        }
+
+        var archway = new List<Vector2i>();
+        for (var x = 22; x <= 24; x++)
+        {
+            for (var y = 8; y <= 16; y++)
+            {
+                archway.Add(new Vector2i(x, y));
+            }
+        }
+
+        var corridors = new HashSet<Vector2i> { new(11, 6), new(23, 6), new(23, 17), new(23, 18) };
+        for (var x = 1; x <= 32; x++)
+        {
+            corridors.Add(new Vector2i(x, 5));
+        }
+
+        // The loop from the archway back to the corridor.
+        for (var x = 23; x <= 32; x++)
+        {
+            corridors.Add(new Vector2i(x, 19));
+        }
+
+        for (var y = 6; y <= 19; y++)
+        {
+            corridors.Add(new Vector2i(32, y));
+        }
+
+        corridors.Add(new Vector2i(23, 19));
+        return Build([MakeRoom(pillared), MakeRoom(archway)], corridors, RaggedDoors, RaggedRight, RaggedTop, RaggedInsertion, RaggedExtraction);
+    }
+
+    [Test]
+    public async Task RaggedRoomsAreBreachedAndAnIslandIsOnlyReachableAcrossTheGap()
+    {
+        for (var seed = 0; seed < 6; seed++)
+        {
+            // Islands only, so the archway room's doorless end is always tried as one.
+            var facility = await BuildRagged();
+            await Carve(facility, _themeIslandsOnly, seed);
+
+            await Server.WaitAssertion(() =>
+            {
+                var hazard = SComp<KsRaidHazardComponent>(facility.RaidMap.Owner);
+                var raidMap = facility.RaidMap.Comp;
+                var island = hazard.Breaches.SelectMany(breach => breach.Island).ToHashSet();
+                var flood = Flood(GetWalkableNow(facility), RaggedInsertion);
+                var carved = GetCarved(hazard);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        hazard.Breaches.Where(breach => breach.Kind == KsRaidBreachKind.Island).Select(breach => breach.Room),
+                        Is.EquivalentTo(new[] { RaggedRoomPillared }),
+                        $"seed {seed}: the stepped room with the pillar gets an island; the one with the archway none");
+
+                    Assert.That(island.Where(flood.ContainsKey), Is.Empty, $"seed {seed}: the island can only be reached across the gap");
+                    Assert.That(island.All(tile => HasFloor(facility, tile)), Is.True, $"seed {seed}: the island is floor");
+                    Assert.That(
+                        island.Any(tile => carved.Any(band => Math.Abs(band.X - tile.X) + Math.Abs(band.Y - tile.Y) == 1)),
+                        Is.True,
+                        $"seed {seed}: the island lies against the gap");
+
+                    var cutOff = facility.Walkable.Where(tile => HasFloor(facility, tile) && !island.Contains(tile) && !flood.ContainsKey(tile)).ToList();
+                    Assert.That(cutOff, Is.Empty, $"seed {seed}: tiles cut off from the insertion");
+                    foreach (var door in RaggedDoors)
+                    {
+                        Assert.That(flood, Does.ContainKey(door), $"seed {seed}: the door at {door}");
+                    }
+
+                    Assert.That(flood, Does.ContainKey(RaggedExtraction), $"seed {seed}: the extraction point");
+
+                    var layout = raidMap.Distance.Where(pair => !island.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+                    Assert.That(layout, Is.EquivalentTo(flood), $"seed {seed}: the layout's walk is the map's");
+                });
+            });
+
+            await Remove(facility);
+        }
     }
 }

@@ -17,3 +17,8 @@ ent-KsRaidSpawnerOperativeNtCorePistol = nanotrasen paramilitary
 ent-KsRaidSpawnerOperativeNtCoreXL8 = nanotrasen paramilitary
     .suffix = Raid, Core, Armed, NT-Elite, XL8
     .desc = An NT Asset Recovery veteran.
+
+# Resources\Prototypes\_KsModule\Extraction\Entities\raid_operatives_nt.yml
+ent-KsRaidSpawnerOperativeNtTechnician = nanotrasen paramilitary
+    .suffix = Raid, Armed, NT, Pistol, Technician
+    .desc = An NT Asset Recovery trooper who tends the turrets.

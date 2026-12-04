@@ -135,7 +135,7 @@ public sealed class KsRaidDarkNpcTest : GameTest
                     $"{npc.Id}: a hostile too dimly lit to aim at should not be seen from afar");
 
                 // Control: the dim spot is one the stock operative this one is made from does see.
-                var stock = StockOf(npc);
+                var stock = StockOf(npc, raidNpcs);
                 Assert.That(await PerceptionSees(stock, Lighting.Dim, RangeTiles, dimOffset), Is.True,
                     $"control: the stock {stock.Id} should see the dimly lit hostile, or the dim spot proves nothing");
             }
@@ -167,13 +167,21 @@ public sealed class KsRaidDarkNpcTest : GameTest
     }
 
     /// <summary>
-    ///     The stock NPC a raid NPC is made from: its prototype's first parent.
+    ///     The stock NPC a raid NPC is made from: its prototype's first parent, followed past any parent that is itself a
+    ///         raid NPC (a variant of another raid spawner has the raid's darkness settings too).
     /// </summary>
-    private EntProtoId StockOf(EntProtoId npc)
+    private EntProtoId StockOf(EntProtoId npc, List<EntProtoId> raidNpcs)
     {
-        var parents = SProtoMan.Index(npc).Parents;
-        Assert.That(parents, Is.Not.Null.And.Not.Empty, $"{npc.Id} has no stock parent");
-        return parents![0];
+        var current = npc;
+        do
+        {
+            var parents = SProtoMan.Index(current).Parents;
+            Assert.That(parents, Is.Not.Null.And.Not.Empty, $"{current.Id} has no stock parent");
+            current = parents![0];
+        }
+        while (raidNpcs.Contains(current));
+
+        return current;
     }
 
     /// <summary>
