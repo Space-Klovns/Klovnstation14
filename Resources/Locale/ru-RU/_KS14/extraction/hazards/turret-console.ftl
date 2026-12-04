@@ -1,0 +1,9 @@
+ks-raid-turret-console-armed = Турели включены.
+ks-raid-turret-console-off = Турели выключены.
+ks-raid-turret-console-rogue-begin = Стираются таблицы свой-чужой. Отойдите.
+ks-raid-turret-console-rogue = Таблицы свой-чужой стёрты. Турели вышли из-под контроля.
+ks-raid-turret-console-final = Нет ответа.
+ks-raid-turret-console-examine-armed = Экран янтарный. Турели включены.
+ks-raid-turret-console-examine-off = Экран зелёный. Турели выключены.
+ks-raid-turret-console-examine-rogue = Экран мигает красным. Турели стреляют по всем.
+ks-raid-turret-console-verb-rogue = Стереть таблицы свой-чужой

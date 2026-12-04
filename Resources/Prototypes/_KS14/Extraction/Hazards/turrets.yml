@@ -1,0 +1,92 @@
+# The raid's laser turrets: on the NT garrison's side while armed, dead while off, everyone's enemy once rogue. A
+#   KsRaidTurretConsole sets their mode (see the console below); they run on their own cells, not on the raid's bus.
+- type: entity
+  parent: KsWeaponTurretSyndicateLaserTracking
+  id: KsRaidTurretLaser
+  suffix: Raid, Laser, NT
+  components:
+  - type: Transform
+    anchored: true
+  - type: NpcFactionMember
+    factions:
+    - KsNanoTrasenOperative
+  - type: KsFactionCollisionShooter
+  - type: KsLaserSight
+    color: '#ffb030'
+  - type: PointLight
+    radius: 1.5
+    energy: 1.2
+    color: '#ffb030'
+    castShadows: false
+  - type: KsRaidTurret
+    armedFactions: [ KsNanoTrasenOperative ]
+    rogueFactions: [ KsRogueMachine ]
+    armedColor: '#ffb030'
+    rogueColor: '#ff2a2a'
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 150
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalGlassBreak
+
+- type: entity
+  parent: BaseStructure
+  id: KsRaidTurretConsole
+  name: turret control panel
+  description: A wall-mounted panel that sets the raid's laser turrets.
+  components:
+  - type: Transform
+    anchored: true
+  - type: WallMount
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: Structures/Wallmounts/turret_controls.rsi
+    drawdepth: SmallObjects
+    noRot: false
+    layers:
+    - state: base
+    - state: stun
+      map: [ "enum.KsRaidTurretConsoleVisualLayers.Screen" ]
+      shader: unshaded
+  - type: EmissiveLayers
+    glowRadius: 0.15
+    layers: [ enum.KsRaidTurretConsoleVisualLayers.Screen ]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.KsRaidTurretConsoleVisuals.Mode:
+        enum.KsRaidTurretConsoleVisualLayers.Screen:
+          Off: { state: safe }
+          Armed: { state: stun }
+          Rogue: { state: lethal }
+      enum.PowerDeviceVisuals.Powered:
+        enum.KsRaidTurretConsoleVisualLayers.Screen:
+          True: { visible: true }
+          False: { visible: false }
+  - type: ApcPowerReceiver
+    powerLoad: 200
+  - type: KsPowerBusLoad
+  - type: Damageable
+    damageModifierSet: StructuralMetallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 200
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+  - type: KsRaidTurretConsole
+  placement:
+    mode: SnapgridCenter
+    snap:
+    - Wallmount

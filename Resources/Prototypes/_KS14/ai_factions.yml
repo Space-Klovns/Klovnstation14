@@ -12,6 +12,7 @@
   - Wizard
   - Xenoborg
   - KsContractor
+  - KsRogueMachine
 
 # The NT paramilitary and the Redacted were once hostile to each other, for testing; they are not any more.
 
@@ -31,6 +32,7 @@
   - AllHostile
   - Wizard
   - Xenoborg
+  - KsRogueMachine
 
 # What a player of the extraction mode plays as: hostile to the NT paramilitary, the Redacted and every other faction
 #   that fights, and not to NanoTrasen itself, nor to its own faction (fighting each other is the players' own choice).
@@ -48,3 +50,23 @@
   - AllHostile
   - Wizard
   - Xenoborg
+  - KsRogueMachine
+
+# A machine whose friend-or-foe tables were purged: it shoots whatever moves, and what it shoots at shoots back. Its own
+#   targeting needs only this side; the factions that list it here and it them are the ones whose NPCs answer it.
+- type: npcFaction
+  id: KsRogueMachine
+  hostile:
+  - KsNanoTrasenOperative
+  - KsRedacted
+  - KsContractor
+  - NanoTrasen
+  - Syndicate
+  - SimpleHostile
+  - Xeno
+  - Zombie
+  - Dragon
+  - AllHostile
+  - Wizard
+  - Xenoborg
+  - Revolutionary

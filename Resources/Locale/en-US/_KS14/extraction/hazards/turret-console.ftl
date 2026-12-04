@@ -1,0 +1,9 @@
+ks-raid-turret-console-armed = Turrets armed.
+ks-raid-turret-console-off = Turrets off.
+ks-raid-turret-console-rogue-begin = Friend-or-foe tables purging. Stand clear.
+ks-raid-turret-console-rogue = Friend-or-foe tables purged. Turrets rogue.
+ks-raid-turret-console-final = No response.
+ks-raid-turret-console-examine-armed = The screen is amber. The turrets are armed.
+ks-raid-turret-console-examine-off = The screen is green. The turrets are off.
+ks-raid-turret-console-examine-rogue = The screen flashes red. The turrets shoot everyone.
+ks-raid-turret-console-verb-rogue = Purge friend-or-foe tables
