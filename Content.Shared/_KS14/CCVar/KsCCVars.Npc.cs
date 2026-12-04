@@ -78,4 +78,27 @@ public sealed partial class KsCCVars
     [CVarControl(AdminFlags.Debug)]
     public static readonly CVarDef<float> NpcFireRollMinStacks =
         CVarDef.Create("klovn.npc.fire_roll_min_stacks", 2f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Tiles: how far an explosion of no intensity at all is heard by NPCs, as a gunshot is by its sound's range. See
+    ///         <see cref="NpcExplosionHearingRangePerIntensity"/>.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> NpcExplosionHearingRange =
+        CVarDef.Create("klovn.npc.explosion_hearing_range", 15f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Tiles added to the range an explosion is heard at for every unit of its total intensity (a grenade is a few
+    ///         hundred). Capped by <see cref="NpcExplosionHearingRangeMax"/>.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> NpcExplosionHearingRangePerIntensity =
+        CVarDef.Create("klovn.npc.explosion_hearing_range_per_intensity", 0.05f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Tiles: the furthest any explosion is heard by NPCs, however intense.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> NpcExplosionHearingRangeMax =
+        CVarDef.Create("klovn.npc.explosion_hearing_range_max", 60f, CVar.SERVERONLY);
 }

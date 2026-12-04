@@ -3,7 +3,9 @@ using Content.Server._KS14.NPC.Hearing;
 using Content.Server._KS14.NPC.Home;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
+using Content.Shared._KS14.CCVar;
 using Content.Shared.NPC.Systems;
+using Robust.Shared.Configuration;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -17,12 +19,14 @@ namespace Content.Server._KS14.NPC.Systems;
 /// </summary>
 public sealed partial class NpcSensorSystem
 {
+    [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
     [Dependency] private NpcHomeSystem _npcHomeSystem = default!;
     [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<NpcHearingComponent> _hearingQuery = default!;
@@ -33,6 +37,24 @@ public sealed partial class NpcSensorSystem
     ///         without taking a place, so the squads in a fight never use up the places with their own rounds.
     /// </summary>
     private static readonly TimeSpan EngagedWindow = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    ///     An explosion is a disturbance, as a gunshot is, over a range that grows with its intensity (see
+    ///         <see cref="KsCCVars.NpcExplosionHearingRange"/>). Each listener's own <see cref="NpcHearingComponent"/> then
+    ///         decides how much of that it hears, as for a shot.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnExplosionQueued(ref NpcExplosionQueuedEvent args)
+    {
+        if (args.Epicenter.MapId == MapId.Nullspace || !_mapSystem.MapExists(args.Epicenter.MapId))
+            return;
+
+        var range = _configurationManager.GetCVar(KsCCVars.NpcExplosionHearingRange) +
+            _configurationManager.GetCVar(KsCCVars.NpcExplosionHearingRangePerIntensity) * args.TotalIntensity;
+        range = Math.Min(range, _configurationManager.GetCVar(KsCCVars.NpcExplosionHearingRangeMax));
+
+        DoDisturbance(_transformSystem.ToCoordinates(args.Epicenter), range, source: args.Cause);
+    }
 
     private readonly HashSet<Entity<NpcSensorsComponent>> _hearers = new();
 

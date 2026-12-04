@@ -112,7 +112,7 @@ one end of a chain, check the other end. An arrow means "is read by" or "calls".
   `Flash` one. It reads `NpcGrenadeSystem.TryGetLanding` and `ExplosionSystem.IntensityToRadius`. A flash is no danger
   to an NPC it cannot blind (`SharedFlashSystem.CanFlash`, asked once per NPC per refresh).
   - Operatives avoid it through `NpcAvoidsTileDanger`.
-  - The root's leave-danger branch is filtered to `dangers: Fire`, so getting out of a blast stays with the grenade
+  - The root's leave-danger branch is filtered to `dangers: Fire, Shock`, so getting out of a blast stays with the grenade
     branch.
   - Steering never refuses a step onto a danger the NPC is already standing in.
 - **Cooked grenades.** A thrower with `NpcGrenadeThrower.cooks` lights a frag and holds it (`NpcGrenadeSystem.Cooking.cs`).
@@ -467,7 +467,12 @@ cost a little more (`marginCost`), so a path leaves a gap where that is a short 
   `AtmosphereSystem.GetGasFires`. Primed explosives and flashes make every tile they would reach a `Blast` or `Flash`
   danger (`PathfindingSystem.Klovn.Blast.cs`). A new sort of danger is a value in `NpcTileDangerKind`.
 - **Who cares:** only an NPC with `NpcAvoidsTileDanger`, for the sorts it lists. Everything else ignores all of them,
-  which is what a firebot needs, and an NPC that fire cannot hurt leaves `Fire` out.
+  which is what a firebot needs, and an NPC that fire cannot hurt leaves `Fire` out. The exception is `Shock` (an armed
+  tesla gate, set by `TeslaGateSystem`): impassable rather than costly, and avoided by every NPC
+  (`PathfindingSystem.AlwaysAvoidedDangers`, `ImpassableDangers`) unless a faction of its own is in the source's
+  `NpcTileDanger.ExemptFactions` (a garrison's gates exempt the garrison). Dangers are kept per grid
+  (`GetGridDangers`: which sorts are `Present`, which `Unexempt`), so an NPC on a grid with none of a sort skips the work
+  for it, and a faction is exempt from a sort on a grid only if every source of it there exempts it.
 - **Cost:** worked out on demand, at most every 0.5s, and only for an NPC that avoids something, so it is nothing with
   none about, and otherwise what is burning rather than the size of the map.
 - **Steering:** a straight-line chase takes a path instead while there are dangers about, and a path looks ahead for a
@@ -486,6 +491,34 @@ cost a little more (`marginCost`), so a path leaves a gap where that is a short 
 - **Running out of nodes:** the coarse maps know nothing of dangers, so a fire across open floor can flood a search to the
   node limit. A search that does starts again ignoring dangers, as `NoPath` three times over stops an NPC for good, and
   steering looks again as it gets nearer, where a search fits.
+
+## Hearing and home
+
+A disturbance (`NpcSensorSystem.DoDisturbance`: gunshots from `SharedGunSystem`, `NpcDisturbOnTrigger`, and explosions) is
+heard by every NPC with `NpcSensors` in range, as ever. Two opt-in components limit it, both private to the Extraction
+raid's NPCs so far; the Field Commander's operatives have neither. Fields are in the operative README.
+
+- **`NpcHearing`** (`Content.Server/_KS14/NPC/Hearing/`, read by `NpcSensorSystem.Hearing.cs`): `rangeFactor`, a share of the
+  sound's range; `occludedRangeFactor`, a further share with no line of sight (`NpcLineOfSightSystem`, only asked in the band
+  beyond that reach); and `maxRespondingSquads`, which counts squads (a loner is one), not members. Hearers over the cap
+  are sorted nearest first, and each answering squad or loner leaves an `NpcDisturbanceClaimComponent` (`[AutoPausedField]`
+  expiry) that later hearers count within `claimRadius`; claims are gathered once per disturbance. One in contact or engaged
+  answers without taking a place, and a squad answering one fight does not answer another beyond `claimRadius`.
+- **`NpcHome`** (`Content.Server/_KS14/NPC/Home/`, `NpcHomeSystem`): the home is set at `MapInit`. `hearingLeash` is
+  checked by `DoDisturbance` (for NPCs without `NpcHearing` too) and by the tactics system before a disturbance hunt;
+  `chaseLeash` by the tactics system for lost-contact hunts and, for a hunt in progress, against its predicted position,
+  and by steering: `NpcHomeSystem` subscribes to `NPCSteeringEvent` and, at or past the leash with the destination further
+  out, sets `CanSeek = false` and clears `Interest`, so it stands (and `GunOperator` keeps shooting). Walking home is no HTN
+  branch: `NpcSquadTacticsSystem.Regroup.cs` (`UpdateWalkHome`) gives the squad's walker an ordinary Regroup order to the
+  home once things are quiet (`IsQuietForHome`), so the existing Regroup root branch walks it.
+- **Explosions.** `ExplosionSystem.QueueExplosion` (upstream, KS14-marked) raises the broadcast `NpcExplosionQueuedEvent`
+  (epicentre, total intensity, cause); `NpcSensorSystem` turns it into a disturbance over `klovn.npc.explosion_hearing_range
+  + klovn.npc.explosion_hearing_range_per_intensity * intensity`, capped by `..._max`. The hearing and home limits apply.
+  Anything new that should be heard raises its own event or calls `DoDisturbance`; do not reach into sensors.
+- **Dark tracking.** `NpcPerception.minimumLightLevel` (least light to spot from beyond `proximityRange`) and `maxDarkTrackTime`
+  (null: a watched hostile moving at `trackSpeed` in the dark is followed for ever; set, it is lost that long after it was
+  last conspicuous) are read in `NpcPerceptionSystem.Visibility.cs` `CanSee`. `TargetVisibleInLightCon` has its own
+  `MinimumLightLevel` and `ProximityRange` for ranking.
 
 ## Line of fire
 

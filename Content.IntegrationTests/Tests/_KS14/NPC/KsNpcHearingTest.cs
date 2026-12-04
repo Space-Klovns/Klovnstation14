@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Components;
+using Content.Server.Explosion.EntitySystems;
+using Content.Shared._KS14.CCVar;
+using Content.Shared.Explosion;
+using Robust.Shared.Configuration;
 using Content.Server._KS14.NPC.Hearing;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Systems;
@@ -36,6 +40,8 @@ public sealed class KsNpcHearingTest : GameTest
     private readonly EntProtoId _cappedLonerMob = "KsHearingTestMobCappedLoner";
     private readonly EntProtoId _cappedSquadMob = "KsHearingTestMobCappedSquad";
     private readonly EntProtoId _onePlaceMob = "KsHearingTestMobOnePlace";
+    private readonly EntProtoId _hearingMob = "KsHearingTestMobHearing";
+    private readonly ProtoId<ExplosionPrototype> _explosion = "KsHearingTestExplosion";
     private readonly EntProtoId _wall = TestWall;
 
     [TestPrototypes]
@@ -46,6 +52,18 @@ public sealed class KsNpcHearingTest : GameTest
   components:
   - type: NpcSquadMember
     canLead: false
+
+- type: entity
+  parent: KsHearingTestMobPlain
+  id: KsHearingTestMobHearing
+  components:
+  - type: NpcHearing
+
+- type: explosion
+  id: KsHearingTestExplosion
+  damagePerIntensity:
+    types:
+      Heat: 1
 
 - type: entity
   parent: KsHearingTestMobPlain
@@ -128,6 +146,53 @@ public sealed class KsNpcHearingTest : GameTest
                 Assert.That(Heard(scene, insideUid), "one without hearing of its own should hear a disturbance within its range, through a wall");
                 Assert.That(Heard(scene, outsideUid), Is.False, "nor beyond it");
             });
+        });
+    }
+
+    /// <summary>
+    ///     An explosion queued is heard as a gunshot is: by one with hearing out of its sight, behind a wall, within the range
+    ///         its intensity gives, and not by one beyond it.
+    /// </summary>
+    [Test]
+    public async Task TestAQueuedExplosionIsHeardWithinItsRange()
+    {
+        var scene = await SetUp();
+        EntityUid nearUid = default;
+        EntityUid farUid = default;
+        const float intensity = 10f;
+        var configurationManager = Pair.Server.ResolveDependency<IConfigurationManager>();
+        var range = System.Math.Min(
+            configurationManager.GetCVar(KsCCVars.NpcExplosionHearingRange) +
+            configurationManager.GetCVar(KsCCVars.NpcExplosionHearingRangePerIntensity) * intensity,
+            configurationManager.GetCVar(KsCCVars.NpcExplosionHearingRangeMax));
+        const float epicenterX = -18f;
+
+        await Pair.Server.WaitPost(() =>
+        {
+            WallColumn(scene, x: -15);
+            nearUid = Spawn(scene, _hearingMob, epicenterX + 6f, 0f);
+            farUid = Spawn(scene, _hearingMob, 18f, 0f);
+        });
+
+        await Pair.RunTicksSync(5);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(range, Is.LessThan(18f - epicenterX), "the test's own setup: the far one is beyond the range");
+
+            var epicenter = scene.TransformSystem.ToMapCoordinates(scene.At(epicenterX, 0f));
+            scene.EntManager.System<ExplosionSystem>().QueueExplosion(epicenter, _explosion, intensity, slope: 1f, maxTileIntensity: 10f, cause: null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Heard(scene, nearUid), "one behind a wall, within the range, should hear the explosion");
+                Assert.That(Heard(scene, farUid), Is.False, "one beyond the range should not");
+            });
+
+            // On no map at all: nothing to hear, and nothing logged as an error.
+            ClearHeard(scene, [nearUid, farUid]);
+            scene.EntManager.System<ExplosionSystem>().QueueExplosion(MapCoordinates.Nullspace, _explosion, intensity, slope: 1f, maxTileIntensity: 10f, cause: null);
+            Assert.That(Heard(scene, nearUid), Is.False, "an explosion on no map should be heard by nobody");
         });
     }
 
