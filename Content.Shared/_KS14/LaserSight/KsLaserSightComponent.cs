@@ -22,6 +22,12 @@ public sealed partial class KsLaserSightComponent : Component
     [DataField, AutoNetworkedField]
     public bool OnlyWhileTargeting;
 
+    /// <summary>
+    ///     An infrared beam: drawn only for a viewer whose night vision is on, and for nobody else.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool Infrared;
+
     [DataField, AutoNetworkedField]
     public Color Color = Color.Red;
 

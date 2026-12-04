@@ -253,6 +253,7 @@ Generic: any entity with it draws a beam along its world facing. Not NPC-specifi
 | --- | --- | --- | --- |
 | `enabled` | bool | `true` | Drawn now. Server-written; use `KsLaserSightSystem.SetEnabled` (early-outs if unchanged, dirties). |
 | `onlyWhileTargeting` | bool | `false` | Pipeline sets `enabled = TargetInLOS` each tick and `false` on stop/shutdown. `KsLaserSightSystem` forces `enabled = false` on `MapInit` when this is set, so the beam is dark while idle; the example prototypes also say `enabled: false` for clarity. |
+| `infrared` | bool | `false` | Drawn only for a viewer whose night vision is on (`KsLaserSightOverlaySystem.ViewerSeesInfrared`: the `PhosphorNightVisionOverlay` is enabled); nobody else sees it. The raid tripwire's beam (`KsRaidTripwire`). `KsLaserSightInfraredTest`. |
 | `color` | Color | Red | Beam colour (alpha honoured). |
 | `width` | float | `0.05` | Core width, metres. |
 | `glowWidth` | float | `0.2` | Faint wide quad; `0` disables. |

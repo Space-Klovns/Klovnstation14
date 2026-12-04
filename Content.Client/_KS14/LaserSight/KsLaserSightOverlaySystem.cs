@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._Mono.Overlays;
 using Content.Shared._KS14.IoC;
 using Content.Shared._KS14.LaserSight;
 using Content.Shared._KS14.LockOn;
@@ -107,6 +108,17 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
         return false;
     }
 
+    /// <summary>
+    ///     Whether this client's viewer sees infrared beams: its night vision is on. The night vision overlay is
+    ///         enabled exactly while the local player's goggles (or eyes) are switched on, by
+    ///         <see cref="Content.Client._Mono.PhosphorNightVision.PhosphorNightVisionSystem"/>.
+    /// </summary>
+    public bool ViewerSeesInfrared()
+    {
+        return _overlayManager.TryGetOverlay<PhosphorNightVisionOverlay>(out var nightVisionOverlay)
+               && nightVisionOverlay.Enabled;
+    }
+
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
@@ -121,6 +133,7 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
         // Lasers on other z-level maps sit at the same x/y as the eye, so the main eye's x/y bounds serve them too.
         var viewBounds = _eyeManager.GetWorldViewport();
         var curTime = _gameTiming.CurTime;
+        var seesInfrared = ViewerSeesInfrared();
 
         var enumerator = EntityQueryEnumerator<KsLaserSightComponent, TransformComponent>();
         while (enumerator.MoveNext(out var uid, out var laserComponent, out var transformComponent))
@@ -130,6 +143,9 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
                 continue;
 
             if (laserComponent.Color.A <= 0f)
+                continue;
+
+            if (laserComponent.Infrared && !seesInfrared)
                 continue;
 
             if (laserComponent.BlinkWhileLocking

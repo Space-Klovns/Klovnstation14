@@ -1,6 +1,7 @@
-# A tripwire alarm: a post on the floor beside a passage that shines a red beam across it, fed by the containment bus.
-#   The beam is the `beam` fixture (as long as `length`, rotation zero runs it south); a mob that crosses it sounds the
-#   alarm. The post has a second fixture that only bullets and blows can touch, so it can be shot out.
+# A tripwire alarm: a post on the floor beside a passage that shines an infrared beam across it, fed by the containment
+#   bus. The beam is the `beam` fixture (as long as `length`, rotation zero runs it south); a mob that crosses it sounds
+#   the alarm. The laser sight draws it only for a viewer with night vision on; everyone else sees just the post.
+#   The post has a second fixture that only bullets and blows can touch, so it can be shot out.
 #   The sprite is a stock one for now.
 - type: entity
   id: KsRaidTripwire
@@ -41,6 +42,7 @@
   - type: KsPowerBusLoad
   - type: KsLaserSight
     enabled: false
+    infrared: true
     color: '#ff2020'
     width: 0.02
     glowWidth: 0.1
