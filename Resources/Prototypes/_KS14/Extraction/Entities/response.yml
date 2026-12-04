@@ -3,7 +3,7 @@
 - type: entity
   id: KsRaidResponseRift
   name: rift
-  description: A seam in the air, widening. Something on the other side has a lock on this place.
+  description: A seam in the air, getting wider.
   components:
   - type: Transform
     anchored: true

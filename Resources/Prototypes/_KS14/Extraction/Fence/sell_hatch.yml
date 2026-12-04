@@ -3,7 +3,7 @@
   parent: BaseStructure
   id: KsRaidSellHatch
   name: fence's hatch
-  description: A slot in the bulkhead. Whatever you push through comes back as scrip, if the fence wants it.
+  description: The hatch the fence buys through. Don't put your hand in.
   components:
   - type: Sprite
     sprite: Structures/Machines/fax_machine.rsi

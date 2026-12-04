@@ -1,7 +1,7 @@
 # Resources\Prototypes\_KsModule\Extraction\fence.yml
 ent-KsRaidFenceTrader = fence's counter
-    .desc = Pay in scrip. Everything here was somebody else's once.
+    .desc = { ent-KsRaidTraderBase.desc }
 
 # Resources\Prototypes\_KsModule\Extraction\fence.yml
 ent-KsRaidFenceKitBasic = basic kit
-    .desc = A light and a crowbar, and something for the first scrape.
+    .desc = The fence hands everyone one of these, and it isn't much.

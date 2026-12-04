@@ -3,7 +3,7 @@
 - type: entity
   id: KsRaidExtractionBeacon
   name: extraction beacon
-  description: A bluespace anchor keyed to the tender. Hold on to it and it pulls you home, while the raid lasts.
+  description: A bluespace anchor keyed to the Pobeg.
   placement:
     mode: SnapgridCenter
   components:

@@ -5,7 +5,7 @@
   parent: BaseMachine
   id: KsRaidPlantGenerator
   name: containment plant generator
-  description: A sealed generator that drives the facility's containment bus. Its switch is on the side.
+  description: A sealed containment bus generator with its switch on the side.
   components:
   - type: Transform
     anchored: true
@@ -55,7 +55,7 @@
   parent: BaseMachinePowered
   id: KsRaidPlantInjector
   name: containment bus injector
-  description: Drives the generator's power into the containment bus, which every powered fixture of the facility draws from. Its switch is on the front.
+  description: Feeds the generator's output into the containment bus, from a switch on its front.
   components:
   - type: Transform
     anchored: true

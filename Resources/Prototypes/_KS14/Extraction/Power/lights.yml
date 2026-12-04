@@ -25,19 +25,19 @@
   parent: [ KsBaseBusLight, AlwaysPoweredActiveEmergencyLightViolet ]
   id: KsBusLightViolet
   suffix: Containment bus, Violet
-  description: A light fed by the facility's containment bus. It goes out with the bus.
+  description: An emergency light on the facility's containment bus.
 
 - type: entity
   parent: [ KsBaseBusLight, AlwaysPoweredActiveEmergencyLightRed ]
   id: KsBusLightRed
   suffix: Containment bus, Red
-  description: A light fed by the facility's containment bus. It goes out with the bus.
+  description: An emergency light on the facility's containment bus.
 
 - type: entity
   parent: [ KsBaseBusLight, AlwaysPoweredLightSodium ]
   id: KsBusLightSodium
   suffix: Containment bus, Sodium
-  description: A light fed by the facility's containment bus. It goes out with the bus.
+  description: A sodium lamp on the facility's containment bus.
 
 # Dim variants for the corridors outside the core (KsRaidZone.corridorLights): enough to read a corridor by, not to be seen
 # from afar, so the raid's NT paramilitary (minimumLightLevel) still lose a player standing between two of them.
@@ -47,7 +47,7 @@
   parent: [ KsBaseBusLight, AlwaysPoweredWallLight ]
   id: KsBusLightRedDim
   suffix: Containment bus, Red, Dim
-  description: A dim light fed by the facility's containment bus. It goes out with the bus.
+  description: A dim red lamp on the facility's containment bus.
   components:
   - type: PointLight
     radius: 5
@@ -59,7 +59,7 @@
   parent: KsBusLightSodium
   id: KsBusLightSodiumDim
   suffix: Containment bus, Sodium, Dim
-  description: A dim light fed by the facility's containment bus. It goes out with the bus.
+  description: A dim sodium lamp on the facility's containment bus.
   components:
   - type: PointLight
     radius: 5
@@ -70,7 +70,7 @@
   parent: BaseStructure
   id: KsRaidWorkLight
   name: work light
-  description: A floodlight on a stand, running off its own battery.
+  description: A battery floodlight on a stand.
   components:
   - type: Sprite
     sprite: Objects/Misc/Lights/lights.rsi

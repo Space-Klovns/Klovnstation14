@@ -10,3 +10,4 @@ ks-extraction-watch-examine-idle = Циферблат неподвижен. Ок
 ks-extraction-watch-examine-time = До зачистки [color=yellow]{ $minutes } мин { $seconds } с[/color].
 ks-extraction-watch-examine-purge = На циферблате мигает [color=red]ЗАЧИСТКА[/color].
 ks-extraction-watch-examine-garbled = Цифры показывают [color=gray]{ $minutes }:{ $seconds }[/color], потом другое, потом ничего.
+ks-extraction-watch-examine-racing = Секундная стрелка несётся как сумасшедшая.

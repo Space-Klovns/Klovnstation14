@@ -2,7 +2,7 @@
 - type: entity
   id: KsRaidDeployPad
   name: deploy pad
-  description: A bluespace launch pad wired to the open raid. Stand on it and hold still.
+  description: A bluespace launch pad locked onto SS-X04.
   placement:
     mode: SnapgridCenter
   components:

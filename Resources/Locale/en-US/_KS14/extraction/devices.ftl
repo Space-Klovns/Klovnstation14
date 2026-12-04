@@ -10,3 +10,4 @@ ks-extraction-watch-examine-idle = The dial is still. No window is open.
 ks-extraction-watch-examine-time = Purge in [color=yellow]{ $minutes } min { $seconds } s[/color].
 ks-extraction-watch-examine-purge = [color=red]PURGE[/color] flashes on the dial.
 ks-extraction-watch-examine-garbled = The digits read [color=gray]{ $minutes }:{ $seconds }[/color], then something else, then nothing.
+ks-extraction-watch-examine-racing = The second hand is running away with itself.

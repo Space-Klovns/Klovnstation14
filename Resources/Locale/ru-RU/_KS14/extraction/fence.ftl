@@ -1,9 +1,9 @@
 ks-extraction-fence-closed = Люк закрыт. Никто ничего не покупает.
 ks-extraction-fence-refused = Скупщик отталкивает { THE($item) } обратно. Не из кармана — не интересно.
 ks-extraction-fence-sold = { CAPITALIZE(THE($item)) } уходит в люк. { $scrip } { $scrip ->
-    [one] скрип
-    [few] скрипа
-   *[many] скрипов
+    [one] талон
+    [few] талона
+   *[many] талонов
 }.
 ks-extraction-board-empty = Пока ни одного закрытого контракта.
 ks-extraction-board-examine-header = [bold]Счёт[/bold]
@@ -18,8 +18,8 @@ ks-extraction-roundend-line = { $rank }. { ESCAPE($name) }: { $score } { $score 
     [few] очка
    *[many] очков
 }, { $scrip ->
-    [one] остался { $scrip } скрип
-    [few] осталось { $scrip } скрипа
-   *[many] осталось { $scrip } скрипов
+    [one] остался { $scrip } талон
+    [few] осталось { $scrip } талона
+   *[many] осталось { $scrip } талонов
 }
 ks-extraction-roundend-none = Никто ничего не вынес.

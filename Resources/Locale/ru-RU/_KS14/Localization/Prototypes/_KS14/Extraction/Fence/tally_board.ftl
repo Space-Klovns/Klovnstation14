@@ -1,4 +1,4 @@
 # Resources\Prototypes\_KS14\Extraction\Fence\tally_board.yml
-ent-KsRaidTallyBoard = доска счёта
-    .desc = Меловая доска скупщика: кто что вынес.
+ent-KsRaidTallyBoard = доска итогов
+    .desc = Доска скупщика: кто что принёс.
     .gender = female

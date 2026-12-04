@@ -1,6 +1,6 @@
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
 ent-KsMobRaidFootsoldier = syndicate footsoldier
-    .desc = A Syndicate soldier left to hold the facility's outer rooms.
+    .desc = A Syndicate scavenger.
 
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
 ent-KsMobRaidFootsoldierPistol = syndicate footsoldier
@@ -24,4 +24,4 @@ ent-KsMobRaidFootsoldierHauler = syndicate footsoldier
 
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
 ent-KsRaidHaulerBackpack = hauler's rucksack
-    .desc = A patched rucksack, heavy with whatever its owner could carry off.
+    .desc = A patched rucksack with a drum-shaped dent worn into the back.

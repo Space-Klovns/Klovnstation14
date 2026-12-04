@@ -39,7 +39,7 @@
   parent: BaseStructure
   id: KsRaidTurretConsole
   name: turret control panel
-  description: A wall-mounted panel that sets the raid's laser turrets.
+  description: Sets what the laser turrets shoot at.
   components:
   - type: Transform
     anchored: true

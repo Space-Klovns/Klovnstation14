@@ -1,45 +1,45 @@
 # Resources\Prototypes\_KsModule\Extraction\Loot\research.yml
 ent-KsRaidDataTapeLog = facility log tape
-    .desc = A magnetic tape of door and shift logs. Somebody's last week at the site, in order.
+    .desc = Door and shift logs on cassette, every shift ending eleven minutes early.
 
 ent-KsRaidDataTapeTelemetry = resonator telemetry tape
-    .desc = Hourly readings off the resonator cavity, ending mid-column where the wave stopped collapsing.
+    .desc = Hourly resonator readings, each one marked as checked.
 
 ent-KsRaidDataTapeSurvey = relaxation survey tape
-    .desc = Maps of the compartments before and after a relaxation. They do not agree about much.
+    .desc = Compartment maps from before and after a relaxation, with exit routes marked on both.
 
 ent-KsRaidDataStick = site data stick
-    .desc = A pocket drive with an NT asset tag scratched off. Most of it is requisition forms.
+    .desc = A drive full of requisition forms, its asset tag stamped WRITTEN OFF.
 
 ent-KsRaidDataStickEncrypted = encrypted site data stick
-    .desc = A pocket drive that will not mount without a key the site no longer has. Whoever wants the research wants this too.
+    .desc = It won't mount without a key.
 
 ent-KsRaidResearchNotes = bundle of research notes
-    .desc = Handwritten derivations, mostly crossed out, about why a standing wave should not behave like this.
+    .desc = Handwritten derivations, mostly crossed out, with "Hale?" in the margin.
 
 ent-KsRaidClassifiedDossier = redacted dossier
-    .desc = A folder stamped for a clearance level that no longer exists. Every third line is a black bar.
+    .desc = Every name on this staff roster is blacked out, and every bar carries the same date.
 
 ent-KsRaidSampleCaseCorroded = corroded sample case
-    .desc = A lead-lined case with its seals eaten through. Whatever was inside has long since re-localised somewhere else.
+    .desc = Its lead lining shows through where the rust ate the seals.
 
 ent-KsRaidSampleCase = sealed sample case
-    .desc = A lead-lined case with its seals intact and a slow ticking inside. Do not shake it.
+    .desc = Something inside this lead-lined case is ticking, slowly.
 
 ent-KsRaidContainmentDrumWorn = worn containment drum
-    .desc = A stabilised drum for transporting condensate. It is empty, and was cleaned out in a hurry.
+    .desc = An empty condensate drum, its lid scratched all the way round.
 
 ent-KsRaidContainmentDrum = containment drum
-    .desc = A stabilised drum for transporting condensate, its field coils still warm. The site never got to use it.
+    .desc = A condensate drum whose field coils are still warm.
 
 ent-KsRaidDriftGauge = phase-drift gauge
-    .desc = Counts how far an object has wandered from where it was put. The needle is pinned.
+    .desc = Measures how far things wander from where they're put, and the needle's pinned.
 
 ent-KsRaidResonanceProbe = resonance probe
-    .desc = A field probe tuned to the cavity's standing wave. Useless anywhere the wave isn't.
+    .desc = A field probe tuned to the resonator, so it reads zero anywhere else.
 
 ent-KsRaidMassLagMeter = mass-lag meter
-    .desc = Measures how long an object takes to arrive where it already is. The readings are the site's best evidence for the pocket.
+    .desc = Measures how long an object takes to arrive where it already is.
 
 ent-KsRaidWavefrontAnalyser = wavefront analyser
-    .desc = The site's own instrument for reading a bluespace aperture. Calibrated against the resonator, so it is wrong everywhere else.
+    .desc = The site's own aperture scanner, calibrated against the resonator.

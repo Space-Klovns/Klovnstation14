@@ -4,7 +4,7 @@
   parent: TeslaGate
   id: KsTeslaGateBusFed
   suffix: Containment bus
-  description: A tesla gate fed by the facility's containment bus. It is live exactly while the bus is.
+  description: A tesla gate wired into the containment bus.
   components:
   - type: Transform
     anchored: true

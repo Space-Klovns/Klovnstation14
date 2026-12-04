@@ -4,7 +4,7 @@
   parent: ColMarTechScenarioBase
   id: KsRaidTraderBase
   name: fence's counter
-  description: Pay in scrip. Everything here was somebody else's once.
+  description: Everything here was somebody else's once.
   components:
   - type: CMAutomatedVendor
     pointsType: KsRaidScrip

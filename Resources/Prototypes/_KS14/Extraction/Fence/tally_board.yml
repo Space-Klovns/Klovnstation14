@@ -3,7 +3,7 @@
   parent: BaseWallmount
   id: KsRaidTallyBoard
   name: tally board
-  description: The fence's chalkboard of who brought back what.
+  description: The fence's board of who brought back what.
   components:
   - type: Sprite
     sprite: Structures/Wallmounts/noticeboard.rsi

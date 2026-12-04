@@ -1,33 +1,33 @@
 # Resources\Prototypes\_KsModule\Extraction\Loot\scavenger.yml
 ent-KsRaidCableBundle = tangled cable bundle
-    .desc = Stripped from a wall by someone in a hurry. The copper is good, if you have the patience.
+    .desc = Good copper, if you can untangle it.
 
 ent-KsRaidScrapDisc = scratched disc
     .desc = Somebody's music, or somebody's backup. It skips.
 
 ent-KsRaidSealedEnvelope = sealed envelope
-    .desc = Addressed to a person at a site that was struck off the records. Nobody has opened it.
+    .desc = Hand-addressed, with a stamp from three sectors away.
 
 ent-KsRaidSalvagedCapacitor = salvaged capacitor
-    .desc = Pulled from a dead console. It still holds a charge, which is a poor reason to pocket it.
+    .desc = It still holds a charge, which is a poor reason to pocket it.
 
 ent-KsRaidIronToken = scavenger's iron token
-    .desc = A stamped token the squatters trade among themselves. It is worth exactly what the next scavenger says.
+    .desc = Scavengers trade these among themselves, at whatever the next one says it's worth.
 
 ent-KsRaidCalibrationVial = calibration vial
-    .desc = A vial of reference fluid for a resonator instrument, long since out of date.
+    .desc = Reference fluid for a resonator instrument, long out of date.
 
 ent-KsRaidScanModule = scan module
-    .desc = A salvaged sensor board. The squatters strip them out of anything that beeps.
+    .desc = Scavengers strip these out of anything that beeps.
 
 ent-KsRaidScavengerWatch = scavenger's wristwatch
-    .desc = Stopped at a time that does not appear to have existed.
+    .desc = A cheap watch, eleven minutes fast.
 
 ent-KsRaidSilverToken = scavenger's silver token
-    .desc = A silver token with a tally scratched on the back. Whoever kept the tally stopped counting.
+    .desc = Someone's scratched a tally into the back of this one.
 
 ent-KsRaidAnsibleCrystal = ansible crystal
-    .desc = A cut crystal from a long-range comms rack. The pocket hasn't let a signal out since the purge, so it hasn't earned its keep.
+    .desc = A cut crystal out of a long-range comms rack.
 
 ent-KsRaidGoldenWatch = gold wristwatch
-    .desc = An executive's watch, still wound. It keeps better time than the site does.
+    .desc = This gold watch, still wound, has "Dr. Hale" engraved on the back.

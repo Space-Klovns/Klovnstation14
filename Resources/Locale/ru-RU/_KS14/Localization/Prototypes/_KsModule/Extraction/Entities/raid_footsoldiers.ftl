@@ -1,6 +1,6 @@
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
 ent-KsMobRaidFootsoldier = пехотинец Синдиката
-    .desc = Солдат Синдиката, оставленный удерживать внешние помещения комплекса.
+    .desc = Падальщик Синдиката.
 
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
 ent-KsMobRaidFootsoldierPistol = пехотинец Синдиката
@@ -24,5 +24,5 @@ ent-KsMobRaidFootsoldierHauler = пехотинец Синдиката
 
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
 ent-KsRaidHaulerBackpack = рюкзак носильщика
-    .desc = Латаный рюкзак, тяжёлый от всего, что владелец смог утащить.
+    .desc = Латаный рюкзак со вмятиной в форме бочки на спине.
     .gender = male

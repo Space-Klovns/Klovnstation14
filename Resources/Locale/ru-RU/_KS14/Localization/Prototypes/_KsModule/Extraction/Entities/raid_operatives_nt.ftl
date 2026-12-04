@@ -1,19 +1,19 @@
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_operatives_nt.yml
-ent-KsRaidSpawnerOperativeNtArmedPistol = «Нанотрасен» — военизированная организация
+ent-KsRaidSpawnerOperativeNtArmedPistol = боец НТ
     .suffix = Рейд, Вооруженный, NT, Пистолет
-    .desc = { "" }
+    .desc = Боец службы возврата активов НТ.
 
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_operatives_nt.yml
-ent-KsRaidSpawnerOperativeNtArmedXL8 = «Нанотрасен» — военизированная организация
+ent-KsRaidSpawnerOperativeNtArmedXL8 = боец НТ
     .suffix = Рейд, Вооруженный, NT-Elite, XL8
-    .desc = { "" }
+    .desc = Ветеран службы возврата активов НТ.
 
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_operatives_nt.yml
-ent-KsRaidSpawnerOperativeNtCorePistol = «Нанотрасен» — военизированная организация
+ent-KsRaidSpawnerOperativeNtCorePistol = боец НТ
     .suffix = Рейд, Ядро, Вооруженный, NT, Пистолет
-    .desc = { "" }
+    .desc = Боец службы возврата активов НТ.
 
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_operatives_nt.yml
-ent-KsRaidSpawnerOperativeNtCoreXL8 = «Нанотрасен» — военизированная организация
+ent-KsRaidSpawnerOperativeNtCoreXL8 = боец НТ
     .suffix = Рейд, Ядро, Вооруженный, NT-Elite, XL8
-    .desc = { "" }
+    .desc = Ветеран службы возврата активов НТ.

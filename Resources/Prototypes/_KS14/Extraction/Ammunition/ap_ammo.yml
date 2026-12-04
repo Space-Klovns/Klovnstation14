@@ -29,7 +29,7 @@
   parent: BaseCartridgePistol
   id: KsCartridgePistolAP
   name: cartridge (.35 auto armor-piercing)
-  description: Arguably the most popular caliber on the market. Armor-piercing ammunition is renowned for its ability to cut straight through body armor.
+  description: A .35 auto cartridge with a hardened steel core.
   components:
   - type: CartridgeAmmo
     proto: KsBulletPistolAP
@@ -45,7 +45,7 @@
   parent: BaseCartridgeRifle
   id: KsCartridgeRifleAP
   name: cartridge (.20 rifle armor-piercing)
-  description: A modern intermediate cartridge for combat rifles. Armor-piercing ammunition is renowned for its ability to cut straight through body armor.
+  description: A .20 rifle cartridge with a hardened steel core.
   components:
   - type: CartridgeAmmo
     proto: KsBulletRifleAP
@@ -61,7 +61,7 @@
   parent: BaseMagazineBoxPistol
   id: KsMagazineBoxPistolAP
   name: ammunition box (.35 auto armor-piercing)
-  description: A cardboard box of .35 auto rounds. Intended to hold specialized armor-piercing ammunition.
+  description: A cardboard box of .35 auto armor-piercing rounds.
   components:
   - type: BallisticAmmoProvider
     proto: KsCartridgePistolAP
@@ -78,7 +78,7 @@
   parent: BaseMagazineBoxRifle
   id: KsMagazineBoxRifleAP
   name: ammunition box (.20 rifle armor-piercing)
-  description: A cardboard box of .20 rifle rounds. Intended to hold specialized armor-piercing ammunition.
+  description: A cardboard box of .20 rifle armor-piercing rounds.
   components:
   - type: BallisticAmmoProvider
     proto: KsCartridgeRifleAP

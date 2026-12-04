@@ -3,6 +3,6 @@
   parent: PinpointerBase
   id: KsRaidBeaconLocator
   name: beacon locator
-  description: Points at the nearest extraction beacon, if the pocket lets it.
+  description: Points to the nearest extraction beacon. Mostly.
   components:
   - type: KsRaidPinpointer

@@ -1,4 +1,4 @@
 # Resources\Prototypes\_KS14\Extraction\Fence\sell_hatch.yml
 ent-KsRaidSellHatch = люк скупщика
-    .desc = Щель в переборке. Всё, что просунешь, вернётся скрипом, если скупщику это нужно.
+    .desc = Люк, через который скупщик принимает товар. Руки не совать.
     .gender = male

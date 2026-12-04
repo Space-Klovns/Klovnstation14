@@ -3,7 +3,7 @@
   parent: MarkerBase
   id: KsRaidReturnPoint
   name: raid return point
-  description: Marks where people taken out of a raid are put.
+  description: Where people pulled out of a raid are put.
   components:
   - type: Sprite
     state: blue
