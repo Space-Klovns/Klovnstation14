@@ -1,0 +1,33 @@
+# The source of a hot room: a drum of radium left to leak. It soaks the room it stands in with radiation (the walls
+#   hold some of it back, so the corridor outside the door is only warm), and its NpcTileDanger tells NPCs to keep out;
+#   the generator sets the tiles of that area. Shooting it apart spills the radium and ends both: the room cools.
+#   Anchored, though the parent's own anchoring can still be undone with a wrench.
+- type: entity
+  parent: BaseBarrelChemRadioactiveFilledRadium
+  id: KsRaidHotSource
+  name: leaking drum
+  suffix: Raid
+  description: A dented drum weeping something that glows. Stay well away from it.
+  components:
+  - type: Transform
+    anchored: true
+  - type: Physics
+    bodyType: Static
+  - type: RadiationSource
+    intensity: 3
+    slope: 0.5
+  - type: NpcTileDanger
+    dangers: Radiation
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 300
+      behaviors:
+      - !type:SpillBehavior
+        solution: tank
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]

@@ -131,6 +131,25 @@ public sealed class KsRaidReinforcementTest : GameTest
         return found;
     }
 
+    /// <summary>
+    ///     The living mobs on the raid map that are not the test's NPCs: whatever a room template brought.
+    /// </summary>
+    private int LiveOtherMobsOn(EntityUid mapUid)
+    {
+        var count = 0;
+        var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent, MobStateComponent>();
+        while (query.MoveNext(out var uid, out var metaDataComponent, out var transformComponent, out var mobStateComponent))
+        {
+            if (transformComponent.MapUid == mapUid
+                && metaDataComponent.EntityPrototype?.ID != _npc.Id
+                && mobStateComponent.CurrentState != MobState.Dead
+                && !SEntMan.IsQueuedForDeletion(uid))
+                count++;
+        }
+
+        return count;
+    }
+
     private static int Planned(KsRaidReinforcementStateComponent state) => state.Groups.Values.Sum(group => group.Target);
 
     private static int Standing(KsRaidReinforcementStateComponent state) => state.Groups.Values.Sum(group => group.Members.Count);
@@ -254,13 +273,17 @@ public sealed class KsRaidReinforcementTest : GameTest
                     Assert.That(group.Members.Count, Is.LessThanOrEqualTo(group.Target), "a group went past its plan");
                 }
 
-                Assert.That(LiveNpcsOn(mapUid), Has.Count.LessThanOrEqualTo(maxNpcs), "the raid went past the theme's NPC cap");
+                // The cap counts every living mob on the map, whoever put it there: a room's monkey takes a place too.
+                var others = LiveOtherMobsOn(mapUid);
+                var live = LiveNpcsOn(mapUid).Count;
+                Assert.That(live + others, Is.LessThanOrEqualTo(maxNpcs), "the raid went past the theme's NPC cap");
                 // Counted from the map too: a death the groups never heard of would leave them full from the start.
-                recovered = Standing(state) == planned && LiveNpcsOn(mapUid).Count == planned && planned > 0;
+                var expected = System.Math.Min(planned, maxNpcs - others);
+                recovered = Standing(state) == expected && live == expected && expected > 0;
             });
         }
 
-        Assert.That(recovered, Is.True, $"the population did not return to its plan of {planned} within {capSeconds} s");
+        Assert.That(recovered, Is.True, $"the population did not return to its plan of {planned}, less what else lives on the map, within {capSeconds} s");
     }
 
     [Test]

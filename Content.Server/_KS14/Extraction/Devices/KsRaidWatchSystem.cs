@@ -1,6 +1,8 @@
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.Extraction.Void;
+using Content.Server.Radiation.Components;
+using Content.Server.Radiation.Events;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Devices;
 using Content.Shared._KS14.PopupLocalization;
@@ -19,7 +21,8 @@ namespace Content.Server._KS14.Extraction.Devices;
 ///     The chronometer's buzzing: at each warning the raid lists, when the purge begins, now and then on the raid
 ///         map, and a stutter when a response force is set off or the raid's power changes. Each goes to the one
 ///         holding the watch (in a hand or a slot, not in a bag) and nobody else, as a sound and a popup; in raw
-///         bluespace it crackles in place of all of them. The popups are deferred, so they follow the holder's
+///         bluespace it crackles in place of all of them. It also ticks, like a Geiger counter, at a rate that follows the
+///         radiation the holder takes (a hot room), read from the holder's receiver at each radiation update. The popups are deferred, so they follow the holder's
 ///         language. Not predicted: it all runs from the rule's own clock, which the client does not have.
 /// </summary>
 public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
@@ -33,12 +36,21 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
     [Dependency] private KsRaidDecoherenceSystem _decoherenceSystem = default!;
     [Dependency] private EntityQuery<KsRaidWatchHeldComponent> _heldQuery = default!;
+    [Dependency] private EntityQuery<RadiationReceiverComponent> _receiverQuery = default!;
 
     private static readonly LocId BuzzMessage = "ks-extraction-watch-buzz";
     private static readonly LocId PurgeMessage = "ks-extraction-watch-purge";
     private static readonly LocId StaticMessage = "ks-extraction-watch-static";
     private static readonly LocId ResponseMessage = "ks-extraction-watch-response";
     private static readonly LocId PowerMessage = "ks-extraction-watch-power";
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        // The radiation system raises its update by value, and a by-value broadcast cannot use the attribute (RA0054).
+        SubscribeLocalEvent<RadiationSystemUpdatedEvent>(OnRadiationUpdated);
+    }
 
     /// <summary>
     ///     A watch made while a raid is open starts from where the raid is now.
@@ -166,9 +178,51 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
         var query = EntityQueryEnumerator<KsRaidWatchHeldComponent, KsRaidWatchComponent>();
         while (query.MoveNext(out var watchUid, out var heldComponent, out var watchComponent))
         {
-            if (heldComponent.HolderUid == args.MobUid)
-                SetGarbled((watchUid, watchComponent), args.Exposed);
+            if (heldComponent.HolderUid != args.MobUid)
+                continue;
+
+            SetGarbled((watchUid, watchComponent), args.Exposed);
+            if (args.Exposed)
+                StopTicking((watchUid, watchComponent));
         }
+    }
+
+    /// <summary>
+    ///     Once per radiation update: every held watch ticks, at a rate that follows what its holder takes, or stops. Only
+    ///         held watches, a handful.
+    /// </summary>
+    private void OnRadiationUpdated(RadiationSystemUpdatedEvent args)
+    {
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<KsRaidWatchHeldComponent, KsRaidWatchComponent>();
+        while (query.MoveNext(out var watchUid, out var heldComponent, out var watchComponent))
+        {
+            var rads = _receiverQuery.CompOrNull(heldComponent.HolderUid)?.CurrentRadiation ?? 0f;
+            if (watchComponent.Garbled || watchComponent.TickSound == null || rads <= watchComponent.TickThreshold)
+            {
+                StopTicking((watchUid, watchComponent));
+                continue;
+            }
+
+            var interval = watchComponent.SlowestTick / (1f + rads * watchComponent.TickGain);
+            if (interval < watchComponent.FastestTick)
+                interval = watchComponent.FastestTick;
+
+            var tickingComponent = EnsureComp<KsRaidWatchTickingComponent>(watchUid);
+            tickingComponent.Interval = interval;
+
+            // The next tick is never further off than the new gap: a hotter room is heard at once.
+            if (tickingComponent.NextTick == TimeSpan.Zero || tickingComponent.NextTick > now + interval)
+                tickingComponent.NextTick = now + interval;
+
+            SetRacing((watchUid, watchComponent), true);
+        }
+    }
+
+    private void StopTicking(Entity<KsRaidWatchComponent> watch)
+    {
+        RemComp<KsRaidWatchTickingComponent>(watch.Owner);
+        SetRacing(watch, false);
     }
 
     /// <summary>
@@ -184,9 +238,14 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
         if (FindHolder(watch.Owner, out var holderUid))
             EnsureComp<KsRaidWatchHeldComponent>(watch.Owner).HolderUid = holderUid;
         else
+        {
             RemComp<KsRaidWatchHeldComponent>(watch.Owner);
+            StopTicking(watch);
+        }
 
         SetGarbled(watch, holderUid.IsValid() && _decoherenceSystem.IsExposed(holderUid));
+        if (watch.Comp.Garbled)
+            StopTicking(watch);
     }
 
     /// <summary>
@@ -226,6 +285,16 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
             }
 
             Buzz((watchUid, watchComponent, timerComponent), holderUid, watchComponent.EndTime - now);
+        }
+
+        var tickingQuery = EntityQueryEnumerator<KsRaidWatchTickingComponent, KsRaidWatchHeldComponent, KsRaidWatchComponent>();
+        while (tickingQuery.MoveNext(out var watchUid, out var tickingComponent, out var heldComponent, out var watchComponent))
+        {
+            if (now < tickingComponent.NextTick)
+                continue;
+
+            tickingComponent.NextTick = now + tickingComponent.Interval;
+            PlayToHolder(watchComponent.TickSound, heldComponent.HolderUid, watchUid);
         }
     }
 

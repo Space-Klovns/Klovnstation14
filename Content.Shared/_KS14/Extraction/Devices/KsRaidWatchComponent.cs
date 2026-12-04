@@ -56,6 +56,51 @@ public sealed partial class KsRaidWatchComponent : Component
     public TimeSpan CrackleInterval = TimeSpan.FromSeconds(3);
 
     /// <summary>
+    ///     The click played to the holder alone while they are being irradiated, over and over, faster the harder the
+    ///         radiation.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? TickSound;
+
+    /// <summary>
+    ///     Rads per second at the holder below which the watch stays silent.
+    /// </summary>
+    [DataField]
+    public float TickThreshold = 0.05f;
+
+    /// <summary>
+    ///     The gap between ticks at the threshold.
+    /// </summary>
+    [DataField]
+    public TimeSpan SlowestTick = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    ///     The shortest gap between ticks, however hard the radiation.
+    /// </summary>
+    [DataField]
+    public TimeSpan FastestTick = TimeSpan.FromSeconds(0.1);
+
+    /// <summary>
+    ///     The gap between ticks is <see cref="SlowestTick"/> over one plus the holder's rads per second times this.
+    /// </summary>
+    [DataField]
+    public float TickGain = 4f;
+
+    /// <summary>
+    ///     What the dial says on examine while the watch is ticking.
+    /// </summary>
+    [DataField]
+    public LocId ExamineRacing = "ks-extraction-watch-examine-racing";
+
+    /// <summary>
+    ///     The holder is being irradiated and the watch is ticking. Only the server knows the holder's radiation
+    ///         (its receiver is not networked), so the ticks themselves cannot be predicted; this is for the examine
+    ///         text.
+    /// </summary>
+    [ViewVariables, AutoNetworkedField]
+    public bool Racing;
+
+    /// <summary>
     ///     What the rule's raids are doing, as the server last saw it.
     /// </summary>
     [ViewVariables, AutoNetworkedField]

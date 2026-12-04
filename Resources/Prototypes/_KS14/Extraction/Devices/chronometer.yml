@@ -1,10 +1,11 @@
-# Buzzes its holder at each raid warning, and tells the time left on examine. No Clock component: its examine would
+# Buzzes its holder at each raid warning, ticks like a Geiger counter while they are irradiated, and tells the time left
+# on examine. No Clock component: its examine would
 # add the station's time.
 - type: entity
   parent: BaseItem
   id: KsRaidChronometer
   name: chronometer
-  description: Slaved to the damping cycle. It counts down to the next purge, to the second.
+  description: A wristwatch slaved to the damping cycle.
   components:
   - type: Sprite
     sprite: Objects/Devices/wristwatch.rsi
@@ -29,3 +30,8 @@
       path: /Audio/Machines/buzz-two.ogg
     powerSound:
       path: /Audio/Machines/quickbeep.ogg
+    tickSound:
+      path: /Audio/_KS14/Items/Geiger/click.ogg
+      params:
+        volume: -8
+        variation: 0.05

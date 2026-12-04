@@ -7,6 +7,7 @@ using Content.Server._KS14.NPC.Meters;
 using Content.Server.NPC.HTN;
 using Content.Server._KS14.NPC.Pinning;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Physics;
 using Content.Shared.Weapons.Ranged;
@@ -44,6 +45,10 @@ public sealed class KsRaidScavengerCombatTest : GameTest
     // Upstream's.
     private static readonly EntProtoId WallPrototype = "WallSolid";
 
+    // A precise gun, which without the stand-off cap keeps a shooter at four and a half times its ideal range.
+    private static readonly EntProtoId PreciseRifle = "WeaponRifleAk";
+
+    private const string MaxFiringDistanceKey = "MaxFiringDistance";
     private const string MagazineSlotId = "gun_magazine";
     private const string ChamberSlotId = "gun_chamber";
 
@@ -197,56 +202,95 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     Swaps what the scavenger holds for <see cref="PreciseRifle"/>.
+    /// </summary>
+    private void GivePreciseRifle(EntityUid scavengerUid)
+    {
+        var entManager = Server.EntMan;
+        Assert.That(entManager.System<SharedGunSystem>().TryGetGun(scavengerUid, out var oldGun), "the scavenger should hold a gun");
+        entManager.DeleteEntity(oldGun.Owner);
+        var rifleUid = entManager.SpawnAtPosition(PreciseRifle, entManager.GetComponent<TransformComponent>(scavengerUid).Coordinates);
+        Assert.That(entManager.System<SharedHandsSystem>().TryPickupAnyHand(scavengerUid, rifleUid), "the scavenger should take the rifle");
+    }
+
+    /// <summary>
+    ///     The mean of the later half of the samples, once the scavenger has settled: one sample is a strafe step either way.
+    /// </summary>
+    private static float SettledMean(List<float> samples)
+    {
+        var sum = 0f;
+        for (var i = samples.Count / 2; i < samples.Count; i++)
+        {
+            sum += samples[i];
+        }
+
+        return sum / (samples.Count - samples.Count / 2);
+    }
+
     [Test]
     public async Task TestScavengerKeepsAStandOffDistance()
     {
         IgnoreWithoutModule();
 
-        var maxFiringDistance = PrototypeBlackboardFloat("MaxFiringDistance");
+        var maxFiringDistance = PrototypeBlackboardFloat(MaxFiringDistanceKey);
         var rangedRange = PrototypeBlackboardFloat("RangedRange");
-        var (gridUid, _) = await MakeOpenGrid(new Vector2i(-8, -40), new Vector2i(24, 8));
-        EntityUid tooCloseHostile = default, tooCloseScavenger = default, farHostile = default, farScavenger = default;
+        var (gridUid, _) = await MakeOpenGrid(new Vector2i(-8, -70), new Vector2i(24, 8));
+        EntityUid tooCloseHostile = default, tooCloseScavenger = default;
+        EntityUid controlHostile = default, controlScavenger = default;
+        EntityUid farHostile = default, farScavenger = default;
 
-        // Two scavengers a long way apart, each with a hostile in plain sight: one nearer than the cap, one just inside
-        //      sight and beyond the range it shoots from.
+        // Three scavengers a long way apart, each with a hostile in plain sight. The first two hold a precise rifle, which
+        //      unchecked keeps a shooter well beyond its range: only the cap holds the first back, and the second, its cap
+        //      taken away, is the control that shows the cap is what does. The third, with its own gun, starts just beyond the
+        //      range it shoots from.
         await Server.WaitPost(() =>
         {
             tooCloseHostile = SpawnHostile(gridUid, 0.5f, 0.5f);
             tooCloseScavenger = SpawnScavenger(gridUid, 0.5f + maxFiringDistance - 2f, 0.5f);
+            GivePreciseRifle(tooCloseScavenger);
 
-            farHostile = SpawnHostile(gridUid, 0.5f, -30.5f);
-            farScavenger = SpawnScavenger(gridUid, 0.5f + rangedRange + 0.9f, -30.5f);
+            controlHostile = SpawnHostile(gridUid, 0.5f, -30.5f);
+            controlScavenger = SpawnScavenger(gridUid, 0.5f + maxFiringDistance - 2f, -30.5f);
+            GivePreciseRifle(controlScavenger);
+            Assert.That(Server.EntMan.GetComponent<HTNComponent>(controlScavenger).Blackboard.Remove<float>(MaxFiringDistanceKey), "the control's cap should be removable");
+
+            farHostile = SpawnHostile(gridUid, 0.5f, -60.5f);
+            farScavenger = SpawnScavenger(gridUid, 0.5f + rangedRange + 0.9f, -60.5f);
         });
 
         var tooCloseStart = DistanceBetween(tooCloseScavenger, tooCloseHostile);
         var farStart = DistanceBetween(farScavenger, farHostile);
         var tooCloseClosest = tooCloseStart;
-        var tooCloseFarthest = tooCloseStart;
+        var tooCloseSamples = new List<float>();
+        var controlSamples = new List<float>();
 
-        for (var tick = 0; tick < 240; tick += 4)
+        for (var tick = 0; tick < 360; tick += 4)
         {
             await Pair.RunTicksSync(4);
             await Server.WaitPost(() =>
             {
                 var distance = DistanceBetween(tooCloseScavenger, tooCloseHostile);
                 tooCloseClosest = System.Math.Min(tooCloseClosest, distance);
-                tooCloseFarthest = System.Math.Max(tooCloseFarthest, distance);
+                tooCloseSamples.Add(distance);
+                controlSamples.Add(DistanceBetween(controlScavenger, controlHostile));
             });
         }
 
-        var tooCloseEnd = 0f;
         var farEnd = 0f;
-        await Server.WaitPost(() =>
-        {
-            tooCloseEnd = DistanceBetween(tooCloseScavenger, tooCloseHostile);
-            farEnd = DistanceBetween(farScavenger, farHostile);
-        });
+        await Server.WaitPost(() => farEnd = DistanceBetween(farScavenger, farHostile));
+
+        var tooCloseSettled = SettledMean(tooCloseSamples);
+        var controlSettled = SettledMean(controlSamples);
+        // Halfway from the cap to the range: the capped scavenger settles at its cap, the uncapped one past its range.
+        var standOffBound = (maxFiringDistance + rangedRange) / 2f;
 
         Assert.Multiple(() =>
         {
             Assert.That(tooCloseClosest, Is.GreaterThan(tooCloseStart - 0.25f), "a hostile too near should never be walked up to");
-            Assert.That(tooCloseEnd, Is.GreaterThanOrEqualTo(tooCloseStart + 1f), "the scavenger should have backed off it");
-            Assert.That(tooCloseFarthest, Is.LessThanOrEqualTo(maxFiringDistance + 1.25f), "but only back to the stand-off, not as far as the gun's ideal");
+            Assert.That(tooCloseSettled, Is.GreaterThanOrEqualTo(tooCloseStart + 1f), "the scavenger should have backed off it");
+            Assert.That(tooCloseSettled, Is.LessThanOrEqualTo(standOffBound), "but only back to the stand-off, not as far as the gun's ideal");
+            Assert.That(controlSettled, Is.GreaterThanOrEqualTo(rangedRange), "precondition: without the cap, the rifle keeps the control back past its range");
             Assert.That(farEnd, Is.LessThanOrEqualTo(rangedRange + 0.25f), "past its range, it should close to where it shoots from");
             Assert.That(farEnd, Is.LessThan(farStart), "and no further than that, it has a line of fire");
             Assert.That(farEnd, Is.GreaterThanOrEqualTo(maxFiringDistance - 1f), "it shoots from a stand-off, it does not close in");

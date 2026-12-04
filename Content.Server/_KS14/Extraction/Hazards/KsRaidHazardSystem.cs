@@ -26,6 +26,7 @@ public sealed partial class KsRaidHazardSystem : EntitySystem
         // Turrets first: tripwires and the population keep off their tiles.
         PlaceTurrets(raidMap, grid, theme, hazardComponent, random);
         PlaceTripwires(raidMap, grid, theme, hazardComponent, random);
+        PlaceHotRooms(raidMap, grid, theme, hazardComponent, random);
     }
 
     /// <summary>

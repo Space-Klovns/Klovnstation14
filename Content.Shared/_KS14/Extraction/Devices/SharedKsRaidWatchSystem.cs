@@ -42,6 +42,9 @@ public abstract partial class SharedKsRaidWatchSystem : EntitySystem
             return;
         }
 
+        if (entity.Comp.Racing)
+            args.PushMarkup(Loc.GetString(entity.Comp.ExamineRacing));
+
         switch (entity.Comp.Phase)
         {
             case KsRaidWatchPhase.Active:
@@ -88,6 +91,18 @@ public abstract partial class SharedKsRaidWatchSystem : EntitySystem
             return;
 
         watch.Comp.Garbled = garbled;
+        Dirty(watch);
+    }
+
+    /// <summary>
+    ///     Networks whether the watch is ticking, if it changed.
+    /// </summary>
+    protected void SetRacing(Entity<KsRaidWatchComponent> watch, bool racing)
+    {
+        if (watch.Comp.Racing == racing)
+            return;
+
+        watch.Comp.Racing = racing;
         Dirty(watch);
     }
 }
