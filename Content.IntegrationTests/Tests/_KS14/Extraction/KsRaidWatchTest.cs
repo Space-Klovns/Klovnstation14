@@ -120,13 +120,13 @@ public sealed class KsRaidWatchTest : GameTest
         SEntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
     }
 
-    private async Task StartRaid(TimeSpan duration, EntityUid raidMapUid)
+    private async Task StartRaid(TimeSpan duration, EntityUid raidMapUid, List<TimeSpan>? warnings = null)
     {
         await Server.WaitPost(() =>
         {
             var end = Server.ResolveDependency<IGameTiming>().CurTime + duration;
             Raise(new KsRaidPhaseChangedEvent(_ruleUid, KsRaidPhase.Active, end, true));
-            Raise(new KsRaidStartedEvent(_ruleUid, raidMapUid, 0, end));
+            Raise(new KsRaidStartedEvent(_ruleUid, raidMapUid, 0, end, Warnings: warnings));
         });
     }
 
@@ -323,6 +323,95 @@ public sealed class KsRaidWatchTest : GameTest
         }
 
         return buzzed;
+    }
+
+    /// <summary>
+    ///     Client ticks run while the server stands still: a client predicts only a few ticks past the last state it
+    ///         has, so what it shows by then, short of the server's time, is its own.
+    /// </summary>
+    private const int ClientOnlyTicks = 3;
+
+    private async Task<TimeSpan> ServerTime()
+    {
+        var now = TimeSpan.Zero;
+        await Server.WaitPost(() => now = Server.ResolveDependency<IGameTiming>().CurTime);
+        return now;
+    }
+
+    /// <summary>
+    ///     Runs both sides until the server's clock is within <paramref name="lead"/> of <paramref name="time"/>:
+    ///         with a tick's lead, the next server tick is the one it is due on.
+    /// </summary>
+    private async Task RunUntilWithin(TimeSpan time, TimeSpan lead)
+    {
+        var capTicks = KsRaidTestHelpers.SecondsToTicks(Pair, (float) (time - await ServerTime()).TotalSeconds + 1f);
+        for (var tick = 0; tick < capTicks && await ServerTime() < time - lead; tick++)
+        {
+            await Pair.RunTicksSync(1);
+        }
+    }
+
+    /// <summary>
+    ///     A warning the raid lists is given by the wearer's client on its own clock, from the networked end time and
+    ///         warnings: it shows while the server stands a tick short of it. (The server's own warning comes from the
+    ///         rule, which this test's hand-raised raid has none of.)
+    /// </summary>
+    [Test]
+    public async Task ClientGivesTheWarningOnItsOwnClock()
+    {
+        await SetUp();
+        var warning = TimeSpan.FromSeconds(60);
+        var lead = Server.ResolveDependency<IGameTiming>().TickPeriod;
+
+        await StartRaid(warning + TimeSpan.FromSeconds(3), _raidMapUid, new List<TimeSpan> { warning });
+        await Pair.RunTicksSync(2);
+
+        var end = TimeSpan.Zero;
+        await Server.WaitPost(() => end = SEntMan.GetComponent<KsRaidWatchComponent>(_watchUid).EndTime);
+        await RunUntilWithin(end - warning, lead);
+        Assert.That(await CountLabels(BuzzMessage(1, 0)), Is.Zero, "precondition: the warning is not due yet");
+
+        await Client.WaitRunTicks(ClientOnlyTicks);
+        Assert.That(await ServerTime(), Is.LessThan(end - warning), "precondition: the server has not reached the warning");
+        Assert.That(await CountLabels(BuzzMessage(1, 0)), Is.EqualTo(1), "the wearer's client should give the warning on its own clock");
+    }
+
+    /// <summary>
+    ///     The routine buzz shows on the wearer's client on the tick it is due, before the server gets there; the
+    ///         server's popup for the same tick is then matched to it, not shown again.
+    /// </summary>
+    [Test]
+    public async Task ClientRoutineBuzzIsMatchedNotDoubled()
+    {
+        await SetUp();
+        var lead = Server.ResolveDependency<IGameTiming>().TickPeriod;
+        await StartRaid(TimeSpan.FromMinutes(10), _raidMapUid);
+        await Pair.RunTicksSync(2);
+
+        var nextBuzz = TimeSpan.Zero;
+        await Server.WaitPost(() => nextBuzz = SEntMan.GetComponent<KsRaidWatchComponent>(_watchUid).NextBuzz);
+        await RunUntilWithin(nextBuzz, lead);
+        Assert.That(await CountBuzzes(), Is.Zero, "precondition: the buzz is not due yet");
+
+        await Client.WaitRunTicks(ClientOnlyTicks);
+        Assert.That(await ServerTime(), Is.LessThan(nextBuzz), "precondition: the server has not reached the buzz");
+        Assert.That(await CountBuzzes(), Is.EqualTo(1), "the wearer's client should buzz on its own clock");
+
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 1f));
+        Assert.That(await ServerTime(), Is.GreaterThan(nextBuzz), "precondition: the server has buzzed too");
+        Assert.That(await CountBuzzes(), Is.EqualTo(1), "the server's buzz should be matched to the client's, not shown twice");
+    }
+
+    /// <summary>
+    ///     Buzz popups showing, whatever time they tell.
+    /// </summary>
+    private async Task<int> CountBuzzes()
+    {
+        var text = Message("ks-extraction-watch-buzz", ("minutes", MinutesSentinel), ("seconds", SecondsSentinel));
+        var start = text[..text.IndexOf(MinutesSentinel.ToString(), StringComparison.Ordinal)];
+        var count = 0;
+        await Client.WaitPost(() => count = CEntMan.System<PopupSystem>().WorldLabels.Count(label => label.Text.StartsWith(start, StringComparison.Ordinal)));
+        return count;
     }
 
     [Test]

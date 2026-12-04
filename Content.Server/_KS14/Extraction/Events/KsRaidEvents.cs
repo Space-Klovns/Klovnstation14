@@ -20,10 +20,15 @@ public readonly record struct KsRaidPhaseChangedEvent(EntityUid RuleUid, KsRaidP
 
 /// <summary>
 ///     A raid became active: populated, and the deploy pad is open. Raised after population and before the pad
-///         accepts anyone.
+///         accepts anyone. <paramref name="Warnings"/> are the raid's remaining-time marks, longest first.
 /// </summary>
 [ByRefEvent]
-public readonly record struct KsRaidStartedEvent(EntityUid RuleUid, EntityUid RaidMapUid, int RaidIndex, TimeSpan EndTime);
+public readonly record struct KsRaidStartedEvent(
+    EntityUid RuleUid,
+    EntityUid RaidMapUid,
+    int RaidIndex,
+    TimeSpan EndTime,
+    IReadOnlyList<TimeSpan>? Warnings = null);
 
 /// <summary>
 ///     A warning time listed in the raid's data was crossed.

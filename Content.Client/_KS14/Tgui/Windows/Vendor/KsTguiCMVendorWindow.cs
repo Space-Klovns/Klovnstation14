@@ -109,13 +109,23 @@ public sealed class KsTguiCMVendorWindow : FancyWindow
     }
 
     /// <summary>
-    ///     Shows the points the player has left, or hides the notice when nothing here costs points.
+    ///     The balance notice's text, or null while it is hidden.
     /// </summary>
-    public void SetPoints(int? points)
+    public string? BalanceText => _pointsNotice.Visible ? _pointsNotice.Text : null;
+
+    /// <summary>
+    ///     Shows the points the player has left, in the vendor's <paramref name="currency"/> where it has one, or hides
+    ///         the notice when nothing here costs points.
+    /// </summary>
+    public void SetPoints(int? points, LocId? currency = null)
     {
         _pointsNotice.Visible = points != null;
-        if (points is { } shownPoints)
-            _pointsNotice.Text = Loc.GetString("ks-cm-vendor-points-remaining", ("points", shownPoints));
+        if (points is not { } shownPoints)
+            return;
+
+        _pointsNotice.Text = currency is { } currencyName
+            ? Loc.GetString("ks-tgui-cm-vendor-balance", ("amount", shownPoints), ("currency", Loc.GetString(currencyName, ("amount", shownPoints))))
+            : Loc.GetString("ks-cm-vendor-points-remaining", ("points", shownPoints));
     }
 
     /// <summary>

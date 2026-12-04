@@ -1,16 +1,29 @@
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared._KS14.Random.Helpers;
 using Content.Shared.Examine;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Inventory;
+using Content.Shared.Popups;
+using Robust.Shared.Containers;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Extraction.Devices;
 
 /// <summary>
-///     The chronometer's dial, run by both: what it says on examine, from the raid state the server networks on it.
-///         Setting that state and buzzing the holder are the server's alone.
+///     The chronometer's dial, run by both: what it says on examine, from the raid state the server networks on it,
+///         and the buzz's popup, which the holder's client shows on its own clock and the server sends to be matched
+///         to it. Setting the raid state is the server's alone.
 /// </summary>
 public abstract partial class SharedKsRaidWatchSystem : EntitySystem
 {
-    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] protected IGameTiming _timing = default!;
+    [Dependency] protected SharedPopupSystem _popupSystem = default!;
+    [Dependency] protected SharedContainerSystem _containerSystem = default!;
+    [Dependency] private SharedHandsSystem _handsSystem = default!;
+    [Dependency] private InventorySystem _inventorySystem = default!;
+
+    private static readonly LocId BuzzMessage = "ks-extraction-watch-buzz";
+    protected static readonly LocId StaticMessage = "ks-extraction-watch-static";
 
     private static readonly LocId IdleMessage = "ks-extraction-watch-examine-idle";
     private static readonly LocId TimeMessage = "ks-extraction-watch-examine-time";
@@ -80,6 +93,67 @@ public abstract partial class SharedKsRaidWatchSystem : EntitySystem
         watch.Comp.Phase = phase;
         watch.Comp.EndTime = endTime;
         Dirty(watch);
+    }
+
+    /// <summary>
+    ///     Networks the open raid's warnings and map, or clears them with an empty list and null.
+    /// </summary>
+    protected void SetSchedule(Entity<KsRaidWatchComponent> watch, IReadOnlyList<TimeSpan> warnings, EntityUid? raidMapUid)
+    {
+        watch.Comp.Warnings = new List<TimeSpan>(warnings);
+        watch.Comp.RaidMapUid = raidMapUid;
+        Dirty(watch);
+    }
+
+    /// <summary>
+    ///     Networks when the routine buzz is next due.
+    /// </summary>
+    protected void SetNextBuzz(Entity<KsRaidWatchComponent> watch, TimeSpan nextBuzz)
+    {
+        if (watch.Comp.NextBuzz == nextBuzz)
+            return;
+
+        watch.Comp.NextBuzz = nextBuzz;
+        Dirty(watch);
+    }
+
+    /// <summary>
+    ///     The buzz's popup to the holder alone: the time left, or static where the dial is garbled. Shown by the
+    ///         holder's client on the tick it is due and sent by the server on the same tick, which the client matches
+    ///         to its own rather than showing twice: same key, arguments, type and tick.
+    /// </summary>
+    protected void PopupBuzz(Entity<KsRaidWatchComponent> watch, EntityUid holderUid, TimeSpan remaining)
+    {
+        if (watch.Comp.Garbled)
+        {
+            _popupSystem.PopupEntity(KsPopupMessage.Create(StaticMessage), holderUid, holderUid, type: PopupType.Small);
+            return;
+        }
+
+        var (minutes, seconds) = SplitTime(remaining);
+        _popupSystem.PopupEntity(
+            KsPopupMessage.Create(BuzzMessage, ("minutes", minutes), ("seconds", seconds)),
+            holderUid,
+            holderUid,
+            type: PopupType.MediumCaution);
+    }
+
+    /// <summary>
+    ///     The mob holding the watch in a hand or wearing it in a slot, a pocket included. Not one with it in a bag.
+    /// </summary>
+    protected bool FindHolder(EntityUid watchUid, out EntityUid holderUid)
+    {
+        holderUid = EntityUid.Invalid;
+
+        if (!_containerSystem.TryGetContainingContainer((watchUid, null, null), out var container))
+            return false;
+
+        if (!_inventorySystem.TryGetSlot(container.Owner, container.ID, out _)
+            && !_handsSystem.IsHolding(container.Owner, watchUid))
+            return false;
+
+        holderUid = container.Owner;
+        return true;
     }
 
     /// <summary>

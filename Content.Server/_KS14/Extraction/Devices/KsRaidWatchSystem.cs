@@ -6,14 +6,11 @@ using Content.Server.Radiation.Events;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Devices;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.Hands.EntitySystems;
-using Content.Shared.Inventory;
 using Content.Shared.Popups;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Player;
-using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Extraction.Devices;
 
@@ -22,25 +19,22 @@ namespace Content.Server._KS14.Extraction.Devices;
 ///         map, and a stutter when a response force is set off or the raid's power changes. Each goes to the one
 ///         holding the watch (in a hand or a slot, not in a bag) and nobody else, as a sound and a popup; in raw
 ///         bluespace it crackles in place of all of them. It also ticks, like a Geiger counter, at a rate that follows the
-///         radiation the holder takes (a hot room), read from the holder's receiver at each radiation update. The popups are deferred, so they follow the holder's
-///         language. Not predicted: it all runs from the rule's own clock, which the client does not have.
+///         radiation the holder takes (a hot room), read from the holder's receiver at each radiation update. The popups
+///         are deferred, so they follow the holder's language.
+///     The warnings and the routine buzz are the holder's client's to sound, on its own clock from what this networks
+///         (the end time, the warnings, when the buzz is due, the raid map): the server keeps that schedule and sends
+///         only their popups, which the client matches to its own. The purge, the stutters and the ticking come from
+///         what only the server knows, so the server sounds them.
 /// </summary>
 public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
 {
-    [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
-    [Dependency] private SharedContainerSystem _containerSystem = default!;
-    [Dependency] private SharedHandsSystem _handsSystem = default!;
-    [Dependency] private InventorySystem _inventorySystem = default!;
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
     [Dependency] private KsRaidDecoherenceSystem _decoherenceSystem = default!;
     [Dependency] private EntityQuery<KsRaidWatchHeldComponent> _heldQuery = default!;
     [Dependency] private EntityQuery<RadiationReceiverComponent> _receiverQuery = default!;
 
-    private static readonly LocId BuzzMessage = "ks-extraction-watch-buzz";
     private static readonly LocId PurgeMessage = "ks-extraction-watch-purge";
-    private static readonly LocId StaticMessage = "ks-extraction-watch-static";
     private static readonly LocId ResponseMessage = "ks-extraction-watch-response";
     private static readonly LocId PowerMessage = "ks-extraction-watch-power";
 
@@ -58,8 +52,6 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsRaidWatchComponent> entity, ref MapInitEvent args)
     {
-        var timerComponent = EnsureComp<KsRaidWatchTimerComponent>(entity);
-
         // Made, or loaded, already held: no container message comes for that.
         UpdateHolder(entity);
 
@@ -67,8 +59,8 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
             return;
 
         SetRaidState(entity, KsRaidWatchPhase.Active, rule.Comp.PhaseEnd);
-        timerComponent.RaidMapUid = raidMap.Owner;
-        timerComponent.NextBuzz = _timing.CurTime + entity.Comp.BuzzInterval;
+        SetSchedule(entity, rule.Comp.SortedWarnings, raidMap.Owner);
+        SetNextBuzz(entity, _timing.CurTime + entity.Comp.BuzzInterval);
     }
 
     [SubscribeLocalEvent]
@@ -86,28 +78,32 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
         while (query.MoveNext(out var watchUid, out var watchComponent))
         {
             SetRaidState((watchUid, watchComponent), phase, phase == KsRaidWatchPhase.Active ? args.PhaseEnd : TimeSpan.Zero);
+
+            // The warnings come with the raid's start; outside an open raid there are none.
+            if (phase != KsRaidWatchPhase.Active && watchComponent.Warnings.Count > 0)
+                SetSchedule((watchUid, watchComponent), new List<TimeSpan>(), watchComponent.RaidMapUid);
         }
     }
 
     [SubscribeLocalEvent]
     private void OnRaidStarted(ref KsRaidStartedEvent args)
     {
-        var query = EntityQueryEnumerator<KsRaidWatchComponent, KsRaidWatchTimerComponent>();
-        while (query.MoveNext(out _, out var watchComponent, out var timerComponent))
+        var query = EntityQueryEnumerator<KsRaidWatchComponent>();
+        while (query.MoveNext(out var watchUid, out var watchComponent))
         {
-            timerComponent.RaidMapUid = args.RaidMapUid;
-            timerComponent.NextBuzz = _timing.CurTime + watchComponent.BuzzInterval;
+            SetSchedule((watchUid, watchComponent), args.Warnings ?? new List<TimeSpan>(), args.RaidMapUid);
+            SetNextBuzz((watchUid, watchComponent), _timing.CurTime + watchComponent.BuzzInterval);
         }
     }
 
     [SubscribeLocalEvent]
     private void OnRaidWarning(ref KsRaidWarningEvent args)
     {
-        var query = EntityQueryEnumerator<KsRaidWatchComponent, KsRaidWatchTimerComponent>();
-        while (query.MoveNext(out var watchUid, out var watchComponent, out var timerComponent))
+        var query = EntityQueryEnumerator<KsRaidWatchComponent>();
+        while (query.MoveNext(out var watchUid, out var watchComponent))
         {
             if (TryGetHolder(watchUid, out var holderUid))
-                Buzz((watchUid, watchComponent, timerComponent), holderUid, args.Remaining);
+                Buzz((watchUid, watchComponent), holderUid, args.Remaining);
         }
     }
 
@@ -125,10 +121,10 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
     [SubscribeLocalEvent]
     private void OnRaidEnded(ref KsRaidEndedEvent args)
     {
-        var query = EntityQueryEnumerator<KsRaidWatchTimerComponent>();
-        while (query.MoveNext(out var timerComponent))
+        var query = EntityQueryEnumerator<KsRaidWatchComponent>();
+        while (query.MoveNext(out var watchUid, out var watchComponent))
         {
-            timerComponent.RaidMapUid = null;
+            SetSchedule((watchUid, watchComponent), watchComponent.Warnings, raidMapUid: null);
         }
     }
 
@@ -249,42 +245,30 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
     }
 
     /// <summary>
-    ///     Crackles at whoever holds a garbled watch every <see cref="KsRaidWatchComponent.CrackleInterval"/>; buzzes
-    ///         whoever holds one on the open raid's map every <see cref="KsRaidWatchComponent.BuzzInterval"/>. Only held
-    ///         watches, and of those only the ones whose time has come: who holds a watch and whether its dial is garbled
-    ///         are kept by events.
+    ///     Keeps the routine buzz's schedule for every held watch whose time has come, and sends its popup to the
+    ///         holder on the open raid's map; their client has sounded it already. A garbled watch's schedule waits, as its
+    ///         client crackles instead. Only held watches: who holds a watch and whether its dial is garbled are kept by
+    ///         events.
     /// </summary>
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
         var now = _timing.CurTime;
-        var query = EntityQueryEnumerator<KsRaidWatchHeldComponent, KsRaidWatchComponent, KsRaidWatchTimerComponent>();
-        while (query.MoveNext(out var watchUid, out var heldComponent, out var watchComponent, out var timerComponent))
+        var query = EntityQueryEnumerator<KsRaidWatchHeldComponent, KsRaidWatchComponent>();
+        while (query.MoveNext(out var watchUid, out var heldComponent, out var watchComponent))
         {
-            var holderUid = heldComponent.HolderUid;
-
-            if (watchComponent.Garbled)
-            {
-                if (now < timerComponent.NextCrackle)
-                    continue;
-
-                timerComponent.NextCrackle = now + watchComponent.CrackleInterval;
-                PlayToHolder(watchComponent.CrackleSound, holderUid, watchUid);
-                continue;
-            }
-
-            if (watchComponent.Phase != KsRaidWatchPhase.Active || now < timerComponent.NextBuzz)
+            if (watchComponent.Garbled || watchComponent.Phase != KsRaidWatchPhase.Active || now < watchComponent.NextBuzz)
                 continue;
 
             // Off the raid's map: it looks again an interval on, rather than every tick.
-            if (timerComponent.RaidMapUid is not { } raidMapUid || Transform(holderUid).MapUid != raidMapUid)
+            if (watchComponent.RaidMapUid is not { } raidMapUid || Transform(heldComponent.HolderUid).MapUid != raidMapUid)
             {
-                timerComponent.NextBuzz = now + watchComponent.BuzzInterval;
+                SetNextBuzz((watchUid, watchComponent), now + watchComponent.BuzzInterval);
                 continue;
             }
 
-            Buzz((watchUid, watchComponent, timerComponent), holderUid, watchComponent.EndTime - now);
+            Buzz((watchUid, watchComponent), heldComponent.HolderUid, watchComponent.EndTime - now);
         }
 
         var tickingQuery = EntityQueryEnumerator<KsRaidWatchTickingComponent, KsRaidWatchHeldComponent, KsRaidWatchComponent>();
@@ -299,20 +283,13 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
     }
 
     /// <summary>
-    ///     The time left, to the holder alone; a crackle where the dial is garbled.
+    ///     The time left, to the holder alone, or static where the dial is garbled: the popup only, as the holder's
+    ///         client sounds it. Puts the routine buzz an interval off.
     /// </summary>
-    private void Buzz(Entity<KsRaidWatchComponent, KsRaidWatchTimerComponent> watch, EntityUid holderUid, TimeSpan remaining)
+    private void Buzz(Entity<KsRaidWatchComponent> watch, EntityUid holderUid, TimeSpan remaining)
     {
-        var (watchUid, watchComponent, timerComponent) = watch;
-        timerComponent.NextBuzz = _timing.CurTime + watchComponent.BuzzInterval;
-
-        var (minutes, seconds) = SplitTime(remaining);
-        Notify(
-            (watchUid, watchComponent),
-            holderUid,
-            watchComponent.BuzzSound,
-            KsPopupMessage.Create(BuzzMessage, ("minutes", minutes), ("seconds", seconds)),
-            PopupType.MediumCaution);
+        SetNextBuzz(watch, _timing.CurTime + watch.Comp.BuzzInterval);
+        PopupBuzz(watch, holderUid, remaining);
     }
 
     /// <summary>
@@ -343,23 +320,5 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
     {
         holderUid = _heldQuery.CompOrNull(watchUid)?.HolderUid ?? EntityUid.Invalid;
         return holderUid.IsValid();
-    }
-
-    /// <summary>
-    ///     The mob holding the watch in a hand or wearing it in a slot, a pocket included. Not one with it in a bag.
-    /// </summary>
-    private bool FindHolder(EntityUid watchUid, out EntityUid holderUid)
-    {
-        holderUid = EntityUid.Invalid;
-
-        if (!_containerSystem.TryGetContainingContainer((watchUid, null, null), out var container))
-            return false;
-
-        if (!_inventorySystem.TryGetSlot(container.Owner, container.ID, out _)
-            && !_handsSystem.IsHolding(container.Owner, watchUid))
-            return false;
-
-        holderUid = container.Owner;
-        return true;
     }
 }

@@ -7,6 +7,7 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Server.Pinpointer;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Deployment;
+using Content.Shared._KS14.Extraction.Devices;
 using Content.Shared.Pinpointer;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;

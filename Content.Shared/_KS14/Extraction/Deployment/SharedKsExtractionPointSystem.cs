@@ -113,5 +113,14 @@ public abstract partial class SharedKsExtractionPointSystem : EntitySystem
 
         point.Comp.Live = live;
         Dirty(point);
+
+        var ev = new KsExtractionPointLiveChangedEvent(point.Owner, live);
+        RaiseLocalEvent(ref ev);
     }
 }
+
+/// <summary>
+///     Broadcast when an extraction point goes live or dead.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsExtractionPointLiveChangedEvent(EntityUid PointUid, bool Live);

@@ -32,6 +32,14 @@ public sealed class KsTguiCMVendorWindowTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private readonly EntProtoId _vendor = "KsTestTguiCMVendor";
+    private readonly EntProtoId _currencyVendor = "KsTestTguiCMVendorCurrency";
+
+    /// <summary>
+    ///     A real currency name, with plural forms: the fence's.
+    /// </summary>
+    private static readonly LocId CurrencyName = "ks-extraction-fence-currency";
+    private static readonly LocId PointsPrice = "ks-tgui-cm-vendor-price";
+    private static readonly LocId PointsBalance = "ks-cm-vendor-points-remaining";
     private static readonly EntProtoId Human = "MobHuman";
 
     /// <summary>
@@ -67,6 +75,23 @@ public sealed class KsTguiCMVendorWindowTest : GameTest
       choices: { KsTestTguiCMVendorChoice: 1 }
       entries:
       - id: KsTestTguiCMVendorItem
+
+- type: entity
+  id: KsTestTguiCMVendorCurrency
+  components:
+  - type: UserInterface
+    interfaces:
+      enum.CMAutomatedVendorUI.Key:
+        type: CMAutomatedVendorBui
+  - type: CMAutomatedVendor
+    pointsType: KsTestTguiCMVendorCurrency
+    sections:
+    - name: Plain section
+      entries:
+      - id: KsTestTguiCMVendorItem
+        points: 5
+  - type: KsVendorCurrency
+    name: ks-extraction-fence-currency
 ";
 
     /// <summary>
@@ -110,6 +135,10 @@ public sealed class KsTguiCMVendorWindowTest : GameTest
             Assert.That(window.Sections[1].Section.Title, Is.EqualTo(PlainSectionName), "a plain name isn't shown as written");
 
             var entries = window.Sections[0].Entries;
+            Assert.That(entries[2]!.PriceText, Is.EqualTo(localisationManager.GetString(PointsPrice, ("points", 5))),
+                "a vendor with no currency of its own should price in points");
+            Assert.That(window.BalanceText, Is.EqualTo(localisationManager.GetString(PointsBalance, ("points", 0))),
+                "a vendor with no currency of its own should show the balance in points");
             Assert.That(entries[0]!.Disabled, Is.False, "an entry in stock can't be taken");
             Assert.That(entries[1]!.Disabled, Is.True, "an entry out of stock can be taken");
             Assert.That(entries[2]!.Disabled, Is.True, "an entry the player has no points for can be taken");
@@ -128,6 +157,41 @@ public sealed class KsTguiCMVendorWindowTest : GameTest
         await Client.WaitAssertion(() =>
         {
             Assert.That(window.Sections[0].Entries[0]!.Disabled, Is.True, "the row didn't follow the stock running out");
+        });
+    }
+
+    /// <summary>
+    ///     A vendor naming its currency prices its stock and shows the balance in it, with the noun's plural form for
+    ///         the number shown, not in points.
+    /// </summary>
+    [Test]
+    public async Task TheWindowNamesTheVendorsCurrency()
+    {
+        await OverrideCVar(Side.Client, KsCCVars.TguiStyle, true);
+        await Pair.RunTicksSync(2);
+
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitPost(() =>
+        {
+            var vendorUid = SEntMan.SpawnAtPosition(_currencyVendor, new EntityCoordinates(testMap.Grid, new Vector2(0.5f, 0.5f)));
+            var userUid = SEntMan.SpawnAtPosition(Human, new EntityCoordinates(testMap.Grid, new Vector2(0.5f, 1.5f)));
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, userUid);
+            SEntMan.System<SharedUserInterfaceSystem>().OpenUi(vendorUid, CMAutomatedVendorUI.Key, userUid);
+        });
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var window = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsTguiCMVendorWindow>().Single();
+            var localisationManager = Client.ResolveDependency<ILocalizationManager>();
+
+            var priceText = window.Sections[0].Entries[0]!.PriceText;
+            Assert.That(priceText, Does.Contain(localisationManager.GetString(CurrencyName, ("amount", 5))), "the price should name the vendor's currency");
+            Assert.That(priceText, Is.Not.EqualTo(localisationManager.GetString(PointsPrice, ("points", 5))), "the price should not be in points");
+
+            var balanceText = window.BalanceText;
+            Assert.That(balanceText, Does.Contain(localisationManager.GetString(CurrencyName, ("amount", 0))), "the balance should name the vendor's currency");
+            Assert.That(balanceText, Is.Not.EqualTo(localisationManager.GetString(PointsBalance, ("points", 0))), "the balance should not be in points");
         });
     }
 

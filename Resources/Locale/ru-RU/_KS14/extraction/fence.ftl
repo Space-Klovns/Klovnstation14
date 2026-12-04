@@ -5,6 +5,11 @@ ks-extraction-fence-sold = { CAPITALIZE(THE($item)) } уходит в люк. { 
     [few] талона
    *[many] талонов
 }.
+ks-extraction-fence-currency = { $amount ->
+    [one] талон
+    [few] талона
+   *[many] талонов
+}
 ks-extraction-board-empty = Пока ни одного закрытого контракта.
 ks-extraction-board-examine-header = [bold]Счёт[/bold]
 ks-extraction-board-examine-line = { $rank }. { ESCAPE($name) }: { $score } ({ $extractions ->

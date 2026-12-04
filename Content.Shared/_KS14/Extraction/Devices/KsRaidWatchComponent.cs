@@ -6,10 +6,13 @@ namespace Content.Shared._KS14.Extraction.Devices;
 
 /// <summary>
 ///     A watch slaved to the raid's damping cycle: it buzzes whoever holds it at each warning the raid lists, and
-///         tells the time left on examine. What the raid is doing is networked, so a client reads the same dial the
-///         server does. The buzzing is the server's (<c>KsRaidWatchSystem</c>), as it runs from the raid's own clock.
+///         tells the time left on examine. What the raid is doing, its warnings and when the routine buzz is due are
+///         networked, so the holder's client buzzes on its own clock, at once and through lag, and the server's copy of
+///         each popup is matched to it. What only the server learns (the purge, a response force, the power, the
+///         holder's radiation) the server tells the holder.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(SharedKsRaidWatchSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
+[Access(typeof(SharedKsRaidWatchSystem))]
 public sealed partial class KsRaidWatchComponent : Component
 {
     /// <summary>
@@ -112,6 +115,26 @@ public sealed partial class KsRaidWatchComponent : Component
     /// </summary>
     [ViewVariables, AutoNetworkedField]
     public TimeSpan EndTime;
+
+    /// <summary>
+    ///     The open raid's remaining-time marks, longest first: a warning is due as the time left reaches one. Empty
+    ///         while no raid is open.
+    /// </summary>
+    [ViewVariables, AutoNetworkedField]
+    public List<TimeSpan> Warnings = new();
+
+    /// <summary>
+    ///     When the routine buzz is next due, as the server schedules it: an interval after the raid starts, after the
+    ///         last buzz, or after a due time that found the holder off the raid map.
+    /// </summary>
+    [ViewVariables, AutoNetworkedField, AutoPausedField]
+    public TimeSpan NextBuzz;
+
+    /// <summary>
+    ///     The open raid's map, where the routine buzz is heard; null while no raid is open.
+    /// </summary>
+    [ViewVariables, AutoNetworkedField]
+    public EntityUid? RaidMapUid;
 
     /// <summary>
     ///     The holder is out in raw bluespace: the dial reads nonsense.

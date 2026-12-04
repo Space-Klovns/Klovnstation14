@@ -1,6 +1,7 @@
 using Content.Client._KS14.Tgui;
 using Content.Client._KS14.Tgui.Controls;
 using Content.Client._KS14.Tgui.Windows.Vendor;
+using Content.Shared._KS14.Vendors;
 using Content.Shared._RMC14.Vendors;
 using Content.Shared.Localizations;
 using Robust.Shared.Localization;
@@ -112,6 +113,9 @@ public sealed partial class CMAutomatedVendorBui
             return true;
 
         var vendorSystem = EntMan.System<SharedCMAutomatedVendorSystem>();
+        LocId? currency = null;
+        if (EntMan.TryGetComponent(Owner, out KsVendorCurrencyComponent? currencyComponent))
+            currency = currencyComponent.Name;
         var anyEntryWithPoints = false;
         var vendorUserComponent = EntMan.GetComponentOrNull<CMVendorUserComponent>(_player.LocalEntity);
         var userPoints = vendorComponent.PointsType == null
@@ -158,7 +162,7 @@ public sealed partial class CMAutomatedVendorBui
                 else if (section.TakeOne is { } takeOneId && vendorUserComponent?.TakeOne is { } takeOne && takeOne.Contains(takeOneId))
                     reason = Loc.GetString("ks-tgui-cm-vendor-reason-taken");
                 else if (entry.Points is { } price && (vendorUserComponent == null || userPoints < price))
-                    reason = Loc.GetString("ks-tgui-cm-vendor-reason-points");
+                    reason = Loc.GetString(currency == null ? "ks-tgui-cm-vendor-reason-points" : "ks-tgui-cm-vendor-reason-cannot-afford");
 
                 string? priceText = null;
                 var priceColor = KsTguiPalettes.TextDim;
@@ -166,7 +170,9 @@ public sealed partial class CMAutomatedVendorBui
                 {
                     priceText = points == 0
                         ? Loc.GetString("ks-tgui-cm-vendor-free")
-                        : Loc.GetString("ks-tgui-cm-vendor-price", ("points", points));
+                        : currency is { } currencyName
+                            ? Loc.GetString("ks-tgui-cm-vendor-price-currency", ("amount", points), ("currency", Loc.GetString(currencyName, ("amount", points))))
+                            : Loc.GetString("ks-tgui-cm-vendor-price", ("points", points));
                     priceColor = vendorUserComponent == null || userPoints < points
                         ? KsTguiPalettes.Bad
                         : KsTguiColors.Shade(KsTguiColor.Gold, 0f);
@@ -181,7 +187,7 @@ public sealed partial class CMAutomatedVendorBui
             }
         }
 
-        _ksTguiWindow.SetPoints(anyEntryWithPoints ? userPoints : null);
+        _ksTguiWindow.SetPoints(anyEntryWithPoints ? userPoints : null, currency: currency);
         return true;
     }
 

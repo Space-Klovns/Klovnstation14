@@ -22,9 +22,10 @@ public sealed partial class KsRaidLedgerComponent : Component
     public int StartingScrip;
 
     /// <summary>
-    ///     Scrip paid per unit of price, when loot is sold.
+    ///     Scrip paid per unit of price, when loot is sold. Copied onto every sell hatch when the ledger starts, so
+    ///         clients know it: read-only in VV, where a change would leave the hatches paying the old rate.
     /// </summary>
-    [DataField]
+    [DataField, ViewVariables(VVAccess.ReadOnly)]
     public float SellRate = 1f;
 
     /// <summary>

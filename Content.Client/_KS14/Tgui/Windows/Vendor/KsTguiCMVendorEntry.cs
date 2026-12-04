@@ -87,6 +87,11 @@ public sealed class KsTguiCMVendorEntry : KsTguiImageButton
     /// <summary>
     ///     The price or stock text at the right (none for null), and whether and why the entry can't be taken now.
     /// </summary>
+    /// <summary>
+    ///     The price label's text, or null while it is hidden.
+    /// </summary>
+    public string? PriceText => _priceLabel.Visible ? _priceLabel.Text : null;
+
     public void SetState(string? priceText, Color priceColor, string? unavailableReason)
     {
         _priceLabel.Text = priceText;

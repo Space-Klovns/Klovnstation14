@@ -1,6 +1,8 @@
 ks-extraction-fence-closed = The hatch is shut. Nobody's buying.
 ks-extraction-fence-refused = The fence pushes { THE($item) } back. Not from the pocket, not interested.
 ks-extraction-fence-sold = { CAPITALIZE(THE($item)) } goes through the hatch. { $scrip } scrip.
+# Takes $amount, for languages whose noun follows the count; English scrip doesn't.
+ks-extraction-fence-currency = scrip
 ks-extraction-board-empty = No contracts closed yet.
 ks-extraction-board-examine-header = [bold]Tally[/bold]
 ks-extraction-board-examine-line = { $rank }. { ESCAPE($name) }: { $score } ({ $extractions ->

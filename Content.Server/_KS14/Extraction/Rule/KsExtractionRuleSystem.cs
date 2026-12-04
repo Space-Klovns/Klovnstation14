@@ -192,7 +192,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
 
         SetPhase((ruleUid, component), KsRaidPhase.Active, now + raid.Duration);
 
-        var startedEv = new KsRaidStartedEvent(ruleUid, raidMapUid, component.RaidIndex, component.PhaseEnd);
+        var startedEv = new KsRaidStartedEvent(ruleUid, raidMapUid, component.RaidIndex, component.PhaseEnd, Warnings: component.SortedWarnings);
         RaiseLocalEvent(ref startedEv);
     }
 

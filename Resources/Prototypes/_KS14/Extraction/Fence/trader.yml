@@ -9,3 +9,5 @@
   - type: CMAutomatedVendor
     pointsType: KsRaidScrip
     sections: []
+  - type: KsVendorCurrency
+    name: ks-extraction-fence-currency
