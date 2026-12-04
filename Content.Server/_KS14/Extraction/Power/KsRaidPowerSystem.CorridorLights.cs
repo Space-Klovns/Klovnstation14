@@ -1,0 +1,127 @@
+using System.Linq;
+using Content.Server._KS14.Extraction.Generation;
+using Content.Shared._KS14.Extraction;
+using Content.Shared.EntityTable;
+using Robust.Shared.Map.Components;
+
+namespace Content.Server._KS14.Extraction.Power;
+
+public sealed partial class KsRaidPowerSystem
+{
+    [Dependency] private EntityTableSystem _entityTableSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
+
+    private static readonly Direction[] CorridorLightSides = [Direction.North, Direction.East, Direction.South, Direction.West];
+
+    /// <summary>
+    ///     Mounts the zones' <see cref="KsRaidZone.CorridorLights"/> on corridor floor beside a wall, facing away from it,
+    ///         no two of a zone closer than its <see cref="KsRaidZone.CorridorLightSpacing"/>. Corridor tiles are the free
+    ///         tiles in no room and no door, outside the core's square. Run after <see cref="TryPower"/>: the lights
+    ///         are bus loads themselves, so they are fed whatever their zone, and go out with the plant. Returns how many
+    ///         lights were placed; none for a theme without power.
+    /// </summary>
+    public int PlaceCorridorLights(
+        Entity<KsRaidMapComponent> raidMap,
+        Entity<MapGridComponent> grid,
+        KsRaidThemePrototype theme,
+        System.Random random)
+    {
+        if (theme.Power == null || !theme.Zones.Exists(zone => zone.CorridorLights != null))
+            return 0;
+
+        var tiles = _raidTileSystem.ClassifyTiles(grid);
+        var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMap.Comp, grid);
+
+        var roomTiles = new HashSet<Vector2i>();
+        foreach (var room in raidMap.Comp.Rooms)
+        {
+            roomTiles.UnionWith(room.Tiles);
+        }
+
+        var reserved = new HashSet<Vector2i>(raidMap.Comp.InsertionTiles);
+        reserved.UnionWith(raidMap.Comp.ExtractionTiles);
+
+        var candidates = new List<(Vector2i Tile, Direction WallSide)>();
+        foreach (var (tile, flags) in tiles)
+        {
+            if ((flags & (KsRaidTileFlags.Free | KsRaidTileFlags.Door | KsRaidTileFlags.Blocked)) != KsRaidTileFlags.Free
+                || roomTiles.Contains(tile)
+                || reserved.Contains(tile)
+                || raidMap.Comp.CoreBounds is { } coreBounds && coreBounds.ContainsTile(tile))
+            {
+                continue;
+            }
+
+            foreach (var side in CorridorLightSides)
+            {
+                var neighbourFlags = KsRaidTileSystem.GetFlags(tiles, tile + side.ToIntVec());
+                if ((neighbourFlags & KsRaidTileFlags.Blocked) == 0)
+                    continue;
+
+                candidates.Add((tile, side));
+                break;
+            }
+        }
+
+        // The dictionary's order is not a stable one: sorted, one seed is one map.
+        candidates.Sort((left, right) => left.Tile.X != right.Tile.X ? left.Tile.X.CompareTo(right.Tile.X) : left.Tile.Y.CompareTo(right.Tile.Y));
+
+        // A coarse grid of the lights placed, across zones (a light of one zone keeps its own spacing from another's), so the spacing check looks at the few lights near a tile.
+        var lit = new Dictionary<Vector2i, List<Vector2i>>();
+        var cellSize = Math.Max(1, theme.Zones.Where(zone => zone.CorridorLights != null).Max(zone => zone.CorridorLightSpacing));
+        var placed = 0;
+        foreach (var (tile, wallSide) in candidates)
+        {
+            if (!zoneOfTile.TryGetValue(tile, out var zone)
+                || theme.Zones[zone].CorridorLights is not { } tableId)
+            {
+                continue;
+            }
+
+            var spacing = Math.Max(1, theme.Zones[zone].CorridorLightSpacing);
+            var cell = new Vector2i((int) MathF.Floor(tile.X / (float) cellSize), (int) MathF.Floor(tile.Y / (float) cellSize));
+
+            var tooClose = false;
+            for (var x = -1; x <= 1 && !tooClose; x++)
+            {
+                for (var y = -1; y <= 1 && !tooClose; y++)
+                {
+                    if (!lit.TryGetValue(cell + new Vector2i(x, y), out var nearby))
+                        continue;
+
+                    foreach (var other in nearby)
+                    {
+                        if (Math.Max(Math.Abs(other.X - tile.X), Math.Abs(other.Y - tile.Y)) < spacing)
+                        {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (tooClose)
+                continue;
+
+            if (!lit.TryGetValue(cell, out var inCell))
+            {
+                inCell = new List<Vector2i>();
+                lit[cell] = inCell;
+            }
+
+            inCell.Add(tile);
+
+            // A wall mount faces the way its rotation points: away from the wall it hangs on.
+            var rotation = wallSide.GetOpposite().ToAngle();
+            var coordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile);
+            foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(tableId), random))
+            {
+                var lightUid = SpawnAtPosition(prototype, coordinates);
+                _transformSystem.SetLocalRotation(lightUid, rotation);
+                placed++;
+            }
+        }
+
+        return placed;
+    }
+}

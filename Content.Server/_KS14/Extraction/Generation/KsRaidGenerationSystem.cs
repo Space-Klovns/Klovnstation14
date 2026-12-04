@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
@@ -40,6 +41,8 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
     [Dependency] private KsRaidPopulationSystem _populationSystem = default!;
     [Dependency] private KsRaidPowerSystem _powerSystem = default!;
     [Dependency] private KsRaidSecuritySystem _securitySystem = default!;
+    [Dependency] private KsRaidHazardSystem _hazardSystem = default!;
+    [Dependency] private KsRaidBreachSystem _breachSystem = default!;
     [Dependency] private ISerializationManager _serializationManager = default!;
 
     // Transient work: the queue that runs the jobs and the jobs in flight.
@@ -105,6 +108,8 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             _populationSystem,
             _powerSystem,
             _securitySystem,
+            _hazardSystem,
+            _breachSystem,
             NextTick,
             rule.Owner,
             theme,

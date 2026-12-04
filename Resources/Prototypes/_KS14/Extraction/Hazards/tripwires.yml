@@ -1,0 +1,71 @@
+# A tripwire alarm: a post on the floor beside a passage that shines a red beam across it, fed by the containment bus.
+#   The beam is the `beam` fixture (as long as `length`, rotation zero runs it south); a mob that crosses it sounds the
+#   alarm. The post has a second fixture that only bullets and blows can touch, so it can be shot out.
+#   The sprite is a stock one for now.
+- type: entity
+  id: KsRaidTripwire
+  name: tripwire
+  description: A small post with a red lens.
+  components:
+  - type: Transform
+    anchored: true
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: Objects/Devices/signaltrigger.rsi
+    noRot: true
+    drawdepth: SmallObjects
+    state: signaltrigger
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      post:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.2
+        density: 20
+        layer:
+        - BulletImpassable
+      beam:
+        hard: false
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.08,-2.5,0.08,0.5"
+        mask:
+        - MobImpassable # every mob has it, and no item or projectile
+  - type: KsTripwire
+    length: 3
+  - type: ApcPowerReceiver
+    powerLoad: 50
+  - type: KsPowerBusLoad
+  - type: KsLaserSight
+    enabled: false
+    color: '#ff2020'
+    width: 0.02
+    glowWidth: 0.1
+    maxLength: 3
+    stopAtObstacles: true
+    fadeStart: 1
+    blinkWhileLocking: false
+  - type: AmbientSound
+    enabled: false
+    range: 12
+    volume: -4
+    sound:
+      path: /Audio/Ambience/Objects/alarm.ogg
+  - type: Damageable
+    damageModifierSet: Metallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 30
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalGlassBreak

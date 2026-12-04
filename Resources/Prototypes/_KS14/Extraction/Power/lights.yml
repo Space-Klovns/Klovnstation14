@@ -39,6 +39,32 @@
   suffix: Containment bus, Sodium
   description: A light fed by the facility's containment bus. It goes out with the bus.
 
+# Dim variants for the corridors outside the core (KsRaidZone.corridorLights): enough to read a corridor by, not to be seen
+# from afar, so the raid's NT paramilitary (minimumLightLevel) still lose a player standing between two of them.
+# Red, but a plain tube's steady glow, not the emergency light's spinning cone: the cone sweeps the corridor, so how well
+# lit a tile is would depend on the moment. The garrison reads red as dark (luminance), so it needs more energy than sodium.
+- type: entity
+  parent: [ KsBaseBusLight, AlwaysPoweredWallLight ]
+  id: KsBusLightRedDim
+  suffix: Containment bus, Red, Dim
+  description: A dim light fed by the facility's containment bus. It goes out with the bus.
+  components:
+  - type: PointLight
+    radius: 5
+    energy: 1.5
+    softness: 0.5
+    color: "#ff0000"
+
+- type: entity
+  parent: KsBusLightSodium
+  id: KsBusLightSodiumDim
+  suffix: Containment bus, Sodium, Dim
+  description: A dim light fed by the facility's containment bus. It goes out with the bus.
+  components:
+  - type: PointLight
+    radius: 5
+    energy: 1
+
 # A floodlight on its own battery, left by whoever camps out here. Not an item, so never loot; shot out, it is gone.
 - type: entity
   parent: BaseStructure

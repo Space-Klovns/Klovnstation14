@@ -127,6 +127,183 @@ public sealed partial class KsRaidThemePrototype : IPrototype
     /// </summary>
     [DataField]
     public KsRaidConnectorSecurity? ConnectorSecurity;
+
+    /// <summary>
+    ///     Where the turrets of every zone with <see cref="KsRaidZone.Turrets"/> are worked from. Null: turret zones get no
+    ///         control room (a data bug, logged once at generation).
+    /// </summary>
+    [DataField]
+    public KsRaidTurretControl? TurretControl;
+}
+
+/// <summary>
+///     The turret control room's console and the signs that lead to it.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidTurretControl
+{
+    [DataField(required: true)]
+    public EntProtoId Console;
+
+    /// <summary>
+    ///     Wall signs at the doors into a turret group: a laser warning. Null: none.
+    /// </summary>
+    [DataField]
+    public EntProtoId? WarningSign;
+
+    /// <summary>
+    ///     Arrow signs at the belt side of each belt gate, pointing the walk to the control room. Null: none.
+    /// </summary>
+    [DataField]
+    public EntProtoId? DirectionSign;
+
+    /// <summary>
+    ///     Sign beside the control room's door or doors. Null: none.
+    /// </summary>
+    [DataField]
+    public EntProtoId? RoomSign;
+}
+
+/// <summary>
+///     Turrets in each group (sector, or zone on an unsectored map) of a zone.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidZoneTurrets
+{
+    [DataField(required: true)]
+    public EntProtoId Turret;
+
+    [DataField]
+    public int MinPerGroup = 6;
+
+    [DataField]
+    public int MaxPerGroup = 9;
+
+    /// <summary>
+    ///     Odds of a site inside a room, facing a door.
+    /// </summary>
+    [DataField]
+    public float EntranceWeight = 2f;
+
+    /// <summary>
+    ///     Odds of a site at a corridor corner or junction.
+    /// </summary>
+    [DataField]
+    public float CornerWeight = 1f;
+
+    /// <summary>
+    ///     Chebyshev tiles between two turrets, at least.
+    /// </summary>
+    [DataField]
+    public int MinSpacing = 6;
+
+    /// <summary>
+    ///     Straight-line tiles from every insertion and extraction tile; never less than the turret's range plus 4.
+    /// </summary>
+    [DataField]
+    public float Clearance = 16f;
+}
+
+/// <summary>
+///     Tripwire alarms in each group of a zone.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidZoneTripwires
+{
+    [DataField(required: true)]
+    public EntProtoId Tripwire;
+
+    [DataField]
+    public int MinPerGroup = 2;
+
+    [DataField]
+    public int MaxPerGroup = 4;
+
+    [DataField]
+    public int MinSpacing = 10;
+
+    /// <summary>
+    ///     Steps by foot from every insertion that a tripwire is at least.
+    /// </summary>
+    [DataField]
+    public int SafeDistance = 12;
+}
+
+/// <summary>
+///     Rooms soaked in radiation in each group of a zone.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidZoneHotRooms
+{
+    [DataField]
+    public int MinPerGroup = 1;
+
+    [DataField]
+    public int MaxPerGroup = 2;
+
+    [DataField(required: true)]
+    public EntProtoId Source;
+
+    [DataField]
+    public int SourcesPerRoom = 1;
+
+    [DataField(required: true)]
+    public ProtoId<EntityTablePrototype> Loot;
+
+    [DataField]
+    public int LootRolls = 3;
+
+    [DataField]
+    public EntProtoId? DoorSign;
+
+    [DataField]
+    public int MinFreeTiles = 12;
+}
+
+/// <summary>
+///     Compartments breached to the void in each group of a zone.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidZoneBreaches
+{
+    [DataField]
+    public int MinPerGroup = 2;
+
+    [DataField]
+    public int MaxPerGroup = 3;
+
+    [DataField]
+    public float IslandWeight = 1f;
+
+    [DataField]
+    public float CutWeight = 1f;
+
+    /// <summary>
+    ///     Band width in tiles.
+    /// </summary>
+    [DataField]
+    public int Width = 2;
+
+    [DataField]
+    public ProtoId<EntityTablePrototype>? IslandLoot;
+
+    [DataField]
+    public int IslandLootRolls = 2;
+
+    [DataField]
+    public EntProtoId? DoorSign;
+
+    /// <summary>
+    ///     Invisible entity carrying the void area of a breach.
+    /// </summary>
+    [DataField]
+    public EntProtoId? EdgeMarker;
+
+    /// <summary>
+    ///     A cut is worth carving only if walking round from one half to the other is at least this many steps.
+    /// </summary>
+    [DataField]
+    public int MinDetour = 12;
 }
 
 /// <summary>
@@ -323,10 +500,113 @@ public sealed partial class KsRaidZone
     public int LightRollsPerRoom;
 
     /// <summary>
+    ///     Dim wall lights along this zone's corridors (outside the core and every room), one entry per light, spawned
+    ///         so the raid's power bus feeds them whatever the zone's <see cref="Powered"/>: they go out with the plant.
+    ///         Needs <see cref="KsRaidThemePrototype.Power"/>. Null: the zone's corridors stay dark.
+    /// </summary>
+    [DataField]
+    public ProtoId<EntityTablePrototype>? CorridorLights;
+
+    /// <summary>
+    ///     Chebyshev tiles between two of this zone's corridor lights, at least.
+    /// </summary>
+    [DataField]
+    public int CorridorLightSpacing = 8;
+
+    /// <summary>
     ///     Gates in the passages of this zone. Null: none.
     /// </summary>
     [DataField]
     public KsRaidPassageSecurity? PassageSecurity;
+
+    /// <summary>
+    ///     Only part of the zone's NPCs stand there at the opening; the rest arrive over the raid, out of sight, to
+    ///         keep the population up as contractors kill it. Null: all of them at the opening, none later.
+    /// </summary>
+    [DataField]
+    public KsRaidZoneReinforcement? Reinforcement;
+
+    /// <summary>
+    ///     Laser turrets in this zone, per group, worked from <see cref="KsRaidThemePrototype.TurretControl"/>. Null: none.
+    /// </summary>
+    [DataField]
+    public KsRaidZoneTurrets? Turrets;
+
+    /// <summary>
+    ///     Tripwire alarms across the passages of this zone, per group. Null: none.
+    /// </summary>
+    [DataField]
+    public KsRaidZoneTripwires? Tripwires;
+
+    /// <summary>
+    ///     Rooms soaked in radiation in this zone, per group. Null: none.
+    /// </summary>
+    [DataField]
+    public KsRaidZoneHotRooms? HotRooms;
+
+    /// <summary>
+    ///     Compartments breached to the void in this zone, per group. Null: none.
+    /// </summary>
+    [DataField]
+    public KsRaidZoneBreaches? Breaches;
+}
+
+/// <summary>
+///     How a zone's population is kept up over a raid: one group of arrivals per sector (per zone on a map without
+///         sectors) every <see cref="Interval"/> while it is below the number the zone planned for it.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidZoneReinforcement
+{
+    /// <summary>
+    ///     The share of the zone's planned NPCs that stand there at the opening; the rest are what arrivals top it up
+    ///         to. Entries limited by <see cref="KsRaidNpcEntry.MaxPerRaid"/> always stand at the opening.
+    /// </summary>
+    [DataField]
+    public float OpeningFraction = 0.33f;
+
+    /// <summary>
+    ///     Between one arrival and the next in one sector.
+    /// </summary>
+    [DataField]
+    public TimeSpan Interval = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    ///     The most NPCs one arrival brings, picked from the zone's uncapped entries by weight (each entry's
+    ///         <see cref="KsRaidNpcEntry.Count"/> is ignored).
+    /// </summary>
+    [DataField]
+    public int GroupSize = 2;
+
+    /// <summary>
+    ///     No arrivals when the raid has less time than this left.
+    /// </summary>
+    [DataField]
+    public TimeSpan StopBeforeEnd = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    ///     Arrivals stand at least this many tiles from every contractor.
+    /// </summary>
+    [DataField]
+    public float Clearance = 16f;
+
+    /// <summary>
+    ///     Arrivals stand where no contractor within this many tiles can see them.
+    /// </summary>
+    [DataField]
+    public float SightRange = 20f;
+
+    /// <summary>
+    ///     When no tile is out of sight and clear of every contractor, the next try is this soon.
+    /// </summary>
+    [DataField]
+    public TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    ///     Candidate tiles sight-checked for one arrival.
+    /// </summary>
+    [DataField]
+    public int TilesTried = 24;
 }
 
 [DataDefinition]

@@ -18,3 +18,16 @@
   table: !type:AllSelector
     children:
     - id: KsBusLightSodium
+
+# What a zone's corridors are lit with outside the core (KsRaidZone.corridorLights): dim, on the bus.
+- type: entityTable
+  id: KsRaidCorridorLightsRed
+  table: !type:AllSelector
+    children:
+    - id: KsBusLightRedDim
+
+- type: entityTable
+  id: KsRaidCorridorLightsSodium
+  table: !type:AllSelector
+    children:
+    - id: KsBusLightSodiumDim

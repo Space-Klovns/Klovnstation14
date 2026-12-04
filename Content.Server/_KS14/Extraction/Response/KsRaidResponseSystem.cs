@@ -5,7 +5,6 @@ using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.NPC.Components;
 using Content.Server._KS14.NPC.Systems;
-using Content.Shared.Examine;
 using Content.Shared.Item;
 using Content.Shared.Maps;
 using Content.Shared.Mobs.Components;
@@ -33,7 +32,7 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
-    [Dependency] private ExamineSystemShared _examineSystem = default!;
+    [Dependency] private KsRaidSightSystem _raidSightSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
     [Dependency] private EntityWhitelistSystem _entityWhitelistSystem = default!;

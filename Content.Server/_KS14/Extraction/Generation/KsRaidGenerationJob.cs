@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._KS14.Atmos;
+using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Security;
@@ -63,6 +64,8 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private readonly KsRaidPopulationSystem _populationSystem;
     private readonly KsRaidPowerSystem _powerSystem;
     private readonly KsRaidSecuritySystem _securitySystem;
+    private readonly KsRaidHazardSystem _hazardSystem;
+    private readonly KsRaidBreachSystem _breachSystem;
     private readonly Func<Task> _nextTick;
 
     public readonly EntityUid RuleUid;
@@ -88,6 +91,8 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         KsRaidPopulationSystem populationSystem,
         KsRaidPowerSystem powerSystem,
         KsRaidSecuritySystem securitySystem,
+        KsRaidHazardSystem hazardSystem,
+        KsRaidBreachSystem breachSystem,
         Func<Task> nextTick,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
@@ -111,6 +116,8 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _populationSystem = populationSystem;
         _powerSystem = powerSystem;
         _securitySystem = securitySystem;
+        _hazardSystem = hazardSystem;
+        _breachSystem = breachSystem;
         _nextTick = nextTick;
         RuleUid = ruleUid;
         _themeId = themeId;
@@ -179,10 +186,14 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         if (!_layoutSystem.TryBuildLayout((mapUid, raidMapComponent), grid, rooms, theme, new System.Random(seed), out var failure, core: core, sectors: sectors))
             return failure;
 
+        // Carving a breach must never split the grid either, so this is no longer after the lock; own stream.
+        grid.Comp.CanSplit = false;
+        _breachSystem.Carve((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 53)));
+        await SuspendIfOutOfTime();
+
         // From here on no tile of the facility changes, so it never splits into pieces: nothing breaks through to the
         // void but walls.
         _protectedGridSystem.SetTilesLocked(grid.Owner, true);
-        grid.Comp.CanSplit = false;
 
         SpawnExtractionPoints(raidMapComponent, grid);
         await SuspendIfOutOfTime();
@@ -191,11 +202,17 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         if (!_powerSystem.TryPower((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 29)), out failure))
             return failure;
 
+        // Dim wall lights along the corridors, as bus loads of their own; own stream.
+        _powerSystem.PlaceCorridorLights((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 71)));
         await SuspendIfOutOfTime();
 
         // After the plant, which the fixtures keep clear of, and before the population, which keeps clear of them; own
         // stream.
         _securitySystem.Place((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 41)));
+        await SuspendIfOutOfTime();
+
+        // After the fixtures, which it keeps clear of, and before the population, which keeps clear of it; own stream.
+        _hazardSystem.Place((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 59)));
         await SuspendIfOutOfTime();
 
         // Own stream: the layout's draws do not shift what the population gets. A few spawns a tick: the map is

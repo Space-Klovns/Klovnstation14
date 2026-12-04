@@ -199,4 +199,30 @@ public sealed class KsRaidRoom
     ///         third room's tiles, ascending.
     /// </summary>
     public List<int> Neighbours = new();
+
+    /// <summary>
+    ///     What a hazard made of the room. Read by the population and by arrivals.
+    /// </summary>
+    public KsRaidRoomHazard Hazard;
+}
+
+[Flags]
+public enum KsRaidRoomHazard : byte
+{
+    None = 0,
+
+    /// <summary>
+    ///     The room the turret console is in.
+    /// </summary>
+    ControlRoom = 1,
+
+    /// <summary>
+    ///     Soaked in radiation: nobody is put in, and NPCs keep out.
+    /// </summary>
+    Hot = 2,
+
+    /// <summary>
+    ///     Opens on the void: a part of it was cut away.
+    /// </summary>
+    Breached = 4,
 }

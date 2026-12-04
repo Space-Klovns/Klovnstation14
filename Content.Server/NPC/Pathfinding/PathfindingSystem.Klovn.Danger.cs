@@ -49,13 +49,13 @@ public sealed partial class PathfindingSystem
     ///     Dangers that are a wall to a path that avoids them, not a cost: no NPC means to cross one, even with no other way.
     ///         It gets no path instead, and its HTN plans something else.
     /// </summary>
-    public const NpcTileDangerKind ImpassableDangers = NpcTileDangerKind.Shock;
+    public const NpcTileDangerKind ImpassableDangers = NpcTileDangerKind.Shock | NpcTileDangerKind.Radiation | NpcTileDangerKind.Void;
 
     /// <summary>
     ///     Dangers every NPC avoids, whether it has <see cref="NpcAvoidsTileDangerComponent"/> or not: walking into one is
     ///         never what any NPC means to do.
     /// </summary>
-    public const NpcTileDangerKind AlwaysAvoidedDangers = NpcTileDangerKind.Shock;
+    public const NpcTileDangerKind AlwaysAvoidedDangers = NpcTileDangerKind.Shock | NpcTileDangerKind.Radiation | NpcTileDangerKind.Void;
 
     /// <summary>
     ///     How far apart the points looked at along a straight walk are, in tiles, for <see cref="CrossesAvoidedDanger"/>.
@@ -515,6 +515,18 @@ public sealed partial class PathfindingSystem
         UpdateImpassableDangerSource(source);
     }
 
+    /// <summary>
+    ///     Makes <paramref name="source"/> pose its dangers on <paramref name="area"/>, tiles of its grid, instead of the tile
+    ///         it is on; null puts it back on its own tile. Keeps the impassable dangers up to date with it.
+    /// </summary>
+    public void SetTileDangerArea(Entity<NpcTileDangerComponent> source, IEnumerable<Vector2i>? area)
+    {
+        source.Comp.Area = area == null ? null : new List<Vector2i>(area);
+
+        if (_impassableDangerSources.Contains(source.Owner))
+            _impassableDangersDirty = true;
+    }
+
     [SubscribeLocalEvent]
     private void OnTileDangerStartup(Entity<NpcTileDangerComponent> source, ref ComponentStartup args)
     {
@@ -587,11 +599,27 @@ public sealed partial class PathfindingSystem
         if (transformComponent.GridUid is not { } gridUid || !_mapGridQuery.TryComp(gridUid, out var mapGridComponent))
             return;
 
+        if (source.Comp.Area is { } area)
+        {
+            foreach (var areaTile in area)
+            {
+                layer.Add(gridUid, areaTile, dangers, source.Comp.ExemptFactions);
+                AddDangerHash(ref hash, gridUid, areaTile, dangers, source.Comp.ExemptFactions);
+            }
+
+            return;
+        }
+
         var tile = _maps.TileIndicesFor(gridUid, mapGridComponent, transformComponent.Coordinates);
         layer.Add(gridUid, tile, dangers, source.Comp.ExemptFactions);
+        AddDangerHash(ref hash, gridUid, tile, dangers, source.Comp.ExemptFactions);
+    }
+
+    private static void AddDangerHash(ref int hash, EntityUid gridUid, Vector2i tile, NpcTileDangerKind dangers, HashSet<ProtoId<NpcFactionPrototype>> exemptFactions)
+    {
         hash += HashCode.Combine(gridUid, tile, dangers);
 
-        foreach (var faction in source.Comp.ExemptFactions)
+        foreach (var faction in exemptFactions)
         {
             hash += HashCode.Combine(gridUid, tile, faction);
         }

@@ -35,6 +35,8 @@ public sealed class KsNpcTileDangerTest : GameTest
     private const string Walker = "KsTileDangerTestWalker";
     private const string Burner = "KsTileDangerTestBurner";
     private const string Fire = "KsTileDangerTestFire";
+    private const string AreaRadiation = "KsTileDangerTestAreaRadiation";
+    private const string AreaFire = "KsTileDangerTestAreaFire";
 
     /// <summary>
     ///     Long enough for a new navmesh chunk.
@@ -121,6 +123,18 @@ public sealed class KsNpcTileDangerTest : GameTest
         Heat: 1.5
   - type: StandingState
   - type: StatusEffectContainer
+
+- type: entity
+  id: KsTileDangerTestAreaRadiation
+  components:
+  - type: NpcTileDanger
+    dangers: Radiation
+
+- type: entity
+  id: KsTileDangerTestAreaFire
+  components:
+  - type: NpcTileDanger
+    dangers: Fire
 
 # The branch a root needs, with something else to be getting on with below it.
 - type: htnCompound
@@ -1024,6 +1038,127 @@ public sealed class KsNpcTileDangerTest : GameTest
         }
 
         Assert.Fail($"it never got past the fire: it is at {position}");
+    }
+
+    /// <summary>
+    ///     A source with an area poses its danger on the area's tiles, not under itself: with the short doorway in the area
+    ///         the path goes round by the other, and with the only doorway in it there is no path at all.
+    /// </summary>
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    public async Task TestAreaDangerIsAWall(bool secondDoorway, bool getsRound)
+    {
+        var (entManager, gridUid) = await SetUpDoorwayWall(secondDoorway);
+        EntityUid npcUid = default;
+
+        await Pair.Server.WaitPost(() =>
+        {
+            npcUid = SpawnAt(entManager, Walker, gridUid, 0, 0);
+
+            // Itself far from the doorway: only its area can be in the way.
+            var sourceUid = SpawnAt(entManager, AreaRadiation, gridUid, -4, -4);
+            entManager.System<PathfindingSystem>().SetTileDangerArea(
+                (sourceUid, entManager.GetComponent<NpcTileDangerComponent>(sourceUid)),
+                [new Vector2i(DoorwayX, ShortDoorwayY)]);
+        });
+
+        await Pair.RunTicksSync(NavmeshTicks);
+
+        var path = await FindPath(entManager, npcUid, new EntityCoordinates(gridUid, new Vector2(4.5f, ShortDoorwayY + 0.5f)));
+
+        if (!getsRound)
+        {
+            Assert.That(path.Result, Is.EqualTo(PathResult.NoPath), "the only way through is in the area");
+            return;
+        }
+
+        Assert.That(path.Result, Is.EqualTo(PathResult.Path));
+        Assert.That(path.Path.Any(poly => IsOnFireLine(poly, DoorwayX, ShortDoorwayY, ShortDoorwayY)), Is.False, "it went through the area");
+        Assert.That(path.Path.Any(poly => IsOnFireLine(poly, DoorwayX, LongDoorwayY, LongDoorwayY)), "it should have gone round by the other doorway");
+    }
+
+    /// <summary>
+    ///     The area goes with its source: with the source deleted, the only doorway is open again.
+    /// </summary>
+    [Test]
+    public async Task TestAreaClearsWithItsSource()
+    {
+        var (entManager, gridUid) = await SetUpDoorwayWall(secondDoorway: false);
+        EntityUid npcUid = default;
+        EntityUid sourceUid = default;
+
+        await Pair.Server.WaitPost(() =>
+        {
+            npcUid = SpawnAt(entManager, Walker, gridUid, 0, 0);
+            sourceUid = SpawnAt(entManager, AreaRadiation, gridUid, -4, -4);
+            entManager.System<PathfindingSystem>().SetTileDangerArea(
+                (sourceUid, entManager.GetComponent<NpcTileDangerComponent>(sourceUid)),
+                [new Vector2i(DoorwayX, ShortDoorwayY)]);
+        });
+
+        await Pair.RunTicksSync(NavmeshTicks);
+
+        var target = new EntityCoordinates(gridUid, new Vector2(4.5f, ShortDoorwayY + 0.5f));
+        Assert.That((await FindPath(entManager, npcUid, target)).Result, Is.EqualTo(PathResult.NoPath), "the area should be a wall first");
+
+        await Pair.Server.WaitPost(() => entManager.DeleteEntity(sourceUid));
+        await Pair.RunTicksSync(RefreshTicks);
+
+        Assert.That((await FindPath(entManager, npcUid, target)).Result, Is.EqualTo(PathResult.Path), "the area outlived its source");
+    }
+
+    /// <summary>
+    ///     An area of a danger that is only a cost stays a cost: an NPC that avoids it crosses it rather than being
+    ///         stranded, and one that does not avoid it never minds.
+    /// </summary>
+    [TestCase(Avoider)]
+    [TestCase(Walker)]
+    public async Task TestAreaOfNonImpassableKindIsStillACost(string mob)
+    {
+        var (entManager, gridUid) = await SetUpDoorwayWall(secondDoorway: false);
+        EntityUid npcUid = default;
+
+        await Pair.Server.WaitPost(() =>
+        {
+            npcUid = SpawnAt(entManager, mob, gridUid, 0, 0);
+            var sourceUid = SpawnAt(entManager, AreaFire, gridUid, -4, -4);
+            entManager.System<PathfindingSystem>().SetTileDangerArea(
+                (sourceUid, entManager.GetComponent<NpcTileDangerComponent>(sourceUid)),
+                [new Vector2i(DoorwayX, ShortDoorwayY)]);
+        });
+
+        await Pair.RunTicksSync(NavmeshTicks);
+
+        var path = await FindPath(entManager, npcUid, new EntityCoordinates(gridUid, new Vector2(4.5f, ShortDoorwayY + 0.5f)));
+
+        Assert.That(path.Result, Is.EqualTo(PathResult.Path), "a fire in the area should not strand it");
+        Assert.That(path.Path.Any(poly => IsOnFireLine(poly, DoorwayX, ShortDoorwayY, ShortDoorwayY)), "it should have crossed the area");
+    }
+
+    private const int DoorwayX = 2;
+    private const int ShortDoorwayY = 0;
+    private const int LongDoorwayY = 5;
+
+    /// <summary>
+    ///     A grid with a wall the whole way across at <see cref="DoorwayX"/>, open at <see cref="ShortDoorwayY"/> and, if asked,
+    ///         at <see cref="LongDoorwayY"/> too.
+    /// </summary>
+    private async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpDoorwayWall(bool secondDoorway)
+    {
+        var (entManager, gridUid) = await SetUpGrid();
+
+        await Pair.Server.WaitPost(() =>
+        {
+            for (var y = -6; y <= 6; y++)
+            {
+                if (y == ShortDoorwayY || secondDoorway && y == LongDoorwayY)
+                    continue;
+
+                SpawnAt(entManager, TestWall, gridUid, DoorwayX, y);
+            }
+        });
+
+        return (entManager, gridUid);
     }
 
     private static HTNComponent StartRoot(IEntityManager entManager, EntityUid npcUid)

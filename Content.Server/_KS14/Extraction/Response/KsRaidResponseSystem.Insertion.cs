@@ -331,14 +331,7 @@ public sealed partial class KsRaidResponseSystem
 
     private bool IsSeen(Entity<MapGridComponent> grid, Vector2i tile, List<(EntityUid Uid, Vector2 Position)> contractors, float sightRange)
     {
-        var tileCoordinates = _transformSystem.ToMapCoordinates(_mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile));
-        foreach (var (contractorUid, _) in contractors)
-        {
-            if (_examineSystem.InRangeUnOccluded(contractorUid, tileCoordinates, sightRange))
-                return true;
-        }
-
-        return false;
+        return _raidSightSystem.IsSeen(grid, tile, contractors, sightRange);
     }
 
     /// <summary>

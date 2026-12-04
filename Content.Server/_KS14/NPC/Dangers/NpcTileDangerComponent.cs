@@ -25,4 +25,11 @@ public sealed partial class NpcTileDangerComponent : Component
     /// </summary>
     [DataField]
     public HashSet<ProtoId<NpcFactionPrototype>> ExemptFactions = [];
+
+    /// <summary>
+    ///     When set, the dangers are posed on these tiles of the source's grid instead of the tile under it. Written only
+    ///         through <see cref="PathfindingSystem.SetTileDangerArea"/>, which rebuilds the impassable layer.
+    /// </summary>
+    [Access(typeof(PathfindingSystem), Other = AccessPermissions.Read), ViewVariables(VVAccess.ReadOnly)]
+    public List<Vector2i>? Area;
 }

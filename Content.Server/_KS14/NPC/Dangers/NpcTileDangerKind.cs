@@ -32,4 +32,14 @@ public enum NpcTileDangerKind : byte
     ///         <c>PathfindingSystem.ImpassableDangers</c>.
     /// </summary>
     Shock = 1 << 3,
+
+    /// <summary>
+    ///     A room soaked in radiation: a hot room. Impassable, avoided by every NPC.
+    /// </summary>
+    Radiation = 1 << 4,
+
+    /// <summary>
+    ///     The edge of a hole in the floor that opens on raw bluespace. Impassable, avoided by every NPC.
+    /// </summary>
+    Void = 1 << 5,
 }

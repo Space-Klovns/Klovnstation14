@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Admin;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.NPC.Squad;
@@ -24,7 +25,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 ///     Content: full raids of each of the module's themes are made, populated and opened, from a few fixed seeds each,
 ///         and every zone of the theme has a room (a sector kind only if a sector was drawn as it), and holds NPCs where a
 ///         room of it has space beyond the safe radius; gate rooms hold none. Each raid has
-///         no Redacted yet, more scavengers than NanoTrasen paramilitary, and elites within the cap; the response, the
+///         no Redacted yet, more scavengers (standing or yet to arrive) than NanoTrasen paramilitary, and elites within the cap; the response, the
 ///         decoherence re-localisation and <c>ks_raid_tp</c> find their places. The module's data is not static, so the YAML linter does not
 ///         demand it of public checkouts; without the module the test is ignored.
 /// </summary>
@@ -302,9 +303,20 @@ public sealed class KsRaidModuleThemesTest : GameTest
                 else
                     TestContext.Out.WriteLine($"{label}: {unlitRooms.Count} rooms in powered zones with no bus-fed light (upstream room maps)");
 
-                // The Redacted come later, as a response force; scavengers are the bulk; elites stay within their cap.
+                // Scavengers still to arrive over the raid: a reinforced zone stands only part of its plan at the opening.
+                var arriving = 0;
+                if (SEntMan.TryGetComponent<KsRaidReinforcementStateComponent>(mapUid, out var reinforcementState))
+                {
+                    foreach (var group in reinforcementState.Groups.Values)
+                    {
+                        arriving += group.Target - group.Members.Count;
+                    }
+                }
+
+                // The Redacted come later, as a response force; scavengers, those yet to arrive included, are the bulk;
+                // elites stay within their cap.
                 Assert.That(redacted, Is.EqualTo(0), $"{label}: Redacted at raid start");
-                Assert.That(scavengers, Is.GreaterThan(basicNt + eliteNt), $"{label}: scavengers {scavengers} against NT {basicNt + eliteNt}");
+                Assert.That(scavengers + arriving, Is.GreaterThan(basicNt + eliteNt), $"{label}: scavengers {scavengers} (and {arriving} to arrive) against NT {basicNt + eliteNt}");
                 Assert.That(eliteNt, Is.LessThanOrEqualTo(eliteCap), $"{label}: elite NT");
 
                 // The readers of the zones and rooms, on this layout: the response lands its squads outside the core
