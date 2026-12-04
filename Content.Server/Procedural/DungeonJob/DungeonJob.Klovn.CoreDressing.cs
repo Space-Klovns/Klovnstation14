@@ -28,7 +28,8 @@ public sealed partial class DungeonJob
         {
             var region = dungeon.KsRegionOf(roomIndex);
 
-            if (region == KsDungeonRegion.Outer)
+            // Gate rooms are outside the core and keep the outer walls.
+            if (region is KsDungeonRegion.Outer or KsDungeonRegion.Gate)
                 continue;
 
             var exterior = new List<Vector2i>(dungeon.Rooms[roomIndex].Exterior);

@@ -36,3 +36,32 @@
   - 11,0,16,7
   - 5,6,10,17
   - 11,8,16,15
+
+# Belt packs for sectored presets' 17x7 belt slots (KsRaidSectorRing20), tight as the rest.
+
+- type: dungeonRoomPack
+  id: KsBeltArea0
+  ksOptIn: true
+  size: 17,7
+  rooms:
+  - 0,0,7,7
+  - 8,0,13,7
+  - 14,0,17,7
+
+- type: dungeonRoomPack
+  id: KsBeltArea1
+  ksOptIn: true
+  size: 17,7
+  rooms:
+  - 0,0,5,7
+  - 6,0,11,7
+  - 12,0,17,7
+
+- type: dungeonRoomPack
+  id: KsBeltArea2
+  ksOptIn: true
+  size: 17,7
+  rooms:
+  - 0,0,3,7
+  - 4,0,11,7
+  - 12,0,17,5

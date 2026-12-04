@@ -61,6 +61,15 @@ public sealed class KsDungeonGenerationTest : GameTest
     // YAML linter does not demand it of public checkouts).
     private readonly ProtoId<DungeonConfigPrototype> _moduleConfig = "KsSsx04";
 
+    private readonly ProtoId<DungeonConfigPrototype> _sectored = "KsTestDungeonSectored";
+
+    private readonly ProtoId<DungeonConfigPrototype> _sectoredRing20 = "KsTestDungeonSectoredRing20";
+
+    private readonly ProtoId<DungeonPresetPrototype> _sectorPreset = "KsTestDungeonSectorPreset";
+
+    // Fails KsDungeonSectors.Validate on purpose; only SectorPresetsAreSound reads it.
+    private readonly ProtoId<DungeonPresetPrototype> _brokenSectorPreset = "KsTestDungeonSectorPresetBroken";
+
     // KsTestDungeonPostLayerFirst: a layer that works on "the last dungeon", run before any layer has made one.
     // KsTestDungeonLinked: rooms one, two, and three to five tiles apart (inside the test packs and across pack
     // slots), every candidate linked. KsTestDungeonNetwork: upstream's packs, no links, every side gets a door it can
@@ -273,9 +282,224 @@ public sealed class KsDungeonGenerationTest : GameTest
   - !type:BoundaryWallDunGen
     wall: WallSolid
     tile: FloorSteel
+# A sectored preset, smaller than the raid's: a hole of side 24 at (48,48), a belt to 23 tiles beyond it, two 17x17
+# slots a sector and a 17x7 slot on each side of the belt, belt gate slots near its corners (well round from the
+# middle of each side, where the test core's connectors open) and two gate slots a bulkhead.
+- type: dungeonPreset
+  id: KsTestDungeonSectorPreset
+  ksCoreHole: 48,48,72,72
+  ksBelt: 25,25,95,95
+  ksSectors: true
+  roomPacks:
+  - 20,0,37,17
+  - 83,0,100,17
+  - 0,20,17,37
+  - 103,20,120,37
+  - 0,83,17,100
+  - 103,83,120,100
+  - 20,103,37,120
+  - 83,103,100,120
+  - 52,33,69,40
+  - 52,80,69,87
+  - 33,52,40,69
+  - 80,52,87,69
+  ksGates:
+  - bounds: 22,30,27,33
+    wall: Belt
+  - bounds: 93,30,98,33
+    wall: Belt
+  - bounds: 30,22,33,27
+    wall: Belt
+  - bounds: 30,93,33,98
+    wall: Belt
+  - bounds: 22,87,27,90
+    wall: Belt
+  - bounds: 93,87,98,90
+    wall: Belt
+  - bounds: 87,22,90,27
+    wall: Belt
+  - bounds: 87,93,90,98
+    wall: Belt
+  - bounds: 58,103,63,106
+    wall: Bulkhead
+  - bounds: 58,111,63,114
+    wall: Bulkhead
+  - bounds: 58,18,63,21
+    wall: Bulkhead
+  - bounds: 58,7,63,10
+    wall: Bulkhead
+  - bounds: 18,58,21,63
+    wall: Bulkhead
+  - bounds: 7,58,10,63
+    wall: Bulkhead
+  - bounds: 103,58,106,63
+    wall: Bulkhead
+  - bounds: 111,58,114,63
+    wall: Bulkhead
+
+# The same with one outer slot moved across the north axis, into both northern sectors, clear of every gate slot.
+- type: dungeonPreset
+  id: KsTestDungeonSectorPresetBroken
+  ksCoreHole: 48,48,72,72
+  ksBelt: 25,25,95,95
+  ksSectors: true
+  roomPacks:
+  - 20,0,37,17
+  - 83,0,100,17
+  - 0,20,17,37
+  - 103,20,120,37
+  - 0,83,17,100
+  - 103,83,120,100
+  - 52,117,69,134
+  - 83,103,100,120
+  - 52,33,69,40
+  - 52,80,69,87
+  - 33,52,40,69
+  - 80,52,87,69
+  ksGates:
+  - bounds: 22,30,27,33
+    wall: Belt
+  - bounds: 93,30,98,33
+    wall: Belt
+  - bounds: 30,22,33,27
+    wall: Belt
+  - bounds: 30,93,33,98
+    wall: Belt
+  - bounds: 22,87,27,90
+    wall: Belt
+  - bounds: 93,87,98,90
+    wall: Belt
+  - bounds: 87,22,90,27
+    wall: Belt
+  - bounds: 87,93,90,98
+    wall: Belt
+  - bounds: 58,103,63,106
+    wall: Bulkhead
+  - bounds: 58,111,63,114
+    wall: Bulkhead
+  - bounds: 58,18,63,21
+    wall: Bulkhead
+  - bounds: 58,7,63,10
+    wall: Bulkhead
+  - bounds: 18,58,21,63
+    wall: Bulkhead
+  - bounds: 7,58,10,63
+    wall: Bulkhead
+  - bounds: 103,58,106,63
+    wall: Bulkhead
+  - bounds: 111,58,114,63
+    wall: Bulkhead
+
+- type: dungeonRoomPack
+  id: KsTestDungeonPackBelt
+  ksOptIn: true
+  size: 17,7
+  rooms:
+  - 0,0,7,7
+  - 8,0,13,7
+  - 14,0,17,7
+
+- type: dungeonConfig
+  id: KsTestDungeonSectored
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - KsTestDungeonSectorPreset
+    ksPacks:
+    - KsTestDungeonPackTight
+    - KsTestDungeonPackWide
+    - KsTestDungeonPackBelt
+  - !type:KsCoreDunGen
+    cores:
+    - KsTestDungeonCore
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SalvageExperiment
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+  - !type:KsSectorDunGen
+    gateRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+    minBeltGates: 2
+    maxBeltGates: 3
+    minBulkheadGates: 1
+    maxBulkheadGates: 2
+  - !type:KsRoomLinkDunGen
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+    maxGap: 5
+    linkChance: 1
+  - !type:KsCorridorNetworkDunGen
+    width: 3
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonDoor
+  - !type:EntranceFlankDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonWindow
+  - !type:KsCoreDressingDunGen
+    wall: WallPlastitanium
+    tile: FloorSteel
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    tile: FloorSteel
+
+# The raid's sectored preset, with the test core and rooms: its gate slots, turned and filled for real.
+- type: dungeonConfig
+  id: KsTestDungeonSectoredRing20
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - KsRaidSectorRing20
+    ksPacks:
+    - KsTestDungeonPackTight
+    - KsTestDungeonPackWide
+    - KsTestDungeonPackBelt
+  - !type:KsCoreDunGen
+    cores:
+    - KsTestDungeonCore
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SalvageExperiment
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+  - !type:KsSectorDunGen
+    gateRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+  - !type:KsCorridorNetworkDunGen
+    width: 3
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonDoor
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    tile: FloorSteel
 ";
 
     private static readonly int[] Seeds = [1, 7, 31337];
+
+    // More draws for the sector layer's counts and angles.
+    private static readonly int[] SectorSeeds = [1, 7, 31337, 2, 3, 4];
 
     // What stock Experiment generated for each of Seeds before the fork's dungeon layers, pack filter and flank fix
     // existed (captured from the unmodified code): Fingerprint() over tiles, entities, rooms, entrances and corridors.
@@ -936,6 +1160,144 @@ public sealed class KsDungeonGenerationTest : GameTest
 
             Assert.That(checkedPairs, Is.Positive, "no config builds a core, so nothing was checked");
         });
+    }
+
+    /// <summary>
+    ///     Every preset with a belt, the raid's and the tests', passes <see cref="KsDungeonSectors.Validate"/>; one with
+    ///         an outer slot moved across an axis does not.
+    /// </summary>
+    [Test]
+    public async Task SectorPresetsAreSound()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var checkedPresets = new List<string>();
+
+            foreach (var preset in SProtoMan.EnumeratePrototypes<DungeonPresetPrototype>())
+            {
+                if (preset.KsBelt == null || preset.ID == _brokenSectorPreset.Id)
+                    continue;
+
+                Assert.That(KsDungeonSectors.Validate(preset), Is.Empty, $"preset {preset.ID} is not a sound sectored preset");
+                checkedPresets.Add(preset.ID);
+            }
+
+            Assert.That(checkedPresets, Does.Contain(_sectorPreset.Id), "the test's own sectored preset was not checked");
+            Assert.That(KsDungeonSectors.Validate(SProtoMan.Index(_brokenSectorPreset)), Is.Not.Empty,
+                "a preset with a slot across an axis passed the check");
+        });
+    }
+
+    /// <summary>
+    ///     Over seeds: as many gates as the layer's ranges allow and its draw planned, for the belt and each bulkhead;
+    ///         every belt gate far enough round the core from every connector and from the other belt gates; each gate
+    ///         room's doors where its connector room declares them, one in each of its wall's two areas, and no others.
+    /// </summary>
+    [Test]
+    public async Task GatesFollowData()
+    {
+        var joinedSeen = false;
+
+        foreach (var configId in new[] { _sectored, _sectoredRing20 })
+        {
+            var config = SProtoMan.Index(configId);
+            var layer = config.Layers.OfType<KsSectorDunGen>().Single();
+
+            foreach (var seed in SectorSeeds)
+            {
+                await Generate(config, seed, inspect: (mapUid, dungeons) =>
+                {
+                    var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+                    var (dungeon, core) = SingleCore(dungeons, seed);
+                    var where = $"{configId} seed {seed}";
+                    Assert.That(dungeon.KsSectors, Is.Not.Null, $"{where}: no sectors were recorded");
+                    var sectors = dungeon.KsSectors!;
+                    Assert.That(sectors.Quartered, Is.True, $"{where}: the map is not quartered");
+
+                    var beltGates = sectors.Gates.Where(gate => gate.Wall == KsGateWall.Belt).ToList();
+                    Assert.That(sectors.PlannedBeltGates, Is.InRange(layer.MinBeltGates, layer.MaxBeltGates), $"{where}: belt gates planned outside the layer's range");
+                    Assert.That(beltGates, Has.Count.EqualTo(sectors.PlannedBeltGates), $"{where}: belt gates built differ from those planned");
+
+                    for (var bulkhead = 0; bulkhead < 4; bulkhead++)
+                    {
+                        var planned = sectors.PlannedBulkheadGates[bulkhead];
+                        Assert.That(planned, Is.InRange(layer.MinBulkheadGates, layer.MaxBulkheadGates), $"{where}: bulkhead {bulkhead} planned outside the layer's range");
+                        Assert.That(sectors.Gates.Count(gate => gate.Wall == KsGateWall.Bulkhead && gate.Bulkhead == bulkhead), Is.EqualTo(planned),
+                            $"{where}: bulkhead {bulkhead} has a different number of gates from its plan");
+                    }
+
+                    var centre = new Vector2((core.Bounds.Left + core.Bounds.Right) / 2, (core.Bounds.Bottom + core.Bounds.Top) / 2);
+                    Angle BearingOf(Vector2 point) => (point - centre).ToAngle();
+                    double Apart(Angle a, Angle b) => Math.Abs(Angle.ShortestDistance(a, b).Degrees);
+
+                    foreach (var gate in beltGates)
+                    {
+                        var bearing = BearingOf(dungeon.Rooms[gate.Room].Center);
+
+                        foreach (var connector in core.Connectors)
+                        {
+                            Assert.That(Apart(bearing, BearingOf(connector.OuterDoor + new Vector2(0.5f, 0.5f))), Is.GreaterThanOrEqualTo(layer.MinConnectorAngle.Degrees),
+                                $"{where}: belt gate {gate.Room} is too close round the core to connector {connector.Room}");
+                        }
+
+                        foreach (var other in beltGates)
+                        {
+                            if (other.Room != gate.Room)
+                            {
+                                Assert.That(Apart(bearing, BearingOf(dungeon.Rooms[other.Room].Center)), Is.GreaterThanOrEqualTo(layer.MinBeltGateAngle.Degrees),
+                                    $"{where}: belt gates {gate.Room} and {other.Room} are too close round the core");
+                            }
+                        }
+                    }
+
+                    foreach (var gate in sectors.Gates)
+                    {
+                        var room = dungeon.Rooms[gate.Room];
+                        var prototype = SProtoMan.Index(gate.Prototype);
+                        var gateWhere = $"{where}: {gate.Wall} gate {gate.Prototype} at {room.Bounds}";
+
+                        Assert.That(dungeon.KsRegionOf(gate.Room), Is.EqualTo(KsDungeonRegion.Gate), $"{gateWhere} is not in the gate region");
+                        Assert.That(room.Entrances, Is.SubsetOf(new[] { gate.DoorA, gate.DoorB }), $"{gateWhere} has doors other than its two");
+                        if (gate.Joined)
+                            Assert.That(room.Entrances, Has.Count.EqualTo(2), $"{gateWhere} is joined but has lost a door");
+                        joinedSeen |= gate.Joined;
+
+                        var declared = DeclaredDoorsMatch(room, SProtoMan.Index(prototype.Room).Size, prototype, gate.DoorA, gate.DoorB) ||
+                                       DeclaredDoorsMatch(room, SProtoMan.Index(prototype.Room).Size, prototype, gate.DoorB, gate.DoorA);
+                        Assert.That(declared, Is.True, $"{gateWhere}: doors {gate.DoorA} and {gate.DoorB} are not where {prototype.ID} declares them");
+
+                        var areaA = sectors.AreaAt(gate.DoorA);
+                        var areaB = sectors.AreaAt(gate.DoorB);
+                        Assert.That((areaA, areaB), Is.EqualTo((gate.AreaA, gate.AreaB)), $"{gateWhere}: recorded areas differ from where its doors are");
+
+                        if (gate.Wall == KsGateWall.Belt)
+                        {
+                            Assert.That(areaA.Region == KsDungeonRegion.Outer && areaA.Sector >= 0 && areaB == KsDungeonArea.Belt, Is.True,
+                                $"{gateWhere}: doors in {areaA} and {areaB}, not a sector and the belt");
+                        }
+                        else
+                        {
+                            Assert.That(areaA.Region == KsDungeonRegion.Outer && areaB.Region == KsDungeonRegion.Outer &&
+                                        KsDungeonSectors.BulkheadBetween(areaA.Sector, areaB.Sector) == gate.Bulkhead, Is.True,
+                                $"{gateWhere}: doors in {areaA} and {areaB}, not the two sectors of bulkhead {gate.Bulkhead}");
+                        }
+
+                        foreach (var tile in room.Tiles)
+                        {
+                            var area = sectors.AreaAt(tile);
+                            Assert.That(area == areaA || area == areaB, Is.True, $"{gateWhere}: room tile {tile} is in {area}, beyond its doors' areas");
+                        }
+
+                        foreach (var door in room.Entrances)
+                        {
+                            Assert.That(HasDoor(mapUid, grid, door), Is.True, $"{gateWhere}: door tile {door} holds no door: {Describe(mapUid, door)}");
+                        }
+                    }
+                });
+            }
+        }
+
+        Assert.That(joinedSeen, Is.True, "no gate was joined, so where its doors go is untested");
     }
 
     private static void CheckCoreSlots(string configId, KsDungeonCorePrototype core, KsCoreDunGen layer)

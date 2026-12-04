@@ -254,7 +254,7 @@ public sealed partial class DungeonJob
 
     /// <summary>
     ///     Whether a link between two rooms keeps to one region of the dungeon: both rooms outside a core, or both in
-    ///         it, never a connector room; every tile of the run in the core for core rooms, and none of it in or
+    ///         it, never a connector or gate room; every tile of the run in the core for core rooms, and none of it in or
     ///         touching the core for the rest.
     /// </summary>
     private static bool KsLinkStaysInRegion(Dungeon dungeon, int roomA, int roomB, Vector2i doorA, Vector2i step, int gap)
@@ -264,7 +264,7 @@ public sealed partial class DungeonJob
 
         var region = dungeon.KsRegionOf(roomA);
 
-        if (region == KsDungeonRegion.Connector || dungeon.KsRegionOf(roomB) != region)
+        if (region is KsDungeonRegion.Connector or KsDungeonRegion.Gate || dungeon.KsRegionOf(roomB) != region)
             return false;
 
         for (var k = 0; k < gap; k++)

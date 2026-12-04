@@ -609,6 +609,21 @@ public sealed partial class DungeonJob
             }
         }
 
+        if (dungeon.KsSectors is { } sectors)
+        {
+            // A gate is joined when a corridor runs past each of its doors.
+            for (var i = 0; i < sectors.Gates.Count; i++)
+            {
+                var gate = sectors.Gates[i];
+                var gateRoom = rooms[gate.Room];
+                gate.Joined = KsSideOf(gateRoom, gate.DoorA) is { } sideA &&
+                              KsSideOf(gateRoom, gate.DoorB) is { } sideB &&
+                              corridorTiles.Contains(gate.DoorA + sideA.ToIntVec()) &&
+                              corridorTiles.Contains(gate.DoorB + sideB.ToIntVec());
+                sectors.Gates[i] = gate;
+            }
+        }
+
         dungeon.Rebuild();
         BuildCorridorExterior(dungeon);
     }
@@ -811,9 +826,13 @@ public sealed partial class DungeonJob
             }
         }
 
+        /// <summary>
+        ///     Whether a room's doors are fixed: a core connector or a gate room. Its doors spur with no length cap, and
+        ///             one no corridor reaches is removed.
+        /// </summary>
         public bool IsConnector(int roomIndex)
         {
-            return _core != null && _core.IsConnector(roomIndex);
+            return (_core != null && _core.IsConnector(roomIndex)) || (_dungeon.KsSectors != null && _dungeon.KsSectors.IsGate(roomIndex));
         }
 
         /// <summary>
@@ -823,6 +842,10 @@ public sealed partial class DungeonJob
         public KsDungeonRegion RegionOfDoor(int roomIndex, Vector2i door)
         {
             var region = _dungeon.KsRegionOf(roomIndex);
+
+            // Both doors of a gate open outside the core. The network does not tell the belt and sectors apart yet.
+            if (region == KsDungeonRegion.Gate)
+                return KsDungeonRegion.Outer;
 
             if (region != KsDungeonRegion.Connector || _core == null)
                 return region;
@@ -844,7 +867,7 @@ public sealed partial class DungeonJob
         {
             return _dungeon.KsRegionOf(roomIndex) switch
             {
-                KsDungeonRegion.Connector => false,
+                KsDungeonRegion.Connector or KsDungeonRegion.Gate => false,
                 KsDungeonRegion.Core => !IsCoreForbidden(outside),
                 _ => !IsOuterForbidden(outside),
             };

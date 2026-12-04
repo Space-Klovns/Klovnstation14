@@ -24,7 +24,7 @@ public sealed partial class DungeonJob
         HashSet<Vector2i> reservedTiles,
         Random random)
     {
-        if (layer is not (KsRoomLinkDunGen or KsCorridorNetworkDunGen or KsCoreDunGen or KsCoreDressingDunGen))
+        if (layer is not (KsRoomLinkDunGen or KsCorridorNetworkDunGen or KsCoreDunGen or KsSectorDunGen or KsCoreDressingDunGen))
             return false;
 
         if (dungeons.Count == 0)
@@ -43,6 +43,9 @@ public sealed partial class DungeonJob
                 break;
             case KsCoreDunGen core:
                 await KsPostGen(core, dungeons[^1], position, reservedTiles, random);
+                break;
+            case KsSectorDunGen sector:
+                await KsPostGen(sector, dungeons[^1], position, reservedTiles, random);
                 break;
             case KsCoreDressingDunGen dressing:
                 await KsPostGen(dressing, dungeons[^1], reservedTiles, random);

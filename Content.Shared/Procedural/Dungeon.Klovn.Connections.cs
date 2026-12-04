@@ -34,7 +34,9 @@ public sealed partial class Dungeon
     public KsDungeonCore? KsCore;
 
     /// <summary>
-    ///     Which part of the dungeon a room is in: the core's rooms, its connector rooms, or everything else.
+    ///     Which part of the dungeon a room is in: the core's rooms, its connector rooms, gate rooms
+    ///         (<see cref="Dungeon.KsSectors"/>), or everything else. Never <see cref="KsDungeonRegion.Belt"/>: see
+    ///         <see cref="KsAreaOf"/>.
     /// </summary>
     public KsDungeonRegion KsRegionOf(int roomIndex)
     {
@@ -43,6 +45,9 @@ public sealed partial class Dungeon
 
         if (KsCore.CoreRooms.Contains(roomIndex))
             return KsDungeonRegion.Core;
+
+        if (KsSectors != null && KsSectors.IsGate(roomIndex))
+            return KsDungeonRegion.Gate;
 
         return KsCore.IsConnector(roomIndex) ? KsDungeonRegion.Connector : KsDungeonRegion.Outer;
     }
@@ -53,6 +58,16 @@ public enum KsDungeonRegion : byte
     Outer,
     Connector,
     Core,
+
+    /// <summary>
+    ///     An outer room inside the belt's square; only ever from <see cref="Dungeon.KsAreaOf"/>.
+    /// </summary>
+    Belt,
+
+    /// <summary>
+    ///     A gate room between the belt and a sector, or two sectors.
+    /// </summary>
+    Gate,
 }
 
 /// <summary>

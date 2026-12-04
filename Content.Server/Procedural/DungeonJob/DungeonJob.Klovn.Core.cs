@@ -38,6 +38,9 @@ public sealed partial class DungeonJob
             return;
         }
 
+        // Read once, here: later layers add rooms that no pack holds, after which the turn can no longer be inferred.
+        dungeon.KsPresetRotation = presetRotation;
+
         // The hole's centre, turned with the preset about the dungeon's position; then the core's own quarter turn
         // about that centre, which keeps a square in place.
         var holeCentre = position + presetRotation.RotateVec(holeBounds.Center).Rounded().Floored();
@@ -151,15 +154,7 @@ public sealed partial class DungeonJob
         HashSet<Vector2i> reservedTiles,
         Random random)
     {
-        var connectorRooms = new List<KsDungeonConnectorRoomPrototype>();
-
-        foreach (var connector in _prototype.EnumeratePrototypes<KsDungeonConnectorRoomPrototype>())
-        {
-            if (KsWhitelisted(gen.ConnectorRooms, _prototype.Index(connector.Room)))
-                connectorRooms.Add(connector);
-        }
-
-        connectorRooms.Sort((x, y) => string.Compare(x.ID, y.ID, StringComparison.Ordinal));
+        var connectorRooms = KsConnectorRoomPool(gen.ConnectorRooms, straightOnly: false);
 
         var count = random.Next(gen.MinConnectors, gen.MaxConnectors + 1);
         var slotOrder = new List<int>(layout.Connectors.Count);
@@ -186,68 +181,19 @@ public sealed partial class DungeonJob
                 chosen.Add(slotIndex);
         }
 
-        var candidates = new List<KsDungeonConnectorRoomPrototype>();
-
         foreach (var slotIndex in chosen)
         {
             var slot = layout.Connectors[slotIndex];
-            var slotSize = new Vector2i(slot.Bounds.Width, slot.Bounds.Height);
 
-            candidates.Clear();
-            foreach (var connector in connectorRooms)
+            if (KsTryPlaceFixedDoorRoom(connectorRooms, slot.Bounds, coreTransform, slot.Outward, dungeon, reservedTiles, random) is { } placed)
             {
-                var size = _prototype.Index(connector.Room).Size;
-                if (size == slotSize || new Vector2i(size.Y, size.X) == slotSize)
-                    candidates.Add(connector);
+                var outward = KsSideOf(dungeon.Rooms[placed.Room], placed.Outer) ?? slot.Outward;
+                core.Connectors.Add(new KsDungeonConnector(placed.Room, placed.Prototype.ID, placed.Outer, placed.Inner, outward, Joined: false));
             }
-
-            random.Shuffle(candidates);
-            var placed = false;
-
-            foreach (var connector in candidates)
+            else
             {
-                var roomPrototype = _prototype.Index(connector.Room);
-                var start = random.Next(4);
-
-                for (var j = 0; j < 4 && !placed; j++)
-                {
-                    var rotation = new Angle((start + j) % 4 * Math.PI / 2);
-                    var slotTransform = Matrix3Helpers.CreateTransform(slot.Bounds.Center, rotation);
-
-                    // Turned into the slot (core-local), the room must fill it and face its outer door outwards.
-                    var turnedSize = (start + j) % 2 == 0 ? roomPrototype.Size : new Vector2i(roomPrototype.Size.Y, roomPrototype.Size.X);
-                    if (turnedSize != slotSize)
-                        continue;
-
-                    var outerEdge = KsConnectorTile(roomPrototype, connector.Outer, slotTransform, beyondEdge: false);
-                    var outerDoor = KsConnectorTile(roomPrototype, connector.Outer, slotTransform, beyondEdge: true);
-                    if (outerDoor - outerEdge != slot.Outward.ToIntVec())
-                        continue;
-
-                    var roomTransform = Matrix3x2.Multiply(slotTransform, coreTransform);
-                    _dungeon.SpawnRoom(_gridUid, _grid, roomTransform, roomPrototype, reservedTiles);
-
-                    var room = KsBuildDungeonRoom(roomPrototype, roomTransform, reservedTiles);
-                    var outer = KsConnectorTile(roomPrototype, connector.Outer, roomTransform, beyondEdge: true);
-                    var inner = KsConnectorTile(roomPrototype, connector.Inner, roomTransform, beyondEdge: true);
-                    var outward = KsSideOf(room, outer) ?? slot.Outward;
-                    room.Entrances.Add(outer);
-                    room.Entrances.Add(inner);
-                    dungeon.KsDoorTiles.Add(outer);
-                    dungeon.KsDoorTiles.Add(inner);
-
-                    var roomIndex = dungeon.Rooms.Count;
-                    dungeon.AddRoom(room);
-                    core.Connectors.Add(new KsDungeonConnector(roomIndex, connector.ID, outer, inner, outward, Joined: false));
-                    placed = true;
-                }
-
-                if (placed)
-                    break;
+                _sawmill.Error($"{_gen}: no connector room fits the {slot.Bounds.Size} slot of core layout {core.Layout} facing {slot.Outward}");
             }
-
-            if (!placed)
-                _sawmill.Error($"{_gen}: no connector room fits the {slotSize} slot of core layout {core.Layout} facing {slot.Outward}");
 
             await SuspendDungeon();
 
@@ -255,6 +201,104 @@ public sealed partial class DungeonJob
                 return;
         }
     }
+
+    /// <summary>
+    ///     Every connector room whose <c>dungeonRoom</c> has a tag the whitelist names, sorted by id so draws are
+    ///         deterministic; with <paramref name="straightOnly"/>, only those whose two doors are on opposite sides.
+    /// </summary>
+    private List<KsDungeonConnectorRoomPrototype> KsConnectorRoomPool(EntityWhitelist whitelist, bool straightOnly)
+    {
+        var pool = new List<KsDungeonConnectorRoomPrototype>();
+
+        foreach (var connector in _prototype.EnumeratePrototypes<KsDungeonConnectorRoomPrototype>())
+        {
+            if (straightOnly && connector.Outer.Side.GetOpposite() != connector.Inner.Side)
+                continue;
+
+            if (KsWhitelisted(whitelist, _prototype.Index(connector.Room)))
+                pool.Add(connector);
+        }
+
+        pool.Sort((x, y) => string.Compare(x.ID, y.ID, StringComparison.Ordinal));
+        return pool;
+    }
+
+    /// <summary>
+    ///     Puts a connector room in a slot (<paramref name="slotBounds"/>, in the frame of
+    ///         <paramref name="parentTransform"/>): the candidates of the slot's size either way round, shuffled, each
+    ///         tried in every quarter turn from a random one until one fills the slot with its outer door facing
+    ///         <paramref name="outward"/> (any way, if null). Spawns and adds the room, its two doors as entrances and
+    ///         fork door tiles. Null if none fits. Used for core connectors and gates alike.
+    /// </summary>
+    private KsPlacedFixedDoorRoom? KsTryPlaceFixedDoorRoom(
+        List<KsDungeonConnectorRoomPrototype> pool,
+        Box2i slotBounds,
+        Matrix3x2 parentTransform,
+        Direction? outward,
+        Dungeon dungeon,
+        HashSet<Vector2i> reservedTiles,
+        Random random)
+    {
+        var slotSize = slotBounds.Size;
+        var candidates = new List<KsDungeonConnectorRoomPrototype>();
+
+        foreach (var connector in pool)
+        {
+            var size = _prototype.Index(connector.Room).Size;
+            if (size == slotSize || new Vector2i(size.Y, size.X) == slotSize)
+                candidates.Add(connector);
+        }
+
+        random.Shuffle(candidates);
+
+        foreach (var connector in candidates)
+        {
+            var roomPrototype = _prototype.Index(connector.Room);
+            var start = random.Next(4);
+
+            for (var j = 0; j < 4; j++)
+            {
+                var rotation = new Angle((start + j) % 4 * Math.PI / 2);
+                var slotTransform = Matrix3Helpers.CreateTransform(slotBounds.Center, rotation);
+
+                // Turned into the slot, the room must fill it and, for a core connector, face its outer door outwards.
+                var turnedSize = (start + j) % 2 == 0 ? roomPrototype.Size : new Vector2i(roomPrototype.Size.Y, roomPrototype.Size.X);
+                if (turnedSize != slotSize)
+                    continue;
+
+                if (outward is { } facing)
+                {
+                    var outerEdge = KsConnectorTile(roomPrototype, connector.Outer, slotTransform, beyondEdge: false);
+                    var outerDoor = KsConnectorTile(roomPrototype, connector.Outer, slotTransform, beyondEdge: true);
+                    if (outerDoor - outerEdge != facing.ToIntVec())
+                        continue;
+                }
+
+                var roomTransform = Matrix3x2.Multiply(slotTransform, parentTransform);
+                _dungeon.SpawnRoom(_gridUid, _grid, roomTransform, roomPrototype, reservedTiles);
+
+                var room = KsBuildDungeonRoom(roomPrototype, roomTransform, reservedTiles);
+                var outer = KsConnectorTile(roomPrototype, connector.Outer, roomTransform, beyondEdge: true);
+                var inner = KsConnectorTile(roomPrototype, connector.Inner, roomTransform, beyondEdge: true);
+                room.Entrances.Add(outer);
+                room.Entrances.Add(inner);
+                dungeon.KsDoorTiles.Add(outer);
+                dungeon.KsDoorTiles.Add(inner);
+
+                var roomIndex = dungeon.Rooms.Count;
+                dungeon.AddRoom(room);
+                return new KsPlacedFixedDoorRoom(roomIndex, connector, outer, inner);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     A connector room <see cref="KsTryPlaceFixedDoorRoom"/> placed: its index into <see cref="Dungeon.Rooms"/>
+    ///         and its doors, past its prototype's declared outer and inner edge tiles.
+    /// </summary>
+    private readonly record struct KsPlacedFixedDoorRoom(int Room, KsDungeonConnectorRoomPrototype Prototype, Vector2i Outer, Vector2i Inner);
 
     /// <summary>
     ///     A door of a connector room (<paramref name="beyondEdge"/>), or the edge tile behind it, through
