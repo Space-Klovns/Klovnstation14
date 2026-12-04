@@ -32,10 +32,19 @@ namespace Content.Server._KS14.Extraction.Generation;
 /// <remarks>
 ///     The map is deleted here, not left to the caller, on every way out but success, cancellation included: a
 ///         cancelled job still waits for the dungeon it started (that job cannot be cancelled from here, and deleting
-///         its grid under it would break it), then deletes the map once it is next run.
+///         its grid under it would break it), then deletes the map once it is next run. An attempt that throws
+///         costs that attempt only: its map is deleted and the next seed is tried.
+///     Spread over ticks: the dungeon is a job of its own, the stages after it suspend between them when out of time,
+///         and the population spawns at most <see cref="PopulationSpawnsPerTick"/> things a tick.
 /// </remarks>
 public sealed class KsRaidGenerationJob : Job<EntityUid?>
 {
+    /// <summary>
+    ///     The most NPCs, loot and lights the population spawns in one tick: an NPC with its gear is many entities,
+    ///         and a large raid holds a few hundred of them.
+    /// </summary>
+    public const int PopulationSpawnsPerTick = 8;
+
     private static readonly LocId MapName = "ks-extraction-raid-map-name";
     private static readonly LocId GridName = "ks-extraction-raid-grid-name";
 
@@ -53,6 +62,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private readonly KsRaidPopulationSystem _populationSystem;
     private readonly KsRaidPowerSystem _powerSystem;
     private readonly KsRaidSecuritySystem _securitySystem;
+    private readonly Func<Task> _nextTick;
 
     public readonly EntityUid RuleUid;
     private readonly ProtoId<KsRaidThemePrototype> _themeId;
@@ -77,6 +87,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         KsRaidPopulationSystem populationSystem,
         KsRaidPowerSystem powerSystem,
         KsRaidSecuritySystem securitySystem,
+        Func<Task> nextTick,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
         DungeonConfig dungeonConfig,
@@ -99,6 +110,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _populationSystem = populationSystem;
         _powerSystem = powerSystem;
         _securitySystem = securitySystem;
+        _nextTick = nextTick;
         RuleUid = ruleUid;
         _themeId = themeId;
         _dungeonConfig = dungeonConfig;
@@ -119,52 +131,97 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
 
             try
             {
-                var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(_dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed));
-                var rooms = dungeons.SelectMany(dungeon => dungeon.Rooms).ToList();
-                var core = KsRaidLayoutSystem.FlattenCore(dungeons);
-
-                if (_layoutSystem.TryBuildLayout((mapUid, raidMapComponent), grid, rooms, theme, new System.Random(seed), out var failure, core: core))
-                {
-                    // From here on no tile of the facility changes, so it never splits into pieces: nothing breaks
-                    // through to the void but walls.
-                    _protectedGridSystem.SetTilesLocked(grid.Owner, true);
-                    grid.Comp.CanSplit = false;
-
-                    SpawnExtractionPoints(raidMapComponent, grid);
-
-                    // Before the population, which then keeps off the plant's tiles; own stream as well.
-                    if (!_powerSystem.TryPower((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 29)), out failure))
-                    {
-                        _sawmill.Info($"Raid map attempt {attempt + 1} of {attempts} for theme {_themeId} (seed {seed}) was discarded: {failure}");
-                        DeleteMap(mapUid);
-                        await SuspendIfOutOfTime();
-                        continue;
-                    }
-
-                    // After the plant, which the fixtures keep clear of, and before the population, which keeps clear of
-                    // them; own stream.
-                    _securitySystem.Place((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 41)));
-
-                    // Own stream: the layout's draws do not shift what the population gets.
-                    var population = _populationSystem.Populate((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 17)));
-                    _sawmill.Info($"Raid map for theme {_themeId} (seed {seed}) populated with {population.Npcs} NPCs and {population.Items} items in {raidMapComponent.Rooms.Count} rooms");
+                if (await TryMakeRaid(theme, mapUid, raidMapComponent, grid, seed) is not { } failure)
                     return mapUid;
-                }
 
                 _sawmill.Info($"Raid map attempt {attempt + 1} of {attempts} for theme {_themeId} (seed {seed}) was discarded: {failure}");
             }
-            catch
+            catch (OperationCanceledException)
             {
-                // Cancelled, or the dungeon failed: the map must not outlive the job.
+                // Cancelled: the map must not outlive the job.
                 DeleteMap(mapUid);
                 throw;
             }
+            catch (Exception exception)
+            {
+                // A bug in one map (a dungeon layer, say) costs that attempt, not the raid.
+                _sawmill.Error($"Raid map attempt {attempt + 1} of {attempts} for theme {_themeId} (seed {seed}) failed:\n{exception}");
+            }
 
             DeleteMap(mapUid);
-            await SuspendIfOutOfTime();
+
+            // The next attempt starts on a tick of its own. This also puts the job back in the queue's hands after an
+            // exception from the dungeon, which arrives outside the queue's run of the job.
+            await WaitAsyncTask(_nextTick());
         }
 
         _sawmill.Warning($"No usable raid map for theme {_themeId} in {attempts} attempts from seed {_seed}");
+        return null;
+    }
+
+    /// <summary>
+    ///     Makes the raid on a new map: dungeon, layout, power, security and population. Null on success, else why the
+    ///         map was discarded.
+    /// </summary>
+    private async Task<string?> TryMakeRaid(
+        KsRaidThemePrototype theme,
+        EntityUid mapUid,
+        KsRaidMapComponent raidMapComponent,
+        Entity<MapGridComponent> grid,
+        int seed)
+    {
+        var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(_dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed));
+        var rooms = dungeons.SelectMany(dungeon => dungeon.Rooms).ToList();
+        var core = KsRaidLayoutSystem.FlattenCore(dungeons);
+
+        if (!_layoutSystem.TryBuildLayout((mapUid, raidMapComponent), grid, rooms, theme, new System.Random(seed), out var failure, core: core))
+            return failure;
+
+        // From here on no tile of the facility changes, so it never splits into pieces: nothing breaks through to the
+        // void but walls.
+        _protectedGridSystem.SetTilesLocked(grid.Owner, true);
+        grid.Comp.CanSplit = false;
+
+        SpawnExtractionPoints(raidMapComponent, grid);
+        await SuspendIfOutOfTime();
+
+        // Before the population, which then keeps off the plant's tiles; own stream as well.
+        if (!_powerSystem.TryPower((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 29)), out failure))
+            return failure;
+
+        await SuspendIfOutOfTime();
+
+        // After the plant, which the fixtures keep clear of, and before the population, which keeps clear of them; own
+        // stream.
+        _securitySystem.Place((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 41)));
+        await SuspendIfOutOfTime();
+
+        // Own stream: the layout's draws do not shift what the population gets. A few spawns a tick: the map is
+        // paused and stays so until the job is done, so nothing sees it half filled.
+        var npcs = 0;
+        var items = 0;
+        var spawnsThisTick = 0;
+        foreach (var spawn in _populationSystem.Populate((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 17))))
+        {
+            switch (spawn.Kind)
+            {
+                case KsRaidSpawnKind.Npc:
+                    npcs++;
+                    break;
+                case KsRaidSpawnKind.Item:
+                    items++;
+                    break;
+            }
+
+            if (++spawnsThisTick < PopulationSpawnsPerTick && StopWatch.Elapsed.TotalSeconds <= MaxTime)
+                continue;
+
+            // The queue would run the job again this tick while it has time left: wait for the next one.
+            await WaitAsyncTask(_nextTick());
+            spawnsThisTick = 0;
+        }
+
+        _sawmill.Info($"Raid map for theme {_themeId} (seed {seed}) populated with {npcs} NPCs and {items} items in {raidMapComponent.Rooms.Count} rooms");
         return null;
     }
 

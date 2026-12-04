@@ -1,0 +1,8 @@
+# What a raid map's doors are: an airlock with its cable. Upstream's BaseAirlock picks one of the two (a GroupSelector),
+# so half of its doorways got only a cable and stood open.
+- type: entityTable
+  id: KsRaidAirlock
+  table: !type:AllSelector
+    children:
+    - id: CableApcExtension
+    - id: AirlockGlass

@@ -1,6 +1,7 @@
 # Sealed copies of upstream's dungeon configs for extraction raids: the same layers minus DungeonEntranceDunGen and
 # ExternalWindowDunGen, so the boundary wall has no openings and the only ways in and out are the mode's own.
-# Entity tables are upstream's, referenced rather than copied. No copies of Mineshaft (no boundary wall) or Haunted: its
+# Entity tables are upstream's, referenced rather than copied, but for the doors (KsRaidAirlock, doors.yml): upstream's
+# BaseAirlock gives a doorway either its airlock or its cable, never both. No copies of Mineshaft (no boundary wall) or Haunted: its
 # rooms have entrances no corridor layer joins, BoundaryWallDunGen leaves every entrance unwalled, and with no
 # RoomEntranceDunGen to fill them those entrances are holes to the void.
 # Unlike upstream's, rooms connect to more than one thing: PrefabDunGen also uses the tight packs in room_packs.yml,
@@ -61,7 +62,7 @@
 
   - !type:RoomEntranceDunGen
     tile: FloorSteel
-    contents: BaseAirlock
+    contents: KsRaidAirlock
 
   - !type:EntranceFlankDunGen
     tile: FloorSteel
@@ -84,12 +85,12 @@
   - !type:JunctionDunGen
     width: 1
     tile: FloorSteel
-    contents: BaseAirlock
+    contents: KsRaidAirlock
 
   - !type:JunctionDunGen
     width: 3
     tile: FloorSteel
-    contents: BaseAirlock
+    contents: KsRaidAirlock
 
   - !type:AutoCablingDunGen
     entity: CableApcExtension
@@ -165,7 +166,7 @@
 
   - !type:RoomEntranceDunGen
     tile: FloorDark
-    contents: BaseAirlock
+    contents: KsRaidAirlock
 
   - !type:EntranceFlankDunGen
     tile: FloorDark
@@ -188,12 +189,12 @@
   - !type:JunctionDunGen
     width: 1
     tile: FloorDark
-    contents: BaseAirlock
+    contents: KsRaidAirlock
 
   - !type:JunctionDunGen
     width: 3
     tile: FloorDark
-    contents: BaseAirlock
+    contents: KsRaidAirlock
 
   - !type:AutoCablingDunGen
     entity: CableApcExtension
@@ -269,7 +270,7 @@
 
   - !type:RoomEntranceDunGen
     tile: FloorSteel
-    contents: BaseAirlock
+    contents: KsRaidAirlock
 
   - !type:EntranceFlankDunGen
     tile: FloorSteel
@@ -291,12 +292,12 @@
   - !type:JunctionDunGen
     width: 1
     tile: FloorSteel
-    contents: BaseAirlock
+    contents: KsRaidAirlock
 
   - !type:JunctionDunGen
     width: 3
     tile: FloorSteel
-    contents: BaseAirlock
+    contents: KsRaidAirlock
 
   - !type:AutoCablingDunGen
     entity: CableApcExtension

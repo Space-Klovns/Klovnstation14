@@ -51,6 +51,9 @@ public sealed class KsDungeonGenerationTest : GameTest
 
     private readonly ProtoId<DungeonConfigPrototype> _coredThree = "KsTestDungeonCoredThree";
 
+    // The raid config a connector was seen walled in (BoxedInConnectorIsJoined).
+    private readonly ProtoId<DungeonConfigPrototype> _sealedExperiment = "KsRaidSealedExperiment";
+
     // What the cored test configs wall their outside with; the core's own wall comes from their dressing layer.
     private readonly EntProtoId _outerWall = "WallSolid";
 
@@ -679,7 +682,8 @@ public sealed class KsDungeonGenerationTest : GameTest
     {
         var joinedSeen = false;
 
-        foreach (var configId in new[] { _cored, _coredThree })
+        // The test configs, and the raid configs with the door tables they really use.
+        foreach (var configId in new[] { _cored, _coredThree }.Concat(SealedConfigs))
         {
             var config = SProtoMan.Index(configId);
 
@@ -738,6 +742,28 @@ public sealed class KsDungeonGenerationTest : GameTest
                     $"seed {seed}: connectors share a side while sides were left ({string.Join(", ", core.Connectors.Select(connector => connector.Outward))})");
             });
         }
+    }
+
+    /// <summary>
+    ///     Content: seen in a raid, a connector of this config and seed whose inner door no core corridor could reach,
+    ///         as every corridor door of the core opened beyond the link passages between its rooms. The core's rooms must
+    ///         get a door a corridor to it can start from, rather than the connector being walled up.
+    /// </summary>
+    [Test]
+    public async Task BoxedInConnectorIsJoined()
+    {
+        const int seed = 1000;
+
+        await Generate(SProtoMan.Index(_sealedExperiment), seed, isSealed: true, inspect: (_, dungeons) =>
+        {
+            var (_, core) = SingleCore(dungeons, seed);
+            Assert.That(core.Connectors, Is.Not.Empty, "no connector was placed");
+
+            foreach (var connector in core.Connectors)
+            {
+                Assert.That(connector.Joined, Is.True, $"connector {connector.Prototype} (room {connector.Room}, inner door {connector.InnerDoor}) is not joined");
+            }
+        });
     }
 
     /// <summary>

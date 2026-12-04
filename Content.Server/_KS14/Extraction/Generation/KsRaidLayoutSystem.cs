@@ -62,8 +62,8 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     /// <param name="core">
     ///     The dungeon's structural core, its room indices into <paramref name="dungeonRooms"/>; null if it has none.
     ///         Its rooms are the deepest zone and its connector rooms the one before; nobody is put in there, and
-    ///         nobody gets out there unless the theme allows it. The map fails unless the core can be walked into
-    ///         through a connector, and only through one.
+    ///         nobody gets out there unless the theme allows it. The map fails unless every connector joins the
+    ///         core to the rest, there are as many as its layer asks for, and the core is walked into only through them.
     /// </param>
     public bool TryBuildLayout(
         Entity<KsRaidMapComponent> raidMap,
@@ -253,6 +253,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
                 {
                     Bounds = core.Bounds,
                     Layout = core.Layout,
+                    MinConnectors = core.MinConnectors,
                     GeneratorRoom = core.GeneratorRoom + offset,
                 };
 
@@ -288,9 +289,9 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The core's guarantees: some core room can be walked to, through a connector whose corridors reached both
-    ///         its doors, and nothing outside reaches the core without passing through a connector room. Fills
-    ///         <paramref name="connectors"/> with the connectors that can be walked to.
+    ///     The core's guarantees: some core room can be walked to; every connector room's corridors reached both its
+    ///         doors, and they can be walked to; there are as many as the core's layer asks for at least; and nothing
+    ///         outside reaches the core without passing through a connector room. Fills <paramref name="connectors"/>.
     /// </summary>
     private static bool CheckCore(
         KsDungeonCore core,
@@ -308,7 +309,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             return false;
         }
 
-        var joined = false;
+        // Every connector room joins both sides: one that does not is a dead end with a walled door, never played.
         var blocked = new HashSet<Vector2i>();
         foreach (var connector in core.Connectors)
         {
@@ -316,16 +317,21 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             blocked.Add(connector.OuterDoor);
             blocked.Add(connector.InnerDoor);
 
-            if (!raidRoomOf.TryGetValue(connector.Room, out var raidRoom))
-                continue;
+            if (!connector.Joined
+                || !raidRoomOf.TryGetValue(connector.Room, out var raidRoom)
+                || !component.Contains(connector.OuterDoor)
+                || !component.Contains(connector.InnerDoor))
+            {
+                failure = $"connector room {connector.Room} ({connector.Prototype}) does not join the core to the rest";
+                return false;
+            }
 
             connectors.Add(new KsRaidConnector(raidRoom, connector.OuterDoor, connector.InnerDoor));
-            joined |= connector.Joined && component.Contains(connector.OuterDoor) && component.Contains(connector.InnerDoor);
         }
 
-        if (!joined)
+        if (connectors.Count == 0 || connectors.Count < core.MinConnectors)
         {
-            failure = "no connector room joins the core to the rest";
+            failure = $"{connectors.Count} connector rooms join the core to the rest, its layer asks for at least {core.MinConnectors}";
             return false;
         }
 

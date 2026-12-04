@@ -15,11 +15,30 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.Extraction.Population;
 
 /// <summary>
-///     What <see cref="KsRaidPopulationSystem.Populate"/> put on a raid map.
+///     What one spawn of <see cref="KsRaidPopulationSystem.Populate"/> was for.
 /// </summary>
-/// <param name="Npcs">NPC entities spawned: a spawner entity counts as one per copy, whatever it makes.</param>
-/// <param name="Items">Loot entities spawned.</param>
-public readonly record struct KsRaidPopulation(int Npcs, int Items);
+public enum KsRaidSpawnKind : byte
+{
+    /// <summary>
+    ///     An NPC entry: a spawner entity counts as one, whatever it makes.
+    /// </summary>
+    Npc,
+
+    /// <summary>
+    ///     Loot.
+    /// </summary>
+    Item,
+
+    /// <summary>
+    ///     A light from the zone's light table.
+    /// </summary>
+    Light,
+}
+
+/// <summary>
+///     One entity <see cref="KsRaidPopulationSystem.Populate"/> spawned.
+/// </summary>
+public readonly record struct KsRaidSpawn(EntityUid Uid, KsRaidSpawnKind Kind);
 
 /// <summary>
 ///     Fills a freshly laid-out raid map: each reachable room gets NPCs by its zone's budget, and loot and lights by its
@@ -42,7 +61,12 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     /// <summary>
     ///     Populates every room of the raid map, then strips ghost roles from everything on it and wakes every NPC.
     /// </summary>
-    public KsRaidPopulation Populate(
+    /// <remarks>
+    ///     Lazy: each spawn is made as the result is enumerated, and handed back as it is made, so the caller can
+    ///         spread a large raid over several ticks (<see cref="KsRaidGenerationJob"/>). Enumerate it to the end:
+    ///         the NPCs are readied only after the last room.
+    /// </remarks>
+    public IEnumerable<KsRaidSpawn> Populate(
         Entity<KsRaidMapComponent> raidMap,
         Entity<MapGridComponent> grid,
         KsRaidThemePrototype theme,
@@ -73,10 +97,9 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
 
         var placed = new Dictionary<EntProtoId, int>();
         var npcs = 0;
-        var items = 0;
         foreach (var room in rooms)
         {
-            var spawned = PopulateRoom(
+            var spawns = PopulateRoom(
                 grid,
                 room,
                 theme,
@@ -86,20 +109,25 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
                 placed,
                 random);
 
-            npcs += spawned.Npcs;
-            items += spawned.Items;
+            foreach (var spawn in spawns)
+            {
+                if (spawn.Kind == KsRaidSpawnKind.Npc)
+                    npcs++;
+
+                yield return spawn;
+            }
         }
 
         PrepareNpcs(raidMap.Owner);
-        return new KsRaidPopulation(npcs, items);
     }
 
     /// <summary>
     ///     Fills one room. <paramref name="reserved"/> holds the tiles that stay empty and receives the tiles used.
     ///         At most <paramref name="npcCap"/> NPCs are spawned. <paramref name="placed"/> counts what the raid has
-    ///         of each entity so far, for <see cref="KsRaidNpcEntry.MaxPerRaid"/>, and is added to.
+    ///         of each entity so far, for <see cref="KsRaidNpcEntry.MaxPerRaid"/>, and is added to. Lazy, as
+    ///         <see cref="Populate"/> is.
     /// </summary>
-    public KsRaidPopulation PopulateRoom(
+    private IEnumerable<KsRaidSpawn> PopulateRoom(
         Entity<MapGridComponent> grid,
         KsRaidRoom room,
         KsRaidThemePrototype theme,
@@ -110,7 +138,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         System.Random random)
     {
         if (room.Zone < 0 || room.Zone >= theme.Zones.Count)
-            return default;
+            yield break;
 
         var zone = theme.Zones[room.Zone];
 
@@ -163,15 +191,15 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
 
             foreach (var tile in tiles)
             {
-                SpawnAtPosition(chosen.Entity, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile));
+                var npcUid = SpawnAtPosition(chosen.Entity, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile));
                 npcs++;
                 placed[chosen.Entity] = placed.GetValueOrDefault(chosen.Entity) + 1;
+                yield return new KsRaidSpawn(npcUid, KsRaidSpawnKind.Npc);
             }
 
             budget -= chosen.Cost;
         }
 
-        var items = 0;
         if (zone.Loot is { } lootTable)
         {
             for (var roll = 0; roll < zone.LootRollsPerRoom; roll++)
@@ -179,10 +207,10 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
                 foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(lootTable), random))
                 {
                     if (!TryTakeTiles(grid, candidates, reserved, 1, out var tiles))
-                        return new KsRaidPopulation(npcs, items);
+                        yield break;
 
-                    SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[0]));
-                    items++;
+                    var itemUid = SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[0]));
+                    yield return new KsRaidSpawn(itemUid, KsRaidSpawnKind.Item);
                 }
             }
         }
@@ -195,14 +223,13 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
                 foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(lightTable), random))
                 {
                     if (!TryTakeTiles(grid, candidates, reserved, 1, out var tiles))
-                        return new KsRaidPopulation(npcs, items);
+                        yield break;
 
-                    SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[0]));
+                    var lightUid = SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[0]));
+                    yield return new KsRaidSpawn(lightUid, KsRaidSpawnKind.Light);
                 }
             }
         }
-
-        return new KsRaidPopulation(npcs, items);
     }
 
     /// <summary>

@@ -81,6 +81,12 @@ public sealed class KsDungeonCore
     public readonly List<KsDungeonConnector> Connectors = new();
 
     /// <summary>
+    ///     The fewest connector rooms the core is entered through that its layer allows
+    ///         (<see cref="Content.Shared._KS14.Procedural.KsCoreDunGen.MinConnectors"/>).
+    /// </summary>
+    public int MinConnectors;
+
+    /// <summary>
     ///     Every corridor tile inside the core, widened.
     /// </summary>
     public readonly HashSet<Vector2i> CoreCorridorTiles = new();

@@ -34,6 +34,9 @@ public sealed class KsRaidModuleThemesTest : GameTest
     private readonly ProtoId<NpcFactionPrototype> _nanoTrasen = "KsNanoTrasenOperative";
     private readonly ProtoId<NpcFactionPrototype> _syndicate = "Syndicate";
 
+    // The theme built from the module's own room atlas (Tools/_KS14/Extraction/ssx04.ascii).
+    private readonly ProtoId<KsRaidThemePrototype> _atlasTheme = "KsRaidThemeSsx04";
+
     private const float GenerationCapSeconds = 120f;
 
     // Fixed, so a failure is the same failure on every run; far apart, as a failed attempt tries the next seed.
@@ -188,6 +191,18 @@ public sealed class KsRaidModuleThemesTest : GameTest
                     Assert.That(roomsOfZone.TryGetValue(zone, out var rooms), Is.True, $"{label}: no room in zone {zone} (room distances {string.Join(" ", distances)})");
                     Assert.That(npcsOfZone[zone], Is.GreaterThan(0), $"{label}: no NPC in the {rooms!.Count} rooms of zone {zone}");
                 }
+
+                // A core can be entered: both doors of every connector, and every core room walked to.
+                var coreProblems = KsRaidTestHelpers.FindCoreAccessProblems(Pair, mapUid);
+                Assert.That(coreProblems, Is.Empty, $"{label}:\n{string.Join("\n", coreProblems)}");
+
+                // Every room the power bus lights has a light on it, where the rooms are the module's atlas: upstream's
+                // room maps leave some dark.
+                var unlitRooms = KsRaidTestHelpers.FindUnlitPoweredRooms(Pair, mapUid);
+                if (theme.ID == _atlasTheme.Id)
+                    Assert.That(unlitRooms, Is.Empty, $"{label}: rooms in powered zones with no bus-fed light:\n{string.Join("\n", unlitRooms)}");
+                else
+                    TestContext.Out.WriteLine($"{label}: {unlitRooms.Count} rooms in powered zones with no bus-fed light (upstream room maps)");
 
                 // The Redacted come later, as a response force; scavengers are the bulk; elites stay within their cap.
                 Assert.That(redacted, Is.EqualTo(0), $"{label}: Redacted at raid start");

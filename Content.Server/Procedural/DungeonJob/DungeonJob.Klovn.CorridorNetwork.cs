@@ -389,14 +389,32 @@ public sealed partial class DungeonJob
         }
 
         // 3. A door the tree passes by is reached; one it missed gets a corridor of its own, or stops being a door.
-        // A connector's doors are its only reason to exist: they get a corridor however far it has to go. One that
-        // still gets none is walled like any other door to nowhere, and the connector is left unjoined.
+        // A connector's doors are its only reason to exist: they get a corridor however far it has to go, and doors to
+        // run it to if none can be reached. One that still gets none is walled like any other door to nowhere, and the
+        // connector is left unjoined, for whatever uses the dungeon to turn down.
         var widened = new HashSet<Vector2i>(corridorTiles);
         WidenCorridor(dungeon, gen.Width, widened);
         var widenedCore = new HashSet<Vector2i>(coreCorridorTiles);
         WidenCorridor(dungeon, regions.CoreWidth, widenedCore);
         widened.UnionWith(widenedCore);
         var removedDoors = new List<KsCorridorDoor>();
+
+        bool TryBuildSpur(KsCorridorEdge edge, KsDungeonRegion region)
+        {
+            if (!TryBuild(edge))
+                return false;
+
+            builtEdges.Add((edge.DoorA, edge.DoorB));
+            reachedDoors.Add(edge.DoorA);
+            reachedDoors.Add(edge.DoorB);
+            Record(KsDungeonConnectionKind.Spur, edge);
+
+            // Later doors this spur passes by are reached too.
+            var spur = new HashSet<Vector2i>(path);
+            WidenCorridor(dungeon, region == KsDungeonRegion.Core ? regions.CoreWidth : gen.Width, spur);
+            widened.UnionWith(spur);
+            return true;
+        }
 
         for (var doorIndex = 0; doorIndex < corridorDoors.Count; doorIndex++)
         {
@@ -421,21 +439,71 @@ public sealed partial class DungeonJob
                 if (!ValidateResume())
                     return;
 
-                if (!TryBuild(edge))
-                    continue;
+                if (TryBuildSpur(edge, door.Region))
+                {
+                    joined = true;
+                    break;
+                }
+            }
 
-                builtEdges.Add((edge.DoorA, edge.DoorB));
-                reachedDoors.Add(edge.DoorA);
-                reachedDoors.Add(edge.DoorB);
-                Record(KsDungeonConnectionKind.Spur, edge);
+            // A connector door no corridor reaches, as its region's doors are all on the far side of something (link
+            // passages, the rooms themselves): the rooms of its region, nearest first, get a door on every side that
+            // can take one, until a corridor reaches it from one of them.
+            if (!joined && isConnectorDoor)
+            {
+                var regionRooms = new List<int>();
+                for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
+                {
+                    if (dungeon.KsRegionOf(roomIndex) == door.Region)
+                        regionRooms.Add(roomIndex);
+                }
 
-                // Later doors this spur passes by are reached too.
-                var spur = new HashSet<Vector2i>(path);
-                WidenCorridor(dungeon, door.Region == KsDungeonRegion.Core ? regions.CoreWidth : gen.Width, spur);
-                widened.UnionWith(spur);
+                regionRooms.Sort((x, y) =>
+                {
+                    var comparison = (rooms[x].Center - door.Tile).LengthSquared().CompareTo((rooms[y].Center - door.Tile).LengthSquared());
+                    return comparison != 0 ? comparison : x.CompareTo(y);
+                });
 
-                joined = true;
-                break;
+                foreach (var roomIndex in regionRooms)
+                {
+                    foreach (var side in KsSides)
+                    {
+                        KsRoomDoors(dungeon, roomIndex, roomDoors);
+                        KsTryAddCorridorDoor(dungeon, roomIndex, side, roomByTile, exteriorRoomsByTile, passageZone, reservedTiles, doors, roomDoors, regions);
+                    }
+
+                    var firstNew = corridorDoors.Count;
+                    if (!CollectCorridorDoors())
+                        continue;
+
+                    for (var i = firstNew; i < corridorDoors.Count; i++)
+                    {
+                        deterredTiles.Remove(corridorDoors[i].Tile + corridorDoors[i].Side.ToIntVec());
+                    }
+
+                    BuildEdges();
+
+                    foreach (var edge in edges)
+                    {
+                        var otherDoorIndex = edge.DoorA == doorIndex ? edge.DoorB : edge.DoorB == doorIndex ? edge.DoorA : -1;
+                        if (otherDoorIndex < firstNew)
+                            continue;
+
+                        await SuspendDungeon();
+
+                        if (!ValidateResume())
+                            return;
+
+                        if (TryBuildSpur(edge, door.Region))
+                        {
+                            joined = true;
+                            break;
+                        }
+                    }
+
+                    if (joined)
+                        break;
+                }
             }
 
             if (!joined)

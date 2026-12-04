@@ -1,4 +1,5 @@
 using System.Threading;
+using System.Threading.Tasks;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
@@ -47,6 +48,9 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
     private readonly JobQueue _queue = new(JobTime);
     private readonly List<(KsRaidGenerationJob Job, CancellationTokenSource Cancel)> _jobs = new();
 
+    // Completed at the start of the next update, for a job that has done its share of this tick (NextTick).
+    private TaskCompletionSource? _nextTick;
+
     /// <summary>
     ///     How many raid maps are being made right now.
     /// </summary>
@@ -55,6 +59,13 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+
+        // Every job, a cancelled one too, that waits for this tick goes on; then the queue runs them.
+        if (_nextTick is { } nextTick)
+        {
+            _nextTick = null;
+            nextTick.SetResult();
+        }
 
         _queue.Process();
 
@@ -96,6 +107,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             _populationSystem,
             _powerSystem,
             _securitySystem,
+            NextTick,
             rule.Owner,
             theme,
             GetDungeonConfig(ProtoMan.Index(theme)),
@@ -106,6 +118,15 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
 
         _jobs.Add((job, cancel));
         _queue.EnqueueJob(job);
+    }
+
+    /// <summary>
+    ///     A task that completes at the start of the next update, before the queue runs: a job that waits for it does
+    ///         nothing more this tick.
+    /// </summary>
+    private Task NextTick()
+    {
+        return (_nextTick ??= new TaskCompletionSource()).Task;
     }
 
     /// <summary>

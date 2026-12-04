@@ -41,6 +41,11 @@ public sealed class KsRaidCoreLayoutTest : GameTest
     private static readonly Vector2i OuterDoor = new(OuterRooms * 3, 1);
     private static readonly Vector2i InnerDoor = new(OuterRooms * 3 + 4, 1);
 
+    // A second connector, below the first outer room: its outer door opens onto that room, its inner door onto nothing.
+    private const int DeadEndConnectorRoom = FirstCoreRoom + CoreRoomCount;
+    private static readonly Vector2i DeadEndOuterDoor = new(1, -1);
+    private static readonly Vector2i DeadEndInnerDoor = new(1, -5);
+
     [Test]
     public async Task CoreRoomsAreTheDeepestZone()
     {
@@ -144,7 +149,43 @@ public sealed class KsRaidCoreLayoutTest : GameTest
         await LayOut(theme, MakeCore(joined: false), bypass: false, (built, failure, _) =>
         {
             Assert.That(built, Is.False, "a core whose only connector no corridor reached should fail the layout");
-            Assert.That(failure, Does.Contain("no connector room joins"));
+            Assert.That(failure, Does.Contain($"connector room {ConnectorRoom} "));
+        });
+    }
+
+    /// <summary>
+    ///     Seen in a raid: the core was entered through one connector, and the other, which no corridor reached on the
+    ///         inside, was left as a dead end with a walled door. Every connector must join both sides.
+    /// </summary>
+    [Test]
+    public async Task AnUnjoinedConnectorBesideAJoinedOneFailsTheLayout()
+    {
+        var theme = SProtoMan.Index(_coredTheme);
+        var core = MakeCore(joined: true);
+        core.Connectors.Add(new KsDungeonConnector(DeadEndConnectorRoom, default, DeadEndOuterDoor, DeadEndInnerDoor, Direction.South, Joined: false));
+
+        await LayOut(theme, core, bypass: false, (built, failure, raidMap) =>
+        {
+            Assert.That(built, Is.False,
+                $"a core with a connector no corridor reached inside should fail the layout, not keep it as a dead end ({raidMap.Connectors.Count} connectors kept)");
+            Assert.That(failure, Does.Contain($"connector room {DeadEndConnectorRoom} "));
+        }, deadEndRoom: true);
+    }
+
+    /// <summary>
+    ///     Fewer connectors join the core than its layer asks for: the map is no good.
+    /// </summary>
+    [Test]
+    public async Task FewerConnectorsThanTheLayerAsksForFailTheLayout()
+    {
+        var theme = SProtoMan.Index(_coredTheme);
+        var core = MakeCore(joined: true);
+        core.MinConnectors = core.Connectors.Count + 1;
+
+        await LayOut(theme, core, bypass: false, (built, failure, _) =>
+        {
+            Assert.That(built, Is.False, "a core with fewer connectors than its layer's minimum should fail the layout");
+            Assert.That(failure, Does.Contain($"at least {core.MinConnectors}"));
         });
     }
 
@@ -171,6 +212,7 @@ public sealed class KsRaidCoreLayoutTest : GameTest
         {
             Bounds = new Box2i(InnerDoor.X, -4, InnerDoor.X + 14, 10),
             GeneratorRoom = FirstCoreRoom,
+            MinConnectors = 1,
         };
 
         for (var i = 0; i < CoreRoomCount; i++)
@@ -184,13 +226,15 @@ public sealed class KsRaidCoreLayoutTest : GameTest
 
     /// <summary>
     ///     Floors the row (and with <paramref name="bypass"/> a strip along it from the first outer room to the last
-    ///         core room), lays it out with the theme and the core, and calls <paramref name="check"/> with the result.
+    ///         core room; with <paramref name="deadEndRoom"/> a room below the first outer room, opening onto it), lays
+    ///         it out with the theme and the core, and calls <paramref name="check"/> with the result.
     /// </summary>
     private async Task LayOut(
         KsRaidThemePrototype theme,
         KsDungeonCore? core,
         bool bypass,
-        Action<bool, string?, KsRaidMapComponent> check)
+        Action<bool, string?, KsRaidMapComponent> check,
+        bool deadEndRoom = false)
     {
         var mapSystem = Server.System<SharedMapSystem>();
 
@@ -228,6 +272,17 @@ public sealed class KsRaidCoreLayoutTest : GameTest
                     mapSystem.SetTile(gridUid, grid, new Vector2i(tileX, 3), floor);
             }
 
+            if (deadEndRoom)
+            {
+                var deadEnd = Room(0, bottom: DeadEndInnerDoor.Y + 1);
+                rooms.Add(deadEnd);
+                mapSystem.SetTile(gridUid, grid, DeadEndOuterDoor, floor);
+                foreach (var tile in deadEnd.Tiles)
+                {
+                    mapSystem.SetTile(gridUid, grid, tile, floor);
+                }
+            }
+
             var raidMap = SEntMan.EnsureComponent<KsRaidMapComponent>(mapUid);
             var built = Server.System<KsRaidLayoutSystem>().TryBuildLayout((mapUid, raidMap), (gridUid, grid), rooms, theme, new System.Random(1), out var failure, core: core);
 
@@ -238,20 +293,21 @@ public sealed class KsRaidCoreLayoutTest : GameTest
     }
 
     /// <summary>
-    ///     A 3 by 3 room with its left column at <paramref name="left"/>, on the row.
+    ///     A 3 by 3 room with its left column at <paramref name="left"/> and its bottom row at <paramref name="bottom"/>,
+    ///         on the row unless told otherwise.
     /// </summary>
-    private static DungeonRoom Room(int left)
+    private static DungeonRoom Room(int left, int bottom = 0)
     {
         var tiles = new HashSet<Vector2i>();
         for (var x = left; x < left + 3; x++)
         {
-            for (var y = 0; y <= 2; y++)
+            for (var y = bottom; y <= bottom + 2; y++)
             {
                 tiles.Add(new Vector2i(x, y));
             }
         }
 
-        var bounds = new Box2i(left, 0, left + 2, 2); // inclusive, as the dungeon's
+        var bounds = new Box2i(left, bottom, left + 2, bottom + 2); // inclusive, as the dungeon's
         return new DungeonRoom(tiles, bounds.Center, bounds, new HashSet<Vector2i>());
     }
 }

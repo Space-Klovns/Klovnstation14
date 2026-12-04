@@ -30,6 +30,8 @@ public sealed class KsRaidTestIds
     public readonly EntProtoId CappedRuleId = "KsTestExtractionRuleCapped";
     public readonly ProtoId<KsRaidThemePrototype> CappedThemeId = "KsTestRaidThemeCapped";
     public readonly EntProtoId CrowdedRuleId = "KsTestExtractionRuleCrowded";
+    public readonly EntProtoId FlakyRuleId = "KsTestExtractionRuleFlaky";
+    public readonly EntProtoId SealedCoreRuleId = "KsTestExtractionRuleSealedCore";
     public readonly EntProtoId PerRaidRuleId = "KsTestExtractionRulePerRaid";
     public readonly ProtoId<KsRaidThemePrototype> PerRaidThemeId = "KsTestRaidThemePerRaid";
     public readonly EntProtoId NpcAId = "KsTestRaidNpcA";
@@ -450,6 +452,75 @@ public static class KsRaidTestPrototypes
     - duration: 600
       themes:
       - KsTestRaidThemeCrowded
+
+# A generated structural core, from the public sealed config, with nothing on it: how it is entered.
+- type: ksRaidTheme
+  id: KsTestRaidThemeSealedCore
+  dungeon: KsRaidSealedSnowyLabs
+  requireCore: true
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 8
+  minReachableRooms: 3
+  zones:
+  - maxDistanceFraction: 0.34
+  - maxDistanceFraction: 0.67
+  - {}
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleSealedCore
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    roundEndCountdown: 600
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeSealedCore
+      seed: 101
+    - duration: 600
+      themes:
+      - KsTestRaidThemeSealedCore
+      seed: 202
+    - duration: 600
+      themes:
+      - KsTestRaidThemeSealedCore
+      seed: 303
+
+# The first attempt at every raid map throws as its NPC is spawned: the next seed must still be tried.
+- type: ksRaidTheme
+  id: KsTestRaidThemeFlaky
+  dungeon: KsTestRaidConfig
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 8
+  minReachableRooms: 3
+  npcSafeDistance: 2
+  generationAttempts: 2
+  zones:
+  - npcBudgetPerRoom: 1
+    npcs:
+    - entity: KsTestRaidNpcFlaky
+
+- type: entity
+  parent: KsTestRaidNpcA
+  id: KsTestRaidNpcFlaky
+  components:
+  - type: KsRaidTestThrowOnFirstAttempt
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleFlaky
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeFlaky
 
 - type: entity
   parent: BaseGameRule

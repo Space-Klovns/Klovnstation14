@@ -47,6 +47,7 @@ public sealed partial class DungeonJob
         {
             Bounds = new Box2i(holeCentre - halfExtent, holeCentre + halfExtent),
             Layout = layoutId,
+            MinConnectors = gen.MinConnectors,
         };
         dungeon.KsCore = core;
 
