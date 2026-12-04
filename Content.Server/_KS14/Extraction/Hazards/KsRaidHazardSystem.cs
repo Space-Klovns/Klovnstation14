@@ -23,6 +23,8 @@ public sealed partial class KsRaidHazardSystem : EntitySystem
     {
         var hazardComponent = EnsureComp<KsRaidHazardComponent>(raidMap.Owner);
 
+        // Turrets first: tripwires and the population keep off their tiles.
+        PlaceTurrets(raidMap, grid, theme, hazardComponent, random);
         PlaceTripwires(raidMap, grid, theme, hazardComponent, random);
     }
 
