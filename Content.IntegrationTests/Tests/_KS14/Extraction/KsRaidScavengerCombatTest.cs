@@ -1,0 +1,363 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Numerics;
+using System.Threading.Tasks;
+using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.NPC.Meters;
+using Content.Server.NPC.HTN;
+using Content.Server._KS14.NPC.Pinning;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Interaction;
+using Content.Shared.Physics;
+using Content.Shared.Weapons.Ranged;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Events;
+using Content.Shared.Weapons.Ranged.Systems;
+using NUnit.Framework;
+using Robust.Shared.Containers;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+using Robust.UnitTesting.Pool;
+using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
+
+namespace Content.IntegrationTests.Tests._KS14.Extraction;
+
+/// <summary>
+///     Content: how a raid scavenger fights. Pinned by fire it can see the source of, it ducks out of that shooter's sight and
+///         stays there; at a stand-off distance it backs off a hostile that is too near; it holds when it loses sight rather
+///         than walking to where the hostile went; and with an empty gun it reloads from its backpack rather than charging.
+///         The map, walls and hostile are the test's; every number read here (the pin threshold, the ranges) comes from the
+///         scavenger's own prototype. The scavengers are the private module's, so without it the test is ignored.
+/// </summary>
+[TestFixture]
+public sealed class KsRaidScavengerCombatTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
+    // The module's.
+    private readonly EntProtoId _scavenger = "KsMobRaidFootsoldierPistol";
+    private readonly ProtoId<HTNCompoundPrototype> _scavengerRoot = "KsRaidFootsoldierCompound";
+    private readonly ProtoId<NpcMeterPrototype> _suppressedMeter = "KsSuppressed";
+
+    // Upstream's.
+    private static readonly EntProtoId WallPrototype = "WallSolid";
+
+    private const string MagazineSlotId = "gun_magazine";
+    private const string ChamberSlotId = "gun_chamber";
+
+    private void IgnoreWithoutModule()
+    {
+        if (!Server.ProtoMan.HasIndex(_scavengerRoot))
+            Assert.Ignore("the raid scavengers are in the private _KsModule submodule, which is not present");
+    }
+
+    /// <summary>
+    ///     A number from the scavenger's prototype blackboard.
+    /// </summary>
+    private float PrototypeBlackboardFloat(string key)
+    {
+        Assert.That(Server.ProtoMan.Index(_scavenger).TryComp(out HTNComponent? htnComponent, Server.EntMan.ComponentFactory),
+            "the scavenger should think with HTN");
+        Assert.That(htnComponent!.Blackboard.TryGetValue<float>(key, out var value, Server.EntMan),
+            $"the scavenger's blackboard should set {key}");
+        return value;
+    }
+
+    private float PrototypePinThreshold()
+    {
+        Assert.That(Server.ProtoMan.Index(_scavenger).TryComp(out NpcPinnableComponent? pinnableComponent, Server.EntMan.ComponentFactory),
+            "the scavenger should be pinnable");
+        return pinnableComponent!.ReplanThreshold;
+    }
+
+    private EntityUid SpawnHostile(EntityUid gridUid, float x, float y)
+    {
+        var hostileUid = Server.EntMan.SpawnAttachedTo(NanoTrasenMob, new EntityCoordinates(gridUid, new Vector2(x, y)));
+        Server.EntMan.System<SharedGodmodeSystem>().EnableGodmode(hostileUid);
+        return hostileUid;
+    }
+
+    private EntityUid SpawnScavenger(EntityUid gridUid, float x, float y)
+    {
+        var scavengerUid = Server.EntMan.SpawnAttachedTo(_scavenger, new EntityCoordinates(gridUid, new Vector2(x, y)));
+        Server.EntMan.System<SharedGodmodeSystem>().EnableGodmode(scavengerUid);
+        return scavengerUid;
+    }
+
+    private async Task<(EntityUid GridUid, MapId MapId)> MakeOpenGrid(Vector2i min, Vector2i max)
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid gridUid = default;
+        await Server.WaitPost(() =>
+        {
+            var tileDefinitionManager = Server.ResolveDependency<ITileDefinitionManager>();
+            gridUid = MakeGrid(Server.EntMan, tileDefinitionManager, map.MapId, map.Grid, min, max).Owner;
+            GiveGravity(Server.EntMan, gridUid);
+        });
+        return (gridUid, map.MapId);
+    }
+
+    private float DistanceBetween(EntityUid first, EntityUid second)
+    {
+        var transformSystem = Server.EntMan.System<SharedTransformSystem>();
+        return (transformSystem.GetWorldPosition(first) - transformSystem.GetWorldPosition(second)).Length();
+    }
+
+    private bool InSight(EntityUid viewer, EntityUid target)
+    {
+        return Server.EntMan.System<SharedInteractionSystem>()
+            .InRangeUnobstructed(viewer, target, range: 40f, collisionMask: CollisionGroup.Opaque);
+    }
+
+    [Test]
+    public async Task TestPinnedScavengerDucksOutOfSightAndStaysOut()
+    {
+        IgnoreWithoutModule();
+
+        var entManager = Server.EntMan;
+        var meterSystem = entManager.System<NpcMeterSystem>();
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var pinThreshold = PrototypePinThreshold();
+        var (gridUid, _) = await MakeOpenGrid(new Vector2i(-6, -40), new Vector2i(14, 8));
+
+        // Two rows thirty tiles apart: a hostile in the corner of each, a long wall column with a doorway in line with it, and a
+        //      scavenger before the wall in plain sight, with hidden tiles a few steps off to the side behind it. Row 0 is shot at; row 1 is the control, left alone.
+        var hostiles = new EntityUid[2];
+        var scavengers = new EntityUid[2];
+        await Server.WaitPost(() =>
+        {
+            for (var row = 0; row < 2; row++)
+            {
+                var rowY = row == 0 ? 0 : -30; // far enough apart not to see each other
+                for (var y = -8; y <= 8; y++)
+                {
+                    if (y != 0) // the doorway: shadow a few steps behind the wall, from wherever in the room the scavenger drifts to
+                        entManager.SpawnAttachedTo(WallPrototype, new EntityCoordinates(gridUid, new Vector2(6.5f, rowY + y + 0.5f)));
+                }
+
+                hostiles[row] = SpawnHostile(gridUid, 0.5f, rowY + 0.5f);
+                scavengers[row] = SpawnScavenger(gridUid, 5.5f, rowY + 0.5f);
+            }
+        });
+
+        await Pair.RunTicksSync(60);
+
+        var peakMeter = 0f;
+        var controlPeakMeter = 0f;
+        var hiddenSamples = 0;
+        var controlHiddenSamples = 0;
+        var hiddenStreak = 0;
+        var longestHiddenStreak = 0;
+
+        // The hostile of row 0 fires at its scavenger, a round every few ticks, for about two seconds, then stops; sampled
+        //      after that too, to see whether it stays out of sight.
+        for (var tick = 0; tick < 300; tick += 4)
+        {
+            await Pair.RunTicksSync(4);
+            await Server.WaitPost(() =>
+            {
+                if (tick < 100)
+                {
+                    var ev = new GunShotEvent(hostiles[0],
+                        new List<(EntityUid?, IShootable)>(),
+                        new EntityCoordinates(gridUid, new Vector2(0.5f, 0.5f)),
+                        transformSystem.GetMoverCoordinates(scavengers[0]));
+                    entManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
+                }
+
+                peakMeter = System.Math.Max(peakMeter, meterSystem.GetValue(scavengers[0], _suppressedMeter));
+                controlPeakMeter = System.Math.Max(controlPeakMeter, meterSystem.GetValue(scavengers[1], _suppressedMeter));
+
+                if (!InSight(scavengers[0], hostiles[0]))
+                {
+                    hiddenSamples++;
+                    hiddenStreak++;
+                    longestHiddenStreak = System.Math.Max(longestHiddenStreak, hiddenStreak);
+                }
+                else
+                {
+                    hiddenStreak = 0;
+                }
+
+                if (!InSight(scavengers[1], hostiles[1]))
+                    controlHiddenSamples++;
+            });
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(peakMeter, Is.GreaterThanOrEqualTo(pinThreshold), "shot at, the scavenger should be pinned");
+            Assert.That(controlPeakMeter, Is.Zero, "the control, not shot at, should not be");
+            Assert.That(hiddenSamples, Is.GreaterThan(0), "the pinned scavenger should have got out of its shooter's sight");
+            // A sample is four ticks: the scavenger waits in cover for seconds, not a flicker round a corner.
+            Assert.That(longestHiddenStreak, Is.GreaterThanOrEqualTo(15), "and stayed out of sight for a while");
+            Assert.That(controlHiddenSamples, Is.Zero, "the control scavenger should never have left its shooter's sight");
+        });
+    }
+
+    [Test]
+    public async Task TestScavengerKeepsAStandOffDistance()
+    {
+        IgnoreWithoutModule();
+
+        var maxFiringDistance = PrototypeBlackboardFloat("MaxFiringDistance");
+        var rangedRange = PrototypeBlackboardFloat("RangedRange");
+        var (gridUid, _) = await MakeOpenGrid(new Vector2i(-8, -40), new Vector2i(24, 8));
+        EntityUid tooCloseHostile = default, tooCloseScavenger = default, farHostile = default, farScavenger = default;
+
+        // Two scavengers a long way apart, each with a hostile in plain sight: one nearer than the cap, one just inside
+        //      sight and beyond the range it shoots from.
+        await Server.WaitPost(() =>
+        {
+            tooCloseHostile = SpawnHostile(gridUid, 0.5f, 0.5f);
+            tooCloseScavenger = SpawnScavenger(gridUid, 0.5f + maxFiringDistance - 2f, 0.5f);
+
+            farHostile = SpawnHostile(gridUid, 0.5f, -30.5f);
+            farScavenger = SpawnScavenger(gridUid, 0.5f + rangedRange + 0.9f, -30.5f);
+        });
+
+        var tooCloseStart = DistanceBetween(tooCloseScavenger, tooCloseHostile);
+        var farStart = DistanceBetween(farScavenger, farHostile);
+        var tooCloseClosest = tooCloseStart;
+        var tooCloseFarthest = tooCloseStart;
+
+        for (var tick = 0; tick < 240; tick += 4)
+        {
+            await Pair.RunTicksSync(4);
+            await Server.WaitPost(() =>
+            {
+                var distance = DistanceBetween(tooCloseScavenger, tooCloseHostile);
+                tooCloseClosest = System.Math.Min(tooCloseClosest, distance);
+                tooCloseFarthest = System.Math.Max(tooCloseFarthest, distance);
+            });
+        }
+
+        var tooCloseEnd = 0f;
+        var farEnd = 0f;
+        await Server.WaitPost(() =>
+        {
+            tooCloseEnd = DistanceBetween(tooCloseScavenger, tooCloseHostile);
+            farEnd = DistanceBetween(farScavenger, farHostile);
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(tooCloseClosest, Is.GreaterThan(tooCloseStart - 0.25f), "a hostile too near should never be walked up to");
+            Assert.That(tooCloseEnd, Is.GreaterThanOrEqualTo(tooCloseStart + 1f), "the scavenger should have backed off it");
+            Assert.That(tooCloseFarthest, Is.LessThanOrEqualTo(maxFiringDistance + 1.25f), "but only back to the stand-off, not as far as the gun's ideal");
+            Assert.That(farEnd, Is.LessThanOrEqualTo(rangedRange + 0.25f), "past its range, it should close to where it shoots from");
+            Assert.That(farEnd, Is.LessThan(farStart), "and no further than that, it has a line of fire");
+            Assert.That(farEnd, Is.GreaterThanOrEqualTo(maxFiringDistance - 1f), "it shoots from a stand-off, it does not close in");
+        });
+    }
+
+    [Test]
+    public async Task TestScavengerHoldsAfterLosingSightInsteadOfChasing()
+    {
+        IgnoreWithoutModule();
+
+        var entManager = Server.EntMan;
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var (gridUid, _) = await MakeOpenGrid(new Vector2i(-8, -8), new Vector2i(24, 8));
+        EntityUid hostileUid = default, scavengerUid = default;
+
+        // A wall between the two once the hostile steps behind it.
+        await Server.WaitPost(() =>
+        {
+            for (var y = -6; y <= 6; y++)
+                entManager.SpawnAttachedTo(WallPrototype, new EntityCoordinates(gridUid, new Vector2(12.5f, y + 0.5f)));
+
+            hostileUid = SpawnHostile(gridUid, 11.5f, 0.5f);
+            scavengerUid = SpawnScavenger(gridUid, 5.5f, 0.5f);
+        });
+
+        await Pair.RunTicksSync(90);
+
+        // Seen for a while, then gone: moved behind the wall (the scavenger sees it no longer).
+        var positionWhenLost = Vector2.Zero;
+        await Server.WaitPost(() =>
+        {
+            transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, new Vector2(13.9f, 0.5f)));
+            positionWhenLost = transformSystem.GetWorldPosition(scavengerUid);
+        });
+
+        await Pair.RunTicksSync(90); // three seconds
+        var advancedWhileHolding = 0f;
+        await Server.WaitPost(() => advancedWhileHolding = transformSystem.GetWorldPosition(scavengerUid).X - positionWhenLost.X);
+
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(advancedWhileHolding, Is.LessThan(1f), "just after losing sight the scavenger should not advance on where the hostile went");
+        });
+    }
+
+    [Test]
+    public async Task TestScavengerReloadsFromItsBackpackBeforeAnyCharge()
+    {
+        IgnoreWithoutModule();
+
+        var entManager = Server.EntMan;
+        var gunSystem = entManager.System<SharedGunSystem>();
+        var containerSystem = entManager.System<SharedContainerSystem>();
+        var rangedRange = PrototypeBlackboardFloat("RangedRange");
+        var (gridUid, _) = await MakeOpenGrid(new Vector2i(-8, -8), new Vector2i(24, 8));
+        EntityUid hostileUid = default, scavengerUid = default, gunUid = default;
+
+        await Server.WaitPost(() =>
+        {
+            hostileUid = SpawnHostile(gridUid, 0.5f, 0.5f);
+            scavengerUid = SpawnScavenger(gridUid, 6.5f, 0.5f);
+        });
+
+        // Empty gun: nothing in the magazine, nothing chambered. The backpack's spare magazines are as spawned.
+        await Server.WaitPost(() =>
+        {
+            Assert.That(gunSystem.TryGetGun(scavengerUid, out var gun), "the scavenger should hold a gun");
+            gunUid = gun.Owner;
+
+            Assert.That(containerSystem.TryGetContainer(gunUid, MagazineSlotId, out var magazineContainer), "the gun should take a magazine");
+            foreach (var magazineUid in magazineContainer!.ContainedEntities)
+            {
+                if (!entManager.TryGetComponent(magazineUid, out BallisticAmmoProviderComponent? ammoProvider))
+                    continue;
+
+                gunSystem.SetBallisticUnspawned((magazineUid, ammoProvider), 0);
+                foreach (var roundUid in new List<EntityUid>(ammoProvider.Container.ContainedEntities))
+                    entManager.DeleteEntity(roundUid);
+            }
+
+            if (containerSystem.TryGetContainer(gunUid, ChamberSlotId, out var chamberContainer))
+            {
+                foreach (var roundUid in new List<EntityUid>(chamberContainer.ContainedEntities))
+                    entManager.DeleteEntity(roundUid);
+            }
+
+            var emptyEv = new GetAmmoCountEvent();
+            entManager.EventBus.RaiseLocalEvent(gunUid, ref emptyEv);
+            Assert.That(emptyEv.Count, Is.Zero, "the setup should have emptied the gun");
+        });
+
+        var closest = float.MaxValue;
+        var rounds = 0;
+        for (var tick = 0; tick < 240 && rounds == 0; tick += 4)
+        {
+            await Pair.RunTicksSync(4);
+            await Server.WaitPost(() =>
+            {
+                closest = System.Math.Min(closest, DistanceBetween(scavengerUid, hostileUid));
+                var ammoEv = new GetAmmoCountEvent();
+                entManager.EventBus.RaiseLocalEvent(gunUid, ref ammoEv);
+                rounds = ammoEv.Count;
+            });
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rounds, Is.GreaterThan(0), "the scavenger should have loaded a spare magazine");
+            Assert.That(closest, Is.GreaterThan(rangedRange - 4f), "and have done it where it stood, not after charging the hostile");
+        });
+    }
+}
