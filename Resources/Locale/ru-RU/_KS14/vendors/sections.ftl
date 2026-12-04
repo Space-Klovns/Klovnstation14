@@ -13,3 +13,4 @@ ks-cm-vendor-section-lights = Освещение
 ks-cm-vendor-section-ammunition = Боеприпасы
 ks-cm-vendor-section-armour = Броня
 ks-cm-vendor-section-sabotage = Саботаж
+ks-cm-vendor-section-grenades = Гранаты
