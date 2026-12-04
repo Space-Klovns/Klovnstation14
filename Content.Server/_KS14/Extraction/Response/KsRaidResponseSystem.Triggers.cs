@@ -110,7 +110,8 @@ public sealed partial class KsRaidResponseSystem
 
     /// <summary>
     ///     Marks every item lying deep enough for an <see cref="KsRaidResponseItemTaken"/> trigger, as the raid opens and
-    ///         before anyone can be there.
+    ///         before anyone can be there, with whatever holds it on the way up to the floor (a crate, a locker): taking
+    ///         that is taking the item. Walks the facility grid's own entities, not every item in the game.
     /// </summary>
     private void WatchItems(Entity<KsRaidResponseStateComponent, KsRaidMapComponent> raid, KsRaidResponseComponent responseComponent)
     {
@@ -119,34 +120,74 @@ public sealed partial class KsRaidResponseSystem
             return;
 
         var watched = new List<(EntityUid Uid, int TriggerIndex)>();
-        var query = EntityQueryEnumerator<ItemComponent, TransformComponent>();
-        while (query.MoveNext(out var itemUid, out _, out var transformComponent))
+        var gridEnumerator = Transform(raid.Comp2.GridUid).ChildEnumerator;
+        while (gridEnumerator.MoveNext(out var childUid))
         {
-            if (transformComponent.MapUid != raid.Owner)
-                continue;
+            // Everything on a tile shares its zone: worked out once, for the floor entity.
+            var tile = _mapSystem.TileIndicesFor(raid.Comp2.GridUid, gridComponent, Transform(childUid).Coordinates);
+            if (raid.Comp1.TileZone.TryGetValue(tile, out var zone))
+                WatchTree(raid, responseComponent, childUid, zone, depth: 0, watched);
+        }
 
-            var tile = _mapSystem.WorldToTile(raid.Comp2.GridUid, gridComponent, _transformSystem.GetWorldPosition(transformComponent));
-            if (!raid.Comp1.TileZone.TryGetValue(tile, out var zone))
-                continue;
+        foreach (var (uid, triggerIndex) in watched)
+        {
+            Watch(raid.Owner, uid, triggerIndex);
+        }
+    }
 
+    /// <summary>
+    ///     Finds what to watch at and under <paramref name="uid"/>; returns the trigger watching anything in it, or -1.
+    ///         What holds a watched item is watched too, by the same trigger.
+    /// </summary>
+    private int WatchTree(
+        Entity<KsRaidResponseStateComponent, KsRaidMapComponent> raid,
+        KsRaidResponseComponent responseComponent,
+        EntityUid uid,
+        int zone,
+        int depth,
+        List<(EntityUid Uid, int TriggerIndex)> watched)
+    {
+        var treeTriggerIndex = -1;
+        if (depth < HolderSearchDepth)
+        {
+            var childEnumerator = Transform(uid).ChildEnumerator;
+            while (childEnumerator.MoveNext(out var childUid))
+            {
+                var childTriggerIndex = WatchTree(raid, responseComponent, childUid, zone, depth + 1, watched);
+                if (treeTriggerIndex < 0)
+                    treeTriggerIndex = childTriggerIndex;
+            }
+        }
+
+        if (_itemQuery.HasComp(uid))
+        {
             for (var index = 0; index < responseComponent.Triggers.Count; index++)
             {
                 if (responseComponent.Triggers[index] is not KsRaidResponseItemTaken itemTaken
                     || zone < ResolveZone(raid.Comp2, itemTaken.MinZone)
-                    || !_entityWhitelistSystem.IsWhitelistPassOrNull(itemTaken.Whitelist, itemUid))
+                    || !_entityWhitelistSystem.IsWhitelistPassOrNull(itemTaken.Whitelist, uid))
                     continue;
 
-                watched.Add((itemUid, index));
+                treeTriggerIndex = index;
                 break;
             }
         }
 
-        foreach (var (itemUid, triggerIndex) in watched)
-        {
-            var watchedComponent = EnsureComp<KsRaidResponseWatchedComponent>(itemUid);
-            watchedComponent.RaidMapUid = raid.Owner;
-            watchedComponent.TriggerIndex = triggerIndex;
-        }
+        // Mobs carry things about of their own accord: an NPC holding loot is not the loot taken.
+        if (treeTriggerIndex >= 0 && !_mobStateQuery.HasComp(uid))
+            watched.Add((uid, treeTriggerIndex));
+
+        return treeTriggerIndex;
+    }
+
+    private void Watch(EntityUid raidMapUid, EntityUid uid, int triggerIndex)
+    {
+        if (TryComp<KsRaidResponseWatchedComponent>(uid, out var existingComponent) && existingComponent.RaidMapUid == raidMapUid)
+            return;
+
+        var watchedComponent = EnsureComp<KsRaidResponseWatchedComponent>(uid);
+        watchedComponent.RaidMapUid = raidMapUid;
+        watchedComponent.TriggerIndex = triggerIndex;
     }
 
     private void UnwatchItems(EntityUid raidMapUid)
@@ -159,6 +200,10 @@ public sealed partial class KsRaidResponseSystem
         }
     }
 
+    /// <summary>
+    ///     A watched thing put into something: by a contractor, it is taken; into a crate or bag on the floor, that is
+    ///         watched too, so picking it up is taking what is in it.
+    /// </summary>
     [SubscribeLocalEvent]
     private void OnWatchedInserted(Entity<KsRaidResponseWatchedComponent> entity, ref EntGotInsertedIntoContainerMessage args)
     {
@@ -168,7 +213,7 @@ public sealed partial class KsRaidResponseSystem
             return;
 
         var holderUid = args.Container.Owner;
-        for (var depth = 0; depth < HolderSearchDepth && holderUid.IsValid(); depth++)
+        for (var depth = 0; depth < HolderSearchDepth && holderUid.IsValid() && holderUid != raid.Comp2.GridUid && holderUid != raid.Owner; depth++)
         {
             if (raid.Comp1.Contractors.Contains(holderUid))
             {
@@ -178,8 +223,30 @@ public sealed partial class KsRaidResponseSystem
                 return;
             }
 
+            if (!_mobStateQuery.HasComp(holderUid))
+                Watch(raid.Owner, holderUid, entity.Comp.TriggerIndex);
+
             holderUid = Transform(holderUid).ParentUid;
         }
+    }
+
+    /// <summary>
+    ///     A watched thing loose on the floor moved out of the zones its trigger watches: thrown, kicked, or a locker
+    ///         with it inside pulled out. Taken, if not by hand.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnWatchedMoved(Entity<KsRaidResponseWatchedComponent> entity, ref MoveEvent args)
+    {
+        if (entity.Comp.LifeStage > ComponentLifeStage.Running
+            || !TryGetArmed(entity.Comp.RaidMapUid, out var raid, out var responseComponent)
+            || args.NewPosition.EntityId != raid.Comp2.GridUid
+            || responseComponent.Triggers[entity.Comp.TriggerIndex] is not KsRaidResponseItemTaken itemTaken
+            || !_gridQuery.TryComp(raid.Comp2.GridUid, out var gridComponent))
+            return;
+
+        var tile = _mapSystem.TileIndicesFor(raid.Comp2.GridUid, gridComponent, args.NewPosition);
+        if (raid.Comp1.TileZone.TryGetValue(tile, out var zone) && zone < ResolveZone(raid.Comp2, itemTaken.MinZone))
+            Fire(raid, responseComponent, entity.Comp.TriggerIndex, force: false);
     }
 
     /// <summary>

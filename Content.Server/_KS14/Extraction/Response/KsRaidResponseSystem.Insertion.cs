@@ -25,6 +25,7 @@ public sealed partial class KsRaidResponseSystem
     private const float OnTileRange = 0.45f;
 
     private readonly HashSet<Entity<MobStateComponent>> _mobsOnTile = new();
+    private readonly HashSet<Vector2i> _arrivalTiles = new();
 
     /// <summary>
     ///     A room a squad could come in by: where its anchor is, the tiles of its members, and where it lies from the
@@ -74,11 +75,21 @@ public sealed partial class KsRaidResponseSystem
         var roomTiles = GetSiteTiles(raidMapComponent, grid, responseComponent);
         var centre = TileCentre(raid.Comp1.Centre);
 
+        // What only the passes' rules change is worked out again: the options only for a new clearance, and whether
+        // contractors see an anchor once for every pass.
+        List<SiteOption>? options = null;
+        var optionsClearance = float.NaN;
+        var seen = new Dictionary<Vector2i, bool>();
         for (var pass = 0; pass < 3 && best.Count < responseComponent.SquadCount; pass++)
         {
             var separation = pass == 0 ? responseComponent.MinSeparation : Angle.Zero;
             var clearance = pass == 2 ? responseComponent.ContractorClearance / 2f : responseComponent.ContractorClearance;
-            var options = GetSiteOptions(roomTiles, contractors, clearance, centre, squadSize, responseComponent.SquadSpread);
+            if (options == null || !clearance.Equals(optionsClearance))
+            {
+                options = GetSiteOptions(roomTiles, contractors, clearance, centre, squadSize, responseComponent.SquadSpread);
+                optionsClearance = clearance;
+            }
+
             var maxRadius = 1f;
             foreach (var option in options)
             {
@@ -87,7 +98,7 @@ public sealed partial class KsRaidResponseSystem
 
             for (var turn = 0; turn < (pass == 0 ? BearingTurns : 1) && best.Count < responseComponent.SquadCount; turn++)
             {
-                var picked = PickOptions(raid, grid, responseComponent, options, contractors, firstBearing + new Angle(BearingTurn.Theta * turn), separation, maxRadius);
+                var picked = PickOptions(grid, responseComponent, options, contractors, seen, firstBearing + new Angle(BearingTurn.Theta * turn), separation, maxRadius);
                 if (picked.Count > best.Count)
                     best = picked;
             }
@@ -197,15 +208,20 @@ public sealed partial class KsRaidResponseSystem
                 return true;
             });
 
+            // Neighbours by looking round each tile, not through every other tile of the room.
+            var tileSet = new HashSet<Vector2i>(tiles);
             Vector2i? anchor = null;
             var anchorNeighbours = -1;
             foreach (var tile in tiles)
             {
                 var neighbours = 0;
-                foreach (var other in tiles)
+                for (var x = tile.X - spread; x <= tile.X + spread; x++)
                 {
-                    if (other != tile && IsWithinSpread(tile, other, spread))
-                        neighbours++;
+                    for (var y = tile.Y - spread; y <= tile.Y + spread; y++)
+                    {
+                        if ((x != tile.X || y != tile.Y) && tileSet.Contains(new Vector2i(x, y)))
+                            neighbours++;
+                    }
                 }
 
                 if (neighbours < squadSize - 1 || anchor is { } current && !IsBetterAnchor(tile, neighbours, current, anchorNeighbours))
@@ -262,11 +278,11 @@ public sealed partial class KsRaidResponseSystem
     ///         from the sites taken already, and out of every contractor's sight.
     /// </summary>
     private List<SiteOption> PickOptions(
-        Entity<KsRaidResponseStateComponent, KsRaidMapComponent> raid,
         Entity<MapGridComponent> grid,
         KsRaidResponseComponent responseComponent,
         List<SiteOption> options,
         List<(EntityUid Uid, Vector2 Position)> contractors,
+        Dictionary<Vector2i, bool> seen,
         Angle firstBearing,
         Angle separation,
         float maxRadius)
@@ -286,7 +302,7 @@ public sealed partial class KsRaidResponseSystem
             {
                 if (picked.Exists(taken => taken.Room == option.Room
                                            || Math.Abs(Angle.ShortestDistance(taken.Bearing, option.Bearing).Theta) < separation.Theta)
-                    || IsSeen(grid, option.Anchor, contractors, responseComponent.ContractorSightRange))
+                    || IsSeenCached(grid, option.Anchor, contractors, responseComponent.ContractorSightRange, seen))
                     continue;
 
                 picked.Add(option);
@@ -300,6 +316,17 @@ public sealed partial class KsRaidResponseSystem
     private static double Score(SiteOption option, Angle bearing, float radialWeight, float maxRadius)
     {
         return Math.Cos(Angle.ShortestDistance(option.Bearing, bearing).Theta) + radialWeight * option.Radius / maxRadius;
+    }
+
+    private bool IsSeenCached(Entity<MapGridComponent> grid, Vector2i tile, List<(EntityUid Uid, Vector2 Position)> contractors, float sightRange, Dictionary<Vector2i, bool> seen)
+    {
+        if (!seen.TryGetValue(tile, out var isSeen))
+        {
+            isSeen = IsSeen(grid, tile, contractors, sightRange);
+            seen[tile] = isSeen;
+        }
+
+        return isSeen;
     }
 
     private bool IsSeen(Entity<MapGridComponent> grid, Vector2i tile, List<(EntityUid Uid, Vector2 Position)> contractors, float sightRange)
@@ -333,10 +360,22 @@ public sealed partial class KsRaidResponseSystem
             if (gridComponent == null)
                 continue;
 
+            var grid = new Entity<MapGridComponent>(raid.Comp2.GridUid, gridComponent);
             var squad = new KsRaidResponseSquad();
+            _arrivalTiles.Clear();
             for (var index = 0; index < responseComponent.Squad.Count; index++)
             {
-                var coordinates = _mapSystem.GridTileToLocal(raid.Comp2.GridUid, gridComponent, index < site.Tiles.Count ? site.Tiles[index] : site.Anchor);
+                // Picked when the rifts opened: whoever stepped onto the tile since keeps it, and the member takes the
+                // nearest free tile of the site instead, or stays away.
+                var preferredTile = index < site.Tiles.Count ? site.Tiles[index] : site.Anchor;
+                if (FindArrivalTile(raid.Comp2, grid, site.Anchor, preferredTile, responseComponent.SquadSpread) is not { } tile)
+                {
+                    Log.Debug($"Raid response member {responseComponent.Squad[index]} found no free tile near {site.Anchor}.");
+                    continue;
+                }
+
+                _arrivalTiles.Add(tile);
+                var coordinates = _mapSystem.GridTileToLocal(raid.Comp2.GridUid, gridComponent, tile);
                 if (SpawnMember(responseComponent.Squad[index], coordinates) is { } memberUid)
                 {
                     _raidPopulationSystem.PrepareNpc(memberUid);
@@ -362,6 +401,38 @@ public sealed partial class KsRaidResponseSystem
 
         var ev = new KsRaidResponseInsertedEvent(stateComponent.RuleUid, raid.Owner, stateComponent.Squads.Count, members);
         RaiseLocalEvent(ref ev);
+    }
+
+    /// <summary>
+    ///     <paramref name="preferredTile"/> if it is still free, else the free reachable tile nearest it within
+    ///         <paramref name="spread"/> of the site's anchor; none taken by another member arriving now.
+    /// </summary>
+    private Vector2i? FindArrivalTile(KsRaidMapComponent raidMapComponent, Entity<MapGridComponent> grid, Vector2i anchor, Vector2i preferredTile, int spread)
+    {
+        if (!_arrivalTiles.Contains(preferredTile) && IsTileFree(grid, preferredTile))
+            return preferredTile;
+
+        Vector2i? best = null;
+        var bestDistance = float.MaxValue;
+        for (var x = anchor.X - spread; x <= anchor.X + spread; x++)
+        {
+            for (var y = anchor.Y - spread; y <= anchor.Y + spread; y++)
+            {
+                var tile = new Vector2i(x, y);
+                var distance = (tile - preferredTile).LengthSquared;
+                if (distance > bestDistance
+                    || distance == bestDistance && best is { } current && CompareTiles(tile, current) > 0
+                    || _arrivalTiles.Contains(tile)
+                    || !raidMapComponent.Distance.ContainsKey(tile)
+                    || !IsTileFree(grid, tile))
+                    continue;
+
+                best = tile;
+                bestDistance = distance;
+            }
+        }
+
+        return best;
     }
 
     /// <summary>

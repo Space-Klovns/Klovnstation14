@@ -243,6 +243,10 @@ public sealed class KsRaidResponseTest : GameTest
             Assert.That(powerSystem.IsPowered(mapUid), Is.False, "the facility should have lost its power");
         });
 
+        // Someone steps onto a tile picked for a member while the rifts are open.
+        var blockedTile = state.Sites[0].Tiles[0];
+        await Server.WaitPost(() => SEntMan.SpawnEntity(_mob, TileCoordinates(mapUid, blockedTile)));
+
         await WaitFor(() => Probe.Inserted.Count > 0, (float) response.TelegraphTime.TotalSeconds + SlackSeconds, "the squads should come through");
         await Pair.RunTicksSync(1);
         await Server.WaitAssertion(() =>
@@ -255,8 +259,11 @@ public sealed class KsRaidResponseTest : GameTest
             for (var squad = 0; squad < state.Squads.Count; squad++)
             {
                 var tiles = state.Squads[squad].Members.Select(memberUid => TileOf(mapUid, memberUid)).ToList();
+                var anchor = state.Sites[squad].Anchor;
                 Assert.That(tiles, Is.Unique, "every member should have a tile of its own");
-                Assert.That(tiles, Is.SubsetOf(state.Sites[squad].Tiles), "every member should come in on its site's tiles");
+                Assert.That(tiles, Has.None.EqualTo(blockedTile), "no member should come in on a tile someone stepped onto since");
+                Assert.That(tiles.All(tile => Math.Max(Math.Abs(tile.X - anchor.X), Math.Abs(tile.Y - anchor.Y)) <= response.SquadSpread), Is.True,
+                    "every member should come in at its site");
             }
         });
 
@@ -350,6 +357,65 @@ public sealed class KsRaidResponseTest : GameTest
 
         await RunSeconds(0.5f);
         Assert.That(Probe.Triggered, Has.Count.EqualTo(1), "taking loot from the core should set the response off");
+        Assert.That(Probe.Triggered[0].TriggerIndex, Is.EqualTo(itemIndex));
+    }
+
+    private static readonly EntProtoId BoxPrototype = "BoxCardboard";
+
+    /// <summary>
+    ///     Core loot taken without picking it up itself: put in a box on the floor, which a contractor then picks up; or
+    ///         moved out of the core loose (thrown, kicked, pulled out in a locker). The box lying on the floor with the
+    ///         loot in it sets nothing off.
+    /// </summary>
+    [Test]
+    public async Task TakingCoreLootOtherwiseSetsItOff([Values] bool inABox)
+    {
+        var (ruleUid, mapUid) = await StartRaid(_rule);
+        var response = SComp<KsRaidResponseComponent>(ruleUid);
+        var itemIndex = IndexOf<KsRaidResponseItemTaken>(response);
+        var contractorUid = await DeployContractor(HumanPrototype);
+
+        EntityUid shallowLootUid = default;
+        EntityUid deepLootUid = default;
+        await Server.WaitAssertion(() =>
+        {
+            var raidMap = SComp<KsRaidMapComponent>(mapUid);
+            var tileZone = SComp<KsRaidResponseStateComponent>(mapUid).TileZone;
+            var loot = OnMap(mapUid, _loot);
+            shallowLootUid = loot.FirstOrDefault(uid => tileZone.GetValueOrDefault(TileOf(mapUid, uid), -1) == 0);
+            deepLootUid = loot.FirstOrDefault(uid => tileZone.GetValueOrDefault(TileOf(mapUid, uid), -1) == raidMap.DeepestZone);
+            Assert.That(shallowLootUid.IsValid() && deepLootUid.IsValid(), Is.True, "precondition: loot lies in the outer zone and in the core");
+        });
+
+        if (!inABox)
+        {
+            await Server.WaitPost(() => Teleport(deepLootUid, SComp<TransformComponent>(shallowLootUid).Coordinates));
+            await RunSeconds(0.5f);
+            Assert.That(Probe.Triggered, Has.Count.EqualTo(1), "core loot moved out of the core should set the response off");
+            Assert.That(Probe.Triggered[0].TriggerIndex, Is.EqualTo(itemIndex));
+            return;
+        }
+
+        EntityUid boxUid = default;
+        await Server.WaitPost(() =>
+        {
+            boxUid = SEntMan.SpawnEntity(BoxPrototype, SComp<TransformComponent>(deepLootUid).Coordinates);
+            var storageComponent = SComp<Content.Shared.Storage.StorageComponent>(boxUid);
+            Assert.That(SEntMan.System<Robust.Shared.Containers.SharedContainerSystem>().Insert(deepLootUid, storageComponent.Container), Is.True,
+                "precondition: the core loot goes in the box");
+        });
+
+        await RunSeconds(1f);
+        Assert.That(Probe.Triggered, Is.Empty, "core loot put in a box on the floor of the core should set nothing off yet");
+
+        await Server.WaitPost(() =>
+        {
+            Teleport(contractorUid, SComp<TransformComponent>(boxUid).Coordinates);
+            Assert.That(Server.System<SharedHandsSystem>().TryPickupAnyHand(contractorUid, boxUid), Is.True, "precondition: the contractor picks the box up");
+        });
+
+        await RunSeconds(0.5f);
+        Assert.That(Probe.Triggered, Has.Count.EqualTo(1), "picking up a box with core loot in it should set the response off");
         Assert.That(Probe.Triggered[0].TriggerIndex, Is.EqualTo(itemIndex));
     }
 

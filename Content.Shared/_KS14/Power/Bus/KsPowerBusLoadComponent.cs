@@ -7,4 +7,11 @@ namespace Content.Shared._KS14.Power.Bus;
 ///         by whether it needs power: the load then sees the bus as ordinary power coming and going.
 /// </summary>
 [RegisterComponent, Access(typeof(SharedKsPowerBusSystem))]
-public sealed partial class KsPowerBusLoadComponent : Component;
+public sealed partial class KsPowerBusLoadComponent : Component
+{
+    /// <summary>
+    ///     The map whose bus it follows: the one it is on, from its map init; null before.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public EntityUid? BusMap;
+}

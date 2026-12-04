@@ -405,6 +405,109 @@ public sealed class KsPowerBusTest : GameTest
     }
 
     /// <summary>
+    ///     A load carried to another map follows that map's bus: dead on a map with no source, and untouched by the
+    ///         bus of the map it left coming and going; carried back, it is live again.
+    /// </summary>
+    [Test]
+    public async Task ALoadCarriedToAnotherMapFollowsThatMapsBus()
+    {
+        var rig = await BuildRig(withPlant: true);
+        await AssertFedLights(rig, lit: true, "while the plant runs");
+
+        var otherMap = await Pair.CreateTestMap();
+        var switchSystem = SEntMan.System<KsPowerSwitchSystem>();
+        var transformSystem = SEntMan.System<SharedTransformSystem>();
+
+        bool PlainLightLit() => SComp<Robust.Server.GameObjects.PointLightComponent>(rig.PlainBusLight).Enabled;
+
+        await Server.WaitPost(() =>
+        {
+            transformSystem.Unanchor(rig.PlainBusLight);
+            transformSystem.SetCoordinates(rig.PlainBusLight, new EntityCoordinates(otherMap.Grid, 0.5f, 0.5f));
+        });
+
+        await Pair.RunTicksSync(SettleTicks);
+        await Server.WaitAssertion(() => Assert.That(PlainLightLit(), Is.False, "a load on a map with no live source should be dead"));
+
+        await Server.WaitPost(() => switchSystem.SetOn(rig.Generator, false));
+        await Pair.RunTicksSync(SettleTicks);
+        await Server.WaitPost(() => switchSystem.SetOn(rig.Generator, true));
+        await Pair.RunTicksSync(SettleTicks);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.System<KsPowerBusSystem>().IsLive(rig.MapUid), Is.True, "precondition: the bus it left is live again");
+            Assert.That(PlainLightLit(), Is.False, "the bus of the map a load left should not switch it on");
+        });
+
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            transformSystem.SetCoordinates(rig.PlainBusLight, mapSystem.GridTileToLocal(rig.Grid.Owner, rig.Grid.Comp, PlainLightTile));
+        });
+
+        await Pair.RunTicksSync(SettleTicks);
+        await Server.WaitAssertion(() => Assert.That(PlainLightLit(), Is.True, "carried back, the load follows its live bus again"));
+    }
+
+    private static readonly EntProtoId PlantGeneratorPrototype = "KsRaidPlantGenerator";
+    private static readonly EntProtoId PlantInjectorPrototype = "KsRaidPlantInjector";
+
+    /// <summary>
+    ///     The raid plant's switches take one throw at a time: used again at once, a switch stays where the first use
+    ///         put it, so a player spamming it cannot flicker the whole bus; once the wait is over it switches again.
+    /// </summary>
+    [Test]
+    public async Task ThePlantsSwitchesTakeOneThrowAtATime([Values] bool injector)
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid switchUid = default;
+        EntityUid userUid = default;
+
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            mapSystem.SetTile(testMap.Grid, new Vector2i(1, 0), testMap.Tile.Tile);
+            switchUid = SEntMan.SpawnAtPosition(injector ? PlantInjectorPrototype : PlantGeneratorPrototype,
+                mapSystem.GridTileToLocal(testMap.Grid.Owner, testMap.Grid.Comp, Vector2i.Zero));
+            userUid = SEntMan.SpawnAtPosition(HumanPrototype, mapSystem.GridTileToLocal(testMap.Grid.Owner, testMap.Grid.Comp, new Vector2i(1, 0)));
+        });
+
+        await Pair.RunTicksSync(1);
+
+        bool on = default;
+        await Server.WaitPost(() =>
+        {
+            var interactionSystem = SEntMan.System<Content.Shared.Interaction.SharedInteractionSystem>();
+            on = SComp<KsPowerSwitchComponent>(switchUid).On;
+            // An even number of uses: unthrottled, they would put it back where it was.
+            interactionSystem.InteractionActivate(userUid, switchUid);
+            interactionSystem.InteractionActivate(userUid, switchUid);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsPowerSwitchComponent>(switchUid).On, Is.EqualTo(!on), "two uses at once should throw the switch once");
+        });
+
+        // Until it switches again, up to a generous cap: the wait is the prototype's.
+        var ticks = 0;
+        var switchedBack = false;
+        while (!switchedBack && ticks < 60 * 60)
+        {
+            await Pair.RunTicksSync(10);
+            ticks += 10;
+            await Server.WaitPost(() =>
+            {
+                SEntMan.System<Content.Shared.Interaction.SharedInteractionSystem>().InteractionActivate(userUid, switchUid);
+                switchedBack = SComp<KsPowerSwitchComponent>(switchUid).On == on;
+            });
+        }
+
+        Assert.That(switchedBack, Is.True, "once the wait is over, a use should throw the switch again");
+    }
+
+    /// <summary>
     ///     A player switching the injector off through their client: the client shows it off before the server has
     ///         ticked, then the server agrees and the bus goes down.
     /// </summary>

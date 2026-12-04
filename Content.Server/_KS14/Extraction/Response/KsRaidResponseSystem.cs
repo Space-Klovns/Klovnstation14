@@ -6,6 +6,7 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.NPC.Components;
 using Content.Server._KS14.NPC.Systems;
 using Content.Shared.Examine;
+using Content.Shared.Item;
 using Content.Shared.Maps;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
@@ -47,6 +48,7 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
     [Dependency] private EntityQuery<KsRaidPowerComponent> _raidPowerQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
+    [Dependency] private EntityQuery<ItemComponent> _itemQuery = default!;
     [Dependency] private EntityQuery<NpcSensorsComponent> _sensorsQuery = default!;
 
     [SubscribeLocalEvent]

@@ -28,6 +28,9 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
     [Dependency] private AudioSystem _audioSystem = default!;
     [Dependency] private EntityQuery<KsPowerBusMapComponent> _busMapQuery = default!;
     [Dependency] private EntityQuery<ApcPowerReceiverComponent> _receiverQuery = default!;
+    [Dependency] private EntityQuery<KsPowerBusLoadComponent> _loadQuery = default!;
+
+    private readonly List<EntityUid> _loadScratch = new();
 
     /// <summary>
     ///     Whether the power bus of <paramref name="mapUid"/> is live.
@@ -52,6 +55,18 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
         Unregister(entity);
     }
 
+    // EntParentChangedMessage: a source carried to another map counts on that one, if powered there.
+    [SubscribeLocalEvent]
+    private void OnSourceParentChanged(Entity<KsPowerBusSourceComponent> entity, ref EntParentChangedMessage args)
+    {
+        if (entity.Comp.RegisteredMap is not { } registeredMap || args.Transform.MapUid == registeredMap)
+            return;
+
+        Unregister(entity);
+        if (_powerReceiverSystem.IsPowered(entity.Owner))
+            Register(entity);
+    }
+
     [SubscribeLocalEvent]
     private void OnLoadMapInit(Entity<KsPowerBusLoadComponent> entity, ref MapInitEvent args)
     {
@@ -59,7 +74,49 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
         RemComp<ExtensionCableReceiverComponent>(entity);
         RemComp<ApcPowerReceiverBatteryComponent>(entity);
 
-        Apply(entity, Transform(entity).MapUid is { } mapUid && IsLive(mapUid));
+        JoinBus(entity, Transform(entity).MapUid);
+    }
+
+    /// <summary>
+    ///     A load carried to another map follows that map's bus, not the one it left.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnLoadParentChanged(Entity<KsPowerBusLoadComponent> entity, ref EntParentChangedMessage args)
+    {
+        // Before its map init it follows no bus yet; that joins it.
+        if (entity.Comp.BusMap is { } busMap && args.Transform.MapUid != busMap)
+            JoinBus(entity, args.Transform.MapUid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnLoadShutdown(Entity<KsPowerBusLoadComponent> entity, ref ComponentShutdown args)
+    {
+        LeaveBus(entity);
+    }
+
+    private void JoinBus(Entity<KsPowerBusLoadComponent> load, EntityUid? mapUid)
+    {
+        LeaveBus(load);
+        if (mapUid is not { } joinedMapUid || TerminatingOrDeleted(joinedMapUid))
+        {
+            // Off every map (nullspace): nothing feeds it.
+            Apply(load, live: false);
+            return;
+        }
+
+        load.Comp.BusMap = joinedMapUid;
+        EnsureComp<KsPowerBusMapComponent>(joinedMapUid).Loads.Add(load);
+        Apply(load, IsLive(joinedMapUid));
+    }
+
+    private void LeaveBus(Entity<KsPowerBusLoadComponent> load)
+    {
+        if (load.Comp.BusMap is not { } busMap)
+            return;
+
+        load.Comp.BusMap = null;
+        if (_busMapQuery.TryComp(busMap, out var busMapComponent))
+            busMapComponent.Loads.Remove(load);
     }
 
     private void Register(Entity<KsPowerBusSourceComponent> source)
@@ -70,7 +127,7 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
         var busMapComponent = EnsureComp<KsPowerBusMapComponent>(mapUid);
         source.Comp.RegisteredMap = mapUid;
         if (busMapComponent.LiveSources.Add(source) && busMapComponent.LiveSources.Count == 1)
-            SetBus(mapUid, live: true);
+            SetBus((mapUid, busMapComponent), live: true);
     }
 
     private void Unregister(Entity<KsPowerBusSourceComponent> source)
@@ -83,19 +140,25 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
             return;
 
         if (busMapComponent.LiveSources.Remove(source) && busMapComponent.LiveSources.Count == 0)
-            SetBus(mapUid, live: false);
+            SetBus((mapUid, busMapComponent), live: false);
     }
 
-    private void SetBus(EntityUid mapUid, bool live)
+    private void SetBus(Entity<KsPowerBusMapComponent> map, bool live)
     {
-        // Every load, paused ones included: a source can leave the bus while its map is paused (deleted, or its component
-        // removed), and that map's loads must be dead when it unpauses, not live until the next change.
-        var loadQuery = AllEntityQuery<KsPowerBusLoadComponent, TransformComponent>();
-        while (loadQuery.MoveNext(out var loadUid, out var loadComponent, out var transformComponent))
+        var mapUid = map.Owner;
+
+        // The map's loads only, paused ones included: a source can leave the bus while its map is paused (deleted, or
+        // its component removed), and that map's loads must be dead when it unpauses, not live until the next change.
+        // Through a copy, as switching a load is free to move it.
+        _loadScratch.Clear();
+        _loadScratch.AddRange(map.Comp.Loads);
+        foreach (var loadUid in _loadScratch)
         {
-            if (transformComponent.MapUid == mapUid)
+            if (_loadQuery.TryComp(loadUid, out var loadComponent) && loadComponent.BusMap == mapUid)
                 Apply((loadUid, loadComponent), live);
         }
+
+        _loadScratch.Clear();
 
         // Popups and sounds only: none for a paused map, where nobody is.
         var sourceQuery = EntityQueryEnumerator<KsPowerBusSourceComponent, TransformComponent>();

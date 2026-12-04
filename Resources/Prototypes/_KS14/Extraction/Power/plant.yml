@@ -35,6 +35,10 @@
     supplyRampRate: 100000
     supplyRampTolerance: 100000
   - type: KsPowerSwitch
+  # One throw at a time (the interaction system holds activations off for the delay): a switch clicked as fast as one
+  # can is not a flickering bus.
+  - type: UseDelay
+    delay: 2
   - type: Destructible
     thresholds:
     - trigger:
@@ -89,6 +93,10 @@
       path: /Audio/Ambience/Objects/gravity_gen_hum.ogg
   - type: AmbientOnPowered
   - type: KsPowerSwitch
+  # One throw at a time (the interaction system holds activations off for the delay): a switch clicked as fast as one
+  # can is not a flickering bus.
+  - type: UseDelay
+    delay: 2
   - type: KsPowerBusSource
     onlinePopup: ks-power-bus-online
     offlinePopup: ks-power-bus-offline
