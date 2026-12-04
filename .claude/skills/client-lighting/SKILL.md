@@ -148,6 +148,9 @@ Constraints:
 - For overlays, `WorldSpace` is already unaffected by lighting and FOV (overlays skill section 3).
 - Combine: an unshaded layer for the crisp sprite plus `EmissiveLayers` on the same layer key for the spill.
 
+For a dim light that stays faintly visible in the dark but is still lit by the room, see the `sprites` skill's
+"Semi-unshaded layers".
+
 ## 7. Debugging checklist
 
 - Nothing draws: lighting off for the map/eye (BeforeLighting is skipped); `GetOverlay<BeforeLightTargetOverlay>()` threw because it is not registered; or `GetCachedForViewport` threw because BeforeLightTarget's `Draw` has not yet run for that viewport (ZIndex not above -11).

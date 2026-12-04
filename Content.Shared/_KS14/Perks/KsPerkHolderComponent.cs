@@ -7,12 +7,12 @@ namespace Content.Shared._KS14.Perks;
 ///     The perks a body holds, and exactly what each one gave it.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-[Access(typeof(SharedKsPerkSystem))]
+[Access(typeof(KsSharedPerkSystem))]
 public sealed partial class KsPerkHolderComponent : Component
 {
     /// <summary>
     ///     The perks held, in the order they were given. Networked, so shared code can ask
-    ///         <see cref="SharedKsPerkSystem.HasPerk"/> on the client too.
+    ///         <see cref="KsSharedPerkSystem.HasPerk"/> on the client too.
     /// </summary>
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public List<ProtoId<KsPerkPrototype>> Perks = new();

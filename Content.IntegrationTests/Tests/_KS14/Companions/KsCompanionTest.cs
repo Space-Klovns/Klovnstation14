@@ -188,7 +188,7 @@ public sealed class KsCompanionTest : GameTest
         await server.WaitPost(() =>
         {
             ownerUid = server.EntMan.SpawnAtPosition(_owner, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
-            Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(ownerUid, _perk), "the test perk should be given");
+            Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(ownerUid, _perk), "the test perk should be given");
         });
         await Pair.RunTicksSync(2);
         return ownerUid;
@@ -589,7 +589,7 @@ public sealed class KsCompanionTest : GameTest
         {
             followerUid = Companion(ownerUid, Follower)!.Value;
             riderUid = Companion(ownerUid, Rider)!.Value;
-            Assert.That(server.System<SharedKsPerkSystem>().RemovePerk(ownerUid, _perk));
+            Assert.That(server.System<KsSharedPerkSystem>().RemovePerk(ownerUid, _perk));
         });
         await Pair.RunTicksSync(2);
 

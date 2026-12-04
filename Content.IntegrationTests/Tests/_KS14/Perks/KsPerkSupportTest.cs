@@ -350,7 +350,7 @@ public sealed class KsPerkSupportTest : GameTest
         await server.WaitAssertion(() =>
         {
             ownerUid = SpawnBody(_body, testMap, 0.5f);
-            Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(ownerUid, _ammoDropPerk), "the test perk should be given");
+            Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(ownerUid, _ammoDropPerk), "the test perk should be given");
 
             // Hurt by someone else: nothing.
             var otherVictimUid = SpawnBody(_foe, testMap, 8.5f);
@@ -435,7 +435,7 @@ public sealed class KsPerkSupportTest : GameTest
         await server.WaitAssertion(() =>
         {
             ownerUid = SpawnBody(_body, testMap, 0.5f);
-            Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(ownerUid, _turretPerk), "the test perk should be given");
+            Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(ownerUid, _turretPerk), "the test perk should be given");
             Assert.That(server.System<KsCompanionSystem>().TryGetCompanion(ownerUid, 0, out var companionUid), "the turret should be out");
             turretUid = companionUid!.Value;
             var turretTransform = entMan.GetComponent<TransformComponent>(turretUid);
@@ -516,7 +516,7 @@ public sealed class KsPerkSupportTest : GameTest
         await server.WaitAssertion(() =>
         {
             callerUid = SpawnBody(_body, testMap, 0.5f, _rifle);
-            Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(callerUid, _rallyPerk), "the test perk should be given");
+            Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(callerUid, _rallyPerk), "the test perk should be given");
             ability = entMan.GetComponent<KsRallyAbilityComponent>(callerUid);
             friendUid = SpawnBody(_body, testMap, 0.5f + ability.Radius / 2f, _rifle);
             foeUid = SpawnBody(_foe, testMap, 0.5f - ability.Radius / 2f, _rifle);
@@ -621,7 +621,7 @@ public sealed class KsPerkSupportTest : GameTest
         await server.WaitAssertion(() =>
         {
             markerUid = SpawnBody(_body, testMap, 0.5f);
-            Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(markerUid, _markPerk), "the test perk should be given");
+            Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(markerUid, _markPerk), "the test perk should be given");
             ability = entMan.GetComponent<KsMarkTargetAbilityComponent>(markerUid);
             var friendUid = SpawnBody(_body, testMap, 1.5f);
             foeUid = SpawnBody(_foe, testMap, 3.5f);

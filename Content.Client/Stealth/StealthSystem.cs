@@ -81,7 +81,7 @@ public sealed partial class StealthSystem : SharedStealthSystem
         SetShader(uid, component.Enabled, component);
     }
 
-    private void OnShutdown(EntityUid uid, StealthComponent component, ComponentShutdown args)
+    private void OnShutdown(EntityUid uid, StealthComponent component, ref ComponentShutdown args)
     {
         if (!Terminating(uid))
             SetShader(uid, false, component);

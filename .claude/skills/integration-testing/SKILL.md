@@ -156,8 +156,43 @@ dotnet test ... -c Debug --filter "FullyQualifiedName~KsPortalTravelTest.TestWal
   still found at `../../`: `-p:OutputPath="<repo>/bin/kstest/"`. Delete it afterwards.
 - **"NotExecuted: Test was dirty-disposed"** in a batch can hide a real assertion failure. Rerun that test alone
   (the `npc-htn` skill has the details).
+- **A filter selecting more than 2000 cases runs the whole assembly.** Above its `AssemblySelectLimit`, the NUnit
+  adapter runs every test and only reports the ones that match the filter. The run reports its own tests as passed,
+  then keeps running unreported ones until a timeout kills it, and the kill shows as "Test host process crashed".
+  Per-prototype tests reach that limit alone (`ConstructionComponentValid`, `TestDamageableComponents`). Append
+  `-- NUnit.AssemblySelectLimit=100000` to the `dotnet test` command.
 - **Parametrise** with `[TestCase(2.5f)]`, `[TestCase(6f)]` when a geometric rule could hold at one size and fail at
   another. The hallway test runs at two lengths for this reason.
+
+## Leaks between tests
+
+Pooled pairs are reused, so state a test leaves on the pair outlives it. The symptom is a test that passes alone and
+fails in a batch, or only after certain others. CLAUDE.md §6 says to fix a leak rather than rerun it away; this is how.
+
+Leaks found here:
+
+- **An input the server hasn't acknowledged.** Recycling the pair clears the client's processed inputs but not its
+  pending ones (`ClientGameStateManager.Reset`), so a key-up still in flight replays into the next test. End such a
+  test with `RunTicks(tickBias + 2)` (`KsPredictedSpawnTest`).
+- **A held movement key.** The next test's player may have no mover to take it. `KsReleaseMovementKeys` in
+  `KsCrewVehicleDriveTestBase` is a `[TearDown]` that lets go of all four, waits out the acknowledgement, then puts
+  the latency back.
+- **Static mutable state on a system**, which every pooled server in the process shares (CLAUDE.md §6).
+
+**Not a leak: a cvar.** The pair records every cvar a test changes, `SetCVar` included, and puts it back when the
+test returns the pair cleanly (`RevertModifiedCvars`, on recycle). It is still set during the test's own
+`[TearDown]`, though: a teardown that waits for inputs to be acknowledged runs under whatever tick bias the test
+left (`KsCrewVehicleDriveTestBase`'s `SimulateLatencyAsync` and `KsReleaseMovementKeys` handle it).
+
+Finding the leaker:
+
+1. Run the failing test after one suspect: `--filter "FullyQualifiedName~Suspect|FullyQualifiedName~Victim"`.
+2. Bisect the batch by halves until the smallest set that still fails is found.
+3. While hunting, assert the suspected state at the start of the victim (the key state, the pending inputs, a
+   system's field): the run then names the leak instead of failing strangely two tests later.
+
+The rule: a test that changes pair-wide state restores it on teardown, preferably through a helper that does it
+(`KsReleaseMovementKeys`, `SimulateLatencyAsync`) rather than a line the next author has to remember.
 
 ## A test that never fails is worse than no test
 

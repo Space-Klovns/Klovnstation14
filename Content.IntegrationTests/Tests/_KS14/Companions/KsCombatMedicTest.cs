@@ -249,7 +249,7 @@ public sealed class KsCombatMedicTest : GameTest
         {
             ownerUid = entMan.SpawnAtPosition(_friend, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             enemyUid = entMan.SpawnAtPosition(_enemy, new EntityCoordinates(testMap.Grid, 4.5f, 0.5f));
-            Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(ownerUid, _medibotPerk));
+            Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(ownerUid, _medibotPerk));
         });
         await Pair.RunTicksSync(2);
 

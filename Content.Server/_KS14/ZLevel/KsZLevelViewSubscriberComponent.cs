@@ -6,7 +6,7 @@ namespace Content.Server._KS14.ZLevel;
 ///
 ///     This entire entity won't exist without an existing <see cref="ViewerUid"/>.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, UnsavedComponent]
 [Access(typeof(KsZLevelPvsSystem))]
 public sealed partial class KsZLevelViewSubscriberComponent : Component
 {

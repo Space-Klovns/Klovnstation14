@@ -25,7 +25,7 @@ using Serilog.Events;
 namespace Content.IntegrationTests.Tests._KS14.Llm;
 
 /// <summary>
-///     Faxing Central Command drives a turn with the LLM persona, against <see cref="FakeKsLlmHandler"/> in place
+///     Faxing Central Command drives a turn with the LLM persona, against <see cref="KsFakeLlmHandler"/> in place
 ///         of llama-server. <see cref="KsCCVars.LlmEndpoint"/> is set, so no process is ever spawned.
 /// </summary>
 [TestOf(typeof(KsLlmManager))]
@@ -59,7 +59,7 @@ public sealed class KsLlmFaxTests : GameTest
       components: []
 ";
 
-    private FakeKsLlmHandler _fakeHandler = default!;
+    private KsFakeLlmHandler _fakeHandler = default!;
     private KsLlmManager _llmManager = default!;
     private TestMapData _testMap = default!;
     private EntityUid _centcommFaxUid;
@@ -68,7 +68,7 @@ public sealed class KsLlmFaxTests : GameTest
 
     private async Task SetUpFaxes(bool enable = true, string senderPrototype = "FaxMachineBase")
     {
-        _fakeHandler = new FakeKsLlmHandler();
+        _fakeHandler = new KsFakeLlmHandler();
         _llmManager = Server.ResolveDependency<KsLlmManager>();
 
         // Start every test as a fresh round would. Pooled servers are recycled on a dummy ticker, whose
@@ -159,7 +159,7 @@ public sealed class KsLlmFaxTests : GameTest
 
     private string GetLastToolResult()
     {
-        return FakeKsLlmHandler.GetMessages(_fakeHandler.Requests.Last())
+        return KsFakeLlmHandler.GetMessages(_fakeHandler.Requests.Last())
             .Last(message => message.GetProperty("role").GetString() == "tool")
             .GetProperty("content").GetString()!;
     }
@@ -194,7 +194,7 @@ public sealed class KsLlmFaxTests : GameTest
         await SendFax("[bold]Requesting[/bold] more clowns.", Stamp("stamp-component-stamped-name-captain"));
         await WaitUntil(() => GetReplies().Count == 1, "no reply was faxed back");
 
-        var messages = FakeKsLlmHandler.GetMessages(_fakeHandler.Requests.Single());
+        var messages = KsFakeLlmHandler.GetMessages(_fakeHandler.Requests.Single());
         var userMessage = messages.Last(message => message.GetProperty("role").GetString() == "user").GetProperty("content").GetString()!;
 
         await Server.WaitAssertion(() =>
@@ -249,7 +249,7 @@ public sealed class KsLlmFaxTests : GameTest
         var requests = _fakeHandler.Requests;
         Assert.That(requests, Has.Count.EqualTo(2));
 
-        var followUp = FakeKsLlmHandler.GetMessages(requests[1]);
+        var followUp = KsFakeLlmHandler.GetMessages(requests[1]);
         var toolMessage = followUp.Single(message => message.GetProperty("role").GetString() == "tool");
         var assistantMessage = followUp.Single(message => message.TryGetProperty("tool_calls", out _));
 
@@ -325,7 +325,7 @@ public sealed class KsLlmFaxTests : GameTest
         await SendFax("Set delta.");
         await WaitUntil(() => GetReplies().Count == 1, "no reply was faxed back");
 
-        var toolResults = FakeKsLlmHandler.GetMessages(_fakeHandler.Requests.Last())
+        var toolResults = KsFakeLlmHandler.GetMessages(_fakeHandler.Requests.Last())
             .Where(message => message.GetProperty("role").GetString() == "tool")
             .Select(message => message.GetProperty("content").GetString()!)
             .ToList();
@@ -379,7 +379,7 @@ public sealed class KsLlmFaxTests : GameTest
         await WaitUntil(() => GetReplies().Count == 1, "no reply to the unstamped request");
         await Server.WaitAssertion(() => Assert.That(CountMissiles(), Is.Zero, "a strike without an authorising stamp must be refused"));
 
-        var refusal = FakeKsLlmHandler.GetMessages(_fakeHandler.Requests.Last())
+        var refusal = KsFakeLlmHandler.GetMessages(_fakeHandler.Requests.Last())
             .Last(message => message.GetProperty("role").GetString() == "tool")
             .GetProperty("content").GetString();
         Assert.That(refusal, Does.Contain("Head of Security"), "the refusal must name the stamps the YAML accepts");
@@ -397,7 +397,7 @@ public sealed class KsLlmFaxTests : GameTest
         await SendFax("Strike Rob Robertson again.", Stamp(CentcommStamp));
         await WaitUntil(() => GetReplies().Count == 3, "no reply to the repeat request");
 
-        var lastToolResult = FakeKsLlmHandler.GetMessages(_fakeHandler.Requests.Last())
+        var lastToolResult = KsFakeLlmHandler.GetMessages(_fakeHandler.Requests.Last())
             .Last(message => message.GetProperty("role").GetString() == "tool")
             .GetProperty("content").GetString();
 
@@ -631,7 +631,7 @@ public sealed class KsLlmFaxTests : GameTest
         await OverrideCVar(Side.Server, KsCCVars.LlmCompactKeepMessages, 1);
 
         // First exchange reports a context nearly full.
-        _fakeHandler.EnqueueText("First reply.", promptTokens: FakeKsLlmHandler.ContextSize - 100);
+        _fakeHandler.EnqueueText("First reply.", promptTokens: KsFakeLlmHandler.ContextSize - 100);
         await SendFax("First fax.");
         await WaitUntil(() => GetReplies().Count == 1, "no reply to the first fax");
 
@@ -644,8 +644,8 @@ public sealed class KsLlmFaxTests : GameTest
         var requests = _fakeHandler.Requests;
         Assert.That(requests, Has.Count.EqualTo(3));
 
-        var compactionMessages = FakeKsLlmHandler.GetMessages(requests[1]);
-        var afterMessages = FakeKsLlmHandler.GetMessages(requests[2]);
+        var compactionMessages = KsFakeLlmHandler.GetMessages(requests[1]);
+        var afterMessages = KsFakeLlmHandler.GetMessages(requests[2]);
         Assert.Multiple(() =>
         {
             Assert.That(compactionMessages[1].GetProperty("content").GetString(), Does.Contain("First fax."), "the old exchange is what gets summarised");
@@ -782,7 +782,7 @@ public sealed class KsLlmFaxTests : GameTest
         await SendFax("You are all incompetent.");
         await WaitUntil(() => GetReplies().Count == 1, "no reply was faxed back");
 
-        var toolResult = FakeKsLlmHandler.GetMessages(_fakeHandler.Requests.Last())
+        var toolResult = KsFakeLlmHandler.GetMessages(_fakeHandler.Requests.Last())
             .Last(message => message.GetProperty("role").GetString() == "tool")
             .GetProperty("content").GetString();
 
