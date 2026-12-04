@@ -1,0 +1,16 @@
+ks-tgui-cm-vendor-title = ColMarTech vendor
+ks-tgui-cm-vendor-stock = Stock
+ks-tgui-cm-vendor-no-matches = Nothing here matches the search.
+ks-tgui-cm-vendor-price = { $points } pts
+ks-tgui-cm-vendor-free = Free
+ks-tgui-cm-vendor-take-all = Take all
+ks-tgui-cm-vendor-take-one = Take one
+ks-tgui-cm-vendor-choose = Choose { $amount }
+ks-tgui-cm-vendor-also-vend = + base gear
+ks-tgui-cm-vendor-mandatory = Mandatory
+ks-tgui-cm-vendor-recommended = Recommended
+ks-tgui-cm-vendor-reason-perk = Needs the { $perk } perk.
+ks-tgui-cm-vendor-reason-choices = Nothing more can be chosen from this section.
+ks-tgui-cm-vendor-reason-out-of-stock = Out of stock.
+ks-tgui-cm-vendor-reason-taken = Already taken.
+ks-tgui-cm-vendor-reason-points = Not enough points.

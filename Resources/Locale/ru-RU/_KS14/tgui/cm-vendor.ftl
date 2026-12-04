@@ -1,0 +1,16 @@
+ks-tgui-cm-vendor-title = Автомат ColMarTech
+ks-tgui-cm-vendor-stock = Ассортимент
+ks-tgui-cm-vendor-no-matches = Ничего не найдено.
+ks-tgui-cm-vendor-price = { $points } оч.
+ks-tgui-cm-vendor-free = Бесплатно
+ks-tgui-cm-vendor-take-all = Взять всё
+ks-tgui-cm-vendor-take-one = Взять одно
+ks-tgui-cm-vendor-choose = Выбор: { $amount }
+ks-tgui-cm-vendor-also-vend = + базовое снаряжение
+ks-tgui-cm-vendor-mandatory = Обязательно
+ks-tgui-cm-vendor-recommended = Рекомендуется
+ks-tgui-cm-vendor-reason-perk = Нужен перк «{ $perk }».
+ks-tgui-cm-vendor-reason-choices = В этом разделе больше нечего выбрать.
+ks-tgui-cm-vendor-reason-out-of-stock = Нет в наличии.
+ks-tgui-cm-vendor-reason-taken = Уже взято.
+ks-tgui-cm-vendor-reason-points = Недостаточно очков.
