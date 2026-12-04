@@ -1,6 +1,12 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Tests.Interaction;
+using Content.Shared.Charges.Systems;
+using Content.Shared.RCD;
+using Content.Shared.RCD.Components;
+using Content.Shared.RCD.Systems;
 using Content.Server.Explosion.EntitySystems;
 using Content.Shared.Explosion;
 using Content.Shared.Maps;
@@ -130,6 +136,38 @@ public sealed class KsLockedTilesTest : GameTest
     }
 
     /// <summary>
+    ///     A floor-tile stack dropped on a locked tile this very tick outlasts a refused pry of that tile: only the item
+    ///         the pry itself dropped is taken back.
+    /// </summary>
+    [Test]
+    public async Task ARefusedPryTakesBackOnlyTheItemItDropped()
+    {
+        var grid = await MakeFloor(locked: true);
+        var pried = new Vector2i(0, 0);
+        EntityUid droppedUid = default;
+
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = Server.System<SharedMapSystem>();
+            var floorItem = SProtoMan.Index(Floor).ItemDropPrototypeName;
+            droppedUid = SEntMan.SpawnAtPosition(floorItem, mapSystem.GridTileToLocal(grid.Owner, grid.Comp, pried));
+
+            Server.System<TileSystem>().DeconstructTile(mapSystem.GetTileRef(grid.Owner, grid.Comp, pried));
+        });
+
+        await Pair.RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            var floorItems = Server.System<EntityLookupSystem>().GetLocalEntitiesIntersecting(grid.Owner, pried);
+            floorItems.RemoveWhere(uid => SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID != SProtoMan.Index(Floor).ItemDropPrototypeName.Id);
+
+            Assert.That(SEntMan.Deleted(droppedUid), Is.False, "the stack dropped on the locked tile should stay");
+            Assert.That(floorItems, Is.EquivalentTo(new[] { droppedUid }), "and the item the refused pry dropped should be taken back");
+        });
+    }
+
+    /// <summary>
     ///     A tile under a wall set to space, alone and in a batch: the wall stays where it is, anchored to the grid,
     ///         as the engine is never told the tile went.
     /// </summary>
@@ -202,5 +240,84 @@ public sealed class KsLockedTilesTest : GameTest
             else
                 Assert.That(after, Is.Not.EquivalentTo(before), "the control: an explosion breaks unlocked tiles");
         });
+    }
+}
+
+/// <summary>
+///     An RCD can't deconstruct a locked tile, and is refused before the charge for it is settled: it keeps exactly
+///         the charges it had. Deconstructing a wall on the same locked grid still works.
+/// </summary>
+[TestFixture]
+[TestOf(typeof(ProtectedGridSystem))]
+public sealed class KsLockedTilesRcdTest : InteractionTest
+{
+    private readonly EntProtoId _rcd = "KsLockedTilesTestRcd";
+    private static readonly EntProtoId Wall = "WallSolid";
+    private static readonly ProtoId<RCDPrototype> RcdSettingDeconstruct = "Deconstruct";
+    private static readonly ProtoId<RCDPrototype> RcdSettingDeconstructTile = "DeconstructTile";
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: RCD
+  id: KsLockedTilesTestRcd
+  components:
+  - type: LimitedCharges
+    maxCharges: 1000
+    lastCharges: 100
+";
+
+    [Test]
+    public async Task AnRcdRefusedOnALockedTileKeepsItsCharge()
+    {
+        var tileCoordinates = Transform.WithEntityId(new EntityCoordinates(SPlayer, new Vector2(0, 1)), MapData.Grid);
+        var wallCoordinates = Transform.WithEntityId(new EntityCoordinates(SPlayer, new Vector2(0, -1)), MapData.Grid);
+        await SetTile(Plating, SEntMan.GetNetCoordinates(tileCoordinates), MapData.Grid);
+        await SetTile(Plating, SEntMan.GetNetCoordinates(wallCoordinates), MapData.Grid);
+
+        EntityUid wallUid = default;
+        await Server.WaitPost(() =>
+        {
+            wallUid = SEntMan.SpawnAtPosition(Wall, wallCoordinates);
+            SEntMan.System<ProtectedGridSystem>().SetTilesLocked(MapData.Grid.Owner, true);
+        });
+
+        var rcd = await PlaceInHands(_rcd);
+        await UseInHand();
+        await RunTicks(3);
+        await SendBui(RcdUiKey.Key, new RCDSystemMessage(RcdSettingDeconstruct), rcd);
+        await CloseBui(RcdUiKey.Key, rcd);
+        await RunTicks(5);
+
+        var chargesSystem = SEntMan.System<SharedChargesSystem>();
+        var chargesBefore = chargesSystem.GetCurrentCharges(ToServer(rcd));
+        var tileBefore = await GetTileOn(tileCoordinates);
+
+        await Interact(null, tileCoordinates);
+        await RunSeconds(ProtoMan.Index(RcdSettingDeconstructTile).Delay + 1f);
+
+        Assert.That(await GetTileOn(tileCoordinates), Is.EqualTo(tileBefore), "the locked tile should stay");
+        Assert.That(chargesSystem.GetCurrentCharges(ToServer(rcd)), Is.EqualTo(chargesBefore), "an RCD refused on a locked tile should keep its charge");
+
+        // The control: what stands on a locked tile is fair game.
+        var wallDeconstructableComponent = SEntMan.GetComponent<RCDDeconstructableComponent>(wallUid);
+        var (wallDelay, wallCost) = (wallDeconstructableComponent.Delay, wallDeconstructableComponent.Cost);
+        await Interact(wallUid, wallCoordinates);
+        await RunSeconds(wallDelay + 1f);
+
+        Assert.That(SEntMan.Deleted(wallUid) || SEntMan.IsQueuedForDeletion(wallUid), Is.True, "the control: a wall on the locked grid is still deconstructed");
+        Assert.That(chargesSystem.GetCurrentCharges(ToServer(rcd)), Is.EqualTo(chargesBefore + RCDSystem.GetRefundedCost(wallCost)), "the control: and settled as usual");
+    }
+
+    private async Task<Tile> GetTileOn(EntityCoordinates coordinates)
+    {
+        var tile = Tile.Empty;
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            tile = mapSystem.GetTileRef(MapData.Grid.Owner, MapData.Grid.Comp, coordinates).Tile;
+        });
+
+        return tile;
     }
 }

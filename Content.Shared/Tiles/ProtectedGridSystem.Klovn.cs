@@ -1,5 +1,6 @@
 using Content.Shared.Maps;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Timing;
 
@@ -17,19 +18,54 @@ namespace Content.Shared.Tiles;
 ///         went empty, explosion edges, atmos, pathfinding) never hear of a change that did not stay. This handler is
 ///         directed at the grid, and directed handlers run before broadcast ones. A route that does
 ///         something of its own before changing the tile still does that: <see cref="TileSystem.DeconstructTile"/>
-///         drops the tile's item, which is taken back here; decals it clears stay cleared.
+///         drops the tile's item, which is taken back here; decals it clears stay cleared. Routes that settle a cost
+///         after the change are refused before it instead: placing a floor tile, by hand or RCD
+///         (<see cref="FloorTileAttemptEvent"/>), and an RCD deconstructing a tile, which would be refunded for it
+///         (<c>RCDSystem.KsIsInNoBuildZone</c>).
 /// </remarks>
 public sealed partial class ProtectedGridSystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private ITileDefinitionManager _tileDefinitionManager = default!;
-    [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
+
+    /// <summary>
+    ///     How many of the newest entities are remembered (<see cref="_newestEntities"/>): the item a deconstructed tile
+    ///         drops is the newest one there is when the tile changes, give or take what its own setup spawns.
+    /// </summary>
+    private const int NewestEntitiesKept = 4;
 
     // Transient: the tiles being put back, and whether this system is the one changing them right now.
     private readonly List<(Vector2i GridIndices, Tile Tile)> _restoredTiles = new();
-    private readonly HashSet<EntityUid> _droppedItems = new();
     private EntityUid? _restoringGridUid;
+
+    // Transient, server only: the newest entities, oldest first, each with the tick it was made on.
+    private readonly Queue<(EntityUid Uid, GameTick Tick)> _newestEntities = new();
+
+    private void KsInitializeTileLocking()
+    {
+        // The client takes back nothing: the item a predicted change drops is a stand-in the server's state replaces.
+        if (_netManager.IsServer)
+            EntityManager.EntityAdded += OnEntityAdded;
+    }
+
+    public override void Shutdown()
+    {
+        base.Shutdown();
+
+        if (_netManager.IsServer)
+            EntityManager.EntityAdded -= OnEntityAdded;
+
+        _newestEntities.Clear();
+    }
+
+    private void OnEntityAdded(Entity<MetaDataComponent> entity)
+    {
+        if (_newestEntities.Count == NewestEntitiesKept)
+            _newestEntities.Dequeue();
+
+        _newestEntities.Enqueue((entity.Owner, _timing.CurTick));
+    }
 
     /// <summary>
     ///     Locks or unlocks every tile of the grid; locking gives it a <see cref="ProtectedGridComponent"/> if it has
@@ -96,28 +132,41 @@ public sealed partial class ProtectedGridSystem
     }
 
     /// <summary>
-    ///     <see cref="TileSystem.DeconstructTile"/> spawns the tile's item on the tile, then changes the tile: an item
-    ///         of that kind made this tick on that tile is that one, and goes, so a locked tile can't be farmed.
+    ///     <see cref="TileSystem.DeconstructTile"/> spawns the tile's item on the tile, then changes the tile, so the
+    ///         item the refused change dropped is among the newest entities: the newest of them that is that tile's
+    ///         item, made this tick, lying loose on that tile, goes, so a locked tile can't be farmed. An older one (a
+    ///         stack a player dropped there) is left alone, and only one goes per change.
     /// </summary>
+    /// <remarks>
+    ///     A route that drops nothing (an explosion, a plain tile set) takes nothing back unless the newest entities
+    ///         include such an item made this very tick on that very tile.
+    /// </remarks>
     private void TakeBackDroppedTileItem(EntityUid gridUid, TileChangedEntry change)
     {
-        if (_netManager.IsClient
+        if (_newestEntities.Count == 0
             || change.OldTile.IsEmpty
             || _tileDefinitionManager[change.OldTile.TypeId] is not ContentTileDefinition oldDefinition)
             return;
 
-        _droppedItems.Clear();
-        _entityLookupSystem.GetLocalEntitiesIntersecting(gridUid, change.GridIndices, _droppedItems, flags: LookupFlags.Uncontained);
-        foreach (var itemUid in _droppedItems)
+        EntityUid? droppedItemUid = null;
+        foreach (var (uid, tick) in _newestEntities)
         {
-            var metaDataComponent = MetaData(itemUid);
-            if (metaDataComponent.EntityPrototype?.ID == oldDefinition.ItemDropPrototypeName.Id
-                && metaDataComponent.EntityLastModifiedTick == _timing.CurTick)
-            {
-                QueueDel(itemUid);
-            }
+            // Oldest first: the last match is the newest.
+            if (tick != _timing.CurTick
+                || TerminatingOrDeleted(uid)
+                || EntityManager.IsQueuedForDeletion(uid)
+                || MetaData(uid).EntityPrototype?.ID != oldDefinition.ItemDropPrototypeName.Id)
+                continue;
+
+            var transformComponent = Transform(uid);
+            if (transformComponent.ParentUid != gridUid
+                || _map.LocalToTile(gridUid, Comp<MapGridComponent>(gridUid), transformComponent.Coordinates) != change.GridIndices)
+                continue;
+
+            droppedItemUid = uid;
         }
 
-        _droppedItems.Clear();
+        if (droppedItemUid is { } itemUid)
+            QueueDel(itemUid);
     }
 }

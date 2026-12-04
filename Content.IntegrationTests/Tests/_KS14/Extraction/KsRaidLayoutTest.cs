@@ -14,6 +14,7 @@ using Content.Shared.Maps;
 using Content.Shared.Parallax;
 using Content.Shared.Physics;
 using Content.Shared.Procedural;
+using Content.Shared.Tiles;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -195,6 +196,22 @@ public sealed class KsRaidLayoutTest : GameTest
             var tileBefore = mapSystem.GetTileRef(gridUid, gridComponent, lockedTile).Tile;
             mapSystem.SetTile(gridUid, gridComponent, lockedTile, Tile.Empty);
             Assert.That(mapSystem.GetTileRef(gridUid, gridComponent, lockedTile).Tile, Is.EqualTo(tileBefore), "the facility's tiles should be locked");
+
+            // Unlocked and grown, so its mass changes: still no atmosphere of its own.
+            Server.System<ProtectedGridSystem>().SetTilesLocked(gridUid, false);
+            var outside = new Vector2i((int) MathF.Floor(gridComponent.LocalAABB.Right) + 2, 0);
+            for (var y = 0; y < 4; y++)
+            {
+                mapSystem.SetTile(gridUid, gridComponent, outside + new Vector2i(0, y), tileBefore);
+            }
+        });
+
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            var gridUid = SEntMan.GetComponent<KsRaidMapComponent>(SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value).GridUid;
+            Assert.That(SEntMan.HasComponent<GridAtmosphereComponent>(gridUid), Is.False, "the facility should get no atmosphere of its own when its mass changes");
         });
     }
 

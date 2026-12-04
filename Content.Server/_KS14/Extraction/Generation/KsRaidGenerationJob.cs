@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._KS14.Atmos;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Security;
@@ -233,7 +234,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _metaDataSystem.SetEntityName(mapUid, _localizationManager.GetString(MapName));
 
         // The map's own air, read by every tile of the facility (which never has an atmosphere of its own, see
-        // KsRaidFacilityComponent) and by the void alike: breathable rooms with no atmosphere simulation to run. The
+        // KsUsesMapAirComponent) and by the void alike: breathable rooms with no atmosphere simulation to run. The
         // void is no vacuum; decoherence is its harm.
         var moles = new float[Atmospherics.AdjustedNumberOfGases];
         moles[(int) Gas.Oxygen] = Atmospherics.OxygenMolesStandard;
@@ -253,6 +254,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _metaDataSystem.SetEntityName(grid.Owner, _localizationManager.GetString(GridName));
 
         _entityManager.EnsureComponent<KsRaidFacilityComponent>(grid.Owner);
+        _entityManager.EnsureComponent<KsUsesMapAirComponent>(grid.Owner);
 
         var gravityComponent = _entityManager.EnsureComponent<GravityComponent>(grid.Owner);
         gravityComponent.Enabled = true;

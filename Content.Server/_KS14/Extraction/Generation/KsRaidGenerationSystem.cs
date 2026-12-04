@@ -5,7 +5,6 @@ using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.Extraction.Security;
 using Content.Server.Atmos.EntitySystems;
-using Content.Shared.Atmos.Components;
 using Content.Server.Procedural;
 using Content.Server.Shuttles.Systems;
 using Content.Shared._KS14.Extraction;
@@ -17,7 +16,6 @@ using Robust.Server.GameObjects;
 using Robust.Shared.CPUJob.JobQueues;
 using Robust.Shared.CPUJob.JobQueues.Queues;
 using Robust.Shared.Map;
-using Robust.Shared.Physics.Events;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager;
 
@@ -168,16 +166,6 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
 
             cancel.Dispose();
         }
-    }
-
-    /// <summary>
-    ///     Automatic atmos gives a grid that grows past a few tiles an atmosphere of its own, vacuum to start with: the
-    ///         facility's rooms breathe the raid map's air instead, with nothing to simulate.
-    /// </summary>
-    [SubscribeLocalEvent(after: [typeof(AutomaticAtmosSystem)])]
-    private void OnFacilityMassDataChanged(Entity<KsRaidFacilityComponent> entity, ref MassDataChangedEvent args)
-    {
-        RemCompDeferred<GridAtmosphereComponent>(entity.Owner);
     }
 
     [SubscribeLocalEvent]

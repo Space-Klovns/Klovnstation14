@@ -13,6 +13,7 @@ public sealed partial class ProtectedGridSystem : EntitySystem
     {
         SubscribeLocalEvent<ProtectedGridComponent, MapInitEvent>(OnMapInit);
         SubscribeLocalEvent<ProtectedGridComponent, FloorTileAttemptEvent>(OnFloorTileAttempt);
+        KsInitializeTileLocking(); // KS14: locked tiles
     }
 
     private void OnMapInit(Entity<ProtectedGridComponent> ent, ref MapInitEvent args)
