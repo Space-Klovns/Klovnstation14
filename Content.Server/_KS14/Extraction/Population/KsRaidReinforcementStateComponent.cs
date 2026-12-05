@@ -3,7 +3,7 @@ using Content.Server._KS14.Extraction.Generation;
 namespace Content.Server._KS14.Extraction.Population;
 
 /// <summary>
-///     On a raid map whose theme has zones with <see cref="Content.Shared._KS14.Extraction.KsRaidZoneReinforcement"/>:
+///     On a raid map whose theme has zones with <see cref="Content.Shared._KS14.Extraction.Themes.KsRaidZoneReinforcement"/>:
 ///         the groups kept up and when each next gets an arrival. Made by the population, run by
 ///         <see cref="KsRaidReinforcementSystem"/>; gone when the raid ends.
 /// </summary>

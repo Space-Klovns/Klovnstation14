@@ -9,6 +9,7 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Server.Administration.Managers;
 using Content.Server.NPC.HTN;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
 using NUnit.Framework;
 using Robust.Client.Console;
 using Robust.Shared.Console;

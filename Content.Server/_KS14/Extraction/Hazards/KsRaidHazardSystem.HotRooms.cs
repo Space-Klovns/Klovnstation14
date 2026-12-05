@@ -4,6 +4,8 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.NPC.Dangers;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Hazards;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.EntityTable;
 using Robust.Shared.Map.Components;

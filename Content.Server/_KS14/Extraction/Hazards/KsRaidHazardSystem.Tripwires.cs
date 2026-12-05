@@ -5,6 +5,8 @@ using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Security;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Hazards;
+using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Hazards;
 using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Extraction.Hazards;

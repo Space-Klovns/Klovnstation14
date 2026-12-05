@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Pair;
+using Content.Shared._KS14.Extraction.Themes;
 using NUnit.Framework;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Hazards;

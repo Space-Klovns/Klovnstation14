@@ -1,0 +1,146 @@
+using Content.Shared.Atmos;
+using Content.Shared.Procedural;
+using Content.Shared._KS14.Extraction.Themes.Hazards;
+using Content.Shared._KS14.Extraction.Themes.Power;
+using Content.Shared._KS14.Extraction.Themes.Security;
+using Robust.Shared.Prototypes;
+
+namespace Content.Shared._KS14.Extraction.Themes;
+
+/// <summary>
+///     What one raid is made of: the dungeon it is generated from, how it is lit and aired, where players are put in
+///         and taken out, and what stands in each zone by distance from the insertion points. A kind of its own so
+///         the client knows it, as every prototype kind must exist on both sides.
+/// </summary>
+[Prototype]
+public sealed partial class KsRaidThemePrototype : IPrototype
+{
+    [IdDataField]
+    public string ID { get; private set; } = default!;
+
+    [DataField(required: true)]
+    public ProtoId<DungeonConfigPrototype> Dungeon;
+
+    /// <summary>
+    ///     Room pack presets to build this raid from, in place of those its <see cref="Dungeon"/> config's
+    ///         <c>PrefabDunGen</c> lists; how big the raid is. Null: the config's own.
+    /// </summary>
+    [DataField]
+    public List<ProtoId<DungeonPresetPrototype>>? Presets;
+
+    /// <summary>
+    ///     A raid map without a structural core (<c>KsCoreDunGen</c>), or whose core cannot be walked into through a
+    ///         connector room, is generated again.
+    /// </summary>
+    [DataField]
+    public bool RequireCore;
+
+    /// <summary>
+    ///     Whether extraction points may stand in the core and its connector rooms. Off, whatever is taken from the
+    ///         core has to be carried back out.
+    /// </summary>
+    [DataField]
+    public bool AllowCoreExtraction;
+
+    [DataField]
+    public Color AmbientLight = Color.FromHex("#4a4f63");
+
+    /// <summary>
+    ///     The light under the facility's roof: what every tile of the raid grid is lit by before any lamp, as the map's
+    ///         <see cref="AmbientLight"/> reaches only what is open to space. Drawn over the ambient by its alpha (opaque
+    ///         replaces it), and read the same way by the NPCs' sight. About 3.5% grey by default: nearly black, and too
+    ///         dark for an NPC without night vision to see a player by.
+    /// </summary>
+    [DataField]
+    public Color RoofLight = new(0.035f, 0.035f, 0.035f);
+
+    /// <summary>
+    ///     The air is the standard oxygen and nitrogen mixture at this temperature.
+    /// </summary>
+    [DataField]
+    public float Temperature = Atmospherics.T20C;
+
+    /// <summary>
+    ///     Client parallax id (<c>ParallaxComponent</c> holds a string, as parallax is client-dependent).
+    /// </summary>
+    [DataField]
+    public string Parallax = "KsRawBluespace";
+
+    [DataField]
+    public int InsertionCount = 2;
+
+    [DataField]
+    public int ExtractionCount = 2;
+
+    /// <summary>
+    ///     Steps by foot from the nearest insertion that an extraction point must be at least.
+    /// </summary>
+    [DataField]
+    public int MinExtractionDistance = 40;
+
+    [DataField]
+    public int MinReachableRooms = 6;
+
+    /// <summary>
+    ///     On a sectored map: an insertion tile's walk to the nearest connector room's inner door is at least this many
+    ///         times its straight distance to the core's square, so no way in leads straight to the core. 0: off.
+    /// </summary>
+    [DataField]
+    public float MinCoreWalkRatio;
+
+    /// <summary>
+    ///     Seeds <c>seed</c>, <c>seed + 1</c>, ... are tried this many times before generation gives up.
+    /// </summary>
+    [DataField]
+    public int GenerationAttempts = 3;
+
+    /// <summary>
+    ///     No NPC stands on a tile this many steps or fewer from an insertion.
+    /// </summary>
+    [DataField]
+    public int NpcSafeDistance = 12;
+
+    /// <summary>
+    ///     The most NPCs one raid map is populated with, whatever the zones' budgets add up to. Rooms are filled in
+    ///         random order, so a cap that is reached leaves some rooms empty, not a whole zone.
+    /// </summary>
+    [DataField]
+    public int MaxNpcs = 60;
+
+    /// <summary>
+    ///     Distance zones (no <see cref="KsRaidZone.Ring"/> set): from the insertions inwards, ascending by
+    ///         <see cref="KsRaidZone.MaxDistanceFraction"/>; the last catches the rest. Every raid has at least one
+    ///         room in each, so a layout with fewer reachable rooms than zones is retried. With a structural core the
+    ///         deepest zone is exactly the core's rooms and the one before it holds its connector rooms, besides the
+    ///         outer rooms that fall in it.
+    ///     Ring zones (<see cref="KsRaidZone.Ring"/> set on every one), for a sectored map: the
+    ///         <see cref="KsRaidRing.Outer"/> zones are the kinds a sector can be, one drawn for each sector; then
+    ///         exactly one <see cref="KsRaidRing.Belt"/> zone and one <see cref="KsRaidRing.Core"/> zone, the core's
+    ///         last. A kind may be in no sector of a raid, so its zone has no room.
+    /// </summary>
+    [DataField(required: true)]
+    public List<KsRaidZone> Zones = new();
+
+    [DataField]
+    public KsRaidDecoherenceSettings Decoherence = new();
+
+    /// <summary>
+    ///     The facility's power: a generator room in the core feeding the zones marked <see cref="KsRaidZone.Powered"/>
+    ///         over the containment bus. Null: no power plant, and nothing on the map is touched.
+    /// </summary>
+    [DataField]
+    public KsRaidPowerSettings? Power;
+
+    /// <summary>
+    ///     What guards the connector rooms, the only ways into the core, at their outer doors. Null: nothing does.
+    /// </summary>
+    [DataField]
+    public KsRaidConnectorSecurity? ConnectorSecurity;
+
+    /// <summary>
+    ///     Where the turrets of every zone with <see cref="KsRaidZone.Turrets"/> are worked from. Null: turret zones get no
+    ///         control room (a data bug, logged once at generation).
+    /// </summary>
+    [DataField]
+    public KsRaidTurretControl? TurretControl;
+}

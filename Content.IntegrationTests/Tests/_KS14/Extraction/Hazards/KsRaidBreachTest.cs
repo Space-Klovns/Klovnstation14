@@ -7,6 +7,7 @@ using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.NPC.Dangers;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;

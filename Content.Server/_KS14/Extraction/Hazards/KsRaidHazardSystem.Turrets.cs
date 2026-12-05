@@ -4,6 +4,8 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server.NPC.HTN;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Hazards;
+using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Hazards;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Tag;
 using Content.Shared.Wall;

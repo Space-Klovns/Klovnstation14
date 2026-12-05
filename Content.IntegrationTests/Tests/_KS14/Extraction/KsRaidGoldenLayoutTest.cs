@@ -6,6 +6,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Tests._KS14.Extraction.Golden;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
 using NUnit.Framework;
 using Robust.Shared.Prototypes;
 
