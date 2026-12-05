@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._KS14.Atmos;
+using Content.Server._KS14.Extraction.Dressing;
 using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Power;
@@ -68,6 +69,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private readonly KsRaidSecuritySystem _securitySystem;
     private readonly KsRaidHazardSystem _hazardSystem;
     private readonly KsRaidBreachSystem _breachSystem;
+    private readonly KsRaidFootprintSystem _footprintSystem;
     private readonly Func<Task> _nextTick;
 
     public readonly EntityUid RuleUid;
@@ -95,6 +97,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         KsRaidSecuritySystem securitySystem,
         KsRaidHazardSystem hazardSystem,
         KsRaidBreachSystem breachSystem,
+        KsRaidFootprintSystem footprintSystem,
         Func<Task> nextTick,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
@@ -120,6 +123,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _securitySystem = securitySystem;
         _hazardSystem = hazardSystem;
         _breachSystem = breachSystem;
+        _footprintSystem = footprintSystem;
         _nextTick = nextTick;
         RuleUid = ruleUid;
         _themeId = themeId;
@@ -226,10 +230,6 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _breachSystem.Carve((mapUid, raidMapComponent), grid, theme, StageRandom(seed, BreachSalt));
         await SuspendIfOutOfTime();
 
-        // From here on no tile of the facility changes, so it never splits into pieces: nothing breaks through to the
-        // void but walls.
-        _protectedGridSystem.SetTilesLocked(grid.Owner, true);
-
         SpawnExtractionPoints(raidMapComponent, grid);
         await SuspendIfOutOfTime();
 
@@ -245,6 +245,15 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
             stage.Run(this, (mapUid, raidMapComponent), grid, theme, StageRandom(seed, stage.Salt));
             await SuspendIfOutOfTime();
         }
+
+        // What comes with the placed things (the tile under a gate, the decal under a turret): a tile change, so it
+        // must come before the lock. Draws nothing, so it has no stream.
+        _footprintSystem.Apply(grid);
+
+        // From here on no tile of the facility changes, so it never splits into pieces: nothing breaks through to the
+        // void but walls. After every stage that sets tiles (the locked grid undoes them); nothing between the breaches
+        // and here changes one otherwise.
+        _protectedGridSystem.SetTilesLocked(grid.Owner, true);
 
         // Own stream: the layout's draws do not shift what the population gets. A few spawns a tick: the map is
         // paused and stays so until the job is done, so nothing sees it half filled.
