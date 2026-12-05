@@ -6,8 +6,6 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.Maps;
 using Content.Shared.Mobs;
-using Content.Shared.Mobs.Components;
-using Content.Shared.Physics;
 using Content.Shared._KS14.Extraction.Themes;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -20,8 +18,9 @@ namespace Content.Server._KS14.Extraction.Population;
 ///     Keeps a raid's scavengers at a believable number: the opening holds only part of what a zone with
 ///         <see cref="KsRaidZoneReinforcement"/> planned (<see cref="KsRaidPopulationSystem"/>), and each sector gets a
 ///         small group of arrivals every <see cref="KsRaidZoneReinforcement.Interval"/> while it is below that plan.
-///         Arrivals stand where no contractor can see them and none is near; they stop before the purge, and with
-///         the raid.
+///         A zone's <see cref="KsRaidZone.Strays"/> are a group of their own per sector. Arrivals stand where no
+///         contractor can see them and none is near, away from the group's living members; they stop before the
+///         purge, and with the raid.
 /// </summary>
 /// <remarks>
 ///     Nothing is scanned between arrivals: <see cref="Update"/> compares one time per raid map. The count is held
@@ -59,7 +58,7 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
         stateComponent.GroupNextArrival.Clear();
         foreach (var (key, group) in stateComponent.Groups)
         {
-            if (theme.Zones[group.Zone].Reinforcement is { } reinforcement)
+            if (KsRaidNpcSource.Of(theme, group).Reinforcement is { } reinforcement)
                 stateComponent.GroupNextArrival[key] = now + reinforcement.Interval;
         }
 
@@ -149,7 +148,8 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
         foreach (var key in _dueGroups)
         {
             var group = stateComponent.Groups[key];
-            var reinforcement = theme.Zones[group.Zone].Reinforcement!;
+            var source = KsRaidNpcSource.Of(theme, group);
+            var reinforcement = source.Reinforcement!;
             if (remaining is not { } timeLeft || timeLeft < reinforcement.StopBeforeEnd)
             {
                 stateComponent.GroupNextArrival.Remove(key);
@@ -166,7 +166,7 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
                     watchersBuilt = true;
                 }
 
-                if (!TryArrive(raid, (raid.Comp2.GridUid, gridComponent), theme, group, reinforcement))
+                if (!TryArrive(raid, (raid.Comp2.GridUid, gridComponent), theme, group, source))
                     next = reinforcement.RetryDelay;
             }
 
@@ -200,167 +200,5 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
 
             _watchers.Add((contractorUid, Vector2.Transform(_transformSystem.GetWorldPosition(contractorUid), inverseMatrix)));
         }
-    }
-
-    /// <summary>
-    ///     Brings up to <see cref="KsRaidZoneReinforcement.GroupSize"/> NPCs, never past the group's plan or the
-    ///         theme's cap, onto unseen tiles clear of the contractors, round one anchor. False if none was brought.
-    /// </summary>
-    private bool TryArrive(
-        Entity<KsRaidReinforcementStateComponent, KsRaidMapComponent> raid,
-        Entity<MapGridComponent> grid,
-        KsRaidThemePrototype theme,
-        KsRaidReinforcementGroup group,
-        KsRaidZoneReinforcement reinforcement)
-    {
-        var wanted = Math.Min(Math.Min(group.Target - group.Members.Count, reinforcement.GroupSize), theme.MaxNpcs - CountNpcs(raid));
-        if (wanted <= 0)
-            return false;
-
-        // Entries a group of arrivals is drawn from: those not limited per raid.
-        var entries = new List<KsRaidNpcEntry>();
-        var totalWeight = 0f;
-        foreach (var entry in theme.Zones[group.Zone].Npcs)
-        {
-            if (entry.MaxPerRaid == null && entry.Weight > 0f)
-            {
-                entries.Add(entry);
-                totalWeight += entry.Weight;
-            }
-        }
-
-        if (entries.Count == 0)
-            return false;
-
-        // The same tiles the opening population keeps clear.
-        var keptClear = _raidPopulationSystem.GetKeptClearTiles((raid.Owner, raid.Comp2));
-        var candidates = new List<Vector2i>();
-        foreach (var room in group.Rooms)
-        {
-            foreach (var tile in room.Tiles)
-            {
-                if (raid.Comp2.Distance.TryGetValue(tile, out var steps)
-                    && steps > theme.NpcSafeDistance
-                    && !keptClear.Contains(tile))
-                    candidates.Add(tile);
-            }
-        }
-
-        _random.Shuffle(candidates);
-
-        // The anchor: the first candidate that passes; the rest of the group takes the passing tiles nearest it.
-        var tried = 0;
-        Vector2i? anchorTile = null;
-        foreach (var tile in candidates)
-        {
-            if (tried >= reinforcement.TilesTried)
-                break;
-
-            if (IsBlocked(grid, tile))
-                continue;
-
-            tried++;
-            if (IsAcceptable(grid, tile, reinforcement))
-            {
-                anchorTile = tile;
-                break;
-            }
-        }
-
-        if (anchorTile is not { } anchor)
-            return false;
-
-        candidates.Sort((first, second) => Distance(anchor, first).CompareTo(Distance(anchor, second)));
-
-        var arrived = 0;
-        _usedTiles.Clear();
-        tried = 0;
-        foreach (var tile in candidates)
-        {
-            if (arrived >= wanted || tried >= reinforcement.TilesTried)
-                break;
-
-            if (IsBlocked(grid, tile) || _usedTiles.Contains(tile))
-                continue;
-
-            tried++;
-            if (!IsAcceptable(grid, tile, reinforcement))
-                continue;
-
-            var entry = PickEntry(entries, totalWeight);
-            var npcUid = SpawnAtPosition(entry.Entity, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile));
-            _usedTiles.Add(tile);
-            _raidPopulationSystem.PrepareNpc(npcUid);
-
-            if (!HasComp<MobStateComponent>(npcUid))
-            {
-                Log.Warning($"Reinforcement entry {entry.Entity} made {ToPrettyString(npcUid)}, which is not a mob: it is not counted.");
-                continue;
-            }
-
-            var memberComponent = EnsureComp<KsRaidGroupMemberComponent>(npcUid);
-            memberComponent.RaidMapUid = raid.Owner;
-            memberComponent.Group = group.Key;
-            group.Members.Add(npcUid);
-            arrived++;
-        }
-
-        return arrived > 0;
-    }
-
-    private KsRaidNpcEntry PickEntry(List<KsRaidNpcEntry> entries, float totalWeight)
-    {
-        var pick = _random.NextFloat() * totalWeight;
-        foreach (var entry in entries)
-        {
-            pick -= entry.Weight;
-            if (pick < 0f)
-                return entry;
-        }
-
-        return entries[^1];
-    }
-
-    private bool IsBlocked(Entity<MapGridComponent> grid, Vector2i tile)
-    {
-        return _turfSystem.IsTileBlocked(grid.Owner, tile, CollisionGroup.MobMask, grid: grid.Comp);
-    }
-
-    /// <summary>
-    ///     Clear of every contractor and out of their sight. Cached for one pass of arrivals: sight is a ray cast.
-    /// </summary>
-    private bool IsAcceptable(Entity<MapGridComponent> grid, Vector2i tile, KsRaidZoneReinforcement reinforcement)
-    {
-        if (!_tileAcceptable.TryGetValue(tile, out var acceptable))
-        {
-            acceptable = _raidSightSystem.IsClear(grid, tile, _watchers, reinforcement.Clearance)
-                         && !_raidSightSystem.IsSeen(grid, tile, _watchers, reinforcement.SightRange);
-            _tileAcceptable[tile] = acceptable;
-        }
-
-        return acceptable;
-    }
-
-    /// <summary>
-    ///     The living mobs on the raid map that are not contractors, whoever put them there.
-    /// </summary>
-    private int CountNpcs(Entity<KsRaidReinforcementStateComponent, KsRaidMapComponent> raid)
-    {
-        var count = 0;
-        var query = EntityQueryEnumerator<MobStateComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var mobStateComponent, out var transformComponent))
-        {
-            if (transformComponent.MapUid == raid.Owner
-                && mobStateComponent.CurrentState != MobState.Dead
-                && !raid.Comp1.Contractors.Contains(uid))
-                count++;
-        }
-
-        return count;
-    }
-
-    private static int Distance(Vector2i first, Vector2i second)
-    {
-        return Math.Abs(first.X - second.X) + Math.Abs(first.Y - second.Y);
     }
 }

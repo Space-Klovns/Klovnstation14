@@ -100,10 +100,15 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         var rooms = GetRoomsToFill(raidMap.Comp, random);
         CountCappedPlaces(run, rooms);
 
+        // Strays first: they are few, and the zones' own NPCs would otherwise eat the cap before them.
+        foreach (var spawn in PopulateStrays(raidMap, run, rooms))
+        {
+            yield return spawn;
+        }
+
         foreach (var room in rooms)
         {
-            var npcCap = Math.Max(0, theme.MaxNpcs - run.Npcs - DeferredCount(run.Groups));
-            foreach (var spawn in PopulateRoom(run, room, npcCap))
+            foreach (var spawn in PopulateRoom(run, room, GetNpcCap(run)))
             {
                 if (spawn.Kind == KsRaidSpawnKind.Npc)
                     run.Npcs++;
@@ -205,13 +210,19 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
             yield break;
 
         var zone = run.Theme.Zones[room.Zone];
-        var group = EnsureReinforcementGroup(run, room, zone);
+        var source = KsRaidNpcSource.OfZone(zone);
+        var group = EnsureReinforcementGroup(run, room, source);
         var candidates = GetRoomCandidates(run, room);
 
-        foreach (var spawn in SpawnRoomNpcs(run, zone, group, candidates, npcCap))
+        // The zone's own NPCs keep apart from its strays; the loot does not.
+        var nearStrays = zone.Strays is { } strays ? TakeNearStrays(run, candidates, strays.Separation) : null;
+        foreach (var spawn in SpawnRoomNpcs(run, source, group, candidates, npcCap))
         {
             yield return spawn;
         }
+
+        if (nearStrays != null)
+            candidates.InsertRange(0, nearStrays);
 
         // Loot, then lights: lights light what is there, and take no tile from the NPCs or the loot. A room out of
         // free tiles stops there, the tables after it included.
@@ -226,19 +237,22 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     }
 
     /// <summary>
-    ///     A zone that is topped up over the raid: its rooms are grouped by sector, and only part of the plan stands
-    ///         now. The room's group, made if it is the first of its sector, with the room added; null for a zone that is
-    ///         not topped up.
+    ///     A population that is topped up over the raid: its rooms are grouped by sector, and only part of the plan
+    ///         stands now. The room's group, made if it is the first of its sector, with the room added; null for a
+    ///         population that is not topped up. A zone's strays are a group apart from its own NPCs.
     /// </summary>
-    private static KsRaidReinforcementGroup? EnsureReinforcementGroup(KsRaidPopulationRun run, KsRaidRoom room, KsRaidZone zone)
+    private static KsRaidReinforcementGroup? EnsureReinforcementGroup(
+        KsRaidPopulationRun run,
+        KsRaidRoom room,
+        KsRaidNpcSource source)
     {
-        if (zone.Reinforcement == null)
+        if (source.Reinforcement == null)
             return null;
 
-        var groupKey = KsRaidReinforcementGroup.KeyOf(room);
+        var groupKey = KsRaidReinforcementGroup.KeyOf(room, source.Strays);
         if (!run.Groups.TryGetValue(groupKey, out var group))
         {
-            group = new KsRaidReinforcementGroup { Key = groupKey, Zone = room.Zone };
+            group = new KsRaidReinforcementGroup { Key = groupKey, Zone = room.Zone, Strays = source.Strays };
             run.Groups[groupKey] = group;
         }
 
@@ -383,6 +397,14 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
 
         if (TryComp<HTNComponent>(uid, out var htnComponent))
             _npcSystem.WakeNPC(uid, component: htnComponent);
+    }
+
+    /// <summary>
+    ///     How many NPCs the next room may still have under <see cref="KsRaidThemePrototype.MaxNpcs"/>.
+    /// </summary>
+    private static int GetNpcCap(KsRaidPopulationRun run)
+    {
+        return Math.Max(0, run.Theme.MaxNpcs - run.Npcs - DeferredCount(run.Groups));
     }
 
     /// <summary>

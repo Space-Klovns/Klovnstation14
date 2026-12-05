@@ -9,22 +9,23 @@ public sealed partial class KsRaidPopulationSystem
     /// <summary>
     ///     The room's NPCs: entries are picked by weight from what the room's budget and the caps still allow, until
     ///         <paramref name="npcCap"/> is reached, nothing is affordable or an entry finds no room. Lazy: each entry's
-    ///         tiles are taken after the entry before has spawned, so they see it.
+    ///         tiles are taken after the entry before has spawned, so they see it. The tiles of strays standing now go
+    ///         into <see cref="KsRaidPopulationRun.StrayTiles"/>.
     /// </summary>
     private IEnumerable<KsRaidSpawn> SpawnRoomNpcs(
         KsRaidPopulationRun run,
-        KsRaidZone zone,
+        KsRaidNpcSource source,
         KsRaidReinforcementGroup? group,
         List<Vector2i> candidates,
         int npcCap)
     {
         var npcs = 0;
-        var budget = zone.NpcBudgetPerRoom;
+        var budget = source.Budget;
         var affordable = new List<KsRaidNpcEntry>();
         while (npcs < npcCap)
         {
             var uncappedCap = npcCap - GetStillCappedPlaces(run);
-            var totalWeight = CollectAffordable(run, zone, budget, npcs, uncappedCap, affordable);
+            var totalWeight = CollectAffordable(run, source.Npcs, budget, npcs, uncappedCap, affordable);
             if (affordable.Count == 0)
                 break;
 
@@ -36,7 +37,7 @@ public sealed partial class KsRaidPopulationSystem
             // Planned either way; a reinforced zone stands only part of its plan now (entries capped per raid always
             // stand, and are never topped up).
             var keptGroup = chosen.MaxPerRaid == null ? group : null;
-            var standsNow = keptGroup == null || run.Random.NextDouble() < zone.Reinforcement!.OpeningFraction;
+            var standsNow = keptGroup == null || run.Random.NextDouble() < source.Reinforcement!.OpeningFraction;
 
             npcs += tiles.Count;
             run.Placed[chosen.Entity] = run.Placed.GetValueOrDefault(chosen.Entity) + tiles.Count;
@@ -45,6 +46,9 @@ public sealed partial class KsRaidPopulationSystem
 
             if (standsNow)
             {
+                if (source.Strays)
+                    run.StrayTiles.AddRange(tiles);
+
                 foreach (var spawn in SpawnNpcEntry(run, chosen, keptGroup, tiles))
                 {
                     yield return spawn;
@@ -72,13 +76,13 @@ public sealed partial class KsRaidPopulationSystem
     }
 
     /// <summary>
-    ///     Fills <paramref name="affordable"/> with the zone's entries that fit what is left of the room's
+    ///     Fills <paramref name="affordable"/> with the <paramref name="entries"/> that fit what is left of the room's
     ///         <paramref name="budget"/> and of their cap: their own per raid, or <paramref name="uncappedCap"/> for the
     ///         rest. Their total weight, summed in order.
     /// </summary>
     private static float CollectAffordable(
         KsRaidPopulationRun run,
-        KsRaidZone zone,
+        List<KsRaidNpcEntry> entries,
         float budget,
         int npcs,
         int uncappedCap,
@@ -86,7 +90,7 @@ public sealed partial class KsRaidPopulationSystem
     {
         affordable.Clear();
         var totalWeight = 0f;
-        foreach (var entry in zone.Npcs)
+        foreach (var entry in entries)
         {
             if (entry.Cost <= budget
                 && entry.Weight > 0f
