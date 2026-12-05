@@ -4,10 +4,10 @@ using Robust.Shared.GameStates;
 namespace Content.Shared._KS14.Extraction.Scoring;
 
 /// <summary>
-///     A hatch where raid loot is sold for scrip: use an item on it. Shared and networked so the client predicts the
+///     A hatch where raid loot is sold for scrip: use an item on it, or open its window. Shared and networked so the client predicts the
 ///         sale: with the loot stamps, it knows what sells and what it fetches.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
 [Access(typeof(SharedKsRaidSellPointSystem))]
 public sealed partial class KsRaidSellPointComponent : Component
 {
@@ -23,4 +23,11 @@ public sealed partial class KsRaidSellPointComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public float? SellRate;
+
+    /// <summary>
+    ///     The key of the scrip balance on the seller's body (<c>CMVendorUserComponent.ExtraPoints</c>): the ledger's
+    ///         points type, copied with the rate so the window can show the balance. Null while the hatch is closed.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
+    public string? PointsType;
 }

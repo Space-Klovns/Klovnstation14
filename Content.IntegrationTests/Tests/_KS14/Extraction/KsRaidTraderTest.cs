@@ -50,6 +50,12 @@ public sealed class KsRaidTraderTest : GameTest
 - type: entity
   id: KsTestSellHatch
   components:
+  - type: ActivatableUI
+    key: enum.KsRaidSellPointUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.KsRaidSellPointUiKey.Key:
+        type: KsRaidSellPointBoundUserInterface
   - type: KsRaidSellPoint
 
 - type: entity
