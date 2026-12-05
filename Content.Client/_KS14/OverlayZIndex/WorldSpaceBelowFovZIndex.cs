@@ -26,8 +26,14 @@ public enum WorldSpaceBelowFovZIndex
     Weather,
 
     /// <summary>
+    ///     Infrared laser sights (<c>KsLaserSightInfraredOverlay</c>), seen only through night vision: drawn before its
+    ///         shader, so the goggles' image takes them in like everything else.
+    /// </summary>
+    InfraredLaserSight,
+
+    /// <summary>
     ///     The night vision shader samples the screen, so everything seen through the goggles has to draw before it: the
-    ///         emissive bloom (at <see cref="Default"/>) and <see cref="Weather"/>.
+    ///         emissive bloom (at <see cref="Default"/>), <see cref="Weather"/> and <see cref="InfraredLaserSight"/>.
     /// </summary>
     /// <remarks>
     ///     The overlay's <see cref="OverlaySpace.BeforeLighting"/> half has a single <see cref="Overlay.ZIndex"/> as well,
@@ -35,10 +41,4 @@ public enum WorldSpaceBelowFovZIndex
     ///         <see cref="BeforeLightingZIndex.Default"/>. Being after <see cref="Default"/> here is what puts it there.
     /// </remarks>
     PhosphorNightVision,
-
-    /// <summary>
-    ///     Infrared laser sights (<c>KsLaserSightInfraredOverlay</c>), seen only through night vision, so drawn over what
-    ///         the night vision shader made of the screen: under it, a thin beam is lost in the amplified image.
-    /// </summary>
-    InfraredLaserSight,
 }

@@ -74,9 +74,9 @@ public partial class KsLaserSightOverlay : Overlay
 
 /// <summary>
 ///     Draws the infrared laser sights, which only a viewer with night vision on is given
-///         (<see cref="KsLaserSightOverlaySystem.ViewerSeesInfrared"/>), over the night vision shader rather than under
-///         it: that shader turns the screen it samples into a saturated phosphor image, where a thin beam drawn before
-///         it is lost. Unshaded, as the goggles show the beam itself, not what light falls on it.
+///         (<see cref="KsLaserSightOverlaySystem.ViewerSeesInfrared"/>), under the night vision shader, which takes the
+///         beam into its image like everything else on screen. Unshaded, as the goggles show the beam itself, not what
+///         light falls on it.
 /// </summary>
 public sealed partial class KsLaserSightInfraredOverlay : KsLaserSightOverlay
 {

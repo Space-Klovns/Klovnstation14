@@ -69,8 +69,11 @@ silently ignored, and the game runs whatever the user last built, with none of y
 `Content.Klovn.Concentus` and `Content.Shared.Database` for the client; `Content.Server`, `Content.Server.Database` and
 the same shared ones for the server. **That overwrites the user's own build.** One user was fine with it; others may
 well not be, so ask before doing it, and say that it has happened when you report. If the client dies at start-up with a
-`NullReferenceException` in `AssemblyTypeChecker.DoVerifyIL`, the sandbox's IL verifier found a problem in those mounted
-assemblies and crashed formatting it: run `SandboxTest` against your build for the readable message.
+`NullReferenceException` in `AssemblyTypeChecker.DoVerifyIL`, the verifier hit a result without arguments, almost always
+a type-load failure from **mismatched builds**: it checks the mounted `Content.Client.dll` but resolves `Content.Shared`
+from the folder the engine runs from first, so an older mounted client against a newer shared (a type moved or renamed
+since) fails to load types. Make both come from one build (see 6c) before suspecting content; `SandboxTest` checks a real
+violation.
 
 **Trap: teleporting the player onto a wall-mounted machine (to use the map's real one) puts them in vacuum.** They crit,
 and every later window silently fails to open. Offset by the machine's rotation (`LocalRotation.RotateVec((0,-1))`).
@@ -174,15 +177,20 @@ Sections 0-3 above are Windows (`.exe`, PowerShell, `ks.py`, `bin/kstest`). On L
 
 - **Build** client then server with `dotnet build Content.Client/Content.Client.csproj -c Debug "-p:OutputPath=$REPO/bin/KsClaudeShot/"`
   (same for `Content.Server`). Never the default `bin/`. Stop your own processes first.
-- **Content mount**: the game mounts content from `<cwd>/../../bin/Content.{Client,Server}`. Make a scratch tree
-  `fake/{Resources,RobustToolbox}` (symlinks to the repo's), `fake/bin/Content.Client` and `fake/bin/Content.Server`
-  (both symlinks to `bin/KsClaudeShot`), and start both processes **from `fake/run/a`** with `setsid -f`. The user's
-  build is never touched.
+- **Content mount**: the game mounts content from `<folder of Robust.Shared.dll>/../../bin/Content.{Client,Server}`,
+  not from the working directory, and that folder is the **resolved** path (symlinks followed). So running from
+  `bin/KsClaudeShot` mounts the user's `bin/Content.Client`, whatever the working directory, and a symlinked folder does
+  the same. Copy the build instead: a scratch tree `fake/{Resources,RobustToolbox}` (symlinks to the repo's), then
+  `rsync -a --exclude user_data bin/KsClaudeShot/ fake/bin/Content.Client/` and delete `Content.Server*` and
+  `Content.Packaging*` from that copy (a client checks every `Content.*` assembly it finds and rejects the server ones);
+  likewise `fake/bin/Content.Server` without `Content.Client*`. Start each with `setsid -f` from its own folder
+  (`./Content.Client`). The user's build is never touched. Log line `Content.Client: Verified IL` means the sandbox check
+  passed.
 - **Ports/flags**: server `--config-file <empty toml> --data-dir <scratch> --cvar net.port=1414 --cvar game.lobbyenabled=true
   --cvar game.defaultpreset=extraction --cvar auth.mode=0 --cvar status.enabled=false --cvar net.pvs=false`. Lobby
   **on**: with it off the preset falls back to Sandbox. The development config forces `game.map=Dev`, so you play the
   Captain on Dev, not the Pobeg hub; raid shots don't care.
-- **Stop** only processes whose `/proc/<pid>/cwd` is your `fake/run/a`.
+- **Stop** only processes whose `/proc/<pid>/cwd` is inside your `fake/` tree.
 - **Driving it**: use `TempKsRunController.cs.txt` (client) instead of the scripted controller. It reads user data
   `/run.txt` lines (`cmd <console line>`, `wait <s>`, `shot <name>`, `eyezoom <z>` (0 = stop forcing), `uisearch <text>`
   (first LineEdit in any window), `uiscroll <y>`, `quit`), in the lobby too, so `cmd readyall` / `cmd startround` work.
