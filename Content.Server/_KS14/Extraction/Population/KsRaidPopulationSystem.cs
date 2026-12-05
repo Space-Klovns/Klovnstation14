@@ -90,79 +90,82 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         KsRaidThemePrototype theme,
         System.Random random)
     {
-        var reserved = GetKeptClearTiles(raidMap);
+        var run = new KsRaidPopulationRun(
+            raidMap.Owner,
+            grid,
+            theme,
+            raidMap.Comp.Distance,
+            GetKeptClearTiles(raidMap),
+            random);
 
-        // Rooms in the order the layout gave them, then shuffled: a reached cap leaves random rooms empty. Gate rooms
-        // are passed through, never held, and hot rooms are soaked in radiation: nobody and nothing is put in them.
-        var rooms = new List<KsRaidRoom>(raidMap.Comp.Rooms);
-        rooms.RemoveAll(room => room.Role == KsRaidRoomRole.Gate || (room.Hazard & KsRaidRoomHazard.Hot) != 0);
-        KsRaidRandom.Shuffle(rooms, random);
+        var rooms = GetRoomsToFill(raidMap.Comp, random);
+        CountCappedPlaces(run, rooms);
 
-        // What is capped to a few per raid, a squad above all, keeps its places under the NPC cap until it is placed,
-        // so the plentiful kinds cannot crowd it out; rooms stay in random order, so no zone fills before another.
-        var capOfEntity = new Dictionary<EntProtoId, int>();
-        foreach (var zone in theme.Zones)
-        {
-            foreach (var entry in zone.Npcs)
-            {
-                if (entry.MaxPerRaid is { } maxPerRaid)
-                    capOfEntity[entry.Entity] = Math.Max(maxPerRaid, capOfEntity.GetValueOrDefault(entry.Entity));
-            }
-        }
-
-        // How many of the rooms still to fill could take each capped entity: one that none can is never placed, so
-        // keeps no places.
-        var roomsLeftFor = new Dictionary<EntProtoId, int>();
         foreach (var room in rooms)
         {
-            foreach (var entity in CappedEntitiesPlaceableIn(room, theme))
-            {
-                roomsLeftFor[entity] = roomsLeftFor.GetValueOrDefault(entity) + 1;
-            }
-        }
-
-        var placed = new Dictionary<EntProtoId, int>();
-        var groups = new Dictionary<int, KsRaidReinforcementGroup>();
-        var npcs = 0;
-        foreach (var room in rooms)
-        {
-            var spawns = PopulateRoom(
-                grid,
-                room,
-                theme,
-                raidMap.Comp.Distance,
-                reserved,
-                Math.Max(0, theme.MaxNpcs - npcs - DeferredCount(groups)),
-                placed,
-                capOfEntity,
-                roomsLeftFor,
-                random,
-                raidMap.Owner,
-                groups);
-
-            foreach (var spawn in spawns)
+            var npcCap = Math.Max(0, theme.MaxNpcs - run.Npcs - DeferredCount(run.Groups));
+            foreach (var spawn in PopulateRoom(run, room, npcCap))
             {
                 if (spawn.Kind == KsRaidSpawnKind.Npc)
-                    npcs++;
+                    run.Npcs++;
 
                 yield return spawn;
             }
 
             foreach (var entity in CappedEntitiesPlaceableIn(room, theme))
             {
-                roomsLeftFor[entity]--;
+                run.RoomsLeftFor[entity]--;
             }
         }
 
         // The NPCs that arrive later, and the ones standing now that count towards them.
-        if (groups.Count > 0)
+        if (run.Groups.Count > 0)
         {
             var reinforcementState = EnsureComp<KsRaidReinforcementStateComponent>(raidMap.Owner);
             reinforcementState.RuleUid = raidMap.Comp.RuleUid;
-            reinforcementState.Groups = groups;
+            reinforcementState.Groups = run.Groups;
         }
 
         PrepareNpcs(raidMap.Owner);
+    }
+
+    /// <summary>
+    ///     The rooms to fill, in the order the layout gave them, then shuffled: a reached cap leaves random rooms empty.
+    ///         Gate rooms are passed through, never held, and hot rooms are soaked in radiation: nobody and nothing is
+    ///         put in them.
+    /// </summary>
+    private static List<KsRaidRoom> GetRoomsToFill(KsRaidMapComponent raidMapComponent, System.Random random)
+    {
+        var rooms = new List<KsRaidRoom>(raidMapComponent.Rooms);
+        rooms.RemoveAll(room => room.Role == KsRaidRoomRole.Gate || (room.Hazard & KsRaidRoomHazard.Hot) != 0);
+        KsRaidRandom.Shuffle(rooms, random);
+        return rooms;
+    }
+
+    /// <summary>
+    ///     What is capped to a few per raid, a squad above all, keeps its places under the NPC cap until it is placed,
+    ///         so the plentiful kinds cannot crowd it out; rooms stay in random order, so no zone fills before another.
+    ///         Fills <see cref="KsRaidPopulationRun.CapOfEntity"/>, and <see cref="KsRaidPopulationRun.RoomsLeftFor"/>
+    ///         from <paramref name="rooms"/>: an entity that no room can take is never placed, so keeps no places.
+    /// </summary>
+    private static void CountCappedPlaces(KsRaidPopulationRun run, List<KsRaidRoom> rooms)
+    {
+        foreach (var zone in run.Theme.Zones)
+        {
+            foreach (var entry in zone.Npcs)
+            {
+                if (entry.MaxPerRaid is { } maxPerRaid)
+                    run.CapOfEntity[entry.Entity] = Math.Max(maxPerRaid, run.CapOfEntity.GetValueOrDefault(entry.Entity));
+            }
+        }
+
+        foreach (var room in rooms)
+        {
+            foreach (var entity in CappedEntitiesPlaceableIn(room, run.Theme))
+            {
+                run.RoomsLeftFor[entity] = run.RoomsLeftFor.GetValueOrDefault(entity) + 1;
+            }
+        }
     }
 
     /// <summary>
@@ -192,27 +195,24 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Fills one room. <paramref name="reserved"/> holds the tiles that stay empty and receives the tiles used.
-    ///         At most <paramref name="npcCap"/> NPCs are spawned. <paramref name="placed"/> counts what the raid has
-    ///         of each entity so far, for <see cref="KsRaidNpcEntry.MaxPerRaid"/>, and is added to; what
-    ///         <paramref name="capOfEntity"/> still allows of the capped entities is kept out of the cap for the rest,
-    ///         while <paramref name="roomsLeftFor"/> says a room yet to fill could take them.
+    ///     Fills one room, with at most <paramref name="npcCap"/> NPCs. What <see cref="KsRaidPopulationRun.CapOfEntity"/>
+    ///         still allows of the capped entities is kept out of the cap for the rest, while
+    ///         <see cref="KsRaidPopulationRun.RoomsLeftFor"/> says a room yet to fill could take them.
     ///         Lazy, as <see cref="Populate"/> is.
     /// </summary>
-    private IEnumerable<KsRaidSpawn> PopulateRoom(
-        Entity<MapGridComponent> grid,
-        KsRaidRoom room,
-        KsRaidThemePrototype theme,
-        IReadOnlyDictionary<Vector2i, int> distance,
-        HashSet<Vector2i> reserved,
-        int npcCap,
-        Dictionary<EntProtoId, int> placed,
-        Dictionary<EntProtoId, int> capOfEntity,
-        Dictionary<EntProtoId, int> roomsLeftFor,
-        System.Random random,
-        EntityUid raidMapUid,
-        Dictionary<int, KsRaidReinforcementGroup> groups)
+    private IEnumerable<KsRaidSpawn> PopulateRoom(KsRaidPopulationRun run, KsRaidRoom room, int npcCap)
     {
+        var grid = run.Grid;
+        var theme = run.Theme;
+        var distance = run.Distance;
+        var reserved = run.Reserved;
+        var placed = run.Placed;
+        var capOfEntity = run.CapOfEntity;
+        var roomsLeftFor = run.RoomsLeftFor;
+        var random = run.Random;
+        var raidMapUid = run.RaidMapUid;
+        var groups = run.Groups;
+
         if (room.Zone < 0 || room.Zone >= theme.Zones.Count)
             yield break;
 
