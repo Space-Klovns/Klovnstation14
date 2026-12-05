@@ -1,5 +1,7 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
@@ -281,7 +283,9 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         await Server.WaitPost(() => farEnd = DistanceBetween(farScavenger, farHostile));
 
         var tooCloseSettled = SettledMean(tooCloseSamples);
-        var controlSettled = SettledMean(controlSamples);
+        // The uncapped control backs right out of sight, loses the hostile and then goes to look where it was last seen, so its
+        //      mean no longer settles: how far the rifle kept it back is the furthest it got.
+        var controlFurthest = controlSamples.Max();
         // Halfway from the cap to the range: the capped scavenger settles at its cap, the uncapped one past its range.
         var standOffBound = (maxFiringDistance + rangedRange) / 2f;
 
@@ -290,7 +294,7 @@ public sealed class KsRaidScavengerCombatTest : GameTest
             Assert.That(tooCloseClosest, Is.GreaterThan(tooCloseStart - 0.25f), "a hostile too near should never be walked up to");
             Assert.That(tooCloseSettled, Is.GreaterThanOrEqualTo(tooCloseStart + 1f), "the scavenger should have backed off it");
             Assert.That(tooCloseSettled, Is.LessThanOrEqualTo(standOffBound), "but only back to the stand-off, not as far as the gun's ideal");
-            Assert.That(controlSettled, Is.GreaterThanOrEqualTo(rangedRange), "precondition: without the cap, the rifle keeps the control back past its range");
+            Assert.That(controlFurthest, Is.GreaterThanOrEqualTo(rangedRange), "precondition: without the cap, the rifle keeps the control back past its range");
             Assert.That(farEnd, Is.LessThanOrEqualTo(rangedRange + 0.25f), "past its range, it should close to where it shoots from");
             Assert.That(farEnd, Is.LessThan(farStart), "and no further than that, it has a line of fire");
             Assert.That(farEnd, Is.GreaterThanOrEqualTo(maxFiringDistance - 1f), "it shoots from a stand-off, it does not close in");
@@ -335,6 +339,64 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         Assert.Multiple(() =>
         {
             Assert.That(advancedWhileHolding, Is.LessThan(1f), "just after losing sight the scavenger should not advance on where the hostile went");
+        });
+    }
+
+    /// <summary>
+    ///     A scavenger that has lost its hostile behind a wall, once its hold is over, walks to where the hostile was last seen
+    ///         and not to where it is now: the hostile is moved to the far side of the wall, out of the scavenger's reach but
+    ///         inside its vision, as it goes. Sampled up to a generous cap, the scavenger must get to the last-seen spot, and
+    ///         never to the wall's other side. (Today's chase does not follow a hidden target: after the hold nothing is
+    ///         chased, and the scavenger had gone back to idling, so this fails without the search.)
+    /// </summary>
+    [Test]
+    public async Task TestScavengerSearchesWhereTheHostileWasLastSeen()
+    {
+        IgnoreWithoutModule();
+
+        var entManager = Server.EntMan;
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var (gridUid, _) = await MakeOpenGrid(new Vector2i(-8, -10), new Vector2i(24, 10));
+        EntityUid hostileUid = default, scavengerUid = default;
+
+        const float wallX = 12.5f;
+        await Server.WaitPost(() =>
+        {
+            for (var y = -8; y <= 8; y++)
+                entManager.SpawnAttachedTo(WallPrototype, new EntityCoordinates(gridUid, new Vector2(wallX, y + 0.5f)));
+
+            hostileUid = SpawnHostile(gridUid, 11.5f, 0.5f);
+            scavengerUid = SpawnScavenger(gridUid, 2.5f, 0.5f);
+        });
+
+        await RunSeconds(3);
+
+        var lastSeen = new Vector2(11.5f, 0.5f);
+        var laterSpot = new Vector2(14.5f, -3.5f);
+        var startDistance = 0f;
+        await Server.WaitPost(() =>
+        {
+            startDistance = (transformSystem.GetWorldPosition(scavengerUid) - lastSeen).Length();
+            transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, laterSpot));
+        });
+
+        var closestToLastSeen = float.MaxValue;
+        var crossed = false;
+        for (var second = 0; second < 30 && !crossed; second++)
+        {
+            await RunSeconds(1);
+            await Server.WaitPost(() =>
+            {
+                var position = transformSystem.GetWorldPosition(scavengerUid);
+                closestToLastSeen = Math.Min(closestToLastSeen, (position - lastSeen).Length());
+                crossed = position.X > wallX;
+            });
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(crossed, Is.False, "it should not go round the wall to where the hostile is now");
+            Assert.That(closestToLastSeen, Is.LessThan(startDistance - 3f), "it should go and look where the hostile was last seen");
         });
     }
 

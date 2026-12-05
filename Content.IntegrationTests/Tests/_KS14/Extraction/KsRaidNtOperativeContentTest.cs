@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -8,6 +9,7 @@ using Content.Server._KS14.NPC.Perception;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
+using Content.Server._KS14.NPC.Squad;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Inventory;
 using Content.Shared.NPC.Prototypes;
@@ -19,6 +21,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
 using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 
@@ -146,6 +149,107 @@ public sealed class KsRaidNtOperativeContentTest : GameTest
                     Assert.That(loose, Is.Zero, $"{trooper.Id}: {loose} magazines were left on the floor");
                     Assert.That(gunHasMagazine, $"{trooper.Id}: should hold a gun with a magazine in it");
                 });
+            });
+        }
+    }
+
+    // The stock spawners the raid's own are made from, which the Field Commander's squads use as they are: the controls.
+    private readonly (EntProtoId Raid, EntProtoId Stock)[] _raidAndStock =
+    [
+        ("KsRaidSpawnerOperativeNtArmedPistol", "KsRandomHumanoidSpawnerOperativeNtArmedPistol"),
+        ("KsRaidSpawnerOperativeNtArmedXL8", "KsRandomHumanoidSpawnerOperativeNtArmedXL8"),
+    ];
+
+    /// <summary>
+    ///     The raid's NanoTrasen forget a hostile they lost sooner than the same operative without the raid settings, which
+    ///         keeps what it had. Both lose sight of a hostile at once; the raid one has dropped it by its own memory time
+    ///         (read from its prototype) and the control still holds it past that, and the squad settings are shorter too.
+    ///         Nobody here reveals who shot them.
+    /// </summary>
+    [Test]
+    public async Task TestRaidNtForgetALostHostileSoonerThanTheStockOperative()
+    {
+        if (!SProtoMan.HasIndex(_moduleRule))
+        {
+            Assert.Ignore("The raid's NPCs are module data and the module is not here.");
+            return;
+        }
+
+        var timing = Server.ResolveDependency<IGameTiming>();
+        foreach (var (raid, stock) in _raidAndStock)
+        {
+            var (raidUid, raidTargetUid) = await SpawnScene(raid, distance: 5f);
+            var (stockUid, stockTargetUid) = await SpawnScene(stock, distance: 5f);
+
+            NpcPerceptionComponent raidPerception = null!, stockPerception = null!;
+            NpcSquadMemberComponent raidSquad = null!, stockSquad = null!;
+            await Server.WaitPost(() =>
+            {
+                raidPerception = SEntMan.GetComponent<NpcPerceptionComponent>(raidUid);
+                stockPerception = SEntMan.GetComponent<NpcPerceptionComponent>(stockUid);
+                raidSquad = SEntMan.GetComponent<NpcSquadMemberComponent>(raidUid);
+                stockSquad = SEntMan.GetComponent<NpcSquadMemberComponent>(stockUid);
+            });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(raidPerception.MemoryTime, Is.LessThan(stockPerception.MemoryTime), $"{raid.Id}: should remember a lost hostile for less time");
+                Assert.That(raidPerception.DeadReckoningTime, Is.LessThan(stockPerception.DeadReckoningTime), $"{raid.Id}: should guess less far ahead of a lost hostile");
+                Assert.That(raidPerception.SquadAlertWindow, Is.LessThan(stockPerception.SquadAlertWindow), $"{raid.Id}: its squad's alert should end sooner");
+                Assert.That(raidSquad.Tactics.HuntStartAge, Is.LessThan(stockSquad.Tactics.HuntStartAge), $"{raid.Id}: should hunt only a recently lost hostile");
+                Assert.That(raidSquad.Tactics.HuntTimeout, Is.LessThan(stockSquad.Tactics.HuntTimeout), $"{raid.Id}: should give a hunt up sooner");
+                Assert.That(raidPerception.RevealAttackers, Is.False, $"{raid.Id}: must not learn where a shooter is by being shot");
+                Assert.That(stockPerception.RevealAttackers, Is.False, $"{stock.Id}: the stock operative's reveal is as it was");
+                Assert.That(stockPerception.MemoryTime, Is.EqualTo(new NpcPerceptionComponent().MemoryTime), $"{stock.Id}: the control should keep the stock memory");
+            });
+
+            // The elites' contact goes at the same early moment with or without the raid settings (something of the elite's own, not
+            //   the memory time), so only the regular pair is followed through time; the elite's settings are checked above.
+            if (raid != _raidAndStock[0].Raid)
+                continue;
+
+            // Seen, then gone: the hostile is moved out of sight of both. Each second (up to the stock memory, plus a cap) both look again.
+            await Server.WaitPost(() =>
+            {
+                SEntMan.System<NpcPerceptionSystem>().UpdateNow(raidUid);
+                SEntMan.System<NpcPerceptionSystem>().UpdateNow(stockUid);
+                Assert.That(SEntMan.System<NpcPerceptionSystem>().TryGetContact(raidUid, raidTargetUid, out var seen) && seen.State == NpcContactState.Visible,
+                    $"{raid.Id}: should see the hostile before it goes");
+                Assert.That(SEntMan.System<NpcPerceptionSystem>().TryGetContact(stockUid, stockTargetUid, out seen) && seen.State == NpcContactState.Visible,
+                    $"{stock.Id}: should see the hostile before it goes");
+                var transformSystem = SEntMan.System<SharedTransformSystem>();
+                foreach (var targetUid in new[] { raidTargetUid, stockTargetUid })
+                {
+                    var parentUid = SEntMan.GetComponent<TransformComponent>(targetUid).ParentUid;
+                    transformSystem.SetCoordinates(targetUid, new EntityCoordinates(parentUid, new Vector2(28.5f, 0.5f)));
+                }
+            });
+
+            var lostAt = timing.CurTime;
+            TimeSpan? raidForgotAfter = null;
+            var stockForgotBeforeRaidMemory = false;
+            var cap = stockPerception.MemoryTime + TimeSpan.FromSeconds(10);
+            while (timing.CurTime - lostAt < cap && raidForgotAfter == null)
+            {
+                await Pair.RunTicksSync(15);
+                await Server.WaitPost(() =>
+                {
+                    var perceptionSystem = SEntMan.System<NpcPerceptionSystem>();
+                    perceptionSystem.UpdateNow(raidUid);
+                    perceptionSystem.UpdateNow(stockUid);
+                    if (!perceptionSystem.TryGetContact(raidUid, raidTargetUid, out _))
+                        raidForgotAfter = timing.CurTime - lostAt;
+
+                    if (!perceptionSystem.TryGetContact(stockUid, stockTargetUid, out _))
+                        stockForgotBeforeRaidMemory = true;
+                });
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(raidForgotAfter, Is.Not.Null, $"{raid.Id}: should have dropped a hostile out of sight for a long time");
+                Assert.That(raidForgotAfter, Is.LessThanOrEqualTo(raidPerception.MemoryTime + TimeSpan.FromSeconds(3)), $"{raid.Id}: should forget by its memory time");
+                Assert.That(stockForgotBeforeRaidMemory, Is.False, $"{stock.Id}: the control should still hold the contact when the raid one has dropped it");
             });
         }
     }
