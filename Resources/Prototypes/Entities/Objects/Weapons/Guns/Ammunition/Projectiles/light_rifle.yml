@@ -7,7 +7,7 @@
   - type: Projectile
     damage:
       types:
-        Piercing: 19
+        Piercing: 23 # KS14 modified
       percentilePenetration:
         Piercing: 0.2
 
