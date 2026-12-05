@@ -4,6 +4,7 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction.Purge;
 using Content.Shared._KS14.PopupLocalization;
+using System.Numerics;
 using System.Threading;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Timing;
@@ -25,6 +26,7 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsRaidAnnouncementSystem _raidAnnouncementSystem = default!;
     [Dependency] private EntityQuery<KsRaidPurgePresentationComponent> _presentationQuery = default!;
     [Dependency] private EntityQuery<KsExtractionRuleComponent> _ruleQuery = default!;
@@ -42,9 +44,36 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
             return;
 
         var origin = _mapSystem.GridTileToLocal(raidMapComponent.GridUid, gridComponent, KsRaidTileSystem.FindCentre(raidMapComponent));
+        var reach = GetFarCornerDistance((raidMapComponent.GridUid, gridComponent), _transformSystem.ToMapCoordinates(origin).Position);
         var clockComponent = EnsureComp<KsRaidPurgeClockComponent>(args.RaidMapUid);
-        StartClock((args.RaidMapUid, clockComponent), presentationComponent.Sequence, args.EndTime, origin);
+        StartClock((args.RaidMapUid, clockComponent), presentationComponent.Sequence, args.EndTime, origin, reach);
         Reschedule((args.RaidMapUid, EnsureComp<KsRaidPurgeScheduleComponent>(args.RaidMapUid), clockComponent));
+    }
+
+    private float GetFarCornerDistance(Entity<MapGridComponent> grid, Vector2 originPosition)
+    {
+        var bounds = _transformSystem.GetWorldMatrix(grid.Owner).TransformBox(grid.Comp.LocalAABB);
+        var farthest = 0f;
+        foreach (var corner in new[] { bounds.BottomLeft, bounds.BottomRight, bounds.TopLeft, bounds.TopRight })
+        {
+            farthest = MathF.Max(farthest, (corner - originPosition).Length());
+        }
+
+        return farthest;
+    }
+
+    /// <summary>
+    ///     The purge reaches as far as the pulse's front has spread.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnGetPurgeReach(ref KsRaidGetPurgeReachEvent args)
+    {
+        if (!_clockQuery.TryComp(args.RaidMapUid, out var clockComponent))
+            return;
+
+        args.Limited = true;
+        args.Origin = GetOrigin(clockComponent).Position;
+        args.Radius = GetFrontRadius(clockComponent, _gameTiming.CurTime) ?? 0f;
     }
 
     /// <summary>

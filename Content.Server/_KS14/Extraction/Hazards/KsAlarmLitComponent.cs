@@ -1,9 +1,10 @@
 namespace Content.Server._KS14.Extraction.Hazards;
 
 /// <summary>
-///     On a light that some alarm has turned red: what to give back once no alarm holds it.
+///     On a light that some alarm holds in its own colour (<see cref="KsAlarmLightSystem"/>): what to give back once no
+///         alarm holds it.
 /// </summary>
-[RegisterComponent, Access(typeof(KsTripwireSystem))]
+[RegisterComponent, Access(typeof(KsAlarmLightSystem))]
 public sealed partial class KsAlarmLitComponent : Component
 {
     [ViewVariables]
@@ -13,8 +14,11 @@ public sealed partial class KsAlarmLitComponent : Component
     public float OriginalEnergy;
 
     /// <summary>
-    ///     The tripwires holding the light red. It is restored when this empties.
+    ///     What holds the light, and how. The light is restored when this empties.
     /// </summary>
     [ViewVariables]
-    public HashSet<EntityUid> Alarms = new();
+    public Dictionary<EntityUid, KsAlarmLightLook> Holders = new();
 }
+
+/// <param name="EnergyFactor">Multiplies the light's own energy.</param>
+public readonly record struct KsAlarmLightLook(Color Color, float EnergyFactor);

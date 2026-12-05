@@ -50,6 +50,7 @@ public sealed class KsRaidPurgePresentationTest : GameTest
   - remaining: 2
     announcement: ks-extraction-announce-purge-seconds
   pulse:
+    speed: 15
     announcement: ks-extraction-announce-purge-now
 
 - type: entity

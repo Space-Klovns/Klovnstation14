@@ -34,4 +34,11 @@ public sealed partial class KsRaidPurgeClockComponent : Component
     /// </summary>
     [ViewVariables, AutoNetworkedField]
     public EntityCoordinates Origin;
+
+    /// <summary>
+    ///     How far the pulse's front goes before it has covered the facility: from <see cref="Origin"/> to the far corner
+    ///         of its grid. Once there, everything on the map is in it, however far out.
+    /// </summary>
+    [ViewVariables, AutoNetworkedField]
+    public float Reach;
 }

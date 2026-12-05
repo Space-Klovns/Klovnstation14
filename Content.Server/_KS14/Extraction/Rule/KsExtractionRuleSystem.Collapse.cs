@@ -1,4 +1,5 @@
 using Content.Server._KS14.Extraction.Deployment;
+using Content.Server._KS14.Extraction.Events;
 using Content.Server.Ghost;
 using Content.Server.Mind;
 using Content.Shared.Damage.Components;
@@ -33,7 +34,7 @@ public sealed partial class KsExtractionRuleSystem
     private readonly List<EntityUid> _purgeTargets = new();
 
     /// <summary>
-    ///     One hit of the purge, on every living mob on the raid map.
+    ///     One hit of the purge, on every living mob on the raid map that it has reached (<see cref="KsRaidGetPurgeReachEvent"/>).
     /// </summary>
     private void ApplyPurgeDamage(Entity<KsExtractionRuleComponent> rule)
     {
@@ -41,12 +42,25 @@ public sealed partial class KsExtractionRuleSystem
             return;
 
         // Collected first: a death can spawn or delete mobs (a split, a gib), which must not happen mid-walk.
+        var reachEv = new KsRaidGetPurgeReachEvent(mapUid);
+        RaiseLocalEvent(ref reachEv);
+        if (reachEv.Limited && reachEv.Radius <= 0f)
+            return;
+
+        var radiusSquared = reachEv.Radius * reachEv.Radius;
         _purgeTargets.Clear();
         var query = EntityQueryEnumerator<MobStateComponent, DamageableComponent, TransformComponent>();
         while (query.MoveNext(out var mobUid, out var mobStateComponent, out _, out var transformComponent))
         {
-            if (transformComponent.MapUid == mapUid && !_mobStateSystem.IsDead(mobUid, component: mobStateComponent))
-                _purgeTargets.Add(mobUid);
+            if (transformComponent.MapUid != mapUid || _mobStateSystem.IsDead(mobUid, component: mobStateComponent))
+                continue;
+
+            if (reachEv.Limited
+                && !float.IsPositiveInfinity(reachEv.Radius)
+                && (_transformSystem.GetWorldPosition(transformComponent) - reachEv.Origin).LengthSquared() > radiusSquared)
+                continue;
+
+            _purgeTargets.Add(mobUid);
         }
 
         foreach (var mobUid in _purgeTargets)
