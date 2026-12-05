@@ -10,7 +10,7 @@
   - type: Projectile
     damage:
       types:
-        Piercing: 40
+        Piercing: 45
         Structural: 30
 
 
@@ -40,8 +40,8 @@
   - type: Projectile
     damage:
       types:
-        Piercing: 14 # KS14
-        Structural: 10
+        Piercing: 10
+        Structural: 6
 
 - type: entity
   parent: PelletShotgun
