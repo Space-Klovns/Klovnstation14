@@ -25,6 +25,7 @@ public sealed class KsRoomRulesTest : GameTest
     private readonly ProtoId<DungeonRoomPrototype> _sidesRoom = "KsTestRoomRulesSides";
     private readonly ProtoId<DungeonRoomPrototype> _turnsRoom = "KsTestRoomRulesTurns";
     private readonly ProtoId<DungeonRoomPrototype> _plainRoom = "KsTestRoomRulesPlain";
+    private readonly ProtoId<DungeonRoomPrototype> _plainTallRoom = "KsTestRoomRulesPlainTall";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -60,6 +61,13 @@ public sealed class KsRoomRulesTest : GameTest
 - type: dungeonRoom
   id: KsTestRoomRulesPlain
   size: 6,4
+  atlas: /Maps/_KS14/Extraction/Dungeon/core_generic.yml
+  offset: 0,0
+
+# The plain room turned a quarter: its size, for the door maths.
+- type: dungeonRoom
+  id: KsTestRoomRulesPlainTall
+  size: 4,6
   atlas: /Maps/_KS14/Extraction/Dungeon/core_generic.yml
   offset: 0,0
 ";
@@ -177,8 +185,7 @@ public sealed class KsRoomRulesTest : GameTest
         for (var turn = 0; turn < 4; turn++)
         {
             var transform = Matrix3Helpers.CreateTransform(Vector2.Zero, new Angle(turn * System.Math.PI / 2));
-            var turnedSize = turn % 2 == 0 ? room.Size : new Vector2i(room.Size.Y, room.Size.X);
-            var turnedRoom = new DungeonRoomPrototype { Size = turnedSize };
+            var turnedRoom = turn % 2 == 0 ? room : Room(_plainTallRoom);
             foreach (var door in doors)
             {
                 var expected = DungeonJob.KsConnectorTile(room, door, transform, beyondEdge: true);
