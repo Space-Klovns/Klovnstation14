@@ -488,7 +488,7 @@ public sealed class KsFluidmosDeviceTests : GameTest
     }
 
     [Test]
-    public async Task InternalsDeliverNoFluid()
+    public async Task InternalsDeliverVaporButNoLiquid()
     {
         var server = Pair.Server;
         var testMap = await CreateBreathableTestMap();
@@ -501,7 +501,13 @@ public sealed class KsFluidmosDeviceTests : GameTest
             Assert.That(tank.Comp.Air.FluidCapable, "Gas tank air cannot hold fluid.");
 
             FillWithFluid(tank.Comp.Air);
-            var liquidBefore = tank.Comp.Air.Fluid!.LiquidUnits;
+
+            // Put some solid in too, so the assertion below is not vacuous.
+            Assert.That(tank.Comp.Air.Fluid!.TryGetAmount(WaterKey, out var water), "The tank has no water.");
+            tank.Comp.Air.Fluid.SetAmount(WaterKey, new KsFluidAmount(5f, water.Liquid, water.Vapor));
+
+            var liquidBefore = tank.Comp.Air.Fluid.LiquidUnits;
+            var solidBefore = tank.Comp.Air.Fluid.SolidUnits;
             var vaporBefore = tank.Comp.Air.Fluid.VaporMoles;
 
             var breath = gasTankSystem.RemoveAirOutput(tank, Atmospherics.BreathVolume);
@@ -509,9 +515,13 @@ public sealed class KsFluidmosDeviceTests : GameTest
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(breath.TotalMoles, Is.GreaterThan(0f), "Internals delivered no gas.");
-                Assert.That(breath.Fluid, Is.Null, "Internals delivered fluid.");
+                Assert.That(breath.Fluid, Is.Not.Null, "Internals delivered no vapor.");
+                Assert.That(breath.Fluid!.VaporMoles, Is.GreaterThan(0f), "Internals delivered no vapor.");
+                Assert.That(breath.Fluid.LiquidUnits, Is.EqualTo(0f), "Internals delivered liquid.");
+                Assert.That(breath.Fluid.SolidUnits, Is.EqualTo(0f), "Internals delivered solid.");
                 Assert.That(tank.Comp.Air.Fluid!.LiquidUnits, Is.EqualTo(liquidBefore).Within(0.001f), "The tank lost liquid to a breath.");
-                Assert.That(tank.Comp.Air.Fluid.VaporMoles, Is.EqualTo(vaporBefore).Within(1e-6f), "The tank lost vapor to a breath.");
+                Assert.That(tank.Comp.Air.Fluid.SolidUnits, Is.EqualTo(solidBefore).Within(0.001f), "The tank lost solid to a breath.");
+                Assert.That(tank.Comp.Air.Fluid.VaporMoles, Is.LessThan(vaporBefore), "The tank kept all its vapor.");
             }
         });
     }
