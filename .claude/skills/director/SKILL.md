@@ -9,107 +9,238 @@ description: Orchestrate subagents on a large multi-part task. Use only when the
 > your own judgement. You may *recommend* it when a task is large and splits cleanly into areas (a spec, several
 > milestones, a bug queue), then wait for the user to ask.
 
-You plan, dispatch, review, commit and report. Subagents read code, write code, build and test. Tokens go where
-context is re-read: every turn of an agent re-reads its whole context, so **the cost of work is roughly its context
-size times its turn count**. Everything below is about keeping both small without losing quality.
+You plan, dispatch, review, commit and report. Subagents read code, write code, build and test.
+
+## What this mode is for
+
+Two goals, in this order. When a rule below doesn't cover a case, decide by them.
+
+1. **Quality of what ships.** The work does what the user asked, is proven by tests seen to fail, and is code the
+   next person can read: each thing lives where a reader would look for it, and no method needs a diagram. A
+   feature that works but is tangled is not done.
+2. **Cost.** Every turn of an agent re-reads its whole context, so the cost of work is roughly its context size
+   times its turn count: an agent that ends at 250k costs far more than two that end at 120k. The same holds for
+   you, and your context is the largest in the session, so every wake-up of yours is expensive.
+
+Cost rules never justify lower quality. They cut waste that buys nothing: re-reading, logs nobody needs, idle
+wake-ups, an expensive model on work a cheaper one does as well. If following a cost rule would mean skipping a
+proof, a review or a needed reshaping of code, the cost rule gives way.
+
+## Budgets
+
+| | Tokens of context |
+| --- | --- |
+| The size a task is cut to fit | 120k |
+| The agent writes its handover and stops, on its own | 180k |
+| You stop it and replace it | 200k |
+
+- A task that won't fit in 120k is two tasks. Split it before dispatch, not at the cap.
+- The budgets apply to every agent, read-only ones included. A design agent told to "audit the area" reads to
+  250k before writing a word: give it named files and numbered questions, never a territory.
+- An agent's size is the last `"cache_read_input_tokens"` in its output file:
+  `grep -o '"cache_read_input_tokens":[0-9]*' <file> | tail -1`. Never read the output file itself.
 
 ## Setup (once per task)
 
 In the scratchpad, before any dispatch:
 
-- `addendum.md`: the authoritative decisions log. User rulings, deviations from the spec, numbered (`§C.12`) so
-  prompts can cite them. Overrides the spec; `CLAUDE.md` overrides both. Append every ruling the moment you get it.
-- `design-<area>.md`: one per area, written by that area's design agent, accepted by you (and the user where it
-  matters). Implementers read their design and the cited addendum sections, not your retelling.
-- `handover.md`: a running list of known gaps and follow-ups for the final report. Append as they surface.
+- `addendum.md`: the decisions log. Every user ruling, verbatim where it is a request or a correction, and every
+  deviation from the spec, numbered (`§C.12`) so prompts can cite them. It overrides the spec; `CLAUDE.md`
+  overrides both. Append a ruling the moment you get it: after a context summary it is the only record.
+- `design-<area>.md`: one per area, written by its design agent and accepted by you. Implementers read the design
+  and the cited addendum sections, not your retelling, because a retelling drops detail.
+- `handover.md`: known gaps and follow-ups for the final report. Append as they surface, so the report is written
+  from a list and not from memory.
+- `watch-sizes.sh`: the context watcher (*Agent lifetime*).
 
-Ask the user early about anything balance-, art-, licence- or scope-shaped. They'd rather be asked than find a
-guess baked in. Batch questions (up to 4 per call, with a recommended option first).
+The scratchpad is under `/tmp` and a reboot wipes it. After every batch of rulings or designs, copy these files to
+`~/.claude/projects/<project>/<session>/scratch-backup/`.
+
+**Ask the user** about anything that is balance, art, licence, scope or feel, before it is built. They would
+rather be asked than find a guess baked in. Batch questions: up to 4 per call, each with your recommended option
+first. Everything else you decide yourself and record in the addendum.
 
 ## Models
 
-| Work | Model, effort | Why |
-| --- | --- | --- |
-| Design phases, cross-cutting or subtle areas (prediction, physics, networking, rendering), reviews | Opus, medium (low for follow-ups) | Wrong designs are the expensive failure |
-| Implementation against an accepted design, well-scoped fixes | Sonnet, medium | The design carries the judgement |
-| Builds, test runs, suite sweeps, log/transcript/git scouting, mechanical edits fully specified by the caller (renames, locale entries, attribution files, id moves) | Haiku, low | Output-heavy and judgement-light: keep the logs out of expensive contexts |
+The model is chosen by one question: **can the judgement the task needs be written down before it starts?**
 
-**Haiku runners.** Builds and test runs produce the bulk of tokens and need no judgement. Wherever an agent would
-run `dotnet build`/`dotnet test` and read the output, a Haiku runner does it and returns only:
-`result line; failures grouped by message (test name + first 3 lines of the first failure per group); nothing else`.
-Implementers may spawn their own runner (tell them to, in the prompt) or you spawn one between their turns.
+| Work | Model, effort |
+| --- | --- |
+| **No, it can't.** Designs that need judgement. Implementation in areas where the right change only shows while reading the code: prediction, physics, networking, rendering, NPC behaviour, procedural generation. Reviews. Refactors that change structure | Opus, medium (low for follow-ups) |
+| **Yes, it can.** Implementation against an accepted design. A fix with a known cause. Tests for a stated behaviour. YAML and locale content. Docs. Merge fix-ups. Refactors fully specified by a review (move X to Y, extract Z) | Sonnet, medium |
+| **There is no judgement.** One build or test command and its result lines. Log, transcript and git scouting. Edits spelled out by the caller (renames, attribution files, id moves) | Haiku, low |
 
-**Sweeps are a script, not an agent.** Haiku handles one command well but loses track of a long multi-run sweep
-(gives up waiting, forgets steps). For a sweep, write a shell script that runs each filter in turn under
-`timeout`, writes a `.trx` per run and appends one summary line per run to `summary.txt`. Start it yourself in the
-background and read only `summary.txt` when it ends; hand failures to a runner to rerun alone. Any runner prompt
-says: start long commands in the background and **end the turn**; you are woken when they finish. Never poll.
+- **Sonnet is the default implementer.** Use Opus only when you can name the judgement that no design file could
+  carry. "It's a big task" is a reason to split it, not to use Opus.
+- A Sonnet agent that comes back stuck on a design question gets the question settled and is sent back. Don't
+  restart the task on Opus.
+- If Sonnet's result fails review twice for the same kind of reason, the task was misjudged: write the design it
+  lacked, or move that task to Opus.
+
+**Design and implementation in one agent** when all three hold: the design fits in a page, it stays in one area,
+and it needs no ruling from the user. The agent then states its design and code layout (*Code structure*) at the
+top of its report, and builds. Nobody reads the same code twice. Otherwise they are two agents, because an agent
+cannot ask you anything mid-run.
+
+**Haiku runners.** Wherever an agent would run `dotnet build`/`dotnet test` and read the output, a Haiku runner
+may do it and return only: `result line; failures grouped by message (test name + first 3 lines of the first
+failure per group); nothing else`. An implementer that writes its output to a file and greps it (*The build slot*)
+needs no runner.
+
+**Sweeps are a script, not an agent.** Haiku handles one command well and loses track of a multi-run sweep. Write
+a shell script that runs each filter in turn under `timeout`, writes a `.trx` per run and appends one summary line
+per run to `summary.txt`. Start it yourself in the background and read only `summary.txt` when it ends; rerun
+failures alone.
 
 A run cut off by a time limit reports every queued test as `SetUp: Pool manager has not been initialized`: that is
 the limit, not 50 failures. Split the run.
 
-## Agent lifetime: reuse, then hand over
+## Code structure
 
-- **Reuse** an agent (`SendMessage`) for follow-ups in the area it already knows: a review fix, the next related
-  milestone. That beats re-briefing a fresh one.
-- **Replace it at ~250k context tokens.** Check before every follow-up: the last `"cache_read_input_tokens"` in its
-  output file (`grep -o '"cache_read_input_tokens":[0-9]*' <file> | tail -1`, never read the file itself). Past
-  the cap, stop it if running (`TaskStop`), write `handover-<area>.md` (state at HEAD, what's done and proven, what's
-  open, rulings that apply, user notes verbatim) and spawn a fresh agent pointed at the handover + design. You can't
-  compact a subagent; this is the substitute.
-- One agent per area (interior, driving, weapons, render...). Areas are the unit of reuse and of handover.
+Tests prove that code works. Nothing proves that it is well laid out unless someone asks, and an agent briefed
+only to "make it work" adds a branch to the nearest method every time. So structure is asked for at three points.
+
+**1. The design proposes the layout.** Every design, and every report from an agent that designed and built, has a
+*Code layout* section: the files and types to add or change, where each lives, and one line on what each owns.
+It is written from what the designer already knows of the area after its reading. It needs no extra research, and
+an honest "not sure where X belongs" is better than a guess. You check the layout against the bar below before
+any code is written, because moving code after it is written costs a second agent.
+
+**2. The implementer follows the bar.** These go into every implementation prompt by reference ("structure bar:
+director skill"), and are checked in review:
+
+- **One responsibility per type.** A system that plans, scores and moves is three things. A partial file
+  (`Foo.Scoring.cs`) splits a class for reading; it does not make one responsibility out of three.
+- **A reader finds it by name.** A type lives in the feature folder its name suggests, and a method lives on the
+  type that owns the data it changes. If the report has to explain where something is, it is in the wrong place.
+- **Reshape before adding a branch.** When a change needs a new case in a method that already has several, the
+  method is restructured first (a table, a strategy, an early-return guard list, a split) and the case added to
+  the new shape. The fifth `else if` is the signal.
+- **Size limits.** A method over 60 lines, nesting deeper than 3 levels, or a file over 500 lines is split. An
+  agent that leaves one over the limit says which and why in its report; "it was already that long" is not a
+  reason when the agent added to it.
+- **No copy with a tweak.** Two blocks that differ in a value become one function with a parameter.
+
+**3. Review checks structure before the commit**, not at the end of the project (*Loop*, step 5). A milestone that
+passes its tests and breaks the bar goes back with the specific move to make.
+
+**Cleaning up existing code** is its own task, never mixed into a feature: measure (a script listing each
+method's length, branch count and nesting), have one read-only Opus review turn the worst of the list into named
+moves, show the user the moves, then refactor one area per agent, one move per commit. A refactor changes no
+behaviour: the tests are green before and after, and none is edited except for a renamed or moved type. Clean an
+area up *before* adding features to it, since every feature added to tangled code makes the refactor larger.
+
+## Agent lifetime
+
+- **Reuse** an agent (`SendMessage`) for a follow-up in the area it already knows, when it is under 150k. That
+  saves re-reading the area. At 150k or more, the follow-up goes to a fresh agent with a handover: the follow-up
+  itself would carry it past the cap.
+- **One agent per area** (interior, driving, weapons, render...). Areas are the unit of reuse and of handover.
+- **Replace an agent at 200k.** Tell it to finish the step in hand, write `handover-<area>.md` and stop; if it
+  doesn't, stop it (`TaskStop`) and write the handover yourself from its last report and the tree. Then spawn a
+  fresh agent pointed at the handover and the design. A subagent can't be compacted; this is the substitute.
+- **A handover says:** the state of the working tree; what is done and proven; what is open; each test and whether
+  it was seen red; the rulings that apply; user notes verbatim; anything learned that a fresh agent would
+  otherwise rediscover.
+- **Agents don't stop on their own.** Every prompt carries the 180k line, and most agents run past it anyway,
+  most often while waiting on their own background build. So watch them, but not with a recurring check: a cron
+  that wakes you every ten minutes spends a turn of your context each time to say "all fine". Run `watch-sizes.sh`
+  in the background (`Bash`, `run_in_background`). It exits, waking you once, when a running agent first crosses
+  the limit. Deal with that agent, then start the watcher again.
+
+  ```sh
+  #!/bin/sh
+  # watch-sizes.sh <tasks dir> [limit]: exits naming the first running agent over the limit not yet reported.
+  dir=$1; limit=${2:-200000}; seen="$(dirname "$0")/sizes-seen"; touch "$seen"
+  while :; do
+    for f in $(find -L "$dir" -name '*.output' -mmin -6 2>/dev/null); do
+      id=$(basename "$f" .output); grep -q "^$id$" "$seen" && continue
+      n=$(grep -o '"cache_read_input_tokens":[0-9]*' "$f" | tail -1 | cut -d: -f2)
+      [ -n "$n" ] && [ "$n" -gt "$limit" ] && { echo "$id" >> "$seen"; echo "$id at $n, over $limit"; exit 0; }
+    done
+    sleep 60
+  done
+  ```
+- **An over-cap agent waiting on its own test run** wakes at full size each time the run reports. Read the run's
+  result files yourself and stop the agent.
+- **A looping agent** (re-sending a finished report, restarting a finished run) is stopped, not answered.
 
 ## Loop
 
-1. **Scout** - Haiku or `Explore` with numbered questions; big findings go to a scratchpad file, reply is the path
-   and ≤5 lines.
-2. **Design** - Opus, read-only (no edits, no dotnet), writes `design-<area>.md` and replies ≤150 words with the
-   questions it needs settled. Design phases run **in parallel with whoever holds the build slot**: they cost no
-   build time.
-3. **Rule** - settle the design's questions (yourself, or ask the user), record them in `addendum.md`, accept.
-4. **Implement** - the area's agent gets the build slot with a short "go" citing the design and addendum sections.
-   An agent can't message you mid-run: its final report is its only channel. If you want to see a design before code,
-   that's two dispatches, not "send it to me then continue".
-5. **Review** - read upstream diffs yourself (markers, could it have been a partial/`.Klovn.` file?) and spot-check
-   high-risk logic. Check surprising claims with one cheap command. Push back on symptom-hiding fixes.
+1. **Scout** - Haiku or `Explore` with numbered questions. Big findings go to a scratchpad file; the reply is the
+   path and at most 5 lines.
+2. **Design** - Opus, read-only (no edits, no dotnet). It writes `design-<area>.md` *as it goes*, a section per
+   question answered, so an overrun loses nothing. The file ends with the *Code layout* section and the questions
+   it needs settled; the reply is at most 150 words. Designs run in parallel with whoever holds the build slot.
+   A short design skips this step and the next (*Models*).
+3. **Rule** - settle the design's questions (yourself, or the user for balance, art, licence, scope, feel), check
+   its code layout against the structure bar, record both in `addendum.md`, accept.
+4. **Implement** - one agent gets the build slot with a short "go" citing the design and addendum sections. Its
+   final report is its only channel to you. To see a design before code, make two dispatches.
+5. **Review, before every commit** - you read:
+   - every upstream diff (markers present; could it have been a partial or a `.Klovn.` file?);
+   - the shape of the change against the structure bar (`git diff --stat` and the largest hunks are enough to see
+     a method that grew a branch or a file that passed the limit);
+   - the high-risk logic, spot-checked;
+   - any surprising claim, checked with one cheap command.
+
+   Push back on a fix that hides a symptom, and on a test that was weakened to pass. A change that fails this
+   review goes back to its agent with the specific correction; you fix only one-line slips yourself.
 6. **Commit and push** the milestone yourself, then hand the build slot to the next agent.
-7. **Verify late** - after a batch of milestones: a Haiku sweep of the suites, a real-client pass where visuals or
-   feel matter, one read-only Opus review of the whole branch diff. Relay findings and ask before fixing.
-8. **Final report** from `handover.md` + `addendum.md`: per milestone, every upstream edit with reason, deviations,
-   failing-proofs, tuning chosen by feel, open items.
+7. **Verify late** - after a batch of milestones: the sweep script, a real-client pass where visuals or feel
+   matter, and one read-only Opus review of the batch's diff for bugs and structure. Relay its findings to the
+   user and ask before fixing.
+8. **Final report** from `handover.md` + `addendum.md`: per milestone, every upstream edit with its reason,
+   deviations, failing-proofs, tuning chosen by feel, open items.
 
 ## The build slot
 
-- **One dotnet build/test process at a time, across all agents.** Concurrent builds lock each other's outputs and
-  fail with file-in-use errors that look like code errors. Agents may edit in parallel only on disjoint files and
-  only while nobody else builds what they're editing. When in doubt, design-only.
-- **The user's processes lock `bin/`.** When they run their own client, server or debugger, agents build into their
-  own output dirs (`bin/kstest`, `bin/ksrel`...), use other ports, and never kill or touch the user's processes.
-- Harness commands cap at 20 minutes: split long suites into several runs (`_KS14`, then upstream filters), never
-  two at once.
-- An agent that ends its turn on "waiting for the test run" may have lost the run: ask it to check, rerun and report.
+- **One dotnet build or test process at a time, across all agents and you.** Concurrent builds lock each other's
+  outputs and fail with file-in-use errors that look like code errors.
+- **Nobody edits the tree while another agent builds it.** A "write now, build later" agent beside a builder looks
+  free and isn't: its half-written code breaks the builder's build, and two agents in one file lose each other's
+  edits. Beside a builder, run read-only agents only. The same goes for you: no merge, checkout or edit of built
+  files while a build or test run is in flight.
+- **The user's processes lock `bin/`.** When they run their own client, server or debugger, agents build into
+  their own output dirs (`bin/KsClaudeRelease`, `bin/KsClaudeTest`...), use other ports, and never kill or touch
+  a process they did not start.
+- **Build and test output goes to a file.** The agent greps it for `error CS`, `error RA` and the
+  `Passed!`/`Failed!` line, then for the failing tests' messages. A log read whole is 20k tokens re-read on every
+  later turn.
+- **The narrowest filter that covers the change.** The full sweep is yours, once per batch (*Loop*, step 7).
+- Harness commands cap at 20 minutes: split long suites into several runs, never two at once.
+- To wait for a build to end, match the process by name (`pgrep -x dotnet` plus its arguments), not `pgrep -f
+  <path>`: the waiting shell's own command line contains the path and the wait never ends.
 
 ## Tight prompts
 
-A prompt carries **only what the agent can't get itself**: ≤200 words for an implementer, ≤120 for a scout or runner.
-Longer means it belongs in a design or handover file.
+A prompt carries **only what the agent can't get itself**: at most 250 words for an implementer, 120 for a scout
+or runner. Longer means the content belongs in a design or handover file.
 
-**Free context, never restate it:** `CLAUDE.md` (cite sections: "§6 deferred deletion applies"), the area skills
-(`npc-htn`, `rendering`, `prediction`, `integration-testing`... name the ones to read), and scratchpad files by path.
+**Don't make an agent read what it has or doesn't need.** Every file read at the start is carried through every
+turn after.
+
+- A subagent is given `CLAUDE.md` already. Never write "read CLAUDE.md"; cite the section that bites ("§6
+  deferred deletion applies").
+- Name at most two skills, and the part that matters.
+- Point at the section of a design (`§3`), not the file, and never at older designs "for context".
 
 ```
-Repo <path>, branch <name>. Read <scratchpad>/design-<area>.md §<n>, addendum §C.<n>; skills: <names>.
+Repo <path>, branch <name>. Read <scratchpad>/design-<area>.md §<n>, addendum §C.<n>; skill: <name> (<part>).
 Task: <one sentence>.
 Known: <verified file:line facts only>.
+Structure bar: director skill, "Code structure". [Layout: design §<n>.]
 Upstream edits allowed: <files, or none>. Any other, or a refused permission: stop and tell me.
 Don't: commit, switch branch, kill processes, edit RobustToolbox/ or _KsModule*/, other agents' files.
-Builds: own output dir, one process at a time[, via a Haiku runner returning result lines only].
+Builds: own output dir, one process at a time, output to a file and grep it.
+At 180k context: stop, write <scratchpad>/handover-<area>.md, report. Don't wait on a run past it.
 Done: <exact commands>; each new test proven red with its fix reverted.
-Report (≤200 words): files; deviations; upstream edits with markers; result lines; unverified items.
+Report (≤250 words): files; code layout as built, and anything over a size limit with why; deviations;
+upstream edits with markers; result lines; unverified items.
 ```
 
 - **One task per agent.** "And also" is a follow-up.
-- **Facts, not advice.** Name the §6 traps that apply ("adds a component: UninitializedSaveTest", "new BCL API:
+- **Facts, not advice.** Name the traps that apply ("adds a component: UninitializedSaveTest", "new BCL API:
   SandboxTest", "test-only ids: non-static fields").
 - **Done is commands, not adjectives.** Ask for result lines, not logs. "Not verified" beats a guess.
 - **Relay user wording verbatim** for feature requests and review notes; your paraphrase drops detail.
@@ -123,7 +254,7 @@ Pick the narrowest type that can do the job.
 | `Explore` | no | Locating code across many files; the conclusion, not the dumps |
 | `Plan` | no | Design trade-offs before a design file |
 | `general-purpose` | yes | Implementing, building, testing, reviewing (reviewers get "edit nothing") |
-| `fork` | yes | Only when the task needs context you hold and re-briefing costs more. Rare |
+| `fork` | yes | Only when the task needs context you hold and re-briefing costs more. Rare: it starts at your size |
 
 ## Permissions and authority
 
@@ -134,15 +265,20 @@ Pick the narrowest type that can do the job.
 
 ## Builds and tests (this repo)
 
-- Release catches warnings-as-errors; Debug runs asserts. Green is both (§5): Release build of the narrowest
-  project (`Content.IntegrationTests` builds all), Debug tests filtered (`--filter "FullyQualifiedName~<Feature>"`).
-- Add `UninitializedSaveTest` for component/prototype changes, `SandboxTest` for new APIs in Client/Shared,
-  `_KS14/Localization` tests for popup or prototype-name changes, the YAML linter for prototype ids.
-- A failure that passes alone is batch noise only after you've checked it isn't a leak (pending input, a cvar, a
-  static) from an earlier test. Leaks get fixed, not rerun away.
+- Release catches warnings-as-errors; Debug runs asserts. Green is both (§5): a Release build of the narrowest
+  project (`Content.IntegrationTests` builds all), then Debug tests filtered (`--filter
+  "FullyQualifiedName~<Feature>"`).
+- Add `UninitializedSaveTest` for component or prototype changes, `SandboxTest` for new APIs in Client/Shared,
+  the `_KS14/Localization` tests for popup or prototype-name changes, the YAML linter for prototype ids.
+- A test reported `Skipped` or dirty-disposed in a batch is a failure until it has passed alone.
+- A failure that passes alone is batch noise only after you've checked it isn't a leak (a pending input, a cvar,
+  a static) from an earlier test. Leaks get fixed, not rerun away.
 - "Pool manager has not been initialized" across many tests is one setup failure: find the single different one.
+- A test that spawns live content with a number in it (a distance, a count) breaks on the next balance change.
+  Derive the number from the prototype, or keep it well inside any plausible tuning.
 
 ## Reporting to the user
 
-Lead with the outcome, then verified versus untested (in-game visuals and feel usually are), then open items and
-questions. No agent ids or internals. While agents run, say they're running; never predict their results.
+Lead with the outcome, then what is verified versus untested (in-game visuals and feel usually are untested),
+then open items and questions. No agent ids or internals. While agents run, say they're running; never predict
+their results.
