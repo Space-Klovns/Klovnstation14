@@ -169,6 +169,39 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         return null;
     }
 
+    // The seed contract: every stage draws from its own stream, System.Random(seed * 31 + salt), so what one stage
+    // draws never shifts another's. A salt may never change or repeat, and a new stage takes a new one.
+    private const int PopulationSalt = 17;
+    private const int PowerSalt = 29;
+    private const int SecuritySalt = 41;
+    private const int BreachSalt = 53;
+    private const int HazardsSalt = 59;
+    private const int CorridorLightsSalt = 71;
+
+    private delegate void KsRaidPlacementStage(
+        KsRaidGenerationJob job,
+        Entity<KsRaidMapComponent> raidMap,
+        Entity<MapGridComponent> grid,
+        KsRaidThemePrototype theme,
+        System.Random random);
+
+    private readonly record struct KsRaidStageEntry(string Name, int Salt, KsRaidPlacementStage Run);
+
+    /// <summary>
+    ///     The stages between the power plant and the population that only place things, in the order they run.
+    /// </summary>
+    private static readonly KsRaidStageEntry[] PlacementStages =
+    [
+        new("corridor lights", CorridorLightsSalt, static (job, raidMap, grid, theme, random) => job._powerSystem.PlaceCorridorLights(raidMap, grid, theme, random)),
+        new("security", SecuritySalt, static (job, raidMap, grid, theme, random) => job._securitySystem.Place(raidMap, grid, theme, random)),
+        new("hazards", HazardsSalt, static (job, raidMap, grid, theme, random) => job._hazardSystem.Place(raidMap, grid, theme, random)),
+    ];
+
+    private static System.Random StageRandom(int seed, int salt)
+    {
+        return new System.Random(unchecked(seed * 31 + salt));
+    }
+
     /// <summary>
     ///     Makes the raid on a new map: dungeon, layout, power, security and population. Null on success, else why the
     ///         map was discarded.
@@ -190,7 +223,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
 
         // Carving a breach must never split the grid either, so this is no longer after the lock; own stream.
         grid.Comp.CanSplit = false;
-        _breachSystem.Carve((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 53)));
+        _breachSystem.Carve((mapUid, raidMapComponent), grid, theme, StageRandom(seed, BreachSalt));
         await SuspendIfOutOfTime();
 
         // From here on no tile of the facility changes, so it never splits into pieces: nothing breaks through to the
@@ -201,28 +234,24 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         await SuspendIfOutOfTime();
 
         // Before the population, which then keeps off the plant's tiles; own stream as well.
-        if (!_powerSystem.TryPower((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 29)), out failure))
+        if (!_powerSystem.TryPower((mapUid, raidMapComponent), grid, theme, StageRandom(seed, PowerSalt), out failure))
             return failure;
 
-        // Dim wall lights along the corridors, as bus loads of their own; own stream.
-        _powerSystem.PlaceCorridorLights((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 71)));
-        await SuspendIfOutOfTime();
-
-        // After the plant, which the fixtures keep clear of, and before the population, which keeps clear of them; own
-        // stream.
-        _securitySystem.Place((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 41)));
-        await SuspendIfOutOfTime();
-
-        // After the fixtures, which it keeps clear of, and before the population, which keeps clear of it; own stream.
-        _hazardSystem.Place((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 59)));
-        await SuspendIfOutOfTime();
+        // The stages that place something and nothing else, each on a stream of its own: dim wall lights along the
+        // corridors (as bus loads of their own); the security fixtures, after the plant, which they keep clear of, and
+        // before the population, which keeps clear of them; the hazards, after the fixtures and before the population.
+        foreach (var stage in PlacementStages)
+        {
+            stage.Run(this, (mapUid, raidMapComponent), grid, theme, StageRandom(seed, stage.Salt));
+            await SuspendIfOutOfTime();
+        }
 
         // Own stream: the layout's draws do not shift what the population gets. A few spawns a tick: the map is
         // paused and stays so until the job is done, so nothing sees it half filled.
         var npcs = 0;
         var items = 0;
         var spawnsThisTick = 0;
-        foreach (var spawn in _populationSystem.Populate((mapUid, raidMapComponent), grid, theme, new System.Random(unchecked(seed * 31 + 17))))
+        foreach (var spawn in _populationSystem.Populate((mapUid, raidMapComponent), grid, theme, StageRandom(seed, PopulationSalt)))
         {
             switch (spawn.Kind)
             {
