@@ -127,8 +127,8 @@ public sealed partial class KsTripwireSystem : SharedKsTripwireSystem
     {
         // A by-value class event, so it has no Entity<T> handler (RA0054).
         // Tampering by force is loud; cutting is the quiet way. The post is going, so it only rings once: there is no
-        //      post left to hold the lights red or the klaxon going.
-        if (!IsAlarming(uid))
+        //      post left to hold the lights red or the klaxon going. A dark or cut post is inert: nothing sounds it.
+        if (!IsAlarming(uid) && IsArmed((uid, component)))
             Ring((uid, component), tripper: null);
     }
 

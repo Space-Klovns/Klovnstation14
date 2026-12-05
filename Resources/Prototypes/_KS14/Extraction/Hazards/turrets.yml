@@ -39,7 +39,7 @@
   parent: BaseStructure
   id: KsRaidTurretConsole
   name: turret control panel
-  description: Sets what the laser turrets shoot at.
+  description: Sets what the turrets shoot at.
   components:
   - type: Transform
     anchored: true

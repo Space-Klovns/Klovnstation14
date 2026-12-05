@@ -495,6 +495,29 @@ public sealed class KsTripwireTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A post with no power does nothing, whatever sets it off: smashed dark, it does not disturb the NPCs either.
+    /// </summary>
+    [Test]
+    public async Task SmashingADarkTripwireIsSilent()
+    {
+        await Server.WaitPost(() => SEntMan.System<KsPowerSwitchSystem>().SetOn(_rig.Generator, false));
+        await Pair.RunTicksSync(SettleTicks);
+
+        await Server.WaitPost(() =>
+        {
+            var damage = new DamageSpecifier(Server.ProtoMan.Index(Blunt), 100000);
+            SEntMan.System<DamageableSystem>().TryChangeDamage(_rig.Post, damage, ignoreResistances: true);
+        });
+
+        await Pair.RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(_rig.Post), Is.True, "precondition: the post was destroyed");
+            Assert.That(Heard(), Is.False, "a post with no power should not disturb anyone as it is smashed");
+        });
+    }
+
     [Test]
     public async Task CuttingIsSilent()
     {

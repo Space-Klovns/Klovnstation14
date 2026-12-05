@@ -64,6 +64,10 @@ public sealed class KsRaidTurretPredictionTest : GameTest
             Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.True, "the client should predict the do-after starting");
         });
 
+        // The user is told what they are doing as it starts, before the server has had its say.
+        Assert.That(await CountLabels(SComp<KsRaidTurretConsoleComponent>(consoleUid).StartOffLine), Is.EqualTo(1),
+            "the client should tell the user, once, what the do-after they started is doing");
+
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.HasComponent<ActiveDoAfterComponent>(mobUid), Is.False, "precondition: the server has not ticked since the click, so what the client shows is its own");

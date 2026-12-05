@@ -4,5 +4,5 @@ ent-KsRaidTurretLaser = лазерная турель
     .desc = Лазерная турель гарнизона с янтарной лампой наведения.
     .gender = female
 ent-KsRaidTurretConsole = панель управления турелями
-    .desc = Задаёт, по кому стреляют лазерные турели.
+    .desc = Задаёт, по кому стреляют турели.
     .gender = female

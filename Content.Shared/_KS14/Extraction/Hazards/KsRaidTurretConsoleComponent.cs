@@ -78,6 +78,18 @@ public sealed partial class KsRaidTurretConsoleComponent : Component
     [DataField]
     public LocId FinalLine = "ks-raid-turret-console-final";
 
+    /// <summary>
+    ///     What the user is told as the do-after to set the turrets armed, off or rogue begins.
+    /// </summary>
+    [DataField]
+    public LocId StartArmedLine = "ks-raid-turret-console-start-armed";
+
+    [DataField]
+    public LocId StartOffLine = "ks-raid-turret-console-start-off";
+
+    [DataField]
+    public LocId StartRogueLine = "ks-raid-turret-console-start-rogue";
+
     [DataField]
     public LocId ExamineArmed = "ks-raid-turret-console-examine-armed";
 

@@ -152,7 +152,19 @@ public abstract partial class SharedKsRaidTurretSystem : EntitySystem
             NeedHand = true,
         };
 
-        return _doAfterSystem.TryStartDoAfter(doAfter);
+        if (!_doAfterSystem.TryStartDoAfter(doAfter))
+            return false;
+
+        // Only the user is told what they are doing.
+        var startLine = targetMode switch
+        {
+            KsRaidTurretMode.Off => console.Comp.StartOffLine,
+            KsRaidTurretMode.Rogue => console.Comp.StartRogueLine,
+            _ => console.Comp.StartArmedLine,
+        };
+
+        _popupSystem.PopupEntity(KsPopupMessage.Create(startLine), console, user);
+        return true;
     }
 
     [SubscribeLocalEvent]

@@ -151,6 +151,7 @@ public sealed class KsNpcPreferredRangeLiveTest : GameTest
         await Pair.Server.WaitPost(() =>
         {
             var ownerPosition = transformSystem.GetWorldPosition(scene.MobUid);
+            log.AppendLine($"before: mob {ownerPosition} hostile {transformSystem.GetWorldPosition(scene.HostileUid)}");
             var towards = transformSystem.GetWorldPosition(scene.HostileUid) - ownerPosition;
             transformSystem.SetWorldPosition(scene.HostileUid, ownerPosition + Vector2.Normalize(towards) * 2f);
         });
@@ -163,7 +164,7 @@ public sealed class KsNpcPreferredRangeLiveTest : GameTest
             {
                 var distance = Distance(transformSystem, scene.MobUid, scene.HostileUid);
                 clear = distance >= BandHardMin || !lineOfFireSystem.HasLineOfFire(scene.HostileUid, scene.MobUid, range: 64f);
-                log.AppendLine($"crowded +{tick}: {distance:0.0} tiles, {Branches(scene)}");
+                log.AppendLine($"crowded +{tick}: {distance:0.0} tiles, mob {transformSystem.GetWorldPosition(scene.MobUid)} hostile {transformSystem.GetWorldPosition(scene.HostileUid)}, {Branches(scene)}");
             });
         }
 
