@@ -45,129 +45,8 @@ public sealed partial class DungeonJob
         KsBuildCorridorBounds(state);
         KsBuildCorridorEdges(state);
 
-        var builtEdges = new HashSet<(int, int)>();
-        var reachedDoors = new HashSet<int>();
-
-        // 2. Spanning tree over pieces (Kruskal): an edge that cannot be built is skipped, never two doors into one
-        // piece. A piece counts while it is a room's largest or has a door: one with neither (a pocket walled in by
-        // its room, a strip no side door opens into) can never be joined, and is left out as the layout leaves out
-        // anything cut off.
-        var counted = new bool[state.Pieces.Count];
-
-        int CountGroups()
-        {
-            foreach (var door in state.CorridorDoors)
-            {
-                counted[door.Piece] = true;
-            }
-
-            for (var roomIndex = 0; roomIndex < state.Rooms.Count; roomIndex++)
-            {
-                counted[state.Pieces.MainPieceOf(roomIndex)] = true;
-            }
-
-            var roots = new HashSet<int>();
-            for (var piece = 0; piece < state.Pieces.Count; piece++)
-            {
-                if (counted[piece])
-                    roots.Add(state.PieceGroups.Find(piece));
-            }
-
-            return roots.Count;
-        }
-
-        var groups = CountGroups();
-        var treeEdges = 0;
-
-        async Task<bool> JoinGroups()
-        {
-            foreach (var edge in state.Edges)
-            {
-                if (groups <= 1)
-                    break;
-
-                var pieceA = state.CorridorDoors[edge.DoorA].Piece;
-                var pieceB = state.CorridorDoors[edge.DoorB].Piece;
-
-                if (state.PieceGroups.Find(pieceA) == state.PieceGroups.Find(pieceB))
-                    continue;
-
-                await SuspendDungeon();
-
-                if (!ValidateResume())
-                    return false;
-
-                if (!KsTryBuildCorridor(state, edge))
-                    continue;
-
-                state.PieceGroups.Union(pieceA, pieceB);
-                groups--;
-                treeEdges++;
-                builtEdges.Add((edge.DoorA, edge.DoorB));
-                reachedDoors.Add(edge.DoorA);
-                reachedDoors.Add(edge.DoorB);
-                KsRecordConnection(state, KsDungeonConnectionKind.Corridor, edge);
-            }
-
-            return true;
-        }
-
-        if (!await JoinGroups())
+        if (!await KsBuildSpanningTree(state))
             return;
-
-        // A group whose doors no corridor could reach (its space boxed in by walls and passages) gets a door on every
-        // side that can take one and opens into it, and the tree is tried again for it.
-        if (groups > 1)
-        {
-            var piecesOfGroup = new Dictionary<int, int>();
-            for (var piece = 0; piece < state.Pieces.Count; piece++)
-            {
-                if (!counted[piece])
-                    continue;
-
-                var group = state.PieceGroups.Find(piece);
-                piecesOfGroup[group] = piecesOfGroup.GetValueOrDefault(group) + 1;
-            }
-
-            var mainGroup = -1;
-            foreach (var (group, count) in piecesOfGroup)
-            {
-                if (mainGroup == -1 || count > piecesOfGroup[mainGroup] || count == piecesOfGroup[mainGroup] && group < mainGroup)
-                    mainGroup = group;
-            }
-
-            for (var piece = 0; piece < state.Pieces.Count; piece++)
-            {
-                if (!counted[piece] || state.PieceGroups.Find(piece) == mainGroup)
-                    continue;
-
-                var roomIndex = state.Pieces.RoomOf(piece);
-
-                foreach (var side in KsSides)
-                {
-                    if (state.Pieces.PieceOfDoor(roomIndex, KsSideDoor(state.Rooms[roomIndex], side)) != piece)
-                        continue;
-
-                    KsRoomDoors(dungeon, roomIndex, state.RoomDoors);
-                    KsTryAddCorridorDoor(state, roomIndex, side);
-                }
-            }
-
-            var firstNew = state.CorridorDoors.Count;
-            if (KsCollectCorridorDoors(state))
-            {
-                for (var i = firstNew; i < state.CorridorDoors.Count; i++)
-                {
-                    state.DeterredTiles.Remove(state.CorridorDoors[i].Tile + state.CorridorDoors[i].Side.ToIntVec());
-                }
-
-                KsBuildCorridorEdges(state);
-                groups = CountGroups();
-
-                if (!await JoinGroups())
-                    return;
-            }
-        }
 
         // 3. A door the tree passes by is reached; one it missed gets a corridor of its own, or stops being a door.
         // A connector's doors are its only reason to exist: they get a corridor however far it has to go, and doors to
@@ -185,9 +64,9 @@ public sealed partial class DungeonJob
             if (!KsTryBuildCorridor(state, edge))
                 return false;
 
-            builtEdges.Add((edge.DoorA, edge.DoorB));
-            reachedDoors.Add(edge.DoorA);
-            reachedDoors.Add(edge.DoorB);
+            state.BuiltEdges.Add((edge.DoorA, edge.DoorB));
+            state.ReachedDoors.Add(edge.DoorA);
+            state.ReachedDoors.Add(edge.DoorB);
             KsRecordConnection(state, KsDungeonConnectionKind.Spur, edge);
 
             // Later doors this spur passes by are reached too.
@@ -201,7 +80,7 @@ public sealed partial class DungeonJob
         {
             var door = state.CorridorDoors[doorIndex];
 
-            if (reachedDoors.Contains(doorIndex) || widened.Contains(door.Tile + door.Side.ToIntVec()))
+            if (state.ReachedDoors.Contains(doorIndex) || widened.Contains(door.Tile + door.Side.ToIntVec()))
                 continue;
 
             var joined = false;
@@ -253,14 +132,9 @@ public sealed partial class DungeonJob
                         KsTryAddCorridorDoor(state, roomIndex, side);
                     }
 
-                    var firstNew = state.CorridorDoors.Count;
-                    if (!KsCollectCorridorDoors(state))
+                    var firstNew = KsCollectNewCorridorDoors(state);
+                    if (firstNew < 0)
                         continue;
-
-                    for (var i = firstNew; i < state.CorridorDoors.Count; i++)
-                    {
-                        state.DeterredTiles.Remove(state.CorridorDoors[i].Tile + state.CorridorDoors[i].Side.ToIntVec());
-                    }
 
                     KsBuildCorridorEdges(state);
 
@@ -299,7 +173,7 @@ public sealed partial class DungeonJob
         }
 
         // 4. Loops where the walk they replace is long, up to a share of the tree's size.
-        var loopBudget = (int) Math.Floor(gen.LoopFraction * treeEdges + 0.5f);
+        var loopBudget = (int) Math.Floor(gen.LoopFraction * state.TreeEdges + 0.5f);
         var loops = 0;
 
         if (loopBudget > 0)
@@ -315,7 +189,7 @@ public sealed partial class DungeonJob
                 if (loops >= loopBudget || edge.Length > gen.LoopMaxLength)
                     break;
 
-                if (builtEdges.Contains((edge.DoorA, edge.DoorB)))
+                if (state.BuiltEdges.Contains((edge.DoorA, edge.DoorB)))
                     continue;
 
                 var start = state.CorridorDoors[edge.DoorA].Tile;
@@ -338,7 +212,7 @@ public sealed partial class DungeonJob
                 if (!KsTryBuildCorridor(state, edge))
                     continue;
 
-                builtEdges.Add((edge.DoorA, edge.DoorB));
+                state.BuiltEdges.Add((edge.DoorA, edge.DoorB));
                 loops++;
                 KsRecordConnection(state, KsDungeonConnectionKind.Loop, edge);
             }

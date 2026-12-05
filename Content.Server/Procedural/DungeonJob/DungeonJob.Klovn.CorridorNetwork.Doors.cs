@@ -86,18 +86,19 @@ public sealed partial class DungeonJob
             if (groupHasDoor.Contains(group))
                 continue;
 
-            if (KsTryAddDoorIntoPiece(state, piece))
+            if (KsTryAddDoorIntoPiece(state, piece, stopAtFirst: true))
                 groupHasDoor.Add(group);
         }
     }
 
     /// <summary>
-    ///     Tries each side of a piece's room whose door would open into the piece, in <see cref="KsSides"/> order,
-    ///         until one takes a door.
+    ///     Tries each side of a piece's room whose door would open into the piece, in <see cref="KsSides"/> order:
+    ///         until one takes a door if <paramref name="stopAtFirst"/>, else every one. Returns whether any did.
     /// </summary>
-    private bool KsTryAddDoorIntoPiece(KsCorridorNetworkState state, int piece)
+    private bool KsTryAddDoorIntoPiece(KsCorridorNetworkState state, int piece, bool stopAtFirst)
     {
         var roomIndex = state.Pieces.RoomOf(piece);
+        var added = false;
 
         foreach (var side in KsSides)
         {
@@ -106,11 +107,36 @@ public sealed partial class DungeonJob
 
             KsRoomDoors(state.Dungeon, roomIndex, state.RoomDoors);
 
-            if (KsTryAddCorridorDoor(state, roomIndex, side))
-                return true;
+            if (!KsTryAddCorridorDoor(state, roomIndex, side))
+                continue;
+
+            added = true;
+
+            if (stopAtFirst)
+                break;
         }
 
-        return false;
+        return added;
+    }
+
+    /// <summary>
+    ///     Phases H and I, after doors are added: collects the new corridor doors and undeters the tile just outside
+    ///         each, as <see cref="KsBuildCorridorBounds"/> did for the first ones. Returns the index of the first new
+    ///         door, or -1 if there were none.
+    /// </summary>
+    private int KsCollectNewCorridorDoors(KsCorridorNetworkState state)
+    {
+        var firstNew = state.CorridorDoors.Count;
+
+        if (!KsCollectCorridorDoors(state))
+            return -1;
+
+        for (var i = firstNew; i < state.CorridorDoors.Count; i++)
+        {
+            state.DeterredTiles.Remove(state.CorridorDoors[i].Tile + state.CorridorDoors[i].Side.ToIntVec());
+        }
+
+        return firstNew;
     }
 
     /// <summary>

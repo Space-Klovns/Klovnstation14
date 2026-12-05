@@ -105,6 +105,42 @@ public sealed partial class DungeonJob
         /// </summary>
         public readonly List<KsCorridorEdge> Edges = new();
 
+        /// <summary>
+        ///     The pieces the tree must join, by piece index: a room's largest, and any a corridor door opens into.
+        /// </summary>
+        public readonly bool[] CountedPieces;
+
+        /// <summary>
+        ///     How many groups of counted pieces are left to join.
+        /// </summary>
+        public int Groups;
+
+        /// <summary>
+        ///     How many corridors the tree built; sets the loop budget.
+        /// </summary>
+        public int TreeEdges;
+
+        /// <summary>
+        ///     Every edge built, as (DoorA, DoorB): tree, spur or loop.
+        /// </summary>
+        public readonly HashSet<(int, int)> BuiltEdges = new();
+
+        /// <summary>
+        ///     The corridor doors, by index, some built edge ends at.
+        /// </summary>
+        public readonly HashSet<int> ReachedDoors = new();
+
+        /// <summary>
+        ///     The floor of every corridor built so far as it will be widened, for telling which doors a corridor
+        ///         passes by.
+        /// </summary>
+        public HashSet<Vector2i> WidenedCorridorTiles = new();
+
+        /// <summary>
+        ///     The corridor doors no corridor reached, taken off their rooms.
+        /// </summary>
+        public readonly List<KsCorridorDoor> RemovedDoors = new();
+
         public IReadOnlyList<DungeonRoom> Rooms => Dungeon.Rooms;
 
         public KsCorridorNetworkState(
@@ -126,6 +162,7 @@ public sealed partial class DungeonJob
             Regions = regions;
             Pieces = pieces;
             PieceGroups = new KsUnionFind(pieces.Count);
+            CountedPieces = new bool[pieces.Count];
             Expansion = (int) Math.Ceiling(gen.Width - 2);
             Doors = new HashSet<Vector2i>(dungeon.Entrances);
         }

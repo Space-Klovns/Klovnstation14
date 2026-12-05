@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Procedural;
 
@@ -148,5 +149,140 @@ public sealed partial class DungeonJob
             comparison = KsTileOrder.Compare(doors[x.DoorA].Tile, doors[y.DoorA].Tile);
             return comparison != 0 ? comparison : KsTileOrder.Compare(doors[x.DoorB].Tile, doors[y.DoorB].Tile);
         });
+    }
+
+    /// <summary>
+    ///     Phase H. A spanning tree over pieces (Kruskal): an edge that cannot be built is skipped, never two doors
+    ///         into one piece. A piece counts while it is a room's largest or has a door: one with neither (a pocket
+    ///         walled in by its room, a strip no side door opens into) can never be joined, and is left out as the
+    ///         layout leaves out anything cut off. Then the groups still apart get a retry
+    ///         (<see cref="KsRetryBoxedInGroups"/>). Establishes <see cref="KsCorridorNetworkState.TreeEdges"/>,
+    ///         <see cref="KsCorridorNetworkState.BuiltEdges"/> and <see cref="KsCorridorNetworkState.ReachedDoors"/>
+    ///         for the spurs and loops. Returns false if the job was cancelled.
+    /// </summary>
+    private async Task<bool> KsBuildSpanningTree(KsCorridorNetworkState state)
+    {
+        state.Groups = KsCountGroups(state);
+
+        if (!await KsJoinGroups(state))
+            return false;
+
+        if (state.Groups <= 1)
+            return true;
+
+        return await KsRetryBoxedInGroups(state);
+    }
+
+    /// <summary>
+    ///     Phase H. Marks every piece the tree must join in <see cref="KsCorridorNetworkState.CountedPieces"/> (once
+    ///         counted, always counted) and returns how many groups they fall into.
+    /// </summary>
+    private static int KsCountGroups(KsCorridorNetworkState state)
+    {
+        foreach (var door in state.CorridorDoors)
+        {
+            state.CountedPieces[door.Piece] = true;
+        }
+
+        for (var roomIndex = 0; roomIndex < state.Rooms.Count; roomIndex++)
+        {
+            state.CountedPieces[state.Pieces.MainPieceOf(roomIndex)] = true;
+        }
+
+        var roots = new HashSet<int>();
+        for (var piece = 0; piece < state.Pieces.Count; piece++)
+        {
+            if (state.CountedPieces[piece])
+                roots.Add(state.PieceGroups.Find(piece));
+        }
+
+        return roots.Count;
+    }
+
+    /// <summary>
+    ///     Phase H. Builds the edges, shortest first, whose pieces are in different groups until one group is left
+    ///         or the edges run out, suspending the job before each try. Returns false if the job was cancelled.
+    /// </summary>
+    private async Task<bool> KsJoinGroups(KsCorridorNetworkState state)
+    {
+        foreach (var edge in state.Edges)
+        {
+            if (state.Groups <= 1)
+                break;
+
+            var pieceA = state.CorridorDoors[edge.DoorA].Piece;
+            var pieceB = state.CorridorDoors[edge.DoorB].Piece;
+
+            if (state.PieceGroups.Find(pieceA) == state.PieceGroups.Find(pieceB))
+                continue;
+
+            await SuspendDungeon();
+
+            if (!ValidateResume())
+                return false;
+
+            if (!KsTryBuildCorridor(state, edge))
+                continue;
+
+            state.PieceGroups.Union(pieceA, pieceB);
+            state.Groups--;
+            state.TreeEdges++;
+            state.BuiltEdges.Add((edge.DoorA, edge.DoorB));
+            state.ReachedDoors.Add(edge.DoorA);
+            state.ReachedDoors.Add(edge.DoorB);
+            KsRecordConnection(state, KsDungeonConnectionKind.Corridor, edge);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Phase H. A group whose doors no corridor could reach (its space boxed in by walls and passages) gets a door
+    ///         on every side that can take one and opens into it, and the tree is tried again for it. Returns false
+    ///         if the job was cancelled.
+    /// </summary>
+    private async Task<bool> KsRetryBoxedInGroups(KsCorridorNetworkState state)
+    {
+        var mainGroup = KsLargestGroup(state);
+
+        for (var piece = 0; piece < state.Pieces.Count; piece++)
+        {
+            if (!state.CountedPieces[piece] || state.PieceGroups.Find(piece) == mainGroup)
+                continue;
+
+            KsTryAddDoorIntoPiece(state, piece, stopAtFirst: false);
+        }
+
+        if (KsCollectNewCorridorDoors(state) < 0)
+            return true;
+
+        KsBuildCorridorEdges(state);
+        state.Groups = KsCountGroups(state);
+        return await KsJoinGroups(state);
+    }
+
+    /// <summary>
+    ///     The group with the most counted pieces, ties to the lowest root.
+    /// </summary>
+    private static int KsLargestGroup(KsCorridorNetworkState state)
+    {
+        var piecesOfGroup = new Dictionary<int, int>();
+        for (var piece = 0; piece < state.Pieces.Count; piece++)
+        {
+            if (!state.CountedPieces[piece])
+                continue;
+
+            var group = state.PieceGroups.Find(piece);
+            piecesOfGroup[group] = piecesOfGroup.GetValueOrDefault(group) + 1;
+        }
+
+        var mainGroup = -1;
+        foreach (var (group, count) in piecesOfGroup)
+        {
+            if (mainGroup == -1 || count > piecesOfGroup[mainGroup] || count == piecesOfGroup[mainGroup] && group < mainGroup)
+                mainGroup = group;
+        }
+
+        return mainGroup;
     }
 }
