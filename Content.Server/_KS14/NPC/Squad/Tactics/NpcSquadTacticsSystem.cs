@@ -197,36 +197,11 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
             return;
         }
 
-        // A hostile seen in the room the squad is getting into, and nobody can hit it: the way in is still the way to it.
-        //      Its orders come over combat, as a plan's do, or each member would drop them to stare at it. Not while a push
-        //      or a flank is on, which have the fight in hand.
-        if (!IsFightLive(issuerUid) && AnyoneInCombat() && KeepsHuntThroughSighting(issuerUid, out var keptHunt, out var seenUid))
-        {
-            // Seen: better than the guess.
-            keptHunt.PredictedCoordinates = _transformSystem.GetMoverCoordinates(seenUid);
-
-            using (GivePlanOrders())
-                UpdateHunt(issuerUid, leaderUid, keptHunt, settings, now);
-
+        if (TryKeepHuntThroughSighting(issuerUid, leaderUid, settings, now))
             return;
-        }
 
-        // A fight on: combat comes first, and a hostile in sight is not lost. What the squad does together in it, it does
-        //      over that (see NpcSquadTacticsSystem.Fight.cs).
-        // The gather that finds the fight's fighters answers whether anyone is in one, rather than walking the contacts twice.
-        //      A group too small to push or flank, with neither going, has no use for the fighters and only asks. One going
-        //      is kept up or ended whatever the settings say now: they are the leader's, and a new leader that does neither
-        //      would otherwise leave the old one's flankers on their orders for as long as the fight lasts.
-        var gathering = (settings.Pushing || settings.Flanking) && _members.Count >= 2 || IsFightLive(issuerUid);
-        if (gathering ? GatherFight() : AnyoneInCombat())
-        {
-            EndHunt(issuerUid, keepFightOrders: true);
-
-            if (gathering)
-                UpdateFight(issuerUid, leaderUid, settings, now);
-
+        if (TryRunFight(issuerUid, leaderUid, settings, now))
             return;
-        }
 
         // Nobody in sight of it, but a flank is on and the front only ducked a moment ago: the flankers keep going, and the
         //      hunt waits. It goes by when the hostile was lost, so waiting costs it nothing.
@@ -243,6 +218,60 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         if (_members.Count == 0)
             return;
 
+        if (TryRunHunt(issuerUid, leaderUid, settings, now))
+            return;
+
+        UpdateRegroup(issuerUid, leaderUid, settings, now);
+    }
+
+    /// <summary>
+    ///     Whether a hostile seen from the room the squad is getting into keeps the hunt going, and the hunt was updated.
+    /// </summary>
+    private bool TryKeepHuntThroughSighting(EntityUid issuerUid, EntityUid? leaderUid, NpcSquadTacticsSettings settings, TimeSpan now)
+    {
+        // A hostile seen in the room the squad is getting into, and nobody can hit it: the way in is still the way to it.
+        //      Its orders come over combat, as a plan's do, or each member would drop them to stare at it. Not while a push
+        //      or a flank is on, which have the fight in hand.
+        if (IsFightLive(issuerUid) || !AnyoneInCombat() || !KeepsHuntThroughSighting(issuerUid, out var keptHunt, out var seenUid))
+            return false;
+
+        // Seen: better than the guess.
+        keptHunt.PredictedCoordinates = _transformSystem.GetMoverCoordinates(seenUid);
+
+        using (GivePlanOrders())
+            UpdateHunt(issuerUid, leaderUid, keptHunt, settings, now);
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether the group is in a fight, which has the update: combat comes first, and the push or flank goes on over it.
+    /// </summary>
+    private bool TryRunFight(EntityUid issuerUid, EntityUid? leaderUid, NpcSquadTacticsSettings settings, TimeSpan now)
+    {
+        // A fight on: combat comes first, and a hostile in sight is not lost. What the squad does together in it, it does
+        //      over that (see NpcSquadTacticsSystem.Fight.cs).
+        // The gather that finds the fight's fighters answers whether anyone is in one, rather than walking the contacts twice.
+        //      A group too small to push or flank, with neither going, has no use for the fighters and only asks. One going
+        //      is kept up or ended whatever the settings say now: they are the leader's, and a new leader that does neither
+        //      would otherwise leave the old one's flankers on their orders for as long as the fight lasts.
+        var gathering = (settings.Pushing || settings.Flanking) && _members.Count >= 2 || IsFightLive(issuerUid);
+        if (!(gathering ? GatherFight() : AnyoneInCombat()))
+            return false;
+
+        EndHunt(issuerUid, keepFightOrders: true);
+
+        if (gathering)
+            UpdateFight(issuerUid, leaderUid, settings, now);
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether there is a hunt to run, the one it was on or a new one, and it was updated.
+    /// </summary>
+    private bool TryRunHunt(EntityUid issuerUid, EntityUid? leaderUid, NpcSquadTacticsSettings settings, TimeSpan now)
+    {
         _huntQuery.TryComp(issuerUid, out var huntComponent);
         var hunt = huntComponent?.Hunt;
 
@@ -256,18 +285,16 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         if (hunt == null && !TryStartHunt(issuerUid, leaderUid, settings, now, out hunt))
             TryStartDisturbanceHunt(issuerUid, leaderUid, settings, now, out hunt);
 
-        if (hunt != null)
-        {
-            UpdateHunt(issuerUid, leaderUid, hunt, settings, now);
+        if (hunt == null)
+            return false;
 
-            // What the update just worked out, for anyone watching - and nothing built if nobody is.
-            if (GetHunt(issuerUid) == hunt && _npcHuntDebugSystem.IsTracking(issuerUid, _members))
-                _npcHuntDebugSystem.SendFrame(issuerUid, hunt, _members);
+        UpdateHunt(issuerUid, leaderUid, hunt, settings, now);
 
-            return;
-        }
+        // What the update just worked out, for anyone watching - and nothing built if nobody is.
+        if (GetHunt(issuerUid) == hunt && _npcHuntDebugSystem.IsTracking(issuerUid, _members))
+            _npcHuntDebugSystem.SendFrame(issuerUid, hunt, _members);
 
-        UpdateRegroup(issuerUid, leaderUid, settings, now);
+        return true;
     }
 
     /// <summary>
@@ -391,13 +418,41 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         if (TerminatingOrDeleted(coordinates.EntityId))
             return;
 
-        var issuerUid = _npcSquadSystem.TryGetSquad(uid, out var squadEntity) ? squadEntity.Value.Owner : uid;
+        TryGetIssuer(uid, requireLeader: false, out var issuerUid, out _);
         var disturbanceComponent = EnsureComp<NpcPendingDisturbanceComponent>(issuerUid);
 
         // Relative to the grid or map, not to whatever made the noise.
         disturbanceComponent.Coordinates = _transformSystem.GetMoverCoordinates(coordinates);
         disturbanceComponent.ReportedAt = _gameTiming.CurTime;
         disturbanceComponent.CheckedReachable = false;
+    }
+
+    /// <summary>
+    ///     Who issues the orders for <paramref name="memberUid"/>, and the tactics settings they go by: its squad and the
+    ///         squad's leader's, or itself and its own if it is on its own. With <paramref name="requireLeader"/> it is
+    ///         refused for a squad with no leader, and for one with no squad membership to take settings from; without, it
+    ///         always has an issuer, and <paramref name="settings"/> may be null.
+    /// </summary>
+    private bool TryGetIssuer(EntityUid memberUid, bool requireLeader, out EntityUid issuerUid, out NpcSquadTacticsSettings? settings)
+    {
+        settings = null;
+
+        if (_npcSquadSystem.TryGetSquad(memberUid, out var squadEntity))
+        {
+            issuerUid = squadEntity.Value.Owner;
+
+            if (_npcSquadSystem.TryGetLeader(squadEntity.Value, out var leader))
+                settings = leader.Comp.Tactics;
+
+            return settings != null || !requireLeader;
+        }
+
+        issuerUid = memberUid;
+
+        if (_squadMemberQuery.TryComp(memberUid, out var squadMemberComponent))
+            settings = squadMemberComponent.Tactics;
+
+        return settings != null || !requireLeader;
     }
 
     /// <summary>

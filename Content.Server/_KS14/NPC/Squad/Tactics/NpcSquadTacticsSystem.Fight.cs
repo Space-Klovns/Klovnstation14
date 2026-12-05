@@ -170,29 +170,11 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     public void NoteBlast(EntityUid memberUid, EntityCoordinates coordinates)
     {
-        EntityUid issuerUid;
-        NpcSquadTacticsSettings settings;
-
-        if (_npcSquadSystem.TryGetSquad(memberUid, out var squadEntity))
-        {
-            if (!_npcSquadSystem.TryGetLeader(squadEntity.Value, out var leader))
-                return;
-
-            issuerUid = squadEntity.Value.Owner;
-            settings = leader.Comp.Tactics;
-        }
-        else if (_squadMemberQuery.TryComp(memberUid, out var squadMemberComponent))
-        {
-            issuerUid = memberUid;
-            settings = squadMemberComponent.Tactics;
-        }
-        else
-        {
+        if (!TryGetIssuer(memberUid, requireLeader: true, out var issuerUid, out var settings))
             return;
-        }
 
         // Only a push goes by a blast.
-        if (!settings.Pushing)
+        if (settings is not { Pushing: true })
             return;
 
         var fightComponent = EnsureComp<NpcSquadFightComponent>(issuerUid);

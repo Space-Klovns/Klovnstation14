@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Components;
@@ -131,30 +132,9 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private bool UpdateSquadPlan(EntityUid issuerUid, EntityUid? leaderUid, NpcSquadTacticsSettings settings, TimeSpan now)
     {
-        if (!_squadPlanQuery.TryComp(issuerUid, out var planComponent))
-        {
-            if (!settings.Planning)
-                return false;
-
-            if (ShouldWithdraw(settings, out var threatUid))
-            {
-                planComponent = EnsureComp<NpcSquadPlanComponent>(issuerUid);
-                planComponent.Plan = StartWithdrawal(threatUid, now);
-            }
-            // Not while a flank is going round to get one: the flankers are out of sight on purpose, and the plan would end it.
-            //      Nor while a hunt is getting into the room the hostile is seen in: that is already the way to it.
-            else if (!IsFlanking(issuerUid) &&
-                     LookForShotOnce(out var targetUid) == NpcSquadSight.Stuck &&
-                     !KeepsHuntThroughSighting(issuerUid, out _, out _))
-            {
-                planComponent = EnsureComp<NpcSquadPlanComponent>(issuerUid);
-                planComponent.Plan = new NpcSquadPlan { TargetUid = targetUid, StartedAt = now, Reason = "nobody has a shot" };
-            }
-            else
-            {
-                return false;
-            }
-        }
+        if (!_squadPlanQuery.TryComp(issuerUid, out var planComponent) &&
+            !TryStartPlan(issuerUid, settings, now, out planComponent))
+            return false;
 
         var plan = planComponent.Plan;
         var inHand = plan.State switch
@@ -169,6 +149,39 @@ public sealed partial class NpcSquadTacticsSystem
             _npcSquadPlanDebugSystem.SendFrame(issuerUid, planComponent.Plan, settings, _members);
 
         return inHand;
+    }
+
+    /// <summary>
+    ///     Starts a plan when one is called for: a withdrawal from a threat, or a plan for a hostile nobody has a shot at.
+    ///         Returns whether one was started.
+    /// </summary>
+    private bool TryStartPlan(EntityUid issuerUid, NpcSquadTacticsSettings settings, TimeSpan now, [NotNullWhen(true)] out NpcSquadPlanComponent? planComponent)
+    {
+        planComponent = null;
+
+        if (!settings.Planning)
+            return false;
+
+        if (ShouldWithdraw(settings, out var threatUid))
+        {
+            planComponent = EnsureComp<NpcSquadPlanComponent>(issuerUid);
+            planComponent.Plan = StartWithdrawal(threatUid, now);
+        }
+        // Not while a flank is going round to get one: the flankers are out of sight on purpose, and the plan would end it.
+        //      Nor while a hunt is getting into the room the hostile is seen in: that is already the way to it.
+        else if (!IsFlanking(issuerUid) &&
+                 LookForShotOnce(out var targetUid) == NpcSquadSight.Stuck &&
+                 !KeepsHuntThroughSighting(issuerUid, out _, out _))
+        {
+            planComponent = EnsureComp<NpcSquadPlanComponent>(issuerUid);
+            planComponent.Plan = new NpcSquadPlan { TargetUid = targetUid, StartedAt = now, Reason = "nobody has a shot" };
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
