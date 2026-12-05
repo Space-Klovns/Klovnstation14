@@ -78,6 +78,14 @@ public sealed partial class KsRaidZone
     public int LightRollsPerRoom;
 
     /// <summary>
+    ///     The tables rolled in every room after its NPCs, in this order, which is the order of their draws. A room
+    ///         with no free tile left for a spawn gets nothing more, from that table or the ones after it. Null: the
+    ///         <see cref="Loot"/> table, then the <see cref="Lights"/> table; when set, those two are not rolled in rooms.
+    /// </summary>
+    [DataField]
+    public List<KsRaidRoomTable>? RoomTables;
+
+    /// <summary>
     ///     Dim wall lights along this zone's corridors (outside the core and every room), one entry per light, spawned
     ///         so the raid's power bus feeds them whatever the zone's <see cref="Powered"/>: they go out with the plant.
     ///         Needs <see cref="KsRaidThemePrototype.Power"/>. Null: the zone's corridors stay dark.
@@ -127,4 +135,22 @@ public sealed partial class KsRaidZone
     /// </summary>
     [DataField]
     public KsRaidZoneBreaches? Breaches;
+
+    /// <summary>
+    ///     <see cref="RoomTables"/>, or, when unset, the loot table and then the light table, each that is set.
+    /// </summary>
+    public IReadOnlyList<KsRaidRoomTable> GetRoomTables()
+    {
+        if (RoomTables != null)
+            return RoomTables;
+
+        var tables = new List<KsRaidRoomTable>();
+        if (Loot is { } loot)
+            tables.Add(new KsRaidRoomTable { Table = loot, Rolls = LootRollsPerRoom, Kind = KsRaidRoomTableKind.Item });
+
+        if (Lights is { } lights)
+            tables.Add(new KsRaidRoomTable { Table = lights, Rolls = LightRollsPerRoom, Kind = KsRaidRoomTableKind.Light });
+
+        return tables;
+    }
 }

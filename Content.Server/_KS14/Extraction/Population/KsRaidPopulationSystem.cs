@@ -422,25 +422,18 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     }
 
     /// <summary>
-    ///     What a room's tables give, table by table and roll by roll. Lazy: each roll is drawn only once everything
-    ///         the roll before gave has been placed, and none after the caller stops.
+    ///     What a room's tables (<see cref="KsRaidZone.GetRoomTables"/>) give, table by table and roll by roll. Lazy:
+    ///         each roll is drawn only once everything the roll before gave has been placed, and none after the caller
+    ///         stops.
     /// </summary>
     private IEnumerable<(EntProtoId Prototype, KsRaidSpawnKind Kind)> RollRoomTables(KsRaidZone zone, System.Random random)
     {
-        var tables = new (ProtoId<EntityTablePrototype>? Table, int Rolls, KsRaidSpawnKind Kind)[]
+        foreach (var table in zone.GetRoomTables())
         {
-            (zone.Loot, zone.LootRollsPerRoom, KsRaidSpawnKind.Item),
-            (zone.Lights, zone.LightRollsPerRoom, KsRaidSpawnKind.Light),
-        };
-
-        foreach (var (table, rolls, kind) in tables)
-        {
-            if (table is not { } tableId)
-                continue;
-
-            for (var roll = 0; roll < rolls; roll++)
+            var kind = table.Kind == KsRaidRoomTableKind.Light ? KsRaidSpawnKind.Light : KsRaidSpawnKind.Item;
+            for (var roll = 0; roll < table.Rolls; roll++)
             {
-                foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(tableId), random))
+                foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(table.Table), random))
                 {
                     yield return (prototype, kind);
                 }
