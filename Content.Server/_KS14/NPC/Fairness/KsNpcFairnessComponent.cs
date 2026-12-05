@@ -8,7 +8,7 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///         prototypes, and the Redacted through <c>KsRaidResponse.arrivalComponents</c>); turrets never.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem))]
+[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem), typeof(KsNpcSurviveSystem))]
 public sealed partial class KsNpcFairnessComponent : Component
 {
     /// <summary>
@@ -30,6 +30,13 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [DataField, AlwaysPushInheritance]
     public KsNpcFireTurnSettings? FireTurns;
+
+    /// <summary>
+    ///     Breaking off to cover, badly hurt, and holding there a while. Null for none: it fights on however hurt it is. See
+    ///         <see cref="KsNpcSurviveSystem"/>.
+    /// </summary>
+    [DataField, AlwaysPushInheritance]
+    public KsNpcSurviveSettings? Survive;
 
     // Runtime state below: not saved, not settable from VV.
 
@@ -110,4 +117,10 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan TurnRefusedAt;
+
+    /// <summary>
+    ///     The soonest it may break off again: the end of its last hold, plus <see cref="KsNpcSurviveSettings.RearmTime"/>.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan BreakOffReadyAt;
 }

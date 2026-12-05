@@ -48,7 +48,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 ///     Also covers sensor data forcing an immediate replan, which of the perception- and order-driven branches
 ///         (search, orders, callouts) may interrupt which, and an order change cutting the running order short.
 /// </summary>
-public sealed class KsOperativeHtnRootTest : GameTest
+public sealed partial class KsOperativeHtnRootTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 
