@@ -102,6 +102,6 @@ public sealed class TempKsNvSetCommand : IConsoleCommand
             return;
         if (!_entityManager.System<Content.Shared.Inventory.InventorySystem>().TryGetSlotEntity(player, "eyes", out var goggles))
             return;
-        _entityManager.System<Content.Shared._Mono.PhosphorNightVision.SharedPhosphorNightVisionSystem>().SetEnabled(goggles.Value, args[0] == "on", player);
+        _entityManager.System<Content.Shared._KS14.NightVision.SharedPhosphorNightVisionSystem>().SetEnabled(goggles.Value, args[0] == "on", player);
     }
 }

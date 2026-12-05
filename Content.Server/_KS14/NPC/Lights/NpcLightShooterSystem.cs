@@ -7,7 +7,7 @@ using Content.Server._KS14.NPC.Systems;
 using Content.Server._KS14.NPC.Utility;
 using Content.Server.Weapons.Ranged.Systems;
 using Content.Shared._KS14.NPC;
-using Content.Shared._Mono.Overlays;
+using Content.Shared._KS14.NightVision;
 using Content.Shared.Inventory;
 using Content.Shared.Light.Components;
 using Content.Shared.Mobs.Systems;

@@ -1,6 +1,6 @@
-using Content.Shared._Mono.PhosphorNightVision;
+using Content.Shared._KS14.NightVision;
 
-namespace Content.Server._Mono.PhosphorNightVision;
+namespace Content.Server._KS14.NightVision;
 
 /// <inheritdoc/>
 public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisionSystem;

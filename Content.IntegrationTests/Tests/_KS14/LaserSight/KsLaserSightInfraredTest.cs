@@ -3,8 +3,8 @@ using System.Linq;
 using Content.Client._KS14.LaserSight;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.LaserSight;
-using Content.Client._Mono.Overlays;
-using Content.Shared._Mono.PhosphorNightVision;
+using Content.Client._KS14.NightVision;
+using Content.Shared._KS14.NightVision;
 using Content.Shared.Inventory;
 using Robust.Client.Graphics;
 using NUnit.Framework;
@@ -17,7 +17,8 @@ namespace Content.IntegrationTests.Tests._KS14.LaserSight;
 
 /// <summary>
 ///     An infrared laser sight (<see cref="KsLaserSightComponent.Infrared"/>) is resolved for drawing only while the
-///         client's viewer has night vision on; an ordinary one is drawn whatever the viewer wears. A headless client
+///         client's viewer's night vision effect is working (not while the goggles are still being put on, or are
+///         coming off); an ordinary one is drawn whatever the viewer wears. A headless client
 ///         never draws, so this checks the beams the overlays are handed each frame
 ///         (<see cref="KsLaserSightOverlaySystem.Segments"/>) and the order of the passes, not pixels.
 /// </summary>
@@ -31,6 +32,7 @@ public sealed class KsLaserSightInfraredTest : GameTest
     private readonly EntProtoId _visibleLaserPrototype = "KsTestVisibleLaser";
     private readonly EntProtoId _viewerPrototype = "KsTestInfraredViewer";
     private readonly EntProtoId _gogglesPrototype = "KsTestInfraredGoggles";
+    private readonly EntProtoId _slowGogglesPrototype = "KsTestInfraredSlowGoggles";
 
     private static readonly EntProtoId HumanPrototype = "MobHuman";
 
@@ -68,6 +70,15 @@ public sealed class KsLaserSightInfraredTest : GameTest
   - type: PhosphorNightVision
     enabled: false
     relayOverlay: true
+
+- type: entity
+  parent: KsTestInfraredGoggles
+  id: KsTestInfraredSlowGoggles
+  components:
+  - type: PhosphorNightVision
+    enabled: false
+    relayOverlay: true
+    wearAnimationDuration: 1
 ";
 
     [Test]
@@ -91,7 +102,7 @@ public sealed class KsLaserSightInfraredTest : GameTest
         await AssertDrawn(clientInfraredUid, clientVisibleUid, infraredDrawn: false, "without night vision");
 
         await Server.WaitPost(() => SEntMan.System<SharedPhosphorNightVisionSystem>().SetEnabled(viewerUid, true));
-        await Pair.RunTicksSync(10);
+        await WaitForPhase(PhosphorNightVisionPhase.On);
         await AssertDrawn(clientInfraredUid, clientVisibleUid, infraredDrawn: true, "with night vision on");
 
         await Server.WaitPost(() => SEntMan.System<SharedPhosphorNightVisionSystem>().SetEnabled(viewerUid, false));
@@ -126,8 +137,117 @@ public sealed class KsLaserSightInfraredTest : GameTest
         await AssertDrawn(clientInfraredUid, clientVisibleUid, infraredDrawn: false, "with the goggles switched off");
 
         await Server.WaitPost(() => SEntMan.System<SharedPhosphorNightVisionSystem>().SetEnabled(gogglesUid, true));
-        await Pair.RunTicksSync(10);
+        await WaitForPhase(PhosphorNightVisionPhase.On);
         await AssertDrawn(clientInfraredUid, clientVisibleUid, infraredDrawn: true, "with the goggles switched on");
+    }
+
+    /// <summary>
+    ///     Switching the goggles on plays the put-on animation first; the effect, and the infrared beams with it, only
+    ///         come once that has played. Switching them off hides the beams as the take-off animation starts.
+    /// </summary>
+    [Test]
+    public async Task InfraredBeamWaitsForTheGogglesAnimation()
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid viewerUid = default, gogglesUid = default, infraredUid = default, visibleUid = default;
+        var animationDuration = TimeSpan.Zero;
+
+        await Server.WaitPost(() =>
+        {
+            viewerUid = SEntMan.SpawnAtPosition(HumanPrototype, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+            Server.PlayerMan.SetAttachedEntity(Pair.Player!, viewerUid);
+            gogglesUid = SEntMan.SpawnAtPosition(_slowGogglesPrototype, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(viewerUid, gogglesUid, "eyes", silent: true, force: true), Is.True,
+                "precondition: the viewer wears the goggles");
+            animationDuration = SEntMan.GetComponent<PhosphorNightVisionComponent>(gogglesUid).WearAnimationDuration;
+            infraredUid = SEntMan.SpawnAtPosition(_infraredLaserPrototype, new EntityCoordinates(testMap.Grid, 2.5f, 2.5f));
+            visibleUid = SEntMan.SpawnAtPosition(_visibleLaserPrototype, new EntityCoordinates(testMap.Grid, -1.5f, 2.5f));
+        });
+
+        await Pair.RunTicksSync(10);
+        var clientInfraredUid = Pair.ToClientUid(infraredUid);
+        var clientVisibleUid = Pair.ToClientUid(visibleUid);
+
+        Assert.That(animationDuration, Is.GreaterThan(CGameTiming.TickPeriod * 10),
+            "precondition: the put-on animation lasts long enough to be caught in the middle");
+
+        await AssertDrawn(clientInfraredUid, clientVisibleUid, infraredDrawn: false, "with the goggles switched off");
+
+        await Server.WaitPost(() => SEntMan.System<SharedPhosphorNightVisionSystem>().SetEnabled(gogglesUid, true, viewerUid));
+        await Pair.RunTicksSync(3);
+
+        await Client.WaitAssertion(() =>
+        {
+            var nightVisionSystem = Client.System<PhosphorNightVisionSystem>();
+            Assert.Multiple(() =>
+            {
+                Assert.That(nightVisionSystem.Phase, Is.EqualTo(PhosphorNightVisionPhase.PuttingOn),
+                    "switching the goggles on should start the put-on animation");
+                Assert.That(nightVisionSystem.SwitchedOn, Is.True, "the goggles should count as switched on while being put on");
+                Assert.That(nightVisionSystem.EffectActive, Is.False, "the effect should not be working while the goggles are being put on");
+            });
+        });
+        await AssertDrawn(clientInfraredUid, clientVisibleUid, infraredDrawn: false, "while the goggles are being put on");
+
+        // Tick by tick until the beam is drawn: not before the animation has played (bar a tick or two of rounding),
+        //      and not long after.
+        const int ticksAlreadyRun = 3;
+        var animationTicks = (int)Math.Ceiling(animationDuration / CGameTiming.TickPeriod);
+        var cap = animationTicks * 3 + 30;
+        var hiddenTicks = ticksAlreadyRun;
+        var drawn = false;
+        while (!drawn && hiddenTicks < cap)
+        {
+            await Pair.RunTicksSync(1);
+            await Client.WaitPost(() => drawn = Client.System<KsLaserSightOverlaySystem>().Segments.Any(segment => segment.Source == clientInfraredUid));
+            if (!drawn)
+                hiddenTicks++;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(drawn, Is.True, "the infrared beam should be drawn once the put-on animation has played");
+            Assert.That(hiddenTicks, Is.GreaterThanOrEqualTo(animationTicks - 2),
+                "the infrared beam should not be drawn before the put-on animation has played");
+            Assert.That(hiddenTicks, Is.LessThanOrEqualTo(animationTicks + ticksAlreadyRun + 5),
+                "the infrared beam should be drawn soon after the put-on animation has played");
+        });
+        await AssertDrawn(clientInfraredUid, clientVisibleUid, infraredDrawn: true, "once the goggles are on");
+
+        await Server.WaitPost(() => SEntMan.System<SharedPhosphorNightVisionSystem>().SetEnabled(gogglesUid, false, viewerUid));
+        await Pair.RunTicksSync(3);
+
+        await Client.WaitAssertion(() =>
+        {
+            var nightVisionSystem = Client.System<PhosphorNightVisionSystem>();
+            Assert.Multiple(() =>
+            {
+                Assert.That(nightVisionSystem.Phase, Is.EqualTo(PhosphorNightVisionPhase.TakingOff),
+                    "switching the goggles off should start the take-off animation");
+                Assert.That(nightVisionSystem.EffectActive, Is.False, "the effect should stop as the goggles start coming off");
+            });
+        });
+        await AssertDrawn(clientInfraredUid, clientVisibleUid, infraredDrawn: false, "while the goggles are coming off");
+
+        await WaitForPhase(PhosphorNightVisionPhase.Off);
+        await AssertDrawn(clientInfraredUid, clientVisibleUid, infraredDrawn: false, "once the goggles are off");
+    }
+
+    /// <summary>
+    ///     Runs ticks until the client's night vision reaches <paramref name="phase"/>, past any animation.
+    /// </summary>
+    private async Task WaitForPhase(PhosphorNightVisionPhase phase)
+    {
+        var reached = false;
+        // Generous: animations last well under a few seconds.
+        var cap = (int)Math.Ceiling(TimeSpan.FromSeconds(5) / CGameTiming.TickPeriod);
+        for (var i = 0; i < cap && !reached; i++)
+        {
+            await Pair.RunTicksSync(1);
+            await Client.WaitPost(() => reached = Client.System<PhosphorNightVisionSystem>().Phase == phase);
+        }
+
+        Assert.That(reached, Is.True, $"the night vision should reach {phase}");
     }
 
     /// <summary>

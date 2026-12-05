@@ -1,5 +1,5 @@
 using System.Numerics;
-using Content.Client._Mono.Overlays;
+using Content.Client._KS14.NightVision;
 using Content.Client.Viewport;
 using Content.Shared._KS14.IoC;
 using Content.Shared._KS14.LaserSight;
@@ -66,6 +66,12 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
     private readonly List<KsLaserSegment> _segments = [];
 
     /// <summary>
+    ///     Whether the viewer's night vision effect is working, as last announced by
+    ///         <see cref="PhosphorNightVisionEffectChangedEvent"/>.
+    /// </summary>
+    private bool _viewerSeesInfrared;
+
+    /// <summary>
     ///     The beams to draw this frame, on the eye's map and every other map (z-level) near the eye's x/y.
     /// </summary>
     public IReadOnlyList<KsLaserSegment> Segments => _segments;
@@ -73,6 +79,9 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+
+        // The night vision effect comes on or goes off in that system's FrameUpdate; this frame's beams follow it.
+        UpdatesAfter.Add(typeof(PhosphorNightVisionSystem));
 
         _systemCollectionHookManager.HookAction(OnDependenciesReady);
     }
@@ -117,14 +126,19 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether this client's viewer sees infrared beams: its night vision is on. The night vision overlay is
-    ///         enabled exactly while the local player's goggles (or eyes) are switched on, by
-    ///         <see cref="Content.Client._Mono.PhosphorNightVision.PhosphorNightVisionSystem"/>.
+    ///     Whether this client's viewer sees infrared beams: their night vision effect is working, not just switched
+    ///         on, so not while the goggles are still being put on or are coming off
+    ///         (<see cref="PhosphorNightVisionSystem.EffectActive"/>).
     /// </summary>
     public bool ViewerSeesInfrared()
     {
-        return _overlayManager.TryGetOverlay<PhosphorNightVisionOverlay>(out var nightVisionOverlay)
-               && nightVisionOverlay.Enabled;
+        return _viewerSeesInfrared;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnNightVisionEffectChanged(ref PhosphorNightVisionEffectChangedEvent args)
+    {
+        _viewerSeesInfrared = args.Active;
     }
 
     /// <summary>

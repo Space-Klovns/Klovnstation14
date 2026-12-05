@@ -1,0 +1,305 @@
+using Content.Shared._KS14.IoC;
+using Content.Shared._KS14.NightVision;
+using Content.Shared.GameTicking;
+using Robust.Client.Audio;
+using Robust.Client.Graphics;
+using Robust.Client.Player;
+using Robust.Shared.Containers;
+using Robust.Shared.Player;
+using Robust.Shared.Timing;
+
+namespace Content.Client._KS14.NightVision;
+
+/// <summary>
+///     What the local viewer's night vision is doing.
+/// </summary>
+public enum PhosphorNightVisionPhase : byte
+{
+    /// <summary>
+    ///     Not switched on, and not animating.
+    /// </summary>
+    Off,
+
+    /// <summary>
+    ///     Switched on, with the put-on animation playing: the screen wipes to black and back, and the night vision
+    ///         image is swapped in halfway.
+    /// </summary>
+    PuttingOn,
+
+    /// <summary>
+    ///     Switched on, and the put-on animation has finished: the effect is working.
+    /// </summary>
+    On,
+
+    /// <summary>
+    ///     Switched off, with the take-off animation playing; the night vision image is swapped out halfway.
+    /// </summary>
+    TakingOff,
+}
+
+/// <summary>
+///     Raised on the client, broadcast, when <see cref="PhosphorNightVisionSystem.EffectActive"/> changes.
+/// </summary>
+[ByRefEvent]
+public readonly record struct PhosphorNightVisionEffectChangedEvent(bool Active);
+
+/// <summary>
+///     The settings of the night vision source the local viewer sees through, copied from its
+///         <see cref="PhosphorNightVisionComponent"/> so that the take-off animation can still play once it is gone.
+/// </summary>
+public readonly record struct PhosphorNightVisionSettings(
+    Color LightingColor,
+    Color PhosphorColor,
+    float Amplification,
+    bool IsCone,
+    float ConeAngle,
+    float ConeFeather,
+    float ConeDistance,
+    float ConeDistanceFeather,
+    TimeSpan AnimationDuration)
+{
+    public static PhosphorNightVisionSettings From(PhosphorNightVisionComponent component)
+    {
+        return new PhosphorNightVisionSettings(
+            component.LightingColor,
+            component.PhosphorColor,
+            component.Amplification,
+            component.IsCone,
+            component.ConeAngle,
+            component.ConeFeather,
+            component.ConeDistance,
+            component.ConeDistanceFeather,
+            component.WearAnimationDuration);
+    }
+}
+
+/// <summary>
+///     Keeps track of the local viewer's night vision: which source they see through, whether it is switched on, and
+///         the put-on and take-off animations. <see cref="PhosphorNightVisionOverlay"/> draws what this says.
+/// </summary>
+/// <remarks>
+///     Ask <see cref="EffectActive"/> whether the effect is working, not whether a source is switched on: switching
+///         one on only starts the put-on animation.
+/// </remarks>
+public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisionSystem
+{
+    [Dependency] private IOverlayManager _overlayManager = default!;
+    [Dependency] private IPlayerManager _playerManager = default!;
+    [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private AudioSystem _audioSystem = default!;
+    [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private SystemCollectionHookManager _systemCollectionHookManager = default!;
+
+    /// <summary>
+    ///     What the local viewer's night vision is doing.
+    /// </summary>
+    public PhosphorNightVisionPhase Phase { get; private set; }
+
+    /// <summary>
+    ///     When <see cref="Phase"/> last changed, as of the first frame after it did.
+    /// </summary>
+    public TimeSpan PhaseStartTime { get; private set; }
+
+    /// <summary>
+    ///     The phase changed and its start time is not yet known. A change made while a server state is applied would
+    ///         otherwise start at that state's time, which is behind the predicted time frames are drawn at, and the
+    ///         animation would be cut short by the difference; so it starts at the next frame.
+    /// </summary>
+    private bool _phaseStartPending;
+
+    /// <summary>
+    ///     The settings of the source the local viewer sees through, or last saw through.
+    /// </summary>
+    public PhosphorNightVisionSettings Settings { get; private set; }
+
+    /// <summary>
+    ///     Whether the night vision effect is working for the local viewer right now: switched on, and done putting
+    ///         on. False from the moment it starts coming off. <see cref="PhosphorNightVisionEffectChangedEvent"/> is
+    ///         raised when this changes.
+    /// </summary>
+    public bool EffectActive => Phase == PhosphorNightVisionPhase.On;
+
+    /// <summary>
+    ///     Whether the local viewer's night vision is switched on, whether or not it is still being put on.
+    /// </summary>
+    public bool SwitchedOn => Phase is PhosphorNightVisionPhase.PuttingOn or PhosphorNightVisionPhase.On;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        _systemCollectionHookManager.HookAction(OnDependenciesReady);
+    }
+
+    private void OnDependenciesReady(IDependencyCollection dependencyCollection)
+    {
+        var overlay = new PhosphorNightVisionOverlay();
+        dependencyCollection.InjectDependencies(overlay, oneOff: true);
+        overlay.Initialise();
+        _overlayManager.AddOverlay(overlay);
+    }
+
+    public override void Shutdown()
+    {
+        _overlayManager.RemoveOverlay<PhosphorNightVisionOverlay>();
+        base.Shutdown();
+    }
+
+    /// <summary>
+    ///     Finishes the put-on and take-off animations. Only a timer ends them, so this checks the time while one
+    ///         plays, and does nothing otherwise.
+    /// </summary>
+    public override void FrameUpdate(float frameTime)
+    {
+        base.FrameUpdate(frameTime);
+
+        if (_phaseStartPending)
+        {
+            PhaseStartTime = _gameTiming.CurTime;
+            _phaseStartPending = false;
+        }
+
+        if (Phase is not (PhosphorNightVisionPhase.PuttingOn or PhosphorNightVisionPhase.TakingOff))
+            return;
+
+        if (_gameTiming.CurTime < PhaseStartTime + Settings.AnimationDuration)
+            return;
+
+        SetPhase(Phase == PhosphorNightVisionPhase.PuttingOn ? PhosphorNightVisionPhase.On : PhosphorNightVisionPhase.Off);
+    }
+
+    /// <summary>
+    ///     How far through the put-on or take-off animation the night vision is, signed as the shader wants it:
+    ///         -1 to 0 while putting on, 0 while on, 0 to 1 while taking off, 1 while off. The night vision image is
+    ///         shown from -0.5 to 0.5.
+    /// </summary>
+    public float GetAnimationFraction(TimeSpan curTime)
+    {
+        var duration = Settings.AnimationDuration;
+        var progress = _phaseStartPending
+            ? 0f
+            : duration <= TimeSpan.Zero
+                ? 1f
+                : Math.Clamp((float)((curTime - PhaseStartTime) / duration), 0f, 1f);
+
+        return Phase switch
+        {
+            PhosphorNightVisionPhase.PuttingOn => progress - 1f,
+            PhosphorNightVisionPhase.On => 0f,
+            PhosphorNightVisionPhase.TakingOff => progress,
+            _ => 1f,
+        };
+    }
+
+    private void SetPhase(PhosphorNightVisionPhase phase)
+    {
+        var wasActive = EffectActive;
+        Phase = phase;
+        _phaseStartPending = true;
+
+        if (wasActive == EffectActive)
+            return;
+
+        var ev = new PhosphorNightVisionEffectChangedEvent(EffectActive);
+        RaiseLocalEvent(ref ev);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPlayerAttached(LocalPlayerAttachedEvent args)
+    {
+        RefreshOverlay(args.Entity);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPlayerDetached(LocalPlayerDetachedEvent args)
+    {
+        SwitchOff(soundSource: null);
+    }
+
+    [SubscribeNetworkEvent]
+    private void OnRoundRestart(RoundRestartCleanupEvent args)
+    {
+        SwitchOff(soundSource: null);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHandleState(Entity<PhosphorNightVisionComponent> entity, ref AfterAutoHandleStateEvent args)
+    {
+        // Worn goggles switched by the server refresh their wearer, who is the viewer.
+        if (entity.Comp.RelayOverlay && _containerSystem.TryGetContainingContainer(entity.Owner, out var container))
+        {
+            RefreshOverlay(container.Owner);
+            return;
+        }
+
+        RefreshOverlay(entity);
+    }
+
+    public override void RefreshOverlay(EntityUid viewerUid, Entity<PhosphorNightVisionComponent>? activeNightVision = null)
+    {
+        if (viewerUid != _playerManager.LocalEntity)
+            return;
+
+        var ev = new RefreshPhosphorNightVisionEvent();
+        RaiseLocalEvent(viewerUid, ref ev);
+
+        if (activeNightVision is { } active)
+            ev.Entities.Add(active);
+
+        if (TryPickSource(viewerUid, ev.Entities, out var source))
+            SwitchOn(source, viewerUid);
+        else
+            SwitchOff(soundSource: activeNightVision);
+    }
+
+    /// <summary>
+    ///     The source the viewer sees through: the first prioritised one that is switched on, or else the last one.
+    ///         One on the viewer itself counts only if it doesn't relay to a wearer, and a worn one only if it does.
+    /// </summary>
+    private static bool TryPickSource(
+        EntityUid viewerUid,
+        HashSet<Entity<PhosphorNightVisionComponent>> candidates,
+        out Entity<PhosphorNightVisionComponent> source)
+    {
+        source = default;
+        var found = false;
+        foreach (var candidate in candidates)
+        {
+            if (!candidate.Comp.Enabled)
+                continue;
+
+            if (candidate.Comp.RelayOverlay == (candidate.Owner == viewerUid))
+                continue;
+
+            source = candidate;
+            found = true;
+
+            if (candidate.Comp.Prioritized)
+                break;
+        }
+
+        return found;
+    }
+
+    private void SwitchOn(Entity<PhosphorNightVisionComponent> source, EntityUid viewerUid)
+    {
+        Settings = PhosphorNightVisionSettings.From(source.Comp);
+
+        if (SwitchedOn)
+            return;
+
+        SetPhase(PhosphorNightVisionPhase.PuttingOn);
+        _audioSystem.PlayLocal(source.Comp.OnSound, source, viewerUid);
+    }
+
+    private void SwitchOff(Entity<PhosphorNightVisionComponent>? soundSource)
+    {
+        if (!SwitchedOn)
+            return;
+
+        SetPhase(PhosphorNightVisionPhase.TakingOff);
+
+        if (soundSource is { } source)
+            _audioSystem.PlayLocal(source.Comp.OffSound, source, _playerManager.LocalEntity);
+    }
+}

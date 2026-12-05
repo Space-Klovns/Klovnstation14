@@ -1,8 +1,8 @@
 using System.IO;
 using System.Numerics;
-using Content.Client._Mono.PhosphorNightVision;
+using Content.Client._KS14.NightVision;
 using Content.Client.Gameplay;
-using Content.Shared._Mono.PhosphorNightVision;
+using Content.Shared._KS14.NightVision;
 using Content.Shared.Inventory;
 using Robust.Client;
 using Robust.Client.Graphics;
