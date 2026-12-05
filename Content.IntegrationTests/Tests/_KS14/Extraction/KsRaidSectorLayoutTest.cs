@@ -313,10 +313,10 @@ public sealed class KsRaidSectorLayoutTest : GameTest
                     return;
 
                 var label = $"{theme.ID} seed {seed}";
-                var tiles = new Dictionary<Vector2i, KsRaidLayoutSystem.KsRaidTileFlags>();
+                var tiles = new Dictionary<Vector2i, KsRaidLayoutSystem.KsRaidLayoutTileFlags>();
                 foreach (var tile in raidMap.Comp.Distance.Keys)
                 {
-                    tiles[tile] = KsRaidLayoutSystem.KsRaidTileFlags.Passable | KsRaidLayoutSystem.KsRaidTileFlags.MobFree;
+                    tiles[tile] = KsRaidLayoutSystem.KsRaidLayoutTileFlags.Passable | KsRaidLayoutSystem.KsRaidLayoutTileFlags.MobFree;
                 }
 
                 var preferred = new List<Vector2i>();
