@@ -155,6 +155,48 @@ public sealed partial class NpcSquadTacticsSystem
             IsSealedIn(walkerUid, disturbanceComponent.Coordinates);
     }
 
+    /// <summary>
+    ///     Whether the squad's hunt carries on through a sighting nobody can shoot: it is stacking up, forcing, blasting,
+    ///         softening or going in on the room, and the hostile is seen in that room through glass, a grille or a field.
+    ///         Seeing it says nothing about getting at it, and the hunt is the only thing doing that.
+    /// </summary>
+    /// <remarks>
+    ///     A hunt in its watch has nothing to lose and ends on a sighting as ever, and so does one searching, or one whose
+    ///         hostile is seen anywhere but in the room it is getting into: those are other fights.
+    /// </remarks>
+    private bool KeepsHuntThroughSighting(EntityUid issuerUid, [NotNullWhen(true)] out NpcHunt? hunt, out EntityUid seenUid)
+    {
+        hunt = null;
+        seenUid = default;
+
+        if (!_huntQuery.TryComp(issuerUid, out var huntComponent) ||
+            huntComponent.Hunt is not { } current ||
+            current.Phase is not (NpcHuntPhase.Stage or NpcHuntPhase.Breach or NpcHuntPhase.Blast or NpcHuntPhase.Soften or NpcHuntPhase.Entry) ||
+            current.RoomTiles.Count == 0 ||
+            LookForShotOnce(out seenUid) != NpcSquadSight.Stuck ||
+            !IsInHuntRoom(current, seenUid))
+            return false;
+
+        hunt = current;
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="uid"/> stands in <paramref name="hunt"/>'s room or in one of its doorways.
+    /// </summary>
+    private bool IsInHuntRoom(NpcHunt hunt, EntityUid uid)
+    {
+        if (!_npcGridSystem.TryGetGrid(hunt.GridUid, out var grid))
+            return false;
+
+        var transformComponent = Transform(uid);
+        if (transformComponent.GridUid != grid.Owner)
+            return false;
+
+        var tile = _mapSystem.TileIndicesFor(grid, transformComponent.Coordinates);
+        return hunt.RoomTiles.Contains(tile) || hunt.ThresholdTiles.Contains(tile);
+    }
+
     /// <param name="keepFightOrders">Whether to leave a push or a flank going: the fight goes on.</param>
     private void EndHunt(EntityUid issuerUid, bool keepFightOrders = false)
     {

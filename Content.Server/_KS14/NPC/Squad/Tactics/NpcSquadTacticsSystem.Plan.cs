@@ -142,7 +142,10 @@ public sealed partial class NpcSquadTacticsSystem
                 planComponent.Plan = StartWithdrawal(threatUid, now);
             }
             // Not while a flank is going round to get one: the flankers are out of sight on purpose, and the plan would end it.
-            else if (!IsFlanking(issuerUid) && LookForShot(out var targetUid) == NpcSquadSight.Stuck)
+            //      Nor while a hunt is getting into the room the hostile is seen in: that is already the way to it.
+            else if (!IsFlanking(issuerUid) &&
+                     LookForShotOnce(out var targetUid) == NpcSquadSight.Stuck &&
+                     !KeepsHuntThroughSighting(issuerUid, out _, out _))
             {
                 planComponent = EnsureComp<NpcSquadPlanComponent>(issuerUid);
                 planComponent.Plan = new NpcSquadPlan { TargetUid = targetUid, StartedAt = now, Reason = "nobody has a shot" };
@@ -210,6 +213,29 @@ public sealed partial class NpcSquadTacticsSystem
 
         return targetUid.IsValid() ? NpcSquadSight.Stuck : NpcSquadSight.Nothing;
     }
+
+    /// <summary>
+    ///     <see cref="LookForShot"/>, asked at most once per <c>UpdateGroup</c>: the answer is kept in
+    ///         <see cref="_groupSight"/>, which <c>UpdateGroup</c> clears when it starts.
+    /// </summary>
+    private NpcSquadSight LookForShotOnce(out EntityUid targetUid)
+    {
+        if (_groupSight is not { } sight)
+        {
+            sight = LookForShot(out _groupSightTargetUid);
+            _groupSight = sight;
+        }
+
+        targetUid = _groupSightTargetUid;
+        return sight;
+    }
+
+    /// <summary>
+    ///     What <see cref="LookForShotOnce"/> found for the group being updated, or null if it has not been asked yet.
+    /// </summary>
+    private NpcSquadSight? _groupSight;
+
+    private EntityUid _groupSightTargetUid;
 
     /// <summary>
     ///     Whether the squad is in a fight and too hurt to be in one. Goes by the health left among its members and not by who
@@ -354,6 +380,7 @@ public sealed partial class NpcSquadTacticsSystem
             return plan.HoldsOff && HoldOff(issuerUid, plan.TargetUid, now);
 
         var probeMemberUid = plan.ProbeMemberUid;
+        var walkable = false;
         var freePath = false;
 
         if (probe.IsCompletedSuccessfully)
@@ -369,9 +396,8 @@ public sealed partial class NpcSquadTacticsSystem
                     plan.ProbePath.Add(poly.Coordinates);
                 }
 
-                freePath = !TerminatingOrDeleted(probeMemberUid) &&
-                    !_npcDoorSystem.RunsThroughShutDoor(probeMemberUid, result.Path) &&
-                    !IsLongWayRound(probeMemberUid, plan.TargetUid, result.Path, settings);
+                walkable = !TerminatingOrDeleted(probeMemberUid) && !_npcDoorSystem.RunsThroughShutDoor(probeMemberUid, result.Path);
+                freePath = walkable && !IsLongWayRound(probeMemberUid, plan.TargetUid, result.Path, settings);
             }
         }
 
@@ -401,6 +427,14 @@ public sealed partial class NpcSquadTacticsSystem
 
         if (!TryMakePlan(plan, now))
         {
+            // Long is not shut: a way round that nothing beats is still a way, and they walk it rather than stand at the
+            //      glass. Holding off is for a squad with no walk at all.
+            if (walkable)
+            {
+                SucceedPlan(issuerUid, plan, settings, now, "only the long way round: they walk it");
+                return false;
+            }
+
             FailPlan(issuerUid, plan, settings, now, "nothing to be done");
             return false;
         }

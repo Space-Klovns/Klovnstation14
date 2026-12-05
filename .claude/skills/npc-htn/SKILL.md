@@ -537,10 +537,22 @@ shootable. `GunOperator` with no shot waits, which is right while something is w
 plan with neither a shot nor a way to one must fail, so that the rest of the root gets a turn: see the last branch of
 `KsOperativeGunCombatMovementCompound`.
 
+Nor does visible mean reachable. Glass, a railing or a field hides nothing and stops a walk, so anything that sends an NPC
+*towards* what it sees asks whether it can get there, not whether it sees it:
+
+- **Straight at it**: `ClearWalkPrecondition` (`NPCSteeringSystem.KsIsStraightWalkClear`, the same check as steering's
+  beeline: the mob's own collision mask, plus impassable dangers). The `CoverOnly` bound in `gun.yml` needs it, or it
+  bounds to the glass, the nearest wall towards the target, and stands there.
+- **A hunt**: a hostile seen, unshootable, in the room the hunt is getting into does not end it (`KeepsHuntThroughSighting`
+  in `UpdateGroup`); its orders go over combat instead. Anywhere else, or once anyone has a shot, it ends as ever.
+- **A plan**: a way round longer than `maxDetour` is not a free way, but with nothing better it is still walked
+  (`UpdatePlanProbe`), not held. Holding off is only for no way at all.
+- **A push**: a reload is pushed on only if some fighter has a line of fire (`AnyFighterHasShot`); a blast regardless.
+
 ## Squad plans
 
-A hostile the squad can see and nobody can hit is a fight, so hunts stay out of it, and no member can do anything about it
-alone: each walks up to the door and stops. `tactics.planning` has a squad make a plan for that. It lives in
+A hostile the squad can see and nobody can hit is a fight, so hunts stay out of it (unless it is seen in the very room the
+hunt is getting into: see Line of fire), and no member can do anything about it alone: each walks up to the door and stops. `tactics.planning` has a squad make a plan for that. It lives in
 `NpcSquadTacticsSystem.Plan.cs` and runs before the fight check in `UpdateGroup`.
 
 - **`NpcSquadGoap` only picks an order of steps.** It is pure: facts in, costs in, steps out. To add an action, add a row to

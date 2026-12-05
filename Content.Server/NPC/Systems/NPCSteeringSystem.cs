@@ -461,18 +461,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         if (now < steering.KsBeelineClearUntil)
             return true;
 
-        _ksBeelineGoalUid = steering.Coordinates.EntityId;
-
-        if (!TryComp<PhysicsComponent>(uid, out var physics) ||
-            !_interaction.InRangeUnobstructed(uid,
-                steering.Coordinates,
-                targetDistance + 0.1f,
-                (CollisionGroup) physics.CollisionMask,
-                _ksIsLoose))
-            return false;
-
-        // Nor an armed tesla gate, which no ray sees: it is no wall, only certain death.
-        if (_pathfindingSystem.CrossesAvoidedDanger(uid, Transform(uid).Coordinates, steering.Coordinates, onlyImpassable: true))
+        if (!KsIsStraightWalkClear(uid, steering.Coordinates, targetDistance))
             return false;
 
         steering.KsBeelineClearUntil = now + KsBeelineCheckInterval;
@@ -480,13 +469,13 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     }
 
     /// <summary>
-    /// Ignores anything not anchored in place, and <see cref="_ksBeelineGoalUid"/>, for <see cref="KsIsBeelineClear"/>.
+    /// Ignores anything not anchored in place, and <see cref="_ksBeelineGoalUid"/>, for <see cref="KsIsStraightWalkClear"/>.
     /// Made once, not per call.
     /// </summary>
     private SharedInteractionSystem.Ignored _ksIsLoose = default!;
 
     /// <summary>
-    /// What the coordinates being checked by <see cref="KsIsBeelineClear"/> are on, for <see cref="_ksIsLoose"/>: set
+    /// What the coordinates being checked by <see cref="KsIsStraightWalkClear"/> are on, for <see cref="_ksIsLoose"/>: set
     /// before each check, in place of a closure made for each. Steering runs one NPC at a time.
     /// </summary>
     private EntityUid _ksBeelineGoalUid;

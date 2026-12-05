@@ -187,12 +187,27 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     /// <param name="leaderUid">The squad's leader. Null for an NPC on its own.</param>
     private void UpdateGroup(EntityUid issuerUid, EntityUid? leaderUid, NpcSquadTacticsSettings settings, TimeSpan now)
     {
+        _groupSight = null;
         ClearForeignOrders(issuerUid);
 
         // A hostile nobody can get at is the one fight that needs orders, so this comes before the check below.
         if (UpdateSquadPlan(issuerUid, leaderUid, settings, now))
         {
             EndFight(issuerUid, settings, now);
+            return;
+        }
+
+        // A hostile seen in the room the squad is getting into, and nobody can hit it: the way in is still the way to it.
+        //      Its orders come over combat, as a plan's do, or each member would drop them to stare at it. Not while a push
+        //      or a flank is on, which have the fight in hand.
+        if (!IsFightLive(issuerUid) && AnyoneInCombat() && KeepsHuntThroughSighting(issuerUid, out var keptHunt, out var seenUid))
+        {
+            // Seen: better than the guess.
+            keptHunt.PredictedCoordinates = _transformSystem.GetMoverCoordinates(seenUid);
+
+            using (GivePlanOrders())
+                UpdateHunt(issuerUid, leaderUid, keptHunt, settings, now);
+
             return;
         }
 
