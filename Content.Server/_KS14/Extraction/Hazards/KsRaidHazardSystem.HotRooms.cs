@@ -43,14 +43,13 @@ public sealed partial class KsRaidHazardSystem
         var tiles = _raidTileSystem.ClassifyTiles(grid);
         var groups = GetGroups(raidMap.Comp);
 
-        var reserved = new HashSet<Vector2i>(hazardComponent.ReservedTiles);
-        reserved.UnionWith(raidMap.Comp.InsertionTiles);
-        reserved.UnionWith(raidMap.Comp.ExtractionTiles);
-        if (_powerQuery.TryComp(raidMap.Owner, out var powerComponent))
-            reserved.UnionWith(powerComponent.PlantTiles);
-
-        if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))
-            reserved.UnionWith(securityComponent.ReservedTiles);
+        var reserved = _raidReservations.Collect(
+            raidMap,
+            KsRaidReserve.Hazards,
+            KsRaidReserve.Insertions,
+            KsRaidReserve.Extractions,
+            KsRaidReserve.Plant,
+            KsRaidReserve.Security);
 
         var taken = new HashSet<Vector2i>();
         var signed = new HashSet<Vector2i>();

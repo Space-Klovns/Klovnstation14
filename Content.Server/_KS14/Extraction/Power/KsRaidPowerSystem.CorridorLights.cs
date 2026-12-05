@@ -40,8 +40,7 @@ public sealed partial class KsRaidPowerSystem
             roomTiles.UnionWith(room.Tiles);
         }
 
-        var reserved = new HashSet<Vector2i>(raidMap.Comp.InsertionTiles);
-        reserved.UnionWith(raidMap.Comp.ExtractionTiles);
+        var reserved = _raidReservations.Collect(raidMap, KsRaidReserve.Insertions, KsRaidReserve.Extractions);
 
         var candidates = new List<(Vector2i Tile, Direction WallSide)>();
         foreach (var (tile, flags) in tiles)

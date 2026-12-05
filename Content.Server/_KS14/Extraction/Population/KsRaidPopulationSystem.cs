@@ -59,8 +59,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
-    [Dependency] private EntityQuery<KsRaidSecurityComponent> _securityQuery = default!;
-    [Dependency] private EntityQuery<KsRaidHazardComponent> _hazardQuery = default!;
+    [Dependency] private KsRaidReservations _raidReservations = default!;
 
     /// <summary>
     ///     The tiles no NPC is ever put on, at the opening or arriving later: the insertions and extractions, security
@@ -69,16 +68,12 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     /// </summary>
     public HashSet<Vector2i> GetKeptClearTiles(Entity<KsRaidMapComponent> raidMap)
     {
-        var keptClear = new HashSet<Vector2i>(raidMap.Comp.InsertionTiles);
-        keptClear.UnionWith(raidMap.Comp.ExtractionTiles);
-
-        if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))
-            keptClear.UnionWith(securityComponent.ReservedTiles);
-
-        if (_hazardQuery.TryComp(raidMap.Owner, out var hazardComponent))
-            keptClear.UnionWith(hazardComponent.ReservedTiles);
-
-        return keptClear;
+        return _raidReservations.Collect(
+            raidMap,
+            KsRaidReserve.Insertions,
+            KsRaidReserve.Extractions,
+            KsRaidReserve.Security,
+            KsRaidReserve.Hazards);
     }
 
     /// <summary>

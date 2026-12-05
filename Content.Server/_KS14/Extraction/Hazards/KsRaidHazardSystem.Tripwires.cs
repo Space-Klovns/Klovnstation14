@@ -16,6 +16,7 @@ public sealed partial class KsRaidHazardSystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
+    [Dependency] private KsRaidReservations _raidReservations = default!;
     [Dependency] private EntityQuery<KsRaidSecurityComponent> _securityQuery = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _powerQuery = default!;
 
@@ -39,23 +40,21 @@ public sealed partial class KsRaidHazardSystem
         var tiles = _raidTileSystem.ClassifyTiles(grid);
         var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMap.Comp, grid);
 
-        var reserved = new HashSet<Vector2i>(hazardComponent.ReservedTiles);
-        reserved.UnionWith(raidMap.Comp.InsertionTiles);
-        reserved.UnionWith(raidMap.Comp.ExtractionTiles);
+        var reserved = _raidReservations.Collect(
+            raidMap,
+            KsRaidReserve.Hazards,
+            KsRaidReserve.Insertions,
+            KsRaidReserve.Extractions,
+            KsRaidReserve.Plant,
+            KsRaidReserve.Security);
 
         // Fixtures a post keeps its distance from.
         var sites = new List<Vector2i>();
         if (_powerQuery.TryComp(raidMap.Owner, out var powerComponent))
-        {
-            reserved.UnionWith(powerComponent.PlantTiles);
             sites.AddRange(powerComponent.PlantTiles);
-        }
 
         if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))
-        {
-            reserved.UnionWith(securityComponent.ReservedTiles);
             sites.AddRange(securityComponent.ReservedTiles);
-        }
 
         var roomTiles = new HashSet<Vector2i>();
         foreach (var room in raidMap.Comp.Rooms)

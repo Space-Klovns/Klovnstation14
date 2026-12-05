@@ -81,18 +81,15 @@ public sealed partial class KsRaidHazardSystem
         var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMap.Comp, grid);
         var groups = GetGroups(raidMap.Comp);
 
-        var reserved = new HashSet<Vector2i>(hazardComponent.ReservedTiles);
-        reserved.UnionWith(raidMap.Comp.InsertionTiles);
-        reserved.UnionWith(raidMap.Comp.ExtractionTiles);
         // The plant, and the corridor lights: a turret never shares a tile with one.
-        if (_powerQuery.TryComp(raidMap.Owner, out var powerComponent))
-        {
-            reserved.UnionWith(powerComponent.PlantTiles);
-            reserved.UnionWith(powerComponent.CorridorLightTiles);
-        }
-
-        if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))
-            reserved.UnionWith(securityComponent.ReservedTiles);
+        var reserved = _raidReservations.Collect(
+            raidMap,
+            KsRaidReserve.Hazards,
+            KsRaidReserve.Insertions,
+            KsRaidReserve.Extractions,
+            KsRaidReserve.Plant,
+            KsRaidReserve.CorridorLights,
+            KsRaidReserve.Security);
 
         var roomOfTile = new Dictionary<Vector2i, int>();
         for (var roomIndex = 0; roomIndex < raidMap.Comp.Rooms.Count; roomIndex++)
