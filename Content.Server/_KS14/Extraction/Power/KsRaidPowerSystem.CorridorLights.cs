@@ -40,6 +40,9 @@ public sealed partial class KsRaidPowerSystem
 
         var reserved = _raidReservations.Collect(raidMap, KsRaidReserve.Insertions, KsRaidReserve.Extractions);
 
+        // A room that takes no lights keeps them off its door too: a doorway left without a door is corridor floor.
+        KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Lights, reserved);
+
         var candidates = new List<(Vector2i Tile, Direction WallSide)>();
         foreach (var tile in tiles.Keys)
         {

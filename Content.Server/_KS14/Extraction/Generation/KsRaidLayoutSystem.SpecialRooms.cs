@@ -202,7 +202,7 @@ public sealed partial class KsRaidLayoutSystem
         return true;
     }
 
-    private static string? GetSpecialRoomProblem(
+    internal static string? GetSpecialRoomProblem(
         ProtoId<DungeonRoomPrototype> room,
         KsRaidDungeonRoomRecords? records,
         Dictionary<int, int> raidRoomOf)
