@@ -37,21 +37,6 @@ public sealed partial class NpcSquadTacticsSystem
     private const float BreachOrderRange = 1f;
 
     /// <summary>
-    ///     How far from the spot a member holding an area may pick somewhere to stand.
-    /// </summary>
-    private const float HoldAreaRange = 6f;
-
-    /// <summary>
-    ///     The same, shut out of it. The spot is as close as they can get, and a member should end up there and not just near it.
-    /// </summary>
-    private const float ShutOutHoldRange = 3f;
-
-    /// <summary>
-    ///     How fast members get to a spot outside a room, in tiles a second: at a walk, and not as a plan reckons a sprint.
-    /// </summary>
-    private const float ShutOutWalkSpeed = 2.5f;
-
-    /// <summary>
     ///     How much further the way there is than it looks.
     /// </summary>
     private const float ShutOutWalkDetour = 1.5f;
@@ -321,7 +306,7 @@ public sealed partial class NpcSquadTacticsSystem
                 ? hunt.PredictedCoordinates
                 : hunt.ShutOutCoordinates ?? _transformSystem.GetMoverCoordinates(memberUid);
 
-            SetOrder(memberUid, issuerUid, NpcOrderKind.HoldArea, coordinates, Angle.Zero, hunt.ShutOut ? ShutOutHoldRange : HoldAreaRange, null, now);
+            SetOrder(memberUid, issuerUid, NpcOrderKind.HoldArea, coordinates, Angle.Zero, hunt.ShutOut ? hunt.Settings.ShutOutHoldRange : hunt.Settings.HoldAreaRange, null, now);
         }
     }
 
@@ -1022,7 +1007,7 @@ public sealed partial class NpcSquadTacticsSystem
                 furthest = Math.Max(furthest, distance);
         }
 
-        hunt.ShutOutWalk = TimeSpan.FromSeconds(furthest * ShutOutWalkDetour / ShutOutWalkSpeed);
+        hunt.ShutOutWalk = TimeSpan.FromSeconds(furthest * ShutOutWalkDetour / settings.ShutOutWalkSpeed);
     }
 
     /// <summary>

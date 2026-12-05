@@ -97,7 +97,7 @@ public sealed partial class NpcSquadTacticsSystem
             return;
         }
 
-        if (settings.CanStackUp && _members.Count >= 2 && hunt.Entrances.Count > 0 && !anyoneInside)
+        if (settings.CanStackUp && _members.Count >= settings.StackUpMinMembers && hunt.Entrances.Count > 0 && !anyoneInside)
         {
             SetPhase(hunt, NpcHuntPhase.Stage, now);
             AssignEntrances(hunt, settings);
@@ -571,7 +571,7 @@ public sealed partial class NpcSquadTacticsSystem
         //      Watching from back there watched nothing, and left one member to search alone with the rest stood about.
         if (!CanWatchSearch(hunt, memberUid, settings))
         {
-            SetOrder(memberUid, issuerUid, NpcOrderKind.Search, hunt.PredictedCoordinates, Angle.Zero, HoldAreaRange, null, now);
+            SetOrder(memberUid, issuerUid, NpcOrderKind.Search, hunt.PredictedCoordinates, Angle.Zero, settings.HoldAreaRange, null, now);
             return;
         }
 

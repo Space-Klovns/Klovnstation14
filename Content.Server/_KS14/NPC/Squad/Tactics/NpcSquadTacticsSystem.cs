@@ -205,7 +205,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
 
         // Nobody in sight of it, but a flank is on and the front only ducked a moment ago: the flankers keep going, and the
         //      hunt waits. It goes by when the hostile was lost, so waiting costs it nothing.
-        if (KeepFlankWhileUnseen(issuerUid, now))
+        if (KeepFlankWhileUnseen(issuerUid, settings, now))
             return;
 
         EndFight(issuerUid, settings, now);
@@ -255,7 +255,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         //      A group too small to push or flank, with neither going, has no use for the fighters and only asks. One going
         //      is kept up or ended whatever the settings say now: they are the leader's, and a new leader that does neither
         //      would otherwise leave the old one's flankers on their orders for as long as the fight lasts.
-        var gathering = (settings.Pushing || settings.Flanking) && _members.Count >= 2 || IsFightLive(issuerUid);
+        var gathering = (settings.Pushing || settings.Flanking) && _members.Count >= settings.FightMinMembers || IsFightLive(issuerUid);
         if (!(gathering ? GatherFight() : AnyoneInCombat()))
             return false;
 

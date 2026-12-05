@@ -41,11 +41,14 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     How near the spot in front of a charge everyone but its planter comes while it goes on: just out of its blast.
     /// </summary>
-    private const float FollowChargeRange = ChargeDangerRange + 1f;
+    private static float GetFollowChargeRange(NpcSquadTacticsSettings settings)
+    {
+        return settings.ChargeDangerRange + 1f;
+    }
 
     /// <summary>
     ///     How many steps' walk from the spot in front of a charge someone may be and still count as having come along to it.
-    ///         Anyone within <see cref="FollowChargeRange"/> of it across open floor is: this only rules out anyone near it only
+    ///         Anyone within <see cref="GetFollowChargeRange"/> of it across open floor is: this only rules out anyone near it only
     ///         through a wall, with the long way round still to walk.
     /// </summary>
     private const int FollowChargeWalk = 16;
@@ -256,7 +259,7 @@ public sealed partial class NpcSquadTacticsSystem
         // Just out of the blast already.
         if (HasComeAlong(charge, memberUid))
         {
-            SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, site.StandCoordinates, site.LocalFacing, FollowChargeRange, null, now);
+            SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, site.StandCoordinates, site.LocalFacing, GetFollowChargeRange(charge.Settings), null, now);
             return;
         }
 
@@ -355,7 +358,7 @@ public sealed partial class NpcSquadTacticsSystem
     {
         return TryGetStepsToCharge(charge, uid, out var steps, out _) &&
             steps <= FollowChargeWalk &&
-            NpcCoordinates.IsWithin(_transformSystem.GetMoverCoordinates(uid), charge.Pick.Site.StandCoordinates, FollowChargeRange, EntityManager, _transformSystem);
+            NpcCoordinates.IsWithin(_transformSystem.GetMoverCoordinates(uid), charge.Pick.Site.StandCoordinates, GetFollowChargeRange(charge.Settings), EntityManager, _transformSystem);
     }
 
     /// <summary>
@@ -412,6 +415,6 @@ public sealed partial class NpcSquadTacticsSystem
     {
         return charge.RouteSteps.TryGetValue(tile, out var steps) &&
             steps <= FollowChargeWalk &&
-            (tile - charge.Pick.Site.Tile).Length * grid.Comp.TileSize >= ChargeDangerRange + OrderRange;
+            (tile - charge.Pick.Site.Tile).Length * grid.Comp.TileSize >= charge.Settings.ChargeDangerRange + OrderRange;
     }
 }

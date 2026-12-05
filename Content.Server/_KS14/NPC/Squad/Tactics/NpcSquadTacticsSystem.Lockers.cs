@@ -20,11 +20,6 @@ public sealed partial class NpcSquadTacticsSystem
     private const int LockerChargeWalk = 16;
 
     /// <summary>
-    ///     How long after finding nobody who could put a charge on a locker to look again.
-    /// </summary>
-    private static readonly TimeSpan LockerChargeRetry = TimeSpan.FromSeconds(2);
-
-    /// <summary>
     ///     Gives <paramref name="memberUid"/>, sent to <paramref name="point"/>, the orders to break it open if it is a locker to
     ///         break: a charge on it if anyone has one, else up to it and fire at it from where nothing else is in the way.
     ///         Returns whether it is one, and the orders are given; otherwise it is to be opened as any other.
@@ -115,7 +110,7 @@ public sealed partial class NpcSquadTacticsSystem
             return false;
 
         // Looked for again in a moment, not every update: whoever has one may be too far off yet, or round a corner.
-        hunt.NextLockerChargeTry = now + LockerChargeRetry;
+        hunt.NextLockerChargeTry = now + hunt.Settings.LockerChargeRetry;
 
         var plan = new NpcSquadPlan
         {

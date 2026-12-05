@@ -72,38 +72,6 @@ public sealed partial class NpcSquadTacticsSystem
     private const float ProbeRange = 1.5f;
 
     /// <summary>
-    ///     How fast a member walks, in tiles a second, to turn a walk into a cost.
-    /// </summary>
-    private const float PlanWalkSpeed = 4.5f;
-
-    private const float ForceDoorCost = 6f;
-    private const float EnterCost = 2f;
-    private const float BreakGlassBaseCost = 4f;
-    private const float BreakGlassDamagePerSecond = 10f;
-    private const float FlashbangCost = 2f;
-    private const float FragCost = 3f;
-    private const float TakeCoverCost = 4f;
-    private const float PatchUpCost = 3f;
-    private const float TopUpCost = 1.5f;
-
-    /// <summary>
-    ///     How long something to throw has to leave a hand, once ordered, before something is taken to be wrong.
-    /// </summary>
-    private static readonly TimeSpan ThrowTimeout = TimeSpan.FromSeconds(4);
-
-    /// <summary>
-    ///     The longest to wait on a grenade that was thrown, should it never go off.
-    /// </summary>
-    private static readonly TimeSpan FragWaitLimit = TimeSpan.FromSeconds(8);
-
-    /// <summary>
-    ///     How far off the spot it was sent to a member getting out of sight may stop.
-    /// </summary>
-    private const float CoverOrderRange = 12f;
-
-    private static readonly TimeSpan PlanReviewInterval = TimeSpan.FromSeconds(5);
-
-    /// <summary>
     ///     Whether the orders being given now are for a plan. Set around the hunt's own code, which gives them.
     /// </summary>
     private bool _givingPlanOrders;
@@ -454,7 +422,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         plan.State = NpcSquadPlanState.Running;
         plan.StartedAt = now;
-        plan.NextReview = now + PlanReviewInterval;
+        plan.NextReview = now + settings.PlanReviewInterval;
         return RunPlanSteps(issuerUid, plan, settings, now);
     }
 
@@ -542,7 +510,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         if (plan.Hunt != null && plan.Charge == null && now >= plan.NextReview)
         {
-            plan.NextReview = now + PlanReviewInterval;
+            plan.NextReview = now + settings.PlanReviewInterval;
             replan |= GetFacts(plan, settings) != plan.Facts;
         }
 
@@ -733,7 +701,7 @@ public sealed partial class NpcSquadTacticsSystem
             return false;
         }
 
-        if (chosen is not { } toThrow || !_members.Contains(toThrow.ThrowerUid) || now - plan.StepStartedAt >= ThrowTimeout)
+        if (chosen is not { } toThrow || !_members.Contains(toThrow.ThrowerUid) || now - plan.StepStartedAt >= settings.ThrowTimeout)
         {
             FailThrow(issuerUid, plan, action, settings, now);
             return false;
@@ -797,10 +765,10 @@ public sealed partial class NpcSquadTacticsSystem
             case NpcSquadAction.Flashbang:
                 return now - thrownAt >= settings.PlanFlashWait;
             case NpcSquadAction.FragRoom:
-                return TerminatingOrDeleted(plan.ThrownUid) || now - thrownAt >= FragWaitLimit;
+                return TerminatingOrDeleted(plan.ThrownUid) || now - thrownAt >= settings.FragWaitLimit;
         }
 
-        if (now - thrownAt >= FragWaitLimit + settings.PlanSmokeSettle)
+        if (now - thrownAt >= settings.FragWaitLimit + settings.PlanSmokeSettle)
             return true;
 
         if (!TerminatingOrDeleted(plan.ThrownUid))
@@ -990,7 +958,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         foreach (var memberUid in _members)
         {
-            SetOrder(memberUid, issuerUid, NpcOrderKind.TakeCover, threatCoordinates, Angle.Zero, CoverOrderRange, null, now);
+            SetOrder(memberUid, issuerUid, NpcOrderKind.TakeCover, threatCoordinates, Angle.Zero, settings.CoverOrderRange, null, now);
         }
 
         return false;
@@ -1086,19 +1054,19 @@ public sealed partial class NpcSquadTacticsSystem
         plan.Facts = GetFacts(plan, settings);
 
         Span<float> costs = stackalloc float[NpcSquadGoap.Actions.Length];
-        costs[(int) NpcSquadAction.StackUp] = GetLongestWalk(plan.Hunt) / PlanWalkSpeed + GetDetourCost(plan.Hunt, settings);
-        costs[(int) NpcSquadAction.ForceDoor] = ForceDoorCost;
-        costs[(int) NpcSquadAction.Enter] = EnterCost + GetRushRisk(plan, settings);
-        costs[(int) NpcSquadAction.EnterSoftened] = EnterCost;
-        costs[(int) NpcSquadAction.Flashbang] = FlashbangCost;
+        costs[(int) NpcSquadAction.StackUp] = GetLongestWalk(plan.Hunt) / settings.PlanWalkSpeed + GetDetourCost(plan.Hunt, settings);
+        costs[(int) NpcSquadAction.ForceDoor] = settings.PlanForceDoorCost;
+        costs[(int) NpcSquadAction.Enter] = settings.PlanEnterCost + GetRushRisk(plan, settings);
+        costs[(int) NpcSquadAction.EnterSoftened] = settings.PlanEnterCost;
+        costs[(int) NpcSquadAction.Flashbang] = settings.PlanFlashbangCost;
         GetSofteningCosts(plan, settings, out costs[(int) NpcSquadAction.FragRoom], out costs[(int) NpcSquadAction.SmokeRoom]);
         costs[(int) NpcSquadAction.HoldExits] = settings.PlanHoldCost + ((plan.Facts & NpcSquadFact.WayOpen) != 0x0 ? 0f : settings.PlanHoldShutCost);
-        costs[(int) NpcSquadAction.PatchUp] = PatchUpCost;
-        costs[(int) NpcSquadAction.TopUp] = TopUpCost;
-        costs[(int) NpcSquadAction.BlowDoor] = BlowDoorCost + GetChargeWait(plan.DoorCharge);
-        costs[(int) NpcSquadAction.BlowWall] = BlowWallCost + GetChargeWait(plan.WallCharge) + (plan.WallCharge?.RouteLength ?? 0) / PlanWalkSpeed;
-        costs[(int) NpcSquadAction.BreakGlass] = BreakGlassBaseCost + plan.BreakDamage / BreakGlassDamagePerSecond;
-        costs[(int) NpcSquadAction.TakeCover] = TakeCoverCost;
+        costs[(int) NpcSquadAction.PatchUp] = settings.PlanPatchUpCost;
+        costs[(int) NpcSquadAction.TopUp] = settings.PlanTopUpCost;
+        costs[(int) NpcSquadAction.BlowDoor] = settings.PlanBlowDoorCost + GetChargeWait(plan.DoorCharge, settings);
+        costs[(int) NpcSquadAction.BlowWall] = settings.PlanBlowWallCost + GetChargeWait(plan.WallCharge, settings) + (plan.WallCharge?.RouteLength ?? 0) / settings.PlanWalkSpeed;
+        costs[(int) NpcSquadAction.BreakGlass] = settings.PlanBreakGlassCost + plan.BreakDamage / settings.PlanBreakGlassDamagePerSecond;
+        costs[(int) NpcSquadAction.TakeCover] = settings.PlanTakeCoverCost;
 
         Span<NpcSquadAction> steps = stackalloc NpcSquadAction[NpcSquadGoap.MaxSteps];
 
@@ -1132,9 +1100,9 @@ public sealed partial class NpcSquadTacticsSystem
         return true;
     }
 
-    private static float GetChargeWait(NpcChargePick? pick)
+    private static float GetChargeWait(NpcChargePick? pick, NpcSquadTacticsSettings settings)
     {
-        return pick is { } chosen ? (float) chosen.Charge.Fuse.TotalSeconds * ChargeFuseCost : 0f;
+        return pick is { } chosen ? (float) chosen.Charge.Fuse.TotalSeconds * settings.PlanChargeFuseCost : 0f;
     }
 
     /// <summary>
@@ -1569,7 +1537,7 @@ public sealed partial class NpcSquadTacticsSystem
             longest = Math.Max(longest, staging.Detour);
         }
 
-        return longest * BlowWallCost / Math.Max(settings.MaxDetour, 1f);
+        return longest * settings.PlanBlowWallCost / Math.Max(settings.MaxDetour, 1f);
     }
 
     /// <summary>
