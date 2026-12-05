@@ -6,7 +6,7 @@ namespace Content.Shared._KS14.Perks;
 
 /// <summary>
 ///     A perk: a set of things given to a body while it holds the perk, and taken back exactly when it loses it
-///         (<see cref="SharedKsPerkSystem.TryAddPerk"/>). Anything already on the body before stays.
+///         (<see cref="KsSharedPerkSystem.TryAddPerk"/>). Anything already on the body before stays.
 /// </summary>
 /// <remarks>
 ///     An ability is a component listed in <see cref="Components"/>, with a system of its own reacting to it; see

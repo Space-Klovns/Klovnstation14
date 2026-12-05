@@ -1,0 +1,7 @@
+# Knee-deep water is an entity over the tile, not a tile of its own: it throws up its own wake under wheels, tracks and
+#   feet (KsGroundEffectSystem), in place of the tile's effect or a puddle's.
+- type: !PartialOnly entity
+  id: FloorWaterEntity
+  components:
+  - type: KsGroundEffectSource
+    effect: KsGroundEffectWade

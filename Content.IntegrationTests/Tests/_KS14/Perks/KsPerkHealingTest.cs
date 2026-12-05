@@ -158,7 +158,7 @@ public sealed class KsPerkHealingTest : GameTest
         {
             bodyUid = server.EntMan.SpawnAtPosition(_body, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             if (perk is { } perkId)
-                Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(bodyUid, perkId), "the test perk should be given");
+                Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(bodyUid, perkId), "the test perk should be given");
         });
         await Pair.RunTicksSync(2);
         return (testMap, bodyUid);
@@ -185,7 +185,7 @@ public sealed class KsPerkHealingTest : GameTest
         Assert.That(bloodstream.UpdateIntervalMultiplier, Is.EqualTo(1f / rate).Within(0.001f),
             "the metabolism's interval should shrink by the rate");
 
-        await server.WaitPost(() => server.System<SharedKsPerkSystem>().RemovePerk(bodyUid, _metabolismPerk));
+        await server.WaitPost(() => server.System<KsSharedPerkSystem>().RemovePerk(bodyUid, _metabolismPerk));
         await Pair.RunTicksSync(1);
 
         Assert.That(bloodstream.UpdateIntervalMultiplier, Is.EqualTo(1f).Within(0.001f),
@@ -208,7 +208,7 @@ public sealed class KsPerkHealingTest : GameTest
             Assert.That(client.System<ShowHealthIconsSystem>().IsActive, "the health icons should show");
         });
 
-        await server.WaitPost(() => server.System<SharedKsPerkSystem>().RemovePerk(bodyUid, _hudPerk));
+        await server.WaitPost(() => server.System<KsSharedPerkSystem>().RemovePerk(bodyUid, _hudPerk));
         await Pair.RunTicksSync(5);
 
         await client.WaitAssertion(() =>

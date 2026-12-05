@@ -289,7 +289,7 @@ public sealed class KsFoamGasFireTest : GameTest
             LayFullBlanket(testMap, blanketTile);
             Assert.That(blanketSystem.TryGetBlanket(gridUid, blanketTile, out var blanket));
             var component = blanket.Comp;
-            energyPerUnit = SharedKsFoamBlanketSystem.GetEnergyPerUnit(component);
+            energyPerUnit = KsSharedFoamBlanketSystem.GetEnergyPerUnit(component);
             foamBefore = component.Foam;
             drained = component.DecayRate * 2f;
 

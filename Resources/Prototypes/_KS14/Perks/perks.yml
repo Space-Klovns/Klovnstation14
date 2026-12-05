@@ -64,8 +64,8 @@
     duration: 10
     priority: 1
   actions:
-  - ActionKsLivingShield
-  - ActionKsDrawFire
+  - KsActionLivingShield
+  - KsActionDrawFire
 
 - type: ksPerk
   id: KsPerkHealing
@@ -134,5 +134,5 @@
     duration: 8
     damageTakenMultiplier: 1.2
   actions:
-  - ActionKsRally
-  - ActionKsMarkTarget
+  - KsActionRally
+  - KsActionMarkTarget

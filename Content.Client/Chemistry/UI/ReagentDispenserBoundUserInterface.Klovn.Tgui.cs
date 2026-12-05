@@ -16,7 +16,7 @@ public sealed partial class ReagentDispenserBoundUserInterface
     /// <summary>
     ///     Opens the tgui window and wires its buttons to the same messages as the stock one. False leaves the stock window to the caller.
     /// </summary>
-    private bool TryOpenKsTgui()
+    private bool KsTryOpenTgui()
     {
         if (!KsTguiTheme.UsePortedWindows())
             return false;

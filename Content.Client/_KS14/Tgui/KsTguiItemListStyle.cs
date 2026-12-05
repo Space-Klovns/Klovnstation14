@@ -2,6 +2,7 @@ using System.Numerics;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Utility;
 
 namespace Content.Client._KS14.Tgui;
 
@@ -43,9 +44,11 @@ public readonly record struct KsTguiItemRowLook(bool Striped, Color? Wash, Color
 ///         tgui-styled tree, and so also records it), and finds the row by the rectangle the list has just given its item.
 /// </summary>
 /// <remarks>
-///     Weakly held, and only ever looked at while a row draws, so a list that goes away costs nothing.
+///     Weakly held, and only ever looked at while a row draws, so a list that goes away costs nothing. One per built sheet,
+///         shared by its selector and its row box, never static: integration tests run several clients in one process, each
+///         styling on its own thread, and a shared list was added to by two at once and threw in an unrelated test's setup.
 /// </remarks>
-public static class KsTguiItemListRows
+public sealed class KsTguiItemListRows
 {
     private sealed class Entry(ItemList list)
     {
@@ -53,18 +56,26 @@ public static class KsTguiItemListRows
         public int Hint;
     }
 
-    private static readonly List<Entry> Entries = new();
+    private readonly List<Entry> _entries = new();
+
+    /// <summary>
+    ///     The client this registry was built for, so that a debug build catches one being shared between clients.
+    /// </summary>
+    private readonly IUserInterfaceManager _owner = IoCManager.Resolve<IUserInterfaceManager>();
 
     /// <summary>
     ///     Called while a list is styled. Idempotent.
     /// </summary>
-    public static void Register(ItemList list)
+    public void Register(ItemList list)
     {
-        for (var i = Entries.Count - 1; i >= 0; i--)
+        DebugTools.Assert(IoCManager.Resolve<IUserInterfaceManager>() == _owner,
+            "A tgui item list registry is used by a client other than the one whose sheet built it.");
+
+        for (var i = _entries.Count - 1; i >= 0; i--)
         {
-            if (!Entries[i].List.TryGetTarget(out var other))
+            if (!_entries[i].List.TryGetTarget(out var other))
             {
-                Entries.RemoveAt(i);
+                _entries.RemoveAt(i);
                 continue;
             }
 
@@ -72,25 +83,28 @@ public static class KsTguiItemListRows
                 return;
         }
 
-        Entries.Add(new Entry(list));
+        _entries.Add(new Entry(list));
     }
 
     /// <summary>
     ///     Finds the list and row that were just given <paramref name="region"/>, preferring the list that is drawn at
     ///         <paramref name="drawPosition"/> when several lists have a row of the same rectangle.
     /// </summary>
-    public static bool TryFindRow(UIBox2 region, Vector2 drawPosition, out ItemList list, out int index)
+    public bool TryFindRow(UIBox2 region, Vector2 drawPosition, out ItemList list, out int index)
     {
+        DebugTools.Assert(IoCManager.Resolve<IUserInterfaceManager>() == _owner,
+            "A tgui item list registry is used by a client other than the one whose sheet built it.");
+
         list = null!;
         index = -1;
         var found = false;
 
-        for (var i = Entries.Count - 1; i >= 0; i--)
+        for (var i = _entries.Count - 1; i >= 0; i--)
         {
-            var entry = Entries[i];
+            var entry = _entries[i];
             if (!entry.List.TryGetTarget(out var candidate))
             {
-                Entries.RemoveAt(i);
+                _entries.RemoveAt(i);
                 continue;
             }
 
@@ -190,7 +204,7 @@ public static class KsTguiItemListRows
 ///     A rule that matches every <see cref="ItemList"/> and registers it with <see cref="KsTguiItemListRows"/>. Where a rule
 ///         with the same selector would have no way of being told which list it matched.
 /// </summary>
-public sealed class KsTguiItemListSelector : Selector
+public sealed class KsTguiItemListSelector(KsTguiItemListRows rows) : Selector
 {
     private readonly SelectorElement _list = SelectorElement.Type(typeof(ItemList));
 
@@ -199,7 +213,7 @@ public sealed class KsTguiItemListSelector : Selector
         if (!_list.Matches(control))
             return false;
 
-        KsTguiItemListRows.Register((ItemList)control);
+        rows.Register((ItemList)control);
         return true;
     }
 
@@ -244,9 +258,11 @@ public sealed class KsTguiItemListRowStyleBox : StyleBox
 
     /// <param name="colors">What the row is painted in.</param>
     /// <param name="fontHeight">The height of the list's font at scale 1, which the margins put the text in the middle of.</param>
-    public KsTguiItemListRowStyleBox(KsTguiListColors colors, float fontHeight)
+    /// <param name="rows">The lists its sheet has styled, which its <see cref="KsTguiItemListSelector"/> fills.</param>
+    public KsTguiItemListRowStyleBox(KsTguiListColors colors, float fontHeight, KsTguiItemListRows rows)
     {
         _colors = colors;
+        Rows = rows;
 
         var vertical = MathF.Max((RowHeight - fontHeight) / 2f, 0f);
         ContentMarginTopOverride = vertical;
@@ -257,11 +273,16 @@ public sealed class KsTguiItemListRowStyleBox : StyleBox
 
     public KsTguiListColors Colors => _colors;
 
+    /// <summary>
+    ///     Where the rows it draws are looked up.
+    /// </summary>
+    public KsTguiItemListRows Rows { get; }
+
     protected override void DoDraw(DrawingHandleScreen handle, UIBox2 box, float uiScale)
     {
         var userInterface = IoCManager.Resolve<IUserInterfaceManager>();
         var transform = handle.GetTransform();
-        if (!KsTguiItemListRows.TryFindRow(box, new Vector2(transform.M31, transform.M32), out var list, out var index))
+        if (!Rows.TryFindRow(box, new Vector2(transform.M31, transform.M32), out var list, out var index))
             return;
 
         var item = list[index];

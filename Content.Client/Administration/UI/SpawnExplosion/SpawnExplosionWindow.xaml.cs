@@ -69,6 +69,7 @@ public sealed partial class SpawnExplosionWindow : DefaultWindow
 
     protected override void EnteredTree()
     {
+        base.EnteredTree(); // KS14: Required by the engine's control lifecycle.
         SetLocation();
         UpdateExplosionTypeOptions();
     }

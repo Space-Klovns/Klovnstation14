@@ -47,7 +47,7 @@ public sealed partial class NPCCombatSystem
         }
     }
 
-    private void OnRangedShutdown(EntityUid uid, NPCRangedCombatComponent component, ComponentShutdown args)
+    private void OnRangedShutdown(EntityUid uid, NPCRangedCombatComponent component, ref ComponentShutdown args)
     {
         if (TryComp<CombatModeComponent>(uid, out var combat))
         {
@@ -147,8 +147,8 @@ public sealed partial class NPCCombatSystem
                 if (comp.KsHoldFireWhenBlocked)
                 {
                     // Sight, then shot: what hides the target, then whether a round would get to it
-                    comp.TargetInLOS = _interaction.InRangeUnobstructed(uid, comp.Target, distance + 0.1f, CollisionGroup.Opaque,
-                        predicate: comp.KsStandingMobsBlockSight ? _npcLineOfFireSystem.IsLyingMob : _npcLineOfFireSystem.IsMob);
+                    comp.TargetInLOS = _npcLineOfFireSystem.InSight /* KS14: _interaction.InRangeUnobstructed with CollisionGroup.Opaque -> a vehicle by any part of its hull */(uid, comp.Target, distance + 0.1f,
+                        comp.KsStandingMobsBlockSight ? _npcLineOfFireSystem.IsLyingMob : _npcLineOfFireSystem.IsMob);
                     comp.KsTargetInLineOfFire = comp.TargetInLOS &&
                         _npcLineOfFireSystem.CanRoundReach(uid, comp.Target); // the same check that picks its target: KsTargetInLineOfFireCon
                 }

@@ -20,7 +20,7 @@ Files:
 | Operator that owns that component | `Content.Server/NPC/HTN/PrimitiveTasks/Operators/Combat/Ranged/GunOperator.cs` |
 | Rotation | `Content.Shared/Interaction/RotateToFaceSystem.cs` (`TryRotateTo`) |
 | Aim tracking (server-only) | `Content.Server/_KS14/NPC/Components/KsNpcAimTrackingComponent.cs` |
-| Lock-on (shared) | `Content.Shared/_KS14/LockOn/` (`KsTargetLockOnComponent`, `SharedKsTargetLockOnSystem`) |
+| Lock-on (shared) | `Content.Shared/_KS14/LockOn/` (`KsTargetLockOnComponent`, `KsSharedTargetLockOnSystem`) |
 | Laser sight (shared) | `Content.Shared/_KS14/LaserSight/` (`KsLaserSightComponent`, `KsLaserSightSystem`) |
 | Client visuals | `Content.Client/_KS14/LaserSight/`, `Content.Client/_KS14/LockOn/` |
 | Turret prototypes | `Resources/Prototypes/Entities/Objects/Weapons/Guns/Turrets/turrets_{base,ballistic}.yml`, `Resources/Prototypes/_KS14/Entities/Objects/Weapons/Guns/Turrets/turrets_{ballistic,laser}.yml` |
@@ -223,7 +223,7 @@ Math in `KsTryAim`, per tick:
 Resets: `LastGoalAngle = null` on target change, on any tick with no LOS (`KsUpdateSight`), in `KsStopTargeting`
 and on shutdown. The first tick after a reset adds no compensation (no spike).
 
-### `KsTargetLockOn` (shared, networked, `[Access(typeof(SharedKsTargetLockOnSystem))]`)
+### `KsTargetLockOn` (shared, networked, `[Access(typeof(KsSharedTargetLockOnSystem))]`)
 
 Put it on the shooter. The shooter must hold a lock for `lockOnTime` before step 16 lets it fire. It delays firing
 only; aiming continues.
@@ -239,7 +239,7 @@ only; aiming continues.
 | `Target`, `LockStartTime`, `LockEndTime` | networked state | | Runtime; times are `[AutoPausedField]`. |
 | `LostSightTime` | TimeSpan? | | Server-only bookkeeping, not networked. |
 
-API (`SharedKsTargetLockOnSystem`): `UpdateLock(entity, target, visible)` (called by the pipeline every tick; a new
+API (`KsSharedTargetLockOnSystem`): `UpdateLock(entity, target, visible)` (called by the pipeline every tick; a new
 or different visible target starts a lock; same visible target clears `LostSightTime`; invisible sets it and clears
 once past the grace), `IsLocked(entity, target)` (true if no component, else `Target == target && CurTime >=
 LockEndTime`), `GetLockProgress(entity)` (0 to 1), `ClearLock(entity)`. Write only through these; the component is
@@ -270,7 +270,7 @@ Generic: any entity with it draws a beam along its world facing. Not NPC-specifi
 Client side (describe-level only; may be changing): `KsLaserSightOverlaySystem` resolves each enabled laser
 once per frame (culled to the eye's world viewport enlarged by `maxLength`; the obstacle raycast is cached in the client-only `KsLaserSightClientStateComponent` for up to 0.1 s while origin and direction hardly change) from these fields (position, facing, offset, length/raycast, blink state from the entity's
 `KsTargetLockOn`) and feeds two overlays: a world-space coloured beam and an emissive pass (`Emissive` shader) so it
-glows in the dark. `SharedKsTargetLockOnSystem.UpdateLock` (server-only caller) plays `lockingSound` / `lockedSound` from the turret with
+glows in the dark. `KsSharedTargetLockOnSystem.UpdateLock` (server-only caller) plays `lockingSound` / `lockedSound` from the turret with
 `PlayPvs`, once per lock (`LockedSoundPlayed`); `KsLockOnIndicatorOverlay` draws
 shrinking corner brackets (colour `indicatorColor`, progress from `GetLockProgress`) around the local player for each
 shooter locking onto them.
@@ -395,7 +395,7 @@ turn at that rate). Use `offset` to place it at the hand. Omit `KsTargetLockOn` 
 - The LOS raycast runs at most every `UnoccludedCooldown` = 0.2 s; `TargetInLOS` is stale in between. Tests that move a
   target out of sight must wait more than 0.2 s.
 - `MouseRotator` and `Input` on turrets are unused by NPC code.
-- `[Access]` on `KsTargetLockOn` and `KsLaserSight`: write through `SharedKsTargetLockOnSystem` /
+- `[Access]` on `KsTargetLockOn` and `KsLaserSight`: write through `KsSharedTargetLockOnSystem` /
   `KsLaserSightSystem`, otherwise `RA0002`. `KsNpcAimTracking` has no `[Access]` (server-side, written by
   `NPCCombatSystem`).
 - Opaque mismatch between precondition and operator: see section 2.

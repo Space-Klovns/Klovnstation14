@@ -21,3 +21,5 @@ guide-entry-ks-extraction-loot = Loot and score
 guide-entry-ks-extraction-facility = The facility
 guide-entry-ks-extraction-stealth = Staying unseen
 guide-entry-ks-extraction-lore = SS-X04
+guide-entry-ks-humvee = Humvee
+guide-entry-ks-tank = Tank

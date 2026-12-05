@@ -482,8 +482,9 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     public async Task KeptProjectileHitByTheStateReset([Values(-0.3f, -0.15f, 0f)] float offset)
     {
         // Far enough ahead of the server that the walking player's predicted and server positions are well apart.
+        const int tickBias = 8;
         var clientConfigurationManager = Client.ResolveDependency<IConfigurationManager>();
-        await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, 8));
+        await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, tickBias));
 
         await Server.WaitPost(() =>
         {
@@ -516,25 +517,15 @@ public sealed class KsPredictedSpawnTest : InteractionTest
         }
 
         await SetMovementKey(DirectionFlag.East, BoundKeyState.Up);
-        var releaseTick = CTiming.CurTick;
-        await RunTicks(1);
+        // The server acknowledges the key-up a tick bias after the client sent it. ClientGameStateManager.Reset clears the
+        //     client's processed inputs but not its pending ones when the pair is recycled, so a key-up still unacknowledged
+        //     when this test ends is replayed into the next test on the pooled pair, whose player may have no mover.
+        await RunTicks(tickBias + 2);
 
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.Deleted(keptUid), "the walking player never reached the kept bullet, so this proves nothing");
         });
-
-        // The client is ticks ahead, so the server only takes the key's release once it reaches the tick it was
-        //     pressed on. Wait for that, and for the state saying so: the client keeps predicting an input the server
-        //     hasn't acknowledged, and a disconnect doesn't drop it. Left pending, it carries over to the next test on
-        //     this pair and is re-predicted against that test's player, which may not even be able to move.
-        for (var tick = 0; tick < 60 && STiming.CurTick <= releaseTick; tick++)
-        {
-            await RunTicks(1);
-        }
-
-        Assert.That(STiming.CurTick, Is.GreaterThan(releaseTick), "the server never caught up with the client");
-        await RunTicks(5);
     }
 
     /// <summary>

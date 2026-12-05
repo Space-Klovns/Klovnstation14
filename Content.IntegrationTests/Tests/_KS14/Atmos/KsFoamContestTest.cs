@@ -90,7 +90,7 @@ public sealed class KsFoamContestTest : GameTest
             // The design, from the prototypes: a full blanket held full wins within a few seconds, and one left alone
             //      boils off before the progress it adds (maxFoam^2 / (2 * boil rate * resistance)) reaches 1.
             Assert.That(SProtoMan.Index(BlanketPrototype).TryComp<KsFoamBlanketComponent>(out var blanketComponent, Pair.Server.EntMan.ComponentFactory));
-            var energyPerUnit = SharedKsFoamBlanketSystem.GetEnergyPerUnit(blanketComponent!);
+            var energyPerUnit = KsSharedFoamBlanketSystem.GetEnergyPerUnit(blanketComponent!);
             var boilRate = fireComponent.HeatPower * fireComponent.FoamHeatFraction / energyPerUnit;
             using (Assert.EnterMultipleScope())
             {
@@ -144,7 +144,7 @@ public sealed class KsFoamContestTest : GameTest
         await server.WaitAssertion(() =>
         {
             Assert.That(blanketSystem.TryGetBlanket(testMap.Grid.Owner, testMap.Tile.GridIndices, out var blanket));
-            var energyPerUnit = SharedKsFoamBlanketSystem.GetEnergyPerUnit(blanket.Comp);
+            var energyPerUnit = KsSharedFoamBlanketSystem.GetEnergyPerUnit(blanket.Comp);
             var fireComponent = entityManager.GetComponent<ChemicalFireComponent>(fire.Owner);
             boilSeconds = maxFoam * energyPerUnit / (fireComponent.HeatPower * fireComponent.FoamHeatFraction);
         });

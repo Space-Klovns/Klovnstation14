@@ -46,7 +46,7 @@ public sealed partial class AnomalySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnGasConsumerShutdown(EntityUid uid, AnomalyGasConsumerComponent component, ComponentShutdown args)
+    private void OnGasConsumerShutdown(EntityUid uid, AnomalyGasConsumerComponent component, ref ComponentShutdown args)
     {
         _processingCache.Remove(uid);
     }
