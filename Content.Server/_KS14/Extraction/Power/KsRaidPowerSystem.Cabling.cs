@@ -102,7 +102,8 @@ public sealed partial class KsRaidPowerSystem
     /// <summary>
     ///     Joins every low-voltage cable on the grid to the plant's network, one network at a time, nearest first:
     ///         AutoCabling joins the atlas into one network, but later stages (breaches) can cut it into several, and a
-    ///         cable terminal keeps two touching cables apart. What is joined is the engine's own answer: the node groups
+    ///         cable terminal keeps two touching cables apart. A cable on an island a breach left in the void, which no
+    ///         floor joins to the rest, stays apart. What is joined is the engine's own answer: the node groups
     ///         after an update, not a model of them. Each join is the cheapest run of new cable
     ///         (<see cref="TryFindCableRun"/>) from the plant's network to a cable outside it.
     /// </summary>
@@ -123,13 +124,18 @@ public sealed partial class KsRaidPowerSystem
             if (apart.Count == 0)
                 return;
 
-            var laid = 0;
-            if (TryFindCableRun(tiles, apart, joined, cutEdges, out var path))
+            // No run at all: what is left stands on floor nothing joins to the rest (an island a breach left in the
+            // void), which no cable can reach.
+            if (!TryFindCableRun(tiles, apart, joined, cutEdges, out var path))
             {
-                foreach (var tile in path)
-                {
-                    laid += LayCable(grid, cableTiles, tile, cable) ? 1 : 0;
-                }
+                Log.Info($"Raid power left {apart.Count} low-voltage cable tiles on floor cut off from the plant's on {ToPrettyString(grid)}.");
+                return;
+            }
+
+            var laid = 0;
+            foreach (var tile in path)
+            {
+                laid += LayCable(grid, cableTiles, tile, cable) ? 1 : 0;
             }
 
             if (laid == 0)

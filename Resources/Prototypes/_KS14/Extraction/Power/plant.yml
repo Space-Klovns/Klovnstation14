@@ -31,7 +31,7 @@
   # brown the injector out.
   - type: PowerSupplier
     voltage: Apc
-    supplyRate: 100000
+    supplyRate: 250000
     supplyRampRate: 100000
     supplyRampTolerance: 100000
   - type: KsPowerSwitch
