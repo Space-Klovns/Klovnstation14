@@ -288,7 +288,7 @@ public sealed partial class KsRaidHazardSystem
             foreach (var (door, intoRoom) in doors)
             {
                 var outward = -intoRoom;
-                PlaceSign(grid, tiles, signed, doorSign, door, outward, new Vector2(outward.X, outward.Y).ToAngle() + WorldVecOffset);
+                PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
             }
         }
 

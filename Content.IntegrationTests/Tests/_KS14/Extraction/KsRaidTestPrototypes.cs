@@ -29,6 +29,8 @@ public sealed class KsRaidTestIds
     public readonly ProtoId<KsRaidThemePrototype> PopulatedThemeId = "KsTestRaidThemePopulated";
     public readonly EntProtoId CappedRuleId = "KsTestExtractionRuleCapped";
     public readonly ProtoId<KsRaidThemePrototype> CappedThemeId = "KsTestRaidThemeCapped";
+    public readonly EntProtoId UnplaceableCappedRuleId = "KsTestExtractionRuleUnplaceableCapped";
+    public readonly ProtoId<KsRaidThemePrototype> UnplaceableCappedThemeId = "KsTestRaidThemeUnplaceableCapped";
     public readonly EntProtoId CrowdedRuleId = "KsTestExtractionRuleCrowded";
     public readonly EntProtoId FlakyRuleId = "KsTestExtractionRuleFlaky";
     public readonly EntProtoId SealedCoreRuleId = "KsTestExtractionRuleSealedCore";
@@ -333,6 +335,25 @@ public static class KsRaidTestPrototypes
     npcs:
     - entity: KsTestRaidNpcA
 
+# As the capped theme, with an entry capped per raid that no room can afford: it can never be placed, so it must not
+# keep places under the NPC cap from A.
+- type: ksRaidTheme
+  id: KsTestRaidThemeUnplaceableCapped
+  dungeon: KsTestRaidConfig
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 8
+  minReachableRooms: 3
+  npcSafeDistance: 2
+  maxNpcs: 3
+  zones:
+  - npcBudgetPerRoom: 50
+    npcs:
+    - entity: KsTestRaidNpcA
+    - entity: KsTestRaidNpcB
+      cost: 51
+      maxPerRaid: 2
+
 # The outer zone could fill the whole NPC cap with B, and the inner zone's budget could place A in every room: A is
 # capped to one per raid, and that one must not be crowded out by B.
 - type: ksRaidTheme
@@ -563,6 +584,24 @@ public static class KsRaidTestPrototypes
     - duration: 600
       themes:
       - KsTestRaidThemeCapped
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleUnplaceableCapped
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeUnplaceableCapped
 
 # Power: the cored test dungeon (KsDungeonGenerationTest's preset and layout) with AutoCabling joining every atlas APC
 # and light into one network, as the raid configs do, and the core's corridors lit by a bus light. The plant is the

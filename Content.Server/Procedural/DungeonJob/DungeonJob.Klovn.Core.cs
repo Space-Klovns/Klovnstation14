@@ -304,7 +304,7 @@ public sealed partial class DungeonJob
     ///     A door of a connector room (<paramref name="beyondEdge"/>), or the edge tile behind it, through
     ///         <paramref name="transform"/>.
     /// </summary>
-    private static Vector2i KsConnectorTile(DungeonRoomPrototype room, KsConnectorDoor connectorDoor, Matrix3x2 transform, bool beyondEdge)
+    internal static Vector2i KsConnectorTile(DungeonRoomPrototype room, KsConnectorDoor connectorDoor, Matrix3x2 transform, bool beyondEdge)
     {
         var size = room.Size;
         var beyond = beyondEdge ? 1 : 0;
@@ -385,7 +385,7 @@ public sealed partial class DungeonJob
     /// <summary>
     ///     Whether a room has a tag the whitelist names; how <c>PrefabDunGen</c> reads its room whitelist.
     /// </summary>
-    private static bool KsWhitelisted(EntityWhitelist whitelist, DungeonRoomPrototype room)
+    internal static bool KsWhitelisted(EntityWhitelist whitelist, DungeonRoomPrototype room)
     {
         if (whitelist.Tags == null)
             return false;

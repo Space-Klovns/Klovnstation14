@@ -525,8 +525,20 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         BreachPlan plan,
         System.Random random)
     {
-        // Nothing stays over a hole: not what is anchored, not what lies there.
-        var onBand = _lookupSystem.GetLocalEntitiesIntersecting(grid.Owner, plan.Band);
+        // Nothing stays over a hole: not what is anchored, not what lies there. Only what stands on the band, by the
+        // tile its position is on: a wide thing that merely reaches over it from beside stays.
+        var band = new HashSet<Vector2i>(plan.Band);
+        var onBand = new HashSet<EntityUid>();
+        foreach (var uid in _lookupSystem.GetLocalEntitiesIntersecting(grid.Owner, plan.Band))
+        {
+            var transformComponent = Transform(uid);
+            if (transformComponent.ParentUid == grid.Owner
+                && band.Contains(_mapSystem.TileIndicesFor(grid.Owner, grid.Comp, transformComponent.Coordinates)))
+            {
+                onBand.Add(uid);
+            }
+        }
+
         foreach (var tile in plan.Band)
         {
             var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
@@ -565,7 +577,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             foreach (var (door, intoRoom) in doors)
             {
                 var outward = -intoRoom;
-                _hazardSystem.PlaceSign(grid, tiles, signed, doorSign, door, outward, new Vector2(outward.X, outward.Y).ToAngle() + KsRaidHazardSystem.WorldVecOffset);
+                _hazardSystem.PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
             }
         }
 

@@ -29,6 +29,13 @@ public sealed partial class KsRaidPowerComponent : Component
     public List<Vector2i> PlantTiles = new();
 
     /// <summary>
+    ///     The tiles <see cref="KsRaidPowerSystem.PlaceCorridorLights"/> hung a light on: nothing else that stands on a
+    ///         tile (a turret) is put there.
+    /// </summary>
+    [ViewVariables]
+    public HashSet<Vector2i> CorridorLightTiles = new();
+
+    /// <summary>
     ///     How many entities were put on the bus, and how many cut off from all power, by the theme's feed.
     /// </summary>
     [ViewVariables]

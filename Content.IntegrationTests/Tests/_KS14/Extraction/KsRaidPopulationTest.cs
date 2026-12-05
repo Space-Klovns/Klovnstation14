@@ -39,6 +39,8 @@ public sealed class KsRaidPopulationTest : GameTest
     private readonly ProtoId<KsRaidThemePrototype> _perRaidTheme = KsRaidTestPrototypes.Ids.PerRaidThemeId;
     private readonly ProtoId<KsRaidThemePrototype> _theme = KsRaidTestPrototypes.Ids.PopulatedThemeId;
     private readonly ProtoId<KsRaidThemePrototype> _cappedTheme = KsRaidTestPrototypes.Ids.CappedThemeId;
+    private readonly EntProtoId _unplaceableCappedRule = KsRaidTestPrototypes.Ids.UnplaceableCappedRuleId;
+    private readonly ProtoId<KsRaidThemePrototype> _unplaceableCappedTheme = KsRaidTestPrototypes.Ids.UnplaceableCappedThemeId;
     private readonly EntProtoId _npcA = KsRaidTestPrototypes.Ids.NpcAId;
     private readonly EntProtoId _npcB = KsRaidTestPrototypes.Ids.NpcBId;
     private readonly EntProtoId _loot = KsRaidTestPrototypes.Ids.LootId;
@@ -211,6 +213,32 @@ public sealed class KsRaidPopulationTest : GameTest
         });
 
         Assert.That(seen, Is.EqualTo(theme.MaxNpcs), "a raid with budget to spare should be filled up to the cap and no further");
+    }
+
+    /// <summary>
+    ///     An entry capped per raid that no room can afford keeps no places under the NPC cap: the rest fill it.
+    /// </summary>
+    [Test]
+    public async Task UnplaceableCappedEntryHoldsNoPlaces()
+    {
+        var theme = SProtoMan.Index(_unplaceableCappedTheme);
+        var zone = theme.Zones[ZoneHolding(theme, _npcB)];
+        Assert.That(zone.Npcs.Exists(entry => entry.Entity == _npcB && entry.MaxPerRaid > 0 && entry.Cost > zone.NpcBudgetPerRoom), Is.True,
+            $"setup: {theme.ID} caps {_npcB} per raid at a cost no room of its zone can pay");
+
+        var seenA = 0;
+        await ForEachRaid(_unplaceableCappedRule, raidMap =>
+        {
+            foreach (var placed in GetPlaced(raidMap.Owner))
+            {
+                if (placed.Prototype == _npcA.Id)
+                    seenA++;
+
+                Assert.That(placed.Prototype, Is.Not.EqualTo(_npcB.Id), "an entry no room can afford was placed");
+            }
+        });
+
+        Assert.That(seenA, Is.EqualTo(theme.MaxNpcs), "the NPC cap was not filled: places were kept for an entry that can never be placed");
     }
 
     [Test]

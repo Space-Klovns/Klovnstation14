@@ -39,8 +39,10 @@ public sealed partial class KsRaidTurretComponent : Component
     public Color RogueColor = Color.Red;
 
     /// <summary>
-    ///     The console it answers to; null once that is gone, and until it is linked.
+    ///     The console it answers to; null once that is gone, and until it is linked. Kept in step with the console's
+    ///         <see cref="KsRaidTurretConsoleComponent.Turrets"/> by <see cref="SharedKsRaidTurretSystem"/>, so read-only
+    ///         in VV.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public EntityUid? Console;
 }

@@ -212,6 +212,111 @@ public sealed class KsRaidModuleThemesTest : GameTest
             Assert.That(theme.Zones[raidMap.Comp.Rooms[breach.Room].Zone].Breaches, Is.Not.Null, $"{label}: breach in room {breach.Room}, in a zone without breaches");
         }
 
+        // Every hot room and breached room, and the turrets, have the signs the theme gives them, near where they
+        // stand for: the tiles of every sign on the map, by prototype.
+        var signTiles = new Dictionary<string, List<Vector2i>>();
+        var signQuery = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+        while (signQuery.MoveNext(out var signUid, out var signMetaData, out var signTransform))
+        {
+            if (signTransform.MapUid != raidMap.Owner || signMetaData.EntityPrototype is not { } signPrototype)
+                continue;
+
+            if (!signTiles.TryGetValue(signPrototype.ID, out var list))
+                signTiles[signPrototype.ID] = list = new List<Vector2i>();
+
+            list.Add(mapSystem.TileIndicesFor(raidMap.Comp.GridUid, gridComponent, transformSystem.GetMoverCoordinates(signUid)));
+        }
+
+        // The doors on the map.
+        var doorTiles = new List<Vector2i>();
+        var doorQuery = SEntMan.AllEntityQueryEnumerator<Content.Shared.Doors.Components.DoorComponent, TransformComponent>();
+        while (doorQuery.MoveNext(out _, out var doorTransform))
+        {
+            if (doorTransform.MapUid == raidMap.Owner && doorTransform.Anchored)
+                doorTiles.Add(mapSystem.TileIndicesFor(raidMap.Comp.GridUid, gridComponent, doorTransform.Coordinates));
+        }
+
+        // A sign hangs within its reach of the door it is for: along the approach, then to its side, or across it.
+        var signDistance = 2 * KsRaidHazardSystem.SignReach;
+        bool HasSignNear(EntProtoId? sign, Vector2i door)
+        {
+            if (sign is not { } signId || !signTiles.TryGetValue(signId, out var tilesOfSign))
+                return false;
+
+            return tilesOfSign.Exists(tile => (tile - door).Length <= signDistance);
+        }
+
+        // Every door beside the room's tiles has a sign near it. None may be skipped: every door the themes make has a
+        //   wall within reach, so a door left unsigned is a placement that gave up, not a door with nowhere to hang one.
+        void CheckRoomDoors(EntProtoId sign, KsRaidRoom room, string what)
+        {
+            var roomTiles = new HashSet<Vector2i>(room.Tiles);
+            foreach (var door in doorTiles)
+            {
+                if (roomTiles.Contains(door + new Vector2i(1, 0)) || roomTiles.Contains(door + new Vector2i(-1, 0))
+                    || roomTiles.Contains(door + new Vector2i(0, 1)) || roomTiles.Contains(door + new Vector2i(0, -1)))
+                {
+                    Assert.That(HasSignNear(sign, door), Is.True, $"{label}: no {sign} by the door {door} of {what} {room.Bounds}");
+                }
+            }
+        }
+
+        foreach (var roomIndex in hotRooms)
+        {
+            var room = raidMap.Comp.Rooms[roomIndex];
+            if (theme.Zones[room.Zone].HotRooms!.DoorSign is { } doorSign)
+                CheckRoomDoors(doorSign, room, $"hot room {roomIndex}");
+        }
+
+        foreach (var breach in breaches)
+        {
+            var room = raidMap.Comp.Rooms[breach.Room];
+            if (theme.Zones[room.Zone].Breaches!.DoorSign is { } doorSign)
+                CheckRoomDoors(doorSign, room, $"breached room {breach.Room}");
+        }
+
+        if (turrets.Count != 0 && theme.TurretControl is { } turretControl)
+        {
+            var controlRoom = raidMap.Comp.Rooms[hazardComponent!.ControlRoom];
+            if (turretControl.RoomSign is { } roomSign)
+                CheckRoomDoors(roomSign, controlRoom, "the control room");
+
+            if (turretControl.DirectionSign is { } directionSign)
+            {
+                foreach (var gate in raidMap.Comp.Gates)
+                {
+                    if (gate.Bulkhead < 0)
+                        Assert.That(HasSignNear(directionSign, gate.DoorB), Is.True, $"{label}: no {directionSign} at the belt door {gate.DoorB} of a gate");
+                }
+            }
+
+            // Every belt gate onto a turret sector is warned of.
+            if (turretControl.WarningSign is { } warningSign)
+            {
+                foreach (var gate in raidMap.Comp.Gates)
+                {
+                    if (gate.Bulkhead < 0 && gate.Sector >= 0 && theme.Zones[raidMap.Comp.Sectors[gate.Sector].Zone].Turrets != null)
+                        Assert.That(HasSignNear(warningSign, gate.DoorA), Is.True, $"{label}: no {warningSign} at the outer door {gate.DoorA} of a gate onto turrets");
+                }
+            }
+        }
+
+        var themeSigns = new List<EntProtoId?> { theme.TurretControl?.WarningSign, theme.TurretControl?.DirectionSign, theme.TurretControl?.RoomSign };
+        foreach (var zone in theme.Zones)
+        {
+            themeSigns.Add(zone.HotRooms?.DoorSign);
+            themeSigns.Add(zone.Breaches?.DoorSign);
+        }
+
+        var signCounts = new List<string>();
+        foreach (var sign in themeSigns)
+        {
+            if (sign is { } signId && !signCounts.Exists(line => line.StartsWith($"{signId.Id} ")))
+                signCounts.Add($"{signId.Id} {signTiles.GetValueOrDefault(signId.Id)?.Count ?? 0}");
+        }
+
+        TestContext.Out.WriteLine($"{label}: SIGNS {string.Join(", ", signCounts)}");
+
         // The consoles on the map, by the theme's console prototype.
         var consoles = new List<EntityUid>();
         var consoleQuery = SEntMan.AllEntityQueryEnumerator<KsRaidTurretConsoleComponent, MetaDataComponent, TransformComponent>();

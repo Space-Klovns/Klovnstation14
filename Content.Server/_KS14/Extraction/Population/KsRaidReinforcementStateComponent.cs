@@ -33,9 +33,10 @@ public sealed partial class KsRaidReinforcementStateComponent : Component
     public Dictionary<int, TimeSpan> GroupNextArrival = new();
 
     /// <summary>
-    ///     The earliest of <see cref="GroupNextArrival"/>; meaningless while that is empty.
+    ///     The earliest of <see cref="GroupNextArrival"/>, cached from it; meaningless while that is empty. Read-only in
+    ///         VV, as a write there would disagree with the groups' own times.
     /// </summary>
-    [ViewVariables, AutoPausedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan NextArrival;
 }
 

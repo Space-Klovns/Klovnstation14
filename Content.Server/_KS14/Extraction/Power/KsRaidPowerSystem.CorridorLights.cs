@@ -18,7 +18,8 @@ public sealed partial class KsRaidPowerSystem
     ///         no two of a zone closer than its <see cref="KsRaidZone.CorridorLightSpacing"/>. Corridor tiles are the free
     ///         tiles in no room and no door, outside the core's square. Run after <see cref="TryPower"/>: the lights
     ///         are bus loads themselves, so they are fed whatever their zone, and go out with the plant. Returns how many
-    ///         lights were placed; none for a theme without power.
+    ///         lights were placed; none for a theme without power. Their tiles are kept in
+    ///         <see cref="KsRaidPowerComponent.CorridorLightTiles"/>.
     /// </summary>
     public int PlaceCorridorLights(
         Entity<KsRaidMapComponent> raidMap,
@@ -67,6 +68,7 @@ public sealed partial class KsRaidPowerSystem
         candidates.Sort((left, right) => left.Tile.X != right.Tile.X ? left.Tile.X.CompareTo(right.Tile.X) : left.Tile.Y.CompareTo(right.Tile.Y));
 
         // A coarse grid of the lights placed, across zones (a light of one zone keeps its own spacing from another's), so the spacing check looks at the few lights near a tile.
+        var lightTiles = EnsureComp<KsRaidPowerComponent>(raidMap.Owner).CorridorLightTiles;
         var lit = new Dictionary<Vector2i, List<Vector2i>>();
         var cellSize = Math.Max(1, theme.Zones.Where(zone => zone.CorridorLights != null).Max(zone => zone.CorridorLightSpacing));
         var placed = 0;
@@ -110,6 +112,7 @@ public sealed partial class KsRaidPowerSystem
             }
 
             inCell.Add(tile);
+            lightTiles.Add(tile);
 
             // A wall mount faces the way its rotation points: away from the wall it hangs on.
             var rotation = wallSide.GetOpposite().ToAngle();

@@ -41,6 +41,7 @@ public sealed class KsRaidBreachTest : GameTest
     private readonly EntProtoId _signPrototype = "KsTestBreachSign";
     private readonly EntProtoId _clutterPrototype = "KsTestBreachClutter";
     private readonly EntProtoId _itemPrototype = "KsTestBreachItem";
+    private readonly EntProtoId _widePrototype = "KsTestBreachWide";
 
     private const int Right = 54;
     private const int Top = 22;
@@ -100,6 +101,20 @@ public sealed class KsRaidBreachTest : GameTest
   components:
   - type: Transform
     anchored: true
+
+# Reaches a tile and more to every side of the tile it stands on.
+- type: entity
+  id: KsTestBreachWide
+  components:
+  - type: Transform
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: '-1.4,-1.4,1.4,1.4'
+        hard: false
 
 - type: entity
   id: KsTestBreachSign
@@ -492,6 +507,56 @@ public sealed class KsRaidBreachTest : GameTest
         });
 
         await Remove(facility);
+    }
+
+    /// <summary>
+    ///     Only what stands on the band is cleared: a wide thing standing beside it, reaching over it, is kept. The band
+    ///         is learnt from one carve and the same carve made again with the wide thing in place.
+    /// </summary>
+    [Test]
+    public async Task AWideThingBesideTheBandIsKept()
+    {
+        const int seed = 4;
+        var first = await Build();
+        await Carve(first, _theme, seed);
+
+        var carved = new HashSet<Vector2i>();
+        Vector2i? beside = null;
+        await Server.WaitAssertion(() =>
+        {
+            var hazard = SComp<KsRaidHazardComponent>(first.RaidMap.Owner);
+            carved = GetCarved(hazard);
+            Assert.That(carved, Is.Not.Empty, "setup: the carve made no breach");
+            foreach (var breach in hazard.Breaches)
+            {
+                foreach (var tile in first.RaidMap.Comp.Rooms[breach.Room].Tiles)
+                {
+                    if (beside == null && !carved.Contains(tile) && Neighbours.Any(offset => carved.Contains(tile + offset)))
+                        beside = tile;
+                }
+            }
+
+            Assert.That(beside, Is.Not.Null, "setup: no room tile is left beside the band");
+        });
+
+        await Remove(first);
+
+        var second = await Build();
+        EntityUid wideUid = default;
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            wideUid = SEntMan.SpawnAtPosition(_widePrototype, mapSystem.GridTileToLocal(second.Grid.Owner, second.Grid.Comp, beside!.Value));
+        });
+
+        await Carve(second, _theme, seed);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(GetCarved(SComp<KsRaidHazardComponent>(second.RaidMap.Owner)), Is.EquivalentTo(carved), "setup: the second carve is not the first");
+            Assert.That(SEntMan.Deleted(wideUid), Is.False, $"a wide thing at {beside}, beside the band and reaching over it, was cleared with it");
+        });
+
+        await Remove(second);
     }
 
     [Test]

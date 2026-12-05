@@ -16,7 +16,12 @@ public sealed partial class KsRaidTurretConsoleComponent : Component
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public KsRaidTurretMode Mode = KsRaidTurretMode.Armed;
 
-    [ViewVariables, AutoNetworkedField]
+    /// <summary>
+    ///     The turrets linked to it, kept in step with their <see cref="KsRaidTurretComponent.Console"/> by
+    ///         <see cref="SharedKsRaidTurretSystem.Link"/> and <see cref="SharedKsRaidTurretSystem.Unlink"/>: read-only
+    ///         in VV, as a write there would leave the two ends disagreeing.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public List<EntityUid> Turrets = new();
 
     /// <summary>

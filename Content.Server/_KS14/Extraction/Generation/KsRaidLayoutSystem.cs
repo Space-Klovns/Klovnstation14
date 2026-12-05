@@ -37,7 +37,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     private static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
 
     [Flags]
-    private enum KsRaidTileFlags : byte
+    internal enum KsRaidTileFlags : byte
     {
         None = 0,
 
@@ -228,30 +228,25 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             }
         }
 
-        if (insertionCandidates.Count == 0)
-            insertionCandidates = avoidedInsertionCandidates;
-
         // Far enough by foot from the core: every way in is a walk round to a connector, never a straight run.
+        Predicate<Vector2i>? farEnough = null;
         if (ringZones && theme.MinCoreWalkRatio > 0f && core != null)
         {
             var coreWalk = WalkingDistance(tiles, connectors.ConvertAll(connector => connector.InnerDoor));
             var coreBounds = core.Bounds;
-            insertionCandidates = insertionCandidates.FindAll(tile =>
-                coreWalk.TryGetValue(tile, out var walk) && walk >= theme.MinCoreWalkRatio * DistanceToBox(tile, coreBounds));
+            farEnough = tile => coreWalk.TryGetValue(tile, out var walk) && walk >= theme.MinCoreWalkRatio * DistanceToBox(tile, coreBounds);
         }
 
-        insertionCandidates.Sort(CompareTiles);
         extractionPool.Sort(CompareTiles);
 
-        if (insertionCandidates.Count < theme.InsertionCount)
+        if (PickInsertions(tiles, insertionCandidates, avoidedInsertionCandidates, farEnough, theme.InsertionCount, random) is not { } insertions)
         {
-            failure = ringZones && theme.MinCoreWalkRatio > 0f
-                ? $"{insertionCandidates.Count} free outer-ring room tiles walk at least {theme.MinCoreWalkRatio} times their distance to the core, for {theme.InsertionCount} insertions"
-                : $"{insertionCandidates.Count} free room tiles for {theme.InsertionCount} insertions";
+            failure = farEnough != null
+                ? $"too few free outer-ring room tiles walk at least {theme.MinCoreWalkRatio} times their distance to the core, for {theme.InsertionCount} insertions"
+                : $"too few free room tiles for {theme.InsertionCount} insertions";
             return false;
         }
 
-        var insertions = PickSpreadOut(tiles, insertionCandidates, theme.InsertionCount, random);
         var distance = WalkingDistance(tiles, insertions);
 
         foreach (var room in rooms)
@@ -301,8 +296,6 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         }
 
         var extractions = PickSpreadOut(tiles, extractionCandidates, theme.ExtractionCount, random);
-
-        FindNeighbours(rooms, tiles, component);
 
         var raidMapComponent = raidMap.Comp;
         raidMapComponent.InsertionTiles = insertions;
@@ -494,6 +487,15 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     }
 
     /// <summary>
+    ///     The raid map's record of a gate room of the dungeon, <paramref name="raidRoom"/> its index into the raid's
+    ///         rooms: the sector is that of <see cref="KsDungeonGate.AreaA"/>, the area its door A opens on.
+    /// </summary>
+    internal static KsRaidGate ToRaidGate(int raidRoom, KsDungeonGate gate)
+    {
+        return new KsRaidGate(raidRoom, gate.Wall, gate.Bulkhead, gate.AreaA.Sector, gate.DoorA, gate.DoorB);
+    }
+
+    /// <summary>
     ///     The sectored map's guarantees: every gate room that can be walked to was reached by corridors at both its
     ///         doors; the belt and every sector with rooms can be walked into, through at least one belt gate and one
     ///         gate across each bulkhead that the layer drew any for; and the rooms of one area (the core, the belt, a sector) reach those of another only
@@ -535,7 +537,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
                 return false;
             }
 
-            gates.Add(new KsRaidGate(raidRoom, gate.Wall, gate.Bulkhead, gate.DoorA, gate.DoorB));
+            gates.Add(ToRaidGate(raidRoom, gate));
             if (gate.Wall == KsGateWall.Belt)
                 beltGates++;
             else if (gate.Bulkhead >= 0 && gate.Bulkhead < SectorCount)
@@ -796,77 +798,6 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         var dx = Math.Max(Math.Max(box.Left - x, x - box.Right), 0f);
         var dy = Math.Max(Math.Max(box.Bottom - y, y - box.Top), 0f);
         return MathF.Sqrt(dx * dx + dy * dy);
-    }
-
-    /// <summary>
-    ///     Fills every room's <see cref="KsRaidRoom.Neighbours"/>: two rooms are neighbours if they touch, or touch the
-    ///         same stretch of passable tiles that are in no room (corridors, passages, doors). One pass over tiles.
-    /// </summary>
-    private static void FindNeighbours(List<KsRaidRoom> rooms, Dictionary<Vector2i, KsRaidTileFlags> tiles, HashSet<Vector2i> component)
-    {
-        var roomOfTile = new Dictionary<Vector2i, int>();
-        var neighbours = new SortedSet<int>[rooms.Count];
-        for (var index = 0; index < rooms.Count; index++)
-        {
-            neighbours[index] = new SortedSet<int>();
-            foreach (var tile in rooms[index].Tiles)
-            {
-                roomOfTile.TryAdd(tile, index);
-            }
-        }
-
-        // Rooms that touch each other.
-        foreach (var (tile, room) in roomOfTile)
-        {
-            foreach (var offset in Neighbours)
-            {
-                if (roomOfTile.TryGetValue(tile + offset, out var other) && other != room)
-                    neighbours[room].Add(other);
-            }
-        }
-
-        // Rooms that touch the same stretch of floor outside every room.
-        var visited = new HashSet<Vector2i>();
-        var queue = new Queue<Vector2i>();
-        var touched = new List<int>();
-        foreach (var start in component)
-        {
-            if (roomOfTile.ContainsKey(start) || !visited.Add(start))
-                continue;
-
-            touched.Clear();
-            queue.Enqueue(start);
-            while (queue.TryDequeue(out var tile))
-            {
-                foreach (var offset in Neighbours)
-                {
-                    var next = tile + offset;
-                    if (roomOfTile.TryGetValue(next, out var room))
-                    {
-                        if (!touched.Contains(room))
-                            touched.Add(room);
-                    }
-                    else if (component.Contains(next) && IsPassable(tiles, next) && visited.Add(next))
-                    {
-                        queue.Enqueue(next);
-                    }
-                }
-            }
-
-            foreach (var first in touched)
-            {
-                foreach (var second in touched)
-                {
-                    if (first != second)
-                        neighbours[first].Add(second);
-                }
-            }
-        }
-
-        for (var index = 0; index < rooms.Count; index++)
-        {
-            rooms[index].Neighbours = new List<int>(neighbours[index]);
-        }
     }
 
     /// <summary>
@@ -1215,20 +1146,51 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     }
 
     /// <summary>
+    ///     The insertions, spread out: from the <paramref name="preferred"/> tiles while they last, then from the
+    ///         <paramref name="avoided"/> ones (sectors that avoid insertions while another will take them), both only
+    ///         where <paramref name="farEnough"/> allows. Null if both together are too few for <paramref name="count"/>.
+    /// </summary>
+    internal static List<Vector2i>? PickInsertions(
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        List<Vector2i> preferred,
+        List<Vector2i> avoided,
+        Predicate<Vector2i>? farEnough,
+        int count,
+        System.Random random)
+    {
+        if (farEnough != null)
+        {
+            preferred = preferred.FindAll(farEnough);
+            avoided = avoided.FindAll(farEnough);
+        }
+
+        preferred.Sort(CompareTiles);
+        avoided.Sort(CompareTiles);
+        if (preferred.Count + avoided.Count < count)
+            return null;
+
+        var picked = PickSpreadOut(tiles, preferred, Math.Min(count, preferred.Count), random);
+        return picked.Count < count ? PickSpreadOut(tiles, avoided, count, random, alreadyPicked: picked) : picked;
+    }
+
+    /// <summary>
     ///     Farthest-point sampling: the first pick is random, each next one is the candidate farthest by foot from
-    ///         those already picked (ties broken at random).
+    ///         those already picked (ties broken at random). With <paramref name="alreadyPicked"/>, goes on from those
+    ///         (kept, first in the list) up to <paramref name="count"/> in all.
     /// </summary>
     private static List<Vector2i> PickSpreadOut(
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         List<Vector2i> candidates,
         int count,
-        System.Random random)
+        System.Random random,
+        List<Vector2i>? alreadyPicked = null)
     {
-        var picked = new List<Vector2i>();
-        if (count <= 0)
+        var picked = alreadyPicked != null ? new List<Vector2i>(alreadyPicked) : new List<Vector2i>();
+        if (count <= picked.Count || candidates.Count == 0)
             return picked;
 
-        picked.Add(candidates[random.Next(candidates.Count)]);
+        if (picked.Count == 0)
+            picked.Add(candidates[random.Next(candidates.Count)]);
 
         var farthest = new List<Vector2i>();
         while (picked.Count < count)

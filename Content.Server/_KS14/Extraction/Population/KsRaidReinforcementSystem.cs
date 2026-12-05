@@ -233,6 +233,8 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
         if (entries.Count == 0)
             return false;
 
+        // The same tiles the opening population keeps clear.
+        var keptClear = _raidPopulationSystem.GetKeptClearTiles((raid.Owner, raid.Comp2));
         var candidates = new List<Vector2i>();
         foreach (var room in group.Rooms)
         {
@@ -240,8 +242,7 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
             {
                 if (raid.Comp2.Distance.TryGetValue(tile, out var steps)
                     && steps > theme.NpcSafeDistance
-                    && !raid.Comp2.InsertionTiles.Contains(tile)
-                    && !raid.Comp2.ExtractionTiles.Contains(tile))
+                    && !keptClear.Contains(tile))
                     candidates.Add(tile);
             }
         }

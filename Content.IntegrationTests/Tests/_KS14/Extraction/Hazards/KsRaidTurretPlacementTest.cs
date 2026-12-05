@@ -9,6 +9,7 @@ using Content.Server.NPC.HTN;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Hazards;
 using Content.Shared._KS14.Procedural;
+using Content.Shared.Procedural;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -37,6 +38,8 @@ public sealed class KsRaidTurretPlacementTest : GameTest
 
     private readonly ProtoId<KsRaidThemePrototype> _theme = "KsTestRaidThemeTurrets";
     private readonly ProtoId<KsRaidThemePrototype> _themeWithoutTurrets = "KsTestRaidThemeNoTurrets";
+    private readonly ProtoId<KsRaidThemePrototype> _themeLit = "KsTestRaidThemeTurretsLit";
+    private readonly EntProtoId _lightPrototype = "KsTestTurretPlacementLight";
     private readonly EntProtoId _wallPrototype = "KsTestTurretPlacementWall";
     private readonly EntProtoId _doorPrototype = "AirlockGlass";
     private readonly EntProtoId _warningSign = "KsTestTurretPlacementSignWarning";
@@ -142,6 +145,40 @@ public sealed class KsRaidTurretPlacementTest : GameTest
       clearance: 6
   - {}
 
+# A corridor light on every corridor tile against a wall in the turret zone, where turrets would stand at corners.
+- type: entity
+  id: KsTestTurretPlacementLight
+  components:
+  - type: Transform
+    anchored: true
+
+- type: entityTable
+  id: KsTestTurretPlacementLights
+  table: !type:AllSelector
+    children:
+    - id: KsTestTurretPlacementLight
+
+- type: ksRaidTheme
+  id: KsTestRaidThemeTurretsLit
+  dungeon: KsTestRaidConfigNarrow
+  power:
+    generator: KsTestBusGenerator
+    injector: KsTestBusInjector
+    cable: CableApcExtension
+  turretControl:
+    console: KsTestTurretPlacementConsole
+  zones:
+  - {}
+  - corridorLights: KsTestTurretPlacementLights
+    corridorLightSpacing: 1
+    turrets:
+      turret: KsTestTurretPlacementTurret
+      minPerGroup: 4
+      maxPerGroup: 4
+      minSpacing: 4
+      clearance: 6
+  - {}
+
 - type: ksRaidTheme
   id: KsTestRaidThemeNoTurrets
   dungeon: KsTestRaidConfigNarrow
@@ -202,6 +239,25 @@ public sealed class KsRaidTurretPlacementTest : GameTest
         return room;
     }
 
+    /// <summary>
+    ///     A belt gate as the layout records it, from the dungeon's gate: door A outer, onto <paramref name="sector"/>.
+    /// </summary>
+    private static KsRaidGate BeltGate(int room, int sector, Vector2i outerDoor, Vector2i beltDoor)
+    {
+        var dungeonGate = new KsDungeonGate(
+            room,
+            default,
+            KsGateWall.Belt,
+            -1,
+            outerDoor,
+            beltDoor,
+            new KsDungeonArea(KsDungeonRegion.Outer, sector),
+            KsDungeonArea.Belt,
+            true);
+
+        return KsRaidLayoutSystem.ToRaidGate(room, dungeonGate);
+    }
+
     private async Task<Facility> Build()
     {
         var testMap = await Pair.CreateTestMap();
@@ -217,8 +273,9 @@ public sealed class KsRaidTurretPlacementTest : GameTest
             MakeRoom(48, 9, 51, 15, 1, KsRaidRoomRole.Outer, KsRaidRing.Outer, 0),
             MakeRoom(66, 13, 69, 19, 1, KsRaidRoomRole.Outer, KsRaidRing.Outer, 0),
             MakeRoom(18, 3, 22, 7, 2, KsRaidRoomRole.Outer, KsRaidRing.Outer, 1),
-            MakeRoom(37, 12, 38, 12, 0, KsRaidRoomRole.Gate, KsRaidRing.Belt, 0),
-            MakeRoom(20, 9, 20, 10, 0, KsRaidRoomRole.Gate, KsRaidRing.Belt, 1),
+            // Belt gates stand in the belt, in no sector, as the layout makes them; the sector they open on is the gate's.
+            MakeRoom(37, 12, 38, 12, 0, KsRaidRoomRole.Gate, KsRaidRing.Belt, -1),
+            MakeRoom(20, 9, 20, 10, 0, KsRaidRoomRole.Gate, KsRaidRing.Belt, -1),
         };
 
         // Everything walkable.
@@ -284,8 +341,8 @@ public sealed class KsRaidTurretPlacementTest : GameTest
             raidMapComponent.Sectors[0].Rooms.AddRange([RoomS1, RoomS2]);
             raidMapComponent.Sectors.Add(new KsRaidSector { Zone = 2 });
             raidMapComponent.Sectors[1].Rooms.Add(RoomZ);
-            raidMapComponent.Gates.Add(new KsRaidGate(RoomGateTurrets, KsGateWall.Belt, -1, TurretGateDoorOuter, TurretGateDoorBelt));
-            raidMapComponent.Gates.Add(new KsRaidGate(RoomGateSafe, KsGateWall.Belt, -1, SafeGateDoorOuter, SafeGateDoorBelt));
+            raidMapComponent.Gates.Add(BeltGate(RoomGateTurrets, sector: 0, TurretGateDoorOuter, TurretGateDoorBelt));
+            raidMapComponent.Gates.Add(BeltGate(RoomGateSafe, sector: 1, SafeGateDoorOuter, SafeGateDoorBelt));
         });
 
         await Pair.RunTicksSync(2);
@@ -407,6 +464,43 @@ public sealed class KsRaidTurretPlacementTest : GameTest
                 var reachAfter = Walk(facility.Walkable, [Insertion], new HashSet<Vector2i>(turretTiles));
                 var missing = reachBefore.Keys.Where(tile => !turretTiles.Contains(tile) && !reachAfter.ContainsKey(tile)).ToList();
                 Assert.That(missing, Is.Empty, $"seed {seed}: turrets {string.Join(", ", turretTiles)} cut off tiles");
+            });
+
+            await Remove(facility);
+        }
+    }
+
+    /// <summary>
+    ///     Corridor lights, hung before the hazards as a raid does, keep their tiles: no turret stands on one.
+    /// </summary>
+    [Test]
+    public async Task TurretsKeepOffCorridorLights()
+    {
+        var theme = Server.ProtoMan.Index(_themeLit);
+        for (var seed = 0; seed < 10; seed++)
+        {
+            var facility = await Build();
+            await Server.WaitPost(() =>
+            {
+                SEntMan.System<Content.Server._KS14.Extraction.Power.KsRaidPowerSystem>().PlaceCorridorLights(facility.RaidMap, facility.Grid, theme, new System.Random(seed));
+            });
+
+            await Place(facility, _themeLit, seed);
+
+            await Server.WaitAssertion(() =>
+            {
+                var lightTiles = SEntMan.AllEntities<MetaDataComponent>()
+                    .Where(entity => entity.Comp.EntityPrototype?.ID == _lightPrototype.Id)
+                    .Select(entity => TileOf(facility, entity.Owner))
+                    .ToHashSet();
+                var turretTiles = SComp<KsRaidHazardComponent>(facility.RaidMap.Owner).Turrets.Select(turret => TileOf(facility, turret)).ToList();
+
+                Assert.That(lightTiles, Is.Not.Empty, $"seed {seed}: setup: no corridor light was hung");
+                Assert.That(turretTiles, Is.Not.Empty, $"seed {seed}: setup: no turret was placed");
+                foreach (var tile in turretTiles)
+                {
+                    Assert.That(lightTiles, Does.Not.Contain(tile), $"seed {seed}: a turret stands on the corridor light at {tile}");
+                }
             });
 
             await Remove(facility);

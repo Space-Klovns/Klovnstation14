@@ -4,6 +4,7 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction;
@@ -224,6 +225,65 @@ public sealed class KsRaidReinforcementTest : GameTest
                     Assert.That(distance, Is.GreaterThanOrEqualTo(settings.Clearance), $"{SEntMan.ToPrettyString(uid)} arrived {distance} from the contractor");
                     Assert.That(examineSystem.InRangeUnOccluded(contractorUid, transformSystem.GetMapCoordinates(uid), settings.SightRange), Is.False,
                         $"{SEntMan.ToPrettyString(uid)} arrived in the contractor's sight");
+                }
+            });
+        }
+
+        Assert.That(arrivals, Is.Positive, "nobody arrived in four intervals, so nothing was checked");
+    }
+
+    /// <summary>
+    ///     Arrivals keep off the tiles the opening population keeps clear: half the tiles of every group's rooms are
+    ///         reserved by the hazards, and nobody arrives on one.
+    /// </summary>
+    [Test]
+    public async Task ArrivalsKeepOffReservedTiles()
+    {
+        var (_, mapUid) = await StartRaid();
+        var settings = Settings;
+        var known = new HashSet<EntityUid>();
+        var reserved = new HashSet<Vector2i>();
+
+        await Server.WaitPost(() =>
+        {
+            var hazardComponent = SEntMan.EnsureComponent<KsRaidHazardComponent>(mapUid);
+            foreach (var group in SComp<KsRaidReinforcementStateComponent>(mapUid).Groups.Values)
+            {
+                foreach (var room in group.Rooms)
+                {
+                    foreach (var tile in room.Tiles)
+                    {
+                        if ((tile.X + tile.Y) % 2 == 0)
+                            reserved.Add(tile);
+                    }
+                }
+            }
+
+            // The hazard systems alone write what they keep clear; the set is reached by reflection, as a test standing
+            // in for a hazard has no other way to add to it.
+            var reservedTiles = (HashSet<Vector2i>) typeof(KsRaidHazardComponent).GetField(nameof(KsRaidHazardComponent.ReservedTiles))!.GetValue(hazardComponent)!;
+            reservedTiles.UnionWith(reserved);
+            known.UnionWith(LiveNpcsOn(mapUid));
+        });
+
+        var arrivals = 0;
+        var capTicks = KsRaidTestHelpers.SecondsToTicks(Pair, (float) (settings.Interval.TotalSeconds * 4));
+        for (var tick = 0; tick < capTicks; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await Server.WaitAssertion(() =>
+            {
+                var raidMap = SComp<KsRaidMapComponent>(mapUid);
+                var gridComponent = SComp<MapGridComponent>(raidMap.GridUid);
+                var mapSystem = Server.System<SharedMapSystem>();
+                foreach (var uid in LiveNpcsOn(mapUid))
+                {
+                    if (!known.Add(uid))
+                        continue;
+
+                    arrivals++;
+                    var tile = mapSystem.TileIndicesFor(raidMap.GridUid, gridComponent, SComp<TransformComponent>(uid).Coordinates);
+                    Assert.That(reserved, Does.Not.Contain(tile), $"{SEntMan.ToPrettyString(uid)} arrived on the reserved tile {tile}");
                 }
             });
         }

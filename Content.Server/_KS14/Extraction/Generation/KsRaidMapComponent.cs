@@ -135,9 +135,10 @@ public enum KsRaidRoomRole : byte
 /// <summary>
 ///     A gate room of a sectored map: <paramref name="Room"/> indexes <see cref="KsRaidMapComponent.Rooms"/>;
 ///         <paramref name="Bulkhead"/> is -1 for a belt gate. <paramref name="DoorA"/> is the outer door of a belt
-///         gate, the lower-numbered sector's of a bulkhead gate.
+///         gate, the lower-numbered sector's of a bulkhead gate, and <paramref name="Sector"/> the sector it opens on.
+///         The gate room's own <see cref="KsRaidRoom.Sector"/> is -1 for a belt gate, as it stands in the belt.
 /// </summary>
-public readonly record struct KsRaidGate(int Room, KsGateWall Wall, int Bulkhead, Vector2i DoorA, Vector2i DoorB);
+public readonly record struct KsRaidGate(int Room, KsGateWall Wall, int Bulkhead, int Sector, Vector2i DoorA, Vector2i DoorB);
 
 /// <summary>
 ///     One sector of a quartered map: the zone drawn for it and its rooms (indices into
@@ -193,12 +194,6 @@ public sealed class KsRaidRoom
     ///         otherwise.
     /// </summary>
     public int Sector = -1;
-
-    /// <summary>
-    ///     Indices into <see cref="KsRaidMapComponent.Rooms"/> of the rooms reached from this one without crossing a
-    ///         third room's tiles, ascending.
-    /// </summary>
-    public List<int> Neighbours = new();
 
     /// <summary>
     ///     What a hazard made of the room. Read by the population and by arrivals.

@@ -62,6 +62,25 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     [Dependency] private EntityQuery<KsRaidHazardComponent> _hazardQuery = default!;
 
     /// <summary>
+    ///     The tiles no NPC is ever put on, at the opening or arriving later: the insertions and extractions, security
+    ///         fixtures and the fields between generators, and what the hazards keep clear (turrets, tripwire beams, hot
+    ///         rooms, breach edges and islands). A new set each call.
+    /// </summary>
+    public HashSet<Vector2i> GetKeptClearTiles(Entity<KsRaidMapComponent> raidMap)
+    {
+        var keptClear = new HashSet<Vector2i>(raidMap.Comp.InsertionTiles);
+        keptClear.UnionWith(raidMap.Comp.ExtractionTiles);
+
+        if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))
+            keptClear.UnionWith(securityComponent.ReservedTiles);
+
+        if (_hazardQuery.TryComp(raidMap.Owner, out var hazardComponent))
+            keptClear.UnionWith(hazardComponent.ReservedTiles);
+
+        return keptClear;
+    }
+
+    /// <summary>
     ///     Populates every room of the raid map, then strips ghost roles from everything on it and wakes every NPC.
     /// </summary>
     /// <remarks>
@@ -75,16 +94,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         KsRaidThemePrototype theme,
         System.Random random)
     {
-        var reserved = new HashSet<Vector2i>(raidMap.Comp.InsertionTiles);
-        reserved.UnionWith(raidMap.Comp.ExtractionTiles);
-
-        // Security fixtures, and the fields between generators, stay clear.
-        if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))
-            reserved.UnionWith(securityComponent.ReservedTiles);
-
-        // Turrets, tripwire beams, hot rooms and breach islands stay clear too.
-        if (_hazardQuery.TryComp(raidMap.Owner, out var hazardComponent))
-            reserved.UnionWith(hazardComponent.ReservedTiles);
+        var reserved = GetKeptClearTiles(raidMap);
 
         // Rooms in the order the layout gave them, then shuffled: a reached cap leaves random rooms empty. Gate rooms
         // are passed through, never held, and hot rooms are soaked in radiation: nobody and nothing is put in them.
@@ -104,6 +114,17 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
             }
         }
 
+        // How many of the rooms still to fill could take each capped entity: one that none can is never placed, so
+        // keeps no places.
+        var roomsLeftFor = new Dictionary<EntProtoId, int>();
+        foreach (var room in rooms)
+        {
+            foreach (var entity in CappedEntitiesPlaceableIn(room, theme))
+            {
+                roomsLeftFor[entity] = roomsLeftFor.GetValueOrDefault(entity) + 1;
+            }
+        }
+
         var placed = new Dictionary<EntProtoId, int>();
         var groups = new Dictionary<int, KsRaidReinforcementGroup>();
         var npcs = 0;
@@ -118,6 +139,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
                 Math.Max(0, theme.MaxNpcs - npcs - DeferredCount(groups)),
                 placed,
                 capOfEntity,
+                roomsLeftFor,
                 random,
                 raidMap.Owner,
                 groups);
@@ -128,6 +150,11 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
                     npcs++;
 
                 yield return spawn;
+            }
+
+            foreach (var entity in CappedEntitiesPlaceableIn(room, theme))
+            {
+                roomsLeftFor[entity]--;
             }
         }
 
@@ -143,10 +170,37 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     }
 
     /// <summary>
+    ///     The entities capped per raid that an entry of the room's zone could place in it: within the room's budget and
+    ///         its cap, with weight and a count.
+    /// </summary>
+    private static HashSet<EntProtoId> CappedEntitiesPlaceableIn(KsRaidRoom room, KsRaidThemePrototype theme)
+    {
+        var entities = new HashSet<EntProtoId>();
+        if (room.Zone < 0 || room.Zone >= theme.Zones.Count)
+            return entities;
+
+        var zone = theme.Zones[room.Zone];
+        foreach (var entry in zone.Npcs)
+        {
+            if (entry.MaxPerRaid is { } maxPerRaid
+                && entry.Cost <= zone.NpcBudgetPerRoom
+                && entry.Weight > 0f
+                && entry.Count > 0
+                && entry.Count <= maxPerRaid)
+            {
+                entities.Add(entry.Entity);
+            }
+        }
+
+        return entities;
+    }
+
+    /// <summary>
     ///     Fills one room. <paramref name="reserved"/> holds the tiles that stay empty and receives the tiles used.
     ///         At most <paramref name="npcCap"/> NPCs are spawned. <paramref name="placed"/> counts what the raid has
     ///         of each entity so far, for <see cref="KsRaidNpcEntry.MaxPerRaid"/>, and is added to; what
-    ///         <paramref name="capOfEntity"/> still allows of the capped entities is kept out of the cap for the rest.
+    ///         <paramref name="capOfEntity"/> still allows of the capped entities is kept out of the cap for the rest,
+    ///         while <paramref name="roomsLeftFor"/> says a room yet to fill could take them.
     ///         Lazy, as <see cref="Populate"/> is.
     /// </summary>
     private IEnumerable<KsRaidSpawn> PopulateRoom(
@@ -158,6 +212,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         int npcCap,
         Dictionary<EntProtoId, int> placed,
         Dictionary<EntProtoId, int> capOfEntity,
+        Dictionary<EntProtoId, int> roomsLeftFor,
         System.Random random,
         EntityUid raidMapUid,
         Dictionary<int, KsRaidReinforcementGroup> groups)
@@ -196,11 +251,13 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         var affordable = new List<KsRaidNpcEntry>();
         while (npcs < npcCap)
         {
-            // The places the capped entities may still take are not for the uncapped ones.
+            // The places the capped entities may still take are not for the uncapped ones, if a room yet to fill, this
+            // one included, could take them.
             var stillCapped = 0;
             foreach (var (entity, cap) in capOfEntity)
             {
-                stillCapped += Math.Max(0, cap - placed.GetValueOrDefault(entity));
+                if (roomsLeftFor.GetValueOrDefault(entity) > 0)
+                    stillCapped += Math.Max(0, cap - placed.GetValueOrDefault(entity));
             }
 
             var uncappedCap = npcCap - stillCapped;

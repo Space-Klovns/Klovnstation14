@@ -81,8 +81,12 @@ public sealed partial class KsRaidHazardSystem
         var reserved = new HashSet<Vector2i>(hazardComponent.ReservedTiles);
         reserved.UnionWith(raidMap.Comp.InsertionTiles);
         reserved.UnionWith(raidMap.Comp.ExtractionTiles);
+        // The plant, and the corridor lights: a turret never shares a tile with one.
         if (_powerQuery.TryComp(raidMap.Owner, out var powerComponent))
+        {
             reserved.UnionWith(powerComponent.PlantTiles);
+            reserved.UnionWith(powerComponent.CorridorLightTiles);
+        }
 
         if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))
             reserved.UnionWith(securityComponent.ReservedTiles);
@@ -482,7 +486,7 @@ public sealed partial class KsRaidHazardSystem
         {
             if (gateOfDoor.TryGetValue(tile, out var found))
             {
-                var sector = raidMap.Rooms[found.Room].Sector;
+                var sector = found.Sector;
                 return sector >= 0 && sector < raidMap.Sectors.Count && theme.Zones[raidMap.Sectors[sector].Zone].Turrets != null;
             }
 
@@ -595,7 +599,7 @@ public sealed partial class KsRaidHazardSystem
             var warned = new HashSet<Vector2i>();
             foreach (var gate in raidMap.Comp.Gates)
             {
-                var sector = raidMap.Comp.Rooms[gate.Room].Sector;
+                var sector = gate.Sector;
                 if (gate.Bulkhead >= 0
                     || sector < 0
                     || sector >= raidMap.Comp.Sectors.Count
@@ -611,7 +615,7 @@ public sealed partial class KsRaidHazardSystem
                         continue;
 
                     warned.Add(gate.DoorA);
-                    PlaceSign(grid, tiles, signed, warningSign, gate.DoorA, toGate, new Vector2(toGate.X, toGate.Y).ToAngle() + WorldVecOffset);
+                    PlaceSign(grid, tiles, signed, warningSign, gate.DoorA, toGate, arrowRotation: null);
                 }
             }
 
@@ -636,7 +640,7 @@ public sealed partial class KsRaidHazardSystem
 
                     var safeSide = firstTurrets ? second : first;
                     var outward = safeSide - door;
-                    PlaceSign(grid, tiles, signed, warningSign, door, outward, new Vector2(outward.X, outward.Y).ToAngle() + WorldVecOffset);
+                    PlaceSign(grid, tiles, signed, warningSign, door, outward, arrowRotation: null);
                 }
             }
         }
@@ -652,7 +656,7 @@ public sealed partial class KsRaidHazardSystem
                         continue;
 
                     var outward = -toRoom;
-                    PlaceSign(grid, tiles, signed, roomSign, door, outward, new Vector2(outward.X, outward.Y).ToAngle() + WorldVecOffset);
+                    PlaceSign(grid, tiles, signed, roomSign, door, outward, arrowRotation: null);
                 }
             }
         }
@@ -673,7 +677,7 @@ public sealed partial class KsRaidHazardSystem
                         continue;
 
                     var arrow = home - gate.DoorB;
-                    PlaceSign(grid, tiles, signed, directionSign, gate.DoorB, toBelt, new Vector2(arrow.X, arrow.Y).ToAngle());
+                    PlaceSign(grid, tiles, signed, directionSign, gate.DoorB, toBelt, arrowRotation: new Vector2(arrow.X, arrow.Y).ToAngle());
                 }
             }
         }
@@ -733,32 +737,97 @@ public sealed partial class KsRaidHazardSystem
     }
 
     /// <summary>
-    ///     Hangs a sign on one of the two wall tiles that flank a door, on the side the door is entered from
-    ///         (<paramref name="outward"/>): the first that is a wall with nothing mounted on it. Nothing if neither is.
+    ///     How far from a door, in tiles along its approach and then to either side of it, a sign may hang when no wall
+    ///         flanks the door itself (a door between windows, say).
     /// </summary>
-    internal void PlaceSign(
+    internal const int SignReach = 3;
+
+    /// <summary>
+    ///     Hangs a sign for a door, seen from the side it is entered from (<paramref name="outward"/>), on the wall with
+    ///         nothing mounted on it fewest steps from the door, the two that flank it first. Walking out along the
+    ///         approach up to <see cref="SignReach"/> tiles: a wall facing the way the door does, along its own wall or
+    ///         one the approach passes through (an airlock's outer door), within as many tiles to either side; a wall
+    ///         beside the approach within as many; or the wall across it within twice that. Faces the tile it is seen
+    ///         from, or points along <paramref name="arrowRotation"/> if given. False if no wall is near enough.
+    /// </summary>
+    internal bool PlaceSign(
         Entity<MapGridComponent> grid,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> signed,
         EntProtoId prototype,
         Vector2i door,
         Vector2i outward,
-        Angle rotation)
+        Angle? arrowRotation)
     {
         var along = new Vector2i(outward.Y, outward.X);
-        foreach (var flank in new[] { door + along, door - along })
+
+        // (wall tile, the way it faces, steps from the door), nearest first; ties in the order found.
+        var candidates = new List<(Vector2i Tile, Vector2i Facing, int Cost)>
         {
-            if (signed.Contains(flank)
-                || (KsRaidTileSystem.GetFlags(tiles, flank) & KsRaidTileFlags.Blocked) == 0
-                || !IsWall(grid, flank)
-                || HoldsWallMount(grid, flank))
+            (door + along, outward, 1),
+            (door - along, outward, 1),
+        };
+
+        // Further along the door's own wall, or along a wall the approach passes through (an airlock's outer door), where
+        //   the flanks are windows or doors: a wall facing the way the door does, seen from the approach.
+        for (var step = 0; step < SignReach; step++)
+        {
+            foreach (var side in new[] { along, -along })
+            {
+                for (var sideStep = step == 0 ? 2 : 1; sideStep <= SignReach; sideStep++)
+                {
+                    var onLine = door + outward * step + side * sideStep;
+                    if (!IsWalkable(tiles, onLine) && IsWalkable(tiles, onLine + outward))
+                        candidates.Add((onLine, outward, step + sideStep));
+                }
+            }
+        }
+
+        // The wall across may be beyond the side walls' reach, past a wide corridor or a small hall.
+        for (var step = 1; step <= 2 * SignReach; step++)
+        {
+            var approach = door + outward * step;
+            if (!IsWalkable(tiles, approach))
+            {
+                candidates.Add((approach, -outward, step));
+                break;
+            }
+
+            if (step > SignReach)
+                continue;
+
+            foreach (var side in new[] { along, -along })
+            {
+                for (var sideStep = 1; sideStep <= SignReach; sideStep++)
+                {
+                    var beside = approach + side * sideStep;
+                    if (IsWalkable(tiles, beside))
+                        continue;
+
+                    candidates.Add((beside, -side, step + sideStep));
+                    break;
+                }
+            }
+        }
+
+        // Stable: equal costs keep the order above.
+        var ordered = candidates.OrderBy(candidate => candidate.Cost);
+        foreach (var (tile, facing, _) in ordered)
+        {
+            if (signed.Contains(tile)
+                || (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Blocked) == 0
+                || !IsWall(grid, tile)
+                || HoldsWallMount(grid, tile))
             {
                 continue;
             }
 
-            signed.Add(flank);
-            SpawnAttachedTo(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, flank), rotation: rotation);
-            return;
+            signed.Add(tile);
+            var rotation = arrowRotation ?? new Vector2(facing.X, facing.Y).ToAngle() + WorldVecOffset;
+            SpawnAttachedTo(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile), rotation: rotation);
+            return true;
         }
+
+        return false;
     }
 }

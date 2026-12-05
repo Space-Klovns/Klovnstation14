@@ -188,6 +188,29 @@ public sealed class KsRaidTurretTest : GameTest
     }
 
     /// <summary>
+    ///     The link between a console and its turrets cannot be broken from one end through VV: a write to either end is
+    ///         refused, and both ends still name each other.
+    /// </summary>
+    [Test]
+    public async Task LinkIsNotWritableThroughVv()
+    {
+        var (turretUids, consoleUid) = await SpawnLinked(2);
+        var consoleHost = Server.ResolveDependency<Robust.Shared.Console.IConsoleHost>();
+        await Server.WaitPost(() =>
+        {
+            consoleHost.ExecuteCommand($"vvwrite /entity/{turretUids[0].Id}/KsRaidTurret/Console null");
+            consoleHost.ExecuteCommand($"vvwrite /entity/{consoleUid.Id}/KsRaidTurretConsole/Turrets null");
+        });
+
+        await RunSeconds(0.2f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsRaidTurretComponent>(turretUids[0]).Console, Is.EqualTo(consoleUid), "the turret's console was written through VV");
+            Assert.That(SComp<KsRaidTurretConsoleComponent>(consoleUid).Turrets, Is.EquivalentTo(turretUids), "the console's turrets were written through VV");
+        });
+    }
+
+    /// <summary>
     ///     A powered console with the given number of turrets linked to it, well away from the fights.
     /// </summary>
     private async Task<(List<EntityUid> Turrets, EntityUid Console)> SpawnLinked(int count, bool powered = true)
