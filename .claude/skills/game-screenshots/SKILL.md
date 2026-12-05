@@ -168,6 +168,49 @@ passing test hid a misprediction that this caught at once. To see what a player 
 Then encode what you found as a test where the headless client can reproduce it, or as a pure decision function where it
 can't (`MaterialStorageSystem.KsCanRelease`).
 
+## 6c. Linux, and the extraction mode (tested Dec 2026, 41 shots)
+
+Sections 0-3 above are Windows (`.exe`, PowerShell, `ks.py`, `bin/kstest`). On Linux with the user's game in `bin/`:
+
+- **Build** client then server with `dotnet build Content.Client/Content.Client.csproj -c Debug "-p:OutputPath=$REPO/bin/KsClaudeShot/"`
+  (same for `Content.Server`). Never the default `bin/`. Stop your own processes first.
+- **Content mount**: the game mounts content from `<cwd>/../../bin/Content.{Client,Server}`. Make a scratch tree
+  `fake/{Resources,RobustToolbox}` (symlinks to the repo's), `fake/bin/Content.Client` and `fake/bin/Content.Server`
+  (both symlinks to `bin/KsClaudeShot`), and start both processes **from `fake/run/a`** with `setsid -f`. The user's
+  build is never touched.
+- **Ports/flags**: server `--config-file <empty toml> --data-dir <scratch> --cvar net.port=1414 --cvar game.lobbyenabled=true
+  --cvar game.defaultpreset=extraction --cvar auth.mode=0 --cvar status.enabled=false --cvar net.pvs=false`. Lobby
+  **on**: with it off the preset falls back to Sandbox. The development config forces `game.map=Dev`, so you play the
+  Captain on Dev, not the Pobeg hub; raid shots don't care.
+- **Stop** only processes whose `/proc/<pid>/cwd` is your `fake/run/a`.
+- **Driving it**: use `TempKsRunController.cs.txt` (client) instead of the scripted controller. It reads user data
+  `/run.txt` lines (`cmd <console line>`, `wait <s>`, `shot <name>`, `eyezoom <z>` (0 = stop forcing), `uisearch <text>`
+  (first LineEdit in any window), `uiscroll <y>`, `quit`), in the lobby too, so `cmd readyall` / `cmd startround` work.
+  Write `run.txt` atomically (`mv`), end it with a unique `wait 0.<n>` line and poll the client log for
+  `TempKs step: wait 0.<n>` to know it finished. Shots land in `bin/KsClaudeShot/user_data/TempKsShots/`.
+- **Raid commands**: `TempKsRaidHarness.cs.txt` + `TempKsRaidExtra.cs.txt` (server): `tempkshaz` logs hazard tiles
+  (console, turrets, tripwires, hot rooms, breaches), `tempksfind <id substring> [max]` logs tile, rotation, room and
+  zone of matching entities (corridor lights are `KsBusLightRedDim`/`KsBusLightSodiumDim`), `tempkstp x y` (raid grid
+  tile), `tempksmode Off|Armed|Rogue`, `tempksnv` (equip NV goggles), `tempksnvset on|off`, `tempksput <proto> dx dy
+  [startingGear]`, `tempksinfo` (theme, seed, sector zones). Then `ks_raid_regenerate KsRaidThemeSsx04 3000` (seed 3000:
+  sectors squat/squat/automated/damaged), `godmode`, `ks_raid_time 36000`, `togglelight` for fullbright.
+- **Whole-map overview**: `aghost`, `tempkstp -63 62`, `togglelight`, `eyezoom 13`, wait 8 s.
+- **Shots are 1856x1160** on this machine (display scale), not 1280x800. No PIL/ImageMagick: crop and montage with
+  `ffmpeg -vf "crop=w:h:x:y,scale=iw*3:ih*3:flags=neighbor"` / `hstack` to look at details cheaply.
+
+Traps hit here:
+- **Returning from `aghost` crashed the Debug client** (assert `Left cannot be greater than Right` in
+  `EyeManager.GetWorldViewbounds` from `KsLaserSightOverlaySystem.FrameUpdate`). Take ghost overviews last.
+- **A restarted client lands in the lobby**, not back in its body: `cmd restartroundnow`, `readyall`, `startround`, then
+  regenerate the raid (same seed, same layout).
+- **Night vision**: toggling it client-side only (`nv on`) leaves the overlay stuck once server state resets the
+  flag; toggling only on the server never shows the overlay. Do both: `nv on` + `cmd tempksnvset on`, and
+  `nv off` + `cmd tempksnvset off`.
+- **`klovn.ui.tgui` is archived** in `user_data/client_config.toml`; pass `--cvar klovn.ui.tgui=true` (and
+  `--cvar klovn.client_locale=ru-RU` for Russian) on the client command line.
+- **Signs**: `PlaceSign` hangs only on a wall flanking a door; ssx04 doors are flanked by windows, so most signs are
+  never placed. Check with `tempksfind Sign` before hunting for them in a shot.
+
 ## 7. Cleanup (always)
 
 ```sh

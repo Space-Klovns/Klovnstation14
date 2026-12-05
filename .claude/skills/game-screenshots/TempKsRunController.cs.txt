@@ -1,0 +1,144 @@
+using System.IO;
+using System.Numerics;
+using Content.Client._Mono.PhosphorNightVision;
+using Content.Client.Gameplay;
+using Content.Shared._Mono.PhosphorNightVision;
+using Content.Shared.Inventory;
+using Robust.Client;
+using Robust.Client.Graphics;
+using Robust.Client.Player;
+using Robust.Client.State;
+using Robust.Client.UserInterface.Controllers;
+using Robust.Shared.Console;
+using Robust.Shared.ContentPack;
+using Robust.Shared.Timing;
+using Robust.Shared.Utility;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+
+namespace Content.Client._KS14.TempKs;
+
+// TEMPORARY: runs the lines of user data /run.txt: "cmd <console line>", "wait <s>", "shot <name>", "nv on|off",
+//   "eyezoom <z>", "quit".
+public sealed class TempKsRunController : UIController
+{
+    [Dependency] private IClyde _clyde = default!;
+    [Dependency] private IResourceManager _resourceManager = default!;
+    [Dependency] private IStateManager _stateManager = default!;
+    [Dependency] private IConsoleHost _consoleHost = default!;
+    [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private IGameController _gameController = default!;
+    [Dependency] private IEyeManager _eyeManager = default!;
+    [Dependency] private IPlayerManager _playerManager = default!;
+    [Dependency] private IEntityManager _entityManager = default!;
+
+    private readonly Queue<string> _lines = new();
+    private TimeSpan _next;
+    private Vector2? _forcedZoom;
+
+    public override void FrameUpdate(FrameEventArgs args)
+    {
+        if (_forcedZoom is { } zoom)
+            _eyeManager.CurrentEye.Zoom = zoom;
+
+        if (_stateManager.CurrentState is not (GameplayState or Content.Client.Lobby.LobbyState) || _gameTiming.RealTime < _next)
+            return;
+
+        var run = new ResPath("/run.txt");
+        if (_lines.Count == 0 && _resourceManager.UserData.Exists(run))
+        {
+            foreach (var line in _resourceManager.UserData.ReadAllText(run).Split('\n'))
+            {
+                if (line.Trim() != "")
+                    _lines.Enqueue(line.Trim());
+            }
+
+            _resourceManager.UserData.Delete(run);
+        }
+
+        if (!_lines.TryDequeue(out var step))
+            return;
+
+        Logger.Info($"TempKs step: {step}");
+        var space = step.IndexOf(' ');
+        var verb = space < 0 ? step : step[..space];
+        var rest = space < 0 ? "" : step[(space + 1)..];
+        var wait = 0.2;
+        try
+        {
+            switch (verb)
+            {
+                case "cmd":
+                    _consoleHost.ExecuteCommand(rest);
+                    break;
+                case "wait":
+                    wait = double.Parse(rest, System.Globalization.CultureInfo.InvariantCulture);
+                    break;
+                case "shot":
+                    _clyde.Screenshot(ScreenshotType.Final, image => Save(image, rest));
+                    wait = 1.0;
+                    break;
+                case "nv":
+                    SetNightVision(rest == "on");
+                    break;
+                case "eyezoom":
+                    var z = float.Parse(rest, System.Globalization.CultureInfo.InvariantCulture);
+                    _forcedZoom = z > 0 ? new Vector2(z, z) : null;
+                    break;
+                case "uisearch":
+                    foreach (var c in Walk(UIManager.WindowRoot))
+                        if (c is Robust.Client.UserInterface.Controls.LineEdit edit) { edit.SetText(rest, invokeEvent: true); break; }
+                    break;
+                case "uiscroll":
+                    foreach (var c in Walk(UIManager.WindowRoot))
+                        if (c is Robust.Client.UserInterface.Controls.ScrollContainer scroll) scroll.SetScrollValue(new Vector2(0, float.Parse(rest, System.Globalization.CultureInfo.InvariantCulture)));
+                    break;
+                case "quit":
+                    _gameController.Shutdown("tempks done");
+                    break;
+            }
+        }
+        catch (Exception e)
+        {
+            Logger.Error($"TempKs step {step} threw: {e}");
+        }
+
+        _next = _gameTiming.RealTime + TimeSpan.FromSeconds(wait);
+    }
+
+    private static IEnumerable<Robust.Client.UserInterface.Control> Walk(Robust.Client.UserInterface.Control root)
+    {
+        foreach (var child in root.Children)
+        {
+            yield return child;
+            foreach (var sub in Walk(child))
+                yield return sub;
+        }
+    }
+
+    private void SetNightVision(bool on)
+    {
+        if (_playerManager.LocalEntity is not { } player)
+            return;
+
+        var inventorySystem = _entityManager.System<InventorySystem>();
+        if (!inventorySystem.TryGetSlotEntity(player, "eyes", out var goggles))
+        {
+            Logger.Error("TempKs: no goggles");
+            return;
+        }
+
+        _entityManager.System<PhosphorNightVisionSystem>().SetEnabled(goggles.Value, on, player);
+    }
+
+    private void Save<T>(Image<T> image, string name) where T : unmanaged, IPixel<T>
+    {
+        var directory = new ResPath("/TempKsShots");
+        if (!_resourceManager.UserData.IsDir(directory))
+            _resourceManager.UserData.CreateDir(directory);
+
+        using var file = _resourceManager.UserData.Open(directory / $"{name}.png", FileMode.Create, FileAccess.Write, FileShare.None);
+        image.SaveAsPng(file);
+        Logger.Info($"TempKs saved {name}");
+    }
+}
