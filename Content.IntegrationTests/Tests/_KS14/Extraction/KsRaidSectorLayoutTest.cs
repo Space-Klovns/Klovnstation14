@@ -389,11 +389,11 @@ public sealed class KsRaidSectorLayoutTest : GameTest
         {
             foreach (var theme in SProtoMan.EnumeratePrototypes<KsRaidThemePrototype>())
             {
-                Assert.That(KsRaidLayoutSystem.GetRingZonesProblem(theme), Is.Null, $"theme {theme.ID}");
+                Assert.That(theme.GetRingZonesProblem(KsRaidLayoutSystem.SectorCount), Is.Null, $"theme {theme.ID}");
 
                 var config = SProtoMan.Index(theme.Dungeon);
                 var presets = theme.Presets ?? config.Layers.OfType<PrefabDunGen>().SelectMany(prefab => prefab.Presets).ToList();
-                var ringZones = KsRaidLayoutSystem.HasRingZones(theme);
+                var ringZones = theme.HasRingZones();
 
                 foreach (var presetId in presets)
                 {

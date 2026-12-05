@@ -143,4 +143,53 @@ public sealed partial class KsRaidThemePrototype : IPrototype
     /// </summary>
     [DataField]
     public KsRaidTurretControl? TurretControl;
+
+    /// <summary>
+    ///     Whether the theme's zones are ring zones (<see cref="KsRaidZone.Ring"/>), for a sectored map.
+    /// </summary>
+    public bool HasRingZones()
+    {
+        return Zones.Count > 0 && Zones.TrueForAll(zone => zone.Ring != null);
+    }
+
+    /// <summary>
+    ///     What is wrong with a theme's ring zones, if anything: rings on some zones and not others; not exactly one
+    ///         belt zone and one core zone, the core's last; no outer zone; more sectors asked for than
+    ///         <paramref name="sectorCount"/>, the number a map has.
+    /// </summary>
+    public string? GetRingZonesProblem(int sectorCount)
+    {
+        var ringed = Zones.FindAll(zone => zone.Ring != null).Count;
+        if (ringed == 0)
+            return null;
+
+        if (ringed != Zones.Count)
+            return $"theme {ID} sets a ring on {ringed} of its {Zones.Count} zones, not on all or none";
+
+        var outer = Zones.FindAll(zone => zone.Ring == KsRaidRing.Outer);
+        if (outer.Count == 0)
+            return $"theme {ID} has no outer ring zone";
+
+        if (Zones.FindAll(zone => zone.Ring == KsRaidRing.Belt).Count != 1)
+            return $"theme {ID} has not exactly one belt zone";
+
+        if (Zones.FindAll(zone => zone.Ring == KsRaidRing.Core).Count != 1 || Zones[^1].Ring != KsRaidRing.Core)
+            return $"theme {ID} has not exactly one core zone, last";
+
+        var leastSectors = 0;
+        var mostSectors = 0;
+        foreach (var zone in outer)
+        {
+            if (zone.MinSectors > zone.MaxSectors)
+                return $"theme {ID} has an outer zone of at least {zone.MinSectors} sectors and at most {zone.MaxSectors}";
+
+            leastSectors += zone.MinSectors;
+            mostSectors += zone.SectorWeight > 0f ? zone.MaxSectors : zone.MinSectors;
+        }
+
+        if (leastSectors > sectorCount || mostSectors < sectorCount)
+            return $"theme {ID}'s outer zones take {leastSectors} to {mostSectors} sectors, not {sectorCount}";
+
+        return null;
+    }
 }

@@ -73,7 +73,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
             return;
         }
 
-        var themes = GetModuleThemes().FindAll(KsRaidLayoutSystem.HasRingZones);
+        var themes = GetModuleThemes().FindAll(theme => theme.HasRingZones());
         Assert.That(themes, Is.Not.Empty, "the module has no sectored raid theme");
 
         var tooOftenDiscarded = new List<string>();
@@ -510,7 +510,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
                 TestContext.Out.WriteLine($"{label}: {raidMap.Rooms.Count} rooms, rooms by zone {string.Join("/", roomsByZone)}, NPCs by zone {string.Join("/", npcsOfZone)}");
                 TestContext.Out.WriteLine($"{label}: COUNTS scavengers {scavengers}, basic NT {basicNt}, elite NT {eliteNt}, Redacted {redacted}, generation {generationTicks} ticks, sector zones {string.Join("/", raidMap.Sectors.ConvertAll(sector => sector.Zone))}");
 
-                var ringZones = KsRaidLayoutSystem.HasRingZones(theme);
+                var ringZones = theme.HasRingZones();
                 for (var zone = 0; zone < theme.Zones.Count; zone++)
                 {
                     // A sector kind no sector was drawn as has no room; every other zone has one on every map, whatever
