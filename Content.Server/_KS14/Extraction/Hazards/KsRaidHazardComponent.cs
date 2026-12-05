@@ -6,7 +6,7 @@ namespace Content.Server._KS14.Extraction.Hazards;
 ///     On a raid map with hazards: everything its generation placed. Raid maps are never saved, so none of this is a
 ///         <c>[DataField]</c>.
 /// </summary>
-[RegisterComponent, Access(typeof(KsRaidHazardSystem), typeof(KsRaidBreachSystem), Other = AccessPermissions.Read)]
+[RegisterComponent, Access(typeof(KsRaidHazardSystem), typeof(KsRaidBreachSystem), typeof(KsRaidHazardLightSystem), Other = AccessPermissions.Read)]
 public sealed partial class KsRaidHazardComponent : Component
 {
     /// <summary>

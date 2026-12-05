@@ -38,6 +38,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookupSystem = default!;
     [Dependency] private EntityTableSystem _entityTableSystem = default!;
     [Dependency] private PathfindingSystem _pathfindingSystem = default!;
+    [Dependency] private KsRaidHazardLightSystem _hazardLightSystem = default!;
     [Dependency] private ITileDefinitionManager _tileDefinitionManager = default!;
     [Dependency] private EntityQuery<NpcTileDangerComponent> _tileDangerQuery = default!;
 
@@ -236,6 +237,14 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         hazardComponent.ReservedTiles.UnionWith(plan.Island);
         hazardComponent.ReservedTiles.UnionWith(plan.Edge);
         voidTiles.UnionWith(plan.Edge);
+
+        if (settings.HazardLight is { } hazardLight)
+        {
+            foreach (var (door, intoRoom) in doors)
+            {
+                _hazardLightSystem.TryPlace(raidMap, grid, tiles, hazardLight, door - intoRoom);
+            }
+        }
     }
 
     /// <summary>

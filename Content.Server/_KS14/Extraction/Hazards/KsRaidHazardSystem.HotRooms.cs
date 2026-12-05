@@ -16,6 +16,7 @@ public sealed partial class KsRaidHazardSystem
 {
     [Dependency] private EntityTableSystem _entityTableSystem = default!;
     [Dependency] private PathfindingSystem _pathfindingSystem = default!;
+    [Dependency] private KsRaidHazardLightSystem _hazardLightSystem = default!;
     [Dependency] private EntityQuery<NpcTileDangerComponent> _tileDangerQuery = default!;
 
     /// <summary>
@@ -297,5 +298,13 @@ public sealed partial class KsRaidHazardSystem
         room.Hazard |= KsRaidRoomHazard.Hot;
         hazardComponent.HotRooms.Add(roomIndex);
         hazardComponent.ReservedTiles.UnionWith(room.Tiles);
+
+        if (settings.HazardLight is { } hazardLight)
+        {
+            foreach (var (door, intoRoom) in doors)
+            {
+                _hazardLightSystem.TryPlace(raidMap, grid, tiles, hazardLight, door - intoRoom);
+            }
+        }
     }
 }

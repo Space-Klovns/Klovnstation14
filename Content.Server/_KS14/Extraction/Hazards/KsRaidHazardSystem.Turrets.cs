@@ -552,58 +552,7 @@ public sealed partial class KsRaidHazardSystem
         var signed = new HashSet<Vector2i>();
         var room = raidMap.Comp.Rooms[controlRoom];
 
-        if (control.WarningSign is { } warningSign)
-        {
-            // The outer door of a belt gate that opens on a turret sector: said by the gate, as the zone of the tiles
-            //   beside a door follows the nearest room, which may be the gate's.
-            var warned = new HashSet<Vector2i>();
-            foreach (var gate in raidMap.Comp.Gates)
-            {
-                var sector = gate.Sector;
-                if (gate.Bulkhead >= 0
-                    || sector < 0
-                    || sector >= raidMap.Comp.Sectors.Count
-                    || theme.Zones[raidMap.Comp.Sectors[sector].Zone].Turrets == null)
-                {
-                    continue;
-                }
-
-                var gateTiles = new HashSet<Vector2i>(raidMap.Comp.Rooms[gate.Room].Tiles);
-                foreach (var toGate in KsRaidTileSystem.Neighbours)
-                {
-                    if (!gateTiles.Contains(gate.DoorA + toGate))
-                        continue;
-
-                    warned.Add(gate.DoorA);
-                    _wallSignSystem.PlaceSign(grid, tiles, signed, warningSign, gate.DoorA, toGate, arrowRotation: null);
-                }
-            }
-
-            foreach (var door in doors)
-            {
-                if (warned.Contains(door))
-                    continue;
-
-                foreach (var along in new[] { new Vector2i(1, 0), new Vector2i(0, 1) })
-                {
-                    var first = door + along;
-                    var second = door - along;
-                    if (!zoneOfTile.TryGetValue(first, out var firstZone) || !zoneOfTile.TryGetValue(second, out var secondZone)
-                        || !KsRaidTileSystem.IsWalkable(tiles, first) || !KsRaidTileSystem.IsWalkable(tiles, second))
-                    {
-                        continue;
-                    }
-
-                    var firstTurrets = theme.Zones[firstZone].Turrets != null;
-                    if (firstTurrets == (theme.Zones[secondZone].Turrets != null))
-                        continue;
-
-                    var safeSide = firstTurrets ? second : first;
-                    var outward = safeSide - door;
-                    _wallSignSystem.PlaceSign(grid, tiles, signed, warningSign, door, outward, arrowRotation: null);
-                }
-            }
-        }
+        PlaceTurretWarnings(raidMap, grid, theme, control, tiles, zoneOfTile, doors, signed);
 
         if (control.RoomSign is { } roomSign)
         {

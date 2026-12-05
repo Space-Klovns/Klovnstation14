@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.Doors.Components;
 using Content.Shared.Physics;
 using Robust.Shared.Map.Components;
@@ -175,6 +176,85 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     public static bool IsWalkable(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
     {
         return (GetFlags(tiles, tile) & (KsRaidTileFlags.Free | KsRaidTileFlags.Door)) != 0;
+    }
+
+    /// <summary>
+    ///     The four sides a wall mount is looked for on, in the order they are tried.
+    /// </summary>
+    private static readonly Direction[] WallSides = [Direction.North, Direction.East, Direction.South, Direction.West];
+
+    /// <summary>
+    ///     Whether <paramref name="tile"/> is free floor (no door, nothing solid) with a wall on one of its four sides:
+    ///         <paramref name="wallSide"/> is the first such side, north first and then clockwise.
+    /// </summary>
+    public static bool TryGetWallSide(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile, out Direction wallSide)
+    {
+        wallSide = Direction.Invalid;
+        if ((GetFlags(tiles, tile) & (KsRaidTileFlags.Free | KsRaidTileFlags.Door | KsRaidTileFlags.Blocked)) != KsRaidTileFlags.Free)
+            return false;
+
+        foreach (var side in WallSides)
+        {
+            if ((GetFlags(tiles, tile + side.ToIntVec()) & KsRaidTileFlags.Blocked) == 0)
+                continue;
+
+            wallSide = side;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     The rotation of a wall mount hung on the wall at <paramref name="wallSide"/>: it faces away from it.
+    /// </summary>
+    public static Angle GetWallMountRotation(Direction wallSide)
+    {
+        return wallSide.GetOpposite().ToAngle();
+    }
+
+    /// <summary>
+    ///     The free tile nearest <paramref name="anchor"/> (within <paramref name="radius"/> tiles on both axes, ties in
+    ///         <see cref="KsTileOrder"/>) that has a wall beside it and is not in <paramref name="reserved"/>, and the
+    ///         rotation a mount on its wall takes. Draws nothing. False if there is none.
+    /// </summary>
+    public static bool TryFindWallMount(
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        Vector2i anchor,
+        int radius,
+        HashSet<Vector2i> reserved,
+        out Vector2i mountTile,
+        out Angle rotation)
+    {
+        mountTile = default;
+        rotation = Angle.Zero;
+        var found = false;
+        var foundDistance = int.MaxValue;
+        var foundSide = Direction.Invalid;
+        for (var x = -radius; x <= radius; x++)
+        {
+            for (var y = -radius; y <= radius; y++)
+            {
+                var tile = anchor + new Vector2i(x, y);
+                var distance = Math.Abs(x) + Math.Abs(y);
+                if (reserved.Contains(tile)
+                    || found && (distance > foundDistance || distance == foundDistance && KsTileOrder.Compare(tile, mountTile) > 0)
+                    || !TryGetWallSide(tiles, tile, out var side))
+                {
+                    continue;
+                }
+
+                found = true;
+                foundDistance = distance;
+                foundSide = side;
+                mountTile = tile;
+            }
+        }
+
+        if (found)
+            rotation = GetWallMountRotation(foundSide);
+
+        return found;
     }
 
     public static KsRaidTileFlags GetFlags(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)

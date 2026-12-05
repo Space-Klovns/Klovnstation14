@@ -45,6 +45,8 @@ public sealed class KsRaidTurretPlacementTest : GameTest
     private readonly EntProtoId _doorPrototype = "AirlockGlass";
     private readonly EntProtoId _warningSign = "KsTestTurretPlacementSignWarning";
     private readonly EntProtoId _directionSign = "KsTestTurretPlacementSignDirection";
+    private readonly ProtoId<KsRaidThemePrototype> _themeWarned = "KsTestRaidThemeTurretsWarned";
+    private readonly EntProtoId _warningLight = "KsTestTurretPlacementWarningLight";
     private readonly EntProtoId _roomSign = "KsTestTurretPlacementSignRoom";
 
     private const int Right = 72;
@@ -173,6 +175,29 @@ public sealed class KsRaidTurretPlacementTest : GameTest
   - corridorLights: KsTestTurretPlacementLights
     corridorLightSpacing: 1
     turrets:
+      turret: KsTestTurretPlacementTurret
+      minPerGroup: 4
+      maxPerGroup: 4
+      minSpacing: 4
+      clearance: 6
+  - {}
+
+- type: entity
+  id: KsTestTurretPlacementWarningLight
+  components:
+  - type: Transform
+  - type: ApcPowerReceiver
+
+- type: ksRaidTheme
+  id: KsTestRaidThemeTurretsWarned
+  dungeon: KsTestRaidConfigNarrow
+  turretControl:
+    console: KsTestTurretPlacementConsole
+    warningSign: KsTestTurretPlacementSignWarning
+    hazardLight: KsTestTurretPlacementWarningLight
+  zones:
+  - {}
+  - turrets:
       turret: KsTestTurretPlacementTurret
       minPerGroup: 4
       maxPerGroup: 4
@@ -629,5 +654,43 @@ public sealed class KsRaidTurretPlacementTest : GameTest
 
             await Remove(facility);
         }
+    }
+
+    /// <summary>
+    ///     Each warning sign has a hazard light beside it, on a free tile against a wall, and nothing else gets one.
+    /// </summary>
+    [Test]
+    public async Task WarningSignsGetHazardLights()
+    {
+        var facility = await Build();
+        await Place(facility, _themeWarned, 1);
+
+        await Server.WaitAssertion(() =>
+        {
+            var warnings = new List<Vector2i>();
+            var lights = new List<Vector2i>();
+            var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+            while (query.MoveNext(out var uid, out var metaData))
+            {
+                if (metaData.EntityPrototype?.ID == _warningSign.Id)
+                    warnings.Add(TileOf(facility, uid));
+                else if (metaData.EntityPrototype?.ID == _warningLight.Id)
+                    lights.Add(TileOf(facility, uid));
+            }
+
+            var tiles = SEntMan.System<KsRaidTileSystem>().ClassifyTiles(facility.Grid);
+            Assert.That(warnings, Is.Not.Empty, "precondition: the doors into the turret sector are signed");
+            Assert.That(lights, Has.Count.EqualTo(warnings.Count), "a light for each warning sign");
+            foreach (var light in lights)
+            {
+                Assert.That(
+                    warnings.Exists(warning => Math.Max(Math.Abs(warning.X - light.X), Math.Abs(warning.Y - light.Y)) <= KsRaidHazardLightSystem.MountReach + 2),
+                    Is.True,
+                    $"the light at {light} should be by a warning sign");
+                Assert.That(KsRaidTileSystem.TryGetWallSide(tiles, light, out _), Is.True, $"the light at {light} should hang against a wall");
+            }
+        });
+
+        await Remove(facility);
     }
 }

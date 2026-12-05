@@ -12,8 +12,6 @@ public sealed partial class KsRaidPowerSystem
     [Dependency] private EntityTableSystem _entityTableSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
-    private static readonly Direction[] CorridorLightSides = [Direction.North, Direction.East, Direction.South, Direction.West];
-
     /// <summary>
     ///     Mounts the zones' <see cref="KsRaidZone.CorridorLights"/> on corridor floor beside a wall, facing away from it,
     ///         no two of a zone closer than its <see cref="KsRaidZone.CorridorLightSpacing"/>. Corridor tiles are the free
@@ -43,25 +41,17 @@ public sealed partial class KsRaidPowerSystem
         var reserved = _raidReservations.Collect(raidMap, KsRaidReserve.Insertions, KsRaidReserve.Extractions);
 
         var candidates = new List<(Vector2i Tile, Direction WallSide)>();
-        foreach (var (tile, flags) in tiles)
+        foreach (var tile in tiles.Keys)
         {
-            if ((flags & (KsRaidTileFlags.Free | KsRaidTileFlags.Door | KsRaidTileFlags.Blocked)) != KsRaidTileFlags.Free
-                || roomTiles.Contains(tile)
+            if (roomTiles.Contains(tile)
                 || reserved.Contains(tile)
-                || raidMap.Comp.CoreBounds is { } coreBounds && coreBounds.ContainsTile(tile))
+                || raidMap.Comp.CoreBounds is { } coreBounds && coreBounds.ContainsTile(tile)
+                || !KsRaidTileSystem.TryGetWallSide(tiles, tile, out var wallSide))
             {
                 continue;
             }
 
-            foreach (var side in CorridorLightSides)
-            {
-                var neighbourFlags = KsRaidTileSystem.GetFlags(tiles, tile + side.ToIntVec());
-                if ((neighbourFlags & KsRaidTileFlags.Blocked) == 0)
-                    continue;
-
-                candidates.Add((tile, side));
-                break;
-            }
+            candidates.Add((tile, wallSide));
         }
 
         // The dictionary's order is not a stable one: sorted, one seed is one map.
@@ -115,7 +105,7 @@ public sealed partial class KsRaidPowerSystem
             lightTiles.Add(tile);
 
             // A wall mount faces the way its rotation points: away from the wall it hangs on.
-            var rotation = wallSide.GetOpposite().ToAngle();
+            var rotation = KsRaidTileSystem.GetWallMountRotation(wallSide);
             var coordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile);
             foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(tableId), random))
             {
