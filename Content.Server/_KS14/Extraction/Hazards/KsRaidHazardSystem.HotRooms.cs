@@ -198,7 +198,7 @@ public sealed partial class KsRaidHazardSystem
             foreach (var offset in KsRaidTileSystem.Neighbours)
             {
                 var next = tile + offset;
-                if (removed.Contains(next) || !IsWalkable(tiles, next) || !reach.Add(next))
+                if (removed.Contains(next) || !KsRaidTileSystem.IsWalkable(tiles, next) || !reach.Add(next))
                     continue;
 
                 frontier.Enqueue(next);
@@ -290,7 +290,7 @@ public sealed partial class KsRaidHazardSystem
             foreach (var (door, intoRoom) in doors)
             {
                 var outward = -intoRoom;
-                PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
+                _wallSignSystem.PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
             }
         }
 

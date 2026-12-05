@@ -168,6 +168,14 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     /// <summary>
     ///     A tile off the grid is solid: nothing stands there and nothing walks there.
     /// </summary>
+    /// <summary>
+    ///     Whether something can walk the tile: free floor or a door.
+    /// </summary>
+    public static bool IsWalkable(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
+    {
+        return (GetFlags(tiles, tile) & (KsRaidTileFlags.Free | KsRaidTileFlags.Door)) != 0;
+    }
+
     public static KsRaidTileFlags GetFlags(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
     {
         return tiles.TryGetValue(tile, out var flags) ? flags : KsRaidTileFlags.Blocked;

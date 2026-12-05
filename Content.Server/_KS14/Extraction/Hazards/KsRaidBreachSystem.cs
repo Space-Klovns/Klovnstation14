@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Numerics;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Signs;
 using Content.Server._KS14.NPC.Dangers;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared._KS14.Extraction;
@@ -29,6 +30,7 @@ namespace Content.Server._KS14.Extraction.Hazards;
 public sealed partial class KsRaidBreachSystem : EntitySystem
 {
     [Dependency] private KsRaidHazardSystem _hazardSystem = default!;
+    [Dependency] private KsRaidWallSignSystem _wallSignSystem = default!;
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -580,7 +582,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             foreach (var (door, intoRoom) in doors)
             {
                 var outward = -intoRoom;
-                _hazardSystem.PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
+                _wallSignSystem.PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
             }
         }
 

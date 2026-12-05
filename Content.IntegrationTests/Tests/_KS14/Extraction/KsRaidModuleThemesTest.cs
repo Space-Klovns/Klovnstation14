@@ -7,6 +7,7 @@ using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Server._KS14.Extraction.Signs;
 using Content.Server._KS14.NPC.Squad;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Hazards;
@@ -238,7 +239,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
         }
 
         // A sign hangs within its reach of the door it is for: along the approach, then to its side, or across it.
-        var signDistance = 2 * KsRaidHazardSystem.SignReach;
+        var signDistance = 2 * KsRaidWallSignSystem.SignReach;
         bool HasSignNear(EntProtoId? sign, Vector2i door)
         {
             if (sign is not { } signId || !signTiles.TryGetValue(signId, out var tilesOfSign))
