@@ -1,4 +1,5 @@
 using Content.Shared.Maps;
+using Content.Shared.Procedural;
 using Robust.Shared.Map;
 
 namespace Content.Server.Procedural.DungeonJob;
@@ -18,12 +19,12 @@ public sealed partial class DungeonJob
         var gen = state.Gen;
         var dungeon = state.Dungeon;
 
-        WidenCorridor(dungeon, gen.Width, state.CorridorTiles);
+        WidenCorridor(dungeon, state.Regions.OuterWidth, state.CorridorTiles);
         WidenCorridor(dungeon, state.Regions.CoreWidth, state.CoreCorridorTiles);
 
         var setTiles = new List<(Vector2i, Tile)>();
-        KsAddFloorTiles(state, state.CorridorTiles, (ContentTileDefinition) _tileDefManager[gen.Tile], setTiles);
-        KsAddFloorTiles(state, state.CoreCorridorTiles, (ContentTileDefinition) _tileDefManager[gen.CoreTile ?? gen.Tile], setTiles);
+        KsAddFloorTiles(state, state.CorridorTiles, (ContentTileDefinition) _tileDefManager[gen.TileOf(KsDungeonRegion.Outer)], setTiles);
+        KsAddFloorTiles(state, state.CoreCorridorTiles, (ContentTileDefinition) _tileDefManager[gen.TileOf(KsDungeonRegion.Core)], setTiles);
 
         _maps.SetTiles(_gridUid, _grid, setTiles);
         dungeon.CorridorTiles.UnionWith(state.CorridorTiles);

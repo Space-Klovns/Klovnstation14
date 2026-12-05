@@ -23,6 +23,7 @@ public sealed partial class DungeonJob
         private readonly HashSet<Vector2i> _lanes = new();
         private readonly Dictionary<KsDungeonArea, Func<Vector2i, bool>> _areaForbidden = new();
 
+        public readonly float OuterWidth;
         public readonly float CoreWidth;
         private readonly Func<Vector2i, bool> _outerForbidden;
         private readonly Func<Vector2i, bool> _coreForbidden;
@@ -32,11 +33,12 @@ public sealed partial class DungeonJob
             _dungeon = dungeon;
             _core = dungeon.KsCore;
             _sectors = dungeon.KsSectors;
-            CoreWidth = gen.CoreWidth ?? gen.Width;
+            OuterWidth = gen.WidthOf(KsDungeonRegion.Outer);
+            CoreWidth = gen.WidthOf(KsDungeonRegion.Core);
 
             // A corridor's floor reaches ceil(width / 2) - 1 tiles past its path and its wall one more, so paths this
             // far from the edge leave walls a tile clear of it on each side.
-            _outerBand = (int) Math.Ceiling(gen.Width / 2f) + 1;
+            _outerBand = (int) Math.Ceiling(OuterWidth / 2f) + 1;
             _coreBand = (int) Math.Ceiling(CoreWidth / 2f) + 1;
 
             _outerForbidden = IsOuterForbidden;

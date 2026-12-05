@@ -163,7 +163,7 @@ public sealed partial class DungeonJob
             Pieces = pieces;
             PieceGroups = new KsUnionFind(pieces.Count);
             CountedPieces = new bool[pieces.Count];
-            Expansion = (int) Math.Ceiling(gen.Width - 2);
+            Expansion = (int) Math.Ceiling(regions.OuterWidth - 2);
             Doors = new HashSet<Vector2i>(dungeon.Entrances);
         }
 

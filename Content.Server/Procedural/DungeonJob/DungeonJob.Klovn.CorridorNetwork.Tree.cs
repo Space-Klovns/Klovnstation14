@@ -61,18 +61,18 @@ public sealed partial class DungeonJob
     }
 
     /// <summary>
-    ///     Phase F. What a step onto a tile costs a corridor of one region: a tenth on that region's corridors built
-    ///         so far, double on a deterred tile.
+    ///     Phase F. What a step onto a tile costs a corridor of one region: <see cref="KsCorridorNetworkDunGen.ReuseCostFactor"/> on that
+    ///         region's corridors built so far, <see cref="KsCorridorNetworkDunGen.WallHugCostFactor"/> on a deterred tile.
     /// </summary>
     private static float KsCorridorCost(KsCorridorNetworkState state, Vector2i tile, HashSet<Vector2i> regionTiles)
     {
         var mod = 1f;
 
         if (regionTiles.Contains(tile))
-            mod *= 0.1f;
+            mod *= state.Gen.ReuseCostFactor;
 
         if (state.DeterredTiles.Contains(tile))
-            mod *= 2f;
+            mod *= state.Gen.WallHugCostFactor;
 
         return mod;
     }

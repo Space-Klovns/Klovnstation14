@@ -63,7 +63,7 @@ public sealed partial class DungeonJob
     private void KsWidenTreeCorridors(KsCorridorNetworkState state)
     {
         state.WidenedCorridorTiles = new HashSet<Vector2i>(state.CorridorTiles);
-        WidenCorridor(state.Dungeon, state.Gen.Width, state.WidenedCorridorTiles);
+        WidenCorridor(state.Dungeon, state.Regions.OuterWidth, state.WidenedCorridorTiles);
         var widenedCore = new HashSet<Vector2i>(state.CoreCorridorTiles);
         WidenCorridor(state.Dungeon, state.Regions.CoreWidth, widenedCore);
         state.WidenedCorridorTiles.UnionWith(widenedCore);
@@ -182,7 +182,7 @@ public sealed partial class DungeonJob
         KsRecordConnection(state, KsDungeonConnectionKind.Spur, edge);
 
         var spur = new HashSet<Vector2i>(state.Path);
-        WidenCorridor(state.Dungeon, area.Region == KsDungeonRegion.Core ? state.Regions.CoreWidth : state.Gen.Width, spur);
+        WidenCorridor(state.Dungeon, area.Region == KsDungeonRegion.Core ? state.Regions.CoreWidth : state.Regions.OuterWidth, spur);
         state.WidenedCorridorTiles.UnionWith(spur);
         return true;
     }
