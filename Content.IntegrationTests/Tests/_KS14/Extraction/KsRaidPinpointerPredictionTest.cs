@@ -8,6 +8,7 @@ using Content.Server.Pinpointer;
 using Content.Shared._KS14.Extraction.Devices;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Pinpointer;
+using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -34,9 +35,14 @@ public sealed class KsRaidPinpointerPredictionTest : GameTest
   components:
   - type: KsRaidPinpointer
     retargetInterval: 1000
+
+- type: entity
+  parent: ClothingBackpack
+  id: KsTestRaidLocatorBag
 ";
 
     private readonly EntProtoId _locator = "KsTestRaidPredictedLocator";
+    private readonly EntProtoId _bag = "KsTestRaidLocatorBag";
     private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.LongRuleId;
 
     private static readonly EntProtoId HumanPrototype = "MobHuman";
@@ -111,6 +117,80 @@ public sealed class KsRaidPinpointerPredictionTest : GameTest
         {
             Assert.That(CComp<PinpointerComponent>(clientLocatorUid).DistanceToTarget, Is.EqualTo(Distance.Reached),
                 "the client should turn the arrow to the nearest live beacon from where it sees the locator, without waiting for the server");
+        });
+    }
+
+    /// <summary>
+    ///     A bag holding a switched-on locator changes hands, as when a body is looted: only the bag is picked up, never
+    ///         the locator itself, and the new carrier must still be sent the beacons, and see the server's arrow rather
+    ///         than "unknown" until they come.
+    /// </summary>
+    [Test]
+    public async Task NewCarrierOfTheBagIsSentTheBeacons()
+    {
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+        await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
+
+        EntityUid locatorUid = default;
+        EntityUid bagUid = default;
+        EntityUid carrierUid = default;
+        EntityUid previousCarrierUid = default;
+        await Server.WaitPost(() =>
+        {
+            var raidMapUid = SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
+            var beacons = SComp<KsRaidMapComponent>(raidMapUid).ExtractionPoints;
+            Assert.That(beacons, Is.Not.Empty, "precondition: the raid has a beacon");
+            KsRaidTestHelpers.SleepNpcs(Pair, raidMapUid);
+
+            var beaconCoordinates = SComp<TransformComponent>(beacons[0]).Coordinates;
+            carrierUid = SEntMan.SpawnAtPosition(HumanPrototype, beaconCoordinates);
+            Server.PlayerMan.SetAttachedEntity(Pair.Player!, carrierUid);
+            previousCarrierUid = SEntMan.SpawnAtPosition(HumanPrototype, beaconCoordinates);
+
+            bagUid = SEntMan.SpawnAtPosition(_bag, beaconCoordinates);
+            locatorUid = SEntMan.SpawnAtPosition(_locator, beaconCoordinates);
+            Assert.That(Server.System<SharedStorageSystem>().Insert(bagUid, locatorUid, out _, playSound: false), Is.True,
+                "precondition: the locator goes in the bag");
+            Assert.That(Server.System<PinpointerSystem>().TogglePinpointer(locatorUid), Is.True, "precondition: it switches on");
+            Assert.That(Server.System<SharedHandsSystem>().TryPickupAnyHand(previousCarrierUid, bagUid), Is.True,
+                "precondition: someone else carries the bag");
+        });
+        await Pair.RunTicksSync(10);
+
+        var clientLocatorUid = ToClientUid(locatorUid);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CComp<KsRaidPinpointerComponent>(clientLocatorUid).LiveBeacons, Is.Empty,
+                "precondition: a client whose player does not carry the bag is not sent the beacons");
+        });
+
+        await Server.WaitPost(() =>
+        {
+            var handsSystem = Server.System<SharedHandsSystem>();
+            Assert.That(handsSystem.TryDrop(previousCarrierUid, bagUid), Is.True, "precondition: the bag is dropped");
+            Assert.That(handsSystem.TryPickupAnyHand(carrierUid, bagUid), Is.True, "precondition: the player picks the bag up");
+        });
+        await Pair.RunTicksSync(10);
+
+        var serverBeacons = new List<MapCoordinates>();
+        Distance serverDistance = default;
+        await Server.WaitPost(() =>
+        {
+            serverBeacons = SComp<KsRaidPinpointerComponent>(locatorUid).LiveBeacons;
+            serverDistance = SComp<PinpointerComponent>(locatorUid).DistanceToTarget;
+        });
+        Assert.That(serverBeacons, Is.Not.Empty, "precondition: the server knows of live beacons");
+        Assert.That(serverDistance, Is.EqualTo(Distance.Reached), "precondition: on the server it stands at the beacon it points to");
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(CComp<PinpointerComponent>(clientLocatorUid).DistanceToTarget, Is.EqualTo(serverDistance),
+                    "the new carrier's client should show the server's arrow, never \"unknown\" over it");
+                Assert.That(CComp<KsRaidPinpointerComponent>(clientLocatorUid).LiveBeacons, Is.EquivalentTo(serverBeacons),
+                    "picking up the bag the locator is in should send the new carrier where the live beacons are");
+            });
         });
     }
 }

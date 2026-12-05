@@ -45,14 +45,14 @@ public sealed partial class KsRaidPinpointerSystem : SharedKsRaidPinpointerSyste
             if (!pinpointerComponent.IsActive || !IsCarriedBy(locatorUid, localUid))
                 continue;
 
+            // No beacon in this client's list: it may not have been sent yet, so the server's arrow stays as it is,
+            // rather than "unknown" over the top of it. Where there truly is none, the server's says so too.
             var position = _transformSystem.GetWorldPosition(transformComponent);
-            var distance = Distance.Unknown;
-            if (TryGetNearestBeacon(locatorComponent, transformComponent.MapID, position, out var direction))
-            {
-                _pinpointerSystem.TrySetArrowAngle((locatorUid, pinpointerComponent), direction.ToWorldAngle());
-                distance = GetDistance(pinpointerComponent, direction);
-            }
+            if (!TryGetNearestBeacon(locatorComponent, transformComponent.MapID, position, out var direction))
+                continue;
 
+            _pinpointerSystem.TrySetArrowAngle((locatorUid, pinpointerComponent), direction.ToWorldAngle());
+            var distance = GetDistance(pinpointerComponent, direction);
             _pinpointerSystem.SetDistance((locatorUid, pinpointerComponent), distance);
             _appearanceSystem.SetData(locatorUid, PinpointerVisuals.TargetDistance, distance);
         }

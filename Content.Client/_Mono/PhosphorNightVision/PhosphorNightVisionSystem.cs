@@ -17,6 +17,7 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private AudioSystem _audioSystem = default!;
     [Dependency] private SystemCollectionHookManager _collectionHookManager = default!;
+    [Dependency] private Robust.Shared.Containers.SharedContainerSystem _containerSystem = default!; // KS14
 
     private PhosphorNightVisionOverlay _overlay = default!;
 
@@ -68,6 +69,14 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
 
     private void OnNvHandleState(Entity<PhosphorNightVisionComponent> ent, ref AfterAutoHandleStateEvent args)
     {
+        // KS14 start: worn goggles switched by the server refresh their wearer's overlay; RefreshOverlay ignores anyone but the local player, so refreshing the goggles themselves did nothing
+        if (ent.Comp.RelayOverlay && _containerSystem.TryGetContainingContainer(ent.Owner, out var container))
+        {
+            RefreshOverlay(container.Owner);
+            return;
+        }
+        // KS14 end
+
         RefreshOverlay(ent);
     }
 

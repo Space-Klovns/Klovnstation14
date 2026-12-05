@@ -35,4 +35,10 @@ public enum WorldSpaceBelowFovZIndex
     ///         <see cref="BeforeLightingZIndex.Default"/>. Being after <see cref="Default"/> here is what puts it there.
     /// </remarks>
     PhosphorNightVision,
+
+    /// <summary>
+    ///     Infrared laser sights (<c>KsLaserSightInfraredOverlay</c>), seen only through night vision, so drawn over what
+    ///         the night vision shader made of the screen: under it, a thin beam is lost in the amplified image.
+    /// </summary>
+    InfraredLaserSight,
 }

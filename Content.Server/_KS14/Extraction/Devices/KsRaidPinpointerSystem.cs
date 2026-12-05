@@ -26,6 +26,9 @@ public sealed partial class KsRaidPinpointerSystem : SharedKsRaidPinpointerSyste
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private PinpointerSystem _pinpointerSystem = default!;
+    [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private EntityQuery<KsRaidPinpointerComponent> _locatorQuery = default!;
+    [Dependency] private EntityQuery<ContainerManagerComponent> _containerManagerQuery = default!;
 
     /// <summary>
     ///     After upstream's toggle, which handles the use: a locator just switched on looks at once.
@@ -46,12 +49,31 @@ public sealed partial class KsRaidPinpointerSystem : SharedKsRaidPinpointerSyste
     }
 
     /// <summary>
-    ///     Picked up, or moved between hands and pockets: sent again, as the one now carrying it has not had it.
+    ///     Picked up, or moved between hands and pockets, itself or inside whatever holds it (a bag looted off a body):
+    ///         sent again, as the one now carrying it may not have had it. Only the entity that moved is inserted, so
+    ///         everything inside it is looked through. Broadcast, as the locator itself raises nothing when its bag moves.
     /// </summary>
     [SubscribeLocalEvent]
-    private void OnInserted(Entity<KsRaidPinpointerComponent> entity, ref EntGotInsertedIntoContainerMessage args)
+    private void OnEntityInserted(EntGotInsertedIntoContainerMessage args)
     {
-        Dirty(entity);
+        DirtyLocatorsWithin(args.Entity);
+    }
+
+    private void DirtyLocatorsWithin(EntityUid uid)
+    {
+        if (_locatorQuery.TryComp(uid, out var locatorComponent))
+            Dirty(uid, locatorComponent);
+
+        if (!_containerManagerQuery.TryComp(uid, out var containerManagerComponent))
+            return;
+
+        foreach (var container in _containerSystem.GetAllContainers(uid, containerManagerComponent))
+        {
+            foreach (var containedUid in container.ContainedEntities)
+            {
+                DirtyLocatorsWithin(containedUid);
+            }
+        }
     }
 
     /// <summary>

@@ -10,6 +10,7 @@ using Content.Shared.Standing;
 using Robust.Server.GameObjects;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Physics.Events;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Extraction.Hazards;
@@ -30,6 +31,9 @@ public sealed partial class KsTripwireSystem : SharedKsTripwireSystem
     [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private StandingStateSystem _standingStateSystem = default!;
+    [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
+    [Dependency] private EntityQuery<KsTripwireComponent> _tripwireQuery = default!;
+    [Dependency] private EntityQuery<Robust.Shared.Physics.FixturesComponent> _fixturesQuery = default!;
     [Dependency] private EntityQuery<KsAlarmLitComponent> _alarmLitQuery = default!;
     [Dependency] private EntityQuery<PointLightComponent> _pointLightQuery = default!;
 
@@ -38,19 +42,84 @@ public sealed partial class KsTripwireSystem : SharedKsTripwireSystem
     [SubscribeLocalEvent]
     private void OnStartCollide(Entity<KsTripwireComponent> entity, ref StartCollideEvent args)
     {
-        if (args.OurFixtureId != KsTripwireComponent.BeamFixtureId
-            || IsAlarming(entity.Owner)
-            || !IsArmed(entity)
-            || !HasComp<MobStateComponent>(args.OtherEntity)
-            || !_mobStateSystem.IsAlive(args.OtherEntity)
-            // Crawling under the beam.
-            || _standingStateSystem.IsDown(args.OtherEntity)
-            || _npcFactionSystem.IsMemberOfAny(args.OtherEntity, entity.Comp.ExemptFactions))
-        {
+        if (args.OurFixtureId != KsTripwireComponent.BeamFixtureId || IsAlarming(entity.Owner) || !TripsOn(entity, args.OtherEntity))
             return;
-        }
 
         Trip(entity, args.OtherEntity);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="otherUid"/>, in the beam of an armed post, sets it off.
+    /// </summary>
+    private bool TripsOn(Entity<KsTripwireComponent> entity, EntityUid otherUid)
+    {
+        return IsArmed(entity)
+               && HasComp<MobStateComponent>(otherUid)
+               && _mobStateSystem.IsAlive(otherUid)
+               // Crawling under the beam.
+               && !_standingStateSystem.IsDown(otherUid)
+               && !_npcFactionSystem.IsMemberOfAny(otherUid, entity.Comp.ExemptFactions);
+    }
+
+    /// <summary>
+    ///     A mob that crawled into the beam and stands up in it: it touched the beam all along, so no new contact starts.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnStood(EntityUid uid, StandingStateComponent component, StoodEvent args)
+    {
+        // A by-value class event, so it has no Entity<T> handler (RA0054).
+        // Whatever stands up need not be a body: with no fixtures there is nothing in a beam, and the engine's empty
+        //     contact enumerator throws when stepped.
+        if (!_fixturesQuery.TryComp(uid, out var fixturesComponent) || fixturesComponent.Fixtures.Count == 0)
+            return;
+
+        var contacts = _physicsSystem.GetContacts((uid, fixturesComponent));
+        while (contacts.MoveNext(out var contact))
+        {
+            if (!contact.IsTouching)
+                continue;
+
+            var postUid = contact.OtherEnt(uid);
+            if (contact.OtherFixture(uid).Id != KsTripwireComponent.BeamFixtureId
+                || !_tripwireQuery.TryComp(postUid, out var tripwireComponent)
+                || IsAlarming(postUid)
+                || !TripsOn((postUid, tripwireComponent), uid))
+            {
+                continue;
+            }
+
+            Trip((postUid, tripwireComponent), uid);
+        }
+    }
+
+    /// <summary>
+    ///     The beam is armed again with someone already in it (the alarm ending, or the power coming back): they are not
+    ///         crossing it anew, so no contact starts, and the first of them who would set it off does. A body standing
+    ///         still in the beam has fallen asleep, but keeps its contact.
+    /// </summary>
+    private bool TryTripOnOccupant(Entity<KsTripwireComponent> entity)
+    {
+        var contacts = _physicsSystem.GetContacts(entity.Owner);
+        while (contacts.MoveNext(out var contact))
+        {
+            if (!contact.IsTouching || contact.OurFixture(entity.Owner).Id != KsTripwireComponent.BeamFixtureId)
+                continue;
+
+            var occupantUid = contact.OtherEnt(entity.Owner);
+            if (!TripsOn(entity, occupantUid))
+                continue;
+
+            Trip(entity, occupantUid);
+            return true;
+        }
+
+        return false;
+    }
+
+    protected override void OnArmedRefreshed(Entity<KsTripwireComponent> entity, bool armed)
+    {
+        if (armed && !IsAlarming(entity.Owner))
+            TryTripOnOccupant(entity);
     }
 
     [SubscribeLocalEvent]
@@ -84,8 +153,14 @@ public sealed partial class KsTripwireSystem : SharedKsTripwireSystem
         var query = EntityQueryEnumerator<KsTripwireAlarmingComponent>();
         while (query.MoveNext(out var uid, out var alarmingComponent))
         {
-            if (alarmingComponent.LifeStage == ComponentLifeStage.Running && _gameTiming.CurTime >= alarmingComponent.AlarmEnd)
-                RemCompDeferred<KsTripwireAlarmingComponent>(uid);
+            if (alarmingComponent.LifeStage != ComponentLifeStage.Running || _gameTiming.CurTime < alarmingComponent.AlarmEnd)
+                continue;
+
+            // Re-armed with someone still in the beam: it goes off again at once, rather than going quiet over them.
+            if (_tripwireQuery.TryComp(uid, out var tripwireComponent) && TryTripOnOccupant((uid, tripwireComponent)))
+                continue;
+
+            RemCompDeferred<KsTripwireAlarmingComponent>(uid);
         }
     }
 

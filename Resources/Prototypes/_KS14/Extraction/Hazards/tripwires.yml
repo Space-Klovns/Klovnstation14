@@ -14,9 +14,9 @@
   - type: InteractionOutline
   - type: Sprite
     sprite: Objects/Devices/signaltrigger.rsi
-    noRot: true
     drawdepth: SmallObjects
     state: signaltrigger
+    offset: 0,0.5
   - type: Physics
     bodyType: Static
   - type: Fixtures
@@ -50,6 +50,7 @@
     stopAtObstacles: true
     fadeStart: 1
     blinkWhileLocking: false
+    offset: 0,0.4
   - type: AmbientSound
     enabled: false
     range: 12

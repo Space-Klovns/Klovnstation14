@@ -79,6 +79,15 @@ public abstract partial class SharedKsTripwireSystem : EntitySystem
 
     private void RefreshBeam(Entity<KsTripwireComponent> entity)
     {
-        _laserSightSystem.SetEnabled(entity.Owner, IsArmed(entity));
+        var armed = IsArmed(entity);
+        _laserSightSystem.SetEnabled(entity.Owner, armed);
+        OnArmedRefreshed(entity, armed);
+    }
+
+    /// <summary>
+    ///     After the beam is lit or put out for its power or a cut: the server trips it on whoever is already in it.
+    /// </summary>
+    protected virtual void OnArmedRefreshed(Entity<KsTripwireComponent> entity, bool armed)
+    {
     }
 }

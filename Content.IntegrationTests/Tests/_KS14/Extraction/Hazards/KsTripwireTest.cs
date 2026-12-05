@@ -19,6 +19,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
@@ -28,8 +29,8 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction.Hazards;
 /// <summary>
 ///     The tripwire alarm (mechanism tests, on a strip of floor with a test plant and test mobs, lights and posts): a
 ///         mob that crosses the beam sets off the klaxon, a disturbance and the red of the bus lights near it, and the
-///         lights come back when it ends (once, for lights two alarms share); the garrison, a crawler, an item and a
-///         dark or cut post do nothing; a post that is destroyed still rings. Every duration is read from the prototypes.
+///         lights come back when it ends (once, for lights two alarms share); anyone still in the beam as it re-arms, or who
+///         stands up in it, sets it off again; the garrison, a crawler, an item and a dark or cut post do nothing; a post that is destroyed still rings. Every duration is read from the prototypes.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(SharedKsTripwireSystem))]
@@ -343,6 +344,8 @@ public sealed class KsTripwireTest : GameTest
         await MoveTo(mobUid, InBeam);
         await Server.WaitAssertion(() => Assert.That(IsAlarming(_rig.Post), Is.True, "precondition: the first crossing set it off"));
 
+        // Out of the beam before it re-arms: someone still in it would set it off again.
+        await MoveTo(mobUid, ClearOfBeams);
         Assert.That(await WaitUntil(() => !IsAlarming(_rig.Post)), Is.True, "the alarm should end by itself");
         await Server.WaitAssertion(() =>
         {
@@ -355,10 +358,87 @@ public sealed class KsTripwireTest : GameTest
             });
         });
 
-        // Out of the beam and in again.
-        await MoveTo(mobUid, ClearOfBeams);
+        // In again.
         await MoveTo(mobUid, InBeam);
         await Server.WaitAssertion(() => Assert.That(IsAlarming(_rig.Post), Is.True, "a second crossing should set it off again"));
+    }
+
+    /// <summary>
+    ///     Someone who stays in the beam through the alarm sets it off again as it re-arms, though they touched it all
+    ///         along, and lie asleep in it by then.
+    /// </summary>
+    [Test]
+    public async Task StillInTheBeamAtRearmTripsAgain()
+    {
+        var mobUid = await SpawnAt(_mobPrototype, ClearOfBeams);
+        await MoveTo(mobUid, InBeam);
+
+        var firstAlarmEnd = TimeSpan.Zero;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(IsAlarming(_rig.Post), Is.True, "precondition: the first crossing set it off");
+            firstAlarmEnd = SComp<KsTripwireAlarmingComponent>(_rig.Post).AlarmEnd;
+        });
+
+        Assert.That(await WaitUntil(() => !SComp<PhysicsComponent>(mobUid).Awake, capSeconds: 1.5f), Is.True,
+            "precondition: the mob standing still in the beam falls asleep before the alarm ends");
+        Assert.That(await WaitUntil(() => SGameTiming.CurTime > firstAlarmEnd), Is.True, "precondition: the first alarm's time runs out");
+        await Pair.RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(IsAlarming(_rig.Post), Is.True, "someone still in the beam as it re-arms should set it off again");
+            Assert.That(SComp<KsTripwireAlarmingComponent>(_rig.Post).AlarmEnd, Is.GreaterThan(firstAlarmEnd),
+                "the alarm should start again, not just carry on past its end");
+        });
+
+        // Out of the beam, it ends after all.
+        await MoveTo(mobUid, ClearOfBeams);
+        Assert.That(await WaitUntil(() => !IsAlarming(_rig.Post)), Is.True, "with the beam clear the alarm should end");
+    }
+
+    /// <summary>
+    ///     A mob that crawls under the beam and stands up in it sets it off: it touched the beam all along.
+    /// </summary>
+    [Test]
+    public async Task StandingUpInTheBeamTrips()
+    {
+        var mobUid = await SpawnAt(_mobPrototype, ClearOfBeams);
+        await Server.WaitPost(() => SEntMan.System<StandingStateSystem>().Down(mobUid, playSound: false, dropHeldItems: false, force: true));
+        await Pair.RunTicksSync(2);
+
+        await MoveTo(mobUid, InBeam);
+        await RunSeconds(1f);
+        await Server.WaitAssertion(() => Assert.That(IsAlarming(_rig.Post), Is.False, "precondition: crawling under the beam does not set it off"));
+
+        await Server.WaitPost(() => Assert.That(SEntMan.System<StandingStateSystem>().Stand(mobUid, force: true), Is.True, "precondition: the mob stands up"));
+        await Pair.RunTicksSync(2);
+
+        await Server.WaitAssertion(() => Assert.That(IsAlarming(_rig.Post), Is.True, "standing up in the beam should set it off"));
+    }
+
+    /// <summary>
+    ///     A dark post lit again with someone already standing in its beam goes off.
+    /// </summary>
+    [Test]
+    public async Task PoweredUpWithSomeoneInTheBeamTrips()
+    {
+        await Server.WaitPost(() => SEntMan.System<KsPowerSwitchSystem>().SetOn(_rig.Generator, false));
+        await Pair.RunTicksSync(SettleTicks);
+
+        var mobUid = await SpawnAt(_mobPrototype, ClearOfBeams);
+        await MoveTo(mobUid, InBeam);
+        await RunSeconds(1f);
+        await Server.WaitAssertion(() => Assert.That(IsAlarming(_rig.Post), Is.False, "precondition: the dark post does not trip"));
+
+        await Server.WaitPost(() => SEntMan.System<KsPowerSwitchSystem>().SetOn(_rig.Generator, true));
+        await Pair.RunTicksSync(SettleTicks);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsLaserSightComponent>(_rig.Post).Enabled, Is.True, "precondition: the beam is lit again");
+            Assert.That(IsAlarming(_rig.Post), Is.True, "a post lit with someone in its beam should set it off");
+        });
     }
 
     [Test]
@@ -371,11 +451,15 @@ public sealed class KsTripwireTest : GameTest
         await Server.WaitPost(() => (nearColor, nearEnergy) = Original(_rig.NearLight));
 
         // The first post's alarm is the longer one.
-        await SpawnAt(_mobPrototype, InBeam);
+        var firstMobUid = await SpawnAt(_mobPrototype, InBeam);
         await Server.WaitAssertion(() => Assert.That(IsAlarming(_rig.Post), Is.True, "precondition: the first post is set off"));
 
-        await SpawnAt(_mobPrototype, InSecondBeam);
+        var secondMobUid = await SpawnAt(_mobPrototype, InSecondBeam);
         await Server.WaitAssertion(() => Assert.That(IsAlarming(shortPost), Is.True, "precondition: the second post is set off"));
+
+        // Both out of the beams, which would set them off again as they re-arm.
+        await MoveTo(firstMobUid, ClearOfBeams);
+        await MoveTo(secondMobUid, ClearOfBeams);
 
         // The short alarm (the second) ends while the first still holds the light.
         Assert.That(await WaitUntil(() => !IsAlarming(shortPost)), Is.True, "the short alarm should end");
