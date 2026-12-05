@@ -15,12 +15,10 @@ namespace Content.IntegrationTests.Tests;
 [TestFixture]
 public sealed class FillLevelSpriteTest : GameTest
 {
+    public override PoolSettings PoolSettings => new() { Connected = true, PreloadClientResources = true };
+
     private static readonly string[] HandStateNames = ["left", "right"];
     private static readonly string[] EquipStateNames = ["back", "suitstorage"];
-
-    // KS14 start: the engine no longer loads RSIs in client tests unless asked, and this reads prototypes' sprites
-    public override PoolSettings PoolSettings => new() { Connected = true, PreloadClientResources = true };
-    // KS14 end
 
     [Test]
     public async Task FillLevelSpritesExist()
