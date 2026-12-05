@@ -23,10 +23,13 @@ public sealed partial class NPCCombatSystem
     private const double MaxTrackedAngularVelocity = 4d * Math.PI;
 
     /// <summary>
-    ///     Updates the lock-on and the laser sight from the current line-of-sight state.
+    ///     Updates the lock-on, the laser sight and the draw from the current line-of-sight state.
     /// </summary>
     private void KsUpdateSight(EntityUid shooterUid, EntityUid targetUid, bool targetVisible)
     {
+        if (targetVisible)
+            KsNoteDrawSight(shooterUid, targetUid);
+
         if (_targetLockOnQuery.TryComp(shooterUid, out var lockOnComponent))
             _lockOnSystem.UpdateLock((shooterUid, lockOnComponent), targetUid, targetVisible);
 

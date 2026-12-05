@@ -10,3 +10,9 @@ ks-operative-nt-line-sacrifice-6 = Фокстрот. Лима. Униформа.
 ks-operative-nt-line-sacrifice-7 = Sierra. Sierra... X-ray. Zero. Three. Это ваш ла-АГХ!!!
 ks-operative-nt-line-sacrifice-8 = «Сиерра». «Сиерра»... «Икс-рей». «Ноль». «Три». «Танго»... БЛЯДЬ!!
 ks-operative-nt-line-sacrifice-9 = Sierra. Sierra... X-ra... откуда доносится этот голос?
+
+ks-operative-nt-line-contact-1 = Цель обозначена.
+ks-operative-nt-line-contact-2 = Контакт.
+ks-operative-nt-line-contact-3 = Цель захвачена.
+ks-operative-nt-line-contact-4 = Вступаю в бой.
+ks-operative-nt-line-contact-5 = Противник подтверждён.

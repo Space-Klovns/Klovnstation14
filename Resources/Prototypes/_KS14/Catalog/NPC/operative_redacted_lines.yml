@@ -13,6 +13,7 @@
     Suppressing: KsOperativeRedactedSuppressing
     Push: KsOperativeRedactedPush
     Flank: KsOperativeRedactedFlank
+    Contact: KsOperativeRedactedContact # raid only: as it draws on a new hostile (KsNpcDrawSystem)
   silenced:
   - KsOperativeAdvancing
   - KsOperativeContact
@@ -89,6 +90,12 @@
   values:
     prefix: ks-operative-redacted-line-flank-
     count: 8
+
+- type: localizedDataset
+  id: KsOperativeRedactedContact
+  values:
+    prefix: ks-operative-redacted-line-contact-
+    count: 4
 
 - type: localizedDataset
   id: KsOperativeExecution

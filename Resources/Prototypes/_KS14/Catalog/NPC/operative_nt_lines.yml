@@ -33,6 +33,8 @@
     KsOperativeTargetDown: KsOperativeNtTargetDown
     KsOperativeSearchingArea: KsOperativeNtSearchingArea
     KsOperativeRegrouping: KsOperativeNtRegrouping
+  callouts: # said only by voices that name them: see NpcCallout
+    Contact: KsOperativeNtContact # raid only: as it draws on a new hostile (KsNpcDrawSystem)
 
 - type: localizedDataset
   id: KsOperativeNtAdvancing
