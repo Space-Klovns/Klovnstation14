@@ -172,59 +172,13 @@ public sealed partial class KsRaidHazardSystem
             // The section is listed once, from its lower end, along an axis that is positive.
             foreach (var direction in new[] { new Vector2i(1, 0), new Vector2i(0, 1) })
             {
-                if (IsTripwireSection(raidMap, tiles, roomTiles, reserved, start, direction, length))
+                // A beam as wide as the passage, straight for a section either way.
+                if (KsRaidTileSystem.IsStraightSection(raidMap, tiles, roomTiles, reserved, start, direction, length, margin: 1))
                     candidates.Add(new TripwireCandidate(start, direction, length, settings));
             }
         }
 
         return candidates;
-    }
-
-    /// <summary>
-    ///     Whether <paramref name="length"/> tiles from <paramref name="start"/> along <paramref name="direction"/> are
-    ///         a straight stretch of passage of exactly that width: all free corridor, closed by a wall at both ends, and
-    ///         the same for the stretch one step on each side along the passage.
-    /// </summary>
-    private static bool IsTripwireSection(
-        KsRaidMapComponent raidMap,
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
-        HashSet<Vector2i> roomTiles,
-        HashSet<Vector2i> reserved,
-        Vector2i start,
-        Vector2i direction,
-        int length)
-    {
-        var along = new Vector2i(direction.Y, direction.X);
-        foreach (var shift in new[] { Vector2i.Zero, along, -along })
-        {
-            var first = start + shift;
-            if (!IsTripwireTileBlocked(tiles, first - direction)
-                || !IsTripwireTileBlocked(tiles, first + direction * length))
-            {
-                return false;
-            }
-
-            for (var step = 0; step < length; step++)
-            {
-                var tile = first + direction * step;
-                var flags = KsRaidTileSystem.GetFlags(tiles, tile);
-                if ((flags & KsRaidTileFlags.Free) == 0
-                    || (flags & KsRaidTileFlags.Door) != 0
-                    || roomTiles.Contains(tile)
-                    || !raidMap.Distance.ContainsKey(tile)
-                    || (shift == Vector2i.Zero && reserved.Contains(tile)))
-                {
-                    return false;
-                }
-            }
-        }
-
-        return true;
-    }
-
-    private static bool IsTripwireTileBlocked(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
-    {
-        return (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Blocked) != 0;
     }
 
     private static bool IsTripwireSiteClear(
@@ -254,7 +208,7 @@ public sealed partial class KsRaidHazardSystem
     /// <summary>
     ///     The group, of those of the zone, whose nearest room is nearest the tile; -1 if the zone has none.
     /// </summary>
-    private static int GetGroupIndexOfTile(
+    internal static int GetGroupIndexOfTile(
         KsRaidMapComponent raidMap,
         List<(int Zone, List<int> Rooms)> groups,
         Vector2i tile,

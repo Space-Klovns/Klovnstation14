@@ -28,7 +28,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsRaidSecuritySystem))]
-public sealed class KsRaidSecurityTest : GameTest
+public sealed partial class KsRaidSecurityTest : GameTest
 {
     private readonly EntProtoId _shieldedRule = KsRaidTestPrototypes.Ids.ShieldedRuleId;
     private readonly EntProtoId _gatedRule = KsRaidTestPrototypes.Ids.GatedRuleId;
