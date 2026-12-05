@@ -56,14 +56,20 @@ public sealed class KsRaidReinforcementGroup
     /// </summary>
     public int Zone;
 
+    /// <summary>
+    ///     A group of the zone's <see cref="Content.Shared._KS14.Extraction.Themes.KsRaidZone.Strays"/>, kept up apart
+    ///         from the zone's own group over the same rooms.
+    /// </summary>
+    public bool Strays;
+
     public int Target;
 
     public readonly List<KsRaidRoom> Rooms = new();
 
     public readonly HashSet<EntityUid> Members = new();
 
-    public static int KeyOf(KsRaidRoom room)
+    public static int KeyOf(KsRaidRoom room, bool strays)
     {
-        return room.Sector >= 0 ? room.Sector : 1000 + room.Zone;
+        return (room.Sector >= 0 ? room.Sector : 1000 + room.Zone) + (strays ? 2000 : 0);
     }
 }

@@ -51,6 +51,12 @@ public sealed class KsRaidPopulationRun
     public readonly Dictionary<int, KsRaidReinforcementGroup> Groups = new();
 
     /// <summary>
+    ///     The tiles of the strays standing at the opening (<see cref="KsRaidZone.Strays"/>), which the zones' own NPCs
+    ///         keep their distance from.
+    /// </summary>
+    public readonly List<Vector2i> StrayTiles = new();
+
+    /// <summary>
     ///     NPCs spawned so far.
     /// </summary>
     public int Npcs;

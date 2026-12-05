@@ -113,6 +113,13 @@ public sealed partial class KsRaidZone
     public KsRaidZoneReinforcement? Reinforcement;
 
     /// <summary>
+    ///     A thin population of another side over the zone's outer-ring rooms, beside its own NPCs. Null: none, and no
+    ///         draw is made for it.
+    /// </summary>
+    [DataField]
+    public KsRaidZoneStrays? Strays;
+
+    /// <summary>
     ///     Laser turrets in this zone, per group, worked from <see cref="KsRaidThemePrototype.TurretControl"/>. Null: none.
     /// </summary>
     [DataField]
