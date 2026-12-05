@@ -1,4 +1,5 @@
 using Content.Server._KS14.Extraction.Announcements;
+using Content.Server._KS14.Extraction.Contractors;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Population;
@@ -36,6 +37,7 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
     [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private KsRaidSightSystem _raidSightSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
+    [Dependency] private KsRaidContractorSystem _contractorSystem = default!;
     [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
     [Dependency] private EntityWhitelistSystem _entityWhitelistSystem = default!;
     [Dependency] private NpcSensorSystem _npcSensorSystem = default!;
