@@ -4,19 +4,28 @@ using Content.Shared._KS14.Extraction.Themes.Hazards;
 using Content.Shared._KS14.Extraction.Themes.Power;
 using Content.Shared._KS14.Extraction.Themes.Security;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom.Prototype.Array;
 
 namespace Content.Shared._KS14.Extraction.Themes;
 
 /// <summary>
 ///     What one raid is made of: the dungeon it is generated from, how it is lit and aired, where players are put in
 ///         and taken out, and what stands in each zone by distance from the insertion points. A kind of its own so
-///         the client knows it, as every prototype kind must exist on both sides.
+///         the client knows it, as every prototype kind must exist on both sides. Inheriting: themes with fields in common share an
+///         abstract parent and set only what differs. A child that sets <see cref="Zones"/> replaces the parent's list.
 /// </summary>
 [Prototype]
-public sealed partial class KsRaidThemePrototype : IPrototype
+public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingPrototype
 {
     [IdDataField]
     public string ID { get; private set; } = default!;
+
+    [ParentDataField(typeof(AbstractPrototypeIdArraySerializer<KsRaidThemePrototype>))]
+    public string[]? Parents { get; private set; }
+
+    [NeverPushInheritance]
+    [AbstractDataField]
+    public bool Abstract { get; private set; }
 
     [DataField(required: true)]
     public ProtoId<DungeonConfigPrototype> Dungeon;

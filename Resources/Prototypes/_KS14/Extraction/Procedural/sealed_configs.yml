@@ -76,7 +76,7 @@
 
   - !type:EntranceFlankDunGen
     tile: FloorSteel
-    contents: BaseWindow
+    contents: KsRaidFlankWindow
 
   - !type:KsCoreDressingDunGen
     wall: WallPlastitanium
@@ -190,7 +190,7 @@
 
   - !type:EntranceFlankDunGen
     tile: FloorDark
-    contents: BaseWindow
+    contents: KsRaidFlankWindow
 
   - !type:KsCoreDressingDunGen
     wall: WallPlastitanium
@@ -304,7 +304,7 @@
 
   - !type:EntranceFlankDunGen
     tile: FloorSteel
-    contents: BaseWindow
+    contents: KsRaidFlankWindow
 
   - !type:KsCoreDressingDunGen
     wall: WallReinforced
