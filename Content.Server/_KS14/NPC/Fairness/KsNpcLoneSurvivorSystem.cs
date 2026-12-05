@@ -1,5 +1,4 @@
 using Content.Server._KS14.NPC.Recovery;
-using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Components;
 using Content.Shared.NPC.Systems;
@@ -42,20 +41,20 @@ public sealed partial class KsNpcLoneSurvivorSystem : EntitySystem
     ///         is no survivor, and forgets having been one. Deaths are rare, so this walks every fairness NPC once.
     /// </summary>
     [SubscribeLocalEvent]
-    private void OnMobStateChanged(Entity<KsNpcFairnessComponent> entity, ref MobStateChangedEvent args)
+    private void OnKsNpcFairnessDowned(ref KsNpcFairnessDownedEvent args)
     {
-        if (args.OldMobState != MobState.Alive || args.NewMobState == MobState.Alive)
-            return;
+        var downedUid = args.DownedUid;
+        if (_fairnessQuery.TryComp(downedUid, out var downedFairnessComponent))
+            downedFairnessComponent.LoneSurvivorSince = null;
 
-        entity.Comp.LoneSurvivorSince = null;
-        var downedMapCoordinates = _transformSystem.GetMapCoordinates(entity.Owner);
-        var downedEntity = (entity.Owner, _factionMemberQuery.CompOrNull(entity.Owner));
+        var downedMapCoordinates = _transformSystem.GetMapCoordinates(downedUid);
+        var downedEntity = (downedUid, _factionMemberQuery.CompOrNull(downedUid));
         var now = _gameTiming.CurTime;
 
         var query = EntityQueryEnumerator<KsNpcFairnessComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var fairnessComponent, out var transformComponent))
         {
-            if (uid == entity.Owner ||
+            if (uid == downedUid ||
                 fairnessComponent.Survive?.AloneRange is not { } aloneRange ||
                 transformComponent.MapID != downedMapCoordinates.MapId ||
                 (_transformSystem.GetWorldPosition(transformComponent) - downedMapCoordinates.Position).Length() > aloneRange ||

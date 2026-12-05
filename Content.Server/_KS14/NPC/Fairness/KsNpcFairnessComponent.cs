@@ -8,7 +8,8 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///         prototypes, and the Redacted through <c>KsRaidResponse.arrivalComponents</c>); turrets never.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem), typeof(KsNpcSurviveSystem), typeof(KsNpcLoneSurvivorSystem))]
+[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem), typeof(KsNpcSurviveSystem), typeof(KsNpcLoneSurvivorSystem),
+    typeof(KsNpcHesitationSystem), typeof(KsNpcOpenReloadSystem))]
 public sealed partial class KsNpcFairnessComponent : Component
 {
     /// <summary>
@@ -37,6 +38,13 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [DataField, AlwaysPushInheritance]
     public KsNpcSurviveSettings? Survive;
+
+    /// <summary>
+    ///     Mistakes a player can see: reloading in the open, freezing when a comrade drops. Null for none. See
+    ///         <see cref="KsNpcOpenReloadSystem"/> and <see cref="KsNpcHesitationSystem"/>.
+    /// </summary>
+    [DataField, AlwaysPushInheritance]
+    public KsNpcMistakesSettings? Mistakes;
 
     // Runtime state below: not saved, not settable from VV.
 
@@ -137,4 +145,23 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan? LoneSurvivorSince;
+
+    /// <summary>
+    ///     Until when it holds fire, shaken by a comrade dropping near it (<see cref="KsNpcHesitationSystem"/>).
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan HesitateUntil;
+
+    /// <summary>
+    ///     When its magazine last ran dry and <see cref="KsNpcMistakesSettings.OpenReloadChance"/> was rolled for it
+    ///         (<see cref="KsNpcOpenReloadSystem"/>). Null: never.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan? OpenReloadRolledAt;
+
+    /// <summary>
+    ///     What that roll came out as: whether it reloads where it stands.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool OpenReload;
 }
