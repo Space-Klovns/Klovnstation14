@@ -102,7 +102,7 @@ public sealed partial class KsRaidHazardSystem
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> reserved)
     {
-        if (room.Role != KsRaidRoomRole.Outer || room.Hazard != KsRaidRoomHazard.None)
+        if (room.Role != KsRaidRoomRole.Outer || room.Hazard != KsRaidRoomHazard.None || !KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Hazards))
             return false;
 
         var free = 0;

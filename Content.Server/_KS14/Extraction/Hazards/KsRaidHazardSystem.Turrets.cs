@@ -86,6 +86,7 @@ public sealed partial class KsRaidHazardSystem
             KsRaidReserve.Plant,
             KsRaidReserve.CorridorLights,
             KsRaidReserve.Security);
+        KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Hazards, reserved);
 
         var roomOfTile = new Dictionary<Vector2i, int>();
         for (var roomIndex = 0; roomIndex < raidMap.Comp.Rooms.Count; roomIndex++)
@@ -192,9 +193,12 @@ public sealed partial class KsRaidHazardSystem
             }
         }
 
-        var consoleRoom = hazardComponent.Turrets.Count == 0
-            ? -1
-            : PlaceControlRoom(raidMap, grid, theme, control, hazardComponent, tiles, zoneOfTile, reserved, random);
+        // A special room mapped with the console is the control room; otherwise one is picked and the console put in.
+        var consoleRoom = TryUseMappedControlRoom(raidMap, grid, theme, control, hazardComponent, tiles, zoneOfTile, out var mappedRoom)
+            ? mappedRoom
+            : hazardComponent.Turrets.Count == 0
+                ? -1
+                : PlaceControlRoom(raidMap, grid, theme, control, hazardComponent, tiles, zoneOfTile, reserved, random);
 
         Log.Info($"Raid map for theme {raidMap.Comp.Theme} (seed {raidMap.Comp.Seed}) got {hazardComponent.Turrets.Count} turrets from {siteCount} sites ({string.Join(", ", perZone.OrderBy(pair => pair.Key).Select(pair => $"zone {pair.Key}: {pair.Value}"))}), control room {consoleRoom}");
     }

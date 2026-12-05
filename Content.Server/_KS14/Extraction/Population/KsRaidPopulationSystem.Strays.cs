@@ -24,7 +24,8 @@ public sealed partial class KsRaidPopulationSystem
             if (room.Zone < 0
                 || room.Zone >= run.Theme.Zones.Count
                 || run.Theme.Zones[room.Zone].Strays is not { } strays
-                || room.Ring != KsRaidRing.Outer)
+                || room.Ring != KsRaidRing.Outer
+                || !KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Npcs))
                 continue;
 
             var gets = run.Random.NextDouble() < strays.RoomChance;

@@ -125,7 +125,7 @@ public static class KsRaidGoldenGeneration
                 NextTick,
                 EntityUid.Invalid,
                 theme.ID,
-                entityManager.System<KsRaidGenerationSystem>().GetDungeonConfig(theme),
+                requests => entityManager.System<KsRaidGenerationSystem>().GetDungeonConfig(theme, requests),
                 extractionPoint,
                 seed,
                 0,

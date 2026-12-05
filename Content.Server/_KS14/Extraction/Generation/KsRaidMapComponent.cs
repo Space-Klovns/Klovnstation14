@@ -1,3 +1,4 @@
+using Content.Shared.Procedural;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Procedural;
@@ -111,6 +112,13 @@ public sealed partial class KsRaidMapComponent : Component
     /// </summary>
     [ViewVariables]
     public List<KsRaidSector> Sectors = new();
+
+    /// <summary>
+    ///     Indices into <see cref="Rooms"/> of the theme's special rooms placed this raid, in the order the dungeon
+    ///         placed them. Their <see cref="KsRaidRoom.Template"/> says which is which.
+    /// </summary>
+    [ViewVariables]
+    public List<int> SpecialRooms = new();
 }
 
 public enum KsRaidRoomRole : byte
@@ -164,6 +172,17 @@ public readonly record struct KsRaidConnector(int Room, Vector2i OuterDoor, Vect
 public sealed class KsRaidRoom
 {
     public Box2i Bounds;
+
+    /// <summary>
+    ///     The dungeon room prototype it was placed from; null where the dungeon did not record one.
+    /// </summary>
+    public ProtoId<DungeonRoomPrototype>? Template;
+
+    /// <summary>
+    ///     What the raid may add to it, from its template; null for everything. Asked through
+    ///         <see cref="KsRaidTileSystem.RoomTakes"/>.
+    /// </summary>
+    public KsRoomFill? Fill;
 
     /// <summary>
     ///     Reached tiles with no door.

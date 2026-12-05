@@ -153,6 +153,9 @@ public sealed partial class KsRaidResponseSystem
     /// </summary>
     private static bool IsSiteRoom(KsRaidMapComponent raidMapComponent, KsRaidRoom room)
     {
+        if (!KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Points))
+            return false;
+
         if (raidMapComponent.CoreBounds != null)
             return room.Role == KsRaidRoomRole.Outer;
 

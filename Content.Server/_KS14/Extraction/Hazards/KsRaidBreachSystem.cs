@@ -94,7 +94,10 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     /// </summary>
     private static bool IsBreachableRoom(KsRaidMapComponent raidMap, KsRaidRoom room)
     {
-        if (room.Role != KsRaidRoomRole.Outer || room.Ring != KsRaidRing.Outer || room.Hazard != KsRaidRoomHazard.None)
+        if (room.Role != KsRaidRoomRole.Outer
+            || room.Ring != KsRaidRing.Outer
+            || room.Hazard != KsRaidRoomHazard.None
+            || !KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Hazards))
             return false;
 
         foreach (var tile in room.Tiles)
@@ -121,6 +124,10 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         var doors = KsRaidHazardSystem.GetRoomDoors(raidMap.Comp, room, tiles);
         var candidates = GetCandidates(raidMap.Comp, room, doors, settings, tiles, random);
 
+        // A room that takes no hazards keeps its floor, its walls and its door, whatever room the breach is in.
+        var keptRooms = new HashSet<Vector2i>();
+        KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Hazards, keptRooms);
+
         while (candidates.Count > 0)
         {
             // The kind is drawn by weight among what is left; a kind with no weight is never drawn.
@@ -134,7 +141,9 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             var candidate = ofKind[random.Next(ofKind.Count)];
             candidates.Remove(candidate);
 
-            if (!TryPlan(raidMap.Comp, settings, voidTiles, candidate, out var plan))
+            if (!TryPlan(raidMap.Comp, settings, voidTiles, candidate, out var plan)
+                || keptRooms.Overlaps(plan.Band)
+                || keptRooms.Overlaps(plan.Island))
                 continue;
 
             Apply(raidMap, grid, settings, hazardComponent, tiles, signed, voidTiles, roomIndex, doors, plan, random);

@@ -47,6 +47,7 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
             KsRaidReserve.Plant,
             KsRaidReserve.CorridorLights,
             KsRaidReserve.Security);
+        KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Hazards, reserved);
 
         if (!KsRaidTileSystem.TryFindWallMount(tiles, anchor, MountReach, reserved, out var mountTile, out var rotation))
             return null;

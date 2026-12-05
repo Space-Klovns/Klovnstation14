@@ -167,6 +167,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         {
             var room = raidMapComponent.Rooms[index];
             if (index != raidMapComponent.GeneratorRoom
+                && KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Hazards)
                 && (hasCore ? room.Role == KsRaidRoomRole.Core : room.Zone == raidMapComponent.DeepestZone))
             {
                 rooms.Add(index);

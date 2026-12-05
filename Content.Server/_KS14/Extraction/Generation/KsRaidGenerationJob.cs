@@ -12,6 +12,7 @@ using Content.Server.Procedural;
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Systems;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.Atmos;
 using Content.Shared.Gravity;
 using Content.Shared.Light.Components;
@@ -75,7 +76,10 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
 
     public readonly EntityUid RuleUid;
     private readonly ProtoId<KsRaidThemePrototype> _themeId;
-    private readonly DungeonConfig _dungeonConfig;
+    /// <summary>
+    ///     The dungeon config for an attempt, given the special rooms it asks for (empty: none).
+    /// </summary>
+    private readonly Func<List<KsSpecialRoomRequest>, DungeonConfig> _dungeonConfig;
     private readonly EntProtoId? _extractionPoint;
     private readonly int _seed;
     private readonly int _raidIndex;
@@ -103,7 +107,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         Func<Task> nextTick,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
-        DungeonConfig dungeonConfig,
+        Func<List<KsSpecialRoomRequest>, DungeonConfig> dungeonConfig,
         EntProtoId? extractionPoint,
         int seed,
         int raidIndex,
@@ -148,7 +152,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
 
             try
             {
-                if (await TryMakeRaid(theme, mapUid, raidMapComponent, grid, seed) is not { } failure)
+                if (await TryMakeRaid(theme, mapUid, raidMapComponent, grid, seed, lastAttempt: attempt == attempts - 1) is not { } failure)
                     return mapUid;
 
                 _sawmill.Info($"Raid map attempt {attempt + 1} of {attempts} for theme {_themeId} (seed {seed}) was discarded: {failure}");
@@ -220,15 +224,35 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         EntityUid mapUid,
         KsRaidMapComponent raidMapComponent,
         Entity<MapGridComponent> grid,
-        int seed)
+        int seed,
+        bool lastAttempt)
     {
-        var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(_dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed));
+        // The layout's stream starts before the dungeon: which special rooms to ask for may hang on its first draws.
+        var layoutRandom = new System.Random(seed);
+        if (!_layoutSystem.TryPlanSpecialRooms(theme, layoutRandom, lastAttempt, out var specialRoomPlan, out var failure))
+            return failure;
+
+        var dungeonConfig = _dungeonConfig(specialRoomPlan.Requests);
+        var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed));
         var rooms = dungeons.SelectMany(dungeon => dungeon.Rooms).ToList();
         var core = KsRaidLayoutSystem.FlattenCore(dungeons);
         var sectors = KsRaidLayoutSystem.FlattenSectors(dungeons);
+        var roomRecords = KsRaidLayoutSystem.FlattenRoomRecords(dungeons);
 
-        if (!_layoutSystem.TryBuildLayout((mapUid, raidMapComponent), grid, rooms, theme, new System.Random(seed), out var failure, core: core, sectors: sectors))
+        if (!_layoutSystem.TryBuildLayout(
+                (mapUid, raidMapComponent),
+                grid,
+                rooms,
+                theme,
+                layoutRandom,
+                out failure,
+                core: core,
+                sectors: sectors,
+                roomRecords: roomRecords,
+                specialRoomPlan: specialRoomPlan))
+        {
             return failure;
+        }
 
         // Carving a breach must never split the grid either, so this is no longer after the lock; own stream.
         grid.Comp.CanSplit = false;
