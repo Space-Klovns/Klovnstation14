@@ -330,6 +330,12 @@ the target:
   past the check). The friends gathered are cached per shooter, spot and tick, so the check before a shot and the
   one as it goes off share a lookup.
 
+- **The untrained fire anyway.** Where the check would hold the shot (friend at the muzzle, no clear direction), it raises
+  `KsCanFireThroughFriendEvent` on the shooter; a yes fires straight at the aim, and the rounds hit whoever they hit. Only
+  `KsNpcFairness.friendlyFire` answers (`KsNpcFriendlyFireSystem`: `fireAnywayChance` of the shooter's `spellTime` spells,
+  a pure roll on the NPC and the spell, so a burst is taken or held whole). On the raid scavengers only
+  (`KsNpcCarelessFireTest`).
+
 Live coverage: `KsNpcFriendlyFireTest.TestNoFriendlyFireInAnOpenFight` (squads in an open room, crossfire, moving
 hostile; it logs and classifies any friendly hit: muzzle, burst, past target, cone, in line, with what the check said
 as the round was fired).
