@@ -36,13 +36,28 @@ public enum KsRaidSecurityKind : byte
     ///     A gate in a narrow passage of a zone.
     /// </summary>
     PassageGate,
+
+    /// <summary>
+    ///     A row of gates across a belt gate room from wall to wall, or one gate just inside its outer door.
+    /// </summary>
+    Checkpoint,
+
+    /// <summary>
+    ///     A gate on the room tile just inside a door that opens onto a corridor.
+    /// </summary>
+    DoorwayGate,
+
+    /// <summary>
+    ///     A row of gates across a straight hallway from wall to wall.
+    /// </summary>
+    RowGate,
 }
 
 /// <summary>
-///     One placed fixture: a gate, or a pair of generators with the field row between them.
+///     One placed fixture: a gate, a row of gates, or a pair of generators with the field row between them.
 /// </summary>
-/// <param name="Tiles">A gate's tile; for a pair, every tile of the row, the generators' included, in order.</param>
-/// <param name="Entities">The gate; or the two generators, in the order of <paramref name="Tiles"/>.</param>
+/// <param name="Tiles">The gates' tiles, a row's in order; for a pair, every tile of the row, the generators' included, in order.</param>
+/// <param name="Entities">The gates, in the order of <paramref name="Tiles"/>; or the two generators, at the row's two ends.</param>
 /// <param name="Connector">Index into <see cref="KsRaidMapComponent.Connectors"/> for a connector's fixture, else -1.</param>
 public sealed record KsRaidSecurityFixture(
     KsRaidSecurityKind Kind,
