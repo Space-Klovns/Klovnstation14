@@ -632,6 +632,23 @@ kept in check two ways:
 The same shape - prune what cannot win, cap what is left per tick - fits any new on-demand query that is cheap alone
 and dear in bulk.
 
+## Preferred range
+
+An NPC that should fight from a distance, rather than from whichever corner is nearest, gets a band on its blackboard:
+`PreferredRangeMin`, `PreferredRangeMax` and optionally `PreferredRangeHardMin` (the raid's NT: 5 / 7 / 4). A
+`TacticalPositionOperator` with `rangeBandReferenceCoordinatesKey` (usually `TargetCoordinates`) then scores spots 1 in
+the band, less outside it, and 0 nearer than the hard minimum; `gun.yml` sets it on the firing spot, the pinned-down
+cover and the cover-only bound. Without the keys the operator scores as before (`KsNpcPreferredRangeTest`), so adding
+the key to a shared search changes nothing for NPCs that don't keep a band. The band switches itself off while the
+hostile at `rangeBandTargetKey` can only be noticed nearer than the band's far edge (`NpcPerceptionSystem.GetNoticeRange`:
+an unlit one in the dark), since a spot in the band would lose it. Set `MaxFiringDistance` to the band's far edge and
+give the ranged `JukeOperator`s `minFiringDistanceKey: PreferredRangeMin`: the juke then neither pulls nor pushes between
+the two (`NPCJukeSystem.KsGetBandedJukeWeight`), and pushes off only inside the near edge. Without the key it is the
+single-distance spring it always was, which would fight any spot in the band but its centre.
+
+`MeleeLastResortRange` makes melee a last resort (`melee.yml`): the first branch, hand to hand, plans only for a target
+within it, and the second falls back to cover through `KsOperativeTryRetreatCompound`.
+
 ## Voice sets
 
 `SpeakOperator` speaks from the line set its task names, through the speaker's voice set if it has one:

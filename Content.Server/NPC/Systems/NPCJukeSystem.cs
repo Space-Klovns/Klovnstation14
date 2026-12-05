@@ -236,6 +236,7 @@ public sealed partial class NPCJukeSystem : EntitySystem
                 var weight = targetDistance <= args.Steering.Radius
                     ? 1f
                     : (idealDistance - targetDistance) / idealDistance;
+                weight = KsGetBandedJukeWeight(component, weight, targetDistance, idealDistance, args.Steering.Radius); // KS14: holds anywhere in a band it keeps
 
                 var anythingDone = false;
                 var shotMask = _npcLineOfFireSystem.GetShotMask(uid); // KS14

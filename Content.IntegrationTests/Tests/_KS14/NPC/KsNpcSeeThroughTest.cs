@@ -116,8 +116,9 @@ public sealed class KsNpcSeeThroughTest : GameTest
                 SpawnAt(entManager, TestWall, gridUid, 21, y);
             }
 
-            SpawnAt(entManager, _raidRegularPistol, gridUid, 4, 4);
-            targetUid = SpawnAt(entManager, SyndicateMob, gridUid, 18, 4);
+            // Close enough that the regular sees the hostile through the glass whatever its sight range is tuned to.
+            SpawnAt(entManager, _raidRegularPistol, gridUid, 5, 4);
+            targetUid = SpawnAt(entManager, SyndicateMob, gridUid, 11, 4);
             godmodeSystem.EnableGodmode(targetUid);
         });
 

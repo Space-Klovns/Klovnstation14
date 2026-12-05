@@ -8,4 +8,11 @@ public sealed partial class NPCJukeComponent
     /// </summary>
     [DataField]
     public float? KsMaxFiringDistance;
+
+    /// <summary>
+    ///     The near edge of a band a ranged NPC keeps from its target, if it keeps one: between it and the furthest it
+    ///         backs off to, the juke neither pulls it in nor pushes it out. See <c>JukeOperator.MinFiringDistanceKey</c>.
+    /// </summary>
+    [DataField]
+    public float? KsMinFiringDistance;
 }
