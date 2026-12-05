@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
+using static Content.Server._KS14.Extraction.Generation.KsRaidTileSystem;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
@@ -267,12 +268,6 @@ public sealed partial class KsRaidResponseSystem
         return CompareTiles(tile, current) < 0;
     }
 
-    private static int CompareTiles(Vector2i first, Vector2i second)
-    {
-        var byX = first.X.CompareTo(second.X);
-        return byX != 0 ? byX : first.Y.CompareTo(second.Y);
-    }
-
     /// <summary>
     ///     A room for each squad in turn: the one best on its bearing and towards the edge, not taken, far enough round
     ///         from the sites taken already, and out of every contractor's sight.
@@ -455,53 +450,5 @@ public sealed partial class KsRaidResponseSystem
 
         Log.Warning($"Raid response member {prototype} made no mob at {coordinates}.");
         return null;
-    }
-
-    /// <summary>
-    ///     The tile the squads make for: nearest the core's middle, or with no core the middle of every reachable room
-    ///         tile, among the reachable tiles.
-    /// </summary>
-    private static Vector2i FindCentre(KsRaidMapComponent raidMapComponent)
-    {
-        Vector2 aim;
-        if (raidMapComponent.CoreBounds is { } coreBounds)
-            aim = coreBounds.Center;
-        else
-        {
-            var sum = Vector2.Zero;
-            var count = 0;
-            foreach (var room in raidMapComponent.Rooms)
-            {
-                foreach (var tile in room.Tiles)
-                {
-                    if (!raidMapComponent.Distance.ContainsKey(tile))
-                        continue;
-
-                    sum += TileCentre(tile);
-                    count++;
-                }
-            }
-
-            aim = count > 0 ? sum / count : Vector2.Zero;
-        }
-
-        var centre = Vector2i.Zero;
-        var centreDistance = float.MaxValue;
-        foreach (var tile in raidMapComponent.Distance.Keys)
-        {
-            var distance = (TileCentre(tile) - aim).LengthSquared();
-            if (distance > centreDistance || distance == centreDistance && CompareTiles(tile, centre) > 0)
-                continue;
-
-            centre = tile;
-            centreDistance = distance;
-        }
-
-        return centre;
-    }
-
-    private static Vector2 TileCentre(Vector2i tile)
-    {
-        return new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
     }
 }

@@ -60,6 +60,10 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
             return false;
         }
 
+        // A switch the bus is already at changes nothing, and must not mark the next change as this one.
+        if (IsPowered(raidMap.Owner) != on)
+            raidMap.Comp.RemoteSwitch = on;
+
         _powerSwitchSystem.SetOn(generatorUid, on);
         return true;
     }
@@ -70,7 +74,19 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         if (!_raidMapQuery.TryComp(args.MapUid, out var raidMapComponent))
             return;
 
-        var ev = new KsRaidPowerChangedEvent(raidMapComponent.RuleUid, args.MapUid, args.Live);
+        var cause = KsRaidPowerChangeCause.Plant;
+        if (_raidPowerQuery.TryComp(args.MapUid, out var raidPowerComponent))
+        {
+            if (!raidPowerComponent.HasBeenLive)
+                cause = KsRaidPowerChangeCause.Opening;
+            else if (raidPowerComponent.RemoteSwitch == args.Live)
+                cause = KsRaidPowerChangeCause.Remote;
+
+            raidPowerComponent.HasBeenLive |= args.Live;
+            raidPowerComponent.RemoteSwitch = null;
+        }
+
+        var ev = new KsRaidPowerChangedEvent(raidMapComponent.RuleUid, args.MapUid, args.Live, cause);
         RaiseLocalEvent(ref ev);
     }
 

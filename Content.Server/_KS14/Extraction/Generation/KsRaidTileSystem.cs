@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared.Doors.Components;
 using Content.Shared.Physics;
 using Robust.Shared.Map.Components;
@@ -171,5 +172,62 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     public static KsRaidTileFlags GetFlags(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
     {
         return tiles.TryGetValue(tile, out var flags) ? flags : KsRaidTileFlags.Blocked;
+    }
+
+    /// <summary>
+    ///     The middle of the facility: the reachable tile nearest the core's middle, or with no core the middle of every
+    ///         reachable room tile. Where the site's response makes for, and where the purge starts from.
+    /// </summary>
+    public static Vector2i FindCentre(KsRaidMapComponent raidMapComponent)
+    {
+        Vector2 aim;
+        if (raidMapComponent.CoreBounds is { } coreBounds)
+            aim = coreBounds.Center;
+        else
+        {
+            var sum = Vector2.Zero;
+            var count = 0;
+            foreach (var room in raidMapComponent.Rooms)
+            {
+                foreach (var tile in room.Tiles)
+                {
+                    if (!raidMapComponent.Distance.ContainsKey(tile))
+                        continue;
+
+                    sum += TileCentre(tile);
+                    count++;
+                }
+            }
+
+            aim = count > 0 ? sum / count : Vector2.Zero;
+        }
+
+        var centre = Vector2i.Zero;
+        var centreDistance = float.MaxValue;
+        foreach (var tile in raidMapComponent.Distance.Keys)
+        {
+            var distance = (TileCentre(tile) - aim).LengthSquared();
+            if (distance > centreDistance || distance == centreDistance && CompareTiles(tile, centre) > 0)
+                continue;
+
+            centre = tile;
+            centreDistance = distance;
+        }
+
+        return centre;
+    }
+
+    public static Vector2 TileCentre(Vector2i tile)
+    {
+        return new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
+    }
+
+    /// <summary>
+    ///     Lower x first, then lower y: a fixed order for ties.
+    /// </summary>
+    public static int CompareTiles(Vector2i first, Vector2i second)
+    {
+        var byX = first.X.CompareTo(second.X);
+        return byX != 0 ? byX : first.Y.CompareTo(second.Y);
     }
 }
