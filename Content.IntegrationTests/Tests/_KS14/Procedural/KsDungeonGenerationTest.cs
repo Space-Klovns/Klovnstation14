@@ -48,6 +48,8 @@ public sealed class KsDungeonGenerationTest : GameTest
 
     private readonly ProtoId<DungeonConfigPrototype> _network = "KsTestDungeonNetwork";
 
+    private readonly ProtoId<DungeonConfigPrototype> _regionLook = "KsTestDungeonRegionLook";
+
     private readonly ProtoId<DungeonConfigPrototype> _cored = "KsTestDungeonCored";
 
     private readonly ProtoId<DungeonConfigPrototype> _coredThree = "KsTestDungeonCoredThree";
@@ -160,6 +162,38 @@ public sealed class KsDungeonGenerationTest : GameTest
   - !type:KsCorridorNetworkDunGen
     width: 3
     tile: FloorSteel
+    extraEntranceChance: 1
+    maxEntrancesPerRoom: 4
+    loopFraction: 1
+    loopMinDetour: 1.5
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonDoor
+  - !type:EntranceFlankDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonWindow
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    tile: FloorSteel
+
+# KsTestDungeonNetwork with the outer corridors' look set by regionLooks alone, apart from the layer's tile and width.
+- type: dungeonConfig
+  id: KsTestDungeonRegionLook
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - Bucket
+    - Wow
+  - !type:KsCorridorNetworkDunGen
+    width: 3
+    tile: FloorSteel
+    regionLooks:
+      Outer:
+        tile: FloorWhite
+        width: 5
     extraEntranceChance: 1
     maxEntrancesPerRoom: 4
     loopFraction: 1
@@ -1084,6 +1118,42 @@ public sealed class KsDungeonGenerationTest : GameTest
         }
 
         Assert.That(sawCoreCorridor, Is.True, "no core had corridors, so the core side is untested");
+    }
+
+    /// <summary>
+    ///     A region look is read: a config whose only difference from <see cref="_network"/> is an outer look has that
+    ///         look's floor on its corridors and, being wider, more of them.
+    /// </summary>
+    [Test]
+    public async Task RegionLookSetsTheCorridors()
+    {
+        var look = SProtoMan.Index(_regionLook).Layers.OfType<KsCorridorNetworkDunGen>().Single().RegionLooks[KsDungeonRegion.Outer];
+        var tileDefinitionManager = Server.ResolveDependency<ITileDefinitionManager>();
+        var lookTiles = 0;
+        var lookCorridorTiles = 0;
+        var plainCorridorTiles = 0;
+
+        foreach (var seed in Seeds)
+        {
+            await Generate(SProtoMan.Index(_network), seed, inspect: (_, dungeons) =>
+                plainCorridorTiles += dungeons.Sum(dungeon => dungeon.CorridorTiles.Count));
+
+            await Generate(SProtoMan.Index(_regionLook), seed, inspect: (mapUid, dungeons) =>
+            {
+                var grid = SEntMan.GetComponent<MapGridComponent>(mapUid);
+                var mapSystem = Server.System<MapSystem>();
+                foreach (var tile in dungeons.SelectMany(dungeon => dungeon.CorridorTiles))
+                {
+                    lookCorridorTiles++;
+                    Assert.That(mapSystem.TryGetTileRef(mapUid, grid, tile, out var tileRef), Is.True);
+                    if (tileDefinitionManager[tileRef.Tile.TypeId].ID == look.Tile!.Value.Id)
+                        lookTiles++;
+                }
+            });
+        }
+
+        Assert.That(lookTiles, Is.Positive, "no corridor has the look's floor");
+        Assert.That(lookCorridorTiles, Is.GreaterThan(plainCorridorTiles), "the look's width did not widen the corridors");
     }
 
     /// <summary>
