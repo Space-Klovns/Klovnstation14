@@ -143,7 +143,7 @@ public sealed partial class DungeonJob
     ///     Adds a door at the middle of one side of a room if one fits there: that side has none (read from
     ///         <see cref="KsCorridorNetworkState.RoomDoors"/>, which the caller fills for this room), the tile is not
     ///         reserved, borders no other room, leads into open space, is clear of link passages and other doors,
-    ///         and the room is open just inside it.
+    ///         the room is open just inside it, and its door rules allow it (<see cref="KsDoorRuleAllows"/>).
     /// </summary>
     private bool KsTryAddCorridorDoor(KsCorridorNetworkState state, int roomIndex, Direction side)
     {
@@ -162,8 +162,9 @@ public sealed partial class DungeonJob
         if (state.ReservedTiles.Contains(tile) || state.PassageZone.Contains(tile) || state.PassageZone.Contains(outside))
             return false;
 
-        // Connector rooms keep their two fixed doors only; any other door opens onto its own side of a core's edge.
-        if (!state.Regions.DoorAllowed(roomIndex, outside))
+        // Connector rooms keep their two fixed doors only; any other door opens onto its own side of a core's edge,
+        // and keeps the room's own door rules.
+        if (!state.Regions.DoorAllowed(roomIndex, outside) || !KsDoorRuleAllows(state.Dungeon, roomIndex, tile))
             return false;
 
         // As SetDungeonEntrance, and stricter: the door must open onto space a corridor can use.

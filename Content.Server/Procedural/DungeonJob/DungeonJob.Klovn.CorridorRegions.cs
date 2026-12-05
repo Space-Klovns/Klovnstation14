@@ -84,12 +84,15 @@ public sealed partial class DungeonJob
         }
 
         /// <summary>
-        ///     Whether a room's doors are fixed: a core connector or a gate room. Its doors spur with no length cap, and
-        ///             one no corridor reaches is removed.
+        ///     Whether a room's doors are fixed: a core connector, a gate room, or a room whose prototype fixes its doors
+        ///         (<see cref="DungeonRoomPrototype.KsDoors"/>). Its doors spur with no length cap, rooms near one no
+        ///         corridor reaches get doors to run one from, and one still unreached is removed.
         /// </summary>
         public bool IsConnector(int roomIndex)
         {
-            return (_core != null && _core.IsConnector(roomIndex)) || (_sectors != null && _sectors.IsGate(roomIndex));
+            return (_core != null && _core.IsConnector(roomIndex)) ||
+                   (_sectors != null && _sectors.IsGate(roomIndex)) ||
+                   KsHasFixedDoors(_dungeon, roomIndex);
         }
 
         /// <summary>
@@ -149,14 +152,15 @@ public sealed partial class DungeonJob
         }
 
         /// <summary>
-        ///     Whether a new door of a room may open onto <paramref name="outside"/>: never on a connector or gate room,
-        ///         and otherwise only where its own area's corridors may go.
+        ///     Whether a new door of a room may open onto <paramref name="outside"/>: never on a connector or gate room
+        ///         or a room with fixed doors, and otherwise only where its own area's corridors may go. The room's own
+        ///         door rules are <see cref="KsDoorRuleAllows"/>'s.
         /// </summary>
         public bool DoorAllowed(int roomIndex, Vector2i outside)
         {
             var region = _dungeon.KsRegionOf(roomIndex);
 
-            if (region is KsDungeonRegion.Connector or KsDungeonRegion.Gate)
+            if (region is KsDungeonRegion.Connector or KsDungeonRegion.Gate || KsHasFixedDoors(_dungeon, roomIndex))
                 return false;
 
             return !ForbiddenFor(AreaOfRoom(roomIndex))(outside);

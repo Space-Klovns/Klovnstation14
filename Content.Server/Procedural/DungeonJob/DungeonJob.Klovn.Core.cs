@@ -82,6 +82,7 @@ public sealed partial class DungeonJob
 
             var roomIndex = dungeon.Rooms.Count;
             dungeon.AddRoom(KsBuildDungeonRoom(roomPrototype, roomTransform, reservedTiles));
+            KsRegisterRoom(dungeon, roomIndex, roomPrototype, roomTransform);
             core.CoreRooms.Add(roomIndex);
 
             if (isGenerator)
@@ -287,6 +288,7 @@ public sealed partial class DungeonJob
 
                 var roomIndex = dungeon.Rooms.Count;
                 dungeon.AddRoom(room);
+                KsRegisterRoom(dungeon, roomIndex, roomPrototype, roomTransform);
                 return new KsPlacedFixedDoorRoom(roomIndex, connector, outer, inner);
             }
         }

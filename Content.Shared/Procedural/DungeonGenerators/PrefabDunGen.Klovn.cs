@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Procedural;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared.Procedural.DungeonGenerators;
@@ -10,4 +11,13 @@ public sealed partial class PrefabDunGen
     /// </summary>
     [DataField]
     public List<ProtoId<DungeonRoomPackPrototype>>? KsPacks;
+
+    /// <summary>
+    ///     Rooms placed exactly once each, in a slot of the preset in the region each names, whatever the whitelist. A
+    ///         raid sets this per generation on a copy of its config. One that fits no slot is recorded in
+    ///         <see cref="Dungeon.KsMissingSpecialRooms"/>, never dropped silently. Null or empty: upstream behaviour,
+    ///         with no extra draw.
+    /// </summary>
+    [DataField]
+    public List<KsSpecialRoomRequest>? KsSpecialRooms;
 }
