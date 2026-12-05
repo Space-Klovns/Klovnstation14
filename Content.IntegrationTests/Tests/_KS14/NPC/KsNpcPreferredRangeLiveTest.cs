@@ -50,6 +50,7 @@ public sealed class KsNpcPreferredRangeLiveTest : GameTest
     private const float BandMax = 7f;
     private const float BandHardMin = 4f;
     private const float RangedRange = 8f;
+    private const float CrowdedDistance = 2f;
 
     private const string MinKey = "PreferredRangeMin";
     private const string MaxKey = "PreferredRangeMax";
@@ -148,27 +149,53 @@ public sealed class KsNpcPreferredRangeLiveTest : GameTest
 
         var transformSystem = scene.EntManager.System<SharedTransformSystem>();
         var lineOfFireSystem = scene.EntManager.System<NpcLineOfFireSystem>();
+        var deadline = 0;
         await Pair.Server.WaitPost(() =>
         {
+            // Whatever it fired must not be lying about where it stands: test rounds that stayed at its feet put steering
+            //      danger on every side of it (NPCSteeringSystem.CollisionAvoidance looks about 0.6 tiles out), and it
+            //      stood still, crowded, until it ran dry.
+            var hardProjectiles = CountHardProjectilesNear(scene, range: 1f);
+            Assert.That(hardProjectiles, Is.Zero, $"the premise: nothing it shot should be left in its way, {hardProjectiles} rounds are:\n{log}");
+
             var ownerPosition = transformSystem.GetWorldPosition(scene.MobUid);
-            log.AppendLine($"before: mob {ownerPosition} hostile {transformSystem.GetWorldPosition(scene.HostileUid)}");
             var towards = transformSystem.GetWorldPosition(scene.HostileUid) - ownerPosition;
-            transformSystem.SetWorldPosition(scene.HostileUid, ownerPosition + Vector2.Normalize(towards) * 2f);
+            transformSystem.SetWorldPosition(scene.HostileUid, ownerPosition + Vector2.Normalize(towards) * CrowdedDistance);
+
+            // Walking out past the hard minimum takes (hard minimum - crowded distance) / sprint speed; four times that,
+            //      plus a second for the replan and the steering to turn, is generous.
+            var sprintSpeed = scene.EntManager.GetComponent<Content.Shared.Movement.Components.MovementSpeedModifierComponent>(scene.MobUid).CurrentSprintSpeed;
+            var seconds = 4f * (BandHardMin - CrowdedDistance) / sprintSpeed + 1f;
+            deadline = (int) System.MathF.Ceiling(seconds * Pair.Server.Timing.TickRate);
         });
 
         var clear = false;
-        for (var tick = 0; tick < 150 && !clear; tick += 5)
+        var tick = 0;
+        while (tick < deadline && !clear)
         {
             await Pair.RunTicksSync(5);
+            tick += 5;
             await Pair.Server.WaitPost(() =>
             {
+                KeepLoaded(scene.EntManager, scene.MobUid); // the test is about backing off: running dry ends a fight for reasons of its own
                 var distance = Distance(transformSystem, scene.MobUid, scene.HostileUid);
                 clear = distance >= BandHardMin || !lineOfFireSystem.HasLineOfFire(scene.HostileUid, scene.MobUid, range: 64f);
-                log.AppendLine($"crowded +{tick}: {distance:0.0} tiles, mob {transformSystem.GetWorldPosition(scene.MobUid)} hostile {transformSystem.GetWorldPosition(scene.HostileUid)}, {Branches(scene)}");
+                log.AppendLine($"crowded +{tick}: {distance:0.0} tiles, {Branches(scene)}");
             });
         }
 
-        Assert.That(clear, $"crowded within {BandHardMin} tiles, it should back off or get into cover:\n{log}");
+        Assert.That(clear, $"crowded {CrowdedDistance} tiles off, it should back off past {BandHardMin} or get into cover within {deadline} ticks:\n{log}");
+    }
+
+    /// <summary>
+    ///     How many projectiles with a hard fixture lie within <paramref name="range"/> of the operative.
+    /// </summary>
+    private static int CountHardProjectilesNear(Scene scene, float range)
+    {
+        var nearby = new HashSet<Entity<Content.Shared.Projectiles.ProjectileComponent>>();
+        scene.EntManager.System<EntityLookupSystem>().GetEntitiesInRange(scene.EntManager.GetComponent<TransformComponent>(scene.MobUid).Coordinates, range, nearby);
+        return nearby.Count(projectile =>
+            scene.EntManager.TryGetComponent<Robust.Shared.Physics.Components.PhysicsComponent>(projectile, out var physicsComponent) && physicsComponent.Hard);
     }
 
     /// <summary>

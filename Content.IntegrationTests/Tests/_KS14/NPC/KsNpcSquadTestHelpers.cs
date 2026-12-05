@@ -303,6 +303,8 @@ public static class KsNpcSquadTestHelpers
   parent: ClothingBeltStorageBase
   id: KsNpcTestBelt
 
+# Flies, and is nothing to bump into, as BaseBullet: a static, hard bullet stayed where it was fired, at the shooter's
+#   feet, and a pile of them put steering danger on every side of an NPC that had fired from one spot.
 - type: entity
   id: KsNpcTestBullet
   components:
@@ -311,11 +313,17 @@ public static class KsNpcSquadTestHelpers
       types:
         Piercing: 20
   - type: Physics
+    bodyType: Dynamic
+  - type: TileFrictionModifier
+    modifier: 0
+  - type: TimedDespawn
+    lifetime: 10
   - type: Fixtures
     fixtures:
       projectile:
         shape: !type:PhysShapeCircle
           radius: 0.1
+        hard: false
         mask:
         - Impassable
         - BulletImpassable
