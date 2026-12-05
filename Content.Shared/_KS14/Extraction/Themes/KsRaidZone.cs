@@ -75,6 +75,14 @@ public sealed partial class KsRaidZone
     public Power.KsRaidDoorPower DoorPower = Power.KsRaidDoorPower.Unchanged;
 
     /// <summary>
+    ///     What this zone's airlocks are swapped for, a door belonging to the zone of the room it opens into (see
+    ///         <see cref="DoorPower"/>); the gate rooms' and connectors' doors take
+    ///         <see cref="KsRaidThemePrototype.GateAirlock"/> first. Null: they stay as the dungeon made them.
+    /// </summary>
+    [DataField]
+    public EntProtoId? Airlock;
+
+    /// <summary>
     ///     Light that needs no power, placed on free room tiles like loot but never counted as loot: an unpowered zone's
     ///         only light. Use anchored structures, not items.
     /// </summary>
