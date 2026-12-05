@@ -267,6 +267,79 @@ public sealed partial class KsRaidResponseCommand : KsRaidAdminCommandBase
 }
 
 /// <summary>
+///     <c>ks_raid_override &lt;start|stop|status&gt;</c>: runs, stops or reports the Redacted's early purge at the core.
+/// </summary>
+[AdminCommand(AdminFlags.Round)]
+public sealed partial class KsRaidOverrideCommand : KsRaidAdminCommandBase
+{
+    [Dependency] private KsRaidOverrideSystem _overrideSystem = default!;
+
+    private static readonly string[] Actions = ["start", "stop", "status"];
+
+    public override string Command => "ks_raid_override";
+
+    protected override LocId DescriptionId => "ks-raid-override-command-desc";
+    protected override LocId HelpId => "ks-raid-override-command-help";
+
+    public override void Execute(IConsoleShell shell, string argStr, string[] args)
+    {
+        if (args.Length != 1 || !Actions.Contains(args[0]))
+        {
+            WriteUsage(shell);
+            return;
+        }
+
+        if (!TryGetRaid(shell, out _, out var raidMap))
+            return;
+
+        if (_overrideSystem.GetStatus(raidMap.Owner) is not { } status)
+        {
+            shell.WriteError(Loc.GetString("ks-raid-override-command-none"));
+            return;
+        }
+
+        switch (args[0])
+        {
+            case "start":
+                if (!_overrideSystem.TryForceRun(raidMap.Owner))
+                    shell.WriteError(Loc.GetString("ks-raid-override-command-start-refused"));
+                else
+                    shell.WriteLine(Loc.GetString("ks-raid-override-command-start-done"));
+
+                break;
+            case "stop":
+                if (!_overrideSystem.TryAbort(raidMap.Owner))
+                    shell.WriteError(Loc.GetString("ks-raid-override-command-stop-refused"));
+                else
+                    shell.WriteLine(Loc.GetString("ks-raid-override-command-stop-done"));
+
+                break;
+            default:
+                shell.WriteLine(Loc.GetString("ks-raid-override-command-status",
+                    ("stage", status.Stage.ToString().ToLowerInvariant()),
+                    ("windup", Seconds(status.WindUpLeft)),
+                    ("crew", status.Crew),
+                    ("console", status.HasConsole),
+                    ("original", Seconds(status.OriginalRemaining)),
+                    ("remaining", Seconds(status.Remaining))));
+                break;
+        }
+    }
+
+    private static int Seconds(TimeSpan? time)
+    {
+        return time is { } value ? (int) Math.Ceiling(Math.Max(value.TotalSeconds, 0d)) : -1;
+    }
+
+    public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
+    {
+        return args.Length == 1
+            ? CompletionResult.FromHintOptions(Actions.Select(name => new CompletionOption(name)), Loc.GetString("ks-raid-override-command-completion"))
+            : CompletionResult.Empty;
+    }
+}
+
+/// <summary>
 ///     <c>ks_raid_state</c>: prints what the current raid is.
 /// </summary>
 [AdminCommand(AdminFlags.Debug)]

@@ -32,6 +32,16 @@ ks-raid-response-command-not-active = Нет открытого рейда: от
 ks-raid-response-command-refused = У этого рейда нет реагирования, или оно уже отправлено или отменено.
 ks-raid-response-command-done = Группа реагирования в пути.
 
+ks-raid-override-command-desc = Запускает, останавливает или показывает досрочную очистку Закрашенных на пульте в ядре.
+ks-raid-override-command-help = Использование: ks_raid_override <start|stop|status>. start: сразу сократить оставшееся время рейда до отсчёта перехвата, без разогрева; смерть расчёта его не останавливает, только подрядчик у пульта, питание или stop. stop: снять разогреваемый или идущий перехват и вернуть время конца как было (но не раньше текущего, так что заданное за это время ks_raid_time сохраняется). status: стадия, остаток разогрева, расчёт, оставшееся время как было и как есть. -1 значит нет.
+ks-raid-override-command-none = В этом рейде нет перехвата.
+ks-raid-override-command-start-refused = Запустить нельзя: он уже идёт, нет пульта или осталось слишком мало времени.
+ks-raid-override-command-start-done = Перехват запущен.
+ks-raid-override-command-stop-refused = Никакой перехват не разогревается и не идёт.
+ks-raid-override-command-stop-done = Перехват снят.
+ks-raid-override-command-status = Перехват: { $stage }. До конца разогрева { $windup } с, расчёт { $crew }, пульт { $console }. Осталось до него { $original } с, сейчас { $remaining } с.
+ks-raid-override-command-completion = <start|stop|status>
+
 ks-raid-state-command-desc = Выводит текущий рейд: его место в раунде, фазу, тему, сид, оставшееся время, комнаты, NPC и питание.
 ks-raid-state-command-help = Использование: ks_raid_state. Сид — тот, что создал именно эту карту: передайте его ks_raid_regenerate вместе с темой, чтобы создать её снова.
 ks-raid-state-command-phase = Рейд { $raid } из { $total }, фаза: { $phase ->

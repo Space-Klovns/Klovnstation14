@@ -1,0 +1,64 @@
+# The console in a raid's core where the Redacted bring the purge forward (KsRaidOverride on the rule puts one at each
+#   raid's start). Never breaks: no Destructible, and nothing to unanchor or deconstruct. The screen is calm, amber while the
+#   override winds up, and a flashing red while it runs.
+- type: entity
+  parent: BaseStructure
+  id: KsRaidResonatorControl
+  name: resonator damping control
+  description: Sets the resonator's damping cycle. One lever is under a cage.
+  components:
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.25,-0.35,0.25,0.35"
+        density: 190
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: Structures/Machines/computers.rsi
+    drawdepth: Objects
+    layers:
+    - state: computer
+    - state: generic_keyboard
+    - state: alert-0
+      map: [ "enum.KsRaidResonatorControlVisualLayers.Screen" ]
+      shader: unshaded
+    - state: generic_keys
+  - type: EmissiveLayers
+    glowRadius: 0.15
+    layers: [ enum.KsRaidResonatorControlVisualLayers.Screen ]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.KsRaidResonatorControlVisuals.Stage:
+        enum.KsRaidResonatorControlVisualLayers.Screen:
+          Idle: { state: alert-0 }
+          WindingUp: { state: alert-1 }
+          Running: { state: alert-2 }
+      enum.PowerDeviceVisuals.Powered:
+        enum.KsRaidResonatorControlVisualLayers.Screen:
+          True: { visible: true }
+          False: { visible: false }
+  - type: ApcPowerReceiver
+    powerLoad: 200
+  - type: KsPowerBusLoad
+  - type: AmbientSound
+    enabled: false
+    range: 6
+    volume: -4
+    sound:
+      path: /Audio/Ambience/Objects/anomaly_generator.ogg
+  - type: Damageable
+    damageModifierSet: StructuralMetallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: KsRaidResonatorControl
+  placement:
+    mode: SnapgridCenter

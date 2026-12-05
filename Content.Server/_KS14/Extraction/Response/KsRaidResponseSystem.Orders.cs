@@ -1,3 +1,4 @@
+using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.NPC.Systems;
 
@@ -43,6 +44,12 @@ public sealed partial class KsRaidResponseSystem
             if (there || outOfTime)
             {
                 Settle(squad, responseComponent);
+                if (there)
+                {
+                    var arrivedEv = new KsRaidResponseArrivedEvent(stateComponent.RuleUid, raid.Owner, squad.Members);
+                    RaiseLocalEvent(ref arrivedEv);
+                }
+
                 continue;
             }
 
