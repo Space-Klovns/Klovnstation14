@@ -24,6 +24,19 @@ public sealed partial class KsRaidPurgeSequencePrototype : IPrototype, ISerializ
     [DataField(required: true)]
     public KsRaidPurgePulse Pulse = default!;
 
+    /// <summary>
+    ///     How long the screen static takes to move to a new strength, as a stage begins or the lead-up ends, and to
+    ///         come in as the front passes the player.
+    /// </summary>
+    [DataField]
+    public TimeSpan StaticFadeTime = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    ///     How far the static's alpha vibrates, as a fraction of itself: 0.25 is within 75% to 125% of its strength.
+    /// </summary>
+    [DataField]
+    public float StaticJitter = 0.25f;
+
     void ISerializationHooks.AfterDeserialization()
     {
         Stages.Sort((first, second) => second.Remaining.CompareTo(first.Remaining));

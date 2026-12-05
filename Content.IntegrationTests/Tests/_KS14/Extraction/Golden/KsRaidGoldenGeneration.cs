@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Pair;
 using Content.Shared._KS14.Extraction.Themes;
 using NUnit.Framework;
+using Content.Server._KS14.Extraction.Dressing;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
@@ -119,6 +120,7 @@ public static class KsRaidGoldenGeneration
                 entityManager.System<KsRaidSecuritySystem>(),
                 entityManager.System<KsRaidHazardSystem>(),
                 entityManager.System<KsRaidBreachSystem>(),
+                entityManager.System<KsRaidFootprintSystem>(),
                 NextTick,
                 EntityUid.Invalid,
                 theme.ID,
