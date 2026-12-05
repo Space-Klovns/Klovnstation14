@@ -165,4 +165,32 @@ public sealed partial class DungeonJob
         state.Doors.Add(tile);
         return true;
     }
+
+    /// <summary>
+    ///     Phase E, and again whenever doors are added. Lists every room entrance not yet in
+    ///         <see cref="KsCorridorNetworkState.CorridorDoors"/> (bar link doors) after the ones there, in room order,
+    ///         then entrance order; returns whether there were any.
+    /// </summary>
+    private bool KsCollectCorridorDoors(KsCorridorNetworkState state)
+    {
+        var before = state.CorridorDoors.Count;
+
+        for (var roomIndex = 0; roomIndex < state.Rooms.Count; roomIndex++)
+        {
+            var room = state.Rooms[roomIndex];
+
+            foreach (var entrance in room.Entrances)
+            {
+                if (state.LinkDoors.Contains(entrance) || !state.CorridorDoorTiles.Add(entrance))
+                    continue;
+
+                var side = KsSideOf(room, entrance) ??
+                           (entrance + _grid.TileSizeHalfVector - room.Center).ToWorldAngle().GetCardinalDir();
+                var piece = state.CorridorPieceOf(roomIndex, entrance);
+                state.CorridorDoors.Add(new KsCorridorDoor(roomIndex, piece, entrance, side, state.Regions.AreaOfDoor(roomIndex, entrance)));
+            }
+        }
+
+        return state.CorridorDoors.Count > before;
+    }
 }
