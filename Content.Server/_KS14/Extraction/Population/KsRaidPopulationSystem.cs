@@ -331,33 +331,40 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
             budget -= chosen.Cost;
         }
 
-        if (zone.Loot is { } lootTable)
+        // Loot, then lights: lights light what is there, and take no tile from the NPCs or the loot. A room out of
+        // free tiles stops there, the tables after it included.
+        foreach (var (prototype, kind) in RollRoomTables(zone, random))
         {
-            for (var roll = 0; roll < zone.LootRollsPerRoom; roll++)
-            {
-                foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(lootTable), random))
-                {
-                    if (!TryTakeTiles(grid, candidates, reserved, 1, out var tiles))
-                        yield break;
+            if (!TryTakeTiles(grid, candidates, reserved, 1, out var tiles))
+                yield break;
 
-                    var itemUid = SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[0]));
-                    yield return new KsRaidSpawn(itemUid, KsRaidSpawnKind.Item);
-                }
-            }
+            var spawnUid = SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[0]));
+            yield return new KsRaidSpawn(spawnUid, kind);
         }
+    }
 
-        // Lights last: they light what is there, and take no tile from the NPCs or the loot.
-        if (zone.Lights is { } lightTable)
+    /// <summary>
+    ///     What a room's tables give, table by table and roll by roll. Lazy: each roll is drawn only once everything
+    ///         the roll before gave has been placed, and none after the caller stops.
+    /// </summary>
+    private IEnumerable<(EntProtoId Prototype, KsRaidSpawnKind Kind)> RollRoomTables(KsRaidZone zone, System.Random random)
+    {
+        var tables = new (ProtoId<EntityTablePrototype>? Table, int Rolls, KsRaidSpawnKind Kind)[]
         {
-            for (var roll = 0; roll < zone.LightRollsPerRoom; roll++)
-            {
-                foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(lightTable), random))
-                {
-                    if (!TryTakeTiles(grid, candidates, reserved, 1, out var tiles))
-                        yield break;
+            (zone.Loot, zone.LootRollsPerRoom, KsRaidSpawnKind.Item),
+            (zone.Lights, zone.LightRollsPerRoom, KsRaidSpawnKind.Light),
+        };
 
-                    var lightUid = SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[0]));
-                    yield return new KsRaidSpawn(lightUid, KsRaidSpawnKind.Light);
+        foreach (var (table, rolls, kind) in tables)
+        {
+            if (table is not { } tableId)
+                continue;
+
+            for (var roll = 0; roll < rolls; roll++)
+            {
+                foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(tableId), random))
+                {
+                    yield return (prototype, kind);
                 }
             }
         }
