@@ -96,7 +96,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             // Drawn for every group, so the stream does not depend on what the others came to.
             var countRoll = random.Next(settings.MinPerGroup, Math.Max(settings.MinPerGroup, settings.MaxPerGroup) + 1);
             var roomIndices = groupRooms.FindAll(roomIndex => IsBreachableRoom(raidMap.Comp, raidMap.Comp.Rooms[roomIndex]));
-            KsRaidHazardSystem.Shuffle(roomIndices, random);
+            KsRaidRandom.Shuffle(roomIndices, random);
 
             var placed = 0;
             foreach (var roomIndex in roomIndices)
@@ -617,7 +617,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             return;
 
         var lootTiles = island.FindAll(tile => (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Free) != 0);
-        KsRaidHazardSystem.Shuffle(lootTiles, random);
+        KsRaidRandom.Shuffle(lootTiles, random);
 
         var next = 0;
         for (var roll = 0; roll < settings.IslandLootRolls; roll++)

@@ -87,7 +87,7 @@ public sealed partial class KsRaidHazardSystem
             // Drawn for every group, so the stream does not depend on what the others came to.
             var countRoll = random.Next(settings.MinPerGroup, Math.Max(settings.MinPerGroup, settings.MaxPerGroup) + 1);
             var groupCandidates = candidatesOfGroup[groupIndex];
-            Shuffle(groupCandidates, random);
+            KsRaidRandom.Shuffle(groupCandidates, random);
 
             var placed = 0;
             foreach (var candidate in groupCandidates)
@@ -294,14 +294,5 @@ public sealed partial class KsRaidHazardSystem
             _transformSystem.AnchorEntity((postUid, transformComponent));
 
         return postUid;
-    }
-
-    internal static void Shuffle<T>(List<T> list, System.Random random)
-    {
-        for (var index = list.Count - 1; index > 0; index--)
-        {
-            var other = random.Next(index + 1);
-            (list[index], list[other]) = (list[other], list[index]);
-        }
     }
 }

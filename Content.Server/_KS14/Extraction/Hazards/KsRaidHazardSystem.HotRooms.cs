@@ -67,7 +67,7 @@ public sealed partial class KsRaidHazardSystem
                     candidates.Add(roomIndex);
             }
 
-            Shuffle(candidates, random);
+            KsRaidRandom.Shuffle(candidates, random);
 
             var placed = 0;
             foreach (var roomIndex in candidates)
@@ -271,7 +271,7 @@ public sealed partial class KsRaidHazardSystem
 
         // The loot lies on what is left of the floor, drawn with the room's stream.
         var lootTiles = free.FindAll(tile => !sourceTiles.Contains(tile));
-        Shuffle(lootTiles, random);
+        KsRaidRandom.Shuffle(lootTiles, random);
         var next = 0;
         for (var roll = 0; roll < settings.LootRolls; roll++)
         {

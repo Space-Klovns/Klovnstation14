@@ -100,7 +100,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         // are passed through, never held, and hot rooms are soaked in radiation: nobody and nothing is put in them.
         var rooms = new List<KsRaidRoom>(raidMap.Comp.Rooms);
         rooms.RemoveAll(room => room.Role == KsRaidRoomRole.Gate || (room.Hazard & KsRaidRoomHazard.Hot) != 0);
-        Shuffle(rooms, random);
+        KsRaidRandom.Shuffle(rooms, random);
 
         // What is capped to a few per raid, a squad above all, keeps its places under the NPC cap until it is placed,
         // so the plentiful kinds cannot crowd it out; rooms stay in random order, so no zone fills before another.
@@ -244,7 +244,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
                 candidates.Add(tile);
         }
 
-        Shuffle(candidates, random);
+        KsRaidRandom.Shuffle(candidates, random);
 
         var npcs = 0;
         var budget = zone.NpcBudgetPerRoom;
@@ -481,14 +481,5 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         }
 
         return deferred;
-    }
-
-    private static void Shuffle<T>(List<T> list, System.Random random)
-    {
-        for (var i = list.Count - 1; i > 0; i--)
-        {
-            var j = random.Next(i + 1);
-            (list[i], list[j]) = (list[j], list[i]);
-        }
     }
 }

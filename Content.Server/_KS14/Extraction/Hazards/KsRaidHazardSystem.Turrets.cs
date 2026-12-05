@@ -429,8 +429,8 @@ public sealed partial class KsRaidHazardSystem
 
         if (preferred.Count + others.Count != 0)
         {
-            Shuffle(preferred, random);
-            Shuffle(others, random);
+            KsRaidRandom.Shuffle(preferred, random);
+            KsRaidRandom.Shuffle(others, random);
             preferred.AddRange(others);
             return preferred;
         }
@@ -452,8 +452,8 @@ public sealed partial class KsRaidHazardSystem
             (room.Zone == deepest ? preferred : others).Add(roomIndex);
         }
 
-        Shuffle(preferred, random);
-        Shuffle(others, random);
+        KsRaidRandom.Shuffle(preferred, random);
+        KsRaidRandom.Shuffle(others, random);
         preferred.AddRange(others);
         return preferred;
     }
