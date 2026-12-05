@@ -1,0 +1,18 @@
+# The raid purge's screen effects (Content.Client/_KS14/Extraction/Purge).
+
+# The edges of the screen pulsing red through the lead-up; the stage sets intensity.
+- type: shader
+  id: KsRaidPurgeBorder
+  kind: source
+  path: "/Textures/_KS14/Shaders/purge_border.swsl"
+  params:
+    intensity: 0.0
+    borderColor: '#e00000'
+    borderSize: 60.0
+    pulseRate: 1.0
+
+# The pulse's front; the sequence sets its colour and size.
+- type: shader
+  id: KsRaidPurgeWave
+  kind: source
+  path: "/Textures/_KS14/Shaders/purge_wave.swsl"

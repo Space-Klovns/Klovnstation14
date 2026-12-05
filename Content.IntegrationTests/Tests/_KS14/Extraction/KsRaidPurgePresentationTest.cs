@@ -9,6 +9,10 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Purge;
 using NUnit.Framework;
+using Robust.Client.Graphics;
+using ClientPurgeSystem = Content.Client._KS14.Extraction.Purge.KsRaidPurgeSystem;
+using KsRaidPurgeScreenOverlay = Content.Client._KS14.Extraction.Purge.KsRaidPurgeScreenOverlay;
+using KsRaidPurgeWaveOverlay = Content.Client._KS14.Extraction.Purge.KsRaidPurgeWaveOverlay;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -45,12 +49,28 @@ public sealed class KsRaidPurgePresentationTest : GameTest
   stages:
   - remaining: 5
     announcement: ks-extraction-announce-purge-seconds
+    klaxon:
+      path: /Audio/Machines/alarm.ogg
+    borderIntensity: 0.5
+    staticIntensity: 0.2
   - remaining: 8
     announcement: ks-extraction-announce-purge-seconds
+    klaxon:
+      path: /Audio/_KS14/Effects/firealarm_distant.ogg
+    borderIntensity: 0.3
   - remaining: 2
     announcement: ks-extraction-announce-purge-seconds
   pulse:
     speed: 15
+    waveColor: '#ff4020a0'
+    waveWidth: 3
+    waveDistortion: 0.4
+    flashColor: '#ffffffc0'
+    flashTime: 0.8
+    passKick: 1.5
+    passSound:
+      path: /Audio/Effects/radpulse1.ogg
+    passStaticIntensity: 1
     announcement: ks-extraction-announce-purge-now
 
 - type: entity
@@ -169,5 +189,86 @@ public sealed class KsRaidPurgePresentationTest : GameTest
             Heard,
             Is.EqualTo(new[] { $"{SecondsKey}:2", $"{SecondsKey}:8", $"{SecondsKey}:5", PulseKey }),
             "each stage once, in the order the time reached them, then the pulse"));
+    }
+
+    /// <summary>
+    ///     The client's lead-up follows the time left, both ways: moved into a stage, its klaxon and screen effects are
+    ///         on; moved back out of every stage (an abort), they are off again.
+    /// </summary>
+    [Test]
+    public async Task ClientStageFollowsTheEndTime()
+    {
+        var (ruleUid, raidMapUid) = await EnterRaid();
+        var clientPurgeSystem = Client.System<ClientPurgeSystem>();
+        var overlayManager = Client.ResolveDependency<IOverlayManager>();
+        var sequence = Server.ProtoMan.Index(SComp<KsRaidPurgeClockComponent>(raidMapUid).Sequence);
+
+        await AssertClientStage(TimeSpan.FromSeconds(30), "before the lead-up");
+        await AssertClientStage(TimeSpan.FromSeconds(7), "in the 8 s stage");
+        await AssertClientStage(TimeSpan.FromSeconds(4), "in the 5 s stage");
+        await AssertClientStage(TimeSpan.FromSeconds(100), "after the end moved back out");
+
+        async Task AssertClientStage(TimeSpan remaining, string when)
+        {
+            await SetTimeRemaining(ruleUid, remaining);
+            await Client.WaitAssertion(() =>
+            {
+                var clientNow = Client.Timing.CurTime;
+                var clientClock = CEntMan.GetComponent<KsRaidPurgeClockComponent>(CEntMan.GetEntity(SEntMan.GetNetEntity(raidMapUid)));
+                var expected = sequence.GetStage(clientClock.EndTime - clientNow);
+                var stage = expected >= 0 ? sequence.Stages[expected] : null;
+                Assert.Multiple(() =>
+                {
+                    Assert.That(clientPurgeSystem.CurrentStage, Is.EqualTo(expected), $"the client's stage {when}");
+                    Assert.That(clientPurgeSystem.Klaxon?.ToString(), Is.EqualTo(stage?.Klaxon?.ToString()), $"the klaxon {when}");
+                    Assert.That(
+                        overlayManager.HasOverlay<KsRaidPurgeScreenOverlay>(),
+                        Is.EqualTo(stage != null && (stage.BorderIntensity > 0f || stage.StaticIntensity > 0f)),
+                        $"the screen overlay {when}");
+                });
+            });
+        }
+    }
+
+    /// <summary>
+    ///     The front passes a player standing at its origin once, and every purge overlay is gone once the player has
+    ///         left the raid map.
+    /// </summary>
+    [Test]
+    public async Task OverlaysAreGoneAfterLeavingTheMap()
+    {
+        var (ruleUid, raidMapUid) = await EnterRaid();
+        var clientPurgeSystem = Client.System<ClientPurgeSystem>();
+        var overlayManager = Client.ResolveDependency<IOverlayManager>();
+
+        await Server.WaitPost(() =>
+        {
+            var origin = SEntMan.System<KsRaidPurgeSystem>().GetOrigin(SComp<KsRaidPurgeClockComponent>(raidMapUid));
+            SEntMan.System<SharedTransformSystem>().SetMapCoordinates(ServerSession!.AttachedEntity!.Value, origin);
+        });
+        await SetTimeRemaining(ruleUid, TimeSpan.FromSeconds(4));
+        await Client.WaitAssertion(() => Assert.That(overlayManager.HasOverlay<KsRaidPurgeScreenOverlay>(), Is.True, "precondition: the lead-up should be on screen"));
+
+        await SetTimeRemaining(ruleUid, TimeSpan.Zero);
+        await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Collapsing, WaitCapSeconds);
+        await RunUntil(() => clientPurgeSystem.PulsePassed, "the front passing the player at its origin");
+
+        // Off the raid map, to a map of its own.
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<SharedMapSystem>().CreateMap(out var otherMapId);
+            var actor = SEntMan.SpawnEntity(_observer, new MapCoordinates(Vector2.Zero, otherMapId));
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, actor);
+        });
+        await RunUntilSynced();
+        await Pair.RunTicksSync(SettleTicks);
+
+        await Client.WaitAssertion(() => Assert.Multiple(() =>
+        {
+            Assert.That(overlayManager.HasOverlay<KsRaidPurgeScreenOverlay>(), Is.False, "the screen overlay after leaving");
+            Assert.That(overlayManager.HasOverlay<KsRaidPurgeWaveOverlay>(), Is.False, "the wave overlay after leaving");
+            Assert.That(clientPurgeSystem.Klaxon, Is.Null, "the klaxon after leaving");
+            Assert.That(clientPurgeSystem.PulsePassed, Is.False, "nothing kept from the map left");
+        }));
     }
 }

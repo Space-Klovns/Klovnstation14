@@ -73,6 +73,36 @@ public sealed partial class KsRaidPurgeStage
     /// </summary>
     [DataField]
     public KsRaidPurgeStageLights? Lights;
+
+    /// <summary>
+    ///     Played on a loop to everyone on the raid map through the stage. Null: silence.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? Klaxon;
+
+    /// <summary>
+    ///     How strongly the edges of the screen pulse red, 0 to 1.
+    /// </summary>
+    [DataField]
+    public float BorderIntensity;
+
+    /// <summary>
+    ///     How strongly static covers the screen, 0 to 1.
+    /// </summary>
+    [DataField]
+    public float StaticIntensity;
+
+    /// <summary>
+    ///     How often the camera jolts. Null: never.
+    /// </summary>
+    [DataField]
+    public TimeSpan? ShakeInterval;
+
+    /// <summary>
+    ///     How far each jolt kicks the camera.
+    /// </summary>
+    [DataField]
+    public float ShakeStrength;
 }
 
 /// <summary>
@@ -113,6 +143,38 @@ public sealed partial class KsRaidPurgePulse
     /// </summary>
     [DataField(required: true)]
     public float Speed;
+
+    /// <summary>
+    ///     The front, as drawn: its colour (alpha is how strongly it tints), how wide a band it is and how far it bends
+    ///         what is behind it, in metres.
+    /// </summary>
+    [DataField(required: true)]
+    public Color WaveColor;
+
+    [DataField(required: true)]
+    public float WaveWidth;
+
+    [DataField(required: true)]
+    public float WaveDistortion;
+
+    /// <summary>
+    ///     As the front passes a player: their screen washed in this colour, fading over <see cref="FlashTime"/>, a
+    ///         camera kick and this sound. From then on static covers their screen this strongly.
+    /// </summary>
+    [DataField(required: true)]
+    public Color FlashColor;
+
+    [DataField(required: true)]
+    public TimeSpan FlashTime;
+
+    [DataField(required: true)]
+    public float PassKick;
+
+    [DataField]
+    public SoundSpecifier? PassSound;
+
+    [DataField(required: true)]
+    public float PassStaticIntensity;
 
     [DataField]
     public LocId? Announcement;

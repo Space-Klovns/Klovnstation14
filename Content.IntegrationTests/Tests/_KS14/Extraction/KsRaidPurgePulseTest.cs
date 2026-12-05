@@ -39,6 +39,9 @@ public sealed class KsRaidPurgePulseTest : GameTest
     private const float GenerationCapSeconds = 120f;
     private const float WaitCapSeconds = 40f;
 
+    // A mob walking or being moved between a hit and the check.
+    private const float Slack = 1f;
+
     public override PoolSettings PoolSettings => new() { DummyTicker = false, Dirty = true };
 
     // The purge is slow (4 tiles/s) and long (30 s), and each hit kills, so who dies when says where the front was. Its
@@ -59,6 +62,15 @@ public sealed class KsRaidPurgePulseTest : GameTest
       energyFactor: 2
   pulse:
     speed: 4
+    waveColor: '#ff4020a0'
+    waveWidth: 3
+    waveDistortion: 0.4
+    flashColor: '#ffffffc0'
+    flashTime: 0.8
+    passKick: 1.5
+    passSound:
+      path: /Audio/Effects/radpulse1.ogg
+    passStaticIntensity: 1
 
 - type: entity
   parent: BaseGameRule
@@ -125,6 +137,7 @@ public sealed class KsRaidPurgePulseTest : GameTest
 
         // Only the purge's own damage type: the theme's decoherence hurts a mob far out too.
         bool Hurt(EntityUid uid) => Server.System<DamageableSystem>().GetAllDamage(uid).DamageDict.GetValueOrDefault(_purgeDamageType) > 0;
+        float DistanceFromOrigin(EntityUid uid) => (Server.System<TransformSystem>().GetWorldPosition(uid) - purgeSystem.GetOrigin(SComp<KsRaidPurgeClockComponent>(raidMapUid)).Position).Length();
         float Radius() => purgeSystem.GetFrontRadius(SComp<KsRaidPurgeClockComponent>(raidMapUid), timing.CurTime) ?? 0f;
 
         var tickCap = KsRaidTestHelpers.SecondsToTicks(Pair, WaitCapSeconds);
@@ -135,10 +148,11 @@ public sealed class KsRaidPurgePulseTest : GameTest
             await Server.WaitAssertion(() =>
             {
                 var radius = Radius();
+                // Where the mob is now: the theme's decoherence can relocate a mob, so its spawn point says nothing.
                 if (Hurt(farUid))
-                    Assert.That(radius, Is.GreaterThanOrEqualTo(farDistance), "the far mob should be unharmed until the front reaches it");
+                    Assert.That(DistanceFromOrigin(farUid), Is.LessThanOrEqualTo(radius + Slack), "the far mob should be unharmed until the front reaches it");
                 if (Hurt(outerUid))
-                    Assert.That(radius, Is.EqualTo(float.PositiveInfinity), "a mob past the facility's far corner should be unharmed until the front has covered the facility");
+                    Assert.That(DistanceFromOrigin(outerUid), Is.LessThanOrEqualTo(radius + Slack), "a mob past the facility's far corner should be unharmed until the front has covered the facility");
                 if (mobStateSystem.IsDead(nearUid) && !Hurt(farUid))
                     nearDiedFirst = true;
             });
