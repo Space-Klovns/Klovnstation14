@@ -1,7 +1,7 @@
-# Lights of the raid facility that need no wiring: the core's corridor lights, fed by the containment bus, and the
-# outer zone's self-contained work lights.
+# Lights of the raid facility that need no wiring: the corridor lights, fed by the containment bus, and the outer zone's
+# self-contained work lights.
 
-# A bus load is switched through its power receiver, so these lights go out as any machine does that loses power:
+# A bus load is switched through its power receiver, so the emergency lights go out as any machine does that loses power:
 # the light by LitOnPowered, the glow layer by the powered appearance. Unlit until the power network first powers them,
 # so first among the parents: the first parent's fields win.
 - type: entity
@@ -33,37 +33,78 @@
   suffix: Containment bus, Red
   description: An emergency light on the facility's containment bus.
 
+# The bus lights that are real fittings: a stock tube light on the bus, with a tube of its own colour. The bus switches
+# the fitting's power receiver like any load's, so it is dark with the plant and breaks, burns out and takes a new tube as
+# any light does; the fitting's glow takes its colour from the tube in it, so a tube set is the colour of the light.
 - type: entity
-  parent: [ KsBaseBusLight, AlwaysPoweredLightSodium ]
+  abstract: true
+  id: KsBaseBusFitting
+  components:
+  - type: KsPowerBusLoad
+
+- type: entity
+  parent: [ KsBaseBusFitting, Poweredlight ]
   id: KsBusLightSodium
   suffix: Containment bus, Sodium
   description: A sodium lamp on the facility's containment bus.
+  components:
+  - type: PoweredLight
+    hasLampOnSpawn: KsLightTubeSodium
 
 # Dim variants for the corridors outside the core (KsRaidZone.corridorLights): enough to read a corridor by, not to be seen
 # from afar, so the raid's NT paramilitary (minimumLightLevel) still lose a player standing between two of them.
 # Red, but a plain tube's steady glow, not the emergency light's spinning cone: the cone sweeps the corridor, so how well
 # lit a tile is would depend on the moment. The garrison reads red as dark (luminance), so it needs more energy than sodium.
 - type: entity
-  parent: [ KsBaseBusLight, AlwaysPoweredWallLight ]
+  parent: [ KsBaseBusFitting, Poweredlight ]
   id: KsBusLightRedDim
   suffix: Containment bus, Red, Dim
   description: A dim red lamp on the facility's containment bus.
   components:
-  - type: PointLight
-    radius: 5
-    energy: 1.5
-    softness: 0.5
-    color: "#ff0000"
+  - type: PoweredLight
+    hasLampOnSpawn: KsLightTubeRedDim
 
 - type: entity
-  parent: KsBusLightSodium
+  parent: [ KsBaseBusFitting, Poweredlight ]
   id: KsBusLightSodiumDim
   suffix: Containment bus, Sodium, Dim
   description: A dim sodium lamp on the facility's containment bus.
   components:
-  - type: PointLight
-    radius: 5
-    energy: 1
+  - type: PoweredLight
+    hasLampOnSpawn: KsLightTubeSodiumDim
+
+- type: entity
+  parent: BaseLightTube
+  id: KsLightTubeSodium
+  description: A sodium light tube for the facility's corridors.
+  components:
+  - type: LightBulb
+    color: "#FFAF38"
+    lightEnergy: 4
+    lightRadius: 10
+    lightSoftness: 0.5
+
+- type: entity
+  parent: BaseLightTube
+  id: KsLightTubeSodiumDim
+  description: A dim sodium light tube.
+  components:
+  - type: LightBulb
+    color: "#FFAF38"
+    lightEnergy: 1
+    lightRadius: 5
+    lightSoftness: 0.5
+
+- type: entity
+  parent: BaseLightTube
+  id: KsLightTubeRedDim
+  description: A dim red light tube.
+  components:
+  - type: LightBulb
+    color: "#ff0000"
+    lightEnergy: 1.5
+    lightRadius: 5
+    lightSoftness: 0.5
 
 # A floodlight on its own battery, left by whoever camps out here. Not an item, so never loot; shot out, it is gone.
 - type: entity
