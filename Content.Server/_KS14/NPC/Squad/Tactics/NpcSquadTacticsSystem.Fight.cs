@@ -528,39 +528,8 @@ public sealed partial class NpcSquadTacticsSystem
         EnsureFighterTraits();
         var anchorIndex = onBlast ? -1 : GetFurthestFighterIndex(hostileCoordinates);
 
-        // Bearings are kept relative to the way the pushers are from the hostile on the whole, and put in order by that: so
-        //      the place where angles wrap round is behind the hostile from them, where nobody is. In order by the plain
-        //      angle, two either side of due west (179 and -179 degrees) were a turn apart, and went to the same tile.
-        var pusherSum = Vector2.Zero;
-        for (var i = 0; i < _fighters.Count; i++)
-        {
-            if (i == anchorIndex || !_fighterArmed[i])
-                continue;
-
-            var offset = _fighterCoordinates[i].Position - hostileCoordinates.Position;
-            if (offset.LengthSquared() > 0.0001f)
-                pusherSum += Vector2.Normalize(offset);
-        }
-
-        var pusherBearing = pusherSum.LengthSquared() > 0.0001f ? pusherSum.ToAngle() : Angle.Zero;
-
-        _pushBearings.Clear();
-        for (var i = 0; i < _fighters.Count; i++)
-        {
-            if (i == anchorIndex || !_fighterArmed[i])
-                continue;
-
-            var offset = _fighterCoordinates[i].Position - hostileCoordinates.Position;
-            _pushBearings.Add((i, Angle.ShortestDistance(pusherBearing, offset.ToAngle())));
-        }
-
-        // Spread round it: no two closer than PushSpread, seen from the hostile.
-        _pushBearings.Sort(static (a, b) => a.Bearing.Theta.CompareTo(b.Bearing.Theta));
-        for (var i = 1; i < _pushBearings.Count; i++)
-        {
-            if (_pushBearings[i].Bearing.Theta - _pushBearings[i - 1].Bearing.Theta < PushSpread.Theta)
-                _pushBearings[i] = (_pushBearings[i].Index, _pushBearings[i - 1].Bearing + PushSpread);
-        }
+        var pusherBearing = GetPusherBearing(hostileCoordinates, anchorIndex);
+        SpreadPushBearings(hostileCoordinates, anchorIndex, pusherBearing);
 
         fightComponent.Pushers.Clear();
         foreach (var (pusherIndex, bearing) in _pushBearings)
@@ -589,6 +558,53 @@ public sealed partial class NpcSquadTacticsSystem
 
         var speakerUid = leaderUid is { } leader && _fighters.Contains(leader) ? leader : fightComponent.Pushers[0];
         _npcVoiceSystem.TrySpeakCallout(speakerUid, NpcCallout.Push, PushCalloutCooldown);
+    }
+
+    /// <summary>
+    ///     The way the pushers are from the hostile on the whole, which the bearings they go in by are kept relative to.
+    /// </summary>
+    private Angle GetPusherBearing(MapCoordinates hostileCoordinates, int anchorIndex)
+    {
+        // Bearings are kept relative to the way the pushers are from the hostile on the whole, and put in order by that: so
+        //      the place where angles wrap round is behind the hostile from them, where nobody is. In order by the plain
+        //      angle, two either side of due west (179 and -179 degrees) were a turn apart, and went to the same tile.
+        var pusherSum = Vector2.Zero;
+        for (var i = 0; i < _fighters.Count; i++)
+        {
+            if (i == anchorIndex || !_fighterArmed[i])
+                continue;
+
+            var offset = _fighterCoordinates[i].Position - hostileCoordinates.Position;
+            if (offset.LengthSquared() > 0.0001f)
+                pusherSum += Vector2.Normalize(offset);
+        }
+
+        return pusherSum.LengthSquared() > 0.0001f ? pusherSum.ToAngle() : Angle.Zero;
+    }
+
+    /// <summary>
+    ///     Fills <see cref="_pushBearings"/> with each pusher's bearing from the hostile, relative to
+    ///         <paramref name="pusherBearing"/>, in order, and spread so that no two are closer than <see cref="PushSpread"/>.
+    /// </summary>
+    private void SpreadPushBearings(MapCoordinates hostileCoordinates, int anchorIndex, Angle pusherBearing)
+    {
+        _pushBearings.Clear();
+        for (var i = 0; i < _fighters.Count; i++)
+        {
+            if (i == anchorIndex || !_fighterArmed[i])
+                continue;
+
+            var offset = _fighterCoordinates[i].Position - hostileCoordinates.Position;
+            _pushBearings.Add((i, Angle.ShortestDistance(pusherBearing, offset.ToAngle())));
+        }
+
+        // Spread round it: no two closer than PushSpread, seen from the hostile.
+        _pushBearings.Sort(static (a, b) => a.Bearing.Theta.CompareTo(b.Bearing.Theta));
+        for (var i = 1; i < _pushBearings.Count; i++)
+        {
+            if (_pushBearings[i].Bearing.Theta - _pushBearings[i - 1].Bearing.Theta < PushSpread.Theta)
+                _pushBearings[i] = (_pushBearings[i].Index, _pushBearings[i - 1].Bearing + PushSpread);
+        }
     }
 
     private void EndPush(EntityUid issuerUid, NpcSquadFightComponent fightComponent, NpcSquadTacticsSettings settings, TimeSpan now)
@@ -933,31 +949,7 @@ public sealed partial class NpcSquadTacticsSystem
         }
 
         var wanted = _fighters.Count >= 5 ? 2 : 1;
-        NpcFlankProbe? first = null;
-        NpcFlankProbe? second = null;
-        List<PathPoly>? firstPath = null;
-        List<PathPoly>? secondPath = null;
-        var firstScore = float.MaxValue;
-        var secondScore = float.MaxValue;
-
-        foreach (var probe in fightComponent.FlankProbes)
-        {
-            // Nothing dearer than the second best is of any use.
-            if (!TryScoreFlankRoute(probe, hostileCoordinates, settings, secondScore, out var path, out var score))
-                continue;
-
-            if (score < firstScore)
-            {
-                if (first != null && IsOtherSide(first, probe))
-                    (second, secondPath, secondScore) = (first, firstPath, firstScore);
-
-                (first, firstPath, firstScore) = (probe, path, score);
-            }
-            else if (score < secondScore && first != null && IsOtherSide(first, probe))
-            {
-                (second, secondPath, secondScore) = (probe, path, score);
-            }
-        }
+        PickFlankRoutes(fightComponent, hostileCoordinates, settings, out var first, out var firstPath, out var second, out var secondPath);
 
         CancelFlankProbes(fightComponent);
 
@@ -987,7 +979,53 @@ public sealed partial class NpcSquadTacticsSystem
             FollowFlankRoutes(issuerUid, fightComponent, now);
         }
 
-        // Said by one keeping it pinned, if any: the one sending them, not one going.
+        SpeakFlankCallout(leaderUid, fightComponent);
+    }
+
+    /// <summary>
+    ///     The best way round found and, if it is another flanker's and round the other side, the second best, each with its path.
+    ///         Null where none was found.
+    /// </summary>
+    private void PickFlankRoutes(NpcSquadFightComponent fightComponent,
+        MapCoordinates hostileCoordinates,
+        NpcSquadTacticsSettings settings,
+        out NpcFlankProbe? first,
+        out List<PathPoly>? firstPath,
+        out NpcFlankProbe? second,
+        out List<PathPoly>? secondPath)
+    {
+        first = null;
+        second = null;
+        firstPath = null;
+        secondPath = null;
+        var firstScore = float.MaxValue;
+        var secondScore = float.MaxValue;
+
+        foreach (var probe in fightComponent.FlankProbes)
+        {
+            // Nothing dearer than the second best is of any use.
+            if (!TryScoreFlankRoute(probe, hostileCoordinates, settings, secondScore, out var path, out var score))
+                continue;
+
+            if (score < firstScore)
+            {
+                if (first != null && IsOtherSide(first, probe))
+                    (second, secondPath, secondScore) = (first, firstPath, firstScore);
+
+                (first, firstPath, firstScore) = (probe, path, score);
+            }
+            else if (score < secondScore && first != null && IsOtherSide(first, probe))
+            {
+                (second, secondPath, secondScore) = (probe, path, score);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Has one of the fighters call out the flank: one keeping the hostile pinned if any, not one going.
+    /// </summary>
+    private void SpeakFlankCallout(EntityUid? leaderUid, NpcSquadFightComponent fightComponent)
+    {
         var speakerUid = leaderUid is { } leader && _fighters.Contains(leader) && !fightComponent.Flankers.Contains(leader)
             ? leader
             : GetFirstNonFlanker(fightComponent) ?? fightComponent.Flankers[0];

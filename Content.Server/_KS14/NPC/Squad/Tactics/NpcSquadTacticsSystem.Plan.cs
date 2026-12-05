@@ -1310,73 +1310,130 @@ public sealed partial class NpcSquadTacticsSystem
         plan.TargetTraits = target.Traits;
 
         _entranceAimClear.Clear();
-        var canFlash = (target.Traits & NpcContactTraits.Flashable) != 0x0;
-        bool? squadOnInternals = null;
-        bool? squadSeesThroughSmoke = null;
+        var search = new ThrowerSearch(plan, settings, target);
 
         foreach (var (memberUid, staging) in hunt.StagedMembers)
         {
             _npcHandsSystem.GetCarried(memberUid, _carried);
 
             // Where this member's throw would go, worked out when first wanted and then for every item it carries.
-            EntityCoordinates? throwCoordinates = null;
+            search.ThrowCoordinates = null;
 
             foreach (var itemUid in _carried)
             {
                 if (_flashOnTriggerQuery.HasComp(itemUid))
                 {
-                    if (canFlash && plan.FlashThrow == null)
-                    {
-                        throwCoordinates ??= GetThrowCoordinates(plan, target.Aim, memberUid, staging);
-                        plan.FlashThrow = new NpcSquadThrow(memberUid, itemUid, throwCoordinates.Value);
-                    }
-
+                    TryPickFlash(ref search, memberUid, staging, itemUid);
                     continue;
                 }
 
                 if (_roomSmokeQuery.HasComp(itemUid))
                 {
-                    // Gas over a screen, and either over nothing.
-                    squadOnInternals ??= CanSquadGoOnInternals();
-                    squadSeesThroughSmoke ??= DoesSquadSeeThroughSmoke();
-
-                    if (!plan.SmokeGasses &&
-                        TryGetSmokeUse(itemUid, target.Traits, squadOnInternals.Value, squadSeesThroughSmoke.Value, out var gasses) &&
-                        (gasses || plan.SmokeThrow == null))
-                    {
-                        throwCoordinates ??= GetThrowCoordinates(plan, target.Aim, memberUid, staging);
-                        plan.SmokeThrow = new NpcSquadThrow(memberUid, itemUid, throwCoordinates.Value);
-                        plan.SmokeGasses = gasses;
-                    }
-
+                    TryPickSmoke(ref search, memberUid, staging, itemUid);
                     continue;
                 }
 
-                if (plan.FragThrow != null || !IsGrenade(itemUid))
-                    continue;
-
-                // The view of the aim from the doorway is the same for everyone stacked on that way in.
-                if (!_entranceAimClear.TryGetValue(staging.EntranceIndex, out var aimClear))
-                {
-                    aimClear = IsAimClearFromEntrance(plan, target.Aim, staging);
-                    _entranceAimClear[staging.EntranceIndex] = aimClear;
-                }
-
-                EntityCoordinates coordinates;
-                if (aimClear)
-                {
-                    coordinates = target.Aim!.Value;
-                }
-                else
-                {
-                    throwCoordinates ??= GetThrowCoordinates(plan, target.Aim, memberUid, staging);
-                    coordinates = throwCoordinates.Value;
-                }
-
-                if (IsClearOfEveryone(hunt, coordinates, settings.PlanFragClearance))
-                    plan.FragThrow = new NpcSquadThrow(memberUid, itemUid, coordinates);
+                TryPickFrag(ref search, memberUid, staging, itemUid);
             }
         }
+    }
+
+    /// <summary>
+    ///     What <see cref="FindThrowers(NpcSquadPlan, NpcSquadTacticsSettings, NpcSofteningTarget)"/> works out lazily as it goes
+    ///         through the staged members and what they carry, so each is asked for at most once and only when a throw wants it.
+    /// </summary>
+    private struct ThrowerSearch
+    {
+        public readonly NpcSquadPlan Plan;
+        public readonly NpcSquadTacticsSettings Settings;
+        public readonly NpcSofteningTarget Target;
+        public readonly bool CanFlash;
+
+        public bool? SquadOnInternals;
+        public bool? SquadSeesThroughSmoke;
+
+        /// <summary>
+        ///     Where the current member's throw would go. Reset for each member.
+        /// </summary>
+        public EntityCoordinates? ThrowCoordinates;
+
+        public ThrowerSearch(NpcSquadPlan plan, NpcSquadTacticsSettings settings, NpcSofteningTarget target)
+        {
+            Plan = plan;
+            Settings = settings;
+            Target = target;
+            CanFlash = (target.Traits & NpcContactTraits.Flashable) != 0x0;
+            SquadOnInternals = null;
+            SquadSeesThroughSmoke = null;
+            ThrowCoordinates = null;
+        }
+    }
+
+    /// <summary>
+    ///     Takes the flashbang <paramref name="itemUid"/> as the plan's flash throw, if the hostile can be flashed and none is taken yet.
+    /// </summary>
+    private void TryPickFlash(ref ThrowerSearch search, EntityUid memberUid, NpcHuntStaging staging, EntityUid itemUid)
+    {
+        var plan = search.Plan;
+
+        if (!search.CanFlash || plan.FlashThrow != null)
+            return;
+
+        search.ThrowCoordinates ??= GetThrowCoordinates(plan, search.Target.Aim, memberUid, staging);
+        plan.FlashThrow = new NpcSquadThrow(memberUid, itemUid, search.ThrowCoordinates.Value);
+    }
+
+    /// <summary>
+    ///     Takes the smoke grenade <paramref name="itemUid"/> as the plan's smoke throw, if it suits the hostile and is better
+    ///         than the one taken (gas over a screen, and either over nothing).
+    /// </summary>
+    private void TryPickSmoke(ref ThrowerSearch search, EntityUid memberUid, NpcHuntStaging staging, EntityUid itemUid)
+    {
+        var plan = search.Plan;
+
+        search.SquadOnInternals ??= CanSquadGoOnInternals();
+        search.SquadSeesThroughSmoke ??= DoesSquadSeeThroughSmoke();
+
+        if (plan.SmokeGasses ||
+            !TryGetSmokeUse(itemUid, search.Target.Traits, search.SquadOnInternals.Value, search.SquadSeesThroughSmoke.Value, out var gasses) ||
+            !(gasses || plan.SmokeThrow == null))
+            return;
+
+        search.ThrowCoordinates ??= GetThrowCoordinates(plan, search.Target.Aim, memberUid, staging);
+        plan.SmokeThrow = new NpcSquadThrow(memberUid, itemUid, search.ThrowCoordinates.Value);
+        plan.SmokeGasses = gasses;
+    }
+
+    /// <summary>
+    ///     Takes the grenade <paramref name="itemUid"/> as the plan's frag throw, if it is one and the throw leaves everyone clear.
+    /// </summary>
+    private void TryPickFrag(ref ThrowerSearch search, EntityUid memberUid, NpcHuntStaging staging, EntityUid itemUid)
+    {
+        var plan = search.Plan;
+
+        if (plan.FragThrow != null || !IsGrenade(itemUid))
+            return;
+
+        // The view of the aim from the doorway is the same for everyone stacked on that way in.
+        if (!_entranceAimClear.TryGetValue(staging.EntranceIndex, out var aimClear))
+        {
+            aimClear = IsAimClearFromEntrance(plan, search.Target.Aim, staging);
+            _entranceAimClear[staging.EntranceIndex] = aimClear;
+        }
+
+        EntityCoordinates coordinates;
+        if (aimClear)
+        {
+            coordinates = search.Target.Aim!.Value;
+        }
+        else
+        {
+            search.ThrowCoordinates ??= GetThrowCoordinates(plan, search.Target.Aim, memberUid, staging);
+            coordinates = search.ThrowCoordinates.Value;
+        }
+
+        if (IsClearOfEveryone(plan.Hunt!, coordinates, search.Settings.PlanFragClearance))
+            plan.FragThrow = new NpcSquadThrow(memberUid, itemUid, coordinates);
     }
 
     /// <summary>
