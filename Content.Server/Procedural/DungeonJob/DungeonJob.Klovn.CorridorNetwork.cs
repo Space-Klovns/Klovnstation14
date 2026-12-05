@@ -1,15 +1,11 @@
-using System.Numerics;
 using System.Threading.Tasks;
 using Content.Server._KS14.Procedural;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
-using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Content.Shared.Procedural;
-using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
-using Robust.Shared.Random;
 
 namespace Content.Server.Procedural.DungeonJob;
 
@@ -54,66 +50,9 @@ public sealed partial class DungeonJob
         if (!await KsAddLoops(state))
             return;
 
-        // 5. As CorridorDunGen from here, the core's corridors with their own width and floor.
-        WidenCorridor(dungeon, gen.Width, state.CorridorTiles);
-        WidenCorridor(dungeon, state.Regions.CoreWidth, state.CoreCorridorTiles);
-
-        var setTiles = new List<(Vector2i, Tile)>();
-        var tileDef = (ContentTileDefinition) _tileDefManager[gen.Tile];
-        var coreTileDef = (ContentTileDefinition) _tileDefManager[gen.CoreTile ?? gen.Tile];
-
-        foreach (var tile in state.CorridorTiles)
-        {
-            if (reservedTiles.Contains(tile))
-                continue;
-
-            setTiles.Add((tile, _tile.GetVariantTile(tileDef, random)));
-        }
-
-        foreach (var tile in state.CoreCorridorTiles)
-        {
-            if (reservedTiles.Contains(tile))
-                continue;
-
-            setTiles.Add((tile, _tile.GetVariantTile(coreTileDef, random)));
-        }
-
-        _maps.SetTiles(_gridUid, _grid, setTiles);
-        dungeon.CorridorTiles.UnionWith(state.CorridorTiles);
-        dungeon.CorridorTiles.UnionWith(state.CoreCorridorTiles);
-
-        if (dungeon.KsCore is { } core)
-        {
-            core.CoreCorridorTiles.UnionWith(state.CoreCorridorTiles);
-
-            // A connector is joined when a corridor runs past each of its doors.
-            for (var i = 0; i < core.Connectors.Count; i++)
-            {
-                var connector = core.Connectors[i];
-                var connectorRoom = state.Rooms[connector.Room];
-                var innerSide = KsSideOf(connectorRoom, connector.InnerDoor);
-
-                connector.Joined = state.CorridorTiles.Contains(connector.OuterDoor + connector.Outward.ToIntVec()) &&
-                                   innerSide is { } side &&
-                                   state.CoreCorridorTiles.Contains(connector.InnerDoor + side.ToIntVec());
-                core.Connectors[i] = connector;
-            }
-        }
-
-        if (dungeon.KsSectors is { } sectors)
-        {
-            // A gate is joined when a corridor runs past each of its doors.
-            for (var i = 0; i < sectors.Gates.Count; i++)
-            {
-                var gate = sectors.Gates[i];
-                var gateRoom = state.Rooms[gate.Room];
-                gate.Joined = KsSideOf(gateRoom, gate.DoorA) is { } sideA &&
-                              KsSideOf(gateRoom, gate.DoorB) is { } sideB &&
-                              state.CorridorTiles.Contains(gate.DoorA + sideA.ToIntVec()) &&
-                              state.CorridorTiles.Contains(gate.DoorB + sideB.ToIntVec());
-                sectors.Gates[i] = gate;
-            }
-        }
+        KsLayCorridorFloor(state);
+        KsMarkJoinedConnectors(state);
+        KsMarkJoinedGates(state);
 
         dungeon.Rebuild();
         BuildCorridorExterior(dungeon);
