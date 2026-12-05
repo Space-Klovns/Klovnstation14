@@ -66,7 +66,32 @@ public readonly record struct KsRaidScoreChangedEvent(EntityUid RuleUid, NetUser
 ///         fed light has been switched by the time this is raised.
 /// </summary>
 [ByRefEvent]
-public readonly record struct KsRaidPowerChangedEvent(EntityUid RuleUid, EntityUid RaidMapUid, bool Powered);
+public readonly record struct KsRaidPowerChangedEvent(
+    EntityUid RuleUid,
+    EntityUid RaidMapUid,
+    bool Powered,
+    KsRaidPowerChangeCause Cause = KsRaidPowerChangeCause.Plant);
+
+/// <summary>
+///     What changed a raid facility's power (<see cref="KsRaidPowerChangedEvent"/>).
+/// </summary>
+public enum KsRaidPowerChangeCause : byte
+{
+    /// <summary>
+    ///     Someone at the plant: sabotage, or putting it right.
+    /// </summary>
+    Plant,
+
+    /// <summary>
+    ///     The power first coming up, as the raid opens.
+    /// </summary>
+    Opening,
+
+    /// <summary>
+    ///     Switched from afar (<c>KsRaidPowerSystem.TrySwitchPower</c>): the site's response, or an admin.
+    /// </summary>
+    Remote,
+}
 
 /// <summary>
 ///     The raid's response force was set off: by the rule's response trigger <paramref name="TriggerIndex"/>, or by an

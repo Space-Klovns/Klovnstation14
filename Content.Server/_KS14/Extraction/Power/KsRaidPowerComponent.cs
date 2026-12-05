@@ -43,4 +43,17 @@ public sealed partial class KsRaidPowerComponent : Component
 
     [ViewVariables]
     public int CutOffCount;
+
+    /// <summary>
+    ///     The bus has been live: any change from now on is not the raid opening.
+    /// </summary>
+    [ViewVariables]
+    public bool HasBeenLive;
+
+    /// <summary>
+    ///     The state <see cref="KsRaidPowerSystem.TrySwitchPower"/> last switched the plant to, until the bus follows:
+    ///         that change is remote, not the plant's.
+    /// </summary>
+    [ViewVariables]
+    public bool? RemoteSwitch;
 }
