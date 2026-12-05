@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
@@ -37,7 +38,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     private static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
 
     [Flags]
-    internal enum KsRaidTileFlags : byte
+    internal enum KsRaidLayoutTileFlags : byte
     {
         None = 0,
 
@@ -89,13 +90,13 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             return false;
         }
 
-        if (GetRingZonesProblem(theme) is { } ringProblem)
+        if (theme.GetRingZonesProblem(SectorCount) is { } ringProblem)
         {
             failure = ringProblem;
             return false;
         }
 
-        var ringZones = HasRingZones(theme);
+        var ringZones = theme.HasRingZones();
         if (ringZones != (sectors is { Quartered: true }))
         {
             failure = ringZones
@@ -152,7 +153,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             {
                 if (component.Contains(tile)
                     && roomOfTile[tile] == roomIndex
-                    && (tiles[tile] & KsRaidTileFlags.Door) == 0)
+                    && (tiles[tile] & KsRaidLayoutTileFlags.Door) == 0)
                 {
                     room.Tiles.Add(tile);
                 }
@@ -161,7 +162,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             if (room.Tiles.Count == 0)
                 continue;
 
-            room.Tiles.Sort(CompareTiles);
+            room.Tiles.Sort(KsTileOrder.Compare);
             raidRoomOf[roomIndex] = rooms.Count;
             rooms.Add(room);
         }
@@ -214,7 +215,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
             foreach (var tile in room.Tiles)
             {
-                if ((tiles[tile] & KsRaidTileFlags.MobFree) == 0)
+                if ((tiles[tile] & KsRaidLayoutTileFlags.MobFree) == 0)
                     continue;
 
                 extractionPool.Add(tile);
@@ -237,7 +238,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             farEnough = tile => coreWalk.TryGetValue(tile, out var walk) && walk >= theme.MinCoreWalkRatio * DistanceToBox(tile, coreBounds);
         }
 
-        extractionPool.Sort(CompareTiles);
+        extractionPool.Sort(KsTileOrder.Compare);
 
         if (PickInsertions(tiles, insertionCandidates, avoidedInsertionCandidates, farEnough, theme.InsertionCount, random) is not { } insertions)
         {
@@ -391,55 +392,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         return null;
     }
 
-    /// <summary>
-    ///     Whether the theme's zones are ring zones (<see cref="KsRaidZone.Ring"/>), for a sectored map.
-    /// </summary>
-    public static bool HasRingZones(KsRaidThemePrototype theme)
-    {
-        return theme.Zones.Count > 0 && theme.Zones.TrueForAll(zone => zone.Ring != null);
-    }
-
-    /// <summary>
-    ///     What is wrong with a theme's ring zones, if anything: rings on some zones and not others; not exactly one
-    ///         belt zone and one core zone, the core's last; no outer zone; more sectors asked for than there are.
-    /// </summary>
-    public static string? GetRingZonesProblem(KsRaidThemePrototype theme)
-    {
-        var ringed = theme.Zones.FindAll(zone => zone.Ring != null).Count;
-        if (ringed == 0)
-            return null;
-
-        if (ringed != theme.Zones.Count)
-            return $"theme {theme.ID} sets a ring on {ringed} of its {theme.Zones.Count} zones, not on all or none";
-
-        var outer = theme.Zones.FindAll(zone => zone.Ring == KsRaidRing.Outer);
-        if (outer.Count == 0)
-            return $"theme {theme.ID} has no outer ring zone";
-
-        if (theme.Zones.FindAll(zone => zone.Ring == KsRaidRing.Belt).Count != 1)
-            return $"theme {theme.ID} has not exactly one belt zone";
-
-        if (theme.Zones.FindAll(zone => zone.Ring == KsRaidRing.Core).Count != 1 || theme.Zones[^1].Ring != KsRaidRing.Core)
-            return $"theme {theme.ID} has not exactly one core zone, last";
-
-        var leastSectors = 0;
-        var mostSectors = 0;
-        foreach (var zone in outer)
-        {
-            if (zone.MinSectors > zone.MaxSectors)
-                return $"theme {theme.ID} has an outer zone of at least {zone.MinSectors} sectors and at most {zone.MaxSectors}";
-
-            leastSectors += zone.MinSectors;
-            mostSectors += zone.SectorWeight > 0f ? zone.MaxSectors : zone.MinSectors;
-        }
-
-        if (leastSectors > SectorCount || mostSectors < SectorCount)
-            return $"theme {theme.ID}'s outer zones take {leastSectors} to {mostSectors} sectors, not {SectorCount}";
-
-        return null;
-    }
-
-    private const int SectorCount = 4;
+    public const int SectorCount = 4;
 
     private static KsRaidRoomRole GetRole(KsDungeonCore? core, Dictionary<int, KsDungeonGate> gateOfRoom, int roomIndex)
     {
@@ -505,7 +458,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         KsDungeonSectors sectors,
         KsDungeonCore core,
         IReadOnlyList<DungeonRoom> dungeonRooms,
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
         List<KsRaidRoom> rooms,
         Dictionary<int, int> raidRoomOf,
         HashSet<Vector2i> component,
@@ -808,7 +761,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     private static bool CheckCore(
         KsDungeonCore core,
         IReadOnlyList<DungeonRoom> dungeonRooms,
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
         HashSet<Vector2i> component,
         List<KsRaidRoom> rooms,
         Dictionary<int, int> raidRoomOf,
@@ -1054,16 +1007,16 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     /// <summary>
     ///     Every non-empty tile of the grid, with what stands on it.
     /// </summary>
-    private Dictionary<Vector2i, KsRaidTileFlags> ClassifyTiles(Entity<MapGridComponent> grid)
+    private Dictionary<Vector2i, KsRaidLayoutTileFlags> ClassifyTiles(Entity<MapGridComponent> grid)
     {
-        var tiles = new Dictionary<Vector2i, KsRaidTileFlags>();
+        var tiles = new Dictionary<Vector2i, KsRaidLayoutTileFlags>();
         const int mobMask = (int) CollisionGroup.MobMask;
         const int mobLayer = (int) CollisionGroup.MobLayer;
 
         var tileEnumerator = _mapSystem.GetAllTiles(grid.Owner, grid.Comp);
         while (tileEnumerator.MoveNext(out var tileRef))
         {
-            var flags = KsRaidTileFlags.Passable | KsRaidTileFlags.MobFree;
+            var flags = KsRaidLayoutTileFlags.Passable | KsRaidLayoutTileFlags.MobFree;
 
             var anchored = _mapSystem.GetAnchoredEntities(grid.Owner, grid.Comp, tileRef.Value.GridIndices);
             while (anchored.MoveNext(out var anchoredUid))
@@ -1073,15 +1026,15 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
                 var isDoor = _doorQuery.HasComp(anchoredUid);
                 if (isDoor)
-                    flags |= KsRaidTileFlags.Door;
+                    flags |= KsRaidLayoutTileFlags.Door;
 
                 // Not only the Impassable layer: airlocks, machines and some walls block mobs through the Mid and
                 // High layers alone.
                 if ((physicsComponent.CollisionLayer & mobMask) != 0 && !isDoor && !_climbableQuery.HasComp(anchoredUid))
-                    flags &= ~KsRaidTileFlags.Passable;
+                    flags &= ~KsRaidLayoutTileFlags.Passable;
 
                 if ((physicsComponent.CollisionLayer & mobMask) != 0 || (physicsComponent.CollisionMask & mobLayer) != 0)
-                    flags &= ~KsRaidTileFlags.MobFree;
+                    flags &= ~KsRaidLayoutTileFlags.MobFree;
             }
 
             tiles[tileRef.Value.GridIndices] = flags;
@@ -1095,7 +1048,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///         the indices of those rooms in ascending order.
     /// </summary>
     private static HashSet<Vector2i> FindLargestComponent(
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
         IReadOnlyList<DungeonRoom> dungeonRooms,
         Dictionary<Vector2i, int> roomOfTile,
         out List<int> roomIndices)
@@ -1107,7 +1060,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         for (var roomIndex = 0; roomIndex < dungeonRooms.Count; roomIndex++)
         {
             var roomTiles = new List<Vector2i>(dungeonRooms[roomIndex].Tiles);
-            roomTiles.Sort(CompareTiles);
+            roomTiles.Sort(KsTileOrder.Compare);
 
             foreach (var start in roomTiles)
             {
@@ -1151,7 +1104,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///         where <paramref name="farEnough"/> allows. Null if both together are too few for <paramref name="count"/>.
     /// </summary>
     internal static List<Vector2i>? PickInsertions(
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
         List<Vector2i> preferred,
         List<Vector2i> avoided,
         Predicate<Vector2i>? farEnough,
@@ -1164,8 +1117,8 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             avoided = avoided.FindAll(farEnough);
         }
 
-        preferred.Sort(CompareTiles);
-        avoided.Sort(CompareTiles);
+        preferred.Sort(KsTileOrder.Compare);
+        avoided.Sort(KsTileOrder.Compare);
         if (preferred.Count + avoided.Count < count)
             return null;
 
@@ -1179,7 +1132,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///         (kept, first in the list) up to <paramref name="count"/> in all.
     /// </summary>
     private static List<Vector2i> PickSpreadOut(
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
         List<Vector2i> candidates,
         int count,
         System.Random random,
@@ -1224,7 +1177,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     /// <summary>
     ///     Steps by foot from the nearest source, for every passable tile that can be walked to from one.
     /// </summary>
-    private static Dictionary<Vector2i, int> WalkingDistance(Dictionary<Vector2i, KsRaidTileFlags> tiles, List<Vector2i> sources)
+    private static Dictionary<Vector2i, int> WalkingDistance(Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles, List<Vector2i> sources)
     {
         var distance = new Dictionary<Vector2i, int>();
         var queue = new Queue<Vector2i>();
@@ -1249,14 +1202,8 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         return distance;
     }
 
-    private static bool IsPassable(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
+    private static bool IsPassable(Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles, Vector2i tile)
     {
-        return tiles.TryGetValue(tile, out var flags) && (flags & KsRaidTileFlags.Passable) != 0;
-    }
-
-    private static int CompareTiles(Vector2i first, Vector2i second)
-    {
-        var byX = first.X.CompareTo(second.X);
-        return byX != 0 ? byX : first.Y.CompareTo(second.Y);
+        return tiles.TryGetValue(tile, out var flags) && (flags & KsRaidLayoutTileFlags.Passable) != 0;
     }
 }

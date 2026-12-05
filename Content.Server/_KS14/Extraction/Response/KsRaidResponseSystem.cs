@@ -1,3 +1,4 @@
+using Content.Server._KS14.Extraction.Announcements;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Population;
@@ -5,6 +6,7 @@ using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.NPC.Components;
 using Content.Server._KS14.NPC.Systems;
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Item;
 using Content.Shared.Maps;
 using Content.Shared.Mobs.Components;
@@ -49,6 +51,13 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
     [Dependency] private EntityQuery<ItemComponent> _itemQuery = default!;
     [Dependency] private EntityQuery<NpcSensorsComponent> _sensorsQuery = default!;
+    [Dependency] private KsRaidAnnouncementSystem _raidAnnouncementSystem = default!;
+
+    /// <summary>
+    ///     Said as the rifts open: with the power cut by the response, or (also with no power to cut) without.
+    /// </summary>
+    private static readonly LocId IsolationMessage = "ks-extraction-announce-response-isolation";
+    private static readonly LocId LockMessage = "ks-extraction-announce-response-lock";
 
     [SubscribeLocalEvent]
     private void OnRaidStarted(ref KsRaidStartedEvent args)
@@ -63,7 +72,7 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
         stateComponent.Phase = KsRaidResponsePhase.Armed;
         stateComponent.NextCheck = _gameTiming.CurTime;
         stateComponent.TileZone = _raidTileSystem.GetZoneOfTiles(raidMapComponent, (raidMapComponent.GridUid, gridComponent));
-        stateComponent.Centre = FindCentre(raidMapComponent);
+        stateComponent.Centre = KsRaidTileSystem.FindCentre(raidMapComponent);
 
         WatchItems((args.RaidMapUid, stateComponent, raidMapComponent), responseComponent);
     }
@@ -203,6 +212,9 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
         stateComponent.PowerCut = responseComponent.CutPower ? CutPower(raid.Owner) : KsRaidResponsePowerCut.None;
         if (stateComponent.PowerCut == KsRaidResponsePowerCut.Cut && responseComponent.PowerCutSound != null)
             _audioSystem.PlayGlobal(responseComponent.PowerCutSound, Filter.BroadcastMap(Transform(raid.Owner).MapID), recordReplay: true);
+
+        var announcement = stateComponent.PowerCut == KsRaidResponsePowerCut.Cut ? IsolationMessage : LockMessage;
+        _raidAnnouncementSystem.Announce(raid.Owner, KsPopupMessage.Create(announcement), responseComponent.AnnouncementSound);
 
         stateComponent.Sites = PickSites(raid, responseComponent);
         if (stateComponent.Sites.Count < responseComponent.SquadCount)

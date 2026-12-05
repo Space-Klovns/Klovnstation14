@@ -322,7 +322,7 @@ public sealed partial class DungeonJob
                     if (corridorDoors[a].Piece == corridorDoors[b].Piece || corridorDoors[a].Area != corridorDoors[b].Area)
                         continue;
 
-                    var (first, second) = KsTileOrder(corridorDoors[a].Tile, corridorDoors[b].Tile) <= 0 ? (a, b) : (b, a);
+                    var (first, second) = KsTileOrder.Compare(corridorDoors[a].Tile, corridorDoors[b].Tile) <= 0 ? (a, b) : (b, a);
                     edges.Add(new KsCorridorEdge(first, second, (corridorDoors[b].Tile - corridorDoors[a].Tile).Length));
                 }
             }
@@ -333,8 +333,8 @@ public sealed partial class DungeonJob
                 if (comparison != 0)
                     return comparison;
 
-                comparison = KsTileOrder(corridorDoors[x.DoorA].Tile, corridorDoors[y.DoorA].Tile);
-                return comparison != 0 ? comparison : KsTileOrder(corridorDoors[x.DoorB].Tile, corridorDoors[y.DoorB].Tile);
+                comparison = KsTileOrder.Compare(corridorDoors[x.DoorA].Tile, corridorDoors[y.DoorA].Tile);
+                return comparison != 0 ? comparison : KsTileOrder.Compare(corridorDoors[x.DoorB].Tile, corridorDoors[y.DoorB].Tile);
             });
         }
 
@@ -870,7 +870,7 @@ public sealed partial class DungeonJob
                 var room = dungeon.Rooms[roomIndex];
                 roomTiles.Clear();
                 roomTiles.AddRange(room.Tiles);
-                roomTiles.Sort(KsTileOrder);
+                roomTiles.Sort(KsTileOrder.Compare);
 
                 var mainPiece = -1;
                 var mainSize = 0;
@@ -950,15 +950,6 @@ public sealed partial class DungeonJob
 
             return room.Tiles.Contains(inside) ? -1 : _mainPieceOfRoom[roomIndex];
         }
-    }
-
-    /// <summary>
-    ///     Orders tiles by X, then Y.
-    /// </summary>
-    private static int KsTileOrder(Vector2i a, Vector2i b)
-    {
-        var comparison = a.X.CompareTo(b.X);
-        return comparison != 0 ? comparison : a.Y.CompareTo(b.Y);
     }
 
     private static int KsFind(int[] componentOf, int node)

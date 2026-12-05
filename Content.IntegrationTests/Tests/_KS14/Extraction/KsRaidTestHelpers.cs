@@ -11,6 +11,7 @@ using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Server.Procedural;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Power.Bus;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
@@ -47,28 +48,7 @@ public static class KsRaidTestHelpers
     {
         var server = pair.Server;
         var entityManager = server.EntMan;
-        var mapSystem = entityManager.System<SharedMapSystem>();
-
-        var mapUid = EntityUid.Invalid;
-        MapGridComponent? gridComponent = null;
-        Task<List<Dungeon>>? task = null;
-
-        await server.WaitPost(() =>
-        {
-            mapUid = mapSystem.CreateMap(out _, runMapInit: false);
-            gridComponent = entityManager.EnsureComponent<MapGridComponent>(mapUid);
-            var config = entityManager.System<KsRaidGenerationSystem>().GetDungeonConfig(theme);
-            task = entityManager.System<DungeonSystem>().GenerateDungeonAsync(config, mapUid, gridComponent, Vector2i.Zero, seed);
-        });
-
-        var ticks = 0;
-        for (; ticks < maxTicks && !task!.IsCompleted; ticks++)
-        {
-            await pair.RunTicksSync(1);
-        }
-
-        Assert.That(task!.IsCompleted, Is.True, $"{theme.ID} seed {seed}: the dungeon was not generated in {maxTicks} ticks");
-        var dungeons = await task;
+        var (mapUid, gridComponent, dungeons, ticks) = await GenerateDungeon(pair, theme, seed, maxTicks);
 
         var layoutMilliseconds = 0.0;
         await server.WaitAssertion(() =>
@@ -98,6 +78,43 @@ public static class KsRaidTestHelpers
         });
 
         return (ticks, layoutMilliseconds);
+    }
+
+    /// <summary>
+    ///     Generates the theme's dungeon from <paramref name="seed"/> on a new map whose grid is the map itself, over as
+    ///         many ticks as it takes. Fails the test if that is more than <paramref name="maxTicks"/>. The caller
+    ///         deletes the map.
+    /// </summary>
+    public static async Task<(EntityUid MapUid, MapGridComponent Grid, List<Dungeon> Dungeons, int Ticks)> GenerateDungeon(
+        TestPair pair,
+        KsRaidThemePrototype theme,
+        int seed,
+        int maxTicks)
+    {
+        var server = pair.Server;
+        var entityManager = server.EntMan;
+        var mapSystem = entityManager.System<SharedMapSystem>();
+
+        var mapUid = EntityUid.Invalid;
+        MapGridComponent? gridComponent = null;
+        Task<List<Dungeon>>? task = null;
+
+        await server.WaitPost(() =>
+        {
+            mapUid = mapSystem.CreateMap(out _, runMapInit: false);
+            gridComponent = entityManager.EnsureComponent<MapGridComponent>(mapUid);
+            var config = entityManager.System<KsRaidGenerationSystem>().GetDungeonConfig(theme);
+            task = entityManager.System<DungeonSystem>().GenerateDungeonAsync(config, mapUid, gridComponent, Vector2i.Zero, seed);
+        });
+
+        var ticks = 0;
+        for (; ticks < maxTicks && !task!.IsCompleted; ticks++)
+        {
+            await pair.RunTicksSync(1);
+        }
+
+        Assert.That(task!.IsCompleted, Is.True, $"{theme.ID} seed {seed}: the dungeon was not generated in {maxTicks} ticks");
+        return (mapUid, gridComponent!, await task, ticks);
     }
 
     private static readonly Vector2i[] WalkOffsets = [Vector2i.Up, Vector2i.Down, Vector2i.Left, Vector2i.Right];

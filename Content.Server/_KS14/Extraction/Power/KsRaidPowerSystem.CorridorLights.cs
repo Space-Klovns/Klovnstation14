@@ -2,6 +2,7 @@ using System.Linq;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.EntityTable;
+using Content.Shared._KS14.Extraction.Themes;
 using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Extraction.Power;
@@ -39,8 +40,7 @@ public sealed partial class KsRaidPowerSystem
             roomTiles.UnionWith(room.Tiles);
         }
 
-        var reserved = new HashSet<Vector2i>(raidMap.Comp.InsertionTiles);
-        reserved.UnionWith(raidMap.Comp.ExtractionTiles);
+        var reserved = _raidReservations.Collect(raidMap, KsRaidReserve.Insertions, KsRaidReserve.Extractions);
 
         var candidates = new List<(Vector2i Tile, Direction WallSide)>();
         foreach (var (tile, flags) in tiles)

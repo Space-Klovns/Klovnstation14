@@ -1,6 +1,8 @@
 using System.Numerics;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
+using static Content.Server._KS14.Extraction.Generation.KsRaidTileSystem;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
@@ -238,7 +240,7 @@ public sealed partial class KsRaidResponseSystem
             members.Sort((first, second) =>
             {
                 var byDistance = (first - anchorTile).LengthSquared.CompareTo((second - anchorTile).LengthSquared);
-                return byDistance != 0 ? byDistance : CompareTiles(first, second);
+                return byDistance != 0 ? byDistance : KsTileOrder.Compare(first, second);
             });
 
             var memberTiles = new List<Vector2i> { anchorTile };
@@ -264,13 +266,7 @@ public sealed partial class KsRaidResponseSystem
         if (neighbours != currentNeighbours)
             return neighbours > currentNeighbours;
 
-        return CompareTiles(tile, current) < 0;
-    }
-
-    private static int CompareTiles(Vector2i first, Vector2i second)
-    {
-        var byX = first.X.CompareTo(second.X);
-        return byX != 0 ? byX : first.Y.CompareTo(second.Y);
+        return KsTileOrder.Compare(tile, current) < 0;
     }
 
     /// <summary>
@@ -295,7 +291,7 @@ public sealed partial class KsRaidResponseSystem
             ranked.Sort((first, second) =>
             {
                 var byScore = Score(second, bearing, responseComponent.RadialWeight, maxRadius).CompareTo(Score(first, bearing, responseComponent.RadialWeight, maxRadius));
-                return byScore != 0 ? byScore : CompareTiles(first.Anchor, second.Anchor);
+                return byScore != 0 ? byScore : KsTileOrder.Compare(first.Anchor, second.Anchor);
             });
 
             foreach (var option in ranked)
@@ -414,7 +410,7 @@ public sealed partial class KsRaidResponseSystem
                 var tile = new Vector2i(x, y);
                 var distance = (tile - preferredTile).LengthSquared;
                 if (distance > bestDistance
-                    || distance == bestDistance && best is { } current && CompareTiles(tile, current) > 0
+                    || distance == bestDistance && best is { } current && KsTileOrder.Compare(tile, current) > 0
                     || _arrivalTiles.Contains(tile)
                     || !raidMapComponent.Distance.ContainsKey(tile)
                     || !IsTileFree(grid, tile))
@@ -455,53 +451,5 @@ public sealed partial class KsRaidResponseSystem
 
         Log.Warning($"Raid response member {prototype} made no mob at {coordinates}.");
         return null;
-    }
-
-    /// <summary>
-    ///     The tile the squads make for: nearest the core's middle, or with no core the middle of every reachable room
-    ///         tile, among the reachable tiles.
-    /// </summary>
-    private static Vector2i FindCentre(KsRaidMapComponent raidMapComponent)
-    {
-        Vector2 aim;
-        if (raidMapComponent.CoreBounds is { } coreBounds)
-            aim = coreBounds.Center;
-        else
-        {
-            var sum = Vector2.Zero;
-            var count = 0;
-            foreach (var room in raidMapComponent.Rooms)
-            {
-                foreach (var tile in room.Tiles)
-                {
-                    if (!raidMapComponent.Distance.ContainsKey(tile))
-                        continue;
-
-                    sum += TileCentre(tile);
-                    count++;
-                }
-            }
-
-            aim = count > 0 ? sum / count : Vector2.Zero;
-        }
-
-        var centre = Vector2i.Zero;
-        var centreDistance = float.MaxValue;
-        foreach (var tile in raidMapComponent.Distance.Keys)
-        {
-            var distance = (TileCentre(tile) - aim).LengthSquared();
-            if (distance > centreDistance || distance == centreDistance && CompareTiles(tile, centre) > 0)
-                continue;
-
-            centre = tile;
-            centreDistance = distance;
-        }
-
-        return centre;
-    }
-
-    private static Vector2 TileCentre(Vector2i tile)
-    {
-        return new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
     }
 }

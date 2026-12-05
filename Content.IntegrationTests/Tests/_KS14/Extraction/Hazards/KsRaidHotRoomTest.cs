@@ -9,6 +9,7 @@ using Content.Server.NPC.Pathfinding;
 using Content.Server.Radiation.Components;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.Radiation.Components;
+using Content.Shared._KS14.Extraction.Themes;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;

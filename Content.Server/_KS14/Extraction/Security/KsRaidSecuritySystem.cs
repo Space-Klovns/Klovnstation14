@@ -3,6 +3,8 @@ using System.Numerics;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Power;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Security;
 using Content.Shared._KS14.FieldGenerator;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
@@ -26,6 +28,7 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
+    [Dependency] private KsRaidReservations _raidReservations = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _raidPowerQuery = default!;
 
     private static readonly Angle WorldVecOffset = Angle.FromDegrees(90);
@@ -43,16 +46,16 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
         var securityComponent = EnsureComp<KsRaidSecurityComponent>(raidMap.Owner);
         var tiles = _raidTileSystem.ClassifyTiles(grid);
 
-        var reserved = new HashSet<Vector2i>(raidMap.Comp.InsertionTiles);
-        reserved.UnionWith(raidMap.Comp.ExtractionTiles);
+        var reserved = _raidReservations.Collect(
+            raidMap,
+            KsRaidReserve.Insertions,
+            KsRaidReserve.Extractions,
+            KsRaidReserve.Plant);
 
         // Sites that later fixtures keep their distance from; the plant is one.
         var sites = new List<Vector2i>();
         if (_raidPowerQuery.TryComp(raidMap.Owner, out var raidPowerComponent))
-        {
-            reserved.UnionWith(raidPowerComponent.PlantTiles);
             sites.AddRange(raidPowerComponent.PlantTiles);
-        }
 
         if (theme.ConnectorSecurity is { } connectorSecurity)
             PlaceConnectorFixtures(raidMap, grid, connectorSecurity, tiles, reserved, sites, securityComponent, random);

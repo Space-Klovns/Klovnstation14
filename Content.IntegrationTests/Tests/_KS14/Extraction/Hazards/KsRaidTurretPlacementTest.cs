@@ -8,6 +8,7 @@ using Content.Server._KS14.Extraction.Hazards;
 using Content.Server.NPC.HTN;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Hazards;
+using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Procedural;
 using NUnit.Framework;
