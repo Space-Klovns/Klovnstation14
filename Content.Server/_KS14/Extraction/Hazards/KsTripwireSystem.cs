@@ -24,7 +24,7 @@ public sealed partial class KsTripwireSystem : SharedKsTripwireSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
-    [Dependency] private SharedPointLightSystem _pointLightSystem = default!;
+    [Dependency] private KsAlarmLightSystem _alarmLightSystem = default!;
     [Dependency] private SharedAmbientSoundSystem _ambientSoundSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedNpcSensorSystem _npcSensorSystem = default!;
@@ -34,8 +34,6 @@ public sealed partial class KsTripwireSystem : SharedKsTripwireSystem
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private EntityQuery<KsTripwireComponent> _tripwireQuery = default!;
     [Dependency] private EntityQuery<Robust.Shared.Physics.FixturesComponent> _fixturesQuery = default!;
-    [Dependency] private EntityQuery<KsAlarmLitComponent> _alarmLitQuery = default!;
-    [Dependency] private EntityQuery<PointLightComponent> _pointLightQuery = default!;
 
     private readonly HashSet<Entity<KsPowerBusLoadComponent>> _busLoads = new();
 
@@ -137,7 +135,7 @@ public sealed partial class KsTripwireSystem : SharedKsTripwireSystem
     {
         foreach (var lightUid in entity.Comp.ReddenedLights)
         {
-            ReleaseLight(lightUid, entity.Owner);
+            _alarmLightSystem.Release(lightUid, entity.Owner);
         }
 
         entity.Comp.ReddenedLights.Clear();
@@ -191,44 +189,11 @@ public sealed partial class KsTripwireSystem : SharedKsTripwireSystem
 
         _busLoads.Clear();
         _entityLookupSystem.GetEntitiesInRange(Transform(entity.Owner).Coordinates, entity.Comp.LightRange, _busLoads);
+        var look = new KsAlarmLightLook(entity.Comp.AlarmColor, entity.Comp.AlarmEnergyFactor);
         foreach (var busLoad in _busLoads)
         {
-            if (!_pointLightQuery.TryComp(busLoad.Owner, out var pointLightComponent))
-                continue;
-
-            var alarmLitComponent = _alarmLitQuery.CompOrNull(busLoad.Owner);
-            if (alarmLitComponent == null)
-            {
-                alarmLitComponent = AddComp<KsAlarmLitComponent>(busLoad.Owner);
-                alarmLitComponent.OriginalColor = pointLightComponent.Color;
-                alarmLitComponent.OriginalEnergy = pointLightComponent.Energy;
-            }
-
-            alarmLitComponent.Alarms.Add(entity.Owner);
-            alarmingComponent.ReddenedLights.Add(busLoad.Owner);
-            _pointLightSystem.SetColor(busLoad.Owner, entity.Comp.AlarmColor, pointLightComponent);
-            _pointLightSystem.SetEnergy(busLoad.Owner, alarmLitComponent.OriginalEnergy * entity.Comp.AlarmEnergyFactor, pointLightComponent);
+            if (_alarmLightSystem.Hold(busLoad.Owner, entity.Owner, look))
+                alarmingComponent.ReddenedLights.Add(busLoad.Owner);
         }
-    }
-
-    /// <summary>
-    ///     Lets the light go from this alarm; the last alarm to let go gives it its colour and energy back.
-    /// </summary>
-    private void ReleaseLight(EntityUid lightUid, EntityUid alarmUid)
-    {
-        if (TerminatingOrDeleted(lightUid) || !_alarmLitQuery.TryComp(lightUid, out var alarmLitComponent))
-            return;
-
-        alarmLitComponent.Alarms.Remove(alarmUid);
-        if (alarmLitComponent.Alarms.Count != 0)
-            return;
-
-        if (_pointLightQuery.TryComp(lightUid, out var pointLightComponent))
-        {
-            _pointLightSystem.SetColor(lightUid, alarmLitComponent.OriginalColor, pointLightComponent);
-            _pointLightSystem.SetEnergy(lightUid, alarmLitComponent.OriginalEnergy, pointLightComponent);
-        }
-
-        RemComp<KsAlarmLitComponent>(lightUid);
     }
 }

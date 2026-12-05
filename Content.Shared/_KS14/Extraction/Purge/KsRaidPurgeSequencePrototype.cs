@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Light;
 using Robust.Shared.Audio;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
@@ -20,8 +21,8 @@ public sealed partial class KsRaidPurgeSequencePrototype : IPrototype, ISerializ
     [DataField(required: true)]
     public List<KsRaidPurgeStage> Stages = new();
 
-    [DataField]
-    public KsRaidPurgePulse Pulse = new();
+    [DataField(required: true)]
+    public KsRaidPurgePulse Pulse = default!;
 
     void ISerializationHooks.AfterDeserialization()
     {
@@ -66,6 +67,68 @@ public sealed partial class KsRaidPurgeStage
     /// </summary>
     [DataField]
     public SoundSpecifier? AnnouncementSound;
+
+    /// <summary>
+    ///     How the facility's bus lights look through this stage. Null: as they are.
+    /// </summary>
+    [DataField]
+    public KsRaidPurgeStageLights? Lights;
+
+    /// <summary>
+    ///     Played on a loop to everyone on the raid map through the stage. Null: silence.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? Klaxon;
+
+    /// <summary>
+    ///     How strongly the edges of the screen pulse red, 0 to 1.
+    /// </summary>
+    [DataField]
+    public float BorderIntensity;
+
+    /// <summary>
+    ///     How strongly static covers the screen, 0 to 1.
+    /// </summary>
+    [DataField]
+    public float StaticIntensity;
+
+    /// <summary>
+    ///     How often the camera jolts. Null: never.
+    /// </summary>
+    [DataField]
+    public TimeSpan? ShakeInterval;
+
+    /// <summary>
+    ///     How far each jolt kicks the camera.
+    /// </summary>
+    [DataField]
+    public float ShakeStrength;
+}
+
+/// <summary>
+///     The look a purge stage gives every bus light of the raid map. A light that is out (broken, unpowered) stays out:
+///         only its colour and brightness change.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidPurgeStageLights
+{
+    /// <summary>
+    ///     Null: the light's own.
+    /// </summary>
+    [DataField]
+    public Color? Color;
+
+    /// <summary>
+    ///     The light's own energy is multiplied by this while <see cref="Color"/> holds it.
+    /// </summary>
+    [DataField]
+    public float EnergyFactor = 1f;
+
+    /// <summary>
+    ///     Null: steady.
+    /// </summary>
+    [DataField]
+    public KsLightPulse? Pulse;
 }
 
 /// <summary>
@@ -74,6 +137,45 @@ public sealed partial class KsRaidPurgeStage
 [DataDefinition]
 public sealed partial class KsRaidPurgePulse
 {
+    /// <summary>
+    ///     How fast the front spreads from the clock's origin, in metres (tiles) a second. Nothing is purged before the
+    ///         front reaches it.
+    /// </summary>
+    [DataField(required: true)]
+    public float Speed;
+
+    /// <summary>
+    ///     The front, as drawn: its colour (alpha is how strongly it tints), how wide a band it is and how far it bends
+    ///         what is behind it, in metres.
+    /// </summary>
+    [DataField(required: true)]
+    public Color WaveColor;
+
+    [DataField(required: true)]
+    public float WaveWidth;
+
+    [DataField(required: true)]
+    public float WaveDistortion;
+
+    /// <summary>
+    ///     As the front passes a player: their screen washed in this colour, fading over <see cref="FlashTime"/>, a
+    ///         camera kick and this sound. From then on static covers their screen this strongly.
+    /// </summary>
+    [DataField(required: true)]
+    public Color FlashColor;
+
+    [DataField(required: true)]
+    public TimeSpan FlashTime;
+
+    [DataField(required: true)]
+    public float PassKick;
+
+    [DataField]
+    public SoundSpecifier? PassSound;
+
+    [DataField(required: true)]
+    public float PassStaticIntensity;
+
     [DataField]
     public LocId? Announcement;
 

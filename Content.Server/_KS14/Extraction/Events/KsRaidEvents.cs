@@ -113,3 +113,12 @@ public readonly record struct KsRaidResponseInsertedEvent(EntityUid RuleUid, Ent
 /// </summary>
 [ByRefEvent]
 public readonly record struct KsRaidExposureChangedEvent(EntityUid MobUid, bool Exposed);
+
+/// <summary>
+///     Asked by the rule before each hit of the purge: how far it has reached. Unanswered, it reaches everything on the
+///         raid map at once. Pure.
+/// </summary>
+/// <param name="Origin">Where it spreads from.</param>
+/// <param name="Radius">How far from <see cref="Origin"/> it has reached; infinite once it reaches everything.</param>
+[ByRefEvent]
+public record struct KsRaidGetPurgeReachEvent(EntityUid RaidMapUid, bool Limited = false, System.Numerics.Vector2 Origin = default, float Radius = float.PositiveInfinity);
