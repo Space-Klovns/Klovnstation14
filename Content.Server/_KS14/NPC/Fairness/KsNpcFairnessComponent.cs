@@ -46,6 +46,13 @@ public sealed partial class KsNpcFairnessComponent : Component
     [DataField, AlwaysPushInheritance]
     public KsNpcMistakesSettings? Mistakes;
 
+    /// <summary>
+    ///     Firing, some of the time, with a friend in the way. Null for never: it holds the shot, as any NPC does. See
+    ///         <see cref="KsNpcFriendlyFireSystem"/>.
+    /// </summary>
+    [DataField, AlwaysPushInheritance]
+    public KsNpcFriendlyFireSettings? FriendlyFire;
+
     // Runtime state below: not saved, not settable from VV.
 
     /// <summary>
