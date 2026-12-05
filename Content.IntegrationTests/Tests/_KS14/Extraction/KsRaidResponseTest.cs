@@ -82,7 +82,7 @@ public sealed class KsRaidResponseTest : GameTest
     private readonly EntProtoId _mob = KsRaidTestPrototypes.Ids.MobId;
     private static readonly EntProtoId HumanPrototype = "MobHuman";
 
-    public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
+    public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
 
     private const float GenerationCapSeconds = 120f;
     private const int SettleTicks = 10;
@@ -116,7 +116,7 @@ public sealed class KsRaidResponseTest : GameTest
 
     /// <summary>
     ///     A mob made on a map of the test's own and sent into the raid by the deploy pad's own path, so the raid knows
-    ///         it as a contractor.
+    ///         it as a contractor. The test's one player takes it over, as a contractor needs one.
     /// </summary>
     private async Task<EntityUid> DeployContractor(EntProtoId prototype)
     {
@@ -126,6 +126,7 @@ public sealed class KsRaidResponseTest : GameTest
         {
             mobUid = SEntMan.SpawnEntity(prototype, testMap.GridCoords);
             Assert.That(Server.System<KsRaidDeployPadSystem>().TryDeploy(mobUid), Is.True, "the contractor should deploy");
+            Server.PlayerMan.SetAttachedEntity(Pair.Player!, mobUid);
         });
 
         await Pair.RunTicksSync(1);

@@ -27,6 +27,11 @@ public sealed partial class DungeonRoomPrototype
     /// <summary>
     ///     The quarter turns (0-3, anticlockwise) the room may be placed at. Null: any.
     /// </summary>
+    /// <remarks>
+    ///     Only <c>PrefabDunGen</c> honours it, and counts the turn within the room's pack, which is itself placed turned:
+    ///         it fixes the room's orientation in its pack, not on the map. <c>KsCoreDunGen</c>'s core rooms and
+    ///         <c>KsSectorDunGen</c>'s gate rooms ignore it.
+    /// </remarks>
     [DataField]
     public List<int>? KsTurns;
 

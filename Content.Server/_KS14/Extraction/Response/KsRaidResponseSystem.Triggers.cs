@@ -40,7 +40,7 @@ public sealed partial class KsRaidResponseSystem
     }
 
     /// <summary>
-    ///     Whether a contractor of the raid, alive, stands on a tile of <paramref name="zone"/> or deeper.
+    ///     Whether a contractor of the raid, present (<see cref="KsRaidContractorSystem.IsPresent"/>), stands on a tile of <paramref name="zone"/> or deeper.
     /// </summary>
     private bool IsContractorInZone(Entity<KsRaidResponseStateComponent, KsRaidMapComponent> raid, int zone)
     {
@@ -49,7 +49,7 @@ public sealed partial class KsRaidResponseSystem
 
         foreach (var contractorUid in raid.Comp1.Contractors)
         {
-            if (!IsContractorOnMap(contractorUid, raid.Owner))
+            if (!_contractorSystem.IsPresent(contractorUid, raid.Owner))
                 continue;
 
             var tile = _mapSystem.WorldToTile(raid.Comp2.GridUid, gridComponent, _transformSystem.GetWorldPosition(contractorUid));
@@ -58,16 +58,6 @@ public sealed partial class KsRaidResponseSystem
         }
 
         return false;
-    }
-
-    /// <summary>
-    ///     A contractor still alive and still on the raid map.
-    /// </summary>
-    private bool IsContractorOnMap(EntityUid contractorUid, EntityUid raidMapUid)
-    {
-        return !TerminatingOrDeleted(contractorUid)
-               && Transform(contractorUid).MapUid == raidMapUid
-               && !_mobStateSystem.IsDead(contractorUid);
     }
 
     // MobStateChangedEvent is a by-value event, so this is a plain broadcast handler.
@@ -217,7 +207,7 @@ public sealed partial class KsRaidResponseSystem
         {
             if (raid.Comp1.Contractors.Contains(holderUid))
             {
-                if (IsContractorOnMap(holderUid, raid.Owner))
+                if (_contractorSystem.IsPresent(holderUid, raid.Owner))
                     Fire(raid, responseComponent, entity.Comp.TriggerIndex, force: false);
 
                 return;

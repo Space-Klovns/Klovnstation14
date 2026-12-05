@@ -5,6 +5,17 @@ ks-extraction-fence-sold = { CAPITALIZE(THE($item)) } уходит в люк. { 
     [few] талона
    *[many] талонов
 }.
+ks-extraction-fence-sold-many = { $count } { $count ->
+    [one] предмет уходит
+    [few] предмета уходят
+   *[many] предметов уходят
+} в люк. { $scrip } { $scrip ->
+    [one] талон
+    [few] талона
+   *[many] талонов
+}.
+ks-extraction-fence-refused-none = Скупщику нечего покупать.
+ks-extraction-fence-not-contractor = Скупщик с вами не говорит.
 ks-extraction-fence-currency = { $amount ->
     [one] талон
     [few] талона

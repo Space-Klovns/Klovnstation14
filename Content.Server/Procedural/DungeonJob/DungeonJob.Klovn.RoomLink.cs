@@ -220,8 +220,9 @@ public sealed partial class DungeonJob
 
     /// <summary>
     ///     Whether <paramref name="door"/> can be a door of <paramref name="roomIndex"/>: an existing door there is
-    ///         reused; otherwise the room must be under its door cap, and no other door may touch it (its flank
-    ///         windows would land on that door), except <paramref name="partnerDoor"/> at the other end of the link.
+    ///         reused; otherwise the room's door rules must allow it (<see cref="KsDoorRuleAllows"/>), the room must
+    ///         be under its door cap, and no other door may touch it (its flank windows would land on that door),
+    ///         except <paramref name="partnerDoor"/> at the other end of the link.
     /// </summary>
     private static bool KsDoorFits(
         Dungeon dungeon,
@@ -236,6 +237,9 @@ public sealed partial class DungeonJob
 
         if (roomDoors.Contains(door))
             return true;
+
+        if (!KsDoorRuleAllows(dungeon, roomIndex, door))
+            return false;
 
         if (doors.Contains(door))
             return true;
@@ -254,12 +258,16 @@ public sealed partial class DungeonJob
 
     /// <summary>
     ///     Whether a link between two rooms keeps to one region of the dungeon: both rooms outside a core, or both in
-    ///         it, never a connector or gate room; every tile of the run in the core for core rooms, and none of it in or
+    ///         it, never a connector or gate room or a room with fixed doors; every tile of the run in the core for core rooms, and none of it in or
     ///         touching the core for the rest. On a map with a belt (<see cref="Dungeon.KsSectors"/>) the same holds
     ///         for areas: both rooms in one, and every tile of the run in it, outside the core not touching another.
     /// </summary>
     private static bool KsLinkStaysInRegion(Dungeon dungeon, int roomA, int roomB, Vector2i doorA, Vector2i step, int gap)
     {
+        // A room with fixed doors is entered from a corridor only, as a connector is.
+        if (KsHasFixedDoors(dungeon, roomA) || KsHasFixedDoors(dungeon, roomB))
+            return false;
+
         if (dungeon.KsCore is not { } core)
             return true;
 

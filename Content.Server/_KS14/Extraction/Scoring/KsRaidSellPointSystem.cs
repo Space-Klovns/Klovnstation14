@@ -22,13 +22,16 @@ public sealed partial class KsRaidSellPointSystem : SharedKsRaidSellPointSystem
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsRaidSellPointComponent> sellPoint, ref MapInitEvent args)
     {
-        SetSellRate(sellPoint, _scoringSystem.TryGetLedger(out var ledger) ? ledger.Comp.SellRate : null);
+        if (_scoringSystem.TryGetLedger(out var ledger))
+            SetLedgerTerms(sellPoint, ledger.Comp.SellRate, ledger.Comp.PointsType);
+        else
+            SetLedgerTerms(sellPoint, sellRate: null, pointsType: null);
     }
 
     [SubscribeLocalEvent]
     private void OnLedgerStartup(Entity<KsRaidLedgerComponent> ledger, ref ComponentStartup args)
     {
-        RefreshAll(ledger.Comp.SellRate);
+        RefreshAll(ledger.Comp.SellRate, ledger.Comp.PointsType);
     }
 
     [SubscribeLocalEvent]
@@ -36,25 +39,27 @@ public sealed partial class KsRaidSellPointSystem : SharedKsRaidSellPointSystem
     {
         // Another ledger, if there is one, takes over; the one going is still enumerated, so it is skipped.
         float? sellRate = null;
+        string? pointsType = null;
         var query = EntityQueryEnumerator<KsRaidLedgerComponent>();
         while (query.MoveNext(out var otherUid, out var otherComponent))
         {
             if (otherUid != ledger.Owner)
             {
                 sellRate = otherComponent.SellRate;
+                pointsType = otherComponent.PointsType;
                 break;
             }
         }
 
-        RefreshAll(sellRate);
+        RefreshAll(sellRate, pointsType);
     }
 
-    private void RefreshAll(float? sellRate)
+    private void RefreshAll(float? sellRate, string? pointsType)
     {
         var query = EntityQueryEnumerator<KsRaidSellPointComponent>();
         while (query.MoveNext(out var sellPointUid, out var sellPointComponent))
         {
-            SetSellRate((sellPointUid, sellPointComponent), sellRate);
+            SetLedgerTerms((sellPointUid, sellPointComponent), sellRate, pointsType);
         }
     }
 }

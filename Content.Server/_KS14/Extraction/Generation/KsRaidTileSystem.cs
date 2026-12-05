@@ -183,6 +183,50 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Whether <paramref name="width"/> tiles from <paramref name="start"/> along <paramref name="across"/> are a
+    ///         cross-section of a straight passage exactly that wide: all free, reachable corridor (no room, no door, and
+    ///         none of it <paramref name="reserved"/>), closed by a wall just past both ends; and the same, reserved tiles
+    ///         aside, for the <paramref name="margin"/> cross-sections on each side of it along the passage.
+    /// </summary>
+    public static bool IsStraightSection(
+        KsRaidMapComponent raidMapComponent,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        HashSet<Vector2i> roomTiles,
+        HashSet<Vector2i> reserved,
+        Vector2i start,
+        Vector2i across,
+        int width,
+        int margin)
+    {
+        var along = new Vector2i(across.Y, across.X);
+        for (var offset = -margin; offset <= margin; offset++)
+        {
+            var first = start + along * offset;
+            if ((GetFlags(tiles, first - across) & KsRaidTileFlags.Blocked) == 0
+                || (GetFlags(tiles, first + across * width) & KsRaidTileFlags.Blocked) == 0)
+            {
+                return false;
+            }
+
+            for (var step = 0; step < width; step++)
+            {
+                var tile = first + across * step;
+                var flags = GetFlags(tiles, tile);
+                if ((flags & KsRaidTileFlags.Free) == 0
+                    || (flags & KsRaidTileFlags.Door) != 0
+                    || roomTiles.Contains(tile)
+                    || !raidMapComponent.Distance.ContainsKey(tile)
+                    || (offset == 0 && reserved.Contains(tile)))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     ///     The middle of the facility: the reachable tile nearest the core's middle, or with no core the middle of every
     ///         reachable room tile. Where the site's response makes for, and where the purge starts from.
     /// </summary>

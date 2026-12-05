@@ -33,12 +33,14 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 [TestOf(typeof(KsRaidReinforcementSystem))]
 public sealed class KsRaidReinforcementTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
+    public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
 
     private readonly EntProtoId _rule = "KsTestExtractionRuleReinforced";
     private readonly ProtoId<KsRaidThemePrototype> _theme = "KsTestRaidThemeReinforced";
     private readonly EntProtoId _npc = "KsTestRaidReinforcementNpc";
     private readonly EntProtoId _contractor = "KsTestRaidReinforcementContractor";
+    private readonly EntProtoId _ghost = "KsTestRaidReinforcementGhost";
+    private readonly EntProtoId _farRule = "KsTestExtractionRuleReinforcedFar";
 
     private const float GenerationCapSeconds = 120f;
 
@@ -53,6 +55,10 @@ public sealed class KsRaidReinforcementTest : GameTest
   id: KsTestRaidReinforcementContractor
   components:
   - type: MobState
+
+# A ghost: no mob state.
+- type: entity
+  id: KsTestRaidReinforcementGhost
 
 # Every outer sector is the one kind, so every sector is a group.
 - type: ksRaidTheme
@@ -99,15 +105,61 @@ public sealed class KsRaidReinforcementTest : GameTest
     - duration: 600
       themes:
       - KsTestRaidThemeReinforced
+
+# The same, with a clearance no tile satisfies: no arrival can come while a contractor counts.
+- type: ksRaidTheme
+  id: KsTestRaidThemeReinforcedFar
+  dungeon: KsTestDungeonSectored
+  requireCore: true
+  minCoreWalkRatio: 1.5
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 30
+  npcSafeDistance: 0
+  maxNpcs: 40
+  zones:
+  - ring: Outer
+    npcBudgetPerRoom: 3
+    npcs:
+    - entity: KsTestRaidReinforcementNpc
+    reinforcement:
+      openingFraction: 0.3
+      interval: 6
+      groupSize: 2
+      stopBeforeEnd: 120
+      clearance: 1000
+      sightRange: 20
+      retryDelay: 1
+      tilesTried: 60
+  - ring: Belt
+  - ring: Core
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleReinforcedFar
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeReinforcedFar
 ";
 
     private KsRaidThemePrototype Theme => SProtoMan.Index(_theme);
 
     private KsRaidZoneReinforcement Settings => Theme.Zones.First(zone => zone.Reinforcement != null).Reinforcement!;
 
-    private async Task<(EntityUid RuleUid, EntityUid MapUid)> StartRaid()
+    private async Task<(EntityUid RuleUid, EntityUid MapUid)> StartRaid(EntProtoId? ruleId = null)
     {
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, ruleId ?? _rule);
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
         return (ruleUid, SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value);
     }
@@ -203,6 +255,7 @@ public sealed class KsRaidReinforcementTest : GameTest
             contractorUid = SEntMan.SpawnEntity(_contractor, coordinates);
             var deployed = new KsRaidDeployedEvent(SComp<KsRaidMapComponent>(mapUid).RuleUid, contractorUid, mapUid);
             SEntMan.EventBus.RaiseEvent(EventSource.Local, ref deployed);
+            Server.PlayerMan.SetAttachedEntity(Pair.Player!, contractorUid);
             known.UnionWith(LiveNpcsOn(mapUid));
         });
 
@@ -231,6 +284,43 @@ public sealed class KsRaidReinforcementTest : GameTest
         }
 
         Assert.That(arrivals, Is.Positive, "nobody arrived in four intervals, so nothing was checked");
+    }
+
+    /// <summary>
+    ///     Arrivals judge sight and clearance by the contractors who are mobs with a player in them. On a theme whose
+    ///         clearance no tile satisfies, a living controlled contractor stops every arrival, and a ghost that used
+    ///         the pad stops none.
+    /// </summary>
+    [Test]
+    public async Task OnlyALivingControlledContractorKeepsArrivalsAway([Values] bool living)
+    {
+        var (_, mapUid) = await StartRaid(_farRule);
+        var interval = Settings.Interval.TotalSeconds;
+        var known = new HashSet<EntityUid>();
+        await Server.WaitPost(() =>
+        {
+            var raidMap = SComp<KsRaidMapComponent>(mapUid);
+            var tile = SComp<KsRaidReinforcementStateComponent>(mapUid).Groups.Values.First().Rooms[0].Tiles[0];
+            var coordinates = Server.System<SharedMapSystem>().GridTileToLocal(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid), tile);
+            var contractorUid = SEntMan.SpawnEntity(living ? _contractor : _ghost, coordinates);
+            var deployed = new KsRaidDeployedEvent(raidMap.RuleUid, contractorUid, mapUid);
+            SEntMan.EventBus.RaiseEvent(EventSource.Local, ref deployed);
+            Server.PlayerMan.SetAttachedEntity(Pair.Player!, contractorUid);
+            known.UnionWith(LiveNpcsOn(mapUid));
+        });
+
+        var arrivals = 0;
+        var capTicks = KsRaidTestHelpers.SecondsToTicks(Pair, (float) (interval * 4));
+        for (var tick = 0; tick < capTicks; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await Server.WaitPost(() => arrivals += LiveNpcsOn(mapUid).Count(uid => known.Add(uid)));
+        }
+
+        if (living)
+            Assert.That(arrivals, Is.Zero, "someone arrived within the clearance of a living contractor");
+        else
+            Assert.That(arrivals, Is.Positive, "a ghost kept the arrivals away");
     }
 
     /// <summary>
