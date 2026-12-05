@@ -86,6 +86,13 @@ public sealed class KsRaidPowerTest : GameTest
     supplyRampRate: 1000000
     supplyRampTolerance: 1000000
 
+# A stock tube fitting on the bus, as the raid's corridor fittings are, with the cable receiver every fitting has.
+- type: entity
+  parent: Poweredlight
+  id: KsTestRaidBusFitting
+  components:
+  - type: KsPowerBusLoad
+
 - type: entityTable
   id: KsTestRaidRivalSources
   table: !type:AllSelector
@@ -188,6 +195,8 @@ public sealed class KsRaidPowerTest : GameTest
     private readonly EntProtoId _workLight = KsRaidTestPrototypes.Ids.WorkLightId;
     private readonly EntProtoId _joinedRule = "KsTestExtractionRuleJoined";
     private readonly EntProtoId _rivalGenerator = "KsTestRaidRivalGenerator";
+    private readonly EntProtoId _busFitting = "KsTestRaidBusFitting";
+    private static readonly EntProtoId CableFitting = "Poweredlight";
 
     public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
 
@@ -503,8 +512,45 @@ public sealed class KsRaidPowerTest : GameTest
     ///     With the plant on the network, a <c>Plant</c> zone's airlocks have power exactly while the plant runs, and an
     ///         <c>Always</c> zone's keep it with the plant off.
     /// </summary>
+    /// <summary>
+    ///     A bus load placed on a joined raid after the plant (as the corridor fittings are, or by anyone later) has the
+    ///         bus as its only feed, though the plant's cable is in reach: the injector alone switched off darkens it,
+    ///         while a plain fitting beside it stays lit on the cable.
+    /// </summary>
     [Test]
-    [Ignore("About one raid in ten: an atlas LV cable the plant's cable touches stays on a separate node group; see handover-S5.md")]
+    public async Task LateBusLoadOnAJoinedRaidHasOnlyTheBus()
+    {
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _joinedRule);
+        var raidMapUid = await WaitForRaid(ruleUid);
+        EntityUid busFittingUid = default, cableFittingUid = default, injectorUid = default;
+        await Server.WaitPost(() =>
+        {
+            var power = SComp<KsRaidPowerComponent>(raidMapUid);
+            injectorUid = power.Injector!.Value;
+            var coordinates = SComp<TransformComponent>(power.Generator!.Value).Coordinates;
+            busFittingUid = SEntMan.SpawnAtPosition(_busFitting, coordinates);
+            cableFittingUid = SEntMan.SpawnAtPosition(CableFitting, coordinates);
+        });
+
+        await Pair.RunTicksSync(SettleTicks);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(IsOn(busFittingUid), Is.True, "the bus fitting should be lit while the plant runs");
+            Assert.That(IsOn(cableFittingUid), Is.True, "precondition: the plant's cable feeds a plain fitting here");
+            Server.System<KsPowerSwitchSystem>().SetOn(injectorUid, false);
+        });
+
+        await Pair.RunTicksSync(SettleTicks);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(IsOn(cableFittingUid), Is.True, "precondition: the generator still runs with the injector off");
+            Assert.That(IsOn(busFittingUid), Is.False, "a bus load placed late should not be fed by the plant's cable with the bus down");
+        });
+
+        await EndRaid(ruleUid);
+    }
+
+    [Test]
     public async Task DoorsFollowTheirZone()
     {
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _joinedRule);

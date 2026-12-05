@@ -1,8 +1,12 @@
+using System.Linq;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.Power.Components;
+using Content.Server.Power.Nodes;
+using Content.Shared.NodeContainer;
+using Content.Shared.NodeContainer.NodeGroups;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Extraction.Themes.Power;
-using Content.Shared._KS14.Power.Bus;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Doors.Components;
 using Content.Shared.Power;
@@ -22,8 +26,9 @@ public sealed partial class KsRaidPowerSystem
     [Dependency] private EntityQuery<ApcComponent> _apcQuery = default!;
     [Dependency] private EntityQuery<PowerSupplierComponent> _supplierQuery = default!;
     [Dependency] private EntityQuery<AirlockComponent> _airlockQuery = default!;
-    [Dependency] private EntityQuery<KsPowerBusLoadComponent> _busLoadQuery = default!;
     [Dependency] private EntityQuery<ExtensionCableReceiverComponent> _extensionReceiverQuery = default!;
+    [Dependency] private EntityQuery<NodeContainerComponent> _nodeContainerQuery = default!;
+    [Dependency] private NodeGroupSystem _nodeGroupSystem = default!;
 
     /// <summary>
     ///     What a step of new cable costs onto a tile holding something that stops a mob (a wall, a machine), against 1
@@ -53,12 +58,16 @@ public sealed partial class KsRaidPowerSystem
     }
 
     /// <summary>
-    ///     Lays <paramref name="cable"/> on <paramref name="tile"/> unless a low-voltage cable is there already.
+    ///     Lays <paramref name="cable"/> on <paramref name="tile"/> unless a low-voltage cable is there already. True if
+    ///         it laid one.
     /// </summary>
-    private void LayCable(Entity<MapGridComponent> grid, HashSet<Vector2i> cableTiles, Vector2i tile, EntProtoId cable)
+    private bool LayCable(Entity<MapGridComponent> grid, HashSet<Vector2i> cableTiles, Vector2i tile, EntProtoId cable)
     {
-        if (cableTiles.Add(tile))
-            SpawnAtPosition(cable, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile));
+        if (!cableTiles.Add(tile))
+            return false;
+
+        SpawnAtPosition(cable, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile));
+        return true;
     }
 
     /// <summary>
@@ -93,70 +102,121 @@ public sealed partial class KsRaidPowerSystem
     }
 
     /// <summary>
-    ///     Joins every low-voltage cable on the grid to the plant's, one network at a time, nearest first: AutoCabling
-    ///         joins the atlas into one network, but later stages (breaches) can cut it into several. Each join is the
-    ///         cheapest run of new cable (<see cref="TryFindCableRun"/>) from what is joined so far.
+    ///     Joins every low-voltage cable on the grid to the plant's network, one network at a time, nearest first:
+    ///         AutoCabling joins the atlas into one network, but later stages (breaches) can cut it into several, and a
+    ///         cable terminal keeps two touching cables apart. What is joined is the engine's own answer: the node groups
+    ///         after an update, not a model of them. Each join is the cheapest run of new cable
+    ///         (<see cref="TryFindCableRun"/>) from the plant's network to a cable outside it.
     /// </summary>
     private void ConnectPlant(
         Entity<MapGridComponent> grid,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> cableTiles,
-        IReadOnlyList<Vector2i> plantTiles,
+        Vector2i generatorTile,
         EntProtoId cable)
     {
-        var joined = new HashSet<Vector2i>();
-        AddCableNetwork(joined, cableTiles, plantTiles);
-        while (TryFindCableRun(tiles, cableTiles, joined, out var path, out var reached))
+        var cutEdges = GetTerminalCutEdges(grid);
+
+        // Every pass lays cable on at least one tile without any, so this ends.
+        while (true)
         {
-            foreach (var tile in path)
+            _nodeGroupSystem.ForceUpdate();
+            var (joined, apart) = GetLowVoltageNetworkSplit(grid, generatorTile);
+            if (apart.Count == 0)
+                return;
+
+            var laid = 0;
+            if (TryFindCableRun(tiles, apart, joined, cutEdges, out var path))
             {
-                LayCable(grid, cableTiles, tile, cable);
-                joined.Add(tile);
+                foreach (var tile in path)
+                {
+                    laid += LayCable(grid, cableTiles, tile, cable) ? 1 : 0;
+                }
             }
 
-            AddCableNetwork(joined, cableTiles, [reached]);
+            if (laid == 0)
+            {
+                Log.Error($"Raid power could not join {apart.Count} low-voltage cable tiles to the plant's network on {ToPrettyString(grid)}.");
+                return;
+            }
         }
-
     }
 
     /// <summary>
-    ///     Adds to <paramref name="joined"/> every cable tile connected to <paramref name="starts"/> through cable tiles.
+    ///     The tiles of the grid's low-voltage cables on the same node group as the one on
+    ///         <paramref name="generatorTile"/>, and the tiles of those on any other. Node groups are read as they
+    ///         stand, so update them first.
     /// </summary>
-    private static void AddCableNetwork(HashSet<Vector2i> joined, HashSet<Vector2i> cableTiles, IEnumerable<Vector2i> starts)
+    private (HashSet<Vector2i> Joined, HashSet<Vector2i> Apart) GetLowVoltageNetworkSplit(Entity<MapGridComponent> grid, Vector2i generatorTile)
     {
-        var queue = new Queue<Vector2i>();
-        foreach (var start in starts)
+        var groupOfTile = new Dictionary<Vector2i, INodeGroup?>();
+        var children = Transform(grid).ChildEnumerator;
+        while (children.MoveNext(out var childUid))
         {
-            if (joined.Add(start))
-                queue.Enqueue(start);
-        }
-
-        while (queue.TryDequeue(out var tile))
-        {
-            foreach (var offset in Neighbours)
+            var transformComponent = Transform(childUid);
+            if (transformComponent.Anchored
+                && _cableQuery.TryComp(childUid, out var cableComponent)
+                && cableComponent.CableType == CableType.Apc
+                && _nodeContainerQuery.TryComp(childUid, out var nodeContainerComponent))
             {
-                var next = tile + offset;
-                if (cableTiles.Contains(next) && joined.Add(next))
-                    queue.Enqueue(next);
+                var node = nodeContainerComponent.Nodes.Values.FirstOrDefault(node => node is CableNode);
+                groupOfTile[_mapSystem.TileIndicesFor(grid, transformComponent.Coordinates)] = node?.NodeGroup;
             }
         }
+
+        var plantGroup = groupOfTile.GetValueOrDefault(generatorTile);
+        var joined = new HashSet<Vector2i>();
+        var apart = new HashSet<Vector2i>();
+        foreach (var (tile, group) in groupOfTile)
+        {
+            (group != null && group == plantGroup ? joined : apart).Add(tile);
+        }
+
+        return (joined, apart);
+    }
+
+    /// <summary>
+    ///     The pairs of touching tiles whose cables never connect: a cable terminal cuts the step from its own tile to
+    ///         the one it faces, both ways (<see cref="CableNode.GetReachableNodes"/>). Each pair is held both ways round.
+    /// </summary>
+    private HashSet<(Vector2i, Vector2i)> GetTerminalCutEdges(Entity<MapGridComponent> grid)
+    {
+        var cutEdges = new HashSet<(Vector2i, Vector2i)>();
+        var children = Transform(grid).ChildEnumerator;
+        while (children.MoveNext(out var childUid))
+        {
+            var transformComponent = Transform(childUid);
+            if (!transformComponent.Anchored
+                || !_nodeContainerQuery.TryComp(childUid, out var nodeContainerComponent)
+                || !nodeContainerComponent.Nodes.Values.Any(node => node is CableTerminalNode))
+            {
+                continue;
+            }
+
+            var tile = _mapSystem.TileIndicesFor(grid, transformComponent.Coordinates);
+            var faced = tile + transformComponent.LocalRotation.GetCardinalDir().ToIntVec();
+            cutEdges.Add((tile, faced));
+            cutEdges.Add((faced, tile));
+        }
+
+        return cutEdges;
     }
 
     /// <summary>
     ///     The cheapest run of tiles over the grid (<see cref="BlockedCableCost"/>) from any of
-    ///         <paramref name="sources"/> to the nearest cable tile that is not one of them; ties go by
-    ///         <see cref="KsTileOrder"/>. <paramref name="path"/> holds the tiles between the two, none of which holds
-    ///         cable yet. False if no cable tile is left to reach.
+    ///         <paramref name="sources"/> to the nearest of <paramref name="targets"/> that is not one of them, never
+    ///         stepping across one of <paramref name="cutEdges"/>; ties go by <see cref="KsTileOrder"/>.
+    ///         <paramref name="path"/> holds the tiles between the two, none of which holds cable yet if every cable
+    ///         tile is a source or a target. False if no target is left to reach.
     /// </summary>
     private static bool TryFindCableRun(
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
-        HashSet<Vector2i> cableTiles,
+        HashSet<Vector2i> targets,
         HashSet<Vector2i> sources,
-        out List<Vector2i> path,
-        out Vector2i reached)
+        HashSet<(Vector2i, Vector2i)> cutEdges,
+        out List<Vector2i> path)
     {
         path = new List<Vector2i>();
-        reached = default;
         var costs = new Dictionary<Vector2i, int>();
         var previous = new Dictionary<Vector2i, Vector2i>();
         var frontier = new PriorityQueue<Vector2i, (int Cost, Vector2i Tile)>(Comparer<(int Cost, Vector2i Tile)>.Create(
@@ -175,9 +235,8 @@ public sealed partial class KsRaidPowerSystem
             if (priority.Cost > costs[tile])
                 continue;
 
-            if (!sources.Contains(tile) && cableTiles.Contains(tile))
+            if (!sources.Contains(tile) && targets.Contains(tile))
             {
-                reached = tile;
                 for (var step = previous[tile]; !sources.Contains(step); step = previous[step])
                 {
                     path.Add(step);
@@ -189,7 +248,7 @@ public sealed partial class KsRaidPowerSystem
             foreach (var offset in Neighbours)
             {
                 var next = tile + offset;
-                if (!tiles.TryGetValue(next, out var flags))
+                if (!tiles.TryGetValue(next, out var flags) || cutEdges.Contains((tile, next)))
                     continue;
 
                 var cost = priority.Cost + ((flags & KsRaidTileFlags.Blocked) != 0 ? BlockedCableCost : 1);
@@ -206,24 +265,11 @@ public sealed partial class KsRaidPowerSystem
     }
 
     /// <summary>
-    ///     With the plant on the network, a bus load's cable would feed it from the generator while the bus is dead
-    ///         (the injector alone sabotaged), so the bus is left its only feed.
-    /// </summary>
-    private void DetachBusLoads(Entity<MapGridComponent> grid)
-    {
-        var children = Transform(grid).ChildEnumerator;
-        while (children.MoveNext(out var childUid))
-        {
-            if (_busLoadQuery.HasComp(childUid))
-                RemComp<ExtensionCableReceiverComponent>(childUid);
-        }
-    }
-
-    /// <summary>
     ///     Powers each airlock as its zone's <see cref="KsRaidZone.DoorPower"/> says. A door belongs to the zone of a
     ///         room it opens into, or, opening into none, to the zone of its tile. With the plant on the network, a
-    ///         <see cref="KsRaidDoorPower.Plant"/> door that no cable reaches is cabled to the network, in
-    ///         <see cref="KsTileOrder"/>, so each run can end on the one before.
+    ///         <see cref="KsRaidDoorPower.Plant"/> door that no cable reaches is cabled to the nearest cable, in
+    ///         <see cref="KsTileOrder"/>, so each run can end on the one before; <see cref="ConnectPlant"/>, run after,
+    ///         joins whatever these runs end on to the plant's network, so they need not know what is joined.
     /// </summary>
     private void ApplyDoorPower(
         KsRaidMapComponent raidMapComponent,
@@ -253,7 +299,7 @@ public sealed partial class KsRaidPowerSystem
         {
             if (_extensionReceiverQuery.TryComp(doorUid, out var receiverComponent)
                 && receiverComponent.Provider == null
-                && TryFindCableRun(tiles, cableTiles, [tile], out var path, out _))
+                && TryFindCableRun(tiles, cableTiles, [tile], [], out var path))
             {
                 LayCable(grid, cableTiles, tile, power.Cable);
                 foreach (var step in path)

@@ -137,17 +137,15 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         raidPowerComponent.Injector = SpawnAtPosition(power.Injector, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, injectorTile));
 
         if (power.JoinNetwork)
-        {
             SilenceRivalSources(grid, generatorUid);
-            ConnectPlant(grid, tiles, cableTiles, raidPowerComponent.PlantTiles, power.Cable);
-        }
 
         Feed((raidMap.Owner, raidMap.Comp, raidPowerComponent), grid, theme, power);
-
-        if (power.JoinNetwork)
-            DetachBusLoads(grid);
-
         ApplyDoorPower(raidMap.Comp, grid, tiles, cableTiles, theme, power);
+
+        // Last, so the doors' runs are joined too.
+        if (power.JoinNetwork)
+            ConnectPlant(grid, tiles, cableTiles, generatorTile, power.Cable);
+
         return true;
     }
 
