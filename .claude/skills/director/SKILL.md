@@ -195,6 +195,9 @@ area up *before* adding features to it, since every feature added to tangled cod
 
 ## The build slot
 
+There is one build slot **per checkout**. To run streams in parallel, give each stream its own worktree; inside a
+worktree every rule below still holds.
+
 - **One dotnet build or test process at a time, across all agents and you.** Concurrent builds lock each other's
   outputs and fail with file-in-use errors that look like code errors.
 - **Nobody edits the tree while another agent builds it.** A "write now, build later" agent beside a builder looks
@@ -211,6 +214,25 @@ area up *before* adding features to it, since every feature added to tangled cod
 - Harness commands cap at 20 minutes: split long suites into several runs, never two at once.
 - To wait for a build to end, match the process by name (`pgrep -x dotnet` plus its arguments), not `pgrep -f
   <path>`: the waiting shell's own command line contains the path and the wait never ends.
+
+## Parallel streams (worktrees)
+
+Use them when the user asks for parallelism and the queue has areas that don't share files (NPC code, map
+generation, a UI). Two or three streams; more than that and tests whose budgets are wall-clock start failing from
+load, and you spend your own turns merging.
+
+- **Setup, by you:** `git worktree add <path> -b wt/<stream> HEAD`, then clone each submodule into it from the main
+  checkout (`git clone --local --no-checkout <main>/<sub> <wt>/<sub>`, check out the same commit; nested engine
+  submodules too), and put the private submodules on a `wt/<stream>` branch. No network, about 1 GB each.
+- **The agent's prompt** names the worktree as the only place it may read-modify or build, gives build output
+  paths inside it, and says the machine is shared (tests must not depend on speed). A worktree agent **commits**
+  on its `wt/<stream>` branch when green, and never pushes: that is how its work reaches you.
+- **Landing a stream:** review the branch's diff as in *Loop* step 5, then merge it into the task branch in the
+  main checkout while nothing builds there (`git merge wt/<stream>`; for a submodule,
+  `git -C <sub> fetch <wt>/<sub> wt/<stream>` and merge `FETCH_HEAD`). Rebuild and run the affected suites on the
+  merged result before pushing: two green streams can still break each other.
+- **Keep a stream current:** before its next task, merge the task branch into `wt/<stream>` so it doesn't drift.
+- Streams that would edit the same files are not parallel: queue them in one stream.
 
 ## Tight prompts
 
