@@ -18,6 +18,10 @@
     energy: 1.2
     color: '#ffb030'
     castShadows: false
+  # A warning box painted round wherever the raid places one.
+  - type: KsFloorFootprint
+    decals:
+    - WarnBox
   - type: KsRaidTurret
     armedFactions: [ KsNanoTrasenOperative ]
     rogueFactions: [ KsRogueMachine ]

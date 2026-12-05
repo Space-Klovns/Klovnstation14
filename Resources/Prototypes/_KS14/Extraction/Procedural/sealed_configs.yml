@@ -125,6 +125,16 @@
       NorthWest: BrickTileWhiteInnerNw
       NorthEast: BrickTileWhiteInnerNe
 
+  # Last: the outer sectors' 3-wide corridors re-dressed as maintenance, a catwalk down the middle between hazard stripes.
+  - !type:KsCorridorDressingDunGen
+    sideTile: FloorTechMaint
+    walkwayTile: Plating
+    walkway: KsCatwalkIron
+    lineDecals: {North: WarnLineW, South: WarnLineN, East: WarnLineE, West: WarnLineS}
+    cornerDecals: {NorthEast: WarnCornerNE, NorthWest: WarnCornerNW, SouthEast: WarnCornerSE, SouthWest: WarnCornerSW}
+    endDecals: {North: WarnEndN, South: WarnEndS, East: WarnEndE, West: WarnEndW}
+    innerCornerDecals: {NorthEast: WarnCornerSmallNE, NorthWest: WarnCornerSmallNW, SouthEast: WarnCornerSmallSE, SouthWest: WarnCornerSmallSW}
+
 - type: dungeonConfig
   id: KsRaidSealedLavaBrig
   layers:
@@ -239,6 +249,16 @@
       NorthWest: BrickTileWhiteInnerNw
       NorthEast: BrickTileWhiteInnerNe
 
+  # Last: the outer sectors' 3-wide corridors re-dressed as maintenance, a catwalk down the middle between hazard stripes.
+  - !type:KsCorridorDressingDunGen
+    sideTile: FloorTechMaint
+    walkwayTile: Plating
+    walkway: KsCatwalkIron
+    lineDecals: {North: WarnLineW, South: WarnLineN, East: WarnLineE, West: WarnLineS}
+    cornerDecals: {NorthEast: WarnCornerNE, NorthWest: WarnCornerNW, SouthEast: WarnCornerSE, SouthWest: WarnCornerSW}
+    endDecals: {North: WarnEndN, South: WarnEndS, East: WarnEndE, West: WarnEndW}
+    innerCornerDecals: {NorthEast: WarnCornerSmallNE, NorthWest: WarnCornerSmallNW, SouthEast: WarnCornerSmallSE, SouthWest: WarnCornerSmallSW}
+
 - type: dungeonConfig
   id: KsRaidSealedSnowyLabs
   layers:
@@ -331,6 +351,16 @@
 
   - !type:AutoCablingDunGen
     entity: CableApcExtension
+
+  # Last: the outer sectors' 3-wide corridors re-dressed as maintenance, a catwalk down the middle between hazard stripes.
+  - !type:KsCorridorDressingDunGen
+    sideTile: FloorTechMaint
+    walkwayTile: Plating
+    walkway: KsCatwalkIron
+    lineDecals: {North: WarnLineW, South: WarnLineN, East: WarnLineE, West: WarnLineS}
+    cornerDecals: {NorthEast: WarnCornerNE, NorthWest: WarnCornerNW, SouthEast: WarnCornerSE, SouthWest: WarnCornerSW}
+    endDecals: {North: WarnEndN, South: WarnEndS, East: WarnEndE, West: WarnEndW}
+    innerCornerDecals: {NorthEast: WarnCornerSmallNE, NorthWest: WarnCornerSmallNW, SouthEast: WarnCornerSmallSE, SouthWest: WarnCornerSmallSW}
 
 # Spawn groups
 # Basic
