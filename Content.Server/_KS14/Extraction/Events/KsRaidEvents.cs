@@ -1,3 +1,4 @@
+using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
 using Robust.Shared.Network;
 
@@ -106,6 +107,21 @@ public readonly record struct KsRaidResponseTriggeredEvent(EntityUid RuleUid, En
 /// </summary>
 [ByRefEvent]
 public readonly record struct KsRaidResponseInsertedEvent(EntityUid RuleUid, EntityUid RaidMapUid, int Squads, int Members);
+
+/// <summary>
+///     A squad of the response force has reached the core (a member within the rule's arrive radius of the centre) and
+///         settled there, with its arrival components. A squad that settled because its travel time ran out does not raise
+///         this.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidResponseArrivedEvent(EntityUid RuleUid, EntityUid RaidMapUid, IReadOnlyList<EntityUid> Members);
+
+/// <summary>
+///     The override at the core began winding up, was cut short, ran (the purge brought forward to
+///         <paramref name="EndTime"/>) or was stopped (the time put back, <paramref name="EndTime"/> the raid's end now).
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidOverrideChangedEvent(EntityUid RuleUid, EntityUid RaidMapUid, KsRaidOverrideStage Stage, TimeSpan EndTime);
 
 /// <summary>
 ///     A mob went out into raw bluespace, or came back from it (<c>KsRaidDecoherenceSystem.IsExposed</c>). Broadcast,

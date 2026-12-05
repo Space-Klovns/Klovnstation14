@@ -32,6 +32,16 @@ ks-raid-response-command-not-active = No raid is open: there is nothing to send 
 ks-raid-response-command-refused = This raid has no response, or it was already sent or called off.
 ks-raid-response-command-done = The response is on its way.
 
+ks-raid-override-command-desc = Runs, stops or reports the Redacted's early purge at the core console.
+ks-raid-override-command-help = Usage: ks_raid_override <start|stop|status>. start: cut the raid's time left to the override's countdown now, with no wind-up; the crew's death does not stop it, only a contractor at the console, the power or stop does. stop: lift a winding-up or running override and put the end time back as it was (never earlier than the current end, so a ks_raid_time set meanwhile is kept). status: the stage, the wind-up left, the crew, the time left as it was and as it is. -1 means none.
+ks-raid-override-command-none = This raid has no override.
+ks-raid-override-command-start-refused = It cannot run: it is already running, there is no console, or too little time is left.
+ks-raid-override-command-start-done = The override runs.
+ks-raid-override-command-stop-refused = No override is winding up or running.
+ks-raid-override-command-stop-done = The override is lifted.
+ks-raid-override-command-status = Override: { $stage }. Wind-up left { $windup } s, crew { $crew }, console { $console }. Time left before it { $original } s, now { $remaining } s.
+ks-raid-override-command-completion = <start|stop|status>
+
 ks-raid-state-command-desc = Prints the current raid: its place in the round, phase, theme, seed, time left, rooms, NPCs and power.
 ks-raid-state-command-help = Usage: ks_raid_state. The seed is the one that made this very map: give it to ks_raid_regenerate with the theme to make it again.
 ks-raid-state-command-phase = Raid { $raid } of { $total }, phase: { $phase ->
