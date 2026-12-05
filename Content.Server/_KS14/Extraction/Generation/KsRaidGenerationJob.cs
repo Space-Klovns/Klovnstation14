@@ -70,6 +70,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private readonly KsRaidHazardSystem _hazardSystem;
     private readonly KsRaidBreachSystem _breachSystem;
     private readonly KsRaidFootprintSystem _footprintSystem;
+    private readonly KsRaidGrimeSystem _grimeSystem;
     private readonly Func<Task> _nextTick;
 
     public readonly EntityUid RuleUid;
@@ -98,6 +99,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         KsRaidHazardSystem hazardSystem,
         KsRaidBreachSystem breachSystem,
         KsRaidFootprintSystem footprintSystem,
+        KsRaidGrimeSystem grimeSystem,
         Func<Task> nextTick,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
@@ -124,6 +126,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _hazardSystem = hazardSystem;
         _breachSystem = breachSystem;
         _footprintSystem = footprintSystem;
+        _grimeSystem = grimeSystem;
         _nextTick = nextTick;
         RuleUid = ruleUid;
         _themeId = themeId;
@@ -181,6 +184,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private const int BreachSalt = 53;
     private const int HazardsSalt = 59;
     private const int CorridorLightsSalt = 71;
+    private const int GrimeSalt = 97;
 
     private delegate void KsRaidPlacementStage(
         KsRaidGenerationJob job,
@@ -199,6 +203,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         new("corridor lights", CorridorLightsSalt, static (job, raidMap, grid, theme, random) => job._powerSystem.PlaceCorridorLights(raidMap, grid, theme, random)),
         new("security", SecuritySalt, static (job, raidMap, grid, theme, random) => job._securitySystem.Place(raidMap, grid, theme, random)),
         new("hazards", HazardsSalt, static (job, raidMap, grid, theme, random) => job._hazardSystem.Place(raidMap, grid, theme, random)),
+        new("grime", GrimeSalt, static (job, raidMap, grid, theme, random) => job._grimeSystem.Scatter(raidMap, grid, theme, random)),
     ];
 
     private static System.Random StageRandom(int seed, int salt)
@@ -239,7 +244,8 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
 
         // The stages that place something and nothing else, each on a stream of its own: dim wall lights along the
         // corridors (as bus loads of their own); the security fixtures, after the plant, which they keep clear of, and
-        // before the population, which keeps clear of them; the hazards, after the fixtures and before the population.
+        // before the population, which keeps clear of them; the hazards, after the fixtures and before the population;
+        // the grime, last, over the floor as everything before left it.
         foreach (var stage in PlacementStages)
         {
             stage.Run(this, (mapUid, raidMapComponent), grid, theme, StageRandom(seed, stage.Salt));

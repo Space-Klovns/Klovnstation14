@@ -33,4 +33,14 @@ public sealed partial class KsRaidPowerSettings
     /// </summary>
     [DataField]
     public EntityWhitelist? Feed;
+
+    /// <summary>
+    ///     True: the plant is the facility's low-voltage network's only source. Every APC on the raid grid is deleted,
+    ///         every other low-voltage supplier disabled, and the plant's cable is joined to the nearest low-voltage
+    ///         cable by the shortest run of new cable. Bus loads lose their cable receivers, so the bus stays their
+    ///         only feed. False: the plant's cable touches nothing else, and the network keeps whatever the atlas gave
+    ///         it.
+    /// </summary>
+    [DataField]
+    public bool JoinNetwork;
 }

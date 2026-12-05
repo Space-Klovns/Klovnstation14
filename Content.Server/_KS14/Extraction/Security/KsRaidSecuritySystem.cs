@@ -13,13 +13,15 @@ namespace Content.Server._KS14.Extraction.Security;
 
 /// <summary>
 ///     Guards a freshly laid-out raid map as its theme says (<see cref="Place"/>): a gate or a pair of forcefield
-///         generators at the outer door of every connector room of the core, and gates in the narrow passages of the
-///         zones that ask for them.
+///         generators at the outer door of every connector room of the core, and in the zones that ask for them gates
+///         in narrow passages, rows of gates across hallways and belt gate rooms, and gates inside room doors
+///         (KsRaidSecuritySystem.Gates.cs).
 /// </summary>
 /// <remarks>
 ///     Runs after the power plant and before the population. Every random choice comes from the
 ///         <see cref="System.Random"/> passed in, one stream, every chance drawn whatever the outcome, so one seed gives
-///         one map. The layout's reachability is not recomputed: each fixture can be passed. A gate is never hard, and
+///         one map. No gate of the kinds after the throats is placed where it would take an insertion's last fixture-free
+///         walk to an extraction (<see cref="KsRaidWayOutGuard"/>); past that, each fixture can be passed. A gate is never hard, and
 ///         a pair's generators can each be reached and switched off from both sides of the field. The fixtures
 ///         are loads of the raid's power bus (the data's doing), so cutting the plant drops them all.
 /// </remarks>
@@ -44,24 +46,38 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
             return;
 
         var securityComponent = EnsureComp<KsRaidSecurityComponent>(raidMap.Owner);
-        var tiles = _raidTileSystem.ClassifyTiles(grid);
-
-        var reserved = _raidReservations.Collect(
-            raidMap,
-            KsRaidReserve.Insertions,
-            KsRaidReserve.Extractions,
-            KsRaidReserve.Plant);
+        var run = new SecurityRun
+        {
+            RaidMap = raidMap,
+            Grid = grid,
+            Tiles = _raidTileSystem.ClassifyTiles(grid),
+            Reserved = _raidReservations.Collect(
+                raidMap,
+                KsRaidReserve.Insertions,
+                KsRaidReserve.Extractions,
+                KsRaidReserve.Plant),
+            LightTiles = _raidReservations.Collect(raidMap, KsRaidReserve.CorridorLights),
+            Security = securityComponent,
+            WayOut = new KsRaidWayOutGuard(raidMap.Comp, securityComponent.ReservedTiles),
+        };
 
         // Sites that later fixtures keep their distance from; the plant is one.
-        var sites = new List<Vector2i>();
         if (_raidPowerQuery.TryComp(raidMap.Owner, out var raidPowerComponent))
-            sites.AddRange(raidPowerComponent.PlantTiles);
+        {
+            run.Sites.AddRange(raidPowerComponent.PlantTiles);
+            run.PlantTiles.UnionWith(raidPowerComponent.PlantTiles);
+        }
 
         if (theme.ConnectorSecurity is { } connectorSecurity)
-            PlaceConnectorFixtures(raidMap, grid, connectorSecurity, tiles, reserved, sites, securityComponent, random);
+            PlaceConnectorFixtures(run, connectorSecurity, random);
 
         if (hasPassages)
-            PlacePassageGates(raidMap, grid, theme, tiles, reserved, sites, securityComponent, random);
+        {
+            PlacePassageGates(run, theme, random);
+            PlaceCheckpoints(run, theme, random);
+            PlaceDoorwayGates(run, theme, random);
+            PlaceRowGates(run, theme, random);
+        }
 
         var summary = securityComponent.Fixtures
             .GroupBy(fixture => (fixture.Kind, fixture.Zone))
@@ -71,16 +87,41 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
         Log.Info($"Raid map for theme {raidMap.Comp.Theme} (seed {raidMap.Comp.Seed}) got {securityComponent.Fixtures.Count} security fixtures ({string.Join(", ", summary)})");
     }
 
-    private void PlaceConnectorFixtures(
-        Entity<KsRaidMapComponent> raidMap,
-        Entity<MapGridComponent> grid,
-        KsRaidConnectorSecurity security,
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
-        HashSet<Vector2i> reserved,
-        List<Vector2i> sites,
-        KsRaidSecurityComponent securityComponent,
-        System.Random random)
+    /// <summary>
+    ///     What one <see cref="Place"/> works on and has placed so far.
+    /// </summary>
+    private sealed class SecurityRun
     {
+        public required Entity<KsRaidMapComponent> RaidMap;
+        public required Entity<MapGridComponent> Grid;
+        public required Dictionary<Vector2i, KsRaidTileFlags> Tiles;
+
+        /// <summary>
+        ///     Tiles no fixture stands on: insertions, extractions, the plant, and every fixture placed.
+        /// </summary>
+        public required HashSet<Vector2i> Reserved;
+
+        /// <summary>
+        ///     Corridor light tiles: the gates added since the throats keep off them as well.
+        /// </summary>
+        public required HashSet<Vector2i> LightTiles;
+
+        public required KsRaidSecurityComponent Security;
+        public required KsRaidWayOutGuard WayOut;
+
+        /// <summary>
+        ///     Tiles that later fixtures keep their distance from: the plant and every fixture placed.
+        /// </summary>
+        public readonly List<Vector2i> Sites = new();
+
+        public readonly HashSet<Vector2i> PlantTiles = new();
+    }
+
+    private void PlaceConnectorFixtures(SecurityRun run, KsRaidConnectorSecurity security, System.Random random)
+    {
+        var raidMap = run.RaidMap;
+        var tiles = run.Tiles;
+        var reserved = run.Reserved;
         var generatorRange = GetGeneratorRange(security.ShieldGenerator);
         var totalWeight = security.GateWeight + security.ShieldGeneratorWeight;
 
@@ -100,9 +141,9 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
 
             var wantGate = totalWeight <= 0f || kindRoll * totalWeight < security.GateWeight;
             if (!wantGate
-                && TryFindShieldRow(raidMap.Comp, roomTiles, connector.OuterDoor, inward, security.ShieldRowDepth, generatorRange, tiles, reserved, out var row))
+                && TryFindShieldRow(raidMap.Comp, roomTiles, connector.OuterDoor, inward, security.ShieldRowDepth, minLength: 3, generatorRange, tiles, reserved, out var row))
             {
-                PlaceShieldPair(grid, security.ShieldGenerator, row, room.Zone, index, reserved, sites, securityComponent);
+                PlaceShieldPair(run, security.ShieldGenerator, row, room.Zone, index);
                 continue;
             }
 
@@ -110,7 +151,7 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
             if (!IsFree(tiles, reserved, gateTile))
                 continue;
 
-            PlaceGate(grid, security.Gate, gateTile, KsRaidSecurityKind.ConnectorGate, room.Zone, index, reserved, sites, securityComponent);
+            PlaceGates(run, security.Gate, [gateTile], KsRaidSecurityKind.ConnectorGate, room.Zone, index);
         }
     }
 
@@ -137,7 +178,8 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
     ///     A row of the room across the door's axis, <paramref name="firstDepth"/> or more tiles in, from wall to wall,
     ///         that a pair of generators on its two end tiles can close off: all of it free, no longer than the
     ///         generators' range, and with free reachable tiles on both sides of each end tile, so each generator can
-    ///         be reached from either side of the field. The row is listed from its first end to its last.
+    ///         be reached from either side of the field. The row is listed from its first end to its last. A row is
+    ///         <paramref name="minLength"/> tiles or more, and spans no more than <paramref name="maxSpan"/>.
     /// </summary>
     private static bool TryFindShieldRow(
         KsRaidMapComponent raidMapComponent,
@@ -145,7 +187,8 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
         Vector2i outerDoor,
         Vector2i inward,
         int firstDepth,
-        float generatorRange,
+        int minLength,
+        float maxSpan,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> reserved,
         out List<Vector2i> row)
@@ -170,7 +213,7 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
                 candidate.Add(tile);
             }
 
-            if (candidate.Count < 3 || candidate.Count - 1 > generatorRange)
+            if (candidate.Count < minLength || candidate.Count - 1 > maxSpan)
                 continue;
 
             if (!candidate.TrueForAll(tile => IsFree(tiles, reserved, tile)))
@@ -195,45 +238,48 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
         }
     }
 
-    private void PlaceShieldPair(
-        Entity<MapGridComponent> grid,
-        EntProtoId generatorId,
-        List<Vector2i> row,
-        int zone,
-        int connectorIndex,
-        HashSet<Vector2i> reserved,
-        List<Vector2i> sites,
-        KsRaidSecurityComponent securityComponent)
+    private void PlaceShieldPair(SecurityRun run, EntProtoId generatorId, List<Vector2i> row, int zone, int connectorIndex)
     {
         var generators = new List<EntityUid>
         {
-            SpawnFixture(grid, generatorId, row[0], GetFacing(row[1] - row[0])),
-            SpawnFixture(grid, generatorId, row[^1], GetFacing(row[^2] - row[^1])),
+            SpawnFixture(run.Grid, generatorId, row[0], GetFacing(row[1] - row[0])),
+            SpawnFixture(run.Grid, generatorId, row[^1], GetFacing(row[^2] - row[^1])),
         };
 
-        reserved.UnionWith(row);
-        sites.AddRange(row);
-        securityComponent.ReservedTiles.UnionWith(row);
-        securityComponent.Fixtures.Add(new KsRaidSecurityFixture(KsRaidSecurityKind.ConnectorForcefield, zone, row, generators, connectorIndex));
+        AddFixture(run, new KsRaidSecurityFixture(KsRaidSecurityKind.ConnectorForcefield, zone, row, generators, connectorIndex));
     }
 
-    private void PlaceGate(
-        Entity<MapGridComponent> grid,
+    /// <summary>
+    ///     A gate on each of <paramref name="gateTiles"/>, as one fixture.
+    /// </summary>
+    private void PlaceGates(
+        SecurityRun run,
         EntProtoId gateId,
-        Vector2i tile,
+        List<Vector2i> gateTiles,
         KsRaidSecurityKind kind,
         int zone,
-        int connectorIndex,
-        HashSet<Vector2i> reserved,
-        List<Vector2i> sites,
-        KsRaidSecurityComponent securityComponent)
+        int connectorIndex = -1)
     {
-        var gateUid = SpawnFixture(grid, gateId, tile, Angle.Zero);
+        var gates = new List<EntityUid>(gateTiles.Count);
+        foreach (var tile in gateTiles)
+        {
+            gates.Add(SpawnFixture(run.Grid, gateId, tile, Angle.Zero));
+        }
 
-        reserved.Add(tile);
-        sites.Add(tile);
-        securityComponent.ReservedTiles.Add(tile);
-        securityComponent.Fixtures.Add(new KsRaidSecurityFixture(kind, zone, [tile], [gateUid], connectorIndex));
+        AddFixture(run, new KsRaidSecurityFixture(kind, zone, gateTiles, gates, connectorIndex));
+    }
+
+    /// <remarks>
+    ///     The connector fixtures and throat gates are not held back by <see cref="SecurityRun.WayOut"/> (they predate
+    ///         it, and the maps they make are recorded); the kinds after them are, round them.
+    /// </remarks>
+    private static void AddFixture(SecurityRun run, KsRaidSecurityFixture fixture)
+    {
+        run.WayOut.Block(fixture.Tiles);
+        run.Reserved.UnionWith(fixture.Tiles);
+        run.Sites.AddRange(fixture.Tiles);
+        run.Security.ReservedTiles.UnionWith(fixture.Tiles);
+        run.Security.Fixtures.Add(fixture);
     }
 
     private EntityUid SpawnFixture(Entity<MapGridComponent> grid, EntProtoId prototypeId, Vector2i tile, Angle rotation)
@@ -264,17 +310,11 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
             : 0f;
     }
 
-    private void PlacePassageGates(
-        Entity<KsRaidMapComponent> raidMap,
-        Entity<MapGridComponent> grid,
-        KsRaidThemePrototype theme,
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
-        HashSet<Vector2i> reserved,
-        List<Vector2i> sites,
-        KsRaidSecurityComponent securityComponent,
-        System.Random random)
+    private void PlacePassageGates(SecurityRun run, KsRaidThemePrototype theme, System.Random random)
     {
-        var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMap.Comp, grid);
+        var raidMap = run.RaidMap;
+        var tiles = run.Tiles;
+        var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMap.Comp, run.Grid);
         var roomTiles = new HashSet<Vector2i>();
         foreach (var room in raidMap.Comp.Rooms)
         {
@@ -288,7 +328,7 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
                 || theme.Zones[zone].PassageSecurity is not { } security
                 || distance < security.SafeDistance
                 || roomTiles.Contains(tile)
-                || !IsFree(tiles, reserved, tile)
+                || !IsFree(tiles, run.Reserved, tile)
                 || (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Door) != 0
                 || !IsThroat(tiles, tile))
             {
@@ -316,13 +356,13 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
             var chanceRoll = random.NextDouble();
             if (chanceRoll >= security.Chance
                 || perZone.GetValueOrDefault(zone) >= security.MaxPerZone
-                || sites.Exists(site => Math.Max(Math.Abs(site.X - tile.X), Math.Abs(site.Y - tile.Y)) < security.MinSpacing))
+                || !IsSpaced(run, [tile], security.MinSpacing))
             {
                 continue;
             }
 
             perZone[zone] = perZone.GetValueOrDefault(zone) + 1;
-            PlaceGate(grid, security.Gate, tile, KsRaidSecurityKind.PassageGate, zone, -1, reserved, sites, securityComponent);
+            PlaceGates(run, security.Gate, [tile], KsRaidSecurityKind.PassageGate, zone);
         }
     }
 
