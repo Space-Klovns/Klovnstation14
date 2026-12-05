@@ -19,9 +19,11 @@ namespace Content.Server._KS14.Extraction.Power;
 /// <summary>
 ///     The raid facility's power. While a raid map is made (<see cref="TryPower"/>), a plant is placed in its core: a
 ///         generator and the bus injector beside it, on a cable of their own that nothing else touches, so no atlas
-///         APC or battery can stand in for it. The theme's feed is then put on the bus in powered zones and cut off
-///         from all power everywhere else. Sabotage is the plant's: switch the generator or the injector off,
-///         unanchor either, cut the cable, or destroy one; all but the last can be undone.
+///         APC or battery can stand in for it; or, with <see cref="KsRaidPowerSettings.JoinNetwork"/>, on the
+///         low-voltage network as its only source (<c>KsRaidPowerSystem.Cabling.cs</c>). The theme's feed is then put
+///         on the bus in powered zones and cut off from all power everywhere else, and each zone's airlocks powered as
+///         it says. Sabotage is the plant's: switch the generator or the injector off, unanchor either, cut the cable,
+///         or destroy one; all but the last can be undone.
 /// </summary>
 /// <remarks>
 ///     Other areas hear of the power through <see cref="KsRaidPowerChangedEvent"/>, and switch it from afar with
@@ -124,16 +126,28 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         raidPowerComponent.PlantRoom = roomIndex;
         raidPowerComponent.PlantTiles = [generatorTile, injectorTile];
 
-        IsolatePlant(grid, generatorTile, injectorTile);
+        if (!power.JoinNetwork)
+            IsolatePlant(grid, generatorTile, injectorTile);
 
-        var generatorCoordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, generatorTile);
-        var injectorCoordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, injectorTile);
-        SpawnAtPosition(power.Cable, generatorCoordinates);
-        SpawnAtPosition(power.Cable, injectorCoordinates);
-        raidPowerComponent.Generator = SpawnAtPosition(power.Generator, generatorCoordinates);
-        raidPowerComponent.Injector = SpawnAtPosition(power.Injector, injectorCoordinates);
+        var cableTiles = GetLowVoltageCableTiles(grid);
+        LayCable(grid, cableTiles, generatorTile, power.Cable);
+        LayCable(grid, cableTiles, injectorTile, power.Cable);
+        var generatorUid = SpawnAtPosition(power.Generator, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, generatorTile));
+        raidPowerComponent.Generator = generatorUid;
+        raidPowerComponent.Injector = SpawnAtPosition(power.Injector, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, injectorTile));
+
+        if (power.JoinNetwork)
+        {
+            SilenceRivalSources(grid, generatorUid);
+            ConnectPlant(grid, tiles, cableTiles, raidPowerComponent.PlantTiles, power.Cable);
+        }
 
         Feed((raidMap.Owner, raidMap.Comp, raidPowerComponent), grid, theme, power);
+
+        if (power.JoinNetwork)
+            DetachBusLoads(grid);
+
+        ApplyDoorPower(raidMap.Comp, grid, tiles, cableTiles, theme, power);
         return true;
     }
 

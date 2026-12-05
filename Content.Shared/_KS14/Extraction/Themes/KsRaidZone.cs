@@ -68,6 +68,13 @@ public sealed partial class KsRaidZone
     public bool Powered;
 
     /// <summary>
+    ///     What powers this zone's airlocks, a door belonging to the zone of the room it opens into. Needs
+    ///         <see cref="KsRaidThemePrototype.Power"/>.
+    /// </summary>
+    [DataField]
+    public Power.KsRaidDoorPower DoorPower = Power.KsRaidDoorPower.Unchanged;
+
+    /// <summary>
     ///     Light that needs no power, placed on free room tiles like loot but never counted as loot: an unpowered zone's
     ///         only light. Use anchored structures, not items.
     /// </summary>
