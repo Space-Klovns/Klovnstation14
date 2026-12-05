@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Server._KS14.Extraction.Contractors;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
@@ -6,7 +7,6 @@ using Content.Shared._KS14.Extraction;
 using Content.Shared.Maps;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
-using Content.Shared.Mobs.Systems;
 using Content.Shared.Physics;
 using Content.Shared._KS14.Extraction.Themes;
 using Robust.Shared.Map;
@@ -35,7 +35,7 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
-    [Dependency] private MobStateSystem _mobStateSystem = default!;
+    [Dependency] private KsRaidContractorSystem _contractorSystem = default!;
     [Dependency] private KsRaidSightSystem _raidSightSystem = default!;
     [Dependency] private KsRaidPopulationSystem _raidPopulationSystem = default!;
     [Dependency] private KsExtractionRuleSystem _extractionRuleSystem = default!;
@@ -195,9 +195,7 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
         var inverseMatrix = _transformSystem.GetInvWorldMatrix(raid.Comp2.GridUid);
         foreach (var contractorUid in raid.Comp1.Contractors)
         {
-            if (TerminatingOrDeleted(contractorUid)
-                || Transform(contractorUid).MapUid != raid.Owner
-                || _mobStateSystem.IsDead(contractorUid))
+            if (!_contractorSystem.IsPresent(contractorUid, raid.Owner))
                 continue;
 
             _watchers.Add((contractorUid, Vector2.Transform(_transformSystem.GetWorldPosition(contractorUid), inverseMatrix)));
