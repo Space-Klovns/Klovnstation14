@@ -148,7 +148,7 @@ public sealed partial class KsRaidOverrideSystem : EntitySystem
                 var better = bestTile == null
                     || walled && !bestWalled
                     || walled == bestWalled && (distance < bestDistance
-                        || distance == bestDistance && KsRaidTileSystem.CompareTiles(tile, bestTile.Value) < 0);
+                        || distance == bestDistance && Content.Shared._KS14.Procedural.KsTileOrder.Compare(tile, bestTile.Value) < 0);
 
                 if (!better)
                     continue;
