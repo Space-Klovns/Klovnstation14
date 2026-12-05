@@ -141,7 +141,7 @@ public sealed partial class GasTankSystem : SharedGasTankSystem
         // If we don't do this, they won't consume all of the outputted gas or will consume way too much.
         mixture.Volume = volume;
 
-        mixture.ReturnFluidTo(gasTank.Comp.Air); // KS14: nobody inhales fluid; it stays in the tank
+        mixture.ReturnCondensedTo(gasTank.Comp.Air); // KS14: the vapor is breathed in; liquid and solid stay in the tank
 
         return mixture;
     }

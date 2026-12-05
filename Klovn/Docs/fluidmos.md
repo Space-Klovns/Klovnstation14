@@ -58,8 +58,13 @@ safe. It is set by the owner and is not saved, so the owner sets it again on eve
 
 Packets split off a capable mixture inherit the flag, and so does `GasMixture.CopyFrom`. Immutable mixtures never hold
 fluid. `SharedAtmosphereSystem.Klovn.Fluidmos.cs` has the fluid half of `Merge`: merging fluid into a mixture that
-can't hold it asserts in Debug, logs, and drops the fluid. Reaching that means some route from a device to a tile
+can't hold it asserts in Debug, logs, and drops the fluid. Reaching here means some route from a device to a tile
 didn't detach the fluid first, which is a bug.
+
+An internals draw is the one packet that keeps its fluid: `GasTankSystem.RemoveAirOutput` calls
+`GasMixture.ReturnCondensedTo`, which gives the tank's liquid and solid back and leaves the unlinked vapor in the
+breath. `LungSystem.KsInhaleVapor` turns that vapor into reagents in the lung's solution before the gas joins
+`LungComponent.Air`, which is never fluid-capable. So a tank's vapor is breathed in, and its liquid and solid are not.
 
 ### Linked and unlinked reagents
 

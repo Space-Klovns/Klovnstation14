@@ -117,6 +117,29 @@ public sealed partial class GasMixture
     }
 
     /// <summary>
+    ///     Gives this mixture's liquid and solid back to <paramref name="origin"/> but keeps its vapor, for draws that
+    ///         breathe the vapor but must not take fluid into the lungs.
+    /// </summary>
+    public void ReturnCondensedTo(GasMixture origin)
+    {
+        if (Fluid is { IsEmpty: false } fluid)
+        {
+            var condensed = fluid.RemoveCondensed();
+            if (!condensed.IsEmpty)
+            {
+                origin.Fluid ??= new KsFluidMixture(condensed.Count);
+                origin.Fluid.Add(condensed);
+            }
+
+            if (!fluid.IsEmpty)
+                return;
+        }
+
+        Fluid = null;
+        FluidCapable = false;
+    }
+
+    /// <summary>
     ///     The fluid half of <see cref="RemoveRatio"/>.
     /// </summary>
     private void KsSplitFluid(GasMixture removed, float ratio, bool includeLiquid)
