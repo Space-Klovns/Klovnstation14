@@ -37,11 +37,19 @@ Source format (one tile per character, top row first, origin bottom-left; lines 
                                'I' the edge tile behind the inner door; both are drawn as the room's floor. Emits
                                the dungeonRoom and a ksDungeonConnectorRoom with each door's side and offset.
                                'O' and 'I' are reserved: never in @legend, never in an @room.
+    @special <ProtoId> <floor> [tag=...] [fill=none] [turns=0,1,2,3]
+                               a special raid room (one a theme asks for by id): its doors are fixed, as a
+                               connector's, but there may be several. In its layout 'D' marks each edge tile behind
+                               a door (one or more, never a corner), drawn as the room's floor. Emits the
+                               dungeonRoom with ksDoors (side and offset on the room as drawn), ksFill with every
+                               part off for fill=none, and ksTurns if given. The edge-middles-open check is skipped.
+                               'D' is reserved: never in @legend, never in an @room or @connector.
 
 The self-check decodes every chunk of the written map back into tile names and compares it with the layout, compares
 the entity list, checks prototype ids against Resources/Prototypes, and (atlas) checks that the middle tile of each
 room edge is open and that the four edge middles are connected, since that is where the dungeon puts entrances;
-for a connector, that it has one 'O' and one 'I' on different sides, neither on a corner, joined by open tiles.
+for a connector, that it has one 'O' and one 'I' on different sides, neither on a corner, joined by open tiles;
+for a special room, that each 'D' is on an edge, not a corner, and every 'D' is joined to the others by open tiles.
 """
 import base64
 import math
@@ -55,6 +63,8 @@ ROOT = HERE.parents[2]  # Tools/_KS14/Extraction -> repo root
 CHUNK = 16
 TILE_BYTES = 7  # format 7: int32 tile id, flags, variant, rotation/mirroring
 DOOR_MARKS = ("O", "I")  # connector door marks: outer, inner
+SPECIAL_MARK = "D"  # special room door mark: any number
+ALL_MARKS = DOOR_MARKS + (SPECIAL_MARK,)
 
 # Entities that block walking, for the connectivity check only. Matched against the start of the id.
 SOLID_PREFIXES = (
@@ -71,7 +81,7 @@ class Source:
         self.pending = set()
         self.legend = {}  # char -> (tile or None or '*', [(proto, degrees)])
         self.layout = None  # grid: list of strings
-        self.rooms = []  # atlas: (id, floor, lines, tags or None, is_connector)
+        self.rooms = []  # atlas: (id, floor, lines, tags or None, kind: room|connector|special, options)
 
 
 def parse(path):
@@ -92,15 +102,21 @@ def parse(path):
             elif key == "layout":
                 mode = "layout"
                 src.layout = []
-            elif key in ("room", "connector"):
+            elif key in ("room", "connector", "special"):
                 mode = "room"
                 tags = None
+                options = {}
                 for extra in args[2:]:
                     name, _, value = extra.partition("=")
-                    if name != "tag" or not value:
-                        raise SystemExit(f"{path}:{lineno}: unknown room option {extra!r}")
-                    tags = value.split(",")
-                cur = (args[0], args[1], [], tags, key == "connector")
+                    if name == "tag" and value:
+                        tags = value.split(",")
+                    elif key == "special" and name == "fill" and value == "none":
+                        options["fill"] = "none"
+                    elif key == "special" and name == "turns" and value:
+                        options["turns"] = [int(t) for t in value.split(",")]
+                    else:
+                        raise SystemExit(f"{path}:{lineno}: unknown {key} option {extra!r}")
+                cur = (args[0], args[1], [], tags, key, options)
                 src.rooms.append(cur)
             elif key == "pending":
                 src.pending.update(args)
@@ -115,8 +131,8 @@ def parse(path):
             parts = line.split()
             if len(parts) < 2 or len(parts[0]) != 1:
                 raise SystemExit(f"{path}:{lineno}: bad legend line {line!r}")
-            if parts[0] in DOOR_MARKS:
-                raise SystemExit(f"{path}:{lineno}: {parts[0]!r} is reserved for connector doors")
+            if parts[0] in ALL_MARKS:
+                raise SystemExit(f"{path}:{lineno}: {parts[0]!r} is reserved for room doors")
             ents = []
             for e in parts[2:]:
                 name, _, deg = e.partition("@")
@@ -130,6 +146,9 @@ def parse(path):
         else:
             raise SystemExit(f"{path}:{lineno}: text outside a block: {line!r}")
     return src
+
+
+MARKS_OF_KIND = {"room": (), "connector": DOOR_MARKS, "special": (SPECIAL_MARK,)}
 
 
 def check_rect(name, lines):
@@ -146,7 +165,7 @@ class Placed:
         self.tiles = {}
         self.ents = []
 
-    def put_block(self, name, lines, legend, ox, oy, floor=None, connector=False):
+    def put_block(self, name, lines, legend, ox, oy, floor=None, marks=()):
         w, h = check_rect(name, lines)
         for row, text in enumerate(lines):
             y = oy + (h - 1 - row)
@@ -154,9 +173,9 @@ class Placed:
                 x = ox + col
                 if ch == "~":
                     continue
-                if ch in DOOR_MARKS:
-                    if not connector:
-                        raise SystemExit(f"{name}: {ch!r} at column {col}, row {row} marks a connector door, and this is no @connector")
+                if ch in ALL_MARKS:
+                    if ch not in marks:
+                        raise SystemExit(f"{name}: {ch!r} at column {col}, row {row} marks a door, and this room's kind does not use it")
                     self.tiles[(x, y)] = floor
                     continue
                 if ch not in legend:
@@ -298,9 +317,9 @@ def layout_atlas(src):
     """Pack rooms in rows by size. Returns Placed and [(id, (w,h), (ox,oy))]."""
     gap = int(src.opts.get("gap", 2))
     sized = []
-    for rid, floor, lines, _, connector in src.rooms:
+    for rid, floor, lines, _, kind, _ in src.rooms:
         w, h = check_rect(rid, lines)
-        sized.append((rid, floor, lines, w, h, connector))
+        sized.append((rid, floor, lines, w, h, kind))
     groups = {}
     for r in sized:
         groups.setdefault((r[3], r[4]), []).append(r)
@@ -309,8 +328,8 @@ def layout_atlas(src):
     oy = 0
     for size in sorted(groups):
         ox = 0
-        for rid, floor, lines, w, h, connector in groups[size]:
-            placed.put_block(rid, lines, src.legend, ox, oy, floor, connector)
+        for rid, floor, lines, w, h, kind in groups[size]:
+            placed.put_block(rid, lines, src.legend, ox, oy, floor, MARKS_OF_KIND[kind])
             offsets.append((rid, (w, h), (ox, oy)))
             ox += w + gap
         oy += size[1] + gap
@@ -353,6 +372,48 @@ def door_marks(rid, lines):
     return marks
 
 
+def special_doors(rid, lines):
+    """[((side, offset), (x, y))] for each 'D' of a special room, on the room as drawn (y up)."""
+    w, h = len(lines[0]), len(lines)
+    doors = []
+    for row, text in enumerate(lines):
+        for col, ch in enumerate(text):
+            if ch != SPECIAL_MARK:
+                continue
+            y = h - 1 - row
+            sides = []
+            if y == h - 1:
+                sides.append(("North", col))
+            if y == 0:
+                sides.append(("South", col))
+            if col == 0:
+                sides.append(("West", y))
+            if col == w - 1:
+                sides.append(("East", y))
+            if len(sides) != 1:
+                raise SystemExit(f"{rid}: 'D' at column {col}, row {row} must be on exactly one edge, not a corner or inside")
+            doors.append((sides[0], (col, y)))
+    if not doors:
+        raise SystemExit(f"{rid}: a special room needs at least one 'D' door mark")
+    return doors
+
+
+def special_rules(src, rid):
+    """The ksDoors, ksFill and ksTurns lines of a special room's dungeonRoom; none for other rooms."""
+    _, _, lines, _, kind, options = next(r for r in src.rooms if r[0] == rid)
+    if kind != "special":
+        return []
+    out = ["  ksDoors:"]
+    for (side, offset), _ in special_doors(rid, lines):
+        out += [f"  - side: {side}", f"    offset: {offset}"]
+    if options.get("fill") == "none":
+        out.append("  ksFill:")
+        out += [f"    {part}: false" for part in ("npcs", "loot", "lights", "hazards", "points")]
+    if "turns" in options:
+        out.append("  ksTurns: [ " + ", ".join(str(t) for t in options["turns"]) + " ]")
+    return out
+
+
 def write_rooms(src, offsets):
     default_tag = src.opts["roomtag"]
     lines = [f"# Generated by Tools/_KS14/Extraction/ascii_to_map.py from {src.path.name}. Do not edit by hand.",
@@ -370,9 +431,10 @@ def write_rooms(src, offsets):
         lines += ["- type: dungeonRoom", f"  id: {rid}", f"  size: {w},{h}", f"  atlas: {src.opts['atlas']}",
                   f"  offset: {ox},{oy}", "  tags:"]
         lines += [f"  - {tag}" for tag in room_tags(src, rid)]
+        lines += special_rules(src, rid)
         lines.append("")
-    for rid, floor, room_lines, _, connector in src.rooms:
-        if not connector:
+    for rid, floor, room_lines, _, kind, _ in src.rooms:
+        if kind != "connector":
             continue
         marks = door_marks(rid, room_lines)
         lines += ["- type: ksDungeonConnectorRoom", f"  id: {rid}", f"  room: {rid}"]
@@ -465,7 +527,7 @@ def self_check(src, placed, out, rooms=None):
         h = len(lines)
         for row, text in enumerate(lines):
             for col, ch in enumerate(text):
-                t = None if ch == "~" else "*" if ch in DOOR_MARKS else legend[ch][0]
+                t = None if ch == "~" else "*" if ch in ALL_MARKS else legend[ch][0]
                 if t == "*":
                     t = floor
                 if tiles.get((ox + col, oy + h - 1 - row)) != t:
@@ -496,16 +558,21 @@ def self_check(src, placed, out, rooms=None):
                 problems.append(f"hub: no {need}")
     else:
         for rid, (w, h), (ox, oy) in rooms:
-            _, floor, lines, _, connector = next(r for r in src.rooms if r[0] == rid)
+            _, floor, lines, _, kind, _ = next(r for r in src.rooms if r[0] == rid)
             expect(lines, src.legend, ox, oy, floor)
             solid = {(x - ox, y - oy) for p, x, y, _ in placed.ents
                      if is_solid(p) and ox <= x < ox + w and oy <= y < oy + h}
             free = {(x, y) for x in range(w) for y in range(h)} - solid
-            if connector:
+            if kind == "connector":
                 marks = door_marks(rid, lines)
                 outer, inner = marks["O"][1], marks["I"][1]
                 if outer not in free or inner not in free or inner not in flood(free, outer):
                     problems.append(f"{rid}: its 'O' and 'I' are not joined by open tiles")
+                continue
+            if kind == "special":
+                doors = [cell for _, cell in special_doors(rid, lines)]
+                if not set(doors) <= free or not set(doors) <= flood(free, doors[0]):
+                    problems.append(f"{rid}: its 'D' door tiles are not all open and joined by open tiles")
                 continue
             mids = [(w // 2, 0), (w // 2, h - 1), (0, h // 2), (w - 1, h // 2)]
             for m in mids:

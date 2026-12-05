@@ -1,0 +1,34 @@
+; Special raid rooms, public: rooms a raid theme asks for by id instead of drawing from a pool (tag KsRaidSpecialRoom, which
+; no dungeon config whitelists). They are the same for every theme.
+; KsRaidTurretControlRoom is a PLACEHOLDER: the layout below is a stand-in the owner remaps by hand in the mapping editor
+; (see the notes at the bottom). It is 7x7 with exactly one door, on the south side (D marks the edge tile behind it); the
+; raid places nobody and nothing in it (fill=none), so everything the room holds is mapped here. W is a wall inside the
+; rect because the console is a WallMount; the room's own outer walls are outside the rect. Exactly one KsRaidTurretConsole.
+; Once hand-mapped, delete this file (or mark it superseded, as the hub was) so a tool run cannot overwrite the map.
+@map atlas
+@output Resources/Maps/_KS14/Extraction/Dungeon/special_rooms.yml
+@atlas /Maps/_KS14/Extraction/Dungeon/special_rooms.yml
+@rooms Resources/Prototypes/_KS14/Extraction/Procedural/special_rooms.yml
+@roomtag KsRaidSpecialRoom
+@gap 2
+@legend
+; char tile entities ('*' = the room's own floor)
+. *
+W * WallReinforced
+T * TableReinforced
+; The turret console hangs on the north wall, facing south.
+K * WallReinforced KsRaidTurretConsole@0
+; An office chair facing north, at the console.
+C * ChairOfficeDark@180
+; Wall lights, one digit per wall the fixture hangs on (rotation is the way it faces): 1 north, 2 west, 3 south, 4 east.
+2 * Poweredlight@90
+4 * Poweredlight@270
+
+@special KsRaidTurretControlRoom FloorDark fill=none
+WWWKWWW
+2.....4
+.T.C.T.
+.......
+.......
+2.....4
+...D...
