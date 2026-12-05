@@ -11,7 +11,7 @@ namespace Content.Shared._KS14.Extraction.Scoring;
 ///         which items someone has carried out before. Stamped by the server's <see cref="SharedKsRaidLootSystem"/>;
 ///         the sell hatch spends it on both sides.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
 [Access(typeof(SharedKsRaidLootSystem))]
 public sealed partial class KsRaidLootComponent : Component
 {
