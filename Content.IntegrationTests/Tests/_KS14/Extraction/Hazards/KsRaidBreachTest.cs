@@ -27,7 +27,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction.Hazards;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsRaidBreachSystem))]
-public sealed class KsRaidBreachTest : GameTest
+public sealed partial class KsRaidBreachTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 
@@ -404,6 +404,51 @@ public sealed class KsRaidBreachTest : GameTest
         return tiles;
     }
 
+    /// <summary>
+    ///     After a carve of the main facility: nothing that could be walked to is cut off, the carved tiles are gone
+    ///         and the grid whole, and the layout matches the map, tile for tile and step for step.
+    /// </summary>
+    private void AssertLayoutKept(Facility facility, int seed)
+    {
+        var hazard = SComp<KsRaidHazardComponent>(facility.RaidMap.Owner);
+        var raidMap = facility.RaidMap.Comp;
+        var carved = GetCarved(hazard);
+        var island = hazard.Breaches.SelectMany(breach => breach.Island).ToHashSet();
+        var flood = Flood(GetWalkableNow(facility), Insertion);
+
+        Assert.Multiple(() =>
+        {
+            // The map as it is: everything that could be walked to still can be, bar what was carved or left in the void.
+            var cutOff = facility.Walkable.Where(tile => HasFloor(facility, tile) && !island.Contains(tile) && !flood.ContainsKey(tile)).ToList();
+            Assert.That(cutOff, Is.Empty, $"seed {seed}: tiles cut off from the insertion");
+            Assert.That(flood, Does.ContainKey(Extraction), $"seed {seed}: the extraction point");
+            foreach (var door in Doors)
+            {
+                Assert.That(flood, Does.ContainKey(door), $"seed {seed}: the door at {door}");
+            }
+
+            Assert.That(carved.Any(tile => HasFloor(facility, tile)), Is.False, $"seed {seed}: carved tiles are gone from the grid");
+            Assert.That(SEntMan.Count<MapGridComponent>(), Is.EqualTo(1), $"seed {seed}: the grid never splits");
+
+            // The layout matches it, tile for tile and step for step.
+            var layout = raidMap.Distance.Where(pair => !island.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+            Assert.That(raidMap.Distance.Keys.Any(tile => island.Contains(tile)), Is.False, $"seed {seed}: the island is not on the walk");
+            Assert.That(layout, Is.EquivalentTo(flood), $"seed {seed}: the layout's walk is the map's");
+            foreach (var room in raidMap.Rooms)
+            {
+                Assert.That(room.Tiles.All(tile => HasFloor(facility, tile) && raidMap.Distance.ContainsKey(tile)), Is.True, $"seed {seed}: a room tile is carved or off the walk");
+                Assert.That(room.Distance, Is.EqualTo(room.Tiles.Min(tile => raidMap.Distance[tile])), $"seed {seed}: the room's distance");
+            }
+
+            foreach (var breach in hazard.Breaches)
+            {
+                var room = raidMap.Rooms[breach.Room];
+                Assert.That(room.Hazard & KsRaidRoomHazard.Breached, Is.EqualTo(KsRaidRoomHazard.Breached), $"seed {seed}");
+                Assert.That(room.Tiles.Any(tile => breach.Carved.Contains(tile) || breach.Island.Contains(tile)), Is.False, $"seed {seed}: the room has lost the carved tiles");
+            }
+        });
+    }
+
     [Test]
     public async Task BreachesKeepEverythingReachableAndTheLayoutMatchesTheMap()
     {
@@ -418,9 +463,6 @@ public sealed class KsRaidBreachTest : GameTest
             {
                 var hazard = SComp<KsRaidHazardComponent>(facility.RaidMap.Owner);
                 var raidMap = facility.RaidMap.Comp;
-                var carved = GetCarved(hazard);
-                var island = hazard.Breaches.SelectMany(breach => breach.Island).ToHashSet();
-                var flood = Flood(GetWalkableNow(facility), Insertion);
 
                 sawCut |= hazard.Breaches.Any(breach => breach.Kind == KsRaidBreachKind.Cut);
                 sawIsland |= hazard.Breaches.Any(breach => breach.Kind == KsRaidBreachKind.Island);
@@ -432,35 +474,7 @@ public sealed class KsRaidBreachTest : GameTest
                         Is.EquivalentTo(new[] { RoomLoop, RoomDeadEnd }),
                         $"seed {seed}: the room that is the only way on is never carved, the others each are");
 
-                    // The map as it is: everything that could be walked to still can be, bar what was carved or left in the void.
-                    var cutOff = facility.Walkable.Where(tile => HasFloor(facility, tile) && !island.Contains(tile) && !flood.ContainsKey(tile)).ToList();
-                    Assert.That(cutOff, Is.Empty, $"seed {seed}: tiles cut off from the insertion");
-                    Assert.That(flood, Does.ContainKey(Extraction), $"seed {seed}: the extraction point");
-                    foreach (var door in Doors)
-                    {
-                        Assert.That(flood, Does.ContainKey(door), $"seed {seed}: the door at {door}");
-                    }
-
-                    Assert.That(carved.Any(tile => HasFloor(facility, tile)), Is.False, $"seed {seed}: carved tiles are gone from the grid");
-                    Assert.That(SEntMan.Count<MapGridComponent>(), Is.EqualTo(1), $"seed {seed}: the grid never splits");
-
-                    // The layout matches it, tile for tile and step for step.
-                    var layout = raidMap.Distance.Where(pair => !island.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
-                    Assert.That(raidMap.Distance.Keys.Any(tile => island.Contains(tile)), Is.False, $"seed {seed}: the island is not on the walk");
-                    Assert.That(layout, Is.EquivalentTo(flood), $"seed {seed}: the layout's walk is the map's");
-                    foreach (var room in raidMap.Rooms)
-                    {
-                        Assert.That(room.Tiles.All(tile => HasFloor(facility, tile) && raidMap.Distance.ContainsKey(tile)), Is.True, $"seed {seed}: a room tile is carved or off the walk");
-                        Assert.That(room.Distance, Is.EqualTo(room.Tiles.Min(tile => raidMap.Distance[tile])), $"seed {seed}: the room's distance");
-                    }
-
-                    foreach (var breach in hazard.Breaches)
-                    {
-                        var room = raidMap.Rooms[breach.Room];
-                        Assert.That(room.Hazard & KsRaidRoomHazard.Breached, Is.EqualTo(KsRaidRoomHazard.Breached), $"seed {seed}");
-                        Assert.That(room.Tiles.Any(tile => breach.Carved.Contains(tile) || breach.Island.Contains(tile)), Is.False, $"seed {seed}: the room has lost the carved tiles");
-                    }
-
+                    AssertLayoutKept(facility, seed);
                     Assert.That(raidMap.Rooms[RoomThrough].Hazard, Is.EqualTo(KsRaidRoomHazard.None), $"seed {seed}");
                 });
             });
