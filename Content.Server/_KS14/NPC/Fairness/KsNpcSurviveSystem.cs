@@ -62,12 +62,22 @@ public sealed partial class KsNpcSurviveSystem : EntitySystem
             return;
         }
 
-        var holdTime = settings.MaxHoldTime > settings.MinHoldTime
-            ? _robustRandom.Next(settings.MinHoldTime, settings.MaxHoldTime)
-            : settings.MinHoldTime;
+        var holdTime = StartHold(uid, settings.MinHoldTime, settings.MaxHoldTime);
+        fairnessComponent.BreakOffReadyAt = _gameTiming.CurTime + holdTime + settings.RearmTime;
+    }
+
+    /// <summary>
+    ///     Starts a hold in place (<see cref="NpcRecoverySystem.StartHold"/>) for a time drawn between
+    ///         <paramref name="minHoldTime"/> and <paramref name="maxHoldTime"/>, and returns that time.
+    /// </summary>
+    public TimeSpan StartHold(EntityUid uid, TimeSpan minHoldTime, TimeSpan maxHoldTime)
+    {
+        var holdTime = maxHoldTime > minHoldTime
+            ? _robustRandom.Next(minHoldTime, maxHoldTime)
+            : minHoldTime;
 
         _npcRecoverySystem.StartHold(uid, holdTime);
-        fairnessComponent.BreakOffReadyAt = _gameTiming.CurTime + holdTime + settings.RearmTime;
+        return holdTime;
     }
 
     /// <summary>

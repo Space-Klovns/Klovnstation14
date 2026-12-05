@@ -8,7 +8,7 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///         prototypes, and the Redacted through <c>KsRaidResponse.arrivalComponents</c>); turrets never.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem), typeof(KsNpcSurviveSystem))]
+[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem), typeof(KsNpcSurviveSystem), typeof(KsNpcLoneSurvivorSystem))]
 public sealed partial class KsNpcFairnessComponent : Component
 {
     /// <summary>
@@ -123,4 +123,18 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan BreakOffReadyAt;
+
+    /// <summary>
+    ///     The soonest it may retreat alone again: the end of its last lone hold, plus
+    ///         <see cref="KsNpcSurviveSettings.LoneRearmTime"/>.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan LoneRetreatReadyAt;
+
+    /// <summary>
+    ///     When it became a lone survivor: a friendly NPC went down within <see cref="KsNpcSurviveSettings.AloneRange"/> and left
+    ///         it no living ally within it (<see cref="KsNpcLoneSurvivorSystem"/>). Null: no survivor, or it had company then.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan? LoneSurvivorSince;
 }
