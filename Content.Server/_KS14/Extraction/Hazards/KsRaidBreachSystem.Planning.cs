@@ -89,9 +89,8 @@ public sealed partial class KsRaidBreachSystem
 
         if (candidate.Kind == KsRaidBreachKind.Cut)
         {
-            var width = Math.Max(1, settings.Width);
-            var lowEdge = plan.Edge.FindAll(tile => RowOf(candidate.RowsAlongX, tile) < candidate.Start);
-            var highEdge = plan.Edge.FindAll(tile => RowOf(candidate.RowsAlongX, tile) >= candidate.Start + width);
+            var lowEdge = plan.Edge.FindAll(tile => SideOf(candidate, tile) < 0);
+            var highEdge = plan.Edge.FindAll(tile => SideOf(candidate, tile) > 0);
             if (lowEdge.Count == 0 || highEdge.Count == 0)
                 return false;
 

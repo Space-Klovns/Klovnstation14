@@ -25,7 +25,8 @@ namespace Content.Server._KS14.Extraction.Hazards;
 ///         door is a <see cref="KsRaidBreachKind.Cut"/>: a shortcut, with the walk round still there. A band that
 ///         leaves a doorless pocket is an <see cref="KsRaidBreachKind.Island"/>: the way to the loot on it is across.
 ///         Every carve is checked by flood fill first and given up if it would cut anything off, so it may only shrink
-///         the layout.
+///         the layout. A theme may ask for fissures instead of straight bands (<see cref="KsRaidZoneBreaches.Shape"/>,
+///         drawn by <see cref="KsFissureShaper"/>), judged by the same rules, and for torn floor round the hole.
 /// </remarks>
 public sealed partial class KsRaidBreachSystem : EntitySystem
 {
@@ -37,6 +38,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookupSystem = default!;
     [Dependency] private EntityTableSystem _entityTableSystem = default!;
     [Dependency] private PathfindingSystem _pathfindingSystem = default!;
+    [Dependency] private ITileDefinitionManager _tileDefinitionManager = default!;
     [Dependency] private EntityQuery<NpcTileDangerComponent> _tileDangerQuery = default!;
 
     /// <summary>
@@ -116,7 +118,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     {
         var room = raidMap.Comp.Rooms[roomIndex];
         var doors = KsRaidHazardSystem.GetRoomDoors(raidMap.Comp, room, tiles);
-        var candidates = GetCandidates(room, doors, settings);
+        var candidates = GetCandidates(raidMap.Comp, room, doors, settings, tiles, random);
 
         while (candidates.Count > 0)
         {
@@ -204,6 +206,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             StockIsland(grid, settings, tiles, plan.Island, random);
 
         PlaceEdgeMarker(grid, settings, plan.Edge);
+        RetileEdge(grid, settings, plan.Edge, random);
 
         if (settings.DoorSign is { } doorSign)
         {

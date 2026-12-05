@@ -137,6 +137,12 @@ public sealed partial class KsRaidZone
     public KsRaidZoneBreaches? Breaches;
 
     /// <summary>
+    ///     Burn marks and dirt over this zone's floor. Null: none.
+    /// </summary>
+    [DataField]
+    public KsRaidZoneGrime? Grime;
+
+    /// <summary>
     ///     <see cref="RoomTables"/>, or, when unset, the loot table and then the light table, each that is set.
     /// </summary>
     public IReadOnlyList<KsRaidRoomTable> GetRoomTables()

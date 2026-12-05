@@ -45,6 +45,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
     [Dependency] private KsRaidSecuritySystem _securitySystem = default!;
     [Dependency] private KsRaidHazardSystem _hazardSystem = default!;
     [Dependency] private KsRaidFootprintSystem _footprintSystem = default!;
+    [Dependency] private KsRaidGrimeSystem _grimeSystem = default!;
     [Dependency] private KsRaidBreachSystem _breachSystem = default!;
     [Dependency] private ISerializationManager _serializationManager = default!;
 
@@ -114,6 +115,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             _hazardSystem,
             _breachSystem,
             _footprintSystem,
+            _grimeSystem,
             NextTick,
             rule.Owner,
             theme,
