@@ -28,6 +28,13 @@ public sealed partial class Dungeon
     ///         decides what that means: a raid retries the layout.
     /// </summary>
     public readonly List<ProtoId<DungeonRoomPrototype>> KsMissingSpecialRooms = new();
+
+    /// <summary>
+    ///     Rooms with fixed doors (<c>ksDoors</c>) that <c>KsCorridorNetworkDunGen</c> could not join, by index into
+    ///         <see cref="Rooms"/>, ascending: a fixed door no corridor reached was taken away, so the room has no way in.
+    ///         Whatever asked for the room decides what that means: a raid retries the layout. Empty without that layer.
+    /// </summary>
+    public readonly List<int> KsUnreachableRooms = new();
 }
 
 /// <summary>

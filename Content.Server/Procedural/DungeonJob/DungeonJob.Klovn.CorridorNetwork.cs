@@ -53,6 +53,7 @@ public sealed partial class DungeonJob
         KsLayCorridorFloor(state);
         KsMarkJoinedConnectors(state);
         KsMarkJoinedGates(state);
+        KsRecordUnreachableRooms(dungeon);
 
         dungeon.Rebuild();
         BuildCorridorExterior(dungeon);

@@ -176,6 +176,37 @@ public sealed partial class DungeonJob
         return dungeon.KsRuledRooms.TryGetValue(roomIndex, out var rules) && rules.FixedDoors != null;
     }
 
+    /// <summary>
+    ///     After the corridor network: records in <see cref="Dungeon.KsUnreachableRooms"/> every room with fixed doors
+    ///         one of which is no longer its entrance (no corridor reached it, so it was taken away) or opens onto no
+    ///         corridor. Such a room has no other way in.
+    /// </summary>
+    private static void KsRecordUnreachableRooms(Dungeon dungeon)
+    {
+        foreach (var (roomIndex, rules) in dungeon.KsRuledRooms)
+        {
+            if (rules.FixedDoors == null || dungeon.KsUnreachableRooms.Contains(roomIndex))
+                continue;
+
+            var room = dungeon.Rooms[roomIndex];
+
+            foreach (var door in rules.FixedDoors)
+            {
+                if (room.Entrances.Contains(door) &&
+                    KsSideOf(room, door) is { } side &&
+                    dungeon.CorridorTiles.Contains(door + side.ToIntVec()))
+                {
+                    continue;
+                }
+
+                dungeon.KsUnreachableRooms.Add(roomIndex);
+                break;
+            }
+        }
+
+        dungeon.KsUnreachableRooms.Sort();
+    }
+
     private static bool KsEntrancesKeepRules(DungeonRoom room, KsDungeonRoomRules rules)
     {
         if (rules.MaxDoors is { } maxDoors && room.Entrances.Count > maxDoors)
