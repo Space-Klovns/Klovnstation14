@@ -16,3 +16,7 @@ ks-operative-nt-line-contact-2 = Контакт.
 ks-operative-nt-line-contact-3 = Цель захвачена.
 ks-operative-nt-line-contact-4 = Вступаю в бой.
 ks-operative-nt-line-contact-5 = Противник подтверждён.
+
+ks-operative-nt-line-shaken-1 = Боец ранен! ...Чёрт.
+ks-operative-nt-line-shaken-2 = Мы потеряли одного!
+ks-operative-nt-line-shaken-3 = Нет, нет, нет...

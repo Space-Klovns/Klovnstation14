@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._KS14.Atmos;
 using Content.Server._KS14.Extraction.Dressing;
+using Content.Server._KS14.Extraction.Doors;
 using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Power;
@@ -72,6 +73,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private readonly KsRaidBreachSystem _breachSystem;
     private readonly KsRaidFootprintSystem _footprintSystem;
     private readonly KsRaidGrimeSystem _grimeSystem;
+    private readonly KsRaidDoorSystem _doorSystem;
     private readonly Func<Task> _nextTick;
 
     public readonly EntityUid RuleUid;
@@ -104,6 +106,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         KsRaidBreachSystem breachSystem,
         KsRaidFootprintSystem footprintSystem,
         KsRaidGrimeSystem grimeSystem,
+        KsRaidDoorSystem doorSystem,
         Func<Task> nextTick,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
@@ -131,6 +134,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _breachSystem = breachSystem;
         _footprintSystem = footprintSystem;
         _grimeSystem = grimeSystem;
+        _doorSystem = doorSystem;
         _nextTick = nextTick;
         RuleUid = ruleUid;
         _themeId = themeId;
@@ -258,6 +262,9 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         grid.Comp.CanSplit = false;
         _breachSystem.Carve((mapUid, raidMapComponent), grid, theme, StageRandom(seed, BreachSalt));
         await SuspendIfOutOfTime();
+
+        // the airlocks take the look of their area, before the power sees the final doors; draws nothing
+        _doorSystem.Restyle((mapUid, raidMapComponent), grid, theme);
 
         SpawnExtractionPoints(raidMapComponent, grid);
         await SuspendIfOutOfTime();

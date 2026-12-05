@@ -122,6 +122,7 @@ public static class KsRaidGoldenGeneration
                 entityManager.System<KsRaidBreachSystem>(),
                 entityManager.System<KsRaidFootprintSystem>(),
                 entityManager.System<KsRaidGrimeSystem>(),
+                entityManager.System<Content.Server._KS14.Extraction.Doors.KsRaidDoorSystem>(),
                 NextTick,
                 EntityUid.Invalid,
                 theme.ID,

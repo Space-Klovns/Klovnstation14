@@ -8,7 +8,6 @@ using Content.Shared.NodeContainer.NodeGroups;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Extraction.Themes.Power;
 using Content.Shared._KS14.Procedural;
-using Content.Shared.Doors.Components;
 using Content.Shared.Power;
 using Content.Shared.Power.EntitySystems;
 using Robust.Shared.Map.Components;
@@ -25,7 +24,6 @@ public sealed partial class KsRaidPowerSystem
     [Dependency] private SharedPowerReceiverSystem _powerReceiverSystem = default!;
     [Dependency] private EntityQuery<ApcComponent> _apcQuery = default!;
     [Dependency] private EntityQuery<PowerSupplierComponent> _supplierQuery = default!;
-    [Dependency] private EntityQuery<AirlockComponent> _airlockQuery = default!;
     [Dependency] private EntityQuery<ExtensionCableReceiverComponent> _extensionReceiverQuery = default!;
     [Dependency] private EntityQuery<NodeContainerComponent> _nodeContainerQuery = default!;
     [Dependency] private NodeGroupSystem _nodeGroupSystem = default!;
@@ -104,7 +102,8 @@ public sealed partial class KsRaidPowerSystem
     /// <summary>
     ///     Joins every low-voltage cable on the grid to the plant's network, one network at a time, nearest first:
     ///         AutoCabling joins the atlas into one network, but later stages (breaches) can cut it into several, and a
-    ///         cable terminal keeps two touching cables apart. What is joined is the engine's own answer: the node groups
+    ///         cable terminal keeps two touching cables apart. A cable on an island a breach left in the void, which no
+    ///         floor joins to the rest, stays apart. What is joined is the engine's own answer: the node groups
     ///         after an update, not a model of them. Each join is the cheapest run of new cable
     ///         (<see cref="TryFindCableRun"/>) from the plant's network to a cable outside it.
     /// </summary>
@@ -125,13 +124,18 @@ public sealed partial class KsRaidPowerSystem
             if (apart.Count == 0)
                 return;
 
-            var laid = 0;
-            if (TryFindCableRun(tiles, apart, joined, cutEdges, out var path))
+            // No run at all: what is left stands on floor nothing joins to the rest (an island a breach left in the
+            // void), which no cable can reach.
+            if (!TryFindCableRun(tiles, apart, joined, cutEdges, out var path))
             {
-                foreach (var tile in path)
-                {
-                    laid += LayCable(grid, cableTiles, tile, cable) ? 1 : 0;
-                }
+                Log.Info($"Raid power left {apart.Count} low-voltage cable tiles on floor cut off from the plant's on {ToPrettyString(grid)}.");
+                return;
+            }
+
+            var laid = 0;
+            foreach (var tile in path)
+            {
+                laid += LayCable(grid, cableTiles, tile, cable) ? 1 : 0;
             }
 
             if (laid == 0)
@@ -318,43 +322,12 @@ public sealed partial class KsRaidPowerSystem
         Entity<MapGridComponent> grid,
         KsRaidThemePrototype theme)
     {
-        var zoneOfRoomTile = new Dictionary<Vector2i, int>();
-        foreach (var room in raidMapComponent.Rooms)
-        {
-            foreach (var tile in room.Tiles)
-            {
-                zoneOfRoomTile[tile] = room.Zone;
-            }
-        }
-
-        var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMapComponent, grid);
         var doors = new List<(EntityUid, Vector2i, KsRaidDoorPower)>();
-        var children = Transform(grid).ChildEnumerator;
-        while (children.MoveNext(out var childUid))
+        foreach (var airlock in _raidTileSystem.GetAirlocks(raidMapComponent, grid))
         {
-            if (!_airlockQuery.HasComp(childUid))
-                continue;
-
-            var transformComponent = Transform(childUid);
-            if (!transformComponent.Anchored)
-                continue;
-
-            var tile = _mapSystem.TileIndicesFor(grid, transformComponent.Coordinates);
-            if (GetDoorZone(tile, zoneOfRoomTile, zoneOfTile) is { } zone)
-                doors.Add((childUid, tile, theme.Zones[zone].DoorPower));
+            doors.Add((airlock.Uid, airlock.Tile, theme.Zones[airlock.Zone].DoorPower));
         }
 
         return doors;
-    }
-
-    private static int? GetDoorZone(Vector2i tile, Dictionary<Vector2i, int> zoneOfRoomTile, Dictionary<Vector2i, int> zoneOfTile)
-    {
-        foreach (var offset in Neighbours)
-        {
-            if (zoneOfRoomTile.TryGetValue(tile + offset, out var roomZone))
-                return roomZone;
-        }
-
-        return zoneOfTile.TryGetValue(tile, out var zone) ? zone : null;
     }
 }

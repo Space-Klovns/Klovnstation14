@@ -216,6 +216,47 @@ public static class KsRaidTestHelpers
         Assert.Fail($"the rule never reached {phase} within {capSeconds} s, it was in {GetPhase(pair, ruleUid)}");
     }
 
+    /// <summary>
+    ///     The themes a rule's raids draw from, each once, by id.
+    /// </summary>
+    public static List<KsRaidThemePrototype> GetRuleThemes(TestPair pair, EntProtoId ruleId)
+    {
+        var server = pair.Server;
+        Assert.That(server.ProtoMan.Index(ruleId).TryGetComponent<KsExtractionRuleComponent>(out var ruleComponent, server.EntMan.ComponentFactory), Is.True);
+        var themes = new List<KsRaidThemePrototype>();
+        foreach (var raidEntry in ruleComponent!.Raids)
+        {
+            foreach (var themeId in raidEntry.Themes)
+            {
+                var theme = server.ProtoMan.Index(themeId);
+                if (!themes.Contains(theme))
+                    themes.Add(theme);
+            }
+        }
+
+        themes.Sort((first, second) => string.CompareOrdinal(first.ID, second.ID));
+        return themes;
+    }
+
+    /// <summary>
+    ///     Replaces a started rule's raids with one of each theme and seed given, ten minutes each, whatever its
+    ///         prototype lists. The rule's own systems alone write its raids; the list is reached by reflection, as a
+    ///         test of someone else's data has no other way to reshape it.
+    /// </summary>
+    public static async Task ReplaceRaids(TestPair pair, EntityUid ruleUid, IReadOnlyList<(KsRaidThemePrototype Theme, int Seed)> raidsToMake)
+    {
+        await pair.Server.WaitPost(() =>
+        {
+            var rule = pair.Server.EntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
+            var raids = (List<KsRaidEntry>) typeof(KsExtractionRuleComponent).GetField(nameof(KsExtractionRuleComponent.Raids))!.GetValue(rule)!;
+            raids.Clear();
+            foreach (var (theme, seed) in raidsToMake)
+            {
+                raids.Add(new KsRaidEntry { Duration = TimeSpan.FromMinutes(10), Themes = [theme.ID], Seed = seed });
+            }
+        });
+    }
+
     public static int SecondsToTicks(TestPair pair, float seconds)
     {
         return (int) (seconds * (float) pair.Server.ResolveDependency<IGameTiming>().TickRate);

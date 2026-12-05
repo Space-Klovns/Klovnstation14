@@ -1,12 +1,20 @@
-# The raid's scavengers say one thing only: a shout as they draw on a hostile they have just seen (KsNpcDrawSystem).
+# The raid's scavengers say two things only: a shout as they draw on a hostile they have just seen (KsNpcDrawSystem), and a
+#   cry as they freeze at a comrade dropping (KsNpcHesitationSystem).
 #   Applied by giving the mob NpcVoiceSet with this set; their HTN speaks no other line.
 - type: npcVoiceSet
   id: KsRaidScavenger
   callouts: # said only by voices that name them: see NpcCallout
     Contact: KsRaidScavengerContact
+    Shaken: KsRaidScavengerShaken
 
 - type: localizedDataset
   id: KsRaidScavengerContact
   values:
     prefix: ks-raid-scavenger-line-contact-
     count: 6
+
+- type: localizedDataset
+  id: KsRaidScavengerShaken
+  values:
+    prefix: ks-raid-scavenger-line-shaken-
+    count: 3

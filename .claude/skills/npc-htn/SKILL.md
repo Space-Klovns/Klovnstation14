@@ -416,6 +416,7 @@ Consequences:
 13. Grenade push (opt-in; going in on a squad grenade that just went off; see `grenade_throw.yml`)
 14. Buddy aid (opt-in; see `buddy_aid.yml`)
 15. Tactical reload (opt-in, through `TacticalReload` on the blackboard)
+15a. Lone survivor (raid NPCs only, `KsNpcFairness` `survive.aloneRange`: an ally went down near it and left no living one near, marked on the mob state change, so one always on its own is never a survivor; nothing in sight, retreat and hold a corner for a while; `KsNpcLoneSurvivorSystem`. `AloneInFightPrecondition`, inverted, also keeps a survivor from Support's push; `LoneCloseInBarredPrecondition`, inverted, from closing in, `gun.yml`, except between its lone hold and the re-arm, so it never stands for good with no shot)
 16. Support: peek (two root branches, not pinned down and pinned down, the latter every 15s rather than every 6s), then push (never when pinned down), backing up a squadmate fighting a hostile this one can't see; see `support.yml`
 16a. Peek a lost hostile (the same two branches again; a hostile this one lost 1.5s to 8s ago, with nobody calling it out: step out to a spot that sees where it went, look, step back; see `peek.yml`). Both peeks are gated on `PeekDueAt` / `PeekPinnedDueAt`, which the peek sets when it finds a spot, and stop at a `PeekRange` of a quarter tile, not `CampingRange`, which stopped short behind the corner.
 17. Follow

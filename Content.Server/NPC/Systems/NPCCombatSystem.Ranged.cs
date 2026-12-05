@@ -236,7 +236,8 @@ public sealed partial class NPCCombatSystem
             if (!_lockOnSystem.IsLocked(uid, comp.Target)) // KS14: must finish locking on before firing
                 continue;
 
-            if (!KsIsDrawn(uid, comp.Target)) // KS14: raid NPCs shout and raise the weapon first (NPCCombatSystem.Klovn.Draw.cs)
+            if (!KsIsDrawn(uid, comp.Target) ||
+                KsIsHesitating(uid) /* KS14: raid NPCs freeze a moment when a comrade drops (NPCCombatSystem.Klovn.Hesitate.cs) */) // KS14: raid NPCs shout and raise the weapon first (NPCCombatSystem.Klovn.Draw.cs)
                 continue;
 
             // KS14: barely seen in the dark, the aim goes astray. Before the clear-shot check below, so it judges the shot

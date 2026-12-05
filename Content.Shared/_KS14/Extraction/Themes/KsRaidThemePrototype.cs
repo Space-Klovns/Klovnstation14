@@ -130,6 +130,13 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
     [DataField(required: true)]
     public List<KsRaidZone> Zones = new();
 
+    /// <summary>
+    ///     What the doors of the gate rooms and of the connector rooms are swapped for,
+    ///         whatever zone they are in. Null: the zone's <see cref="KsRaidZone.Airlock"/>, if it has one.
+    /// </summary>
+    [DataField]
+    public EntProtoId? GateAirlock;
+
     [DataField]
     public KsRaidDecoherenceSettings Decoherence = new();
 

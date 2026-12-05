@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._KS14.Extraction.Doors;
 using Content.Server._KS14.Extraction.Dressing;
 using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
@@ -47,6 +48,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
     [Dependency] private KsRaidHazardSystem _hazardSystem = default!;
     [Dependency] private KsRaidFootprintSystem _footprintSystem = default!;
     [Dependency] private KsRaidGrimeSystem _grimeSystem = default!;
+    [Dependency] private KsRaidDoorSystem _doorSystem = default!;
     [Dependency] private KsRaidBreachSystem _breachSystem = default!;
     [Dependency] private ISerializationManager _serializationManager = default!;
 
@@ -117,6 +119,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             _breachSystem,
             _footprintSystem,
             _grimeSystem,
+            _doorSystem,
             NextTick,
             rule.Owner,
             theme,

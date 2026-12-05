@@ -169,20 +169,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
     /// </summary>
     private List<KsRaidThemePrototype> GetModuleThemes()
     {
-        Assert.That(SProtoMan.Index(_moduleRule).TryGetComponent<KsExtractionRuleComponent>(out var moduleRule, SEntMan.ComponentFactory), Is.True);
-        var themes = new List<KsRaidThemePrototype>();
-        foreach (var raidEntry in moduleRule!.Raids)
-        {
-            foreach (var themeId in raidEntry.Themes)
-            {
-                var theme = SProtoMan.Index(themeId);
-                if (!themes.Contains(theme))
-                    themes.Add(theme);
-            }
-        }
-
-        themes.Sort((first, second) => string.CompareOrdinal(first.ID, second.ID));
-        return themes;
+        return KsRaidTestHelpers.GetRuleThemes(Pair, _moduleRule);
     }
 
     /// <summary>
@@ -390,18 +377,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
             }
         }
 
-        await Server.WaitPost(() =>
-        {
-            // The rule's own systems alone write its raids; the list is reached by reflection, as a test of
-            // someone else's data has no other way to reshape it.
-            var rule = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
-            var raids = (List<KsRaidEntry>) typeof(KsExtractionRuleComponent).GetField(nameof(KsExtractionRuleComponent.Raids))!.GetValue(rule)!;
-            raids.Clear();
-            foreach (var (theme, seed) in raidsToMake)
-            {
-                raids.Add(new KsRaidEntry { Duration = TimeSpan.FromMinutes(10), Themes = [theme.ID], Seed = seed });
-            }
-        });
+        await KsRaidTestHelpers.ReplaceRaids(Pair, ruleUid, raidsToMake);
 
         for (var raid = 0; raid < raidsToMake.Count; raid++)
         {

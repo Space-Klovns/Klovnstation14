@@ -8,7 +8,8 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///         prototypes, and the Redacted through <c>KsRaidResponse.arrivalComponents</c>); turrets never.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem))]
+[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem), typeof(KsNpcSurviveSystem), typeof(KsNpcLoneSurvivorSystem),
+    typeof(KsNpcHesitationSystem), typeof(KsNpcOpenReloadSystem))]
 public sealed partial class KsNpcFairnessComponent : Component
 {
     /// <summary>
@@ -30,6 +31,27 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [DataField, AlwaysPushInheritance]
     public KsNpcFireTurnSettings? FireTurns;
+
+    /// <summary>
+    ///     Breaking off to cover, badly hurt, and holding there a while. Null for none: it fights on however hurt it is. See
+    ///         <see cref="KsNpcSurviveSystem"/>.
+    /// </summary>
+    [DataField, AlwaysPushInheritance]
+    public KsNpcSurviveSettings? Survive;
+
+    /// <summary>
+    ///     Mistakes a player can see: reloading in the open, freezing when a comrade drops. Null for none. See
+    ///         <see cref="KsNpcOpenReloadSystem"/> and <see cref="KsNpcHesitationSystem"/>.
+    /// </summary>
+    [DataField, AlwaysPushInheritance]
+    public KsNpcMistakesSettings? Mistakes;
+
+    /// <summary>
+    ///     Firing, some of the time, with a friend in the way. Null for never: it holds the shot, as any NPC does. See
+    ///         <see cref="KsNpcFriendlyFireSystem"/>.
+    /// </summary>
+    [DataField, AlwaysPushInheritance]
+    public KsNpcFriendlyFireSettings? FriendlyFire;
 
     // Runtime state below: not saved, not settable from VV.
 
@@ -110,4 +132,43 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan TurnRefusedAt;
+
+    /// <summary>
+    ///     The soonest it may break off again: the end of its last hold, plus <see cref="KsNpcSurviveSettings.RearmTime"/>.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan BreakOffReadyAt;
+
+    /// <summary>
+    ///     The soonest it may retreat alone again: the end of its last lone hold, plus
+    ///         <see cref="KsNpcSurviveSettings.LoneRearmTime"/>.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan LoneRetreatReadyAt;
+
+    /// <summary>
+    ///     When it became a lone survivor: a friendly NPC went down within <see cref="KsNpcSurviveSettings.AloneRange"/> and left
+    ///         it no living ally within it (<see cref="KsNpcLoneSurvivorSystem"/>). Null: no survivor, or it had company then.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan? LoneSurvivorSince;
+
+    /// <summary>
+    ///     Until when it holds fire, shaken by a comrade dropping near it (<see cref="KsNpcHesitationSystem"/>).
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan HesitateUntil;
+
+    /// <summary>
+    ///     When its magazine last ran dry and <see cref="KsNpcMistakesSettings.OpenReloadChance"/> was rolled for it
+    ///         (<see cref="KsNpcOpenReloadSystem"/>). Null: never.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan? OpenReloadRolledAt;
+
+    /// <summary>
+    ///     What that roll came out as: whether it reloads where it stands.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool OpenReload;
 }

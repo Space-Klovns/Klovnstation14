@@ -1,0 +1,322 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Population;
+using Content.Server._KS14.Extraction.Power;
+using Content.Server._KS14.Extraction.Rule;
+using Content.Server.Power.Components;
+using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Power;
+using Content.Shared._KS14.Procedural;
+using Content.Shared._KS14.Procedural.Footprints;
+using Content.Shared.Doors.Components;
+using Content.Shared.Maps;
+using NUnit.Framework;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+using Robust.UnitTesting.Pool;
+
+namespace Content.IntegrationTests.Tests._KS14.Extraction;
+
+/// <summary>
+///     Content: the generator's dressing, footprints, strays, door looks and door power are switched on in the module's
+///         sectored themes. Full raids of each, from a few seeds: the outer corridors have catwalks on the walkway tile
+///         of the theme's dungeon's corridor dressing; every tesla gate stands on its footprint's tile; a sector kind
+///         with strays has some standing at the opening over the seeds; every airlock is its area's; the plant powers
+///         exactly the <see cref="KsRaidDoorPower.Plant"/> doors while it runs, and the
+///         <see cref="KsRaidDoorPower.Always"/> doors whatever it does; and each raid is made within its theme's attempts.
+///         Every number is the prototypes'. Without the module the test is ignored.
+/// </summary>
+[TestFixture]
+public sealed class KsRaidLiveFeaturesTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
+
+    private readonly EntProtoId _moduleRule = "KsExtractionRule";
+
+    private const float GenerationCapSeconds = 120f;
+    private const int SettleTicks = 10;
+
+    // Fixed, so a failure is the same failure on every run.
+    private static readonly int[] Seeds = [1000, 4100, 4200, 4300];
+
+    [Test]
+    public async Task LiveSectoredRaidsCarryTheNewFeatures()
+    {
+        if (!SProtoMan.HasIndex(_moduleRule))
+        {
+            Assert.Ignore($"{_moduleRule} is module data and the module is not here.");
+            return;
+        }
+
+        var themes = KsRaidTestHelpers.GetRuleThemes(Pair, _moduleRule).FindAll(theme => theme.HasRingZones());
+        Assert.That(themes, Is.Not.Empty, "the module has no sectored raid theme");
+
+        var raidsToMake = new List<(KsRaidThemePrototype Theme, int Seed)>();
+        foreach (var theme in themes)
+        {
+            foreach (var seed in Seeds)
+            {
+                raidsToMake.Add((theme, seed));
+            }
+        }
+
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _moduleRule);
+        await KsRaidTestHelpers.ReplaceRaids(Pair, ruleUid, raidsToMake);
+        var ruleSystem = Server.System<KsExtractionRuleSystem>();
+
+        // Strays standing at the opening, by zone, over every raid.
+        var straysOfZone = new Dictionary<int, int>();
+        var strayZones = new HashSet<int>();
+        for (var raid = 0; raid < raidsToMake.Count; raid++)
+        {
+            var (theme, seed) = raidsToMake[raid];
+            var label = $"{theme.ID} seed {seed}";
+            await Server.WaitPost(() => ruleSystem.SkipIntermission((ruleUid, SComp<KsExtractionRuleComponent>(ruleUid))));
+            await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
+
+            EntityUid mapUid = default;
+            await Server.WaitAssertion(() =>
+            {
+                var rule = SComp<KsExtractionRuleComponent>(ruleUid);
+                Assert.That(rule.RaidIndex, Is.EqualTo(raid), $"{label}: the raid could not be made");
+                mapUid = rule.RaidMapUid!.Value;
+                var raidMap = SComp<KsRaidMapComponent>(mapUid);
+                Assert.That(raidMap.Attempts, Is.InRange(1, theme.GenerationAttempts), $"{label}: attempts");
+                TestContext.Out.WriteLine($"{label}: made on attempt {raidMap.Attempts} of {theme.GenerationAttempts}");
+
+                KsRaidTestHelpers.SleepNpcs(Pair, mapUid);
+                CheckCatwalks(theme, (mapUid, raidMap), label);
+                CheckGates(theme, (mapUid, raidMap), label);
+                CheckAirlocks(theme, (mapUid, raidMap), label);
+                CountStrays(theme, (mapUid, raidMap), straysOfZone, strayZones, label);
+            });
+
+            await CheckDoorPower(theme, mapUid, label);
+
+            await Server.WaitPost(() => ruleSystem.ForceEndRaid((ruleUid, SComp<KsExtractionRuleComponent>(ruleUid))));
+            await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid,
+                raid + 1 < raidsToMake.Count ? KsRaidPhase.Intermission : KsRaidPhase.Finished,
+                (float) SComp<KsExtractionRuleComponent>(ruleUid).CollapseGrace.TotalSeconds * 2f + 5f);
+        }
+
+        foreach (var zone in strayZones)
+        {
+            TestContext.Out.WriteLine($"zone {zone}: {straysOfZone.GetValueOrDefault(zone)} strays standing at the opening over {raidsToMake.Count} raids");
+        }
+
+        Assert.That(strayZones, Is.Not.Empty, "no sector kind of the module's themes has strays");
+        Assert.That(strayZones.Sum(zone => straysOfZone.GetValueOrDefault(zone)), Is.GreaterThan(0),
+            "no stray stood in a sector of a kind with strays in any raid");
+    }
+
+    /// <summary>
+    ///     The outer corridors have catwalks, each on the dressing's walkway tile, outside every room and the belt. A
+    ///         thing placed later with a floor footprint (a gate in a row across the hallway) lays its own tile over the
+    ///         walkway's; those are counted, not checked.
+    /// </summary>
+    private void CheckCatwalks(KsRaidThemePrototype theme, Entity<KsRaidMapComponent> raidMap, string label)
+    {
+        var dressing = SProtoMan.Index(theme.Dungeon).Layers.OfType<KsCorridorDressingDunGen>().SingleOrDefault();
+        Assert.That(dressing, Is.Not.Null, $"{label}: the dungeon {theme.Dungeon} has no corridor dressing");
+        Assert.That(dressing!.Walkway, Is.Not.Null, $"{label}: the corridor dressing lays no walkway");
+
+        var grid = (raidMap.Comp.GridUid, SComp<MapGridComponent>(raidMap.Comp.GridUid));
+        var roomTiles = raidMap.Comp.Rooms.SelectMany(room => room.Tiles).ToHashSet();
+        var footprintTiles = new HashSet<Vector2i>();
+        var footprints = SEntMan.AllEntityQueryEnumerator<KsFloorFootprintComponent, TransformComponent>();
+        while (footprints.MoveNext(out var footprintUid, out var footprintComponent, out var transformComponent))
+        {
+            if (transformComponent.MapUid == raidMap.Owner && transformComponent.Anchored && footprintComponent.Tile != null)
+                footprintTiles.Add(TileOf(grid, footprintUid));
+        }
+
+        int catwalks = 0, underFootprints = 0;
+        foreach (var (uid, tile) in PlacedOf(grid, dressing.Walkway!.Value))
+        {
+            catwalks++;
+            if (footprintTiles.Contains(tile))
+                underFootprints++;
+            else
+                Assert.That(TileIdAt(grid, tile), Is.EqualTo(dressing.WalkwayTile.Id), $"{label}: catwalk {uid} at {tile}");
+
+            Assert.That(roomTiles, Does.Not.Contain(tile), $"{label}: catwalk {uid} at {tile} is in a room");
+            if (raidMap.Comp.BeltBounds is { } belt)
+                Assert.That(belt.Contains(tile), Is.False, $"{label}: catwalk {uid} at {tile} is in the belt or the core");
+        }
+
+        Assert.That(catwalks, Is.GreaterThan(0), $"{label}: no catwalk in the outer corridors");
+        TestContext.Out.WriteLine($"{label}: {catwalks} catwalks, {underFootprints} of them under a footprint's tile");
+    }
+
+    /// <summary>
+    ///     Every tesla gate the theme places stands on its footprint's tile, and there is at least one.
+    /// </summary>
+    private void CheckGates(KsRaidThemePrototype theme, Entity<KsRaidMapComponent> raidMap, string label)
+    {
+        var gatePrototypes = theme.Zones.Where(zone => zone.PassageSecurity != null).Select(zone => zone.PassageSecurity!.Gate).ToHashSet();
+        if (theme.ConnectorSecurity is { } connectorSecurity)
+            gatePrototypes.Add(connectorSecurity.Gate);
+
+        var grid = (raidMap.Comp.GridUid, SComp<MapGridComponent>(raidMap.Comp.GridUid));
+        var gates = 0;
+        foreach (var gatePrototype in gatePrototypes)
+        {
+            Assert.That(SProtoMan.Index(gatePrototype).TryGetComponent<KsFloorFootprintComponent>(out var footprint, SEntMan.ComponentFactory), Is.True,
+                $"{label}: the gate {gatePrototype} has no floor footprint");
+            Assert.That(footprint!.Tile, Is.Not.Null, $"{label}: the gate {gatePrototype}'s footprint lays no tile");
+            foreach (var (uid, tile) in PlacedOf(grid, gatePrototype))
+            {
+                gates++;
+                var tileId = TileIdAt(grid, tile);
+                Assert.That(tileId, Is.EqualTo(footprint.Tile!.Value.Id), $"{label}: gate {uid} at {tile}");
+            }
+        }
+
+        Assert.That(gates, Is.GreaterThan(0), $"{label}: no tesla gate");
+        TestContext.Out.WriteLine($"{label}: {gates} gates");
+    }
+
+    /// <summary>
+    ///     Every airlock is its area's: the gate and connector rooms' doors the theme's gate airlock, the rest their
+    ///         zone's. An area the theme leaves as the dungeon made it fails, as a look is set for every area.
+    /// </summary>
+    private void CheckAirlocks(KsRaidThemePrototype theme, Entity<KsRaidMapComponent> raidMap, string label)
+    {
+        var gateDoorTiles = raidMap.Comp.Gates.SelectMany(gate => new[] { gate.DoorA, gate.DoorB })
+            .Concat(raidMap.Comp.Connectors.SelectMany(connector => new[] { connector.OuterDoor, connector.InnerDoor }))
+            .ToHashSet();
+
+        var grid = new Entity<MapGridComponent>(raidMap.Comp.GridUid, SComp<MapGridComponent>(raidMap.Comp.GridUid));
+        var airlocks = Server.System<KsRaidTileSystem>().GetAirlocks(raidMap.Comp, grid);
+        Assert.That(airlocks, Is.Not.Empty, $"{label}: no airlock");
+        foreach (var airlock in airlocks)
+        {
+            var wanted = gateDoorTiles.Contains(airlock.Tile) && theme.GateAirlock is { } gateAirlock
+                ? gateAirlock
+                : theme.Zones[airlock.Zone].Airlock;
+
+            Assert.That(wanted, Is.Not.Null, $"{label}: the airlock at {airlock.Tile}, of zone {airlock.Zone}, has no look set for its area");
+            Assert.That(SEntMan.GetComponent<MetaDataComponent>(airlock.Uid).EntityPrototype?.ID, Is.EqualTo(wanted!.Value.Id),
+                $"{label}: the airlock at {airlock.Tile}, of zone {airlock.Zone}");
+        }
+    }
+
+    /// <summary>
+    ///     Counts the NPCs of each zone's strays standing in rooms of that zone.
+    /// </summary>
+    private void CountStrays(KsRaidThemePrototype theme, Entity<KsRaidMapComponent> raidMap, Dictionary<int, int> straysOfZone, HashSet<int> strayZones, string label)
+    {
+        var grid = (raidMap.Comp.GridUid, SComp<MapGridComponent>(raidMap.Comp.GridUid));
+        for (var zone = 0; zone < theme.Zones.Count; zone++)
+        {
+            if (theme.Zones[zone].Strays is not { } strays)
+                continue;
+
+            strayZones.Add(zone);
+            var zoneTiles = raidMap.Comp.Rooms.Where(room => room.Zone == zone).SelectMany(room => room.Tiles).ToHashSet();
+            var ownNpcs = theme.Zones[zone].Npcs.Select(entry => entry.Entity).ToHashSet();
+            var standing = strays.Npcs.Where(entry => !ownNpcs.Contains(entry.Entity))
+                .Sum(entry => OnMapOf(raidMap.Owner, entry.Entity).Count(uid => zoneTiles.Contains(TileOf(grid, uid))));
+            straysOfZone[zone] = straysOfZone.GetValueOrDefault(zone) + standing;
+
+            // Planned: those standing and those still to arrive.
+            var planned = SEntMan.TryGetComponent<KsRaidReinforcementStateComponent>(raidMap.Owner, out var reinforcementState)
+                ? reinforcementState.Groups.Values.Where(group => group.Strays && group.Zone == zone).Sum(group => group.Target)
+                : standing;
+            var sectors = raidMap.Comp.Sectors.Count(sector => sector.Zone == zone);
+            TestContext.Out.WriteLine($"{label}: zone {zone}: {sectors} sectors, {standing} strays standing of {planned} planned");
+        }
+    }
+
+    /// <summary>
+    ///     With the plant on, every <see cref="KsRaidDoorPower.Plant"/> airlock has power, and every
+    ///         <see cref="KsRaidDoorPower.Always"/> one; with it off, only the latter. Writes what the generator gives
+    ///         against what it can.
+    /// </summary>
+    private async Task CheckDoorPower(KsRaidThemePrototype theme, EntityUid mapUid, string label)
+    {
+        foreach (var on in new[] { true, false })
+        {
+            await Server.WaitPost(() => Server.System<KsRaidPowerSystem>().TrySwitchPower(mapUid, on));
+            await Pair.RunTicksSync(SettleTicks);
+            await Server.WaitAssertion(() =>
+            {
+                var raidMap = SComp<KsRaidMapComponent>(mapUid);
+                var grid = new Entity<MapGridComponent>(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid));
+                var airlocks = Server.System<KsRaidTileSystem>().GetAirlocks(raidMap, grid);
+                var plant = airlocks.Where(airlock => theme.Zones[airlock.Zone].DoorPower == KsRaidDoorPower.Plant).Select(airlock => airlock.Uid).ToList();
+                var always = airlocks.Where(airlock => theme.Zones[airlock.Zone].DoorPower == KsRaidDoorPower.Always).Select(airlock => airlock.Uid).ToList();
+                Assert.That(plant, Is.Not.Empty, $"{label}: no airlock follows the plant");
+                Assert.That(always, Is.Not.Empty, $"{label}: no airlock is always powered");
+
+                if (on)
+                    WriteDraw(mapUid, label);
+
+                var state = on ? "on" : "off";
+                Assert.That(plant.Count(uid => SComp<AirlockComponent>(uid).Powered != on), Is.Zero,
+                    $"{label}: of {plant.Count} Plant airlocks, some do not have power exactly while the plant runs (plant {state})");
+                Assert.That(always.Count(uid => !SComp<AirlockComponent>(uid).Powered), Is.Zero,
+                    $"{label}: of {always.Count} Always airlocks, some have no power (plant {state})");
+
+            });
+        }
+    }
+
+    /// <summary>
+    ///     Writes what the plant gives against what it can, and what every enabled receiver on the map asks for.
+    /// </summary>
+    private void WriteDraw(EntityUid mapUid, string label)
+    {
+        if (SComp<KsRaidPowerComponent>(mapUid).Generator is not { } generatorUid)
+            return;
+
+        var asked = 0f;
+        var receivers = SEntMan.AllEntityQueryEnumerator<ApcPowerReceiverComponent, TransformComponent>();
+        while (receivers.MoveNext(out _, out var receiverComponent, out var transformComponent))
+        {
+            if (transformComponent.MapUid == mapUid && receiverComponent.NeedsPower && !receiverComponent.PowerDisabled)
+                asked += receiverComponent.Load;
+        }
+
+        var supplier = SComp<PowerSupplierComponent>(generatorUid);
+        TestContext.Out.WriteLine($"{label}: the plant gives {supplier.CurrentSupply:0} W of {supplier.MaxSupply:0} W; receivers on the map ask {asked:0} W");
+    }
+
+    private Vector2i TileOf((EntityUid Uid, MapGridComponent Grid) grid, EntityUid uid)
+    {
+        return Server.System<SharedMapSystem>().TileIndicesFor(grid.Uid, grid.Grid, SComp<TransformComponent>(uid).Coordinates);
+    }
+
+    private List<EntityUid> OnMapOf(EntityUid mapUid, EntProtoId prototype)
+    {
+        var found = new List<EntityUid>();
+        var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var metaDataComponent, out var transformComponent))
+        {
+            if (transformComponent.MapUid == mapUid && metaDataComponent.EntityPrototype?.ID == prototype.Id)
+                found.Add(uid);
+        }
+
+        return found;
+    }
+
+    private IEnumerable<(EntityUid Uid, Vector2i Tile)> PlacedOf((EntityUid Uid, MapGridComponent Grid) grid, EntProtoId prototype)
+    {
+        var mapUid = SComp<TransformComponent>(grid.Uid).MapUid!.Value;
+        return OnMapOf(mapUid, prototype).Select(uid => (uid, TileOf(grid, uid)));
+    }
+
+    private string TileIdAt((EntityUid Uid, MapGridComponent Grid) grid, Vector2i tile)
+    {
+        var tileRef = Server.System<SharedMapSystem>().GetTileRef(grid.Uid, grid.Grid, tile);
+        return ((ContentTileDefinition) Server.ResolveDependency<ITileDefinitionManager>()[tileRef.Tile.TypeId]).ID;
+    }
+}
