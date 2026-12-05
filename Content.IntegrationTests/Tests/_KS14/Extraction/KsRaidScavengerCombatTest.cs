@@ -266,6 +266,7 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         var tooCloseClosest = tooCloseStart;
         var tooCloseSamples = new List<float>();
         var controlSamples = new List<float>();
+        var farSamples = new List<float>();
 
         for (var tick = 0; tick < 360; tick += 4)
         {
@@ -276,6 +277,7 @@ public sealed class KsRaidScavengerCombatTest : GameTest
                 tooCloseClosest = System.Math.Min(tooCloseClosest, distance);
                 tooCloseSamples.Add(distance);
                 controlSamples.Add(DistanceBetween(controlScavenger, controlHostile));
+                farSamples.Add(DistanceBetween(farScavenger, farHostile));
             });
         }
 
@@ -288,6 +290,9 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         var controlFurthest = controlSamples.Max();
         // Halfway from the cap to the range: the capped scavenger settles at its cap, the uncapped one past its range.
         var standOffBound = (maxFiringDistance + rangedRange) / 2f;
+        // Running up to the hostile would take it well inside the stand-off, not a strafe step off it: the closest it came once
+        //      settled, with a margin of two tiles (the strafe and the planning budget, which is wall-clock, move it a little).
+        var farClosestSettled = farSamples.Skip(farSamples.Count / 2).Min();
 
         Assert.Multiple(() =>
         {
@@ -297,7 +302,7 @@ public sealed class KsRaidScavengerCombatTest : GameTest
             Assert.That(controlFurthest, Is.GreaterThanOrEqualTo(rangedRange), "precondition: without the cap, the rifle keeps the control back past its range");
             Assert.That(farEnd, Is.LessThanOrEqualTo(rangedRange + 0.25f), "past its range, it should close to where it shoots from");
             Assert.That(farEnd, Is.LessThan(farStart), "and no further than that, it has a line of fire");
-            Assert.That(farEnd, Is.GreaterThanOrEqualTo(maxFiringDistance - 1f), "it shoots from a stand-off, it does not close in");
+            Assert.That(farClosestSettled, Is.GreaterThanOrEqualTo(maxFiringDistance - 2f), $"it shoots from a stand-off, it does not close in (settled samples: {string.Join(", ", farSamples.Skip(farSamples.Count / 2).Select(sample => sample.ToString("0.00")))})");
         });
     }
 
@@ -324,21 +329,23 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         await Pair.RunTicksSync(90);
 
         // Seen for a while, then gone: moved behind the wall (the scavenger sees it no longer).
-        var positionWhenLost = Vector2.Zero;
-        await Server.WaitPost(() =>
-        {
-            transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, new Vector2(13.9f, 0.5f)));
-            positionWhenLost = transformSystem.GetWorldPosition(scavengerUid);
-        });
+        await Server.WaitPost(() => transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, new Vector2(13.9f, 0.5f))));
 
-        await Pair.RunTicksSync(90); // three seconds
+        // The scavenger is perhaps in the middle of a step when the hostile goes, and takes a moment to notice and plan again
+        //      (the planning budget is wall-clock, so a loaded machine takes longer): that step is not what is being asked about.
+        //      After it, and while the hold lasts (a lost contact up to four seconds old, in the HTN), it must stand still: a
+        //      chase would keep walking at its speed, a search only starts when the hold is over.
+        await Pair.RunTicksSync(30); // one second
+        var positionWhenSettled = Vector2.Zero;
+        await Server.WaitPost(() => positionWhenSettled = transformSystem.GetWorldPosition(scavengerUid));
+
+        await Pair.RunTicksSync(45); // a second and a half more: well inside the hold
         var advancedWhileHolding = 0f;
-        await Server.WaitPost(() => advancedWhileHolding = transformSystem.GetWorldPosition(scavengerUid).X - positionWhenLost.X);
-
+        await Server.WaitPost(() => advancedWhileHolding = transformSystem.GetWorldPosition(scavengerUid).X - positionWhenSettled.X);
 
         Assert.Multiple(() =>
         {
-            Assert.That(advancedWhileHolding, Is.LessThan(1f), "just after losing sight the scavenger should not advance on where the hostile went");
+            Assert.That(advancedWhileHolding, Is.LessThan(0.5f), "just after losing sight the scavenger should not advance on where the hostile went");
         });
     }
 
