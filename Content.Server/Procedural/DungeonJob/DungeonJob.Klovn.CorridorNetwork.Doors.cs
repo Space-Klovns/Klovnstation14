@@ -1,0 +1,168 @@
+using Content.Shared.Procedural;
+using Robust.Shared.Random;
+
+namespace Content.Server.Procedural.DungeonJob;
+
+// Same-folder partial of DungeonJob (CONTRIBUTING §3).
+public sealed partial class DungeonJob
+{
+    /// <summary>
+    ///     Phase B. A door PrefabDunGen gave a room that opens into the band kept clear around a core, or onto
+    ///         something inside the room a mob cannot pass (SnowyLabs' crystals and rock), leads nowhere: it is taken
+    ///         off its room and out of <see cref="KsCorridorNetworkState.Doors"/>. Needs the link doors; no draws.
+    /// </summary>
+    private static void KsPruneDeadDoors(KsCorridorNetworkState state)
+    {
+        for (var roomIndex = 0; roomIndex < state.Rooms.Count; roomIndex++)
+        {
+            var room = state.Rooms[roomIndex];
+
+            for (var i = room.Entrances.Count - 1; i >= 0; i--)
+            {
+                var entrance = room.Entrances[i];
+
+                if (state.LinkDoors.Contains(entrance) || state.Dungeon.KsDoorTiles.Contains(entrance))
+                    continue;
+
+                if (KsSideOf(room, entrance) is not { } side ||
+                    state.Regions.DoorAllowed(roomIndex, entrance + side.ToIntVec()) && state.Pieces.PieceOfDoor(roomIndex, entrance) >= 0)
+                {
+                    continue;
+                }
+
+                room.Entrances.RemoveAt(i);
+                state.Doors.Remove(entrance);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Phase C. Extra entrances, drawn for every side of every room in a fixed order: one <c>Next(4)</c> per room
+    ///         for the first side, then one <c>Prob</c> per side, drawn whether or not the room has room for another
+    ///         door. Needs the passage zone.
+    /// </summary>
+    private void KsAddExtraEntrances(KsCorridorNetworkState state)
+    {
+        for (var roomIndex = 0; roomIndex < state.Rooms.Count; roomIndex++)
+        {
+            var offset = state.Random.Next(4);
+
+            for (var i = 0; i < 4; i++)
+            {
+                var side = (Direction) ((i + offset) * 2 % 8);
+                var wanted = state.Random.Prob(state.Gen.ExtraEntranceChance);
+
+                KsRoomDoors(state.Dungeon, roomIndex, state.RoomDoors);
+
+                if (!wanted || state.RoomDoors.Count >= state.Gen.MaxEntrancesPerRoom)
+                    continue;
+
+                KsTryAddCorridorDoor(state, roomIndex, side);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Phase D. Every group of joined pieces gets a door a corridor can reach, put on a side that opens into it,
+    ///         if any side can take one. Needs the links joined and the doors of phases B and C; no draws.
+    /// </summary>
+    private void KsEnsureDoorPerGroup(KsCorridorNetworkState state)
+    {
+        var groupHasDoor = new HashSet<int>();
+
+        for (var roomIndex = 0; roomIndex < state.Rooms.Count; roomIndex++)
+        {
+            foreach (var entrance in state.Rooms[roomIndex].Entrances)
+            {
+                if (!state.LinkDoors.Contains(entrance))
+                    groupHasDoor.Add(state.PieceGroups.Find(state.CorridorPieceOf(roomIndex, entrance)));
+            }
+        }
+
+        for (var piece = 0; piece < state.Pieces.Count; piece++)
+        {
+            var group = state.PieceGroups.Find(piece);
+
+            if (groupHasDoor.Contains(group))
+                continue;
+
+            if (KsTryAddDoorIntoPiece(state, piece))
+                groupHasDoor.Add(group);
+        }
+    }
+
+    /// <summary>
+    ///     Tries each side of a piece's room whose door would open into the piece, in <see cref="KsSides"/> order,
+    ///         until one takes a door.
+    /// </summary>
+    private bool KsTryAddDoorIntoPiece(KsCorridorNetworkState state, int piece)
+    {
+        var roomIndex = state.Pieces.RoomOf(piece);
+
+        foreach (var side in KsSides)
+        {
+            if (state.Pieces.PieceOfDoor(roomIndex, KsSideDoor(state.Rooms[roomIndex], side)) != piece)
+                continue;
+
+            KsRoomDoors(state.Dungeon, roomIndex, state.RoomDoors);
+
+            if (KsTryAddCorridorDoor(state, roomIndex, side))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Adds a door at the middle of one side of a room if one fits there: that side has none (read from
+    ///         <see cref="KsCorridorNetworkState.RoomDoors"/>, which the caller fills for this room), the tile is not
+    ///         reserved, borders no other room, leads into open space, is clear of link passages and other doors,
+    ///         and the room is open just inside it.
+    /// </summary>
+    private bool KsTryAddCorridorDoor(KsCorridorNetworkState state, int roomIndex, Direction side)
+    {
+        var room = state.Rooms[roomIndex];
+
+        foreach (var existing in state.RoomDoors)
+        {
+            if (KsSideOf(room, existing) == side)
+                return false;
+        }
+
+        var step = side.ToIntVec();
+        var tile = KsSideDoor(room, side);
+        var outside = tile + step;
+
+        if (state.ReservedTiles.Contains(tile) || state.PassageZone.Contains(tile) || state.PassageZone.Contains(outside))
+            return false;
+
+        // Connector rooms keep their two fixed doors only; any other door opens onto its own side of a core's edge.
+        if (!state.Regions.DoorAllowed(roomIndex, outside))
+            return false;
+
+        // As SetDungeonEntrance, and stricter: the door must open onto space a corridor can use.
+        if (state.RoomByTile.ContainsKey(tile + step * 2) ||
+            state.RoomByTile.ContainsKey(outside) ||
+            state.ExteriorRoomsByTile.ContainsKey(outside))
+        {
+            return false;
+        }
+
+        if (!state.ExteriorRoomsByTile.TryGetValue(tile, out var bordered) || bordered.Count != 1 || bordered[0] != roomIndex)
+            return false;
+
+        foreach (var other in state.Doors)
+        {
+            if (KsChebyshev(other, tile) <= 1)
+                return false;
+        }
+
+        if (!KsTileFree(tile - step))
+            return false;
+
+        room.Entrances.Add(tile);
+        state.Dungeon.KsDoorTiles.Add(tile);
+        state.Doors.Add(tile);
+        return true;
+    }
+}

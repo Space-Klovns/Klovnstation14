@@ -35,123 +35,11 @@ public sealed partial class DungeonJob
     {
         var state = KsCreateCorridorNetworkState(gen, dungeon, reservedTiles, random);
 
-        foreach (var connection in dungeon.KsConnections)
-        {
-            if (connection.Kind != KsDungeonConnectionKind.Link)
-                continue;
-
-            state.LinkDoors.Add(connection.DoorA);
-            state.LinkDoors.Add(connection.DoorB);
-
-            if (state.Pieces.PieceOfDoor(connection.RoomA, connection.DoorA) is var pieceA and >= 0 &&
-                state.Pieces.PieceOfDoor(connection.RoomB, connection.DoorB) is var pieceB and >= 0)
-            {
-                state.PieceGroups.Union(pieceA, pieceB);
-            }
-        }
-
-        // Corridors keep clear of link passages, so neither A* nor widening opens a passage's side walls.
-        var passageClearance = Math.Max(state.Expansion, 0) + 1;
-
-        foreach (var tile in dungeon.CorridorTiles)
-        {
-            for (var x = -passageClearance; x <= passageClearance; x++)
-            {
-                for (var y = -passageClearance; y <= passageClearance; y++)
-                {
-                    state.PassageZone.Add(tile + new Vector2i(x, y));
-                }
-            }
-        }
-
-        // A door PrefabDunGen gave a room that opens into the band kept clear around a core, or onto something
-        // inside the room a mob cannot pass (SnowyLabs' crystals and rock), leads nowhere.
-        for (var roomIndex = 0; roomIndex < state.Rooms.Count; roomIndex++)
-        {
-            var room = state.Rooms[roomIndex];
-
-            for (var i = room.Entrances.Count - 1; i >= 0; i--)
-            {
-                var entrance = room.Entrances[i];
-
-                if (state.LinkDoors.Contains(entrance) || dungeon.KsDoorTiles.Contains(entrance))
-                    continue;
-
-                if (KsSideOf(room, entrance) is not { } side ||
-                    state.Regions.DoorAllowed(roomIndex, entrance + side.ToIntVec()) && state.Pieces.PieceOfDoor(roomIndex, entrance) >= 0)
-                {
-                    continue;
-                }
-
-                room.Entrances.RemoveAt(i);
-                state.Doors.Remove(entrance);
-            }
-        }
-
-        // 0. Extra entrances, drawn for every side of every room in a fixed order.
-        for (var roomIndex = 0; roomIndex < state.Rooms.Count; roomIndex++)
-        {
-            var offset = random.Next(4);
-
-            for (var i = 0; i < 4; i++)
-            {
-                var side = (Direction) ((i + offset) * 2 % 8);
-                var wanted = random.Prob(gen.ExtraEntranceChance);
-
-                KsRoomDoors(dungeon, roomIndex, state.RoomDoors);
-
-                if (!wanted || state.RoomDoors.Count >= gen.MaxEntrancesPerRoom)
-                    continue;
-
-                KsTryAddCorridorDoor(dungeon, roomIndex, side, state.RoomByTile, state.ExteriorRoomsByTile, state.PassageZone, reservedTiles, state.Doors, state.RoomDoors, state.Regions);
-            }
-        }
-
-        // Every group of joined pieces needs a door a corridor can reach, put on a side that opens into it.
-        var groupHasDoor = new HashSet<int>();
-
-        for (var roomIndex = 0; roomIndex < state.Rooms.Count; roomIndex++)
-        {
-            foreach (var entrance in state.Rooms[roomIndex].Entrances)
-            {
-                if (!state.LinkDoors.Contains(entrance))
-                    groupHasDoor.Add(state.PieceGroups.Find(state.CorridorPieceOf(roomIndex, entrance)));
-            }
-        }
-
-        for (var piece = 0; piece < state.Pieces.Count; piece++)
-        {
-            var group = state.PieceGroups.Find(piece);
-
-            if (groupHasDoor.Contains(group))
-                continue;
-
-            if (TryAddDoorInto(piece))
-                groupHasDoor.Add(group);
-        }
-
-        // Tries each side of a piece's room whose door would open into the piece, until one takes a door.
-        bool TryAddDoorInto(int piece)
-        {
-            var roomIndex = state.Pieces.RoomOf(piece);
-            var added = false;
-
-            foreach (var side in KsSides)
-            {
-                if (state.Pieces.PieceOfDoor(roomIndex, KsSideDoor(state.Rooms[roomIndex], side)) != piece)
-                    continue;
-
-                KsRoomDoors(dungeon, roomIndex, state.RoomDoors);
-
-                if (KsTryAddCorridorDoor(dungeon, roomIndex, side, state.RoomByTile, state.ExteriorRoomsByTile, state.PassageZone, reservedTiles, state.Doors, state.RoomDoors, state.Regions))
-                {
-                    added = true;
-                    break;
-                }
-            }
-
-            return added;
-        }
+        KsJoinLinkedPieces(state);
+        KsBuildPassageZone(state);
+        KsPruneDeadDoors(state);
+        KsAddExtraEntrances(state);
+        KsEnsureDoorPerGroup(state);
 
         // 1. Corridor doors, what corridors may not cross, and where they would rather not go.
 
@@ -403,7 +291,7 @@ public sealed partial class DungeonJob
                         continue;
 
                     KsRoomDoors(dungeon, roomIndex, state.RoomDoors);
-                    KsTryAddCorridorDoor(dungeon, roomIndex, side, state.RoomByTile, state.ExteriorRoomsByTile, state.PassageZone, reservedTiles, state.Doors, state.RoomDoors, state.Regions);
+                    KsTryAddCorridorDoor(state, roomIndex, side);
                 }
             }
 
@@ -504,7 +392,7 @@ public sealed partial class DungeonJob
                     foreach (var side in KsSides)
                     {
                         KsRoomDoors(dungeon, roomIndex, state.RoomDoors);
-                        KsTryAddCorridorDoor(dungeon, roomIndex, side, state.RoomByTile, state.ExteriorRoomsByTile, state.PassageZone, reservedTiles, state.Doors, state.RoomDoors, state.Regions);
+                        KsTryAddCorridorDoor(state, roomIndex, side);
                     }
 
                     var firstNew = state.CorridorDoors.Count;
@@ -685,65 +573,45 @@ public sealed partial class DungeonJob
     }
 
     /// <summary>
-    ///     Adds a door at the middle of one side of a room if one fits there: that side has none, the tile is not
-    ///         reserved, borders no other room, leads into open space, is clear of link passages and other doors,
-    ///         and the room is open just inside it.
+    ///     Phase A. Lists both doors of every link in <see cref="KsCorridorNetworkState.LinkDoors"/> and joins the
+    ///         pieces each link joins in <see cref="KsCorridorNetworkState.PieceGroups"/>. No draws.
     /// </summary>
-    private bool KsTryAddCorridorDoor(
-        Dungeon dungeon,
-        int roomIndex,
-        Direction side,
-        Dictionary<Vector2i, int> roomByTile,
-        Dictionary<Vector2i, List<int>> exteriorRoomsByTile,
-        HashSet<Vector2i> passageZone,
-        HashSet<Vector2i> reservedTiles,
-        HashSet<Vector2i> doors,
-        List<Vector2i> roomDoors,
-        KsCorridorRegions regions)
+    private static void KsJoinLinkedPieces(KsCorridorNetworkState state)
     {
-        var room = dungeon.Rooms[roomIndex];
-
-        foreach (var existing in roomDoors)
+        foreach (var connection in state.Dungeon.KsConnections)
         {
-            if (KsSideOf(room, existing) == side)
-                return false;
+            if (connection.Kind != KsDungeonConnectionKind.Link)
+                continue;
+
+            state.LinkDoors.Add(connection.DoorA);
+            state.LinkDoors.Add(connection.DoorB);
+
+            if (state.Pieces.PieceOfDoor(connection.RoomA, connection.DoorA) is var pieceA and >= 0 &&
+                state.Pieces.PieceOfDoor(connection.RoomB, connection.DoorB) is var pieceB and >= 0)
+            {
+                state.PieceGroups.Union(pieceA, pieceB);
+            }
         }
+    }
 
-        var step = side.ToIntVec();
-        var tile = KsSideDoor(room, side);
-        var outside = tile + step;
+    /// <summary>
+    ///     Phase A. Fills <see cref="KsCorridorNetworkState.PassageZone"/>: every tile within the widening plus one of
+    ///         a link passage, which corridors keep clear of, so neither A* nor widening opens a passage's side walls.
+    /// </summary>
+    private static void KsBuildPassageZone(KsCorridorNetworkState state)
+    {
+        var passageClearance = Math.Max(state.Expansion, 0) + 1;
 
-        if (reservedTiles.Contains(tile) || passageZone.Contains(tile) || passageZone.Contains(outside))
-            return false;
-
-        // Connector rooms keep their two fixed doors only; any other door opens onto its own side of a core's edge.
-        if (!regions.DoorAllowed(roomIndex, outside))
-            return false;
-
-        // As SetDungeonEntrance, and stricter: the door must open onto space a corridor can use.
-        if (roomByTile.ContainsKey(tile + step * 2) ||
-            roomByTile.ContainsKey(outside) ||
-            exteriorRoomsByTile.ContainsKey(outside))
+        foreach (var tile in state.Dungeon.CorridorTiles)
         {
-            return false;
+            for (var x = -passageClearance; x <= passageClearance; x++)
+            {
+                for (var y = -passageClearance; y <= passageClearance; y++)
+                {
+                    state.PassageZone.Add(tile + new Vector2i(x, y));
+                }
+            }
         }
-
-        if (!exteriorRoomsByTile.TryGetValue(tile, out var bordered) || bordered.Count != 1 || bordered[0] != roomIndex)
-            return false;
-
-        foreach (var other in doors)
-        {
-            if (KsChebyshev(other, tile) <= 1)
-                return false;
-        }
-
-        if (!KsTileFree(tile - step))
-            return false;
-
-        room.Entrances.Add(tile);
-        dungeon.KsDoorTiles.Add(tile);
-        doors.Add(tile);
-        return true;
     }
 
     /// <summary>
