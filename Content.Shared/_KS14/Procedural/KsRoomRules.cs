@@ -6,7 +6,8 @@ namespace Content.Shared._KS14.Procedural;
 /// <summary>
 ///     Whether a room, turned a given way, satisfies the rules on its prototype (<see cref="DungeonRoomPrototype.KsDoors"/>,
 ///         <see cref="DungeonRoomPrototype.KsDoorSides"/>, <see cref="DungeonRoomPrototype.KsMaxDoors"/>,
-///         <see cref="DungeonRoomPrototype.KsTurns"/>). Pure: no generator calls it yet.
+///         <see cref="DungeonRoomPrototype.KsTurns"/>), and where it fits in a room pack. Pure; the dungeon job places rooms
+///         and checks doors with it.
 /// </summary>
 /// <remarks>
 ///     A turn is a count of quarter turns anticlockwise, as an <see cref="Angle"/> turns: north goes to west. Doors are
@@ -109,6 +110,111 @@ public static class KsRoomRules
         }
 
         return new KsConnectorDoor { Side = side, Offset = offset };
+    }
+
+    /// <summary>
+    ///     Whether the room's prototype sets any rule on where it may go or where its doors may be
+    ///         (<see cref="DungeonRoomPrototype.KsFill"/> is not one).
+    /// </summary>
+    public static bool HasRules(DungeonRoomPrototype room)
+    {
+        return HasDoorRules(room) || room.KsTurns != null;
+    }
+
+    /// <summary>
+    ///     Whether the room's prototype limits its doors: fixed doors, allowed sides or a cap.
+    /// </summary>
+    public static bool HasDoorRules(DungeonRoomPrototype room)
+    {
+        return room.KsDoors != null || room.KsDoorSides != null || room.KsMaxDoors != null;
+    }
+
+    /// <summary>
+    ///     The quarter turns, ascending, at which the room fills <paramref name="rect"/> of a room pack of
+    ///         <paramref name="packSize"/> (both in the pack's own tiles, right and top excluded) and keeps its rules: its
+    ///         turned size is the rect's, the turn is allowed, every fixed door lands outside the pack, and with allowed
+    ///         sides (and no fixed doors) at least one allowed side's middle does. Outside the pack is where corridors
+    ///         can run; inside it, the neighbour is another room. A room with no rules fits at every turn of its size.
+    /// </summary>
+    public static List<int> FitsInPack(DungeonRoomPrototype room, Box2i rect, Vector2i packSize)
+    {
+        var turns = new List<int>(4);
+
+        for (var turn = 0; turn < 4; turn++)
+        {
+            if (TurnedSize(room.Size, turn) != rect.Size)
+                continue;
+
+            if (room.KsTurns != null && !room.KsTurns.Exists(allowed => Mod4(allowed) == turn))
+                continue;
+
+            if (DoorsFaceOut(room, rect, packSize, turn))
+                turns.Add(turn);
+        }
+
+        return turns;
+    }
+
+    /// <summary>
+    ///     The tile just beyond a room's wall that a door of the room, as placed (already turned), opens onto, for a
+    ///         room filling <paramref name="rect"/>, in the rect's own frame (right and top excluded).
+    /// </summary>
+    public static Vector2i DoorTileInRect(KsConnectorDoor placedDoor, Box2i rect)
+    {
+        return placedDoor.Side switch
+        {
+            Direction.South => new Vector2i(rect.Left + placedDoor.Offset, rect.Bottom - 1),
+            Direction.North => new Vector2i(rect.Left + placedDoor.Offset, rect.Top),
+            Direction.West => new Vector2i(rect.Left - 1, rect.Bottom + placedDoor.Offset),
+            Direction.East => new Vector2i(rect.Right, rect.Bottom + placedDoor.Offset),
+            _ => throw new ArgumentOutOfRangeException(nameof(placedDoor), placedDoor.Side, null),
+        };
+    }
+
+    /// <summary>
+    ///     The door at the middle of one side of a room of <paramref name="size"/>, where <c>SetDungeonEntrance</c>
+    ///         puts one.
+    /// </summary>
+    public static KsConnectorDoor SideMiddle(Direction side, Vector2i size)
+    {
+        var length = side is Direction.North or Direction.South ? size.X : size.Y;
+        return new KsConnectorDoor { Side = side, Offset = length / 2 };
+    }
+
+    private static bool DoorsFaceOut(DungeonRoomPrototype room, Box2i rect, Vector2i packSize, int turn)
+    {
+        if (room.KsDoors != null)
+        {
+            foreach (var door in room.KsDoors)
+            {
+                if (!OutsidePack(DoorTileInRect(TurnDoor(door, room.Size, turn), rect), packSize))
+                    return false;
+            }
+
+            return true;
+        }
+
+        if (room.KsDoorSides == null)
+            return true;
+
+        foreach (var side in room.KsDoorSides)
+        {
+            var middle = SideMiddle(TurnSide(side, turn), TurnedSize(room.Size, turn));
+            if (OutsidePack(DoorTileInRect(middle, rect), packSize))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static Vector2i TurnedSize(Vector2i size, int quarterTurns)
+    {
+        return quarterTurns % 2 == 0 ? size : new Vector2i(size.Y, size.X);
+    }
+
+    private static bool OutsidePack(Vector2i tile, Vector2i packSize)
+    {
+        return tile.X < 0 || tile.Y < 0 || tile.X >= packSize.X || tile.Y >= packSize.Y;
     }
 
     private static bool MatchesExactly(DungeonRoomPrototype room, int turns, IReadOnlyCollection<KsConnectorDoor> doors)
