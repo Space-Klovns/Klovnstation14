@@ -8,7 +8,7 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///         prototypes, and the Redacted through <c>KsRaidResponse.arrivalComponents</c>); turrets never.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem))]
+[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem))]
 public sealed partial class KsNpcFairnessComponent : Component
 {
     /// <summary>
@@ -23,6 +23,13 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [DataField, AlwaysPushInheritance]
     public KsNpcAimSettings? Aim;
+
+    /// <summary>
+    ///     How many such NPCs may shoot one target at once. Null for no limit: it fires whenever it can. See
+    ///         <see cref="KsNpcFireTurnSystem"/>.
+    /// </summary>
+    [DataField, AlwaysPushInheritance]
+    public KsNpcFireTurnSettings? FireTurns;
 
     // Runtime state below: not saved, not settable from VV.
 
@@ -85,4 +92,22 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
     public float AimRoll;
+
+    /// <summary>
+    ///     The target it holds a fire turn on, if any: given up when it takes one on another.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public EntityUid? FireTurnTarget;
+
+    /// <summary>
+    ///     When it began being refused a turn, without a break of <see cref="KsNpcFireTurnSettings.WaitMemory"/>.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan TurnRefusedSince;
+
+    /// <summary>
+    ///     When it was last refused a turn.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan TurnRefusedAt;
 }

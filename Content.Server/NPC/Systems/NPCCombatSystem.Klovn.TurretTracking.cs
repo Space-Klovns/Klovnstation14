@@ -58,6 +58,8 @@ public sealed partial class NPCCombatSystem
 
     private void KsOnRangedShutdown(EntityUid shooterUid)
     {
+        KsReleaseFireTurn(shooterUid); // deleted too: its turn is free at once (NPCCombatSystem.Klovn.FireTurn.cs)
+
         if (TerminatingOrDeleted(shooterUid))
             return;
 

@@ -288,6 +288,9 @@ public sealed partial class NPCCombatSystem
                 continue; // KS14: was return, which skipped every NPC after this one for the tick
             }
 
+            if (!KsTryTakeFireTurn(uid, comp.Target)) // KS14: raid NPCs take turns to shoot one target (NPCCombatSystem.Klovn.FireTurn.cs)
+                continue;
+
             _gun.AttemptShoot(uid, gun, targetCordinates, comp.Target);
             //comp.ShootAccumulator = 0f; // KS14: Repurpose ShootAccumulator to be used for the LOS delay, instead of artificially capping mob firerate
         }
