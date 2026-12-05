@@ -390,6 +390,7 @@ public sealed partial class RespiratorSystem : EntitySystem
 
         // TODO KLOVNMED KS14: reduce efficiency of inhaling based on different factors
 
+        _lungSystem.KsInhaleVapor(ent, args.Args.Gas); // KS14: unlinked vapor is breathed in too
         _atmosSys.Merge(ent.Comp.Air, args.Args.Gas);
         _lungSystem.GasToReagent(ent, ent);
 

@@ -189,6 +189,28 @@ public sealed class KsFluidReagentTable
         return removed;
     }
 
+    /// <summary>
+    ///     Moves all solid and liquid into a new table, leaving the vapor here.
+    /// </summary>
+    public KsFluidReagentTable SplitCondensed()
+    {
+        var removed = new KsFluidReagentTable(Math.Max(_count, 1));
+        if (_count == 0)
+            return removed;
+
+        Array.Copy(_keys, removed._keys, _count);
+        Array.Copy(_solid, removed._solid, _count);
+        Array.Copy(_liquid, removed._liquid, _count);
+        removed._count = _count;
+
+        Array.Clear(_solid, 0, _count);
+        Array.Clear(_liquid, 0, _count);
+
+        Compact();
+        removed.Compact();
+        return removed;
+    }
+
     private void MoveRatio(float[] source, float[] destination, float ratio)
     {
         var sourceSpan = source.AsSpan(0, _count);
