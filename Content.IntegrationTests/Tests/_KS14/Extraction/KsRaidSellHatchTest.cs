@@ -10,6 +10,7 @@ using Content.Server.Cargo.Systems;
 using Content.Shared._KS14.Extraction.Ownership;
 using Content.Shared._KS14.Extraction.Scoring;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
 using Content.Shared.Inventory;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
@@ -27,188 +28,8 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(SharedKsRaidSellPointSystem))]
-public sealed class KsRaidSellHatchTest : GameTest
+public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
 {
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
-
-    private const int StartingScrip = 7;
-    private const float SellRate = 0.5f;
-    private const int ClientOnlyTicks = 3;
-    private const string LootBagContainer = "ks_test_loot_bag";
-
-    private readonly EntProtoId _hatchProto = "KsTestSellHatch";
-    private readonly EntProtoId _ruleProto = "KsTestTraderRule";
-    private readonly EntProtoId _lootItem = "KsTestLootItem";
-    private readonly EntProtoId _lootBag = "KsTestLootBag";
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
-
-    private TestMapData _map = default!;
-    private EntityUid _ruleUid;
-    private EntityUid _a1;
-    private EntityUid _a2;
-    private EntityUid _hatchUid;
-    private readonly NetUserId _userU = new(Guid.NewGuid());
-
-    private async Task SetUpWorld()
-    {
-        _map = await Pair.CreateTestMap();
-        await Server.WaitPost(() =>
-        {
-            _ruleUid = SSpawnAtPosition(_ruleProto, _map.GridCoords);
-            _a1 = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
-            _a2 = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
-            _hatchUid = SSpawnAtPosition(_hatchProto, _map.GridCoords);
-
-            var godmodeSystem = SEntMan.System<Content.Shared.Damage.Systems.SharedGodmodeSystem>();
-            godmodeSystem.EnableGodmode(_a1);
-            godmodeSystem.EnableGodmode(_a2);
-            SEntMan.System<KsRaidOwnershipSystem>().SetOwner(_a1, _userU);
-        });
-    }
-
-    /// <summary>
-    ///     Items spawned before this are loot, as at the raid's start.
-    /// </summary>
-    private void StartRaid()
-    {
-        var ev = new KsRaidStartedEvent(_ruleUid, _map.MapUid, 0, TimeSpan.FromMinutes(5));
-        SEntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
-    }
-
-    private EntityUid SpawnLoot()
-    {
-        return SSpawnAtPosition(_lootItem, _map.GridCoords);
-    }
-
-    private EntityUid SpawnBagOf(EntityUid contentUid)
-    {
-        var bagUid = SSpawnAtPosition(_lootBag, _map.GridCoords);
-        var containerSystem = SEntMan.System<SharedContainerSystem>();
-        Assert.That(containerSystem.Insert(contentUid, containerSystem.EnsureContainer<Container>(bagUid, LootBagContainer)),
-            "precondition: the loot is in the bag");
-        return bagUid;
-    }
-
-    private double Price(EntityUid uid)
-    {
-        return SEntMan.System<PricingSystem>().GetPrice(uid, includeContents: false);
-    }
-
-    private int ScripFor(params EntityUid[] soldUids)
-    {
-        return (int) Math.Floor(soldUids.Sum(Price) * SellRate);
-    }
-
-    private int GetScrip()
-    {
-        var scoring = SEntMan.System<KsRaidScoringSystem>();
-        Assert.That(scoring.TryGetLedger(out var ledger));
-        return scoring.TryGetEntry(ledger, _userU, out var entry) ? entry.Scrip : ledger.Comp.StartingScrip;
-    }
-
-    /// <summary>
-    ///     Puts the player in <see cref="_a1"/>, opens the hatch's window for them, and gives back their client's end.
-    /// </summary>
-    private async Task<KsRaidSellPointBoundUserInterface> OpenSellUi()
-    {
-        await Server.WaitPost(() =>
-        {
-            Server.PlayerMan.SetAttachedEntity(Pair.Player!, _a1);
-            SEntMan.System<SharedUserInterfaceSystem>().OpenUi(_hatchUid, KsRaidSellPointUiKey.Key, _a1);
-        });
-        await Pair.RunTicksSync(10);
-
-        KsRaidSellPointBoundUserInterface? bui = null;
-        await Client.WaitPost(() =>
-        {
-            Assert.That(CEntMan.System<SharedUserInterfaceSystem>()
-                    .TryGetOpenUi(Pair.ToClientUid(_hatchUid), KsRaidSellPointUiKey.Key, out bui),
-                "the hatch's window did not open on the client");
-        });
-        return bui!;
-    }
-
-    private async Task ClientSell(KsRaidSellPointBoundUserInterface bui, params EntityUid[] serverUids)
-    {
-        await Client.WaitPost(() => bui.Sell(serverUids.Select(Pair.ToClientUid).ToList()));
-    }
-
-    /// <summary>
-    ///     Runs the pair for <paramref name="ticks"/> and notes every distinct popup the client showed with this text.
-    /// </summary>
-    private async Task<int> CountPopups(string text, int ticks)
-    {
-        var seen = new HashSet<PopupSystem.WorldPopupLabel>();
-        for (var i = 0; i < ticks; i++)
-        {
-            await Pair.RunTicksSync(1);
-            await Client.WaitPost(() =>
-            {
-                foreach (var label in CEntMan.System<PopupSystem>().WorldLabels.Where(label => label.Text == text))
-                {
-                    seen.Add(label);
-                }
-            });
-        }
-
-        return seen.Count;
-    }
-
-    private string Localised(string id, params (string, object)[] args)
-    {
-        return Client.ResolveDependency<ILocalizationManager>().GetString(id, args);
-    }
-
-    /// <summary>
-    ///     The window's picks sell through the client's own path: gone from the client before the server has ticked,
-    ///         then paid once on the server, and what was not picked stays.
-    /// </summary>
-    [Test]
-    public async Task SellSelectedPredictsAndPaysOnce()
-    {
-        await SetUpWorld();
-        EntityUid firstUid = default, secondUid = default, keptUid = default;
-        var expectedSale = 0;
-        await Server.WaitAssertion(() =>
-        {
-            firstUid = SpawnLoot();
-            secondUid = SpawnLoot();
-            keptUid = SpawnLoot();
-            StartRaid();
-            expectedSale = ScripFor(firstUid, secondUid);
-            Assert.That(expectedSale, Is.GreaterThan(0), "precondition: the loot is worth scrip");
-
-            var handsSystem = SEntMan.System<SharedHandsSystem>();
-            Assert.That(handsSystem.TryPickupAnyHand(_a1, firstUid), "precondition: held");
-            Assert.That(handsSystem.TryPickupAnyHand(_a1, keptUid), "precondition: held");
-            Assert.That(SEntMan.System<InventorySystem>().TryEquip(_a1, secondUid, "pocket1", silent: true, force: true),
-                "precondition: pocketed");
-        });
-        var bui = await OpenSellUi();
-
-        await ClientSell(bui, firstUid, secondUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(CEntMan.IsQueuedForDeletion(Pair.ToClientUid(firstUid)), "the client should predict the first sale");
-            Assert.That(CEntMan.IsQueuedForDeletion(Pair.ToClientUid(secondUid)), "the client should predict the second sale");
-            Assert.That(CEntMan.IsQueuedForDeletion(Pair.ToClientUid(keptUid)), Is.False, "the unpicked item was sold");
-        });
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.Deleted(firstUid), Is.False, "precondition: the server has not ticked, so this is the client's prediction");
-            Assert.That(GetScrip(), Is.EqualTo(StartingScrip), "precondition: nothing paid yet");
-        });
-
-        await Pair.RunTicksSync(10);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.Deleted(firstUid) && SEntMan.Deleted(secondUid), "the server should take both");
-            Assert.That(SEntMan.Deleted(keptUid), Is.False, "the server took what was not picked");
-            Assert.That(GetScrip(), Is.EqualTo(StartingScrip + expectedSale), "the server should pay once, for both");
-        });
-    }
-
     /// <summary>
     ///     A message naming what the sender doesn't carry (another's loot, the floor's), the same item twice, and a bag
     ///         with its own contents: only what they carry sells, each unit once, in one popup.
@@ -231,9 +52,9 @@ public sealed class KsRaidSellHatchTest : GameTest
             Assert.That(expectedSale, Is.GreaterThan(0), "precondition: the loot is worth scrip");
 
             var handsSystem = SEntMan.System<SharedHandsSystem>();
-            Assert.That(handsSystem.TryPickupAnyHand(_a1, ownUid), "precondition: held");
-            Assert.That(handsSystem.TryPickupAnyHand(_a1, bagUid), "precondition: held");
-            Assert.That(handsSystem.TryPickupAnyHand(_a2, foreignUid), "precondition: held by another");
+            Assert.That(handsSystem.TryPickupAnyHand(A1, ownUid), "precondition: held");
+            Assert.That(handsSystem.TryPickupAnyHand(A1, bagUid), "precondition: held");
+            Assert.That(handsSystem.TryPickupAnyHand(A2, foreignUid), "precondition: held by another");
         });
         var bui = await OpenSellUi();
 
@@ -271,9 +92,9 @@ public sealed class KsRaidSellHatchTest : GameTest
             bagUid = SpawnBagOf(inBagUid);
             expectedSale = ScripFor(heldUid, pocketUid, inBagUid);
 
-            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(_a1, heldUid), "precondition: held");
-            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(_a1, bagUid), "precondition: held");
-            Assert.That(SEntMan.System<InventorySystem>().TryEquip(_a1, pocketUid, "pocket1", silent: true, force: true),
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(A1, heldUid), "precondition: held");
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(A1, bagUid), "precondition: held");
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(A1, pocketUid, "pocket1", silent: true, force: true),
                 "precondition: pocketed");
         });
         var bui = await OpenSellUi();
@@ -303,12 +124,12 @@ public sealed class KsRaidSellHatchTest : GameTest
         {
             lootUid = SpawnLoot();
             StartRaid();
-            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(_a1, lootUid), "precondition: held");
-            SEntMan.DeleteEntity(_ruleUid);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(A1, lootUid), "precondition: held");
+            SEntMan.DeleteEntity(RuleUid);
         });
         var bui = await OpenSellUi();
         await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.GetComponent<KsRaidSellPointComponent>(_hatchUid).SellRate, Is.Null, "precondition: the hatch is shut"));
+            Assert.That(SEntMan.GetComponent<KsRaidSellPointComponent>(HatchUid).SellRate, Is.Null, "precondition: the hatch is shut"));
 
         await ClientSell(bui, lootUid);
         await Client.WaitRunTicks(ClientOnlyTicks);
@@ -334,12 +155,12 @@ public sealed class KsRaidSellHatchTest : GameTest
             inBagUid = SpawnLoot();
             StartRaid();
             bagUid = SpawnBagOf(inBagUid);
-            backpackUid = SSpawnAtPosition("ClothingBackpack", _map.GridCoords);
-            Assert.That(SEntMan.System<InventorySystem>().TryEquip(_a1, backpackUid, "back", silent: true, force: true), "precondition: worn");
+            backpackUid = SSpawnAtPosition("ClothingBackpack", SellMap.GridCoords);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(A1, backpackUid, "back", silent: true, force: true), "precondition: worn");
             var containerSystem = SEntMan.System<SharedContainerSystem>();
             Assert.That(containerSystem.Insert(bagUid, containerSystem.EnsureContainer<Container>(backpackUid, "storagebase")),
                 "precondition: the bag is in the backpack");
-            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(_a1, heldUid), "precondition: held");
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(A1, heldUid), "precondition: held");
         });
         await Pair.RunTicksSync(10);
 
@@ -357,7 +178,62 @@ public sealed class KsRaidSellHatchTest : GameTest
             Assert.That((inBag.Depth, inBag.ParentUid, inBag.SlotId), Is.EqualTo((2, (EntityUid?) toSide(bagUid), LootBagContainer)));
         }
 
-        await Server.WaitAssertion(() => Check(SEntMan.System<SharedKsRaidLootSystem>(), _a1, uid => uid));
-        await Client.WaitAssertion(() => Check(CEntMan.System<SharedKsRaidLootSystem>(), Pair.ToClientUid(_a1), Pair.ToClientUid));
+        await Server.WaitAssertion(() => Check(SEntMan.System<SharedKsRaidLootSystem>(), A1, uid => uid));
+        await Client.WaitAssertion(() => Check(CEntMan.System<SharedKsRaidLootSystem>(), Pair.ToClientUid(A1), Pair.ToClientUid));
+    }
+
+    /// <summary>
+    ///     Someone who isn't a contractor (a ghost, an admin, a mob nobody owns) is turned away at the hatch rather than
+    ///         given a window that can't sell; a contractor beside them gets it.
+    /// </summary>
+    [Test]
+    public async Task NonContractorCannotOpen()
+    {
+        await SetUpWorld();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsRaidBodyComponent>(A2), Is.False, "precondition: the second human isn't a contractor");
+            var interactionSystem = SEntMan.System<SharedInteractionSystem>();
+            interactionSystem.InteractHand(A2, HatchUid);
+            interactionSystem.InteractHand(A1, HatchUid);
+        });
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            var uiSystem = SEntMan.System<SharedUserInterfaceSystem>();
+            Assert.That(uiSystem.IsUiOpen(HatchUid, KsRaidSellPointUiKey.Key, A1), "precondition: a contractor opens the window");
+            Assert.That(uiSystem.IsUiOpen(HatchUid, KsRaidSellPointUiKey.Key, A2), Is.False, "the hatch opened for someone who isn't a contractor");
+        });
+    }
+
+    /// <summary>
+    ///     A sell message from someone who isn't a contractor, past the open check (a window left open, a forged
+    ///         client), sells nothing on either side.
+    /// </summary>
+    [Test]
+    public async Task NonContractorSellMessageSellsNothing()
+    {
+        await SetUpWorld();
+        EntityUid lootUid = default;
+        await Server.WaitAssertion(() =>
+        {
+            lootUid = SpawnLoot();
+            StartRaid();
+            Assert.That(SEntMan.HasComponent<KsRaidBodyComponent>(A2), Is.False, "precondition: the second human isn't a contractor");
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(A2, lootUid), "precondition: held");
+        });
+        var bui = await OpenSellUi(A2);
+
+        await ClientSell(bui, lootUid);
+        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.IsQueuedForDeletion(Pair.ToClientUid(lootUid)), Is.False, "the client sold for a non-contractor"));
+        await Pair.RunTicksSync(10);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(lootUid), Is.False, "the server sold for a non-contractor");
+            Assert.That(GetScrip(), Is.EqualTo(StartingScrip), "the contractor was paid for another's sale");
+        });
     }
 }
