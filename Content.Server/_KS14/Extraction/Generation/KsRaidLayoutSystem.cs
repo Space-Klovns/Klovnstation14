@@ -161,7 +161,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             if (room.Tiles.Count == 0)
                 continue;
 
-            room.Tiles.Sort(CompareTiles);
+            room.Tiles.Sort(KsTileOrder.Compare);
             raidRoomOf[roomIndex] = rooms.Count;
             rooms.Add(room);
         }
@@ -237,7 +237,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             farEnough = tile => coreWalk.TryGetValue(tile, out var walk) && walk >= theme.MinCoreWalkRatio * DistanceToBox(tile, coreBounds);
         }
 
-        extractionPool.Sort(CompareTiles);
+        extractionPool.Sort(KsTileOrder.Compare);
 
         if (PickInsertions(tiles, insertionCandidates, avoidedInsertionCandidates, farEnough, theme.InsertionCount, random) is not { } insertions)
         {
@@ -1107,7 +1107,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         for (var roomIndex = 0; roomIndex < dungeonRooms.Count; roomIndex++)
         {
             var roomTiles = new List<Vector2i>(dungeonRooms[roomIndex].Tiles);
-            roomTiles.Sort(CompareTiles);
+            roomTiles.Sort(KsTileOrder.Compare);
 
             foreach (var start in roomTiles)
             {
@@ -1164,8 +1164,8 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             avoided = avoided.FindAll(farEnough);
         }
 
-        preferred.Sort(CompareTiles);
-        avoided.Sort(CompareTiles);
+        preferred.Sort(KsTileOrder.Compare);
+        avoided.Sort(KsTileOrder.Compare);
         if (preferred.Count + avoided.Count < count)
             return null;
 
@@ -1252,11 +1252,5 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     private static bool IsPassable(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
     {
         return tiles.TryGetValue(tile, out var flags) && (flags & KsRaidTileFlags.Passable) != 0;
-    }
-
-    private static int CompareTiles(Vector2i first, Vector2i second)
-    {
-        var byX = first.X.CompareTo(second.X);
-        return byX != 0 ? byX : first.Y.CompareTo(second.Y);
     }
 }

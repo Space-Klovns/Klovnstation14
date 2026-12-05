@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
@@ -238,7 +239,7 @@ public sealed partial class KsRaidResponseSystem
             members.Sort((first, second) =>
             {
                 var byDistance = (first - anchorTile).LengthSquared.CompareTo((second - anchorTile).LengthSquared);
-                return byDistance != 0 ? byDistance : CompareTiles(first, second);
+                return byDistance != 0 ? byDistance : KsTileOrder.Compare(first, second);
             });
 
             var memberTiles = new List<Vector2i> { anchorTile };
@@ -264,13 +265,7 @@ public sealed partial class KsRaidResponseSystem
         if (neighbours != currentNeighbours)
             return neighbours > currentNeighbours;
 
-        return CompareTiles(tile, current) < 0;
-    }
-
-    private static int CompareTiles(Vector2i first, Vector2i second)
-    {
-        var byX = first.X.CompareTo(second.X);
-        return byX != 0 ? byX : first.Y.CompareTo(second.Y);
+        return KsTileOrder.Compare(tile, current) < 0;
     }
 
     /// <summary>
@@ -295,7 +290,7 @@ public sealed partial class KsRaidResponseSystem
             ranked.Sort((first, second) =>
             {
                 var byScore = Score(second, bearing, responseComponent.RadialWeight, maxRadius).CompareTo(Score(first, bearing, responseComponent.RadialWeight, maxRadius));
-                return byScore != 0 ? byScore : CompareTiles(first.Anchor, second.Anchor);
+                return byScore != 0 ? byScore : KsTileOrder.Compare(first.Anchor, second.Anchor);
             });
 
             foreach (var option in ranked)
@@ -414,7 +409,7 @@ public sealed partial class KsRaidResponseSystem
                 var tile = new Vector2i(x, y);
                 var distance = (tile - preferredTile).LengthSquared;
                 if (distance > bestDistance
-                    || distance == bestDistance && best is { } current && CompareTiles(tile, current) > 0
+                    || distance == bestDistance && best is { } current && KsTileOrder.Compare(tile, current) > 0
                     || _arrivalTiles.Contains(tile)
                     || !raidMapComponent.Distance.ContainsKey(tile)
                     || !IsTileFree(grid, tile))
@@ -490,7 +485,7 @@ public sealed partial class KsRaidResponseSystem
         foreach (var tile in raidMapComponent.Distance.Keys)
         {
             var distance = (TileCentre(tile) - aim).LengthSquared();
-            if (distance > centreDistance || distance == centreDistance && CompareTiles(tile, centre) > 0)
+            if (distance > centreDistance || distance == centreDistance && KsTileOrder.Compare(tile, centre) > 0)
                 continue;
 
             centre = tile;

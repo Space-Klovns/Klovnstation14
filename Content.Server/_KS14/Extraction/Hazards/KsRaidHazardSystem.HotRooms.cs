@@ -4,6 +4,7 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.NPC.Dangers;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.EntityTable;
 using Robust.Shared.Map.Components;
 
@@ -144,8 +145,8 @@ public sealed partial class KsRaidHazardSystem
 
         doors.Sort((first, second) =>
         {
-            var byTile = CompareTiles(first.Door, second.Door);
-            return byTile != 0 ? byTile : CompareTiles(first.IntoRoom, second.IntoRoom);
+            var byTile = KsTileOrder.Compare(first.Door, second.Door);
+            return byTile != 0 ? byTile : KsTileOrder.Compare(first.IntoRoom, second.IntoRoom);
         });
 
         return doors;
@@ -242,7 +243,7 @@ public sealed partial class KsRaidHazardSystem
 
             var byCentre = Vector2.DistanceSquared(new Vector2(first.X + 0.5f, first.Y + 0.5f), centre)
                 .CompareTo(Vector2.DistanceSquared(new Vector2(second.X + 0.5f, second.Y + 0.5f), centre));
-            return byCentre != 0 ? byCentre : CompareTiles(first, second);
+            return byCentre != 0 ? byCentre : KsTileOrder.Compare(first, second);
         });
 
         var sourceCount = free.Count >= FreeTilesForSecondSource ? Math.Max(1, settings.SourcesPerRoom) : 1;

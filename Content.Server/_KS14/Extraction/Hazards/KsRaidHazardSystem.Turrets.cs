@@ -4,6 +4,7 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server.NPC.HTN;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Hazards;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.Tag;
 using Content.Shared.Wall;
 using Robust.Shared.Map.Components;
@@ -111,7 +112,7 @@ public sealed partial class KsRaidHazardSystem
         }
 
         var starts = new List<Vector2i>(raidMap.Comp.Distance.Keys);
-        starts.Sort(CompareTiles);
+        starts.Sort(KsTileOrder.Compare);
 
         var clearanceOfZone = new Dictionary<int, float>();
         var sitesOfGroup = new List<TurretSite>[groups.Count];
@@ -219,12 +220,6 @@ public sealed partial class KsRaidHazardSystem
     private static float GetTurretSiteWeight(KsRaidZoneTurrets settings, TurretSite site)
     {
         return site.Kind == TurretSiteKind.Entrance ? settings.EntranceWeight : settings.CornerWeight;
-    }
-
-    internal static int CompareTiles(Vector2i first, Vector2i second)
-    {
-        var byX = first.X.CompareTo(second.X);
-        return byX != 0 ? byX : first.Y.CompareTo(second.Y);
     }
 
     private static int GetChebyshev(Vector2i first, Vector2i second)
@@ -543,7 +538,7 @@ public sealed partial class KsRaidHazardSystem
     {
         var spots = new List<(Vector2i Wall, Vector2i Front, Vector2i Outward)>();
         var roomTiles = new List<Vector2i>(room.Tiles);
-        roomTiles.Sort(CompareTiles);
+        roomTiles.Sort(KsTileOrder.Compare);
 
         foreach (var front in roomTiles)
         {
@@ -588,7 +583,7 @@ public sealed partial class KsRaidHazardSystem
                 doors.Add(tile);
         }
 
-        doors.Sort(CompareTiles);
+        doors.Sort(KsTileOrder.Compare);
         var signed = new HashSet<Vector2i>();
         var room = raidMap.Comp.Rooms[controlRoom];
 
@@ -713,7 +708,7 @@ public sealed partial class KsRaidHazardSystem
             }
         }
 
-        seeds.Sort(CompareTiles);
+        seeds.Sort(KsTileOrder.Compare);
         foreach (var seed in seeds)
         {
             seen.Add(seed);
