@@ -13,6 +13,7 @@ using Content.Server.Shuttles.Systems;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.Atmos;
 using Content.Shared.Gravity;
+using Content.Shared.Light.Components;
 using Content.Shared.Parallax;
 using Content.Shared.Procedural;
 using Content.Shared.Tiles;
@@ -273,6 +274,12 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
 
         _entityManager.EnsureComponent<KsRaidFacilityComponent>(grid.Owner);
         _entityManager.EnsureComponent<KsUsesMapAirComponent>(grid.Owner);
+
+        // The roof over every tile of the facility, which shuts the map's ambient light out of all of it: what is left
+        // inside is this, and what the lamps add.
+        var implicitRoofComponent = _entityManager.EnsureComponent<ImplicitRoofComponent>(grid.Owner);
+        implicitRoofComponent.Color = theme.RoofLight;
+        _entityManager.Dirty(grid.Owner, implicitRoofComponent);
 
         var gravityComponent = _entityManager.EnsureComponent<GravityComponent>(grid.Owner);
         gravityComponent.Enabled = true;

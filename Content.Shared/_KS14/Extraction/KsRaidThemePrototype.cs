@@ -46,6 +46,15 @@ public sealed partial class KsRaidThemePrototype : IPrototype
     public Color AmbientLight = Color.FromHex("#4a4f63");
 
     /// <summary>
+    ///     The light under the facility's roof: what every tile of the raid grid is lit by before any lamp, as the map's
+    ///         <see cref="AmbientLight"/> reaches only what is open to space. Drawn over the ambient by its alpha (opaque
+    ///         replaces it), and read the same way by the NPCs' sight. About 3.5% grey by default: nearly black, and too
+    ///         dark for an NPC without night vision to see a player by.
+    /// </summary>
+    [DataField]
+    public Color RoofLight = new(0.035f, 0.035f, 0.035f);
+
+    /// <summary>
     ///     The air is the standard oxygen and nitrogen mixture at this temperature.
     /// </summary>
     [DataField]

@@ -33,6 +33,7 @@ public sealed class KsRaidTestIds
     public readonly ProtoId<KsRaidThemePrototype> UnplaceableCappedThemeId = "KsTestRaidThemeUnplaceableCapped";
     public readonly EntProtoId CrowdedRuleId = "KsTestExtractionRuleCrowded";
     public readonly EntProtoId FlakyRuleId = "KsTestExtractionRuleFlaky";
+    public readonly EntProtoId RoofLitRuleId = "KsTestExtractionRuleRoofLit";
     public readonly EntProtoId SealedCoreRuleId = "KsTestExtractionRuleSealedCore";
     public readonly EntProtoId PerRaidRuleId = "KsTestExtractionRulePerRaid";
     public readonly ProtoId<KsRaidThemePrototype> PerRaidThemeId = "KsTestRaidThemePerRaid";
@@ -529,6 +530,31 @@ public static class KsRaidTestPrototypes
   id: KsTestRaidNpcFlaky
   components:
   - type: KsRaidTestThrowOnFirstAttempt
+
+# A roof light of its own, to find on the raid grid.
+- type: ksRaidTheme
+  id: KsTestRaidThemeRoofLit
+  dungeon: KsTestRaidConfig
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 8
+  minReachableRooms: 3
+  roofLight: '#336699ff'
+  zones:
+  - {}
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleRoofLit
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeRoofLit
 
 - type: entity
   parent: BaseGameRule
