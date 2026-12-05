@@ -242,6 +242,7 @@ public sealed partial class NPCCombatSystem
             // KS14: barely seen in the dark, the aim goes astray. Before the clear-shot check below, so it judges the shot
             //      as it will really go (NPCCombatSystem.Klovn.DarkAim.cs)
             KsApplyDarkAim(uid, comp.Target, worldPos, ref targetSpot);
+            KsApplyAimError(uid, comp.Target, targetBody, distance, worldPos, gun.Comp.NextFire, ref targetSpot); // KS14: raid NPCs miss like people (Klovn.AimError.cs)
 
             // KS14 start: never where a round could hit a friend, nor from on top of one: at whatever side of the target's body
             //      is clear, if any, or not at all. Held long enough, the gun gives way for a new spot. Only once the gun can

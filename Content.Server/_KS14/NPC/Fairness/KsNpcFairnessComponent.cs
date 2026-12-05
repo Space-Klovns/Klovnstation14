@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Content.Server._KS14.NPC.Fairness;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///         prototypes, and the Redacted through <c>KsRaidResponse.arrivalComponents</c>); turrets never.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsNpcDrawSystem))]
+[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem))]
 public sealed partial class KsNpcFairnessComponent : Component
 {
     /// <summary>
@@ -14,6 +16,13 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [DataField, AlwaysPushInheritance]
     public KsNpcDrawSettings Draw = new();
+
+    /// <summary>
+    ///     Aim that goes wide early in a burst, follows a changing target late and suffers under fire. Null for none: the NPC
+    ///         aims exactly. See <see cref="KsNpcAimSystem"/>.
+    /// </summary>
+    [DataField, AlwaysPushInheritance]
+    public KsNpcAimSettings? Aim;
 
     // Runtime state below: not saved, not settable from VV.
 
@@ -34,4 +43,46 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan LastSeenAt;
+
+    /// <summary>
+    ///     The target <see cref="AimEstimatedVelocity"/> and the burst below are about.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public EntityUid? AimTarget;
+
+    /// <summary>
+    ///     How fast the NPC believes <see cref="AimTarget"/> is moving: its real velocity, followed late.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public Vector2 AimEstimatedVelocity;
+
+    /// <summary>
+    ///     When <see cref="AimEstimatedVelocity"/> was last brought up to date.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan AimUpdatedAt;
+
+    /// <summary>
+    ///     When the burst it is firing began: its first shot after a pause.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan BurstStartedAt;
+
+    /// <summary>
+    ///     When it last took a shot.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan LastShotAt;
+
+    /// <summary>
+    ///     The gun's <c>NextFire</c> when the current shot was rolled: a different value is a new shot.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public TimeSpan? RolledNextFire;
+
+    /// <summary>
+    ///     This shot's share of the spread, from -1 to 1, rolled once per shot.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public float AimRoll;
 }
