@@ -1,9 +1,13 @@
 using System.Linq;
 using System.Numerics;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Signs;
 using Content.Server._KS14.NPC.Dangers;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Hazards;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.EntityTable;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -26,6 +30,7 @@ namespace Content.Server._KS14.Extraction.Hazards;
 public sealed partial class KsRaidBreachSystem : EntitySystem
 {
     [Dependency] private KsRaidHazardSystem _hazardSystem = default!;
+    [Dependency] private KsRaidWallSignSystem _wallSignSystem = default!;
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -95,7 +100,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             // Drawn for every group, so the stream does not depend on what the others came to.
             var countRoll = random.Next(settings.MinPerGroup, Math.Max(settings.MinPerGroup, settings.MaxPerGroup) + 1);
             var roomIndices = groupRooms.FindAll(roomIndex => IsBreachableRoom(raidMap.Comp, raidMap.Comp.Rooms[roomIndex]));
-            KsRaidHazardSystem.Shuffle(roomIndices, random);
+            KsRaidRandom.Shuffle(roomIndices, random);
 
             var placed = 0;
             foreach (var roomIndex in roomIndices)
@@ -221,7 +226,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
                 if (slice.Count == 0)
                     continue;
 
-                slice.Sort(KsRaidHazardSystem.CompareTiles);
+                slice.Sort(KsTileOrder.Compare);
                 var bands = new List<List<Vector2i>> { slice };
                 var pieces = GetPieces(slice, new HashSet<Vector2i>(slice));
                 if (pieces.Count > 1)
@@ -274,7 +279,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
                 rest.Add(tile);
         }
 
-        rest.Sort(KsRaidHazardSystem.CompareTiles);
+        rest.Sort(KsTileOrder.Compare);
         List<Vector2i>? pocket = null;
         var withDoor = 0;
         foreach (var piece in GetPieces(rest, new HashSet<Vector2i>(rest)))
@@ -348,7 +353,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
                 }
             }
 
-            piece.Sort(KsRaidHazardSystem.CompareTiles);
+            piece.Sort(KsTileOrder.Compare);
             pieces.Add(piece);
         }
 
@@ -456,9 +461,9 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         }
 
         plan.NewDistance = Walk(raidMap, raidMap.InsertionTiles, removed);
-        plan.Band.Sort(KsRaidHazardSystem.CompareTiles);
-        plan.Island.Sort(KsRaidHazardSystem.CompareTiles);
-        plan.Edge.Sort(KsRaidHazardSystem.CompareTiles);
+        plan.Band.Sort(KsTileOrder.Compare);
+        plan.Island.Sort(KsTileOrder.Compare);
+        plan.Edge.Sort(KsTileOrder.Compare);
         return true;
     }
 
@@ -577,7 +582,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             foreach (var (door, intoRoom) in doors)
             {
                 var outward = -intoRoom;
-                _hazardSystem.PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
+                _wallSignSystem.PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
             }
         }
 
@@ -616,7 +621,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             return;
 
         var lootTiles = island.FindAll(tile => (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Free) != 0);
-        KsRaidHazardSystem.Shuffle(lootTiles, random);
+        KsRaidRandom.Shuffle(lootTiles, random);
 
         var next = 0;
         for (var roll = 0; roll < settings.IslandLootRolls; roll++)

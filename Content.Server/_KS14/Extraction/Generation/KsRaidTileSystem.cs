@@ -169,6 +169,14 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     /// <summary>
     ///     A tile off the grid is solid: nothing stands there and nothing walks there.
     /// </summary>
+    /// <summary>
+    ///     Whether something can walk the tile: free floor or a door.
+    /// </summary>
+    public static bool IsWalkable(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
+    {
+        return (GetFlags(tiles, tile) & (KsRaidTileFlags.Free | KsRaidTileFlags.Door)) != 0;
+    }
+
     public static KsRaidTileFlags GetFlags(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
     {
         return tiles.TryGetValue(tile, out var flags) ? flags : KsRaidTileFlags.Blocked;
@@ -207,7 +215,7 @@ public sealed partial class KsRaidTileSystem : EntitySystem
         foreach (var tile in raidMapComponent.Distance.Keys)
         {
             var distance = (TileCentre(tile) - aim).LengthSquared();
-            if (distance > centreDistance || distance == centreDistance && CompareTiles(tile, centre) > 0)
+            if (distance > centreDistance || distance == centreDistance && Content.Shared._KS14.Procedural.KsTileOrder.Compare(tile, centre) > 0)
                 continue;
 
             centre = tile;
@@ -220,14 +228,5 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     public static Vector2 TileCentre(Vector2i tile)
     {
         return new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
-    }
-
-    /// <summary>
-    ///     Lower x first, then lower y: a fixed order for ties.
-    /// </summary>
-    public static int CompareTiles(Vector2i first, Vector2i second)
-    {
-        var byX = first.X.CompareTo(second.X);
-        return byX != 0 ? byX : first.Y.CompareTo(second.Y);
     }
 }

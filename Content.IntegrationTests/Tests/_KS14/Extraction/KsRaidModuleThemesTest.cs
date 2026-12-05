@@ -7,12 +7,14 @@ using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Server._KS14.Extraction.Signs;
 using Content.Server._KS14.NPC.Squad;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Hazards;
 using Content.Shared.NPC.Components;
 using Content.Shared.NPC.Prototypes;
 using Content.Shared.NPC.Systems;
+using Content.Shared._KS14.Extraction.Themes;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -72,7 +74,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
             return;
         }
 
-        var themes = GetModuleThemes().FindAll(KsRaidLayoutSystem.HasRingZones);
+        var themes = GetModuleThemes().FindAll(theme => theme.HasRingZones());
         Assert.That(themes, Is.Not.Empty, "the module has no sectored raid theme");
 
         var tooOftenDiscarded = new List<string>();
@@ -237,7 +239,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
         }
 
         // A sign hangs within its reach of the door it is for: along the approach, then to its side, or across it.
-        var signDistance = 2 * KsRaidHazardSystem.SignReach;
+        var signDistance = 2 * KsRaidWallSignSystem.SignReach;
         bool HasSignNear(EntProtoId? sign, Vector2i door)
         {
             if (sign is not { } signId || !signTiles.TryGetValue(signId, out var tilesOfSign))
@@ -509,7 +511,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
                 TestContext.Out.WriteLine($"{label}: {raidMap.Rooms.Count} rooms, rooms by zone {string.Join("/", roomsByZone)}, NPCs by zone {string.Join("/", npcsOfZone)}");
                 TestContext.Out.WriteLine($"{label}: COUNTS scavengers {scavengers}, basic NT {basicNt}, elite NT {eliteNt}, Redacted {redacted}, generation {generationTicks} ticks, sector zones {string.Join("/", raidMap.Sectors.ConvertAll(sector => sector.Zone))}");
 
-                var ringZones = KsRaidLayoutSystem.HasRingZones(theme);
+                var ringZones = theme.HasRingZones();
                 for (var zone = 0; zone < theme.Zones.Count; zone++)
                 {
                     // A sector kind no sector was drawn as has no room; every other zone has one on every map, whatever

@@ -4,6 +4,7 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.Light.Components;
+using Content.Shared._KS14.Extraction.Themes;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;

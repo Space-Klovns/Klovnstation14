@@ -4,6 +4,9 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.NPC.Dangers;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Hazards;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.EntityTable;
 using Robust.Shared.Map.Components;
 
@@ -40,14 +43,13 @@ public sealed partial class KsRaidHazardSystem
         var tiles = _raidTileSystem.ClassifyTiles(grid);
         var groups = GetGroups(raidMap.Comp);
 
-        var reserved = new HashSet<Vector2i>(hazardComponent.ReservedTiles);
-        reserved.UnionWith(raidMap.Comp.InsertionTiles);
-        reserved.UnionWith(raidMap.Comp.ExtractionTiles);
-        if (_powerQuery.TryComp(raidMap.Owner, out var powerComponent))
-            reserved.UnionWith(powerComponent.PlantTiles);
-
-        if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))
-            reserved.UnionWith(securityComponent.ReservedTiles);
+        var reserved = _raidReservations.Collect(
+            raidMap,
+            KsRaidReserve.Hazards,
+            KsRaidReserve.Insertions,
+            KsRaidReserve.Extractions,
+            KsRaidReserve.Plant,
+            KsRaidReserve.Security);
 
         var taken = new HashSet<Vector2i>();
         var signed = new HashSet<Vector2i>();
@@ -66,7 +68,7 @@ public sealed partial class KsRaidHazardSystem
                     candidates.Add(roomIndex);
             }
 
-            Shuffle(candidates, random);
+            KsRaidRandom.Shuffle(candidates, random);
 
             var placed = 0;
             foreach (var roomIndex in candidates)
@@ -144,8 +146,8 @@ public sealed partial class KsRaidHazardSystem
 
         doors.Sort((first, second) =>
         {
-            var byTile = CompareTiles(first.Door, second.Door);
-            return byTile != 0 ? byTile : CompareTiles(first.IntoRoom, second.IntoRoom);
+            var byTile = KsTileOrder.Compare(first.Door, second.Door);
+            return byTile != 0 ? byTile : KsTileOrder.Compare(first.IntoRoom, second.IntoRoom);
         });
 
         return doors;
@@ -196,7 +198,7 @@ public sealed partial class KsRaidHazardSystem
             foreach (var offset in KsRaidTileSystem.Neighbours)
             {
                 var next = tile + offset;
-                if (removed.Contains(next) || !IsWalkable(tiles, next) || !reach.Add(next))
+                if (removed.Contains(next) || !KsRaidTileSystem.IsWalkable(tiles, next) || !reach.Add(next))
                     continue;
 
                 frontier.Enqueue(next);
@@ -242,7 +244,7 @@ public sealed partial class KsRaidHazardSystem
 
             var byCentre = Vector2.DistanceSquared(new Vector2(first.X + 0.5f, first.Y + 0.5f), centre)
                 .CompareTo(Vector2.DistanceSquared(new Vector2(second.X + 0.5f, second.Y + 0.5f), centre));
-            return byCentre != 0 ? byCentre : CompareTiles(first, second);
+            return byCentre != 0 ? byCentre : KsTileOrder.Compare(first, second);
         });
 
         var sourceCount = free.Count >= FreeTilesForSecondSource ? Math.Max(1, settings.SourcesPerRoom) : 1;
@@ -270,7 +272,7 @@ public sealed partial class KsRaidHazardSystem
 
         // The loot lies on what is left of the floor, drawn with the room's stream.
         var lootTiles = free.FindAll(tile => !sourceTiles.Contains(tile));
-        Shuffle(lootTiles, random);
+        KsRaidRandom.Shuffle(lootTiles, random);
         var next = 0;
         for (var roll = 0; roll < settings.LootRolls; roll++)
         {
@@ -288,7 +290,7 @@ public sealed partial class KsRaidHazardSystem
             foreach (var (door, intoRoom) in doors)
             {
                 var outward = -intoRoom;
-                PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
+                _wallSignSystem.PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
             }
         }
 

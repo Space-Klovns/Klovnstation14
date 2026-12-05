@@ -4,6 +4,7 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Maps;
 using Content.Shared.Procedural;
@@ -313,10 +314,10 @@ public sealed class KsRaidSectorLayoutTest : GameTest
                     return;
 
                 var label = $"{theme.ID} seed {seed}";
-                var tiles = new Dictionary<Vector2i, KsRaidLayoutSystem.KsRaidTileFlags>();
+                var tiles = new Dictionary<Vector2i, KsRaidLayoutSystem.KsRaidLayoutTileFlags>();
                 foreach (var tile in raidMap.Comp.Distance.Keys)
                 {
-                    tiles[tile] = KsRaidLayoutSystem.KsRaidTileFlags.Passable | KsRaidLayoutSystem.KsRaidTileFlags.MobFree;
+                    tiles[tile] = KsRaidLayoutSystem.KsRaidLayoutTileFlags.Passable | KsRaidLayoutSystem.KsRaidLayoutTileFlags.MobFree;
                 }
 
                 var preferred = new List<Vector2i>();
@@ -388,11 +389,11 @@ public sealed class KsRaidSectorLayoutTest : GameTest
         {
             foreach (var theme in SProtoMan.EnumeratePrototypes<KsRaidThemePrototype>())
             {
-                Assert.That(KsRaidLayoutSystem.GetRingZonesProblem(theme), Is.Null, $"theme {theme.ID}");
+                Assert.That(theme.GetRingZonesProblem(KsRaidLayoutSystem.SectorCount), Is.Null, $"theme {theme.ID}");
 
                 var config = SProtoMan.Index(theme.Dungeon);
                 var presets = theme.Presets ?? config.Layers.OfType<PrefabDunGen>().SelectMany(prefab => prefab.Presets).ToList();
-                var ringZones = KsRaidLayoutSystem.HasRingZones(theme);
+                var ringZones = theme.HasRingZones();
 
                 foreach (var presetId in presets)
                 {

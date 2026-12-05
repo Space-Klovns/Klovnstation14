@@ -5,6 +5,8 @@ using Content.Server._KS14.Power;
 using Content.Server._KS14.Power.Bus;
 using Content.Server.Power.Components;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Power;
 using Content.Shared._KS14.Power;
 using Content.Shared._KS14.Power.Bus;
 using Content.Shared.Power;
@@ -34,6 +36,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
     [Dependency] private KsPowerSwitchSystem _powerSwitchSystem = default!;
     [Dependency] private EntityQuery<CableComponent> _cableQuery = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
+    [Dependency] private KsRaidReservations _raidReservations = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _raidPowerQuery = default!;
 
     private static readonly Vector2i[] Neighbours = KsRaidTileSystem.Neighbours;

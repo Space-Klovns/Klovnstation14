@@ -33,7 +33,7 @@ public sealed partial class DungeonJob
                 continue;
 
             var exterior = new List<Vector2i>(dungeon.Rooms[roomIndex].Exterior);
-            exterior.Sort(KsTileOrder);
+            exterior.Sort(KsTileOrder.Compare);
 
             foreach (var tile in exterior)
             {
@@ -43,7 +43,7 @@ public sealed partial class DungeonJob
         }
 
         var coreCorridor = new List<Vector2i>(core.CoreCorridorTiles);
-        coreCorridor.Sort(KsTileOrder);
+        coreCorridor.Sort(KsTileOrder.Compare);
 
         foreach (var tile in coreCorridor)
         {

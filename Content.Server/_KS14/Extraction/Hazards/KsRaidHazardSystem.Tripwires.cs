@@ -5,6 +5,8 @@ using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Security;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Hazards;
+using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Hazards;
 using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Extraction.Hazards;
@@ -14,6 +16,7 @@ public sealed partial class KsRaidHazardSystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
+    [Dependency] private KsRaidReservations _raidReservations = default!;
     [Dependency] private EntityQuery<KsRaidSecurityComponent> _securityQuery = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _powerQuery = default!;
 
@@ -37,23 +40,21 @@ public sealed partial class KsRaidHazardSystem
         var tiles = _raidTileSystem.ClassifyTiles(grid);
         var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMap.Comp, grid);
 
-        var reserved = new HashSet<Vector2i>(hazardComponent.ReservedTiles);
-        reserved.UnionWith(raidMap.Comp.InsertionTiles);
-        reserved.UnionWith(raidMap.Comp.ExtractionTiles);
+        var reserved = _raidReservations.Collect(
+            raidMap,
+            KsRaidReserve.Hazards,
+            KsRaidReserve.Insertions,
+            KsRaidReserve.Extractions,
+            KsRaidReserve.Plant,
+            KsRaidReserve.Security);
 
         // Fixtures a post keeps its distance from.
         var sites = new List<Vector2i>();
         if (_powerQuery.TryComp(raidMap.Owner, out var powerComponent))
-        {
-            reserved.UnionWith(powerComponent.PlantTiles);
             sites.AddRange(powerComponent.PlantTiles);
-        }
 
         if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))
-        {
-            reserved.UnionWith(securityComponent.ReservedTiles);
             sites.AddRange(securityComponent.ReservedTiles);
-        }
 
         var roomTiles = new HashSet<Vector2i>();
         foreach (var room in raidMap.Comp.Rooms)
@@ -87,7 +88,7 @@ public sealed partial class KsRaidHazardSystem
             // Drawn for every group, so the stream does not depend on what the others came to.
             var countRoll = random.Next(settings.MinPerGroup, Math.Max(settings.MinPerGroup, settings.MaxPerGroup) + 1);
             var groupCandidates = candidatesOfGroup[groupIndex];
-            Shuffle(groupCandidates, random);
+            KsRaidRandom.Shuffle(groupCandidates, random);
 
             var placed = 0;
             foreach (var candidate in groupCandidates)
@@ -294,14 +295,5 @@ public sealed partial class KsRaidHazardSystem
             _transformSystem.AnchorEntity((postUid, transformComponent));
 
         return postUid;
-    }
-
-    internal static void Shuffle<T>(List<T> list, System.Random random)
-    {
-        for (var index = list.Count - 1; index > 0; index--)
-        {
-            var other = random.Next(index + 1);
-            (list[index], list[other]) = (list[other], list[index]);
-        }
     }
 }

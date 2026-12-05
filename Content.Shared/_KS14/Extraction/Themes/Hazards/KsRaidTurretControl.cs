@@ -1,0 +1,31 @@
+using Robust.Shared.Prototypes;
+
+namespace Content.Shared._KS14.Extraction.Themes.Hazards;
+
+/// <summary>
+///     The turret control room's console and the signs that lead to it.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidTurretControl
+{
+    [DataField(required: true)]
+    public EntProtoId Console;
+
+    /// <summary>
+    ///     Wall signs at the doors into a turret group: a laser warning. Null: none.
+    /// </summary>
+    [DataField]
+    public EntProtoId? WarningSign;
+
+    /// <summary>
+    ///     Arrow signs at the belt side of each belt gate, pointing the walk to the control room. Null: none.
+    /// </summary>
+    [DataField]
+    public EntProtoId? DirectionSign;
+
+    /// <summary>
+    ///     Sign beside the control room's door or doors. Null: none.
+    /// </summary>
+    [DataField]
+    public EntProtoId? RoomSign;
+}
