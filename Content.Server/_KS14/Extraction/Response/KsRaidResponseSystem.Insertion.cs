@@ -70,7 +70,7 @@ public sealed partial class KsRaidResponseSystem
         var contractors = new List<(EntityUid Uid, Vector2 Position)>();
         foreach (var contractorUid in raid.Comp1.Contractors)
         {
-            if (IsContractorOnMap(contractorUid, raid.Owner))
+            if (_contractorSystem.IsPresent(contractorUid, raid.Owner))
                 contractors.Add((contractorUid, Vector2.Transform(_transformSystem.GetWorldPosition(contractorUid), _transformSystem.GetInvWorldMatrix(grid.Owner))));
         }
 

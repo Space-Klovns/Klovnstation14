@@ -4,6 +4,7 @@ using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
 using Content.Shared.Stacks;
+using Content.Shared.UserInterface;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 
@@ -20,6 +21,14 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
     protected static readonly LocId ClosedMessage = "ks-extraction-fence-closed";
     protected static readonly LocId RefusedMessage = "ks-extraction-fence-refused";
     protected static readonly LocId SoldMessage = "ks-extraction-fence-sold";
+    protected static readonly LocId SoldManyMessage = "ks-extraction-fence-sold-many";
+    protected static readonly LocId RefusedNoneMessage = "ks-extraction-fence-refused-none";
+    protected static readonly LocId NotContractorMessage = "ks-extraction-fence-not-contractor";
+
+    /// <summary>
+    ///     The most items one message may name; a longer one is dropped whole.
+    /// </summary>
+    public const int MaxSellItems = 512;
 
     [Dependency] private SharedKsRaidLootSystem _lootSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
@@ -45,18 +54,67 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
             return;
         }
 
-        TrySell(sellPoint, args.User, args.Used);
+        TrySell(sellPoint, args.User, [args.Used]);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnOpenAttempt(Entity<KsRaidSellPointComponent> sellPoint, ref ActivatableUIOpenAttemptEvent args)
+    {
+        if (_bodyQuery.HasComp(args.User))
+            return;
+
+        args.Cancel();
+        if (!args.Silent)
+            _popupSystem.PopupEntity(KsPopupMessage.Create(NotContractorMessage), sellPoint.Owner, args.User);
     }
 
     /// <summary>
-    ///     Sets the rate the hatch pays, or closes it with null. Server: it follows the ledger.
+    ///     The sender picked items to sell. Everything in the message is the client's say-so, so it is checked here:
+    ///         a contractor, a bounded list, and only what they carry (<see cref="SharedKsRaidLootSystem.CollectCarried"/>).
+    ///         What isn't carried (another's, off the floor, an implant) or was sold already this tick is dropped.
     /// </summary>
-    protected void SetSellRate(Entity<KsRaidSellPointComponent> sellPoint, float? sellRate)
+    [SubscribeLocalEvent]
+    private void OnSellMessage(Entity<KsRaidSellPointComponent> sellPoint, ref KsRaidSellPointSellMessage args)
     {
-        if (sellPoint.Comp.SellRate == sellRate)
+        var userUid = args.Actor;
+        if (!_bodyQuery.HasComp(userUid))
+        {
+            Refuse(sellPoint, userUid, NotContractorMessage);
+            return;
+        }
+
+        if (args.Items.Count > MaxSellItems)
+            return;
+
+        var carried = new List<KsRaidCarriedItem>();
+        _lootSystem.CollectCarried(userUid, carried);
+        var carriedSet = new HashSet<EntityUid>(carried.Count);
+        foreach (var carriedItem in carried)
+        {
+            carriedSet.Add(carriedItem.Uid);
+        }
+
+        var roots = new List<EntityUid>();
+        foreach (var netEntity in args.Items)
+        {
+            if (TryGetEntity(netEntity, out var rootUid) && carriedSet.Contains(rootUid.Value) && !roots.Contains(rootUid.Value))
+                roots.Add(rootUid.Value);
+        }
+
+        TrySell(sellPoint, userUid, roots);
+    }
+
+    /// <summary>
+    ///     Sets the rate the hatch pays and the key of the scrip it pays into, or closes it with a null rate. Server:
+    ///         they follow the ledger.
+    /// </summary>
+    protected void SetLedgerTerms(Entity<KsRaidSellPointComponent> sellPoint, float? sellRate, string? pointsType)
+    {
+        if (sellPoint.Comp.SellRate == sellRate && sellPoint.Comp.PointsType == pointsType)
             return;
 
         sellPoint.Comp.SellRate = sellRate;
+        sellPoint.Comp.PointsType = pointsType;
         Dirty(sellPoint);
     }
 
@@ -77,7 +135,11 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
         _audioSystem.PlayPredicted(sellPoint.Comp.RefuseSound, sellPoint.Owner, userUid);
     }
 
-    private void TrySell(Entity<KsRaidSellPointComponent> sellPoint, EntityUid userUid, EntityUid usedUid)
+    /// <summary>
+    ///     Buys the roots and everything loot inside them, in one sale: one sum, one credit, one popup, one sound. A
+    ///         root inside another root, or named twice, is bought once.
+    /// </summary>
+    private void TrySell(Entity<KsRaidSellPointComponent> sellPoint, EntityUid userUid, IReadOnlyList<EntityUid> roots)
     {
         if (sellPoint.Comp.SellRate is not { } sellRate)
         {
@@ -87,17 +149,29 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
 
         // Contents first, so a container is emptied before it is itself disposed of.
         var sellable = new List<EntityUid>();
-        CollectBottomUp(usedUid, sellable);
+        var visited = new HashSet<EntityUid>();
+        foreach (var rootUid in roots)
+        {
+            CollectBottomUp(rootUid, sellable, visited);
+        }
 
         var value = 0d;
+        var itemCount = 0;
         foreach (var sellableUid in sellable)
         {
-            value += _lootSystem.GetUnitPrice(sellableUid) * _lootSystem.GetLoot(sellableUid);
+            var saleValue = _lootSystem.GetSaleValue(sellableUid);
+            value += saleValue;
+            if (saleValue > 0)
+                itemCount++;
         }
 
         if (value <= 0)
         {
-            Refuse(sellPoint, userUid, RefusedMessage, itemUid: usedUid);
+            if (roots.Count == 1)
+                Refuse(sellPoint, userUid, RefusedMessage, itemUid: roots[0]);
+            else
+                Refuse(sellPoint, userUid, RefusedNoneMessage);
+
             return;
         }
 
@@ -105,7 +179,10 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
         Credit(sellPoint, userUid, scrip);
 
         // Named before the item is gone.
-        _popupSystem.PopupEntity(KsPopupMessage.Create(SoldMessage, ("item", usedUid), ("scrip", scrip)), sellPoint.Owner, userUid);
+        var message = roots.Count == 1
+            ? KsPopupMessage.Create(SoldMessage, ("item", roots[0]), ("scrip", scrip))
+            : KsPopupMessage.Create(SoldManyMessage, ("count", itemCount), ("scrip", scrip));
+        _popupSystem.PopupEntity(message, sellPoint.Owner, userUid);
         _audioSystem.PlayPredicted(sellPoint.Comp.SellSound, sellPoint.Owner, userUid);
 
         foreach (var sellableUid in sellable)
@@ -116,11 +193,13 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
 
     /// <summary>
     ///     What was sold earlier this tick is only queued for deletion (on the client, detached), still in its
-    ///         container: it is left out, so it is not paid for twice.
+    ///         container: it is left out, so it is not paid for twice. <paramref name="visited"/> spans the roots of one
+    ///         sale, so an entity reached from two of them is collected once.
     /// </summary>
-    private void CollectBottomUp(EntityUid uid, List<EntityUid> collected)
+    private void CollectBottomUp(EntityUid uid, List<EntityUid> collected, HashSet<EntityUid> visited)
     {
-        if (EntityManager.IsQueuedForDeletion(uid))
+        // Already taken through another root (a bag and what is in it): once is all it pays.
+        if (EntityManager.IsQueuedForDeletion(uid) || !visited.Add(uid))
             return;
 
         if (_containerManagerQuery.TryComp(uid, out var containerManagerComponent))
@@ -129,7 +208,7 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
             {
                 foreach (var containedUid in container.ContainedEntities)
                 {
-                    CollectBottomUp(containedUid, collected);
+                    CollectBottomUp(containedUid, collected, visited);
                 }
             }
         }

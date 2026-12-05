@@ -1,4 +1,4 @@
-# The hatch where raid loot is sold: use an item on it. Placeholder sprite until the art lands.
+# The hatch where raid loot is sold: use an item on it to sell it at once, or open it empty-handed for the window. Placeholder sprite until the art lands.
 - type: entity
   parent: BaseStructure
   id: KsRaidSellHatch
@@ -10,6 +10,12 @@
     drawdepth: SmallObjects
     state: icon
   - type: InteractionOutline
+  - type: ActivatableUI
+    key: enum.KsRaidSellPointUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.KsRaidSellPointUiKey.Key:
+        type: KsRaidSellPointBoundUserInterface
   - type: KsRaidSellPoint
     sellSound:
       path: /Audio/Machines/chime.ogg

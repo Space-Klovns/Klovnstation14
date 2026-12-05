@@ -15,6 +15,8 @@ using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.EntityTable;
 using Content.Shared.Humanoid.Prototypes;
+using Content.Shared.Light.Components;
+using Content.Shared.Light.EntitySystems;
 using Content.Shared._KS14.Extraction.Themes;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
@@ -249,6 +251,7 @@ public sealed class KsRaidCorridorLightTest : GameTest
             {
                 gridUid = MakeGrid(SEntMan, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-10, -10), new Vector2i(spacing + 10, 10)).Owner;
                 var pointLightSystem = SEntMan.System<SharedPointLightSystem>();
+                var poweredLightSystem = SEntMan.System<SharedPoweredLightSystem>();
 
                 foreach (var x in new[] { 0.5f, 0.5f + spacing })
                 {
@@ -256,9 +259,14 @@ public sealed class KsRaidCorridorLightTest : GameTest
                     {
                         var lightUid = SEntMan.SpawnEntity(prototype, new EntityCoordinates(gridUid, new Vector2(x, 0.5f)));
 
-                        // Lit by hand: no power network here to light it.
+                        // Lit by hand: no power network here to light it. A fitting takes its light from its tube
+                        // only when it shines, so it is shone with the tube's light, as power would.
                         SEntMan.RemoveComponent<LitOnPoweredComponent>(lightUid);
-                        pointLightSystem.SetEnabled(lightUid, true);
+                        if (SEntMan.TryGetComponent<PoweredLightComponent>(lightUid, out var fitting)
+                            && fitting.LightBulbContainer.ContainedEntity is { } tubeUid)
+                            poweredLightSystem.UpdateLightWithBulb((lightUid, fitting), (tubeUid, null), enabled: true);
+                        else
+                            pointLightSystem.SetEnabled(lightUid, true);
                     }
                 }
             });

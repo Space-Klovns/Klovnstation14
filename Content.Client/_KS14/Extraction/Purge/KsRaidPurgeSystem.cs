@@ -102,8 +102,12 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
             _nextShake = now + shakeInterval;
         }
 
-        var (passStatic, flash) = UpdatePulse((mapUid, clockComponent), sequence.Pulse, localUid, now);
-        SetScreen(MathF.Max(stage?.StaticIntensity ?? 0f, passStatic), stage?.BorderIntensity ?? 0f, flash);
+        var (passStatic, flash) = UpdatePulse((mapUid, clockComponent), sequence, localUid, now);
+        var staticStrength = MathF.Max(KsRaidPurgeStaticMath.StageStrength(sequence.Stages, sequence.StaticFadeTime, remaining), passStatic);
+        SetScreen(
+            staticStrength * KsRaidPurgeStaticMath.JitterFactor(now, sequence.StaticJitter),
+            stage?.BorderIntensity ?? 0f,
+            flash);
     }
 
     /// <summary>
@@ -112,10 +116,11 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
     /// <returns>The static and the flash it leaves on the player's screen.</returns>
     private (float Static, Color Flash) UpdatePulse(
         Entity<KsRaidPurgeClockComponent> map,
-        KsRaidPurgePulse pulse,
+        KsRaidPurgeSequencePrototype sequence,
         EntityUid localUid,
         TimeSpan now)
     {
+        var pulse = sequence.Pulse;
         var radius = map.Comp.Purging ? GetFrontRadius(map.Comp, now) : null;
         if (radius is not { } frontRadius)
         {
@@ -142,7 +147,8 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
         var flashLeft = pulse.FlashTime > TimeSpan.Zero
             ? 1f - (float) ((now - _passTime) / pulse.FlashTime)
             : 0f;
-        return (pulse.PassStaticIntensity, pulse.FlashColor.WithAlpha(pulse.FlashColor.A * Math.Clamp(flashLeft, 0f, 1f)));
+        var passStatic = KsRaidPurgeStaticMath.Fade(0f, pulse.PassStaticIntensity, now - _passTime, sequence.StaticFadeTime);
+        return (passStatic, pulse.FlashColor.WithAlpha(pulse.FlashColor.A * Math.Clamp(flashLeft, 0f, 1f)));
     }
 
     private void Kick(EntityUid localUid, float strength)
