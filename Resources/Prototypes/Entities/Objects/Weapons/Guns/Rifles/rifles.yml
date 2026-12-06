@@ -151,14 +151,30 @@
         map: ["enum.GunVisualLayers.Mag"]
   - type: Clothing
     sprite: Objects/Weapons/Guns/Rifles/carbine.rsi
+  - type: AlternateGun # KS14
+    switchSound:
+      path: /Audio/_FinalHorizon/Weapons/Guns/Deploy/gp25_select.ogg
   - type: ItemSlots
     slots:
+      launcher: # KS14 start
+        name: Launcher
+        priority: 3
+        startingItem: KsWeaponUnderBarrelLauncherM90GL
+        locked: true
+      launcher_mag:
+        name: LauncherMag
+        priority: 2 # 4
+        insertSound: /Audio/Weapons/Guns/MagIn/batrifle_magin.ogg
+        ejectSound: /Audio/Weapons/Guns/MagIn/batrifle_magin.ogg
+        whitelist:
+          tags:
+            - Grenade # KS14 end
       gun_magazine:
         name: Magazine
         startingItem: MagazineRifle
         insertSound: /Audio/Weapons/Guns/MagIn/batrifle_magin.ogg
         ejectSound: /Audio/Weapons/Guns/MagOut/batrifle_magout.ogg
-        priority: 2
+        priority: 4 # 2
         whitelist:
           tags:
             - MagazineRifle

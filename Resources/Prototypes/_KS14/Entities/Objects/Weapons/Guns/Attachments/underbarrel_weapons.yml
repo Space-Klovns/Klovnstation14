@@ -1,0 +1,11 @@
+- type: entity
+  id: KsWeaponUnderBarrelLauncherM90GL
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Gun
+    selectedMode: SemiAuto
+    availableModes:
+    - SemiAuto
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/grenade_launcher.ogg
+  - type: AlternateGunAmmoProvider
