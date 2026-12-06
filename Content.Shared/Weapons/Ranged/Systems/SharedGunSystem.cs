@@ -6,6 +6,7 @@ using Content.Shared._Trauma.Projectiles;
 using Content.Shared.Mech.Components; // Goobstation
 using Content.Shared.Item; // Goobstation
 using System.Numerics;
+using Content.Shared._FinalHorizon.Guns.AlternateGun; // FH84
 using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
 using Content.Shared.Administration.Logs;
@@ -46,6 +47,9 @@ namespace Content.Shared.Weapons.Ranged.Systems;
 
 public abstract partial class SharedGunSystem : EntitySystem
 {
+    // FH start
+    [Dependency] private readonly AlternateGunSystem _altGun = default!;
+    // FH end
     [Dependency] private _KS14.NPC.Systems.SharedNpcSensorSystem _npcSensorSystem = default!; // KS14: ANK
     [Dependency] private _KS14.FarSound.FarSoundSystem _farsoundSystem = default!;// KS14
     [Dependency] protected _KS14.PredictedSpawning.KsSharedPredictedSpawnSystem _ksPredictedSpawnSystem = default!; // KS14
@@ -257,14 +261,14 @@ public abstract partial class SharedGunSystem : EntitySystem
         if (_hands.GetActiveItem(entity) is { } held &&
             TryComp(held, out GunComponent? gunComp))
         {
-            gun = (held, gunComp);
+            gun = _altGun.CheckForAltGun((held, gunComp)); // FH
             return true;
         }
 
         // Last resort is check if the entity itself is a gun.
         if (TryComp(entity, out gunComp))
         {
-            gun = (entity, gunComp);
+            gun = _altGun.CheckForAltGun((entity, gunComp)); // FH
             return true;
         }
 
@@ -848,7 +852,7 @@ public abstract partial class SharedGunSystem : EntitySystem
         // KS14 end
     }
 
-    protected IShootable EnsureShootable(EntityUid uid)
+    public IShootable EnsureShootable(EntityUid uid) // FH84 - makes this public
     {
         if (TryComp<CartridgeAmmoComponent>(uid, out var cartridge))
             return cartridge;
