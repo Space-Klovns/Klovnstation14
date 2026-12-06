@@ -36,7 +36,7 @@ public abstract class Overlay {
 | Call | Notes |
 | --- | --- |
 | `AddOverlay(o)` | One instance per overlay **runtime type** (dictionary keyed by `GetType()`); returns `false` if that type is already present. |
-| `RemoveOverlay(o)` / `RemoveOverlay(Type)` / `RemoveOverlay<T>()` | **Does not call `Dispose()`.** Dispose render targets and unique `ShaderInstance`s yourself (system `Shutdown`, or `DisposeBehavior`). |
+| `RemoveOverlay(o)` / `RemoveOverlay(Type)` / `RemoveOverlay<T>()` | **Does not call `Dispose()`**, so `DisposeBehavior` never runs: its render targets, unique `ShaderInstance`s and unsubscriptions are skipped. To take an overlay away for good, use `KsRemoveAndDisposeOverlay<T>()` (`Content.Client._KS14.Graphics`), which removes it and disposes it. Plain `RemoveOverlay` is only for an overlay you will add again. |
 | `TryGetOverlay<T>(out T?)`, `HasOverlay<T>()` | Safe. |
 | `GetOverlay<T>()` | Throws `KeyNotFoundException` if not registered. |
 | `AllOverlays` | Sorted by ZIndex. |
@@ -246,14 +246,16 @@ public sealed partial class EmissiveOverlaySystem : EntitySystem
     public override void Shutdown()
     {
         base.Shutdown();
-        _overlayManager.RemoveOverlay<EmissiveOverlay>();   // add overlay.Dispose() if it owns targets/shaders
+        _overlayManager.KsRemoveAndDisposeOverlay<EmissiveOverlay>();   // not RemoveOverlay: that never disposes it
     }
 }
 ```
 
 `HookAction` runs immediately if the collection exists, otherwise it is queued and fired by the client `KsEntryPoint` on `PlayerJoinedServer`; `Reset()` clears hooks on shutdown. One hook may add several overlays (`KsLaserSightOverlaySystem`). Overlay's base already injects `OverlayManager`: use it, do not declare `IOverlayManager` in the overlay (the system above declares its own because `EntitySystem` has none).
 
-**Lifetime:** CVar and event subscriptions made by an overlay are not auto-removed (no `Subs`). Hold the handler in a field and unsubscribe in `DisposeBehavior`, and dispose the overlay when its owning system shuts down (`RemoveOverlay` will not). Full rationale and code: CONTRIBUTING section 6, "CVars: unsubscribe from anything that does not live as long as the process". Overlays swapped per round otherwise leak with all their targets and buffers.
+**Lifetime:** CVar and event subscriptions made by an overlay are not auto-removed (no `Subs`). Hold the handler in a field and unsubscribe in `DisposeBehavior`, and dispose the overlay when its owning system shuts down, with `KsRemoveAndDisposeOverlay<T>()` (`RemoveOverlay` will not). A system that keeps its overlay in a field and adds it again on a toggle still disposes it in `Shutdown`. Full rationale and code: CONTRIBUTING section 6, "CVars: unsubscribe from anything that does not live as long as the process". Overlays swapped per round otherwise leak with all their targets and buffers.
+
+**A client builds new entity systems on every connection, but the overlay manager, the UI and the viewports outlive them.** Something that lives longer than the systems (an overlay that is never removed, a `Control`, a `ScalingViewport`) and caches a system in a field (`_system ??= _entityManager.System<T>()`) keeps the old connection's whole entity world alive, and keeps drawing with it. Look the system up each time it is used (`_system = _entityManager.System<T>();`, one dictionary read), or resolve it in `BeforeDraw`. `KsReconnectReleasesOldWorldTest` checks that a reconnect releases the old world.
 
 ## 8. Sandbox
 

@@ -1,3 +1,4 @@
+using Content.Client._KS14.Graphics;
 using System.Numerics;
 using Content.Shared._KS14.CrewVehicle.Interior;
 using Content.Shared._KS14.CrewVehicle.Mounts;
@@ -76,7 +77,7 @@ public sealed partial class KsCrewVehicleAboveHullSystem : EntitySystem
 
         RestoreHidden();
         Forget();
-        _overlayManager.RemoveOverlay<KsCrewVehicleAboveHullOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<KsCrewVehicleAboveHullOverlay>(); // disposed too, or its render targets outlive the connection
     }
 
     /// <summary>

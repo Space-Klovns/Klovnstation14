@@ -48,7 +48,7 @@ jobs:
             where: "test !~ 'Tests.Damageable.DamageAllPrototypesTest' and test !~ 'IntegrationTests.Tests.Construction' and class != 'Content.IntegrationTests.Tests.PostMapInitTest' and test !~ 'IntegrationTests.Tests.GameRules.' and test !~ 'IntegrationTests.Tests.EntityTest.' and test !~ 'IntegrationTests.Tests._KS14.'"
 
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45 # KS14: bound runaway jobs; keep above the in-process test watchdog so it reports first
+    timeout-minutes: 45 # KS14: bound runaway jobs; keep above the test step's --blame-hang-timeout so a hang names its test first
 
     steps:
     - name: Checkout Master
@@ -121,6 +121,8 @@ jobs:
         Content.Tests/Content.Tests.csproj
         -- NUnit.ConsoleOut=0
 
+    # KS14: --blame-hang is the per-test watchdog: a test that runs past 15 minutes is killed and named, where a hang
+    #     used to run the job into timeout-minutes and end with no test output at all
     - name: Run Content.IntegrationTests (${{ matrix.shard }})
       id: integration-tests
       shell: pwsh # KS14: Rework command to add `ConsoleOut=0`, `InternalTraceLevel=Off`, `TestOutputXml=`, `--logger "console;verbosity=minimal"` to minimise XML disaster
@@ -132,6 +134,9 @@ jobs:
           --configuration DebugOpt `
           Content.IntegrationTests/Content.IntegrationTests.csproj `
           --logger "console;verbosity=minimal" `
+          --blame-hang `
+          --blame-hang-timeout 15m `
+          --blame-hang-dump-type none `
           -- `
           RunConfiguration.TreatNoTestsAsError=true `
           NUnit.ConsoleOut=0 `
@@ -154,6 +159,9 @@ jobs:
           --configuration DebugOpt `
           Content.IntegrationTests/Content.IntegrationTests.csproj `
           --logger "console;verbosity=detailed" `
+          --blame-hang `
+          --blame-hang-timeout 15m `
+          --blame-hang-dump-type none `
           -- `
           RunConfiguration.TreatNoTestsAsError=true `
           NUnit.ConsoleOut=1 `

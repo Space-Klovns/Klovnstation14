@@ -54,6 +54,15 @@ namespace Content.Client.Tabletop
             SubscribeLocalEvent<TabletopDraggableComponent, AppearanceChangeEvent>(OnAppearanceChange);
         }
 
+        // KS14 start: the input manager outlives this system; its binds kept every old system alive, and still fired
+        public override void Shutdown()
+        {
+            base.Shutdown();
+
+            CommandBinds.Unregister<TabletopSystem>();
+        }
+        // KS14 end
+
         private void HandleDraggableRemoved(EntityUid uid, TabletopDraggableComponent component, ComponentRemove args)
         {
             if (_draggedEntity == uid)

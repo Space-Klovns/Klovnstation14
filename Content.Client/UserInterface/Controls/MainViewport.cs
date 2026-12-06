@@ -31,14 +31,24 @@ namespace Content.Client.UserInterface.Controls
 
             AddChild(Viewport);
 
-            _cfg.OnValueChanged(CCVars.ViewportScalingFilterMode, _ => UpdateCfg(), true);
+            /* _cfg.OnValueChanged(CCVars.ViewportScalingFilterMode, _ => UpdateCfg(), true); */ // KS14: moved to EnteredTree, so ExitedTree can undo it
         }
+
+        // KS14 start: held so it can be unsubscribed. The configuration manager outlives every screen, and kept each
+        //      discarded viewport, with the systems it last drew with and so that connection's whole entity world.
+        private Action<string>? _ksScalingFilterModeHandler;
+        // KS14 end
 
         protected override void EnteredTree()
         {
             base.EnteredTree();
 
             _vpManager.AddViewport(this);
+
+            // KS14 start: moved from the constructor
+            _ksScalingFilterModeHandler ??= _ => UpdateCfg();
+            _cfg.OnValueChanged(CCVars.ViewportScalingFilterMode, _ksScalingFilterModeHandler, invokeImmediately: true);
+            // KS14 end
         }
 
         protected override void ExitedTree()
@@ -46,6 +56,11 @@ namespace Content.Client.UserInterface.Controls
             base.ExitedTree();
 
             _vpManager.RemoveViewport(this);
+
+            // KS14 start
+            if (_ksScalingFilterModeHandler != null)
+                _cfg.UnsubValueChanged(CCVars.ViewportScalingFilterMode, _ksScalingFilterModeHandler);
+            // KS14 end
         }
 
         public void UpdateCfg()

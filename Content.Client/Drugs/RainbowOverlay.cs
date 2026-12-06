@@ -53,6 +53,14 @@ public sealed partial class RainbowOverlay : Overlay
         _warpScale = reducedMotion ? 0.0f : 1.0f;
     }
 
+    // KS14 start: the configuration manager outlives this overlay; its system disposes it at shutdown
+    protected override void DisposeBehavior()
+    {
+        _config.UnsubValueChanged(CCVars.ReducedMotion, OnReducedMotionChanged);
+        base.DisposeBehavior();
+    }
+    // KS14 end
+
     protected override void FrameUpdate(FrameEventArgs args)
     {
         var playerEntity = _playerManager.LocalEntity;

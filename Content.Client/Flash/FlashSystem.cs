@@ -25,6 +25,17 @@ public sealed partial class FlashSystem : SharedFlashSystem
         _overlay = new();
     }
 
+    // KS14 start: removing an overlay doesn't dispose it, and only disposing it drops its cvar subscription, which
+    //      otherwise keeps it and this connection's systems alive for good.
+    public override void Shutdown()
+    {
+        base.Shutdown();
+
+        _overlayMan.RemoveOverlay(_overlay);
+        _overlay.Dispose();
+    }
+    // KS14 end
+
     private void OnPlayerAttached(EntityUid uid, FlashedComponent component, LocalPlayerAttachedEvent args)
     {
         _overlayMan.AddOverlay(_overlay);

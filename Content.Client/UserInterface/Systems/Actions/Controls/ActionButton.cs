@@ -293,7 +293,7 @@ public sealed partial class ActionButton : Control, IEntityControl
         }
 
         _controller ??= UserInterfaceManager.GetUIController<ActionUIController>();
-        _spriteSys ??= _entities.System<SpriteSystem>();
+        _spriteSys = /* KS14: ??= -> =, the button outlives a reconnect; cached, it kept the old connection's world alive */ _entities.System<SpriteSystem>();
         // KS14 start: a folder draws layered previews of its members instead of one action icon.
         // The back entry is not a folder by this check, so it keeps its ordinary icon.
         if (TryUpdateKsFolderIcon(action.Owner))
