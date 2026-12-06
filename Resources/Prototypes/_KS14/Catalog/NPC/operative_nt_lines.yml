@@ -33,6 +33,9 @@
     KsOperativeTargetDown: KsOperativeNtTargetDown
     KsOperativeSearchingArea: KsOperativeNtSearchingArea
     KsOperativeRegrouping: KsOperativeNtRegrouping
+  callouts: # said only by voices that name them: see NpcCallout
+    Contact: KsOperativeNtContact # raid only: as it draws on a new hostile (KsNpcDrawSystem)
+    Shaken: KsOperativeNtShaken # raid only: as it freezes at a comrade dropping (KsNpcHesitationSystem)
 
 - type: localizedDataset
   id: KsOperativeNtAdvancing
@@ -45,6 +48,12 @@
   values:
     prefix: ks-operative-nt-line-contact-
     count: 5
+
+- type: localizedDataset
+  id: KsOperativeNtShaken
+  values:
+    prefix: ks-operative-nt-line-shaken-
+    count: 3
 
 - type: localizedDataset
   id: KsOperativeNtOutOfAmmo

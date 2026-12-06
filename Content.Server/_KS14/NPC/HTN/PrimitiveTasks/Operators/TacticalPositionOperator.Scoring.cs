@@ -18,6 +18,7 @@ public sealed partial class TacticalPositionOperator
     private int GetConsiderationCount()
     {
         return 1 // distance, always applied
+            + (_plan.ScoreRangeBand ? 1 : 0)
             + (_plan.AvoidFireLanes ? 1 : 0)
             + (LosReferenceCoordinatesKey is not null ? 1 : 0)
             + (CoverStepCurve is not null && LosReferenceCoordinatesKey is not null ? 1 : 0)
@@ -49,6 +50,25 @@ public sealed partial class TacticalPositionOperator
     }
 
     /// <summary>
+    ///     A spot's factor for being <paramref name="distance"/> from the band's reference: 0 nearer than the hard minimum,
+    ///         rising from <see cref="RangeBandFloor"/> to 1 between it and the band, 1 in the band, and falling to the floor
+    ///         over <see cref="RangeBandFalloff"/> past it.
+    /// </summary>
+    private float GetRangeBandFactor(float distance)
+    {
+        if (distance < _plan.RangeBandHardMin)
+            return 0f;
+
+        if (distance < _plan.RangeBandMin)
+            return MathHelper.Lerp(RangeBandFloor, 1f, (distance - _plan.RangeBandHardMin) / MathF.Max(_plan.RangeBandMin - _plan.RangeBandHardMin, 0.01f));
+
+        if (distance <= _plan.RangeBandMax)
+            return 1f;
+
+        return MathF.Max(RangeBandFloor, 1f - (distance - _plan.RangeBandMax) / MathF.Max(RangeBandFalloff, 0.01f));
+    }
+
+    /// <summary>
     ///     What exposure multiplies <paramref name="candidate"/>'s score by, at most 1. Spends a check per probe from this
     ///         tick's budget.
     /// </summary>
@@ -75,6 +95,11 @@ public sealed partial class TacticalPositionOperator
             return 0f;
 
         var candidateMapCoordinates = _transformSystem.ToMapCoordinates(candidate.Coordinates);
+
+        // Cheap, and it rules spots out before line of sight and exposure are paid for.
+        if (_plan.ScoreRangeBand &&
+            !TryApply(ref score, GetRangeBandFactor((candidateMapCoordinates.Position - _plan.RangeBandReference.Position).Length()), considerationCount))
+            return 0f;
 
         if (_plan.LosReference is { } losMapCoordinates &&
             !TryApplyCurve(ref score, LosCurve, GetLineOfSightRaw(candidateMapCoordinates, losMapCoordinates), considerationCount))

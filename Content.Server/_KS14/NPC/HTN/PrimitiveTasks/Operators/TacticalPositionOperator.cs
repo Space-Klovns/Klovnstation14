@@ -197,6 +197,41 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
     [DataField] public string? CrossfireTargetKey;
 
     /// <summary>
+    ///     A blackboard coordinates key, usually the hostile's. Set, and with the owner's blackboard holding
+    ///         <see cref="RangeBandMinKey"/> and <see cref="RangeBandMaxKey"/>, a spot is scored on how far it is from these
+    ///         coordinates: 1 within the band, less outside it, and nothing nearer than <see cref="RangeBandHardMinKey"/>.
+    ///         For an NPC that fights from a distance rather than from whatever corner is nearest. Off while the hostile at
+    ///         <see cref="RangeBandTargetKey"/> can only be noticed nearer than the band's far edge (an unlit one in the
+    ///         dark): a spot in the band would lose it.
+    /// </summary>
+    [DataField] public string? RangeBandReferenceCoordinatesKey;
+
+    /// <summary>
+    ///     Blackboard float keys for the band's near and far edges, and the optional hard minimum (0 without it). See
+    ///         <see cref="RangeBandReferenceCoordinatesKey"/>.
+    /// </summary>
+    [DataField] public string RangeBandMinKey = "PreferredRangeMin";
+    [DataField] public string RangeBandMaxKey = "PreferredRangeMax";
+    [DataField] public string RangeBandHardMinKey = "PreferredRangeHardMin";
+
+    /// <summary>
+    ///     The blackboard key of the hostile whose notice range switches the band off. See
+    ///         <see cref="RangeBandReferenceCoordinatesKey"/>.
+    /// </summary>
+    [DataField] public string RangeBandTargetKey = "Target";
+
+    /// <summary>
+    ///     Tiles past the band's far edge over which the score falls to <see cref="RangeBandFloor"/>.
+    /// </summary>
+    [DataField] public float RangeBandFalloff = 4f;
+
+    /// <summary>
+    ///     The least a spot outside the band (but not nearer than the hard minimum) scores, so a far spot is still better
+    ///         than none.
+    /// </summary>
+    [DataField] public float RangeBandFloor = 0.25f;
+
+    /// <summary>
     ///     If set, scores how well hidden a candidate is from the threat at this key - not only from where it stands
     ///         (which <see cref="LosReferenceCoordinatesKey"/> covers), but from floor it could step to within
     ///         <see cref="ExposureReach"/> steps. A spot just round a corner is hidden from where the threat is, and
@@ -297,6 +332,16 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
         ///     Whether <see cref="AvoidFireLanes"/> is on and the squad's fire lanes are enabled.
         /// </summary>
         public bool AvoidFireLanes;
+
+        /// <summary>
+        ///     Whether candidates are scored on <see cref="RangeBandReferenceCoordinatesKey"/>'s band this plan, where its
+        ///         reference is, and its edges.
+        /// </summary>
+        public bool ScoreRangeBand;
+        public MapCoordinates RangeBandReference;
+        public float RangeBandMin;
+        public float RangeBandMax;
+        public float RangeBandHardMin;
 
         /// <summary>
         ///     The threat's approach, scored against for every candidate.

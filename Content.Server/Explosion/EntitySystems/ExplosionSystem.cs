@@ -292,6 +292,11 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
         if (addLog) // dont log if already created a separate, more detailed, log.
             _adminLogger.Add(LogType.Explosion, LogImpact.High, $"Explosion ({typeId}) spawned at {epicenter:coordinates} with intensity {totalIntensity} slope {slope}");
 
+        // KS14 start: NPCs hear it
+        var ksQueuedEvent = new Content.Server._KS14.NPC.Hearing.NpcExplosionQueuedEvent(epicenter, totalIntensity, cause);
+        RaiseLocalEvent(ref ksQueuedEvent);
+        // KS14 end
+
         // try to combine explosions on the same tile if they are the same type
         foreach (var queued in _queuedExplosions)
         {

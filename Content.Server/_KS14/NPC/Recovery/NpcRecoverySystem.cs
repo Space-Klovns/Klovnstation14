@@ -11,6 +11,10 @@ namespace Content.Server._KS14.NPC.Recovery;
 ///         uses them, and ends once it has its health back, after long enough, or if it goes down. It ends for good: an
 ///         NPC that has recovered and takes one more scratch goes on fighting, rather than running back into hiding.
 ///         HTN does the waiting.
+///     <para>
+///         An NPC can also be held this way for a set time with no meds at all (<see cref="StartHold"/>): a raid NPC breaking
+///             off hurt (<c>KsNpcSurviveSystem</c>). Only the time, or going down, ends that.
+///     </para>
 /// </summary>
 public sealed partial class NpcRecoverySystem : EntitySystem
 {
@@ -54,7 +58,20 @@ public sealed partial class NpcRecoverySystem : EntitySystem
         if (!_recoveryQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false))
             return;
 
-        EnsureComp<NpcRecoveringComponent>(entity.Owner).EndTime = _gameTiming.CurTime + entity.Comp.MaxDuration;
+        var recoveringComponent = EnsureComp<NpcRecoveringComponent>(entity.Owner);
+        recoveringComponent.EndTime = _gameTiming.CurTime + entity.Comp.MaxDuration;
+        recoveringComponent.UntilHealed = true;
+    }
+
+    /// <summary>
+    ///     Holds <paramref name="uid"/> as if waiting for meds, for <paramref name="duration"/> whatever its health, or until it
+    ///         goes down. Replaces any wait it is already in. Needs no <see cref="NpcRecoveryComponent"/>.
+    /// </summary>
+    public void StartHold(EntityUid uid, TimeSpan duration)
+    {
+        var recoveringComponent = EnsureComp<NpcRecoveringComponent>(uid);
+        recoveringComponent.EndTime = _gameTiming.CurTime + duration;
+        recoveringComponent.UntilHealed = false;
     }
 
     /// <summary>
@@ -67,16 +84,21 @@ public sealed partial class NpcRecoverySystem : EntitySystem
 
     private void UpdateNow(TimeSpan now)
     {
-        var enumerator = EntityQueryEnumerator<NpcRecoveringComponent, NpcRecoveryComponent>();
-        while (enumerator.MoveNext(out var uid, out var recoveringComponent, out var recoveryComponent))
+        var enumerator = EntityQueryEnumerator<NpcRecoveringComponent>();
+        while (enumerator.MoveNext(out var uid, out var recoveringComponent))
         {
-            if (now < recoveringComponent.EndTime &&
-                _mobStateSystem.IsAlive(uid) &&
-                _npcSquadSystem.GetHealthFraction(uid) < recoveryComponent.RecoveredFraction)
+            if (now < recoveringComponent.EndTime && _mobStateSystem.IsAlive(uid) && !IsHealed((uid, recoveringComponent)))
                 continue;
 
             RemCompDeferred<NpcRecoveringComponent>(uid);
             _npcSensorSystem.RequestReplan(uid);
         }
+    }
+
+    private bool IsHealed(Entity<NpcRecoveringComponent> entity)
+    {
+        return entity.Comp.UntilHealed &&
+            _recoveryQuery.TryComp(entity.Owner, out var recoveryComponent) &&
+            _npcSquadSystem.GetHealthFraction(entity.Owner) >= recoveryComponent.RecoveredFraction;
     }
 }

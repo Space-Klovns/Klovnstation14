@@ -1,0 +1,7 @@
+# Пульт демпфирования резонатора в ядре, на котором Закрашенные приближают очистку.
+ks-raid-resonator-control-examine-idle = Цикл демпфирования в норме.
+ks-raid-resonator-control-examine-winding-up = Идёт перехват: [color=yellow]{ $seconds } с[/color] до авторизации.
+ks-raid-resonator-control-examine-running = [color=red]ПЕРЕХВАТ[/color]. Импульс через { $minutes } мин { $seconds } с.
+ks-raid-resonator-control-start-abort = Вы начинаете отменять перехват.
+ks-raid-resonator-control-defended = Операторы пульта стоят прямо за вашей спиной.
+ks-raid-resonator-control-idle-use = Цикл демпфирования в норме. Отменять нечего.

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Execution;
+using Content.Server._KS14.NPC.Fairness;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Execution;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Grenades;
@@ -47,7 +48,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 ///     Also covers sensor data forcing an immediate replan, which of the perception- and order-driven branches
 ///         (search, orders, callouts) may interrupt which, and an order change cutting the running order short.
 /// </summary>
-public sealed class KsOperativeHtnRootTest : GameTest
+public sealed partial class KsOperativeHtnRootTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 
@@ -57,10 +58,22 @@ public sealed class KsOperativeHtnRootTest : GameTest
     private readonly ProtoId<HTNCompoundPrototype> _operativeNtRoot = "KsOperativeNtWrapperCombatCompound";
 
     private const string HandsMob = "KsOperativeRootTestMobWithHands";
+    private readonly EntProtoId _fireTurnOne = "KsOperativeRootTestFireTurnOne";
     private const string FakerMob = "KsOperativeRootTestMobFaker";
 
     [TestPrototypes]
     private const string Prototypes = @"
+# Fire turns of one, waiting from the first refusal: added to a stand-in to stage a fight it has no turn in, and alone as a
+#   holder of the one turn.
+- type: entity
+  id: KsOperativeRootTestFireTurnOne
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: KsNpcFairness
+    fireTurns:
+      maxShooters: 1
+      moveAfter: 0
+
 # A hostile that crawls while critical: soft crit is 100 to 130 damage on the thresholds of these mobs.
 - type: entity
   parent: KsSquadTestMobNanoTrasen
@@ -2620,6 +2633,49 @@ public sealed class KsOperativeHtnRootTest : GameTest
                     : $"not pinned and not due a new spot, expected none, got: {Describe(plan)}");
             Assert.That(plan.Effects.Any(effects => effects?.ContainsKey("PinnedCoverDueAt") == true), Is.EqualTo(pinned),
                 "the pinned branch, and only it, holds its own search off for a while");
+        });
+    }
+
+    /// <summary>
+    ///     Refused a fire turn (<c>KsNpcFireTurnSystem</c>: another holds the only one on the target), an operative fighting in
+    ///         the open with a corner near goes there, by the pinned branch, and fires from it once a turn frees; with a turn
+    ///         to be had, it keeps what it had. Not pinned either way.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TestOperativeWithoutAFireTurnGoesToCover(bool refused)
+    {
+        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
+            stage: (entManager, mobUid, gridUid) =>
+            {
+                StageArmed(entManager, mobUid);
+                StageCoverStub(entManager, mobUid, gridUid);
+                StageVisibleHostile(entManager, mobUid, gridUid);
+
+                var now = Robust.Shared.IoC.IoCManager.Resolve<IGameTiming>().CurTime;
+                entManager.GetComponent<HTNComponent>(mobUid).Blackboard.SetValue("RepositionDueAt", now + System.TimeSpan.FromSeconds(4));
+
+                var fireTurnProto = Pair.Server.ProtoMan.Index(_fireTurnOne);
+                entManager.AddComponents(mobUid, fireTurnProto);
+                var fireTurnSystem = entManager.System<KsNpcFireTurnSystem>();
+                var targetUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 8, 8);
+
+                if (refused)
+                {
+                    var holderUid = entManager.SpawnEntity(_fireTurnOne, new EntityCoordinates(gridUid, Vector2.Zero));
+                    Assert.That(fireTurnSystem.TryTakeTurn(holderUid, targetUid), "the holder takes the only turn");
+                }
+
+                Assert.That(fireTurnSystem.TryTakeTurn(mobUid, targetUid), Is.EqualTo(!refused));
+                Assert.That(fireTurnSystem.IsAwaitingTurn(mobUid), Is.EqualTo(refused));
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.Tasks.Any(task => task.Operator is GunOperator), $"expected the operative to shoot, got: {Describe(plan)}");
+            Assert.That(plan.Tasks.Any(task => task.Operator is TacticalPositionOperator { Key: "FiringPosition" }), Is.EqualTo(refused),
+                refused ? $"without a turn, expected a dash to cover, got: {Describe(plan)}"
+                    : $"with a turn and not due a new spot, expected none, got: {Describe(plan)}");
         });
     }
 

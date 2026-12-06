@@ -236,9 +236,14 @@ public sealed partial class NPCCombatSystem
             if (!_lockOnSystem.IsLocked(uid, comp.Target)) // KS14: must finish locking on before firing
                 continue;
 
+            if (!KsIsDrawn(uid, comp.Target) ||
+                KsIsHesitating(uid) /* KS14: raid NPCs freeze a moment when a comrade drops (NPCCombatSystem.Klovn.Hesitate.cs) */) // KS14: raid NPCs shout and raise the weapon first (NPCCombatSystem.Klovn.Draw.cs)
+                continue;
+
             // KS14: barely seen in the dark, the aim goes astray. Before the clear-shot check below, so it judges the shot
             //      as it will really go (NPCCombatSystem.Klovn.DarkAim.cs)
             KsApplyDarkAim(uid, comp.Target, worldPos, ref targetSpot);
+            KsApplyAimError(uid, comp.Target, targetBody, distance, worldPos, gun.Comp.NextFire, ref targetSpot); // KS14: raid NPCs miss like people (Klovn.AimError.cs)
 
             // KS14 start: never where a round could hit a friend, nor from on top of one: at whatever side of the target's body
             //      is clear, if any, or not at all. Held long enough, the gun gives way for a new spot. Only once the gun can
@@ -283,6 +288,9 @@ public sealed partial class NPCCombatSystem
             {
                 continue; // KS14: was return, which skipped every NPC after this one for the tick
             }
+
+            if (!KsTryTakeFireTurn(uid, comp.Target)) // KS14: raid NPCs take turns to shoot one target (NPCCombatSystem.Klovn.FireTurn.cs)
+                continue;
 
             _gun.AttemptShoot(uid, gun, targetCordinates, comp.Target);
             //comp.ShootAccumulator = 0f; // KS14: Repurpose ShootAccumulator to be used for the LOS delay, instead of artificially capping mob firerate

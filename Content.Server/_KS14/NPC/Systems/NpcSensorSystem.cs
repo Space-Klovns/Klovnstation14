@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.Components;
+using Content.Server._KS14.NPC.Hearing;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.NPC.Systems;
@@ -83,13 +84,55 @@ public sealed partial class NpcSensorSystem : SharedNpcSensorSystem
         if (radius <= 0f)
             return;
 
-        var entities = _lookupSystem.GetEntitiesInRange<NpcSensorsComponent>(coordinates, radius, flags: LookupFlags.Approximate | LookupFlags.Sundries | LookupFlags.Dynamic | LookupFlags.Uncontained);
-        foreach (var entity in entities)
+        _hearers.Clear();
+        _lookupSystem.GetEntitiesInRange(coordinates, radius, _hearers, flags: LookupFlags.Approximate | LookupFlags.Sundries | LookupFlags.Dynamic | LookupFlags.Uncontained);
+
+        var sourceMapCoordinates = _transformSystem.ToMapCoordinates(coordinates);
+        _cappedHearers.Clear();
+
+        foreach (var entity in _hearers)
         {
             if (entity.Owner == source)
                 continue;
 
-            AddEffect(entity!, DisturbanceCoordinatesSensorKey, coordinates);
+            // Without hearing of its own, it hears all of it, as ever: within its hearing leash, if it was given one.
+            if (!_hearingQuery.TryComp(entity.Owner, out var hearingComponent))
+            {
+                if (!_npcHomeSystem.IsWithinHearingLeash(entity.Owner, sourceMapCoordinates))
+                    continue;
+
+                AddEffect(entity.AsNullable(), DisturbanceCoordinatesSensorKey, coordinates);
+                continue;
+            }
+
+            var listener = new Entity<NpcSensorsComponent, NpcHearingComponent>(entity.Owner, entity.Comp, hearingComponent);
+            if (!Hears(listener, sourceMapCoordinates, radius, out var distanceSquared))
+                continue;
+
+            if (hearingComponent.MaxRespondingSquads > 0)
+            {
+                _cappedHearers.Add((listener, distanceSquared));
+                continue;
+            }
+
+            AddEffect(entity.AsNullable(), DisturbanceCoordinatesSensorKey, coordinates);
         }
+
+        if (_cappedHearers.Count == 0)
+            return;
+
+        // Nearest first, so the nearest squads take the places.
+        _cappedHearers.Sort(static (first, second) => first.DistanceSquared.CompareTo(second.DistanceSquared));
+
+        GatherClaims(sourceMapCoordinates);
+
+        foreach (var (listener, _) in _cappedHearers)
+        {
+            if (TryAnswer((listener.Owner, listener.Comp2), coordinates))
+                AddEffect((listener.Owner, listener.Comp1), DisturbanceCoordinatesSensorKey, coordinates);
+        }
+
+        _cappedHearers.Clear();
+        _liveClaims.Clear();
     }
 }

@@ -1,0 +1,30 @@
+# Hand grenades the fence sells. The frag is a small blast plus a spray of shrapnel (upstream's ProjectileGrenade), unlike ExGrenade's pure blast.
+- type: entity
+  parent: GrenadeShrapnel
+  id: KsGrenadeFrag
+  name: frag grenade
+  description: A pineapple frag grenade. The pin is the part you keep.
+  components:
+  - type: Sprite
+    sprite: _KS14/Extraction/Grenades/frag.rsi
+    layers:
+    - state: icon
+      map: ["enum.TriggerVisualLayers.Base"]
+  - type: ExplodeOnTrigger
+    keysIn:
+    - timer
+  - type: Explosive
+    explosionType: Default
+    maxIntensity: 5
+    intensitySlope: 2
+    totalIntensity: 40
+    canCreateVacuum: false
+
+- type: entity
+  parent: GrenadeFlashBang
+  id: KsGrenadeStun
+  name: stun grenade
+  description: Loud and bright enough to put anyone nearby on the floor.
+  components:
+  - type: Sprite
+    sprite: _KS14/Extraction/Grenades/flash.rsi

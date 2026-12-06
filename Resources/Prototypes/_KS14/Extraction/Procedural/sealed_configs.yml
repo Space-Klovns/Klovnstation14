@@ -1,0 +1,366 @@
+# Sealed copies of upstream's dungeon configs for extraction raids: the same layers minus DungeonEntranceDunGen and
+# ExternalWindowDunGen, so the boundary wall has no openings and the only ways in and out are the mode's own.
+# Entity tables are upstream's, referenced rather than copied, but for the doors (KsRaidAirlock, doors.yml): upstream's
+# BaseAirlock gives a doorway either its airlock or its cable, never both. No copies of Mineshaft (no boundary wall) or Haunted: its
+# rooms have entrances no corridor layer joins, BoundaryWallDunGen leaves every entrance unwalled, and with no
+# RoomEntranceDunGen to fill them those entrances are holes to the void.
+# Unlike upstream's, rooms connect to more than one thing: PrefabDunGen also uses the tight packs in room_packs.yml,
+# KsRoomLinkDunGen joins facing rooms with a door (or a short passage with a door at each end), and
+# KsCorridorNetworkDunGen replaces CorridorDunGen, adding extra entrances and loops to the corridors.
+# Each has a structural core in the middle (KsCoreDunGen, layouts in cores.yml, rooms from the public generic core
+# atlas): walled off, with its own floor, walls and lights (KsCoreDressingDunGen), entered only through connector rooms.
+# The presets (presets.yml) leave the hole it needs; a raid theme may name others of the same kind.
+
+- type: dungeonConfig
+  id: KsRaidSealedExperiment
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - KsRaidCoreRing5
+    - KsRaidCoreRing12
+    ksPacks:
+    - LargeArea0
+    - LargeArea1
+    - LargeArea2
+    - LargeArea3
+    - KsTightArea0
+    - KsTightArea1
+    - KsTightArea2
+    - KsBeltArea0
+    - KsBeltArea1
+    - KsBeltArea2
+
+  - !type:KsCoreDunGen
+    cores:
+    - KsCoreCross
+    - KsCoreRing
+    - KsCoreWide
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SalvageExperiment
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+    fallbackTile: FloorSteel
+
+  # Cuts a sectored preset (KsRaidSectorRing20) into belt and sectors and puts gate rooms between them; nothing
+  # for the ring presets.
+  - !type:KsSectorDunGen
+    gateRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+
+  - !type:KsRoomLinkDunGen
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+    maxGap: 5
+    linkChance: 0.75
+
+  - !type:KsCorridorNetworkDunGen
+    width: 3
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+    extraEntranceChance: 0.35
+    maxEntrancesPerRoom: 3
+    loopFraction: 0.33
+
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsRaidAirlock
+
+  - !type:EntranceFlankDunGen
+    tile: FloorSteel
+    contents: KsRaidFlankWindow
+
+  - !type:KsCoreDressingDunGen
+    wall: WallPlastitanium
+    tile: FloorSteel
+    lights: KsCoreLightsViolet
+
+  - !type:WallMountDunGen
+    contents: ScienceLabsWalls
+    tile: FloorSteel
+
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    cornerWall: WallReinforced
+    tile: FloorSteel
+
+  - !type:JunctionDunGen
+    width: 1
+    tile: FloorSteel
+    contents: KsRaidAirlock
+
+  - !type:JunctionDunGen
+    width: 3
+    tile: FloorSteel
+    contents: KsRaidAirlock
+
+  - !type:AutoCablingDunGen
+    entity: CableApcExtension
+
+  - !type:CornerClutterDunGen
+    contents: BaseClutter
+
+  - !type:CorridorDecalSkirtingDunGen
+    cardinalDecals:
+      South: BrickTileWhiteLineS
+      East: BrickTileWhiteLineE
+      North: BrickTileWhiteLineN
+      West: BrickTileWhiteLineW
+    cornerDecals:
+      SouthEast: BrickTileWhiteCornerSe
+      SouthWest: BrickTileWhiteCornerSw
+      NorthEast: BrickTileWhiteCornerNe
+      NorthWest: BrickTileWhiteCornerNw
+    pocketDecals:
+      SouthWest: BrickTileWhiteInnerSw
+      SouthEast: BrickTileWhiteInnerSe
+      NorthWest: BrickTileWhiteInnerNw
+      NorthEast: BrickTileWhiteInnerNe
+
+  # Last: the outer sectors' 3-wide corridors re-dressed as maintenance, a catwalk down the middle between hazard stripes.
+  - !type:KsCorridorDressingDunGen
+    sideTile: FloorTechMaint
+    walkwayTile: Plating
+    walkway: KsCatwalkIron
+    lineDecals: {North: WarnLineW, South: WarnLineN, East: WarnLineE, West: WarnLineS}
+    cornerDecals: {NorthEast: WarnCornerNE, NorthWest: WarnCornerNW, SouthEast: WarnCornerSE, SouthWest: WarnCornerSW}
+    endDecals: {North: WarnEndN, South: WarnEndS, East: WarnEndE, West: WarnEndW}
+    innerCornerDecals: {NorthEast: WarnCornerSmallNE, NorthWest: WarnCornerSmallNW, SouthEast: WarnCornerSmallSE, SouthWest: WarnCornerSmallSW}
+
+- type: dungeonConfig
+  id: KsRaidSealedLavaBrig
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - LavaBrig
+    presets:
+    - KsRaidCoreRing5
+    - KsRaidCoreRing12
+    ksPacks:
+    - LargeArea0
+    - LargeArea1
+    - LargeArea2
+    - LargeArea3
+    - KsTightArea0
+    - KsTightArea1
+    - KsTightArea2
+    - KsBeltArea0
+    - KsBeltArea1
+    - KsBeltArea2
+
+  - !type:KsCoreDunGen
+    cores:
+    - KsCoreCross
+    - KsCoreRing
+    - KsCoreWide
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - LavaBrig
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+    fallbackTile: FloorSteel
+
+  # Cuts a sectored preset (KsRaidSectorRing20) into belt and sectors and puts gate rooms between them; nothing
+  # for the ring presets.
+  - !type:KsSectorDunGen
+    gateRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+
+  - !type:KsRoomLinkDunGen
+    tile: FloorDark
+    coreTile: FloorRedCircuit
+    maxGap: 5
+    linkChance: 0.75
+
+  - !type:KsCorridorNetworkDunGen
+    width: 3
+    tile: FloorDark
+    coreTile: FloorRedCircuit
+    extraEntranceChance: 0.35
+    maxEntrancesPerRoom: 3
+    loopFraction: 0.33
+
+  - !type:RoomEntranceDunGen
+    tile: FloorDark
+    contents: KsRaidAirlock
+
+  - !type:EntranceFlankDunGen
+    tile: FloorDark
+    contents: KsRaidFlankWindow
+
+  - !type:KsCoreDressingDunGen
+    wall: WallPlastitanium
+    tile: FloorDark
+    lights: KsCoreLightsRed
+
+  - !type:WallMountDunGen
+    contents: ScienceLabsWalls
+    tile: FloorDark
+
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    cornerWall: WallReinforced
+    tile: FloorDark
+
+  - !type:JunctionDunGen
+    width: 1
+    tile: FloorDark
+    contents: KsRaidAirlock
+
+  - !type:JunctionDunGen
+    width: 3
+    tile: FloorDark
+    contents: KsRaidAirlock
+
+  - !type:AutoCablingDunGen
+    entity: CableApcExtension
+
+  - !type:CornerClutterDunGen
+    contents: BaseClutter
+
+  - !type:CorridorDecalSkirtingDunGen
+    cardinalDecals:
+      South: BrickTileWhiteLineS
+      East: BrickTileWhiteLineE
+      North: BrickTileWhiteLineN
+      West: BrickTileWhiteLineW
+    cornerDecals:
+      SouthEast: BrickTileWhiteCornerSe
+      SouthWest: BrickTileWhiteCornerSw
+      NorthEast: BrickTileWhiteCornerNe
+      NorthWest: BrickTileWhiteCornerNw
+    pocketDecals:
+      SouthWest: BrickTileWhiteInnerSw
+      SouthEast: BrickTileWhiteInnerSe
+      NorthWest: BrickTileWhiteInnerNw
+      NorthEast: BrickTileWhiteInnerNe
+
+  # Last: the outer sectors' 3-wide corridors re-dressed as maintenance, a catwalk down the middle between hazard stripes.
+  - !type:KsCorridorDressingDunGen
+    sideTile: FloorTechMaint
+    walkwayTile: Plating
+    walkway: KsCatwalkIron
+    lineDecals: {North: WarnLineW, South: WarnLineN, East: WarnLineE, West: WarnLineS}
+    cornerDecals: {NorthEast: WarnCornerNE, NorthWest: WarnCornerNW, SouthEast: WarnCornerSE, SouthWest: WarnCornerSW}
+    endDecals: {North: WarnEndN, South: WarnEndS, East: WarnEndE, West: WarnEndW}
+    innerCornerDecals: {NorthEast: WarnCornerSmallNE, NorthWest: WarnCornerSmallNW, SouthEast: WarnCornerSmallSE, SouthWest: WarnCornerSmallSW}
+
+- type: dungeonConfig
+  id: KsRaidSealedSnowyLabs
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SnowyLabs
+    presets:
+    - KsRaidCoreRing5
+    - KsRaidCoreRing12
+    ksPacks:
+    - LargeArea0
+    - LargeArea1
+    - LargeArea2
+    - LargeArea3
+    - KsTightArea0
+    - KsTightArea1
+    - KsTightArea2
+    - KsBeltArea0
+    - KsBeltArea1
+    - KsBeltArea2
+
+  - !type:KsCoreDunGen
+    cores:
+    - KsCoreCross
+    - KsCoreRing
+    - KsCoreWide
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SnowyLabs
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+    fallbackTile: FloorSteel
+
+  # Cuts a sectored preset (KsRaidSectorRing20) into belt and sectors and puts gate rooms between them; nothing
+  # for the ring presets.
+  - !type:KsSectorDunGen
+    gateRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+
+  - !type:KsRoomLinkDunGen
+    tile: FloorSteel
+    coreTile: FloorGreenCircuit
+    maxGap: 5
+    linkChance: 0.75
+
+  - !type:KsCorridorNetworkDunGen
+    width: 3
+    tile: FloorSteel
+    coreTile: FloorGreenCircuit
+    extraEntranceChance: 0.35
+    maxEntrancesPerRoom: 3
+    loopFraction: 0.33
+
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsRaidAirlock
+
+  - !type:EntranceFlankDunGen
+    tile: FloorSteel
+    contents: KsRaidFlankWindow
+
+  - !type:KsCoreDressingDunGen
+    wall: WallReinforced
+    tile: FloorSteel
+    lights: KsCoreLightsSodium
+
+  - !type:WallMountDunGen
+    contents: SnowyLabsWalls
+    tile: FloorSteel
+
+  - !type:BoundaryWallDunGen
+    wall: WallSilver
+    tile: FloorSteel
+
+  - !type:JunctionDunGen
+    width: 1
+    tile: FloorSteel
+    contents: KsRaidAirlock
+
+  - !type:JunctionDunGen
+    width: 3
+    tile: FloorSteel
+    contents: KsRaidAirlock
+
+  - !type:AutoCablingDunGen
+    entity: CableApcExtension
+
+  # Last: the outer sectors' 3-wide corridors re-dressed as maintenance, a catwalk down the middle between hazard stripes.
+  - !type:KsCorridorDressingDunGen
+    sideTile: FloorTechMaint
+    walkwayTile: Plating
+    walkway: KsCatwalkIron
+    lineDecals: {North: WarnLineW, South: WarnLineN, East: WarnLineE, West: WarnLineS}
+    cornerDecals: {NorthEast: WarnCornerNE, NorthWest: WarnCornerNW, SouthEast: WarnCornerSE, SouthWest: WarnCornerSW}
+    endDecals: {North: WarnEndN, South: WarnEndS, East: WarnEndE, West: WarnEndW}
+    innerCornerDecals: {NorthEast: WarnCornerSmallNE, NorthWest: WarnCornerSmallNW, SouthEast: WarnCornerSmallSE, SouthWest: WarnCornerSmallSW}
+
+# Spawn groups
+# Basic

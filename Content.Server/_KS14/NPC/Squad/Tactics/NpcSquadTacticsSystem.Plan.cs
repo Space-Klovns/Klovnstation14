@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Components;
@@ -71,38 +72,6 @@ public sealed partial class NpcSquadTacticsSystem
     private const float ProbeRange = 1.5f;
 
     /// <summary>
-    ///     How fast a member walks, in tiles a second, to turn a walk into a cost.
-    /// </summary>
-    private const float PlanWalkSpeed = 4.5f;
-
-    private const float ForceDoorCost = 6f;
-    private const float EnterCost = 2f;
-    private const float BreakGlassBaseCost = 4f;
-    private const float BreakGlassDamagePerSecond = 10f;
-    private const float FlashbangCost = 2f;
-    private const float FragCost = 3f;
-    private const float TakeCoverCost = 4f;
-    private const float PatchUpCost = 3f;
-    private const float TopUpCost = 1.5f;
-
-    /// <summary>
-    ///     How long something to throw has to leave a hand, once ordered, before something is taken to be wrong.
-    /// </summary>
-    private static readonly TimeSpan ThrowTimeout = TimeSpan.FromSeconds(4);
-
-    /// <summary>
-    ///     The longest to wait on a grenade that was thrown, should it never go off.
-    /// </summary>
-    private static readonly TimeSpan FragWaitLimit = TimeSpan.FromSeconds(8);
-
-    /// <summary>
-    ///     How far off the spot it was sent to a member getting out of sight may stop.
-    /// </summary>
-    private const float CoverOrderRange = 12f;
-
-    private static readonly TimeSpan PlanReviewInterval = TimeSpan.FromSeconds(5);
-
-    /// <summary>
     ///     Whether the orders being given now are for a plan. Set around the hunt's own code, which gives them.
     /// </summary>
     private bool _givingPlanOrders;
@@ -131,27 +100,9 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private bool UpdateSquadPlan(EntityUid issuerUid, EntityUid? leaderUid, NpcSquadTacticsSettings settings, TimeSpan now)
     {
-        if (!_squadPlanQuery.TryComp(issuerUid, out var planComponent))
-        {
-            if (!settings.Planning)
-                return false;
-
-            if (ShouldWithdraw(settings, out var threatUid))
-            {
-                planComponent = EnsureComp<NpcSquadPlanComponent>(issuerUid);
-                planComponent.Plan = StartWithdrawal(threatUid, now);
-            }
-            // Not while a flank is going round to get one: the flankers are out of sight on purpose, and the plan would end it.
-            else if (!IsFlanking(issuerUid) && LookForShot(out var targetUid) == NpcSquadSight.Stuck)
-            {
-                planComponent = EnsureComp<NpcSquadPlanComponent>(issuerUid);
-                planComponent.Plan = new NpcSquadPlan { TargetUid = targetUid, StartedAt = now, Reason = "nobody has a shot" };
-            }
-            else
-            {
-                return false;
-            }
-        }
+        if (!_squadPlanQuery.TryComp(issuerUid, out var planComponent) &&
+            !TryStartPlan(issuerUid, settings, now, out planComponent))
+            return false;
 
         var plan = planComponent.Plan;
         var inHand = plan.State switch
@@ -166,6 +117,39 @@ public sealed partial class NpcSquadTacticsSystem
             _npcSquadPlanDebugSystem.SendFrame(issuerUid, planComponent.Plan, settings, _members);
 
         return inHand;
+    }
+
+    /// <summary>
+    ///     Starts a plan when one is called for: a withdrawal from a threat, or a plan for a hostile nobody has a shot at.
+    ///         Returns whether one was started.
+    /// </summary>
+    private bool TryStartPlan(EntityUid issuerUid, NpcSquadTacticsSettings settings, TimeSpan now, [NotNullWhen(true)] out NpcSquadPlanComponent? planComponent)
+    {
+        planComponent = null;
+
+        if (!settings.Planning)
+            return false;
+
+        if (ShouldWithdraw(settings, out var threatUid))
+        {
+            planComponent = EnsureComp<NpcSquadPlanComponent>(issuerUid);
+            planComponent.Plan = StartWithdrawal(threatUid, now);
+        }
+        // Not while a flank is going round to get one: the flankers are out of sight on purpose, and the plan would end it.
+        //      Nor while a hunt is getting into the room the hostile is seen in: that is already the way to it.
+        else if (!IsFlanking(issuerUid) &&
+                 LookForShotOnce(out var targetUid) == NpcSquadSight.Stuck &&
+                 !KeepsHuntThroughSighting(issuerUid, out _, out _))
+        {
+            planComponent = EnsureComp<NpcSquadPlanComponent>(issuerUid);
+            planComponent.Plan = new NpcSquadPlan { TargetUid = targetUid, StartedAt = now, Reason = "nobody has a shot" };
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -210,6 +194,29 @@ public sealed partial class NpcSquadTacticsSystem
 
         return targetUid.IsValid() ? NpcSquadSight.Stuck : NpcSquadSight.Nothing;
     }
+
+    /// <summary>
+    ///     <see cref="LookForShot"/>, asked at most once per <c>UpdateGroup</c>: the answer is kept in
+    ///         <see cref="_groupSight"/>, which <c>UpdateGroup</c> clears when it starts.
+    /// </summary>
+    private NpcSquadSight LookForShotOnce(out EntityUid targetUid)
+    {
+        if (_groupSight is not { } sight)
+        {
+            sight = LookForShot(out _groupSightTargetUid);
+            _groupSight = sight;
+        }
+
+        targetUid = _groupSightTargetUid;
+        return sight;
+    }
+
+    /// <summary>
+    ///     What <see cref="LookForShotOnce"/> found for the group being updated, or null if it has not been asked yet.
+    /// </summary>
+    private NpcSquadSight? _groupSight;
+
+    private EntityUid _groupSightTargetUid;
 
     /// <summary>
     ///     Whether the squad is in a fight and too hurt to be in one. Goes by the health left among its members and not by who
@@ -354,6 +361,7 @@ public sealed partial class NpcSquadTacticsSystem
             return plan.HoldsOff && HoldOff(issuerUid, plan.TargetUid, now);
 
         var probeMemberUid = plan.ProbeMemberUid;
+        var walkable = false;
         var freePath = false;
 
         if (probe.IsCompletedSuccessfully)
@@ -369,9 +377,8 @@ public sealed partial class NpcSquadTacticsSystem
                     plan.ProbePath.Add(poly.Coordinates);
                 }
 
-                freePath = !TerminatingOrDeleted(probeMemberUid) &&
-                    !_npcDoorSystem.RunsThroughShutDoor(probeMemberUid, result.Path) &&
-                    !IsLongWayRound(probeMemberUid, plan.TargetUid, result.Path, settings);
+                walkable = !TerminatingOrDeleted(probeMemberUid) && !_npcDoorSystem.RunsThroughShutDoor(probeMemberUid, result.Path);
+                freePath = walkable && !IsLongWayRound(probeMemberUid, plan.TargetUid, result.Path, settings);
             }
         }
 
@@ -401,13 +408,21 @@ public sealed partial class NpcSquadTacticsSystem
 
         if (!TryMakePlan(plan, now))
         {
+            // Long is not shut: a way round that nothing beats is still a way, and they walk it rather than stand at the
+            //      glass. Holding off is for a squad with no walk at all.
+            if (walkable)
+            {
+                SucceedPlan(issuerUid, plan, settings, now, "only the long way round: they walk it");
+                return false;
+            }
+
             FailPlan(issuerUid, plan, settings, now, "nothing to be done");
             return false;
         }
 
         plan.State = NpcSquadPlanState.Running;
         plan.StartedAt = now;
-        plan.NextReview = now + PlanReviewInterval;
+        plan.NextReview = now + settings.PlanReviewInterval;
         return RunPlanSteps(issuerUid, plan, settings, now);
     }
 
@@ -495,7 +510,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         if (plan.Hunt != null && plan.Charge == null && now >= plan.NextReview)
         {
-            plan.NextReview = now + PlanReviewInterval;
+            plan.NextReview = now + settings.PlanReviewInterval;
             replan |= GetFacts(plan, settings) != plan.Facts;
         }
 
@@ -686,7 +701,7 @@ public sealed partial class NpcSquadTacticsSystem
             return false;
         }
 
-        if (chosen is not { } toThrow || !_members.Contains(toThrow.ThrowerUid) || now - plan.StepStartedAt >= ThrowTimeout)
+        if (chosen is not { } toThrow || !_members.Contains(toThrow.ThrowerUid) || now - plan.StepStartedAt >= settings.ThrowTimeout)
         {
             FailThrow(issuerUid, plan, action, settings, now);
             return false;
@@ -750,10 +765,10 @@ public sealed partial class NpcSquadTacticsSystem
             case NpcSquadAction.Flashbang:
                 return now - thrownAt >= settings.PlanFlashWait;
             case NpcSquadAction.FragRoom:
-                return TerminatingOrDeleted(plan.ThrownUid) || now - thrownAt >= FragWaitLimit;
+                return TerminatingOrDeleted(plan.ThrownUid) || now - thrownAt >= settings.FragWaitLimit;
         }
 
-        if (now - thrownAt >= FragWaitLimit + settings.PlanSmokeSettle)
+        if (now - thrownAt >= settings.FragWaitLimit + settings.PlanSmokeSettle)
             return true;
 
         if (!TerminatingOrDeleted(plan.ThrownUid))
@@ -943,7 +958,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         foreach (var memberUid in _members)
         {
-            SetOrder(memberUid, issuerUid, NpcOrderKind.TakeCover, threatCoordinates, Angle.Zero, CoverOrderRange, null, now);
+            SetOrder(memberUid, issuerUid, NpcOrderKind.TakeCover, threatCoordinates, Angle.Zero, settings.CoverOrderRange, null, now);
         }
 
         return false;
@@ -1039,19 +1054,19 @@ public sealed partial class NpcSquadTacticsSystem
         plan.Facts = GetFacts(plan, settings);
 
         Span<float> costs = stackalloc float[NpcSquadGoap.Actions.Length];
-        costs[(int) NpcSquadAction.StackUp] = GetLongestWalk(plan.Hunt) / PlanWalkSpeed + GetDetourCost(plan.Hunt, settings);
-        costs[(int) NpcSquadAction.ForceDoor] = ForceDoorCost;
-        costs[(int) NpcSquadAction.Enter] = EnterCost + GetRushRisk(plan, settings);
-        costs[(int) NpcSquadAction.EnterSoftened] = EnterCost;
-        costs[(int) NpcSquadAction.Flashbang] = FlashbangCost;
+        costs[(int) NpcSquadAction.StackUp] = GetLongestWalk(plan.Hunt) / settings.PlanWalkSpeed + GetDetourCost(plan.Hunt, settings);
+        costs[(int) NpcSquadAction.ForceDoor] = settings.PlanForceDoorCost;
+        costs[(int) NpcSquadAction.Enter] = settings.PlanEnterCost + GetRushRisk(plan, settings);
+        costs[(int) NpcSquadAction.EnterSoftened] = settings.PlanEnterCost;
+        costs[(int) NpcSquadAction.Flashbang] = settings.PlanFlashbangCost;
         GetSofteningCosts(plan, settings, out costs[(int) NpcSquadAction.FragRoom], out costs[(int) NpcSquadAction.SmokeRoom]);
         costs[(int) NpcSquadAction.HoldExits] = settings.PlanHoldCost + ((plan.Facts & NpcSquadFact.WayOpen) != 0x0 ? 0f : settings.PlanHoldShutCost);
-        costs[(int) NpcSquadAction.PatchUp] = PatchUpCost;
-        costs[(int) NpcSquadAction.TopUp] = TopUpCost;
-        costs[(int) NpcSquadAction.BlowDoor] = BlowDoorCost + GetChargeWait(plan.DoorCharge);
-        costs[(int) NpcSquadAction.BlowWall] = BlowWallCost + GetChargeWait(plan.WallCharge) + (plan.WallCharge?.RouteLength ?? 0) / PlanWalkSpeed;
-        costs[(int) NpcSquadAction.BreakGlass] = BreakGlassBaseCost + plan.BreakDamage / BreakGlassDamagePerSecond;
-        costs[(int) NpcSquadAction.TakeCover] = TakeCoverCost;
+        costs[(int) NpcSquadAction.PatchUp] = settings.PlanPatchUpCost;
+        costs[(int) NpcSquadAction.TopUp] = settings.PlanTopUpCost;
+        costs[(int) NpcSquadAction.BlowDoor] = settings.PlanBlowDoorCost + GetChargeWait(plan.DoorCharge, settings);
+        costs[(int) NpcSquadAction.BlowWall] = settings.PlanBlowWallCost + GetChargeWait(plan.WallCharge, settings) + (plan.WallCharge?.RouteLength ?? 0) / settings.PlanWalkSpeed;
+        costs[(int) NpcSquadAction.BreakGlass] = settings.PlanBreakGlassCost + plan.BreakDamage / settings.PlanBreakGlassDamagePerSecond;
+        costs[(int) NpcSquadAction.TakeCover] = settings.PlanTakeCoverCost;
 
         Span<NpcSquadAction> steps = stackalloc NpcSquadAction[NpcSquadGoap.MaxSteps];
 
@@ -1085,9 +1100,9 @@ public sealed partial class NpcSquadTacticsSystem
         return true;
     }
 
-    private static float GetChargeWait(NpcChargePick? pick)
+    private static float GetChargeWait(NpcChargePick? pick, NpcSquadTacticsSettings settings)
     {
-        return pick is { } chosen ? (float) chosen.Charge.Fuse.TotalSeconds * ChargeFuseCost : 0f;
+        return pick is { } chosen ? (float) chosen.Charge.Fuse.TotalSeconds * settings.PlanChargeFuseCost : 0f;
     }
 
     /// <summary>
@@ -1263,73 +1278,130 @@ public sealed partial class NpcSquadTacticsSystem
         plan.TargetTraits = target.Traits;
 
         _entranceAimClear.Clear();
-        var canFlash = (target.Traits & NpcContactTraits.Flashable) != 0x0;
-        bool? squadOnInternals = null;
-        bool? squadSeesThroughSmoke = null;
+        var search = new ThrowerSearch(plan, settings, target);
 
         foreach (var (memberUid, staging) in hunt.StagedMembers)
         {
             _npcHandsSystem.GetCarried(memberUid, _carried);
 
             // Where this member's throw would go, worked out when first wanted and then for every item it carries.
-            EntityCoordinates? throwCoordinates = null;
+            search.ThrowCoordinates = null;
 
             foreach (var itemUid in _carried)
             {
                 if (_flashOnTriggerQuery.HasComp(itemUid))
                 {
-                    if (canFlash && plan.FlashThrow == null)
-                    {
-                        throwCoordinates ??= GetThrowCoordinates(plan, target.Aim, memberUid, staging);
-                        plan.FlashThrow = new NpcSquadThrow(memberUid, itemUid, throwCoordinates.Value);
-                    }
-
+                    TryPickFlash(ref search, memberUid, staging, itemUid);
                     continue;
                 }
 
                 if (_roomSmokeQuery.HasComp(itemUid))
                 {
-                    // Gas over a screen, and either over nothing.
-                    squadOnInternals ??= CanSquadGoOnInternals();
-                    squadSeesThroughSmoke ??= DoesSquadSeeThroughSmoke();
-
-                    if (!plan.SmokeGasses &&
-                        TryGetSmokeUse(itemUid, target.Traits, squadOnInternals.Value, squadSeesThroughSmoke.Value, out var gasses) &&
-                        (gasses || plan.SmokeThrow == null))
-                    {
-                        throwCoordinates ??= GetThrowCoordinates(plan, target.Aim, memberUid, staging);
-                        plan.SmokeThrow = new NpcSquadThrow(memberUid, itemUid, throwCoordinates.Value);
-                        plan.SmokeGasses = gasses;
-                    }
-
+                    TryPickSmoke(ref search, memberUid, staging, itemUid);
                     continue;
                 }
 
-                if (plan.FragThrow != null || !IsGrenade(itemUid))
-                    continue;
-
-                // The view of the aim from the doorway is the same for everyone stacked on that way in.
-                if (!_entranceAimClear.TryGetValue(staging.EntranceIndex, out var aimClear))
-                {
-                    aimClear = IsAimClearFromEntrance(plan, target.Aim, staging);
-                    _entranceAimClear[staging.EntranceIndex] = aimClear;
-                }
-
-                EntityCoordinates coordinates;
-                if (aimClear)
-                {
-                    coordinates = target.Aim!.Value;
-                }
-                else
-                {
-                    throwCoordinates ??= GetThrowCoordinates(plan, target.Aim, memberUid, staging);
-                    coordinates = throwCoordinates.Value;
-                }
-
-                if (IsClearOfEveryone(hunt, coordinates, settings.PlanFragClearance))
-                    plan.FragThrow = new NpcSquadThrow(memberUid, itemUid, coordinates);
+                TryPickFrag(ref search, memberUid, staging, itemUid);
             }
         }
+    }
+
+    /// <summary>
+    ///     What <see cref="FindThrowers(NpcSquadPlan, NpcSquadTacticsSettings, NpcSofteningTarget)"/> works out lazily as it goes
+    ///         through the staged members and what they carry, so each is asked for at most once and only when a throw wants it.
+    /// </summary>
+    private struct ThrowerSearch
+    {
+        public readonly NpcSquadPlan Plan;
+        public readonly NpcSquadTacticsSettings Settings;
+        public readonly NpcSofteningTarget Target;
+        public readonly bool CanFlash;
+
+        public bool? SquadOnInternals;
+        public bool? SquadSeesThroughSmoke;
+
+        /// <summary>
+        ///     Where the current member's throw would go. Reset for each member.
+        /// </summary>
+        public EntityCoordinates? ThrowCoordinates;
+
+        public ThrowerSearch(NpcSquadPlan plan, NpcSquadTacticsSettings settings, NpcSofteningTarget target)
+        {
+            Plan = plan;
+            Settings = settings;
+            Target = target;
+            CanFlash = (target.Traits & NpcContactTraits.Flashable) != 0x0;
+            SquadOnInternals = null;
+            SquadSeesThroughSmoke = null;
+            ThrowCoordinates = null;
+        }
+    }
+
+    /// <summary>
+    ///     Takes the flashbang <paramref name="itemUid"/> as the plan's flash throw, if the hostile can be flashed and none is taken yet.
+    /// </summary>
+    private void TryPickFlash(ref ThrowerSearch search, EntityUid memberUid, NpcHuntStaging staging, EntityUid itemUid)
+    {
+        var plan = search.Plan;
+
+        if (!search.CanFlash || plan.FlashThrow != null)
+            return;
+
+        search.ThrowCoordinates ??= GetThrowCoordinates(plan, search.Target.Aim, memberUid, staging);
+        plan.FlashThrow = new NpcSquadThrow(memberUid, itemUid, search.ThrowCoordinates.Value);
+    }
+
+    /// <summary>
+    ///     Takes the smoke grenade <paramref name="itemUid"/> as the plan's smoke throw, if it suits the hostile and is better
+    ///         than the one taken (gas over a screen, and either over nothing).
+    /// </summary>
+    private void TryPickSmoke(ref ThrowerSearch search, EntityUid memberUid, NpcHuntStaging staging, EntityUid itemUid)
+    {
+        var plan = search.Plan;
+
+        search.SquadOnInternals ??= CanSquadGoOnInternals();
+        search.SquadSeesThroughSmoke ??= DoesSquadSeeThroughSmoke();
+
+        if (plan.SmokeGasses ||
+            !TryGetSmokeUse(itemUid, search.Target.Traits, search.SquadOnInternals.Value, search.SquadSeesThroughSmoke.Value, out var gasses) ||
+            !(gasses || plan.SmokeThrow == null))
+            return;
+
+        search.ThrowCoordinates ??= GetThrowCoordinates(plan, search.Target.Aim, memberUid, staging);
+        plan.SmokeThrow = new NpcSquadThrow(memberUid, itemUid, search.ThrowCoordinates.Value);
+        plan.SmokeGasses = gasses;
+    }
+
+    /// <summary>
+    ///     Takes the grenade <paramref name="itemUid"/> as the plan's frag throw, if it is one and the throw leaves everyone clear.
+    /// </summary>
+    private void TryPickFrag(ref ThrowerSearch search, EntityUid memberUid, NpcHuntStaging staging, EntityUid itemUid)
+    {
+        var plan = search.Plan;
+
+        if (plan.FragThrow != null || !IsGrenade(itemUid))
+            return;
+
+        // The view of the aim from the doorway is the same for everyone stacked on that way in.
+        if (!_entranceAimClear.TryGetValue(staging.EntranceIndex, out var aimClear))
+        {
+            aimClear = IsAimClearFromEntrance(plan, search.Target.Aim, staging);
+            _entranceAimClear[staging.EntranceIndex] = aimClear;
+        }
+
+        EntityCoordinates coordinates;
+        if (aimClear)
+        {
+            coordinates = search.Target.Aim!.Value;
+        }
+        else
+        {
+            search.ThrowCoordinates ??= GetThrowCoordinates(plan, search.Target.Aim, memberUid, staging);
+            coordinates = search.ThrowCoordinates.Value;
+        }
+
+        if (IsClearOfEveryone(plan.Hunt!, coordinates, search.Settings.PlanFragClearance))
+            plan.FragThrow = new NpcSquadThrow(memberUid, itemUid, coordinates);
     }
 
     /// <summary>
@@ -1465,7 +1537,7 @@ public sealed partial class NpcSquadTacticsSystem
             longest = Math.Max(longest, staging.Detour);
         }
 
-        return longest * BlowWallCost / Math.Max(settings.MaxDetour, 1f);
+        return longest * settings.PlanBlowWallCost / Math.Max(settings.MaxDetour, 1f);
     }
 
     /// <summary>

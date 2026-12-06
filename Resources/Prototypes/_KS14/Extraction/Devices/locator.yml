@@ -1,0 +1,8 @@
+# Switched on like any pinpointer; the nearest live extraction beacon on its map is what it points at.
+- type: entity
+  parent: PinpointerBase
+  id: KsRaidBeaconLocator
+  name: beacon locator
+  description: Points to the nearest extraction beacon. Mostly.
+  components:
+  - type: KsRaidPinpointer

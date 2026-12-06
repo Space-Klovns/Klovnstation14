@@ -1,0 +1,140 @@
+using Content.Server._KS14.Extraction.Response;
+using Content.Server._KS14.Extraction.Rule;
+using Robust.Shared.Network;
+
+namespace Content.Server._KS14.Extraction.Events;
+
+// The extraction mode's contract between its areas. All are broadcast, raised with RaiseLocalEvent(ref ev).
+
+/// <summary>
+///     The rule entered a phase, or the end of its current one moved (an admin ending a raid or an intermission early).
+///         Raised before the phase's own event (<see cref="KsRaidStartedEvent"/>, <see cref="KsRaidEndingEvent"/>), so
+///         anything that shows the phase has it by then.
+/// </summary>
+/// <param name="PhaseEnd">The rule's <see cref="KsExtractionRuleComponent.PhaseEnd"/>.</param>
+/// <param name="RaidsLeft">
+///     Whether the rule's <see cref="KsExtractionRuleComponent.RaidIndex"/> still names one of its raids: in an
+///         intermission, whether another raid is to come.
+/// </param>
+[ByRefEvent]
+public readonly record struct KsRaidPhaseChangedEvent(EntityUid RuleUid, KsRaidPhase Phase, TimeSpan PhaseEnd, bool RaidsLeft);
+
+/// <summary>
+///     A raid became active: populated, and the deploy pad is open. Raised after population and before the pad
+///         accepts anyone. <paramref name="Warnings"/> are the raid's remaining-time marks, longest first.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidStartedEvent(
+    EntityUid RuleUid,
+    EntityUid RaidMapUid,
+    int RaidIndex,
+    TimeSpan EndTime,
+    IReadOnlyList<TimeSpan>? Warnings = null);
+
+/// <summary>
+///     A warning time listed in the raid's data was crossed.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidWarningEvent(EntityUid RuleUid, EntityUid RaidMapUid, TimeSpan Remaining);
+
+/// <summary>
+///     The timer hit zero and the purge begins.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidEndingEvent(EntityUid RuleUid, EntityUid RaidMapUid, int RaidIndex);
+
+/// <summary>
+///     Raised just before the raid map is queued for deletion.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidEndedEvent(EntityUid RuleUid, EntityUid RaidMapUid, int RaidIndex);
+
+[ByRefEvent]
+public readonly record struct KsRaidDeployedEvent(EntityUid RuleUid, EntityUid MobUid, EntityUid RaidMapUid);
+
+/// <summary>
+///     The mob is already back at the return point.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidExtractedEvent(EntityUid RuleUid, EntityUid MobUid);
+
+[ByRefEvent]
+public readonly record struct KsRaidScoreChangedEvent(EntityUid RuleUid, NetUserId UserId, int Score);
+
+/// <summary>
+///     The raid facility's power came up or went down: its bus (<c>KsPowerBusSystem</c>) went live or dead, by
+///         sabotage, repair, <c>KsRaidPowerSystem.TrySwitchPower</c>, or the map unpausing when the raid opens. Every
+///         fed light has been switched by the time this is raised.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidPowerChangedEvent(
+    EntityUid RuleUid,
+    EntityUid RaidMapUid,
+    bool Powered,
+    KsRaidPowerChangeCause Cause = KsRaidPowerChangeCause.Plant);
+
+/// <summary>
+///     What changed a raid facility's power (<see cref="KsRaidPowerChangedEvent"/>).
+/// </summary>
+public enum KsRaidPowerChangeCause : byte
+{
+    /// <summary>
+    ///     Someone at the plant: sabotage, or putting it right.
+    /// </summary>
+    Plant,
+
+    /// <summary>
+    ///     The power first coming up, as the raid opens.
+    /// </summary>
+    Opening,
+
+    /// <summary>
+    ///     Switched from afar (<c>KsRaidPowerSystem.TrySwitchPower</c>): the site's response, or an admin.
+    /// </summary>
+    Remote,
+}
+
+/// <summary>
+///     The raid's response force was set off: by the rule's response trigger <paramref name="TriggerIndex"/>, or by an
+///         admin (-1). It arrives at <paramref name="ArriveAt"/>. Raised at most once a raid; nothing tells the
+///         contractors but what listens to this (their chronometers) and what they see and hear on the map.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidResponseTriggeredEvent(EntityUid RuleUid, EntityUid RaidMapUid, int TriggerIndex, TimeSpan ArriveAt);
+
+/// <summary>
+///     The response force is on the raid map: <paramref name="Squads"/> squads, <paramref name="Members"/> mobs in all.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidResponseInsertedEvent(EntityUid RuleUid, EntityUid RaidMapUid, int Squads, int Members);
+
+/// <summary>
+///     A squad of the response force has reached the core (a member within the rule's arrive radius of the centre) and
+///         settled there, with its arrival components. A squad that settled because its travel time ran out does not raise
+///         this.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidResponseArrivedEvent(EntityUid RuleUid, EntityUid RaidMapUid, IReadOnlyList<EntityUid> Members);
+
+/// <summary>
+///     The override at the core began winding up, was cut short, ran (the purge brought forward to
+///         <paramref name="EndTime"/>) or was stopped (the time put back, <paramref name="EndTime"/> the raid's end now).
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidOverrideChangedEvent(EntityUid RuleUid, EntityUid RaidMapUid, KsRaidOverrideStage Stage, TimeSpan EndTime);
+
+/// <summary>
+///     A mob went out into raw bluespace, or came back from it (<c>KsRaidDecoherenceSystem.IsExposed</c>). Broadcast,
+///         for what the mob carries (its chronometer).
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidExposureChangedEvent(EntityUid MobUid, bool Exposed);
+
+/// <summary>
+///     Asked by the rule before each hit of the purge: how far it has reached. Unanswered, it reaches everything on the
+///         raid map at once. Pure.
+/// </summary>
+/// <param name="Origin">Where it spreads from.</param>
+/// <param name="Radius">How far from <see cref="Origin"/> it has reached; infinite once it reaches everything.</param>
+[ByRefEvent]
+public record struct KsRaidGetPurgeReachEvent(EntityUid RaidMapUid, bool Limited = false, System.Numerics.Vector2 Origin = default, float Radius = float.PositiveInfinity);

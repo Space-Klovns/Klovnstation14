@@ -1,0 +1,85 @@
+using Content.Server._KS14.Extraction.Events;
+using Content.Server._KS14.Extraction.Rule;
+using Content.Shared._KS14.Extraction.Deployment;
+
+namespace Content.Server._KS14.Extraction.Deployment;
+
+/// <summary>
+///     The server's side of the extraction point: networks each point as live while the raid it stands in is open, from
+///         the raid opening to its purge, and takes whoever holds on to one long enough out of the raid, to a return
+///         point.
+/// </summary>
+public sealed partial class KsExtractionPointSystem : SharedKsExtractionPointSystem
+{
+    [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
+    [Dependency] private KsRaidTravelSystem _travelSystem = default!;
+
+    protected override void Extract(Entity<KsExtractionPointComponent> point, EntityUid userUid)
+    {
+        // The client does not run this, so the refusal is the server's alone.
+        if (!TryExtract(userUid, point))
+            Refuse(point, userUid, predicted: false);
+    }
+
+    /// <summary>
+    ///     Takes the mob to a return point, if the extraction point stands in the open raid. False, and the mob stays,
+    ///         otherwise, or when there is no return point or the mob can't be moved.
+    /// </summary>
+    public bool TryExtract(EntityUid mobUid, EntityUid pointUid)
+    {
+        if (Transform(pointUid).MapUid is not { } mapUid
+            || !_ruleSystem.IsActiveRaidMap(mapUid)
+            || !_ruleSystem.TryGetRule(mapUid, out var rule)
+            || !_ruleSystem.TryPickReturnPoint(out var destination)
+            || !_travelSystem.TryTravel(mobUid, destination))
+            return false;
+
+        var ev = new KsRaidExtractedEvent(rule.Owner, mobUid);
+        RaiseLocalEvent(ref ev);
+        return true;
+    }
+
+    /// <summary>
+    ///     A point placed while its raid is open is live from the start; one placed as the raid map is made waits for
+    ///         <see cref="KsRaidStartedEvent"/>.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnMapInit(Entity<KsExtractionPointComponent> entity, ref MapInitEvent args)
+    {
+        SetLive(entity, Transform(entity).MapUid is { } mapUid && _ruleSystem.IsActiveRaidMap(mapUid));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRaidStarted(ref KsRaidStartedEvent args)
+    {
+        SetLiveOnMap(args.RaidMapUid, true);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRaidEnding(ref KsRaidEndingEvent args)
+    {
+        SetLiveOnMap(args.RaidMapUid, false);
+    }
+
+    /// <summary>
+    ///     A raid can also end without a purge, when its rule ends.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnRaidEnded(ref KsRaidEndedEvent args)
+    {
+        SetLiveOnMap(args.RaidMapUid, false);
+    }
+
+    /// <summary>
+    ///     Every point standing on the raid map, wherever it came from; a few a raid, once a phase.
+    /// </summary>
+    private void SetLiveOnMap(EntityUid raidMapUid, bool live)
+    {
+        var query = EntityQueryEnumerator<KsExtractionPointComponent, TransformComponent>();
+        while (query.MoveNext(out var pointUid, out var pointComponent, out var transformComponent))
+        {
+            if (transformComponent.MapUid == raidMapUid)
+                SetLive((pointUid, pointComponent), live);
+        }
+    }
+}

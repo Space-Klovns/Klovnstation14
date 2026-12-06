@@ -133,6 +133,47 @@ public sealed class KsNpcSquadFightTest : GameTest
     }
 
     /// <summary>
+    ///     A hostile gone quiet, seen through a pane of glass in front of each of them, so nobody has a shot: no push, as
+    ///         the hostile is behind glass and the push would end at it. The same moment with a shot is pushed on
+    ///         (<see cref="TestAHostileGoneQuietIsPushedOn"/>).
+    /// </summary>
+    [Test]
+    public async Task TestNoPushAtAHostileNobodyCanShoot()
+    {
+        var scene = await SetUp(FighterMob, (-6, 0), (1, 6), (1, -6));
+
+        await Pair.Server.WaitPost(() =>
+        {
+            for (var i = -2; i <= 2; i++)
+            {
+                SpawnAt(scene.EntManager, TestWindow, scene.GridUid, -5, i);
+                SpawnAt(scene.EntManager, TestWindow, scene.GridUid, 1 + i, 5);
+                SpawnAt(scene.EntManager, TestWindow, scene.GridUid, 1 + i, -5);
+            }
+
+            Shoot(scene);
+        });
+
+        await RunSeconds(1.5f);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var transformSystem = scene.EntManager.System<SharedTransformSystem>();
+            var lineOfFireSystem = scene.EntManager.System<Content.Server._KS14.NPC.LineOfFire.NpcLineOfFireSystem>();
+            var hostileCoordinates = transformSystem.GetMapCoordinates(scene.HostileUid);
+            foreach (var memberUid in scene.Members)
+            {
+                Assert.That(lineOfFireSystem.IsClear(transformSystem.GetMapCoordinates(memberUid), hostileCoordinates, lineOfFireSystem.GetShotMask(memberUid)),
+                    Is.False, "the test needs nobody with a shot");
+            }
+
+            StageVisible(scene);
+            scene.TacticsSystem.UpdateNow();
+            Assert.That(CountOrders(scene, NpcOrderKind.Push), Is.Zero, "nobody can shoot it: no push");
+        });
+    }
+
+    /// <summary>
     ///     No moment, no push: a hostile that never fired, or a squad that does not push.
     /// </summary>
     [TestCase(FighterMob, false)]

@@ -87,6 +87,11 @@ ks-operative-redacted-line-flank-6 = Обходим, живо!
 ks-operative-redacted-line-flank-7 = Берём фланг.
 ks-operative-redacted-line-flank-8 = Прижмите их сбоку.
 
+ks-operative-redacted-line-contact-1 = Контакт.
+ks-operative-redacted-line-contact-2 = Противник. Работаем.
+ks-operative-redacted-line-contact-3 = Вижу.
+ks-operative-redacted-line-contact-4 = Цель.
+
 
 ks-operative-redacted-callsign-viper-1 = Вайпер-1
 ks-operative-redacted-callsign-titan-1 = Титан-1

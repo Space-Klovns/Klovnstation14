@@ -5,7 +5,6 @@ using Content.Server._KS14.NPC.Components; // KS14
 using Content.Server.Administration.Managers;
 using Content.Server.Destructible;
 using Content.Server.DoAfter;
-using Content.Server._KS14.NPC.Dangers; // KS14
 using Content.Server.NPC.Components;
 using Content.Server.NPC.Events;
 using Content.Server.NPC.Pathfinding;
@@ -462,14 +461,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         if (now < steering.KsBeelineClearUntil)
             return true;
 
-        _ksBeelineGoalUid = steering.Coordinates.EntityId;
-
-        if (!TryComp<PhysicsComponent>(uid, out var physics) ||
-            !_interaction.InRangeUnobstructed(uid,
-                steering.Coordinates,
-                targetDistance + 0.1f,
-                (CollisionGroup) physics.CollisionMask,
-                _ksIsLoose))
+        if (!KsIsStraightWalkClear(uid, steering.Coordinates, targetDistance))
             return false;
 
         steering.KsBeelineClearUntil = now + KsBeelineCheckInterval;
@@ -477,13 +469,13 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     }
 
     /// <summary>
-    /// Ignores anything not anchored in place, and <see cref="_ksBeelineGoalUid"/>, for <see cref="KsIsBeelineClear"/>.
+    /// Ignores anything not anchored in place, and <see cref="_ksBeelineGoalUid"/>, for <see cref="KsIsStraightWalkClear"/>.
     /// Made once, not per call.
     /// </summary>
     private SharedInteractionSystem.Ignored _ksIsLoose = default!;
 
     /// <summary>
-    /// What the coordinates being checked by <see cref="KsIsBeelineClear"/> are on, for <see cref="_ksIsLoose"/>: set
+    /// What the coordinates being checked by <see cref="KsIsStraightWalkClear"/> are on, for <see cref="_ksIsLoose"/>: set
     /// before each check, in place of a closure made for each. Steering runs one NPC at a time.
     /// </summary>
     private EntityUid _ksBeelineGoalUid;
@@ -508,7 +500,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         // Thanks past sloth I already realised.
         if (targetPoly != null &&
             steering.Coordinates.Position.Equals(Vector2.Zero) &&
-            _pathfindingSystem.GetAvoidedDangers(uid) == NpcTileDangerKind.None && // KS14: a straight line goes through whatever is in the way
+            !_pathfindingSystem.CrossesAvoidedDanger(uid, xform.Coordinates, steering.Coordinates) && // KS14: a straight line goes through whatever is in the way
             TryComp<PhysicsComponent>(uid, out var physics) &&
             _interaction.InRangeUnobstructed(uid, steering.Coordinates.EntityId, range: 30f, (CollisionGroup)physics.CollisionMask))
         {

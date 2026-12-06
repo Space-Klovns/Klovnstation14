@@ -1,0 +1,152 @@
+using System.Linq;
+using System.Numerics;
+using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Hazards;
+using Content.Shared._KS14.Extraction;
+using Content.Shared.Tag;
+using Content.Shared.Wall;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
+
+namespace Content.Server._KS14.Extraction.Signs;
+
+/// <summary>
+///     Hangs signs on the walls by a raid map's doors, and answers whether a wall tile is free to hang one: for the
+///         turret warnings and directions, the breach signs, and whatever else wants the nearest free wall by a door.
+///         Draws nothing.
+/// </summary>
+public sealed partial class KsRaidWallSignSystem : EntitySystem
+{
+    [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private TagSystem _tagSystem = default!;
+    [Dependency] private EntityLookupSystem _lookupSystem = default!;
+    [Dependency] private EntityQuery<WallMountComponent> _wallMountQuery = default!;
+
+    private static readonly ProtoId<TagPrototype> WallTag = "Wall";
+
+    /// <summary>
+    ///     How far from a door, in tiles along its approach and then to either side of it, a sign may hang when no wall
+    ///         flanks the door itself (a door between windows, say).
+    /// </summary>
+    public const int SignReach = 3;
+
+    /// <summary>
+    ///     Hangs a sign for a door, seen from the side it is entered from (<paramref name="outward"/>), on the wall with
+    ///         nothing mounted on it fewest steps from the door, the two that flank it first. Walking out along the
+    ///         approach up to <see cref="SignReach"/> tiles: a wall facing the way the door does, along its own wall or
+    ///         one the approach passes through (an airlock's outer door), within as many tiles to either side; a wall
+    ///         beside the approach within as many; or the wall across it within twice that. Faces the tile it is seen
+    ///         from, or points along <paramref name="arrowRotation"/> if given. False if no wall is near enough.
+    /// </summary>
+    public bool PlaceSign(
+        Entity<MapGridComponent> grid,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        HashSet<Vector2i> signed,
+        EntProtoId prototype,
+        Vector2i door,
+        Vector2i outward,
+        Angle? arrowRotation)
+    {
+        var along = new Vector2i(outward.Y, outward.X);
+
+        // (wall tile, the way it faces, steps from the door), nearest first; ties in the order found.
+        var candidates = new List<(Vector2i Tile, Vector2i Facing, int Cost)>
+        {
+            (door + along, outward, 1),
+            (door - along, outward, 1),
+        };
+
+        // Further along the door's own wall, or along a wall the approach passes through (an airlock's outer door), where
+        //   the flanks are windows or doors: a wall facing the way the door does, seen from the approach.
+        for (var step = 0; step < SignReach; step++)
+        {
+            foreach (var side in new[] { along, -along })
+            {
+                for (var sideStep = step == 0 ? 2 : 1; sideStep <= SignReach; sideStep++)
+                {
+                    var onLine = door + outward * step + side * sideStep;
+                    if (!KsRaidTileSystem.IsWalkable(tiles, onLine) && KsRaidTileSystem.IsWalkable(tiles, onLine + outward))
+                        candidates.Add((onLine, outward, step + sideStep));
+                }
+            }
+        }
+
+        // The wall across may be beyond the side walls' reach, past a wide corridor or a small hall.
+        for (var step = 1; step <= 2 * SignReach; step++)
+        {
+            var approach = door + outward * step;
+            if (!KsRaidTileSystem.IsWalkable(tiles, approach))
+            {
+                candidates.Add((approach, -outward, step));
+                break;
+            }
+
+            if (step > SignReach)
+                continue;
+
+            foreach (var side in new[] { along, -along })
+            {
+                for (var sideStep = 1; sideStep <= SignReach; sideStep++)
+                {
+                    var beside = approach + side * sideStep;
+                    if (KsRaidTileSystem.IsWalkable(tiles, beside))
+                        continue;
+
+                    candidates.Add((beside, -side, step + sideStep));
+                    break;
+                }
+            }
+        }
+
+        // Stable: equal costs keep the order above.
+        var ordered = candidates.OrderBy(candidate => candidate.Cost);
+        foreach (var (tile, facing, _) in ordered)
+        {
+            if (signed.Contains(tile)
+                || (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Blocked) == 0
+                || !IsWall(grid, tile)
+                || HoldsWallMount(grid, tile))
+            {
+                continue;
+            }
+
+            signed.Add(tile);
+            var rotation = arrowRotation ?? new Vector2(facing.X, facing.Y).ToAngle() + KsRaidHazardSystem.WorldVecOffset;
+            SpawnAttachedTo(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile), rotation: rotation);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Whether a wall is anchored on the tile.
+    /// </summary>
+    public bool IsWall(Entity<MapGridComponent> grid, Vector2i tile)
+    {
+        var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
+        while (anchored.MoveNext(out var anchoredUid))
+        {
+            if (anchoredUid is { } uid && _tagSystem.HasTag(uid, WallTag))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Whether anything is already mounted on the tile's wall.
+    /// </summary>
+    public bool HoldsWallMount(Entity<MapGridComponent> grid, Vector2i tile)
+    {
+        var found = new HashSet<EntityUid>();
+        _lookupSystem.GetLocalEntitiesIntersecting(grid.Owner, tile, found);
+        foreach (var uid in found)
+        {
+            if (_wallMountQuery.HasComp(uid))
+                return true;
+        }
+
+        return false;
+    }
+}

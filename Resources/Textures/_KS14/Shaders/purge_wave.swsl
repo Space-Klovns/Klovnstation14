@@ -1,0 +1,19 @@
+// A ring of radius pixels around centre (both in FRAGCOORD pixels), width pixels wide, that pushes what is under it
+//     outwards by up to distortion pixels and tints it with tint (its alpha is how strongly).
+uniform sampler2D SCREEN_TEXTURE;
+uniform highp vec2 centre;
+uniform highp float radius;
+uniform highp float width;
+uniform highp float distortion;
+uniform highp vec4 tint;
+
+void fragment() {
+    highp vec2 offset = FRAGCOORD.xy - centre;
+    highp float dist = length(offset);
+    highp float band = clamp(1.0 - abs(dist - radius) / max(width * 0.5, 1.0), 0.0, 1.0);
+    band = band * band * (3.0 - 2.0 * band);
+    highp vec2 direction = offset / max(dist, 0.0001);
+    highp vec2 coord = (FRAGCOORD.xy - direction * band * distortion) * SCREEN_PIXEL_SIZE;
+    highp vec4 screen = zTextureSpec(SCREEN_TEXTURE, coord);
+    COLOR = vec4(mix(screen.rgb, tint.rgb, band * tint.a), 1.0);
+}

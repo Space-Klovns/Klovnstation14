@@ -37,6 +37,9 @@ public sealed partial class CMAutomatedVendorBui : BoundUserInterface
     protected override void Open()
     {
         base.Open();
+        if (KsOpenTguiWindow()) // KS14: the tgui layout, CMAutomatedVendorBui.Klovn.Tgui.cs
+            return;
+
         _window = this.CreateWindow<CMAutomatedVendorWindow>();
         _window.Title = EntMan.GetComponentOrNull<MetaDataComponent>(Owner)?.EntityName ?? "ColMarTech Vendor";
 
@@ -162,6 +165,9 @@ public sealed partial class CMAutomatedVendorBui : BoundUserInterface
 
     public void Refresh()
     {
+        if (KsRefreshTguiWindow()) // KS14: the tgui layout
+            return;
+
         if (_window == null)
             return;
 
@@ -253,8 +259,8 @@ public sealed partial class CMAutomatedVendorBui : BoundUserInterface
     private FormattedMessage GetSectionName(CMVendorUserComponent? user, CMVendorSection section)
     {
         var name = new FormattedMessage();
-        name.PushTag(new MarkupNode("bold", new MarkupParameter(section.Name.ToUpperInvariant()), null));
-        name.AddText(section.Name.ToUpperInvariant());
+        name.PushTag(new MarkupNode("bold", new MarkupParameter(KsResolveName(section.Name) /* KS14: locale id or text */.ToUpperInvariant()), null));
+        name.AddText(KsResolveName(section.Name) /* KS14: locale id or text */.ToUpperInvariant());
 
         if (section.TakeAll != null)
         {

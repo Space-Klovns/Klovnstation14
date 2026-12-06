@@ -1,0 +1,35 @@
+<Document>
+  # The facility
+  The facility is laid out in rings, and the deeper you go, the harder it is held.
+
+  ## Rooms
+  - [bold]The outer rooms[/bold] are held by [bold]scavengers[/bold]: Syndicate squatters, poorly armed and territorial, and there are a lot of them. This is where you arrive, and where the extraction beacons are. There is no facility power out here, only what people carry: lanterns, flares, the odd emergency light.
+  - [bold]The inner ring[/bold] is held by [bold]NT Asset Recovery[/bold], Nanotrasen paramilitary. They are tougher and fewer, and the rooms are powered and lit. Now and then one of them is an elite, and an elite is dangerous.
+  - [bold]The core[/bold] lies behind its connector rooms, the only way in. It has the best loot in the facility, and it is the most heavily held.
+  - [bold]There is no extraction inside the core[/bold], or in its connector rooms. Anything you take from the core has to be carried all the way back out.
+
+  ## Security
+  The connector rooms are guarded by fixtures that only the garrison can walk past:
+  - [bold]Tesla gates[/bold] shock whoever goes through them, in pulses. They stand down while the paramilitary are close, and arm again a few seconds after they have gone. A gate has wiring like any other machine.
+  - [bold]Forcefields[/bold] hang between a pair of personnel forcefield generators, and are solid. Switch off a generator and the field between the two drops after a short delay.
+
+  Gates are also set in some of the narrow passages between the inner rooms.
+
+  ## Power
+  A generator plant in the core feeds the powered rooms' lights, the gates and the forcefields through the containment bus. It is a machine in a room of its own, and it has a switch.
+  - [bold]Cutting power[/bold] blacks out the powered rooms and drops every gate and forcefield. It also dims the garrison's view of the rooms: see [textlink="staying unseen" link="KsExtractionStealth"].
+  - Anybody who throws the switch back brings it all back. Your chronometer stutters when power goes or returns.
+  - Cutting the power is not a quiet move: see the Redacted, below.
+
+  ## Raw bluespace
+  Outside the facility's hull is raw bluespace, and it is not safe. The longer you float in it, the less definite you become: you take damage that rises with time, and your chronometer crackles. Past a point, you re-localise all at once, hard, somewhere deep in the core, stunned and hurt.
+
+  Anything left floating loose out there, bags and what is in them included, is gone after a few seconds, so do not drop or throw anything you want to keep. Whatever you are still holding goes with you.
+
+  ## The Redacted
+  If the core is disturbed badly enough, something answers. Nobody who has seen it coming will tell you exactly what sets it off, and it does not happen on every raid. A short while after, two squads of the Redacted come through rifts on opposite sides of the facility and make for the core, and the power is cut if it was not already. Your chronometer stutters when they are on their way.
+
+  The Redacted are the site's own garrison, erased along with it, still following their last order. They are well armed and wear night vision, so the dark does not hide you from them. They shoot out the lights around you, so you fight blind while they do not. If you hear that stutter, get out, or be ready.
+
+  NT Asset Recovery answer to the same people and do not fight the Redacted. The scavengers fight both.
+</Document>

@@ -24,6 +24,11 @@ public sealed partial class AutomaticAtmosSystem : EntitySystem
         if (_atmosphereSystem.HasAtmosphere(ent))
             return;
 
+        // KS14 start: a grid that breathes its map's air never gets an atmosphere of its own
+        if (HasComp<Content.Server._KS14.Atmos.KsUsesMapAirComponent>(ent))
+            return;
+        // KS14 end
+
         // We can't actually count how many tiles there are efficiently, so instead estimate with the mass.
         if (ev.NewMass / ShuttleSystem.TileDensityMultiplier >= 7.0f)
         {

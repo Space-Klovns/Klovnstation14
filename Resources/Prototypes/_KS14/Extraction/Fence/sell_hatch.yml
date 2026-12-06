@@ -1,0 +1,23 @@
+# The hatch where raid loot is sold: use an item on it to sell it at once, or open it empty-handed for the window. Placeholder sprite until the art lands.
+- type: entity
+  parent: BaseStructure
+  id: KsRaidSellHatch
+  name: fence's hatch
+  description: The hatch the fence buys through. Don't put your hand in.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/fax_machine.rsi
+    drawdepth: SmallObjects
+    state: icon
+  - type: InteractionOutline
+  - type: ActivatableUI
+    key: enum.KsRaidSellPointUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.KsRaidSellPointUiKey.Key:
+        type: KsRaidSellPointBoundUserInterface
+  - type: KsRaidSellPoint
+    sellSound:
+      path: /Audio/Machines/chime.ogg
+    refuseSound:
+      path: /Audio/Machines/buzz-sigh.ogg

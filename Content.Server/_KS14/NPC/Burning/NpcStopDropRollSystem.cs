@@ -78,7 +78,7 @@ public sealed partial class NpcStopDropRollSystem : EntitySystem
     /// </summary>
     private bool IsSomewhereToRoll(EntityUid uid, TransformComponent transformComponent)
     {
-        var (posed, near) = _pathfindingSystem.GetDangersAt(transformComponent.Coordinates);
+        var (posed, near) = _pathfindingSystem.GetDangersAt(transformComponent.Coordinates, sweep: true);
 
         if ((posed & NpcTileDangerKind.Fire) != 0x0)
             return false;

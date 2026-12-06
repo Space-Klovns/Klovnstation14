@@ -3,9 +3,9 @@ namespace Content.Shared.Procedural;
 /// <summary>
 /// Procedurally generated dungeon data.
 /// </summary>
-public sealed class Dungeon
+public sealed partial /* KS14: made partial, fork records in Dungeon.Klovn.Connections.cs */ class Dungeon
 {
-    public static Dungeon Empty = new Dungeon();
+    public static Dungeon Empty => new Dungeon(); // KS14: shared static field -> property returning a new instance; callers mutate it
 
     private List<DungeonRoom> _rooms;
     private HashSet<Vector2i> _allTiles = new();

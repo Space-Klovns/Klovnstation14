@@ -1,0 +1,136 @@
+using Content.Shared._KS14.Extraction.Deployment;
+using Content.Shared._KS14.Extraction;
+using Content.Shared.Damage;
+using Content.Shared._KS14.Extraction.Themes;
+using Robust.Shared.Prototypes;
+
+namespace Content.Server._KS14.Extraction.Rule;
+
+public enum KsRaidPhase : byte
+{
+    Intermission,
+    Generating,
+    Active,
+    Collapsing,
+    Finished,
+}
+
+/// <summary>
+///     One raid of a round: how long it lasts and what it may be made of.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidEntry
+{
+    [DataField(required: true)]
+    public TimeSpan Duration;
+
+    /// <summary>
+    ///     One is picked at random.
+    /// </summary>
+    [DataField(required: true)]
+    public List<ProtoId<KsRaidThemePrototype>> Themes = new();
+
+    /// <summary>
+    ///     Remaining-time marks, in any order; sorted longest first when the raid starts.
+    /// </summary>
+    [DataField]
+    public List<TimeSpan> Warnings = new();
+
+    /// <summary>
+    ///     Generates this raid from this seed, to make the same raid again; from the rule's random seed when unset.
+    /// </summary>
+    [DataField]
+    public int? Seed;
+}
+
+/// <summary>
+///     The extraction game rule: runs the round's raids one after another, each on a raid map made for it, and ends
+///         the round after the last. Settings of other areas (scoring, trading) are on their own components on the
+///         same entity.
+/// </summary>
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsExtractionRuleSystem), Other = AccessPermissions.Read)]
+public sealed partial class KsExtractionRuleComponent : Component
+{
+    [DataField(required: true)]
+    public List<KsRaidEntry> Raids = new();
+
+    /// <summary>
+    ///     From the start of the round to the first generation.
+    /// </summary>
+    [DataField]
+    public TimeSpan FirstRaidDelay = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    ///     From a raid map being deleted to the next generation.
+    /// </summary>
+    [DataField]
+    public TimeSpan Intermission = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    ///     How long the purge lasts, from the timer hitting zero to the raid map being deleted.
+    /// </summary>
+    [DataField]
+    public TimeSpan CollapseGrace = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    ///     Dealt to every living mob on the raid map each <see cref="PurgeDamageInterval"/> of the purge, ignoring
+    ///         resistances. Meant to kill within <see cref="CollapseGrace"/>; whoever still has a living body on the map
+    ///         when it is deleted dies then.
+    /// </summary>
+    [DataField]
+    public DamageSpecifier PurgeDamage = new();
+
+    [DataField]
+    public TimeSpan PurgeDamageInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    ///     Null: the round end countdown cvar's default.
+    /// </summary>
+    [DataField]
+    public TimeSpan? RoundEndCountdown;
+
+    /// <summary>
+    ///     Spawned on each extraction tile of a raid map. Null: the tiles are picked but nothing stands on them.
+    /// </summary>
+    [DataField]
+    public EntProtoId<KsExtractionPointComponent>? ExtractionPoint;
+
+    [ViewVariables]
+    public KsRaidPhase Phase;
+
+    [ViewVariables]
+    public int RaidIndex;
+
+    [ViewVariables]
+    public EntityUid? RaidMapUid;
+
+    /// <summary>
+    ///     Intermission: the next generation. Active: the raid's end. Collapsing: the map's deletion.
+    /// </summary>
+    [ViewVariables, AutoPausedField]
+    public TimeSpan PhaseEnd;
+
+    /// <summary>
+    ///     Collapsing: when the purge next deals damage.
+    /// </summary>
+    [ViewVariables, AutoPausedField]
+    public TimeSpan NextPurgeDamage;
+
+    /// <summary>
+    ///     Index into <see cref="SortedWarnings"/> of the next one due.
+    /// </summary>
+    [ViewVariables]
+    public int NextWarning;
+
+    [ViewVariables]
+    public List<TimeSpan> SortedWarnings = new();
+
+    [ViewVariables]
+    public int BaseSeed;
+
+    [ViewVariables]
+    public int RaidsCompleted;
+
+    [ViewVariables]
+    public int Extractions;
+}

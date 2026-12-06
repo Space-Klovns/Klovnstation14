@@ -126,13 +126,14 @@ public sealed partial class GunOperator : HTNOperator, IHtnConditionalShutdown
             }
             else
             {
+                KsNoteShot(owner, combat, frameTime); // KS14: GunOperator.Klovn.NoShot.cs
                 switch (combat.Status)
                 {
                     case CombatStatus.TargetUnreachable:
                         status = HTNOperatorStatus.Failed;
                         break;
                     case CombatStatus.NotInSight:
-                        if (RequireLOS)
+                        if (RequireLOS || KsGivesUpWithoutShot(combat) /* KS14: or stood with no shot, going nowhere */)
                             status = HTNOperatorStatus.Failed;
                         else
                             status = HTNOperatorStatus.Continuing;

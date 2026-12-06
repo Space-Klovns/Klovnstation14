@@ -1,0 +1,37 @@
+# The extraction game mode, "Escape from SS-X04": its own section at the top of the tree.
+
+- type: guideEntry
+  id: KsExtraction
+  name: guide-entry-ks-extraction
+  text: "/ServerInfo/_KS14/Guidebook/Extraction/Overview.xml"
+  children:
+  - KsExtractionDevices
+  - KsExtractionLoot
+  - KsExtractionFacility
+  - KsExtractionStealth
+  - KsExtractionLore
+
+- type: guideEntry
+  id: KsExtractionDevices
+  name: guide-entry-ks-extraction-devices
+  text: "/ServerInfo/_KS14/Guidebook/Extraction/Devices.xml"
+
+- type: guideEntry
+  id: KsExtractionLoot
+  name: guide-entry-ks-extraction-loot
+  text: "/ServerInfo/_KS14/Guidebook/Extraction/Loot.xml"
+
+- type: guideEntry
+  id: KsExtractionFacility
+  name: guide-entry-ks-extraction-facility
+  text: "/ServerInfo/_KS14/Guidebook/Extraction/Facility.xml"
+
+- type: guideEntry
+  id: KsExtractionStealth
+  name: guide-entry-ks-extraction-stealth
+  text: "/ServerInfo/_KS14/Guidebook/Extraction/Stealth.xml"
+
+- type: guideEntry
+  id: KsExtractionLore
+  name: guide-entry-ks-extraction-lore
+  text: "/ServerInfo/_KS14/Guidebook/Extraction/Lore.xml"

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Stalker14 CLA. Taken from Zona-14 at https://github.com/BELNAKBU/Zona-14/tree/4efbea661afaa84ebc869a4ffbebbce0e412e77b/Resources/Textures/_Stalker/Objects/Weapons/Grenades",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "primed"
+    }
+  ]
+}

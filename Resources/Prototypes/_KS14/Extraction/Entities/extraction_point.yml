@@ -1,0 +1,25 @@
+# Stands on a raid map's extraction tiles and takes whoever holds on to it back to the tender. Can't be moved or
+#     broken, and doesn't block the way.
+- type: entity
+  id: KsRaidExtractionBeacon
+  name: extraction beacon
+  description: A bluespace anchor keyed to the Pobeg.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: Objects/Tools/hijack_beacon.rsi
+    state: extraction_point
+  - type: PointLight
+    radius: 2.5
+    energy: 2
+    color: "#4fb3ff"
+  - type: KsExtractionPoint
+    chargeSound:
+      path: /Audio/Machines/high_tech_confirm.ogg
+    refuseSound:
+      path: /Audio/Machines/custom_deny.ogg

@@ -5,12 +5,12 @@
   components:
   - type: CMAutomatedVendor
     sections:
-    - name: Base Gear
+    - name: ks-cm-vendor-section-base-gear
       choices: { BaseGear: 1 }
       entries:
       - id: ScenarioVendorBundleNanoplantNtBase
         recommended: true
-    - name: Loadout
+    - name: ks-cm-vendor-section-loadout
       choices: { CMClass: 1 }
       entries:
       - id: ScenarioVendorBundleNanoplantNtRifleman
@@ -30,7 +30,7 @@
         replaceSlot: *replaceSlots
       - id : ScenarioVendorBundleNanoplantNtCounterAssault
         replaceSlot: *replaceSlots
-    - name: Utilities
+    - name: ks-cm-vendor-section-utilities
       entries:
       - id: DefibrillatorCompact
         amount: 2
@@ -46,12 +46,12 @@
     sprite: _Crescent/Structures/syndicatearmory.rsi
   - type: CMAutomatedVendor
     sections:
-    - name: Base Gear
+    - name: ks-cm-vendor-section-base-gear
       choices: { BaseGear: 1 }
       entries:
       - id: ScenarioVendorBundleNanoplantSyndieBase
         recommended: true
-    - name: Loadout
+    - name: ks-cm-vendor-section-loadout
       choices: { CMClass: 1 }
       entries:
       - id: ScenarioVendorBundleNanoplantSyndieSoldierHushpup
@@ -74,7 +74,7 @@
         replaceSlot: *replaceSlots
       - id: ScenarioVendorBundleNanoplantSyndieDroneOperator
         replaceSlot: *replaceSlots
-    - name: Utilities
+    - name: ks-cm-vendor-section-utilities
       entries:
       - id: EmpGrenade
         amount: 2

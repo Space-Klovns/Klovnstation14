@@ -1,0 +1,105 @@
+using Content.Shared.EntityTable;
+using Robust.Shared.Prototypes;
+
+namespace Content.Shared._KS14.Extraction.Themes.Hazards;
+
+/// <summary>
+///     Compartments breached to the void in each group of a zone.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidZoneBreaches
+{
+    [DataField]
+    public int MinPerGroup = 2;
+
+    [DataField]
+    public int MaxPerGroup = 3;
+
+    [DataField]
+    public float IslandWeight = 1f;
+
+    [DataField]
+    public float CutWeight = 1f;
+
+    /// <summary>
+    ///     Band width in tiles.
+    /// </summary>
+    [DataField]
+    public int Width = 2;
+
+    [DataField]
+    public ProtoId<EntityTablePrototype>? IslandLoot;
+
+    [DataField]
+    public int IslandLootRolls = 2;
+
+    [DataField]
+    public EntProtoId? DoorSign;
+
+    /// <summary>
+    ///     Invisible entity carrying the void area of a breach.
+    /// </summary>
+    [DataField]
+    public EntProtoId? EdgeMarker;
+
+    /// <summary>
+    ///     A cut is worth carving only if walking round from one half to the other is at least this many steps.
+    /// </summary>
+    [DataField]
+    public int MinDetour = 12;
+
+    /// <summary>
+    ///     What is taken out: a straight band of <see cref="Width"/> rows, or a fissure that wanders across the room.
+    /// </summary>
+    [DataField]
+    public KsRaidBreachShape Shape = KsRaidBreachShape.Band;
+
+    /// <summary>
+    ///     Fissures only: the least the fissure is across, in tiles, away from its tapered ends.
+    /// </summary>
+    [DataField]
+    public int FissureMinWidth = 1;
+
+    /// <summary>
+    ///     Fissures only: the most the fissure is across, in tiles, unless it is a large one.
+    /// </summary>
+    [DataField]
+    public int FissureMaxWidth = 3;
+
+    /// <summary>
+    ///     Fissures only: the chance, per tile along it, that the fissure's middle steps a row aside.
+    /// </summary>
+    [DataField]
+    public float Meander = 0.35f;
+
+    /// <summary>
+    ///     Fissures only: the chance that a fissure is a large one, up to <see cref="LargeMaxWidth"/> across.
+    /// </summary>
+    [DataField]
+    public float LargeChance;
+
+    [DataField]
+    public int LargeMaxWidth = 5;
+
+    /// <summary>
+    ///     Fissures only: how many fissures are drawn along each axis of a room to choose among.
+    /// </summary>
+    [DataField]
+    public int ShapesPerAxis = 6;
+
+    /// <summary>
+    ///     Fissures only: each end of a fissure also takes out the wall tile in line with it, where nothing but void and
+    ///         wall lies beyond, so the crack runs on out of the room. Never where it would open onto anything walkable.
+    /// </summary>
+    [DataField]
+    public bool WallBites;
+
+    /// <summary>
+    ///     The floor left beside a hole is re-tiled with one of these, by weight, at <see cref="EdgeChance"/> a tile.
+    /// </summary>
+    [DataField]
+    public List<KsRaidWeightedTile> EdgeTiles = new();
+
+    [DataField]
+    public float EdgeChance;
+}

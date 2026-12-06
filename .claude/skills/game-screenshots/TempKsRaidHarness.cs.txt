@@ -1,0 +1,157 @@
+using System.Linq;
+using System.Numerics;
+using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Hazards;
+using Content.Shared._KS14.Extraction.Hazards;
+using Content.Shared.Administration;
+using Content.Shared.Inventory;
+using Robust.Server.GameObjects;
+using Robust.Shared.Console;
+using Robust.Shared.Map.Components;
+
+namespace Content.Server._KS14.TempKs;
+
+// TEMPORARY screenshot harness for H7.
+[AnyCommand]
+public sealed class TempKsHazCommand : IConsoleCommand
+{
+    [Dependency] private IEntityManager _entityManager = default!;
+    public string Command => "tempkshaz";
+    public string Description => "t";
+    public string Help => "t";
+
+    public void Execute(IConsoleShell shell, string argStr, string[] args)
+    {
+        var log = Logger.GetSawmill("tempks");
+        var query = _entityManager.AllEntityQueryEnumerator<KsRaidMapComponent>();
+        if (!query.MoveNext(out var mapUid, out var raidMap))
+        {
+            log.Info("TEMPKSHAZ none");
+            return;
+        }
+
+        var transformSystem = _entityManager.System<TransformSystem>();
+        var mapSystem = _entityManager.System<MapSystem>();
+        var grid = _entityManager.GetComponent<MapGridComponent>(raidMap.GridUid);
+        Vector2i TileOf(EntityUid uid) => mapSystem.TileIndicesFor(raidMap.GridUid, grid, transformSystem.GetMoverCoordinates(uid));
+        string Rot(EntityUid uid) => _entityManager.GetComponent<TransformComponent>(uid).LocalRotation.Degrees.ToString("0");
+
+        log.Info($"TEMPKSHAZ map theme={raidMap.Theme} seed={raidMap.Seed} sectors={string.Join("/", raidMap.Sectors.ConvertAll(s => s.Zone))} bounds={grid.LocalAABB}");
+        for (var i = 0; i < raidMap.InsertionTiles.Count; i++)
+            log.Info($"TEMPKSHAZ insertion {i} {raidMap.InsertionTiles[i].X} {raidMap.InsertionTiles[i].Y}");
+
+        if (!_entityManager.TryGetComponent<KsRaidHazardComponent>(mapUid, out var hazard))
+            return;
+
+        if (hazard.Console is { } console)
+            log.Info($"TEMPKSHAZ console 0 {TileOf(console).X} {TileOf(console).Y} rot={Rot(console)}");
+
+        for (var i = 0; i < hazard.Turrets.Count; i++)
+        {
+            if (_entityManager.EntityExists(hazard.Turrets[i]))
+                log.Info($"TEMPKSHAZ turret {i} {TileOf(hazard.Turrets[i]).X} {TileOf(hazard.Turrets[i]).Y} rot={Rot(hazard.Turrets[i])}");
+        }
+
+        for (var i = 0; i < hazard.Tripwires.Count; i++)
+        {
+            if (_entityManager.EntityExists(hazard.Tripwires[i]))
+                log.Info($"TEMPKSHAZ tripwire {i} {TileOf(hazard.Tripwires[i]).X} {TileOf(hazard.Tripwires[i]).Y} rot={Rot(hazard.Tripwires[i])}");
+        }
+
+        for (var i = 0; i < hazard.HotRooms.Count; i++)
+        {
+            var room = raidMap.Rooms[hazard.HotRooms[i]];
+            var centre = room.Tiles[room.Tiles.Count / 2];
+            log.Info($"TEMPKSHAZ hot {i} {centre.X} {centre.Y} room={hazard.HotRooms[i]} tiles={room.Tiles.Count}");
+        }
+
+        var sources = _entityManager.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+        var n = 0;
+        var redLights = 0;
+        var sodiumLights = 0;
+        while (sources.MoveNext(out var uid, out var meta, out var xform))
+        {
+            if (xform.MapUid != mapUid || meta.EntityPrototype == null)
+                continue;
+            var id = meta.EntityPrototype.ID;
+            if (id == "KsRaidHotSource")
+                log.Info($"TEMPKSHAZ source {n++} {TileOf(uid).X} {TileOf(uid).Y}");
+            else if (id.Contains("CorridorLight") && id.Contains("Red") && redLights++ < 6)
+                log.Info($"TEMPKSHAZ redlight {redLights - 1} {TileOf(uid).X} {TileOf(uid).Y} id={id}");
+            else if (id.Contains("CorridorLight") && id.Contains("Sodium") && sodiumLights++ < 6)
+                log.Info($"TEMPKSHAZ sodiumlight {sodiumLights - 1} {TileOf(uid).X} {TileOf(uid).Y} id={id}");
+        }
+
+        for (var i = 0; i < hazard.Breaches.Count; i++)
+        {
+            var breach = hazard.Breaches[i];
+            var mid = breach.Carved[breach.Carved.Count / 2];
+            log.Info($"TEMPKSHAZ breach {i} {mid.X} {mid.Y} kind={breach.Kind} room={breach.Room} carved={breach.Carved.Count} island={breach.Island.Count}");
+        }
+    }
+}
+
+[AnyCommand]
+public sealed class TempKsTpCommand : IConsoleCommand
+{
+    [Dependency] private IEntityManager _entityManager = default!;
+    public string Command => "tempkstp";
+    public string Description => "t";
+    public string Help => "tempkstp x y";
+
+    public void Execute(IConsoleShell shell, string argStr, string[] args)
+    {
+        if (shell.Player?.AttachedEntity is not { } player)
+            return;
+
+        var query = _entityManager.AllEntityQueryEnumerator<KsRaidMapComponent>();
+        if (!query.MoveNext(out _, out var raidMap))
+            return;
+
+        var x = float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
+        var y = float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
+        var transformSystem = _entityManager.System<TransformSystem>();
+        transformSystem.SetCoordinates(player, new Robust.Shared.Map.EntityCoordinates(raidMap.GridUid, new Vector2(x + 0.5f, y + 0.5f)));
+        transformSystem.AttachToGridOrMap(player);
+    }
+}
+
+[AnyCommand]
+public sealed class TempKsModeCommand : IConsoleCommand
+{
+    [Dependency] private IEntityManager _entityManager = default!;
+    public string Command => "tempksmode";
+    public string Description => "t";
+    public string Help => "tempksmode Off|Armed|Rogue";
+
+    public void Execute(IConsoleShell shell, string argStr, string[] args)
+    {
+        var query = _entityManager.AllEntityQueryEnumerator<KsRaidTurretConsoleComponent>();
+        while (query.MoveNext(out var uid, out var console))
+        {
+            _entityManager.System<Content.Shared._KS14.Extraction.Hazards.SharedKsRaidTurretSystem>().SetMode((uid, console), Enum.Parse<KsRaidTurretMode>(args[0]));
+        }
+    }
+}
+
+[AnyCommand]
+public sealed class TempKsNvCommand : IConsoleCommand
+{
+    [Dependency] private IEntityManager _entityManager = default!;
+    public string Command => "tempksnv";
+    public string Description => "t";
+    public string Help => "t";
+
+    public void Execute(IConsoleShell shell, string argStr, string[] args)
+    {
+        if (shell.Player?.AttachedEntity is not { } player)
+            return;
+
+        var inventorySystem = _entityManager.System<InventorySystem>();
+        if (inventorySystem.TryGetSlotEntity(player, "eyes", out var old))
+            _entityManager.DeleteEntity(old);
+
+        var goggles = _entityManager.SpawnEntity("ScenarioNightVisionGogglesBasic", _entityManager.GetComponent<TransformComponent>(player).Coordinates);
+        inventorySystem.TryEquip(player, goggles, "eyes", silent: true, force: true);
+    }
+}

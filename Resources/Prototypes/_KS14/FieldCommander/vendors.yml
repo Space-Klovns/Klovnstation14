@@ -9,12 +9,12 @@
   components:
   - type: CMAutomatedVendor
     sections:
-    - name: Base Gear
+    - name: ks-cm-vendor-section-base-gear
       choices: { BaseGear: 1 }
       entries:
       - id: KsScenarioVendorBundleFieldCommanderNtBase
         recommended: true
-    - name: Loadout
+    - name: ks-cm-vendor-section-loadout
       choices: { CMClass: 1 }
       ksAlsoVend: KsScenarioVendorBundleFieldCommanderNtBase
       entries:
@@ -29,7 +29,7 @@
         replaceSlot: [ IDCARD, FEET, GLOVES, BELT ]
       - id: ScenarioVendorBundleNanoplantNtCounterAssault
         replaceSlot: [ IDCARD, FEET, GLOVES, BELT ]
-    - name: Utilities
+    - name: ks-cm-vendor-section-utilities
       entries:
       - id: DefibrillatorCompact
         amount: 2
@@ -40,7 +40,7 @@
       - id: BruteAutoInjector
         amount: 1
     # Only a defender holding the Tank perk can take it; everyone else sees it greyed out.
-    - name: Tank Perk
+    - name: ks-cm-vendor-section-tank-perk
       choices: { KsTankArmor: 1 }
       entries:
       - id: ClothingOuterArmorBulletproof

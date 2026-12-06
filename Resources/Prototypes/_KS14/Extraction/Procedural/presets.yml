@@ -1,0 +1,138 @@
+# Room pack presets with a hole for a structural core (KsCoreDunGen): ksCoreHole is a square of the preset no pack
+# covers (tiles, right and top excluded); the core follows it wherever PrefabDunGen turns the preset. Every slot is a
+# 17x17 pack about eight tiles back from the hole, room for a corridor round the core and the clear band its corridors
+# keep from the core's edge. Neighbouring slots are 3 tiles apart, as in upstream's presets, and every pack lies at
+# y >= 0 (upstream's DungeonTests.TestDungeonPresets).
+# A theme picks its size with its presets field: KsRaidCoreRing5 for a small raid, KsRaidCoreRing12 for a full server.
+
+- type: dungeonPreset
+  id: KsRaidCoreRing5
+  ksCoreHole: 24,24,52,52
+  roomPacks:
+  - 20,60,37,77
+  - 40,60,57,77
+  - 0,30,17,47
+  - 60,30,77,47
+  - 30,0,47,17
+
+- type: dungeonPreset
+  id: KsRaidCoreRing12
+  ksCoreHole: 24,24,52,52
+  roomPacks:
+  - 0,60,17,77
+  - 20,60,37,77
+  - 40,60,57,77
+  - 60,60,77,77
+  - 0,40,17,57
+  - 60,40,77,57
+  - 0,20,17,37
+  - 60,20,77,37
+  - 0,0,17,17
+  - 20,0,37,17
+  - 40,0,57,17
+  - 60,0,77,17
+
+# A sectored map (KsSectorDunGen): the core's hole, a belt round it (ksBelt: the belt is that square less the hole),
+# and the ring outside the belt cut into four sectors by the two axes through the hole's centre, (62,62). Nothing
+# builds a wall between areas: their corridors keep clear of each other, so the only floor across is a gate room.
+# Outer ring: twenty 17x17 slots, 8 tiles back from the belt; the gap across each axis is 11 tiles, so a gate room
+# fits in it with a corridor past each of its doors. Belt: ten 17x7 slots, 8 tiles back from the hole and the belt's
+# edge. Gate slots (ksGates): 3x5 rooms across the belt's edge, four a side, and three across each bulkhead, one in the
+# band between the belt and the outer ring and two in the gap between packs. Checked by KsDungeonSectors.Validate.
+- type: dungeonPreset
+  id: KsRaidSectorRing20
+  ksCoreHole: 48,48,76,76
+  ksBelt: 25,25,99,99
+  ksSectors: true
+  roomPacks:
+  # outer ring, bottom and top rows, then the left and right columns between them
+  - 0,0,17,17
+  - 20,0,37,17
+  - 40,0,57,17
+  - 68,0,85,17
+  - 88,0,105,17
+  - 108,0,125,17
+  - 0,108,17,125
+  - 20,108,37,125
+  - 40,108,57,125
+  - 68,108,85,125
+  - 88,108,105,125
+  - 108,108,125,125
+  - 0,20,17,37
+  - 0,40,17,57
+  - 0,68,17,85
+  - 0,88,17,105
+  - 108,20,125,37
+  - 108,40,125,57
+  - 108,68,125,85
+  - 108,88,125,105
+  # belt: three along the bottom and top, two up each side
+  - 33,33,50,40
+  - 53,33,70,40
+  - 73,33,90,40
+  - 33,84,50,91
+  - 53,84,70,91
+  - 73,84,90,91
+  - 33,43,40,60
+  - 33,63,40,80
+  - 84,43,91,60
+  - 84,63,91,80
+  ksGates:
+  # belt gates: west, east, south, north; on each side two near the corners and two nearer the middle
+  - bounds: 22,30,27,33
+    wall: Belt
+  - bounds: 22,40,27,43
+    wall: Belt
+  - bounds: 22,81,27,84
+    wall: Belt
+  - bounds: 22,91,27,94
+    wall: Belt
+  - bounds: 97,30,102,33
+    wall: Belt
+  - bounds: 97,40,102,43
+    wall: Belt
+  - bounds: 97,81,102,84
+    wall: Belt
+  - bounds: 97,91,102,94
+    wall: Belt
+  - bounds: 30,22,33,27
+    wall: Belt
+  - bounds: 40,22,43,27
+    wall: Belt
+  - bounds: 81,22,84,27
+    wall: Belt
+  - bounds: 91,22,94,27
+    wall: Belt
+  - bounds: 30,97,33,102
+    wall: Belt
+  - bounds: 40,97,43,102
+    wall: Belt
+  - bounds: 81,97,84,102
+    wall: Belt
+  - bounds: 91,97,94,102
+    wall: Belt
+  # bulkhead gates: north, south, west, east
+  - bounds: 60,103,65,106
+    wall: Bulkhead
+  - bounds: 60,112,65,115
+    wall: Bulkhead
+  - bounds: 60,120,65,123
+    wall: Bulkhead
+  - bounds: 60,18,65,21
+    wall: Bulkhead
+  - bounds: 60,9,65,12
+    wall: Bulkhead
+  - bounds: 60,1,65,4
+    wall: Bulkhead
+  - bounds: 18,60,21,65
+    wall: Bulkhead
+  - bounds: 9,60,12,65
+    wall: Bulkhead
+  - bounds: 1,60,4,65
+    wall: Bulkhead
+  - bounds: 103,60,106,65
+    wall: Bulkhead
+  - bounds: 112,60,115,65
+    wall: Bulkhead
+  - bounds: 120,60,123,65
+    wall: Bulkhead
