@@ -23,10 +23,12 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
     protected static readonly LocId SoldMessage = "ks-extraction-fence-sold";
     protected static readonly LocId SoldManyMessage = "ks-extraction-fence-sold-many";
     protected static readonly LocId RefusedNoneMessage = "ks-extraction-fence-refused-none";
+    protected static readonly LocId RefusedTooManyMessage = "ks-extraction-fence-refused-too-many";
     protected static readonly LocId NotContractorMessage = "ks-extraction-fence-not-contractor";
 
     /// <summary>
-    ///     The most items one message may name; a longer one is dropped whole.
+    ///     The most items one message may name; a longer one is refused whole. The window names only the outermost
+    ///         rows, as a bag sells with what is in it, so only a forged or very odd load comes near it.
     /// </summary>
     public const int MaxSellItems = 512;
 
@@ -84,7 +86,10 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
         }
 
         if (args.Items.Count > MaxSellItems)
+        {
+            Refuse(sellPoint, userUid, RefusedTooManyMessage);
             return;
+        }
 
         var carried = new List<KsRaidCarriedItem>();
         _lootSystem.CollectCarried(userUid, carried);
@@ -95,9 +100,10 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
         }
 
         var roots = new List<EntityUid>();
+        var named = new HashSet<EntityUid>();
         foreach (var netEntity in args.Items)
         {
-            if (TryGetEntity(netEntity, out var rootUid) && carriedSet.Contains(rootUid.Value) && !roots.Contains(rootUid.Value))
+            if (TryGetEntity(netEntity, out var rootUid) && carriedSet.Contains(rootUid.Value) && named.Add(rootUid.Value))
                 roots.Add(rootUid.Value);
         }
 

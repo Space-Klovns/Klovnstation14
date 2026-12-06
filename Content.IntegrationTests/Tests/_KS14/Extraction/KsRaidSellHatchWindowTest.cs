@@ -247,6 +247,58 @@ public sealed class KsRaidSellHatchWindowTest : KsRaidSellHatchFixture
     }
 
     /// <summary>
+    ///     A ticked bag full of loot is sent as the bag alone, not a uid per row (which a big enough haul would push
+    ///         past the message's cap), and the sale still pays for everything in it.
+    /// </summary>
+    [Test]
+    public async Task TickedBagSendsOnlyTheBag()
+    {
+        const int contentCount = 20;
+        await SetUpWorld();
+        EntityUid bagUid = default;
+        var contentUids = new List<EntityUid>();
+        var expectedSale = 0;
+        await Server.WaitAssertion(() =>
+        {
+            bagUid = SSpawnAtPosition(_pricedBag, SellMap.GridCoords);
+            var containerSystem = SEntMan.System<SharedContainerSystem>();
+            var container = containerSystem.EnsureContainer<Robust.Shared.Containers.Container>(bagUid, LootBagContainer);
+            for (var i = 0; i < contentCount; i++)
+            {
+                var lootUid = SpawnLoot();
+                Assert.That(containerSystem.Insert(lootUid, container), "precondition: the loot is in the bag");
+                contentUids.Add(lootUid);
+            }
+
+            StartRaid();
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(A1, bagUid), "precondition: held");
+            expectedSale = RowScrip(contentUids.Append(bagUid).ToArray());
+            Assert.That(expectedSale, Is.GreaterThan(0), "precondition: the loot is worth scrip");
+        });
+        await OpenSellUi();
+
+        var sent = new List<IReadOnlyList<EntityUid>>();
+        await Client.WaitPost(() =>
+        {
+            var window = FindWindow();
+            Assert.That(window.Rows, Has.Count.EqualTo(contentCount + 1), "precondition: the bag and each thing in it are rows");
+            window.OnSell += uids => sent.Add(uids);
+            FindRow(window, bagUid)!.Press();
+            Press(window.SellSelectedButton);
+        });
+        Assert.That(sent, Has.Count.EqualTo(1), "one press should be one sale");
+        Assert.That(sent[0], Is.EqualTo(new[] { Pair.ToClientUid(bagUid) }), "only the bag should be sent; what is in it goes with it");
+
+        await Pair.RunTicksSync(10);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(bagUid), "the bag should be sold");
+            Assert.That(contentUids.All(SEntMan.Deleted), "everything in the bag should be sold with it");
+            Assert.That(GetScrip(), Is.EqualTo(StartingScrip + expectedSale), "the sale should pay for the bag and all of its contents");
+        });
+    }
+
+    /// <summary>
     ///     Sell all asks first: one press only arms it, the second sells everything listed.
     /// </summary>
     [Test]

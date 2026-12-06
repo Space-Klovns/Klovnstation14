@@ -11,10 +11,31 @@ namespace Content.Client._KS14.Tgui.Windows.Fence;
 ///     The fence's sell hatch, laid out as tgui's status + list windows: a notice, a status Section with the scrip and
 ///         the totals, then one filling, scrolling Section listing what the player carries that sells, with Sell
 ///         selected and Sell all in its title. Only shows and picks: the bound user interface builds the model and sends
-///         the sale. Rows are kept by item across rebuilds, so ticks and scroll survive them.
+///         the sale. Rows are kept by item across rebuilds, so ticks and scroll survive them. Never narrower than the
+///         title buttons and a readable item name need in the current language and theme, and as tall as its contents
+///         up to <see cref="MaxDefaultHeight"/> until the player resizes it.
 /// </summary>
 public sealed class KsTguiSellHatchWindow : FancyWindow
 {
+    /// <summary>
+    ///     tg's catalogue-ish 460, widened for Russian; the window grows past it when its contents need more.
+    /// </summary>
+    private const float DefaultWidth = 480f;
+
+    /// <summary>
+    ///     The window follows its contents' height up to this, then the list scrolls.
+    /// </summary>
+    public const float MaxDefaultHeight = 560f;
+
+    /// <summary>
+    ///     The least room an item's name keeps before the window grows wider: about a dozen letters in either theme.
+    /// </summary>
+    public const float MinimumNameWidth = 120f;
+
+    private static readonly Vector2 BaseMinSize = new(360f, 200f);
+
+    private readonly BoxContainer _root;
+    private readonly KsTguiSection _listSection;
     private readonly KsTguiNoticeBox _closedNotice;
     private readonly KsTguiLabeledListItem _balanceItem;
     private readonly KsTguiAnimatedNumber _balanceNumber;
@@ -24,7 +45,7 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
     private readonly KsTguiButton _sellSelectedButton;
     private readonly KsTguiConfirmButton _sellAllButton;
     private readonly KsTguiNoticeBox _emptyNotice;
-    private readonly BoxContainer _rowsBox;
+    private readonly KsTguiSellHatchRowList _rowsBox;
     private readonly Label _hiddenLabel;
 
     private readonly Dictionary<EntityUid, KsTguiSellHatchRow> _rowsByUid = new();
@@ -32,6 +53,9 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
     private readonly HashSet<EntityUid> _ticked = new();
     private KsTguiSellHatchModel _model = new([], 0, null, null);
     private bool _rebuildPending;
+    private bool _fitPending = true;
+    private bool _followContentHeight = true;
+    private float? _fittedHeight;
 
     /// <summary>
     ///     The player asked to sell these items.
@@ -52,6 +76,8 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
 
     public KsTguiCheckboxButton SelectAllButton => _selectAllButton;
 
+    public KsTguiSection ListSection => _listSection;
+
     public bool ClosedNoticeShown => _closedNotice.Visible;
 
     public bool EmptyNoticeShown => _emptyNotice.Visible;
@@ -64,10 +90,10 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
 
     public KsTguiSellHatchWindow()
     {
-        MinSize = new Vector2(360f, 300f);
-        SetSize = new Vector2(480f, 560f); // tg's catalogue-ish 460, widened for Russian
+        MinSize = BaseMinSize;
+        SetSize = new Vector2(DefaultWidth, MaxDefaultHeight);
 
-        var root = new BoxContainer
+        var root = _root = new BoxContainer
         {
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             SeparationOverride = KsTguiSection.Gap,
@@ -114,12 +140,13 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
             ConfirmIcon = KsTguiIcons.Check,
         };
         _sellAllButton.Confirmed += SellAll;
-        var actions = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal };
+        // Apart in both themes: tgui's own 2px button margin is not in Baron's.
+        var actions = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 4 };
         actions.AddChild(_selectAllButton);
         actions.AddChild(_sellSelectedButton);
         actions.AddChild(_sellAllButton);
 
-        var listSection = new KsTguiSection
+        var listSection = _listSection = new KsTguiSection
         {
             Title = Loc.GetString("ks-tgui-fence-hatch-on-you"),
             Buttons = actions,
@@ -134,12 +161,7 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
         };
         _emptyNotice = new KsTguiNoticeBox { Text = Loc.GetString("ks-tgui-fence-hatch-empty"), NoticeColor = KsTguiNoticeColor.Info };
         listBody.AddChild(_emptyNotice);
-        _rowsBox = new BoxContainer
-        {
-            Orientation = BoxContainer.LayoutOrientation.Vertical,
-            SeparationOverride = 2, // KsTguiList's 2px between rows
-            HorizontalExpand = true,
-        };
+        _rowsBox = new KsTguiSellHatchRowList();
         listBody.AddChild(_rowsBox);
         _hiddenLabel = new Label { FontColorOverride = KsTguiPalettes.Label, Visible = false };
         listBody.AddChild(_hiddenLabel);
@@ -161,11 +183,70 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
     {
         base.FrameUpdate(args);
 
+        if (_fitPending)
+            FitToContents();
+
         if (!_rebuildPending)
             return;
 
         _rebuildPending = false;
         OnRebuildRequested?.Invoke();
+    }
+
+    protected override void Resized()
+    {
+        base.Resized();
+        _fitPending = true;
+    }
+
+    protected override void StylePropertiesChanged()
+    {
+        base.StylePropertiesChanged();
+        _fitPending = true;
+    }
+
+    /// <summary>
+    ///     Sizes the window from its laid-out contents: the minimum width is what the list's title row and every row with
+    ///         <see cref="MinimumNameWidth"/> for its name need, and the height follows the contents up to
+    ///         <see cref="MaxDefaultHeight"/> until the player resizes the window. Runs again until nothing changes, since
+    ///         each change is only laid out on the next frame.
+    /// </summary>
+    private void FitToContents()
+    {
+        if (_root.Size.X <= 0f)
+            return;
+
+        // A height the player dragged to is theirs from then on.
+        if (_fittedHeight is { } fittedHeight && !MathHelper.CloseTo(SetSize.Y, fittedHeight))
+            _followContentHeight = false;
+
+        var rootMargin = new Vector2(_root.Margin.SumHorizontal, _root.Margin.SumVertical);
+        var frame = Size - _root.Size - rootMargin; // title bar and borders
+
+        var shortfall = _listSection.TitleShortfall;
+        foreach (var row in _rows)
+        {
+            if (row.Size.X > 0f)
+                shortfall = MathF.Max(shortfall, row.NeededWidth(MinimumNameWidth) - row.Size.X - row.Margin.SumHorizontal);
+        }
+
+        var minWidth = MathF.Ceiling(MathF.Max(BaseMinSize.X, Size.X + shortfall));
+        var width = MathF.Max(SetSize.X, minWidth);
+
+        var height = SetSize.Y;
+        if (_followContentHeight)
+        {
+            _root.Measure(new Vector2(_root.Size.X + rootMargin.X, float.PositiveInfinity));
+            height = Math.Clamp(MathF.Ceiling(frame.Y + _root.DesiredSize.Y), BaseMinSize.Y, MaxDefaultHeight);
+        }
+
+        MinSize = new Vector2(minWidth, BaseMinSize.Y);
+        var size = new Vector2(width, height);
+        _fitPending = !MathHelper.CloseTo(SetSize.X, width) || !MathHelper.CloseTo(SetSize.Y, height);
+        if (_fitPending)
+            SetSize = size;
+
+        _fittedHeight = height;
     }
 
     /// <summary>
@@ -225,6 +306,7 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
         _hiddenLabel.Text = Loc.GetString("ks-tgui-fence-hatch-hidden", ("count", model.HiddenCount));
         UpdateBalance(model.Balance);
         RefreshSelection();
+        _fitPending = true;
     }
 
     private void UpdateBalance(int? balance)
@@ -270,14 +352,14 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
     }
 
     /// <summary>
-    ///     The rows the player ticked, and those a ticked row above takes along.
+    ///     The rows the player ticked, and those a ticked row above takes along (<paramref name="covered"/>).
     /// </summary>
-    private List<KsTguiSellHatchRowModel> SelectedRows()
+    private List<KsTguiSellHatchRowModel> SelectedRows(HashSet<EntityUid> covered)
     {
         var selected = new List<KsTguiSellHatchRowModel>();
         foreach (var rowModel in _model.Rows)
         {
-            if (_ticked.Contains(rowModel.Uid) || _model.IsCoveredBy(rowModel, _ticked))
+            if (_ticked.Contains(rowModel.Uid) || covered.Contains(rowModel.Uid))
                 selected.Add(rowModel);
         }
 
@@ -286,13 +368,13 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
 
     private void RefreshSelection()
     {
+        var covered = _model.CoveredBy(_ticked);
         foreach (var row in _rows)
         {
-            if (row.RowModel is { } rowModel)
-                row.SetChecked(_ticked.Contains(row.Uid), _model.IsCoveredBy(rowModel, _ticked));
+            row.SetChecked(_ticked.Contains(row.Uid), covered.Contains(row.Uid));
         }
 
-        var selected = SelectedRows();
+        var selected = SelectedRows(covered);
         _selectedItem.Text = Summary(selected);
         _everythingItem.Text = Summary(_model.Rows);
         _selectAllButton.Checked = _rows.Count > 0 && selected.Count == _rows.Count;
@@ -316,29 +398,38 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
             ("currency", Loc.GetString("ks-extraction-fence-currency", ("amount", scrip))));
     }
 
+    /// <summary>
+    ///     Sells the ticked rows that no ticked row above takes along: a bag is sent alone and sells with everything in
+    ///         it, so a full bag stays one item of the message, however much loot it holds.
+    /// </summary>
     private void SellSelected()
     {
-        var selected = SelectedRows();
-        if (selected.Count == 0)
-            return;
-
-        var uids = new List<EntityUid>(selected.Count);
-        foreach (var rowModel in selected)
+        var covered = _model.CoveredBy(_ticked);
+        var uids = new List<EntityUid>();
+        foreach (var rowModel in _model.Rows)
         {
-            uids.Add(rowModel.Uid);
+            if (_ticked.Contains(rowModel.Uid) && !covered.Contains(rowModel.Uid))
+                uids.Add(rowModel.Uid);
         }
+
+        if (uids.Count == 0)
+            return;
 
         _ticked.Clear();
         RefreshSelection();
         OnSell?.Invoke(uids);
     }
 
+    /// <summary>
+    ///     Sells every row that isn't inside another: the rest go with the bag they are in.
+    /// </summary>
     private void SellAll()
     {
-        var uids = new List<EntityUid>(_model.Rows.Count);
+        var uids = new List<EntityUid>();
         foreach (var rowModel in _model.Rows)
         {
-            uids.Add(rowModel.Uid);
+            if (rowModel.ParentRowUid == null)
+                uids.Add(rowModel.Uid);
         }
 
         OnSell?.Invoke(uids);

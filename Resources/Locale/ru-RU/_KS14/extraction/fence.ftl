@@ -15,6 +15,7 @@ ks-extraction-fence-sold-many = { $count } { $count ->
    *[many] талонов
 }.
 ks-extraction-fence-refused-none = Скупщику нечего покупать.
+ks-extraction-fence-refused-too-many = Скупщик отмахивается: слишком много за раз. Продавайте частями.
 ks-extraction-fence-not-contractor = Скупщик с вами не говорит.
 ks-extraction-fence-currency = { $amount ->
     [one] талон

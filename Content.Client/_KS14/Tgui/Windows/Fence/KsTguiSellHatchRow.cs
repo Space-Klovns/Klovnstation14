@@ -1,5 +1,6 @@
 using Content.Client._KS14.Tgui.Controls;
 using Content.Client._KS14.Tgui.Tooltips;
+using System.Numerics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Utility;
@@ -18,10 +19,15 @@ public sealed class KsTguiSellHatchRow : KsTguiImageButton
     /// </summary>
     private const float IndentStep = 12f;
 
+    /// <summary>
+    ///     The space between the name and where the item is, beyond the row's own separation.
+    /// </summary>
+    private const float NameGap = 6f;
+
     private readonly KsTguiIcon _tick;
-    private readonly Label _nameLabel;
-    private readonly Label _whereLabel;
-    private readonly Label _priceLabel;
+    private readonly KsTguiEllipsisLabel _nameLabel;
+    private readonly KsTguiEllipsisLabel _whereLabel;
+    private readonly KsTguiEllipsisLabel _priceLabel;
     private string? _tooltipNote;
     private bool _checked;
     private bool _covered;
@@ -64,30 +70,28 @@ public sealed class KsTguiSellHatchRow : KsTguiImageButton
         };
         row.AddChild(_tick);
 
-        _nameLabel = new Label
+        // The name takes what the other columns leave and is the first thing cut short; the tooltip has it in full.
+        _nameLabel = new KsTguiEllipsisLabel
         {
-            ClipText = true,
             HorizontalExpand = true,
             VerticalAlignment = VAlignment.Center,
             MouseFilter = MouseFilterMode.Ignore,
         };
         row.AddChild(_nameLabel);
 
-        _whereLabel = new Label
+        // Where and price are columns: the list gives every row the same widths (KsTguiSellHatchRowList).
+        _whereLabel = new KsTguiEllipsisLabel
         {
-            ClipText = true,
-            MinWidth = 90f,
-            MaxWidth = 130f,
+            Margin = new Thickness(NameGap, 0f, 0f, 0f),
             FontColorOverride = KsTguiPalettes.Label,
             VerticalAlignment = VAlignment.Center,
             MouseFilter = MouseFilterMode.Ignore,
         };
         row.AddChild(_whereLabel);
 
-        _priceLabel = new Label
+        _priceLabel = new KsTguiEllipsisLabel
         {
             Align = Label.AlignMode.Right,
-            MinWidth = 60f, // width={5}, so prices line up down the list
             VerticalAlignment = VAlignment.Center,
             MouseFilter = MouseFilterMode.Ignore,
         };
@@ -117,11 +121,38 @@ public sealed class KsTguiSellHatchRow : KsTguiImageButton
     /// </summary>
     public bool Covered => _covered;
 
-    public string NameText => _nameLabel.Text ?? string.Empty;
+    public string NameText => _nameLabel.FullText;
 
-    public string WhereText => _whereLabel.Text ?? string.Empty;
+    public string WhereText => _whereLabel.FullText;
 
-    public string PriceText => _priceLabel.Text ?? string.Empty;
+    public string PriceText => _priceLabel.FullText;
+
+    public KsTguiEllipsisLabel NameLabel => _nameLabel;
+
+    public KsTguiEllipsisLabel WhereLabel => _whereLabel;
+
+    public KsTguiEllipsisLabel PriceLabel => _priceLabel;
+
+    /// <summary>
+    ///     Gives the where and price columns their widths, the same in every row so they line up down the list.
+    /// </summary>
+    public void SetColumnWidths(float whereWidth, float priceWidth)
+    {
+        if (!MathHelper.CloseTo(_whereLabel.SetWidth, whereWidth))
+            _whereLabel.SetWidth = whereWidth;
+
+        if (!MathHelper.CloseTo(_priceLabel.SetWidth, priceWidth))
+            _priceLabel.SetWidth = priceWidth;
+    }
+
+    /// <summary>
+    ///     How wide the row must be, margin included, to give the name <paramref name="nameWidth"/>.
+    /// </summary>
+    public float NeededWidth(float nameWidth)
+    {
+        Measure(Vector2Helpers.Infinity);
+        return DesiredSize.X + nameWidth;
+    }
 
     /// <summary>
     ///     What a press does: ticks or unticks the row, unless a ticked row above already takes it.
@@ -138,11 +169,11 @@ public sealed class KsTguiSellHatchRow : KsTguiImageButton
     {
         RowModel = rowModel;
         Margin = new Thickness(rowModel.Indent * IndentStep, 0f, 0f, 0f);
-        _nameLabel.Text = rowModel.Name;
-        _whereLabel.Text = rowModel.Where;
-        _priceLabel.Text = rowModel.Scrip is { } scrip
+        _nameLabel.FullText = rowModel.Name;
+        _whereLabel.FullText = rowModel.Where;
+        _priceLabel.FullText = rowModel.Scrip is { } scrip
             ? Loc.GetString("ks-tgui-fence-hatch-price", ("scrip", scrip), ("currency", Loc.GetString("ks-extraction-fence-currency", ("amount", scrip))))
-            : null;
+            : string.Empty;
 
         SellButton.Disabled = closedReason != null;
         SellButton.ToolTip = closedReason;
@@ -166,6 +197,14 @@ public sealed class KsTguiSellHatchRow : KsTguiImageButton
         message.PushTag(new MarkupNode("bold", null, null));
         message.AddText(NameText);
         message.Pop();
+
+        if (!string.IsNullOrEmpty(WhereText))
+        {
+            message.PushNewline();
+            message.PushColor(KsTguiPalettes.Label);
+            message.AddText(WhereText);
+            message.Pop();
+        }
 
         if (_covered && RowModel?.ParentName is { } parentName)
         {
