@@ -48,7 +48,7 @@ namespace Content.Shared.Weapons.Ranged.Systems;
 public abstract partial class SharedGunSystem : EntitySystem
 {
     // FH start
-    [Dependency] private readonly AlternateGunSystem _altGun = default!;
+    [Dependency] private AlternateGunSystem _altGun = default!;
     // FH end
     [Dependency] private _KS14.NPC.Systems.SharedNpcSensorSystem _npcSensorSystem = default!; // KS14: ANK
     [Dependency] private _KS14.FarSound.FarSoundSystem _farsoundSystem = default!;// KS14
