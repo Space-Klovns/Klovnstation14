@@ -10,7 +10,7 @@ namespace Content.Shared._KS14.Atmos.FoamBlanket;
 ///     Never saved: the contacts that make it come back on their own once a map is loaded.
 /// </remarks>
 [RegisterComponent, UnsavedComponent]
-[Access(typeof(SharedKsFoamBlanketSystem), Other = AccessPermissions.Read)]
+[Access(typeof(KsSharedFoamBlanketSystem), Other = AccessPermissions.Read)]
 public sealed partial class KsInFoamComponent : Component
 {
     /// <summary>

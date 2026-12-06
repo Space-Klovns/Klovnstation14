@@ -17,7 +17,7 @@ public sealed partial class NPCCombatSystem
         SubscribeLocalEvent<NPCMeleeCombatComponent, ComponentShutdown>(OnMeleeShutdown);
     }
 
-    private void OnMeleeShutdown(EntityUid uid, NPCMeleeCombatComponent component, ComponentShutdown args)
+    private void OnMeleeShutdown(EntityUid uid, NPCMeleeCombatComponent component, ref ComponentShutdown args)
     {
         if (TryComp<CombatModeComponent>(uid, out var combatMode))
         {
@@ -89,9 +89,9 @@ public sealed partial class NPCCombatSystem
         }
 
         // TODO: When I get parallel operators move this as NPC combat shouldn't be handling this.
-        _steering.Register(uid, new EntityCoordinates(component.Target, Vector2.Zero), steering);
+        _steering.Register(uid, KsGetMeleeSteerCoordinates(uid, component) /* KS14: new EntityCoordinates(component.Target, Vector2.Zero) -> beside a vehicle's hull, not under it */, steering);
 
-        if (distance > weapon.Range)
+        if (KsGetMeleeDistance(uid, component.Target, distance) /* KS14: distance -> to a vehicle's nearest part */ > weapon.Range)
         {
             component.Status = CombatStatus.TargetOutOfRange;
             return;

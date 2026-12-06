@@ -184,6 +184,13 @@ Every example is on `IPrototypeManager.PartialDirectory` (`RobustToolbox/Robust.
 - **Verbose names**, even where existing code is terse: `_transformSystem`, `physicsComponent`, `spriteComponent`, not `_xform`, `body`, `sprite`. `[DataField]` members get some leeway.
 - **Names imply type**: `...Uid` (`EntityUid`), `...Entity` (`Entity<T>`), `...NetEntity`, `...Component`, `...Query`. The primary subject of a handler may stay bare (`entity`, `ent`, `uid`) and a local event is `ev`; once a second thing of the same kind is in scope, use suffixes.
 - **`Ks` prefix** on a new prototype id or type name that could plausibly collide with upstream's, now or later (`KsCCVars`, `KsBlack`, `KsCatwalkIron`). Skip it when the name is distinctive enough already (`Anchorless`, `ArcFlash`). Ask "would upstream plausibly ship this exact name?".
+- **`Ks` comes first**, before any other prefix on the name, so every fork type, id and method sorts and searches under `Ks`: `KsSharedLawnmowerBladesSystem`, `KsFakeTranslator`, `KsActionRally`, `KsBaseSplatter`, `KsOnVehicleStartup`, not `SharedKs...`, `FakeKs...`, `ActionKs...`, `BaseKs...`, `OnKsVehicleStartup`. The one exception is an interface's `I`, which .NET naming puts in front: `IKsTranslator`. The client and server halves of a shared system keep the plain name (`KsLawnmowerBladesSystem`).
+  - **A method's `Ks` stays where it is only if the words from `Ks` onward begin with one of these, spelled exactly**; otherwise it moves to the front, however closely the method relates to something `Ks`-named:
+    1. a type, minus a trailing `Event`, `Component`, `System` or `Prototype`: a handler for `KsGetDrawDepthEvent` is `OnKsGetDrawDepth` (not `KsOnGetDrawDepth` or `KsOnKsGetDrawDepth`); a strap's handler for `KsDrawDepthChangedEvent` is `OnStrapKsDrawDepthChanged`; one for `EndCollideEvent` on a `KsClimbSurfacesComponent` is `OnKsClimbSurfacesEndCollide`.
+    2. a prototype id.
+    3. a member of the same class, partial files included, reading a field's `_ks` as `Ks`: `UpdateKsSpacingThrust` (the `KsSpacingThrust` property of `AtmosphereSystem`), `HideKsFolderIcon` (`ActionButton._ksFolderIcon`).
+
+    Not on that list: namespaces, folders, and members of other classes. So `KsTryOpenTgui` (nothing is named `KsTgui`), `KsSetTheme` (an extension on `Control`; `KsTheme` is `FancyWindow`'s), `KsOnClimbStartCollide` (no `KsClimbStart...`), `KsOnVehicleStartup`.
 - **No `Ks` prefix on path-referenced files inside `_KS14/`** (shaders, textures, audio, fonts): `/Textures/_KS14/Shaders/lobby_contrast.swsl`, not `ks_lobby_contrast.swsl`. Prototype ids, type names (and their `.cs` files), locale keys and style classes still follow the prefix rule, as they share one namespace with upstream.
 - **`TryGet...` is a pure lookup.** If it creates the thing when missing, call it `Resolve...` or `Ensure...`.
 - **`"metaAtlas": false`** in a large sprite's `meta.json` keeps it out of the startup atlas (VRAM for the whole session) and loads it on demand.
@@ -349,10 +356,63 @@ Everything under `Robust.{Shared,Client,Server}/GameObjects/`, subfolders includ
 - **Read a prototype's component without spawning**: `ProtoMan.Index(id).TryComp<TComp>(out var component, Factory)`. The instance is shared by every reader: read-only.
 - **A `TimeSpan` `[DataField]`** reads a plain number as seconds (`2.5`), or one number with one unit suffix (`s`, `m`, `h`: `1.5m`). No `ms`, no `1h30m` (`TimeSpanExt.TryTimeSpan`).
 - **`[AutoPausedField]`** (with `[AutoGenerateComponentPause]`) shifts a `TimeSpan`, `TimeSpan?` or `Dictionary<TKey, TimeSpan>` forward by however long the entity was paused, and dirties it if it's also `[AutoNetworkedField]`. Use it on every absolute end time, or paused timers expire the moment they unpause.
+- **A sound played from a system starts on a tick**, so a clip queued for when the last one ends starts up to a tick late: queue it a tick early (`TickPeriod`) to loop without a gap (`KsSharedLawnmowerBladesSystem.PickDriveSound`).
 - **`ValueList<T>`** (`Robust.Shared.Collections`) is a `List<T>` in a struct, for method-local scratch lists. A copy shares the array but not the count, so pass it by `ref`; it doesn't throw if changed while enumerated.
 - **An enum's `Equals` boxes both sides** (it's `System.Enum`'s, taking `object`): two allocations where `==` is one integer compare. It matters in bulk: `PathfindingData.Equals` boxed `PathfindingBreadcrumbFlag`s under every `PathPoly` lookup, about 230 KB and 60% of an NPC tactical search's allocations. Use `==`, `!=` or `(flags & Flag) != 0`, above all in any `IEquatable<T>.Equals` or `GetHashCode` of a dictionary key, which runs on every lookup. `HasFlag` doesn't box on current .NET, but `&` doesn't rely on the JIT. To find allocations, `GC.GetTotalAllocatedBytes(precise: true)` says how much and an `EventListener` on `Microsoft-Windows-DotNETRuntime` (GC keyword `0x1`, `Verbose`) gets `GCAllocationTick` events naming the type; both work in integration tests.
 
 **Engine version**: the `RobustToolbox` submodule is pinned, currently v295.0.1. When bumping it, read [RELEASE-NOTES.md](https://github.com/space-wizards/RobustToolbox/blob/master/RELEASE-NOTES.md) for every version in between and check whether upstream SS14 already shipped the content-side fix (porting it is cheaper and keeps merges clean). Bumps bring new debug assertions, so run the tests in Debug as well as building Release (§5).
+
+### Component state that differs per player
+
+A networked component's state goes to every player who can see the entity, and a modified client can read all of it. When that is wrong (private data, a hidden role, an answer that is different for each player), there are three tools. Pick the first that fits:
+
+| You want | Use | Cost |
+| --- | --- | --- |
+| Only the player controlling this entity gets it | `SendOnlyToOwner` | One comparison per send |
+| Some players get the component and others don't | `SessionSpecific` and a `ComponentGetStateAttemptEvent` handler | An event per player per send |
+| Everyone gets it, saying something different to each | A `ComponentGetState` handler that reads `args.Player` | Building a state per player |
+
+**`SendOnlyToOwner`**: an override on the component, nothing else. For what only the player in that body should know (`AlertsComponent`, `ChangelingIdentityComponent`).
+
+```csharp
+[RegisterComponent, NetworkedComponent]
+public sealed partial class AlertsComponent : Component
+{
+    public override bool SendOnlyToOwner => true;
+}
+```
+
+**`SessionSpecific`**: makes the engine ask, for each player, whether to send the component at all. The override only turns the question on; the handler answers it, and without one everybody is sent it as before. All or nothing: for hiding a whole component (`RevolutionaryComponent`, `FollowedComponent`).
+
+```csharp
+public override bool SessionSpecific => true; // on the component
+
+[SubscribeLocalEvent]
+private void OnGetStateAttempt(Entity<RevolutionaryComponent> entity, ref ComponentGetStateAttemptEvent args)
+{
+    args.Cancelled = !CanGetState(args.Player); // SharedRevolutionarySystem: revs, and whoever sees antag icons
+}
+```
+
+**A per-player state**: a hand-written `ComponentGetState` handler, with neither override. For one answer about the receiving player, where the data behind it must stay on the server: whether *their* shots pass through this mob, without sending anyone's factions (`KsFactionCollisionSystem`, `KsAmmoPickupSystem`).
+
+```csharp
+[SubscribeLocalEvent]
+private void OnGetState(Entity<NpcFactionMemberComponent> entity, ref ComponentGetState args)
+{
+    var shotsPass = args.Player?.AttachedEntity is { } playerUid && ShotsPass(playerUid, entity);
+    args.State = new KsNpcFactionMemberComponentState(shotsPass);
+}
+```
+
+`[AutoGenerateComponentState]` builds one state for everyone, so this needs its own `[Serializable, NetSerializable]` state class and a `ComponentHandleState` handler too.
+
+Traps, all silent:
+
+- **Stale answers.** A state is only sent again when the component is dirtied, and what the answer depends on is usually somewhere else: the receiving player's side, role or body. The engine re-sends a `SendOnlyToOwner` or `SessionSpecific` component only when a player attaches to *that* entity (`ServerMetaDataSystem.OnActorPlayerAttach`). Everything else is yours: `Dirty` every affected component when the thing it depends on changes (`SharedRevolutionarySystem.DirtyRevComps`; `KsFactionCollisionSystem` on a change of side or body). Forgotten, a client keeps an answer that was true once. Test the change, not just the first send (`KsFactionCollisionPredictionTest`).
+- **`args.Player` is null** when the state is for a replay. Treat it as nobody.
+- **Refusing is not removing.** A refused player is sent nothing; a copy their client already has, from an earlier send or from the entity's prototype, stays as it was. Don't read `HasComp` on a client as "I was allowed to see this" unless the component is only ever added at runtime.
+- **A client's own copy of unsent data is the prototype's.** Shared code that reads it on a client decides wrongly, the same way every time: NPC factions are the standing example (the `prediction` skill).
 
 ### Events
 

@@ -42,7 +42,7 @@ public sealed partial class BoilTileEffect : KsTileEffect
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private SharedAtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private KsFluidmosPropertiesSystem _fluidmosPropertiesSystem = default!;
-    [Dependency] private Content.Shared._KS14.Atmos.FoamBlanket.SharedKsFoamBlanketSystem _foamBlanketSystem = default!;
+    [Dependency] private Content.Shared._KS14.Atmos.FoamBlanket.KsSharedFoamBlanketSystem _foamBlanketSystem = default!;
 
     /// <summary>
     ///     Energy, in joules, that boiling one unit takes out of the solution. Null takes the reagent's Fluidmos latent

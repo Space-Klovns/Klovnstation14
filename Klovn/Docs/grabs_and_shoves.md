@@ -167,8 +167,9 @@ carry). Their icons are tgstation's midnight HUD's `act_throw`/`act_resist`, in
 
 ## Combat mode sounds
 
-Turning combat mode on or off plays tgstation's `ui_togglecombat.ogg` / `ui_toggleoffcombat.ogg`, heard only by the
+Turning combat mode on or off can play a custom sound (based on datafields), heard only by the
 player who toggled it, at tgstation's 25% scaled by the interface volume setting.
+Originally, tgstation's `ui_togglecombat.ogg` / `ui_toggleoffcombat.ogg` were used for this; these were removed because the origin of these sounds is unacceptable. DO NOT RE-ADD THEM.
 
 ## Extending it
 
@@ -428,7 +429,7 @@ nowhere, and loose things are hard bodies that the collision itself already push
 
 **Explosions** are the second user. Stock explosions throw only dynamic bodies, which a mob isn't, so
 `ExplosionSystem.KsThrowMob` (`ExplosionSystem.Klovn.ThrowMobs.cs`, called from `ProcessEntity`) throws any mob with
-`KsExplosionThrownComponent` (on `BaseSpeciesMob`) away from the epicenter and marks it, with no source. Everything
+`KsThrowableMobComponent` (thrown by `KsMobThrowSystem`) (on `BaseSpeciesMob`) away from the epicenter and marks it, with no source. Everything
 is data on the component: `MinThrowForce` (below it the mob stays put), `SpeedPerForce` and `MaxSpeed`,
 `DistancePerForce` and `MaxDistance`, `KnockdownTime` and `Slam`. The force is the explosion's own throw force on the
 mob's tile, ten times the square root of the intensity there, and is zero wherever the explosion throws nothing: a

@@ -78,6 +78,7 @@ public sealed partial class MenuButton : ContainerButton
 
     protected override void EnteredTree()
     {
+        base.EnteredTree(); // KS14: Required by the engine's control lifecycle.
         _inputManager.OnKeyBindingAdded += OnKeyBindingChanged;
         _inputManager.OnKeyBindingRemoved += OnKeyBindingChanged;
         _inputManager.OnInputModeChanged += OnKeyBindingChanged;
@@ -85,6 +86,7 @@ public sealed partial class MenuButton : ContainerButton
 
     protected override void ExitedTree()
     {
+        base.ExitedTree(); // KS14: Required by the engine's control lifecycle.
         _inputManager.OnKeyBindingAdded -= OnKeyBindingChanged;
         _inputManager.OnKeyBindingRemoved -= OnKeyBindingChanged;
         _inputManager.OnInputModeChanged -= OnKeyBindingChanged;

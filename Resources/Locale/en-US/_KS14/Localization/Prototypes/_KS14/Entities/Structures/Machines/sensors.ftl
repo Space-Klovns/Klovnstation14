@@ -1,8 +1,8 @@
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
-ent-BaseKsSensorCircuitboard = machine board
+ent-KsBaseSensorCircuitboard = machine board
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
-ent-BaseKsSensorMachine =
+ent-KsBaseSensorMachine =
     .desc = { "" }
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml

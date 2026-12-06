@@ -10,8 +10,8 @@ public sealed partial class KsFieldCommanderRuleSystem
 {
     #region Perks
 
-    [Dependency] private SharedKsPerkSystem _perkSystem = default!;
-    [Dependency] private SharedKsPerkChoiceSystem _perkChoiceSystem = default!;
+    [Dependency] private KsSharedPerkSystem _perkSystem = default!;
+    [Dependency] private KsSharedPerkChoiceSystem _perkChoiceSystem = default!;
 
     /// <summary>
     ///     The perk a defender picked this round, if any.

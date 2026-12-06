@@ -3,7 +3,7 @@ using Content.Shared._KS14.Perks;
 namespace Content.Client._KS14.Perks;
 
 /// <inheritdoc/>
-public sealed partial class KsPerkChoiceSystem : SharedKsPerkChoiceSystem
+public sealed partial class KsPerkChoiceSystem : KsSharedPerkChoiceSystem
 {
     [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
 

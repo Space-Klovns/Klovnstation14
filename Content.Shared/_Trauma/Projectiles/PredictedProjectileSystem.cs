@@ -52,6 +52,8 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
     [Dependency] private _KS14.Projectiles.KsProjectileFalloffSystem _ksProjectileFalloffSystem = default!; // KS14
     [Dependency] private _KS14.PredictedSpawning.KsSharedPredictedSpawnSystem _ksPredictedSpawnSystem = default!; // KS14
     [Dependency] private _KS14.Impacts.KsImpactSurfaceSystem _ksImpactSurfaceSystem = default!; // KS14
+    [Dependency] private _KS14.Damage.Pending.KsPendingDamageSystem _ksPendingDamageSystem = default!; // KS14
+    [Dependency] private _KS14.BloodSpray.BloodSpraySystem _ksBloodSpraySystem = default!; // KS14
 
     private EntityQuery<ProjectileComponent> _query;
     private EntityQuery<PhysicsComponent> _physicsQuery;
@@ -168,6 +170,14 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         if (comp.KsPassesUndamageable && !HasComp<DamageableComponent>(target))
             return;
 
+        // KS14 start: on a client, only what it predicts hits anything. Anyone else's shot, and the hidden server copy of
+        //      its own, is the server's to resolve: a hit made here dealt damage the next state put back, and the server's
+        //      hit dealt again (health flickered), and left the copy spent, which no state undoes.
+        var keptCopy = _ksPredictedSpawnSystem.IsKeptLocally(uid);
+        if (_net.IsClient && !keptCopy && !IsClientSide(uid) && !ourBody.Predict)
+            return;
+        // KS14 end
+
         // it's here so this check is only done once before possible hit
         var attemptEv = new ProjectileReflectAttemptEvent(uid, comp, false);
         RaiseLocalEvent(target, ref attemptEv);
@@ -180,7 +190,7 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         var shooter = comp.Shooter;
         // KS14 start: damage falloff by distance flown
         var falloffMultiplier = _ksProjectileFalloffSystem.GetMultiplier(uid, _transformSystem.GetMapCoordinates(uid));
-        var ev = new ProjectileHitEvent(comp.Damage * _damageable.UniversalProjectileDamageModifier * falloffMultiplier, target, shooter);
+        var ev = new ProjectileHitEvent(comp.Damage * _damageable.UniversalProjectileDamageModifier * falloffMultiplier, target, shooter, KsPreviewOnly: keptCopy);
         // KS14 end
         RaiseLocalEvent(uid, ref ev);
 
@@ -235,7 +245,38 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
 
         var deleted = Deleted(target);
 
-        if (_damageable.TryChangeDamage((target, damageable), !adjustedDamage.Empty ? adjustedDamage : ev.Damage, out var damage, comp.IgnoreResistances, origin: shooter) && Exists(shooter)) //KS14
+        // KS14 start: a client's kept copy of its own shot works out what the hit would deal and deals none of it. Nothing
+        //      about a kept copy is re-predicted, so damage it dealt was put back by the next state and dealt again by the
+        //      server's hit: the target's health flickered. What follows (going through, the impact) uses the amount.
+        var damageToDeal = !adjustedDamage.Empty ? adjustedDamage : ev.Damage;
+        DamageSpecifier damage;
+        bool damaged;
+        if (keptCopy)
+        {
+            damage = _damageable.PreviewDamage((target, damageable), damageToDeal, ignoreResistances: comp.IgnoreResistances, origin: shooter);
+            damaged = !damage.Empty;
+
+            // What the hit shows at once (its blood) plays off this, as it played off the damage when that was dealt here.
+            if (damaged)
+            {
+                // Shown at once, as pending until the server's hit of this shot deals it (KsPendingDamageSystem).
+                if (_ksPredictedSpawnSystem.GetKeptShotId(uid) is { } shotId)
+                    _ksPendingDamageSystem.Add(target, damage, shotId);
+
+                var previewedEv = new _KS14.Damage.Events.KsPreviewedDamageEvent(damage, shooter);
+                using (_ksBloodSpraySystem.BeginHit(_ksPredictedSpawnSystem.GetShotSeed(uid), kept: true))
+                    RaiseLocalEvent(target, ref previewedEv);
+            }
+        }
+        else
+        {
+            // The blood this sprays is rolled from the shot, as its user's kept copy rolled it, not from this tick.
+            using (_ksBloodSpraySystem.BeginHit(_ksPredictedSpawnSystem.GetShotSeed(uid), kept: false))
+                damaged = _damageable.TryChangeDamage((target, damageable), damageToDeal, out damage, comp.IgnoreResistances, origin: shooter);
+        }
+        // KS14 end
+
+        if (damaged /* KS14: _damageable.TryChangeDamage(...) -> either of the above */ && Exists(shooter)) //KS14
         {
             if (!deleted && _net.IsServer) // intentionally not predicting so you know if color flashes its 100% a hit
             {
@@ -246,7 +287,8 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
                 LogImpact.Medium,
                 $"Projectile {ToPrettyString(uid):projectile} shot by {ToPrettyString(shooter):user} hit {otherName:target} and dealt {damage:damage} damage");
 
-            comp.ProjectileSpent = !TryPenetrate((uid, comp), damage, damageRequired);
+            comp.ProjectileSpent = !TryPenetrate((uid, comp), damage, damageRequired, ev.Damage.GetTotal() /* KS14: added arg */);
+            if (!comp.ProjectileSpent && !KsTryContinuePenetrating((uid, comp), target)) comp.ProjectileSpent = true; // KS14: something the round went through can take it elsewhere (a crew vehicle's interior)
         }
         else
         {
@@ -285,7 +327,7 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         }
     }
 
-    private bool TryPenetrate(Entity<ProjectileComponent> projectile, DamageSpecifier damage, FixedPoint2 damageRequired)
+    private bool TryPenetrate(Entity<ProjectileComponent> projectile, DamageSpecifier damage, FixedPoint2 damageRequired, FixedPoint2 baseDamage /* KS14: added param */)
     {
         // If penetration is to be considered, we need to do some checks to see if the projectile should stop.
         if (projectile.Comp.PenetrationThreshold == 0)
@@ -310,7 +352,7 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         }
 
         // If the object won't be destroyed, it "tanks" the penetration hit.
-        if (FixedPoint2.Abs(damageRequired - damage.GetTotal()) > FixedPoint2.New(1)) //KS14, ugly code accounting for inaccuracies
+        if (FixedPoint2.Abs(damageRequired - damage.GetTotal()) > FixedPoint2.New(1) + baseDamage * 0.01f /* KS14: added, what rounding the multiplier up to 0.01 can add */) //KS14, ugly code accounting for inaccuracies
         {
             return false;
         }
@@ -354,7 +396,7 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         if (modifierSet == null)
         {
             var totalDamage = damage.GetTotal().Float();
-            return IsFinite(totalDamage) ? totalDamage / requiredEffectiveDamage : 0f;
+            return IsFinite(totalDamage) && totalDamage > 0f ? requiredEffectiveDamage / totalDamage : 0f; // KS14: totalDamage / requiredEffectiveDamage -> inverted, the multiplier that makes the damage equal the required amount
         }
 
         var typeData = new List<(float BaseDamage, float FlatReduction, float PercentileMultiplier, float ZeroThreshold, float SwitchThreshold)>();
