@@ -206,7 +206,7 @@ public sealed partial class BodyCultivationSystem : EntitySystem
                     RemComp(entity, registration.Type);
             }
             // Tempered eyes see in the dark from the moment they open.
-            if (TryComp<Content.Shared._Mono.Overlays.PhosphorNightVisionComponent>(entity, out var nightVision) && !nightVision.Enabled)
+            if (TryComp<Content.Shared._KS14.NightVision.PhosphorNightVisionComponent>(entity, out var nightVision) && !nightVision.Enabled)
                 _nightVisionSystem.SetEnabled((entity, nightVision), true, entity);
             _noticeSystem.Notify(entity, Loc.GetString("body-power-unlocked",
                 ("power", Loc.GetString(power.Name)), ("description", Loc.GetString(power.Description))), type: PopupType.Medium, alsoToChat: true);
