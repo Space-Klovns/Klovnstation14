@@ -269,6 +269,15 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     }
 
     /// <summary>
+    ///     Moves all the solid and liquid into a new mixture, leaving the vapor here. The reverse of a draw that breathes
+    ///         the vapor but keeps the fluid.
+    /// </summary>
+    public KsFluidMixture RemoveCondensed()
+    {
+        return new KsFluidMixture { Reagents = Reagents.SplitCondensed() };
+    }
+
+    /// <summary>
     ///     Adds <paramref name="fraction"/> of every phase of <paramref name="other"/>, which is not modified.
     /// </summary>
     public void Add(KsFluidMixture other, float fraction = 1f)
@@ -399,10 +408,7 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
             if (amount.Vapor <= 0f)
                 continue;
 
-            var molesPerUnit = propertiesSystem.TryGetProperties(key.Prototype, out var properties)
-                ? properties.MolesPerUnit
-                : KsPhaseMath.MolesPerUnit(KsFluidmos.DefaultMolarMass);
-            var quantity = FixedPoint2.New(amount.Vapor * ratio / molesPerUnit);
+            var quantity = GetVaporQuantity(key, amount.Vapor * ratio, propertiesSystem, out var molesPerUnit);
             if (quantity <= FixedPoint2.Zero)
                 continue;
 
@@ -412,6 +418,39 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
         }
 
         return solution;
+    }
+
+    /// <summary>
+    ///     All the unlinked vapor, in proportion, as a solution of the units it came from, without changing the mixture.
+    /// </summary>
+    public Solution GetVaporAsSolution(KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        var solution = new Solution();
+        foreach (var (key, amount) in Reagents)
+        {
+            if (amount.Vapor <= 0f)
+                continue;
+
+            var quantity = GetVaporQuantity(key, amount.Vapor, propertiesSystem, out _);
+            if (quantity <= FixedPoint2.Zero)
+                continue;
+
+            solution.AddReagent(key.ToReagentId(), quantity);
+        }
+
+        return solution;
+    }
+
+    private static FixedPoint2 GetVaporQuantity(
+        KsFluidReagentKey key,
+        float vaporMoles,
+        KsFluidmosPropertiesSystem propertiesSystem,
+        out float molesPerUnit)
+    {
+        molesPerUnit = propertiesSystem.TryGetProperties(key.Prototype, out var properties)
+            ? properties.MolesPerUnit
+            : KsPhaseMath.MolesPerUnit(KsFluidmos.DefaultMolarMass);
+        return FixedPoint2.New(vaporMoles / molesPerUnit);
     }
 
     public bool Equals(KsFluidMixture? other)

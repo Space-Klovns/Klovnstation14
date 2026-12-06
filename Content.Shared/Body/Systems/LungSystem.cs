@@ -81,6 +81,8 @@ public sealed partial class LungSystem : EntitySystem
             var amount = moles * Atmospherics.BreathMolesToReagentMultiplier;
             solution.AddReagent(reagent, amount);
         }
+
+        KsAddVaporToSolution(gas, solution); // KS14: unlinked vapor is a reagent and is breathed in too
     }
 
     public Solution GasToReagent(GasMixture gas)
