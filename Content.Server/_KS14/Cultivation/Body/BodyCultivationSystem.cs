@@ -79,7 +79,7 @@ public sealed partial class BodyCultivationSystem : EntitySystem
     };
 
     [Dependency] private CultivationDurabilitySystem _durabilitySystem = default!;
-    [Dependency] private Content.Shared._Mono.PhosphorNightVision.SharedPhosphorNightVisionSystem _nightVisionSystem = default!;
+    [Dependency] private Content.Shared._KS14.NightVision.SharedPhosphorNightVisionSystem _nightVisionSystem = default!;
     [Dependency] private Content.Server._KS14.Cultivation.Systems.CultivationLoadoutSystem _loadoutSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IRobustRandom _robustRandom = default!;
