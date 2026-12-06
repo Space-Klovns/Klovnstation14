@@ -153,7 +153,7 @@
     sprite: Objects/Weapons/Guns/Rifles/carbine.rsi
   - type: AlternateGun # KS14
     switchSound:
-      path: /Audio/_FinalHorizon/Weapons/Guns/Deploy/m203_select.ogg
+      path: /Audio/_FinalHorizon/Weapons/Guns/Deploy/gp25_select.ogg
   - type: ItemSlots
     slots:
       launcher: # KS14 start
