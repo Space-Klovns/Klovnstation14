@@ -33,3 +33,20 @@
         layer: [ HighImpassable ]
         mask: [ HighImpassable ]
         hard: true
+
+- type: entity
+  id: KsProcgenDoorProbeActor
+  parent: KsProcgenRoomActorFixture
+  categories: [ HideSpawnMenu, Debug ]
+  components:
+  - type: ComplexInteraction
+  - type: Fixtures
+    fixtures:
+      body:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.35
+        density: 50
+        layer: [ MobLayer ]
+        mask: [ MobMask ]
+        hard: true

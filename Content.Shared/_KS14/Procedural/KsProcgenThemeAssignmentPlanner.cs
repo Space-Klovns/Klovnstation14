@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Linq;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
@@ -9,6 +10,7 @@ public enum KsProcgenThemeAssignmentStatus : byte
     Selected,
     InvalidInput,
     ThemeRejected,
+    Cancelled,
 }
 
 public sealed record KsProcgenPackMinimum(string PackId, int MinimumCount);
@@ -54,22 +56,47 @@ public static class KsProcgenThemeAssignmentPlanner
         KsProcgenPureFillResult fill,
         KsProcgenPartitionResult partition,
         KsProcgenThemeCatalog? content = null, KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null,
-        KsProcgenThemeCatalog? utilityContent = null)
+        KsProcgenThemeCatalog? utilityContent = null, CancellationToken cancellationToken = default, bool electricalDisabled = false)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = PlanCore(prototypeManager, themeId, seed, fill, partition, content, gasContext, electricalContext,
+                utilityContent, cancellationToken, electricalDisabled);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new() { Status = KsProcgenThemeAssignmentStatus.Cancelled, Issue = new("ThemeAssignmentCancelled", "Planning was cancelled.") };
+        }
+    }
+
+    private static KsProcgenThemeAssignmentResult PlanCore(
+        IPrototypeManager prototypeManager,
+        string themeId,
+        int seed,
+        KsProcgenPureFillResult fill,
+        KsProcgenPartitionResult partition,
+        KsProcgenThemeCatalog? content, KsProcgenGasPlanningContext? gasContext, KsProcgenElectricalPlanningContext? electricalContext,
+        KsProcgenThemeCatalog? utilityContent, CancellationToken cancellationToken, bool electricalDisabled)
     {
         if (prototypeManager == null || fill == null || partition == null ||
             fill.Status != KsProcgenPureFillStatus.Proposed ||
-            partition.Status is KsProcgenPartitionStatus.InvalidInput or KsProcgenPartitionStatus.BudgetExceeded or KsProcgenPartitionStatus.RequiredRoomRejected)
+            partition.Status is KsProcgenPartitionStatus.InvalidInput or KsProcgenPartitionStatus.BudgetExceeded or KsProcgenPartitionStatus.RequiredRoomRejected or KsProcgenPartitionStatus.Cancelled)
             return Failure(KsProcgenThemeAssignmentStatus.InvalidInput, "InvalidThemeAssignmentInput");
 
         var zoneByCell = new Dictionary<Vector2i, string>();
         var zoneById = new Dictionary<string, KsProcgenZone>(StringComparer.Ordinal);
         foreach (var zone in fill.Zones)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(zone.Id) || !zoneById.TryAdd(zone.Id, zone) ||
                 zone.UtilityRoom is { } utility && (!utility.Matches(zone) || !utility.Satisfied(zone.Id, partition)))
                 return Failure(KsProcgenThemeAssignmentStatus.InvalidInput, "InvalidThemeZones");
             foreach (var cell in zone.Cells)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!zoneByCell.TryAdd(cell, zone.Id))
                     return Failure(KsProcgenThemeAssignmentStatus.InvalidInput, "InvalidThemeZones");
             }
@@ -88,7 +115,10 @@ public static class KsProcgenThemeAssignmentPlanner
         string Root(string id)
         {
             while (parent[id] != id)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 id = parent[id];
+            }
             return id;
         }
 
@@ -106,16 +136,21 @@ public static class KsProcgenThemeAssignmentPlanner
         var mergedIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var merged in partition.MergedZoneGroups)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (merged.Count < 2 || merged.Any(id => !zoneById.ContainsKey(id) || !mergedIds.Add(id)))
                 return Failure(KsProcgenThemeAssignmentStatus.InvalidInput, "InvalidThemeMergeGroups");
             foreach (var id in merged.Skip(1))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 Union(merged[0], id);
+            }
         }
 
         var initialRoots = zoneById.Keys.ToDictionary(id => id, Root, StringComparer.Ordinal);
         var doors = new HashSet<(string First, string Second)>();
         foreach (var door in partition.DoorOpenings)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!zoneById.ContainsKey(door.FirstZoneId) || !zoneById.ContainsKey(door.SecondZoneId) ||
                 !floor.Contains(door.Threshold) || !floor.Contains(door.InsideApproach) ||
                 !floor.Contains(door.OutsideApproach))
@@ -131,6 +166,7 @@ public static class KsProcgenThemeAssignmentPlanner
         foreach (var (cell, zoneId) in zoneByCell)
         foreach (var offset in Cardinal)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!floor.Contains(cell) || !floor.Contains(cell + offset) || !zoneByCell.TryGetValue(cell + offset, out var otherId))
                 continue;
             var first = initialRoots[zoneId];
@@ -141,7 +177,10 @@ public static class KsProcgenThemeAssignmentPlanner
 
         foreach (var (first, second) in openPairs.OrderBy(pair => pair.First, StringComparer.Ordinal)
                      .ThenBy(pair => pair.Second, StringComparer.Ordinal))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             Union(first, second);
+        }
         if (doors.Any(pair => Root(pair.First) == Root(pair.Second)))
             return Failure(KsProcgenThemeAssignmentStatus.InvalidInput, "InvalidThemeTopology");
 
@@ -154,10 +193,12 @@ public static class KsProcgenThemeAssignmentPlanner
             };
         if (content!.Theme.Id != themeId)
             return Failure(KsProcgenThemeAssignmentStatus.InvalidInput, "MismatchedThemeCatalog");
+        cancellationToken.ThrowIfCancellationRequested();
         var regions = new List<KsProcgenThemedRegion>();
         foreach (var group in fill.Zones.GroupBy(zone => Root(zone.Id))
                      .OrderBy(group => group.Key, StringComparer.Ordinal))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var ids = group.Select(zone => zone.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
             var utility = group.Select(zone => zone.UtilityRoom).FirstOrDefault(room => room != null);
             if (utility != null && (ids.Length != 1 || utilityContent?.Theme.Id != utility.ThemeId))
@@ -177,7 +218,8 @@ public static class KsProcgenThemeAssignmentPlanner
             var selectionId = kind == KsProcgenZoneKind.Passage ? "<passage>" : string.Join("+", ids);
             KsProcgenThemeSelection? selection;
             var selected = KsProcgenThemeSelector.TrySelectForUtilityPlanning(regionContent, seed, selectionId, out selection, out issue,
-                retainAtmosphere: gasContext != null, retainElectrical: electricalContext != null);
+                retainAtmosphere: gasContext != null, retainElectrical: electricalContext != null || electricalDisabled && utility == null);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!selected)
                 return new KsProcgenThemeAssignmentResult
                 {

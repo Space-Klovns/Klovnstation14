@@ -74,6 +74,7 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
                 context.AllocatedMapIds[reference.TargetYamlUid] = mapId;
             }
             var result = new Dictionary<int, EntityUid>();
+            var loadInputs = new List<KsProcgenValidationInput>();
             foreach (var member in prepared)
             {
                 if (!CheckBoundary(out issue)) return false;
@@ -91,7 +92,7 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
             foreach (var member in prepared)
             {
                 if (!CheckBoundary(out issue)) return false;
-                LoadCapturedMember(result[member.Source.YamlUid], member, context);
+                LoadCapturedMember(result[member.Source.YamlUid], member, context, CheckLoadBoundary, auditWork, loadInputs);
             }
             // Raw transform loading populates map caches during initialization without the
             // coordinate-change path that normally inherits pause state. Establish it before
@@ -116,6 +117,10 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
                     !preStartReferences.TryVerify(member.Source, result[member.Source.YamlUid], Factory, out issue))
                     return false;
             }
+            // Raw loading and reference/schema callbacks may change native prototype state.
+            // Revalidate the complete captured context before starting even the first member.
+            if (!_definitions.Matches(extraction.Definitions, out issue, cancellationToken: cancellationToken)) return false;
+            CheckLoadInputs();
             foreach (var member in prepared)
             {
                 if (!CheckBoundary(out issue)) return false;
@@ -130,7 +135,24 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
             if (!VerifyGraph(extraction, roomId, frameUid, origin, quarterTurns, result, out issue, cancellationToken: cancellationToken, referenceWork: auditWork)) return false;
             if (!CheckBoundary(out issue)) return false;
             if (!_definitions.Matches(extraction.Definitions, out issue)) return false;
+            CheckLoadInputs();
+            if (!CheckBoundary(out issue)) return false;
             members = new System.Collections.ObjectModel.ReadOnlyDictionary<int, EntityUid>(result); return true;
+
+            void CheckLoadInputs()
+            {
+                foreach (var input in loadInputs)
+                {
+                    CheckLoadBoundary();
+                    CheckLoadInput(input, auditWork);
+                }
+            }
+
+            void CheckLoadBoundary()
+            {
+                if (!CheckBoundary(out var boundaryIssue))
+                    throw new KsProcgenCapturedPrototypeException(boundaryIssue!.Code, detail: boundaryIssue.Message);
+            }
 
             bool CheckBoundary(out KsProcgenIssue? boundaryIssue)
             {
@@ -145,6 +167,8 @@ public sealed partial class KsProcgenRoomInstantiationSystem : EntitySystem
         }
         catch (OperationCanceledException)
         { return Reject("RoomInstantiationCancelled", "Room copying was cancelled; the caller must retire its captured transaction.", out issue); }
+        catch (KsProcgenCapturedPrototypeException exception)
+        { return Reject(exception.Code, "Captured room loading stopped; the caller must retire its captured transaction.", out issue); }
         catch (Exception exception)
         {
             Log.Debug($"Captured room copy failed: {exception}");

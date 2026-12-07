@@ -1,0 +1,5 @@
+<controls:FancyWindow xmlns="https://spacestation14.io"
+                      xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
+                      Title="{Loc 'ks-procgen-source-title'}" SetSize="760 720" MinSize="480 520">
+    <BoxContainer Name="PanelHost" Orientation="Vertical" HorizontalExpand="True" VerticalExpand="True"/>
+</controls:FancyWindow>

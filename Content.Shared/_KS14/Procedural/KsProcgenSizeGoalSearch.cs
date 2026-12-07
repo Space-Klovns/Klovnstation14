@@ -16,17 +16,18 @@ internal sealed class KsProcgenSizeGoalSearch : IReadOnlyList<KsProcgenSizeGoalL
     private readonly IReadOnlyList<Vector2i> _cells = [];
     private readonly IReadOnlyList<KsProcgenRoomSizeGoal> _goals = [];
     private readonly int _minimumRoomCells;
-    private IReadOnlyList<KsProcgenSizeGoalLayout> _connected = [];
+    private readonly List<KsProcgenSizeGoalLayout> _connected = new();
+    private KsProcgenConnectedSizeGoalSubdivision.Cursor? _connectedCursor;
     private bool _connectedReady;
     internal bool ConnectedSearchTruncated { get; private set; }
 
     internal KsProcgenSizeGoalSearch(IReadOnlyList<KsProcgenSizeGoalLayout> initial)
-    { _initial = initial; _connectedReady = true; }
+    { _initial = KsProcgenReadOnly.Copy(initial); _connectedReady = true; }
 
     internal KsProcgenSizeGoalSearch(IReadOnlyList<KsProcgenSizeGoalLayout> initial, string networkId,
         IReadOnlyList<Vector2i> cells, IReadOnlyList<KsProcgenRoomSizeGoal> goals, int minimumRoomCells)
     {
-        _initial = initial; _networkId = networkId; _minimumRoomCells = minimumRoomCells;
+        _initial = KsProcgenReadOnly.Copy(initial); _networkId = networkId; _minimumRoomCells = minimumRoomCells;
         _cells = KsProcgenReadOnly.Copy(cells);
         _goals = goals.Select(goal => new KsProcgenRoomSizeGoal
         { Id = goal.Id, MinCells = goal.MinCells, MaxCells = goal.MaxCells, TargetCount = goal.TargetCount }).ToReadOnlyList();
@@ -39,32 +40,76 @@ internal sealed class KsProcgenSizeGoalSearch : IReadOnlyList<KsProcgenSizeGoalL
 
     internal bool TryGetFirst(KsProcgenPartitionWorkBudget? work, out KsProcgenSizeGoalLayout? layout)
     {
-        if (_initial.Count == 0 && work != null) EnsureConnected(work);
+        layout = null;
+        if (work != null && !work.CheckActive()) return false;
+        if (Count == 0 && work != null) AdvanceConnected(work);
         layout = Count == 0 ? null : this[0];
         return layout != null;
     }
 
     internal IEnumerable<KsProcgenSizeGoalLayout> Candidates(KsProcgenPartitionWorkBudget work)
     {
-        foreach (var layout in _initial) yield return layout;
-        EnsureConnected(work);
-        foreach (var layout in _connected) yield return layout;
+        foreach (var layout in _initial)
+        {
+            if (!work.CheckActive()) yield break;
+            yield return layout;
+        }
+        var index = 0;
+        while (true)
+        {
+            if (!work.CheckActive()) yield break;
+            if (index < _connected.Count) { yield return _connected[index++]; continue; }
+            if (!AdvanceConnected(work)) yield break;
+        }
     }
 
-    private void EnsureConnected(KsProcgenPartitionWorkBudget work)
+    private bool AdvanceConnected(KsProcgenPartitionWorkBudget work)
     {
-        if (_connectedReady) return;
-        _connectedReady = true;
-        if (_networkId == null || work.ExhaustedCode != null) return;
+        if (_connectedReady) return false;
+        if (_networkId == null || !work.CheckActive())
+        {
+            _connectedReady = true;
+            _connectedCursor?.Dispose(); _connectedCursor = null;
+            return false;
+        }
+        // Strip/quota fitting now shares this allowance. Do not build every connected tree
+        // merely to discover that no further choice can be charged in this operation.
+        if (work.SubdivisionProbes >= work.MaximumSubdivisionProbes)
+        {
+            work.TruncateSubdivision();
+            ConnectedSearchTruncated = true;
+            _connectedReady = true;
+            _connectedCursor?.Dispose(); _connectedCursor = null;
+            return false;
+        }
         var beforeTruncations = work.SubdivisionTruncations;
-        _connected = KsProcgenConnectedSizeGoalSubdivision.Propose(_networkId, _cells, _goals, _minimumRoomCells, work);
-        ConnectedSearchTruncated = work.SubdivisionTruncations != beforeTruncations;
+        var cursor = _connectedCursor ??= new(_networkId, _cells, _goals, _minimumRoomCells);
+        try
+        {
+            if (cursor.TryNext(work, out var layout))
+            {
+                _connected.Add(layout!);
+                return true;
+            }
+            _connectedReady = true;
+            cursor.Dispose(); _connectedCursor = null;
+            return false;
+        }
+        catch
+        {
+            _connectedReady = true;
+            cursor.Dispose(); _connectedCursor = null;
+            throw;
+        }
+        finally { ConnectedSearchTruncated |= work.SubdivisionTruncations != beforeTruncations; }
     }
 
     public IEnumerator<KsProcgenSizeGoalLayout> GetEnumerator()
     {
-        foreach (var layout in _initial) yield return layout;
-        foreach (var layout in _connected) yield return layout;
+        // Ordinary enumeration is a snapshot of the known prefix. Only Candidates may extend it;
+        // an intervening explicit advance must not invalidate this passive list enumerator.
+        var count = Count;
+        for (var index = 0; index < count; index++) yield return this[index];
     }
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();

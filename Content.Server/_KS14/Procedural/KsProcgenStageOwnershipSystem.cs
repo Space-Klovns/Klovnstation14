@@ -107,24 +107,34 @@ public sealed partial class KsProcgenStageOwnershipSystem : EntitySystem
 
     /// <summary>Complete map transform tree, including contained and paused members; bounded before enqueue.</summary>
     internal string? InspectMapMembers(KsProcgenStageHandle stage, int maximumEntities, string prefix,
-        out List<EntityUid> members, out int scannedEntities, KsProcgenSourceWorkLedger? sourceWork = null)
+        out List<EntityUid> members, out int scannedEntities, KsProcgenSourceWorkLedger? sourceWork = null) =>
+        InspectMapMembers(stage.MapUid, stage.SpawnedEntities, maximumEntities, prefix, out members, out scannedEntities, sourceWork);
+
+    internal string? InspectMapMembers(EntityUid mapUid, IReadOnlyCollection<EntityUid> allocations, int maximumEntities,
+        string prefix, out List<EntityUid> members, out int scannedEntities, KsProcgenSourceWorkLedger? sourceWork = null,
+        Func<EntityUid, TransformComponent, bool>? admitTransientLeaf = null)
     {
         members = new();
         scannedEntities = 0;
         if (sourceWork != null) maximumEntities = Math.Min(maximumEntities, sourceWork.Remaining(KsProcgenSourceWorkKind.SceneScans));
-        var owned = stage.SpawnedEntities.ToHashSet();
+        var owned = allocations.ToHashSet();
         var pending = new Stack<(EntityUid Uid, EntityUid Parent)>();
         var visited = new HashSet<EntityUid>();
-        pending.Push((stage.MapUid, EntityUid.Invalid));
+        pending.Push((mapUid, EntityUid.Invalid));
         while (pending.TryPop(out var entry))
         {
             if (scannedEntities >= maximumEntities || sourceWork?.Spend(KsProcgenSourceWorkKind.SceneScans) == false)
                 return prefix + "EntityScanBudget";
             scannedEntities++;
             if (!visited.Add(entry.Uid) || !TryComp(entry.Uid, out TransformComponent? transform) ||
-                entry.Uid != stage.MapUid && (transform.MapUid != stage.MapUid || transform.ParentUid != entry.Parent))
+                entry.Uid != mapUid && (transform.MapUid != mapUid || transform.ParentUid != entry.Parent))
                 return prefix + "SceneMembershipDrift";
-            if (!owned.Contains(entry.Uid)) return prefix + "SceneForeignEntity";
+            if (!owned.Contains(entry.Uid))
+            {
+                if (transform.ChildCount != 0 || admitTransientLeaf?.Invoke(entry.Uid, transform) != true)
+                    return prefix + "SceneForeignEntity";
+                continue;
+            }
             members.Add(entry.Uid);
             using var children = transform.ChildEnumerator;
             while (children.MoveNext(out var childUid))
@@ -239,9 +249,9 @@ public sealed partial class KsProcgenStageOwnershipSystem : EntitySystem
         if (ReplacementOwnerIssue(stage) != null) return false;
         if (TryComp<KsProcgenStageSessionComponent>(stage.MapUid, out var session) && ReferenceEquals(session.Stage, stage)) session.Stage = null;
         Cleanup(stage.MapId, stage.MapUid, stage.SpawnedEntities, sourceWork: sourceWork);
-        // These adapters have no native search ledger or typed retirement observer. Avoid leaving
-        // successfully disposed standalone stages registered until the next round reset.
-        if (stage.Kind is not (KsProcgenStageKind.Owned or KsProcgenStageKind.SourceLayout or KsProcgenStageKind.Hybrid))
+        // A stage created outside native search can finish retirement here. Search-owned stages
+        // retain their explicit, charged retirement check before the search advances.
+        if (NativeWork(stage) == null)
             RetirementIssue(stage);
         return owned;
     }

@@ -50,6 +50,9 @@ public sealed record KsProcgenRoomEntityExtractionLimits
     public int MaximumDefaultImageCharacters { get; init; } = 4_194_304;
 }
 
+/// <summary>Native map-format lifecycle metadata, retained independently of component overrides.</summary>
+public sealed record KsProcgenMapEntityLifecycle(bool MapInitialized, bool Paused);
+
 /// <summary>Detached source overrides, locators and transform witnesses, not a spawned or copy-authorized entity.</summary>
 public sealed class KsProcgenExtractedMapEntity
 {
@@ -64,8 +67,11 @@ public sealed class KsProcgenExtractedMapEntity
         IEnumerable<KsProcgenMapReferenceSet>? referenceSets = null,
         IEnumerable<KsProcgenMapReferenceShape>? referenceShapes = null,
         KsProcgenMapOverrideReferenceContract? overrideReferenceContract = null,
-        IEnumerable<KsProcgenMapComponentOverride>? constructorDefaults = null)
+        IEnumerable<KsProcgenMapComponentOverride>? constructorDefaults = null,
+        KsProcgenMapEntityLifecycle? sourceLifecycle = null, string? clientSpriteImage = null)
     {
+        SourceLifecycle = sourceLifecycle;
+        ClientSpriteImage = clientSpriteImage;
         HasConstructorDefaultContract = constructorDefaults != null;
         ConstructorDefaults = Array.AsReadOnly((constructorDefaults ?? []).OrderBy(image => image.ComponentType, StringComparer.Ordinal).ToArray());
         OverrideReferenceContract = overrideReferenceContract;
@@ -94,6 +100,9 @@ public sealed class KsProcgenExtractedMapEntity
             .ThenBy(reference => reference.Kind).ThenBy(reference => reference.TargetYamlUid).ToArray());
         UninspectedComponentTypes = Array.AsReadOnly(uninspected.Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
+    /// <summary>Null legacy captures cannot authorize native loading. Staging temporarily overrides pause state.</summary>
+    public KsProcgenMapEntityLifecycle? SourceLifecycle { get; }
+    internal string? ClientSpriteImage { get; }
     public int YamlUid { get; }
     public string PrototypeId { get; }
     public int ParentYamlUid { get; }
@@ -146,20 +155,22 @@ public sealed class KsProcgenRoomEntityExtraction
     internal KsProcgenRoomEntityExtraction(string sourceHash, KsProcgenPrototypeManifest definitions,
         IEnumerable<KsProcgenExtractedRoomEntities> rooms, int probes, int graphWork,
         int defaultPrototypeImages = 0, int defaultImageCharacters = 0, int overrideNodes = 0, int overrideCharacters = 0,
-        int referencePathCharacters = 0, int sourceYamlNodes = 0)
+        int referencePathCharacters = 0, int sourceYamlNodes = 0, IReadOnlyList<KsProcgenConstantSourceBinding>? constants = null)
     {
         SourceContentHash = sourceHash; Definitions = definitions; Rooms = Array.AsReadOnly(rooms.ToArray()); MaskCellProbes = probes; GraphWork = graphWork;
         OverrideNodes = overrideNodes; OverrideCharacters = overrideCharacters; ReferencePathCharacters = referencePathCharacters;
         SourceYamlNodes = sourceYamlNodes;
         DefaultPrototypeImages = defaultPrototypeImages; DefaultImageCharacters = defaultImageCharacters;
+        Constants = Array.AsReadOnly((constants ?? []).ToArray());
         ContentHash = ComputeContentHash();
     }
-    public int SchemaVersion => 11;
+    public int SchemaVersion => 16;
     public string SourceContentHash { get; }
     public string ContentHash { get; }
     /// <summary>Includes typed entity prototypes discovered in overrides, captured before any materialization.</summary>
     public KsProcgenPrototypeManifest Definitions { get; }
     public IReadOnlyList<KsProcgenExtractedRoomEntities> Rooms { get; }
+    public IReadOnlyList<KsProcgenConstantSourceBinding> Constants { get; }
     public int MaskCellProbes { get; }
     public int GraphWork { get; }
     /// <summary>Source parse nodes, including mapping keys, bounded separately by the captured map policy.</summary>
@@ -190,7 +201,20 @@ public sealed class KsProcgenRoomEntityExtraction
         { Add(point.X.ToString("R", CultureInfo.InvariantCulture)); Add(point.Y.ToString("R", CultureInfo.InvariantCulture)); }
         void Strings(IReadOnlyList<string> values)
         { Number(values.Count); foreach (var value in values) Add(value); }
-        Add("ks-room-entity-extraction-v11"); Add(SourceContentHash); Add(Definitions.ContentHash); Number(Rooms.Count);
+        // Keep existing archive fingerprints for projects without pinned source bindings.
+        Add(Constants.Count == 0 ? "ks-room-entity-extraction-v15" : "ks-room-entity-extraction-v16");
+        Add(SourceContentHash); Add(Definitions.ContentHash);
+        if (Constants.Count != 0)
+        {
+            Number(Constants.Count);
+            foreach (var constant in Constants)
+            {
+                Add(constant.AreaId); Add(constant.RegionId); Add(constant.RoomAssetId); Add(constant.SourceSha256);
+                Number(constant.Origin.X); Number(constant.Origin.Y); Number(constant.QuarterTurns);
+                Number(constant.SourceMask.GridYamlUid);
+            }
+        }
+        Number(Rooms.Count);
         foreach (var room in Rooms)
         {
             var mask = room.Room;
@@ -202,6 +226,11 @@ public sealed class KsProcgenRoomEntityExtraction
             foreach (var entity in room.Entities)
             {
                 Number(entity.YamlUid); Add(entity.PrototypeId); Number(entity.ParentYamlUid);
+                Add(entity.ClientSpriteImage == null ? "absent" : "present");
+                if (entity.ClientSpriteImage is { } spriteImage) Add(spriteImage);
+                Add(entity.SourceLifecycle == null ? "absent" : "present");
+                if (entity.SourceLifecycle is { } lifecycle)
+                { Add(lifecycle.MapInitialized ? "1" : "0"); Add(lifecycle.Paused ? "1" : "0"); }
                 Point(entity.LocalPosition); Real(entity.LocalRotationRadians); Point(entity.GridPosition);
                 Point(entity.RoomPosition); Real(entity.GridRotationRadians);
                 Add(entity.Anchored ? "1" : "0"); Add(entity.NoLocalRotation ? "1" : "0");

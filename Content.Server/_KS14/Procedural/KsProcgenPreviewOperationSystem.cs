@@ -1,6 +1,6 @@
 namespace Content.Server._KS14.Procedural;
 
-/// <summary>Prevents synchronous preview callbacks from nesting another owned allocation transaction.</summary>
+/// <summary>Prevents capture/preview callbacks from nesting an owned allocation transaction.</summary>
 public sealed partial class KsProcgenPreviewOperationSystem : EntitySystem
 {
     public const int MaximumAllocationsPerStage = 256;
@@ -8,7 +8,7 @@ public sealed partial class KsProcgenPreviewOperationSystem : EntitySystem
     private List<EntityUid>? _allocations;
     private KsProcgenSourceWorkLedger? _sourceWork;
 
-    public bool Active => _owner != null;
+    public bool Active => _owner != null || _activeReadCount != 0;
     public int CapturedEntityCount => _allocations?.Count ?? 0;
 
     internal bool IsCapturing(List<EntityUid> allocations) =>
@@ -18,10 +18,12 @@ public sealed partial class KsProcgenPreviewOperationSystem : EntitySystem
     {
         base.Initialize();
         EntityManager.EntityAdded += OnEntityAdded;
+        InitializeReadObservation();
     }
 
     public override void Shutdown()
     {
+        ShutdownReadObservation();
         EntityManager.EntityAdded -= OnEntityAdded;
         _allocations = null; _sourceWork = null; _owner = null;
         base.Shutdown();
@@ -31,6 +33,7 @@ public sealed partial class KsProcgenPreviewOperationSystem : EntitySystem
     // initialize or throw to enforce a budget inside this event. Callers check at safe boundaries.
     private void OnEntityAdded(Entity<MetaDataComponent> entity)
     {
+        ObserveStructure("EntityAdded", entity.Owner);
         _allocations?.Add(entity.Owner);
         _sourceWork?.ObserveAllocation();
     }
@@ -43,7 +46,7 @@ public sealed partial class KsProcgenPreviewOperationSystem : EntitySystem
 
     internal bool TryEnter(object owner)
     {
-        if (_owner != null)
+        if (Active)
             return false;
         _owner = owner;
         _allocations = null; _sourceWork = null;

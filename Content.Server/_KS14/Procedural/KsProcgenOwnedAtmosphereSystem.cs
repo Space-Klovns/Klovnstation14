@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Atmos;
@@ -16,6 +17,35 @@ public sealed partial class KsProcgenOwnedAtmosphereSystem : EntitySystem
     private static readonly (Vector2i Offset, AtmosDirection Direction)[] Cardinal =
         [(new(0, 1), AtmosDirection.North), (new(0, -1), AtmosDirection.South),
          (new(1, 0), AtmosDirection.East), (new(-1, 0), AtmosDirection.West)];
+
+    internal KsProcgenAtmosphereObservationPlan PrepareObservation(EntityUid grid, EntityUid map,
+        KsProcgenRequestSnapshot request, KsProcgenGasBindingResult binding, KsProcgenInitialAtmosphereReceipt receipt,
+        IReadOnlyList<Vector2i> terrain, int requiredTicks, KsProcgenSourceWorkLedger? nativeWork)
+    {
+        int? ReadCycle() => _atmosphere.KsTryGetProcgenAtmosphereCycle(grid, map, out var cycle) ? cycle : null;
+        if (ReadCycle() is not { } initialCycle)
+            return new(requiredTicks, 0, ReadCycle, () => null, "HostedGasSimulationUnavailable");
+
+        var baseline = receipt.Cells.ToDictionary(state => state.Cell);
+        var sampler = new KsProcgenAtmosphereDomainSampler(binding);
+        // Charge the native read and both passes over the stable profile cells.
+        var workPerCycle = (terrain.Count + 2 * sampler.ProfileCellCount) * (Atmospherics.TotalNumberOfGases + 8);
+        return new(requiredTicks, initialCycle, ReadCycle, () =>
+        {
+            if (workPerCycle > int.MaxValue ||
+                nativeWork?.Spend(KsProcgenSourceWorkKind.HostedGasObservationWork, (int) workPerCycle) != true)
+                return "HostedGasObservationBudget";
+            var readIssue = _atmosphere.KsReadProcgenRunningGas(grid, map, terrain, out var actual);
+            if (readIssue != null)
+                return readIssue;
+            if (actual.Any(state => !baseline.TryGetValue(state.Cell, out var prior) ||
+                    state.OwnedMixture != prior.OwnedMixture || state.OpenDirections != prior.OpenDirections ||
+                    state.VolumeLiters != prior.VolumeLiters))
+                return "HostedGasObservedTopologyDrift";
+            sampler.Observe(actual);
+            return ValidateRunningMixtures(request, binding, actual);
+        }, DomainSampler: sampler);
+    }
 
     internal string? InitializeOrVerify(KsProcgenOwnedStage stage, bool afterMapInitialization,
         out KsProcgenInitialAtmosphereReceipt? receipt)
@@ -43,13 +73,25 @@ public sealed partial class KsProcgenOwnedAtmosphereSystem : EntitySystem
             return stage.InitializationPhase == KsProcgenStageInitializationPhase.Uninitialized ? null : "OwnedGasReceiptMissing";
         var issue = _atmosphere.KsPrepareProcgenGas(gridUid, terrain, out var states);
         if (issue != null) return issue;
-        if (!_ownership.Owns(stage)) return "OwnedGasStageNotOwned";
-        issue = Validate(request, binding, states, verifyMixtures: false, out var omissions);
+        return InitializePreparedMixtures(gridUid, request, binding, terrain, states, () => _ownership.Owns(stage),
+            out receipt, out _);
+    }
+
+    internal string? InitializePreparedMixtures(EntityUid gridUid, KsProcgenRequestSnapshot request,
+        KsProcgenGasBindingResult binding, IReadOnlyList<Vector2i> terrain, IReadOnlyList<KsProcgenAtmosCellState> states,
+        Func<bool> ownsFrame, out KsProcgenInitialAtmosphereReceipt? receipt, out int writtenCells,
+        bool scoped = false, CancellationToken cancellationToken = default)
+    {
+        receipt = null;
+        writtenCells = 0;
+        if (!ownsFrame()) return "OwnedGasStageNotOwned";
+        var issue = Validate(request, binding, states, verifyMixtures: false, out var omissions, scoped: scoped);
         if (issue != null) return issue;
         var writes = new List<KsProcgenAtmosWrite>();
         var volumes = states.ToDictionary(state => state.Cell, state => state.VolumeLiters);
         foreach (var domain in binding.Domains)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (domain.NominalProfile is not { Mode: not KsProcgenAtmosphereMode.Preserve } profile ||
                 omissions.Any(omission => omission.DomainId == domain.Id && omission.Code == "PreferredGasDomainLeaks")) continue;
             if (profile.Requirement == KsProcgenAtmosphereRequirement.Preferred && domain.Cells.Any(cell =>
@@ -61,25 +103,49 @@ public sealed partial class KsProcgenOwnedAtmosphereSystem : EntitySystem
             }
             writes.AddRange(domain.Cells.Select(cell => new KsProcgenAtmosWrite(cell, profile)));
         }
+        var stagedBaseline = states;
+        cancellationToken.ThrowIfCancellationRequested();
         issue = _atmosphere.KsWriteProcgenGas(gridUid, terrain, writes, out states);
         if (issue != null) return issue;
-        if (!_ownership.Owns(stage)) return "OwnedGasStageNotOwned";
-        issue = Validate(request, binding, states, verifyMixtures: true, out var observedOmissions);
+        if (!ownsFrame()) return "OwnedGasStageNotOwned";
+        if (scoped)
+        {
+            var byCell = states.ToDictionary(state => state.Cell);
+            var written = writes.Select(write => write.Cell).ToHashSet();
+            foreach (var baseline in stagedBaseline)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!byCell.TryGetValue(baseline.Cell, out var current) || current.OpenDirections != baseline.OpenDirections ||
+                    current.OwnedMixture != baseline.OwnedMixture)
+                    return "HostedGasTopologyDrift";
+                if (!written.Contains(baseline.Cell) &&
+                    ((current with { Gases = baseline.Gases }) != baseline || !current.Gases.SequenceEqual(baseline.Gases)))
+                    return "HostedProtectedGasDrift";
+            }
+        }
+        issue = Validate(request, binding, states, verifyMixtures: true, out var observedOmissions, scoped: scoped);
         if (issue != null) return issue;
+        var observed = states.ToDictionary(state => state.Cell);
+        writtenCells = writes.Count(write => MatchesProfile(observed[write.Cell], write.Profile));
         receipt = new(binding.BindingHash, states, _timing.CurTick, _timing.CurTime, omissions.Concat(observedOmissions));
         return null;
     }
 
+    internal string? ValidateRunningMixtures(KsProcgenRequestSnapshot request, KsProcgenGasBindingResult binding,
+        IReadOnlyList<KsProcgenAtmosCellState> states) =>
+        Validate(request, binding, states, verifyMixtures: true, out _, scoped: true, stableOnly: true);
+
     private string? Validate(KsProcgenRequestSnapshot request, KsProcgenGasBindingResult binding,
         IReadOnlyList<KsProcgenAtmosCellState> states, bool verifyMixtures,
-        out List<KsProcgenGasOmission> omissions)
+        out List<KsProcgenGasOmission> omissions, bool scoped = false, bool stableOnly = false)
     {
         omissions = binding.Omissions.ToList();
         var actual = states.Where(state => state.OwnedMixture).ToDictionary(state => state.Cell);
         var expected = binding.Domains.SelectMany(domain => domain.Cells).ToHashSet();
-        if (!expected.SetEquals(actual.Keys)) return "OwnedGasVolumeTopologyDrift";
+        if (scoped ? !expected.IsSubsetOf(actual.Keys) : !expected.SetEquals(actual.Keys))
+            return "OwnedGasVolumeTopologyDrift";
         if (verifyMixtures && request.Utilities?.GasRestrictions is { } restrictions)
-        foreach (var state in actual.Values)
+        foreach (var state in scoped ? expected.Select(cell => actual[cell]) : actual.Values)
         {
             if (restrictions.MinimumPressureKPa is { } minimumPressure && state.PressureKPa < minimumPressure ||
                 restrictions.MaximumPressureKPa is { } maximumPressure && state.PressureKPa > maximumPressure ||
@@ -90,7 +156,7 @@ public sealed partial class KsProcgenOwnedAtmosphereSystem : EntitySystem
         }
         foreach (var domain in binding.Domains)
         {
-            foreach (var demand in domain.Demands.Where(demand => demand.Profile.Requirement == KsProcgenAtmosphereRequirement.Preferred &&
+            foreach (var demand in domain.Demands.Where(demand => !stableOnly && demand.Profile.Requirement == KsProcgenAtmosphereRequirement.Preferred &&
                          demand.Profile.StateRequirement == KsProcgenAtmosphereState.StableAtRest))
                 omissions.Add(new(demand.AssignmentId, domain.Id, "PreferredGasStabilityUnsupported") { RoomId = demand.RoomId });
             var cells = domain.Cells.ToHashSet();
@@ -125,8 +191,10 @@ public sealed partial class KsProcgenOwnedAtmosphereSystem : EntitySystem
             foreach (var demand in domain.Demands)
             {
                 var profile = demand.Profile;
-                if (profile.Mode == KsProcgenAtmosphereMode.Preserve) continue;
+                if (profile.Mode == KsProcgenAtmosphereMode.Preserve ||
+                    stableOnly && profile.StateRequirement != KsProcgenAtmosphereState.StableAtRest) continue;
                 if (domain.Cells.All(cell => MatchesProfile(actual[cell], profile))) continue;
+                if (stableOnly) return "HostedGasStableMixtureDrift";
                 if (profile.Requirement == KsProcgenAtmosphereRequirement.Required) return "OwnedGasInitialStateDrift";
                 omissions.Add(new(demand.AssignmentId, domain.Id, "PreferredGasInitialStateUnmet") { RoomId = demand.RoomId });
             }
@@ -136,17 +204,32 @@ public sealed partial class KsProcgenOwnedAtmosphereSystem : EntitySystem
 
     private static bool MatchesProfile(KsProcgenAtmosCellState state, KsProcgenAtmosphereProfile profile)
     {
-        if (Math.Abs((double) state.PressureKPa - (double) profile.PressureKPa!.Value) > (double) profile.PressureToleranceKPa) return false;
-        if (profile.Mode == KsProcgenAtmosphereMode.Vacuum) return true;
-        if (Math.Abs((double) state.TemperatureKelvin - (double) profile.TemperatureKelvin!.Value) > (double) profile.TemperatureToleranceKelvin) return false;
-        var totalMoles = state.Gases.Sum(gas => (double) gas.Moles);
-        if (!double.IsFinite(totalMoles) || totalMoles <= 0.0) return false;
+        var error = MeasureDeviation(state, profile, state.Gases.Sum(gas => (double) gas.Moles));
+        return error.PressureKPa <= profile.PressureToleranceKPa &&
+            (profile.Mode == KsProcgenAtmosphereMode.Vacuum ||
+                error.TemperatureKelvin <= profile.TemperatureToleranceKelvin &&
+                error.MoleFraction <= profile.FractionTolerance);
+    }
+
+    internal static (double PressureKPa, double? TemperatureKelvin, double? MoleFraction) MeasureDeviation(
+        KsProcgenAtmosCellState state, KsProcgenAtmosphereProfile profile, double totalMoles)
+    {
+        var pressure = Math.Abs((double) state.PressureKPa - profile.PressureKPa!.Value);
+        if (profile.Mode == KsProcgenAtmosphereMode.Vacuum)
+            return (pressure, null, null);
+        var temperature = Math.Abs((double) state.TemperatureKelvin - profile.TemperatureKelvin!.Value);
+        if (!double.IsFinite(totalMoles) || totalMoles <= 0)
+            return (pressure, temperature, null);
+
         var requested = profile.MoleFractions.ToDictionary(gas => gas.GasId, gas => (double) gas.Fraction, StringComparer.Ordinal);
-        foreach (var gasId in requested.Keys.Concat(state.Gases.Select(gas => gas.GasId)).Distinct(StringComparer.Ordinal))
+        var maximumFractionError = 0d;
+        foreach (var gas in state.Gases)
         {
-            var moles = state.Gases.FirstOrDefault(gas => gas.GasId == gasId)?.Moles ?? 0f;
-            if (Math.Abs((double) moles / totalMoles - requested.GetValueOrDefault(gasId)) > (double) profile.FractionTolerance) return false;
+            requested.Remove(gas.GasId, out var desiredFraction);
+            maximumFractionError = Math.Max(maximumFractionError, Math.Abs(gas.Moles / totalMoles - desiredFraction));
         }
-        return true;
+        foreach (var missingFraction in requested.Values)
+            maximumFractionError = Math.Max(maximumFractionError, missingFraction);
+        return (pressure, temperature, maximumFractionError);
     }
 }

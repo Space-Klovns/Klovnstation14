@@ -16,10 +16,10 @@ namespace Content.Server._KS14.Procedural;
 internal static class KsProcgenTaggedMapping
 {
     internal static MappingDataNode Create(IReadOnlyList<(string Key, string? Tag, DataNode Value)> entries,
-        string? tag, bool isNull)
+        string? tag, bool isNull, bool retainKeyNodes = false)
     {
         MappingDataNode result;
-        if (entries.Any(entry => entry.Tag != null))
+        if (retainKeyNodes || entries.Any(entry => entry.Tag != null))
         {
             var representation = new YamlMappingNode();
             foreach (var entry in entries)
@@ -48,6 +48,13 @@ internal static class KsProcgenTaggedMapping
         }
         return result;
     }
+
+    internal static bool HasTaggedKeys(DataNode node) => node switch
+    {
+        MappingDataNode mapping => mapping.Children.Any(entry => mapping.GetKeyNode(entry.Key).Tag != null || HasTaggedKeys(entry.Value)),
+        SequenceDataNode sequence => sequence.Any(HasTaggedKeys),
+        _ => false,
+    };
 
     /// <summary>Detach known source nodes before handing them to an arbitrary native validator.</summary>
     internal static DataNode Clone(DataNode source, Func<bool> spend, int maximumDepth, int depth = 0)

@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -30,9 +31,12 @@ public sealed class KsProcgenGroupHullBoundaryResult
     public IReadOnlyList<KsProcgenOwnedHullEdge> Edges { get; init; } = [];
     public IReadOnlySet<Vector2i> RequiredEnvelopeCells { get; init; } = FrozenSet<Vector2i>.Empty;
     public IReadOnlySet<Vector2i> ReservedEnvelopeCells { get; init; } = FrozenSet<Vector2i>.Empty;
+    public IReadOnlyDictionary<Vector2i, IReadOnlyList<Vector2i>> CornerEnvelopeOwners { get; init; } =
+        FrozenDictionary<Vector2i, IReadOnlyList<Vector2i>>.Empty;
+    public IReadOnlyList<Vector2i> UnresolvedCorners { get; init; } = [];
     public int ExpandedCells { get; init; }
     public ulong BoundaryHash { get; init; }
-    public bool HasUnresolvedBoundary => Status != KsProcgenEntranceSceneStatus.Candidate || Edges.Any(edge => edge.Kind is not
+    public bool HasUnresolvedBoundary => Status != KsProcgenEntranceSceneStatus.Candidate || UnresolvedCorners.Count != 0 || Edges.Any(edge => edge.Kind is not
         (KsProcgenOwnedBoundaryKind.ProposedTargetWall or KsProcgenOwnedBoundaryKind.WritableEnvelope));
     public bool GasClosureVerified => false;
     public bool EngineBoundaryVerified => false;
@@ -48,13 +52,15 @@ public static class KsProcgenGroupHullBoundaryAnalyzer
     private static readonly Vector2i[] Cardinal = [new(1, 0), new(0, 1), new(-1, 0), new(0, -1)];
 
     public static KsProcgenGroupHullBoundaryResult Analyze(KsProcgenRequest request,
-        KsProcgenGroupPartitionResult partition, int maximumExpandedCells = 262_144)
+        KsProcgenGroupPartitionResult partition, int maximumExpandedCells = 262_144, CancellationToken cancellationToken = default)
     {
         var expanded = 0;
-        KsProcgenGroupHullBoundaryResult Fail(KsProcgenEntranceSceneStatus status, string code) => new()
+        KsProcgenGroupHullBoundaryResult Fail(KsProcgenEntranceSceneStatus status, string code)
         {
-            Status = status, Issue = new(code, "Owned hull boundary inventory did not validate."), ExpandedCells = expanded,
-        };
+            if (cancellationToken.IsCancellationRequested) { status = KsProcgenEntranceSceneStatus.Cancelled; code = "GroupHullBoundaryCancelled"; }
+            return new() { Status = status, Issue = new(code, "Owned hull boundary inventory did not validate."), ExpandedCells = expanded };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out var issue))
             return new() { Status = KsProcgenEntranceSceneStatus.InvalidInput, Issue = issue };
         if (partition == null || partition.Status != KsProcgenEntranceSceneStatus.Candidate || partition.Scene == null ||
@@ -64,7 +70,7 @@ public static class KsProcgenGroupHullBoundaryAnalyzer
             maximumExpandedCells is < 0 or > 1_000_000)
             return Fail(KsProcgenEntranceSceneStatus.InvalidInput, "InvalidGroupHullBoundaryInput");
         var analysis = KsProcgenEntranceSceneAnalyzer.AnalyzeNormalized(shape, request.ConnectivityPolicy, request.RootCells,
-            partition.Analysis.ConfigurationId!, partition.Scene, Math.Min(131_072, maximumExpandedCells));
+            partition.Analysis.ConfigurationId!, partition.Scene, Math.Min(131_072, maximumExpandedCells), cancellationToken: cancellationToken);
         expanded += analysis.ExpandedCells;
         if (analysis.Status != KsProcgenEntranceSceneStatus.Candidate)
             return Fail(analysis.Status, analysis.Issue!.Code);
@@ -82,11 +88,13 @@ public static class KsProcgenGroupHullBoundaryAnalyzer
             .Concat(shape.PreservedCells).ToHashSet();
         foreach (var entrance in shape.Entrances)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
             reserved.UnionWith(entrance.ThresholdCells);
             reserved.UnionWith(entrance.OutsideApproach);
             reserved.UnionWith(entrance.InsideApproach);
             foreach (var threshold in entrance.ThresholdCells)
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
                 if (sealedPorts.Contains(entrance.PortId))
                 {
                     sealedThresholds.Add(threshold, entrance.PortId);
@@ -105,7 +113,8 @@ public static class KsProcgenGroupHullBoundaryAnalyzer
         foreach (var component in analysis.Components.OrderBy(component => component.Component))
         foreach (var cell in component.Cells)
         {
-            // One expansion inventories all four neighbors. Normalization bounds arithmetic.
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
+            // One expansion inventories the four faces and four turns of this tile.
             if (expanded >= maximumExpandedCells)
                 return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, "GroupHullBoundaryExpansionBudget");
             expanded++;
@@ -147,11 +156,13 @@ public static class KsProcgenGroupHullBoundaryAnalyzer
         foreach (var region in partition.Regions)
         foreach (var zone in region.Fill.Zones.Where(zone => zone.UtilityRoom != null))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
             var room = zone.UtilityRoom!;
             if (!room.Matches(zone) || !room.Satisfied(zone.Id, region.Partition))
                 return Fail(KsProcgenEntranceSceneStatus.InvalidInput, "InvalidUtilityHullReservation");
             foreach (var cell in room.ReusedHullCells)
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
                 if (expanded >= maximumExpandedCells)
                     return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, "UtilityHullClaimBudget");
                 expanded++;
@@ -159,6 +170,29 @@ public static class KsProcgenGroupHullBoundaryAnalyzer
                     reserved.Contains(cell) || floor.Contains(cell) || walls.Contains(cell))
                     return Fail(KsProcgenEntranceSceneStatus.InvalidInput, "InvalidUtilityHullClaim");
                 utilityHull.Add(cell); claims.Add(cell);
+            }
+        }
+        var structural = edges.Where(edge => edge.Kind is KsProcgenOwnedBoundaryKind.ProposedTargetWall or
+            KsProcgenOwnedBoundaryKind.WritableEnvelope).Select(edge => edge.BoundaryCell).ToHashSet();
+        var cornerOwners = new Dictionary<Vector2i, List<Vector2i>>();
+        var unresolvedCorners = new HashSet<Vector2i>();
+        foreach (var cell in KsProcgenGeometry.SortCells(floor))
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
+            foreach (var corner in KsProcgenHullCorners.Find(cell, structural))
+            {
+                if (floor.Contains(corner) || walls.Contains(corner) || utilityHull.Contains(corner))
+                    continue;
+                if (!shape.ContainsEnvelope(corner) || !shape.CanWrite(corner) || reserved.Contains(corner))
+                {
+                    unresolvedCorners.Add(corner);
+                    continue;
+                }
+                if (!cornerOwners.TryGetValue(corner, out var owners))
+                    cornerOwners.Add(corner, owners = []);
+                owners.Add(cell);
+                claims.Add(corner);
             }
         }
         var ordered = edges.OrderBy(edge => edge.FloorCell.Y).ThenBy(edge => edge.FloorCell.X)
@@ -171,24 +205,58 @@ public static class KsProcgenGroupHullBoundaryAnalyzer
         hash.AddInt(ordered.Count);
         foreach (var edge in ordered)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
             AddCell(edge.FloorCell); AddCell(edge.BoundaryCell); hash.AddInt(edge.Component);
             hash.AddInt((int) edge.Kind); hash.AddString(edge.PortId ?? "");
             hash.AddInt(edge.GroupIds.Count);
             foreach (var id in edge.GroupIds) hash.AddString(id);
         }
         hash.AddInt(envelopeReservations.Count);
-        foreach (var cell in KsProcgenGeometry.SortCells(envelopeReservations)) AddCell(cell);
+        foreach (var cell in KsProcgenGeometry.SortCells(envelopeReservations))
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
+            AddCell(cell);
+        }
         if (utilityHull.Count != 0)
         {
             hash.AddString("utility-generated-hull-v1"); hash.AddInt(utilityHull.Count);
-            foreach (var cell in KsProcgenGeometry.SortCells(utilityHull)) AddCell(cell);
+            foreach (var cell in KsProcgenGeometry.SortCells(utilityHull))
+            {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
+                AddCell(cell);
+            }
+        }
+        var missingCorners = KsProcgenGeometry.SortCells(unresolvedCorners);
+        if (cornerOwners.Count != 0 || missingCorners.Count != 0)
+        {
+            hash.AddString("cardinal-hull-corners-v1");
+            hash.AddInt(cornerOwners.Count);
+            foreach (var corner in KsProcgenGeometry.SortCells(cornerOwners.Keys))
+            {
+                if (cancellationToken.IsCancellationRequested)
+                    return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
+                AddCell(corner); hash.AddInt(cornerOwners[corner].Count);
+                foreach (var owner in cornerOwners[corner])
+                    AddCell(owner);
+            }
+            hash.AddInt(missingCorners.Count);
+            foreach (var corner in missingCorners)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                    return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled");
+                AddCell(corner);
+            }
         }
         void AddCell(Vector2i cell) { hash.AddInt(cell.X); hash.AddInt(cell.Y); }
-        return new()
+        var result = new KsProcgenGroupHullBoundaryResult
         {
             Status = KsProcgenEntranceSceneStatus.Candidate, Edges = ordered,
             RequiredEnvelopeCells = claims.ToFrozenSet(), ReservedEnvelopeCells = envelopeReservations,
+            CornerEnvelopeOwners = cornerOwners.ToFrozenDictionary(entry => entry.Key,
+                entry => (IReadOnlyList<Vector2i>) KsProcgenReadOnly.Copy(entry.Value)),
+            UnresolvedCorners = KsProcgenReadOnly.Copy(missingCorners),
             ExpandedCells = expanded, BoundaryHash = hash.Value,
         };
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupHullBoundaryCancelled") : result;
     }
 }

@@ -1,3 +1,4 @@
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -11,7 +12,7 @@ public static partial class KsProcgenRoutePlanner
         public int Steps;
     }
 
-    private static KsProcgenRouteResult? BuildPassages(KsProcgenRouteRequest request, out PassageGraph graph)
+    private static KsProcgenRouteResult? BuildPassages(KsProcgenRouteRequest request, out PassageGraph graph, CancellationToken cancellationToken)
     {
         graph = new();
         var built = graph;
@@ -24,6 +25,7 @@ public static partial class KsProcgenRoutePlanner
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var passage in request.ReadOnlyPassages)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenRouteStatus.Cancelled, "RouteCancelled", graph.Steps);
             if (passage == null || string.IsNullOrWhiteSpace(request.NetworkId) || request.NetworkId.Length > 256 ||
                 passage.NetworkId != request.NetworkId || !ids.Add(passage.Id))
                 return Fail(KsProcgenRouteStatus.InvalidInput, "InvalidRoutePassageNetwork", graph.Steps);
@@ -31,13 +33,19 @@ public static partial class KsProcgenRoutePlanner
             if (steps > request.MaxPassageSteps - graph.Steps)
                 return Fail(KsProcgenRouteStatus.BudgetExceeded, "RoutePassageBudgetExceeded", graph.Steps);
             graph.Steps += steps;
-            graph.Nodes.UnionWith(passage.Cells);
+            foreach (var cell in passage.Cells)
+            {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenRouteStatus.Cancelled, "RouteCancelled", graph.Steps);
+                graph.Nodes.Add(cell);
+            }
             for (var index = 1; index < passage.Cells.Count; index++)
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenRouteStatus.Cancelled, "RouteCancelled", graph.Steps);
                 Add(passage.Cells[index - 1], passage.Cells[index], passage.Id);
                 Add(passage.Cells[index], passage.Cells[index - 1], passage.Id);
             }
         }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenRouteStatus.Cancelled, "RouteCancelled", graph.Steps);
         return null;
 
         void Add(Vector2i from, Vector2i to, string id)

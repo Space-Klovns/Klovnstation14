@@ -2,12 +2,15 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Procedural;
 
+public enum KsProcgenPowerScenarioInput : byte { InitialReceipt, CurrentObservation }
+
 public enum KsProcgenPowerScenarioStatus : byte { ModeledSatisfied, ModeledRejected, Unsupported, BudgetExceeded, Cancelled, EngineFailure }
 
-/// <summary>Separate from the generation job allowance; this operation models an immutable initial receipt.</summary>
+/// <summary>Separate from the generation job allowance; inspection and detached modeling share this allowance.</summary>
 public sealed record KsProcgenPowerScenarioOptions
 {
-    public int MaximumWork { get; init; } = 4_194_304;
+    internal const int DefaultMaximumWork = 4_194_304;
+    public int MaximumWork { get; init; } = DefaultMaximumWork;
     public int MaximumNodes { get; init; } = 1024;
     public float StepSeconds { get; init; } = 1f / 60f;
     public float RelativeTolerance { get; init; } = 0.0001f;
@@ -31,6 +34,8 @@ public sealed record KsProcgenPowerScenarioResult(KsProcgenPowerScenarioStatus S
     float StepSeconds, bool AllowBatteryOnly, KsProcgenPowerScenarioObservation? InitialCharge,
     KsProcgenPowerScenarioObservation? EmptyStart)
 {
+    public KsProcgenPowerScenarioInput InputKind { get; init; }
+    public int InspectionWork { get; init; }
     public float RelativeTolerance { get; init; }
     public int WorkLimit { get; init; }
     public int NodeLimit { get; init; }

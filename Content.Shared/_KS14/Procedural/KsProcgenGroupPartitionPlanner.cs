@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -17,6 +18,12 @@ public sealed record KsProcgenSizeGoalPartitionAttempt(bool AcrossX, KsProcgenPa
 {
     public KsProcgenSizeGoalStrategy Strategy { get; init; }
     public int WidthVariant { get; init; }
+    public int CutOrderVariant { get; init; }
+    public int BlockRows { get; init; }
+    public int BoundaryVariant { get; init; }
+    public int SeamOrdinal { get; init; }
+    public bool WeightedBlockSizes { get; init; }
+    public long CompactnessPenalty { get; init; }
     public string NetworkId { get; init; } = string.Empty;
     public int AllocationOrdinal { get; init; }
     public bool Reflected { get; init; }
@@ -42,6 +49,7 @@ public sealed class KsProcgenGroupPartitionResult
     public bool SizeGoalSubdivisionUsed { get; init; }
     public int SizeGoalQuotaProbes { get; init; }
     public int SizeGoalFitProbes { get; init; }
+    public int SubdivisionPolicyVersion => KsProcgenPartitionWorkBudget.SubdivisionPolicyVersion;
     public int SubdivisionProbes { get; init; }
     public bool SubdivisionSearchTruncated { get; init; }
     public int SizeGoalAllocationAttempts { get; init; }
@@ -66,7 +74,8 @@ public static class KsProcgenGroupPartitionPlanner
         KsProcgenElectricalDistribution? electricalDistribution = null,
         IReadOnlyDictionary<string, int>? utilityRoomOrdinals = null, int preferredUtilityInteriorCells = 0,
         int maximumSubdivisionProbes = 4096, int maximumSubdivisionLayouts = 8,
-        IReadOnlyDictionary<string, int>? partitionOrdinals = null, int? requiredQuotaOrdinal = null, int maximumQuotaAssignments = 8)
+        IReadOnlyDictionary<string, int>? partitionOrdinals = null, int? requiredQuotaOrdinal = null, int maximumQuotaAssignments = 8,
+        CancellationToken cancellationToken = default)
     {
         var expanded = 0;
         var merges = 0;
@@ -84,18 +93,24 @@ public static class KsProcgenGroupPartitionPlanner
         KsProcgenQuotaChoice? quotaChoice = null;
         var quotaOrdinal = 0;
         var quotaSearchTruncated = false;
-        KsProcgenGroupPartitionResult Fail(KsProcgenEntranceSceneStatus status, string code) => new()
+        KsProcgenGroupPartitionResult Fail(KsProcgenEntranceSceneStatus status, string code)
         {
-            Status = status, Issue = new(code, "Entrance-aware partition proposal did not validate."),
-            ExpandedCells = expanded, MergeAttempts = merges, SeamProbes = seamProbes,
-            SizeGoalAttempts = KsProcgenReadOnly.Copy(sizeGoalAttempts),
-            SizeGoalQuotaProbes = quotaProbes, SizeGoalFitProbes = fitProbes,
-            SizeGoalAllocationAttempts = allocationAttempts,
-            SubdivisionProbes = subdivisionProbes, SubdivisionSearchTruncated = subdivisionTruncated,
-            UtilityRoomChoices = KsProcgenReadOnly.Copy(utilityChoices.Values.OrderBy(choice => choice.NetworkId, StringComparer.Ordinal)),
-            PartitionChoices = KsProcgenReadOnly.Copy(partitionChoices.Values.OrderBy(choice => choice.NetworkId, StringComparer.Ordinal)),
-            QuotaChoice = quotaChoice,
-        };
+            if (cancellationToken.IsCancellationRequested)
+            { status = KsProcgenEntranceSceneStatus.Cancelled; code = "PartitionCancelled"; }
+            return new()
+            {
+                Status = status, Issue = new(code, "Entrance-aware partition proposal did not validate."),
+                ExpandedCells = expanded, MergeAttempts = merges, SeamProbes = seamProbes,
+                SizeGoalAttempts = KsProcgenReadOnly.Copy(sizeGoalAttempts),
+                SizeGoalQuotaProbes = quotaProbes, SizeGoalFitProbes = fitProbes,
+                SizeGoalAllocationAttempts = allocationAttempts,
+                SubdivisionProbes = subdivisionProbes, SubdivisionSearchTruncated = subdivisionTruncated,
+                UtilityRoomChoices = KsProcgenReadOnly.Copy(utilityChoices.Values.OrderBy(choice => choice.NetworkId, StringComparer.Ordinal)),
+                PartitionChoices = KsProcgenReadOnly.Copy(partitionChoices.Values.OrderBy(choice => choice.NetworkId, StringComparer.Ordinal)),
+                QuotaChoice = quotaChoice,
+            };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "PartitionCancelled");
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out var issue))
             return new() { Status = KsProcgenEntranceSceneStatus.InvalidInput, Issue = issue };
         if (floor == null || floor.Status != KsProcgenEntranceSceneStatus.Candidate || floor.Scene == null ||
@@ -114,7 +129,7 @@ public static class KsProcgenGroupPartitionPlanner
             return Fail(KsProcgenEntranceSceneStatus.InvalidInput, "InvalidGroupPartitionInput");
         var configurationId = floor.Analysis.ConfigurationId!;
         var initial = KsProcgenEntranceSceneAnalyzer.AnalyzeNormalized(shape, request.ConnectivityPolicy, request.RootCells,
-            configurationId, floor.Scene, Math.Min(131_072, maximumExpandedCells));
+            configurationId, floor.Scene, Math.Min(131_072, maximumExpandedCells), cancellationToken: cancellationToken);
         expanded += initial.ExpandedCells;
         if (initial.Status != KsProcgenEntranceSceneStatus.Candidate)
             return Fail(initial.Status, initial.Issue!.Code);
@@ -149,6 +164,7 @@ public static class KsProcgenGroupPartitionPlanner
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var zone in zones)
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "PartitionCancelled");
                 if (zone == null || string.IsNullOrWhiteSpace(zone.Id) || !ids.Add(zone.Id) || zone.Cells.Count == 0 ||
                     !Enum.IsDefined(zone.Kind) || zone.Cells.Any(cell => !ownerByCell.ContainsKey(cell) || !covered.Add(cell)))
                     return Fail(KsProcgenEntranceSceneStatus.InvalidInput, "InvalidOwnedPartitionZones");
@@ -156,7 +172,7 @@ public static class KsProcgenGroupPartitionPlanner
                 if (zone.Cells.Any(cell => ownerByCell[cell] != owner))
                     return Fail(KsProcgenEntranceSceneStatus.InvalidInput, "CrossNetworkPartitionZone");
                 var validationWork = new KsProcgenPartitionWorkBudget(
-                    maximumExpandedCells: maximumExpandedCells - expanded, maximumSeamProbes: 0);
+                    maximumExpandedCells: maximumExpandedCells - expanded, maximumSeamProbes: 0, cancellationToken: cancellationToken);
                 var connected = validationWork.TryConnectedComponents(zone.Cells.ToHashSet(), out var zoneComponents);
                 expanded += validationWork.ExpandedCells;
                 if (!connected)
@@ -175,22 +191,23 @@ public static class KsProcgenGroupPartitionPlanner
                 foreach (var component in initial.Components)
                     foreach (var ignored in component.Cells)
                     {
+                        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "PartitionCancelled");
                         if (expanded >= maximumExpandedCells)
                             return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, "GroupPartitionExpansionBudget");
                         expanded++;
                     }
                 var fittingWork = new KsProcgenPartitionWorkBudget(maximumExpandedCells: maximumExpandedCells - expanded,
                     maximumSeamProbes: 0, maximumSubdivisionProbes: maximumSubdivisionProbes - subdivisionProbes,
-                    maximumSubdivisionLayouts: maximumSubdivisionLayouts);
+                    maximumSubdivisionLayouts: maximumSubdivisionLayouts, cancellationToken: cancellationToken);
                 var allocation = KsProcgenSizeGoalAllocator.Allocate(request.RequestId, initial.Components,
                     request.SizeMix, minimumRoomCells, workBudget: fittingWork);
                 expanded += fittingWork.ExpandedCells;
                 subdivisionProbes += fittingWork.SubdivisionProbes;
                 subdivisionTruncated |= fittingWork.SubdivisionSearchTruncated;
-                if (fittingWork.ExhaustedCode != null)
-                    return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, fittingWork.ExhaustedCode);
                 quotaProbes = allocation.QuotaProbes;
                 fitProbes = allocation.FitProbes;
+                if (fittingWork.ExhaustedCode != null)
+                    return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, fittingWork.ExhaustedCode);
                 allocationId = allocation.AllocationId;
                 quotaSearchTruncated |= allocation.SearchTruncated;
                 foreach (var entry in allocation.Layouts) goalLayouts.Add(entry.Key, entry.Value);
@@ -209,13 +226,14 @@ public static class KsProcgenGroupPartitionPlanner
                     // Charge every inspected witness cell even when rectangular fitting fails.
                     foreach (var ignored in component.Cells)
                     {
+                        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "PartitionCancelled");
                         if (expanded >= maximumExpandedCells)
                             return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, "GroupPartitionExpansionBudget");
                         expanded++;
                     }
                     var fittingWork = new KsProcgenPartitionWorkBudget(maximumExpandedCells: maximumExpandedCells - expanded,
                         maximumSeamProbes: 0, maximumSubdivisionProbes: maximumSubdivisionProbes - subdivisionProbes,
-                        maximumSubdivisionLayouts: maximumSubdivisionLayouts);
+                        maximumSubdivisionLayouts: maximumSubdivisionLayouts, cancellationToken: cancellationToken);
                     var layouts = KsProcgenSizeGoalSubdivision.CreateSearch(
                         $"{request.RequestId}/EntranceNetwork/{component.Component}", component.Cells,
                         request.SizeMix, minimumRoomCells, workBudget: fittingWork);
@@ -246,6 +264,7 @@ public static class KsProcgenGroupPartitionPlanner
                     frontier.Enqueue(start);
                     while (frontier.TryDequeue(out var cell))
                     {
+                        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "PartitionCancelled");
                         if (expanded >= maximumExpandedCells)
                             return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, "GroupPartitionExpansionBudget");
                         expanded++;
@@ -272,7 +291,7 @@ public static class KsProcgenGroupPartitionPlanner
         var finalFloor = initialFloor.ToHashSet();
         var seamWork = new KsProcgenPartitionWorkBudget(maximumExpandedCells: maximumExpandedCells - expanded,
             maximumSeamProbes: maximumSeamProbes, maximumSubdivisionProbes: maximumSubdivisionProbes - subdivisionProbes,
-            maximumSubdivisionLayouts: maximumSubdivisionLayouts);
+            maximumSubdivisionLayouts: maximumSubdivisionLayouts, cancellationToken: cancellationToken);
         var rejectedAllocations = new HashSet<string>(StringComparer.Ordinal);
         List<KsProcgenOwnedPartition>? firstFallbackRegions = null;
         HashSet<Vector2i>? firstFallbackWalls = null;
@@ -287,6 +306,7 @@ public static class KsProcgenGroupPartitionPlanner
         }
         while (true)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "PartitionCancelled");
             utilityChoices.Clear(); partitionChoices.Clear();
             if (allocationId.Length != 0) allocationAttempts++;
             var selectedQuota = requiredQuotaOrdinal == null || quotaOrdinal == requiredQuotaOrdinal;
@@ -302,6 +322,8 @@ public static class KsProcgenGroupPartitionPlanner
                 var proposalOrdinal = -1;
                 var selectedOrdinal = -1;
                 var selectedRawOrdinal = -1;
+                var mayHaveAlternateSeam = false;
+                var seamSearchTruncated = false;
                 var exactCandidates = 0;
                 var componentZones = assigned[component.Component].OrderBy(zone => zone.Id, StringComparer.Ordinal).ToReadOnlyList();
                 var protectedCells = component.Cells.Where(cell => floor.ProtectedCells.Contains(cell) || !shape.CanWrite(cell)).ToFrozenSet();
@@ -317,6 +339,7 @@ public static class KsProcgenGroupPartitionPlanner
                 using var layoutIterator = alternatives.Candidates(seamWork).GetEnumerator();
                 while (true)
                 {
+                    if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "PartitionCancelled");
                     var beforeStrategyWork = seamWork.ExpandedCells;
                     var beforeStrategyProbes = seamWork.SubdivisionProbes;
                     var hasLayout = layoutIterator.MoveNext();
@@ -352,42 +375,66 @@ public static class KsProcgenGroupPartitionPlanner
                     }
                     fill = new() { Status = KsProcgenPureFillStatus.Proposed,
                         Zones = layoutZones, ProceduralCells = component.Cells.Count };
-                    partition = KsProcgenPartitionPlanner.Plan(fill, layoutZones.Where(zone => zone.Kind == KsProcgenZoneKind.Passage)
-                        .SelectMany(zone => zone.Cells).ToFrozenSet(), maxMergeAttempts: maximumMergeAttempts - merges,
-                        protectedFloorCells: protectedCells, workBudget: seamWork);
-                    expanded += partition.ExpandedCells;
-                    seamProbes += partition.SeamProbes;
-                    merges += partition.MergeAttempts;
-                    var beforeSizeCheck = seamWork.ExpandedCells;
-                    selectedBandsFit = candidates == null ||
-                        partition.Status != KsProcgenPartitionStatus.Proposed || MatchesSizeGoals(layout, partition, request.SizeMix, minimumRoomCells, seamWork);
-                    var sizeCheckWork = seamWork.ExpandedCells - beforeSizeCheck;
-                    expanded += sizeCheckWork;
-                    if (seamWork.ExhaustedCode != null)
-                        return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, seamWork.ExhaustedCode);
-                    if (candidates != null)
-                        sizeGoalAttempts.Add(new(layout.AcrossX, partition.Status, selectedBandsFit ? partition.Issue?.Code : layout.Strategy == KsProcgenSizeGoalStrategy.ConnectedTree
-                                ? "ConnectedSizeGoalPostSeamMiss" : "StripSizeGoalPostSeamMiss",
-                            partition.ExpandedCells + sizeCheckWork, partition.SeamProbes, partition.MergeAttempts)
-                            { WidthVariant = layout.WidthVariant, Strategy = layout.Strategy,
-                                Reflected = layout.Reflected,
-                                AllocationOrdinal = allocationAttempts == 0 ? 0 : allocationAttempts - 1,
-                                NetworkId = $"{request.RequestId}/EntranceNetwork/{component.Component}" });
-                    if (partition.Status == KsProcgenPartitionStatus.BudgetExceeded)
-                        return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, partition.Issue!.Code);
-                    if (partition.Status == KsProcgenPartitionStatus.RequiredRoomRejected)
-                    { utilityFailure = partition.Issue!.Code; continue; }
-                    if (partition.Status == KsProcgenPartitionStatus.InvalidInput || partition.WallCells.Any(cell => !shape.CanWrite(cell)) ||
-                        protectedCells.Any(cell => !partition.FloorCells.Contains(cell)))
-                        return Fail(KsProcgenEntranceSceneStatus.Rejected, "InvalidOwnedPartitionProposal");
-                    if (partition.Status == KsProcgenPartitionStatus.Proposed && selectedBandsFit)
+                    var requiredPassages = layoutZones.Where(zone => zone.Kind == KsProcgenZoneKind.Passage)
+                        .SelectMany(zone => zone.Cells).ToFrozenSet();
+                    // Offer one extra complete seam before advancing the raw room layout.
+                    for (var seamOrdinal = 0; seamOrdinal < 2; seamOrdinal++)
                     {
-                        var ordinal = exactCandidates++;
-                        if (ordinal < minimumPartitionOrdinal) continue;
-                        acceptedLayout = true; selectedOrdinal = ordinal; selectedRawOrdinal = proposalOrdinal;
+                        var beforeSeamTruncations = seamWork.SubdivisionTruncations;
+                        partition = KsProcgenPartitionPlanner.Plan(fill, requiredPassages, maxMergeAttempts: maximumMergeAttempts - merges,
+                            protectedFloorCells: protectedCells, workBudget: seamWork,
+                            preferredFloor: candidates == null ? null : cells => MatchesSizeGoals(layout, cells, request.SizeMix, minimumRoomCells, seamWork),
+                            seamOrdinal: seamOrdinal);
+                        seamSearchTruncated |= seamWork.SubdivisionTruncations != beforeSeamTruncations;
+                        subdivisionTruncated |= seamWork.SubdivisionSearchTruncated;
+                        expanded += partition.ExpandedCells;
+                        seamProbes += partition.SeamProbes;
+                        merges += partition.MergeAttempts;
+                        if (partition.Status == KsProcgenPartitionStatus.SeamAlternativeUnavailable) break;
+                        var beforeSizeCheck = seamWork.ExpandedCells;
+                        selectedBandsFit = candidates == null ||
+                            partition.Status != KsProcgenPartitionStatus.Proposed || MatchesSizeGoals(layout, partition.FloorCells.ToHashSet(), request.SizeMix, minimumRoomCells, seamWork);
+                        var sizeCheckWork = seamWork.ExpandedCells - beforeSizeCheck;
+                        expanded += sizeCheckWork;
+                        if (seamWork.ExhaustedCode != null)
+                            return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, seamWork.ExhaustedCode);
+                        if (candidates != null)
+                            sizeGoalAttempts.Add(new(layout.AcrossX, partition.Status, selectedBandsFit ? partition.Issue?.Code : layout.Strategy switch
+                                {
+                                    KsProcgenSizeGoalStrategy.RoomBlocks => "RoomBlockSizeGoalPostSeamMiss",
+                                    KsProcgenSizeGoalStrategy.Strips => "StripSizeGoalPostSeamMiss",
+                                    _ => "ConnectedSizeGoalPostSeamMiss",
+                                },
+                                partition.ExpandedCells + sizeCheckWork, partition.SeamProbes, partition.MergeAttempts)
+                                { SeamOrdinal = seamOrdinal, WidthVariant = layout.WidthVariant, CutOrderVariant = layout.CutOrderVariant, Strategy = layout.Strategy,
+                                    Reflected = layout.Reflected, BlockRows = layout.BlockRows, BoundaryVariant = layout.BoundaryVariant,
+                                    WeightedBlockSizes = layout.WeightedBlockSizes, CompactnessPenalty = layout.CompactnessPenalty,
+                                    AllocationOrdinal = allocationAttempts == 0 ? 0 : allocationAttempts - 1,
+                                    NetworkId = $"{request.RequestId}/EntranceNetwork/{component.Component}" });
+                        if (partition.Status is KsProcgenPartitionStatus.BudgetExceeded or KsProcgenPartitionStatus.Cancelled)
+                            return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, partition.Issue!.Code);
+                        if (partition.Status == KsProcgenPartitionStatus.RequiredRoomRejected)
+                        { utilityFailure = partition.Issue!.Code; break; }
+                        if (partition.Status == KsProcgenPartitionStatus.InvalidInput || partition.WallCells.Any(cell => !shape.CanWrite(cell)) ||
+                            protectedCells.Any(cell => !partition.FloorCells.Contains(cell)))
+                            return Fail(KsProcgenEntranceSceneStatus.Rejected, "InvalidOwnedPartitionProposal");
+                        if (partition.Status == KsProcgenPartitionStatus.Proposed && selectedBandsFit)
+                        {
+                            var ordinal = exactCandidates++;
+                            var canRetrySeam = seamOrdinal == 0 && partition.DoorOpenings.Count != 0;
+                            if (ordinal < minimumPartitionOrdinal)
+                            {
+                                if (canRetrySeam) continue;
+                                break;
+                            }
+                            acceptedLayout = true; selectedOrdinal = ordinal; selectedRawOrdinal = proposalOrdinal;
+                            mayHaveAlternateSeam = canRetrySeam;
+                            break;
+                        }
+                        fallbackCandidates.Add((fill, partition, selectedBandsFit, proposalOrdinal));
                         break;
                     }
-                    fallbackCandidates.Add((fill, partition, selectedBandsFit, proposalOrdinal));
+                    if (acceptedLayout) break;
                 }
                 // Exact unmerged candidates precede complete fallbacks. A later content failure
                 // can advance to an earlier raw proposal that was only a geometric fallback.
@@ -405,15 +452,15 @@ public static class KsProcgenGroupPartitionPlanner
                 if (selectedOrdinal < 0 || partition == null || partition.Status == KsProcgenPartitionStatus.RequiredRoomRejected)
                 {
                     incompleteChoice = true;
-                    incompleteCode = alternatives.ConnectedSearchTruncated ? "PartitionAlternativeSearchTruncated" : "PartitionAlternativeUnavailable";
+                    incompleteCode = (seamSearchTruncated || alternatives.ConnectedSearchTruncated) ? "PartitionAlternativeSearchTruncated" : "PartitionAlternativeUnavailable";
                     partitionChoices[networkId] = new(networkId, Math.Min(minimumPartitionOrdinal, exactCandidates + fallbackCandidates.Count), false, incompleteCode)
-                    { HasMore = false, SearchTruncated = alternatives.ConnectedSearchTruncated };
+                    { HasMore = false, SearchTruncated = seamSearchTruncated || alternatives.ConnectedSearchTruncated };
                     if (allocationId.Length == 0 || requiredQuotaOrdinal.HasValue) return Fail(KsProcgenEntranceSceneStatus.Rejected, utilityFailure ?? incompleteCode);
                     break;
                 }
                 partitionChoices[networkId] = new(networkId, selectedOrdinal, true, null)
-                { HasMore = acceptedLayout ? alternatives.MayHaveCandidateAfter(selectedRawOrdinal) || fallbackCandidates.Count != 0 :
-                    selectedOrdinal + 1 < exactCandidates + fallbackCandidates.Count, SearchTruncated = alternatives.ConnectedSearchTruncated };
+                { HasMore = acceptedLayout ? mayHaveAlternateSeam || alternatives.MayHaveCandidateAfter(selectedRawOrdinal) || fallbackCandidates.Count != 0 :
+                    selectedOrdinal + 1 < exactCandidates + fallbackCandidates.Count, SearchTruncated = seamSearchTruncated || alternatives.ConnectedSearchTruncated };
                 // Freeze even legacy solver lists before exposing an accepted network artifact.
                 partition = new()
                 {
@@ -449,13 +496,13 @@ public static class KsProcgenGroupPartitionPlanner
             expanded += seamWork.ExpandedCells - beforeFitExpanded;
             subdivisionProbes += seamWork.SubdivisionProbes - beforeSubdivision;
             subdivisionTruncated |= seamWork.SubdivisionSearchTruncated;
-            if (seamWork.ExhaustedCode != null)
-                return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, seamWork.ExhaustedCode);
             if (next != null)
             {
                 quotaProbes = next.QuotaProbes;
                 fitProbes = next.FitProbes;
             }
+            if (seamWork.ExhaustedCode != null)
+                return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, seamWork.ExhaustedCode);
             if (next == null || next.Layouts.Count == 0)
             {
                 if (firstFallbackRegions == null)
@@ -489,12 +536,13 @@ public static class KsProcgenGroupPartitionPlanner
         var scene = new KsProcgenEntranceScene(finalFloor.ToFrozenSet(), floor.Scene.CleanHostCells.ToFrozenSet(),
             floor.Scene.BlockedThresholdCells.ToFrozenSet(), floor.Scene.HostContextComplete);
         var analysis = KsProcgenEntranceSceneAnalyzer.AnalyzeNormalized(shape, request.ConnectivityPolicy, request.RootCells,
-            configurationId, scene, Math.Min(131_072, maximumExpandedCells - expanded));
+            configurationId, scene, Math.Min(131_072, maximumExpandedCells - expanded), cancellationToken: cancellationToken);
         expanded += analysis.ExpandedCells;
         if (analysis.Status != KsProcgenEntranceSceneStatus.Candidate)
             return Fail(analysis.Status, analysis.Issue!.Code);
         var hash = KsProcgenStableHash.Create();
-        hash.AddString("ks-procgen-group-partition-v1");
+        hash.AddString("ks-procgen-group-partition-v8");
+        hash.AddInt(KsProcgenPartitionWorkBudget.SubdivisionPolicyVersion);
         hash.AddString(floor.FloorHash.ToString(CultureInfo.InvariantCulture));
         hash.AddString(analysis.SceneHash.ToString(CultureInfo.InvariantCulture));
         foreach (var region in regions)
@@ -530,6 +578,7 @@ public static class KsProcgenGroupPartitionPlanner
                 hash.AddInt(door.OutsideApproach.X); hash.AddInt(door.OutsideApproach.Y);
             }
         }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "PartitionCancelled");
         return new()
         {
             Status = KsProcgenEntranceSceneStatus.Candidate, Regions = regions.ToReadOnlyList(), FloorCells = KsProcgenGeometry.SortCells(finalFloor),
@@ -548,9 +597,8 @@ public static class KsProcgenGroupPartitionPlanner
     }
 
     private static bool MatchesSizeGoals(KsProcgenSizeGoalLayout layout,
-        KsProcgenPartitionResult partition, IReadOnlyList<KsProcgenRoomSizeGoal> goals, int minimumRoomCells, KsProcgenPartitionWorkBudget work)
+        IReadOnlySet<Vector2i> floor, IReadOnlyList<KsProcgenRoomSizeGoal> goals, int minimumRoomCells, KsProcgenPartitionWorkBudget work)
     {
-        var floor = partition.FloorCells.ToHashSet();
         foreach (var zone in layout.Zones)
         {
             var goal = goals.FirstOrDefault(goal => goal.Id == zone.SizeGoalId);

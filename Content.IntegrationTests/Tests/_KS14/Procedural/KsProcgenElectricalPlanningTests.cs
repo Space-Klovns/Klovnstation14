@@ -112,6 +112,38 @@ public sealed class KsProcgenElectricalPlanningTests : KsProcgenGameTest
                 Assert.That(initialized.Status, Is.EqualTo(KsProcgenOwnedStageStatus.InitializedPreview), initialized.Issue?.Code);
                 Assert.That(result.Stage.InitialElectrical!.ElectricalTopologyVerified, Is.True);
                 Assert.That(result.Stage.InitialElectrical.ElectricalSupplyVerified, Is.False);
+
+                var power = Server.System<KsProcgenPowerScenarioSystem>();
+                var receipt = result.Stage.InitialElectrical;
+                var profile = result.Proposal.Electrical!.Profile;
+                var (nominal, peak) = power.EvaluateHostedScenarios(receipt, profile, null, default);
+                Assert.That(nominal.Work, Is.Positive, nominal.IssueCode);
+                Assert.That(peak!.Work, Is.Positive, peak.IssueCode);
+                Assert.That(nominal.Status, Is.AnyOf(KsProcgenPowerScenarioStatus.ModeledSatisfied,
+                    KsProcgenPowerScenarioStatus.ModeledRejected), nominal.IssueCode);
+                Assert.That(peak.Status, Is.AnyOf(KsProcgenPowerScenarioStatus.ModeledSatisfied,
+                    KsProcgenPowerScenarioStatus.ModeledRejected), peak.IssueCode);
+
+                var exactWork = nominal.Work + peak.Work;
+                Assert.That(KsProcgenSourceWorkLedger.TryCreate(new(), 0, out var shared,
+                    maximumHostedPowerScenarioWork: exactWork), Is.True);
+                var (firstNominal, firstPeak) = power.EvaluateHostedScenarios(receipt, profile, shared!, default);
+                Assert.That(firstNominal.Status, Is.EqualTo(nominal.Status));
+                Assert.That(firstPeak!.Status, Is.EqualTo(peak.Status));
+                Assert.That(shared!.Used(KsProcgenSourceWorkKind.HostedPowerScenarioWork), Is.EqualTo(exactWork));
+
+                var (secondNominal, secondPeak) = power.EvaluateHostedScenarios(receipt, profile, shared, default);
+                Assert.That(secondNominal.Status, Is.EqualTo(KsProcgenPowerScenarioStatus.BudgetExceeded));
+                Assert.That(secondPeak, Is.Null);
+                Assert.That(shared.Used(KsProcgenSourceWorkKind.HostedPowerScenarioWork), Is.EqualTo(exactWork));
+
+                Assert.That(KsProcgenSourceWorkLedger.TryCreate(new(), 0, out var shortBudget,
+                    maximumHostedPowerScenarioWork: exactWork - 1), Is.True);
+                var (shortNominal, shortPeak) = power.EvaluateHostedScenarios(receipt, profile, shortBudget!, default);
+                Assert.That(shortNominal.Status, Is.EqualTo(nominal.Status));
+                Assert.That(shortPeak!.Status, Is.EqualTo(KsProcgenPowerScenarioStatus.BudgetExceeded));
+                Assert.That(shortBudget!.Used(KsProcgenSourceWorkKind.HostedPowerScenarioWork),
+                    Is.EqualTo(shortNominal.Work + shortPeak.Work));
             }
             finally { Pair.Server.System<KsProcgenOwnedStageSystem>().DiscardAll(); }
             Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(before));

@@ -14,6 +14,8 @@ public sealed class CommandLineArguments
     public bool ArgumentsAreFileNames { get; set; } = false;
     public bool ShowMarkers { get; set; } = false;
     public bool OutputParallax { get; set; } = false;
+    public bool ProcgenExamples { get; set; } = false; // KS14: generate native procgen diagnostic maps before painting.
+    public bool ProcgenCompatibility { get; set; } // KS14: explicit renderer-only compatibility for existing map files.
     public bool WiresLast { get; set; } = false; // KS14: native installed-cable diagnostic view.
 
     public static bool TryParse(IReadOnlyList<string> args, [NotNullWhen(true)] out CommandLineArguments? parsed)
@@ -78,6 +80,15 @@ public sealed class CommandLineArguments
                     break;
                 // KS14 end
 
+                // KS14 start: generate through the existing procgen planner/stager, then use native painting.
+                case "--procgen-examples":
+                    parsed.ProcgenExamples = true;
+                    break;
+                case "--procgen-compat":
+                    parsed.ProcgenCompatibility = true;
+                    break;
+                // KS14 end
+
                 case "--parallax":
                     parsed.OutputParallax = true;
                     break;
@@ -94,6 +105,13 @@ public sealed class CommandLineArguments
             }
         }
 
+        // KS14 start: scope the compatibility profile to explicitly supplied map files or generated examples.
+        if (parsed.ProcgenCompatibility && !parsed.ArgumentsAreFileNames && !parsed.ProcgenExamples)
+        {
+            Console.WriteLine("--procgen-compat requires --files or --procgen-examples.");
+            return false;
+        }
+        // KS14 end
         if (parsed.ArgumentsAreFileNames && parsed.Maps.Count == 0)
         {
             Console.WriteLine("No file names specified!");
@@ -127,6 +145,8 @@ Options:
         Displays this help text");
         // KS14 start: keep fork-specific help outside the upstream help text.
         Console.WriteLine("    --wires-last\n        Reveal native installed cables and draw them above other entities.");
+        Console.WriteLine("    --procgen-examples\n        Generate smaller, varied department floorplans, then paint their native maps. Optional names: department-block, department-wing, department-courtyard.");
+        Console.WriteLine("    --procgen-compat\n        Use the renderer compatibility profile for supplied --files maps.");
         // KS14 end
     }
 }

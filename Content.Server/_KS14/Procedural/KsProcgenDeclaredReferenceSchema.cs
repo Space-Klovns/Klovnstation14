@@ -1,3 +1,4 @@
+using Content.Server.NPC;
 using System.Globalization;
 using System.Reflection;
 using System.Linq;
@@ -51,6 +52,14 @@ internal sealed partial class KsProcgenDeclaredReferenceSchema(IReflectionManage
             if (concrete == null) return false;
             type = concrete;
         }
+        if (type == typeof(Content.Shared.Construction.IGraphNodeEntity) && node is ValueDataNode && !node.IsNull)
+        {
+            // Only the construction scalar codec admits this format; scoped validation verifies
+            // its applicability and ID first. Its reader always constructs StaticNodeEntity.
+            return readable && _shapes.Add(new(component, path, KsProcgenMapReferenceShapeKind.Object,
+                TypeName(declaredType), TypeName(typeof(Content.Shared.Construction.NodeEntities.StaticNodeEntity)), false, null));
+        }
+        if (type == typeof(NPCBlackboard)) return WalkBlackboard(declaredType, node, path, readable, depth);
         var kind = type == typeof(EntityUid) ? KsProcgenMapReferenceKind.Entity :
             type == typeof(NetEntity) ? KsProcgenMapReferenceKind.NetworkEntity :
             type == typeof(MapId) ? KsProcgenMapReferenceKind.Map : (KsProcgenMapReferenceKind?) null;
@@ -161,7 +170,10 @@ internal sealed partial class KsProcgenDeclaredReferenceSchema(IReflectionManage
             if (!spend()) return false;
             if (field.Include || field.Tag != tag) continue;
             found++; fieldType = field.FieldType;
-            stored = (field.CustomSerializer == null || KsProcgenNativeCollectionStorage.IsDefaultCollectionCodec(field.FieldType, field.CustomSerializer)) &&
+            stored = (field.CustomSerializer == null || KsProcgenNativeCollectionStorage.IsDefaultCollectionCodec(field.FieldType, field.CustomSerializer) ||
+                KsProcgenBlackboardSchema.Matches(field.FieldType, field.CustomSerializer) ||
+                KsProcgenConstructionNodeCodec.Matches(field.FieldType, field.CustomSerializer) ||
+                KsProcgenFixtureCodec.Matches(field.FieldType, field.CustomSerializer)) &&
                 (KsProcgenNativeReferenceAccess.Supports(type, field) ||
                 KsProcgenNativeFieldSchema.TryStorage(type, field, spend, out _));
         }

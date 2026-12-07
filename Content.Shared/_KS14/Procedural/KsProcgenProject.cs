@@ -29,6 +29,7 @@ public sealed record KsProcgenProjectArea(string Id, KsProcgenRequestSnapshot Re
     KsProcgenThemeCatalog Content, KsProcgenCompiledLibrary? Library)
 {
     public KsProcgenThemeCatalog? UtilityContent { get; init; }
+    public bool RequiresRoomMaps => Request.Mode != KsProcgenMode.Procedural || Request.HasConstantRegions;
 }
 
 /// <summary>

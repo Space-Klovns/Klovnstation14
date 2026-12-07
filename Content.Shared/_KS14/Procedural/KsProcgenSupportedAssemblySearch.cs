@@ -58,6 +58,7 @@ public static class KsProcgenSupportedAssemblySearch
             return Fail(support.Status == KsProcgenAssemblySupportStatus.InvalidInput ?
                 KsProcgenSupportedAccessStatus.InvalidInput : KsProcgenSupportedAccessStatus.Rejected, support.Issue!.Code);
         var definitions = assembly.Members.ToDictionary(member => member.Id, StringComparer.Ordinal);
+        var declarations = capabilities.Members.ToDictionary(member => member.MemberId, member => member.Capabilities, StringComparer.Ordinal);
         if (assembly.Relations.Any(relation => !Enum.IsDefined(relation.Kind) || !Enum.IsDefined(relation.Severity) ||
                 !Enum.IsDefined(relation.ApproachPolicy) || !definitions.ContainsKey(relation.Subject) ||
                 relation.MinimumDistance < 0 || relation.MaximumDistance < relation.MinimumDistance || relation.MaximumDistance > 64 ||
@@ -250,12 +251,18 @@ public static class KsProcgenSupportedAssemblySearch
             var turns = definition.Entry.AllowedQuarterTurns.OrderBy(turn => turn).Where(turn =>
                 (definition.RotationMode != KsProcgenMemberRotation.AssemblyRelative ||
                  turn == (assemblyTurn + definition.LocalQuarterTurns) % 4) &&
-                (member.Layer != KsProcgenPlacementLayer.Container || turn == selectedTurns[member.ParentMemberId!]));
+                (member.Layer != KsProcgenPlacementLayer.Container || turn == selectedTurns[member.ParentMemberId!]) &&
+                (member.Layer == KsProcgenPlacementLayer.Container || !declarations[member.MemberId].NoLocalRotation || turn == 0));
             IEnumerable<Vector2i> positions = [Vector2i.Zero];
             if (member.Layer is KsProcgenPlacementLayer.Floor or KsProcgenPlacementLayer.Wall)
                 positions = fixedRoots.TryGetValue(member.MemberId, out var position) ?
                     [new((int) position.X, (int) position.Y)] : cells.Where(cell =>
                         member.Layer == KsProcgenPlacementLayer.Wall ? room.Walls.Contains(cell) : room.Floor.Contains(cell));
+            if (member.Layer == KsProcgenPlacementLayer.Floor && !fixedRoots.ContainsKey(member.MemberId) &&
+                KsProcgenFurniturePlacementHints.PrefersWall(assembly, definition))
+                positions = positions.OrderByDescending(cell => definition.Entry.Role == KsProcgenEntityRole.Equipment &&
+                        turns.Any(turn => KsProcgenFurniturePlacementHints.RearWall(cell, turn, room.Walls)))
+                    .ThenByDescending(cell => KsProcgenFurniturePlacementHints.BesideWall(cell, room.Walls));
             if (preferences.Count > 0 && roots.Count > 0 && !fixedRoots.ContainsKey(member.MemberId) &&
                 member.Layer is KsProcgenPlacementLayer.Floor or KsProcgenPlacementLayer.Wall)
             {
@@ -264,8 +271,12 @@ public static class KsProcgenSupportedAssemblySearch
                 positions = prefix.OrderBy(cell => PartialPenalty(member.MemberId, room.CellCenterOrigin + new Vector2((float) cell.X, (float) cell.Y)))
                     .Concat(positions.Skip(32));
             }
+            var rootPose = roots.FirstOrDefault(root => root.MemberId == member.FloorRootMemberId);
+            var rootCell = rootPose == null ? Vector2i.Zero : new Vector2i(
+                (int) (rootPose.Position.X - room.CellCenterOrigin.X), (int) (rootPose.Position.Y - room.CellCenterOrigin.Y));
             foreach (var cell in positions)
-            foreach (var turn in turns)
+            foreach (var turn in turns.OrderByDescending(turn => definition.Entry.Role == KsProcgenEntityRole.Equipment &&
+                         KsProcgenFurniturePlacementHints.RearWall(member.Layer == KsProcgenPlacementLayer.Surface ? rootCell : cell, turn, room.Walls)))
             {
                 if (cancellationToken.IsCancellationRequested)
                 { terminalStatus = KsProcgenSupportedAccessStatus.Cancelled; terminalCode = "SupportedSearchCancelled"; return false; }

@@ -11,6 +11,8 @@ public enum KsProcgenPartitionStatus : byte
     InvalidInput,
     BudgetExceeded,
     RequiredRoomRejected,
+    Cancelled,
+    SeamAlternativeUnavailable,
 }
 
 /// <summary>
@@ -39,10 +41,11 @@ public sealed class KsProcgenPartitionResult
 }
 
 /// <summary>
-/// Conservative tile-thick seams. A failed split merges its adjacent logical zones and retries.
+/// Conservative tile-thick seams with bounded joint doorway search. Exhausted doorway alternatives
+/// can merge adjacent logical zones and retry; work exhaustion never fabricates an open success.
 /// This is geometry, not a verified engine door, hull, or operational passage.
 /// </summary>
-public static class KsProcgenPartitionPlanner
+public static partial class KsProcgenPartitionPlanner
 {
     private static readonly Vector2i[] Cardinal = [new(1, 0), new(0, 1), new(-1, 0), new(0, -1)];
 
@@ -52,27 +55,48 @@ public static class KsProcgenPartitionPlanner
         int maxMergeAttempts = 256,
         IReadOnlySet<Vector2i>? protectedFloorCells = null,
         KsProcgenPartitionWorkBudget? workBudget = null)
+        => Plan(fill, requiredPassageCells, maxMergeAttempts, protectedFloorCells, workBudget, preferredFloor: null);
+
+    internal static KsProcgenPartitionResult Plan(KsProcgenPureFillResult fill,
+        IReadOnlySet<Vector2i> requiredPassageCells, int maxMergeAttempts,
+        IReadOnlySet<Vector2i>? protectedFloorCells, KsProcgenPartitionWorkBudget? workBudget,
+        Func<IReadOnlySet<Vector2i>, bool>? preferredFloor, int seamOrdinal = 0)
     {
-        var initialExpanded = workBudget?.ExpandedCells ?? 0;
+        const int maximumAdditionalSizeCandidates = 12;
+        var jointWork = workBudget ?? new();
+        workBudget = jointWork;
+        var initialExpanded = jointWork.ExpandedCells;
         var initialProbes = workBudget?.SeamProbes ?? 0;
         var rejected = 0;
-        KsProcgenPartitionResult Snapshot(KsProcgenPartitionResult outcome) => new()
+        KsProcgenPartitionResult Snapshot(KsProcgenPartitionResult outcome)
         {
-            Status = outcome.Status, Issue = outcome.Issue, FloorCells = outcome.FloorCells,
-            WallCells = outcome.WallCells, DoorOpenings = outcome.DoorOpenings,
-            MergedZoneGroups = outcome.MergedZoneGroups, RejectedSplits = outcome.RejectedSplits,
-            ExpandedCells = (workBudget?.ExpandedCells ?? 0) - initialExpanded,
-            SeamProbes = (workBudget?.SeamProbes ?? 0) - initialProbes, MergeAttempts = rejected,
-        };
+            if (outcome.Status is KsProcgenPartitionStatus.Proposed or KsProcgenPartitionStatus.MergedFallback or KsProcgenPartitionStatus.OpenFallback &&
+                workBudget != null && !workBudget.CheckActive())
+                outcome = new()
+                {
+                    Status = workBudget.ExhaustedCode == "PartitionCancelled" ? KsProcgenPartitionStatus.Cancelled : KsProcgenPartitionStatus.BudgetExceeded,
+                    Issue = new(workBudget.ExhaustedCode!, "Partition work stopped; no seam proposal is reusable."),
+                    RejectedSplits = rejected,
+                };
+            return new()
+            {
+                Status = outcome.Status, Issue = outcome.Issue, FloorCells = outcome.FloorCells,
+                WallCells = outcome.WallCells, DoorOpenings = outcome.DoorOpenings,
+                MergedZoneGroups = outcome.MergedZoneGroups, RejectedSplits = outcome.RejectedSplits,
+                ExpandedCells = (workBudget?.ExpandedCells ?? 0) - initialExpanded,
+                SeamProbes = (workBudget?.SeamProbes ?? 0) - initialProbes, MergeAttempts = rejected,
+            };
+        }
         KsProcgenPartitionResult BudgetFailure() => Snapshot(new()
         {
-            Status = KsProcgenPartitionStatus.BudgetExceeded,
-            Issue = new(workBudget!.ExhaustedCode!, "Partition work exhausted; no seam proposal is reusable."),
+            Status = workBudget!.ExhaustedCode == "PartitionCancelled" ? KsProcgenPartitionStatus.Cancelled : KsProcgenPartitionStatus.BudgetExceeded,
+            Issue = new(workBudget.ExhaustedCode!, "Partition work exhausted; no seam proposal is reusable."),
             RejectedSplits = rejected,
         });
         IReadOnlyList<IReadOnlyList<Vector2i>>? Components(IReadOnlySet<Vector2i> cells) => workBudget == null
             ? KsProcgenGeometry.ConnectedComponents(cells)
             : workBudget.TryConnectedComponents(cells, out var components) ? components : null;
+        if (workBudget != null && !workBudget.CheckActive()) return BudgetFailure();
         if (fill == null || requiredPassageCells == null || fill.Status != KsProcgenPureFillStatus.Proposed ||
             maxMergeAttempts < 0 || maxMergeAttempts > 65_536 || workBudget != null &&
             (fill.Zones.Count > 256 || fill.ProceduralCells is < 0 or > 65_536))
@@ -114,6 +138,7 @@ public static class KsProcgenPartitionPlanner
             if (ownerByCell.ContainsKey(cell)) return Snapshot(Invalid("UtilityRoomHullOverlapsPartition"));
         }
 
+        IReadOnlyList<IReadOnlyList<Vector2i>>? sourceComponents = null;
         var parent = zonesById.Keys.ToDictionary(id => id, id => id, StringComparer.Ordinal);
         var utilityFloor = fill.Zones.Where(zone => zone.UtilityRoom != null)
             .SelectMany(zone => zone.UtilityRoom!.InteriorCells.Concat(new[] { zone.UtilityRoom.Threshold, zone.UtilityRoom.OutsideApproach })).ToHashSet();
@@ -148,9 +173,25 @@ public static class KsProcgenPartitionPlanner
                 walls.Add(cell);
             }
             var doors = new List<KsProcgenPartitionDoor>();
-            var doorThresholds = new HashSet<Vector2i>();
             (string First, string Second)? rejectedPair = null;
+            // Reserve knowledge of later wall bands before selecting an early opening. A door
+            // at a grid junction can otherwise lose its approach to a wall chosen afterwards.
+            var anticipatedWalls = new HashSet<Vector2i>(walls);
+            foreach (var (key, edges) in OrderedInterfaces(interfaces))
+            {
+                var firstPassage = groups[key.First].Any(zone => zone.Kind == KsProcgenZoneKind.Passage);
+                var secondPassage = groups[key.Second].Any(zone => zone.Kind == KsProcgenZoneKind.Passage);
+                if (firstPassage && secondPassage || groups[key.First].Any(zone => zone.UtilityRoom != null) ||
+                    groups[key.Second].Any(zone => zone.UtilityRoom != null)) continue;
+                var owner = firstPassage ? key.Second : secondPassage ? key.First : key.Second;
+                foreach (var edge in edges)
+                {
+                    if (workBudget != null && !workBudget.Probe()) return BudgetFailure();
+                    anticipatedWalls.Add(owner == key.First ? edge.First : edge.Second);
+                }
+            }
 
+            var seams = new List<SeamChoices>();
             foreach (var (key, edges) in OrderedInterfaces(interfaces))
             {
                 var firstHasPassage = groups[key.First].Any(zone => zone.Kind == KsProcgenZoneKind.Passage);
@@ -169,116 +210,154 @@ public static class KsProcgenPartitionPlanner
                         (firstUtility != null ? edge.Second : edge.First) == utility.OutsideApproach))
                     {
                         doors.Add(new(key.First, key.Second, utility.Threshold, utility.InsideApproach, utility.OutsideApproach));
-                        doorThresholds.Add(utility.Threshold);
                     }
                     continue;
                 }
                 if (firstHasPassage && secondHasPassage)
                     continue;
 
-                // Keep passage cells free. For two rooms, the second group owns the wall band.
-                var wallOwner = firstHasPassage ? key.Second : secondHasPassage ? key.First : key.Second;
-                var boundaryCells = new HashSet<Vector2i>();
-                var possibleDoors = new List<KsProcgenPartitionDoor>();
-                foreach (var edge in edges)
-                {
-                    if (workBudget != null && !workBudget.Probe())
-                        return BudgetFailure();
-                    var threshold = wallOwner == key.First ? edge.First : edge.Second;
-                    var outside = wallOwner == key.First ? edge.Second : edge.First;
-                    boundaryCells.Add(threshold);
-                    var inside = threshold + (threshold - outside);
-                    if (groupByCell.TryGetValue(inside, out var insideGroup) && insideGroup == wallOwner)
-                        possibleDoors.Add(new KsProcgenPartitionDoor(key.First, key.Second,
-                            threshold, inside, outside));
-                }
+                // Try the established room-to-room orientation first. Passage cells never own a band.
+                var choices = new List<SeamChoice>();
+                if (!AddBand(secondHasPassage ? key.First : key.Second))
+                    return BudgetFailure();
+                if (!firstHasPassage && !secondHasPassage && !AddBand(key.First))
+                    return BudgetFailure();
+                seams.Add(new(key.First, key.Second, choices));
 
-                KsProcgenPartitionDoor? chosen = null;
-                HashSet<Vector2i>? proposedWalls = null;
-                foreach (var door in possibleDoors.OrderBy(choice => choice.Threshold.Y)
-                             .ThenBy(choice => choice.Threshold.X)
-                             .ThenBy(choice => choice.OutsideApproach.Y)
-                             .ThenBy(choice => choice.OutsideApproach.X))
+                bool AddBand(string wallOwner)
                 {
-                    if (workBudget != null && !workBudget.Probe())
-                        return BudgetFailure();
-                    if (walls.Contains(door.Threshold) || doorThresholds.Contains(door.Threshold))
-                        continue;
-                    var candidateWalls = new HashSet<Vector2i>(boundaryCells);
-                    candidateWalls.Remove(door.Threshold);
-                    if (candidateWalls.Count == 0 || candidateWalls.Overlaps(requiredPassageCells) ||
-                        candidateWalls.Overlaps(utilityFloor) ||
-                        protectedFloorCells != null && candidateWalls.Overlaps(protectedFloorCells) ||
-                        candidateWalls.Overlaps(doorThresholds))
-                        continue;
-                    chosen = door;
-                    proposedWalls = candidateWalls;
-                    break;
+                    var boundaryCells = new HashSet<Vector2i>();
+                    var possibleDoors = new List<KsProcgenPartitionDoor>();
+                    Vector2i? protectedThreshold = null;
+                    foreach (var edge in edges)
+                    {
+                        if (!jointWork.Probe()) return false;
+                        var threshold = wallOwner == key.First ? edge.First : edge.Second;
+                        var outside = wallOwner == key.First ? edge.Second : edge.First;
+                        if (boundaryCells.Add(threshold) && (requiredPassageCells.Contains(threshold) ||
+                            utilityFloor.Contains(threshold) || protectedFloorCells?.Contains(threshold) == true))
+                        {
+                            // One door can keep one protected cell open. A second makes this band impossible.
+                            if (protectedThreshold != null) return true;
+                            protectedThreshold = threshold;
+                        }
+                        var inside = threshold + (threshold - outside);
+                        if (groupByCell.TryGetValue(inside, out var insideGroup) && insideGroup == wallOwner)
+                            possibleDoors.Add(new(key.First, key.Second, threshold, inside, outside));
+                    }
+                    if (boundaryCells.Count <= 1) return true;
+                    var band = KsProcgenGeometry.SortCells(boundaryCells);
+                    foreach (var door in possibleDoors.OrderBy(choice => anticipatedWalls.Contains(choice.InsideApproach) ||
+                                     anticipatedWalls.Contains(choice.OutsideApproach))
+                                 .ThenBy(choice => choice.Threshold.Y)
+                                 .ThenBy(choice => choice.Threshold.X)
+                                 .ThenBy(choice => choice.OutsideApproach.Y)
+                                 .ThenBy(choice => choice.OutsideApproach.X))
+                    {
+                        if (!jointWork.Probe()) return false;
+                        if ((protectedThreshold == null || door.Threshold == protectedThreshold) &&
+                            !boundaryCells.Contains(door.InsideApproach))
+                            choices.Add(new(door, band));
+                    }
+                    return true;
                 }
-
-                if (chosen == null || proposedWalls == null)
-                {
-                    rejectedPair = key;
-                    break;
-                }
-
-                walls.UnionWith(proposedWalls);
-                doors.Add(chosen);
-                doorThresholds.Add(chosen.Threshold);
             }
 
-            var floor = new HashSet<Vector2i>(ownerByCell.Keys);
-            floor.ExceptWith(walls);
-            if (rejectedPair == null)
+            var floor = new HashSet<Vector2i>();
+            bool Audit(HashSet<Vector2i> candidateWalls, List<KsProcgenPartitionDoor> candidateDoors)
             {
-                foreach (var door in doors)
+                rejectedPair = null;
+                floor = new();
+                foreach (var cell in ownerByCell.Keys)
                 {
-                    if (workBudget != null && !workBudget.Probe())
-                        return BudgetFailure();
-                    if (floor.Contains(door.InsideApproach) && floor.Contains(door.OutsideApproach) &&
-                        floor.Contains(door.Threshold))
+                    if (!jointWork.Probe()) return false;
+                    if (!candidateWalls.Contains(cell)) floor.Add(cell);
+                }
+                foreach (var door in candidateDoors)
+                {
+                    if (!jointWork.Probe()) return false;
+                    if (floor.Contains(door.InsideApproach) && floor.Contains(door.OutsideApproach) && floor.Contains(door.Threshold))
                         continue;
                     rejectedPair = (door.FirstZoneId, door.SecondZoneId);
-                    break;
+                    return false;
                 }
-            }
-
-            if (rejectedPair == null)
-            {
                 foreach (var (groupId, members) in groups.OrderBy(entry => entry.Key, StringComparer.Ordinal))
                 {
-                    var usable = new HashSet<Vector2i>(members.SelectMany(zone => zone.Cells));
-                    usable.ExceptWith(walls);
+                    var usable = new HashSet<Vector2i>();
+                    foreach (var cell in members.SelectMany(zone => zone.Cells))
+                    {
+                        if (!jointWork.Probe()) return false;
+                        if (floor.Contains(cell)) usable.Add(cell);
+                    }
                     var usableComponents = Components(usable);
-                    if (usableComponents == null)
-                        return BudgetFailure();
-                    if (usable.Count != 0 && usableComponents.Count == 1)
-                        continue;
+                    if (usableComponents == null) return false;
+                    if (usable.Count != 0 && usableComponents.Count == 1) continue;
                     rejectedPair = FirstInterfaceFor(groupId, interfaces, groups);
-                    break;
+                    return false;
                 }
-            }
-
-            if (rejectedPair == null)
-            {
-                var sourceComponents = Components(ownerByCell.Keys.ToHashSet());
-                if (sourceComponents == null)
-                    return BudgetFailure();
+                sourceComponents ??= Components(ownerByCell.Keys.ToHashSet());
+                if (sourceComponents == null) return false;
                 foreach (var component in sourceComponents)
                 {
-                    var componentFloor = new HashSet<Vector2i>(component);
-                    componentFloor.IntersectWith(floor);
+                    var componentFloor = new HashSet<Vector2i>();
+                    foreach (var cell in component)
+                    {
+                        if (!jointWork.Probe()) return false;
+                        if (floor.Contains(cell)) componentFloor.Add(cell);
+                    }
                     var floorComponents = Components(componentFloor);
-                    if (floorComponents == null)
-                        return BudgetFailure();
-                    if (componentFloor.Count != 0 && floorComponents.Count == 1)
-                        continue;
+                    if (floorComponents == null) return false;
+                    if (componentFloor.Count != 0 && floorComponents.Count == 1) continue;
                     var groupsInComponent = new HashSet<string>(component.Select(cell => groupByCell[cell]));
                     rejectedPair = RepairInterfaces(interfaces, groups)
                         .Select(entry => ((string First, string Second)?) entry.Key)
                         .FirstOrDefault(pair => pair.HasValue && groupsInComponent.Contains(pair.Value.First));
-                    break;
+                    return false;
                 }
+                return true;
+            }
+            (HashSet<Vector2i> Floor, HashSet<Vector2i> Walls, List<KsProcgenPartitionDoor> Doors)? sizeFallback = null;
+            var remainingSizeCandidates = maximumAdditionalSizeCandidates;
+            var seamSearchTruncated = false;
+            var matchingSeams = 0;
+            var completeCombinations = 0;
+            bool Accept(HashSet<Vector2i> candidateWalls, List<KsProcgenPartitionDoor> candidateDoors)
+            {
+                if ((seamOrdinal > 0 && completeCombinations++ > maximumAdditionalSizeCandidates) ||
+                    (sizeFallback != null && remainingSizeCandidates-- == 0))
+                {
+                    seamSearchTruncated = true;
+                    // Stop enumeration. The caller handles truncation before using any outputs.
+                    return true;
+                }
+                if (!Audit(candidateWalls, candidateDoors)) return false;
+                if (preferredFloor == null || rejected != 0 || preferredFloor(floor))
+                    return matchingSeams++ == seamOrdinal;
+                if (seamOrdinal == 0 && jointWork.CheckActive()) sizeFallback ??= (floor, candidateWalls, candidateDoors);
+                return false;
+            }
+            var accepted = TryJointSeams(seams, walls, doors, jointWork, Accept, out var jointWalls, out var jointDoors);
+            if (!jointWork.CheckActive()) return BudgetFailure();
+            if (seamSearchTruncated) jointWork.TruncateSubdivision();
+            if (seamOrdinal > 0 && (!accepted || seamSearchTruncated))
+                return Snapshot(new() { Status = KsProcgenPartitionStatus.SeamAlternativeUnavailable });
+            if ((!accepted || seamSearchTruncated) && sizeFallback is { } fallback)
+            {
+                (floor, jointWalls, jointDoors) = fallback;
+                accepted = true;
+            }
+            if (!accepted)
+            {
+                rejectedPair ??= seams.Where(seam => seam.Choices.Count == 0)
+                    .Concat(seams).Select(seam => ((string First, string Second)?) (seam.First, seam.Second)).FirstOrDefault()
+                    ?? RepairInterfaces(interfaces, groups).Select(entry => ((string First, string Second)?) entry.Key).FirstOrDefault();
+                if (rejectedPair == null) return Snapshot(Invalid("PartitionJointSeamsRejected"));
+            }
+            else
+            {
+                walls = jointWalls;
+                doors = jointDoors;
+                rejectedPair = null;
             }
 
             if (rejectedPair == null)

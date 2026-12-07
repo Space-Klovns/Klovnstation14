@@ -21,7 +21,11 @@ public enum KsProcgenPlacementLayer : byte
 public sealed record KsProcgenSupportMember(
     string MemberId, string EntityPrototypeId, KsProcgenPlacementLayer Layer,
     string? ParentMemberId, string? RelationId, string? SlotId,
-    string FloorRootMemberId, int Depth, bool Exposed, ulong DeclarationHash);
+    string FloorRootMemberId, int Depth, bool Exposed, ulong DeclarationHash)
+{
+    /// <summary>Captured mapping intent; null for layers without a surface placement contract.</summary>
+    public bool? SurfaceAnchored { get; init; }
+}
 
 public sealed record KsProcgenSupportReservation(
     string ParentMemberId, KsProcgenPlacementLayer Layer, string? SlotId,
@@ -111,7 +115,8 @@ public static class KsProcgenAssemblySupportPlanner
             var entry = new KsProcgenSupportMember(next, members[next].Entry.Entity, layer, parent?.MemberId,
                 dependency?.Id, layer == KsProcgenPlacementLayer.Container ? dependency?.ContainerId : dependency?.Slot,
                 parent?.FloorRootMemberId ?? next, parent == null ? 0 : parent.Depth + 1,
-                layer != KsProcgenPlacementLayer.Container && (parent?.Exposed ?? true), inspected[next].DeclarationHash);
+                layer != KsProcgenPlacementLayer.Container && (parent?.Exposed ?? true), inspected[next].DeclarationHash)
+            { SurfaceAnchored = layer == KsProcgenPlacementLayer.Surface ? inspected[next].InitiallyAnchored : null };
             ordered.Add(entry);
             resolved.Add(next, entry);
             pending.Remove(next);
@@ -151,7 +156,7 @@ public static class KsProcgenAssemblySupportPlanner
         IReadOnlyList<KsProcgenSupportReservation> reservations)
     {
         var hash = KsProcgenStableHash.Create();
-        hash.AddString("ks-procgen-support-structure-v1");
+        hash.AddString("ks-procgen-support-structure-v2");
         hash.AddString(assembly.AssemblyId);
         hash.AddString(assembly.VariantId);
         hash.AddString(assembly.AnchorMember);
@@ -167,6 +172,7 @@ public static class KsProcgenAssemblySupportPlanner
             hash.AddString(member.FloorRootMemberId);
             hash.AddInt(member.Depth);
             hash.AddInt(member.Exposed ? 1 : 0);
+            hash.AddInt(member.SurfaceAnchored == null ? -1 : member.SurfaceAnchored.Value ? 1 : 0);
             hash.AddInt(unchecked((int) member.DeclarationHash));
             hash.AddInt(unchecked((int) (member.DeclarationHash >> 32)));
         }

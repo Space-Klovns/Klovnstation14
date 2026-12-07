@@ -19,6 +19,10 @@ public sealed class KsProcgenGroupHullBoundaryTests
         Assert.That(result.Edges.Count, Is.EqualTo(12));
         Assert.That(result.Edges.Count(edge => edge.Kind == KsProcgenOwnedBoundaryKind.OperationalEntrance), Is.EqualTo(2));
         Assert.That(result.RequiredEnvelopeCells.Count, Is.EqualTo(10));
+        Assert.That(result.UnresolvedCorners, Is.EquivalentTo(new[]
+        {
+            new Vector2i(-1, -1), new Vector2i(-1, 3), new Vector2i(3, -1), new Vector2i(3, 3),
+        }));
         Assert.That(result.ReservedEnvelopeCells, Is.EquivalentTo(new[] { new Vector2i(-1, 1), new Vector2i(3, 1) }));
         Assert.That(result.RequiredEnvelopeCells.Overlaps(result.ReservedEnvelopeCells), Is.False);
         Assert.That(result.HasUnresolvedBoundary, Is.True);

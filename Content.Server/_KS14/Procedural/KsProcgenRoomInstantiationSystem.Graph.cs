@@ -19,6 +19,7 @@ public sealed partial class KsProcgenRoomInstantiationSystem
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!Spend()) return SourceGraphBudget(out issue);
+            if (!TryCheckSourceLifecycle(member, out issue)) return false;
             if (member.YamlUid <= 0 || member.YamlUid == gridAlias || !members.TryAdd(member.YamlUid, member))
                 return Reject("RoomInstantiationSourceAlias", "Room member identities must be positive, unique and distinct from the grid.", out issue);
         }

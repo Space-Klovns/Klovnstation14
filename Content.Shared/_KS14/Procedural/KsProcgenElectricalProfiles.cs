@@ -308,9 +308,11 @@ public static class KsProcgenElectricalProfiles
     }
 
     internal static bool CheckPlanningSupport(IPrototypeManager prototypeManager, KsProcgenRequest request,
-        out KsProcgenIssue? issue, string? themeId = null)
+        out KsProcgenIssue? issue, out bool electricalDisabled, string? themeId = null,
+        KsProcgenElectricalProfile? capturedDefault = null)
     {
-        if (!TryResolveSelection(prototypeManager, request.ElectricalProfile, request.Electrical, null, out var profile, out issue))
+        electricalDisabled = false;
+        if (!TryResolveSelection(prototypeManager, request.ElectricalProfile, request.Electrical, capturedDefault, out var profile, out issue))
             return false;
         if (profile == null && !string.IsNullOrWhiteSpace(themeId))
         {
@@ -326,7 +328,8 @@ public static class KsProcgenElectricalProfiles
                 themeId = theme.Parent;
             }
         }
-        if (profile == null) return true;
+        electricalDisabled = profile?.Mode == KsProcgenElectricalMode.Disabled;
+        if (profile == null || electricalDisabled) return true;
         issue = new("ElectricalPlanningUnsupported", "Electrical contracts are authorable but not yet retained and realized by this content plan.");
         return false;
     }

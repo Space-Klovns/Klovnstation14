@@ -105,7 +105,7 @@ public sealed partial class KsProcgenProjectGenerationSystem : EntitySystem
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!_library.TryLoadForGeneration(key, out project, out var definitions, out var maps,
-                    out var issue, cancellationToken: cancellationToken))
+                    out var extraction, out var issue, cancellationToken: cancellationToken))
                 return Result(KsProcgenProjectGenerationStatus.LoadFailed, issue: issue);
             if (project!.DocumentId != expectedDocumentId || project.Revision != expectedRevision)
                 return Result(KsProcgenProjectGenerationStatus.InvalidInput,
@@ -117,20 +117,14 @@ public sealed partial class KsProcgenProjectGenerationSystem : EntitySystem
                 return Result(KsProcgenProjectGenerationStatus.InvalidInput,
                     issue: new("ProjectGenerationAreasRequired", "At least one project area is required."));
             if (_ownership.RetainedStageCount + project.Areas.Count > KsProcgenStageOwnershipSystem.MaximumRetainedStages ||
-                project.Areas.GroupBy(area => area.Request.CopyRequest().Mode switch
-                {
-                    KsProcgenMode.Procedural => KsProcgenStageKind.Owned,
-                    KsProcgenMode.Prefabs => KsProcgenStageKind.SourceLayout,
-                    _ => KsProcgenStageKind.Hybrid,
-                }).Any(group => _ownership.Count(group.Key) + group.Count() > KsProcgenStageOwnershipSystem.MaximumRetainedPerKind))
+                project.Areas.GroupBy(GetStageKind).Any(group => _ownership.Count(group.Key) + group.Count() > KsProcgenStageOwnershipSystem.MaximumRetainedPerKind))
                 return Result(KsProcgenProjectGenerationStatus.PreparationFailed,
                     issue: new("ProjectGenerationRetentionBudget", "Release existing stages or reduce the project batch before generation."));
-            var needsMaps = project.Areas.Any(area => area.Request.CopyRequest().Mode != KsProcgenMode.Procedural);
+            var needsMaps = project.Areas.Any(area => area.RequiresRoomMaps);
             if (needsMaps && maps == null)
                 return Result(KsProcgenProjectGenerationStatus.PreparationFailed,
-                    issue: new("ProjectGenerationRoomMapsRequired", "Prefab and hybrid areas require saved room-map artifacts."));
-            KsProcgenRoomEntityExtraction? extraction = null;
-            if (needsMaps && !_maps.TryExtractRoomEntities(project, maps!, out extraction, out issue,
+                    issue: new("ProjectGenerationRoomMapsRequired", "Areas with prefab rooms or pinned map assets require saved room-map artifacts."));
+            if (needsMaps && extraction == null && !_maps.TryExtractRoomEntities(project, maps!, out extraction, out issue,
                     cancellationToken: cancellationToken))
                 return Result(KsProcgenProjectGenerationStatus.PreparationFailed, issue: issue);
             foreach (var area in project.Areas.OrderBy(area => area.Id, StringComparer.Ordinal))

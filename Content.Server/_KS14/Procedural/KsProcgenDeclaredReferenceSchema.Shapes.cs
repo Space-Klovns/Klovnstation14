@@ -1,3 +1,4 @@
+using Content.Server.NPC;
 using System.Linq;
 using Robust.Shared.Audio;
 using Robust.Shared.GameObjects;
@@ -17,7 +18,10 @@ internal sealed partial class KsProcgenDeclaredReferenceSchema
 
     private bool RecordShape(Type declared, Type resolved, DataNode node, string path, bool readable, int depth)
     {
-        var containsReferences = MayContainDeclaredReferences(resolved, new(), depth);
+        // Construction's scalar alias and mapping form must attest the same loaded concrete
+        // node, even when that node contains prototype IDs rather than live world identities.
+        var containsReferences = typeof(Content.Shared.Construction.IGraphNodeEntity).IsAssignableFrom(declared) ||
+            MayContainDeclaredReferences(resolved, new(), depth);
         if (!spend()) return false;
         if (!containsReferences) return true;
         var kind = KsProcgenMapReferenceShapeKind.Object;
@@ -78,7 +82,7 @@ internal sealed partial class KsProcgenDeclaredReferenceSchema
             return MayContainDeclaredReferences(key!, visited, depth + 1) || MayContainDeclaredReferences(value!, visited, depth + 1);
         if (KsProcgenNativeCollectionStorage.TrySequenceType(type, out var element, out _))
             return MayContainDeclaredReferences(element!, visited, depth + 1);
-        if (type == typeof(object) || type.IsInterface || type.IsAbstract) return true;
+        if (type == typeof(object) || type == typeof(NPCBlackboard) || type.IsInterface || type.IsAbstract) return true;
         if (!KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out var fields))
             return MayContainReferences(type, new(), depth);
         // Generated serialized fields only: Component.Owner and transient caches are not load-image slots.

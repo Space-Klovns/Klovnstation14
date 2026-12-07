@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -17,10 +18,12 @@ public sealed class KsProcgenLayoutConnectivity
     {
         _shape = shape; _packing = packing; Roots = roots;
         Ports = KsProcgenReadOnly.Copy(packing.Placements.SelectMany(placement => placement.Ports)
+            .Concat(shape.ConstantRegions.SelectMany(region => region.Ports))
             .OrderBy(port => port.Id, StringComparer.Ordinal));
     }
 
     public IReadOnlyList<Vector2i> TargetCells => _shape.TargetCells;
+    public IReadOnlyList<KsProcgenConstantRegion> ConstantRegions => _shape.ConstantRegions;
     public IReadOnlyList<Vector2i> Roots { get; }
     public IReadOnlyList<(Vector2i Cell, KsProcgenCellClaim Claim)> CellClaims => _packing.CellClaims;
     public IReadOnlyList<KsProcgenPortGeometry> Ports { get; }
@@ -30,7 +33,7 @@ public sealed class KsProcgenLayoutConnectivity
     {
         receipt = null; issue = null;
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out issue)) return false;
-        if (shape!.EntranceContract != null || shape.ConstantRegions.Count != 0 || shape.PreservedCells.Count != 0 ||
+        if (shape!.EntranceContract != null || shape.PreservedCells.Count != shape.ConstantRegions.Sum(region => region.Cells.Count) ||
             request.ConnectivityPolicy != KsProcgenConnectivityPolicy.SingleNetwork)
             return Reject("UnsupportedLayoutConnectivityContext", out issue);
         if (packing == null || packing.Status != KsProcgenPackingStatus.GeometryReady || packing.Placements == null || packing.CellClaims == null ||
@@ -41,12 +44,19 @@ public sealed class KsProcgenLayoutConnectivity
         var claims = new Dictionary<Vector2i, KsProcgenCellClaim>();
         foreach (var (cell, claim) in packing.CellClaims)
         {
+            var preserved = shape.TryGetConstantOwner(cell, out var regionId);
             if (!shape.ContainsTarget(cell) || !claims.TryAdd(cell, claim) ||
                 string.IsNullOrWhiteSpace(claim.OwnerId) || claim.OwnerId.Length > 1024 ||
-                claim.Disposition is not (KsProcgenCellDisposition.Prefab or KsProcgenCellDisposition.ProceduralFloor))
+                (preserved
+                    ? claim.Disposition != KsProcgenCellDisposition.Preserved || claim.OwnerId != $"constant:{regionId}"
+                    : claim.Disposition is not (KsProcgenCellDisposition.Prefab or KsProcgenCellDisposition.ProceduralFloor) ||
+                      claim.OwnerId.StartsWith("constant:", StringComparison.Ordinal)))
                 return Reject("InvalidConnectivityClaims", out issue);
         }
         var used = new HashSet<Vector2i>(); var portIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var port in shape.ConstantRegions.SelectMany(region => region.Ports))
+            if (portIds.Count >= 1000 || !portIds.Add(port.Id) || !shape.ContainsTarget(port.OutsideApproach))
+                return Reject("InvalidConnectivityPort", out issue);
         var placements = new List<KsProcgenPlacementCandidate>();
         foreach (var placement in packing.Placements)
         {
@@ -56,7 +66,8 @@ public sealed class KsProcgenLayoutConnectivity
                 return Reject("InvalidConnectivityPlacement", out issue);
             var local = new Dictionary<Vector2i, KsProcgenCellClaim>();
             foreach (var (cell, claim) in placement.Claims)
-                if (!used.Add(cell) || !local.TryAdd(cell, claim) || !claims.TryGetValue(cell, out var global) || global != claim)
+                if (claim.Disposition == KsProcgenCellDisposition.Preserved || !used.Add(cell) || !local.TryAdd(cell, claim) ||
+                    !claims.TryGetValue(cell, out var global) || global != claim)
                     return Reject("ConnectivityPlacementMismatch", out issue);
             foreach (var port in placement.Ports)
             {
@@ -84,9 +95,9 @@ public sealed class KsProcgenLayoutConnectivity
     /// preliminary until the composed terrain, doors, hull and operational actor are validated.
     /// </summary>
     public KsProcgenResidualResult Route(IReadOnlyList<KsProcgenRoutePassage> inspectedRoomPassages,
-        string networkId, int maxExpandedCells = 100_000, int maxPassageSteps = 65_536) =>
+        string networkId, int maxExpandedCells = 100_000, int maxPassageSteps = 65_536, CancellationToken cancellationToken = default) =>
         KsProcgenResidualConnector.ConnectThroughRooms(_shape, _packing, Roots, new HashSet<Vector2i>(),
-            inspectedRoomPassages, networkId, maxExpandedCells: maxExpandedCells, maxPassageSteps: maxPassageSteps);
+            inspectedRoomPassages, networkId, maxExpandedCells: maxExpandedCells, maxPassageSteps: maxPassageSteps, cancellationToken: cancellationToken);
 
     private static bool Reject(string code, out KsProcgenIssue? issue)
     { issue = new(code, "A source connectivity receipt requires complete, bounded, detached single-network ownership."); return false; }

@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Linq;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
@@ -15,6 +16,7 @@ public enum KsProcgenGeometryPipelineStatus : byte
     ContentUnmet,
     WindowTargetUnmet,
     FallbackDisallowed,
+    Cancelled,
 }
 
 public sealed record KsProcgenFurnishedRegion(string RegionId, KsProcgenFurnishingResult Proposal);
@@ -27,6 +29,8 @@ public sealed class KsProcgenGeometryPipelineResult
 {
     public KsProcgenGeometryPipelineStatus Status { get; init; }
     public KsProcgenIssue? Issue { get; init; }
+    /// <summary>Spent work retained when cancellation clears all provisional stage artifacts.</summary>
+    public KsProcgenGeometryCancellationWork? CancellationWork { get; init; }
     public KsProcgenPackingResult? Packing { get; init; }
     public KsProcgenPortNetworkResult? PortNetwork { get; init; }
     public bool HasRoomsWithoutDeclaredPorts => PortNetwork?.RoomsWithoutDeclaredPorts.Count > 0;
@@ -57,7 +61,7 @@ public sealed class KsProcgenGeometryPipelineResult
 /// Composes the side-effect-free stages for pure and hybrid layouts. Engine inspection,
 /// instancing, airtight closure, operational lighting/furniture, and publication remain separate gates.
 /// </summary>
-public static class KsProcgenGeometryPipeline
+public static partial class KsProcgenGeometryPipeline
 {
     public static KsProcgenGeometryPipelineResult Plan(
         IPrototypeManager prototypeManager,
@@ -71,7 +75,42 @@ public static class KsProcgenGeometryPipeline
         int maxFurnishingProbes = 4_096,
         int maxLightingFixtures = 4_096,
         IReadOnlyList<KsProcgenWindowBoundaryCell>? inspectedWindowBoundary = null,
-        KsProcgenThemeCatalog? content = null)
+        KsProcgenThemeCatalog? content = null, CancellationToken cancellationToken = default)
+    {
+        var work = new PipelineWork();
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = PlanCore(prototypeManager, request, families, themeId, packingBudgets,
+                inspectedExistingPassages, maxPureFillCells, maxPartitionMerges, maxFurnishingProbes,
+                maxLightingFixtures, inspectedWindowBoundary, content, work, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new()
+            {
+                Status = KsProcgenGeometryPipelineStatus.Cancelled,
+                Issue = new("GeometryPlanningCancelled", "Geometry planning was cancelled."),
+                CancellationWork = work.Snapshot(),
+            };
+        }
+    }
+
+    private static KsProcgenGeometryPipelineResult PlanCore(
+        IPrototypeManager prototypeManager,
+        KsProcgenRequest request,
+        IReadOnlyList<KsProcgenLayoutFamily> families,
+        string themeId,
+        KsProcgenPackingBudgets? packingBudgets,
+        IReadOnlySet<Vector2i>? inspectedExistingPassages,
+        int maxPureFillCells,
+        int maxPartitionMerges,
+        int maxFurnishingProbes,
+        int maxLightingFixtures,
+        IReadOnlyList<KsProcgenWindowBoundaryCell>? inspectedWindowBoundary,
+        KsProcgenThemeCatalog? content, PipelineWork work, CancellationToken cancellationToken)
     {
         if (prototypeManager == null || request == null || families == null || string.IsNullOrWhiteSpace(themeId) ||
             maxFurnishingProbes <= 0 || maxFurnishingProbes > 4_096 ||
@@ -93,12 +132,11 @@ public static class KsProcgenGeometryPipeline
             return new() { Status = KsProcgenGeometryPipelineStatus.InvalidInput,
                 Issue = new("MismatchedThemeCatalog", "Captured theme content must match the requested theme.") };
 
-        if (content?.Theme.Atmosphere != null || content?.Theme.Electrical != null)
+        if (content?.Theme.Atmosphere != null)
             return new() { Status = KsProcgenGeometryPipelineStatus.InvalidInput,
-                Issue = content.Theme.Atmosphere != null
-                    ? new("AtmospherePlanningUnsupported", "Captured atmosphere defaults require integrated gas planning.")
-                    : new("ElectricalPlanningUnsupported", "Captured electrical defaults require integrated power planning.") };
+                Issue = new("AtmospherePlanningUnsupported", "Captured atmosphere defaults require integrated gas planning.") };
 
+        cancellationToken.ThrowIfCancellationRequested();
         if (!KsProcgenAtmosphereProfiles.CheckPlanningSupport(prototypeManager, request, out var atmosphereIssue, themeId: content == null ? themeId : null))
             return new()
             {
@@ -106,10 +144,15 @@ public static class KsProcgenGeometryPipeline
                 Issue = atmosphereIssue,
             };
 
-        if (!KsProcgenElectricalProfiles.CheckPlanningSupport(prototypeManager, request, out var electricalIssue, themeId: content == null ? themeId : null))
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!KsProcgenElectricalProfiles.CheckPlanningSupport(prototypeManager, request, out var electricalIssue,
+                out var electricalDisabled, themeId: content == null ? themeId : null, capturedDefault: content?.Theme.Electrical))
             return new() { Status = KsProcgenGeometryPipelineStatus.InvalidInput, Issue = electricalIssue };
 
-        var packing = KsProcgenPackingPlanner.Plan(request, families, packingBudgets, inspectedExistingPassages);
+        var packing = KsProcgenPackingPlanner.Plan(request, families, budgets: packingBudgets,
+            inspectedExistingPassages: inspectedExistingPassages, cancellationToken: cancellationToken);
+        work.Packing = packing;
+        cancellationToken.ThrowIfCancellationRequested();
         if (packing.Status != KsProcgenPackingStatus.GeometryReady)
             return new KsProcgenGeometryPipelineResult
             {
@@ -124,6 +167,7 @@ public static class KsProcgenGeometryPipeline
                 Packing = packing,
             };
 
+        cancellationToken.ThrowIfCancellationRequested();
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out var issue))
             return new KsProcgenGeometryPipelineResult
             {
@@ -133,7 +177,8 @@ public static class KsProcgenGeometryPipeline
             };
 
         var fill = KsProcgenPureFillPlanner.Plan(shape!, packing, request.Seed,
-            maxProceduralCells: maxPureFillCells, sizeMix: request.SizeMix);
+            maxProceduralCells: maxPureFillCells, sizeMix: request.SizeMix, cancellationToken: cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (fill.Status != KsProcgenPureFillStatus.Proposed)
             return new KsProcgenGeometryPipelineResult
             {
@@ -145,7 +190,10 @@ public static class KsProcgenGeometryPipeline
             };
 
         var reserved = packing.ResidualRouting?.ReservedPassageCells ?? new HashSet<Vector2i>();
-        var partition = KsProcgenPartitionPlanner.Plan(fill, reserved, maxMergeAttempts: maxPartitionMerges);
+        var partition = KsProcgenPartitionPlanner.Plan(fill, reserved, maxMergeAttempts: maxPartitionMerges,
+            workBudget: new(cancellationToken: cancellationToken));
+        work.Partition = partition;
+        cancellationToken.ThrowIfCancellationRequested();
         if (partition.Status is KsProcgenPartitionStatus.InvalidInput or KsProcgenPartitionStatus.BudgetExceeded or KsProcgenPartitionStatus.RequiredRoomRejected)
             return new KsProcgenGeometryPipelineResult
             {
@@ -158,7 +206,8 @@ public static class KsProcgenGeometryPipeline
             };
 
         var themes = KsProcgenThemeAssignmentPlanner.Plan(prototypeManager, themeId,
-            request.Seed, fill, partition, content: content);
+            request.Seed, fill, partition, content: content, cancellationToken: cancellationToken, electricalDisabled: electricalDisabled);
+        cancellationToken.ThrowIfCancellationRequested();
         if (themes.Status != KsProcgenThemeAssignmentStatus.Selected)
             return new KsProcgenGeometryPipelineResult
             {
@@ -171,7 +220,9 @@ public static class KsProcgenGeometryPipeline
                 Themes = themes,
             };
 
-        var materials = KsProcgenMaterialPlanner.Plan(prototypeManager, themes, partition, request.Seed);
+        var materials = KsProcgenMaterialPlanner.Plan(prototypeManager, themes, partition, request.Seed,
+            cancellationToken: cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (materials.Status != KsProcgenMaterialStatus.Planned)
             return new KsProcgenGeometryPipelineResult
             {
@@ -196,8 +247,10 @@ public static class KsProcgenGeometryPipeline
                 Partition = partition,
             };
 
+        cancellationToken.ThrowIfCancellationRequested();
         var portNetwork = shape!.TargetCells.Count == 0 ? null : KsProcgenPortNetworkAnalyzer.AnalyzePartitioned(
-            shape, packing, partition, inspectedExistingPassages ?? new HashSet<Vector2i>(), request.RootCells);
+            shape, packing, partition, inspectedExistingPassages ?? new HashSet<Vector2i>(), request.RootCells, cancellationToken: cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (portNetwork?.Status is KsProcgenPortNetworkStatus.InvalidInput or
             KsProcgenPortNetworkStatus.BudgetExceeded ||
             portNetwork?.Status == KsProcgenPortNetworkStatus.Disconnected &&
@@ -216,10 +269,12 @@ public static class KsProcgenGeometryPipeline
             };
 
         // Prefab floors need engine inspection before a complete boundary inventory is possible.
+        cancellationToken.ThrowIfCancellationRequested();
         var hullBoundary = packing.Placements.Count == 0
             ? KsProcgenHullBoundaryPlanner.Classify(shape!, request.GeometryMode,
-                partition.FloorCells, partition.WallCells)
+                partition.FloorCells, partition.WallCells, cancellationToken: cancellationToken)
             : null;
+        cancellationToken.ThrowIfCancellationRequested();
         if (hullBoundary?.Status == KsProcgenHullBoundaryStatus.InvalidInput)
             return new KsProcgenGeometryPipelineResult
             {
@@ -233,10 +288,12 @@ public static class KsProcgenGeometryPipeline
                 HullBoundary = hullBoundary,
             };
 
+        cancellationToken.ThrowIfCancellationRequested();
         var windows = inspectedWindowBoundary == null ? null : KsProcgenWindowPlanner.PlanForShape(
-            shape!, inspectedWindowBoundary, request.Seed, request.WindowGoal);
+            shape!, inspectedWindowBoundary, request.Seed, request.WindowGoal, cancellationToken: cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (windows?.Status is KsProcgenWindowPlanStatus.InvalidInput or
-            KsProcgenWindowPlanStatus.HardTargetUnmet)
+            KsProcgenWindowPlanStatus.HardTargetUnmet or KsProcgenWindowPlanStatus.Cancelled)
             return new KsProcgenGeometryPipelineResult
             {
                 Status = windows.Status == KsProcgenWindowPlanStatus.HardTargetUnmet
@@ -254,6 +311,7 @@ public static class KsProcgenGeometryPipeline
             };
 
         var furnishings = new List<KsProcgenFurnishedRegion>();
+        cancellationToken.ThrowIfCancellationRequested();
         var finalSizeMix = KsProcgenSizeMixAnalyzer.Analyze(request.SizeMix, themes.Regions);
         if (!request.FallbackPolicy.AllowRoomSizeShortfall &&
             finalSizeMix.Any(item => item.AchievedCount < item.RequestedCount))
@@ -275,6 +333,7 @@ public static class KsProcgenGeometryPipeline
         var usedFurnishingProbes = 0;
         foreach (var region in themes.Regions)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (usedFurnishingProbes >= maxFurnishingProbes &&
                 region.Theme.DominantEntityPackId != null)
                 return new KsProcgenGeometryPipelineResult
@@ -296,7 +355,12 @@ public static class KsProcgenGeometryPipeline
 
             var remaining = Math.Max(1, maxFurnishingProbes - usedFurnishingProbes);
             var proposed = KsProcgenFurnishingPlanner.Plan(prototypeManager,
-                region, partition, request.Seed, maxCandidateProbes: remaining);
+                region, partition, request.Seed, maxCandidateProbes: remaining, cancellationToken: cancellationToken);
+            work.FurnishingProbes += proposed.CandidateProbes;
+            work.RelationExpanded += proposed.RelationPathExpandedCells;
+            work.CleanExpanded += proposed.CleanPathExpandedCells;
+            work.MandatoryBacktracks += proposed.MandatoryBacktracks;
+            cancellationToken.ThrowIfCancellationRequested();
             furnishings.Add(new KsProcgenFurnishedRegion(region.Id, proposed));
             usedFurnishingProbes += proposed.CandidateProbes;
             if (proposed.Status == KsProcgenFurnishingStatus.Sparse &&
@@ -345,6 +409,7 @@ public static class KsProcgenGeometryPipeline
         var usedLightingFixtures = 0;
         foreach (var region in themes.Regions)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (usedLightingFixtures >= maxLightingFixtures && region.Theme.LightingPackId != null)
                 return new KsProcgenGeometryPipelineResult
                 {
@@ -367,9 +432,12 @@ public static class KsProcgenGeometryPipeline
             var furnished = furnishings.Single(item => item.RegionId == region.Id);
             var remaining = Math.Max(1, maxLightingFixtures - usedLightingFixtures);
             var proposed = KsProcgenLightingPlanner.Plan(prototypeManager, region,
-                furnished.Proposal, request.Seed, maxFixtures: remaining);
+                furnished.Proposal, request.Seed, maxFixtures: remaining, cancellationToken: cancellationToken);
+            work.LightingExpanded += proposed.ExpandedCells;
+            work.FixtureSelections += proposed.FixtureSelections;
+            cancellationToken.ThrowIfCancellationRequested();
             lighting.Add(new KsProcgenLitRegion(region.Id, proposed));
-            usedLightingFixtures += proposed.Lights.Count;
+            usedLightingFixtures += proposed.FixtureSelections;
             if (proposed.Status == KsProcgenLightingPlanStatus.Sparse &&
                 !request.FallbackPolicy.AllowSparseLighting)
                 return new KsProcgenGeometryPipelineResult
@@ -435,7 +503,7 @@ public static class KsProcgenGeometryPipeline
             ContentDeclarationHash = content?.DeclarationHash ?? 0,
             SemanticHash = HashPlan(request, shape!, themeId, packing, fill, partition, themes, materials,
                 hullBoundary, portNetwork, inspectedExistingPassages, inspectedWindowBoundary, windows,
-                furnishings, lighting, finalSizeMix),
+                furnishings, lighting, finalSizeMix, cancellationToken),
         };
     }
 
@@ -455,8 +523,9 @@ public static class KsProcgenGeometryPipeline
         KsProcgenWindowPlanResult? windows,
         IReadOnlyList<KsProcgenFurnishedRegion> furnishings,
         IReadOnlyList<KsProcgenLitRegion> lighting,
-        IReadOnlyList<KsProcgenSizeMixOutcome> finalSizeMix)
+        IReadOnlyList<KsProcgenSizeMixOutcome> finalSizeMix, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var hash = KsProcgenStableHash.Create();
         hash.AddString("ks-procgen-geometry-plan-v20");
         hash.AddString(request.RequestId);
@@ -471,6 +540,7 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(request.RootCells.Count);
         foreach (var root in request.RootCells.OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddInt(root.X);
             hash.AddInt(root.Y);
         }
@@ -478,6 +548,7 @@ public static class KsProcgenGeometryPipeline
         if (inspectedExistingPassages != null)
         foreach (var cell in inspectedExistingPassages.OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddInt(cell.X);
             hash.AddInt(cell.Y);
         }
@@ -488,6 +559,7 @@ public static class KsProcgenGeometryPipeline
             hash.AddInt(portNetwork.Groups.Count);
             foreach (var group in portNetwork.Groups)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddInt(group.RoomIds.Count);
                 foreach (var roomId in group.RoomIds)
                     hash.AddString(roomId);
@@ -509,6 +581,7 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(request.SizeMix.Count);
         foreach (var goal in request.SizeMix)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddString(goal.Id);
             hash.AddInt(goal.MinCells);
             hash.AddInt(goal.MaxCells);
@@ -517,6 +590,7 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(shape.ConstantRegions.Count);
         foreach (var constant in shape.ConstantRegions)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddString(constant.Id);
             hash.AddString(constant.SourceId);
             hash.AddString(constant.ContentFingerprint);
@@ -526,12 +600,14 @@ public static class KsProcgenGeometryPipeline
             hash.AddInt(constant.Cells.Count);
             foreach (var cell in constant.Cells)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddInt(cell.X);
                 hash.AddInt(cell.Y);
             }
             hash.AddInt(constant.Ports.Count);
             foreach (var port in constant.Ports)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddString(port.Id);
                 hash.AddInt(port.Threshold.X);
                 hash.AddInt(port.Threshold.Y);
@@ -545,6 +621,7 @@ public static class KsProcgenGeometryPipeline
                      .ThenBy(placement => placement.Origin.Y).ThenBy(placement => placement.Origin.X)
                      .ThenBy(placement => placement.QuarterTurns))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddString(placement.FamilyId);
             hash.AddString(placement.OptionId);
             hash.AddInt(placement.Origin.X);
@@ -556,6 +633,7 @@ public static class KsProcgenGeometryPipeline
         foreach (var (cell, claim) in packing.CellClaims.OrderBy(entry => entry.Cell.Y)
                      .ThenBy(entry => entry.Cell.X))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddInt(cell.X);
             hash.AddInt(cell.Y);
             hash.AddString(claim.OwnerId);
@@ -568,6 +646,7 @@ public static class KsProcgenGeometryPipeline
             foreach (var cell in packing.ResidualRouting.ReservedPassageCells
                          .OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddInt(cell.X);
                 hash.AddInt(cell.Y);
             }
@@ -575,6 +654,7 @@ public static class KsProcgenGeometryPipeline
                          .OrderBy(pair => pair.First, StringComparer.Ordinal)
                          .ThenBy(pair => pair.Second, StringComparer.Ordinal))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddString(pair.First);
                 hash.AddString(pair.Second);
             }
@@ -583,12 +663,14 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(fill.Zones.Count);
         foreach (var zone in fill.Zones.OrderBy(item => item.Id, StringComparer.Ordinal))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddString(zone.Id);
             hash.AddInt((int) zone.Kind);
             hash.AddString(zone.SizeGoalId ?? "");
             hash.AddInt(zone.Cells.Count);
             foreach (var cell in zone.Cells)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddInt(cell.X);
                 hash.AddInt(cell.Y);
             }
@@ -596,6 +678,7 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(fill.SizeMixOutcomes.Count);
         foreach (var outcome in fill.SizeMixOutcomes.OrderBy(item => item.GoalId, StringComparer.Ordinal))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddString(outcome.GoalId);
             hash.AddInt(outcome.RequestedCount);
             hash.AddInt(outcome.AchievedCount);
@@ -604,6 +687,7 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(partition.WallCells.Count);
         foreach (var wall in partition.WallCells.OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddInt(wall.X);
             hash.AddInt(wall.Y);
         }
@@ -611,6 +695,7 @@ public static class KsProcgenGeometryPipeline
         foreach (var door in partition.DoorOpenings.OrderBy(door => door.Threshold.Y)
                      .ThenBy(door => door.Threshold.X))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddString(door.FirstZoneId);
             hash.AddString(door.SecondZoneId);
             hash.AddInt(door.Threshold.X);
@@ -624,6 +709,7 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(themes.Regions.Count);
         foreach (var region in themes.Regions.OrderBy(region => region.Id, StringComparer.Ordinal))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddString(region.Id);
             hash.AddInt((int) region.Kind);
             hash.AddString(region.Theme.TilePackId);
@@ -640,6 +726,7 @@ public static class KsProcgenGeometryPipeline
             hash.AddInt(region.UnplacedRequiredPacks.Count);
             foreach (var minimum in region.UnplacedRequiredPacks.OrderBy(pack => pack.PackId, StringComparer.Ordinal))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddString(minimum.PackId);
                 hash.AddInt(minimum.MinimumCount);
             }
@@ -648,6 +735,7 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(finalSizeMix.Count);
         foreach (var outcome in finalSizeMix.OrderBy(item => item.GoalId, StringComparer.Ordinal))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddString(outcome.GoalId);
             hash.AddInt(outcome.RequestedCount);
             hash.AddInt(outcome.AchievedCount);
@@ -656,6 +744,7 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(materials.Tiles.Count);
         foreach (var tile in materials.Tiles.OrderBy(tile => tile.Cell.Y).ThenBy(tile => tile.Cell.X))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddInt(tile.Cell.X);
             hash.AddInt(tile.Cell.Y);
             hash.AddString(tile.TileId);
@@ -665,6 +754,7 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(materials.InteriorWalls.Count);
         foreach (var wall in materials.InteriorWalls.OrderBy(wall => wall.Cell.Y).ThenBy(wall => wall.Cell.X))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddInt(wall.Cell.X);
             hash.AddInt(wall.Cell.Y);
             hash.AddString(wall.EntityId);
@@ -673,6 +763,7 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(materials.InteriorDoors.Count);
         foreach (var door in materials.InteriorDoors.OrderBy(door => door.Cell.Y).ThenBy(door => door.Cell.X))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddInt(door.Cell.X);
             hash.AddInt(door.Cell.Y);
             hash.AddString(door.EntityId);
@@ -686,6 +777,7 @@ public static class KsProcgenGeometryPipeline
             hash.AddInt(hullBoundary.Edges.Count);
             foreach (var edge in hullBoundary.Edges)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddInt(edge.InteriorCell.X);
                 hash.AddInt(edge.InteriorCell.Y);
                 hash.AddInt(edge.BoundaryCell.X);
@@ -701,6 +793,7 @@ public static class KsProcgenGeometryPipeline
             foreach (var cell in inspectedWindowBoundary.OrderBy(item => item.Cell.Y)
                          .ThenBy(item => item.Cell.X))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddInt(cell.Cell.X);
                 hash.AddInt(cell.Cell.Y);
                 hash.AddInt(cell.FacesInterior ? 1 : 0);
@@ -724,6 +817,7 @@ public static class KsProcgenGeometryPipeline
             hash.AddInt(windows.ChosenWindowCells.Count);
             foreach (var cell in windows.ChosenWindowCells)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddInt(cell.X);
                 hash.AddInt(cell.Y);
             }
@@ -732,12 +826,14 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(furnishings.Count);
         foreach (var furnished in furnishings.OrderBy(item => item.RegionId, StringComparer.Ordinal))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddString(furnished.RegionId);
             hash.AddInt((int) furnished.Proposal.Status);
             hash.AddInt(furnished.Proposal.ProtectedPassageCells.Count);
             foreach (var cell in furnished.Proposal.ProtectedPassageCells
                          .OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddInt(cell.X);
                 hash.AddInt(cell.Y);
             }
@@ -746,6 +842,7 @@ public static class KsProcgenGeometryPipeline
                          .ThenBy(entity => entity.EntryId, StringComparer.Ordinal)
                          .ThenBy(entity => entity.Cell.Y).ThenBy(entity => entity.Cell.X))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddString(entity.PackId);
                 hash.AddString(entity.EntryId);
                 hash.AddString(entity.CoreId ?? string.Empty);
@@ -757,6 +854,7 @@ public static class KsProcgenGeometryPipeline
                 hash.AddInt(entity.OccupiedCells.Count);
                 foreach (var occupiedCell in entity.OccupiedCells)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     hash.AddInt(occupiedCell.X);
                     hash.AddInt(occupiedCell.Y);
                 }
@@ -786,6 +884,7 @@ public static class KsProcgenGeometryPipeline
                          .ThenBy(item => item.ClusterIndex)
                          .ThenBy(item => item.RelationId, StringComparer.Ordinal))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddString(witness.PackId);
                 hash.AddString(witness.CoreId);
                 hash.AddString(witness.AssemblyId);
@@ -800,6 +899,7 @@ public static class KsProcgenGeometryPipeline
                 hash.AddString(witness.ReasonCode ?? string.Empty);
                 foreach (var distance in new[] { witness.MinimumDistance, witness.MaximumDistance, witness.PathDistance })
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     hash.AddInt(distance.HasValue ? 1 : 0);
                     if (distance.HasValue)
                         hash.AddInt(distance.Value);
@@ -807,6 +907,7 @@ public static class KsProcgenGeometryPipeline
                 hash.AddInt(witness.CleanPath.Cells.Count);
                 foreach (var cell in witness.CleanPath.Cells)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     hash.AddInt(cell.X);
                     hash.AddInt(cell.Y);
                 }
@@ -824,6 +925,7 @@ public static class KsProcgenGeometryPipeline
                 }
                 foreach (var cell in new[] { witness.FirstBackingWall, witness.SecondBackingWall, witness.InteractionApproach })
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     hash.AddInt(cell.HasValue ? 1 : 0);
                     if (!cell.HasValue)
                         continue;
@@ -833,6 +935,7 @@ public static class KsProcgenGeometryPipeline
             }
             foreach (var omission in furnished.Proposal.Omissions.OrderBy(item => item.PackId, StringComparer.Ordinal))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddString(omission.PackId);
                 hash.AddString(omission.Reason);
             }
@@ -841,6 +944,7 @@ public static class KsProcgenGeometryPipeline
         hash.AddInt(lighting.Count);
         foreach (var lit in lighting.OrderBy(item => item.RegionId, StringComparer.Ordinal))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             hash.AddString(lit.RegionId);
             hash.AddInt((int) lit.Proposal.Status);
             hash.AddInt(lit.Proposal.EstimatedCoveredCells);
@@ -849,6 +953,7 @@ public static class KsProcgenGeometryPipeline
             foreach (var light in lit.Proposal.Lights.OrderBy(item => item.Cell.Y)
                          .ThenBy(item => item.Cell.X))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 hash.AddInt(light.Cell.X);
                 hash.AddInt(light.Cell.Y);
                 hash.AddString(light.EntityId);

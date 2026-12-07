@@ -14,7 +14,7 @@ namespace Content.Server._KS14.Procedural;
 
 public sealed partial class KsProcgenPrototypeManifestSystem
 {
-    private sealed class PrototypeWorldReferenceErrorNode(DataNode node)
+    internal sealed class PrototypeWorldReferenceErrorNode(DataNode node)
         : ErrorNode(node, "Captured prototype references must be invalid world defaults.")
     {
     }

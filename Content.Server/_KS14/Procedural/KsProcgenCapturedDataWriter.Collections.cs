@@ -47,7 +47,7 @@ internal sealed partial class KsProcgenCapturedDataWriter
                     keyValue = entry.GetType().GetProperty("Key")!.GetValue(entry);
                     childValue = entry.GetType().GetProperty("Value")!.GetValue(entry);
                 }
-                var key = serialization.WriteValue(mapArguments[0], keyValue, alwaysWrite: true, context: context);
+                var key = CaptureWriterOutput(serialization.WriteValue(mapArguments[0], keyValue, alwaysWrite: true, context: context), depth + 1);
                 if (key is not ValueDataNode scalar || !seen.Add(scalar.Value) || !mapping.TryGet(scalar.Value, out var child))
                     throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedDictionaryShape");
                 Complete(mapArguments[1], childValue, child, depth + 1);

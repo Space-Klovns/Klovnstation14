@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -9,6 +10,7 @@ public enum KsProcgenWindowPlanStatus : byte
     NotApplicable,
     HardTargetUnmet,
     InvalidInput,
+    Cancelled,
 }
 
 public enum KsProcgenWindowExclusionReason : byte
@@ -68,23 +70,25 @@ public static class KsProcgenWindowPlanner
         KsProcgenNormalizedShape shape,
         IReadOnlyList<KsProcgenWindowBoundaryCell> boundary,
         int seed,
-        KsProcgenWindowGoal goal)
+        KsProcgenWindowGoal goal, CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (shape == null || boundary == null || boundary.Any(cell => cell == null ||
             !shape.ContainsTarget(cell.Cell) && !shape.ContainsEnvelope(cell.Cell)))
             return Failure(KsProcgenWindowPlanStatus.InvalidInput, "WindowBoundaryOutsideRequest");
-        return Plan(boundary, seed, goal);
+        return Plan(boundary, seed, goal, cancellationToken: cancellationToken);
     }
 
     public static KsProcgenWindowPlanResult Plan(
         IReadOnlyList<KsProcgenWindowBoundaryCell> boundary,
         int seed,
-        KsProcgenWindowGoal goal)
+        KsProcgenWindowGoal goal, CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (goal == null)
             return Failure(KsProcgenWindowPlanStatus.InvalidInput, "InvalidWindowGoal");
         return Plan(boundary, seed, exteriorWindowFraction: goal.ExteriorWindowFraction, hardFraction: goal.HardFraction,
-            windowToleranceCells: goal.ToleranceCells, minimumWindowCells: goal.MinimumCount, maximumWindowCells: goal.MaximumCount);
+            windowToleranceCells: goal.ToleranceCells, minimumWindowCells: goal.MinimumCount, maximumWindowCells: goal.MaximumCount, cancellationToken: cancellationToken);
     }
 
     public static KsProcgenWindowPlanResult Plan(
@@ -94,8 +98,9 @@ public static class KsProcgenWindowPlanner
         bool hardFraction = false,
         int windowToleranceCells = 1,
         int minimumWindowCells = 0,
-        int? maximumWindowCells = null)
+        int? maximumWindowCells = null, CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (boundary == null || boundary.Count > 65_536 ||
             !float.IsFinite(exteriorWindowFraction) || exteriorWindowFraction is < 0f or > 1f ||
             windowToleranceCells < 0 || minimumWindowCells < 0 ||
@@ -109,7 +114,10 @@ public static class KsProcgenWindowPlanner
         var excluded = new List<KsProcgenWindowExclusion>();
         foreach (var cell in boundary)
         {
+            if (cancellationToken.IsCancellationRequested) return Cancelled();
             var reason = ExclusionReason(cell);
+            if (reason.HasValue && cell.Fixed && cell.IsWindow)
+                return Failure(KsProcgenWindowPlanStatus.InvalidInput, "IneligibleFixedWindow");
             if (reason.HasValue)
                 excluded.Add(new KsProcgenWindowExclusion(cell.Cell, reason.Value));
             else
@@ -117,8 +125,6 @@ public static class KsProcgenWindowPlanner
         }
         var orderedExclusions = excluded.OrderBy(item => item.Cell.Y)
             .ThenBy(item => item.Cell.X).ToReadOnlyList();
-        if (boundary.Any(cell => cell.Fixed && cell.IsWindow && !eligible.Contains(cell)))
-            return Failure(KsProcgenWindowPlanStatus.InvalidInput, "IneligibleFixedWindow");
 
         var fixedWindows = eligible.Count(cell => cell.Fixed && cell.IsWindow);
         var fixedWalls = eligible.Count(cell => cell.Fixed && !cell.IsWindow);
@@ -129,6 +135,7 @@ public static class KsProcgenWindowPlanner
         var requested = (int) Math.Floor((double) exteriorWindowFraction * eligible.Count + 0.5);
         var lower = Math.Max(fixedWindows, minimumWindowCells);
         var upper = Math.Min(fixedWindows + editable.Length, maximumWindowCells ?? int.MaxValue);
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (eligible.Count == 0 && minimumWindowCells == 0 && !hardFraction)
             return new KsProcgenWindowPlanResult
             {
@@ -157,7 +164,7 @@ public static class KsProcgenWindowPlanner
         var selected = editable.Take(achieved - fixedWindows)
             .OrderBy(cell => cell.Y).ThenBy(cell => cell.X).ToReadOnlyList();
         var fractionUnmet = hardFraction && Math.Abs(achieved - requested) > windowToleranceCells;
-        return new KsProcgenWindowPlanResult
+        var result = new KsProcgenWindowPlanResult
         {
             Status = fractionUnmet ? KsProcgenWindowPlanStatus.HardTargetUnmet :
                 eligible.Count == 0 ? KsProcgenWindowPlanStatus.NotApplicable :
@@ -175,7 +182,11 @@ public static class KsProcgenWindowPlanner
             AchievedWindowCells = achieved,
             RequestedFraction = exteriorWindowFraction,
         };
+        return cancellationToken.IsCancellationRequested ? Cancelled() : result;
     }
+
+    private static KsProcgenWindowPlanResult Cancelled() =>
+        Failure(KsProcgenWindowPlanStatus.Cancelled, "WindowPlanningCancelled");
 
     private static KsProcgenWindowExclusionReason? ExclusionReason(KsProcgenWindowBoundaryCell cell)
     {

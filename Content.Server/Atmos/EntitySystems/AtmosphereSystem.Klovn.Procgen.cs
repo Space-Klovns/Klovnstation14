@@ -1,8 +1,10 @@
 using System.Linq;
+using System.Threading;
 using Content.Server._KS14.Procedural;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Atmos.EntitySystems;
 using Content.Shared.Maps;
 using Robust.Shared.Map.Components;
 
@@ -10,6 +12,92 @@ namespace Content.Server.Atmos.EntitySystems;
 
 public sealed partial class AtmosphereSystem
 {
+    private readonly HashSet<EntityUid> _procgenDetachedPressureGrids = new();
+
+    internal bool KsBeginDetachedPressureTrial(EntityUid gridUid, EntityUid map) =>
+        TryComp(gridUid, out TransformComponent? transform) && transform.MapUid == map && transform.ParentUid == map &&
+        _map.IsPaused((map, null)) && _procgenDetachedPressureGrids.Add(gridUid);
+
+    internal void KsEndDetachedPressureTrial(EntityUid gridUid) => _procgenDetachedPressureGrids.Remove(gridUid);
+
+    private bool KsTracksStationWindSound(EntityUid gridUid) => !_procgenDetachedPressureGrids.Contains(gridUid);
+
+    /// <summary>Capture persisted gas values on selected grid tiles without revalidating or activating them.</summary>
+    internal string? KsCaptureHostedSavedMixtures(EntityUid gridUid, IReadOnlyCollection<Vector2i> terrain,
+        out Dictionary<Vector2i, KsProcgenHostedStoredMixture> mixtures, CancellationToken cancellationToken)
+    {
+        mixtures = new();
+        if (terrain.Count > 16_384 || !TryComp<MapGridComponent>(gridUid, out var grid) || grid.TileSize != 1)
+            return "HostedGasTerrainUnavailable";
+        if (!TryComp(gridUid, out GridAtmosphereComponent? atmosphere))
+            return null;
+        foreach (var cell in terrain)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_map.TryGetTile(grid, cell, out var tile) || tile.IsEmpty)
+                return "HostedGasTerrainMismatch";
+            if (!atmosphere.Tiles.TryGetValue(cell, out var state) || state.Air is not { } air)
+                continue;
+            if (!float.IsFinite(air.Volume) || !float.IsFinite(air.Temperature) || air.Volume <= 0f)
+                return "InvalidHostedSavedGas";
+            var moles = new float[Atmospherics.TotalNumberOfGases];
+            for (var index = 0; index < moles.Length; index++)
+            {
+                moles[index] = air.GetMoles(index);
+                if (!float.IsFinite(moles[index]) || moles[index] < 0f)
+                    return "InvalidHostedSavedGas";
+            }
+            mixtures.Add(cell, new(air.Volume, air.Temperature, air.Immutable, moles));
+        }
+        return null;
+    }
+
+    /// <summary>Read physical gas-transfer edges before map initialization without creating mixtures.</summary>
+    internal string? KsObserveProcgenGasTopology(EntityUid gridUid, IReadOnlyList<Vector2i> terrain,
+        out Dictionary<Vector2i, AtmosDirection> volumes, CancellationToken cancellationToken)
+    {
+        volumes = new();
+        if (terrain.Count is < 1 or > 16_384 ||
+            !TryComp<MapGridComponent>(gridUid, out var grid) || grid.TileSize != 1 ||
+            !TryComp(gridUid, out TransformComponent? frame) || frame.MapUid is not { } mapUid ||
+            frame.ParentUid != mapUid || !_map.IsPaused(mapUid) ||
+            _map.GetFilledTileCount((gridUid, grid)) != terrain.Count)
+            return "HostedGasTerrainUnavailable";
+
+        var tileBoundaries = new Dictionary<Vector2i, AirtightData>();
+        foreach (var cell in terrain)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_map.TryGetTile(grid, cell, out var tile) || tile.IsEmpty ||
+                !tileBoundaries.TryAdd(cell, GetAirtightData(gridUid, grid, cell)))
+                return "HostedGasTerrainMismatch";
+            if (!((ContentTileDefinition) _tileDefinitionManager[tile.TypeId]).MapAtmosphere)
+                volumes.Add(cell, AtmosDirection.Invalid);
+        }
+        // UpdateTileAir removes volume only for a fully sealed tile that excludes air.
+        foreach (var (cell, data) in tileBoundaries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!volumes.ContainsKey(cell))
+                continue;
+            if (data.BlockedDirections == AtmosDirection.All && data.NoAirWhenBlocked)
+            {
+                volumes.Remove(cell);
+                continue;
+            }
+            var open = AtmosDirection.Invalid;
+            for (var index = 0; index < Atmospherics.Directions; index++)
+            {
+                var direction = (AtmosDirection) (1 << index);
+                var adjacent = tileBoundaries.GetValueOrDefault(cell.Offset(direction));
+                if ((data.BlockedDirections & direction) == 0 && (adjacent.BlockedDirections & direction.GetOpposite()) == 0)
+                    open |= direction;
+            }
+            volumes[cell] = open;
+        }
+        return null;
+    }
+
     /// <summary>
     /// Revalidate a complete private paused grid, using the normal tile/adjacency/mixture hooks.
     /// The caller owns the stage transaction and retires it on failure. This never processes other
@@ -101,10 +189,26 @@ public sealed partial class AtmosphereSystem
 
     /// <summary>Read without creating, revalidating or refilling mixtures on repeated initialization.</summary>
     internal string? KsReadProcgenGas(EntityUid gridUid, IReadOnlyList<Vector2i> terrainCells,
+        out IReadOnlyList<KsProcgenAtmosCellState> states) => KsReadProcgenGasState(gridUid, null, terrainCells, out states);
+
+    internal bool KsTryGetProcgenAtmosphereCycle(EntityUid gridUid, EntityUid map, out int cycle)
+    {
+        cycle = 0;
+        if (!TryComp(gridUid, out TransformComponent? transform) || transform.MapUid != map || transform.ParentUid != map ||
+            !TryComp(gridUid, out GridAtmosphereComponent? atmosphere) || !atmosphere.Simulated)
+            return false;
+        cycle = atmosphere.UpdateCounter;
+        return true;
+    }
+
+    internal string? KsReadProcgenRunningGas(EntityUid gridUid, EntityUid map, IReadOnlyList<Vector2i> terrainCells,
+        out IReadOnlyList<KsProcgenAtmosCellState> states) => KsReadProcgenGasState(gridUid, map, terrainCells, out states);
+
+    private string? KsReadProcgenGasState(EntityUid gridUid, EntityUid? runningMap, IReadOnlyList<Vector2i> terrainCells,
         out IReadOnlyList<KsProcgenAtmosCellState> states)
     {
         states = [];
-        if (KsResolveProcgenGrid(gridUid, terrainCells, out var entity) is { } issue) return issue;
+        if (KsResolveProcgenGrid(gridUid, terrainCells, out var entity, runningMap: runningMap) is { } issue) return issue;
         foreach (var cell in terrainCells)
         {
             if (!entity.Comp1.Tiles.TryGetValue(cell, out var tile)) return "OwnedAtmosMissingTile";
@@ -126,7 +230,7 @@ public sealed partial class AtmosphereSystem
 
     private string? KsResolveProcgenGrid(EntityUid gridUid, IReadOnlyList<Vector2i> terrainCells,
         out Entity<GridAtmosphereComponent, GasTileOverlayComponent, MapGridComponent, TransformComponent> entity,
-        bool createAtmosphere = false)
+        bool createAtmosphere = false, EntityUid? runningMap = null)
     {
         entity = default;
         if (terrainCells == null || terrainCells.Count is < 1 or > 16_384 ||
@@ -135,9 +239,12 @@ public sealed partial class AtmosphereSystem
             return "InvalidOwnedAtmosTerrain";
         if (!TryComp<MapGridComponent>(gridUid, out var grid) || grid.TileSize != 1 ||
             !TryComp(gridUid, out TransformComponent? transform) || transform.MapUid == null ||
-            !TryComp<MapComponent>(transform.MapUid.Value, out var map) || !_map.IsPaused((transform.MapUid.Value, map)) ||
+            !TryComp<MapComponent>(transform.MapUid.Value, out var map) ||
+            (runningMap is { } expectedMap
+                ? transform.MapUid != expectedMap || transform.ParentUid != expectedMap || _map.IsPaused((expectedMap, map))
+                : !_map.IsPaused((transform.MapUid.Value, map))) ||
             !_map.IsInitialized(transform.MapUid.Value) || _map.GetFilledTileCount((gridUid, grid)) != terrainCells.Count)
-            return "OwnedPausedAtmosGridRequired";
+            return runningMap != null ? "HostedRunningAtmosGridRequired" : "OwnedPausedAtmosGridRequired";
         foreach (var cell in terrainCells)
         {
             if (!_map.TryGetTile(grid, cell, out var tile) || tile.IsEmpty ||

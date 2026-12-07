@@ -41,12 +41,14 @@ internal static class KsProcgenSizeGoalAllocator
             if (lastNetwork) remaining.CopyTo(counts, 0);
             do
             {
-                if (quotaProbes >= 4096 || fitProbes >= 64 || workBudget?.ExhaustedCode != null) return false;
+                if (quotaProbes >= 4096 || fitProbes >= 64 || workBudget != null && !workBudget.CheckActive()) return false;
+                if (workBudget != null && !workBudget.SubdivisionProbe()) return false;
                 quotaProbes++;
                 var assignedCount = counts.Sum();
                 // Every remaining network needs at least one room; quotas are never duplicated.
                 if (assignedCount > 0 && remaining.Sum() - assignedCount >= networks.Length - networkIndex - 1)
                 {
+                    if (workBudget != null && !workBudget.SubdivisionProbe()) return false;
                     fitProbes++;
                     var quota = orderedGoals.Select((goal, index) => new KsProcgenRoomSizeGoal
                     {
@@ -84,14 +86,18 @@ internal static class KsProcgenSizeGoalAllocator
                 // Bounded mixed-radix enumeration; first goal count changes fastest. The remaining
                 // quota is restored before advancing, so backtracking cannot corrupt later vectors.
                 var digit = 0;
-                while (digit < counts.Length && counts[digit] == remaining[digit]) counts[digit++] = 0;
+                while (digit < counts.Length && counts[digit] == remaining[digit])
+                {
+                    if (workBudget != null && !workBudget.SubdivisionProbe()) return false;
+                    counts[digit++] = 0;
+                }
                 if (digit == counts.Length) break;
                 counts[digit]++;
             } while (true);
             return false;
         }
 
-        if (!Search(0))
+        if (!Search(0) || workBudget != null && !workBudget.CheckActive())
         {
             selected.Clear();
             allocationId = string.Empty;

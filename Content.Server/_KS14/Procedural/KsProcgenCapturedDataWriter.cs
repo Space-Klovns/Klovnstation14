@@ -1,3 +1,4 @@
+using Content.Server.NPC;
 using System.Collections;
 using System.Reflection;
 using System.Threading;
@@ -16,7 +17,7 @@ namespace Content.Server._KS14.Procedural;
 /// </summary>
 internal sealed partial class KsProcgenCapturedDataWriter(ISerializationManager serialization,
     ISerializationContext context, int maximumNodes, int maximumDepth, CancellationToken cancellationToken = default,
-    Action<string>? inputPreflightGap = null, Action<int>? captureTraversalWork = null)
+    Action<string>? inputPreflightGap = null, Action<int>? captureTraversalWork = null, Action? readCheckpoint = null)
 {
     private int _visited;
     private readonly Dictionary<Type, bool> _needsCompletion = new();
@@ -30,7 +31,7 @@ internal sealed partial class KsProcgenCapturedDataWriter(ISerializationManager 
         {
             InspectDeclaredStructure(value, 0, new(ReferenceEqualityComparer.Instance));
             InspectWorldDefaults(value, 0, new(ReferenceEqualityComparer.Instance));
-            var node = serialization.WriteValue(type, value, alwaysWrite: true, context: context);
+            var node = CaptureWriterOutput(serialization.WriteValue(type, value, alwaysWrite: true, context: context), 0);
             Complete(type, value, node, 0);
             return node;
         }
@@ -58,9 +59,15 @@ internal sealed partial class KsProcgenCapturedDataWriter(ISerializationManager 
         _visited += (int) nodes;
     }
 
-    private void Spend(int depth)
+    private void Checkpoint()
     {
         cancellationToken.ThrowIfCancellationRequested();
+        readCheckpoint?.Invoke();
+    }
+
+    private void Spend(int depth)
+    {
+        Checkpoint();
         if (depth > maximumDepth || _visited >= maximumNodes)
             throw new KsProcgenCapturedPrototypeException("PrototypeCaptureTraversalBudget");
         captureTraversalWork?.Invoke(1);
@@ -72,6 +79,8 @@ internal sealed partial class KsProcgenCapturedDataWriter(ISerializationManager 
         Spend(depth);
         if (value == null) return;
         var type = value.GetType();
+        if (type == typeof(NPCBlackboard))
+            throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedBlackboardCodec");
         if (node.IsNull)
         {
             if (NeedsCompletion(type, new()))
@@ -132,8 +141,39 @@ internal sealed partial class KsProcgenCapturedDataWriter(ISerializationManager 
             var attribute = AttributeFor(member);
             if (attribute == null) throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedFieldDeclaration");
             var flags = IsFlagCodec(field.CustomSerializer);
-            if (!attribute.ReadOnly && !flags && !NeedsCompletion(field.FieldType, new())) continue;
-            var fieldValue = ReadMember(value, member!);
+            var timeOffset = NeedsTimeOffsetAudit(field);
+            var flagCollection = KsProcgenFlagCodecSchema.Collection(field.FieldType, field.CustomSerializer, out _);
+            var complete = attribute.ReadOnly || flags || flagCollection || timeOffset || NeedsCompletion(field.FieldType, new());
+            var observe = NeedsExplicitReferenceObservation(field);
+            if (!complete)
+            {
+                if (!observe) continue;
+                if (field.Include || !mapping.TryGet(field.Tag, out var encoded))
+                    throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedReferenceFieldShape");
+                ObserveExplicitReferences(field, encoded, depth + 1);
+                continue;
+            }
+            var fieldValue = ReadMember(value, member!, field);
+            if (KsProcgenBlackboardSchema.Matches(field.FieldType, field.CustomSerializer))
+            {
+                if (field.Include) throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedBlackboardInclude");
+                mapping[field.Tag] = WriteBlackboard(fieldValue, depth + 1);
+                continue;
+            }
+            if (flagCollection)
+            {
+                mapping[field.Tag] = WriteFlagCollection(field, fieldValue, depth + 1);
+                continue;
+            }
+            if (timeOffset)
+            {
+                AuditTimeOffset(field, fieldValue, depth + 1);
+                if (attribute.ReadOnly) mapping[field.Tag] = WriteField(field, fieldValue, depth + 1);
+                if (!mapping.TryGet(field.Tag, out var clockNode))
+                    throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedTimeOffsetEncoding", detail: field.MemberName);
+                AuditTimeOffset(field, fieldValue, depth + 1, encoded: clockNode);
+                continue;
+            }
             if (field.Include)
             {
                 CompleteIncluded(field, fieldValue, mapping, depth);
@@ -145,7 +185,7 @@ internal sealed partial class KsProcgenCapturedDataWriter(ISerializationManager 
                     ? ValueDataNode.Null() : WriteFlags(field.CustomSerializer!, fieldValue);
                 continue;
             }
-            if (attribute.ReadOnly) mapping[field.Tag] = WriteField(field, fieldValue);
+            if (attribute.ReadOnly) mapping[field.Tag] = WriteField(field, fieldValue, depth + 1);
             if (!mapping.TryGet(field.Tag, out var fieldNode))
                 throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedFieldShape");
             if (field.CustomSerializer != null && fieldValue != null && NeedsCompletion(fieldValue.GetType(), new()) &&
@@ -153,6 +193,7 @@ internal sealed partial class KsProcgenCapturedDataWriter(ISerializationManager 
                 throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedCustomCodec",
                     detail: type.FullName + "." + field.MemberName + " via " + field.CustomSerializer.FullName);
             Complete(field.FieldType, fieldValue, fieldNode, depth + 1);
+            if (observe) ObserveExplicitReferences(field, fieldNode, depth + 1);
         }
     }
 }

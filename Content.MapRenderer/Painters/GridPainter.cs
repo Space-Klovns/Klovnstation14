@@ -77,11 +77,7 @@ namespace Content.MapRenderer.Painters
                     continue;
                 }
 
-                var prototype = _sEntityManager.GetComponent<MetaDataComponent>(serverEntity).EntityPrototype;
-                if (prototype == null)
-                {
-                    continue;
-                }
+                // KS14: a map-local Sprite component is enough to draw an anonymous entity.
 
                 var transform = _sEntityManager.GetComponent<TransformComponent>(serverEntity);
                 if (_sEntityManager.TryGetComponent(transform.GridUid, out MapGridComponent? grid))

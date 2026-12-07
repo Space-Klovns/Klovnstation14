@@ -86,6 +86,11 @@ public sealed partial class KsProcgenHybridStageSystem
             if (part.FrameUid != stage.GridUid) return "HybridStageGeneratedFrameDrift";
             if (_generated.InspectPlaced(part, initialized) is { } generatedIssue) return generatedIssue;
         }
+        var requiredCorners = stage.Generated.SelectMany(part =>
+            part.Proposal.Structure!.SourceHull!.Boundary!.UnresolvedCorners);
+        if (_layouts.InspectHullCorners((stage.GridUid, grid), stage.Rooms, members, stage.SourceWork,
+                cancellationToken, requiredCorners: requiredCorners) is { } hullIssue)
+            return hullIssue;
         if (stage.ElectricalPlacement is { } electrical)
         {
             if (!_definitions.Matches(electrical.Prototypes, out var electricalIssue)) return electricalIssue!.Code;
@@ -103,6 +108,8 @@ public sealed partial class KsProcgenHybridStageSystem
                 if (components.Inspect(expected.PrototypeId, uid) is { } componentIssue) return componentIssue;
             }
         }
-        return _ownership.PauseIssue(stage, "HybridStage");
+        return _ownership.PauseIssue(stage, "HybridStage") ??
+            _layouts.InspectPinnedBoundaries(stage.MapUid, (stage.GridUid, grid), stage.Rooms, members, stage.Connectivity,
+                stage.SourceWork, cancellationToken);
     }
 }

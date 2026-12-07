@@ -9,6 +9,8 @@ public sealed record KsProcgenResourceReference(KsProcgenResourceReferenceKind K
 
 public sealed record KsProcgenResourceCaptureLimits
 {
+    /// <summary>Include static client Sprite images declared by concrete entity prototypes.</summary>
+    public bool CaptureDeclaredSpriteResources { get; init; }
     public int MaximumReferences { get; init; } = 65_536;
     public int MaximumFiles { get; init; } = 4096;
     public int MaximumDirectoryEntries { get; init; } = 16_384;

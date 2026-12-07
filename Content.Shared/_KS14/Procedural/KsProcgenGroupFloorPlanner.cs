@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -47,13 +48,19 @@ public static class KsProcgenGroupFloorPlanner
     private static readonly Vector2i[] Cardinal = [new(1, 0), new(0, 1), new(-1, 0), new(0, -1)];
 
     public static KsProcgenGroupFloorSelection Select(KsProcgenRequest request, KsProcgenGroupRouteContext context,
-        int maximumCandidateProbes = 64, int maximumOrderProbes = 64, int maximumExpandedCells = 262_144)
+        int maximumCandidateProbes = 64, int maximumOrderProbes = 64, int maximumExpandedCells = 262_144,
+        CancellationToken cancellationToken = default)
     {
         var probes = 0;
         var orders = 0;
         var expanded = 0;
-        KsProcgenGroupFloorSelection Fail(KsProcgenEntranceSceneStatus status, KsProcgenIssue? issue) => new()
-            { Status = status, Issue = issue, CandidateProbes = probes, OrderProbes = orders, ExpandedCells = expanded };
+        KsProcgenGroupFloorSelection Fail(KsProcgenEntranceSceneStatus status, KsProcgenIssue? issue)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            { status = KsProcgenEntranceSceneStatus.Cancelled; issue = new("GroupFloorCancelled", "Floor selection was cancelled."); }
+            return new() { Status = status, Issue = issue, CandidateProbes = probes, OrderProbes = orders, ExpandedCells = expanded };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, null);
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out var issue))
             return Fail(KsProcgenEntranceSceneStatus.InvalidInput, issue);
         if (shape!.EntranceContract == null || maximumCandidateProbes is < 0 or > 64 ||
@@ -61,13 +68,15 @@ public static class KsProcgenGroupFloorPlanner
             return Fail(KsProcgenEntranceSceneStatus.InvalidInput, new("InvalidGroupFloorSelection", "A bounded entrance contract is required."));
         foreach (var configuration in KsProcgenEntranceConfigurationOrder.Order(shape.EntranceContract.Configurations, request.Seed, request.RequestId))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, null);
             if (probes >= maximumCandidateProbes)
                 return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, new("GroupFloorCandidateBudget", "Complete floor proposals exhausted their allowance."));
             probes++;
             var proposal = Plan(request, configuration.Id, context, maximumOrderProbes: maximumOrderProbes - orders,
-                maximumExpandedCells: maximumExpandedCells - expanded);
+                maximumExpandedCells: maximumExpandedCells - expanded, cancellationToken: cancellationToken);
             orders += proposal.OrderProbes;
             expanded += proposal.ExpandedCells;
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, null);
             if (proposal.Status == KsProcgenEntranceSceneStatus.Rejected)
                 continue;
             if (proposal.Status != KsProcgenEntranceSceneStatus.Candidate)
@@ -89,17 +98,23 @@ public static class KsProcgenGroupFloorPlanner
     }
 
     public static KsProcgenGroupFloorResult Plan(KsProcgenRequest request, string configurationId,
-        KsProcgenGroupRouteContext context, int maximumOrderProbes = 64, int maximumExpandedCells = 262_144)
+        KsProcgenGroupRouteContext context, int maximumOrderProbes = 64, int maximumExpandedCells = 262_144,
+        CancellationToken cancellationToken = default)
     {
         var expanded = 0;
         var orders = 0;
         var growth = 0;
-        KsProcgenGroupFloorResult Fail(KsProcgenEntranceSceneStatus status, KsProcgenIssue? issue) => new()
-            { Status = status, Issue = issue, OrderProbes = orders, GrowthProbes = growth, ExpandedCells = expanded };
+        KsProcgenGroupFloorResult Fail(KsProcgenEntranceSceneStatus status, KsProcgenIssue? issue)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            { status = KsProcgenEntranceSceneStatus.Cancelled; issue = new("GroupFloorCancelled", "Floor growth was cancelled."); }
+            return new() { Status = status, Issue = issue, OrderProbes = orders, GrowthProbes = growth, ExpandedCells = expanded };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, null);
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out var issue))
             return Fail(KsProcgenEntranceSceneStatus.InvalidInput, issue);
         var search = KsProcgenGroupRoutePlanner.Search(request, configurationId, context,
-            maximumOrderProbes: maximumOrderProbes, maximumExpandedCells: maximumExpandedCells);
+            maximumOrderProbes: maximumOrderProbes, maximumExpandedCells: maximumExpandedCells, cancellationToken: cancellationToken);
         orders = search.OrderProbes;
         expanded = search.ExpandedCells;
         if (search.Status != KsProcgenEntranceSceneStatus.Candidate)
@@ -111,7 +126,10 @@ public static class KsProcgenGroupFloorPlanner
         var floorOwner = new Dictionary<Vector2i, int>();
         foreach (var component in routing.Analysis!.Components)
         foreach (var cell in component.Cells)
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, null);
             floorOwner.Add(cell, component.Component);
+        }
         var hostComponentByCell = new Dictionary<Vector2i, int>();
         var hostOwner = new Dictionary<int, int>();
         if (exact && configuration.IsolationScope == KsProcgenEntranceIsolationScope.RequestNetwork)
@@ -121,6 +139,7 @@ public static class KsProcgenGroupFloorPlanner
             for (var index = 0; index < routing.Analysis.HostComponents.Count; index++)
             foreach (var cell in routing.Analysis.HostComponents[index])
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, null);
                 if (expanded >= maximumExpandedCells)
                     return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, new("GroupFloorExpansionBudget", "Host ownership inspection exhausted the allowance."));
                 expanded++;
@@ -139,11 +158,13 @@ public static class KsProcgenGroupFloorPlanner
         foreach (var component in components)
         foreach (var cell in component.Cells)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, null);
             frontier.Enqueue((component.Component, cell, true));
             queued.Add((component.Component, cell));
         }
         while (frontier.TryDequeue(out var entry))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, null);
             if (expanded >= maximumExpandedCells)
                 return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, new("GroupFloorExpansionBudget", "Floor growth exhausted the shared allowance."));
             expanded++;
@@ -172,7 +193,7 @@ public static class KsProcgenGroupFloorPlanner
         var scene = new KsProcgenEntranceScene(floorOwner.Keys.ToFrozenSet(), routing.Scene!.CleanHostCells,
             routing.Scene.BlockedThresholdCells, routing.Scene.HostContextComplete);
         var analysis = KsProcgenEntranceSceneAnalyzer.AnalyzeNormalized(shape, request.ConnectivityPolicy, request.RootCells,
-            configurationId, scene, Math.Min(131_072, maximumExpandedCells - expanded));
+            configurationId, scene, Math.Min(131_072, maximumExpandedCells - expanded), cancellationToken: cancellationToken);
         expanded += analysis.ExpandedCells;
         if (analysis.Status != KsProcgenEntranceSceneStatus.Candidate)
             return Fail(analysis.Status, analysis.Issue);
@@ -185,12 +206,13 @@ public static class KsProcgenGroupFloorPlanner
         hash.AddInt(request.Seed);
         hash.AddString(routing.RouteHash.ToString(CultureInfo.InvariantCulture));
         hash.AddString(analysis.SceneHash.ToString(CultureInfo.InvariantCulture));
-        return new()
+        var result = new KsProcgenGroupFloorResult
         {
             Status = KsProcgenEntranceSceneStatus.Candidate, Routing = routing, Scene = scene, Analysis = analysis,
             Regions = regions, FloorCells = KsProcgenGeometry.SortCells(floorOwner.Keys), ProtectedCells = protectedCells,
             WallCells = KsProcgenGeometry.SortCells(shape.TargetCells.Where(cell => shape.CanWrite(cell) && !floorOwner.ContainsKey(cell))),
             OrderProbes = orders, GrowthProbes = growth, ExpandedCells = expanded, FloorHash = hash.Value,
         };
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenEntranceSceneStatus.Cancelled, null) : result;
     }
 }

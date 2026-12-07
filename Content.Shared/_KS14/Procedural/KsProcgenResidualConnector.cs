@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -10,6 +11,7 @@ public enum KsProcgenResidualStatus : byte
     PortLandingUnavailable,
     NoRoute,
     BudgetExceeded,
+    Cancelled,
 }
 
 /// <summary>
@@ -39,9 +41,9 @@ public static partial class KsProcgenResidualConnector
         IReadOnlyList<Vector2i> roots,
         IReadOnlySet<Vector2i> inspectedExistingPassages,
         int maxExpandedCells = 100_000,
-        bool requireAllProceduralConnected = false)
+        bool requireAllProceduralConnected = false, CancellationToken cancellationToken = default)
         => ConnectCore(shape, packing, roots, inspectedExistingPassages, maxExpandedCells,
-            requireAllProceduralConnected, null, null, 0);
+            requireAllProceduralConnected, null, null, 0, cancellationToken);
 
     /// <summary>
     /// Single-network preliminary routing through caller-inspected room paths. Room paths grant
@@ -51,17 +53,18 @@ public static partial class KsProcgenResidualConnector
     public static KsProcgenResidualResult ConnectThroughRooms(KsProcgenNormalizedShape shape,
         KsProcgenPackingResult packing, IReadOnlyList<Vector2i> roots, IReadOnlySet<Vector2i> inspectedExistingPassages,
         IReadOnlyList<KsProcgenRoutePassage> inspectedRoomPassages, string networkId,
-        int maxExpandedCells = 100_000, int maxPassageSteps = 65_536)
-        => inspectedRoomPassages == null
+        int maxExpandedCells = 100_000, int maxPassageSteps = 65_536, CancellationToken cancellationToken = default)
+        => cancellationToken.IsCancellationRequested ? Cancelled(0, 0) : inspectedRoomPassages == null
             ? Invalid("InvalidRoomPassageInput", "Room transit requires an explicit inspected path collection.")
             : ConnectCore(shape, packing, roots, inspectedExistingPassages, maxExpandedCells,
-                false, inspectedRoomPassages, networkId, maxPassageSteps);
+                false, inspectedRoomPassages, networkId, maxPassageSteps, cancellationToken);
 
     private static KsProcgenResidualResult ConnectCore(KsProcgenNormalizedShape shape,
         KsProcgenPackingResult packing, IReadOnlyList<Vector2i> roots, IReadOnlySet<Vector2i> inspectedExistingPassages,
         int maxExpandedCells, bool requireAllProceduralConnected, IReadOnlyList<KsProcgenRoutePassage>? roomPassages,
-        string? networkId, int maxPassageSteps)
+        string? networkId, int maxPassageSteps, CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested) return Cancelled(0, 0);
         if (shape.EntranceContract != null)
             return Invalid("UnsupportedEntranceAwareResidual", "Legacy residual routing cannot consume declared entrance groups.");
         if (packing.Status != KsProcgenPackingStatus.GeometryReady ||
@@ -75,6 +78,7 @@ public static partial class KsProcgenResidualConnector
         var writable = new HashSet<Vector2i>();
         foreach (var (cell, claim) in packing.CellClaims)
         {
+            if (cancellationToken.IsCancellationRequested) return Cancelled(0, 0);
             if (!shape.ContainsTarget(cell) || !claims.TryAdd(cell, claim))
                 return Invalid("InvalidResidualClaims", "The packing result has missing or duplicate cell claims.");
 
@@ -86,18 +90,23 @@ public static partial class KsProcgenResidualConnector
             .Concat(shape.ConstantRegions.SelectMany(region => region.Ports))
             .OrderBy(port => port.Id, StringComparer.Ordinal).ToArray();
         var portIds = new HashSet<string>(StringComparer.Ordinal);
+        var portsByEdge = new Dictionary<(Vector2i Threshold, Vector2i Outside, Vector2i Normal), List<KsProcgenPortGeometry>>();
         foreach (var port in ports)
         {
+            if (cancellationToken.IsCancellationRequested) return Cancelled(0, 0);
             if (!portIds.Add(port.Id) ||
                 !claims.TryGetValue(port.Threshold, out var thresholdClaim) ||
                 !claims.TryGetValue(port.InsideApproach, out var insideClaim) ||
                 thresholdClaim.OwnerId != port.RoomId || insideClaim.OwnerId != port.RoomId)
                 return Invalid("InvalidPlacedPort", $"Placed port {port.Id} does not belong to its room claims.");
+            var key = (port.Threshold, port.OutsideApproach, port.OutwardNormal);
+            if (!portsByEdge.TryGetValue(key, out var edgePorts)) portsByEdge.Add(key, edgePorts = []);
+            edgePorts.Add(port);
         }
 
         var passageWork = 0; var roomExpanded = 0;
         if (roomPassages != null && !ValidateRoomPassages(claims, ports, roomPassages, networkId,
-                maxExpandedCells, maxPassageSteps, out roomExpanded, out passageWork, out var roomFailure))
+                maxExpandedCells, maxPassageSteps, out roomExpanded, out passageWork, out var roomFailure, cancellationToken))
             return roomFailure!;
 
         var pairs = new List<(string First, string Second)>();
@@ -105,15 +114,20 @@ public static partial class KsProcgenResidualConnector
         var terminals = new List<Vector2i>(roots);
         foreach (var port in ports)
         {
+            if (cancellationToken.IsCancellationRequested) return Cancelled(roomExpanded, passageWork);
             if (pairedIds.Contains(port.Id))
                 continue;
 
-            var matches = ports.Where(other =>
-                other.Id != port.Id && !pairedIds.Contains(other.Id) &&
-                other.Threshold == port.OutsideApproach &&
-                other.OutsideApproach == port.Threshold &&
-                other.OutwardNormal == -port.OutwardNormal).ToArray();
-            if (matches.Length > 1)
+            var matches = new List<KsProcgenPortGeometry>();
+            if (portsByEdge.TryGetValue((port.OutsideApproach, port.Threshold, -port.OutwardNormal), out var candidates))
+            foreach (var other in candidates)
+            {
+                if (cancellationToken.IsCancellationRequested) return Cancelled(roomExpanded, passageWork);
+                if (other.Id == port.Id || pairedIds.Contains(other.Id)) continue;
+                matches.Add(other);
+                if (matches.Count == 2) break; // Two candidates already prove the same ambiguity.
+            }
+            if (matches.Count > 1)
             {
                 return new KsProcgenResidualResult
                 {
@@ -124,7 +138,7 @@ public static partial class KsProcgenResidualConnector
                 };
             }
 
-            if (matches.Length == 1)
+            if (matches.Count == 1)
             {
                 var match = matches[0];
                 pairedIds.Add(port.Id);
@@ -157,7 +171,11 @@ public static partial class KsProcgenResidualConnector
         {
             var allowed = new HashSet<Vector2i>(writable);
             allowed.UnionWith(inspectedExistingPassages);
-            if (KsProcgenGeometry.ConnectedComponents(allowed).Count > 1)
+            IReadOnlyList<IReadOnlyList<Vector2i>> components;
+            try { components = KsProcgenGeometry.ConnectedComponents(allowed, cancellationToken: cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            { return Cancelled(roomExpanded, passageWork); }
+            if (components.Count > 1)
             {
                 return new KsProcgenResidualResult
                 {
@@ -170,6 +188,7 @@ public static partial class KsProcgenResidualConnector
 
         if (roomPassages != null)
             terminals.AddRange(ports.SelectMany(port => new[] { port.Threshold, port.InsideApproach }));
+        if (cancellationToken.IsCancellationRequested) return Cancelled(roomExpanded, passageWork);
         if (terminals.Count == 0)
         {
             return new KsProcgenResidualResult
@@ -193,16 +212,19 @@ public static partial class KsProcgenResidualConnector
             route.ReadOnlyPassages.AddRange(roomPassages);
             foreach (var port in ports)
             {
+                if (cancellationToken.IsCancellationRequested) return Cancelled(roomExpanded, passageWork);
                 if (!KsProcgenRoutePassage.TryCreate("$port/" + port.Id, port.RoomId, networkId!,
                         new[] { port.Threshold, port.OutsideApproach }, out var boundary, out var boundaryIssue))
                     return Invalid(boundaryIssue!.Code, boundaryIssue.Message);
                 route.ReadOnlyPassages.Add(boundary!);
             }
         }
-        var routed = KsProcgenRoutePlanner.Connect(route);
+        var routed = KsProcgenRoutePlanner.Connect(route, cancellationToken: cancellationToken);
+        if (routed.Status == KsProcgenRouteStatus.Cancelled || cancellationToken.IsCancellationRequested)
+            return Cancelled(roomExpanded + routed.ExpandedCells, passageWork + routed.PassageSteps);
         if (routed.Status == KsProcgenRouteStatus.Connected)
         {
-            return new KsProcgenResidualResult
+            var connected = new KsProcgenResidualResult
             {
                 Status = KsProcgenResidualStatus.PreliminaryReady,
                 ReservedPassageCells = routed.ReservedCells,
@@ -211,6 +233,7 @@ public static partial class KsProcgenResidualConnector
                 PassageSteps = passageWork + routed.PassageSteps,
                 UsedRoomPassageIds = routed.UsedPassageIds,
             };
+            return cancellationToken.IsCancellationRequested ? Cancelled(connected.ExpandedCells, connected.PassageSteps) : connected;
         }
 
         var unreachable = new List<string>();
@@ -224,16 +247,21 @@ public static partial class KsProcgenResidualConnector
         {
             var allowed = new HashSet<Vector2i>(writable);
             allowed.UnionWith(inspectedExistingPassages);
-            var components = KsProcgenGeometry.ConnectedComponents(allowed);
+            IReadOnlyList<IReadOnlyList<Vector2i>> components;
+            try { components = KsProcgenGeometry.ConnectedComponents(allowed, cancellationToken: cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            { return Cancelled(roomExpanded + routed.ExpandedCells, passageWork + routed.PassageSteps); }
             var rootComponent = components.FirstOrDefault(component => component.Contains(terminals[0]));
             foreach (var port in ports)
             {
+                if (cancellationToken.IsCancellationRequested) return Cancelled(roomExpanded + routed.ExpandedCells, passageWork + routed.PassageSteps);
                 if (!pairedIds.Contains(port.Id) &&
                     (rootComponent == null || !rootComponent.Contains(port.OutsideApproach)))
                     unreachable.Add(port.Id);
             }
         }
 
+        if (cancellationToken.IsCancellationRequested) return Cancelled(roomExpanded + routed.ExpandedCells, passageWork + routed.PassageSteps);
         return new KsProcgenResidualResult
         {
             Status = routed.Status == KsProcgenRouteStatus.BudgetExceeded
@@ -246,6 +274,13 @@ public static partial class KsProcgenResidualConnector
             PassageSteps = passageWork + routed.PassageSteps,
         };
     }
+
+    private static KsProcgenResidualResult Cancelled(int expanded, int steps) => new()
+    {
+        Status = KsProcgenResidualStatus.Cancelled,
+        Issue = new("ResidualRoutingCancelled", "Room and residual routing was cancelled."),
+        ExpandedCells = expanded, PassageSteps = steps,
+    };
 
     private static KsProcgenResidualResult Invalid(string code, string message) => new()
     {

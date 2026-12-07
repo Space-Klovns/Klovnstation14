@@ -13,6 +13,15 @@ public sealed partial class KsProcgenPrototypeManifestSystem
     /// <summary>Capture one detached public factory component, never a live entity or CLR-zero substitute.</summary>
     internal bool TryCaptureConstructorDefaults(string name, KsProcgenPrototypeManifestLimits limits,
         Func<bool> spend, Action<int> traversalWork, out KsProcgenCapturedConstructorDefaults? captured,
+        out KsProcgenIssue? issue, CancellationToken cancellationToken = default) =>
+        ObserveCapture<KsProcgenCapturedConstructorDefaults>(() =>
+        {
+            var success = TryCaptureConstructorDefaultsCore(name, limits, spend, traversalWork, out var result, out var failure, cancellationToken: cancellationToken);
+            return (success, result, failure);
+        }, out captured, out issue);
+
+    private bool TryCaptureConstructorDefaultsCore(string name, KsProcgenPrototypeManifestLimits limits,
+        Func<bool> spend, Action<int> traversalWork, out KsProcgenCapturedConstructorDefaults? captured,
         out KsProcgenIssue? issue, CancellationToken cancellationToken = default)
     {
         captured = null; issue = null;

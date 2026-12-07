@@ -53,15 +53,22 @@ internal sealed class KsProcgenGeneratedPlanningWork
 
     internal void Charge(KsProcgenOwnedStageSystem.PreparedScene? prepared, KsProcgenOwnedStageResult? failure)
     {
-        var report = prepared?.Planning ?? failure?.Proposal;
-        if (report != null)
-        {
-            _expanded += report.ExpandedCells; _furnishing += report.FurnishingProbes; _orders += report.OrderProbes;
-            _merges += report.PartitionMerges; _seams += report.PartitionSeamProbes; _fixtures += report.FixtureSelections;
-            _subdivision += report.SubdivisionProbes;
-            _configurations += report.ConfigurationProbes; _layouts += report.LayoutProbes;
-        }
-        if (prepared == null) return;
-        _terrain += prepared.TerrainCells; _images += prepared.ImageCharacters; _placements += prepared.PlacementWork;
+        if ((prepared?.Planning ?? failure?.Proposal) is { } report)
+            ChargePlanning(report);
+        if (prepared != null)
+            ChargePlacement(prepared.TerrainCells, prepared.ImageCharacters, prepared.PlacementWork);
+    }
+
+    internal void ChargePlanning(KsProcgenOwnedInteriorResult report)
+    {
+        _expanded += report.ExpandedCells; _furnishing += report.FurnishingProbes; _orders += report.OrderProbes;
+        _merges += report.PartitionMerges; _seams += report.PartitionSeamProbes; _fixtures += report.FixtureSelections;
+        _subdivision += report.SubdivisionProbes;
+        _configurations += report.ConfigurationProbes; _layouts += report.LayoutProbes;
+    }
+
+    internal void ChargePlacement(int terrain, int images, int placements)
+    {
+        _terrain += terrain; _images += images; _placements += placements;
     }
 }

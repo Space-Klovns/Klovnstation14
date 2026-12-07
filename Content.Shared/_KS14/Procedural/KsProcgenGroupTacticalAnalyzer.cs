@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -17,6 +18,7 @@ public sealed class KsProcgenGroupTacticalResult
     public int ExpandedCells { get; init; }
     public int Searches { get; init; }
     public int ExaminedFlowEdges { get; init; }
+    public int ConstructedFlowEdges { get; init; }
     public ulong MeasurementHash { get; init; }
     // Host paths are checked for contract isolation, but are never tactical detours.
     public KsProcgenEntranceIsolationScope MeasurementScope => KsProcgenEntranceIsolationScope.DomainLocal;
@@ -35,16 +37,20 @@ public static class KsProcgenGroupTacticalAnalyzer
         IReadOnlySet<Vector2i> nominatedChokes, bool measureRedundancy = false,
         int maximumDetailedChokes = 128, int maximumSearches = 4_096,
         int maximumExpandedCells = 1_000_000, int maximumExaminedFlowEdges = 1_000_000,
-        int maximumIndependentRoutes = 4)
+        int maximumIndependentRoutes = 4, int maximumConstructedFlowEdges = 8_000_000,
+        CancellationToken cancellationToken = default)
     {
         var expanded = 0;
         var searches = 0;
         var examined = 0;
-        KsProcgenGroupTacticalResult Fail(KsProcgenTacticalStatus status, string code) => new()
+        var constructed = 0;
+        KsProcgenGroupTacticalResult Fail(KsProcgenTacticalStatus status, string code)
         {
-            Status = status, Issue = new(code, "Owned tactical measurements did not complete."),
-            ExpandedCells = expanded, Searches = searches, ExaminedFlowEdges = examined,
-        };
+            if (cancellationToken.IsCancellationRequested) { status = KsProcgenTacticalStatus.Cancelled; code = "GroupTacticalCancelled"; }
+            return new() { Status = status, Issue = new(code, "Owned tactical measurements did not complete."),
+                ExpandedCells = expanded, Searches = searches, ExaminedFlowEdges = examined, ConstructedFlowEdges = constructed };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenTacticalStatus.Cancelled, "GroupTacticalCancelled");
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out var issue))
             return new() { Status = KsProcgenTacticalStatus.InvalidInput, Issue = issue };
         if (shape!.EntranceContract == null || interior == null ||
@@ -53,11 +59,12 @@ public static class KsProcgenGroupTacticalAnalyzer
             interior.Scene.CleanDomainCells.Count is < 1 or > 4_096 || pairs == null || nominatedChokes == null ||
             pairs.Count > 64 || nominatedChokes.Count > 64 || maximumDetailedChokes is < 0 or > 512 ||
             maximumSearches is < 0 or > 65_536 || maximumExpandedCells is < 0 or > 1_000_000 ||
-            maximumExaminedFlowEdges is < 0 or > 8_000_000 || maximumIndependentRoutes is < 1 or > 8)
+            maximumExaminedFlowEdges is < 0 or > 8_000_000 || maximumIndependentRoutes is < 1 or > 8 ||
+            maximumConstructedFlowEdges is < 0 or > 16_000_000)
             return Fail(KsProcgenTacticalStatus.InvalidInput, "InvalidGroupTacticalInput");
 
         var analysis = KsProcgenEntranceSceneAnalyzer.AnalyzeNormalized(shape, request.ConnectivityPolicy,
-            request.RootCells, interior.Analysis.ConfigurationId!, interior.Scene, Math.Min(131_072, maximumExpandedCells));
+            request.RootCells, interior.Analysis.ConfigurationId!, interior.Scene, Math.Min(131_072, maximumExpandedCells), cancellationToken: cancellationToken);
         expanded += analysis.ExpandedCells;
         if (analysis.Status != KsProcgenEntranceSceneStatus.Candidate)
             return Fail(analysis.Status == KsProcgenEntranceSceneStatus.BudgetExceeded
@@ -70,7 +77,10 @@ public static class KsProcgenGroupTacticalAnalyzer
         var ownerByCell = new Dictionary<Vector2i, int>();
         foreach (var component in analysis.Components)
         foreach (var cell in component.Cells)
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenTacticalStatus.Cancelled, "GroupTacticalCancelled");
             ownerByCell.Add(cell, component.Component);
+        }
         if (pairs.Any(pair => pair == null || string.IsNullOrWhiteSpace(pair.Id) || pair.First == pair.Second ||
             !ownerByCell.ContainsKey(pair.First) || !ownerByCell.ContainsKey(pair.Second)) ||
             pairs.Select(pair => pair.Id).Distinct(StringComparer.Ordinal).Count() != pairs.Count ||
@@ -91,13 +101,14 @@ public static class KsProcgenGroupTacticalAnalyzer
         var truncated = false;
         foreach (var component in analysis.Components.OrderBy(component => component.Component))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenTacticalStatus.Cancelled, "GroupTacticalCancelled");
             var cells = component.Cells.ToFrozenSet();
             var localTerminals = terminals.Where(cells.Contains).ToFrozenSet();
             var movement = KsProcgenTacticalAnalyzer.Analyze(cells, FrozenSet<Vector2i>.Empty, localTerminals,
                 maxCells: 4_096, maxDetailedChokes: maximumDetailedChokes - details,
-                maxExpandedCells: maximumExpandedCells - expanded);
+                maxExpandedCells: maximumExpandedCells - expanded, cancellationToken: cancellationToken);
             expanded += movement.ExpandedCells;
-            if (movement.Status is KsProcgenTacticalStatus.InvalidInput or KsProcgenTacticalStatus.BudgetExceeded)
+            if (movement.Status is KsProcgenTacticalStatus.InvalidInput or KsProcgenTacticalStatus.BudgetExceeded or KsProcgenTacticalStatus.Cancelled)
                 return Fail(movement.Status, movement.Issue!.Code);
             details += movement.ChokeDetails.Count;
             truncated |= movement.Status == KsProcgenTacticalStatus.DetailsTruncated;
@@ -106,7 +117,7 @@ public static class KsProcgenGroupTacticalAnalyzer
             var chokes = nominatedChokes.Where(cells.Contains).ToFrozenSet();
             var alternate = KsProcgenAlternateRouteAnalyzer.Analyze(cells, FrozenSet<Vector2i>.Empty, localPairs, chokes,
                 maxCells: 4_096, maxSearches: maximumSearches - searches,
-                maxExpandedCells: maximumExpandedCells - expanded);
+                maxExpandedCells: maximumExpandedCells - expanded, cancellationToken: cancellationToken);
             expanded += alternate.ExpandedCells;
             searches += alternate.Searches;
             if (alternate.Status != KsProcgenAlternateRouteStatus.Complete)
@@ -117,8 +128,10 @@ public static class KsProcgenGroupTacticalAnalyzer
             {
                 redundancy = KsProcgenRouteRedundancyAnalyzer.Analyze(cells, FrozenSet<Vector2i>.Empty, localPairs,
                     maxCells: 4_096, maxPairs: 64, maxIndependentRoutes: maximumIndependentRoutes,
-                    maxExaminedFlowEdges: maximumExaminedFlowEdges - examined);
+                    maxExaminedFlowEdges: maximumExaminedFlowEdges - examined,
+                    maxConstructedFlowEdges: maximumConstructedFlowEdges - constructed, cancellationToken: cancellationToken);
                 examined += redundancy.ExaminedFlowEdges;
+                constructed += redundancy.ConstructedFlowEdges;
                 if (redundancy.Status != KsProcgenRouteRedundancyStatus.Complete)
                     return Fail(redundancy.Status == KsProcgenRouteRedundancyStatus.BudgetExceeded
                         ? KsProcgenTacticalStatus.BudgetExceeded : KsProcgenTacticalStatus.InvalidInput, redundancy.Issue!.Code);
@@ -135,24 +148,35 @@ public static class KsProcgenGroupTacticalAnalyzer
         // Actual selected detail cells encode truncation without hashing unused budget capacity.
         foreach (var network in networks)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenTacticalStatus.Cancelled, "GroupTacticalCancelled");
             hash.AddInt(network.Component);
             hash.AddInt(network.Movement.ChokeDetails.Count);
-            foreach (var detail in network.Movement.ChokeDetails) AddCell(detail.Cell);
+            foreach (var detail in network.Movement.ChokeDetails)
+            {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenTacticalStatus.Cancelled, "GroupTacticalCancelled");
+                AddCell(detail.Cell);
+            }
         }
         hash.AddInt(pairs.Count);
         foreach (var pair in pairs.OrderBy(pair => pair.Id, StringComparer.Ordinal))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenTacticalStatus.Cancelled, "GroupTacticalCancelled");
             hash.AddString(pair.Id); AddCell(pair.First); AddCell(pair.Second);
         }
         hash.AddInt(nominatedChokes.Count);
-        foreach (var choke in KsProcgenGeometry.SortCells(nominatedChokes)) AddCell(choke);
+        foreach (var choke in KsProcgenGeometry.SortCells(nominatedChokes))
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenTacticalStatus.Cancelled, "GroupTacticalCancelled");
+            AddCell(choke);
+        }
         void AddCell(Vector2i cell) { hash.AddInt(cell.X); hash.AddInt(cell.Y); }
-        return new()
+        var result = new KsProcgenGroupTacticalResult
         {
             Status = truncated ? KsProcgenTacticalStatus.DetailsTruncated : KsProcgenTacticalStatus.Complete,
             Issue = truncated ? new("TacticalDetailsTruncated", "All local chokes were measured; side details reached the shared cap.") : null,
             Networks = KsProcgenReadOnly.Copy(networks), ExpandedCells = expanded, Searches = searches,
-            ExaminedFlowEdges = examined, MeasurementHash = hash.Value,
+            ExaminedFlowEdges = examined, ConstructedFlowEdges = constructed, MeasurementHash = hash.Value,
         };
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenTacticalStatus.Cancelled, "GroupTacticalCancelled") : result;
     }
 }

@@ -13,7 +13,10 @@ internal sealed partial class KsProcgenReferenceReadback
             if (!work.Spend()) return false;
             if (field.Include || field.Tag != tag) continue;
             if (field.CustomSerializer != null &&
-                !KsProcgenNativeCollectionStorage.IsDefaultCollectionCodec(field.FieldType, field.CustomSerializer)) return false;
+                !KsProcgenNativeCollectionStorage.IsDefaultCollectionCodec(field.FieldType, field.CustomSerializer) &&
+                !KsProcgenBlackboardSchema.Matches(field.FieldType, field.CustomSerializer) &&
+                !KsProcgenConstructionNodeCodec.Matches(field.FieldType, field.CustomSerializer) &&
+                !KsProcgenFixtureCodec.Matches(field.FieldType, field.CustomSerializer)) return false;
             if (KsProcgenNativeReferenceAccess.TryRead(owner, field, out var nativeValue))
                 value = nativeValue;
             else

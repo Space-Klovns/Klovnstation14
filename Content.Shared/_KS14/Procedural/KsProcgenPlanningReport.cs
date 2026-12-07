@@ -9,6 +9,7 @@ public enum KsProcgenPlanningDisposition : byte
     Degraded,
     Rejected,
     NoOp,
+    Cancelled,
 }
 
 public enum KsProcgenConstraintState : byte
@@ -37,6 +38,7 @@ public sealed class KsProcgenPlanningReport
     public KsProcgenPlanningDisposition Disposition { get; init; }
     public KsProcgenGeometryPipelineStatus PipelineStatus { get; init; }
     public KsProcgenIssue? Issue { get; init; }
+    public KsProcgenGeometryCancellationWork? CancellationWork { get; init; }
     public int Seed { get; init; }
     public ulong SemanticHash { get; init; }
     public ulong? ConstantContractHash { get; init; }
@@ -69,6 +71,9 @@ public static class KsProcgenPlanningReportBuilder
         var softMiss = false;
         void Constraint(KsProcgenConstraintOutcome outcome)
         {
+            if (result.Status == KsProcgenGeometryPipelineStatus.Cancelled)
+                outcome = outcome with { State = KsProcgenConstraintState.Unverified, Achieved = null,
+                    ReasonCode = result.Issue?.Code };
             hardMiss |= outcome.Hard && outcome.State == KsProcgenConstraintState.Missed;
             softMiss |= !outcome.Hard && outcome.State == KsProcgenConstraintState.Missed;
             if (constraints.Count < maxEntries)
@@ -141,7 +146,7 @@ public static class KsProcgenPlanningReportBuilder
             windows.Status == KsProcgenWindowPlanStatus.HardTargetUnmet &&
             windows.Issue?.Code == "WindowCountInfeasible" ? KsProcgenConstraintState.Unverified :
             windows.Status == KsProcgenWindowPlanStatus.HardTargetUnmet ? KsProcgenConstraintState.Missed :
-            windows.Status == KsProcgenWindowPlanStatus.InvalidInput ? KsProcgenConstraintState.Unverified :
+            windows.Status is KsProcgenWindowPlanStatus.InvalidInput or KsProcgenWindowPlanStatus.Cancelled ? KsProcgenConstraintState.Unverified :
             windows.Status == KsProcgenWindowPlanStatus.NotApplicable ? KsProcgenConstraintState.NotApplicable :
             Math.Abs(windows.AchievedWindowCells - windows.RequestedWindowCells) <=
             windowGoal.ToleranceCells ? KsProcgenConstraintState.Satisfied :
@@ -152,7 +157,7 @@ public static class KsProcgenPlanningReportBuilder
             windows?.AchievedFraction.ToString("R", CultureInfo.InvariantCulture), windows?.Issue?.Code));
         var hasWindowCountBound = windowGoal.MinimumCount > 0 || windowGoal.MaximumCount.HasValue;
         var windowCountState = !hasWindowCountBound ? KsProcgenConstraintState.NotApplicable :
-            windows == null || windows.Status == KsProcgenWindowPlanStatus.InvalidInput
+            windows == null || windows.Status is KsProcgenWindowPlanStatus.InvalidInput or KsProcgenWindowPlanStatus.Cancelled
                 ? KsProcgenConstraintState.Unverified :
             windows.Issue?.Code == "WindowCountInfeasible" ||
             windows.AchievedWindowCells < windowGoal.MinimumCount ||
@@ -227,21 +232,25 @@ public static class KsProcgenPlanningReportBuilder
             ReasonCode: sparseFurnishing ? "SparseFurnishing" : null));
         var sparseLighting = result.Lighting.Any(item =>
             item.Proposal.Status == KsProcgenLightingPlanStatus.Sparse);
-        Constraint(new KsProcgenConstraintOutcome("estimated-lighting", sparseLighting
+        var incompleteLighting = result.Lighting.Any(item => item.Proposal.Status is
+            KsProcgenLightingPlanStatus.InvalidInput or KsProcgenLightingPlanStatus.BudgetExceeded or KsProcgenLightingPlanStatus.Cancelled);
+        Constraint(new KsProcgenConstraintOutcome("estimated-lighting", incompleteLighting
+            ? KsProcgenConstraintState.Unverified : sparseLighting
             ? KsProcgenConstraintState.Missed : result.Lighting.Count > 0
                 ? KsProcgenConstraintState.Satisfied : KsProcgenConstraintState.Unverified,
             !fallbackPolicy.AllowSparseLighting,
-            ReasonCode: sparseLighting ? "SparseLighting" : null));
+            ReasonCode: incompleteLighting ? "LightingPlanningIncomplete" : sparseLighting ? "SparseLighting" : null));
         Constraint(new KsProcgenConstraintOutcome("mandatory-entity-packs",
             result.HasUnplacedRequiredEntityPacks ? KsProcgenConstraintState.Missed :
                 planned ? KsProcgenConstraintState.Satisfied : KsProcgenConstraintState.Unverified,
             true));
         Constraint(new KsProcgenConstraintOutcome("working-lighting",
-            result.Lighting.Any(item => item.Proposal.Lights.Count > 0)
+            incompleteLighting || result.Lighting.Any(item => item.Proposal.Lights.Count > 0)
                 ? KsProcgenConstraintState.Unverified : KsProcgenConstraintState.NotApplicable,
             true));
 
-        var disposition = !planned || hardMiss ? KsProcgenPlanningDisposition.Rejected :
+        var disposition = result.Status == KsProcgenGeometryPipelineStatus.Cancelled ? KsProcgenPlanningDisposition.Cancelled :
+            !planned || hardMiss ? KsProcgenPlanningDisposition.Rejected :
             empty ? KsProcgenPlanningDisposition.NoOp :
             softMiss || fallbacks.Count > 0 ? KsProcgenPlanningDisposition.Degraded :
             KsProcgenPlanningDisposition.Proposed;
@@ -249,6 +258,7 @@ public static class KsProcgenPlanningReportBuilder
         {
             Disposition = disposition,
             PipelineStatus = result.Status,
+            CancellationWork = result.CancellationWork,
             Issue = result.Issue,
             Seed = request.Seed,
             SemanticHash = planned ? result.SemanticHash : 0,

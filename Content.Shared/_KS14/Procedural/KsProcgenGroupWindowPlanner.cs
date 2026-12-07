@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -12,6 +13,7 @@ public enum KsProcgenGroupWindowStatus : byte
     IncompatibleMaterials,
     HardTargetUnmet,
     BudgetExceeded,
+    Cancelled,
 }
 
 public sealed record KsProcgenWindowChoice(Vector2i Cell, string RegionId, string EntityId);
@@ -44,17 +46,20 @@ public static partial class KsProcgenGroupWindowPlanner
 {
     public static KsProcgenGroupWindowResult Plan(IPrototypeManager prototypeManager, KsProcgenRequest request,
         KsProcgenGroupPartitionResult partition, KsProcgenThemeAssignmentResult themes,
-        IReadOnlyList<KsProcgenExteriorWindowFact> facts, int maximumExpandedCells = 262_144, bool emptyExterior = false)
+        IReadOnlyList<KsProcgenExteriorWindowFact> facts, int maximumExpandedCells = 262_144, bool emptyExterior = false,
+        CancellationToken cancellationToken = default, bool requireResolvedCorners = true)
     {
         var expanded = 0;
-        KsProcgenGroupWindowResult Fail(KsProcgenGroupWindowStatus status, string code) => new()
+        KsProcgenGroupWindowResult Fail(KsProcgenGroupWindowStatus status, string code)
         {
-            Status = status, Issue = new(code, "Owned window proposal did not complete."), ExpandedCells = expanded,
-        };
+            if (cancellationToken.IsCancellationRequested) { status = KsProcgenGroupWindowStatus.Cancelled; code = "GroupWindowCancelled"; }
+            return new() { Status = status, Issue = new(code, "Owned window proposal did not complete."), ExpandedCells = expanded };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupWindowStatus.Cancelled, "GroupWindowCancelled");
         if (maximumExpandedCells is < 0 or > 1_000_000)
             return Fail(KsProcgenGroupWindowStatus.InvalidInput, "InvalidOwnedWindowBudget");
         var hull = KsProcgenGroupHullWallPlanner.Plan(prototypeManager, request, partition, themes,
-            maximumExpandedCells: maximumExpandedCells);
+            maximumExpandedCells: maximumExpandedCells, cancellationToken: cancellationToken);
         expanded += hull.ExpandedCells;
         if (hull.Status != KsProcgenGroupMaterialStatus.Planned)
             return Fail(hull.Status == KsProcgenGroupMaterialStatus.BudgetExceeded ? KsProcgenGroupWindowStatus.BudgetExceeded :
@@ -62,10 +67,12 @@ public static partial class KsProcgenGroupWindowPlanner
                 KsProcgenGroupWindowStatus.InvalidInput, hull.Issue!.Code);
         if (emptyExterior)
         {
+            if (requireResolvedCorners && hull.Boundary!.UnresolvedCorners.Count != 0)
+                return Fail(KsProcgenGroupWindowStatus.IncompatibleMaterials, "MissingCardinalHullCorner");
             if (facts == null || facts.Count != 0)
                 return Fail(KsProcgenGroupWindowStatus.InvalidInput, "ConflictingEmptyExteriorContext");
             var exteriorIssue = EmptyExteriorFacts(request, partition, hull.Boundary!, maximumExpandedCells - expanded,
-                out var resolvedFacts, out var exteriorWork);
+                out var resolvedFacts, out var exteriorWork, cancellationToken);
             expanded += exteriorWork;
             if (exteriorIssue != null)
                 return Fail(exteriorIssue == "EmptyExteriorClassificationBudget" ? KsProcgenGroupWindowStatus.BudgetExceeded :
@@ -73,7 +80,7 @@ public static partial class KsProcgenGroupWindowPlanner
             facts = resolvedFacts;
         }
         var boundary = KsProcgenGroupWindowBoundaryAnalyzer.Analyze(request, partition, facts,
-            maximumExpandedCells: maximumExpandedCells - expanded);
+            maximumExpandedCells: maximumExpandedCells - expanded, cancellationToken: cancellationToken);
         expanded += boundary.ExpandedCells;
         if (boundary.Status != KsProcgenEntranceSceneStatus.Candidate)
             return Fail(boundary.Status == KsProcgenEntranceSceneStatus.BudgetExceeded ? KsProcgenGroupWindowStatus.BudgetExceeded :
@@ -88,6 +95,7 @@ public static partial class KsProcgenGroupWindowPlanner
         var prototypes = new Dictionary<Vector2i, KsProcgenWindowChoice>();
         foreach (var cell in boundary.Cells)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupWindowStatus.Cancelled, "GroupWindowCancelled");
             if (expanded >= maximumExpandedCells)
                 return Fail(KsProcgenGroupWindowStatus.BudgetExceeded, "OwnedWindowPrototypeBudget");
             expanded++;
@@ -102,6 +110,7 @@ public static partial class KsProcgenGroupWindowPlanner
             var supported = true;
             foreach (var region in regions)
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupWindowStatus.Cancelled, "GroupWindowCancelled");
                 if (!KsProcgenSelectedContent.TryWall(prototypeManager, region.Theme, out var family) ||
                     string.IsNullOrWhiteSpace(family!.Window) || !prototypeManager.TryIndex<EntityPrototype>(family.Window, out _))
                 {
@@ -115,8 +124,8 @@ public static partial class KsProcgenGroupWindowPlanner
             classified.Add(cell with { SupportsAirtightWindow = supported });
             if (supported) prototypes.Add(cell.Cell, new(cell.Cell, regions[0].Id, entityId!));
         }
-        var selection = KsProcgenWindowPlanner.Plan(classified, request.Seed, request.WindowGoal);
-        if (selection.Status is KsProcgenWindowPlanStatus.InvalidInput or KsProcgenWindowPlanStatus.HardTargetUnmet)
+        var selection = KsProcgenWindowPlanner.Plan(classified, request.Seed, request.WindowGoal, cancellationToken: cancellationToken);
+        if (selection.Status is KsProcgenWindowPlanStatus.InvalidInput or KsProcgenWindowPlanStatus.HardTargetUnmet or KsProcgenWindowPlanStatus.Cancelled)
             return Fail(selection.Status == KsProcgenWindowPlanStatus.HardTargetUnmet ? KsProcgenGroupWindowStatus.HardTargetUnmet :
                 KsProcgenGroupWindowStatus.InvalidInput, selection.Issue!.Code);
         var chosen = selection.ChosenWindowCells.ToHashSet();
@@ -135,18 +144,28 @@ public static partial class KsProcgenGroupWindowPlanner
         hash.AddInt(classified.Count);
         foreach (var cell in classified)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupWindowStatus.Cancelled, "GroupWindowCancelled");
             AddCell(cell.Cell); hash.AddInt(cell.SupportsAirtightWindow ? 1 : 0);
             hash.AddString(prototypes.TryGetValue(cell.Cell, out var candidate) ? candidate.EntityId : "");
         }
         hash.AddInt(walls.Count);
-        foreach (var wall in walls) { AddCell(wall.Cell); hash.AddString(wall.RegionId); hash.AddString(wall.EntityId); }
+        foreach (var wall in walls)
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupWindowStatus.Cancelled, "GroupWindowCancelled");
+            AddCell(wall.Cell); hash.AddString(wall.RegionId); hash.AddString(wall.EntityId);
+        }
         hash.AddInt(windows.Count);
-        foreach (var window in windows) { AddCell(window.Cell); hash.AddString(window.RegionId); hash.AddString(window.EntityId); }
+        foreach (var window in windows)
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupWindowStatus.Cancelled, "GroupWindowCancelled");
+            AddCell(window.Cell); hash.AddString(window.RegionId); hash.AddString(window.EntityId);
+        }
         void AddCell(Vector2i cell) { hash.AddInt(cell.X); hash.AddInt(cell.Y); }
-        return new()
+        var result = new KsProcgenGroupWindowResult
         {
             Status = KsProcgenGroupWindowStatus.Planned, SourceHull = hull, Boundary = boundary, Selection = selection,
             RemainingWalls = walls, Windows = windows, ExpandedCells = expanded, WindowProposalHash = hash.Value,
         };
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenGroupWindowStatus.Cancelled, "GroupWindowCancelled") : result;
     }
 }

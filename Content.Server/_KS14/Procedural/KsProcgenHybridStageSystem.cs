@@ -37,7 +37,7 @@ public sealed partial class KsProcgenHybridStageSystem : EntitySystem
         if (PendingCleanup.Count != 0 || _generated.PendingCleanup.Count != 0)
             return Reject("HybridProvisionalRecoveryRequired", out issue);
         if (_operations.Active || maximumAllocations is < 2 or > 256 || project == null ||
-            !project.TryArea(areaId, out var area) || area!.Library == null)
+            !project.TryArea(areaId, out var area) || !area!.RequiresRoomMaps)
             return Reject("InvalidHybridStageInput", out issue);
         maximumAllocations = Math.Min(maximumAllocations, generatedBudgets.MaximumSpawnedEntities);
         if (sourceWork != null) maximumAllocations = Math.Min(maximumAllocations, sourceWork.Remaining(KsProcgenSourceWorkKind.Allocations));
@@ -153,7 +153,7 @@ public sealed partial class KsProcgenHybridStageSystem : EntitySystem
         return result;
     }
 
-    private KsProcgenElectricalScene ElectricalScene(KsProcgenHybridStage stage)
+    internal KsProcgenElectricalScene ElectricalScene(KsProcgenHybridStage stage)
     {
         var electrical = stage.ElectricalPlacement!;
         return new(stage, stage.GridUid, stage.Request, electrical.Scene, electrical.Entities, electrical.Assemblies, electrical.Plan,

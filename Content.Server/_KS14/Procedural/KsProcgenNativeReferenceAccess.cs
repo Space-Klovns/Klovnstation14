@@ -9,12 +9,13 @@ namespace Content.Server._KS14.Procedural;
 internal static class KsProcgenNativeReferenceAccess
 {
     internal static bool Supports(Type ownerType, KsProcgenDataFieldSchema field) =>
-        ownerType == typeof(TransformComponent) && field.MemberName == "_parent" && field.Tag == "parent" &&
+        !field.Include && field.CustomSerializer == null &&
+        (ownerType == typeof(TransformComponent) && field.MemberName == "_parent" && field.Tag == "parent" &&
             field.FieldType == typeof(EntityUid) ||
         ownerType == typeof(Container) && field.MemberName == "_containerList" && field.Tag == "ents" &&
             field.FieldType == typeof(List<EntityUid>) ||
         ownerType == typeof(ContainerSlot) && field.MemberName == nameof(ContainerSlot.ContainedEntity) && field.Tag == "ent" &&
-            field.FieldType == typeof(EntityUid?);
+            field.FieldType == typeof(EntityUid?));
 
     internal static bool TryRead(object owner, KsProcgenDataFieldSchema field, out object? value)
     {

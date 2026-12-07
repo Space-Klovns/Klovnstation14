@@ -1,3 +1,4 @@
+using Content.Server.NPC;
 using System.Collections;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -63,6 +64,11 @@ internal sealed partial class KsProcgenCapturedDataWriter
                 InspectWorldDefaults(second, depth + 1, ancestors);
                 return;
             }
+            if (value is NPCBlackboard blackboard)
+            {
+                foreach (var entry in blackboard) InspectWorldDefaults(entry.Value, depth + 1, ancestors);
+                return;
+            }
             var definition = KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out var fields);
             if (!definition && value is IEnumerable enumerable && value is not string)
             {
@@ -77,7 +83,7 @@ internal sealed partial class KsProcgenCapturedDataWriter
                 if (!MayContainWorldReferences(field.FieldType, new())) continue;
                 var member = FindMember(type, field);
                 if (member == null) throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedFieldDeclaration");
-                InspectWorldDefaults(ReadMember(value, member), depth + 1, ancestors);
+                InspectWorldDefaults(ReadMember(value, member, field), depth + 1, ancestors);
             }
         }
         finally
@@ -98,7 +104,7 @@ internal sealed partial class KsProcgenCapturedDataWriter
         if (type == typeof(Enum) || type.IsEnum) return false;
         if (type == typeof(EntityUid) || type == typeof(NetEntity) || type == typeof(MapId) ||
             type == typeof(EntityCoordinates) || type == typeof(MapCoordinates) || type == typeof(ComponentRegistry) ||
-            type == typeof(object) || type == typeof(DictionaryEntry)) return true;
+            type == typeof(object) || type == typeof(DictionaryEntry) || type == typeof(NPCBlackboard)) return true;
         if (_worldReferenceTypes.TryGetValue(type, out var known)) return known;
         if (!visiting.Add(type)) return false;
         bool needed;

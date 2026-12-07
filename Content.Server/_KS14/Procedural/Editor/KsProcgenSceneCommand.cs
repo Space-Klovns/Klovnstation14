@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Server.Administration;
 using Content.Shared.Administration;
 using Robust.Shared.Console;
@@ -32,6 +33,29 @@ public sealed partial class KsProcgenSceneCommand : LocalizedEntityCommands
         {
             if (_scenes.Discard(rootUid, out var issue)) shell.WriteLine(Loc.GetString("cmd-ksprocgen_scene-discarded"));
             else shell.WriteError(Loc.GetString("cmd-ksprocgen_scene-cleanup-failed", ("reason", issue!.Code)));
+            return;
+        }
+        if (args.Length == 3 && args[0] == "access" && EntityUid.TryParse(args[1], out var accessRoot) && accessRoot.IsValid() &&
+            EntityUid.TryParse(args[2], out var actorUid) && actorUid.IsValid())
+        {
+            if (!_scenes.TryInspectAccess(accessRoot, actorUid, out var report, out var issue))
+            {
+                shell.WriteError(Loc.GetString("cmd-ksprocgen_scene-access-failed", ("reason", issue!.Code)));
+                return;
+            }
+            shell.WriteLine(Loc.GetString("cmd-ksprocgen_scene-access-result", ("status", report!.Status.ToString()),
+                ("reason", report.Reason), ("observed", report.CardinalPaths.Count), ("conditional", report.ConditionalDoorPaths.Count),
+                ("doors", report.Doors.Count), ("pairs", report.FixturePairs), ("probes", report.FloorProbes)));
+            if (report.ConfigurationId is { } configuration)
+                shell.WriteLine(Loc.GetString("cmd-ksprocgen_scene-access-configuration", ("configuration", configuration),
+                    ("networks", report.ObservedNetworks), ("groups", report.FailedGroups.Count == 0 ? "-" : string.Join(", ", report.FailedGroups))));
+            if (report.IsolationObserved)
+                shell.WriteLine(Loc.GetString("cmd-ksprocgen_scene-access-isolated"));
+            if (report.ForbiddenNetworkRoot is { } forbidden)
+                shell.WriteLine(Loc.GetString("cmd-ksprocgen_scene-access-joined", ("x", forbidden.X), ("y", forbidden.Y)));
+            foreach (var door in report.Doors.Take(12))
+                shell.WriteLine(Loc.GetString("cmd-ksprocgen_scene-access-door", ("x", door.Cell.X), ("y", door.Cell.Y),
+                    ("result", door.Result)));
             return;
         }
         shell.WriteError(Loc.GetString("cmd-ksprocgen_scene-invalid"));

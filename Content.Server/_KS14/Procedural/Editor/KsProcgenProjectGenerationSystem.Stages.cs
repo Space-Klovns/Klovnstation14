@@ -24,24 +24,38 @@ public sealed partial class KsProcgenProjectGenerationSystem
         KsProcgenIssue? Issue, IReadOnlyList<KsProcgenNativeSearchAttempt> Attempts,
         KsProcgenProvisionalCleanup? PendingCleanup);
 
+    private static KsProcgenStageKind GetStageKind(KsProcgenProjectArea area) => area.Request.Mode switch
+    {
+        KsProcgenMode.Prefabs => KsProcgenStageKind.SourceLayout,
+        KsProcgenMode.Procedural when !area.Request.HasConstantRegions => KsProcgenStageKind.Owned,
+        _ => KsProcgenStageKind.Hybrid,
+    };
+
     private AreaGeneration GenerateArea(KsProcgenProject project, KsProcgenProjectArea area, KsProcgenPrototypeManifest definitions,
         KsProcgenRoomMapManifest? maps, KsProcgenRoomEntityExtraction? extraction, CancellationToken cancellationToken)
     {
-        switch (area.Request.CopyRequest().Mode)
+        switch (GetStageKind(area))
         {
-            case KsProcgenMode.Procedural:
+            case KsProcgenStageKind.Owned:
                 var pure = _generated.SearchInitialization(area, definitions, maximumAllocations: 256,
                     stageBudgets: new() { PrototypeCapture = definitions.Limits }, cancellationToken: cancellationToken);
                 var pureInitialized = pure.Status == KsProcgenSourceSearchStatus.Initialized && pure.Stage != null;
                 return new(pureInitialized, pureInitialized, pure.Stage,
                     pure.Issue ?? (pureInitialized ? null : new("ProjectProcedural" + pure.Status,
                         "The bounded procedural initialization search did not retain an initialized scene.")), pure.AttemptReports, pure.PendingCleanup);
-            case KsProcgenMode.Prefabs when maps != null && extraction != null:
+            case KsProcgenStageKind.SourceLayout when maps != null && extraction != null && area.Request.HasConstantRegions:
+                var searched = _sources.SearchInitialization(project, area.Id, maps, extraction,
+                    maximumAllocations: 256, cancellationToken: cancellationToken);
+                var sourceInitialized = searched.Status == KsProcgenSourceSearchStatus.Initialized && searched.Stage != null;
+                return new(sourceInitialized, sourceInitialized, searched.Stage,
+                    searched.Issue ?? (sourceInitialized ? null : new("ProjectSource" + searched.Status,
+                        "The bounded source initialization search did not retain an initialized scene.")), [], searched.PendingCleanup);
+            case KsProcgenStageKind.SourceLayout when maps != null && extraction != null:
                 var copied = _sources.TryGenerate(project, area.Id, maps, extraction, out var source, out var issue,
                     cancellationToken: cancellationToken);
                 var pendingSource = _sources.PendingCleanup;
                 return new(copied, false, source, issue, [], pendingSource.Count == 0 ? null : pendingSource[0]);
-            case KsProcgenMode.Hybrid when maps != null && extraction != null:
+            case KsProcgenStageKind.Hybrid when maps != null && extraction != null:
                 var combined = _hybrids.SearchInitialization(project, area.Id, maps, extraction,
                     maximumAllocations: 256, generatedBudgets: new() { PrototypeCapture = extraction.Definitions.Limits },
                     cancellationToken: cancellationToken);

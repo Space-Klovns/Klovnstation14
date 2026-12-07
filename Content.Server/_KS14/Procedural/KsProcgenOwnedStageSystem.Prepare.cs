@@ -22,7 +22,8 @@ public sealed partial class KsProcgenOwnedStageSystem
         bool requireStandaloneRetention = true, bool deferGasBinding = false,
         bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true,
         KsProcgenPrototypeManifest? capturedDefinitions = null, int candidateOrdinal = 0,
-        KsProcgenSourceWorkLedger? nativeWork = null, KsProcgenGeneratedPlanningWork? generatedWork = null)
+        KsProcgenSourceWorkLedger? nativeWork = null, KsProcgenGeneratedPlanningWork? generatedWork = null,
+        bool willObserveAtmosphere = false)
     {
         prepared = null;
         if (PendingCleanupFailure() is { } pendingFailure) return pendingFailure;
@@ -79,10 +80,10 @@ public sealed partial class KsProcgenOwnedStageSystem
                 proposal.Status == KsProcgenOwnedPlanStatus.BudgetExceeded ? KsProcgenOwnedStageStatus.BudgetExceeded :
                 proposal.Status == KsProcgenOwnedPlanStatus.InvalidInput ? KsProcgenOwnedStageStatus.InvalidInput :
                 KsProcgenOwnedStageStatus.Rejected, proposal.Issue!.Code, proposal: proposal);
-        if (proposal.Gas?.Domains.Any(domain => domain.Demands.Any(demand =>
+        if (!willObserveAtmosphere && (proposal.Gas?.Domains.Any(domain => domain.Demands.Any(demand =>
                 demand.Profile.StateRequirement == KsProcgenAtmosphereState.StableAtRest &&
                 demand.Profile.Requirement == KsProcgenAtmosphereRequirement.Required)) == true ||
-            resolved.Utilities?.GasRestrictions.MinimumObservationTicks != null)
+            resolved.Utilities?.GasRestrictions.MinimumObservationTicks != null))
             return Failure(KsProcgenOwnedStageStatus.UnsupportedContent, "OwnedGasStabilityUnsupported", proposal: proposal);
         var compileIssue = Compile(shape!, proposal, electricalProfile, out var scene);
         if (compileIssue != null) return Failure(KsProcgenOwnedStageStatus.InvalidInput, compileIssue, proposal: proposal);

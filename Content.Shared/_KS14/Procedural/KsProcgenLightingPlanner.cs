@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -11,6 +12,7 @@ public enum KsProcgenLightingPlanStatus : byte
     NotRequested,
     InvalidInput,
     BudgetExceeded,
+    Cancelled,
 }
 
 public sealed record KsProcgenLightProposal(
@@ -32,12 +34,16 @@ public sealed class KsProcgenLightingPlanResult
     public int TotalFloorCells { get; init; }
     public float RequestedCoverage { get; init; }
     public int ExpandedCells { get; init; }
+    /// <summary>All provisional selections, including fixtures withheld after failure/cancellation.</summary>
+    public int FixtureSelections { get; init; }
     public bool WorkingCoverageVerified => false;
 }
 
 public static class KsProcgenLightingPlanner
 {
     private static readonly Vector2i[] Cardinal = [new(1, 0), new(0, 1), new(-1, 0), new(0, -1)];
+
+    public static int RequiredLitCells(int floorCells, float target) => (int) MathF.Ceiling(floorCells * target);
 
     public static KsProcgenLightingPlanResult Plan(
         IPrototypeManager prototypeManager,
@@ -46,13 +52,17 @@ public static class KsProcgenLightingPlanner
         int seed,
         int maxFixtures = 64,
         int maxRoomCells = 512,
-        int maxExpandedCells = 1_000_000)
+        int maxExpandedCells = 1_000_000, CancellationToken cancellationToken = default)
     {
         var expanded = 0;
-        KsProcgenLightingPlanResult Fail(KsProcgenLightingPlanStatus status, string code) => new()
+        var fixtureSelections = 0;
+        KsProcgenLightingPlanResult Fail(KsProcgenLightingPlanStatus status, string code)
         {
-            Status = status, Issue = new(code, "Lighting proposal input or budget could not be satisfied."), ExpandedCells = expanded,
-        };
+            if (cancellationToken.IsCancellationRequested) { status = KsProcgenLightingPlanStatus.Cancelled; code = "LightingPlanningCancelled"; }
+            return new() { Status = status, Issue = new(code, "Lighting proposal input or budget could not be satisfied."),
+                ExpandedCells = expanded, FixtureSelections = fixtureSelections };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenLightingPlanStatus.Cancelled, "LightingPlanningCancelled");
         if (prototypeManager == null || region == null || furnishings == null ||
             furnishings.Status is not (KsProcgenFurnishingStatus.Proposed or KsProcgenFurnishingStatus.Sparse) ||
             maxFixtures <= 0 || maxFixtures > 4_096 || maxRoomCells <= 0 || maxRoomCells > 65_536 ||
@@ -67,6 +77,7 @@ public static class KsProcgenLightingPlanner
                 entity.Movement != KsProcgenMovementClass.Clear && furnishings.ProtectedPassageCells.Contains(cell))))
             return Fail(KsProcgenLightingPlanStatus.InvalidInput, "InvalidLightingFloor");
 
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenLightingPlanStatus.Cancelled, "LightingPlanningCancelled");
         if (region.Theme.LightingPackId == null || region.Theme.LightFixtureId == null)
             return new KsProcgenLightingPlanResult
             {
@@ -76,6 +87,7 @@ public static class KsProcgenLightingPlanner
         if (!KsProcgenSelectedContent.TryLight(prototypeManager, region.Theme, out var fixture, out var goal))
             return Fail(KsProcgenLightingPlanStatus.InvalidInput, "InvalidLightingFixture");
 
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenLightingPlanStatus.Cancelled, "LightingPlanningCancelled");
         if (floor.Count > maxRoomCells)
             return new KsProcgenLightingPlanResult
             {
@@ -107,21 +119,25 @@ public static class KsProcgenLightingPlanner
         var footprints = new Dictionary<Vector2i, IReadOnlySet<Vector2i>>();
         foreach (var cell in candidates)
         {
-            var reach = EstimateReach(cell, floor, radius, ref expanded, maxExpandedCells);
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenLightingPlanStatus.Cancelled, "LightingPlanningCancelled");
+            var reach = EstimateReach(cell, floor, radius, ref expanded, maxExpandedCells, cancellationToken);
             if (reach == null)
                 return Fail(KsProcgenLightingPlanStatus.BudgetExceeded, "LightingExpansionBudget");
             footprints.Add(cell, reach);
         }
+        var requiredLitCells = RequiredLitCells(floor.Count, goal);
         var selected = new List<KsProcgenLightProposal>();
         var covered = new HashSet<Vector2i>();
         var remaining = new HashSet<Vector2i>(candidates);
         while (remaining.Count > 0 && selected.Count < maxFixtures &&
-               covered.Count < (int) Math.Ceiling(floor.Count * goal))
+               covered.Count < requiredLitCells)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenLightingPlanStatus.Cancelled, "LightingPlanningCancelled");
             var safe = new List<(Vector2i Cell, int Gain, ulong Rank)>();
             foreach (var cell in remaining)
             {
-                var preserves = PreservesConnectivity(cell, floor, blocked, ref expanded, maxExpandedCells);
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenLightingPlanStatus.Cancelled, "LightingPlanningCancelled");
+                var preserves = PreservesConnectivity(cell, floor, blocked, ref expanded, maxExpandedCells, cancellationToken);
                 if (preserves == null)
                     return Fail(KsProcgenLightingPlanStatus.BudgetExceeded, "LightingExpansionBudget");
                 if (preserves.Value)
@@ -139,24 +155,26 @@ public static class KsProcgenLightingPlanner
                 break;
             selected.Add(new KsProcgenLightProposal(best.Cell, fixture.Entity,
                 fixture.Id, fixture.Supply));
+            fixtureSelections++;
             covered.UnionWith(footprints[best.Cell]);
             remaining.Remove(best.Cell);
             blocked.Add(best.Cell);
         }
 
-        var reachedEstimate = covered.Count >= (int) Math.Ceiling(floor.Count * goal);
+        var reachedEstimate = covered.Count >= requiredLitCells;
         var hasFurtherSafeGain = false;
         if (!reachedEstimate && selected.Count >= maxFixtures)
         foreach (var cell in remaining)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenLightingPlanStatus.Cancelled, "LightingPlanningCancelled");
             if (!footprints[cell].Any(other => !covered.Contains(other)))
                 continue;
-            var preserves = PreservesConnectivity(cell, floor, blocked, ref expanded, maxExpandedCells);
+            var preserves = PreservesConnectivity(cell, floor, blocked, ref expanded, maxExpandedCells, cancellationToken);
             if (preserves == null)
                 return Fail(KsProcgenLightingPlanStatus.BudgetExceeded, "LightingExpansionBudget");
             if (preserves.Value) { hasFurtherSafeGain = true; break; }
         }
-        return new KsProcgenLightingPlanResult
+        var result = new KsProcgenLightingPlanResult
         {
             Status = reachedEstimate ? KsProcgenLightingPlanStatus.Proposed :
                 selected.Count >= maxFixtures && hasFurtherSafeGain
@@ -167,14 +185,16 @@ public static class KsProcgenLightingPlanner
                 "The geometric light estimate did not reach the requested coverage."),
             Lights = selected.ToReadOnlyList(),
             ExpandedCells = expanded,
+            FixtureSelections = fixtureSelections,
             EstimatedCoveredCells = covered.Count,
             TotalFloorCells = floor.Count,
             RequestedCoverage = goal,
         };
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenLightingPlanStatus.Cancelled, "LightingPlanningCancelled") : result;
     }
 
     private static bool? PreservesConnectivity(Vector2i candidate, IReadOnlySet<Vector2i> floor,
-        IReadOnlySet<Vector2i> blocked, ref int expanded, int maximumExpandedCells)
+        IReadOnlySet<Vector2i> blocked, ref int expanded, int maximumExpandedCells, CancellationToken cancellationToken)
     {
         var neighbors = Cardinal.Select(offset => candidate + offset)
             .Where(cell => floor.Contains(cell) && !blocked.Contains(cell)).ToArray();
@@ -188,7 +208,7 @@ public static class KsProcgenLightingPlanner
         queue.Enqueue(neighbors[0]);
         while (queue.TryDequeue(out var current))
         {
-            if (expanded >= maximumExpandedCells)
+            if (cancellationToken.IsCancellationRequested || expanded >= maximumExpandedCells)
                 return null;
             expanded++;
             foreach (var offset in Cardinal)
@@ -203,14 +223,14 @@ public static class KsProcgenLightingPlanner
     }
 
     private static IReadOnlySet<Vector2i>? EstimateReach(Vector2i origin, IReadOnlySet<Vector2i> floor, int radius,
-        ref int expanded, int maximumExpandedCells)
+        ref int expanded, int maximumExpandedCells, CancellationToken cancellationToken)
     {
         var reached = new HashSet<Vector2i> { origin };
         var queue = new Queue<(Vector2i Cell, int Distance)>();
         queue.Enqueue((origin, 0));
         while (queue.TryDequeue(out var current))
         {
-            if (expanded >= maximumExpandedCells)
+            if (cancellationToken.IsCancellationRequested || expanded >= maximumExpandedCells)
                 return null;
             expanded++;
             if (current.Distance >= radius)

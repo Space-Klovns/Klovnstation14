@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using Content.Shared._KS14.Procedural;
+using Robust.Shared.EntitySerialization;
 using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Mapping;
 using Robust.Shared.Serialization.Markdown.Sequence;
@@ -27,15 +28,8 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         { issue = new("UnsupportedRoomMapFormat", "Static room capture currently supports map formats 6 and 7."); return false; }
         if (!root.TryGet<MappingDataNode>("tilemap", out var tileMap) || !root.TryGet<SequenceDataNode>("entities", out var groups))
         { issue = new("InvalidRoomMapStructure", "Map resources require tile and entity tables."); return false; }
-        var tileIds = new List<string>();
-        var tileAliases = new Dictionary<int, string>();
-        foreach (var (key, value) in tileMap.Children)
-        {
-            if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index < 0 ||
-                value is not ValueDataNode tile || !Id(tile.Value) || !tileAliases.TryAdd(index, tile.Value))
-            { issue = new("InvalidRoomMapTile", "Map tile bindings require bounded numeric IDs and explicit prototype names."); return false; }
-            tileIds.Add(tile.Value);
-        }
+        if (!TryReadTileAliases(tileMap, out var tileAliases, out issue))
+            return false;
         var entityIds = new List<string>();
         var components = new HashSet<string>(StringComparer.Ordinal);
         var uids = new HashSet<int>(); var fileEntities = 0;
@@ -77,8 +71,63 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
                 }
             }
         }
-        captured = new(path, bytes, hash, format, fileEntities, entityIds, tileIds, components, grids);
+        captured = new(path, bytes, hash, format, fileEntities, entityIds, tileAliases.Values, components, grids);
         return true;
+    }
+
+    private static bool TryReadTileAliases(MappingDataNode tileMap, out Dictionary<int, string> aliases, out KsProcgenIssue? issue)
+    {
+        aliases = new();
+        issue = null;
+        foreach (var (key, value) in tileMap.Children)
+        {
+            if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index < 0 ||
+                value is not ValueDataNode tile || !Id(tile.Value) || !aliases.TryAdd(index, tile.Value))
+                return Reject("InvalidRoomMapTile", "Map tile bindings require bounded numeric IDs and explicit prototype names.", out issue);
+        }
+        return true;
+    }
+
+    internal static bool TryDecodeNativeGrid(MappingDataNode document, int gridId, IReadOnlySet<int> expectedMembers,
+        out KsProcgenCapturedMapGrid? grid, out KsProcgenIssue? issue, CancellationToken cancellationToken)
+    {
+        grid = null;
+        if (!document.TryGet<MappingDataNode>("meta", out var meta) ||
+            !Integer(meta, "format", out var format) || format != EntitySerializer.MapFormatVersion ||
+            !meta.TryGet<ValueDataNode>("category", out var category) || category.Value != nameof(FileCategory.Grid) ||
+            !Integer(meta, "entityCount", out var count) || count != expectedMembers.Count ||
+            !document.TryGet<SequenceDataNode>("grids", out var grids) || grids.Count != 1 ||
+            grids[0] is not ValueDataNode gridValue || gridValue.Value != gridId.ToString(CultureInfo.InvariantCulture) ||
+            !document.TryGet<MappingDataNode>("tilemap", out var tileMap) ||
+            !document.TryGet<SequenceDataNode>("entities", out var groups))
+            return Reject("HostImageInvalidNativeDocument", "The detached document must describe one exact native grid.", out issue);
+
+        MappingDataNode? gridRow = null;
+        var members = new HashSet<int>();
+        foreach (var group in groups)
+        {
+            if (group is not MappingDataNode groupRow || !groupRow.TryGet<SequenceDataNode>("entities", out var rows))
+                return Reject("HostImageInvalidNativeDocument", "The detached document requires native entity rows.", out issue);
+            foreach (var entry in rows)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (entry is not MappingDataNode row || !Integer(row, "uid", out var uid) ||
+                    !expectedMembers.Contains(uid) || !members.Add(uid))
+                    return Reject("HostImageSerializedMembershipMismatch", "A detached entity row is missing, foreign or repeated.", out issue);
+                if (uid == gridId)
+                    gridRow = row;
+            }
+        }
+        if (members.Count != expectedMembers.Count)
+            return Reject("HostImageSerializedMembershipMismatch", "The detached entity rows must match the captured subtree.", out issue);
+        if (gridRow == null || !gridRow.TryGet<SequenceDataNode>("components", out var entries))
+            return Reject("HostImageMissingGridData", "The serialized grid must contain a native grid component.", out issue);
+        var components = entries.OfType<MappingDataNode>().Where(component =>
+            component.TryGet<ValueDataNode>("type", out var type) && type.Value == "MapGrid").Take(2).ToArray();
+        if (components.Length != 1)
+            return Reject("HostImageMissingGridData", "The serialized grid must contain exactly one native grid component.", out issue);
+        return TryReadTileAliases(tileMap, out var aliases, out issue) &&
+            TryDecodeGrid(gridId, components[0], aliases, new DecodeWork(new()), cancellationToken, out grid, out issue);
     }
 
     private static bool TryReadMapDocument(TextReader reader, KsProcgenRoomMapCaptureLimits limits,

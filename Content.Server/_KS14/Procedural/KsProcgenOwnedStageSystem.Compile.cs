@@ -11,7 +11,8 @@ namespace Content.Server._KS14.Procedural;
 public sealed partial class KsProcgenOwnedStageSystem
 {
     private string? Compile(KsProcgenNormalizedShape shape, KsProcgenOwnedInteriorResult proposal, KsProcgenElectricalProfile? electricalProfile,
-        out KsProcgenOwnedScene? scene)
+        out KsProcgenOwnedScene? scene,
+        IReadOnlyDictionary<(Vector2i Cell, KsProcgenElectricalVoltage Voltage), string>? preservedCables = null)
     {
         scene = null;
         if (proposal.Status != KsProcgenOwnedPlanStatus.Candidate || proposal.SemanticHash == 0 ||
@@ -108,20 +109,30 @@ public sealed partial class KsProcgenOwnedStageSystem
         if (proposal.Electrical != null)
         foreach (var cable in proposal.Electrical.Cables)
         {
+            if (preservedCables != null && preservedCables.TryGetValue((cable.Cell, cable.Voltage), out var existing))
+            {
+                if (!StringComparer.Ordinal.Equals(existing, cable.PrototypeId))
+                    return "HostedElectricalCableIdentityDrift";
+                continue;
+            }
             if (!shape.CanWrite(cable.Cell) || !tiles.ContainsKey(cable.Cell) || !ProtoMan.HasIndex<EntityPrototype>(cable.PrototypeId))
                 return "OwnedStageInvalidCable";
             entities.Add(new(cable.PrototypeId, Center(cable.Cell), 0, KsProcgenOwnedSceneEntityKind.Cable) { Voltage = cable.Voltage });
         }
+        var access = proposal.Access.Analysis;
+        var configuration = shape.EntranceContract?.Configurations.SingleOrDefault(candidate => candidate.Id == access?.ConfigurationId);
+        if (access == null || configuration == null || access.Components.Count == 0)
+            return "OwnedStageMissingAccessTopology";
+
         var expected = proposal.Partition.FloorCells.Concat(proposal.Partition.WallCells)
             .Concat(proposal.Structure.RemainingWalls.Select(wall => wall.Cell))
             .Concat(proposal.Structure.Windows.Select(window => window.Cell)).ToHashSet();
         if (!expected.SetEquals(tiles.Keys)) return "OwnedStageIncompleteTerrain";
         scene = new(tiles.OrderBy(pair => pair.Key.Y).ThenBy(pair => pair.Key.X)
             .Select(pair => new KsProcgenOwnedSceneTile(pair.Key, pair.Value.TileId, pair.Value.PrototypeId)), entities, assemblies,
-            proposal.Partition.FloorCells, proposal.Furnishings.SelectMany(region => region.Proposal.Layered is { } layered
-                ? layered.BlockedCells : region.Proposal.Entities.Where(entity => entity.Movement != KsProcgenMovementClass.Clear)
-                    .SelectMany(entity => entity.OccupiedCells)), electricalLayout: electricalProfile?.Distribution != null
-                ? new(proposal.Themes.Regions, materials.DoorOpenings) : null, electricalProfile: electricalProfile);
+            proposal.Partition.FloorCells, proposal.Access.BlockedCells, electricalLayout: electricalProfile?.Distribution != null
+                ? new(proposal.Themes.Regions, materials.DoorOpenings) : null, electricalProfile: electricalProfile,
+            accessTopology: new(configuration.Id, configuration.Mode, configuration.IsolationScope, access.Components));
         return null;
     }
 

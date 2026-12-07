@@ -14,7 +14,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
     private const string AuthoredVariantTag = "!type:" + nameof(CreateVariants);
 
     /// <summary>Expand owned templates without registering prototypes or inventing native load history.</summary>
-    public bool TryBindAuthoredTemplates(KsProcgenPrototypeManifest manifest,
+    private bool TryBindAuthoredTemplatesObservedCore(KsProcgenPrototypeManifest manifest,
         IEnumerable<KsProcgenAuthoredPrototypeTemplate> templates, IEnumerable<KsProcgenPrototypeReference> roots,
         out KsProcgenPrototypeManifest? bound, out KsProcgenIssue? issue, CancellationToken cancellationToken = default)
     {
@@ -32,7 +32,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                 selected.Add(root);
             }
             var replayBudget = new AuthoredReplayBudget(manifest.Limits, cancellationToken);
-            var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken, replayAllowance: replayBudget.Authored);
+            var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken, replayAllowance: replayBudget.Authored, readCheckpoint: _readOperations.ReadCheckpoint);
             var declarations = ExpandAuthoredTemplates(manifest, templates, work, cancellationToken);
             return TryBindAuthoredSourcesCore(manifest, declarations, selected, out bound, out issue, cancellationToken, replayBudget);
         }

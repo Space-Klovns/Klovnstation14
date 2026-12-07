@@ -82,14 +82,16 @@ public static class KsProcgenAssemblyPosePlanner
                 if (!member.Exposed)
                     return Failure("AssemblyPoseContainedSurfaceUnsupported");
                 var subject = declarations[member.MemberId];
-                // A prototype's anchor flag is not the spawned state: placement off a grid can
-                // produce an unanchored item. The owned adapter must check the live subject.
-                if (!subject.HasItem)
+                // A dropped item and a native tabletop machine have different placement paths.
+                // The owned adapter independently checks the live subject and its fixture profile.
+                if (!subject.HasItem && !subject.TabletopMachine)
                     return Failure("AssemblyPoseSurfaceSubjectUnsupported");
                 var target = declarations[member.ParentMemberId!];
                 var offset = target.SurfaceCentered ? target.SurfaceOffset : Vector2.Zero;
                 if (!ValidPosition(offset) || Math.Abs(offset.X) > 16f || Math.Abs(offset.Y) > 16f)
                     return Failure("AssemblyPoseSurfaceOffsetOutOfRange");
+                if (member.SurfaceAnchored == true && offset != Vector2.Zero)
+                    return Failure("AssemblyPoseAnchoredSurfaceOffsetUnsupported");
                 // PlaceableSurfaceSystem offsets the target's parent-frame coordinates, not its
                 // rotated local axes. For a noncentered drop we choose the target origin as the click.
                 position += offset;
@@ -104,6 +106,10 @@ public static class KsProcgenAssemblyPosePlanner
                 localPosition = Vector2.Zero;
                 localTurn = 0;
             }
+            // Surface drops are siblings in the grid frame; contained children instead have zero
+            // local rotation even when their parent rotates. Respect the native transform rule.
+            if (declarations[member.MemberId].NoLocalRotation && localTurn != 0)
+                return Failure("AssemblyPoseNativeRotationForbidden");
             if (!ValidPosition(position))
                 return Failure("AssemblyPosePositionOutOfRange");
             var pose = new KsProcgenSupportedMemberPose(member, position, turn, coordinateParent, localPosition, localTurn);
@@ -111,7 +117,7 @@ public static class KsProcgenAssemblyPosePlanner
             resolved.Add(member.MemberId, pose);
         }
         var hash = KsProcgenStableHash.Create();
-        hash.AddString("ks-procgen-support-poses-v2");
+        hash.AddString("ks-procgen-support-poses-v5");
         hash.AddInt(unchecked((int) support.StructureHash));
         hash.AddInt(unchecked((int) (support.StructureHash >> 32)));
         hash.AddInt(assemblyQuarterTurns);

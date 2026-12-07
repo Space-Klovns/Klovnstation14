@@ -127,7 +127,7 @@ public sealed partial class KsProcgenPrototypeManifest
         var catalogIndices = SourceMetadataCategoryCatalogs.Select((value, index) => (value, index))
             .ToDictionary(pair => pair.value, pair => pair.index, StringComparer.Ordinal);
         using var text = new KsProcgenFingerprintWriter(cancellationToken);
-        text.Append("ks-procgen-prototype-bodies-v23;public-native-declaration-key-tags-unverified;");
+        text.Append("ks-procgen-prototype-bodies-v26;public-native-declaration-key-tags-unverified;");
         text.Append(OwnedDocuments.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
         foreach (var document in OwnedDocuments) { Add(document.SourceSha256); Add(document.CanonicalBody); }
         text.Append(VariantMemberships.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
@@ -198,6 +198,7 @@ public sealed partial class KsProcgenPrototypeManifest
         foreach (var reference in ResourceReferenceSeeds) { Add(((int) reference.Kind).ToString(CultureInfo.InvariantCulture)); Add(reference.Path); Add(reference.State ?? string.Empty); }
         text.Append(ResourceReferences.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
         foreach (var reference in ResourceReferences) { Add(((int) reference.Kind).ToString(CultureInfo.InvariantCulture)); Add(reference.Path); Add(reference.State ?? string.Empty); }
+        Add(Limits.Resources.CaptureDeclaredSpriteResources ? "declared-sprites" : "server-resources");
         text.Append(Resources.Count.ToString(CultureInfo.InvariantCulture)).Append(';');
         foreach (var resource in Resources) { Add(resource.Path); Add(resource.Sha256); Add(resource.ByteCount.ToString(CultureInfo.InvariantCulture)); }
         ContentHash = text.Finish();
@@ -214,7 +215,7 @@ public sealed partial class KsProcgenPrototypeManifest
             Add(index.ToString(CultureInfo.InvariantCulture));
         }
     }
-    public const int CurrentSchemaVersion = 23;
+    public const int CurrentSchemaVersion = 26;
     public int SchemaVersion => CurrentSchemaVersion;
     /// <summary>Native event-parser declaration key tags have no public readback API.</summary>
     public bool NativeDeclarationKeyTagsVerified => false;
@@ -324,8 +325,12 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var captured = TryCaptureWithReferencesCore(entityIds, tileIds, entityReferences, out manifest, out issue, limits,
-                dependencyRoots, typedReferenceSeeds, resourceReferenceSeeds, cancellationToken, replayBudget);
+            var captured = ObserveCapture<KsProcgenPrototypeManifest>(() =>
+            {
+                var success = TryCaptureWithReferencesCore(entityIds, tileIds, entityReferences, out var result, out var failure, limits,
+                    dependencyRoots, typedReferenceSeeds, resourceReferenceSeeds, cancellationToken, replayBudget);
+                return (success, result, failure);
+            }, out manifest, out issue);
             cancellationToken.ThrowIfCancellationRequested();
             return captured;
         }
@@ -399,7 +404,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
             TryResourcePath(seed.Path, out var canonical);
             resourceSeeds.Add(seed with { Path = canonical! });
         }
-        var work = new CaptureWork(limits, cancellationToken: cancellationToken, replayAllowance: replayBudget?.Context);
+        var work = new CaptureWork(limits, cancellationToken: cancellationToken, replayAllowance: replayBudget?.Context, readCheckpoint: _readOperations.ReadCheckpoint);
         var context = new PrototypeContext(_serializationManager, entityReference: id =>
         {
             if (!string.IsNullOrEmpty(id)) references.Add(KsProcgenPrototypeBodyKind.Entity, id);
@@ -472,6 +477,9 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
                     if (declaration.Has("components") &&
                         (!declaration.TryGet<SequenceDataNode>("components", out var declaredComponents) || !ValidateRegistry(declaredComponents, limits, out issue)))
                     { issue ??= new("UnsupportedPrototypeManifestDeclaration", "Declared component registries require a bounded sequence."); return false; }
+                    if (limits.Resources.CaptureDeclaredSpriteResources &&
+                        declaration.TryGet<SequenceDataNode>("components", out var spriteDeclarations) &&
+                        !TryObserveDeclaredSprite(spriteDeclarations, context, work, out issue)) return false;
                     if (!TryMetadataNode(prototype, limits, context, out metadataNode, out issue)) return false;
                 }
                 else
@@ -549,7 +557,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
     public bool Matches(KsProcgenPrototypeManifest manifest, out KsProcgenIssue? issue, CancellationToken cancellationToken = default) =>
         MatchesCore(manifest, out issue, cancellationToken, replayBudget: null);
 
-    private bool MatchesCore(KsProcgenPrototypeManifest manifest, out KsProcgenIssue? issue,
+    private bool MatchesObservedCore(KsProcgenPrototypeManifest manifest, out KsProcgenIssue? issue,
         CancellationToken cancellationToken, AuthoredReplayBudget? replayBudget)
     {
         try
@@ -583,7 +591,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
             manifest.Resources.Count == fresh.Resources.Count && manifest.Resources.Zip(fresh.Resources).All(pair => pair.First.SameBytes(pair.Second,
                 accountBytes: replayAllowance == null ? null : replayAllowance.Bytes, cancellationToken: cancellationToken));
 
-    internal bool MatchesBody(KsProcgenPrototypeManifest manifest, KsProcgenPrototypeBodyKind kind,
+    private bool MatchesBodyObservedCore(KsProcgenPrototypeManifest manifest, KsProcgenPrototypeBodyKind kind,
         string prototypeId, out KsProcgenIssue? issue)
     {
         try
@@ -661,16 +669,22 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
         return true;
     }
 
-    private sealed class CaptureWork(KsProcgenPrototypeManifestLimits limits, CancellationToken cancellationToken = default,
-        ReplayAllowance? replayAllowance = null)
+    private sealed partial class CaptureWork(KsProcgenPrototypeManifestLimits limits, CancellationToken cancellationToken = default,
+        ReplayAllowance? replayAllowance = null, Action? readCheckpoint = null)
     {
+        private void Checkpoint()
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            readCheckpoint?.Invoke();
+        }
+
         public int Nodes;
         public int Characters;
         public int ValidationNodes;
         public long CaptureTraversalNodes;
         public void SpendCaptureTraversal(int amount)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            Checkpoint();
             if (amount < 0 || amount > long.MaxValue - CaptureTraversalNodes ||
                 limits.MaximumCaptureTraversalNodes is { } maximum && amount > maximum - CaptureTraversalNodes)
                 throw new KsProcgenCapturedPrototypeException("PrototypeManifestTraversalBudget");
@@ -690,20 +704,20 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
         public string? IssueCode;
         public void SpendReplayBytes(int bytes)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            Checkpoint();
             replayAllowance?.Bytes(bytes);
         }
 
         public void SpendAuthoredInput(int characters)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            Checkpoint();
             replayAllowance?.Spend(1);
             replayAllowance?.Characters(characters);
         }
 
         public bool SpendValidation()
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            Checkpoint();
             if (ValidationNodes >= limits.ValidationNodeLimit)
             { IssueCode = "PrototypeManifestValidationBudget"; return false; }
             replayAllowance?.Spend(1);
@@ -721,7 +735,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem : EntitySystem
             Add(text, value.Length.ToString(CultureInfo.InvariantCulture) + ":") && Add(text, value);
         public bool Write(DataNode node, StringBuilder text, int depth, bool normalizeEntity = false)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            Checkpoint();
             if (depth > limits.MaximumDepth) { IssueCode = "PrototypeManifestDepthBudget"; return false; }
             if (Nodes >= limits.MaximumNodes) { IssueCode = "PrototypeManifestNodeBudget"; return false; }
             replayAllowance?.Spend(1);

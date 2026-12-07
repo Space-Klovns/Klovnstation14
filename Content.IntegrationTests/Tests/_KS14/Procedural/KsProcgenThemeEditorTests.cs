@@ -200,14 +200,16 @@ public sealed partial class KsProcgenThemeEditorTests : KsProcgenGameTest
         }
     }
 
-    private async Task ClickSave(KsProcgenThemeEditorWindow window)
+    private Task ClickSave(KsProcgenThemeEditorWindow window) => Click(window, "Save");
+
+    private async Task Click(Control parent, string name)
     {
         Button button = null!;
         GUIBoundKeyEventArgs pressed = null!;
         GUIBoundKeyEventArgs released = null!;
         await Client.WaitPost(() =>
         {
-            button = window.FindControl<Button>("Save");
+            button = parent.FindControl<Button>(name);
             var coordinates = new ScreenCoordinates(button.GlobalPixelPosition + button.PixelSize / 2,
                 button.Window?.Id ?? default);
             var relativePosition = coordinates.Position / button.UIScale - button.GlobalPosition;

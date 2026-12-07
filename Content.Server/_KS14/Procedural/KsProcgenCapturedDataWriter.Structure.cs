@@ -1,3 +1,4 @@
+using Content.Server.NPC;
 using System.Collections;
 using Robust.Shared.Prototypes;
 
@@ -48,6 +49,21 @@ internal sealed partial class KsProcgenCapturedDataWriter
                 InspectDeclaredStructure(second, depth + 1, ancestors);
                 return;
             }
+            if (value is NPCBlackboard blackboard)
+            {
+                if (blackboard.ReadOnly) throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedBlackboardState");
+                foreach (var entry in blackboard)
+                {
+                    Spend(depth + 1);
+                    if (!KsProcgenBlackboardSchema.AuthoredKey(entry.Key))
+                        throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedBlackboardRuntimeKey", detail: entry.Key);
+                    if (entry.Value == null || !KsProcgenBlackboardSchema.TryTypeTag(serialization.ReflectionManager,
+                            entry.Value.GetType(), out _))
+                        throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedBlackboardEntryType", detail: entry.Key);
+                    InspectDeclaredStructure(entry.Value, depth + 1, ancestors);
+                }
+                return;
+            }
             // Data definitions can expose a convenience enumeration unrelated to their native
             // mapping (Solution is one example). Inspect their serialized fields, not that view.
             var definition = KsProcgenNativeFieldSchema.TryGetSchema(type, 4096, out var fields);
@@ -61,6 +77,13 @@ internal sealed partial class KsProcgenCapturedDataWriter
             foreach (var field in fields)
             {
                 Spend(depth + 1);
+                AuditReaderOnlyCodec(field, depth + 1);
+                if (NeedsTimeOffsetAudit(field))
+                {
+                    var clockMember = FindMember(type, field);
+                    if (clockMember == null) throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedFieldDeclaration");
+                    AuditTimeOffset(field, ReadMember(value, clockMember, field), depth + 1);
+                }
                 // Scalar storage cannot contain an object cycle or an expanding collection.
                 // Avoid reading private engine scalar fields merely to establish that fact.
                 if (!NeedsStructuralInspection(field.FieldType)) continue;
@@ -68,7 +91,7 @@ internal sealed partial class KsProcgenCapturedDataWriter
                 if (member == null)
                     throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedFieldDeclaration");
                 object? child;
-                try { child = ReadMember(value, member); }
+                try { child = ReadMember(value, member, field); }
                 catch (KsProcgenCapturedPrototypeException exception) when (
                     exception.Code == "UnsupportedCapturedNonPublicEngineField" && inputPreflightGap != null)
                 {

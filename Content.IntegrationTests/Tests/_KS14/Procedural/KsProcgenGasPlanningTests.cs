@@ -36,6 +36,8 @@ public sealed class KsProcgenGasPlanningTests : KsProcgenGameTest
             Assert.That(initialized.Status, Is.EqualTo(KsProcgenOwnedStageStatus.Rejected));
             Assert.That(initialized.Issue?.Code, Is.EqualTo("OwnedGasDomainLeaks"));
             Assert.That(staged.Stage.Active, Is.False); Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(before));
+            var ownership = Pair.Server.System<KsProcgenStageOwnershipSystem>();
+            Assert.That(ownership.PendingRetirementSnapshot(KsProcgenStageKind.Owned), Does.Not.Contain(staged.Stage));
         });
     }
 

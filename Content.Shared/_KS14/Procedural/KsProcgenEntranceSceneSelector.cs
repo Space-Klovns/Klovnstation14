@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 
 namespace Content.Shared._KS14.Procedural;
 
@@ -19,14 +20,21 @@ public sealed class KsProcgenEntranceSceneSelection
 public static class KsProcgenEntranceSceneSelector
 {
     public static KsProcgenEntranceSceneSelection Select(KsProcgenRequest request,
-        IReadOnlyList<KsProcgenEntranceSceneCandidate> candidates, int maximumCandidateProbes = 64, int maximumExpandedCells = 131_072)
+        IReadOnlyList<KsProcgenEntranceSceneCandidate> candidates, int maximumCandidateProbes = 64, int maximumExpandedCells = 131_072,
+        CancellationToken cancellationToken = default)
     {
         var probes = 0;
         var expanded = 0;
-        KsProcgenEntranceSceneSelection Fail(KsProcgenEntranceSceneStatus status, string code) => new()
+        KsProcgenEntranceSceneSelection Fail(KsProcgenEntranceSceneStatus status, string code)
         {
-            Status = status, Issue = new(code, "No complete entrance scene was selected."), CandidateProbes = probes, ExpandedCells = expanded,
-        };
+            if (cancellationToken.IsCancellationRequested)
+            { status = KsProcgenEntranceSceneStatus.Cancelled; code = "EntranceSceneCancelled"; }
+            return new()
+            {
+                Status = status, Issue = new(code, "No complete entrance scene was selected."), CandidateProbes = probes, ExpandedCells = expanded,
+            };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out var issue))
             return new() { Status = KsProcgenEntranceSceneStatus.InvalidInput, Issue = issue };
         if (shape!.EntranceContract == null || candidates.Count is < 1 or > 64 || maximumCandidateProbes is < 0 or > 64 ||
@@ -43,12 +51,14 @@ public static class KsProcgenEntranceSceneSelector
         var byConfiguration = candidates.ToDictionary(candidate => candidate.ConfigurationId, StringComparer.Ordinal);
         foreach (var configuration in KsProcgenEntranceConfigurationOrder.Order(shape.EntranceContract.Configurations, request.Seed, request.RequestId))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
             if (probes >= maximumCandidateProbes)
                 return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, "EntranceCandidateProbeBudget");
             probes++;
             var result = KsProcgenEntranceSceneAnalyzer.AnalyzeNormalized(shape, request.ConnectivityPolicy, request.RootCells,
-                configuration.Id, byConfiguration[configuration.Id].Scene, maximumExpandedCells - expanded);
+                configuration.Id, byConfiguration[configuration.Id].Scene, maximumExpandedCells - expanded, cancellationToken: cancellationToken);
             expanded += result.ExpandedCells;
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
             if (result.Status == KsProcgenEntranceSceneStatus.Rejected)
                 continue;
             if (result.Status != KsProcgenEntranceSceneStatus.Candidate)
@@ -58,6 +68,7 @@ public static class KsProcgenEntranceSceneSelector
             hash.AddInt(request.Seed);
             hash.AddString(request.RequestId);
             hash.AddString(result.SceneHash.ToString(CultureInfo.InvariantCulture));
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
             return new()
             {
                 Status = KsProcgenEntranceSceneStatus.Candidate, Accepted = result, CandidateProbes = probes,

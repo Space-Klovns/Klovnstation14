@@ -16,6 +16,18 @@ public sealed partial class KsProcgenThemeEditorWindow : FancyWindow
         remove => Panel.EditRequested -= value;
     }
 
+    public event Action<KsProcgenThemeSceneRequest>? SceneRequested
+    {
+        add => Panel.SceneRequested += value;
+        remove => Panel.SceneRequested -= value;
+    }
+
+    public event Action<KsProcgenThemeSourceOpen>? SourceRequested
+    {
+        add => Panel.SourceRequested += value;
+        remove => Panel.SourceRequested -= value;
+    }
+
     public KsProcgenThemeEditorWindow() : this(new KsProcgenThemeEditorPanel()) { }
 
     public KsProcgenThemeEditorWindow(KsProcgenThemeEditorPanel panel)

@@ -4,17 +4,470 @@ using System.Globalization;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Procedural;
+using Content.Server._KS14.Procedural.Editor;
+using Content.Server.Atmos.EntitySystems;
+using Content.Server.DeviceNetwork.Systems;
 using Content.Shared._KS14.Procedural;
+using Content.Shared.Atmos;
+using Content.Shared.Power;
+using Content.Shared.Sound.Components;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.Procedural;
 
 [TestOf(typeof(KsProcgenAreaSnapshotSystem))]
 public sealed class KsProcgenAreaSnapshotTests : GameTest
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task HostGridImagePreservesTileStateAndRejectsAnEqualSizeEdit(bool withWall)
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var maps = Pair.Server.System<SharedMapSystem>();
+            var tiles = Pair.Server.ResolveDependency<ITileDefinitionManager>();
+            var hosts = Pair.Server.System<KsProcgenHostSnapshotSystem>();
+            maps.CreateMap(out var mapId, runMapInit: false);
+            maps.SetPaused(mapId, true);
+            try
+            {
+                var grid = maps.CreateGridEntity(mapId);
+                grid.Comp.CanSplit = false;
+                var cell = new Vector2i(-17, 3);
+                var floor = new Tile(tiles["FloorSteel"].TileId, flags: 2, variant: 1, rotationMirroring: 5);
+                maps.SetTile(grid.Owner, grid.Comp, cell, floor);
+                if (withWall)
+                {
+                    var wallCell = cell + new Vector2i(1, 0);
+                    maps.SetTile(grid.Owner, grid.Comp, wallCell, floor);
+                    SEntMan.SpawnEntity("WallSolid", new EntityCoordinates(grid.Owner, wallCell + new Vector2(0.5f, 0.5f)));
+                }
+                Paint(grid.Owner, new(cell.X + 0.5f, cell.Y + 0.5f));
+                var paint = Pair.Server.System<KsProcgenAreaSnapshotSystem>().Snapshot(grid.Owner, "HostImage");
+                Assert.That(paint.Status, Is.EqualTo(KsProcgenStatus.Success), paint.Issue?.Code);
+                var request = new KsProcgenRequest
+                {
+                    RequestId = "HostImage",
+                    Shape = new() { Cells = [cell] },
+                };
+                Assert.That(hosts.TryCapture(grid.Owner, request, out var snapshot, out var issue), Is.True, issue?.Code);
+                Assert.That(hosts.TryCaptureGridImage(snapshot!, out var image, out issue), Is.True, issue?.Code);
+                Assert.That(hosts.TryCaptureGridImage(snapshot!, out var repeated, out issue), Is.True, issue?.Code);
+                Assert.That(repeated!.Sha256, Is.EqualTo(image!.Sha256));
+                Assert.That(snapshot!.Terrain[cell], Is.EqualTo(floor));
+                var members = SEntMan.GetEntities().ToHashSet();
+                Assert.That(KsProcgenSourceWorkLedger.TryCreate(new() { MaximumReferenceReadbackWork = 1 },
+                    256, out var referenceBudget), Is.True);
+                Assert.That(hosts.TryCaptureGridImage(snapshot, out _, out issue, work: referenceBudget), Is.False);
+                Assert.That(issue?.Code, Is.EqualTo("HostImageReferenceWorkBudget"));
+                Assert.That(referenceBudget!.Used(KsProcgenSourceWorkKind.ReferenceReadback), Is.EqualTo(1));
+                Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(members));
+                var staged = Pair.Server.System<KsProcgenOwnedStageSystem>();
+                Assert.That(staged.TryRoundTripHostedGrid(request, snapshot, image, "HostImage", paint.SnapshotHash, out issue, out _),
+                    Is.True, issue?.Code);
+                Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(members));
+
+                maps.SetTile(grid.Owner, grid.Comp, cell, new Tile(floor.TypeId, flags: floor.Flags,
+                    variant: floor.Variant, rotationMirroring: 1));
+                Assert.That(hosts.TryCaptureGridImage(snapshot, out _, out issue), Is.False);
+                Assert.That(issue?.Code, Is.EqualTo("HostImageSerializedTerrainMismatch"));
+            }
+            finally { maps.DeleteMap(mapId); }
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task HostedAirlockThresholdRemainsPhysicallyObstructedAndReplaysItsBoard(bool withWall)
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var maps = Pair.Server.System<SharedMapSystem>();
+            var tiles = Pair.Server.ResolveDependency<ITileDefinitionManager>();
+            var hosts = Pair.Server.System<KsProcgenHostSnapshotSystem>();
+            maps.CreateMap(out var mapId, runMapInit: false);
+            maps.SetPaused(mapId, true);
+            try
+            {
+                var grid = maps.CreateGridEntity(mapId);
+                grid.Comp.CanSplit = false;
+                var threshold = new Vector2i(-1, 0);
+                var inward = new Vector2i(1, 0);
+                var outerApproach = threshold - inward;
+                var terrain = new[] { threshold, threshold + inward, outerApproach };
+                foreach (var cell in terrain)
+                    maps.SetTile(grid.Owner, grid.Comp, cell, new Tile(tiles["FloorSteel"].TileId));
+                Paint(grid.Owner, new(0.5f, 0.5f));
+                SEntMan.GetComponent<KsProcgenEntranceComponent>(Entrance(grid.Owner, threshold)).InwardNormal = inward;
+                var coordinates = new EntityCoordinates(grid.Owner, new Vector2(-0.5f, 0.5f));
+                var airlock = SEntMan.SpawnEntity("Airlock", coordinates);
+                if (withWall)
+                    SEntMan.SpawnEntity("WallSolid", coordinates);
+                maps.InitializeMap(mapId, unpause: false);
+
+                var atmos = Pair.Server.System<AtmosphereSystem>();
+                var prototypes = Pair.Server.ResolveDependency<IPrototypeManager>();
+                Assert.That(KsProcgenAtmosphereProfiles.TryResolve(prototypes, "KsProcgenNitrogenRoom", out var profile,
+                    out var profileIssue), Is.True, profileIssue?.Code);
+                Assert.That(atmos.KsPrepareProcgenGas(grid.Owner, terrain, out _), Is.Null);
+                Assert.That(atmos.KsWriteProcgenGas(grid.Owner, terrain, [new(outerApproach, profile!)], out _), Is.Null);
+                Assert.That(atmos.KsCaptureHostedSavedMixtures(grid.Owner, terrain, out var savedGas, default), Is.Null);
+                Assert.That(savedGas[outerApproach].Moles[(int) Gas.Nitrogen], Is.GreaterThan(0f));
+
+                var deviceNetwork = Pair.Server.System<DeviceNetworkSystem>();
+                Assert.That(deviceNetwork.IsDeviceConnected(airlock, null), Is.True);
+                var containers = Pair.Server.System<SharedContainerSystem>();
+                Assert.That(containers.TryGetContainer(airlock, "board", out var board), Is.True);
+                var electronics = board!.ContainedEntities.Single();
+                Assert.That(SEntMan.GetComponent<MetaDataComponent>(electronics).EntityPrototype?.ID, Is.EqualTo("DoorElectronics"));
+
+                var paint = Pair.Server.System<KsProcgenAreaSnapshotSystem>().Snapshot(grid.Owner, "HostAirlock");
+                Assert.That(paint.Status, Is.EqualTo(KsProcgenStatus.Success), paint.Issue?.Code);
+                var request = paint.Blobs.Single().CreateRequest(23);
+                Assert.That(hosts.TryCapture(grid.Owner, request, out var snapshot, out var issue), Is.True, issue?.Code);
+                Assert.That(snapshot!.ObstructedCells, Does.Contain(threshold));
+                Assert.That(snapshot.ConditionalDoorCells.Contains(threshold), Is.EqualTo(!withWall));
+                Assert.That(snapshot.RouteContext.CleanHostCells.Contains(threshold), Is.EqualTo(!withWall));
+                Assert.That(snapshot.Ports.Single().ClearThresholds, Is.Zero);
+
+                Assert.That(hosts.TryCaptureGridImage(snapshot, out var image, out issue), Is.True, issue?.Code);
+                var members = SEntMan.GetEntities().ToHashSet();
+                var staged = Pair.Server.System<KsProcgenOwnedStageSystem>();
+                Assert.That(staged.TryRoundTripHostedGrid(request, snapshot, image!, "HostAirlock", paint.SnapshotHash, out issue, out _),
+                    Is.True, issue?.Code);
+                Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(members));
+                Assert.That(board.ContainedEntities, Is.EqualTo(new[] { electronics }));
+                Assert.That(deviceNetwork.IsDeviceConnected(airlock, null), Is.True);
+                Assert.That(atmos.KsCaptureHostedSavedMixtures(grid.Owner, terrain, out var after, default), Is.Null);
+                Assert.That(savedGas[outerApproach].Matches(after[outerApproach]), Is.True);
+            }
+            finally { maps.DeleteMap(mapId); }
+        });
+    }
+
+    [Test]
+    public async Task UnpausedHostedAirlockImageIgnoresClockAdvanceAndRejectsCooldownEdit()
+    {
+        EntityUid grid = default;
+        EntityUid board = default;
+        MapId mapId = MapId.Nullspace;
+        var request = new KsProcgenRequest { RequestId = "HostClock", Shape = new() { Cells = [new(0, 0)] } };
+        try
+        {
+            await Pair.Server.WaitAssertion(() =>
+            {
+                var maps = Pair.Server.System<SharedMapSystem>();
+                var tiles = Pair.Server.ResolveDependency<ITileDefinitionManager>();
+                maps.CreateMap(out mapId, runMapInit: false);
+                var nativeGrid = maps.CreateGridEntity(mapId);
+                grid = nativeGrid.Owner;
+                nativeGrid.Comp.CanSplit = false;
+                foreach (var cell in new[] { new Vector2i(0, 0), new Vector2i(1, 0) })
+                    maps.SetTile(grid, nativeGrid.Comp, cell, new Tile(tiles["FloorSteel"].TileId));
+                Paint(grid, new(0.5f, 0.5f));
+                var airlock = SEntMan.SpawnEntity("Airlock", new EntityCoordinates(grid, new Vector2(1.5f, 0.5f)));
+                maps.InitializeMap(mapId);
+                var containers = Pair.Server.System<SharedContainerSystem>();
+                Assert.That(containers.TryGetContainer(airlock, "board", out var slot), Is.True);
+                board = slot!.ContainedEntities.Single();
+            });
+            await Pair.RunTicksSync(5);
+
+            KsProcgenHostSnapshot snapshot = null;
+            KsProcgenHostGridImage image = null;
+            ulong paintHash = 0;
+            await Pair.Server.WaitAssertion(() =>
+            {
+                var timing = Pair.Server.ResolveDependency<IGameTiming>();
+                SEntMan.GetComponent<EmitSoundOnCollideComponent>(board).NextSound = timing.CurTime + TimeSpan.FromMinutes(1);
+                var hosts = Pair.Server.System<KsProcgenHostSnapshotSystem>();
+                paintHash = Pair.Server.System<KsProcgenAreaSnapshotSystem>().Snapshot(grid, "HostClock").SnapshotHash;
+                Assert.That(hosts.TryCapture(grid, request, out snapshot, out var issue), Is.True, issue?.Code);
+                Assert.That(hosts.TryCaptureGridImage(snapshot!, out image, out issue), Is.True, issue?.Code);
+            });
+            await Pair.RunTicksSync(2);
+
+            await Pair.Server.WaitAssertion(() =>
+            {
+                var hosts = Pair.Server.System<KsProcgenHostSnapshotSystem>();
+                Assert.That(hosts.TryCaptureGridImage(snapshot, out var later, out var issue), Is.True, issue?.Code);
+                Assert.That(later!.Sha256, Is.Not.EqualTo(image.Sha256));
+                Assert.That(later.StateSha256, Is.EqualTo(image.StateSha256));
+                var members = SEntMan.GetEntities().ToHashSet();
+                var staged = Pair.Server.System<KsProcgenOwnedStageSystem>();
+                Assert.That(staged.TryRoundTripHostedGrid(request, snapshot, image, "HostClock", paintHash,
+                    out issue, out _), Is.True, issue?.Code);
+                SEntMan.GetComponent<EmitSoundOnCollideComponent>(board).NextSound += TimeSpan.FromSeconds(1);
+                Assert.That(staged.TryRoundTripHostedGrid(request, snapshot, image, "HostClock", paintHash,
+                    out issue, out _), Is.False);
+                Assert.That(issue?.Code, Is.EqualTo("HostImageSourceDrift"));
+                Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(members));
+            });
+        }
+        finally
+        {
+            await Pair.Server.WaitAssertion(() =>
+            {
+                if (mapId != MapId.Nullspace)
+                    Pair.Server.System<SharedMapSystem>().DeleteMap(mapId);
+            });
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task HostedActorAuditsAllLanesAndDoorIsolation(bool exact)
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var maps = Pair.Server.System<SharedMapSystem>();
+            var tiles = Pair.Server.ResolveDependency<ITileDefinitionManager>();
+            var hosts = Pair.Server.System<KsProcgenHostSnapshotSystem>();
+            var fixtures = Pair.Server.System<KsProcgenRoomFixtureSystem>();
+            var map = maps.CreateMap(out var mapId, runMapInit: false);
+            var actorMap = maps.CreateMap(out var actorMapId);
+            maps.SetPaused(mapId, true);
+            try
+            {
+                var actor = SEntMan.SpawnEntity("MobHuman", new EntityCoordinates(actorMap, Vector2.Zero));
+                var grid = maps.CreateGridEntity(mapId);
+                var target = Enumerable.Range(0, 7).Select(x => new Vector2i(x, 0)).ToArray();
+                var tile = new Tile(tiles["FloorSteel"].TileId);
+                for (var x = -2; x <= 8; x++)
+                    maps.SetTile(grid.Owner, grid.Comp, new Vector2i(x, 0), tile);
+                var doorCell = exact ? 3 : -1;
+                var door = SEntMan.SpawnEntity("Airlock", new EntityCoordinates(grid.Owner, new Vector2(doorCell + 0.5f, 0.5f)));
+                var members = new List<EntityUid> { map, grid.Owner, door };
+                if (!exact)
+                    members.Add(SEntMan.SpawnEntity("WallSolid", new EntityCoordinates(grid.Owner, new Vector2(7.5f, 0.5f))));
+                maps.InitializeMap(mapId, unpause: false);
+                var power = new PowerChangedEvent(true, 1f);
+                SEntMan.EventBus.RaiseLocalEvent(door, ref power);
+
+                var mode = exact ? KsProcgenEntranceConnectionMode.ExactComponents : KsProcgenEntranceConnectionMode.RequiredConnections;
+                List<KsProcgenEntranceGroupSpec> groups = exact
+                    ? [new() { Id = "WestSide", Ports = ["West"], RootCells = [new(0, 0)] },
+                        new() { Id = "EastSide", Ports = ["East"], RootCells = [new(4, 0)] }]
+                    : [new() { Id = "Hall", Ports = ["West", "East"], RootCells = [new(0, 0)] }];
+                var request = new KsProcgenRequest
+                {
+                    RequestId = "HostedActorHall",
+                    ConnectivityPolicy = KsProcgenConnectivityPolicy.DeclaredNetworks,
+                    Shape = new() { Cells = target.ToList() },
+                    EntranceDomain = new()
+                    {
+                        Entrances =
+                        [
+                            new() { PortId = "West", ThresholdCells = [new(-1, 0)], InwardNormal = new(1, 0) },
+                            new() { PortId = "East", ThresholdCells = [new(7, 0)], InwardNormal = new(-1, 0) },
+                        ],
+                        Configurations = [new() { Id = "Only", Mode = mode, Groups = groups }],
+                    },
+                };
+                Assert.That(hosts.TryCapture(grid.Owner, request, out var host, out var issue), Is.True, issue?.Code);
+                IReadOnlyList<KsProcgenEntranceComponentWitness> networks = exact
+                    ? [new(0, target[..3], ["WestSide"]), new(1, target[4..], ["EastSide"])]
+                    : [new(0, target, ["Hall"])];
+                IReadOnlyList<KsProcgenOwnedSceneEntity> generated = exact
+                    ? [new("Airlock", new(3.5f, 0.5f), 1, KsProcgenOwnedSceneEntityKind.Door)]
+                    : [];
+                var proposal = new KsProcgenOwnedInteriorResult { Partition = new(), Themes = new() };
+                var scene = new KsProcgenOwnedScene([], generated, [], target, [],
+                    accessTopology: new("Only", mode, KsProcgenEntranceIsolationScope.DomainLocal, networks));
+                var draft = new KsProcgenHostedDraft(host!, scene, proposal, 0, 0, 0, 0, 0, 0);
+                var report = fixtures.InspectHostedActor(grid.Owner, map, actor, members, draft, request,
+                    exact ? [door] : [], default);
+                Assert.That(report.EntranceLanes.Select(lane => lane.PortId), Is.EquivalentTo(new[] { "West", "East" }));
+                var exhausted = fixtures.InspectHostedActor(grid.Owner, map, actor, members, draft, request,
+                    exact ? [door] : [], default, new() { MaximumScannedEntities = 0 });
+                Assert.That(exhausted.Status, Is.EqualTo(KsProcgenRoomFixtureStatus.BudgetExceeded));
+                Assert.That(exhausted.Reason, Is.EqualTo("RoomEntityScanBudget"));
+                Assert.That(exhausted.ScannedEntities, Is.Zero);
+                Assert.That(exhausted.EntranceLanes, Is.Empty);
+                if (exact)
+                {
+                    Assert.That(report.ObservedNetworks, Is.EqualTo(2));
+                    Assert.That(report.Reason, Is.EqualTo("HostedActorConditionalNetworkJoin"));
+                    Assert.That(report.IsolationObserved, Is.False);
+                }
+                else
+                {
+                    Assert.That(report.EntranceLanes.Single(lane => lane.PortId == "West").Reason,
+                        Is.EqualTo("UnsupportedRoomConditionalDoorRoute"));
+                    Assert.That(report.EntranceLanes.Single(lane => lane.PortId == "East").Status,
+                        Is.EqualTo(KsProcgenRoomFixtureStatus.Rejected));
+                    Assert.That(report.Reason, Is.Not.EqualTo("UnsupportedRoomConditionalDoorRoute"));
+                }
+            }
+            finally
+            {
+                maps.DeleteMap(mapId);
+                maps.DeleteMap(actorMapId);
+            }
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task HostedMixedRoomDraftInitializesGeneratedAirlockBoards(bool retryTerrainConflict)
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var maps = Pair.Server.System<SharedMapSystem>();
+            var tiles = Pair.Server.ResolveDependency<ITileDefinitionManager>();
+            var hosts = Pair.Server.System<KsProcgenHostSnapshotSystem>();
+            var areas = Pair.Server.System<KsProcgenAreaSnapshotSystem>();
+            var stages = Pair.Server.System<KsProcgenOwnedStageSystem>();
+            maps.CreateMap(out var mapId, runMapInit: false);
+            var actorMap = maps.CreateMap(out var actorMapId);
+            maps.SetPaused(mapId, true);
+            try
+            {
+                var actor = SEntMan.SpawnEntity("MobHuman", new EntityCoordinates(actorMap, Vector2.Zero));
+                var grid = maps.CreateGridEntity(mapId);
+                grid.Comp.CanSplit = false;
+                var support = new Tile(tiles["FloorSteel"].TileId);
+                maps.SetTile(grid.Owner, grid.Comp, new Vector2i(-2, 0), support);
+                maps.SetTile(grid.Owner, grid.Comp, new Vector2i(-1, 0), support);
+                for (var x = 0; x < 9; x++)
+                for (var y = 0; y < 4; y++)
+                {
+                    var marker = Paint(grid.Owner, new(x + 0.5f, y + 0.5f));
+                    SEntMan.GetComponent<KsProcgenAreaCellComponent>(marker).Profile = "KsProcgenMixedOfficeArea";
+                }
+                var port = Entrance(grid.Owner, new(-1, 0));
+                SEntMan.GetComponent<KsProcgenEntranceComponent>(port).InwardNormal = new(1, 0);
+                var paint = areas.Snapshot(grid.Owner, "HostedStartup");
+                Assert.That(paint.Status, Is.EqualTo(KsProcgenStatus.Success), paint.Issue?.Code);
+                var blob = paint.Blobs.Single();
+                const int seed = 23;
+                var request = blob.CreateRequest(seed);
+                Assert.That(hosts.TryCapture(grid.Owner, request, out var host, out var issue), Is.True, issue?.Code);
+                Assert.That(stages.TryBuildHostedDraft(blob, seed, host!, out var draft, out issue), Is.True, issue?.Code);
+                Assert.That(draft!.Scene.Entities.Count(entity => entity.Kind == KsProcgenOwnedSceneEntityKind.Door), Is.GreaterThan(0));
+                if (retryTerrainConflict)
+                {
+                    var primaryTiles = draft.Scene.Tiles.ToDictionary(tile => tile.Cell);
+                    KsProcgenOwnedSceneTile replacement = null;
+                    var replacementOrdinal = 1;
+                    for (; replacementOrdinal < 8; replacementOrdinal++)
+                    {
+                        if (!stages.TryBuildHostedDraft(blob, seed, host!, out var alternate, out issue, candidateOrdinal: replacementOrdinal))
+                            break;
+                        replacement = alternate!.Scene.Tiles.FirstOrDefault(tile => primaryTiles[tile.Cell].TileId != tile.TileId);
+                        if (replacement != null)
+                            break;
+                    }
+                    Assert.That(replacement, Is.Not.Null, $"No alternate palette within {replacementOrdinal} candidates ({issue?.Code}).");
+                    var preservedTile = new Tile(replacement!.TileId, flags: 2, variant: 1, rotationMirroring: 5);
+                    maps.SetTile(grid.Owner, grid.Comp, replacement.Cell, preservedTile);
+                    Assert.That(hosts.TryCapture(grid.Owner, request, out host, out issue), Is.True, issue?.Code);
+                    Assert.That(hosts.TryCaptureGridImage(host!, out var groundedImage, out issue), Is.True, issue?.Code);
+                    var beforeSearch = SEntMan.GetEntities().ToHashSet();
+                    var result = stages.SearchHostedDraft(blob, seed, host!, groundedImage!, "HostedStartup", paint.SnapshotHash,
+                        maximumAttempts: replacementOrdinal + 1);
+                    var expectedIssues = Enumerable.Repeat("OwnedSceneTerrainConflict", replacementOrdinal).Append((string) null);
+                    Assert.That(result.Attempts.Select(attempt => attempt.IssueCode), Is.EqualTo(expectedIssues), result.Issue?.Code);
+                    Assert.That(result.Issue, Is.Null);
+                    Assert.That(result.Observations, Is.Not.Null);
+                    Assert.That(result.Draft!.Proposal.CandidateOrdinal, Is.EqualTo(replacementOrdinal));
+                    Assert.That(result.Attempts.All(attempt => attempt.Allocations > 0 &&
+                        attempt.ImageCharacters > groundedImage.Characters && attempt.ReferenceNodes > 0), Is.True);
+                    Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(beforeSearch));
+
+                    var spentOnRejections = result.Attempts.Take(replacementOrdinal).Sum(attempt => attempt.Allocations);
+                    var oneShort = spentOnRejections + groundedImage!.Members + result.Draft.Scene.EntityCount;
+                    var limited = stages.SearchHostedDraft(blob, seed, host!, groundedImage, "HostedStartup", paint.SnapshotHash,
+                        maximumAttempts: replacementOrdinal + 1, maximumAllocations: oneShort);
+                    Assert.That(limited.Issue?.Code, Is.EqualTo("HostRoundTripMemberBudget"));
+                    Assert.That(limited.Draft, Is.Null);
+                    Assert.That(limited.Attempts.First().IssueCode, Is.EqualTo("OwnedSceneTerrainConflict"));
+                    Assert.That(limited.Attempts.Last().Allocations, Is.Zero);
+                    Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(beforeSearch));
+                    Assert.That(maps.GetTileRef(grid.Owner, grid.Comp, replacement.Cell).Tile, Is.EqualTo(preservedTile));
+
+                    var imageAllowance = result.Attempts[0].ImageCharacters;
+                    var imagesLimited = stages.SearchHostedDraft(blob, seed, host!, groundedImage, "HostedStartup", paint.SnapshotHash,
+                        maximumAttempts: replacementOrdinal + 1, maximumImageCharacters: imageAllowance);
+                    Assert.That(imagesLimited.Issue?.Code, Is.EqualTo("HostedImageWorkBudget"));
+                    Assert.That(imagesLimited.Attempts, Has.Count.EqualTo(2));
+                    Assert.That(imagesLimited.Attempts[0].IssueCode, Is.EqualTo("OwnedSceneTerrainConflict"));
+                    Assert.That(imagesLimited.Attempts[0].ImageCharacters, Is.EqualTo(imageAllowance));
+                    Assert.That(imagesLimited.Attempts[1].Allocations, Is.Zero);
+                    Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(beforeSearch));
+
+                    var jobs = Pair.Server.System<KsProcgenHostedJobSystem>();
+                    var operations = Pair.Server.System<KsProcgenPreviewOperationSystem>();
+                    var progress = new List<KsProcgenHostedSearchStep>();
+                    var owner = new object();
+                    var otherWindow = new object();
+                    Assert.That(jobs.TryStart(null, blob, seed, host!, groundedImage, "HostedStartup", paint.SnapshotHash,
+                        null, progress.Add, out issue, owner), Is.True, issue?.Code);
+                    Assert.That(jobs.Cancel(null, otherWindow), Is.False);
+                    jobs.Abandon(null, otherWindow);
+                    Assert.That(jobs.TryStart(null, blob, seed, host!, groundedImage, "HostedStartup", paint.SnapshotHash,
+                        null, progress.Add, out issue), Is.False);
+                    Assert.That(issue?.Code, Is.EqualTo("HostedJobQueueFull"));
+                    Assert.That(progress, Is.Empty, "Queuing must not run a native attempt.");
+                    jobs.Update(0f);
+                    Assert.That(progress.Single().Attempt?.IssueCode, Is.EqualTo("OwnedSceneTerrainConflict"));
+                    Assert.That(progress.Single().Result, Is.Null);
+                    Assert.That(operations.Active, Is.False);
+                    Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(beforeSearch));
+                    Assert.That(jobs.Cancel(null, owner), Is.True);
+                    jobs.Update(0f);
+                    Assert.That(progress, Has.Count.EqualTo(2));
+                    Assert.That(progress[1].Attempt, Is.Null);
+                    Assert.That(progress[1].Result?.Issue?.Code, Is.EqualTo("HostRoundTripCancelled"));
+                    Assert.That(jobs.Cancel(null), Is.False);
+                    Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(beforeSearch));
+                    return;
+                }
+                Assert.That(hosts.TryCaptureGridImage(host!, out var image, out issue), Is.True, issue?.Code);
+
+                var members = SEntMan.GetEntities().ToHashSet();
+                Assert.That(stages.TryRoundTripHostedGrid(request, host!, image!, "HostedStartup", paint.SnapshotHash,
+                    out issue, out var observations, draft: draft, actorUid: actor), Is.True, issue?.ToString());
+                Assert.That(observations!.ActorAccess, Is.Not.Null, "The actor audit must follow native map initialization.");
+                var identity = observations.Identity;
+                Assert.That(identity.Actor, Is.EqualTo(actor));
+                Assert.That(identity.HostImageHash, Is.EqualTo(image!.Sha256));
+                Assert.That(identity.RequestHash, Is.EqualTo(host!.RequestHash));
+                Assert.That(identity.DraftHash, Is.EqualTo(draft.SemanticHash));
+                Assert.That(identity.Fingerprint(), Is.Not.EqualTo((identity with { Actor = null }).Fingerprint()));
+                Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(members));
+
+                var themes = Pair.Server.ResolveDependency<IPrototypeManager>();
+                var goals = themes.Index<KsProcgenRoomThemePrototype>(identity.ThemeId).Goals!;
+                var originalDensity = goals.FurnishingDensity;
+                try
+                {
+                    goals.FurnishingDensity = 0.75f;
+                    Assert.That(stages.TryRoundTripHostedGrid(request, host, image, "HostedStartup", paint.SnapshotHash,
+                        out issue, out var stale, draft: draft, actorUid: actor), Is.False);
+                    Assert.That(issue?.Code, Is.EqualTo("HostDraftThemeDrift"));
+                    Assert.That(stale, Is.Null);
+                    Assert.That(SEntMan.GetEntities(), Is.EquivalentTo(members));
+                }
+                finally
+                {
+                    goals.FurnishingDensity = originalDensity;
+                }
+                Assert.That(maps.GetFilledTileCount(grid), Is.EqualTo(2));
+            }
+            finally
+            {
+                maps.DeleteMap(mapId);
+                maps.DeleteMap(actorMapId);
+            }
+        });
+    }
+
     [Test]
     public async Task PaintedMixedSizeProfileProducesThreeRoomsWithoutRequestEdits()
     {

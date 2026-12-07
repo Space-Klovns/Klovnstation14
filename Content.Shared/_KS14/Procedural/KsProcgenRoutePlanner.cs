@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -26,6 +27,7 @@ public enum KsProcgenRouteStatus : byte
     InvalidInput,
     NoRoute,
     BudgetExceeded,
+    Cancelled,
 }
 
 public sealed class KsProcgenRouteResult
@@ -54,11 +56,13 @@ public static partial class KsProcgenRoutePlanner
         new(0, -1),
     ];
 
-    public static KsProcgenRouteResult Connect(KsProcgenRouteRequest request)
+    public static KsProcgenRouteResult Connect(KsProcgenRouteRequest request, CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested) return new() { Status = KsProcgenRouteStatus.Cancelled,
+            Issue = new("RouteCancelled", "Required route search was cancelled.") };
         if (request == null) return new() { Status = KsProcgenRouteStatus.InvalidInput,
             Issue = new("InvalidRouteRequest", "A bounded route request is required.") };
-        var passageFailure = BuildPassages(request, out var passages);
+        var passageFailure = BuildPassages(request, out var passages, cancellationToken);
         if (passageFailure != null) return passageFailure;
         if (request.NewCellCost <= 0 || request.NewCellCost > 1_000 ||
             request.ExistingCellCost <= 0 || request.ExistingCellCost > 1_000 ||
@@ -89,14 +93,21 @@ public static partial class KsProcgenRoutePlanner
             reserved.Add(root);
         var expanded = 0;
         long totalCost = 0;
+        KsProcgenRouteResult Cancelled() => new()
+        {
+            Status = KsProcgenRouteStatus.Cancelled, Issue = new("RouteCancelled", "Required route search was cancelled."),
+            ExpandedCells = expanded, PassageSteps = passages.Steps,
+        };
 
         while (!terminals.IsSubsetOf(tree))
         {
+            if (cancellationToken.IsCancellationRequested) return Cancelled();
             var frontier = new SortedSet<(long Cost, int Y, int X)>();
             var costs = new Dictionary<Vector2i, long>();
             var parents = new Dictionary<Vector2i, Vector2i>();
             foreach (var cell in KsProcgenGeometry.SortCells(tree))
             {
+                if (cancellationToken.IsCancellationRequested) return Cancelled();
                 costs.Add(cell, 0);
                 frontier.Add((0, cell.Y, cell.X));
             }
@@ -104,6 +115,7 @@ public static partial class KsProcgenRoutePlanner
             Vector2i? reached = null;
             while (frontier.Count > 0)
             {
+                if (cancellationToken.IsCancellationRequested) return Cancelled();
                 var priority = frontier.Min;
                 frontier.Remove(priority);
                 var cell = new Vector2i(priority.X, priority.Y);
@@ -165,6 +177,7 @@ public static partial class KsProcgenRoutePlanner
             totalCost += costs[pathCell];
             while (!tree.Contains(pathCell))
             {
+                if (cancellationToken.IsCancellationRequested) return Cancelled();
                 tree.Add(pathCell);
                 if (!readOnly.Contains(pathCell))
                     reserved.Add(pathCell);
@@ -174,7 +187,8 @@ public static partial class KsProcgenRoutePlanner
 
         }
 
-        return new KsProcgenRouteResult
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
+        var result = new KsProcgenRouteResult
         {
             Status = KsProcgenRouteStatus.Connected,
             ReservedCells = reserved,
@@ -183,6 +197,7 @@ public static partial class KsProcgenRoutePlanner
             PassageSteps = passages.Steps,
             UsedPassageIds = KsProcgenReadOnly.Copy(usedPassages.OrderBy(id => id, StringComparer.Ordinal).ToArray()),
         };
+        return cancellationToken.IsCancellationRequested ? Cancelled() : result;
     }
 
 }

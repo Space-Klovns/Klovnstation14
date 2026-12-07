@@ -17,8 +17,9 @@ internal sealed record KsProcgenLayoutInstantiationBudgets
     public int MaximumEligibilityMemberProbes { get; init; } = 16_384;
 }
 
-internal sealed record KsProcgenSelectedRoomInstance(string OwnerId, string FamilyId, string OptionId,
-    string MemberId, string AssetId, KsProcgenRoomInstance Instance, IReadOnlyList<KsProcgenPortGeometry> Ports);
+internal sealed record KsProcgenSelectedRoomInstance(string OwnerId, string? FamilyId, string? OptionId,
+    string MemberId, string AssetId, KsProcgenRoomInstance Instance, IReadOnlyList<KsProcgenPortGeometry> Ports,
+    string? ConstantRegionId = null);
 
 /// <summary>Selected prefab portion only. Generated cells still need the composed hybrid planner.</summary>
 internal sealed record KsProcgenInstantiatedLayout(KsProcgenPackingResult Packing,
@@ -33,9 +34,9 @@ public sealed partial class KsProcgenLayoutInstantiationSystem : EntitySystem
     [Dependency] private KsProcgenPrototypeManifestSystem _definitions = default!;
     [Dependency] private KsProcgenPreviewOperationSystem _operations = default!;
 
-    internal sealed record PreparedRoom(KsProcgenPlacementCandidate Placement, KsProcgenLayoutRoomBinding Binding,
+    internal sealed record PreparedRoom(string? FamilyId, string? OptionId, string MemberId, string AssetId,
         string OwnerId, Vector2i Origin, int Turns, KsProcgenRoomTerrainPlan Terrain, KsProcgenRoomInstantiationSystem.PreparedRoom Entities,
-        IReadOnlyList<KsProcgenPortGeometry> Ports);
+        IReadOnlyList<KsProcgenPortGeometry> Ports, string? ConstantRegionId);
 
     internal bool TryInstantiate(KsProcgenProject project, string areaId, KsProcgenRoomMapManifest source,
         KsProcgenRoomEntityExtraction extraction, EntityUid frameUid, List<EntityUid> allocations,
@@ -95,8 +96,8 @@ public sealed partial class KsProcgenLayoutInstantiationSystem : EntitySystem
                         cancellationToken: cancellationToken)) return false;
                 if (!_rooms.TryInstantiatePrepared(room.Entities, frameUid, allocations, maximumAllocations,
                         out var members, out issue, cancellationToken: cancellationToken, referenceWork: referenceWork)) return false;
-                instances.Add(new(room.OwnerId, room.Placement.FamilyId, room.Placement.OptionId, room.Binding.MemberId,
-                    room.Binding.RoomAssetId, new(room.Terrain, members!, frameUid, room.Origin, room.Turns), room.Ports));
+                instances.Add(new(room.OwnerId, room.FamilyId, room.OptionId, room.MemberId,
+                    room.AssetId, new(room.Terrain, members!, frameUid, room.Origin, room.Turns), room.Ports, room.ConstantRegionId));
             }
             if (!_definitions.Matches(extraction.Definitions, out issue)) return false;
             foreach (var room in instances)

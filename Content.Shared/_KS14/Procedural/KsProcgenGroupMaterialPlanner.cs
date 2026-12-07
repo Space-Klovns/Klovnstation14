@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Content.Shared.Maps;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
@@ -13,6 +14,7 @@ public enum KsProcgenGroupMaterialStatus : byte
     InvalidInput,
     IncompatibleMaterials,
     BudgetExceeded,
+    Cancelled,
 }
 
 /// <summary>Exact writable-cell choices; read-only floor and host context are never emitted.</summary>
@@ -45,13 +47,15 @@ public static class KsProcgenGroupMaterialPlanner
 
     public static KsProcgenGroupMaterialResult Plan(IPrototypeManager prototypeManager, KsProcgenRequest request,
         KsProcgenGroupPartitionResult partition, KsProcgenThemeAssignmentResult themes,
-        int maximumExpandedCells = 262_144)
+        int maximumExpandedCells = 262_144, CancellationToken cancellationToken = default)
     {
         var expanded = 0;
-        KsProcgenGroupMaterialResult Fail(KsProcgenGroupMaterialStatus status, string code) => new()
+        KsProcgenGroupMaterialResult Fail(KsProcgenGroupMaterialStatus status, string code)
         {
-            Status = status, Issue = new(code, "Owned material choices did not validate."), ExpandedCells = expanded,
-        };
+            if (cancellationToken.IsCancellationRequested) { status = KsProcgenGroupMaterialStatus.Cancelled; code = "GroupMaterialCancelled"; }
+            return new() { Status = status, Issue = new(code, "Owned material choices did not validate."), ExpandedCells = expanded };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out var issue))
             return new() { Status = KsProcgenGroupMaterialStatus.InvalidInput, Issue = issue };
         if (prototypeManager == null || partition == null || partition.Status != KsProcgenEntranceSceneStatus.Candidate ||
@@ -63,7 +67,7 @@ public static class KsProcgenGroupMaterialPlanner
             maximumExpandedCells is < 0 or > 1_000_000)
             return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "InvalidGroupMaterialInput");
         var analysis = KsProcgenEntranceSceneAnalyzer.AnalyzeNormalized(shape, request.ConnectivityPolicy, request.RootCells,
-            partition.Analysis.ConfigurationId!, partition.Scene, Math.Min(131_072, maximumExpandedCells));
+            partition.Analysis.ConfigurationId!, partition.Scene, Math.Min(131_072, maximumExpandedCells), cancellationToken: cancellationToken);
         expanded += analysis.ExpandedCells;
         if (analysis.Status != KsProcgenEntranceSceneStatus.Candidate)
             return Fail(analysis.Status == KsProcgenEntranceSceneStatus.BudgetExceeded
@@ -82,6 +86,7 @@ public static class KsProcgenGroupMaterialPlanner
         var themedWalls = new HashSet<Vector2i>();
         foreach (var region in themes.Regions)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
             if (region == null || region.Theme == null || !Enum.IsDefined(region.Kind) ||
                 string.IsNullOrWhiteSpace(region.Id) || !regionIds.Add(region.Id) ||
                 region.FloorCells.Count is < 1 or > 4_096 || region.WallCells.Count > 4_096 ||
@@ -93,13 +98,17 @@ public static class KsProcgenGroupMaterialPlanner
                 return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "InvalidMaterialOwnership");
             foreach (var cell in region.FloorCells)
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
                 if (!ownerByCell.TryGetValue(cell, out var actual) || actual.Component != owner.Component ||
                     !regionByFloor.TryAdd(cell, region))
                     return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "InvalidMaterialOwnership");
             }
             foreach (var cell in region.WallCells)
+            {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
                 if (!walls.Contains(cell) || !themedWalls.Add(cell))
                     return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "InvalidThemedWallCoverage");
+            }
         }
         if (!floor.SetEquals(regionByFloor.Keys))
             return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "IncompleteMaterialFloorCoverage");
@@ -115,8 +124,9 @@ public static class KsProcgenGroupMaterialPlanner
         var shortfall = 0;
         foreach (var network in partition.Regions.OrderBy(network => network.Id, StringComparer.Ordinal))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
             if (network == null || !networkIds.Add(network.Id) || network.Partition == null ||
-                network.Partition.Status is KsProcgenPartitionStatus.InvalidInput or KsProcgenPartitionStatus.BudgetExceeded or KsProcgenPartitionStatus.RequiredRoomRejected ||
+                network.Partition.Status is KsProcgenPartitionStatus.InvalidInput or KsProcgenPartitionStatus.BudgetExceeded or KsProcgenPartitionStatus.RequiredRoomRejected or KsProcgenPartitionStatus.Cancelled ||
                 network.GroupIds.Count > 64 || network.ProtectedCells.Count > 4_096 ||
                 network.Partition.FloorCells.Count is < 1 or > 4_096 || network.Partition.WallCells.Count > 4_096 ||
                 network.Partition.DoorOpenings.Count > 4_096 ||
@@ -126,13 +136,20 @@ public static class KsProcgenGroupMaterialPlanner
                 !network.ProtectedCells.ToHashSet().SetEquals(network.Partition.FloorCells.Where(partition.ProtectedCells.Contains)))
                 return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "InvalidMaterialNetwork");
             foreach (var cell in network.Partition.FloorCells)
+            {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
                 if (!ownerByCell.TryGetValue(cell, out var actual) || actual.Component != owner.Component || !localFloor.Add(cell))
                     return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "InvalidMaterialNetwork");
+            }
             foreach (var cell in network.Partition.WallCells)
+            {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
                 if (!themedWalls.Contains(cell) || !localWalls.Add(cell))
                     return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "InvalidMaterialNetwork");
+            }
             foreach (var door in network.Partition.DoorOpenings)
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
                 if (!shape.CanWrite(door.Threshold) || !doorCells.Add(door.Threshold) ||
                     !ownerByCell.TryGetValue(door.Threshold, out var thresholdOwner) || thresholdOwner.Component != owner.Component ||
                     !ownerByCell.TryGetValue(door.InsideApproach, out var insideOwner) || insideOwner.Component != owner.Component ||
@@ -145,7 +162,8 @@ public static class KsProcgenGroupMaterialPlanner
             var primary = network.Partition.FloorCells.Where(cell => partition.ProtectedCells.Contains(cell) || !shape.CanWrite(cell)).ToFrozenSet();
             var material = KsProcgenMaterialPlanner.Plan(prototypeManager,
                 new() { Status = KsProcgenThemeAssignmentStatus.Selected, Regions = networkThemes }, network.Partition,
-                request.Seed, protectedPrimaryCells: primary);
+                request.Seed, protectedPrimaryCells: primary, cancellationToken: cancellationToken);
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
             if (material.Status != KsProcgenMaterialStatus.Planned)
                 return Fail(material.Status == KsProcgenMaterialStatus.NoCompatibleDoor
                     ? KsProcgenGroupMaterialStatus.IncompatibleMaterials : KsProcgenGroupMaterialStatus.InvalidInput, material.Issue!.Code);
@@ -159,6 +177,7 @@ public static class KsProcgenGroupMaterialPlanner
             shortfall += material.AccentShortfall;
             foreach (var region in networkThemes)
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
                 if (!KsProcgenSelectedContent.TryWall(prototypeManager, region.Theme, out var family))
                     return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "MissingOwnedMaterialPrototype");
                 var wallId = family!.InteriorWall;
@@ -176,6 +195,7 @@ public static class KsProcgenGroupMaterialPlanner
         var unattached = 0;
         foreach (var start in KsProcgenGeometry.SortCells(walls))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
             if (!remaining.Remove(start))
                 continue;
             var cells = new List<Vector2i>();
@@ -184,6 +204,7 @@ public static class KsProcgenGroupMaterialPlanner
             queue.Enqueue(start);
             while (queue.TryDequeue(out var cell))
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
                 if (expanded >= maximumExpandedCells)
                     return Fail(KsProcgenGroupMaterialStatus.BudgetExceeded, "GroupMaterialExpansionBudget");
                 expanded++;
@@ -205,7 +226,11 @@ public static class KsProcgenGroupMaterialPlanner
                 return Fail(KsProcgenGroupMaterialStatus.IncompatibleMaterials,
                     cells.Any(separation.Contains) ? "ConflictingSeparationWallMaterials" : "ConflictingInteriorWallMaterials");
             var regionId = incidentRegions.OrderBy(id => id, StringComparer.Ordinal).First();
-            foreach (var cell in cells.Where(separation.Contains)) wallChoices.Add(new(cell, regionId, materialByRegion[regionId]));
+            foreach (var cell in cells.Where(separation.Contains))
+            {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
+                wallChoices.Add(new(cell, regionId, materialByRegion[regionId]));
+            }
         }
         if (tiles.Count != floor.Count(shape.CanWrite) || wallChoices.Count != walls.Count || doors.Count != doorCells.Count)
             return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "IncompleteOwnedMaterials");
@@ -221,6 +246,7 @@ public static class KsProcgenGroupMaterialPlanner
         hash.AddInt(openings.Length);
         foreach (var opening in openings)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
             hash.AddString(opening.FirstZoneId); hash.AddString(opening.SecondZoneId);
             AddCell(opening.Threshold); AddCell(opening.InsideApproach); AddCell(opening.OutsideApproach);
         }
@@ -228,23 +254,30 @@ public static class KsProcgenGroupMaterialPlanner
         hash.AddInt(orderedTiles.Count);
         foreach (var tile in orderedTiles)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
             AddCell(tile.Cell); hash.AddString(tile.RegionId); hash.AddString(tile.TileId); hash.AddInt(tile.Accent ? 1 : 0);
         }
         hash.AddInt(orderedWalls.Count);
         foreach (var wall in orderedWalls)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
             AddCell(wall.Cell); hash.AddString(wall.RegionId); hash.AddString(wall.EntityId);
             hash.AddInt(separation.Contains(wall.Cell) ? 1 : 0);
         }
         hash.AddInt(orderedDoors.Count);
-        foreach (var door in orderedDoors) { AddCell(door.Cell); hash.AddString(door.RegionId); hash.AddString(door.EntityId); }
+        foreach (var door in orderedDoors)
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled");
+            AddCell(door.Cell); hash.AddString(door.RegionId); hash.AddString(door.EntityId);
+        }
         void AddCell(Vector2i cell) { hash.AddInt(cell.X); hash.AddInt(cell.Y); }
-        return new()
+        var result = new KsProcgenGroupMaterialResult
         {
             Status = KsProcgenGroupMaterialStatus.Planned, Tiles = orderedTiles, Walls = orderedWalls, Doors = orderedDoors,
             DoorOpenings = KsProcgenReadOnly.Copy(openings),
             SeparationWalls = separation.ToFrozenSet(), UnattachedWallCells = unattached, AccentShortfall = shortfall,
             ExpandedCells = expanded, MaterialHash = hash.Value,
         };
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupMaterialCancelled") : result;
     }
 }

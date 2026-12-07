@@ -23,6 +23,15 @@ public sealed partial class KsProcgenPrototypeManifestSystem
 
     private bool TryBindResolvedSourcesCore(KsProcgenPrototypeManifest manifest,
         IEnumerable<KsProcgenResolvedPrototypeSourceRequest> sources, out KsProcgenPrototypeManifest? bound,
+        out KsProcgenIssue? issue, CancellationToken cancellationToken, AuthoredReplayBudget? replayBudget) =>
+        ObserveCapture<KsProcgenPrototypeManifest>(() =>
+        {
+            var success = TryBindResolvedSourcesObservedCore(manifest, sources, out var result, out var failure, cancellationToken, replayBudget);
+            return (success, result, failure);
+        }, out bound, out issue);
+
+    private bool TryBindResolvedSourcesObservedCore(KsProcgenPrototypeManifest manifest,
+        IEnumerable<KsProcgenResolvedPrototypeSourceRequest> sources, out KsProcgenPrototypeManifest? bound,
         out KsProcgenIssue? issue, CancellationToken cancellationToken, AuthoredReplayBudget? replayBudget)
     {
         bound = null; issue = null;
@@ -58,7 +67,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             if (!TryNativeRecapture(manifest, out var native, out issue, cancellationToken: cancellationToken, replayBudget: replayBudget)) return false;
             if (!SameNativeManifest(manifest, native!, replayAllowance: replayBudget.Context, cancellationToken: cancellationToken))
             { issue = new("PrototypeManifestChanged", "Native context changed before source binding."); return false; }
-            var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken, replayAllowance: replayBudget.Authored) { Nodes = native!.Nodes, Characters = native.Characters,
+            var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken, replayAllowance: replayBudget.Authored, readCheckpoint: _readOperations.ReadCheckpoint) { Nodes = native!.Nodes, Characters = native.Characters,
                 ValidationNodes = native.ValidationNodes, CaptureTraversalNodes = native.CaptureTraversalNodes, AuthoredReferences = native.ReferenceOccurrences };
             var bindings = new List<KsProcgenResolvedPrototypeSource>();
             foreach (var source in requests.Values.OrderBy(source => source.Kind, StringComparer.Ordinal).ThenBy(source => source.PrototypeId, StringComparer.Ordinal))
@@ -69,6 +78,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             cancellationToken.ThrowIfCancellationRequested();
             if (!MatchesCore(native, out issue, cancellationToken, replayBudget)) return false;
             if (!CheckSourceMetadataCatalogs(bindings, work, cancellationToken, out issue)) return false;
+            work.CheckReadInputs();
             cancellationToken.ThrowIfCancellationRequested();
             bound = native.WithResolvedSources(bindings, work.Nodes, work.Characters, work.ValidationNodes, work.CaptureTraversalNodes,
                 accountBytes: replayBudget.Authored.Bytes, accountCharacters: replayBudget.Authored.Characters,
@@ -147,12 +157,10 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         cancellationToken.ThrowIfCancellationRequested();
         if (!validation.Valid)
         { issue = new(work.IssueCode ?? "InvalidResolvedPrototypeSourceFields", "Source fields must validate under the registered native schema and invalid-world-default policy."); return false; }
-        var parsed = _serializationManager.Read(type, root, context: context, skipHook: true, notNullableOverride: true);
+        var parsed = ReadCapturedInput(type, root, context, work, skipHook: true);
         if (parsed is not IPrototype prototype || prototype.ID != request.PrototypeId || parsed.GetType() != type)
         { issue = new("InvalidResolvedPrototypeSourceIdentity", "Native source reading changed the selected identity or registered root type."); return false; }
-        var image = new KsProcgenCapturedDataWriter(_serializationManager, context, native.Limits.TraversalNodesPerImage,
-            native.Limits.MaximumDepth, cancellationToken: cancellationToken, inputPreflightGap: context.ObserveInputPreflightGap,
-            captureTraversalWork: context.CaptureTraversalWork).Write(type, parsed);
+        var image = WriteCapturedData(type, parsed, context, native.Limits);
         var canonical = new StringBuilder();
         if (!work.Write(image, canonical, 0, normalizeEntity: type == typeof(EntityPrototype)))
         { issue = new(work.IssueCode!, "Resolved source images share the cumulative manifest allowance."); return false; }
@@ -188,7 +196,12 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         if (!TryNativeRecapture(native, out var after, out issue, cancellationToken: cancellationToken, replayBudget: replayBudget)) return false;
         if (SameNativeManifest(native, after!, replayAllowance: replayBudget.Context, cancellationToken: cancellationToken))
         {
-            try { return CheckSourceMetadataCatalogs(retained.ResolvedSources, work!, cancellationToken, out issue); }
+            try
+            {
+                if (!CheckSourceMetadataCatalogs(retained.ResolvedSources, work!, cancellationToken, out issue)) return false;
+                work!.CheckReadInputs();
+                return true;
+            }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             { issue = new("ResolvedPrototypeSourceCancelled", "Metadata inference stability checking was cancelled."); return false; }
             catch (KsProcgenCapturedPrototypeException exception)
@@ -209,7 +222,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         {
             replayBudget ??= new(retained.Limits, cancellationToken);
             work = new CaptureWork(retained.Limits, cancellationToken: cancellationToken,
-                replayAllowance: replayBudget.Authored) { Nodes = native.Nodes, Characters = native.Characters,
+                replayAllowance: replayBudget.Authored, readCheckpoint: _readOperations.ReadCheckpoint) { Nodes = native.Nodes, Characters = native.Characters,
                 ValidationNodes = native.ValidationNodes, CaptureTraversalNodes = native.CaptureTraversalNodes, AuthoredReferences = native.ReferenceOccurrences };
             var candidates = new HashSet<(string Kind, string Id)>();
             if (candidate)

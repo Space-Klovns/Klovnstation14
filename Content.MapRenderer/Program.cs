@@ -28,7 +28,17 @@ namespace Content.MapRenderer
 
             var testContext = new ExternalTestContext("Content.MapRenderer", Console.Out);
 
-            PoolManager.Startup();
+            // KS14 start: opt-in procgen exports feed the normal file-map rendering path.
+            // Add renderer-only compatibility only for these generated diagnostic sessions.
+            PoolManager.Startup(arguments.ProcgenExamples || arguments.ProcgenCompatibility ? [typeof(Content.MapRenderer._KS14.Procedural.ProcgenRendererEntryPoint).Assembly] : []);
+            if (arguments.ProcgenExamples)
+            {
+                var generated = await Content.MapRenderer._KS14.Procedural.ProcgenShowcaseExporter.Generate(
+                    arguments.Maps, Path.Combine(arguments.OutputPath, "Maps"), testContext);
+                arguments.Maps = generated;
+                arguments.ArgumentsAreFileNames = true;
+            }
+            // KS14 end
             if (arguments.Maps.Count == 0)
             {
                 Console.WriteLine("Didn't specify any maps to paint! Loading the map list...");

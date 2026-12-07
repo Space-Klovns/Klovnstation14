@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -30,7 +31,7 @@ public sealed class KsProcgenBoundGasDomain
     public KsProcgenAtmosphereProfile? NominalProfile { get; }
 }
 
-public enum KsProcgenGasBindingStatus : byte { Bound, InvalidInput, Rejected, BudgetExceeded }
+public enum KsProcgenGasBindingStatus : byte { Bound, InvalidInput, Rejected, BudgetExceeded, Cancelled }
 
 /// <summary>Immutable target bindings. Supplied gas components and existing gas still require engine inspection.</summary>
 public sealed class KsProcgenGasBindingResult
@@ -79,16 +80,20 @@ public static class KsProcgenGasBindings
 {
     public static KsProcgenGasBindingResult Bind(KsProcgenRequestSnapshot request,
         IReadOnlyList<KsProcgenGasRoomTarget> rooms, IReadOnlyList<KsProcgenGasDomainTarget> domains,
-        int maximumWork = 262_144, KsProcgenAtmosphereProfile? themeProfile = null)
+        int maximumWork = 262_144, KsProcgenAtmosphereProfile? themeProfile = null, CancellationToken cancellationToken = default)
     {
         var work = 0;
-        KsProcgenGasBindingResult Fail(KsProcgenGasBindingStatus status, string code, string? details = null) =>
-            new(status, new(code, details ?? "Gas assignments could not bind to the complete candidate."), [], [], work, request?.DeclarationHash ?? 0);
+        KsProcgenGasBindingResult Fail(KsProcgenGasBindingStatus status, string code, string? details = null)
+        {
+            if (cancellationToken.IsCancellationRequested) { status = KsProcgenGasBindingStatus.Cancelled; code = "GasBindingCancelled"; }
+            return new(status, new(code, details ?? "Gas assignments could not bind to the complete candidate."), [], [], work, request?.DeclarationHash ?? 0);
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasBindingCancelled");
         if (request == null || rooms == null || domains == null || rooms.Count > 256 || domains.Count > 4096 || maximumWork is < 0 or > 1_000_000)
             return Fail(KsProcgenGasBindingStatus.InvalidInput, "InvalidGasBindingInput");
         bool Spend()
         {
-            if (work >= maximumWork) return false;
+            if (cancellationToken.IsCancellationRequested || work >= maximumWork) return false;
             work++;
             return true;
         }
@@ -98,6 +103,7 @@ public static class KsProcgenGasBindings
         var roomByCell = new Dictionary<Vector2i, string>(); var gasCells = new HashSet<Vector2i>();
         foreach (var room in rooms)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasBindingCancelled");
             if (room == null || !Id(room.Id) || room.Cells == null || room.Cells.Count == 0 || !roomIds.Add(room.Id)) return Fail(KsProcgenGasBindingStatus.InvalidInput, "InvalidGasRoomTarget");
             foreach (var cell in room.Cells)
             {
@@ -107,6 +113,7 @@ public static class KsProcgenGasBindings
         }
         foreach (var domain in domains)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasBindingCancelled");
             if (domain == null || !Id(domain.Id) || domain.Cells == null || domain.Cells.Count == 0 || !domainIds.Add(domain.Id))
                 return Fail(KsProcgenGasBindingStatus.InvalidInput, "InvalidGasDomainTarget");
             foreach (var cell in domain.Cells)
@@ -131,6 +138,7 @@ public static class KsProcgenGasBindings
         var visitedRooms = new HashSet<string>(StringComparer.Ordinal);
         foreach (var domain in domains.OrderBy(domain => domain.Id, StringComparer.Ordinal))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasBindingCancelled");
             var memberRooms = domain.Cells.Where(roomByCell.ContainsKey).Select(cell => roomByCell[cell]).Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).ToArray();
             var demands = new List<KsProcgenGasDemand>(); var unassigned = false;
             foreach (var roomId in memberRooms.Length == 0 ? new string?[] { null } : memberRooms.Select(id => (string?) id))
@@ -205,8 +213,10 @@ public static class KsProcgenGasBindings
                 Requirement: KsProcgenAtmosphereRequirement.Required } || assignments.Any(assignment =>
                 assignment.Profile.Mode != KsProcgenAtmosphereMode.Preserve && assignment.Profile.Requirement == KsProcgenAtmosphereRequirement.Required)))
             return Fail(KsProcgenGasBindingStatus.Rejected, "GasRequestHasNoVolume");
-        return new(KsProcgenGasBindingStatus.Bound, null, bound, omissions.OrderBy(omission => omission.AssignmentId, StringComparer.Ordinal)
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasBindingCancelled");
+        var result = new KsProcgenGasBindingResult(KsProcgenGasBindingStatus.Bound, null, bound, omissions.OrderBy(omission => omission.AssignmentId, StringComparer.Ordinal)
             .ThenBy(omission => omission.DomainId, StringComparer.Ordinal).ThenBy(omission => omission.RoomId, StringComparer.Ordinal), work, request.DeclarationHash);
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenGasBindingStatus.Cancelled, "GasBindingCancelled") : result;
     }
 
     private static bool Id(string value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 512 && value.All(character => character is >= '!' and <= '~');

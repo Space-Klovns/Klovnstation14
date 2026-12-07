@@ -20,6 +20,15 @@ public sealed partial class KsProcgenPrototypeManifestSystem
     private bool TryBindAuthoredSourcesCore(KsProcgenPrototypeManifest manifest,
         IEnumerable<KsProcgenAuthoredPrototypeDeclaration> declarations, IEnumerable<KsProcgenPrototypeReference> roots,
         out KsProcgenPrototypeManifest? bound, out KsProcgenIssue? issue, CancellationToken cancellationToken,
+        AuthoredReplayBudget? replayBudget) => ObserveCapture<KsProcgenPrototypeManifest>(() =>
+        {
+            var success = TryBindAuthoredSourcesObservedCore(manifest, declarations, roots, out var result, out var failure, cancellationToken, replayBudget);
+            return (success, result, failure);
+        }, out bound, out issue);
+
+    private bool TryBindAuthoredSourcesObservedCore(KsProcgenPrototypeManifest manifest,
+        IEnumerable<KsProcgenAuthoredPrototypeDeclaration> declarations, IEnumerable<KsProcgenPrototypeReference> roots,
+        out KsProcgenPrototypeManifest? bound, out KsProcgenIssue? issue, CancellationToken cancellationToken,
         AuthoredReplayBudget? replayBudget)
     {
         bound = null; issue = null;
@@ -71,7 +80,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             if (!SameNativeManifest(manifest, native!, replayAllowance: replayBudget.Context, cancellationToken: cancellationToken))
                 throw new KsProcgenCapturedPrototypeException("PrototypeManifestChanged");
             var set = new KsProcgenAuthoredPrototypeSet(rows.Values, accountBytes: replayBudget.Authored.Bytes, cancellationToken: cancellationToken);
-            var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken, replayAllowance: replayBudget.Authored) { Nodes = native!.Nodes, Characters = native.Characters,
+            var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken, replayAllowance: replayBudget.Authored, readCheckpoint: _readOperations.ReadCheckpoint) { Nodes = native!.Nodes, Characters = native.Characters,
                 ValidationNodes = native.ValidationNodes, CaptureTraversalNodes = native.CaptureTraversalNodes, AuthoredReferences = native.ReferenceOccurrences };
             var resolved = ResolveAuthoredSet(set, work, cancellationToken);
             var requests = new List<KsProcgenResolvedPrototypeSourceRequest>();

@@ -1,6 +1,5 @@
 using System.Linq;
 using Content.Shared._KS14.Procedural;
-using Content.Shared.Doors.Components;
 using Robust.Shared.Maths;
 
 namespace Content.Server._KS14.Procedural;
@@ -31,8 +30,6 @@ public sealed partial class KsProcgenRoomFixtureSystem
         var view = new SceneView(stage, stage.GridUid, floor, blocked, new HashSet<EntityUid>());
         if (!TryScene(view, work, out var scene, out var issue)) return work.Report(issue!);
         if (stage.Rooms.Any(room => room.Ports.Count == 0)) return work.Report("UnsupportedHybridUnclassifiedRoom");
-        if (stage.SpawnedEntities.Any(uid => HasComp<DoorComponent>(uid)))
-            return work.Report("UnsupportedHybridOperationalDoorsRequired");
         var crossings = new HashSet<(Vector2i From, Vector2i To)>();
         var terminals = stage.Connectivity.Roots.ToHashSet();
         foreach (var port in stage.Connectivity.Ports)
@@ -58,6 +55,10 @@ public sealed partial class KsProcgenRoomFixtureSystem
             budgets.MaximumFixturePairs, budgets.MaximumScannedEntities, budgets.MaximumExpandedCells, budgets.MaximumFloorProbes,
             maximumReferenceReadbackWork: 0, capturePaths: true, maximumWitnessSteps: budgets.MaximumWitnessSteps,
             inspectedScene: scene, permittedStep: CanStep);
+        var declarations = DeclaredRoomDoors(stage.Rooms).Concat(stage.Generated
+            .SelectMany(part => DeclaredGeneratedDoors(part.Scene, part.Entities)));
+        report = InspectDoorPreconditions(view, actorUid, ordered[0], ordered, scene, report, work,
+            budgets.MaximumWitnessSteps, declarations, permittedStep: CanStep);
         return report with { ScannedEntities = work.ScannedEntities, ReferenceReadbackWork = work.ReferenceReadbackWork };
     }
 }

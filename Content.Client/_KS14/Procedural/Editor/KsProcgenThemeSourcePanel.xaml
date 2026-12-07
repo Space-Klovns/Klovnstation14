@@ -1,0 +1,22 @@
+<BoxContainer xmlns="https://spacestation14.io" Orientation="Vertical" Margin="12" SeparationOverride="6">
+    <RichTextLabel Name="Identity"/>
+    <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+        <OptionButton Name="SourceKind" HorizontalExpand="True"/>
+        <Button Name="Previous" Text="{Loc 'ks-procgen-source-previous'}" Disabled="True"/>
+        <Label Name="PageNumber"/>
+        <Button Name="Next" Text="{Loc 'ks-procgen-source-next'}" Disabled="True"/>
+    </BoxContainer>
+    <RichTextLabel Name="Integrity"/>
+    <RichTextLabel Name="Authoring"/>
+    <RichTextLabel Name="RequestStatus" Visible="False"/>
+    <Label Text="{Loc 'ks-procgen-source-sha'}"/>
+    <LineEdit Name="SourceHash" Editable="False"/>
+    <Label Text="{Loc 'ks-procgen-source-canonical-sha'}"/>
+    <LineEdit Name="CanonicalHash" Editable="False"/>
+    <TextEdit Name="Body" Editable="False" HorizontalExpand="True" VerticalExpand="True" MinHeight="220"/>
+    <RichTextLabel Name="RecordedOrigin" Visible="False"/>
+    <RichTextLabel Name="RecoveryExplanation" Visible="False"/>
+    <Button Name="RecoverDraft" Text="{Loc 'ks-procgen-source-recover'}" Visible="False" Disabled="True"/>
+    <RichTextLabel Name="RecoveryStatus" Visible="False"/>
+    <RichTextLabel Name="Explanation"/>
+</BoxContainer>

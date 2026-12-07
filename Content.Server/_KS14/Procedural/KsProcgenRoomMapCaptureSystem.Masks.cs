@@ -22,17 +22,24 @@ public sealed class KsProcgenRoomMapNativeMask
 
 public sealed class KsProcgenRoomMapMaskResult
 {
-    internal KsProcgenRoomMapMaskResult(string sourceHash, IEnumerable<KsProcgenRoomMapNativeMask> rooms, int probes)
-    { SourceContentHash = sourceHash; Rooms = Array.AsReadOnly(rooms.ToArray()); CellProbes = probes; }
+    internal KsProcgenRoomMapMaskResult(string sourceHash, IEnumerable<KsProcgenRoomMapNativeMask> rooms, int probes,
+        IReadOnlyList<KsProcgenConstantSourceBinding> constants)
+    {
+        SourceContentHash = sourceHash;
+        Rooms = Array.AsReadOnly(rooms.ToArray());
+        Constants = constants;
+        CellProbes = probes;
+    }
     public string SourceContentHash { get; }
     public IReadOnlyList<KsProcgenRoomMapNativeMask> Rooms { get; }
     public int CellProbes { get; }
+    public IReadOnlyList<KsProcgenConstantSourceBinding> Constants { get; }
 }
 
 public sealed partial class KsProcgenRoomMapCaptureSystem
 {
     /// <summary>Match room-local masks at their source origin to one selected or unambiguous unit grid.</summary>
-    public bool TryReconcileRoomMasks(KsProcgenProject project, KsProcgenRoomMapManifest source,
+    private bool TryReconcileRoomMasksObservedCore(KsProcgenProject project, KsProcgenRoomMapManifest source,
         out KsProcgenRoomMapMaskResult? result, out KsProcgenIssue? issue,
         int maximumCellProbes = 524_288, CancellationToken cancellationToken = default)
     {
@@ -99,7 +106,10 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
                     return Reject("RoomMapSourceMaskMismatch", "No native unit grid contains every declared occupied extraction cell.", out issue);
                 masks.Add(new(binding.RoomAssetId, binding.ResourcePath, selected.YamlUid, room.SourceOrigin, nativeCells));
             }
-            result = new(source.ContentHash, masks, probes); return true;
+            if (!TryBindConstantSources(spec, source, masks, maximumCellProbes, ref probes, cancellationToken,
+                    out var constants, out issue)) return false;
+            result = new(source.ContentHash, masks, probes, constants!);
+            return true;
         }
         catch (OperationCanceledException)
         { return Reject("RoomMapMaskCancelled", "Native mask matching was cancelled.", out issue); }

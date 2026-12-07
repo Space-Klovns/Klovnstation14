@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -30,22 +31,24 @@ public sealed class KsProcgenGroupHullWallResult
 public static class KsProcgenGroupHullWallPlanner
 {
     public static KsProcgenGroupHullWallResult Plan(IPrototypeManager prototypeManager, KsProcgenRequest request,
-        KsProcgenGroupPartitionResult partition, KsProcgenThemeAssignmentResult themes, int maximumExpandedCells = 262_144)
+        KsProcgenGroupPartitionResult partition, KsProcgenThemeAssignmentResult themes, int maximumExpandedCells = 262_144, CancellationToken cancellationToken = default)
     {
         var expanded = 0;
-        KsProcgenGroupHullWallResult Fail(KsProcgenGroupMaterialStatus status, string code) => new()
+        KsProcgenGroupHullWallResult Fail(KsProcgenGroupMaterialStatus status, string code)
         {
-            Status = status, Issue = new(code, "Owned hull-wall prototype proposal did not complete."), ExpandedCells = expanded,
-        };
+            if (cancellationToken.IsCancellationRequested) { status = KsProcgenGroupMaterialStatus.Cancelled; code = "GroupHullWallCancelled"; }
+            return new() { Status = status, Issue = new(code, "Owned hull-wall prototype proposal did not complete."), ExpandedCells = expanded };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupHullWallCancelled");
         if (maximumExpandedCells is < 0 or > 1_000_000)
             return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "InvalidHullWallBudget");
         var materials = KsProcgenGroupMaterialPlanner.Plan(prototypeManager, request, partition, themes,
-            maximumExpandedCells: maximumExpandedCells);
+            maximumExpandedCells: maximumExpandedCells, cancellationToken: cancellationToken);
         expanded += materials.ExpandedCells;
         if (materials.Status != KsProcgenGroupMaterialStatus.Planned)
             return Fail(materials.Status, materials.Issue!.Code);
         var boundary = KsProcgenGroupHullBoundaryAnalyzer.Analyze(request, partition,
-            maximumExpandedCells: maximumExpandedCells - expanded);
+            maximumExpandedCells: maximumExpandedCells - expanded, cancellationToken: cancellationToken);
         expanded += boundary.ExpandedCells;
         if (boundary.Status != KsProcgenEntranceSceneStatus.Candidate)
             return Fail(boundary.Status == KsProcgenEntranceSceneStatus.BudgetExceeded
@@ -53,12 +56,19 @@ public static class KsProcgenGroupHullWallPlanner
         var regionById = themes.Regions.ToDictionary(region => region.Id, StringComparer.Ordinal);
         var incidentByCell = boundary.Edges.Where(edge => edge.Kind == KsProcgenOwnedBoundaryKind.WritableEnvelope)
             .GroupBy(edge => edge.BoundaryCell).ToDictionary(group => group.Key, group => group.Select(edge => edge.FloorCell).ToHashSet());
+        foreach (var (corner, owners) in boundary.CornerEnvelopeOwners)
+        {
+            if (!incidentByCell.TryGetValue(corner, out var incident))
+                incidentByCell.Add(corner, incident = []);
+            incident.UnionWith(owners);
+        }
         var regionByFloor = themes.Regions.SelectMany(region => region.FloorCells.Select(cell => (cell, region.Id)))
             .ToDictionary(entry => entry.cell, entry => entry.Id);
         var utilityByCell = new Dictionary<Vector2i, HashSet<string>>();
         foreach (var region in themes.Regions.Where(region => region.UtilityRoom != null))
         foreach (var cell in region.UtilityRoom!.ReusedHullCells)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupHullWallCancelled");
             if (expanded >= maximumExpandedCells)
                 return Fail(KsProcgenGroupMaterialStatus.BudgetExceeded, "UtilityHullMaterialBudget");
             expanded++;
@@ -71,6 +81,7 @@ public static class KsProcgenGroupHullWallPlanner
         var walls = new List<KsProcgenWallChoice>();
         foreach (var cell in KsProcgenGeometry.SortCells(boundary.RequiredEnvelopeCells))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupHullWallCancelled");
             if (expanded >= maximumExpandedCells)
                 return Fail(KsProcgenGroupMaterialStatus.BudgetExceeded, "HullWallSelectionExpansionBudget");
             expanded++;
@@ -80,10 +91,11 @@ public static class KsProcgenGroupHullWallPlanner
             var regionIds = incidentRegions.Concat(utilityRegions)
                 .Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).ToArray();
             if (regionIds.Length == 0)
-                return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "MissingUtilityHullMaterialOwner");
+                return Fail(KsProcgenGroupMaterialStatus.InvalidInput, "MissingHullMaterialOwner");
             string? entityId = null;
             foreach (var regionId in regionIds)
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupHullWallCancelled");
                 var theme = regionById[regionId].Theme;
                 if (!KsProcgenSelectedContent.TryWall(prototypeManager, theme, out var family) ||
                     string.IsNullOrWhiteSpace(family!.HullWall) || !prototypeManager.TryIndex<EntityPrototype>(family.HullWall, out _))
@@ -101,13 +113,15 @@ public static class KsProcgenGroupHullWallPlanner
         hash.AddInt(walls.Count);
         foreach (var wall in walls)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupHullWallCancelled");
             hash.AddInt(wall.Cell.X); hash.AddInt(wall.Cell.Y);
             hash.AddString(wall.RegionId); hash.AddString(wall.EntityId);
         }
-        return new()
+        var result = new KsProcgenGroupHullWallResult
         {
             Status = KsProcgenGroupMaterialStatus.Planned, Boundary = boundary, InteriorMaterials = materials,
             HullWalls = KsProcgenReadOnly.Copy(walls), ExpandedCells = expanded, WallProposalHash = hash.Value,
         };
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenGroupMaterialStatus.Cancelled, "GroupHullWallCancelled") : result;
     }
 }

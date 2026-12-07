@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Threading;
 using Content.Server._KS14.Procedural.Authoring;
 using Content.Shared._KS14.Procedural;
+using Content.Shared._KS14.Procedural.Editor;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Utility;
 
@@ -34,6 +35,7 @@ public sealed partial class KsProcgenProjectLibrarySystem : EntitySystem
         public string CanonicalSha256 = string.Empty;
         public StoredPrototypeInputs? NativeInputs;
         public StoredRoomMaps? RoomMaps;
+        public KsProcgenEditorProjectValues? EditorForm;
     }
 
     public bool TrySave(KsProcgenProject project, out string? key, out KsProcgenIssue? issue,
@@ -60,7 +62,7 @@ public sealed partial class KsProcgenProjectLibrarySystem : EntitySystem
     }
 
     private bool TryStore(KsProcgenProject project, KsProcgenAuthoredDocument source, out string? key,
-        out KsProcgenIssue? issue, CancellationToken cancellationToken, StoredPrototypeInputs? nativeInputs = null, StoredRoomMaps? roomMaps = null)
+        out KsProcgenIssue? issue, CancellationToken cancellationToken, StoredPrototypeInputs? nativeInputs = null, StoredRoomMaps? roomMaps = null, KsProcgenEditorProjectValues? editorForm = null)
     {
         key = null; issue = null;
         // Caller-supplied capture limits may be larger than the persistence contract.
@@ -75,7 +77,7 @@ public sealed partial class KsProcgenProjectLibrarySystem : EntitySystem
             var saved = new StoredProject
             {
                 SchemaVersion = roomMaps != null ? 3 : nativeInputs == null ? 1 : 2,
-                NativeInputs = nativeInputs, RoomMaps = roomMaps, Key = candidate, DocumentId = project.DocumentId, Revision = project.Revision,
+                EditorForm = editorForm?.Copy(), NativeInputs = nativeInputs, RoomMaps = roomMaps, Key = candidate, DocumentId = project.DocumentId, Revision = project.Revision,
                 DeclarationHash = project.DeclarationHash, Source = source.CopyBytes(),
                 SourceSha256 = source.SourceSha256, CanonicalSha256 = source.CanonicalSha256,
             };
@@ -119,12 +121,25 @@ public sealed partial class KsProcgenProjectLibrarySystem : EntitySystem
     internal bool TryLoadForGeneration(string key, out KsProcgenProject? project,
         out KsProcgenPrototypeManifest? definitions, out KsProcgenRoomMapManifest? roomMaps, out KsProcgenIssue? issue,
         CancellationToken cancellationToken = default) =>
-        TryLoadStored(key, out project, out _, out definitions, out roomMaps, out issue, allowNativeSources: true,
-            allowRoomMaps: true, cancellationToken, requireNativeClosure: true);
+        TryLoadForGeneration(key, out project, out definitions, out roomMaps, out _, out issue,
+            cancellationToken: cancellationToken);
+
+    internal bool TryLoadForGeneration(string key, out KsProcgenProject? project,
+        out KsProcgenPrototypeManifest? definitions, out KsProcgenRoomMapManifest? roomMaps,
+        out KsProcgenRoomEntityExtraction? extraction, out KsProcgenIssue? issue,
+        CancellationToken cancellationToken = default)
+    {
+        KsProcgenRoomEntityExtraction? verified = null;
+        var loaded = TryLoadStored(key, out project, out _, out definitions, out roomMaps, out issue, allowNativeSources: true,
+            allowRoomMaps: true, cancellationToken, requireNativeClosure: true, validatedExtraction: value => verified = value);
+        extraction = loaded ? verified : null;
+        return loaded;
+    }
 
     private bool TryLoadStored(string key, out KsProcgenProject? project, out KsProcgenAuthoredDocument? source,
         out KsProcgenPrototypeManifest? definitions, out KsProcgenRoomMapManifest? roomMaps, out KsProcgenIssue? issue,
-        bool allowNativeSources, bool allowRoomMaps, CancellationToken cancellationToken, bool requireNativeClosure = false)
+        bool allowNativeSources, bool allowRoomMaps, CancellationToken cancellationToken, bool requireNativeClosure = false, Action<KsProcgenEditorProjectValues, KsProcgenUtilityDraft>? validatedEditor = null,
+        Action<KsProcgenRoomEntityExtraction>? validatedExtraction = null)
     {
         project = null; source = null; definitions = null; roomMaps = null; issue = null;
         if (!Guid.TryParseExact(key, "N", out var storageId) || storageId == Guid.Empty ||
@@ -162,6 +177,8 @@ public sealed partial class KsProcgenProjectLibrarySystem : EntitySystem
                 candidateProject.DeclarationHash != saved.DeclarationHash)
             { issue = new("ProjectDeclarationDrift", "The saved project no longer matches the receiving catalog and envelope."); return false; }
             if (!_documents.TryExportProject(candidateProject, out _, out issue, cancellationToken: cancellationToken)) return false;
+            KsProcgenUtilityDraft? editorUtilities = null;
+            if (saved.EditorForm != null && !TryMatchEditorForm(candidateProject, saved.EditorForm, out editorUtilities, out issue)) return false;
             cancellationToken.ThrowIfCancellationRequested();
             KsProcgenPrototypeManifest? restoredDefinitions = null;
             if (saved.NativeInputs != null && !TryRestorePrototypeInputs(saved.NativeInputs, out restoredDefinitions,
@@ -169,9 +186,12 @@ public sealed partial class KsProcgenProjectLibrarySystem : EntitySystem
             if (restoredDefinitions != null && !ProjectNativeCoverage(candidateProject, restoredDefinitions, cancellationToken))
             { issue = new("ProjectNativeCoverageDrift", "Saved native inputs do not cover this project's content and utility candidates."); return false; }
             KsProcgenRoomMapManifest? restoredMaps = null;
+            KsProcgenRoomEntityExtraction? restoredExtraction = null;
             if (saved.RoomMaps != null && (restoredDefinitions == null || !TryRestoreRoomMaps(candidateProject, restoredDefinitions,
-                    saved.RoomMaps, out restoredMaps, out issue, cancellationToken))) return false;
+                    saved.RoomMaps, out restoredMaps, out restoredExtraction, out issue, cancellationToken))) return false;
             cancellationToken.ThrowIfCancellationRequested();
+            if (saved.EditorForm != null) validatedEditor?.Invoke(saved.EditorForm, editorUtilities!);
+            if (restoredExtraction != null) validatedExtraction?.Invoke(restoredExtraction);
             project = candidateProject; source = candidateSource; definitions = restoredDefinitions; roomMaps = restoredMaps;
             return true;
         }

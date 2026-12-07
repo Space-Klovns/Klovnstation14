@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Linq;
 using Robust.Shared.Maths;
 
@@ -404,12 +405,14 @@ public static class KsProcgenGeometry
         return new Vector2i((int) resultX, (int) resultY);
     }
 
-    public static IReadOnlyList<IReadOnlyList<Vector2i>> ConnectedComponents(IReadOnlySet<Vector2i> cells)
+    public static IReadOnlyList<IReadOnlyList<Vector2i>> ConnectedComponents(IReadOnlySet<Vector2i> cells, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var unvisitedSet = new HashSet<Vector2i>(cells);
         var components = new List<IReadOnlyList<Vector2i>>();
         foreach (var startCell in SortCells(cells))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!unvisitedSet.Remove(startCell))
                 continue;
 
@@ -418,6 +421,7 @@ public static class KsProcgenGeometry
             queue.Enqueue(startCell);
             while (queue.TryDequeue(out var cell))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 foreach (var offset in CardinalOffsets)
                 {
                     var neighbor = cell + offset;
@@ -432,6 +436,7 @@ public static class KsProcgenGeometry
             components.Add(SortCells(component));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return components;
     }
 

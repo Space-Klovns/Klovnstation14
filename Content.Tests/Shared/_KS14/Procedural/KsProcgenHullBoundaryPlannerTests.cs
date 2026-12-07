@@ -8,8 +8,9 @@ namespace Content.Tests.Shared._KS14.Procedural;
 [TestFixture]
 public sealed class KsProcgenHullBoundaryPlannerTests
 {
-    [Test]
-    public void EnvelopeCoversEveryThinFootprintEdgeWithoutClaimingGasSeal()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ThinFootprintNeedsCardinalCornerJoins(bool includeCorners)
     {
         var floor = Enumerable.Range(0, 3).Select(x => new Vector2i(x, 0)).ToArray();
         var envelope = floor.SelectMany(cell => new[]
@@ -17,6 +18,9 @@ public sealed class KsProcgenHullBoundaryPlannerTests
             cell + new Vector2i(0, 1), cell + new Vector2i(0, -1),
             cell + new Vector2i(1, 0), cell + new Vector2i(-1, 0),
         }).Where(cell => !floor.Contains(cell)).Distinct().ToList();
+        Vector2i[] corners = [new(-1, -1), new(-1, 1), new(3, -1), new(3, 1)];
+        if (includeCorners)
+            envelope.AddRange(corners);
         var request = new KsProcgenRequest
         {
             RequestId = "ThinWithEnvelope",
@@ -29,7 +33,10 @@ public sealed class KsProcgenHullBoundaryPlannerTests
             floor, []);
         Assert.Multiple(() =>
         {
-            Assert.That(result.Status, Is.EqualTo(KsProcgenHullBoundaryStatus.Classified));
+            Assert.That(result.Status, Is.EqualTo(includeCorners
+                ? KsProcgenHullBoundaryStatus.Classified
+                : KsProcgenHullBoundaryStatus.UnresolvedBoundary));
+            Assert.That(result.UnresolvedCorners, Is.EquivalentTo(includeCorners ? [] : corners));
             Assert.That(result.Edges.Count, Is.EqualTo(8));
             Assert.That(result.RequiredEnvelopeCells, Is.EquivalentTo(envelope));
             Assert.That(result.Edges.All(edge => edge.Kind == KsProcgenBoundaryKind.WritableEnvelope),

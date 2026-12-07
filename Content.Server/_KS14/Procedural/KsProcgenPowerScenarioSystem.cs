@@ -13,6 +13,28 @@ public sealed partial class KsProcgenPowerScenarioSystem : EntitySystem
     [Dependency] private IParallelManager _parallel = default!;
     [Dependency] private GeneratorSystem _fuelSources = default!;
 
+    internal (KsProcgenPowerScenarioResult Nominal, KsProcgenPowerScenarioResult? DeclaredPeak) EvaluateHostedScenarios(
+        KsProcgenInitialElectricalReceipt receipt, KsProcgenElectricalProfile profile, KsProcgenSourceWorkLedger? sourceWork,
+        CancellationToken cancellationToken)
+    {
+        var remaining = sourceWork?.Remaining(KsProcgenSourceWorkKind.HostedPowerScenarioWork) ??
+            KsProcgenPowerScenarioOptions.DefaultMaximumWork;
+        var nominal = EvaluateScenario(KsProcgenPowerLoadScenarioKind.Nominal);
+        var peak = nominal.Status == KsProcgenPowerScenarioStatus.BudgetExceeded
+            ? null : EvaluateScenario(KsProcgenPowerLoadScenarioKind.DeclaredPeak);
+        return (nominal, peak);
+
+        KsProcgenPowerScenarioResult EvaluateScenario(KsProcgenPowerLoadScenarioKind kind)
+        {
+            var options = new KsProcgenPowerScenarioOptions { MaximumWork = remaining };
+            var scenario = Evaluate(receipt, profile, kind, options, cancellationToken);
+            remaining -= scenario.Work;
+            sourceWork?.ChargeExecuted(KsProcgenSourceWorkKind.HostedPowerScenarioWork, scenario.Work);
+            cancellationToken.ThrowIfCancellationRequested();
+            return scenario;
+        }
+    }
+
     internal KsProcgenPowerScenarioResult Evaluate(KsProcgenInitialElectricalReceipt receipt,
         KsProcgenElectricalProfile profile, KsProcgenPowerLoadScenarioKind kind, KsProcgenPowerScenarioOptions options,
         CancellationToken cancellationToken)
@@ -27,13 +49,11 @@ public sealed partial class KsProcgenPowerScenarioSystem : EntitySystem
                     ModelsLocalSolidFuel = options.ModelLocalSolidFuel, ModelsLocalChemicalFuel = options.ModelLocalChemicalFuel };
         bool Spend(int amount)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (amount < 0 || amount > options.MaximumWork - used) return false;
             used += amount; return true;
         }
-        if (!Enum.IsDefined(kind) || options.MaximumWork is < 0 or > 67_108_864 || options.MaximumNodes is < 1 or > 4096 ||
-            !float.IsFinite(options.StepSeconds) || options.StepSeconds is <= 0f or > 1f ||
-            !float.IsFinite(options.RelativeTolerance) || options.RelativeTolerance is < 0f or > 0.01f ||
-            profile.StartupTicks is < 0 or > 3600 || profile.ObservationTicks is < 1 or > 3600)
+        if (!ValidOptions(profile, kind, options))
             return Result(KsProcgenPowerScenarioStatus.Unsupported, "PowerScenarioOptionsInvalid");
         var scenario = kind == KsProcgenPowerLoadScenarioKind.Nominal ? receipt.LoadScenarios?.Nominal : receipt.LoadScenarios?.DeclaredPeak;
         if (scenario == null || !scenario.DemandBindingsComplete || scenario.DemandMargin != profile.DemandMargin)
@@ -84,6 +104,13 @@ public sealed partial class KsProcgenPowerScenarioSystem : EntitySystem
             return Result(KsProcgenPowerScenarioStatus.EngineFailure, "PowerScenarioNativeFailure");
         }
     }
+
+    internal static bool ValidOptions(KsProcgenElectricalProfile profile, KsProcgenPowerLoadScenarioKind kind,
+        KsProcgenPowerScenarioOptions options) =>
+        Enum.IsDefined(kind) && options.MaximumWork is >= 0 and <= 67_108_864 && options.MaximumNodes is >= 1 and <= 4096 &&
+        float.IsFinite(options.StepSeconds) && options.StepSeconds is > 0f and <= 1f &&
+        float.IsFinite(options.RelativeTolerance) && options.RelativeTolerance is >= 0f and <= 0.01f &&
+        profile.StartupTicks is >= 0 and <= 3600 && profile.ObservationTicks is >= 1 and <= 3600;
 
     private static KsProcgenPowerScenarioStatus Status(string issue) => issue is "PowerScenarioWorkBudget" or "PowerScenarioNodeBudget"
         ? KsProcgenPowerScenarioStatus.BudgetExceeded : KsProcgenPowerScenarioStatus.Unsupported;

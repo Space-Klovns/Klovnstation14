@@ -25,6 +25,7 @@ public sealed partial class KsProcgenRoomInstantiationSystem
             if (entityProbes >= maximumEntityProbes || sourceWork?.Spend(KsProcgenSourceWorkKind.EligibilityMembers) == false)
                 return Reject("RoomPlacementProbeBudget", "Mounting checks exceeded their shared entity allowance.", out issue);
             entityProbes++;
+            if (!TryCheckSourceLifecycle(entity, out issue)) return false;
             if (!entity.HasComponentContract)
                 return Reject("RoomInstantiationComponentContractRequired", "Native room eligibility requires captured component membership.", out issue);
             if (!entity.HasNetworkContract)

@@ -44,6 +44,7 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
         internal string SourceContentHash { get; }
         internal string ExtractionContentHash { get; }
         internal int RoomCount => _rooms.Length;
+        internal int ConstantRoomCount => Connectivity.ConstantRegions.Count;
         internal int EntityCount { get; }
         internal int TerrainCellCount { get; }
         internal int SourceTileProbes { get; }

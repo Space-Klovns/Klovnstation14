@@ -14,6 +14,7 @@ internal static class KsProcgenIrregularSizeGoalSubdivision
         IReadOnlyList<Vector2i> cells, IReadOnlyList<KsProcgenRoomSizeGoal> goals, int minimumRoomCells,
         KsProcgenPartitionWorkBudget? workBudget = null)
     {
+        if (workBudget != null && !workBudget.CheckActive()) return [];
         var count = goals.Sum(goal => (long) goal.TargetCount);
         if (cells.Count is < 1 or > 4096 || count is < 1 or > 64) return [];
         var ordered = goals.OrderByDescending(goal => goal.MaxCells).ThenBy(goal => goal.Id, StringComparer.Ordinal)
@@ -25,12 +26,22 @@ internal static class KsProcgenIrregularSizeGoalSubdivision
             var spatialGoals = reflected ? ordered.Reverse().ToArray() : ordered;
             foreach (var acrossX in new[] { true, false })
             {
+                if (workBudget != null && !workBudget.CheckActive()) return [];
+                if (workBudget != null && !workBudget.SubdivisionProbe()) return KsProcgenReadOnly.Copy(layouts);
                 int Coordinate(Vector2i cell) => acrossX ? cell.X : cell.Y;
                 int CrossCoordinate(Vector2i cell) => acrossX ? cell.Y : cell.X;
                 var minimum = cells.Min(Coordinate);
                 var length = (long) cells.Max(Coordinate) - minimum + 1;
                 if (length is < 2 or > 4096 || length < count * 2) continue;
-                var columns = cells.GroupBy(Coordinate).OrderBy(group => group.Key).ToArray();
+                var grouped = new SortedDictionary<int, List<Vector2i>>();
+                foreach (var cell in cells)
+                {
+                    if (workBudget != null && !workBudget.Expand()) return [];
+                    var coordinate = Coordinate(cell);
+                    if (!grouped.TryGetValue(coordinate, out var column)) grouped.Add(coordinate, column = new());
+                    column.Add(cell);
+                }
+                var columns = grouped.Values.ToArray();
                 if (columns.Length != length) continue;
                 var spans = columns.Select(group => group.Select(CrossCoordinate).ToHashSet()).ToArray();
                 var splitColumns = spans.Any(span => (long) span.Max() - span.Min() + 1 != span.Count);
@@ -64,6 +75,7 @@ internal static class KsProcgenIrregularSizeGoalSubdivision
                 }
                 void Search(int roomIndex, int start)
                 {
+                    if (workBudget != null && !workBudget.CheckActive()) return;
                     var goal = spatialGoals[roomIndex];
                     var last = roomIndex == spatialGoals.Length - 1;
                     var maximumEnd = columns.Length - (spatialGoals.Length - roomIndex - 1) * 2;
@@ -73,7 +85,9 @@ internal static class KsProcgenIrregularSizeGoalSubdivision
                             spans[start - 1].Contains(cross) && spans[start + 1].Contains(cross))) return;
                     for (var end = last ? columns.Length : start + 2; end <= maximumEnd; end++)
                     {
-                        if (probes >= 4096 || vectors.Count >= 8 || workBudget?.ExhaustedCode != null) return;
+                        if (vectors.Count >= 8 || workBudget != null && !workBudget.CheckActive()) return;
+                        if (probes >= 4096) { workBudget?.TruncateSubdivision(); return; }
+                        if (workBudget != null && !workBudget.SubdivisionProbe()) return;
                         probes++;
                         var size = prefix[end] - prefix[start] - loss;
                         if (size > goal.MaxCells) break;
@@ -85,19 +99,13 @@ internal static class KsProcgenIrregularSizeGoalSubdivision
                     }
                 }
                 Search(0, 0);
-                if (workBudget?.ExhaustedCode != null) return [];
+                if (workBudget != null && !workBudget.CheckActive()) return [];
                 for (var variant = 0; variant < vectors.Count; variant++)
                 {
-                    var zones = new List<KsProcgenZone>();
-                    for (var index = 0; index < spatialGoals.Length; index++)
-                    {
-                        var start = vectors[variant][index];
-                        var end = vectors[variant][index + 1];
-                        zones.Add(new($"{networkId}/SizeGoal/{index:D3}", KsProcgenZoneKind.RoomProposal,
-                            KsProcgenGeometry.SortCells(cells.Where(cell => Coordinate(cell) - minimum >= start &&
-                                Coordinate(cell) - minimum < end)), SizeGoalId: spatialGoals[index].Id));
-                    }
-                    layouts.Add(new(acrossX, KsProcgenReadOnly.Copy(zones)) { Reflected = reflected, WidthVariant = variant });
+                    if (workBudget != null && !workBudget.CheckActive()) return [];
+                    if (!KsProcgenSizeGoalSubdivision.TryBuildStripZones(networkId, cells, spatialGoals,
+                            acrossX, false, minimum, vectors[variant], workBudget, out var zones)) return [];
+                    layouts.Add(new(acrossX, zones) { Reflected = reflected, WidthVariant = variant });
                 }
                 if (count == 1 && vectors.Count != 0) break;
             }

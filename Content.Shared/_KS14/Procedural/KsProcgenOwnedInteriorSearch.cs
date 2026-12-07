@@ -119,7 +119,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
                 return Stop(KsProcgenOwnedPlanStatus.InvalidInput, captureIssue!.Code);
             request = snapshot!.CopyRequest();
         }
-        if (!ValidateInput(prototypeManager, request, themeId, context, exteriorFacts, budgets, out var shape, out var issue,
+        if (!ValidateInput(prototypeManager, request, themeId, context, exteriorFacts, budgets, out var shape, out var issue, out _,
                 content: content, gasContext: gasContext, electricalContext: electricalContext, deferGasBinding: deferGasBinding))
             return Stop(KsProcgenOwnedPlanStatus.InvalidInput, issue!.Code);
         if (content == null && !KsProcgenThemeCatalog.TryCapture(prototypeManager, themeId, out content, out issue))
@@ -301,13 +301,15 @@ public static partial class KsProcgenOwnedInteriorPlanner
 
     private static bool ValidateInput(IPrototypeManager prototypeManager, KsProcgenRequest request, string themeId,
         KsProcgenGroupRouteContext context, IReadOnlyList<KsProcgenExteriorWindowFact> exteriorFacts,
-        KsProcgenOwnedPlanBudgets budgets, out KsProcgenNormalizedShape? shape, out KsProcgenIssue? issue,
+        KsProcgenOwnedPlanBudgets budgets, out KsProcgenNormalizedShape? shape, out KsProcgenIssue? issue, out bool electricalDisabled,
         KsProcgenThemeCatalog? content = null, KsProcgenGasPlanningContext? gasContext = null, KsProcgenElectricalPlanningContext? electricalContext = null,
         bool deferGasBinding = false, bool deferElectricalRouting = false, bool placeElectricalInfrastructure = true)
     {
+        electricalDisabled = false;
         if (!KsProcgenGeometry.TryNormalize(request, out shape, out issue))
             return false;
-        if (!ValidateUtilityContexts(prototypeManager, request, themeId, shape!, content, gasContext, electricalContext, out issue, deferGasBinding: deferGasBinding))
+        if (!ValidateUtilityContexts(prototypeManager, request, themeId, shape!, content, gasContext, electricalContext, out issue,
+                deferGasBinding: deferGasBinding, hasHostCableCapture: context?.HostCableCandidates != null))
             return false;
         if (content != null && content.Theme.Id != themeId)
         {
@@ -318,13 +320,12 @@ public static partial class KsProcgenOwnedInteriorPlanner
             !KsProcgenAtmosphereProfiles.CheckPlanningSupport(prototypeManager, request, out issue, themeId: content == null ? themeId : null))
             return false;
         if (electricalContext == null && prototypeManager != null &&
-            !KsProcgenElectricalProfiles.CheckPlanningSupport(prototypeManager, request, out issue, themeId: content == null ? themeId : null))
+            !KsProcgenElectricalProfiles.CheckPlanningSupport(prototypeManager, request, out issue, out electricalDisabled,
+                themeId: content == null ? themeId : null, capturedDefault: content?.Theme.Electrical))
             return false;
-        if (!deferGasBinding && gasContext == null && content?.Theme.Atmosphere != null || electricalContext == null && content?.Theme.Electrical != null)
+        if (!deferGasBinding && gasContext == null && content?.Theme.Atmosphere != null)
         {
-            issue = !deferGasBinding && gasContext == null && content.Theme.Atmosphere != null
-                ? new("AtmospherePlanningUnsupported", "The owned planner cannot yet realize captured atmosphere defaults.")
-                : new("ElectricalPlanningUnsupported", "The owned planner cannot yet realize captured electrical defaults.");
+            issue = new("AtmospherePlanningUnsupported", "The owned planner cannot yet realize captured atmosphere defaults.");
             return false;
         }
         if (prototypeManager == null || string.IsNullOrWhiteSpace(themeId) || context == null || exteriorFacts == null ||

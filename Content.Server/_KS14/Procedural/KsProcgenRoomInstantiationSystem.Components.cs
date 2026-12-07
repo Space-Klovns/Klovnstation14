@@ -48,6 +48,12 @@ public sealed partial class KsProcgenRoomInstantiationSystem
         if (networkIssue != null)
             return networkIssue == "ComponentMembershipBudget" ? ComponentBudget(out issue) :
                 Reject("RoomInstantiation" + networkIssue, "The copied member's native network map changed.", out issue);
+        if (!work.Spend()) return ComponentBudget(out issue);
+        var hasSpriteImage = TryComp(memberUid, out KsProcgenSpriteOverrideComponent? spriteOverride);
+        if (hasSpriteImage != (source.ClientSpriteImage != null) ||
+            hasSpriteImage && (spriteOverride!.Image != source.ClientSpriteImage ||
+                network!.Inspect(Factory.GetRegistration(typeof(KsProcgenSpriteOverrideComponent)), spriteOverride, declaredEnabled: true) != null))
+            return Reject("RoomInstantiationClientSpriteDrift", "The copied member's client Sprite declaration changed.", out issue);
         var networkIndex = 0;
         foreach (var name in source.RequiredComponentTypes)
         {

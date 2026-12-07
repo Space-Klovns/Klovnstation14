@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -27,17 +28,21 @@ internal sealed class KsProcgenPackingRejections
     }
 
     internal bool TryContains(IReadOnlyList<KsProcgenPlacementCandidate> placements, int maximumWork,
-        out bool rejected, out int work)
+        out bool rejected, out int work, CancellationToken cancellationToken = default)
     {
         rejected = false; work = 0;
+        if (cancellationToken.IsCancellationRequested) return false;
         if (Count == 0) return true;
         if (!TryFreeze(placements, out var identity) || !TryKey(identity, maximumWork, out var key, out work)) return false;
+        if (cancellationToken.IsCancellationRequested) return false;
         if (!_covers.TryGetValue(key, out var bucket)) return true;
         foreach (var cover in bucket)
         {
+            if (cancellationToken.IsCancellationRequested) return false;
             if (!ChargeComparison(identity, maximumWork, ref work)) return false;
             if (cover.SequenceEqual(identity)) { rejected = true; break; }
         }
+        if (cancellationToken.IsCancellationRequested) { rejected = false; return false; }
         return true;
     }
 

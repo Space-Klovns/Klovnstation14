@@ -21,7 +21,7 @@ public sealed partial class KsProcgenAuthoredDocumentSystem
     }
 
     /// <summary>Only four fixed authoring DTO roots can enter generated deserialization.</summary>
-    private bool TryReadSpec<T>(KsProcgenAuthoredDocument document, string kind, out T? spec,
+    private bool TryReadSpecObservedCore<T>(KsProcgenAuthoredDocument document, string kind, out T? spec,
         out KsProcgenIssue? issue, CancellationToken cancellationToken) where T : class
     {
         spec = null; issue = null;
@@ -52,7 +52,7 @@ public sealed partial class KsProcgenAuthoredDocumentSystem
         }
     }
 
-    private bool TryWriteSpec<T>(T spec, string kind, out KsProcgenAuthoredDocument? document,
+    private bool TryWriteSpecObservedCore<T>(T spec, string kind, out KsProcgenAuthoredDocument? document,
         out KsProcgenIssue? issue, CancellationToken cancellationToken) where T : class
     {
         document = null; issue = null;
@@ -63,7 +63,7 @@ public sealed partial class KsProcgenAuthoredDocumentSystem
             cancellationToken.ThrowIfCancellationRequested();
             var context = new ContentContext(_serialization);
             var limits = new KsProcgenAuthoredDocumentLimits();
-            var root = new KsProcgenCapturedDataWriter(_serialization, context, limits.MaximumNodes, limits.MaximumDepth, cancellationToken: cancellationToken).Write(typeof(T), spec);
+            var root = new KsProcgenCapturedDataWriter(_serialization, context, limits.MaximumNodes, limits.MaximumDepth, cancellationToken: cancellationToken, readCheckpoint: _readOperations.ReadCheckpoint).Write(typeof(T), spec);
             using var text = new KsProcgenBoundedSourceWriter(limits.MaximumBytes, cancellationToken);
             root.Write(text);
             return TryCapture(Utf8.GetBytes(text.ToString()), out document, out issue, limits: limits, cancellationToken: cancellationToken);
@@ -79,7 +79,7 @@ public sealed partial class KsProcgenAuthoredDocumentSystem
         }
     }
 
-    private bool TryMatchSpecs<T>(T expected, T actual, string kind, out KsProcgenIssue? issue,
+    private bool TryMatchSpecsObservedCore<T>(T expected, T actual, string kind, out KsProcgenIssue? issue,
         CancellationToken cancellationToken) where T : class
     {
         issue = null;
@@ -92,7 +92,7 @@ public sealed partial class KsProcgenAuthoredDocumentSystem
             string Canonical(T spec)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var root = new KsProcgenCapturedDataWriter(_serialization, context, limits.MaximumNodes, limits.MaximumDepth, cancellationToken: cancellationToken).Write(typeof(T), spec);
+                var root = new KsProcgenCapturedDataWriter(_serialization, context, limits.MaximumNodes, limits.MaximumDepth, cancellationToken: cancellationToken, readCheckpoint: _readOperations.ReadCheckpoint).Write(typeof(T), spec);
                 if (!KsProcgenPrototypeManifestSystem.TryCanonicalBody(root, CanonicalLimits(limits), out var body, out var code, out _, out _))
                     throw new KsProcgenCapturedPrototypeException(code!);
                 cancellationToken.ThrowIfCancellationRequested();

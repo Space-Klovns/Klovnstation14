@@ -61,6 +61,7 @@ namespace Content.MapRenderer.Painters
             if (_map is RenderMapFile mapFile)
             {
                 using var stream = File.OpenRead(mapFile.FileName);
+                var mapData = _KS14.Procedural.ProcgenSpriteMapInput.Read(stream); // KS14: retain client-only rows from the same native input.
 
                 await _pair.Server.WaitPost(() =>
                 {
@@ -73,9 +74,13 @@ namespace Content.MapRenderer.Painters
                         },
                     };
 
-                    if (!_pair.Server.System<MapLoaderSystem>().TryLoadGeneric(stream, mapFile.FileName, out var loadResult, loadOptions))
+                    // KS14 start: bind captured Sprite rows to entities loaded from the same document.
+                    loadOptions.DeserializationOptions.StoreYamlUids = mapData.HasSpriteOverrides;
+                    if (!_pair.Server.System<MapLoaderSystem>().TryLoadGeneric(mapData.Root, mapFile.FileName, out var loadResult, loadOptions))
                         throw new IOException($"File {mapFile.FileName} could not be read");
 
+                    _procgenSpriteOverrides = mapData.Bind(_pair.Server.EntMan, loadResult);
+                    // KS14 end
                     _grids = loadResult.Grids.ToArray();
                 });
             }
@@ -156,6 +161,7 @@ namespace Content.MapRenderer.Painters
             await _pair.RunTicksSync(10);
             await Task.WhenAll(client.WaitIdleAsync(), server.WaitIdleAsync());
 
+            await ApplyProcgenSpriteOverrides(); // KS14: apply captured visuals on the private renderer client.
             var tilePainter = new TilePainter(client, server);
             using var entityPainter = new GridPainter(client, server, drawWiresLast: drawWiresLast); // KS14: own native image caches for this paint operation.
             var xformQuery = sEntityManager.GetEntityQuery<TransformComponent>();

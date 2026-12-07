@@ -12,9 +12,16 @@ public sealed record KsProcgenElectricalCable(string PrototypeId, Vector2i Cell,
 public sealed record KsProcgenElectricalDevicePlacement(string Id, string RegionId, string PrototypeId,
     Vector2i Cell, int QuarterTurns, bool Substation, bool WallMounted = false);
 public sealed record KsProcgenElectricalPlacement(string Id, string RegionId, string PrototypeId,
-    Vector2 Position, KsProcgenPlacementLayer Layer);
+    Vector2 Position, KsProcgenPlacementLayer Layer)
+{
+    public bool? SurfaceAnchored { get; init; }
+}
 public sealed record KsProcgenElectricalConnectionProposal(string ConsumerId, string RegionId,
-    string PrototypeId, Vector2 Position, Vector2i ProviderCell, float? NominalWatts, float? PeakWatts);
+    string PrototypeId, Vector2 Position, Vector2i ProviderCell, float? NominalWatts, float? PeakWatts)
+{
+    public bool PreservedDoor { get; init; }
+}
+public sealed record KsProcgenHostDoorReceiver(Vector2i Cell, string PrototypeId, int ReceptionRange, float NominalWatts);
 public sealed record KsProcgenElectricalOmission(string ConsumerId, string Code);
 
 /// <summary>Complete speculative cable/device reservations. No provider membership or supply certificate.</summary>
@@ -30,7 +37,7 @@ public sealed class KsProcgenElectricalPlan
         Cables = cables.OrderBy(item => item.Voltage).ThenBy(item => item.Cell.Y).ThenBy(item => item.Cell.X).ToReadOnlyList();
         Consumers = consumers.OrderBy(item => item.ConsumerId, StringComparer.Ordinal).ToReadOnlyList();
         Omissions = omissions.Distinct().OrderBy(item => item.ConsumerId, StringComparer.Ordinal).ThenBy(item => item.Code, StringComparer.Ordinal).ToReadOnlyList();
-        var hash = KsProcgenStableHash.Create(); hash.AddString("ks-electrical-plan-v2");
+        var hash = KsProcgenStableHash.Create(); hash.AddString("ks-electrical-plan-v3");
         hash.AddString(profile.SemanticHash.ToString(System.Globalization.CultureInfo.InvariantCulture));
         hash.AddString(contextHash.ToString(System.Globalization.CultureInfo.InvariantCulture));
         hash.AddString(requestHash.ToString(System.Globalization.CultureInfo.InvariantCulture)); hash.AddInt(Devices.Count);
@@ -43,6 +50,14 @@ public sealed class KsProcgenElectricalPlan
             hash.AddInt(consumer.ProviderCell.X); hash.AddInt(consumer.ProviderCell.Y); hash.AddInt(consumer.NominalWatts.HasValue ? 1 : 0);
             if (consumer.NominalWatts.HasValue) hash.AddInt(BitConverter.SingleToInt32Bits(consumer.NominalWatts.Value));
             hash.AddInt(consumer.PeakWatts.HasValue ? 1 : 0); if (consumer.PeakWatts.HasValue) hash.AddInt(BitConverter.SingleToInt32Bits(consumer.PeakWatts.Value)); }
+        var preservedDoors = Consumers.Where(consumer => consumer.PreservedDoor).ToArray();
+        if (preservedDoors.Length != 0)
+        {
+            hash.AddString("preserved-door-consumers-v1");
+            hash.AddInt(preservedDoors.Length);
+            foreach (var door in preservedDoors)
+                hash.AddString(door.ConsumerId);
+        }
         hash.AddInt(Omissions.Count); foreach (var omission in Omissions) { hash.AddString(omission.ConsumerId); hash.AddString(omission.Code); }
         if (service != null) hash.AddString(service.DeclarationHash.ToString(System.Globalization.CultureInfo.InvariantCulture));
         PlanHash = hash.Value;
@@ -82,7 +97,7 @@ public sealed partial class KsProcgenElectricalPlanningContext
         Profile = profile; ProviderRange = providerRange; UtilityContent = utilityContent;
         _facts = facts.Select(item => item with { Footprint = KsProcgenGeometry.SortCells(item.Footprint ?? new[] { Vector2i.Zero }) })
             .ToFrozenDictionary(item => item.PrototypeId, StringComparer.Ordinal);
-        var hash = KsProcgenStableHash.Create(); hash.AddString("ks-electrical-context-v2"); hash.AddString(prototypeHash);
+        var hash = KsProcgenStableHash.Create(); hash.AddString("ks-electrical-context-v3"); hash.AddString(prototypeHash);
         hash.AddString(profile.SemanticHash.ToString(System.Globalization.CultureInfo.InvariantCulture)); hash.AddInt(providerRange);
         foreach (var fact in _facts.Values.OrderBy(item => item.PrototypeId, StringComparer.Ordinal))
         { hash.AddString(fact.PrototypeId); hash.AddInt(fact.WallMounted ? 1 : 0);

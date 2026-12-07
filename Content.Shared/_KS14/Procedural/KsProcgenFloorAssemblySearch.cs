@@ -33,6 +33,7 @@ public sealed class KsProcgenFloorAssemblySearch
     private int _probeLimit;
     private int _bestScore = -1;
     private readonly KsProcgenAssemblyContinuation? _continuation;
+    private readonly KsProcgenFurnishingRotationContext? _nativeRotations;
 
     public int Probes { get; private set; }
     public int Backtracks { get; private set; }
@@ -46,12 +47,14 @@ public sealed class KsProcgenFloorAssemblySearch
         int assemblyTurn, IReadOnlySet<Vector2i> floor, IReadOnlySet<Vector2i> protectedCells,
         IReadOnlySet<Vector2i> walls, IReadOnlySet<Vector2i> alreadyOccupied, IReadOnlySet<Vector2i> alreadyBlocked,
         int seed, string regionId, int clusterIndex, int maximumProbes, int startingProbes,
-        KsProcgenRelationPathBudget pathBudget, KsProcgenAssemblyContinuation? continuation = null)
+        KsProcgenRelationPathBudget pathBudget, KsProcgenAssemblyContinuation? continuation = null,
+        KsProcgenFurnishingRotationContext? nativeRotations = null)
     {
         if (assembly.Members.Count is < 1 or > 64 || floor.Count is < 1 or > 65_536 ||
             protectedCells.Count == 0 || protectedCells.Any(cell => !floor.Contains(cell)) ||
             maximumProbes is < 1 or > 4096 || startingProbes < 0 || startingProbes > maximumProbes ||
-            assemblyTurn is < 0 or > 3)
+            assemblyTurn is < 0 or > 3 ||
+            nativeRotations != null && assembly.Members.Any(member => !nativeRotations.Covers(member.Entry.Entity)))
             throw new ArgumentException("Floor assembly search requires normalized bounded inputs.");
         _assembly = assembly;
         _members = assembly.Members.OrderBy(member => member.Id == assembly.AnchorMember ? 0 : 1)
@@ -72,6 +75,7 @@ public sealed class KsProcgenFloorAssemblySearch
         Probes = startingProbes;
         _pathBudget = pathBudget;
         _continuation = continuation;
+        _nativeRotations = nativeRotations;
     }
 
     /// <summary>True means a fully satisfied candidate or search exhaustion stops further anchor exploration.</summary>
@@ -101,13 +105,17 @@ public sealed class KsProcgenFloorAssemblySearch
         var chairs = _trial.Where(entity => entity.Role == KsProcgenEntityRole.Seat &&
                                            entity.Movement == KsProcgenMovementClass.Clear)
             .Select(entity => entity.Cell).ToHashSet();
+        var prefersWall = KsProcgenFurniturePlacementHints.PrefersWall(_assembly, member);
         var cells = memberIndex == 0 ? new[] { anchor } : _floor
-            .OrderBy(cell => Distance(cell, anchor))
+            .OrderByDescending(cell => prefersWall &&
+                KsProcgenFurniturePlacementHints.BesideWall(cell, _walls))
+            .ThenBy(cell => Distance(cell, anchor))
             .ThenBy(cell => KsProcgenFurnishingPlanner.CellRank(_seed, _regionId, member.Id, cell))
             .ThenBy(cell => cell.Y).ThenBy(cell => cell.X).ToArray();
         var turns = member.Entry.AllowedQuarterTurns.Distinct().OrderBy(turn => turn).Where(turn =>
-            member.RotationMode == KsProcgenMemberRotation.Independent ||
-            turn == (_assemblyTurn + member.LocalQuarterTurns) % 4).ToArray();
+            (member.RotationMode == KsProcgenMemberRotation.Independent ||
+             turn == (_assemblyTurn + member.LocalQuarterTurns) % 4) &&
+            (_nativeRotations == null || _nativeRotations.Allows(member.Entry.Entity, turn))).ToArray();
         if (!member.Entry.RequiresInteractionApproach && !member.ApproachLanding.HasValue &&
             !_assembly.Relations.Any(relation => relation.Subject == member.Id &&
                                                relation.Kind == KsProcgenRelationKind.FacingTarget))

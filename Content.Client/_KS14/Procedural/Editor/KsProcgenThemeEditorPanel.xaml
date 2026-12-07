@@ -1,4 +1,4 @@
-<ScrollContainer xmlns="https://spacestation14.io" HScrollEnabled="False">
+<ScrollContainer xmlns="https://spacestation14.io" xmlns:procgen="clr-namespace:Content.Client._KS14.Procedural.Editor" HScrollEnabled="False">
     <BoxContainer Orientation="Vertical" Margin="12" SeparationOverride="8">
         <Label Text="{Loc 'ks-procgen-theme-name'}"/>
         <LineEdit Name="ThemeName"/>
@@ -10,11 +10,59 @@
         <OptionButton Name="Lights"/>
         <Label Text="{Loc 'ks-procgen-theme-entities'}"/>
         <OptionButton Name="Entities"/>
+        <CheckBox Name="CustomGroups" Text="{Loc 'ks-procgen-theme-custom-groups'}"/>
+        <BoxContainer Name="GroupEditor" Orientation="Vertical" SeparationOverride="6" Visible="False">
+            <RichTextLabel Name="GroupExplanation"/>
+            <Label Text="{Loc 'ks-procgen-theme-group-activity'}"/>
+            <LineEdit Name="GroupActivities"/>
+            <RichTextLabel Name="ArrangementExplanation"/>
+            <BoxContainer Name="ArrangementRows" Orientation="Vertical" SeparationOverride="8"/>
+            <Button Name="AddArrangement" Text="{Loc 'ks-procgen-theme-arrangement-add'}"/>
+            <RichTextLabel Name="AssemblyExplanation"/>
+            <BoxContainer Name="AssemblyRows" Orientation="Vertical" SeparationOverride="8"/>
+            <Button Name="AddAssembly" Text="{Loc 'ks-procgen-theme-assembly-add'}"/>
+            <BoxContainer Name="GroupRows" Orientation="Vertical" SeparationOverride="8"/>
+            <Button Name="AddGroup" Text="{Loc 'ks-procgen-theme-group-add'}"/>
+        </BoxContainer>
+        <RichTextLabel Name="GroupValidation" Visible="False"/>
         <Label Text="{Loc 'ks-procgen-theme-atmosphere'}"/>
         <OptionButton Name="Atmosphere"/>
         <Label Text="{Loc 'ks-procgen-theme-electricity'}"/>
         <OptionButton Name="Electricity"/>
         <RichTextLabel Name="UtilityExplanation"/>
+        <CheckBox Name="CustomGas" Text="{Loc 'ks-procgen-theme-custom-gas'}"/>
+        <BoxContainer Name="GasEditor" Orientation="Vertical" SeparationOverride="4" Visible="False">
+            <CheckBox Name="GasVacuum" Text="{Loc 'ks-procgen-theme-gas-vacuum'}"/>
+            <Label Text="{Loc 'ks-procgen-theme-gas-temperature'}"/>
+            <LineEdit Name="GasTemperature"/>
+            <Label Text="{Loc 'ks-procgen-theme-gas-pressure'}"/>
+            <LineEdit Name="GasPressure"/>
+            <Label Text="{Loc 'ks-procgen-theme-gas-fractions'}"/>
+            <BoxContainer Name="GasRows" Orientation="Vertical" SeparationOverride="4"/>
+            <Button Name="AddGas" Text="{Loc 'ks-procgen-theme-gas-add'}"/>
+            <CheckBox Name="StableGas" Text="{Loc 'ks-procgen-theme-gas-stable'}"/>
+            <Label Text="{Loc 'ks-procgen-theme-gas-ticks'}"/>
+            <LineEdit Name="GasTicks"/>
+        </BoxContainer>
+        <CheckBox Name="CustomPower" Text="{Loc 'ks-procgen-theme-custom-power'}"/>
+        <BoxContainer Name="PowerEditor" Orientation="Vertical" SeparationOverride="4" Visible="False">
+            <RichTextLabel Name="PowerExplanation"/>
+            <RichTextLabel Name="ElectricalBaseStatus"/>
+            <Button Name="RebaseElectrical" Text="{Loc 'ks-procgen-theme-rebase-electrical'}" Disabled="True"/>
+            <Label Name="ElectricalRebaseReview" Visible="False"/>
+            <Label Text="{Loc 'ks-procgen-theme-power-margin'}"/>
+            <LineEdit Name="PowerMargin"/>
+            <CheckBox Name="OperatingPower" Text="{Loc 'ks-procgen-theme-power-operating'}"/>
+            <Label Text="{Loc 'ks-procgen-theme-power-startup'}"/>
+            <LineEdit Name="PowerStartup"/>
+            <Label Text="{Loc 'ks-procgen-theme-power-observation'}"/>
+            <LineEdit Name="PowerTicks"/>
+            <CheckBox Name="OverrideCharge" Text="{Loc 'ks-procgen-theme-power-override-charge'}"/>
+            <Label Text="{Loc 'ks-procgen-theme-power-charge'}"/>
+            <LineEdit Name="PowerCharge"/>
+            <CheckBox Name="BatteryOnly" Text="{Loc 'ks-procgen-theme-power-battery-only'}"/>
+        </BoxContainer>
+        <RichTextLabel Name="UtilityValidation" Visible="False"/>
         <Label Name="DensityLabel"/>
         <Slider Name="Density" MinValue="0" MaxValue="100" Rounded="True"/>
         <Label Name="CoverageLabel"/>
@@ -32,7 +80,53 @@
         <Button Name="Save" Text="{Loc 'ks-procgen-theme-save'}" Disabled="True"/>
         <RichTextLabel Name="Status"/>
         <LineEdit Name="SavedKey" Editable="False"/>
+        <Button Name="InspectSource" Text="{Loc 'ks-procgen-source-open'}" Disabled="True"/>
+        <RichTextLabel Name="SourceOpenStatus" Visible="False"/>
         <Label Name="CatalogWarning" Text="{Loc 'ks-procgen-theme-truncated'}" Visible="False"/>
         <RichTextLabel Name="Explanation"/>
+        <Label Text="{Loc 'ks-procgen-theme-scene-title'}"/>
+        <RichTextLabel Name="SceneExplanation"/>
+        <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+            <Label Text="{Loc 'ks-procgen-theme-scene-width'}"/>
+            <LineEdit Name="SceneWidth" Text="8" MinWidth="50" HorizontalExpand="True"/>
+            <Label Text="{Loc 'ks-procgen-theme-scene-height'}"/>
+            <LineEdit Name="SceneHeight" Text="8" MinWidth="50" HorizontalExpand="True"/>
+        </BoxContainer>
+        <CheckBox Name="CustomSceneShape" Text="{Loc 'ks-procgen-theme-shape-custom'}"/>
+        <CheckBox Name="EncloseSceneShape" Text="{Loc 'ks-procgen-theme-shape-enclose'}"/>
+        <BoxContainer Name="SceneShapeEditor" Orientation="Vertical" Visible="False">
+            <RichTextLabel Name="SceneShapeHelp"/>
+            <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+                <Button Name="ResizeSceneShape" Text="{Loc 'ks-procgen-theme-shape-resize'}"/>
+                <Button Name="FillSceneShape" Text="{Loc 'ks-procgen-theme-shape-fill'}"/>
+                <Button Name="ClearSceneShape" Text="{Loc 'ks-procgen-theme-shape-clear'}"/>
+            </BoxContainer>
+            <procgen:KsProcgenShapePainter Name="SceneShape"/>
+            <RichTextLabel Name="SceneShapeStatus"/>
+        </BoxContainer>
+        <CheckBox Name="CustomConnections" Text="{Loc 'ks-procgen-theme-connections-enabled'}"/>
+        <BoxContainer Name="ConnectionsEditor" Orientation="Vertical" Visible="False" SeparationOverride="6">
+            <RichTextLabel Name="ConnectionsHelp"/>
+            <BoxContainer Name="EntranceRows" Orientation="Vertical" SeparationOverride="6"/>
+            <Button Name="AddEntrance" Text="{Loc 'ks-procgen-theme-connections-add-port'}"/>
+            <BoxContainer Name="ConnectionRows" Orientation="Vertical" SeparationOverride="6"/>
+            <Button Name="AddConnectionAlternative" Text="{Loc 'ks-procgen-theme-connections-add-alternative'}"/>
+            <Button Name="ValidateConnections" Text="{Loc 'ks-procgen-theme-connections-validate'}"/>
+        </BoxContainer>
+        <Label Text="{Loc 'ks-procgen-theme-scene-seed'}"/>
+        <LineEdit Name="SceneSeed" Text="17"/>
+        <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+            <Button Name="GenerateScene" Text="{Loc 'ks-procgen-theme-scene-generate'}" Disabled="True"/>
+            <Button Name="CancelScene" Text="{Loc 'ks-procgen-theme-scene-cancel'}" Disabled="True"/>
+            <Button Name="DiscardScene" Text="{Loc 'ks-procgen-theme-scene-discard'}" Disabled="True"/>
+        </BoxContainer>
+        <Button Name="SaveSceneProject" Text="{Loc 'ks-procgen-theme-project-save'}" Disabled="True"/>
+        <Label Text="{Loc 'ks-procgen-theme-project-key'}"/>
+        <LineEdit Name="SceneProjectKey" Editable="False"/>
+        <RichTextLabel Name="SceneStatus"/>
+        <RichTextLabel Name="SceneProgress"/>
+        <RichTextLabel Name="SceneEvidence"/>
+        <RichTextLabel Name="SceneCleanup" Visible="False"/>
+        <RichTextLabel Name="SceneAttempts"/>
     </BoxContainer>
 </ScrollContainer>

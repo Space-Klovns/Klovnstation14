@@ -20,15 +20,7 @@ public sealed partial class KsProcgenPlanningSystem
             .Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).ToArray();
         if (!_prototypeManifestSystem.TrySelectCandidates(supplied, candidates,
                 catalogs.SelectMany(catalog => catalog.CandidateTileIds()), out manifest, out issue, cancellationToken: cancellationToken)) return false;
-        var snapshots = new Dictionary<string, EntityPrototype>(StringComparer.Ordinal);
-        foreach (var id in candidates)
-        {
-            if (!_prototypeManifestSystem.TryCreatePrototypeSnapshot(manifest!, id, out var snapshot, out issue, cancellationToken: cancellationToken)) return false;
-            snapshots.Add(id, snapshot!);
-        }
-        if (!_prototypeManifestSystem.Matches(manifest!, out issue, cancellationToken: cancellationToken)) return false;
-        prototypes = snapshots;
-        return true;
+        return TryCapturePlanningSnapshots(manifest!, candidates, out prototypes, out issue, cancellationToken);
     }
 
     /// <summary>Discard placements on drift while preserving nonrefundable reported search work.</summary>

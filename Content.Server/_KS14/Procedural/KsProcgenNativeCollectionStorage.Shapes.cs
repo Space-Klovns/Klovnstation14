@@ -1,3 +1,4 @@
+using Content.Server.NPC;
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Collections.Immutable;
@@ -24,6 +25,9 @@ internal static partial class KsProcgenNativeCollectionStorage
         count = 0;
         if (!work.Spend()) return KsProcgenCollectionReadStatus.BudgetExceeded;
         var type = collection.GetType();
+        if (collection is NPCBlackboard blackboard)
+            return kind == KsProcgenMapReferenceShapeKind.Dictionary ? BlackboardCount(blackboard, work, out count) :
+                KsProcgenCollectionReadStatus.Unsupported;
         CountRead read;
         switch (kind)
         {

@@ -1,3 +1,5 @@
+using Content.Shared._KS14.Procedural;
+
 namespace Content.Server._KS14.Procedural;
 
 internal enum KsProcgenSourceWorkKind : byte
@@ -5,6 +7,7 @@ internal enum KsProcgenSourceWorkKind : byte
     EligibilityOrientations, EligibilityMembers, RoomInstances, TerrainTiles, SourceTileProbes,
     ImageCharacters, Allocations, ReferenceReadback, SceneScans, FixturePairs, NativeExpandedCells,
     FloorProbes, WitnessSteps, RouteExpandedCells, RoutePassageSteps, CleanupSteps,
+    PackingGeometryWork, HostedPowerScenarioWork, HostedLightSamplingWork, HostedGasObservationWork,
 }
 
 /// <summary>
@@ -16,19 +19,24 @@ internal sealed class KsProcgenSourceWorkLedger
 {
     private readonly int[] _limits;
     private readonly int[] _used = new int[Enum.GetValues<KsProcgenSourceWorkKind>().Length];
+    private readonly Dictionary<KsProcgenPackingSearchSession, int> _packingGeometry = new(ReferenceEqualityComparer.Instance);
     internal bool AllocationOverrun => Used(KsProcgenSourceWorkKind.Allocations) > Limit(KsProcgenSourceWorkKind.Allocations);
 
     private KsProcgenSourceWorkLedger(int[] limits) => _limits = limits;
 
     internal static bool TryCreate(KsProcgenLayoutInstantiationBudgets preparation, int maximumAllocations,
-        out KsProcgenSourceWorkLedger? ledger, KsProcgenSourceConnectivityBudgets? connectivity = null)
+        out KsProcgenSourceWorkLedger? ledger, KsProcgenSourceConnectivityBudgets? connectivity = null,
+        int maximumHostedPowerScenarioWork = 0)
     {
         ledger = null; connectivity ??= new();
-        if (preparation == null || preparation.MaximumEligibilityOrientationProbes is < 0 or > 4096 ||
+        if (preparation == null || preparation.Packing == null ||
+            preparation.Packing.GeometryWorkVersion != KsProcgenPackingBudgets.CurrentGeometryWorkVersion ||
+            preparation.Packing.MaxGeometryWork is < 0 or > 64_000_000 || preparation.MaximumEligibilityOrientationProbes is < 0 or > 4096 ||
             preparation.MaximumEligibilityMemberProbes is < 0 or > 65_536 || preparation.MaximumRoomInstances is < 0 or > 512 ||
             preparation.MaximumTerrainCells is < 0 or > 65_536 || preparation.MaximumSourceTileProbes is < 0 or > 1_048_576 ||
             preparation.MaximumCleanupSteps is < 0 or > 1_048_576 ||
             preparation.MaximumImageCharacters is < 0 or > 67_108_864 || preparation.MaximumReferenceReadbackWork is < 0 or > 4_194_304 ||
+            maximumHostedPowerScenarioWork is < 0 or > KsProcgenPowerScenarioOptions.DefaultMaximumWork ||
             maximumAllocations is < 0 or > 16_384 || connectivity.MaximumScannedEntities is < 1 or > 131_072 ||
             connectivity.MaximumReferenceReadbackWork is < 0 or > 4_194_304 ||
             connectivity.MaximumFixturePairs is < 0 or > 65_536 || connectivity.MaximumExpandedCells is < 0 or > 65_536 ||
@@ -40,7 +48,8 @@ internal sealed class KsProcgenSourceWorkLedger
             preparation.MaximumImageCharacters, maximumAllocations, preparation.MaximumReferenceReadbackWork,
             connectivity.MaximumScannedEntities, connectivity.MaximumFixturePairs, connectivity.MaximumExpandedCells,
             connectivity.MaximumFloorProbes, connectivity.MaximumWitnessSteps, connectivity.MaximumRouteExpandedCells,
-            connectivity.MaximumRoutePassageSteps, preparation.MaximumCleanupSteps });
+            connectivity.MaximumRoutePassageSteps, preparation.MaximumCleanupSteps, preparation.Packing.MaxGeometryWork,
+            maximumHostedPowerScenarioWork, KsProcgenHostedLightingObservation.MaximumSamplingWork, 1_048_576 });
         return true;
     }
 
@@ -60,6 +69,15 @@ internal sealed class KsProcgenSourceWorkLedger
         if (amount < 0) { _used[index] = _limits[index]; return false; }
         _used[index] = (int) Math.Min(int.MaxValue, (long) _used[index] + amount);
         return _used[index] <= _limits[index];
+    }
+
+    internal bool ChargePackingGeometry(KsProcgenPackingSearchSession session)
+    {
+        var used = session.GeometryWork;
+        if (!_packingGeometry.TryGetValue(session, out var previous) && _packingGeometry.Count >= 4096) return false;
+        if (used < previous) return false;
+        _packingGeometry[session] = used;
+        return ChargeExecuted(KsProcgenSourceWorkKind.PackingGeometryWork, used - previous);
     }
 
     internal void ObserveAllocation()

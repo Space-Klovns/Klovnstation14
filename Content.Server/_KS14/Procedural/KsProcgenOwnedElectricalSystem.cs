@@ -47,6 +47,7 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
         var used = 0;
         bool Spend(int amount = 1)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (amount < 0 || amount > maximumWork - used) return false;
             used += amount; return true;
         }
@@ -156,15 +157,6 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
             cancellationToken.ThrowIfCancellationRequested();
             if (topology.IssueCode != null) return topology.IssueCode;
 
-            Node? FindNode(EntityUid uid, KsProcgenElectricalVoltage voltage, bool cable)
-            {
-                if (!TryComp(uid, out NodeContainerComponent? container)) return null;
-                var group = voltage == KsProcgenElectricalVoltage.High ? NodeGroupID.HVPower :
-                    voltage == KsProcgenElectricalVoltage.Medium ? NodeGroupID.MVPower : NodeGroupID.Apc;
-                var candidates = container.Nodes.Values.Where(node => node.NodeGroupID == group &&
-                    (cable ? node.GetType() == typeof(CableNode) : node.GetType() == typeof(CableDeviceNode))).ToArray();
-                return candidates.Length == 1 && candidates[0].NodeGroup != null ? candidates[0] : null;
-            }
             var mediumRoots = new HashSet<object>(); var lowRoots = new HashSet<object>();
             foreach (var device in plan.Devices)
             {
@@ -174,8 +166,8 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
                              device.Substation ? KsProcgenElectricalVoltage.High : KsProcgenElectricalVoltage.Low })
                 {
                     if (!Spend()) return "OwnedElectricalWorkBudget";
-                    if (!cableIds.TryGetValue((device.Cell, voltage), out var cableUid) || FindNode(cableUid, voltage, true) is not { } cable ||
-                        FindNode(uid, voltage, false) is not { } converter || !ReferenceEquals(cable.NodeGroup, converter.NodeGroup))
+                    if (!cableIds.TryGetValue((device.Cell, voltage), out var cableUid) || FindAuditedPowerNode(cableUid, voltage, true) is not { } cable ||
+                        FindAuditedPowerNode(uid, voltage, false) is not { } converter || !ReferenceEquals(cable.NodeGroup, converter.NodeGroup))
                         return "OwnedElectricalConverterWireMissing";
                     if (device.Substation && voltage == KsProcgenElectricalVoltage.Medium) mediumRoots.Add(converter.NodeGroup!);
                     if (!device.Substation && voltage == KsProcgenElectricalVoltage.Low) lowRoots.Add(converter.NodeGroup!);
@@ -184,7 +176,7 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
             foreach (var cable in plan.Cables)
             {
                 if (!Spend()) return "OwnedElectricalWorkBudget";
-                var node = FindNode(cableIds[(cable.Cell, cable.Voltage)], cable.Voltage, true);
+                var node = FindAuditedPowerNode(cableIds[(cable.Cell, cable.Voltage)], cable.Voltage, true);
                 if (node == null || cable.Voltage == KsProcgenElectricalVoltage.Medium && !mediumRoots.Contains(node.NodeGroup!) ||
                     cable.Voltage == KsProcgenElectricalVoltage.Low && !lowRoots.Contains(node.NodeGroup!)) return "OwnedElectricalCableNetworkDrift";
             }
@@ -248,10 +240,12 @@ public sealed partial class KsProcgenOwnedElectricalSystem : EntitySystem
             var scenarioIssue = KsProcgenPowerLoadScenarioBuilder.TryBuild(powerLinks.Inventory, actual, nativeLoadIds,
                 plan.Profile.DemandMargin, amount => Spend(amount), cancellationToken, out var loadScenarios);
             if (scenarioIssue != null) return scenarioIssue;
+            cancellationToken.ThrowIfCancellationRequested();
             prepared = new(plan.PlanHash, actual, cableIds.Count, plan.Devices.Count, used, _timing.CurTick, _timing.CurTime,
                 inventory: powerLinks.Inventory, loadScenarios: loadScenarios);
             return null;
         }
-        var result = Run(out receipt); work = used; return result;
+        try { return Run(out receipt); }
+        finally { work = used; }
     }
 }

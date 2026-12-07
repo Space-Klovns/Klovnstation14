@@ -19,8 +19,9 @@ internal sealed class KsProcgenCapturedPrototypeException(string code, string? d
 public sealed partial class KsProcgenPrototypeManifestSystem
 {
     [Dependency] private SharedTransformSystem _capturedTransforms = default!;
-    internal bool TryCreatePrototypeSnapshot(KsProcgenPrototypeManifest manifest, string id,
-        out EntityPrototype? snapshot, out KsProcgenIssue? issue, CancellationToken cancellationToken = default)
+    private bool TryCreatePrototypeSnapshotObservedCore(KsProcgenPrototypeManifest manifest, string id,
+        out EntityPrototype? snapshot, out KsProcgenIssue? issue, CancellationToken cancellationToken = default,
+        Func<bool>? readInputWork = null)
     {
         snapshot = null; issue = null;
         var body = manifest.Bodies.FirstOrDefault(body => body.Kind == KsProcgenPrototypeBodyKind.Entity && body.PrototypeId == id);
@@ -35,15 +36,17 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             if (node is not MappingDataNode || metadataNode is not MappingDataNode metadata ||
                 !metadata.TryGet<SequenceDataNode>("categories", out var categories) || categories.Count > manifest.Limits.MaximumCategoriesPerEntity)
             { issue = new("UnsupportedCapturedPrototypeMetadata", "Captured metadata requires a bounded category registry."); return false; }
+            var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken, readCheckpoint: _readOperations.ReadCheckpoint)
+                { ReadInputAllowance = readInputWork };
             var context = new PrototypeContext(_serializationManager, cancellationToken: cancellationToken);
-            var decoded = _serializationManager.Read<EntityPrototype>(node, context: context, notNullableOverride: true);
+            var decoded = ReadCapturedInput<EntityPrototype>(node, context, work);
             if (decoded.ID != id || decoded.Abstract)
             { issue = new("CapturedPrototypeIdentityMismatch", "Decoded prototype identity must match a concrete captured entity."); return false; }
-            _ = _serializationManager.Read<bool>(metadata["hideSpawnMenu"], context: context);
+            _ = ReadCapturedInput<bool>(metadata["hideSpawnMenu"], context, work);
             foreach (var category in categories)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                _ = _serializationManager.Read<EntityCategoryPrototype>(category, context: context, notNullableOverride: true);
+                _ = ReadCapturedInput<EntityCategoryPrototype>(category, context, work);
             }
             if (!metadata.TryGet<MappingDataNode>("componentNetSync", out var network) || network.Count != decoded.Components.Count)
             { issue = new("UnsupportedCapturedPrototypeMetadata", "Every blueprint component needs its captured network flag."); return false; }
@@ -52,7 +55,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!network.TryGetValue(name, out var flag))
                 { issue = new("UnsupportedCapturedPrototypeMetadata", "Captured network flag identities must match blueprint components."); return false; }
-                var enabled = _serializationManager.Read<bool>(flag, context: context);
+                var enabled = ReadCapturedInput<bool>(flag, context, work);
                 entry.Component.NetSyncEnabled = enabled;
                 if (entry.Component.NetSyncEnabled != enabled)
                 { issue = new("UnsupportedCapturedPrototypeMetadata", "Captured network flags are incompatible with the native component registration."); return false; }
@@ -61,6 +64,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             // Resolved hide/category metadata stays in the manifest and is checked on the native
             // prototype at placement/readback; public engine APIs intentionally own those setters.
             if (!MatchesSnapshot(manifest, decoded, out issue, includeMetadata: false, cancellationToken: cancellationToken)) return false;
+            work.CheckReadInputs();
             cancellationToken.ThrowIfCancellationRequested();
             snapshot = decoded; return true;
         }
@@ -75,7 +79,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         }
     }
 
-    internal bool MatchesSnapshot(KsProcgenPrototypeManifest manifest, EntityPrototype prototype, out KsProcgenIssue? issue,
+    private bool MatchesSnapshotObservedCore(KsProcgenPrototypeManifest manifest, EntityPrototype prototype, out KsProcgenIssue? issue,
         bool includeMetadata = true, CancellationToken cancellationToken = default)
     {
         issue = null;
@@ -84,7 +88,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         { issue = new("UncapturedPrototypeReference", "The instance metadata references an uncaptured prototype."); return false; }
         try
         {
-            var context = new PrototypeContext(_serializationManager, cancellationToken: cancellationToken); var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken);
+            var context = new PrototypeContext(_serializationManager, cancellationToken: cancellationToken); var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken, readCheckpoint: _readOperations.ReadCheckpoint);
             var node = WriteCapturedData(prototype.GetType(), prototype, context, manifest.Limits);
             var canonical = new StringBuilder();
             var canonicalMetadata = new StringBuilder();
@@ -121,7 +125,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
     private DataNode WriteCapturedData(Type type, object value, PrototypeContext context, KsProcgenPrototypeManifestLimits limits) =>
         new KsProcgenCapturedDataWriter(_serializationManager, context, limits.TraversalNodesPerImage, limits.MaximumDepth,
             cancellationToken: context.CancellationToken, inputPreflightGap: context.ObserveInputPreflightGap,
-            captureTraversalWork: context.CaptureTraversalWork).Write(type, value);
+            captureTraversalWork: context.CaptureTraversalWork, readCheckpoint: _readOperations.ReadCheckpoint).Write(type, value);
 
     internal EntityUid SpawnCaptured(KsProcgenPrototypeManifest manifest, string id, EntityCoordinates coordinates)
     {

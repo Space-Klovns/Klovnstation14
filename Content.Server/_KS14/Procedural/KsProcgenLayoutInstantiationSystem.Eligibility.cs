@@ -14,7 +14,7 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
     /// Exclude whole option/rotation pairs with incompatible poses or unverified component schemas. Native
     /// terrain, physical access, support and runtime checks still run on the selected complete plan.
     /// </summary>
-    private bool TryEligibility(KsProcgenCompiledLibrary library, IReadOnlyList<KsProcgenLayoutRoomBinding> roomBindings,
+    private bool TryEligibility(IReadOnlyList<KsProcgenLayoutFamily> families, IReadOnlyList<KsProcgenLayoutRoomBinding> roomBindings,
         KsProcgenRoomEntityExtraction extraction, int maximumOrientationProbes, int maximumMemberProbes,
         out KsProcgenNativeLayoutEligibility? eligibility, out KsProcgenIssue? issue, CancellationToken cancellationToken,
         KsProcgenSourceWorkLedger? sourceWork = null)
@@ -24,7 +24,7 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
         var orientations = 0; var members = 0;
         var bindingsByOption = roomBindings.GroupBy(binding => (binding.FamilyId, binding.OptionId))
             .ToDictionary(group => group.Key, group => group.OrderBy(binding => binding.MemberId, StringComparer.Ordinal).ToArray());
-        foreach (var family in library.Families.OrderBy(family => family.Id, StringComparer.Ordinal))
+        foreach (var family in families.OrderBy(family => family.Id, StringComparer.Ordinal))
         foreach (var option in family.Options.OrderBy(option => option.Id, StringComparer.Ordinal))
         {
             var bindings = bindingsByOption.GetValueOrDefault((family.Id, option.Id)) ?? [];
@@ -50,7 +50,8 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
                     if (issue?.Code == "RoomPlacementProbeBudget")
                         return Reject("LayoutEligibilityMemberBudget", "Source eligibility exceeded its shared member allowance.", out issue);
                     if (issue?.Code is not ("RoomInstantiationRotationUnsupported" or "RoomInstantiationAnchoredPoseUnsupported" or "RoomInstantiationUninspectedComponent" or
-                        "UnsupportedRoomInstantiationCoreNetworkOverride" or "UnsupportedRoomInstantiationNetworkEnableOverride")) return false;
+                        "UnsupportedRoomInstantiationCoreNetworkOverride" or "UnsupportedRoomInstantiationNetworkEnableOverride" or
+                        "RoomInstantiationPostInitUnsupported")) return false;
                     rejected.Add(new(orientation, binding.RoomAssetId, issue.Code));
                     issue = null; accepted = false; break;
                 }

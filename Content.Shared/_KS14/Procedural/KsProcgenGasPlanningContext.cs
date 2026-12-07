@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Linq;
+using System.Threading;
 using Content.Shared.Atmos;
 using Robust.Shared.Maths;
 
@@ -55,52 +56,84 @@ public sealed partial class KsProcgenGasPlanningContext
     internal KsProcgenGasBindingResult Plan(KsProcgenRequestSnapshot request, KsProcgenThemeCatalog content,
         KsProcgenGroupPartitionResult partition, KsProcgenThemeAssignmentResult themes,
         KsProcgenGroupWindowResult structure, IReadOnlyList<KsProcgenFurnishedRegion> furnishings,
-        KsProcgenGroupLightingResult lighting, int maximumWork, IReadOnlyList<KsProcgenGasPlacement>? additionalPlacements = null)
+        KsProcgenGroupLightingResult lighting, int maximumWork, IReadOnlyList<KsProcgenGasPlacement>? additionalPlacements = null,
+        CancellationToken cancellationToken = default)
     {
         var work = 0;
-        KsProcgenGasBindingResult Fail(KsProcgenGasBindingStatus status, string code) =>
-            new(status, new(code, "Proposed gas topology could not be compiled."), [], [], work, request.DeclarationHash,
+        KsProcgenGasBindingResult Fail(KsProcgenGasBindingStatus status, string code)
+        {
+            if (cancellationToken.IsCancellationRequested) { status = KsProcgenGasBindingStatus.Cancelled; code = "GasPlanningCancelled"; }
+            return new(status, new(code, "Proposed gas topology could not be compiled."), [], [], work, request.DeclarationHash,
                 prototypeHash: PrototypeDeclarationHash, contextHash: DeclarationHash);
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasPlanningCancelled");
         var cells = partition.FloorCells.Concat(partition.WallCells).Concat(structure.RemainingWalls.Select(wall => wall.Cell))
             .Concat(structure.Windows.Select(window => window.Cell)).ToHashSet();
         var placements = new List<KsProcgenGasPlacement>();
         void Add(Vector2i cell, string prototypeId, int quarterTurns, KsProcgenPlacementLayer layer = KsProcgenPlacementLayer.Floor) =>
             placements.Add(new(prototypeId, cell, quarterTurns, layer));
-        foreach (var wall in structure.RemainingWalls) Add(wall.Cell, wall.EntityId, 0);
-        foreach (var window in structure.Windows) Add(window.Cell, window.EntityId, 0);
+        foreach (var wall in structure.RemainingWalls)
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasPlanningCancelled");
+            Add(wall.Cell, wall.EntityId, 0);
+        }
+        foreach (var window in structure.Windows)
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasPlanningCancelled");
+            Add(window.Cell, window.EntityId, 0);
+        }
         var materials = structure.SourceHull!.InteriorMaterials!;
         var openings = materials.DoorOpenings.ToDictionary(opening => opening.Threshold);
         foreach (var door in materials.Doors)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasPlanningCancelled");
             if (!openings.TryGetValue(door.Cell, out var opening)) return Fail(KsProcgenGasBindingStatus.Rejected, "InvalidGasDoorOpening");
             Add(door.Cell, door.EntityId, opening.InsideApproach.X == opening.Threshold.X ? 0 : 1);
         }
         foreach (var region in furnishings)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasPlanningCancelled");
             if (region.Proposal.Layered is { } layered)
             {
                 foreach (var pose in layered.Access.Poses!.Members)
                 {
+                    if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasPlanningCancelled");
                     // Surface and container members are retained so the topology helper can apply layer semantics.
                     var cell = new Vector2i((int) Math.Floor((double) pose.Position.X), (int) Math.Floor((double) pose.Position.Y));
                     Add(cell, pose.Support.EntityPrototypeId, pose.QuarterTurns, layer: pose.Support.Layer);
                 }
             }
             else
-            foreach (var entity in region.Proposal.Entities) Add(entity.Cell, entity.EntityId, entity.QuarterTurns);
+            foreach (var entity in region.Proposal.Entities)
+            {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasPlanningCancelled");
+                Add(entity.Cell, entity.EntityId, entity.QuarterTurns);
+            }
         }
         foreach (var region in lighting.Regions)
-        foreach (var light in region.Proposal.Lights) Add(light.Cell, light.EntityId, 0);
-        if (additionalPlacements != null) placements.AddRange(additionalPlacements);
-        var topology = PlanTopology(KsProcgenGeometry.SortCells(cells), placements, maximumWork: maximumWork);
+        foreach (var light in region.Proposal.Lights)
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasPlanningCancelled");
+            Add(light.Cell, light.EntityId, 0);
+        }
+        if (additionalPlacements != null)
+        foreach (var placement in additionalPlacements)
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasPlanningCancelled");
+            placements.Add(placement);
+        }
+        var topology = PlanTopology(KsProcgenGeometry.SortCells(cells), placements, maximumWork: maximumWork, cancellationToken: cancellationToken);
         work = topology.Work;
         if (topology.Status != KsProcgenGasBindingStatus.Bound)
             return Fail(topology.Status, topology.Issue!.Code);
         var rooms = themes.Regions.Select(region => new KsProcgenGasRoomTarget(region.Id, region.FloorCells,
             content.Theme.Atmosphere)).ToArray();
         var binding = KsProcgenGasBindings.Bind(request, rooms, topology.Domains, maximumWork: maximumWork - work,
-            themeProfile: content.Theme.Atmosphere);
-        return new(binding.Status, binding.Issue, binding.Domains, binding.Omissions, work + binding.Work,
+            themeProfile: content.Theme.Atmosphere, cancellationToken: cancellationToken);
+        work += binding.Work;
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasPlanningCancelled");
+        var result = new KsProcgenGasBindingResult(binding.Status, binding.Issue, binding.Domains, binding.Omissions, work,
             request.DeclarationHash, prototypeHash: PrototypeDeclarationHash, contextHash: DeclarationHash);
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenGasBindingStatus.Cancelled, "GasPlanningCancelled") : result;
     }
 }

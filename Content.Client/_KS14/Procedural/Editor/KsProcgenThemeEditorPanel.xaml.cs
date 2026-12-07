@@ -28,6 +28,12 @@ public sealed partial class KsProcgenThemeEditorPanel : ScrollContainer
         RobustXamlLoader.Load(this);
         Explanation.SetMessage(Loc.GetString("ks-procgen-theme-help"));
         UtilityExplanation.SetMessage(Loc.GetString("ks-procgen-theme-utilities-help"));
+        InitializeSceneControls();
+        InitializeUtilityControls();
+        InitializeSourceControls();
+        InitializeGroupControls();
+        InitializeArrangementControls();
+        InitializeAssemblyControls();
         ThemeName.OnTextChanged += _ => UpdateButtons();
         Density.OnValueChanged += _ => { UpdateFractions(); UpdateButtons(); };
         Coverage.OnValueChanged += _ => { UpdateFractions(); UpdateButtons(); };
@@ -41,7 +47,7 @@ public sealed partial class KsProcgenThemeEditorPanel : ScrollContainer
         Redo.OnPressed += _ => Request(KsProcgenThemeEditorAction.Redo);
         RestoreDraft.OnPressed += _ =>
         {
-            if (!_loaded || _pending != null) return;
+            if (!_loaded || _pending != null || _scenePending != null || _scene.JobActive) return;
             WriteValues(_serverValues);
             UpdateButtons();
         };
@@ -49,7 +55,7 @@ public sealed partial class KsProcgenThemeEditorPanel : ScrollContainer
 
     private void Request(KsProcgenThemeEditorAction action)
     {
-        if (!_loaded || _pending != null) return;
+        if (!_loaded || _pending != null || _scenePending != null || _scene.JobActive) return;
         var values = ReadValues();
         if ((action is KsProcgenThemeEditorAction.Undo or KsProcgenThemeEditorAction.Redo) &&
             !values.SameValues(_serverValues)) return;
@@ -65,11 +71,13 @@ public sealed partial class KsProcgenThemeEditorPanel : ScrollContainer
     public void ApplyState(KsProcgenThemeEditorState state)
     {
         if (_loaded && state.DocumentId == _documentId && state.Revision < _revision) return;
+        if (_loaded && state.DocumentId != _documentId) { _pending = null; _scenePending = null; _sourcePending = null; }
         var acknowledged = _pending != null && state.AcknowledgedOperation == _pending.OperationId;
         var restored = acknowledged && state.Revision > _revision &&
             (_pending!.Action is KsProcgenThemeEditorAction.Undo or KsProcgenThemeEditorAction.Redo) &&
             ReadValues().SameValues(_pending.Values);
         if (!_loaded || state.DocumentId != _documentId || restored) WriteValues(state.Values, state: state);
+        if ((!_loaded || state.DocumentId != _documentId) && state.OpeningScene != null) WriteOpeningScene(state.OpeningScene);
         _documentId = state.DocumentId;
         _revision = state.Revision;
         _serverValues = state.Values.Copy();
@@ -82,6 +90,9 @@ public sealed partial class KsProcgenThemeEditorPanel : ScrollContainer
         CatalogWarning.Visible = state.CatalogTruncated;
         Status.SetMessage(Loc.GetString(state.Status, ("detail", state.Detail)));
         SavedKey.Text = state.SavedKey;
+        ApplySceneState(state.Scene);
+        ApplyUtilityEvidence(state);
+        ApplySourceState(state);
         UpdateFractions();
         UpdateButtons();
     }
@@ -103,6 +114,8 @@ public sealed partial class KsProcgenThemeEditorPanel : ScrollContainer
             Coherent.Pressed = values.CoherentContents;
             OpenCenter.Pressed = values.KeepCenterOpen;
             LooseItems.Pressed = values.AllowLooseItems;
+            WriteUtilityValues(values.Utilities, state?.Gases);
+            WriteGroupValues(values.Furnishings, state?.Assemblies);
             _displayValues = values.Copy();
             _displayDensity = Density.Value;
             _displayCoverage = Coverage.Value;
@@ -114,7 +127,7 @@ public sealed partial class KsProcgenThemeEditorPanel : ScrollContainer
     {
         Name = ThemeName.Text, TilePack = Selected(Tiles), WallPack = Selected(Walls),
         LightPack = Selected(Lights), EntityPack = Selected(Entities),
-        AtmosphereProfile = Selected(Atmosphere), ElectricalProfile = Selected(Electricity),
+        AtmosphereProfile = Selected(Atmosphere), ElectricalProfile = Selected(Electricity), Utilities = ReadUtilityValues(), Furnishings = ReadGroupValues(),
         // Preserve an unchanged loaded fraction even when the slider displays rounded percentages.
         FurnishingDensity = Density.Value == _displayDensity ? _displayValues.FurnishingDensity : Density.Value / 100f,
         LightingCoverage = Coverage.Value == _displayCoverage ? _displayValues.LightingCoverage : Coverage.Value / 100f,
@@ -124,13 +137,19 @@ public sealed partial class KsProcgenThemeEditorPanel : ScrollContainer
     private void UpdateButtons()
     {
         if (_applyingState || !_loaded) return;
-        var pending = _pending != null;
-        var dirty = !ReadValues().SameValues(_serverValues);
-        Save.Disabled = pending;
-        UpdateDraft.Disabled = pending || !dirty;
+        var pending = _pending != null || _scenePending != null || _scene.JobActive;
+        var values = ReadValues();
+        var dirty = !values.SameValues(_serverValues);
+        var validUtilities = UtilityFieldsValid(values);
+        var validGroups = GroupFieldsValid(values);
+        var valid = validUtilities && validGroups;
+        Save.Disabled = pending || !valid;
+        UpdateDraft.Disabled = pending || !dirty || !valid;
         RestoreDraft.Disabled = pending || !dirty;
         Undo.Disabled = pending || dirty || !_canUndo;
         Redo.Disabled = pending || dirty || !_canRedo;
+        RebaseElectrical.Disabled = pending || dirty || !valid || !values.Utilities.CustomElectrical;
+        UpdateSceneButtons(pending, dirty);
         DraftStatus.SetMessage(Loc.GetString(dirty ? "ks-procgen-theme-local-edits" : "ks-procgen-theme-draft-synchronized"));
     }
 

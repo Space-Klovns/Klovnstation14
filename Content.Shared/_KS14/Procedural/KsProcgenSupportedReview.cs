@@ -10,6 +10,7 @@ public sealed record KsProcgenDiagnosticSupportedEntity(string RegionId, KsProcg
     string? SlotId, bool Exposed, KsProcgenDiagnosticPath Footprint)
 {
     public string PositionFrame => "RequestTiles";
+    public bool? PlannedSurfaceAnchored { get; init; }
 }
 public sealed record KsProcgenDiagnosticOperatingAccess(string RegionId, KsProcgenDiagnosticMember Member,
     string Layer, int QuarterTurns, KsProcgenDiagnosticCell Approach, string? AssociatedSeatMemberId, KsProcgenDiagnosticPath CleanPath);
@@ -38,6 +39,7 @@ internal sealed class KsProcgenSupportedReviewContext(string regionId, KsProcgen
             pose.Support.Layer.ToString(), pose.Support.Exposed ? new(position.X + 0.5f, position.Y + 0.5f) : null, pose.QuarterTurns,
             pose.Support.ParentMemberId, pose.CoordinateParentMemberId, new(pose.LocalPosition.X, pose.LocalPosition.Y), pose.LocalQuarterTurns,
             pose.Support.SlotId, pose.Support.Exposed,
-            budget.Geometry(_footprints.TryGetValue(pose.Support.MemberId, out var footprint) ? footprint.Cells : []));
+            budget.Geometry(_footprints.TryGetValue(pose.Support.MemberId, out var footprint) ? footprint.Cells : []))
+        { PlannedSurfaceAnchored = pose.Support.SurfaceAnchored };
     }
 }

@@ -29,14 +29,14 @@ internal sealed partial class KsProcgenCapturedDataWriter
             }
             var member = FindMember(value.GetType(), field);
             if (member == null) throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedFieldDeclaration");
-            var included = ReadMember(value, member);
+            var included = ReadMember(value, member, field);
             if (included == null) continue;
             if (IsDictionaryCodec(field))
             {
-                if (WriteField(field, included) is not MappingDataNode dictionary)
+                if (WriteField(field, included, depth + 1) is not MappingDataNode dictionary)
                     throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedIncludedCodec",
                         detail: value.GetType().FullName + "." + field.MemberName);
-                foreach (var key in dictionary.Keys)
+                foreach (var key in dictionary.Children.Keys)
                 {
                     Spend(depth + 1);
                     if (!owners.Add(key)) throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedIncludedConflict");
@@ -55,7 +55,7 @@ internal sealed partial class KsProcgenCapturedDataWriter
     private void CompleteIncluded(KsProcgenDataFieldSchema field, object? value, MappingDataNode parent, int depth)
     {
         if (value == null) return;
-        if (field.CustomSerializer != null && !IsDictionaryCodec(field) || WriteField(field, value) is not MappingDataNode child)
+        if (field.CustomSerializer != null && !IsDictionaryCodec(field) || WriteField(field, value, depth + 1) is not MappingDataNode child)
             throw new KsProcgenCapturedPrototypeException("UnsupportedCapturedIncludedCodec");
         // Complete against the child's own mapping. Visiting the parent here would let a
         // nested input-only field overwrite unrelated direct or sibling-included fields.

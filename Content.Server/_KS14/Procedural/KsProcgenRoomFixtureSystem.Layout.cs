@@ -44,9 +44,14 @@ public sealed partial class KsProcgenRoomFixtureSystem
             maximumReferenceReadbackWork: budgets.MaximumReferenceReadbackWork, sourceWork: stage?.SourceWork);
         var witnessSteps = 0; var rooms = 0;
         KsProcgenSourceConnectivityReport Fail(string reason, KsProcgenRoomFixtureStatus? status = null,
-            KsProcgenResidualResult? routing = null)
+            KsProcgenResidualResult? routing = null, KsProcgenRoomFixtureReport? doorDetails = null)
         {
-            var observation = work.Report(reason) with { WitnessSteps = witnessSteps };
+            var observation = work.Report(reason) with
+            {
+                WitnessSteps = witnessSteps,
+                Doors = doorDetails?.Doors ?? [],
+                ConditionalDoorPaths = doorDetails?.ConditionalDoorPaths ?? [],
+            };
             if (status != null) observation = observation with { Status = status.Value };
             return new(observation) { ObservedRooms = rooms, Routing = routing };
         }
@@ -55,7 +60,8 @@ public sealed partial class KsProcgenRoomFixtureSystem
             return Fail("InvalidSourceLayoutConnectivityBudget");
         if (stage == null || string.IsNullOrWhiteSpace(networkId) || networkId.Length > 256)
             return Fail("InvalidSourceLayoutConnectivityInput");
-        var floor = stage.Connectivity.CellClaims.Where(entry => entry.Claim.Disposition == KsProcgenCellDisposition.Prefab)
+        var floor = stage.Connectivity.CellClaims.Where(entry => entry.Claim.Disposition is
+                KsProcgenCellDisposition.Prefab or KsProcgenCellDisposition.Preserved)
             .Select(entry => entry.Cell).ToHashSet();
         var wholeView = new SceneView(stage, stage.GridUid, floor, new HashSet<Vector2i>(), new HashSet<EntityUid>());
         if (!TryScene(wholeView, work, out var scene, out var issue)) return Fail(issue!);
@@ -67,14 +73,20 @@ public sealed partial class KsProcgenRoomFixtureSystem
             if (!TrySourceRoomView(stage, room.OwnerId, out var view, out var root, out var portTerminals))
                 return Fail("InvalidSourceRoomPorts");
             var terminals = portTerminals.Concat(stage.Connectivity.Roots.Where(view!.Floor.Contains)).Distinct().ToArray();
-            var observed = CheckCardinalAccess(view, actorUid, root, terminals,
-                budgets.MaximumFixturePairs - work.FixturePairs, budgets.MaximumScannedEntities,
+            var remaining = new Work(budgets.MaximumFixturePairs - work.FixturePairs, budgets.MaximumScannedEntities,
                 budgets.MaximumExpandedCells - work.ExpandedCells, budgets.MaximumFloorProbes - work.FloorProbes,
+                sourceWork: stage.SourceWork);
+            var maximumWitnessSteps = budgets.MaximumWitnessSteps - witnessSteps;
+            var observed = CheckCardinalAccess(view, actorUid, root, terminals, remaining.MaximumFixturePairs,
+                remaining.MaximumScannedEntities, remaining.MaximumExpandedCells, remaining.MaximumFloorProbes,
                 maximumReferenceReadbackWork: 0, capturePaths: true,
-                maximumWitnessSteps: budgets.MaximumWitnessSteps - witnessSteps, inspectedScene: scene);
+                maximumWitnessSteps: maximumWitnessSteps, inspectedScene: scene);
+            observed = InspectDoorPreconditions(view, actorUid, root, terminals, scene, observed, remaining,
+                maximumWitnessSteps, DeclaredRoomDoors([room]));
             work.FixturePairs += observed.FixturePairs; work.ExpandedCells += observed.ExpandedCells;
             work.FloorProbes += observed.FloorProbes; witnessSteps += observed.WitnessSteps;
-            if (observed.Status != KsProcgenRoomFixtureStatus.Observed) return Fail(observed.Reason, status: observed.Status);
+            if (observed.Status != KsProcgenRoomFixtureStatus.Observed)
+                return Fail(observed.Reason, status: observed.Status, doorDetails: observed);
             observed = LabelSourcePaths(observed, room.OwnerId, networkId, out var roomPaths);
             if (observed.Status != KsProcgenRoomFixtureStatus.Observed) return Fail(observed.Reason, status: observed.Status);
             if (roomPaths.Count > 1024 - stage.Connectivity.Ports.Count - paths.Count)
@@ -107,7 +119,10 @@ public sealed partial class KsProcgenRoomFixtureSystem
         if (routed.Status != KsProcgenResidualStatus.PreliminaryReady)
             return Fail(routed.Issue!.Code, status: routed.Status == KsProcgenResidualStatus.BudgetExceeded
                 ? KsProcgenRoomFixtureStatus.BudgetExceeded : KsProcgenRoomFixtureStatus.Rejected, routing: routed);
-        return new(work.Report("SourceLayoutNativeInteriorsAndResidualGeometry", observed: true) with { WitnessSteps = witnessSteps })
-            { ObservedRooms = rooms, RoomPassages = Array.AsReadOnly(paths.ToArray()), Routing = routed };
+        return new(work.Report("SourceLayoutNativeInteriorsAndResidualGeometry", observed: true) with
+        {
+            WitnessSteps = witnessSteps,
+            CardinalPaths = Array.AsReadOnly(paths.Select(path => path.Cells).ToArray()),
+        }) { ObservedRooms = rooms, RoomPassages = Array.AsReadOnly(paths.ToArray()), Routing = routed };
     }
 }

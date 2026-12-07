@@ -20,6 +20,11 @@ public enum KsProcgenRoomFixtureStatus : byte
     UnsupportedContent,
 }
 
+public sealed record KsProcgenDoorPreflight(Vector2i Cell, string Result);
+
+public sealed record KsProcgenActorEntranceLane(string PortId, Vector2i Threshold,
+    KsProcgenRoomFixtureStatus Status, string Reason);
+
 /// <summary>Fresh geometry/filter observation; no joints, event vetoes, settling, door use or publication proof.</summary>
 public sealed record KsProcgenRoomFixtureReport(KsProcgenRoomFixtureStatus Status, string Reason,
     int ScannedEntities, int FixturePairs, int ExpandedCells, int FloorProbes,
@@ -28,6 +33,14 @@ public sealed record KsProcgenRoomFixtureReport(KsProcgenRoomFixtureStatus Statu
     public int ReferenceReadbackWork { get; init; }
     public int WitnessSteps { get; init; }
     public IReadOnlyList<IReadOnlyList<Vector2i>> CardinalPaths { get; init; } = [];
+    public IReadOnlyList<KsProcgenDoorPreflight> Doors { get; init; } = [];
+    public IReadOnlyList<IReadOnlyList<Vector2i>> ConditionalDoorPaths { get; init; } = [];
+    public IReadOnlyList<KsProcgenActorEntranceLane> EntranceLanes { get; init; } = [];
+    public string? ConfigurationId { get; init; }
+    public int ObservedNetworks { get; init; }
+    public IReadOnlyList<string> FailedGroups { get; init; } = [];
+    public bool IsolationObserved { get; init; }
+    public Vector2i? ForbiddenNetworkRoot { get; init; }
     public bool EngineAccessVerified => false;
     public bool Published => false;
 }
@@ -46,8 +59,9 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
     [Dependency] private SharedContainerSystem _containers = default!;
 
     private sealed record Shape(EntityUid Owner, IPhysShape Geometry, Transform Pose, int Layer, int Mask);
-    private sealed record SceneView(KsProcgenStageHandle Stage, EntityUid GridUid,
-        IReadOnlySet<Vector2i> Floor, IReadOnlySet<Vector2i> Blocked, IReadOnlySet<EntityUid> StructuralWalls);
+    private sealed record SceneView(KsProcgenStageHandle? Stage, EntityUid GridUid,
+        IReadOnlySet<Vector2i> Floor, IReadOnlySet<Vector2i> Blocked, IReadOnlySet<EntityUid> StructuralWalls,
+        Angle? ActorGridRotation = null);
 
     private static SceneView? View(KsProcgenAssemblyStage stage) => stage?.Terrain is not { } terrain ||
         stage.GridUid is not { } gridUid ? null : new(stage, gridUid, terrain.Floor,
@@ -109,12 +123,19 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
         int maximumScannedEntities, int maximumExpandedCells, int maximumFloorProbes,
         int maximumReferenceReadbackWork = KsProcgenReferenceReadbackWork.DefaultMaximum,
         bool capturePaths = false, int maximumWitnessSteps = 65_536, List<Shape>? inspectedScene = null,
-        Func<Vector2i, Vector2i, bool>? permittedStep = null)
+        Func<Vector2i, Vector2i, bool>? permittedStep = null,
+        IReadOnlyDictionary<EntityUid, DoorApproach>? conditionalDoors = null,
+        IReadOnlySet<Vector2i>? forbiddenTerminals = null)
     {
         var work = new Work(maximumFixturePairs, maximumScannedEntities, maximumExpandedCells, maximumFloorProbes,
             maximumReferenceReadbackWork: maximumReferenceReadbackWork, sourceWork: view?.Stage switch
-            { KsProcgenSourceStage source => source.SourceWork, KsProcgenHybridStage hybrid => hybrid.SourceWork, _ => null });
-        if (!ValidBudget(work) || view == null || terminals == null || terminals.Count is < 1 or > 1024 ||
+            {
+                KsProcgenOwnedStage owned => owned.NativeWork,
+                KsProcgenSourceStage source => source.SourceWork,
+                KsProcgenHybridStage hybrid => hybrid.SourceWork,
+                _ => null,
+            });
+        if (!ValidBudget(work) || view == null || terminals == null || terminals.Count is < 1 or > 4096 ||
             maximumWitnessSteps is < 0 or > 262_144)
             return work.Report("InvalidRoomFixtureInput");
         List<Shape> scene; string? issue = null;
@@ -128,7 +149,8 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
         if (_containers.TryGetContainingContainer(actorUid, out _))
             return work.Report("RoomActorContained");
         var actor = new List<Shape>();
-        if (!AddShapes(actorUid, actor, out issue) || actor.Count is < 1 or > 8)
+        var actorPose = view.ActorGridRotation is { } relativeAngle ? new Transform(Vector2.Zero, relativeAngle) : (Transform?) null;
+        if (!AddShapes(actorUid, actor, out issue, actorPose) || actor.Count is < 1 or > 8)
             return work.Report(issue ?? "RoomActorFixturesUnavailable");
         if (scene.Any(shape => shape.Owner == actorUid))
             return work.Report("RoomActorMustBeExternal");
@@ -177,6 +199,9 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
                 }
                 foreach (var obstacle in scene)
                 {
+                    if (conditionalDoors != null && conditionalDoors.TryGetValue(obstacle.Owner, out var approach) &&
+                        approach.CanPass(from, to))
+                        continue;
                     if (!Pair(shape, pose, translation, obstacle, work, out var overlaps, out issue))
                         return false;
                     if (overlaps)
@@ -186,6 +211,31 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
             clear = true;
             return true;
         }
+        KsProcgenRoomFixtureReport Success()
+        {
+            if (!capturePaths)
+                return work.Report("RoomFixedActorCardinalClearance", observed: true, reached: terminals);
+            var paths = new List<IReadOnlyList<Vector2i>>();
+            var steps = 0;
+            foreach (var terminal in terminals.Distinct())
+            {
+                var path = new List<Vector2i> { terminal };
+                var cursor = terminal;
+                while (cursor != root)
+                {
+                    if (steps >= maximumWitnessSteps || work.SourceWork?.Spend(KsProcgenSourceWorkKind.WitnessSteps) == false)
+                        return work.Report("RoomAccessWitnessBudget") with { WitnessSteps = steps };
+                    steps++;
+                    cursor = parents[cursor];
+                    path.Add(cursor);
+                }
+                path.Reverse();
+                paths.Add(Array.AsReadOnly(path.ToArray()));
+            }
+            return work.Report("RoomFixedActorCardinalClearance", observed: true, reached: terminals) with
+            { WitnessSteps = steps, CardinalPaths = Array.AsReadOnly(paths.ToArray()) };
+        }
+
         if (!Clear(root, root, out var rootClear))
             return work.Report(issue!);
         if (!rootClear)
@@ -198,26 +248,11 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
             if (work.ExpandedCells >= work.MaximumExpandedCells || work.SourceWork?.Spend(KsProcgenSourceWorkKind.NativeExpandedCells) == false)
                 return work.Report("RoomAccessExpandedBudget");
             work.ExpandedCells++;
+            if (forbiddenTerminals?.Contains(cell) == true)
+                return work.Report("RoomForbiddenNetworkJoin") with { ForbiddenNetworkRoot = cell };
             desired.Remove(cell);
-            if (desired.Count == 0)
-            {
-                if (!capturePaths)
-                    return work.Report("RoomFixedActorCardinalClearance", observed: true, reached: terminals);
-                var paths = new List<IReadOnlyList<Vector2i>>(); var steps = 0;
-                foreach (var terminal in terminals.Distinct())
-                {
-                    var path = new List<Vector2i> { terminal }; var cursor = terminal;
-                    while (cursor != root)
-                    {
-                        if (steps >= maximumWitnessSteps || work.SourceWork?.Spend(KsProcgenSourceWorkKind.WitnessSteps) == false)
-                            return work.Report("RoomAccessWitnessBudget") with { WitnessSteps = steps };
-                        steps++; cursor = parents[cursor]; path.Add(cursor);
-                    }
-                    path.Reverse(); paths.Add(Array.AsReadOnly(path.ToArray()));
-                }
-                return work.Report("RoomFixedActorCardinalClearance", observed: true, reached: terminals) with
-                { WitnessSteps = steps, CardinalPaths = Array.AsReadOnly(paths.ToArray()) };
-            }
+            if (desired.Count == 0 && forbiddenTerminals == null)
+                return Success();
             foreach (var direction in directions)
             {
                 var next = cell + direction;
@@ -237,20 +272,19 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
             }
         }
         // Partial connectivity is never returned as a successful access witness.
-        return work.Report("RoomActorTerminalsDisconnected");
+        return desired.Count == 0 ? Success() : work.Report("RoomActorTerminalsDisconnected");
     }
 
     private bool TryScene(SceneView? view, Work work, out List<Shape> scene, out string? issue)
     {
         scene = new();
         issue = null;
-        if (view == null || view.Stage.InitializationPhase != KsProcgenStageInitializationPhase.Initialized ||
-            !_ownership.Owns(view.Stage))
+        if (view?.Stage is not { } stage || stage.InitializationPhase != KsProcgenStageInitializationPhase.Initialized ||
+            !_ownership.Owns(stage))
         {
             issue = "InvalidInitializedRoomScene";
             return false;
         }
-        var stage = view.Stage;
         List<EntityUid> members;
         int scannedEntities;
         if (stage is KsProcgenOwnedStage owned)
@@ -314,7 +348,7 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
         return true;
     }
 
-    private bool AddShapes(EntityUid uid, List<Shape> shapes, out string? issue)
+    private bool AddShapes(EntityUid uid, List<Shape> shapes, out string? issue, Transform? poseOverride = null)
     {
         issue = null;
         if (!TryComp<PhysicsComponent>(uid, out var body) || !body.CanCollide)
@@ -326,7 +360,7 @@ public sealed partial class KsProcgenRoomFixtureSystem : EntitySystem
             issue = "RoomFixtureCountBudget";
             return false;
         }
-        var pose = _physics.GetPhysicsTransform(uid);
+        var pose = poseOverride ?? _physics.GetPhysicsTransform(uid);
         foreach (var fixture in fixtures.Fixtures.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value))
         {
             if (!fixture.Hard)

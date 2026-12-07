@@ -30,7 +30,7 @@ public sealed partial class KsProcgenRoomInstantiationSystem
     }
 
     /// <summary>Decode and freeze native load inputs before any terrain or entity writes.</summary>
-    internal bool TryPrepare(KsProcgenRoomEntityExtraction extraction, string roomId, Vector2i origin, int quarterTurns,
+    private bool TryPrepareObservedCore(KsProcgenRoomEntityExtraction extraction, string roomId, Vector2i origin, int quarterTurns,
         int maximumMembers, out PreparedRoom? plan, out KsProcgenIssue? issue,
         int maximumImageCharacters = 4_194_304, CancellationToken cancellationToken = default,
         KsProcgenSourceWorkLedger? sourceWork = null, KsProcgenReferenceReadbackWork? preparationWork = null)
@@ -82,7 +82,8 @@ public sealed partial class KsProcgenRoomInstantiationSystem
                     var bodyCharacters = (long) body.CanonicalBody.Length + body.CanonicalMetadata.Length;
                     if (bodyCharacters > int.MaxValue || sourceWork?.Spend(KsProcgenSourceWorkKind.ImageCharacters, (int) bodyCharacters) == false)
                         return ImageBudget(out issue);
-                    if (!_definitions.TryCreatePrototypeSnapshot(extraction.Definitions, entity.PrototypeId, out prototype, out issue, cancellationToken: cancellationToken)) return false;
+                    if (!_definitions.TryCreatePrototypeSnapshot(extraction.Definitions, entity.PrototypeId, out prototype, out issue, cancellationToken: cancellationToken,
+                            readInputWork: () => preparationWork.Spend())) return false;
                 }
                 if (prototype != null && (prototype.Components.ContainsKey("Map") || prototype.Components.ContainsKey("MapGrid")))
                     return Reject("RoomInstantiationNestedFrame", "Room prototypes cannot create nested map/grid frames.", out issue);

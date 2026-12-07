@@ -109,8 +109,11 @@ namespace Content.Server.Atmos.EntitySystems
         {
             // TODO ATMOS finish this
 
+            // KS14: Detached procgen trials simulate pressure without affecting station wind audio.
+            var trackWindSound = KsTracksStationWindSound(gridAtmosphere.Owner);
+
             // Don't play the space wind sound on tiles that are on fire...
-            if (tile.PressureDifference > 15 && !tile.Hotspot.Valid)
+            if (/* KS14: scope wind audio */ trackWindSound && tile.PressureDifference > 15 && !tile.Hotspot.Valid)
             {
                 if (_spaceWindSoundCooldown == 0 && SpaceWindSound != null)
                 {
@@ -125,7 +128,7 @@ namespace Content.Server.Atmos.EntitySystems
                 // TODO ATMOS Do space wind graphics here!
             }
 
-            if (_spaceWindSoundCooldown++ > SpaceWindSoundCooldownCycles)
+            if (/* KS14: scope wind audio */ trackWindSound && _spaceWindSoundCooldown++ > SpaceWindSoundCooldownCycles)
                 _spaceWindSoundCooldown = 0;
 
             // No atmos yeets, return early.

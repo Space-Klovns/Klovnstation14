@@ -1,3 +1,4 @@
+using Content.Server.NPC;
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Collections.Immutable;
@@ -68,6 +69,7 @@ internal static partial class KsProcgenNativeCollectionStorage
     internal static bool TryDictionaryRuntimeType(Type type, out Type? key, out Type? value)
     {
         key = null; value = null;
+        if (type == typeof(NPCBlackboard)) { key = typeof(string); value = typeof(object); return true; }
         if (type.IsGenericType)
         {
             var definition = type.GetGenericTypeDefinition();
@@ -157,6 +159,7 @@ internal static partial class KsProcgenNativeCollectionStorage
         KsProcgenReferenceReadbackWork work, out object? value)
     {
         value = null;
+        if (collection is NPCBlackboard blackboard) return BlackboardEntry(blackboard, key, work, out value);
         if (!TryDictionaryRuntimeType(collection.GetType(), out var keyType, out var valueType))
             return KsProcgenCollectionReadStatus.Unsupported;
         var read = DictionaryReaders.GetOrAdd((keyType!, valueType!), static types =>

@@ -1,0 +1,25 @@
+<BoxContainer xmlns="https://spacestation14.io" Orientation="Vertical" Margin="12" SeparationOverride="8">
+    <Label Name="HostText"/>
+    <Label Text="{Loc 'ks-procgen-hosted-area'}"/>
+    <OptionButton Name="AreaChoice" HorizontalExpand="True"/>
+    <Label Name="AreaNotice" Visible="False"/>
+    <Label Text="{Loc 'ks-procgen-hosted-seed'}"/>
+    <LineEdit Name="SeedInput" Text="0"/>
+    <Label Text="{Loc 'ks-procgen-hosted-actor'}"/>
+    <LineEdit Name="ActorInput"/>
+    <Label Text="{Loc 'ks-procgen-hosted-power-source'}"/>
+    <LineEdit Name="PowerSourceInput"/>
+    <BoxContainer Orientation="Horizontal" SeparationOverride="6">
+        <Button Name="RefreshButton" Text="{Loc 'ks-procgen-hosted-refresh'}" Disabled="True"/>
+        <Button Name="StageButton" Text="{Loc 'ks-procgen-hosted-stage'}" Disabled="True"/>
+        <Button Name="OperateButton" Text="{Loc 'ks-procgen-hosted-operate'}" Disabled="True"/>
+        <Button Name="ObserveGasButton" Text="{Loc 'ks-procgen-hosted-observe-gas'}" Disabled="True"/>
+        <Button Name="CancelButton" Text="{Loc 'ks-procgen-hosted-cancel'}" Disabled="True"/>
+    </BoxContainer>
+    <Label Name="StatusText"/>
+    <ScrollContainer VerticalExpand="True" HScrollEnabled="False" MinHeight="160">
+        <RichTextLabel Name="Progress" HorizontalExpand="True"/>
+    </ScrollContainer>
+    <Label Name="FingerprintLabel" Text="{Loc 'ks-procgen-hosted-fingerprint'}" Visible="False"/>
+    <LineEdit Name="Fingerprint" Editable="False" Visible="False"/>
+</BoxContainer>

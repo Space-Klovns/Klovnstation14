@@ -15,32 +15,47 @@ public sealed partial class KsProcgenThemeLibrarySystem : EntitySystem
     [Dependency] private IResourceManager _resources = default!;
     [Dependency] private KsProcgenAuthoredDocumentSystem _authoredDocuments = default!;
     private static readonly ResPath Directory = new("/Procgen/RoomThemes");
-    private static readonly JsonSerializerOptions Options = new() { IncludeFields = true, MaxDepth = 8 };
+    private static readonly JsonSerializerOptions Options = new() { IncludeFields = true, MaxDepth = 16 };
     private const int MaximumFileBytes = 65_536;
 
     private sealed class StoredTheme
     {
         public StoredTheme() { }
-        public int SchemaVersion = 2;
+        public int SchemaVersion = 5;
         public Guid DocumentId;
         public int Revision;
+        public KsProcgenElectricalBaseOrigin ElectricalBaseOrigin;
         public KsProcgenThemeEditorValues Values = new();
         public string? SourceYaml;
         public string? SourceSha256;
         public string? SourceCanonicalSha256;
+        public string? UtilitySourceYaml;
+        public string? UtilitySourceSha256;
+        public string? UtilitySourceCanonicalSha256;
     }
 
     public bool TrySave(Guid documentId, int revision, KsProcgenThemeEditorValues values,
         out string? key, out KsProcgenIssue? issue)
+        => TrySaveWithUtilities(documentId, revision, values, out key, out _, out issue);
+
+    public bool TrySaveWithUtilities(Guid documentId, int revision, KsProcgenThemeEditorValues values,
+        out string? key, out KsProcgenUtilityDraft? utilities, out KsProcgenIssue? issue,
+        KsProcgenElectricalProfile? capturedBase = null,
+        KsProcgenElectricalBaseOrigin baseOrigin = KsProcgenElectricalBaseOrigin.CapturedNative)
     {
         key = null;
-        if (!TryPrepare(documentId, revision, values, out var draft, out issue)) return false;
-        if (!_authoredDocuments.TryExportContent(draft!, out var source, out issue)) return false;
+        if (!Enum.IsDefined(baseOrigin)) { utilities = null; issue = new("InvalidElectricalBaseOrigin", "The recorded base origin is unknown."); return false; }
+        if (!TryPrepare(documentId, revision, values, out var draft, out utilities, out issue, capturedBase: capturedBase)) return false;
+        if (!_authoredDocuments.TryExportContent(draft!, out var source, out issue) ||
+            !_authoredDocuments.TryExportUtilities(utilities!, out var utilitySource, out issue)) return false;
         var saved = new StoredTheme
         {
             DocumentId = documentId, Revision = revision, Values = values.Copy(),
+            ElectricalBaseOrigin = values.Utilities.CustomElectrical && capturedBase != null ? baseOrigin : KsProcgenElectricalBaseOrigin.CapturedNative,
             SourceYaml = source!.CopyText(), SourceSha256 = source.SourceSha256,
             SourceCanonicalSha256 = source.CanonicalSha256,
+            UtilitySourceYaml = utilitySource!.CopyText(), UtilitySourceSha256 = utilitySource.SourceSha256,
+            UtilitySourceCanonicalSha256 = utilitySource.CanonicalSha256,
         };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(saved, Options);
         if (bytes.Length > MaximumFileBytes)
@@ -74,82 +89,70 @@ public sealed partial class KsProcgenThemeLibrarySystem : EntitySystem
 
     /// <summary>Validate a draft through the same captured catalog as save, without creating a file.</summary>
     public bool TryValidate(Guid documentId, int revision, KsProcgenThemeEditorValues values, out KsProcgenIssue? issue) =>
-        TryPrepare(documentId, revision, values, out _, out issue);
+        TryPrepare(documentId, revision, values, out _, out _, out issue);
+
+    public bool TryValidateWithUtilities(Guid documentId, int revision, KsProcgenThemeEditorValues values,
+        out KsProcgenUtilityDraft? utilities, out KsProcgenIssue? issue, KsProcgenElectricalProfile? capturedBase = null) =>
+        TryPrepare(documentId, revision, values, out _, out utilities, out issue, capturedBase: capturedBase);
 
     private bool TryPrepare(Guid documentId, int revision, KsProcgenThemeEditorValues values,
-        out KsProcgenContentDraft? draft, out KsProcgenIssue? issue)
+        out KsProcgenContentDraft? draft, out KsProcgenUtilityDraft? utilities, out KsProcgenIssue? issue,
+        KsProcgenElectricalProfile? capturedBase = null, bool retainBase = true)
     {
-        draft = null;
+        draft = null; utilities = null;
         if (documentId == Guid.Empty || revision < 1 || values == null ||
             !values.TryBuild(documentId, revision, out draft, out issue))
         { issue = new("InvalidThemeEditorValues", "A valid theme revision is required."); return false; }
-        return KsProcgenThemeCatalog.TryCapture(ProtoMan, "Theme", out _, out issue, assets: draft);
+        return values.Utilities.TryBuild(ProtoMan, documentId, revision, values.ElectricalProfile, out utilities, out issue, capturedBase: capturedBase, retainBase: retainBase) &&
+            KsProcgenThemeCatalog.TryCapture(ProtoMan, "Theme", out _, out issue, draft: utilities, assets: draft);
     }
 
     public bool TryLoad(string key, out KsProcgenThemeEditorValues? values, out KsProcgenContentDraft? draft,
-        out KsProcgenIssue? issue) => TryLoadStored(key, out values, out draft, out _, out issue);
+        out KsProcgenIssue? issue) => TryLoadStored(key, out values, out draft, out _, out _, out issue);
+
+    public bool TryLoadWithUtilities(string key, out KsProcgenThemeEditorValues? values, out KsProcgenContentDraft? draft,
+        out KsProcgenUtilityDraft? utilities, out KsProcgenIssue? issue) =>
+        TryLoadStored(key, out values, out draft, out utilities, out _, out issue);
+
+    public bool TryLoadForEditing(string key, out KsProcgenThemeEditorValues? values, out KsProcgenUtilityDraft? utilities,
+        out KsProcgenElectricalBaseOrigin origin, out KsProcgenIssue? issue)
+    {
+        values = null; utilities = null; origin = KsProcgenElectricalBaseOrigin.CapturedNative;
+        if (!TryReadStoredTheme(key, out var saved, out issue) ||
+            !TryValidateStoredTheme(saved!, out values, out _, out utilities, out _, out issue)) return false;
+        if (values!.Utilities.CustomElectrical && utilities?.TryElectrical(KsProcgenThemeUtilityValues.ElectricalBaseId, out _) != true)
+        {
+            values = null; utilities = null;
+            issue = new("ThemeEditorLegacyRecoveryRequired", "Inspect the original source and explicitly recover its effective policy before editing.");
+            return false;
+        }
+        if (saved!.SchemaVersion >= 5) origin = saved.ElectricalBaseOrigin;
+        return true;
+    }
 
     /// <summary>Return retained source only; legacy form-only records do not fabricate an original document.</summary>
     public bool TryLoadSource(string key, out KsProcgenAuthoredDocument? source, out KsProcgenIssue? issue)
     {
-        if (!TryLoadStored(key, out _, out _, out source, out issue)) return false;
-        if (source != null) return true;
-        issue = new("ThemeEditorSourceUnavailable", "This legacy theme revision has no retained authored source.");
-        return false;
+        source = null;
+        if (!TryInspectSources(key, out var inspection, out issue)) return false;
+        issue = inspection!.Content.Issue;
+        if (issue != null) return false;
+        source = inspection.Content.Captured;
+        return source != null;
     }
 
     private bool TryLoadStored(string key, out KsProcgenThemeEditorValues? values, out KsProcgenContentDraft? draft,
-        out KsProcgenAuthoredDocument? sourceDocument, out KsProcgenIssue? issue)
+        out KsProcgenUtilityDraft? utilities, out KsProcgenAuthoredDocument? sourceDocument, out KsProcgenIssue? issue)
     {
-        values = null; draft = null; sourceDocument = null;
-        var parts = key?.Split('-');
-        if (parts is not { Length: 2 } || !Guid.TryParseExact(parts[0], "N", out var documentId) ||
-            documentId == Guid.Empty || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var revision) || revision < 1)
-        { issue = new("InvalidThemeEditorKey", "A server-issued saved theme key is required."); return false; }
-        try
-        {
-            using var input = _resources.UserData.OpenRead(Directory / (documentId.ToString("N") + "-" + revision.ToString(CultureInfo.InvariantCulture) + ".json"));
-            using var buffer = new MemoryStream();
-            var chunk = new byte[4096];
-            while (true)
-            {
-                var count = input.Read(chunk, 0, Math.Min(chunk.Length, MaximumFileBytes - (int) buffer.Length + 1));
-                if (count == 0) break;
-                if (buffer.Length + count > MaximumFileBytes)
-                { issue = new("ThemeEditorFileBudget", "The saved theme exceeds the file allowance."); return false; }
-                buffer.Write(chunk, 0, count);
-            }
-            var saved = JsonSerializer.Deserialize<StoredTheme>(buffer.ToArray(), Options);
-            if (saved == null || saved.SchemaVersion is not (1 or 2) || saved.DocumentId != documentId || saved.Revision != revision || saved.Values == null)
-            { issue = new("InvalidThemeEditorFile", "The saved theme identity is invalid."); return false; }
-            if (!saved.Values.TryBuild(documentId, revision, out var candidateDraft, out issue) ||
-                !KsProcgenThemeCatalog.TryCapture(ProtoMan, "Theme", out _, out issue, assets: candidateDraft)) return false;
-            if (saved.SchemaVersion == 2)
-            {
-                if (saved.SourceYaml == null || saved.SourceSha256 == null || saved.SourceCanonicalSha256 == null ||
-                    !_authoredDocuments.TryCapture(new System.Text.UTF8Encoding(false, true).GetBytes(saved.SourceYaml),
-                        out var source, out issue))
-                { issue ??= new("InvalidThemeEditorSource", "The saved theme is missing its authored source."); return false; }
-                if (source!.SourceSha256 != saved.SourceSha256 || source.CanonicalSha256 != saved.SourceCanonicalSha256 ||
-                    !_authoredDocuments.TryImportContent(source, out var sourceDraft, out issue))
-                { issue ??= new("InvalidThemeEditorSource", "The saved theme source does not match its captured hashes."); return false; }
-                if (!_authoredDocuments.TryMatchContent(candidateDraft!, sourceDraft!, out issue))
-                { issue = new("ThemeEditorSourceDrift", "The saved form values and authored source describe different theme revisions."); return false; }
-                candidateDraft = sourceDraft;
-                sourceDocument = source;
-            }
-            draft = candidateDraft;
-            values = saved.Values.Copy();
-            return true;
-        }
-        catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException or System.Text.EncoderFallbackException)
-        { issue = new("ThemeEditorLoadFailed", "The saved theme could not be loaded."); return false; }
+        values = null; draft = null; utilities = null; sourceDocument = null;
+        return TryReadStoredTheme(key, out var saved, out issue) &&
+            TryValidateStoredTheme(saved!, out values, out draft, out utilities, out sourceDocument, out issue);
     }
 
     public bool TryCaptureCatalog(string key, out KsProcgenThemeCatalog? catalog, out KsProcgenIssue? issue)
     {
         catalog = null;
-        return TryLoad(key, out _, out var draft, out issue) &&
-            KsProcgenThemeCatalog.TryCapture(ProtoMan, "Theme", out catalog, out issue, assets: draft);
+        return TryLoadWithUtilities(key, out _, out var draft, out var utilities, out issue) &&
+            KsProcgenThemeCatalog.TryCapture(ProtoMan, "Theme", out catalog, out issue, draft: utilities, assets: draft);
     }
 }

@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Procedural;
 using Content.Shared._KS14.Procedural.Editor;
 
 namespace Content.Server._KS14.Procedural.Editor;
@@ -6,32 +7,40 @@ namespace Content.Server._KS14.Procedural.Editor;
 internal sealed class KsProcgenThemeDraftHistory
 {
     internal const int MaximumEntries = 64;
-    private readonly List<KsProcgenThemeEditorValues> _past = new();
-    private readonly List<KsProcgenThemeEditorValues> _future = new();
+    private sealed record Entry(KsProcgenThemeEditorValues Values, KsProcgenUtilityDraft? Utilities, KsProcgenElectricalBaseOrigin Origin);
+    private readonly List<Entry> _past = new();
+    private readonly List<Entry> _future = new();
     internal bool CanUndo => _past.Count != 0;
     internal bool CanRedo => _future.Count != 0;
 
     internal KsProcgenThemeEditorValues? Peek(bool redo) =>
-        (redo ? _future : _past) is { Count: > 0 } entries ? entries[^1].Copy() : null;
+        (redo ? _future : _past) is { Count: > 0 } entries ? entries[^1].Values.Copy() : null;
 
-    internal void Record(KsProcgenThemeEditorValues current, KsProcgenThemeEditorValues next)
+    internal KsProcgenUtilityDraft? PeekUtilities(bool redo) =>
+        (redo ? _future : _past) is { Count: > 0 } entries ? entries[^1].Utilities : null;
+
+    internal KsProcgenElectricalBaseOrigin PeekOrigin(bool redo) =>
+        (redo ? _future : _past) is { Count: > 0 } entries ? entries[^1].Origin : KsProcgenElectricalBaseOrigin.CapturedNative;
+
+    internal void Record(KsProcgenThemeEditorValues current, KsProcgenThemeEditorValues next,
+        KsProcgenUtilityDraft? utilities = null, bool force = false, KsProcgenElectricalBaseOrigin origin = KsProcgenElectricalBaseOrigin.CapturedNative)
     {
-        if (current.SameValues(next)) return;
-        Push(_past, current);
+        if (!force && current.SameValues(next)) return;
+        Push(_past, current, utilities, origin);
         _future.Clear();
     }
 
-    internal void Restore(bool redo, KsProcgenThemeEditorValues current)
+    internal void Restore(bool redo, KsProcgenThemeEditorValues current, KsProcgenUtilityDraft? utilities = null, KsProcgenElectricalBaseOrigin origin = KsProcgenElectricalBaseOrigin.CapturedNative)
     {
         var source = redo ? _future : _past;
         if (source.Count == 0) throw new InvalidOperationException("History must be validated before restoration.");
-        Push(redo ? _past : _future, current);
+        Push(redo ? _past : _future, current, utilities, origin);
         source.RemoveAt(source.Count - 1);
     }
 
-    private static void Push(List<KsProcgenThemeEditorValues> entries, KsProcgenThemeEditorValues values)
+    private static void Push(List<Entry> entries, KsProcgenThemeEditorValues values, KsProcgenUtilityDraft? utilities, KsProcgenElectricalBaseOrigin origin)
     {
         if (entries.Count == MaximumEntries) entries.RemoveAt(0);
-        entries.Add(values.Copy());
+        entries.Add(new(values.Copy(), utilities, origin));
     }
 }

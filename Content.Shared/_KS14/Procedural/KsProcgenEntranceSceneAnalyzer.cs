@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -17,6 +18,7 @@ public enum KsProcgenEntranceSceneStatus : byte
     InvalidInput,
     Rejected,
     BudgetExceeded,
+    Cancelled,
 }
 
 public sealed class KsProcgenEntranceSceneResult
@@ -39,22 +41,30 @@ public static class KsProcgenEntranceSceneAnalyzer
     private static readonly Vector2i[] Steps = [new(1, 0), new(0, 1), new(-1, 0), new(0, -1)];
 
     public static KsProcgenEntranceSceneResult Analyze(KsProcgenRequest request, string configurationId,
-        KsProcgenEntranceScene scene, int maximumExpandedCells = 131_072)
+        KsProcgenEntranceScene scene, int maximumExpandedCells = 131_072, CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested) return new() { Status = KsProcgenEntranceSceneStatus.Cancelled,
+            Issue = new("EntranceSceneCancelled", "Entrance scene analysis was cancelled.") };
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out var issue))
             return new() { Status = KsProcgenEntranceSceneStatus.InvalidInput, Issue = issue };
-        return AnalyzeNormalized(shape!, request.ConnectivityPolicy, request.RootCells, configurationId, scene, maximumExpandedCells);
+        return AnalyzeNormalized(shape!, request.ConnectivityPolicy, request.RootCells, configurationId, scene, maximumExpandedCells, cancellationToken: cancellationToken);
     }
 
     internal static KsProcgenEntranceSceneResult AnalyzeNormalized(KsProcgenNormalizedShape shape,
         KsProcgenConnectivityPolicy connectivityPolicy, IReadOnlyList<Vector2i> roots, string configurationId,
-        KsProcgenEntranceScene scene, int maximumExpandedCells)
+        KsProcgenEntranceScene scene, int maximumExpandedCells, CancellationToken cancellationToken = default)
     {
         var expanded = 0;
-        KsProcgenEntranceSceneResult Fail(KsProcgenEntranceSceneStatus status, string code) => new()
+        KsProcgenEntranceSceneResult Fail(KsProcgenEntranceSceneStatus status, string code)
         {
-            Status = status, Issue = new(code, $"Entrance scene for configuration '{configurationId}' did not validate."), ExpandedCells = expanded,
-        };
+            if (cancellationToken.IsCancellationRequested)
+            { status = KsProcgenEntranceSceneStatus.Cancelled; code = "EntranceSceneCancelled"; }
+            return new()
+            {
+                Status = status, Issue = new(code, $"Entrance scene for configuration '{configurationId}' did not validate."), ExpandedCells = expanded,
+            };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
         var configuration = shape.EntranceContract?.Configurations.SingleOrDefault(configuration => configuration.Id == configurationId);
         if (configuration == null || configuration.Weight <= 0f || scene == null || scene.CleanDomainCells == null ||
             scene.CleanHostCells == null || scene.BlockedThresholdCells == null || maximumExpandedCells is < 0 or > 131_072 ||
@@ -73,6 +83,7 @@ public static class KsProcgenEntranceSceneAnalyzer
         var operational = shape.Entrances.Where(entrance => !sealedPorts.Contains(entrance.PortId)).ToArray();
         foreach (var entrance in shape.Entrances)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
             if (sealedPorts.Contains(entrance.PortId))
             {
                 if (entrance.ThresholdCells.Any(cell => !scene.BlockedThresholdCells.Contains(cell)))
@@ -96,6 +107,7 @@ public static class KsProcgenEntranceSceneAnalyzer
                 queue.Enqueue(start);
                 while (queue.TryDequeue(out var cell))
                 {
+                    if (cancellationToken.IsCancellationRequested) return null;
                     if (expanded >= maximumExpandedCells)
                         return null;
                     expanded++;
@@ -114,7 +126,10 @@ public static class KsProcgenEntranceSceneAnalyzer
         var localByCell = new Dictionary<Vector2i, int>();
         for (var index = 0; index < localComponents.Count; index++)
         foreach (var cell in localComponents[index])
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
             localByCell.Add(cell, index);
+        }
         var needFullGraph = configuration.IsolationScope == KsProcgenEntranceIsolationScope.RequestNetwork ||
             connectivityPolicy == KsProcgenConnectivityPolicy.SingleNetwork;
         var scopeByCell = localByCell;
@@ -127,11 +142,15 @@ public static class KsProcgenEntranceSceneAnalyzer
             scopeByCell = new();
             for (var index = 0; index < fullComponents.Count; index++)
             foreach (var cell in fullComponents[index])
+            {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
                 scopeByCell.Add(cell, index);
+            }
         }
         var portWitnesses = new List<KsProcgenEntrancePortWitness>();
         foreach (var entrance in operational)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
             var localIds = entrance.InsideApproach.Select(cell => localByCell[cell]).Distinct().ToArray();
             if (localIds.Length != 1)
                 return Fail(KsProcgenEntranceSceneStatus.Rejected, "SplitWideEntranceApproach");
@@ -145,6 +164,7 @@ public static class KsProcgenEntranceSceneAnalyzer
         var exactScopeOwners = new Dictionary<int, string>();
         foreach (var group in configuration.Groups)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
             if (group.Ports.Count == 0 && group.RootCells.Any(cell => !localByCell.ContainsKey(cell)))
                 return Fail(KsProcgenEntranceSceneStatus.Rejected, "EntranceGroupRootUnreachable");
             var localIds = (group.Ports.Count != 0 ? group.Ports.Select(port => byPort[port].LocalComponent) :
@@ -179,41 +199,46 @@ public static class KsProcgenEntranceSceneAnalyzer
         hash.AddString(shape.EntranceContract!.ContractHash.ToString(CultureInfo.InvariantCulture));
         hash.AddString(configurationId);
         hash.AddInt(scene.HostContextComplete ? 1 : 0);
-        void AddCells(IEnumerable<Vector2i> cells)
+        bool AddCells(IEnumerable<Vector2i> cells)
         {
             var ordered = KsProcgenGeometry.SortCells(cells);
             hash.AddInt(ordered.Count);
             foreach (var cell in ordered)
             {
+                if (cancellationToken.IsCancellationRequested) return false;
                 hash.AddInt(cell.X);
                 hash.AddInt(cell.Y);
             }
+            return !cancellationToken.IsCancellationRequested;
         }
-        AddCells(domain);
-        AddCells(shape.TargetCells);
-        AddCells(shape.EnvelopeCells);
-        AddCells(shape.PreservedCells);
-        AddCells(shape.VoidCells);
+        if (!AddCells(domain)) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
+        if (!AddCells(shape.TargetCells)) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
+        if (!AddCells(shape.EnvelopeCells)) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
+        if (!AddCells(shape.PreservedCells)) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
+        if (!AddCells(shape.VoidCells)) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
         hash.AddString(shape.ConstantContractHash.ToString(CultureInfo.InvariantCulture));
-        AddCells(scene.CleanHostCells);
-        AddCells(scene.BlockedThresholdCells);
-        AddCells(roots);
+        if (!AddCells(scene.CleanHostCells)) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
+        if (!AddCells(scene.BlockedThresholdCells)) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
+        if (!AddCells(roots)) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
         foreach (var entrance in shape.Entrances)
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
             hash.AddString(entrance.PortId);
-            AddCells(entrance.ThresholdCells);
-            AddCells(entrance.InsideApproach);
-            AddCells(entrance.OutsideApproach);
+            if (!AddCells(entrance.ThresholdCells)) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
+            if (!AddCells(entrance.InsideApproach)) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
+            if (!AddCells(entrance.OutsideApproach)) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
             hash.AddInt(entrance.InwardNormal.X);
             hash.AddInt(entrance.InwardNormal.Y);
         }
-        return new()
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled");
+        var result = new KsProcgenEntranceSceneResult
         {
             Status = KsProcgenEntranceSceneStatus.Candidate, ConfigurationId = configurationId,
             Components = witnesses, Ports = portWitnesses.OrderBy(port => port.PortId, StringComparer.Ordinal).ToReadOnlyList(),
             HostComponents = fullComponents == null ? Array.Empty<IReadOnlyList<Vector2i>>() : fullComponents.ToReadOnlyList(),
             SealedPorts = configuration.SealedPorts, ExpandedCells = expanded, SceneHash = hash.Value,
         };
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenEntranceSceneStatus.Cancelled, "EntranceSceneCancelled") : result;
     }
 
     private static bool ValidCell(Vector2i cell) => Math.Abs((long) cell.X) <= 1_000_000 && Math.Abs((long) cell.Y) <= 1_000_000;

@@ -20,8 +20,8 @@ public sealed partial class KsProcgenPrototypeManifestSystem
     {
         var catalog = SourceCategoryCatalog(work, context, cancellationToken);
         // Native prototype construction supplies components even when the declaration omits them.
-        var defaults = _serializationManager.Read<EntityPrototype>(new MappingDataNode
-            { { "id", new ValueDataNode(request.PrototypeId) } }, context: context, skipHook: true, notNullableOverride: true);
+        var defaults = ReadCapturedInput<EntityPrototype>(new MappingDataNode
+            { { "id", new ValueDataNode(request.PrototypeId) } }, context, work, skipHook: true);
         var intrinsicComponents = defaults.Components.Keys.ToArray();
         var owned = request.AuthoredSet == null ? null : ResolveAuthoredSet(request.AuthoredSet, work, cancellationToken);
         var memo = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
@@ -199,9 +199,16 @@ public sealed partial class KsProcgenPrototypeManifestSystem
             var node = WriteCapturedData(typeof(EntityCategoryPrototype), category, context, work.Limits);
             var image = new StringBuilder();
             if (!work.Write(node, image, 0)) throw new KsProcgenCapturedPrototypeException(work.IssueCode!);
-            // Preserve the exact input before a native reader sees the mutable private node.
-            images.Add(new ValueDataNode(image.ToString()));
-            var copy = _serializationManager.Read<EntityCategoryPrototype>(node, context: context, skipHook: true, notNullableOverride: true);
+            // Keep the inference catalog tied to both the original native image and the
+            // actual detached value used below, not just to bytes captured before reading.
+            var expected = image.ToString();
+            images.Add(new ValueDataNode(expected));
+            var copy = ReadCapturedInput<EntityCategoryPrototype>(node, context, work, skipHook: true);
+            var reproduced = new StringBuilder();
+            if (!work.Write(WriteCapturedData(typeof(EntityCategoryPrototype), copy, context, work.Limits), reproduced, 0))
+                throw new KsProcgenCapturedPrototypeException(work.IssueCode!);
+            if (copy.ID != category.ID || !StringComparer.Ordinal.Equals(expected, reproduced.ToString()))
+                throw new KsProcgenCapturedPrototypeException("ResolvedPrototypeCategoryReadbackDrift");
             result.Add(copy.ID, copy);
         }
         var canonical = new StringBuilder();

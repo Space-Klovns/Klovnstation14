@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -29,14 +30,17 @@ public static class KsProcgenGroupInteriorAnalyzer
     public static KsProcgenGroupInteriorResult Analyze(KsProcgenRequest request, KsProcgenGroupPartitionResult partition,
         KsProcgenThemeAssignmentResult themes, IReadOnlyList<KsProcgenFurnishedRegion> furnishings,
         IReadOnlyList<KsProcgenLitRegion> lighting, int maximumExpandedCells = 262_144,
-        KsProcgenGroupWindowResult? structure = null, int maximumLandingProbes = 65_536)
+        KsProcgenGroupWindowResult? structure = null, int maximumLandingProbes = 65_536, CancellationToken cancellationToken = default)
     {
         var expanded = 0;
         var landingProbes = 0;
-        KsProcgenGroupInteriorResult Fail(KsProcgenEntranceSceneStatus status, string code) => new()
+        KsProcgenGroupInteriorResult Fail(KsProcgenEntranceSceneStatus status, string code)
         {
-            Status = status, Issue = new(code, "Owned interior access audit did not validate."), ExpandedCells = expanded, LandingProbes = landingProbes,
-        };
+            if (cancellationToken.IsCancellationRequested) { status = KsProcgenEntranceSceneStatus.Cancelled; code = "GroupInteriorCancelled"; }
+            return new() { Status = status, Issue = new(code, "Owned interior access audit did not validate."),
+                ExpandedCells = expanded, LandingProbes = landingProbes };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupInteriorCancelled");
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out var issue))
             return new() { Status = KsProcgenEntranceSceneStatus.InvalidInput, Issue = issue };
         if (partition == null || partition.Status != KsProcgenEntranceSceneStatus.Candidate || partition.Scene == null ||
@@ -49,7 +53,7 @@ public static class KsProcgenGroupInteriorAnalyzer
             maximumExpandedCells is < 0 or > 1_000_000 || maximumLandingProbes is < 0 or > 65_536)
             return Fail(KsProcgenEntranceSceneStatus.InvalidInput, "InvalidGroupInteriorInput");
         var initial = KsProcgenEntranceSceneAnalyzer.AnalyzeNormalized(shape, request.ConnectivityPolicy, request.RootCells,
-            partition.Analysis.ConfigurationId!, partition.Scene, Math.Min(131_072, maximumExpandedCells));
+            partition.Analysis.ConfigurationId!, partition.Scene, Math.Min(131_072, maximumExpandedCells), cancellationToken: cancellationToken);
         expanded += initial.ExpandedCells;
         if (initial.Status != KsProcgenEntranceSceneStatus.Candidate)
             return Fail(initial.Status, initial.Issue!.Code);
@@ -58,11 +62,17 @@ public static class KsProcgenGroupInteriorAnalyzer
         var furnishingById = new Dictionary<string, KsProcgenFurnishingResult>(StringComparer.Ordinal);
         var lightingById = new Dictionary<string, KsProcgenLightingPlanResult>(StringComparer.Ordinal);
         foreach (var region in furnishings)
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupInteriorCancelled");
             if (region == null || region.Proposal == null || !furnishingById.TryAdd(region.RegionId, region.Proposal))
                 return Fail(KsProcgenEntranceSceneStatus.InvalidInput, "DuplicateInteriorRegion");
+        }
         foreach (var region in lighting)
+        {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupInteriorCancelled");
             if (region == null || region.Proposal == null || !lightingById.TryAdd(region.RegionId, region.Proposal))
                 return Fail(KsProcgenEntranceSceneStatus.InvalidInput, "DuplicateInteriorRegion");
+        }
         var regionIds = new HashSet<string>(StringComparer.Ordinal);
         var covered = new HashSet<Vector2i>();
         var occupied = new HashSet<Vector2i>();
@@ -73,6 +83,7 @@ public static class KsProcgenGroupInteriorAnalyzer
             .SelectMany(door => new[] { door.Threshold, door.InsideApproach, door.OutsideApproach }).ToHashSet();
         foreach (var region in themes.Regions.OrderBy(region => region.Id, StringComparer.Ordinal))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupInteriorCancelled");
             if (string.IsNullOrWhiteSpace(region.Id) || !regionIds.Add(region.Id) ||
                 !furnishingById.TryGetValue(region.Id, out var furniture) || !lightingById.TryGetValue(region.Id, out var lights) ||
                 furniture.Status is not (KsProcgenFurnishingStatus.Proposed or KsProcgenFurnishingStatus.Sparse) ||
@@ -104,7 +115,7 @@ public static class KsProcgenGroupInteriorAnalyzer
                 var verified = KsProcgenSupportedAccessPlanner.Plan(layered.Assembly, layered.Assembly.Members.Select(member => member.Id).ToArray(),
                     layered.Capabilities, layered.Placement.FloorRoots, layered.Placement.Orientations, layered.Placement.AssemblyQuarterTurns,
                     layered.Room, maximumExpandedCells: Math.Min(65_536, maximumExpandedCells - expanded), maximumLandingProbes: maximumLandingProbes - landingProbes,
-                    fixedAccess: layered.Access.Access);
+                    fixedAccess: layered.Access.Access, cancellationToken: cancellationToken);
                 expanded += verified.ExpandedCells;
                 landingProbes += verified.LandingProbes;
                 if (verified.Status != KsProcgenSupportedAccessStatus.Candidate || verified.AccessHash != layered.Access.AccessHash)
@@ -124,6 +135,7 @@ public static class KsProcgenGroupInteriorAnalyzer
             }
             else foreach (var entity in furniture.Entities)
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupInteriorCancelled");
                 if (!Enum.IsDefined(entity.Movement) || entity.OccupiedCells.Count > 256 ||
                     entity.OccupiedCells.Any(cell => !floor.Contains(cell) || !shape.CanWrite(cell) || !occupied.Add(cell)))
                     return Fail(KsProcgenEntranceSceneStatus.InvalidInput, "InvalidInteriorEntityFootprint");
@@ -138,6 +150,7 @@ public static class KsProcgenGroupInteriorAnalyzer
             }
             foreach (var light in lights.Lights)
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupInteriorCancelled");
                 if (!floor.Contains(light.Cell) || !shape.CanWrite(light.Cell) || !occupied.Add(light.Cell))
                     return Fail(KsProcgenEntranceSceneStatus.InvalidInput, "InvalidInteriorLightFootprint");
                 blocked.Add(light.Cell);
@@ -158,6 +171,7 @@ public static class KsProcgenGroupInteriorAnalyzer
         // Check each room independently so operating approaches cannot rely on a detour outside it.
         foreach (var regionId in regionIds.OrderBy(id => id, StringComparer.Ordinal))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupInteriorCancelled");
             var clean = floorByRegion[regionId].Where(cell => !blocked.Contains(cell)).ToHashSet();
             var terminals = terminalsByRegion[regionId];
             if (clean.Count == 0 || terminals.Any(cell => !clean.Contains(cell)))
@@ -168,6 +182,7 @@ public static class KsProcgenGroupInteriorAnalyzer
             queue.Enqueue(start);
             while (queue.TryDequeue(out var cell))
             {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupInteriorCancelled");
                 if (expanded >= maximumExpandedCells)
                     return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded, "GroupInteriorExpansionBudget");
                 expanded++;
@@ -180,7 +195,7 @@ public static class KsProcgenGroupInteriorAnalyzer
         var scene = new KsProcgenEntranceScene(partition.FloorCells.Where(cell => !blocked.Contains(cell)).ToFrozenSet(),
             partition.Scene.CleanHostCells.ToFrozenSet(), partition.Scene.BlockedThresholdCells.ToFrozenSet(), partition.Scene.HostContextComplete);
         var analysis = KsProcgenEntranceSceneAnalyzer.AnalyzeNormalized(shape, request.ConnectivityPolicy, request.RootCells,
-            partition.Analysis.ConfigurationId!, scene, Math.Min(131_072, maximumExpandedCells - expanded));
+            partition.Analysis.ConfigurationId!, scene, Math.Min(131_072, maximumExpandedCells - expanded), cancellationToken: cancellationToken);
         expanded += analysis.ExpandedCells;
         if (analysis.Status != KsProcgenEntranceSceneStatus.Candidate)
             return Fail(analysis.Status, analysis.Issue!.Code);
@@ -190,14 +205,20 @@ public static class KsProcgenGroupInteriorAnalyzer
         hash.AddString(analysis.SceneHash.ToString(CultureInfo.InvariantCulture));
         foreach (var regionId in regionIds.OrderBy(id => id, StringComparer.Ordinal))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupInteriorCancelled");
             hash.AddString(regionId);
             if (furnishingById[regionId].Layered is { } layered)
                 hash.AddString(layered.Access.AccessHash.ToString(CultureInfo.InvariantCulture));
             var terminals = KsProcgenGeometry.SortCells(terminalsByRegion[regionId]);
             hash.AddInt(terminals.Count);
-            foreach (var cell in terminals) { hash.AddInt(cell.X); hash.AddInt(cell.Y); }
+            foreach (var cell in terminals)
+            {
+                if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupInteriorCancelled");
+                hash.AddInt(cell.X); hash.AddInt(cell.Y);
+            }
         }
-        return new() { Status = KsProcgenEntranceSceneStatus.Candidate, Scene = scene, Analysis = analysis,
+        var result = new KsProcgenGroupInteriorResult { Status = KsProcgenEntranceSceneStatus.Candidate, Scene = scene, Analysis = analysis,
             BlockedCells = blocked.ToFrozenSet(), ExpandedCells = expanded, LandingProbes = landingProbes, AccessHash = hash.Value };
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenEntranceSceneStatus.Cancelled, "GroupInteriorCancelled") : result;
     }
 }

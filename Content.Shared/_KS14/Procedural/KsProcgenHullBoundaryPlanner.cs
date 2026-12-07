@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Linq;
 using Robust.Shared.Maths;
 
@@ -8,6 +9,7 @@ public enum KsProcgenHullBoundaryStatus : byte
     Classified,
     UnresolvedBoundary,
     InvalidInput,
+    Cancelled,
 }
 
 public enum KsProcgenBoundaryKind : byte
@@ -31,6 +33,7 @@ public sealed class KsProcgenHullBoundaryResult
     public KsProcgenIssue? Issue { get; init; }
     public IReadOnlyList<KsProcgenHullExposure> Edges { get; init; } = [];
     public IReadOnlyList<Vector2i> RequiredEnvelopeCells { get; init; } = [];
+    public IReadOnlyList<Vector2i> UnresolvedCorners { get; init; } = [];
     public bool GasClosureVerified => false;
 }
 
@@ -42,7 +45,27 @@ public static class KsProcgenHullBoundaryPlanner
         KsProcgenNormalizedShape shape,
         KsProcgenGeometryMode mode,
         IReadOnlyCollection<Vector2i> generatedFloor,
-        IReadOnlyCollection<Vector2i> knownInteriorWalls)
+        IReadOnlyCollection<Vector2i> knownInteriorWalls, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = ClassifyCore(shape, mode, generatedFloor, knownInteriorWalls, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new() { Status = KsProcgenHullBoundaryStatus.Cancelled,
+                Issue = new("HullBoundaryCancelled", "Analysis was cancelled.") };
+        }
+    }
+
+    private static KsProcgenHullBoundaryResult ClassifyCore(
+        KsProcgenNormalizedShape shape,
+        KsProcgenGeometryMode mode,
+        IReadOnlyCollection<Vector2i> generatedFloor,
+        IReadOnlyCollection<Vector2i> knownInteriorWalls, CancellationToken cancellationToken)
     {
         if (shape == null || generatedFloor == null || knownInteriorWalls == null ||
             !Enum.IsDefined(mode) || generatedFloor.Count > 65_536 || knownInteriorWalls.Count > 65_536)
@@ -61,6 +84,7 @@ public static class KsProcgenHullBoundaryPlanner
         foreach (var cell in KsProcgenGeometry.SortCells(floor))
         foreach (var offset in Cardinal)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var neighbor = cell + offset;
             if (floor.Contains(neighbor) || interiorWalls.Contains(neighbor))
                 continue;
@@ -83,17 +107,34 @@ public static class KsProcgenHullBoundaryPlanner
             edges.Add(new KsProcgenHullExposure(cell, neighbor, kind));
         }
 
-        var unresolved = edges.Any(edge => edge.Kind != KsProcgenBoundaryKind.WritableEnvelope);
+        var structural = envelopeCells.Concat(interiorWalls).ToHashSet();
+        var unresolvedCorners = new HashSet<Vector2i>();
+        foreach (var cell in floor)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var corner in KsProcgenHullCorners.Find(cell, structural))
+            {
+                if (floor.Contains(corner) || interiorWalls.Contains(corner))
+                    continue;
+                if (shape.ContainsEnvelope(corner) && shape.CanWrite(corner))
+                    envelopeCells.Add(corner);
+                else
+                    unresolvedCorners.Add(corner);
+            }
+        }
+        var unresolved = unresolvedCorners.Count != 0 ||
+            edges.Any(edge => edge.Kind != KsProcgenBoundaryKind.WritableEnvelope);
         return new KsProcgenHullBoundaryResult
         {
             Status = unresolved ? KsProcgenHullBoundaryStatus.UnresolvedBoundary :
                 KsProcgenHullBoundaryStatus.Classified,
             Issue = unresolved ? new KsProcgenIssue("UnresolvedHullBoundary",
-                "At least one generated floor edge lacks a writable envelope cell; host or hull inspection is required.")
+                "At least one hull face or corner needs host or hull inspection.")
                 : null,
             Edges = edges.OrderBy(edge => edge.InteriorCell.Y).ThenBy(edge => edge.InteriorCell.X)
                 .ThenBy(edge => edge.BoundaryCell.Y).ThenBy(edge => edge.BoundaryCell.X).ToArray(),
             RequiredEnvelopeCells = KsProcgenGeometry.SortCells(envelopeCells),
+            UnresolvedCorners = KsProcgenGeometry.SortCells(unresolvedCorners),
         };
     }
 

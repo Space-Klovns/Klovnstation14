@@ -20,7 +20,9 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
             var locatedNulls = new Dictionary<DataNode, HashSet<KsProcgenMapReferenceKind>>(ReferenceEqualityComparer.Instance);
             var pending = new Stack<(ValidationNode Node, string Path, int Depth)>();
             var result = new List<KsProcgenMapReferenceLocation>();
-            pending.Push((validation, string.Empty, 0));
+            var snapshot = validation as KsProcgenValidationSnapshot;
+            var tree = snapshot?.Tree ?? validation;
+            pending.Push((tree, string.Empty, 0));
             while (pending.TryPop(out var current))
             {
                 if (!Spend()) return false;
@@ -29,7 +31,8 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
                     Issue = new("RoomEntityOverrideDepthBudget", "Typed reference paths exceed the captured override depth allowance.");
                     return false;
                 }
-                if (_observations.TryGetValue(current.Node, out var observation))
+                var original = snapshot?.OriginalLeaf(current.Node) ?? current.Node;
+                if (_observations.TryGetValue(original, out var observation))
                 {
                     if (current.Path.Length > _work.Limits.MaximumReferencePathCharacters - _work.ReferencePathCharacters)
                     {
@@ -37,11 +40,12 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
                         return false;
                     }
                     _work.ReferencePathCharacters += current.Path.Length;
-                    located.Add(current.Node);
+                    located.Add(original);
                     result.Add(new(_component, observation.Kind, observation.Target, current.Path, IsNull: observation.IsNull));
                     if (observation.IsNull && current.Node is ValidatedValueNode nullable)
                     {
-                        if (!locatedNulls.TryGetValue(nullable.DataNode, out var kinds)) locatedNulls.Add(nullable.DataNode, kinds = new());
+                        var originalData = snapshot?.OriginalData(nullable.DataNode) ?? nullable.DataNode;
+                        if (!locatedNulls.TryGetValue(originalData, out var kinds)) locatedNulls.Add(originalData, kinds = new());
                         kinds.Add(observation.Kind);
                     }
                 }

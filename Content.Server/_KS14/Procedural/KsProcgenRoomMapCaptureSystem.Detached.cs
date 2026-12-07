@@ -6,7 +6,7 @@ namespace Content.Server._KS14.Procedural;
 public sealed partial class KsProcgenRoomMapCaptureSystem
 {
     /// <summary>Inspect owned map snapshots without mounting, reopening or overwriting VFS content.</summary>
-    public bool TryCaptureDetached(KsProcgenProject project, IReadOnlyDictionary<string, string> sourceBindings,
+    private bool TryCaptureDetachedObservedCore(KsProcgenProject project, IReadOnlyDictionary<string, string> sourceBindings,
         IReadOnlyDictionary<string, byte[]> maps, out KsProcgenRoomMapManifest? manifest, out KsProcgenIssue? issue,
         KsProcgenRoomMapCaptureLimits? limits = null, CancellationToken cancellationToken = default,
         KsProcgenPrototypeManifest? definitions = null)

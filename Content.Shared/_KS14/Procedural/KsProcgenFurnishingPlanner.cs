@@ -99,7 +99,8 @@ public static class KsProcgenFurnishingPlanner
         int maxCandidateProbes = 4_096,
         int maxRoomCells = 512,
         int maxRelationPathExpandedCells = 4_096,
-        bool meterCleanPaths = false, CancellationToken cancellationToken = default)
+        bool meterCleanPaths = false, CancellationToken cancellationToken = default,
+        KsProcgenFurnishingRotationContext? nativeRotations = null)
     {
         if (cancellationToken.IsCancellationRequested) return Failure(KsProcgenFurnishingStatus.Cancelled, "FurnishingCancelled");
         if (prototypeManager == null || region == null || partition == null ||
@@ -137,6 +138,10 @@ public static class KsProcgenFurnishingPlanner
                 return Failure(KsProcgenFurnishingStatus.InvalidInput, "InvalidFurnishingCore");
             compiledPacks[packId] = cores;
         }
+        if (nativeRotations != null && compiledPacks.Values.SelectMany(cores => cores)
+                .SelectMany(core => core.Variants).SelectMany(variant => variant.Members)
+                .Any(member => !nativeRotations.Covers(member.Entry.Entity)))
+            return Failure(KsProcgenFurnishingStatus.InvalidInput, "UncapturedFurnishingRotationPrototype");
         var hasRequiredContents = region.UnplacedRequiredPacks.Count > 0 ||
                                   compiledPacks.Values.Any(cores => cores.Any(core => core.MinimumCount > 0));
         if (region.Kind == KsProcgenZoneKind.Passage)
@@ -302,7 +307,7 @@ public static class KsProcgenFurnishingPlanner
                 var placed = TryCore(task.PackId, core, floor, protectedCells, walls, occupied, blocked,
                     [], null, clusterIndex, seed, region.Id, maxCandidateProbes, relationPathBudget, ref probes,
                     out var accepted, out var acceptedAnchor, out var exhausted, out var unsupported, out var acceptedWitnesses,
-                    continuation: continuation);
+                    continuation: continuation, nativeRotations: nativeRotations);
                 if (relationPathBudget.CleanPathSearchTruncated)
                 {
                     mandatoryFailure = FailWithWork(KsProcgenFurnishingStatus.BudgetExceeded, "FurnishingCleanPathBudget");
@@ -359,7 +364,8 @@ public static class KsProcgenFurnishingPlanner
             var placed = TryCore(packId, core, floor, protectedCells, walls,
                 occupied, blocked, [], dominantAnchor, clusterIndex, seed, region.Id,
                 maxCandidateProbes, relationPathBudget, ref probes,
-                out var accepted, out var anchor, out var exhausted, out var unsupported, out var witnesses);
+                out var accepted, out var anchor, out var exhausted, out var unsupported, out var witnesses,
+                nativeRotations: nativeRotations);
             if (relationPathBudget.CleanPathSearchTruncated)
                 return FailWithWork(KsProcgenFurnishingStatus.BudgetExceeded, "FurnishingCleanPathBudget");
             if (unsupported)
@@ -426,7 +432,7 @@ public static class KsProcgenFurnishingPlanner
                     protectedCells, walls, occupied, blocked, dominantAnchors, null, cluster,
                     seed, region.Id,
                     maxCandidateProbes, relationPathBudget, ref probes, out accepted, out anchor, out exhausted,
-                    out var unsupported, out witnesses);
+                    out var unsupported, out witnesses, nativeRotations: nativeRotations);
                 if (relationPathBudget.CleanPathSearchTruncated)
                     return FailWithWork(KsProcgenFurnishingStatus.BudgetExceeded, "FurnishingCleanPathBudget");
                 if (unsupported)
@@ -503,7 +509,7 @@ public static class KsProcgenFurnishingPlanner
         out bool exhausted,
         out bool unsupported,
         out IReadOnlyList<KsProcgenAssemblyRelationWitness> witnesses,
-        KsProcgenAssemblyContinuation? continuation = null)
+        KsProcgenAssemblyContinuation? continuation = null, KsProcgenFurnishingRotationContext? nativeRotations = null)
     {
         accepted = [];
         acceptedAnchor = null;
@@ -526,7 +532,7 @@ public static class KsProcgenFurnishingPlanner
                         alreadyOccupied, alreadyBlocked, previousDominantAnchors, preferredAnchor,
                         clusterIndex, seed, regionId, maximumProbes, relationPathBudget, ref probes,
                         out var candidate, out var candidateAnchor, out exhausted, out var candidateWitnesses,
-                        continuation: continuation);
+                        continuation: continuation, nativeRotations: nativeRotations);
                 if (relationPathBudget.Cancelled) { accepted = []; witnesses = []; acceptedAnchor = null; return false; }
                 if (placed)
                 {
@@ -576,7 +582,7 @@ public static class KsProcgenFurnishingPlanner
         out Vector2i? acceptedAnchor,
         out bool exhausted,
         out IReadOnlyList<KsProcgenAssemblyRelationWitness> witnesses,
-        KsProcgenAssemblyContinuation? continuation = null)
+        KsProcgenAssemblyContinuation? continuation = null, KsProcgenFurnishingRotationContext? nativeRotations = null)
     {
         accepted = [];
         acceptedAnchor = null;
@@ -588,6 +594,7 @@ public static class KsProcgenFurnishingPlanner
             .ThenBy(member => member.Id, StringComparer.Ordinal).ToArray();
         var centerX = floor.Sum(cell => (long) cell.X);
         var centerY = floor.Sum(cell => (long) cell.Y);
+        var prefersWall = KsProcgenFurniturePlacementHints.PrefersWall(assembly, members[0]);
         var anchors = floor.Where(cell => !protectedCells.Contains(cell) && !alreadyOccupied.Contains(cell) &&
                                           previousDominantAnchors.All(previous => Distance(cell, previous) >= 3) &&
                                           (!preferredAnchor.HasValue || Distance(cell, preferredAnchor.Value) <= 4))
@@ -598,6 +605,8 @@ public static class KsProcgenFurnishingPlanner
                         members[0].RotationMode == KsProcgenMemberRotation.Independent
                             ? members[0].Entry.AllowedQuarterTurns[0]
                             : (assemblyTurn + members[0].LocalQuarterTurns) % 4)).ToArray(), walls)))
+            .ThenByDescending(cell => prefersWall &&
+                KsProcgenFurniturePlacementHints.BesideWall(cell, walls))
             .ThenBy(cell => preferredAnchor.HasValue
                 ? Distance(cell, preferredAnchor.Value)
                 : Math.Abs(cell.X * (long) floor.Count - centerX) +
@@ -606,7 +615,7 @@ public static class KsProcgenFurnishingPlanner
             .ThenBy(cell => cell.Y).ThenBy(cell => cell.X).ToArray();
         var search = new KsProcgenFloorAssemblySearch(assembly, packId, coreId, assemblyTurn,
             floor, protectedCells, walls, alreadyOccupied, alreadyBlocked, seed, regionId,
-            clusterIndex, maximumProbes, probes, relationPathBudget, continuation: continuation);
+            clusterIndex, maximumProbes, probes, relationPathBudget, continuation: continuation, nativeRotations: nativeRotations);
         foreach (var anchor in anchors)
             if (search.ExploreAnchor(anchor))
                 break;

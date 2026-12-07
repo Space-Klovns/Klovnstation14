@@ -51,6 +51,13 @@ internal sealed partial class KsProcgenReferenceReadback(
     private readonly Dictionary<(EntityUid Owner, string Component, string Path), (object Collection, Type Element)> _verifiedScalarSets = new();
 
     internal bool TryVerify(KsProcgenExtractedMapEntity source, EntityUid ownerUid, IComponentFactory factory,
+        out KsProcgenIssue? issue) => entities.System<KsProcgenPreviewOperationSystem>().ObserveRead<KsProcgenExtractedMapEntity>(() =>
+        {
+            var success = TryVerifyObservedCore(source, ownerUid, factory, out var failure);
+            return (success, source, failure);
+        }, out _, out issue, operation: "SourceReferenceReadback");
+
+    private bool TryVerifyObservedCore(KsProcgenExtractedMapEntity source, EntityUid ownerUid, IComponentFactory factory,
         out KsProcgenIssue? issue)
     {
         issue = null;
@@ -193,10 +200,14 @@ internal sealed partial class KsProcgenReferenceReadback(
                      KsProcgenNativeCollectionStorage.TryDictionaryRuntimeType(value.GetType(), out var keyType, out var valueType))
             {
                 if (!TryKey(keyType!, key, out var typedKey) || typedKey == null) return false;
+                var blackboard = value is Content.Server.NPC.NPCBlackboard;
                 var status = KsProcgenNativeCollectionStorage.TryDictionary(value, typedKey, work, out var child);
                 if (status != KsProcgenCollectionReadStatus.Found)
                 { _drift |= status == KsProcgenCollectionReadStatus.Missing; return false; }
-                value = step[0] == 'k' ? typedKey : child; type = step[0] == 'k' ? keyType : valueType;
+                value = step[0] == 'k' ? typedKey : child;
+                // Blackboard tags choose a concrete native read type for each entry, rather
+                // than the dictionary object's ordinary declared object-value contract.
+                type = step[0] == 'k' ? keyType : blackboard ? child?.GetType() : valueType;
             }
             else if (step[0] == 'v')
             {

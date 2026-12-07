@@ -17,15 +17,32 @@ public sealed partial class KsProcgenLayoutInstantiationSystem
         if (source.ProjectDeclarationHash != project.DeclarationHash || source.DocumentId != project.DocumentId ||
             source.Revision != project.Revision || extraction.SourceContentHash != source.ContentHash)
             return Reject("LayoutInstantiationSourceMismatch", "Source search inputs must belong to the same captured revision.", out issue);
-        if (!project.TryArea(areaId, out var area) || area!.Library == null)
-            return Reject("LayoutInstantiationLibraryRequired", "Source search requires a room library.", out issue);
-        if (!_definitions.Matches(extraction.Definitions, out issue)) return false;
+        if (!project.TryArea(areaId, out var area) || !area!.RequiresRoomMaps)
+            return Reject("LayoutInstantiationSourcesRequired", "Source search requires a room library or pinned map assets.", out issue);
+        var families = area.Library?.Families ?? [];
         cancellationToken.ThrowIfCancellationRequested();
-        if (!TryEligibility(area.Library, project.RoomBindings, extraction,
+        if (!_definitions.Matches(extraction.Definitions, out issue, cancellationToken: cancellationToken)) return false;
+        if (!TryEligibility(families, project.RoomBindings, extraction,
                 work.Remaining(KsProcgenSourceWorkKind.EligibilityOrientations),
                 work.Remaining(KsProcgenSourceWorkKind.EligibilityMembers), out var eligibility, out issue,
                 cancellationToken, sourceWork: work)) return false;
-        return KsProcgenPackingSearchSession.TryCreate(area.Request.CopyRequest(), area.Library.Families,
-            out session, out issue, budgets: budgets.Packing, eligibility: eligibility!.Packing, allowDraftRoomTransit: true);
+        var packingBudgets = budgets.Packing.Copy();
+        packingBudgets.MaxGeometryWork = Math.Min(packingBudgets.MaxGeometryWork, work.Remaining(KsProcgenSourceWorkKind.PackingGeometryWork));
+        var geometryUsed = 0;
+        var charged = true;
+        bool captured;
+        try
+        {
+            captured = KsProcgenPackingSearchSession.TryCreate(area.Request.CopyRequest(), families,
+                out session, out issue, out geometryUsed, budgets: packingBudgets, eligibility: eligibility!.Packing, allowDraftRoomTransit: true,
+                cancellationToken: cancellationToken);
+        }
+        finally
+        {
+            charged = session != null ? work.ChargePackingGeometry(session) :
+                work.ChargeExecuted(KsProcgenSourceWorkKind.PackingGeometryWork, geometryUsed);
+        }
+        if (!charged) { session = null; return Reject("PackingGeometryWorkBudget", "Packing capture exhausted shared geometry work.", out issue); }
+        return captured;
     }
 }

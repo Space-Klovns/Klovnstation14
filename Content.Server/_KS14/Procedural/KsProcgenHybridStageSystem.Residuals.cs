@@ -23,6 +23,7 @@ public sealed partial class KsProcgenHybridStageSystem
         var componentOrdinal = 0;
         var original = area.Request.CopyRequest(); var target = copied.Connectivity.TargetCells.ToHashSet();
         var availableEnvelope = original.Shape.EnvelopeCells.Where(cell => !target.Contains(cell)).ToHashSet();
+        var allGenerated = copied.GeneratedCells.ToHashSet();
         var plans = new List<KsProcgenOwnedStageSystem.PreparedScene>();
         var precedingCells = 0; var generatedCells = copied.GeneratedCells.Count;
         var infrastructureHome = components.OrderByDescending(component => component.Count).FirstOrDefault();
@@ -34,9 +35,32 @@ public sealed partial class KsProcgenHybridStageSystem
             request.ConnectivityPolicy = KsProcgenConnectivityPolicy.SingleNetwork; request.EntranceDomain = null;
             // Preserve only the original outer envelope. A room/residual seam is not exterior space
             // and must never receive a new standalone hull wall over its authored doorway approach.
-            var envelope = availableEnvelope.Where(cell => Cardinal.Any(step => cells.Contains(cell + step))).ToList();
+            var envelope = availableEnvelope.Where(cell => Cardinal.Any(step => cells.Contains(cell + step))).ToHashSet();
+            foreach (var corner in availableEnvelope)
+            {
+                // Leave ordinary face claims to their residual. A corner-only cell can be
+                // assigned to the residual whose two exterior faces it joins.
+                if (Cardinal.Any(step => allGenerated.Contains(corner + step)))
+                    continue;
+                for (var x = -1; x <= 1; x += 2)
+                for (var y = -1; y <= 1; y += 2)
+                {
+                    if (cells.Contains(corner + new Vector2i(x, y)) &&
+                        envelope.Contains(corner + new Vector2i(x, 0)) &&
+                        envelope.Contains(corner + new Vector2i(0, y)))
+                        envelope.Add(corner);
+                }
+            }
             availableEnvelope.ExceptWith(envelope);
-            request.Shape = new() { Cells = component.ToList(), EnvelopeCells = envelope };
+            request.Shape = new() { Cells = component.ToList(), EnvelopeCells = envelope.ToList() };
+            request.ConstantRegions.Clear();
+            if (request.Utilities is { } utilities)
+            {
+                bool InResidual(Vector2i cell) => cells.Contains(cell) || envelope.Contains(cell);
+                utilities.GasWriteCells = utilities.GasWriteCells?.Where(InResidual).ToList();
+                utilities.CableWriteCells = utilities.CableWriteCells?.Where(InResidual).ToList();
+                utilities.DeviceWriteCells = utilities.DeviceWriteCells?.Where(InResidual).ToList();
+            }
             request.RootCells = copied.Connectivity.Roots.Where(cells.Contains)
                 .Concat(copied.Connectivity.Ports.Select(port => port.OutsideApproach).Where(cells.Contains)).Distinct().ToList();
             if (request.RootCells.Count == 0) request.RootCells.Add(component[0]);

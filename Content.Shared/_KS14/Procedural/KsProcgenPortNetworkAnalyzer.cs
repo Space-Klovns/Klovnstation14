@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Linq;
 using Robust.Shared.Maths;
 
@@ -9,6 +10,7 @@ public enum KsProcgenPortNetworkStatus : byte
     Disconnected,
     InvalidInput,
     BudgetExceeded,
+    Cancelled,
 }
 
 public sealed record KsProcgenPortNetworkGroup(
@@ -36,8 +38,18 @@ public static class KsProcgenPortNetworkAnalyzer
         KsProcgenPackingResult packing,
         IReadOnlySet<Vector2i> inspectedExistingPassages,
         IReadOnlyList<Vector2i> roots,
-        int maxNodes = 65_536) => AnalyzeCore(shape, packing, inspectedExistingPassages,
-        roots, null, maxNodes);
+        int maxNodes = 65_536, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = AnalyzeCore(shape, packing, inspectedExistingPassages, roots, null, maxNodes, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        { return Failure(KsProcgenPortNetworkStatus.Cancelled, "PortNetworkCancelled"); }
+    }
 
     public static KsProcgenPortNetworkResult AnalyzePartitioned(
         KsProcgenNormalizedShape shape,
@@ -45,12 +57,34 @@ public static class KsProcgenPortNetworkAnalyzer
         KsProcgenPartitionResult partition,
         IReadOnlySet<Vector2i> inspectedExistingPassages,
         IReadOnlyList<Vector2i> roots,
-        int maxNodes = 65_536)
+        int maxNodes = 65_536, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = AnalyzePartitionedCore(shape, packing, partition, inspectedExistingPassages, roots, maxNodes, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new() { Status = KsProcgenPortNetworkStatus.Cancelled,
+                Issue = new("PortNetworkCancelled", "Analysis was cancelled.") };
+        }
+    }
+
+    private static KsProcgenPortNetworkResult AnalyzePartitionedCore(
+        KsProcgenNormalizedShape shape,
+        KsProcgenPackingResult packing,
+        KsProcgenPartitionResult partition,
+        IReadOnlySet<Vector2i> inspectedExistingPassages,
+        IReadOnlyList<Vector2i> roots,
+        int maxNodes, CancellationToken cancellationToken)
     {
         if (partition == null || inspectedExistingPassages == null || packing == null ||
             partition.FloorCells == null || partition.WallCells == null || partition.DoorOpenings == null ||
             !Enum.IsDefined(partition.Status) ||
-            partition.Status is KsProcgenPartitionStatus.InvalidInput or KsProcgenPartitionStatus.BudgetExceeded or KsProcgenPartitionStatus.RequiredRoomRejected)
+            partition.Status is KsProcgenPartitionStatus.InvalidInput or KsProcgenPartitionStatus.BudgetExceeded or KsProcgenPartitionStatus.RequiredRoomRejected or KsProcgenPartitionStatus.Cancelled)
             return Failure(KsProcgenPortNetworkStatus.InvalidInput, "InvalidPartitionedPortNetwork");
 
         var floor = partition.FloorCells.ToHashSet();
@@ -69,7 +103,7 @@ public static class KsProcgenPortNetworkAnalyzer
                 door.InsideApproach + door.OutsideApproach != door.Threshold + door.Threshold))
             return Failure(KsProcgenPortNetworkStatus.InvalidInput, "InvalidPartitionedPortNetwork");
 
-        return AnalyzeCore(shape, packing, inspectedExistingPassages, roots, floor, maxNodes);
+        return AnalyzeCore(shape, packing, inspectedExistingPassages, roots, floor, maxNodes, cancellationToken);
     }
 
     private static KsProcgenPortNetworkResult AnalyzeCore(
@@ -78,7 +112,7 @@ public static class KsProcgenPortNetworkAnalyzer
         IReadOnlySet<Vector2i> inspectedExistingPassages,
         IReadOnlyList<Vector2i> roots,
         IReadOnlySet<Vector2i>? proceduralWalkableCells,
-        int maxNodes)
+        int maxNodes, CancellationToken cancellationToken)
     {
         if (shape?.EntranceContract != null)
             return Failure(KsProcgenPortNetworkStatus.InvalidInput, "UnsupportedEntranceAwarePortNetwork");
@@ -95,6 +129,7 @@ public static class KsProcgenPortNetworkAnalyzer
         var roomIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (cell, claim) in packing.CellClaims)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!shape.ContainsTarget(cell) || !claims.TryAdd(cell, claim))
                 return Failure(KsProcgenPortNetworkStatus.InvalidInput, "InvalidPortNetworkClaims");
             if (claim.Disposition == KsProcgenCellDisposition.ProceduralFloor &&
@@ -114,6 +149,7 @@ public static class KsProcgenPortNetworkAnalyzer
         var byPortId = new Dictionary<string, KsProcgenPortGeometry>(StringComparer.Ordinal);
         foreach (var port in ports)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(port.Id) || !byPortId.TryAdd(port.Id, port) ||
                 !roomIds.Contains(port.RoomId))
                 return Failure(KsProcgenPortNetworkStatus.InvalidInput, "InvalidPortNetworkPorts");
@@ -121,22 +157,34 @@ public static class KsProcgenPortNetworkAnalyzer
 
         if (roomIds.Count + allowed.Count > maxNodes)
             return Failure(KsProcgenPortNetworkStatus.BudgetExceeded, "PortNetworkNodeBudget");
-        var components = KsProcgenGeometry.ConnectedComponents(allowed);
+        var components = KsProcgenGeometry.ConnectedComponents(allowed, cancellationToken: cancellationToken);
         var componentByCell = new Dictionary<Vector2i, int>();
         for (var index = 0; index < components.Count; index++)
         foreach (var cell in components[index])
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             componentByCell.Add(cell, index);
+        }
 
         var parent = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var roomId in roomIds)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             parent.Add(RoomNode(roomId), RoomNode(roomId));
+        }
         for (var index = 0; index < components.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             parent.Add(PassageNode(index), PassageNode(index));
+        }
 
         string Find(string node)
         {
             while (parent[node] != node)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 node = parent[node];
+            }
             return node;
         }
 
@@ -154,6 +202,7 @@ public static class KsProcgenPortNetworkAnalyzer
         var pairedPorts = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (firstId, secondId) in packing.ResidualRouting.DirectPortPairs)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!byPortId.TryGetValue(firstId, out var first) ||
                 !byPortId.TryGetValue(secondId, out var second) || firstId == secondId ||
                 !pairedPorts.Add(firstId) || !pairedPorts.Add(secondId) ||
@@ -166,6 +215,7 @@ public static class KsProcgenPortNetworkAnalyzer
 
         foreach (var port in ports)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (pairedPorts.Contains(port.Id))
                 continue;
             if (!componentByCell.TryGetValue(port.OutsideApproach, out var component))
@@ -177,6 +227,7 @@ public static class KsProcgenPortNetworkAnalyzer
         // Without this link a root inside a constant-only room appears disconnected from its owner.
         foreach (var cell in inspectedExistingPassages)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var claim = claims[cell];
             if (roomIds.Contains(claim.OwnerId))
                 Union(RoomNode(claim.OwnerId), PassageNode(componentByCell[cell]));
@@ -185,6 +236,7 @@ public static class KsProcgenPortNetworkAnalyzer
         var rootCounts = new Dictionary<int, int>();
         foreach (var root in roots)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var component = componentByCell[root];
             rootCounts[component] = rootCounts.GetValueOrDefault(component) + 1;
         }
@@ -193,6 +245,7 @@ public static class KsProcgenPortNetworkAnalyzer
             StringComparer.Ordinal);
         foreach (var roomId in roomIds)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var key = Find(RoomNode(roomId));
             if (!groups.TryGetValue(key, out var group))
                 group = ([], 0, 0);
@@ -201,6 +254,7 @@ public static class KsProcgenPortNetworkAnalyzer
         }
         for (var index = 0; index < components.Count; index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var key = Find(PassageNode(index));
             if (!groups.TryGetValue(key, out var group))
                 group = ([], 0, 0);

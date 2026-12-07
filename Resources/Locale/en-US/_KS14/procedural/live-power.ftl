@@ -1,0 +1,15 @@
+cmd-ksprocgen_power_watch-desc = Watch actual receiver power on an initialized, running grid.
+cmd-ksprocgen_power_watch-help = Usage: ksprocgen_power_watch [--source <source-net-entity>] <grid-net-entity> <startup-ticks> <sample-ticks> <receiver-net-entity> <provider-net-entity> <minimum-watts> [...] or ksprocgen_power_watch cancel
+cmd-ksprocgen_power_watch-cancelled = Power observation cancelled.
+cmd-ksprocgen_power_watch-no-job = You have no active power observation.
+cmd-ksprocgen_power_watch-queued = Watching { $targets } receivers for { $samples } consecutive samples after startup.
+cmd-ksprocgen_power_watch-issue = Power observation unavailable ({ $issue }).
+cmd-ksprocgen_power_watch-incomplete = Observation incomplete
+cmd-ksprocgen_power_watch-met = Requested loads met during observation
+cmd-ksprocgen_power_watch-unmet = Requested loads unmet during observation
+cmd-ksprocgen_power_watch-result = { $status } / { $samples } samples / ticks { $first } to { $last } / { $issue }
+cmd-ksprocgen_power_watch-delivery = Receiver { $receiver } / requested minimum { $required } W / observed minimum { $lowest } W / { $unmet } unmet samples
+cmd-ksprocgen_power_watch-source-incomplete = Source observation incomplete
+cmd-ksprocgen_power_watch-source-sustained = Source sustained the converter chain during the observation
+cmd-ksprocgen_power_watch-source-unverified = Source sustainment unverified
+cmd-ksprocgen_power_watch-source-result = { $status } / source { $source } J / substation balance { $mv } J (stored change { $substation-charge } J) / APC balance { $lv } J (stored change { $apc-charge } J)

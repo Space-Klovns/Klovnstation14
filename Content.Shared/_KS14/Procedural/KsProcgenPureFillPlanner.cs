@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Linq;
 using Robust.Shared.Maths;
 
@@ -8,6 +9,7 @@ public enum KsProcgenPureFillStatus : byte
     Proposed,
     InvalidInput,
     BudgetExceeded,
+    Cancelled,
 }
 
 public enum KsProcgenZoneKind : byte
@@ -53,7 +55,29 @@ public static class KsProcgenPureFillPlanner
         int preferredMaxRoomCells = 24,
         int minimumRoomCells = 4,
         int maxProceduralCells = 65_536,
-        IReadOnlyList<KsProcgenRoomSizeGoal>? sizeMix = null)
+        IReadOnlyList<KsProcgenRoomSizeGoal>? sizeMix = null, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = PlanCore(shape, packing, seed, preferredMaxRoomCells, minimumRoomCells, maxProceduralCells, sizeMix, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new() { Status = KsProcgenPureFillStatus.Cancelled, Issue = new("PureFillCancelled", "Planning was cancelled.") };
+        }
+    }
+
+    private static KsProcgenPureFillResult PlanCore(
+        KsProcgenNormalizedShape shape,
+        KsProcgenPackingResult packing,
+        int seed,
+        int preferredMaxRoomCells,
+        int minimumRoomCells,
+        int maxProceduralCells,
+        IReadOnlyList<KsProcgenRoomSizeGoal>? sizeMix, CancellationToken cancellationToken)
     {
         if (shape?.EntranceContract != null)
             return Failure(KsProcgenPureFillStatus.InvalidInput, "UnsupportedEntranceAwarePureFill");
@@ -81,6 +105,7 @@ public static class KsProcgenPureFillPlanner
         var procedural = new HashSet<Vector2i>();
         foreach (var (cell, claim) in packing.CellClaims)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!shape.ContainsTarget(cell) || !claims.Add(cell))
                 return Failure(KsProcgenPureFillStatus.InvalidInput, "InvalidPureFillClaims");
             if (claim.Disposition == KsProcgenCellDisposition.ProceduralFloor)
@@ -101,10 +126,11 @@ public static class KsProcgenPureFillPlanner
         var zones = new List<KsProcgenZone>();
         var tinyComponents = 0;
         var nextZone = 0;
-        foreach (var component in KsProcgenGeometry.ConnectedComponents(procedural))
+        foreach (var component in KsProcgenGeometry.ConnectedComponents(procedural, cancellationToken: cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var componentSet = new HashSet<Vector2i>(component);
-            var tiny = component.Count < minimumRoomCells || !HasTwoByTwo(componentSet);
+            var tiny = component.Count < minimumRoomCells || !HasTwoByTwo(componentSet, cancellationToken);
             if (tiny)
             {
                 zones.Add(new KsProcgenZone($"zone-{nextZone++}", KsProcgenZoneKind.Passage, component));
@@ -113,7 +139,7 @@ public static class KsProcgenPureFillPlanner
             }
 
             var passage = new HashSet<Vector2i>(component.Where(reserved.Contains));
-            foreach (var passageComponent in KsProcgenGeometry.ConnectedComponents(passage))
+            foreach (var passageComponent in KsProcgenGeometry.ConnectedComponents(passage, cancellationToken: cancellationToken))
                 zones.Add(new KsProcgenZone($"zone-{nextZone++}", KsProcgenZoneKind.Passage, passageComponent));
 
             var unassigned = new HashSet<Vector2i>(component.Where(cell => !passage.Contains(cell)));
@@ -121,8 +147,12 @@ public static class KsProcgenPureFillPlanner
             var nextStart = 0;
             while (unassigned.Count > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 while (!unassigned.Contains(component[nextStart]))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
                     nextStart++;
+                }
                 var start = component[nextStart];
                 // Authored order is soft proposal priority; every accepted zone still uses exact cells.
                 var goal = sizeMix.FirstOrDefault(item => achieved[item.Id] < item.TargetCount &&
@@ -138,11 +168,13 @@ public static class KsProcgenPureFillPlanner
                 queue.Enqueue(start);
                 while (queue.TryDequeue(out var cell))
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     cells.Add(cell);
                     if (cells.Count >= maxSize)
                         break;
                     foreach (var offset in Cardinal)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         var neighbor = cell + offset;
                         if (unassigned.Remove(neighbor))
                             queue.Enqueue(neighbor);
@@ -151,7 +183,10 @@ public static class KsProcgenPureFillPlanner
 
                 // Frontier cells already removed from the global set still need their own zone.
                 while (queue.TryDequeue(out var deferred))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
                     unassigned.Add(deferred);
+                }
                 var sizeGoalId = goal != null && cells.Count >= goal.MinCells &&
                                  cells.Count <= goal.MaxCells ? goal.Id : null;
                 if (sizeGoalId != null)
@@ -164,12 +199,16 @@ public static class KsProcgenPureFillPlanner
         var owners = new Dictionary<Vector2i, string>();
         foreach (var zone in zones)
         foreach (var cell in zone.Cells)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             owners.Add(cell, zone.Id);
+        }
 
         var interfaces = new HashSet<(string First, string Second)>();
         foreach (var (cell, owner) in owners)
         foreach (var offset in Cardinal)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!owners.TryGetValue(cell + offset, out var other) || owner == other)
                 continue;
             var pair = string.CompareOrdinal(owner, other) < 0 ? (owner, other) : (other, owner);
@@ -189,10 +228,16 @@ public static class KsProcgenPureFillPlanner
         };
     }
 
-    private static bool HasTwoByTwo(IReadOnlySet<Vector2i> cells) =>
-        cells.Any(cell => cells.Contains(cell + new Vector2i(1, 0)) &&
-                          cells.Contains(cell + new Vector2i(0, 1)) &&
-                          cells.Contains(cell + new Vector2i(1, 1)));
+    private static bool HasTwoByTwo(IReadOnlySet<Vector2i> cells, CancellationToken cancellationToken)
+    {
+        foreach (var cell in cells)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (cells.Contains(cell + new Vector2i(1, 0)) && cells.Contains(cell + new Vector2i(0, 1)) &&
+                cells.Contains(cell + new Vector2i(1, 1))) return true;
+        }
+        return false;
+    }
 
     private static KsProcgenPureFillResult Failure(KsProcgenPureFillStatus status, string code) => new()
     {

@@ -73,7 +73,7 @@ public static class KsProcgenThemeSelector
             return false;
         }
 
-        if (theme.Electrical != null && !retainElectrical)
+        if (theme.Electrical is { Mode: not KsProcgenElectricalMode.Disabled } && !retainElectrical)
         {
             issue = new("ElectricalPlanningUnsupported", "This content planner cannot yet retain or realize a theme's electrical contract.");
             return false;

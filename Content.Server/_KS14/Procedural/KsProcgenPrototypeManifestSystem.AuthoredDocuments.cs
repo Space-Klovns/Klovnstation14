@@ -29,7 +29,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         IEnumerable<KsProcgenAuthoredPrototypeLayer>? overlays = null) =>
         TryBindAuthoredInput(manifest, sources, roots, out bound, out issue, expandFiles: false, cancellationToken: cancellationToken, overlaySources: overlays);
 
-    private bool TryBindAuthoredInput(KsProcgenPrototypeManifest manifest,
+    private bool TryBindAuthoredInputObservedCore(KsProcgenPrototypeManifest manifest,
         IEnumerable<KsProcgenAuthoredPrototypeLayer>? sources, IEnumerable<KsProcgenPrototypeReference> roots,
         out KsProcgenPrototypeManifest? bound, out KsProcgenIssue? issue, bool expandFiles,
         CancellationToken cancellationToken, IEnumerable<KsProcgenAuthoredPrototypeLayer>? overlaySources)
@@ -48,7 +48,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                 selected.Add(root);
             }
             var replayBudget = new AuthoredReplayBudget(manifest.Limits, cancellationToken);
-            var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken, replayAllowance: replayBudget.Authored);
+            var work = new CaptureWork(manifest.Limits, cancellationToken: cancellationToken, replayAllowance: replayBudget.Authored, readCheckpoint: _readOperations.ReadCheckpoint);
             var documents = new KsProcgenAuthoredDocumentInventory(maximumDocuments: manifest.Limits.MaximumDefinitions,
                 maximumBytes: manifest.Limits.MaximumOwnedSourceBytes, maximumReferences: manifest.Limits.MaximumReferences,
                 cancellationToken: cancellationToken, accountBytes: replayBudget.Authored.Bytes);

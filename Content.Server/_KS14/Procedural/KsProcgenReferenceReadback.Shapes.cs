@@ -49,8 +49,12 @@ internal sealed partial class KsProcgenReferenceReadback
                     KsProcgenNativePairSchema.TryTypes(value.GetType(), out _, out _) && shape.Count == 2) continue;
                 return Reject(location, out issue);
             }
-            var status = KsProcgenNativeCollectionStorage.TryCount(value, shape.Kind, work, out var count);
-            if (status != KsProcgenCollectionReadStatus.Found) return Reject(location, out issue);
+            int count;
+            var status = value is Content.Server.NPC.NPCBlackboard blackboard && shape.Kind == KsProcgenMapReferenceShapeKind.Dictionary
+                ? KsProcgenNativeCollectionStorage.BlackboardCount(blackboard, work, out count, ownerUid: owner)
+                : KsProcgenNativeCollectionStorage.TryCount(value, shape.Kind, work, out count);
+            if (status != KsProcgenCollectionReadStatus.Found)
+            { _drift |= status == KsProcgenCollectionReadStatus.Missing; return Reject(location, out issue); }
             if (count == shape.Count) continue;
             _drift = true; return Reject(location, out issue);
         }

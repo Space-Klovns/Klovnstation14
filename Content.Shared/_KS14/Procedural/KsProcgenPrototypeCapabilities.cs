@@ -54,6 +54,8 @@ public sealed record KsProcgenPrototypeCapabilities(
 {
     public KsProcgenSurfaceTrackerDeclaration? SurfaceTracker { get; init; }
     public bool WallMounted { get; init; }
+    public bool NoLocalRotation { get; init; }
+    public bool TabletopMachine { get; init; }
     public ulong DeclarationHash => KsProcgenPrototypeCapabilityInspector.Hash(this);
     public bool EnginePlacementVerified => false;
 }
@@ -188,6 +190,8 @@ public static class KsProcgenPrototypeCapabilityInspector
             KsProcgenReadOnly.Copy(fixtures), containers.ToReadOnlyList())
         {
             WallMounted = prototype.TryComp<WallMountComponent>(out _, componentFactory),
+            NoLocalRotation = transformComponent?.NoLocalRotation ?? false,
+            TabletopMachine = KsProcgenTabletopMachine.Matches(fixturesComponent),
             SurfaceTracker = surfaceTrackerComponent == null ? null : new KsProcgenSurfaceTrackerDeclaration(
                 surfaceTrackerComponent.MaxEntities, surfaceTrackerComponent.PlacedEntities.Count,
                 CopyFilter(surfaceTrackerComponent.Whitelist)),
@@ -206,7 +210,7 @@ public static class KsProcgenPrototypeCapabilityInspector
     public static ulong Hash(KsProcgenPrototypeCapabilities capabilities)
     {
         var hash = KsProcgenStableHash.Create();
-        hash.AddString("ks-procgen-prototype-capabilities-v4");
+        hash.AddString("ks-procgen-prototype-capabilities-v6");
         hash.AddString(capabilities.PrototypeId);
         hash.AddInt(capabilities.HasSurface ? 1 : 0);
         hash.AddInt(capabilities.SurfaceInitiallyEnabled ? 1 : 0);
@@ -223,6 +227,8 @@ public static class KsProcgenPrototypeCapabilityInspector
         hash.AddInt(capabilities.WallMounted ? 1 : 0);
         hash.AddInt(capabilities.HasItem ? 1 : 0);
         hash.AddInt(capabilities.InitiallyAnchored ? 1 : 0);
+        hash.AddInt(capabilities.NoLocalRotation ? 1 : 0);
+        hash.AddInt(capabilities.TabletopMachine ? 1 : 0);
         hash.AddInt(capabilities.HasRotationVerb ? 1 : 0);
         hash.AddInt(capabilities.RotationWhileAnchored ? 1 : 0);
         var rotationBits = BitConverter.DoubleToInt64Bits(capabilities.RotationIncrementRadians);

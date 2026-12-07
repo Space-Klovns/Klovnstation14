@@ -19,7 +19,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         ProjectCandidateCatalogs(project).SelectMany(CandidateTileIds);
 
     /// <summary>Reuse a supplied snapshot intact; missing candidates never trigger live recapture.</summary>
-    internal bool TrySelectCandidates(KsProcgenPrototypeManifest? supplied, IEnumerable<string> entityIds,
+    private bool TrySelectCandidatesObservedCore(KsProcgenPrototypeManifest? supplied, IEnumerable<string> entityIds,
         IEnumerable<string> tileIds, out KsProcgenPrototypeManifest? selected, out KsProcgenIssue? issue,
         KsProcgenPrototypeManifestLimits? limits = null, CancellationToken cancellationToken = default)
     {

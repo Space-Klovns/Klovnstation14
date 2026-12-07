@@ -15,7 +15,8 @@ public sealed partial class KsProcgenOwnedStageSystem
     private KsProcgenOwnedStageResult? PlaceScene(KsProcgenOwnedScene scene, KsProcgenPrototypeManifest prototypes,
         KsProcgenOwnedInteriorResult proposal, Entity<MapGridComponent> grid, List<EntityUid> allocations,
         int maximumAllocations, out List<EntityUid> entities,
-        out List<IReadOnlyDictionary<string, EntityUid>> assemblies, CancellationToken cancellationToken)
+        out List<IReadOnlyDictionary<string, EntityUid>> assemblies, CancellationToken cancellationToken,
+        bool preserveMatchingTiles = false)
     {
         entities = new(); assemblies = new();
         if (allocations.Count > maximumAllocations)
@@ -31,7 +32,8 @@ public sealed partial class KsProcgenOwnedStageSystem
         foreach (var tile in scene.Tiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (_maps.GetTileRef(grid.Owner, grid.Comp, tile.Cell).Tile.TypeId != 0)
+            var current = _maps.GetTileRef(grid.Owner, grid.Comp, tile.Cell).Tile.TypeId;
+            if (current != 0 && (!preserveMatchingTiles || current != tile.TileId))
                 return Failure(KsProcgenOwnedStageStatus.Rejected, "OwnedSceneTerrainConflict", proposal: proposal);
         }
         var originalMapUid = Transform(grid.Owner).MapUid;
@@ -59,6 +61,13 @@ public sealed partial class KsProcgenOwnedStageSystem
                 return Failure(KsProcgenOwnedStageStatus.BudgetExceeded, "OwnedStageSpawnBudget", proposal: proposal);
             if (!_prototypeManifestSystem.MatchesBody(prototypes, KsProcgenPrototypeBodyKind.Tile, tile.PrototypeId, out manifestIssue))
                 return Failure(KsProcgenOwnedStageStatus.Rejected, manifestIssue!.Code, proposal: proposal);
+            var current = _maps.GetTileRef(grid.Owner, grid.Comp, tile.Cell).Tile.TypeId;
+            if (current != 0)
+            {
+                if (preserveMatchingTiles && current == tile.TileId)
+                    continue;
+                return Failure(KsProcgenOwnedStageStatus.Rejected, "OwnedSceneTerrainConflict", proposal: proposal);
+            }
             _maps.SetTile(grid.Owner, grid.Comp, tile.Cell, new Tile(tile.TileId));
             cancellationToken.ThrowIfCancellationRequested();
             if (ContextFailure() is { } afterTileContextFailure)

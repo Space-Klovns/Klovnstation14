@@ -12,6 +12,8 @@ public sealed class KsProcgenThemeEditorEui : BaseEui
     {
         _window.OnClose += OnClose;
         _window.EditRequested += Edit;
+        _window.SceneRequested += Scene;
+        _window.SourceRequested += Source;
     }
 
     public override void Opened() => _window.OpenCentered();
@@ -20,6 +22,8 @@ public sealed class KsProcgenThemeEditorEui : BaseEui
     {
         _window.OnClose -= OnClose;
         _window.EditRequested -= Edit;
+        _window.SceneRequested -= Scene;
+        _window.SourceRequested -= Source;
         _window.Close();
         base.Closed();
     }
@@ -30,5 +34,7 @@ public sealed class KsProcgenThemeEditorEui : BaseEui
     }
 
     private void OnClose() => SendMessage(new CloseEuiMessage());
+    private void Source(KsProcgenThemeSourceOpen request) => SendMessage(request);
+    private void Scene(KsProcgenThemeSceneRequest request) => SendMessage(request);
     private void Edit(KsProcgenThemeEditorEdit edit) => SendMessage(edit);
 }

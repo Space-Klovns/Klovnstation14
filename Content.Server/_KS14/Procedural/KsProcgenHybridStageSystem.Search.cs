@@ -90,11 +90,16 @@ public sealed partial class KsProcgenHybridStageSystem
                             residualChoices: residualChoices, reusePendingCover: reusePendingCover))
                     {
                         Record(KsProcgenNativeAttemptPhase.Generation, issue?.Code ?? "HybridGenerationFailed");
-                        // This exact miss is produced by residual preparation before allocation.
-                        // Try other complete tuples; only then reject this pending source cover.
-                        if (stage == null && issue?.Code == "OwnedCandidateAlternativeUnavailable" && session!.PendingSelection is { } pending)
+                        var geometryConflict = KsProcgenNativeRetryPolicy.GeometryConflict(issue?.Code);
+                        if (stage == null && !cancellationToken.IsCancellationRequested && !work!.AllocationOverrun &&
+                            PendingCleanup.Count == 0 && _generated.PendingCleanup.Count == 0 &&
+                            (geometryConflict || issue?.Code == "OwnedCandidateAlternativeUnavailable") &&
+                            session!.PendingSelection is { } pending)
                         {
-                            if (residualChoices.Advance(expand: false, out var choiceIssue))
+                            // A geometry conflict follows native placement and verified
+                            // provisional retirement. Expand that tuple; an unavailable one has no successors here.
+                            if (geometryConflict) reports[^1] = reports[^1] with { RetirementVerified = true };
+                            if (residualChoices.Advance(expand: geometryConflict, out var choiceIssue))
                             { reusePendingCover = true; continue; }
                             if (choiceIssue != null) return Result(KsProcgenSourceSearchStatus.PreparationFailed, issue: choiceIssue);
                             if (!_definitions.Matches(extraction.Definitions, out issue, cancellationToken: cancellationToken) ||
@@ -111,7 +116,8 @@ public sealed partial class KsProcgenHybridStageSystem
                         var failure = new KsProcgenIssue(initialized.IssueCode ?? "HybridStageInitializationFailed", "Combined scene initialization failed.");
                         Record(KsProcgenNativeAttemptPhase.Initialization, failure.Code);
                         if (cancellationToken.IsCancellationRequested || initialized.Status != KsProcgenStageInitializationStatus.Rejected ||
-                            !KsProcgenNativeRetryPolicy.GasInitialization(failure.Code) || work!.AllocationOverrun)
+                            !(KsProcgenNativeRetryPolicy.GasInitialization(failure.Code) ||
+                              KsProcgenNativeRetryPolicy.GeometryConflict(failure.Code)) || work!.AllocationOverrun)
                             return Result(cancellationToken.IsCancellationRequested ? KsProcgenSourceSearchStatus.Cancelled :
                                 KsProcgenSourceSearchStatus.InitializationFailed, issue: failure);
                         var rejectedCover = stage!.PackingDecision;

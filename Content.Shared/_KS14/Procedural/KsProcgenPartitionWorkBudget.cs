@@ -1,30 +1,37 @@
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
 
 /// <summary>
 /// Shared partition work across networks and failed merge attempts. Graph work counts dequeued
-/// cells and connected-strategy tree/area visits; seam probes count ownership cells, cardinal interface queries, interface edges, door
-/// candidates and accepted door approach checks. Allocation and sorting are bounded separately.
+/// cells, connected-strategy tree/area scans, and prepaid forward/reverse branch-state visits; seam probes count ownership cells, cardinal interface queries, interface edges, door
+/// candidates, joint seam prefix checks and prepaid forward/reverse state visits, complete
+/// configuration materialization and accepted door approach checks. Allocation and sorting are bounded separately.
 /// </summary>
 public sealed class KsProcgenPartitionWorkBudget
 {
+    public const int SubdivisionPolicyVersion = 8;
     private static readonly Vector2i[] Cardinal = [new(1, 0), new(0, 1), new(-1, 0), new(0, -1)];
 
+    private readonly CancellationToken _cancellationToken;
     public int MaximumExpandedCells { get; }
     public int MaximumSeamProbes { get; }
     public int ExpandedCells { get; private set; }
     public int SeamProbes { get; private set; }
     public string? ExhaustedCode { get; private set; }
-    /// <summary>Connected-strategy choices; legacy strip metadata retains its existing separate caps.</summary>
+    /// <summary>Shared strip-width, irregular-cut, quota-fit and connected-strategy choice allowance.</summary>
     public int MaximumSubdivisionProbes { get; }
     public int MaximumSubdivisionLayouts { get; }
+    /// <summary>Per-tree charged graph/probe work or checkpoints before another tree receives a turn.</summary>
+    public int MaximumSubdivisionSliceWork { get; }
     public int SubdivisionProbes { get; private set; }
     public bool SubdivisionSearchTruncated { get; private set; }
     public int SubdivisionTruncations { get; private set; }
 
     public KsProcgenPartitionWorkBudget(int maximumExpandedCells = 262_144, int maximumSeamProbes = 262_144,
-        int maximumSubdivisionProbes = 4096, int maximumSubdivisionLayouts = 8)
+        int maximumSubdivisionProbes = 4096, int maximumSubdivisionLayouts = 8, CancellationToken cancellationToken = default,
+        int maximumSubdivisionSliceWork = 4096)
     {
         if (maximumExpandedCells is < 0 or > 1_000_000)
             throw new ArgumentOutOfRangeException(nameof(maximumExpandedCells));
@@ -34,15 +41,27 @@ public sealed class KsProcgenPartitionWorkBudget
             throw new ArgumentOutOfRangeException(nameof(maximumSubdivisionProbes));
         if (maximumSubdivisionLayouts is < 1 or > 64)
             throw new ArgumentOutOfRangeException(nameof(maximumSubdivisionLayouts));
+        if (maximumSubdivisionSliceWork is < 1 or > 65_536)
+            throw new ArgumentOutOfRangeException(nameof(maximumSubdivisionSliceWork));
+        _cancellationToken = cancellationToken;
         MaximumExpandedCells = maximumExpandedCells;
         MaximumSeamProbes = maximumSeamProbes;
         MaximumSubdivisionProbes = maximumSubdivisionProbes;
         MaximumSubdivisionLayouts = maximumSubdivisionLayouts;
+        MaximumSubdivisionSliceWork = maximumSubdivisionSliceWork;
+    }
+
+    internal bool CheckActive()
+    {
+        if (ExhaustedCode != null) return false;
+        if (!_cancellationToken.IsCancellationRequested) return true;
+        ExhaustedCode = "PartitionCancelled";
+        return false;
     }
 
     internal bool Expand()
     {
-        if (ExhaustedCode != null) return false;
+        if (!CheckActive()) return false;
         if (ExpandedCells >= MaximumExpandedCells)
         { ExhaustedCode = "PartitionExpansionBudget"; return false; }
         ExpandedCells++;
@@ -51,7 +70,7 @@ public sealed class KsProcgenPartitionWorkBudget
 
     internal bool SubdivisionProbe()
     {
-        if (ExhaustedCode != null) return false;
+        if (!CheckActive()) return false;
         if (SubdivisionProbes >= MaximumSubdivisionProbes)
         { TruncateSubdivision(); return false; }
         SubdivisionProbes++;
@@ -63,7 +82,7 @@ public sealed class KsProcgenPartitionWorkBudget
 
     internal bool Probe()
     {
-        if (ExhaustedCode != null)
+        if (!CheckActive())
             return false;
         if (SeamProbes >= MaximumSeamProbes)
         {
@@ -78,7 +97,7 @@ public sealed class KsProcgenPartitionWorkBudget
         out IReadOnlyList<IReadOnlyList<Vector2i>> components)
     {
         components = [];
-        if (ExhaustedCode != null)
+        if (!CheckActive())
             return false;
         var result = new List<IReadOnlyList<Vector2i>>();
         var visited = new HashSet<Vector2i>();

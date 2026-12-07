@@ -24,6 +24,7 @@ public sealed partial class KsProcgenProjectLibrarySystem
         public int ManifestSchema;
         public string ContentHash = string.Empty;
         public string CanonicalProject = string.Empty;
+        public string? SpriteExtractionHash;
         public KsProcgenRoomMapCaptureLimits Limits = new();
         public List<KsProcgenCapturedRoomMapBinding> Bindings = [];
         public List<StoredRoomMapFile> Files = [];
@@ -79,10 +80,18 @@ public sealed partial class KsProcgenProjectLibrarySystem
                     cancellationToken: cancellationToken, definitions: native)) return false;
             if (captured!.CanonicalProject != maps.CanonicalProject || !captured.Bindings.SequenceEqual(maps.Bindings))
                 throw new KsProcgenCapturedPrototypeException("ProjectRoomMapIdentityDrift");
+            string? spriteExtractionHash = null;
+            if (captured.Definitions.Limits.Resources.CaptureDeclaredSpriteResources)
+            {
+                if (!_roomMaps.TryExtractRoomEntities(project, captured, out var extraction, out issue,
+                        cancellationToken: cancellationToken)) return false;
+                spriteExtractionHash = extraction!.ContentHash;
+            }
             var storedMaps = new StoredRoomMaps
             {
-                ManifestSchema = captured.SchemaVersion, ContentHash = captured.ContentHash,
-                CanonicalProject = captured.CanonicalProject, Limits = captured.Limits, Bindings = captured.Bindings.ToList(),
+                SchemaVersion = 2, ManifestSchema = captured.SchemaVersion, ContentHash = captured.ContentHash,
+                CanonicalProject = captured.CanonicalProject, SpriteExtractionHash = spriteExtractionHash,
+                Limits = captured.Limits, Bindings = captured.Bindings.ToList(),
                 Files = captured.Maps.Select(value => new StoredRoomMapFile
                     { Path = value.ResourcePath, Fingerprint = value.Sha256, Bytes = value.CopyBytes() }).ToList(),
             };
@@ -131,10 +140,11 @@ public sealed partial class KsProcgenProjectLibrarySystem
     }
 
     private bool TryRestoreRoomMaps(KsProcgenProject project, KsProcgenPrototypeManifest definitions, StoredRoomMaps saved,
-        out KsProcgenRoomMapManifest? maps, out KsProcgenIssue? issue, CancellationToken cancellationToken)
+        out KsProcgenRoomMapManifest? maps, out KsProcgenRoomEntityExtraction? extraction,
+        out KsProcgenIssue? issue, CancellationToken cancellationToken)
     {
-        maps = null; issue = null;
-        if (saved == null || saved.SchemaVersion != 1 || saved.Limits == null || saved.Files == null || saved.Bindings == null ||
+        maps = null; extraction = null; issue = null;
+        if (saved == null || saved.SchemaVersion is not (1 or 2) || saved.Limits == null || saved.Files == null || saved.Bindings == null ||
             saved.Files.Count > 64 || saved.Bindings.Count > 256)
         { issue = new("InvalidProjectRoomMaps", "Stored map inputs require a supported bounded archive."); return false; }
         var inputs = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -153,6 +163,18 @@ public sealed partial class KsProcgenProjectLibrarySystem
         if (restored!.SchemaVersion != saved.ManifestSchema || restored.CanonicalProject != saved.CanonicalProject ||
             restored.ContentHash != saved.ContentHash || !restored.Bindings.SequenceEqual(saved.Bindings))
             throw new KsProcgenCapturedPrototypeException("ProjectRoomMapIdentityDrift");
+        if (definitions.Limits.Resources.CaptureDeclaredSpriteResources)
+        {
+            if (saved.SchemaVersion != 2 || saved.SpriteExtractionHash is not { Length: 64 })
+            { issue = new("ProjectRoomSpriteExtractionRequired", "Sprite-enabled room archives require a retained extraction fingerprint."); return false; }
+            if (!_roomMaps.TryExtractRoomEntities(project, restored, out var candidate, out issue,
+                    cancellationToken: cancellationToken)) return false;
+            if (candidate!.ContentHash != saved.SpriteExtractionHash)
+            { issue = new("ProjectRoomSpriteExtractionDrift", "Room extraction or its resource closure changed since the project was saved."); return false; }
+            extraction = candidate;
+        }
+        else if (saved.SpriteExtractionHash != null)
+        { issue = new("InvalidProjectRoomMaps", "A sprite extraction fingerprint requires sprite resource capture."); return false; }
         maps = restored; return true;
     }
 }

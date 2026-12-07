@@ -199,7 +199,10 @@ public sealed partial class KsProcgenSourceStageSystem : EntitySystem
                     room.Instance.Members, out issue, cancellationToken: cancellationToken,
                     afterMapInitialization: initialized, referenceWork: work)) return issue!.Code;
         }
-        return null;
+        return _layouts.InspectHullCorners((stage.GridUid, grid), stage.Rooms, members, stage.SourceWork,
+                cancellationToken, unbuiltResidual: stage.GeneratedCells) ??
+            _layouts.InspectPinnedBoundaries(stage.MapUid, (stage.GridUid, grid), stage.Rooms, members, stage.Connectivity,
+            stage.SourceWork, cancellationToken, unbuiltResidual: stage.GeneratedCells);
     }
 
     // Explicit disposal is a separate recovery operation. Automatic search cleanup supplies

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Content.Shared.Atmos;
 using Robust.Shared.Maths;
 
@@ -25,18 +26,22 @@ public sealed class KsProcgenGasTopologyResult
 public sealed partial class KsProcgenGasPlanningContext
 {
     public KsProcgenGasTopologyResult PlanTopology(IReadOnlyList<Vector2i> terrainCells,
-        IReadOnlyList<KsProcgenGasPlacement> placements, int maximumWork = 262_144)
+        IReadOnlyList<KsProcgenGasPlacement> placements, int maximumWork = 262_144, CancellationToken cancellationToken = default)
     {
         var work = 0;
-        KsProcgenGasTopologyResult Fail(KsProcgenGasBindingStatus status, string code) =>
-            new(status, new(code, "Proposed gas topology could not be compiled."), [], work);
+        KsProcgenGasTopologyResult Fail(KsProcgenGasBindingStatus status, string code)
+        {
+            if (cancellationToken.IsCancellationRequested) { status = KsProcgenGasBindingStatus.Cancelled; code = "GasTopologyCancelled"; }
+            return new(status, new(code, "Proposed gas topology could not be compiled."), [], work);
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenGasBindingStatus.Cancelled, "GasTopologyCancelled");
         if (terrainCells == null || placements == null || terrainCells.Count > 16_384 || placements.Count > 8_192 ||
             maximumWork is < 0 or > 1_000_000 || placements.Any(placement => placement == null) ||
             terrainCells.Any(cell => cell.X is < -1_000_000 or > 1_000_000 || cell.Y is < -1_000_000 or > 1_000_000))
             return Fail(KsProcgenGasBindingStatus.InvalidInput, "InvalidGasTopologyInput");
         bool Spend()
         {
-            if (work >= maximumWork) return false;
+            if (cancellationToken.IsCancellationRequested || work >= maximumWork) return false;
             work++;
             return true;
         }
@@ -96,6 +101,7 @@ public sealed partial class KsProcgenGasPlanningContext
             var id = "Gas/" + root.X.ToString(CultureInfo.InvariantCulture) + "/" + root.Y.ToString(CultureInfo.InvariantCulture);
             domains.Add(new(id, domainCells));
         }
-        return new(KsProcgenGasBindingStatus.Bound, null, domains, work);
+        var result = new KsProcgenGasTopologyResult(KsProcgenGasBindingStatus.Bound, null, domains, work);
+        return cancellationToken.IsCancellationRequested ? Fail(KsProcgenGasBindingStatus.Cancelled, "GasTopologyCancelled") : result;
     }
 }

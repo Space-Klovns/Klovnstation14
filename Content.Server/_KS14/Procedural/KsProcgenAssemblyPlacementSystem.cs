@@ -33,6 +33,8 @@ public sealed partial class KsProcgenAssemblyPlacementSystem : EntitySystem
             poses.Status != KsProcgenAssemblySupportStatus.NeedsEngineValidation || poses.Members.Count is < 1 or > 64 ||
             maxSpawnedEntities < 1 || !spawnedEntities.Contains(frameUid) || !Exists(frameUid) || Terminating(frameUid))
             return Failure(KsProcgenAssemblyPlacementStatus.InvalidInput, "AssemblyStagePlacementContext");
+        if (poses.Members.Any(pose => pose.Support.Layer == KsProcgenPlacementLayer.Surface && pose.Support.SurfaceAnchored == null))
+            return Failure(KsProcgenAssemblyPlacementStatus.InvalidInput, "AssemblySurfaceAnchorIntentMissing");
         foreach (var pose in poses.Members)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -75,20 +77,35 @@ public sealed partial class KsProcgenAssemblyPlacementSystem : EntitySystem
                     return Failure(KsProcgenAssemblyPlacementStatus.Rejected, "AssemblyStageRotationUnsupported");
                 if (member.Layer == KsProcgenPlacementLayer.Surface)
                 {
-                    // Grid spawning can auto-anchor an otherwise droppable item (for example a
-                    // microwave). The declared surface layer requires the ordinary unanchored
-                    // drop state; preserve anchoring for floor-root structures.
-                    if (Transform(memberUid).Anchored) _transformSystem.Unanchor(memberUid);
                     cancellationToken.ThrowIfCancellationRequested();
                     if (spawnedEntities.Count > maxSpawnedEntities)
                         return Failure(KsProcgenAssemblyPlacementStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
-                    var preflight = _surfacePreflightSystem.Check(memberUid, members[member.ParentMemberId!]);
+                    var preflight = _surfacePreflightSystem.CheckMapped(memberUid, members[member.ParentMemberId!]);
                     if (preflight.Status != KsProcgenSurfacePreflightStatus.Candidate)
                         return Failure(preflight.Status == KsProcgenSurfacePreflightStatus.BudgetExceeded ?
                             KsProcgenAssemblyPlacementStatus.BudgetExceeded : KsProcgenAssemblyPlacementStatus.Rejected, preflight.Reason);
                 }
+                // Let the native setter manage grid lookup changes if coordinates actually move.
                 _transformSystem.SetCoordinates(memberUid, new EntityCoordinates(frameUid, pose.LocalPosition));
                 _transformSystem.SetLocalRotation(memberUid, KsProcgenRotation.ToEngineAngle(pose.LocalQuarterTurns));
+                if (member.Layer == KsProcgenPlacementLayer.Surface)
+                {
+                    var expectedAnchor = member.SurfaceAnchored!.Value;
+                    if (expectedAnchor && !Transform(memberUid).Anchored &&
+                        !_transformSystem.AnchorEntity((memberUid, Transform(memberUid))))
+                        return Failure(KsProcgenAssemblyPlacementStatus.Rejected, "AssemblySurfaceAnchorUnavailable");
+                    if (!expectedAnchor && Transform(memberUid).Anchored) _transformSystem.Unanchor(memberUid);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (spawnedEntities.Count > maxSpawnedEntities)
+                        return Failure(KsProcgenAssemblyPlacementStatus.BudgetExceeded, "AssemblyStageSpawnBudget");
+                    var mapped = _surfacePreflightSystem.CheckMapped(memberUid, members[member.ParentMemberId!], expectedAnchored: expectedAnchor);
+                    if (mapped.Status != KsProcgenSurfacePreflightStatus.Candidate)
+                        return Failure(mapped.Status == KsProcgenSurfacePreflightStatus.BudgetExceeded ?
+                            KsProcgenAssemblyPlacementStatus.BudgetExceeded : KsProcgenAssemblyPlacementStatus.Rejected, mapped.Reason);
+                    if (Transform(memberUid).ParentUid != frameUid || Transform(memberUid).LocalPosition != pose.LocalPosition ||
+                        Transform(memberUid).LocalRotation != KsProcgenRotation.ToEngineAngle(pose.LocalQuarterTurns))
+                        return Failure(KsProcgenAssemblyPlacementStatus.Rejected, "AssemblySurfaceAnchoredPoseDrift");
+                }
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
@@ -124,8 +141,10 @@ public sealed partial class KsProcgenAssemblyPlacementSystem : EntitySystem
                 return "AssemblyStageUnexpectedContainment";
             if (member.Layer != KsProcgenPlacementLayer.Surface)
                 continue;
+            if (member.SurfaceAnchored == null)
+                return "AssemblySurfaceAnchorIntentMissing";
             var supportUid = members[member.ParentMemberId!];
-            var preflight = _surfacePreflightSystem.Check(memberUid, supportUid);
+            var preflight = _surfacePreflightSystem.CheckMapped(memberUid, supportUid, expectedAnchored: member.SurfaceAnchored);
             if (preflight.Status != KsProcgenSurfacePreflightStatus.Candidate)
                 return preflight.Reason;
             var offset = preflight.Centered ? preflight.PositionOffset : Vector2.Zero;
@@ -135,7 +154,8 @@ public sealed partial class KsProcgenAssemblyPlacementSystem : EntitySystem
         foreach (var group in poses.Members.Where(pose => pose.Support.Layer == KsProcgenPlacementLayer.Surface)
                      .GroupBy(pose => pose.Support.ParentMemberId))
         {
-            var preflight = _surfacePreflightSystem.Check(members[group.First().Support.MemberId], members[group.Key!]);
+            var preflight = _surfacePreflightSystem.CheckMapped(members[group.First().Support.MemberId], members[group.Key!],
+                expectedAnchored: group.First().Support.SurfaceAnchored);
             if (preflight.MaximumTrackedEntities is > 0 &&
                 (ulong) preflight.TrackedEntities + (ulong) group.Count() > (ulong) preflight.MaximumTrackedEntities.Value)
                 return "AssemblyStageSurfaceCapacityConflict";

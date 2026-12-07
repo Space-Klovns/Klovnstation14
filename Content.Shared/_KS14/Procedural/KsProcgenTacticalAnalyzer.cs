@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -9,6 +10,7 @@ public enum KsProcgenTacticalStatus : byte
     DetailsTruncated,
     InvalidInput,
     BudgetExceeded,
+    Cancelled,
 }
 
 public sealed record KsProcgenChokeSide(int CleanCells, int RequiredTerminals);
@@ -45,15 +47,17 @@ public static class KsProcgenTacticalAnalyzer
         IReadOnlySet<Vector2i> requiredTerminals,
         int maxCells = 65_536,
         int maxDetailedChokes = 128,
-        int maxExpandedCells = 1_000_000)
+        int maxExpandedCells = 1_000_000, CancellationToken cancellationToken = default)
     {
         var expanded = 0;
-        KsProcgenTacticalResult FailBudget() => new()
+        KsProcgenTacticalResult FailBudget()
         {
-            Status = KsProcgenTacticalStatus.BudgetExceeded,
-            Issue = new("TacticalExpansionBudget", "Movement graph work reached its configured limit."),
-            ExpandedCells = expanded,
-        };
+            var cancelled = cancellationToken.IsCancellationRequested;
+            return new() { Status = cancelled ? KsProcgenTacticalStatus.Cancelled : KsProcgenTacticalStatus.BudgetExceeded,
+                Issue = new(cancelled ? "TacticalAnalysisCancelled" : "TacticalExpansionBudget",
+                    "Movement graph analysis stopped before producing a complete measurement."), ExpandedCells = expanded };
+        }
+        if (cancellationToken.IsCancellationRequested) return FailBudget();
         if (walkableCells == null || vaultOnlyCells == null || requiredTerminals == null ||
             maxCells <= 0 || maxCells > 65_536 || maxDetailedChokes < 0 || maxDetailedChokes > 512 ||
             maxExpandedCells is < 0 or > 4_000_000 ||
@@ -76,6 +80,7 @@ public static class KsProcgenTacticalAnalyzer
         var clock = 0;
         foreach (var start in KsProcgenGeometry.SortCells(clean))
         {
+            if (cancellationToken.IsCancellationRequested) return FailBudget();
             if (discovery.ContainsKey(start))
                 continue;
             if (expanded >= maxExpandedCells)
@@ -88,6 +93,7 @@ public static class KsProcgenTacticalAnalyzer
             stack.Push(new Frame(start));
             while (stack.Count > 0)
             {
+                if (cancellationToken.IsCancellationRequested) return FailBudget();
                 var frame = stack.Peek();
                 if (frame.NextNeighbor < Cardinal.Length)
                 {
@@ -138,15 +144,16 @@ public static class KsProcgenTacticalAnalyzer
         var details = new List<KsProcgenChokeDetail>();
         // Detailed side floods are optional, but their real work shares the DFS allowance.
         var components = maxDetailedChokes > 0 && orderedChokes.Count > 0
-            ? Components(clean, maxExpandedCells, ref expanded) : new List<HashSet<Vector2i>>();
+            ? Components(clean, maxExpandedCells, ref expanded, cancellationToken) : new List<HashSet<Vector2i>>();
         if (components == null)
             return FailBudget();
         foreach (var choke in orderedChokes.Take(maxDetailedChokes))
         {
+            if (cancellationToken.IsCancellationRequested) return FailBudget();
             var component = components.First(cells => cells.Contains(choke));
             var remaining = new HashSet<Vector2i>(component);
             remaining.Remove(choke);
-            var sideComponents = Components(remaining, maxExpandedCells, ref expanded);
+            var sideComponents = Components(remaining, maxExpandedCells, ref expanded, cancellationToken);
             if (sideComponents == null)
                 return FailBudget();
             var sides = sideComponents
@@ -157,7 +164,7 @@ public static class KsProcgenTacticalAnalyzer
         }
 
         var truncated = orderedChokes.Count > maxDetailedChokes;
-        return new KsProcgenTacticalResult
+        var result = new KsProcgenTacticalResult
         {
             Status = truncated ? KsProcgenTacticalStatus.DetailsTruncated : KsProcgenTacticalStatus.Complete,
             Issue = truncated ? new KsProcgenIssue("TacticalDetailsTruncated",
@@ -169,18 +176,20 @@ public static class KsProcgenTacticalAnalyzer
             CleanCells = clean.Count,
             ExpandedCells = expanded,
         };
+        return cancellationToken.IsCancellationRequested ? FailBudget() : result;
     }
 
     private static bool Before(Vector2i first, Vector2i second) =>
         first.Y < second.Y || first.Y == second.Y && first.X < second.X;
 
     private static List<HashSet<Vector2i>>? Components(IReadOnlySet<Vector2i> cells,
-        int maximumExpanded, ref int expanded)
+        int maximumExpanded, ref int expanded, CancellationToken cancellationToken)
     {
         var remaining = cells.ToHashSet();
         var result = new List<HashSet<Vector2i>>();
         foreach (var start in KsProcgenGeometry.SortCells(cells))
         {
+            if (cancellationToken.IsCancellationRequested) return null;
             if (!remaining.Remove(start))
                 continue;
             var component = new HashSet<Vector2i> { start };
@@ -188,7 +197,7 @@ public static class KsProcgenTacticalAnalyzer
             queue.Enqueue(start);
             while (queue.TryDequeue(out var cell))
             {
-                if (expanded >= maximumExpanded)
+                if (cancellationToken.IsCancellationRequested || expanded >= maximumExpanded)
                     return null;
                 expanded++;
                 foreach (var offset in Cardinal)
@@ -201,7 +210,7 @@ public static class KsProcgenTacticalAnalyzer
             }
             result.Add(component);
         }
-        return result;
+        return cancellationToken.IsCancellationRequested ? null : result;
     }
 
     private static bool TryAdd(Vector2i first, Vector2i second, out Vector2i result)

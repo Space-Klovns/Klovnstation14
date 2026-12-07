@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 
 namespace Content.Shared._KS14.Procedural;
 
@@ -18,14 +19,17 @@ public static partial class KsProcgenGroupRoutePlanner
     /// within an order or prove exhaustive geometric infeasibility. Rejected claims never survive.
     /// </summary>
     public static KsProcgenGroupRouteSearchResult Search(KsProcgenRequest request, string configurationId,
-        KsProcgenGroupRouteContext context, int maximumOrderProbes = 64, int maximumExpandedCells = 131_072)
+        KsProcgenGroupRouteContext context, int maximumOrderProbes = 64, int maximumExpandedCells = 131_072, CancellationToken cancellationToken = default)
     {
         var probes = 0;
         var expanded = 0;
-        KsProcgenGroupRouteSearchResult Fail(KsProcgenEntranceSceneStatus status, KsProcgenIssue? issue) => new()
+        KsProcgenGroupRouteSearchResult Fail(KsProcgenEntranceSceneStatus status, KsProcgenIssue? issue)
         {
-            Status = status, Issue = issue, OrderProbes = probes, ExpandedCells = expanded,
-        };
+            if (cancellationToken.IsCancellationRequested)
+            { status = KsProcgenEntranceSceneStatus.Cancelled; issue = new("GroupRouteCancelled", "Group-order search was cancelled."); }
+            return new() { Status = status, Issue = issue, OrderProbes = probes, ExpandedCells = expanded };
+        }
+        if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, null);
         if (!KsProcgenGeometry.TryNormalize(request, out var shape, out var issue))
             return Fail(KsProcgenEntranceSceneStatus.InvalidInput, issue);
         var configuration = shape!.EntranceContract?.Configurations.SingleOrDefault(configuration => configuration.Id == configurationId);
@@ -35,13 +39,15 @@ public static partial class KsProcgenGroupRoutePlanner
                 new("InvalidGroupRouteSearch", "A positive-weight configuration and bounded search allowances are required."));
         foreach (var order in GroupOrders(configuration.Groups))
         {
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, null);
             if (probes >= maximumOrderProbes)
                 return Fail(KsProcgenEntranceSceneStatus.BudgetExceeded,
                     new("GroupRouteOrderProbeBudget", "Complete group-order proposals exhausted their shared allowance."));
             probes++;
             var proposal = Plan(request, configurationId, context, maximumExpandedCells: maximumExpandedCells - expanded,
-                groupOrder: order);
+                groupOrder: order, cancellationToken: cancellationToken);
             expanded += proposal.ExpandedCells;
+            if (cancellationToken.IsCancellationRequested) return Fail(KsProcgenEntranceSceneStatus.Cancelled, null);
             if (proposal.Status == KsProcgenEntranceSceneStatus.Candidate)
                 return new() { Status = proposal.Status, Accepted = proposal, OrderProbes = probes, ExpandedCells = expanded };
             // Only routing failures can benefit from changing greedy group order. Invariant input,

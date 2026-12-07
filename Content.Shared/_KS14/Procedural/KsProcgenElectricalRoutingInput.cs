@@ -52,7 +52,8 @@ public sealed partial class KsProcgenElectricalPlanningContext
             input.Placements.Select(placement => placement.Id).Distinct(StringComparer.Ordinal).Count() != input.Placements.Count ||
             input.ExistingCables.Any(cable => !terrain.Contains(cable.Cell)) ||
             input.ExistingCables.Select(cable => (cable.Cell, cable.Voltage)).Distinct().Count() != input.ExistingCables.Count ||
-            input.Placements.Any(placement => !_facts.ContainsKey(placement.PrototypeId)) ||
+            input.Placements.Any(placement => !_facts.ContainsKey(placement.PrototypeId) || !Enum.IsDefined(placement.Layer) ||
+                placement.Layer != KsProcgenPlacementLayer.Surface && placement.SurfaceAnchored != null) ||
             input.Themes.Regions.Any(region => region.FloorCells.Count == 0 || region.FloorCells.Any(cell => !terrain.Contains(cell))) ||
             input.MemberFacts.Any(pair => !input.Placements.Any(placement => placement.Id == pair.Key && placement.PrototypeId == pair.Value.PrototypeId) ||
                 pair.Value.ReceptionRange is < 0 or > 64 || pair.Value.NominalWatts is { } watts && (!float.IsFinite(watts) || watts < 0f)))

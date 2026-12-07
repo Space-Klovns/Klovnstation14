@@ -6,7 +6,8 @@ public static partial class KsProcgenOwnedInteriorPlanner
 {
     private static bool ValidateUtilityContexts(IPrototypeManager prototypeManager, KsProcgenRequest request, string themeId,
         KsProcgenNormalizedShape shape, KsProcgenThemeCatalog? content, KsProcgenGasPlanningContext? gasContext,
-        KsProcgenElectricalPlanningContext? electricalContext, out KsProcgenIssue? issue, bool deferGasBinding = false)
+        KsProcgenElectricalPlanningContext? electricalContext, out KsProcgenIssue? issue, bool deferGasBinding = false,
+        bool hasHostCableCapture = false)
     {
         issue = null;
         if (deferGasBinding)
@@ -42,7 +43,7 @@ public static partial class KsProcgenOwnedInteriorPlanner
         if (gasContext != null && (shape.PreservedCells.Count != 0 || shape.ConstantRegions.Count != 0 || shape.Entrances.Count != 0))
         { issue = new("HostedGasContextCaptureRequired", "Gas planning needs inspected host transfer context."); return false; }
         if (electricalContext == null) return true;
-        if (shape.PreservedCells.Count != 0 || shape.ConstantRegions.Count != 0 || shape.Entrances.Count != 0)
+        if (!hasHostCableCapture && (shape.PreservedCells.Count != 0 || shape.ConstantRegions.Count != 0 || shape.Entrances.Count != 0))
         { issue = new("HostedElectricalContextCaptureRequired", "Electrical distribution needs inspected host networks."); return false; }
         if (utilities?.ElectricalRestrictions.RequireOperationalSupply == true || utilities?.ElectricalRestrictions.ForbidBatteryOnly == true)
         { issue = new("ElectricalSupplyObservationRequired", "Hard source restrictions need native supply observation."); return false; }

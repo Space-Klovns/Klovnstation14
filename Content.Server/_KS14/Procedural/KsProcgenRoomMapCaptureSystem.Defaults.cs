@@ -24,7 +24,8 @@ public sealed partial class KsProcgenRoomMapCaptureSystem
         if (characters > (long) work.Limits.MaximumDefaultImageCharacters)
             return Reject("RoomEntityExtractionDefaultImageBudget", "Source default image inputs exceed their cumulative character allowance.", out issue);
         work.DefaultImageCharacters = (int) characters;
-        if (!_definitions.TryCreatePrototypeSnapshot(definitions, prototypeId, out var prototype, out issue, cancellationToken: cancellationToken)) return false;
+        if (!_definitions.TryCreatePrototypeSnapshot(definitions, prototypeId, out var prototype, out issue, cancellationToken: cancellationToken,
+                readInputWork: () => work.Spend())) return false;
         work.DefaultPrototypeImages++;
         prototype!.TryComp<TransformComponent>(out var transform, Factory);
         if (transform?.ParentUid.IsValid() == true)

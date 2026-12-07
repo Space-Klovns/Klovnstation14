@@ -198,7 +198,14 @@ public sealed partial class KsProcgenHybridElectricalSystem : EntitySystem
                 out var plan, out issue, out var routingWork)) { work.SpendElectrical(routingWork); return false; }
         if (!work.SpendElectrical(routingWork)) { issue = new("HybridElectricalWorkBudget", "Electrical routing exceeded its allowance."); return false; }
         var existing = cables.Select(cable => (cable.Cell, cable.Voltage)).ToHashSet(); var added = new List<EntityUid>();
-        foreach (var cable in plan!.Cables)
+        var pinnedCells = source.Rooms.Where(room => room.ConstantRegionId != null)
+            .SelectMany(room => room.Instance.Terrain.Tiles.Select(tile => tile.Cell)).ToHashSet();
+        if (plan!.Cables.Any(cable => pinnedCells.Contains(cable.Cell) && !existing.Contains((cable.Cell, cable.Voltage))))
+        {
+            issue = new("HybridElectricalConstantWrite", "New wires cannot change a pinned room.");
+            return false;
+        }
+        foreach (var cable in plan.Cables)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (existing.Contains((cable.Cell, cable.Voltage))) continue;

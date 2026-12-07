@@ -33,13 +33,16 @@ internal sealed record KsProcgenOwnedSceneAssembly(string RegionId, KsProcgenAss
     public IReadOnlyList<KsProcgenRoomMemberBinding> Bindings { get; init; } = [];
 }
 
+internal sealed record KsProcgenOwnedAccessTopology(string ConfigurationId, KsProcgenEntranceConnectionMode Mode,
+    KsProcgenEntranceIsolationScope IsolationScope, IReadOnlyList<KsProcgenEntranceComponentWitness> Networks);
+
 /// <summary>Detached write intents. Only the request-to-stage transaction can construct or consume this scene.</summary>
 internal sealed class KsProcgenOwnedScene
 {
     internal KsProcgenOwnedScene(IEnumerable<KsProcgenOwnedSceneTile> tiles,
         IEnumerable<KsProcgenOwnedSceneEntity> entities, IEnumerable<KsProcgenOwnedSceneAssembly> assemblies,
         IEnumerable<Vector2i> floor, IEnumerable<Vector2i> blocked, KsProcgenOwnedElectricalLayout? electricalLayout = null,
-        KsProcgenElectricalProfile? electricalProfile = null)
+        KsProcgenElectricalProfile? electricalProfile = null, KsProcgenOwnedAccessTopology? accessTopology = null)
     {
         Tiles = Array.AsReadOnly(tiles.ToArray());
         Entities = Array.AsReadOnly(entities.ToArray());
@@ -56,6 +59,15 @@ internal sealed class KsProcgenOwnedScene
         Blocked = blocked.ToFrozenSet();
         ElectricalLayout = electricalLayout;
         ElectricalProfile = electricalProfile;
+        if (accessTopology != null)
+            AccessTopology = accessTopology with
+            {
+                Networks = Array.AsReadOnly(accessTopology.Networks.Select(network => network with
+                {
+                    Cells = Array.AsReadOnly(network.Cells.ToArray()),
+                    GroupIds = Array.AsReadOnly(network.GroupIds.ToArray()),
+                }).ToArray()),
+            };
     }
 
     internal IReadOnlyList<KsProcgenOwnedSceneTile> Tiles { get; }
@@ -64,6 +76,7 @@ internal sealed class KsProcgenOwnedScene
     internal FrozenSet<Vector2i> Floor { get; }
     internal FrozenSet<Vector2i> Blocked { get; }
     internal KsProcgenOwnedElectricalLayout? ElectricalLayout { get; }
+    internal KsProcgenOwnedAccessTopology? AccessTopology { get; }
     internal KsProcgenElectricalProfile? ElectricalProfile { get; }
     internal int EntityCount => Entities.Count + Assemblies.Sum(assembly => assembly.Poses.Members.Count);
     internal int PlacementWork => Tiles.Count + EntityCount;
@@ -94,6 +107,9 @@ public sealed class KsProcgenOwnedStage : KsProcgenStageHandle
     public KsProcgenInitialElectricalReceipt? InitialElectrical { get; internal set; }
     internal int MaximumElectricalWork { get; }
     public KsProcgenInitialAtmosphereReceipt? InitialAtmosphere { get; internal set; }
+    internal bool AtmosphereObservationPending { get; set; }
+    internal KsProcgenAtmosphereObservation? AtmosphereObservation { get; set; }
+    public bool AtmosphereAtRestVerified => AtmosphereObservation is { IssueCode: null };
     public IReadOnlyList<EntityUid> Entities { get; }
     /// <summary>Each dictionary is scoped to one room; member IDs may repeat in other rooms.</summary>
     public IReadOnlyList<IReadOnlyDictionary<string, EntityUid>> Assemblies { get; }

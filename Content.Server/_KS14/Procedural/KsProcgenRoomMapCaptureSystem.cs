@@ -26,7 +26,7 @@ public sealed partial class KsProcgenRoomMapCaptureSystem : EntitySystem
         IEnumerable<KsProcgenResolvedPrototypeSourceRequest>? resolvedPrototypeSources = null) =>
         TryCaptureCore(project, sourceBindings, out manifest, out issue, limits, cancellationToken, resolvedPrototypeSources, null, null);
 
-    private bool TryCaptureCore(KsProcgenProject project, IReadOnlyDictionary<string, string> sourceBindings,
+    private bool TryCaptureObservedCore(KsProcgenProject project, IReadOnlyDictionary<string, string> sourceBindings,
         out KsProcgenRoomMapManifest? manifest, out KsProcgenIssue? issue, KsProcgenRoomMapCaptureLimits? limits,
         CancellationToken cancellationToken, IEnumerable<KsProcgenResolvedPrototypeSourceRequest>? resolvedPrototypeSources,
         IReadOnlyDictionary<string, byte[]>? detached, KsProcgenPrototypeManifest? suppliedDefinitions)
@@ -76,26 +76,8 @@ public sealed partial class KsProcgenRoomMapCaptureSystem : EntitySystem
                 }
                 else
                 {
-                    if (!_resources.TryContentFileRead(path, out var stream))
-                    { issue = new("MissingRoomMapSource", $"Bound content resource {path} is unavailable."); return false; }
-                    using (stream)
-                    using (var output = new MemoryStream())
-                    {
-                        var allowance = Math.Min(limits.MaximumFileBytes, limits.MaximumTotalBytes - bytesRead);
-                        var buffer = new byte[8192];
-                        while (true)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            var read = stream.Read(buffer, 0, Math.Min(buffer.Length, allowance - (int) output.Length + 1));
-                            if (read == 0) break;
-                            bytesRead += read;
-                            if (output.Length + read > allowance)
-                            { issue = new(bytesRead > limits.MaximumTotalBytes ? "RoomMapTotalByteBudget" : "RoomMapFileByteBudget",
-                                "Map resource bytes exceed the capture allowance."); return false; }
-                            output.Write(buffer, 0, read);
-                        }
-                        bytes = output.ToArray();
-                    }
+                    if (!TryReadRoomResource(path, limits, ref bytesRead, cancellationToken, out var resourceBytes, out issue)) return false;
+                    bytes = resourceBytes!;
                 }
                 var hash = Convert.ToHexString(SHA256.HashData(bytes));
                 foreach (var source in references.Where(source => sources[source.SourceKey!] == path))
@@ -156,7 +138,7 @@ public sealed partial class KsProcgenRoomMapCaptureSystem : EntitySystem
         }
     }
 
-    public bool Matches(KsProcgenRoomMapManifest captured, KsProcgenProject project,
+    private bool MatchesObservedCore(KsProcgenRoomMapManifest captured, KsProcgenProject project,
         IReadOnlyDictionary<string, string> sourceBindings, out KsProcgenIssue? issue, CancellationToken cancellationToken = default)
     {
         if (!_definitions.Matches(captured.Definitions, out issue)) return false;

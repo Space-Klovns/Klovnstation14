@@ -1,5 +1,7 @@
 using System.Numerics;
 using Content.Shared.Item;
+using Content.Shared._KS14.Procedural;
+using Robust.Shared.Physics;
 using Content.Shared.Placeable;
 using Content.Shared.Whitelist;
 using Robust.Shared.Containers;
@@ -32,7 +34,16 @@ public sealed partial class KsProcgenSurfacePreflightSystem : EntitySystem
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
 
-    public KsProcgenSurfacePreflight Check(EntityUid subjectUid, EntityUid targetUid, string? slotId = null)
+    public KsProcgenSurfacePreflight Check(EntityUid subjectUid, EntityUid targetUid, string? slotId = null) =>
+        CheckCore(subjectUid, targetUid, slotId, mapping: false, expectedAnchored: null);
+
+    /// <summary>Mapping support placement is distinct from dropping an inventory item.</summary>
+    public KsProcgenSurfacePreflight CheckMapped(EntityUid subjectUid, EntityUid targetUid,
+        bool? expectedAnchored = null, string? slotId = null) =>
+        CheckCore(subjectUid, targetUid, slotId, mapping: true, expectedAnchored: expectedAnchored);
+
+    private KsProcgenSurfacePreflight CheckCore(EntityUid subjectUid, EntityUid targetUid, string? slotId,
+        bool mapping, bool? expectedAnchored)
     {
         KsProcgenSurfacePreflight Result(KsProcgenSurfacePreflightStatus status, string reason,
             ItemPlacerComponent? tracker = null, PlaceableSurfaceComponent? surface = null) =>
@@ -50,9 +61,14 @@ public sealed partial class KsProcgenSurfacePreflightSystem : EntitySystem
         if (_containerSystem.TryGetContainingContainer(subjectUid, out _) ||
             _containerSystem.TryGetContainingContainer(targetUid, out _))
             return Result(KsProcgenSurfacePreflightStatus.Rejected, "SurfaceEntityContained");
-        if (!TryComp<ItemComponent>(subjectUid, out _) || !TryComp(subjectUid, out TransformComponent? subjectTransformComponent) ||
-            subjectTransformComponent.Anchored)
+        var tabletop = mapping && TryComp<FixturesComponent>(subjectUid, out var fixtures) &&
+            KsProcgenTabletopMachine.Matches(fixtures);
+        if (!TryComp<ItemComponent>(subjectUid, out _) && !tabletop ||
+            !TryComp(subjectUid, out TransformComponent? subjectTransformComponent) ||
+            subjectTransformComponent.Anchored && !mapping)
             return Result(KsProcgenSurfacePreflightStatus.Rejected, "SurfaceSubjectNotDroppable");
+        if (expectedAnchored.HasValue && subjectTransformComponent.Anchored != expectedAnchored.Value)
+            return Result(KsProcgenSurfacePreflightStatus.Rejected, "MappedSurfaceAnchorDrift");
         if (!TryComp<PlaceableSurfaceComponent>(targetUid, out var surfaceComponent))
             return Result(KsProcgenSurfacePreflightStatus.Rejected, "MissingLiveSurface");
         if (!float.IsFinite(surfaceComponent.PositionOffset.X) || !float.IsFinite(surfaceComponent.PositionOffset.Y))
@@ -72,7 +88,7 @@ public sealed partial class KsProcgenSurfacePreflightSystem : EntitySystem
             if (!_whitelistSystem.CheckBoth(subjectUid, whitelist: trackerComponent.Whitelist))
                 return Result(KsProcgenSurfacePreflightStatus.Rejected, "SurfaceTrackingWhitelistDenied", tracker: trackerComponent, surface: surfaceComponent);
         }
-        return Result(KsProcgenSurfacePreflightStatus.Candidate, trackerComponent == null ?
+        return Result(KsProcgenSurfacePreflightStatus.Candidate, mapping ? "MappedSurfaceCandidate" : trackerComponent == null ?
             "SurfaceDropCandidate" : "TrackedSurfaceCandidate", tracker: trackerComponent, surface: surfaceComponent);
     }
 

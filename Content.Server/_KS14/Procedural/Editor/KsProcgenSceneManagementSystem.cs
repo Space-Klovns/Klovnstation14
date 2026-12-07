@@ -11,6 +11,7 @@ public sealed record KsProcgenManagedScene(EntityUid RootUid, MapId MapId, KsPro
 public sealed partial class KsProcgenSceneManagementSystem : EntitySystem
 {
     [Dependency] private KsProcgenStageOwnershipSystem _ownership = default!;
+    [Dependency] private KsProcgenRoomFixtureSystem _access = default!;
     [Dependency] private KsProcgenProvisionalCleanupSystem _provisional = default!;
     [Dependency] private KsProcgenPreviewOperationSystem _operations = default!;
     [Dependency] private KsProcgenOwnedStageSystem _owned = default!;
@@ -24,7 +25,8 @@ public sealed partial class KsProcgenSceneManagementSystem : EntitySystem
     private KsProcgenStageHandle[] Stages()
     {
         _ownership.DiscoverLostOwnership();
-        return _ownership.Snapshot().Concat(_ownership.PendingRetirementSnapshot()).Distinct().ToArray();
+        return _ownership.Snapshot().Concat(_ownership.PendingRetirementSnapshot())
+            .Where(stage => stage is not KsProcgenOwnedStage { AtmosphereObservationPending: true }).Distinct().ToArray();
     }
 
     private IEnumerable<(EntitySystem Owner, KsProcgenStageKind Kind)> Owners()
@@ -43,6 +45,58 @@ public sealed partial class KsProcgenSceneManagementSystem : EntitySystem
         foreach (var recovery in _provisional.Pending(owner))
             scenes.Add(new(recovery.MapUid, recovery.MapId, kind, false, false, true));
         return Array.AsReadOnly(scenes.OrderBy(scene => (int) scene.MapId).ThenBy(scene => scene.RootUid.ToString(), StringComparer.Ordinal).ToArray());
+    }
+
+    internal bool TryInspectAccess(EntityUid rootUid, EntityUid actorUid, out KsProcgenRoomFixtureReport? report,
+        out KsProcgenIssue? issue)
+    {
+        report = null;
+        issue = null;
+        if (!_operations.TryEnter(this))
+        {
+            issue = new("SceneOperationActive", "Wait for the current operation.");
+            return false;
+        }
+        try
+        {
+            var stage = _ownership.Snapshot().SingleOrDefault(candidate => candidate.MapUid == rootUid);
+            if (stage == null || stage is KsProcgenOwnedStage { AtmosphereObservationPending: true } ||
+                stage.InitializationPhase != KsProcgenStageInitializationPhase.Initialized)
+            {
+                issue = new("SceneAccessInitializedRootRequired", "Use the original root of an initialized retained scene.");
+                return false;
+            }
+            if (!TryComp(actorUid, out MetaDataComponent? actor) || actor.EntityLifeStage != EntityLifeStage.MapInitialized ||
+                EntityManager.IsQueuedForDeletion(actorUid) || !TryComp(actorUid, out TransformComponent? actorTransform) ||
+                actorTransform.MapUid == stage.MapUid)
+            {
+                issue = new("SceneAccessExternalActorRequired", "Use a live, initialized actor outside the retained scene.");
+                return false;
+            }
+            report = stage switch
+            {
+                KsProcgenOwnedStage owned => _access.InspectOwnedConnectivity(owned, actorUid),
+                KsProcgenSourceStage source => _access.InspectSourceLayoutConnectivity(source, actorUid, "SingleNetwork").Observation,
+                KsProcgenHybridStage hybrid => _access.InspectHybridConnectivity(hybrid, actorUid),
+                _ => null,
+            };
+            if (report == null)
+            {
+                issue = new("SceneAccessUnsupportedStage", "This scene kind has no complete access geometry.");
+                return false;
+            }
+            if (!_ownership.Owns(stage) || _ownership.PauseIssue(stage, "SceneAccess") is { })
+            {
+                report = null;
+                issue = new("SceneAccessOwnershipDrift", "Scene ownership or pause state changed during inspection.");
+                return false;
+            }
+            return true;
+        }
+        finally
+        {
+            _operations.Exit(this);
+        }
     }
 
     public bool Discard(EntityUid rootUid, out KsProcgenIssue? issue)

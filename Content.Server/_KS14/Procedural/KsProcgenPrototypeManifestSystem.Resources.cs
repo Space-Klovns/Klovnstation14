@@ -186,7 +186,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                     using var stream = metadata.OpenRead();
                     var image = Image.Identify(stream);
                     var text = image.Metadata.GetPngMetadata().TextData.FirstOrDefault(item => item.Keyword == "robusttoolbox_rsic_meta");
-                    if (text.Keyword == null) { issue = new("InvalidPrototypeRsi", "Compiled RSI has no native metadata entry."); return false; }
+                    if (text.Keyword == null) { issue = new("InvalidPrototypeRsi", $"Compiled RSI has no native metadata entry: {compiledPath}"); return false; }
                     json = text.Value;
                 }
                 if (json.Length > limits.MaximumFileBytes)
@@ -197,7 +197,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                 if (!root.TryGetProperty("version", out var version) || version.GetInt32() != 1 ||
                     !root.TryGetProperty("size", out var size) || size.GetProperty("x").GetInt32() < 1 || size.GetProperty("y").GetInt32() < 1 ||
                     !root.TryGetProperty("states", out var entries) || entries.ValueKind != JsonValueKind.Array)
-                { issue = new("InvalidPrototypeRsi", "RSI metadata needs native version one, positive dimensions and a state array."); return false; }
+                { issue = new("InvalidPrototypeRsi", $"RSI metadata needs native version one, positive dimensions and a state array: {reference.Path}"); return false; }
                 states = new(StringComparer.Ordinal);
                 foreach (var entry in entries.EnumerateArray())
                 {
@@ -207,12 +207,12 @@ public sealed partial class KsProcgenPrototypeManifestSystem
                     { issue = new("PrototypeResourceRsiStateBudget", "RSI states exceed the shared allowance."); return false; }
                     var name = entry.GetProperty("name").GetString();
                     if (string.IsNullOrEmpty(name) || name.Length > 512 || !states.Add(name))
-                    { issue = new("InvalidPrototypeRsi", "RSI state IDs must be bounded and unique."); return false; }
+                    { issue = new("InvalidPrototypeRsi", $"RSI state IDs must be bounded and unique: {reference.Path}"); return false; }
                     if (metadata!.Path == metadataPath)
                     {
                         var framePath = reference.Path + "/" + name + ".png";
                         if (!TryResourcePath(framePath, out var canonical) || !canonical!.StartsWith(reference.Path + "/", StringComparison.Ordinal))
-                        { issue = new("InvalidPrototypeRsi", "RSI frame paths must stay inside their resource directory."); return false; }
+                        { issue = new("InvalidPrototypeRsi", $"RSI frame paths must stay inside their resource directory: {reference.Path}"); return false; }
                         if (!Read(canonical, out _)) { issue = failure; return false; }
                     }
                 }

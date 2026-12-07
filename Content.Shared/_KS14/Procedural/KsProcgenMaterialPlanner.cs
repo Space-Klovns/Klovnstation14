@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -9,6 +10,7 @@ public enum KsProcgenMaterialStatus : byte
     Planned,
     InvalidInput,
     NoCompatibleDoor,
+    Cancelled,
 }
 
 public sealed record KsProcgenTileChoice(Vector2i Cell, string RegionId, string TileId, bool Accent);
@@ -35,11 +37,17 @@ public static class KsProcgenMaterialPlanner
         KsProcgenThemeAssignmentResult assignment,
         KsProcgenPartitionResult partition,
         int seed,
-        IReadOnlySet<Vector2i>? protectedPrimaryCells = null)
+        IReadOnlySet<Vector2i>? protectedPrimaryCells = null, CancellationToken cancellationToken = default)
     {
+        KsProcgenMaterialResult Cancelled() => new()
+        {
+            Status = KsProcgenMaterialStatus.Cancelled,
+            Issue = new("MaterialPlanningCancelled", "Material planning was cancelled."),
+        };
+        if (cancellationToken.IsCancellationRequested) return Cancelled();
         if (prototypeManager == null || assignment == null || partition == null ||
             assignment.Status != KsProcgenThemeAssignmentStatus.Selected ||
-            partition.Status is KsProcgenPartitionStatus.InvalidInput or KsProcgenPartitionStatus.BudgetExceeded or KsProcgenPartitionStatus.RequiredRoomRejected)
+            partition.Status is KsProcgenPartitionStatus.InvalidInput or KsProcgenPartitionStatus.BudgetExceeded or KsProcgenPartitionStatus.RequiredRoomRejected or KsProcgenPartitionStatus.Cancelled)
             return Invalid("InvalidMaterialInput");
 
         var expectedFloor = new HashSet<Vector2i>(partition.FloorCells);
@@ -62,6 +70,7 @@ public static class KsProcgenMaterialPlanner
         var accentShortfall = 0;
         foreach (var region in assignment.Regions.OrderBy(region => region.Id, StringComparer.Ordinal))
         {
+            if (cancellationToken.IsCancellationRequested) return Cancelled();
             if (string.IsNullOrWhiteSpace(region.Id) || !regionIds.Add(region.Id) ||
                 !KsProcgenSelectedContent.TryTile(prototypeManager, region.Theme, out var palette) ||
                 !KsProcgenSelectedContent.TryWall(prototypeManager, region.Theme, out var family))
@@ -77,11 +86,13 @@ public static class KsProcgenMaterialPlanner
             var regionWalls = KsProcgenGeometry.SortCells(region.WallCells);
             foreach (var cell in regionFloor)
             {
+                if (cancellationToken.IsCancellationRequested) return Cancelled();
                 if (!expectedFloor.Contains(cell) || !plannedFloor.Add(cell))
                     return Invalid("InvalidMaterialCoverage");
             }
             foreach (var cell in regionWalls)
             {
+                if (cancellationToken.IsCancellationRequested) return Cancelled();
                 if (!expectedWalls.Contains(cell) || !plannedWalls.Add(cell))
                     return Invalid("InvalidMaterialCoverage");
             }
@@ -98,12 +109,16 @@ public static class KsProcgenMaterialPlanner
             accentShortfall += Math.Max(0, targetAccents - accents.Count);
             foreach (var cell in regionFloor)
             {
+                if (cancellationToken.IsCancellationRequested) return Cancelled();
                 var accent = accents.Contains(cell);
                 tiles.Add(new KsProcgenTileChoice(cell, region.Id,
                     accent ? palette.AccentTile! : palette.PrimaryTile, accent));
             }
             foreach (var cell in regionWalls)
+            {
+                if (cancellationToken.IsCancellationRequested) return Cancelled();
                 walls.Add(new KsProcgenWallChoice(cell, region.Id, family.InteriorWall));
+            }
         }
 
         if (plannedFloor.Count != expectedFloor.Count || plannedWalls.Count != expectedWalls.Count)
@@ -114,6 +129,7 @@ public static class KsProcgenMaterialPlanner
         foreach (var doorway in partition.DoorOpenings.OrderBy(door => door.Threshold.Y)
                      .ThenBy(door => door.Threshold.X))
         {
+            if (cancellationToken.IsCancellationRequested) return Cancelled();
             if (!floorOwners.TryGetValue(doorway.Threshold, out var owner) ||
                 !doorPrototypes.TryGetValue(owner, out var prototypeId) ||
                 string.IsNullOrWhiteSpace(prototypeId))
@@ -126,7 +142,7 @@ public static class KsProcgenMaterialPlanner
             doorChoices.Add(new KsProcgenDoorChoice(doorway.Threshold, owner, prototypeId));
         }
 
-        return new KsProcgenMaterialResult
+        var result = new KsProcgenMaterialResult
         {
             Status = KsProcgenMaterialStatus.Planned,
             Tiles = tiles.OrderBy(tile => tile.Cell.Y).ThenBy(tile => tile.Cell.X).ToArray(),
@@ -134,6 +150,7 @@ public static class KsProcgenMaterialPlanner
             InteriorDoors = doorChoices,
             AccentShortfall = accentShortfall,
         };
+        return cancellationToken.IsCancellationRequested ? Cancelled() : result;
     }
 
     private static ulong AccentScore(int seed, string regionId, Vector2i cell)

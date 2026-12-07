@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.Procedural;
@@ -65,11 +66,20 @@ public sealed partial class KsProcgenElectricalPlanningContext
     internal bool TryPlan(KsProcgenRequestSnapshot request, KsProcgenNormalizedShape shape,
         KsProcgenThemeAssignmentResult themes, KsProcgenGroupWindowResult structure,
         IReadOnlyList<KsProcgenFurnishedRegion> furnishings, KsProcgenGroupLightingResult lighting, int maximumWork,
-        out KsProcgenElectricalPlan? plan, out KsProcgenIssue? issue, out int work, KsProcgenElectricalRoutingInput? collected = null)
+        out KsProcgenElectricalPlan? plan, out KsProcgenIssue? issue, out int work, KsProcgenElectricalRoutingInput? collected = null,
+        CancellationToken cancellationToken = default, IReadOnlyList<KsProcgenElectricalCable>? hostCableCandidates = null,
+        IReadOnlyList<KsProcgenHostDoorReceiver>? hostDoorReceivers = null)
     {
         var used = 0; plan = null; issue = null; work = 0;
         var error = "ElectricalRoutingRejected";
-        bool Spend() { if (used >= maximumWork) { error = "ElectricalRoutingWorkBudget"; return false; } used++; return true; }
+        bool Spend()
+        {
+            if (cancellationToken.IsCancellationRequested) { error = "ElectricalRoutingCancelled"; return false; }
+            if (used >= maximumWork) { error = "ElectricalRoutingWorkBudget"; return false; }
+            used++; return true;
+        }
+        if (cancellationToken.IsCancellationRequested)
+        { issue = new("ElectricalRoutingCancelled", "Electrical routing was cancelled."); return false; }
         var devices = new List<KsProcgenElectricalDevicePlacement>();
         var placements = new List<KsProcgenElectricalPlacement>();
         var omitted = new List<KsProcgenElectricalOmission>();
@@ -81,10 +91,30 @@ public sealed partial class KsProcgenElectricalPlanningContext
             .Concat(structure.RemainingWalls.Select(item => item.Cell)).Concat(structure.Windows.Select(item => item.Cell))
             .Concat(structure.SourceHull.InteriorMaterials.Doors.Select(item => item.Cell)).ToHashSet();
         var cableMask = request.Utilities?.CableWriteCells?.ToHashSet();
-        var allowed = terrain.Where(cell => shape.CanWrite(cell) && (cableMask == null || cableMask.Contains(cell))).ToFrozenSet();
-        if (collected != null) allowed = allowed.Concat(collected.ExistingCables.Select(cable => cable.Cell)).ToFrozenSet();
-        var existing = collected?.ExistingCables.ToDictionary(cable => (cable.Cell, cable.Voltage)) ?? new();
-        var orderedCells = KsProcgenGeometry.SortCells(allowed);
+        var writable = terrain.Where(cell => shape.CanWrite(cell) && (cableMask == null || cableMask.Contains(cell))).ToFrozenSet();
+        var existing = new Dictionary<(Vector2i Cell, KsProcgenElectricalVoltage Voltage), KsProcgenElectricalCable>();
+        foreach (var cable in collected?.ExistingCables ?? hostCableCandidates ?? [])
+        {
+            if (!Spend())
+            {
+                work = used;
+                issue = new(error, "Preserved electrical cable capture exceeded the routing allowance.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(cable.PrototypeId) || !Enum.IsDefined(cable.Voltage) ||
+                Math.Abs((long) cable.Cell.X) > 1_000_000 || Math.Abs((long) cable.Cell.Y) > 1_000_000 ||
+                shape.ContainsVoid(cable.Cell) || !existing.TryAdd((cable.Cell, cable.Voltage), cable))
+            {
+                work = used;
+                issue = new("InvalidPreservedElectricalCable", "Preserved electrical cable cells and tiers must be unique and usable.");
+                return false;
+            }
+        }
+        bool AllowsCable(Vector2i cell, KsProcgenElectricalVoltage voltage) =>
+            writable.Contains(cell) || existing.ContainsKey((cell, voltage));
+        var lowAllowed = existing.Count == 0 ? writable : writable.Concat(existing.Keys
+            .Where(key => key.Voltage == KsProcgenElectricalVoltage.Low).Select(key => key.Cell)).ToFrozenSet();
+        var orderedCells = KsProcgenGeometry.SortCells(lowAllowed);
         KsProcgenElectricalPrototypeFact Fact(KsProcgenElectricalPlacement placement) =>
             collected != null && collected.MemberFacts.TryGetValue(placement.Id, out var fact) ? fact : _facts[placement.PrototypeId];
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -93,12 +123,13 @@ public sealed partial class KsProcgenElectricalPlanningContext
             item.Voltage == KsProcgenElectricalVoltage.High ? Profile.HighVoltageCable :
             item.Voltage == KsProcgenElectricalVoltage.Medium ? Profile.MediumVoltageCable : Profile.LowVoltageCable,
             item.Cell, item.Voltage)).ToArray();
-        bool AddPlacement(string id, string regionId, string prototypeId, Vector2 position, KsProcgenPlacementLayer layer)
+        bool AddPlacement(string id, string regionId, string prototypeId, Vector2 position, KsProcgenPlacementLayer layer,
+            bool? surfaceAnchored = null)
         {
             if (!Spend()) return false;
             if (!_facts.ContainsKey(prototypeId)) { error = "UncapturedElectricalPrototype"; return false; }
             if (!ids.Add(id)) { error = "DuplicateElectricalMember"; return false; }
-            placements.Add(new(id, regionId, prototypeId, position, layer)); return true;
+            placements.Add(new(id, regionId, prototypeId, position, layer) { SurfaceAnchored = surfaceAnchored }); return true;
         }
         bool Collect()
         {
@@ -111,10 +142,9 @@ public sealed partial class KsProcgenElectricalPlanningContext
                     devices.Add(device);
                 }
                 foreach (var placement in collected.Placements)
-                    if (!AddPlacement(placement.Id, placement.RegionId, placement.PrototypeId, placement.Position, placement.Layer)) return false;
+                    if (!AddPlacement(placement.Id, placement.RegionId, placement.PrototypeId, placement.Position, placement.Layer, surfaceAnchored: placement.SurfaceAnchored)) return false;
                 foreach (var cable in collected.ExistingCables)
-                    if (!Spend()) return false;
-                    else cableSet.Add((cable.Cell, cable.Voltage));
+                    cableSet.Add((cable.Cell, cable.Voltage));
                 return true;
             }
             foreach (var region in furnishings)
@@ -138,7 +168,7 @@ public sealed partial class KsProcgenElectricalPlanningContext
                             { error = "ElectricalWallMountSupportRequired"; return false; }
                             devices.Add(new(id, region.RegionId, pose.Support.EntityPrototypeId, cell, pose.QuarterTurns, binding.CoreId == "Substation", pose.Support.Layer == KsProcgenPlacementLayer.Wall));
                         }
-                        else if (!AddPlacement(id, region.RegionId, pose.Support.EntityPrototypeId, pose.Position, pose.Support.Layer)) return false;
+                        else if (!AddPlacement(id, region.RegionId, pose.Support.EntityPrototypeId, pose.Position, pose.Support.Layer, surfaceAnchored: pose.Support.SurfaceAnchored)) return false;
                     }
                 }
                 else
@@ -164,7 +194,7 @@ public sealed partial class KsProcgenElectricalPlanningContext
         bool AddCable(Vector2i cell, KsProcgenElectricalVoltage voltage)
         {
             if (!Spend()) return false;
-            if (!allowed.Contains(cell)) { error = "ElectricalCableWritePermissionRequired"; return false; }
+            if (!AllowsCable(cell, voltage)) { error = "ElectricalCableWritePermissionRequired"; return false; }
             cableSet.Add((cell, voltage)); return true;
         }
         bool Join(HashSet<Vector2i> tree, IReadOnlySet<Vector2i> targets, KsProcgenElectricalVoltage voltage)
@@ -197,7 +227,7 @@ public sealed partial class KsProcgenElectricalPlanningContext
                 {
                     if (!Spend()) return false;
                     var neighbor = cell + offset;
-                    if (allowed.Contains(neighbor) && previous.TryAdd(neighbor, cell)) queue.Enqueue(neighbor);
+                    if (AllowsCable(neighbor, voltage) && previous.TryAdd(neighbor, cell)) queue.Enqueue(neighbor);
                 }
             }
             error = "ElectricalCableRouteUnavailable"; return false;
@@ -248,8 +278,22 @@ public sealed partial class KsProcgenElectricalPlanningContext
                     !AddCable(device.Cell, KsProcgenElectricalVoltage.Medium)) return false;
             }
             if (Profile.Distribution is { } distribution &&
-                !KsProcgenLowVoltageRouter.TryCreate(allowed, low, distribution.LowVoltageSquares, Spend, out lowRouter, out var routerIssue))
+                !KsProcgenLowVoltageRouter.TryCreate(lowAllowed, low, distribution.LowVoltageSquares, Spend, out lowRouter, out var routerIssue))
             { error = routerIssue!; return false; }
+            if (hostCableCandidates != null)
+            {
+                var highLandings = existing.Keys.Where(key => key.Voltage == KsProcgenElectricalVoltage.High &&
+                    (writable.Contains(key.Cell) || Cardinal.Any(offset => writable.Contains(key.Cell + offset))))
+                    .Select(key => key.Cell).ToFrozenSet();
+                if (highLandings.Count != 0)
+                {
+                    var substations = devices.Where(device => device.Substation).OrderBy(device => device.Id, StringComparer.Ordinal).ToArray();
+                    var high = new HashSet<Vector2i> { substations[0].Cell };
+                    if (!Join(high, highLandings, KsProcgenElectricalVoltage.High)) return false;
+                    foreach (var substation in substations.Skip(1))
+                        if (!Join(high, new[] { substation.Cell }.ToFrozenSet(), KsProcgenElectricalVoltage.High)) return false;
+                }
+            }
             if (collected != null)
             {
                 var high = new HashSet<Vector2i> { devices.First(device => device.Substation).Cell };
@@ -273,6 +317,29 @@ public sealed partial class KsProcgenElectricalPlanningContext
             }
             foreach (var apc in devices.Where(item => !item.Substation).OrderBy(item => item.Id, StringComparer.Ordinal))
                 if (!Join(medium, new[] { apc.Cell }.ToFrozenSet(), KsProcgenElectricalVoltage.Medium)) return false;
+            foreach (var door in hostDoorReceivers ?? [])
+            {
+                if (!Spend()) return false;
+                var position = Center(door.Cell);
+                var targets = new HashSet<Vector2i>();
+                foreach (var cell in orderedCells)
+                {
+                    if (!Spend()) return false;
+                    if (KsProcgenElectricalReach.WithinRange(Center(cell), position, ProviderRange, door.ReceptionRange))
+                        targets.Add(cell);
+                }
+
+                // Reuse a nearby host circuit before adding another provider within the same pickup radius.
+                var localLandings = targets.Where(cell => existing.ContainsKey((cell, KsProcgenElectricalVoltage.Low)))
+                    .OrderBy(cell => Vector2.DistanceSquared(Center(cell), position)).ThenBy(cell => cell.Y).ThenBy(cell => cell.X);
+                foreach (var landing in localLandings)
+                    if (!Join(low, new HashSet<Vector2i> { landing }, KsProcgenElectricalVoltage.Low)) return false;
+                if (!Join(low, targets, KsProcgenElectricalVoltage.Low)) return false;
+                var provider = KsProcgenGeometry.SortCells(low.Where(targets.Contains)).First();
+                var id = FormattableString.Invariant($"host/door/{door.Cell.X}/{door.Cell.Y}");
+                connections.Add(new(id, "host", door.PrototypeId, position, provider, door.NominalWatts, null)
+                    { PreservedDoor = true });
+            }
             foreach (var placement in placements.OrderBy(item => item.Id, StringComparer.Ordinal))
             {
                 if (!Spend()) return false;
@@ -285,8 +352,10 @@ public sealed partial class KsProcgenElectricalPlanningContext
                     if (declaration.Requirement == KsProcgenUtilityRequirement.Required) { error = "ElectricalSupplyObservationRequired"; return false; }
                     omitted.Add(new(declaration.Id, "PreferredElectricalSupplyUnverified"));
                 }
-                if (!fact.Powered || !fact.HasReceiver || !fact.ReceiverConnectable || !fact.Anchored ||
-                    placement.Layer != KsProcgenPlacementLayer.Floor && (Profile.Distribution == null || placement.Layer != KsProcgenPlacementLayer.Wall))
+                var supportedLayer = placement.Layer == KsProcgenPlacementLayer.Floor ||
+                    placement.Layer == KsProcgenPlacementLayer.Surface && placement.SurfaceAnchored == true ||
+                    placement.Layer == KsProcgenPlacementLayer.Wall && Profile.Distribution != null;
+                if (!fact.Powered || !fact.HasReceiver || !fact.ReceiverConnectable || !fact.Anchored || !supportedLayer)
                 {
                     if (required) { error = "ElectricalReceiverIneligible"; return false; }
                     omitted.Add(new(placement.Id, "ElectricalReceiverIneligible")); continue;
@@ -338,7 +407,7 @@ public sealed partial class KsProcgenElectricalPlanningContext
                 { if (!Spend()) return false; mediumTargets.UnionWith(new[] { door.InsideApproach, door.Threshold, door.OutsideApproach }); }
                 foreach (var target in KsProcgenGeometry.SortCells(mediumTargets))
                 {
-                    if (!allowed.Contains(target)) { error = "ElectricalMediumServicePermissionRequired"; return false; }
+                    if (!AllowsCable(target, KsProcgenElectricalVoltage.Medium)) { error = "ElectricalMediumServicePermissionRequired"; return false; }
                     if (!Join(medium, new[] { target }.ToFrozenSet(), KsProcgenElectricalVoltage.Medium)) return false;
                 }
                 var blocked = collected?.Blocked.ToHashSet() ?? furnishings.SelectMany(room => (IEnumerable<Vector2i>?) room.Proposal.Layered?.BlockedCells ?? room.Proposal.Entities
@@ -376,16 +445,28 @@ public sealed partial class KsProcgenElectricalPlanningContext
                 }
                 if (covered.Count < required) { error = "ElectricalFloorServiceUnmet"; return false; }
                 if (!lowRouter!.TrySquareProofs(out var proofs, out var proofIssue)) { error = proofIssue!; return false; }
-                service = new(allowed, mediumTargets, domain, covered, required, ProviderRange, proofs,
+                var serviceCells = existing.Count == 0 ? writable : writable.Concat(existing.Keys.Select(key => key.Cell)).ToFrozenSet();
+                service = new(serviceCells, mediumTargets, domain, covered, required, ProviderRange, proofs,
                     themes.Regions.Where(region => region.UtilityRoom != null).Select(region => new KsProcgenElectricalUtilityRoom(region.Id, region.UtilityRoom!)),
-                    preservedLowVoltage: collected?.ExistingCables.Where(cable => cable.Voltage == KsProcgenElectricalVoltage.Low).Select(cable => cable.Cell));
+                    preservedLowVoltage: existing.Keys.Where(key => key.Voltage == KsProcgenElectricalVoltage.Low &&
+                        cableSet.Contains(key)).Select(key => key.Cell));
                 if (!service.Validate(policy, Cables(), devices, Spend, out var serviceIssue))
                 { error = serviceIssue!; return false; }
             }
             return true;
         }
-        if (!Build()) { work = used; issue = new(error, "Complete owned electrical reservations could not validate."); return false; }
-        work = used; plan = new(Profile, DeclarationHash, request.DeclarationHash, devices, Cables(), connections, omitted, used, service: service); return true;
+        if (!Build() || cancellationToken.IsCancellationRequested)
+        {
+            work = used;
+            issue = new(cancellationToken.IsCancellationRequested ? "ElectricalRoutingCancelled" : error,
+                "Complete owned electrical reservations could not validate.");
+            return false;
+        }
+        work = used;
+        var result = new KsProcgenElectricalPlan(Profile, DeclarationHash, request.DeclarationHash, devices, Cables(), connections, omitted, used, service: service);
+        if (cancellationToken.IsCancellationRequested)
+        { issue = new("ElectricalRoutingCancelled", "Electrical routing was cancelled."); return false; }
+        plan = result; return true;
     }
 
     private static Vector2 Center(Vector2i cell) => new((float) cell.X + 0.5f, (float) cell.Y + 0.5f);

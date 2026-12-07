@@ -1,61 +1,69 @@
 using System.Threading;
 using Content.Shared._KS14.Procedural;
+using Content.Shared._KS14.Procedural.Editor;
 
 namespace Content.Server._KS14.Procedural.Editor;
 
 public sealed record KsProcgenSavedThemeGenerationResult(KsProcgenOwnedStageResult Generation, KsProcgenIssue? CleanupIssue)
 {
-    public bool Initialized => Generation.Status == KsProcgenOwnedStageStatus.InitializedPreview && Generation.Stage != null;
+    public bool Initialized => Generation.Status == KsProcgenOwnedStageStatus.InitializedPreview && Generation.Stage != null && CleanupIssue == null;
+    public IReadOnlyList<KsProcgenThemeSceneAttempt> Attempts { get; init; } = [];
+    public string SearchStatus { get; init; } = string.Empty;
+    internal KsProcgenAtmosphereObservation? Atmosphere { get; init; }
 }
 
-/// <summary>Generate real native interiors from immutable saved styles through the existing owned pipeline.</summary>
+/// <summary>Generate real native interiors from immutable saved styles through the existing owned search.</summary>
 public sealed partial class KsProcgenSavedThemeGenerationSystem : EntitySystem
 {
     [Dependency] private KsProcgenThemeLibrarySystem _themes = default!;
     [Dependency] private KsProcgenOwnedStageSystem _stages = default!;
+    [Dependency] private KsProcgenPrototypeManifestSystem _definitions = default!;
 
-    /// <summary>Accept arbitrary procedural masks; host/preservation and unsupported modes keep the native guards.</summary>
+    /// <summary>Capture one immutable project area, then share the bounded native initialization portfolio.</summary>
     public KsProcgenSavedThemeGenerationResult Generate(string savedThemeKey, KsProcgenRequest request,
         CancellationToken cancellationToken = default)
     {
-        KsProcgenSavedThemeGenerationResult Fail(string code) => new(new(KsProcgenOwnedStageStatus.InvalidInput,
-            new(code, "A saved theme and procedural request are required."), null, null), null);
-        if (request == null || request.Mode != KsProcgenMode.Procedural) return Fail("SavedThemeProceduralRequestRequired");
-        KsProcgenOwnedStage? stage = null;
-        KsProcgenOwnedStageResult? generated = null;
-        KsProcgenOwnedStageResult result;
+        KsProcgenOwnedNativeSearchResult? searched = null;
+        KsProcgenSavedThemeGenerationResult Failure(KsProcgenOwnedStageStatus status, KsProcgenIssue issue)
+        {
+            var stage = searched?.Stage;
+            KsProcgenIssue? cleanupIssue = searched?.CleanupIssue;
+            if (stage != null && cleanupIssue == null)
+            {
+                try
+                {
+                    if (_stages.Discard(stage, out cleanupIssue, chargeSearchWork: true)) stage = null;
+                }
+                catch (Exception exception)
+                {
+                    Log.Debug($"Saved-theme result cleanup failed: {exception}");
+                    cleanupIssue = new("SavedThemeCleanupFailure", "Captured recovery remains registered.");
+                }
+            }
+            return new(new(status, issue, stage, searched?.StageResult?.Proposal)
+                { PendingCleanup = searched?.PendingCleanup }, cleanupIssue);
+        }
+        if (request == null || request.Mode != KsProcgenMode.Procedural)
+            return Failure(KsProcgenOwnedStageStatus.InvalidInput, new("SavedThemeProceduralRequestRequired", "A procedural request is required."));
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!_themes.TryCaptureCatalog(savedThemeKey, out var catalog, out var issue))
-                return new(new(KsProcgenOwnedStageStatus.InvalidInput, issue, null, null), null);
-            generated = _stages.TryGenerate(request, "Theme", content: catalog,
+            var failure = CaptureProject(savedThemeKey, request, out var project, cancellationToken);
+            if (failure != null) return failure;
+            failure = CaptureDefinitions(project!, out var definitions, cancellationToken);
+            if (failure != null) return failure;
+            searched = _stages.SearchInitialization(project!.Areas[0], definitions!, maximumAttempts: 16,
+                maximumAllocations: KsProcgenPreviewOperationSystem.MaximumAllocationsPerStage,
                 planningBudgets: new() { MinimumRoomCells = 1, PreferredMaximumRoomCells = 64 },
-                cancellationToken: cancellationToken);
-            stage = generated.Stage;
-            if (stage == null) return new(generated, null);
-            result = _stages.TryInitialize(stage, cancellationToken: cancellationToken) with { Proposal = generated.Proposal };
-            if (result.Status == KsProcgenOwnedStageStatus.InitializedPreview) return new(result, null);
+                stageBudgets: new() { PrototypeCapture = definitions!.Limits }, cancellationToken: cancellationToken);
+            return ProjectResult(searched);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        { result = new(KsProcgenOwnedStageStatus.Cancelled, new("SavedThemeGenerationCancelled", "Generation was cancelled."), null, generated?.Proposal); }
+        { return Failure(KsProcgenOwnedStageStatus.Cancelled, new("SavedThemeGenerationCancelled", "Generation was cancelled.")); }
         catch (Exception exception)
         {
             Log.Debug($"Saved-theme generation failed: {exception}");
-            result = new(KsProcgenOwnedStageStatus.EngineFailure, new("SavedThemeGenerationFailure", "Native generation failed."), null, generated?.Proposal);
-        }
-        if (stage == null) return new(result, null);
-        // Lifecycle failure may already have retired its component. Verify recorded retirement,
-        // preserving the original issue and independent cleanup ownership on every failure path.
-        try
-        {
-            if (_stages.Discard(stage, out var cleanupIssue, chargeSearchWork: false)) return new(result, null);
-            return new(result with { Stage = stage }, cleanupIssue);
-        }
-        catch (Exception exception)
-        {
-            Log.Debug($"Saved-theme generation cleanup failed: {exception}");
-            return new(result with { Stage = stage }, new("SavedThemeCleanupFailure", "Captured recovery remains registered."));
+            return Failure(KsProcgenOwnedStageStatus.EngineFailure, new("SavedThemeGenerationFailure", "Native generation failed."));
         }
     }
 }

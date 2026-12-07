@@ -13,7 +13,7 @@ public sealed record KsProcgenAuthoredDeclarationInfo(KsProcgenAuthoredPrototype
 public sealed partial class KsProcgenPrototypeManifestSystem
 {
     /// <summary>Inspect bounded entry headers while retaining the exact source and explicit entry indexes.</summary>
-    public bool TryDescribeAuthoredDocument(KsProcgenAuthoredDocument source,
+    private bool TryDescribeAuthoredDocumentObservedCore(KsProcgenAuthoredDocument source,
         out IReadOnlyList<KsProcgenAuthoredDeclarationInfo>? declarations, out KsProcgenIssue? issue,
         KsProcgenPrototypeManifestLimits? limits = null, CancellationToken cancellationToken = default)
     {
@@ -23,7 +23,7 @@ public sealed partial class KsProcgenPrototypeManifestSystem
         try
         {
             var work = new CaptureWork(limits, cancellationToken: cancellationToken,
-                replayAllowance: new AuthoredReplayBudget(limits, cancellationToken).Authored);
+                replayAllowance: new AuthoredReplayBudget(limits, cancellationToken).Authored, readCheckpoint: _readOperations.ReadCheckpoint);
             work.SpendReplayBytes(source.ByteCount);
             var image = ResolveAuthoredImage(source, work, cancellationToken);
             if (image.IsNull || image.Tag != null)

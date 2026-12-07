@@ -15,6 +15,8 @@ public sealed class KsProcgenRequestSnapshot
     public int SchemaVersion => _request.SchemaVersion;
     public string RequestId => _request.RequestId;
     public int Seed => _request.Seed;
+    public KsProcgenMode Mode => _request.Mode;
+    public bool HasConstantRegions => _request.ConstantRegions.Count != 0;
     public ulong DeclarationHash { get; }
     public KsProcgenAtmosphereProfile? Atmosphere { get; }
     public KsProcgenElectricalProfile? Electrical { get; }
