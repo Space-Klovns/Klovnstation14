@@ -616,6 +616,10 @@ Use the immediate forms only when nothing up the call stack is iterating what yo
 
 Some engine events are raised mid-operation, with the engine's iteration, broadphase or chunk structures in flight. Reparenting, moving a grid or deleting a map from one is reentrant mutation of the caller, and it takes the server down rather than throwing something catchable. `GridFixtureSystem`'s split, reached by editing many tiles at once, is the known case. Queue the work into a set from the callback and drain it in `Update`, through a second list, because acting on an entry can raise the very events that queue into the set (`KsZLevelPhysicsSystem`'s deferred transit checks; `PuddleSystem`'s one-puddle-per-tile merge).
 
+### Never leak the old entity world past a reconnect 
+
+**A client builds new entity systems on every connection, but the overlay manager, the UI and the viewports outlive them.** Something that lives longer than the systems (an overlay that is never removed, a `Control`, a `ScalingViewport`) and caches a system in a field (`_system ??= _entityManager.System<T>()`) keeps the old connection's whole entity world alive, and keeps drawing with it. Look the system up each time it is used (`_system = _entityManager.System<T>();`, one dictionary read), or resolve it in `BeforeDraw`. `KsReconnectReleasesOldWorldTest` checks that a reconnect releases the old world.
+
 ## 7. Localisation
 
 The server runs in `en-US`; each client picks its own culture. **Text formatted on the server doesn't follow the recipient's language.** So:
