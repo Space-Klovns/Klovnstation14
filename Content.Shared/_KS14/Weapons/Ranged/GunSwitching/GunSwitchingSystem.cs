@@ -1,0 +1,238 @@
+using System.Diagnostics.CodeAnalysis;
+using Content.Shared.Containers.ItemSlots;
+using Content.Shared.Interaction;
+using Content.Shared.Interaction.Events;
+using Content.Shared.Verbs;
+using Content.Shared.Weapons.Ranged.Systems;
+using Content.Shared.Wieldable;
+using Robust.Shared.Containers;
+using Robust.Shared.Utility;
+
+namespace Content.Shared._KS14.Weapons.Ranged.GunSwitching;
+
+// TODO KS14 GUNSWITCHING
+
+public sealed partial class GunSwitchingSystem : EntitySystem
+{
+    [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        // TODO KS14 TECHDEBT: This may have.. unforeseen circumstances.. if these become structs. But i doubt it. Feel free to remove this comment if it's actually fine
+
+        // Relay common events
+        SubscribeLocalEvent<GunSwitchingComponent, InteractUsingEvent>(RelayEventToSwitchedGunHandled, before: [typeof(SharedGunSystem)]);
+        SubscribeLocalEvent<GunSwitchingComponent, InteractHandEvent>(RelayEventToSwitchedGunHandled, before: [typeof(SharedGunSystem)]);
+        SubscribeLocalEvent<GunSwitchingComponent, UseInHandEvent>(RelayEventToSwitchedGunHandled, before: [typeof(SharedGunSystem)], after: [typeof(SharedWieldableSystem)]);
+
+        SubscribeLocalEvent<GunSwitchingComponent, GetVerbsEvent<InteractionVerb>>(RelayEventToSwitchedGun);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnEntRemovedFromContainer(Entity<GunSwitchingComponent> entity, ref EntRemovedFromContainerMessage args)
+    {
+        if (entity.Comp.Slots.Count == 0 ||
+            !entity.Comp.Slots.Contains(args.Container.ID))
+            return;
+
+        if (Terminating(entity))
+        {
+            Deselect(entity!);
+            entity.Comp.Slots.Clear();
+            return;
+        }
+
+        if (entity.Comp.SelectedUid != args.Entity)
+            return;
+
+        // default to trying to go to the next option/wrapping around. if impossible then just deselect
+        if (!TryGetNextOption(entity, out var nextSlot) ||
+            !TrySelectOptionInternal(entity!, nextSlot!.ID!, nextSlot.Item!.Value))
+            Deselect(entity!);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnStartup(Entity<GunSwitchingComponent> entity, ref ComponentStartup args)
+    {
+        // Ensure validity
+
+        if (entity.Comp.SelectedSlotId is { } selectedSlotId &&
+            (!_itemSlotsSystem.TryGetSlot(entity.Owner, selectedSlotId, out var slot) ||
+            slot.Item != entity.Comp.SelectedUid))
+            goto fuck;
+
+        if (entity.Comp.SelectedUid is { } selectedUid)
+        {
+            if (entity.Comp.SelectedSlotId == null ||
+                !Exists(selectedUid))
+                goto fuck;
+        }
+
+        return;
+    fuck:
+        DebugTools.Assert($"Mismatch in state for gunswitchingcomponent: SelectedSlotId = {entity.Comp.SelectedSlotId}; SelectedUid = {ToPrettyString(entity.Comp.SelectedUid)};");
+        entity.Comp.SelectedSlotId = null;
+        entity.Comp.SelectedUid = null;
+        Dirty(entity);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnGetVerbs(Entity<GunSwitchingComponent> entity, ref GetVerbsEvent<AlternativeVerb> args)
+    {
+        if (!args.CanAccess ||
+            !args.CanInteract ||
+            entity.Comp.Slots.Count == 0)
+            goto relayLikeNormal;
+
+        if (!TryGetNextOption(entity, out var targetedSlot))
+            goto relayLikeNormal;
+
+        const int verbPriority = 20;
+
+        var userUid = args.User;
+        if (targetedSlot is { })
+        {
+            var targetedUid = targetedSlot!.Item!.Value;
+            args.Verbs.Add(new AlternativeVerb
+            {
+                Text = Loc.GetString(entity.Comp.SwitchMessage, ("gun", targetedUid)),
+                Act = () => TrySelectOptionInternal(entity!, targetedSlot.ID!, targetedSlot.Item!.Value),
+                Priority = verbPriority
+            });
+        }
+        else
+        {
+            args.Verbs.Add(new AlternativeVerb
+            {
+                Text = Loc.GetString(entity.Comp.SwitchMessage, ("gun", entity.Owner)),
+                Act = () => Deselect(entity!),
+                Priority = verbPriority
+            });
+        }
+
+    relayLikeNormal:
+        if (entity.Comp.SelectedUid is { } selectedUid)
+        {
+            var relayedArgs = new GetVerbsEvent<AlternativeVerb>(args.User, selectedUid, args.Using, args.Hands, args.CanInteract, args.CanComplexInteract, args.CanAccess, args.ExtraCategories, args.Verbs);
+            RaiseLocalEvent(selectedUid, relayedArgs);
+
+            DebugTools.Assert(ReferenceEquals(args.Verbs, relayedArgs.Verbs), "Passed set of Verbs is not the same object as the relayed set of Verbs; they are expected to be.");
+        }
+    }
+
+    private void RelayEventToSwitchedGunHandled<TEntityEventArgs>(Entity<GunSwitchingComponent> entity, ref TEntityEventArgs args) where TEntityEventArgs : HandledEntityEventArgs
+    {
+        if (args.Handled ||
+            entity.Comp.SelectedUid is not { } selectedUid)
+            return;
+
+        RaiseLocalEvent(selectedUid, ref args);
+    }
+
+    private void RelayEventToSwitchedGun<TEntityEventArgs>(Entity<GunSwitchingComponent> entity, ref TEntityEventArgs args) where TEntityEventArgs : EntityEventArgs
+    {
+        if (entity.Comp.SelectedUid is not { } selectedUid)
+            return;
+
+        RaiseLocalEvent(selectedUid, ref args);
+    }
+
+    /// <summary>
+    ///     Tries to get the next available option. If the next option exists and is a slot, then <paramref name="targetedSlot"/> is notnull - if the next option exists but is the main gun and not a slot, then it is null.
+    ///         If no option is available, it is null too, but false is returned.
+    /// </summary>
+    /// <param name="entity"></param>
+    /// <returns>False if nothing can be done, otherwise true.</returns>
+    public bool TryGetNextOption(Entity<GunSwitchingComponent> entity, [MaybeNullWhen(false)] out ItemSlot? targetedSlot)
+    {
+        if (entity.Comp.Slots.Count == 0 ||
+            !TryComp<ItemSlotsComponent>(entity, out var itemSlotsComponent))
+            goto fuck;
+
+        // next slot
+        var targetedSlotIndex = entity.Comp.SelectedSlotId is { } selectedSlotId ?
+            entity.Comp.Slots.IndexOf(selectedSlotId) + 1 :
+            0;
+
+        for (; targetedSlotIndex < entity.Comp.Slots.Count; targetedSlotIndex++)
+        {
+            var targetedSlotId = entity.Comp.Slots[targetedSlotIndex];
+            if (!_itemSlotsSystem.TryGetSlot(entity, targetedSlotId, out targetedSlot, component: itemSlotsComponent) ||
+                !targetedSlot.HasItem)
+                continue;
+
+            // valid option found: one of the slots
+            return true;
+        }
+
+        // valid option found: main gun
+        targetedSlot = null;
+        return true;
+    fuck:
+        targetedSlot = null;
+        return false;
+    }
+
+    /// <summary>
+    ///     Assumes that the specified slot on the component is valid.
+    /// </summary>
+    public bool TrySelectOption(Entity<GunSwitchingComponent?> entity, int index)
+    {
+        if (!Resolve(entity, ref entity.Comp) ||
+            index < 0 ||
+            index >= entity.Comp.Slots.Count)
+            return false;
+
+        return TrySelectOption(entity, entity.Comp.Slots[index]);
+    }
+
+    /// <summary>
+    ///     Assumes that the specified slot on the component is valid.
+    ///         Tries to infer the selected UID, if any.
+    /// </summary>
+    public bool TrySelectOption(Entity<GunSwitchingComponent?> entity, string slotId)
+    {
+        if (!Resolve(entity, ref entity.Comp) ||
+            !_itemSlotsSystem.TryGetSlot(entity, slotId, out var itemSlot) ||
+            itemSlot.Item is not { } selectedUid)
+            return false;
+
+        return TrySelectOptionInternal(entity!, slotId, selectedUid);
+    }
+
+    /// <summary>
+    ///     Assumes that the <paramref name="slotId"/> exists on <paramref name="entity"/> and contains
+    ///         <paramref name="selectedUid"/>.
+    /// </summary>
+    private bool TrySelectOptionInternal(Entity<GunSwitchingComponent?> entity, string slotId, EntityUid selectedUid)
+    {
+        if (!Resolve(entity, ref entity.Comp))
+            return false;
+
+        entity.Comp.SelectedSlotId = slotId;
+        entity.Comp.SelectedUid = selectedUid;
+        Dirty(entity);
+
+        var ev = new GunSwitchedEvent(entity!, selectedUid, slotId);
+        RaiseLocalEvent(entity, ref ev);
+
+        return true;
+    }
+
+    public bool Deselect(Entity<GunSwitchingComponent?> entity)
+    {
+        if (!Resolve(entity, ref entity.Comp))
+            return false;
+
+        entity.Comp.SelectedSlotId = null;
+        entity.Comp.SelectedUid = null;
+        Dirty(entity);
+
+        var ev = new GunSwitchedEvent(entity!, null, null);
+        RaiseLocalEvent(entity, ref ev);
+
+        return true;
+    }
+}

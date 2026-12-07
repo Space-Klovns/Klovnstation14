@@ -77,7 +77,17 @@ namespace Content.Client.Hands
             _hands = /* KS14: ??= -> =, looked up each draw rather than kept from an old connection */ _entMan.System<HandsSystem>();
             var handEntity = _hands.GetActiveHandEntity();
 
-            if (handEntity == null || !_entMan.TryGetComponent(handEntity, out SpriteComponent? sprite))
+            if (handEntity == null /* KS14: moved spritecomp check below */)
+                return;
+
+            // KS14 start: gunswitching
+            // Render the switched-to gun to communicate it to the player
+            var gunSystem = _entMan.System<Weapons.Ranged.Systems.GunSystem>();
+            handEntity = gunSystem.KsGetSwitchedGunUid(handEntity.Value);
+            // KS14 end
+
+            // KS14: moved spritecomp check here
+            if (!_entMan.TryGetComponent(handEntity, out SpriteComponent? sprite))
                 return;
 
             var halfSize = _renderBackbuffer.Size / 2;

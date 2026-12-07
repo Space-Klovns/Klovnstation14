@@ -1,0 +1,31 @@
+
+- type: entity
+  parent: BaseWeaponLauncher
+  id: KsWeaponAttachmentGrenadeLauncher
+  name: underbarrel grenade launcher
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi
+    state: launcher
+  - type: Gun
+    selectedMode: SemiAuto
+    availableModes:
+    - SemiAuto
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/grenade_launcher.ogg
+  - type: BallisticAmmoProvider
+    whitelist:
+      tags:
+      - Grenade
+    capacity: 1
+    proto: GrenadeFrag
+    soundInsert:
+      path: /Audio/Weapons/Guns/MagIn/batrifle_magin.ogg
+  - type: Item
+    size: Small
+    shape:
+    - 0,0,2,2
+  - type: Tag
+    tags:
+    - KsAttachmentGrenadeLauncher
