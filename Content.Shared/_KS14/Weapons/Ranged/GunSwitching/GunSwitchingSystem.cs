@@ -26,8 +26,6 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         SubscribeLocalEvent<GunSwitchingComponent, InteractUsingEvent>(RelayEventToSwitchedGunHandled, before: [typeof(SharedGunSystem)]);
         SubscribeLocalEvent<GunSwitchingComponent, InteractHandEvent>(RelayEventToSwitchedGunHandled, before: [typeof(SharedGunSystem)]);
         SubscribeLocalEvent<GunSwitchingComponent, UseInHandEvent>(RelayEventToSwitchedGunHandled, before: [typeof(SharedGunSystem)], after: [typeof(SharedWieldableSystem)]);
-
-        SubscribeLocalEvent<GunSwitchingComponent, GetVerbsEvent<InteractionVerb>>(RelayEventToSwitchedGun);
     }
 
     [SubscribeLocalEvent]
@@ -113,27 +111,36 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         }
 
     relayLikeNormal:
-        if (entity.Comp.SelectedUid is { } selectedUid)
-        {
-            var relayedArgs = new GetVerbsEvent<AlternativeVerb>(args.User, selectedUid, args.Using, args.Hands, args.CanInteract, args.CanComplexInteract, args.CanAccess, args.ExtraCategories, args.Verbs);
-            RaiseLocalEvent(selectedUid, relayedArgs);
+        if (entity.Comp.SelectedUid is not { } selectedUid)
+            return;
 
-            DebugTools.Assert(ReferenceEquals(args.Verbs, relayedArgs.Verbs), "Passed set of Verbs is not the same object as the relayed set of Verbs; they are expected to be.");
-        }
+        RelayGetVerbsEvent(selectedUid, ref args);
     }
+
+    // Commented out cus.. it just is, ok?
+    // [SubscribeLocalEvent]
+    // private void OnGetVerbs(Entity<GunSwitchingComponent> entity, ref GetVerbsEvent<InteractionVerb> args)
+    // {
+    //     if (entity.Comp.SelectedUid is not { } selectedUid)
+    //         return;
+
+    //     RelayGetVerbsEvent(selectedUid, ref args);
+    // }
+
+    private void RelayGetVerbsEvent<TVerb>(EntityUid relayedUid, ref GetVerbsEvent<TVerb> args) where TVerb : Verb
+    {
+        var relayedArgs = new GetVerbsEvent<TVerb>(args.User, relayedUid, args.Using, args.Hands, args.CanInteract, args.CanComplexInteract, args.CanAccess, args.ExtraCategories, args.Verbs);
+        RaiseLocalEvent(relayedUid, relayedArgs);
+
+        // Shittiest replacement for a regression test there is
+        DebugTools.Assert(ReferenceEquals(args.Verbs, relayedArgs.Verbs), "Passed set of Verbs is not the same object as the relayed set of Verbs; they are expected to be. FIX THIS");
+    }
+
 
     private void RelayEventToSwitchedGunHandled<TEntityEventArgs>(Entity<GunSwitchingComponent> entity, ref TEntityEventArgs args) where TEntityEventArgs : HandledEntityEventArgs
     {
         if (args.Handled ||
             entity.Comp.SelectedUid is not { } selectedUid)
-            return;
-
-        RaiseLocalEvent(selectedUid, ref args);
-    }
-
-    private void RelayEventToSwitchedGun<TEntityEventArgs>(Entity<GunSwitchingComponent> entity, ref TEntityEventArgs args) where TEntityEventArgs : EntityEventArgs
-    {
-        if (entity.Comp.SelectedUid is not { } selectedUid)
             return;
 
         RaiseLocalEvent(selectedUid, ref args);
