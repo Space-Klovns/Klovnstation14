@@ -10,7 +10,7 @@ using Robust.Shared.Utility;
 
 namespace Content.Shared._KS14.Weapons.Ranged.GunSwitching;
 
-// TODO KS14 GUNSWITCHING
+// TODO KS14 GUNSWITCHING: cvar/opt-in for automatically switching to next option or main gun (using TryGetNextOption) if the ammo in the current option is depleted. never auto-switch if on the main gun. this should also display an appropriate popup
 
 public sealed partial class GunSwitchingSystem : EntitySystem
 {
