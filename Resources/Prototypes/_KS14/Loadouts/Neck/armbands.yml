@@ -19,7 +19,7 @@
     neck: KsClothingNeckArmbandWhite
 
 - type: loadout
-  id: ClothingNeckArmbandEMT
+  id: ClothingNeckArmbandEmt
   equipment:
     neck: KsClothingNeckArmbandEmt
 
