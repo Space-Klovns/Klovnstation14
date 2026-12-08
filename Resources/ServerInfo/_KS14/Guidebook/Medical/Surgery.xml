@@ -20,7 +20,7 @@
   - Re-adding the heart/lungs: while the ribcage is open, use the organ on the body
   - Cutting the heart/lungs out: while the ribcage is open, select the operation and examine the patient to see steps
 
-  - Tending physical wounds or burns: while the incision is opened and ribcage is closed, use a hemostat. Each use heals 5 damage, and can be repeated. Select the operation to choose which.
+  - Tending physical wounds or burns: while the incision is open, use a hemostat. It heals 5 damage a step and keeps going until it's done: physical wounds first, then burns.
   - Mending poisoning: the same, with mechanical pinches or an alien hemostat. A plain hemostat can't.
 
   ### Individual limbs

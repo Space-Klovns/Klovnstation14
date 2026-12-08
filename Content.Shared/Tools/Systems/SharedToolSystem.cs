@@ -52,11 +52,19 @@ public abstract partial class SharedToolSystem : EntitySystem
 
         var ev = args.WrappedEvent;
         ev.DoAfter = args.DoAfter;
+        ev.Repeat = false; // KS14: the wrapped event can repeat the do-after
 
         if (args.OriginalTarget != null)
             RaiseLocalEvent(GetEntity(args.OriginalTarget.Value), (object)ev);
         else
             RaiseLocalEvent((object)ev);
+
+        // KS14 start: the wrapped event asked to go again. A sound played at the start plays again as the next round
+        // starts; this runs on the client as well, so it's predicted.
+        args.Repeat = ev.Repeat;
+        if (args.Repeat && args.KsSoundPlayedOnStart && tool.UseSound is { } ksUseSound)
+            _audioSystem.PlayPredicted(ksUseSound, args.OriginalTarget is { } ksTarget ? GetEntity(ksTarget) : uid, args.User);
+        // KS14 end
     }
 
     private void OnExamine(Entity<ToolComponent> ent, ref ExaminedEvent args)
@@ -147,6 +155,8 @@ public abstract partial class SharedToolSystem : EntitySystem
     /// the event that this tool-use cancelled an existing DoAfter</param>
     /// <param name="fuel">Amount of fuel that should be taken from the tool.</param>
     /// <param name="toolComponent">The tool component.</param>
+    /// <param name="ksPredicted">KS14: the caller also runs on the client, so a sound played at the start is
+    /// predicted for the user rather than sent to them by the server.</param>
     /// <returns>Returns true if any interaction takes place.</returns>
     public bool UseTool(
         EntityUid tool,
@@ -157,7 +167,8 @@ public abstract partial class SharedToolSystem : EntitySystem
         DoAfterEvent doAfterEv,
         out DoAfterId? id,
         float fuel = 0,
-        ToolComponent? toolComponent = null)
+        ToolComponent? toolComponent = null,
+        bool ksPredicted = false) // KS14
     {
         id = null;
         if (!Resolve(tool, ref toolComponent, false))
@@ -177,11 +188,16 @@ public abstract partial class SharedToolSystem : EntitySystem
             AttemptFrequency = fuel > 0 ? AttemptFrequency.EveryTick : AttemptFrequency.Never
         };
 
-        // KS14 start: play the sound as the work starts. Only the server, for everyone, the user included: the
-        // client doesn't predict every tool use (construction), and the server's copy would leave the user out.
-        // On the target, not the tool: the tool is in the user's hand.
-        if (_doAfterSystem.TryStartDoAfter(doAfterArgs, out id) && toolComponent.KsSoundOnStart && _net.IsServer && toolComponent.UseSound is { } ksUseSound)
-            _audioSystem.PlayPvs(ksUseSound, target ?? tool);
+        // KS14 start: play the sound as the work starts, on the target, not the tool in the user's hand. A predicted
+        // caller plays it on both sides. Otherwise (construction) only the server runs this, so it plays for
+        // everyone, the user included, as a predicted sound from the server would leave them out.
+        if (_doAfterSystem.TryStartDoAfter(doAfterArgs, out id) && toolComponent.KsSoundOnStart && toolComponent.UseSound is { } ksUseSound)
+        {
+            if (ksPredicted)
+                _audioSystem.PlayPredicted(ksUseSound, target ?? tool, user);
+            else if (_net.IsServer)
+                _audioSystem.PlayPvs(ksUseSound, target ?? tool);
+        }
         // KS14 end
         return true;
     }

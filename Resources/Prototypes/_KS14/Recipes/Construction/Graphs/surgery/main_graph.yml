@@ -8,6 +8,8 @@
       category: Eyes
     - !type:RemoveAttachableOrganCategory
       category: Ears
+    - !type:KsSetWoundTending
+      enabled: false
     edges:
     - to: OpenIncision # Start surgery -> Incision
       steps:
@@ -23,6 +25,8 @@
       category: Eyes
     - !type:AddAttachableOrganCategory
       category: Ears
+    - !type:KsSetWoundTending # KsWoundTending: wounds can be tended while the incision is open
+      enabled: true
     edges:
     # Cauterise to stop surgery early
     - to: start
@@ -164,30 +168,6 @@
         category: FootRight
       steps: *cutting_amputation_steps
     ##
-
-    ## Tend wounds: 5 damage per step, repeating until healed. Toxins need an advanced hemostat.
-    - to: Tend physical wounds # Incision -> Heal brute
-      conditions:
-      - !type:KsHasDamageGroup
-        group: Brute
-      steps:
-      - tool: Clamping
-        doAfter: 3
-    - to: Tend burns # Incision -> Heal burns
-      conditions:
-      - !type:KsHasDamageGroup
-        group: Burn
-      steps:
-      - tool: Clamping
-        doAfter: 3
-    - to: Mend poisoning # Incision -> Heal toxins
-      conditions:
-      - !type:KsHasDamageGroup
-        group: Toxin
-      steps:
-      - tool: Detoxification
-        doAfter: 3
-    ##
   ## Limb removal nodes
   - node: Saw Head off # Transient node for: OpenIncision
     actions:
@@ -210,37 +190,6 @@
     - !type:SetNode
       node: OpenIncision
       performActions: false # Dont perform actions so as to not re-add the category
-
-  ## Tend wounds nodes
-  - node: Tend physical wounds # Transient node for: OpenIncision
-    actions:
-    - !type:KsHealDamageGroup
-      group: Brute
-      amount: 5
-    - !type:SetNode
-      node: OpenIncision
-      performActions: false
-      repeatEdge: true # keep tending until healed
-
-  - node: Tend burns # Transient node for: OpenIncision
-    actions:
-    - !type:KsHealDamageGroup
-      group: Burn
-      amount: 5
-    - !type:SetNode
-      node: OpenIncision
-      performActions: false
-      repeatEdge: true # keep tending until healed
-
-  - node: Mend poisoning # Transient node for: OpenIncision
-    actions:
-    - !type:KsHealDamageGroup
-      group: Toxin
-      amount: 5
-    - !type:SetNode
-      node: OpenIncision
-      performActions: false
-      repeatEdge: true # keep tending until healed
 
   ## Limb amputation nodes
   - node: Saw Arm Left off # Transient node for: OpenIncision
