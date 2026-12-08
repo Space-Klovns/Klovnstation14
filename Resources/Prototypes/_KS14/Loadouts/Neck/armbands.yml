@@ -21,7 +21,7 @@
 - type: loadout
   id: ClothingNeckArmbandEMT
   equipment:
-    neck: KsClothingNeckArmbandEMT
+    neck: KsClothingNeckArmbandEmt
 
 - type: loadout
   id: ClothingNeckArmbandMedical
