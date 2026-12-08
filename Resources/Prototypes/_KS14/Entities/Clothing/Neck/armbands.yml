@@ -6,7 +6,7 @@
   - type: Item
     size: Small
   - type: Sprite
-    sprite: _KS14/Clothing/Neck/armbands.
+    sprite: _KS14/Clothing/Neck/armbands.rsi
   - type: Clothing
     sprite: _KS14/Clothing/Neck/armbands.rsi
 
