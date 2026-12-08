@@ -9,7 +9,7 @@
   - type: Item
     size: Small
     shape:
-    - 0,0,2,2
+    - 0,0,1,0
   - type: EmitSoundOnPickup
     sound:
       path: /Audio/_KS14/Handling/gun/ballistics/rifle/rifle_pickup1.ogg
@@ -66,13 +66,16 @@
   - type: StaticPrice
     price: 700
 
-# KsCartridgeRocketFieldCommander
+# admin abuse
 - type: entity
   parent: KsWeaponAttachmentBase
   id: KsWeaponAttachmentRocketLauncher
   name: underbarrel rocket launcher
   description: This was never a good idea!
   components:
+  - type: Sprite
+    sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi
+    state: launcher
   - type: Gun
     fireRate: 0.5
     soundGunshot:
