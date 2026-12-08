@@ -122,6 +122,8 @@
         flatReductions:
           Blunt: 1
           Slash: 1
+    - type: KsShoveImmune # KS14: shoves don't move whoever holds it
+      held: true
 
 - type: entity
   name: laser shield
@@ -142,6 +144,8 @@
           Heat: 0.5
         flatReductions:
           Heat: 1
+    - type: KsShoveImmune # KS14: shoves don't move whoever holds it
+      held: true
 
 - type: entity
   name: ballistic shield
@@ -162,6 +166,8 @@
           Piercing: 0.5
         flatReductions:
           Piercing: 1
+    - type: KsShoveImmune # KS14: shoves don't move whoever holds it
+      held: true
 
 #Craftable shields
 
@@ -485,6 +491,8 @@
       components:
       - type: DisarmMalus
         malus: 0.6
+      - type: KsShoveImmune # KS14: shoves don't move whoever holds it while it's on
+        held: true
     - type: Sprite
       sprite: Objects/Weapons/Melee/e_shield.rsi
       layers:

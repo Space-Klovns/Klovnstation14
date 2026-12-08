@@ -32,7 +32,7 @@ public sealed class KsTguiMaterialListTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private static readonly EntProtoId SiloProto = "MachineMaterialSilo";
-    private static readonly EntProtoId LatheProto = "Autolathe";
+    private static readonly EntProtoId LatheProto = "Protolathe"; // a silo client; the autolathe no longer links to one
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly ProtoId<MaterialPrototype> GlassMaterial = "Glass";
     private static readonly ProtoId<MaterialPrototype> SteelMaterial = "Steel";

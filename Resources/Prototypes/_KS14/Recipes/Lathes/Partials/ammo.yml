@@ -1,0 +1,15 @@
+# Real-calibre rounds with no upstream recipe of their own, on the secfab and emagged autolathe.
+- type: !PartialOnly latheRecipePack
+  id: SecurityAmmoStatic
+  recipes:
+  - KsMagazineBox57x28
+  - KsMagazineWt55057x28
+  - KsMagazineWt55057x28Empty
+  - KsMagazineBoxHeavyRifle
+
+# 12.7x99mm stays contraband: the emagged autolathe, which already prints its boxes, also prints the Hristov's magazines.
+- type: !PartialOnly latheRecipePack
+  id: SyndicateAmmoStatic
+  recipes:
+  - KsMagazineAntiMateriel
+  - KsMagazineAntiMaterielEmpty

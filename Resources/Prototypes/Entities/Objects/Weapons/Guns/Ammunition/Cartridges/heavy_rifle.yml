@@ -2,7 +2,7 @@
   abstract: true
   parent: [ BaseCartridge, BaseSecurityContraband ]
   id: BaseCartridgeHeavyRifle
-  name: cartridge (.10 rifle)
+  name: cartridge (7.62x51mm) # KS14: .10 rifle -> real calibre
   components:
   - type: Tag
     tags:
@@ -22,7 +22,7 @@
 - type: entity
   parent: BaseCartridgeHeavyRifle
   id: CartridgeMinigun
-  name: cartridge (.10 rifle)
+  name: cartridge (7.62x51mm) # KS14: .10 rifle -> real calibre
   components:
   - type: CartridgeAmmo
     proto: BulletMinigun

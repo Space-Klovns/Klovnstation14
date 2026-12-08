@@ -262,6 +262,7 @@
     tags:
     - Hardsuit
     - WhitelistChameleon
+  - type: KsShoveImmune # KS14: shoves don't move the wearer
 
 #Brigmedic Hardsuit
 - type: entity
@@ -516,6 +517,7 @@
   - type: HeldSpeedModifier
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitSecurityRed
+  - type: KsShoveImmune # KS14: shoves don't move the wearer
 
 #Luxury Mining Hardsuit
 - type: entity

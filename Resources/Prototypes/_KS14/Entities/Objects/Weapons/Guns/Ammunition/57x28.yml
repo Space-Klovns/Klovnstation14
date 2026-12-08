@@ -1,0 +1,131 @@
+# 5.7x28mm, a small and fast armour-piercing PDW round. Fired by the Head of Security's WT550; the cargo and armory
+#     WT550s stay on 9x19mm. Trades a little raw damage against 9x19mm for much better penetration.
+
+# Projectiles
+
+- type: entity
+  parent: BaseBullet
+  id: KsBullet57x28
+  categories: [ HideSpawnMenu ]
+  name: bullet (5.7x28mm)
+  components:
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 14
+      percentilePenetration:
+        Piercing: 0.4
+  - type: KsProjectileFalloff
+
+# Cartridges
+
+- type: entity
+  parent: [ BaseCartridge, BaseSecurityContraband ]
+  id: KsCartridge57x28
+  name: cartridge (5.7x28mm)
+  description: A small bottlenecked round with a steel-cored spitzer bullet. Light, fast and made to defeat soft armour.
+  components:
+  - type: Tag
+    tags:
+    - KsCartridge57x28
+  - type: CartridgeAmmo
+    proto: KsBullet57x28
+  - type: Sprite
+    sprite: Objects/Weapons/Guns/Ammunition/Casings/ammo_casing.rsi
+    layers:
+    - state: base
+      map: [ "enum.AmmoVisualLayers.Base" ]
+  - type: Appearance
+  - type: SpentAmmoVisuals
+
+# Boxes
+
+- type: entity
+  parent: [ BaseItem, BaseSecurityContraband ]
+  id: KsMagazineBox57x28
+  name: ammunition box (5.7x28mm)
+  description: A cardboard box of 5.7x28mm rounds.
+  components:
+  - type: BallisticAmmoProvider
+    mayTransfer: true
+    whitelist:
+      tags:
+      - KsCartridge57x28
+    proto: KsCartridge57x28
+    capacity: 60
+  - type: Item
+    size: Small
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+  - type: Sprite
+    sprite: Objects/Weapons/Guns/Ammunition/Boxes/pistol.rsi
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-1
+      map: ["enum.GunVisualLayers.Mag"]
+  - type: MagazineVisuals
+    magState: mag
+    steps: 3
+    zeroVisible: false
+  - type: Appearance
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_KS14/Handling/ammobox_pickup.ogg
+  - type: EmitSoundOnDrop
+    sound:
+      path: /Audio/_KS14/Handling/ammobox_drop.ogg
+
+# Magazines
+
+- type: entity
+  parent: MagazinePistolSubMachineGunTopMounted
+  id: KsMagazineWt55057x28
+  name: WT550 magazine (5.7x28mm top-mounted)
+  description: Unconventional top feeding magazine for the Head of Security's WT550, holding 5.7x28mm rounds. It doesn't fit the 9x19mm model.
+  components:
+  - type: Tag
+    tags:
+    - KsMagazineWt55057x28
+  - type: BallisticAmmoProvider
+    proto: KsCartridge57x28
+    whitelist:
+      tags:
+      - KsCartridge57x28
+
+- type: entity
+  parent: KsMagazineWt55057x28
+  id: KsMagazineWt55057x28Empty
+  suffix: Empty
+  components:
+  - type: BallisticAmmoProvider
+    proto: null
+
+# Guns
+
+- type: entity
+  parent: WeaponSubMachineGunWt550
+  id: KsWeaponSubMachineGunWt55057x28
+  name: WT550
+  suffix: 5.7x28mm
+  description: The Head of Security's own WT550, rechambered for the armour-piercing 5.7x28mm round. It feeds from special top-mounted 5.7x28mm magazines.
+  components:
+  - type: ItemSlots
+    slots:
+      gun_magazine:
+        name: Magazine
+        startingItem: KsMagazineWt55057x28
+        insertSound: /Audio/Weapons/Guns/MagIn/smg_magin.ogg
+        ejectSound: /Audio/Weapons/Guns/MagOut/smg_magout.ogg
+        priority: 2
+        whitelist:
+          tags:
+          - KsMagazineWt55057x28
+        whitelistFailPopup: gun-magazine-whitelist-fail
+      gun_chamber:
+        name: Chamber
+        priority: 1
+        whitelist:
+          tags:
+          - KsCartridge57x28

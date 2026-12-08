@@ -1,0 +1,45 @@
+# 12.7x99mm box magazine for the Hristov, which upstream loads round by round into an internal box.
+
+- type: entity
+  parent: [ BaseItem, BaseSyndicateContraband ]
+  id: KsMagazineAntiMateriel
+  name: Hristov magazine (12.7x99mm)
+  description: A 5-round 12.7x99mm box magazine for the Hristov anti-materiel rifle.
+  components:
+  - type: Tag
+    tags:
+    - KsMagazineAntiMateriel
+  - type: BallisticAmmoProvider
+    mayTransfer: true
+    proto: CartridgeAntiMateriel
+    whitelist:
+      tags:
+      - CartridgeAntiMateriel
+    capacity: 5
+  - type: Item
+    size: Small
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+  - type: Sprite
+    sprite: _KS14/Objects/Weapons/Guns/Ammunition/Magazine/Sniper/magazine_antimateriel.rsi
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-1
+      map: ["enum.GunVisualLayers.Mag"]
+  - type: MagazineVisuals
+    magState: mag
+    steps: 2
+    zeroVisible: false
+  - type: Appearance
+  - type: StaticPrice
+    price: 150
+
+- type: entity
+  parent: KsMagazineAntiMateriel
+  id: KsMagazineAntiMaterielEmpty
+  suffix: Empty
+  components:
+  - type: BallisticAmmoProvider
+    proto: null

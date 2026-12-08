@@ -2,20 +2,22 @@
   parent: BaseBullet
   id: BulletHeavyRifle
   categories: [ HideSpawnMenu ]
-  name: bullet (.10 rifle)
+  name: bullet (7.62x51mm) # KS14: .10 rifle -> real calibre
   components:
   - type: Projectile
     damage:
       types:
-        Piercing: 20
+        Piercing: 30 # KS14: 20 -> 30, full-power 7.62x51mm hits harder than 7.62x39mm
+      percentilePenetration: # KS14: added
+        Piercing: 0.3 # KS14: added
 
 - type: entity
   parent: BulletHeavyRifle
   id: BulletMinigun
   categories: [ HideSpawnMenu ]
-  name: minigun bullet (.10 rifle)
+  name: minigun bullet (7.62x51mm) # KS14: .10 rifle -> real calibre
   components:
   - type: Projectile
     damage:
       types:
-        Piercing: 10
+        Piercing: 15 # KS14: 10 -> 15, scaled with BulletHeavyRifle

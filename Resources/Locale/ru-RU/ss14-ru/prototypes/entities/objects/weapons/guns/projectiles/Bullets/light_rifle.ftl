@@ -1,11 +1,15 @@
-ent-BulletLightRifle = пуля (.30 винтовочная)
+# KS14: .30 винтовочная -> real calibre
+ent-BulletLightRifle = пуля (7,62x39 мм)
     .desc = { ent-BaseBullet.desc }
 
-ent-BulletLightRifleIncendiary = пуля (.30 винтовочная зажигательная)
+# KS14: .30 винтовочная -> real calibre
+ent-BulletLightRifleIncendiary = пуля (7,62x39 мм зажигательная)
     .desc = { ent-BaseBulletIncendiary.desc }
 
-ent-BulletLightRiflePractice = пуля (.30 винтовочная учебная)
+# KS14: .30 винтовочная -> real calibre
+ent-BulletLightRiflePractice = пуля (7,62x39 мм учебная)
     .desc = { ent-BaseBulletPractice.desc }
 
-ent-BulletLightRifleUranium = пуля (.30 винтовочная урановая)
+# KS14: .30 винтовочная -> real calibre
+ent-BulletLightRifleUranium = пуля (7,62x39 мм урановая)
     .desc = { ent-BaseBulletUranium.desc }

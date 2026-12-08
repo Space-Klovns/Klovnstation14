@@ -1,0 +1,8 @@
+# Science can print the lighter lasers on the protolathe too. The laser cannon and X-ray cannon stay on the secfab.
+# Each is still unlocked by its arsenal research.
+- type: !PartialOnly latheRecipePack
+  id: ScienceWeapons
+  recipes:
+  - WeaponLaserCarbineProjectile
+  - WeaponAdvancedLaser
+  - WeaponTemperatureGun

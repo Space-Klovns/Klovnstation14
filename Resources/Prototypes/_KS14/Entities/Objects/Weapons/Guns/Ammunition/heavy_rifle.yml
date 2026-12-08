@@ -1,0 +1,44 @@
+# 7.62x51mm box, so the minigun's round can be printed and carried. Upstream only ever spawns it inside the minigun.
+
+- type: entity
+  parent: BaseCartridgeHeavyRifle
+  id: KsCartridgeHeavyRifle
+  name: cartridge (7.62x51mm)
+  description: A full-power battle rifle round. Heavier and harder-hitting than 7.62x39mm.
+
+- type: entity
+  parent: [ BaseItem, BaseSecurityContraband ]
+  id: KsMagazineBoxHeavyRifle
+  name: ammunition box (7.62x51mm)
+  description: A cardboard box of full-power 7.62x51mm rounds.
+  components:
+  - type: BallisticAmmoProvider
+    mayTransfer: true
+    whitelist:
+      tags:
+      - CartridgeHeavyRifle
+    proto: KsCartridgeHeavyRifle
+    capacity: 40
+  - type: Item
+    size: Small
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+  - type: Sprite
+    sprite: Objects/Weapons/Guns/Ammunition/Boxes/light_rifle.rsi
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-1
+      map: ["enum.GunVisualLayers.Mag"]
+  - type: MagazineVisuals
+    magState: mag
+    steps: 4
+    zeroVisible: false
+  - type: Appearance
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_KS14/Handling/ammobox_pickup.ogg
+  - type: EmitSoundOnDrop
+    sound:
+      path: /Audio/_KS14/Handling/ammobox_drop.ogg

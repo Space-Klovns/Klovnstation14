@@ -1,5 +1,7 @@
-ent-BulletHeavyRifle = пуля (.10 винтовочная)
+# KS14: .10 винтовочная -> real calibre
+ent-BulletHeavyRifle = пуля (7,62x51 мм)
     .desc = { ent-BaseBullet.desc }
 
-ent-BulletMinigun = пуля минигана (.10 винтовочная)
+# KS14: .10 винтовочная -> real calibre
+ent-BulletMinigun = пуля минигана (7,62x51 мм)
     .desc = { ent-BulletHeavyRifle.desc }

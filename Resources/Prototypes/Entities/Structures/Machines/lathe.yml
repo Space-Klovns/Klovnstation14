@@ -130,7 +130,7 @@
         - Sheet
         - RawMaterial
         - Ingot
-  - type: OreSiloClient
+  # - type: OreSiloClient # KS14: removed, the autolathe runs on what's put in it
   - type: Lathe
     idleState: icon
     runningState: building
@@ -152,6 +152,7 @@
     - PowerCellsStatic
     - ElectronicsStatic
     - KlovnSignalStatic #klovn
+    - KsAutolatheAmmoStatic # KS14: loose rounds, one at a time
   - type: EmagLatheRecipes
     emagStaticPacks:
     - SecurityAmmoStatic
