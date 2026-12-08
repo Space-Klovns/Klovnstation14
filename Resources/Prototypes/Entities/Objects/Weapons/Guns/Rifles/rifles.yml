@@ -155,7 +155,7 @@
   - type: ItemMapper
     sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi
     mapLayers:
-      launcher-added:
+      launcher:
         whitelist: null
     containerWhitelist:
     - launcher

@@ -3,8 +3,10 @@ using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Verbs;
+using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
 using Content.Shared.Wieldable;
+using Robust.Shared.Collections;
 using Robust.Shared.Containers;
 using Robust.Shared.Utility;
 
@@ -16,6 +18,8 @@ public sealed partial class GunSwitchingSystem : EntitySystem
 {
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
 
+    [Dependency] private EntityQuery<ActiveGunSwitchingTargetComponent> _activeGunSwitchingTargetQuery = default!;
+
     public override void Initialize()
     {
         base.Initialize();
@@ -26,6 +30,16 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         SubscribeLocalEvent<GunSwitchingComponent, InteractUsingEvent>(RelayEventToSwitchedGunHandled, before: [typeof(SharedGunSystem)]);
         SubscribeLocalEvent<GunSwitchingComponent, InteractHandEvent>(RelayEventToSwitchedGunHandled, before: [typeof(SharedGunSystem)]);
         SubscribeLocalEvent<GunSwitchingComponent, UseInHandEvent>(RelayEventToSwitchedGunHandled, before: [typeof(SharedGunSystem)], after: [typeof(SharedWieldableSystem)]);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnShotAttempted(Entity<GunSwitchingTargetGunComponent> entity, ref ShotAttemptedEvent args)
+    {
+        if (args.Cancelled ||
+            _activeGunSwitchingTargetQuery.HasComponent(entity))
+            return;
+
+        args.Cancel();
     }
 
     [SubscribeLocalEvent]
@@ -84,30 +98,37 @@ public sealed partial class GunSwitchingSystem : EntitySystem
             entity.Comp.Slots.Count == 0)
             goto relayLikeNormal;
 
-        if (!TryGetNextOption(entity, out var targetedSlot))
-            goto relayLikeNormal;
+        // If something is selected, always add the verb to deselect all, first, then add verbs to select all OTHER valid options in order; then relay like normal
+        // If nothing is selected, simply add verbs to select all valid options in order; then relay like normal
+        // If nothing can be selected, relay like normal
 
-        const int verbPriority = 20;
+        var reverseVerbList = new ValueList<AlternativeVerb>(entity.Comp.Slots.Count + 1);
 
-        var userUid = args.User;
-        if (targetedSlot is { })
+        if (entity.Comp.SelectedUid is { })
+            reverseVerbList.Add(GetDeselectAltVerb(entity));
+
+        if (!TryComp<ItemSlotsComponent>(entity, out var itemSlotsComponent))
+            goto finishVerbs;
+
+        foreach (var slotId in entity.Comp.Slots)
         {
-            var targetedUid = targetedSlot!.Item!.Value;
-            args.Verbs.Add(new AlternativeVerb
-            {
-                Text = Loc.GetString(entity.Comp.SwitchMessage, ("gun", targetedUid)),
-                Act = () => TrySelectOptionInternal(entity!, targetedSlot.ID!, targetedSlot.Item!.Value),
-                Priority = verbPriority
-            });
+            if (entity.Comp.SelectedSlotId == slotId ||
+                !TryGetSlotAltVerb((entity, entity, itemSlotsComponent), slotId, out var selectAltVerb))
+                continue;
+
+            reverseVerbList.Add(selectAltVerb);
         }
-        else
+
+    finishVerbs:
+        // add verbs, increasing their priority as they were ordered in reverseVerbList
+        var priority = 20; // default
+        for (var i = reverseVerbList.Count - 1; i >= 0; i--)
         {
-            args.Verbs.Add(new AlternativeVerb
-            {
-                Text = Loc.GetString(entity.Comp.SwitchMessage, ("gun", entity.Owner)),
-                Act = () => Deselect(entity!),
-                Priority = verbPriority
-            });
+            if (reverseVerbList[i] is not { } altVerb)
+                continue;
+
+            altVerb.Priority = priority++;
+            args.Verbs.Add(altVerb);
         }
 
     relayLikeNormal:
@@ -115,6 +136,32 @@ public sealed partial class GunSwitchingSystem : EntitySystem
             return;
 
         RelayGetVerbsEvent(selectedUid, ref args);
+    }
+
+    private bool TryGetSlotAltVerb(Entity<GunSwitchingComponent, ItemSlotsComponent?> entity, string slotId, [MaybeNullWhen(false)] out AlternativeVerb alternativeVerb)
+    {
+        if (!_itemSlotsSystem.TryGetSlot(entity, slotId, out var slot, component: entity.Comp2) ||
+            slot.Item is not { } itemUid)
+        {
+            alternativeVerb = null;
+            return false;
+        }
+
+        alternativeVerb = new AlternativeVerb
+        {
+            Text = Loc.GetString(entity.Comp1.SwitchMessage, ("gun", itemUid)),
+            Act = () => TrySelectOptionInternal(entity!, slotId, itemUid)
+        };
+        return true;
+    }
+
+    private AlternativeVerb GetDeselectAltVerb(Entity<GunSwitchingComponent> entity)
+    {
+        return new AlternativeVerb
+        {
+            Text = Loc.GetString(entity.Comp.SwitchMessage, ("gun", entity.Owner)),
+            Act = () => Deselect(entity!)
+        };
     }
 
     // Commented out cus.. it just is, ok?
@@ -146,6 +193,7 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         RaiseLocalEvent(selectedUid, ref args);
     }
 
+    // TODO LCDC: Fix this, its broken
     /// <summary>
     ///     Tries to get the next available option. If the next option exists and is a slot, then <paramref name="targetedSlot"/> is notnull - if the next option exists but is the main gun and not a slot, then it is null.
     ///         If no option is available, it is null too, but false is returned.
@@ -174,9 +222,8 @@ public sealed partial class GunSwitchingSystem : EntitySystem
             return true;
         }
 
-        // valid option found: main gun
         targetedSlot = null;
-        return true;
+        return false;
     fuck:
         targetedSlot = null;
         return false;
@@ -218,6 +265,10 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         if (!Resolve(entity, ref entity.Comp))
             return false;
 
+        if (entity.Comp.SelectedUid is { } oldSelectedUid)
+            RemComp<ActiveGunSwitchingTargetComponent>(oldSelectedUid);
+
+        AddComp<ActiveGunSwitchingTargetComponent>(selectedUid);
         entity.Comp.SelectedSlotId = slotId;
         entity.Comp.SelectedUid = selectedUid;
         Dirty(entity);
@@ -232,6 +283,9 @@ public sealed partial class GunSwitchingSystem : EntitySystem
     {
         if (!Resolve(entity, ref entity.Comp))
             return false;
+
+        if (entity.Comp.SelectedUid is { } oldSelectedUid)
+            RemComp<ActiveGunSwitchingTargetComponent>(oldSelectedUid);
 
         entity.Comp.SelectedSlotId = null;
         entity.Comp.SelectedUid = null;
