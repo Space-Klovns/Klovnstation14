@@ -83,7 +83,7 @@ namespace Content.Client.Hands
             // KS14 start: gunswitching
             // Render the switched-to gun to communicate it to the player
             var gunSystem = _entMan.System<Weapons.Ranged.Systems.GunSystem>();
-            handEntity = gunSystem.KsGetSwitchedGunUid(handEntity.Value);
+            handEntity = gunSystem.KsGetSwitchedGunUid(handEntity.Value, requireGunComponent: false);
             // KS14 end
 
             // KS14: moved spritecomp check here
