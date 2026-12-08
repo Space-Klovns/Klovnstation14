@@ -1,0 +1,14 @@
+- type: loadoutGroup
+  id: KsArmbandsSecurity
+  name: loadout-group-armbands
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - ClothingNeckArmbandRed
+  - ClothingNeckArmbandSecurity
+  - ClothingNeckArmbandHydro
+  - ClothingNeckArmbandWhite
+  - ClothingNeckArmbandMedical
+  - ClothingNeckArmbandPurple
+  - ClothingNeckArmbandEngineering
+  - ClothingNeckArmbandYellow
