@@ -9,3 +9,15 @@
   name: tool-quality-cauterisation-name
   toolName: tool-quality-cauterisation-tool-name
   spawn: Cautery
+
+- type: tool
+  id: Clamping
+  name: tool-quality-clamping-name
+  toolName: tool-quality-clamping-tool-name
+  spawn: Hemostat
+
+- type: tool
+  id: Detoxification
+  name: tool-quality-detoxification-name
+  toolName: tool-quality-detoxification-tool-name
+  spawn: KsHemostatAdvanced

@@ -47,7 +47,7 @@ public abstract partial class SharedToolSystem : EntitySystem
 
     private void OnDoAfter(EntityUid uid, ToolComponent tool, ToolDoAfterEvent args)
     {
-        if (!args.Cancelled)
+        if (!args.Cancelled && !args.KsSoundPlayedOnStart /* KS14: already played when the do-after started */)
             PlayToolSound(uid, tool, args.User);
 
         var ev = args.WrappedEvent;
@@ -167,7 +167,8 @@ public abstract partial class SharedToolSystem : EntitySystem
             return false;
 
         var toolEvent = new ToolDoAfterEvent(fuel, doAfterEv, GetNetEntity(target));
-        var doAfterArgs = new DoAfterArgs(EntityManager, user, delay / toolComponent.SpeedModifier, toolEvent, tool, target: target, used: tool)
+        toolEvent.KsSoundPlayedOnStart = toolComponent.KsSoundOnStart; // KS14
+        var doAfterArgs = new DoAfterArgs(EntityManager, user, delay / toolComponent.SpeedModifier * GetKsQualityDelayMultiplier(toolComponent, toolQualitiesNeeded) /* KS14: added quality multiplier */, toolEvent, tool, target: target, used: tool)
         {
             BreakOnDamage = true,
             BreakOnMove = true,
@@ -176,7 +177,12 @@ public abstract partial class SharedToolSystem : EntitySystem
             AttemptFrequency = fuel > 0 ? AttemptFrequency.EveryTick : AttemptFrequency.Never
         };
 
-        _doAfterSystem.TryStartDoAfter(doAfterArgs, out id);
+        // KS14 start: play the sound as the work starts. Only the server, for everyone, the user included: the
+        // client doesn't predict every tool use (construction), and the server's copy would leave the user out.
+        // On the target, not the tool: the tool is in the user's hand.
+        if (_doAfterSystem.TryStartDoAfter(doAfterArgs, out id) && toolComponent.KsSoundOnStart && _net.IsServer && toolComponent.UseSound is { } ksUseSound)
+            _audioSystem.PlayPvs(ksUseSound, target ?? tool);
+        // KS14 end
         return true;
     }
 
@@ -287,6 +293,12 @@ public abstract partial class SharedToolSystem : EntitySystem
         [DataField("wrappedEvent")]
         public DoAfterEvent WrappedEvent = default!;
 
+        /// <summary>
+        ///     KS14: the tool's sound was played when the do-after started, so it isn't played again at the end.
+        /// </summary>
+        [DataField]
+        public bool KsSoundPlayedOnStart;
+
         private ToolDoAfterEvent()
         {
         }
@@ -308,7 +320,7 @@ public abstract partial class SharedToolSystem : EntitySystem
             if (evClone == WrappedEvent)
                 return this;
 
-            return new ToolDoAfterEvent(Fuel, evClone, OriginalTarget);
+            return new ToolDoAfterEvent(Fuel, evClone, OriginalTarget) { KsSoundPlayedOnStart = KsSoundPlayedOnStart /* KS14 */ };
         }
 
         public override bool IsDuplicate(DoAfterEvent other)

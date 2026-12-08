@@ -18,10 +18,16 @@
     edges:
     # Cauterise to stop surgery early
     - to: start # Incision -> Start
+      completed: # cauterise finish
+      - !type:PlaySound
+        sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Welding
         doAfter: 2.5
     - to: start # Incision -> Start
+      completed: # cauterise finish
+      - !type:PlaySound
+        sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Cauterisation
         doAfter: 1
