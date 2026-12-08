@@ -27,7 +27,8 @@ public sealed class KsOreSiloLinkedRowTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private static readonly EntProtoId SiloProto = "MachineMaterialSilo";
-    private static readonly EntProtoId LatheProto = "Autolathe";
+    // The autolathe is no silo client here, it runs on what's put in it.
+    private static readonly EntProtoId LatheProto = "Protolathe";
     private static readonly EntProtoId Human = "MobHuman";
 
     private EntityUid _silo;

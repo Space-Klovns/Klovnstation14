@@ -11,5 +11,5 @@ public sealed partial class KsShoveImmuneComponent : Component
     ///     Protects while held in a hand. Otherwise it protects while worn, in any slot but the pockets.
     /// </summary>
     [DataField]
-    public bool Held;
+    public bool WhileHeld;
 }

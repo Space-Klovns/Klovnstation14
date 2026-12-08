@@ -1,4 +1,3 @@
-using Content.Shared.Physics;
 using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.Physics.Events;
 
@@ -18,7 +17,7 @@ public sealed partial class KsPassesTransparentSystem : EntitySystem
 
     private void OnPreventCollide(Entity<KsPassesTransparentComponent> ent, ref PreventCollideEvent args)
     {
-        if (args.Cancelled || (args.OtherFixture.CollisionLayer & (int) CollisionGroup.Opaque) != 0)
+        if (args.Cancelled || (args.OtherFixture.CollisionLayer & (int) ent.Comp.OpaqueLayers) != 0)
             return;
 
         // Aimed at: the shooter clicked it, so it takes the hit.

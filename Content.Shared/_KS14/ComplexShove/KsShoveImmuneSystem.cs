@@ -29,7 +29,7 @@ public sealed partial class KsShoveImmuneSystem : EntitySystem
     {
         foreach (var held in _hands.EnumerateHeld(target))
         {
-            if (TryComp<KsShoveImmuneComponent>(held, out var immune) && immune.Held)
+            if (TryComp<KsShoveImmuneComponent>(held, out var immune) && immune.WhileHeld)
                 return true;
         }
 
@@ -38,7 +38,7 @@ public sealed partial class KsShoveImmuneSystem : EntitySystem
 
         while (slots.NextItem(out var worn))
         {
-            if (TryComp<KsShoveImmuneComponent>(worn, out var immune) && !immune.Held)
+            if (TryComp<KsShoveImmuneComponent>(worn, out var immune) && !immune.WhileHeld)
                 return true;
         }
 
