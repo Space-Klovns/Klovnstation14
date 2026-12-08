@@ -133,3 +133,12 @@
         locked: false
         whitelist: null # GG
         startingItem: WeaponLauncherMultipleRocket
+
+  - type: ContainerContainer
+    containers:
+      gun_magazine: !type:ContainerSlot
+      gun_chamber: !type:ContainerSlot
+      launcher1: !type:ContainerSlot
+      launcher2: !type:ContainerSlot
+      launcher3: !type:ContainerSlot
+      launcher4: !type:ContainerSlot

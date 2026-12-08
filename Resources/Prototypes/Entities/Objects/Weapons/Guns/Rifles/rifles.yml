@@ -197,7 +197,6 @@
       gun_chamber: !type:ContainerSlot
       # KS14 start: gun switching
       launcher: !type:ContainerSlot
-      launcher_mag: !type:ContainerSlot
       # KS14 end
   - type: MagazineVisuals
     magState: mag
