@@ -19,11 +19,11 @@ public abstract partial class SharedGunSystem
     }
 
     /// <inheritdoc cref="KsGetSwitchedGun(Entity{GunComponent})"/>
-    public EntityUid KsGetSwitchedGunUid(EntityUid gunUid)
+    public EntityUid KsGetSwitchedGunUid(EntityUid gunUid, bool requireGunComponent = true)
     {
         if (_ksGunSwitchingQuery.TryGetComponent(gunUid, out var gunSwitchingComponent) &&
             gunSwitchingComponent.SelectedUid is { } selectedUid &&
-            _ksGunQuery.HasComponent(selectedUid))
+            (!requireGunComponent || _ksGunQuery.HasComponent(selectedUid)))
             return selectedUid;
 
         return gunUid;

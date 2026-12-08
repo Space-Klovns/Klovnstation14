@@ -6,16 +6,20 @@ using Content.Shared.Verbs;
 using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
 using Content.Shared.Wieldable;
+using Content.Shared.Wieldable.Components;
 using Robust.Shared.Collections;
 using Robust.Shared.Containers;
 using Robust.Shared.Utility;
 
 namespace Content.Shared._KS14.Weapons.Ranged.GunSwitching;
 
+// TODO KS14 TECHDEBT: This may have.. unforeseen circumstances..
 // TODO KS14 GUNSWITCHING: cvar/opt-in for automatically switching to next option or main gun (using TryGetNextOption) if the ammo in the current option is depleted. never auto-switch if on the main gun. this should also display an appropriate popup
+// TODO KS14 GUNSWITCHING: make the main gun ammocounter show the selected gun's ammocounter instead
 
 public sealed partial class GunSwitchingSystem : EntitySystem
 {
+    [Dependency] private SharedWieldableSystem _wieldableSystem = default!;
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
 
     [Dependency] private EntityQuery<ActiveGunSwitchingTargetComponent> _activeGunSwitchingTargetQuery = default!;
@@ -23,8 +27,6 @@ public sealed partial class GunSwitchingSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-
-        // TODO KS14 TECHDEBT: This may have.. unforeseen circumstances.. if these become structs. But i doubt it. Feel free to remove this comment if it's actually fine
 
         // Relay common events
         SubscribeLocalEvent<GunSwitchingComponent, InteractUsingEvent>(RelayEventToSwitchedGunHandled, before: [typeof(SharedGunSystem)]);
@@ -51,7 +53,7 @@ public sealed partial class GunSwitchingSystem : EntitySystem
 
         if (Terminating(entity))
         {
-            Deselect(entity!);
+            DeselectCurrent(entity!);
             entity.Comp.Slots.Clear();
             return;
         }
@@ -62,7 +64,7 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         // default to trying to go to the next option/wrapping around. if impossible then just deselect
         if (!TryGetNextOption(entity, out var nextSlot) ||
             !TrySelectOptionInternal(entity!, nextSlot!.ID!, nextSlot.Item!.Value))
-            Deselect(entity!);
+            DeselectCurrent(entity!);
     }
 
     [SubscribeLocalEvent]
@@ -160,7 +162,7 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         return new AlternativeVerb
         {
             Text = Loc.GetString(entity.Comp.SwitchMessage, ("gun", entity.Owner)),
-            Act = () => Deselect(entity!)
+            Act = () => DeselectCurrent(entity!)
         };
     }
 
@@ -183,6 +185,16 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         DebugTools.Assert(ReferenceEquals(args.Verbs, relayedArgs.Verbs), "Passed set of Verbs is not the same object as the relayed set of Verbs; they are expected to be. FIX THIS");
     }
 
+    [SubscribeLocalEvent]
+    private void OnAfterInteract(Entity<GunSwitchingComponent> entity, ref AfterInteractEvent args)
+    {
+        if (entity.Comp.SelectedUid is not { } selectedUid)
+            return;
+
+        // This assumes AfterInteractEvent is always gonna be fully readonly
+        var relayedEv = new AfterInteractEvent(args.User, selectedUid, args.Target, args.ClickLocation, args.CanReach);
+        RaiseLocalEvent(selectedUid, relayedEv);
+    }
 
     private void RelayEventToSwitchedGunHandled<TEntityEventArgs>(Entity<GunSwitchingComponent> entity, ref TEntityEventArgs args) where TEntityEventArgs : HandledEntityEventArgs
     {
@@ -266,12 +278,13 @@ public sealed partial class GunSwitchingSystem : EntitySystem
             return false;
 
         if (entity.Comp.SelectedUid is { } oldSelectedUid)
-            RemComp<ActiveGunSwitchingTargetComponent>(oldSelectedUid);
+            DeselectInternal(oldSelectedUid);
 
-        AddComp<ActiveGunSwitchingTargetComponent>(selectedUid);
         entity.Comp.SelectedSlotId = slotId;
         entity.Comp.SelectedUid = selectedUid;
         Dirty(entity);
+
+        SelectInternal(selectedUid);
 
         var ev = new GunSwitchedEvent(entity!, selectedUid, slotId);
         RaiseLocalEvent(entity, ref ev);
@@ -279,13 +292,13 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         return true;
     }
 
-    public bool Deselect(Entity<GunSwitchingComponent?> entity)
+    public bool DeselectCurrent(Entity<GunSwitchingComponent?> entity)
     {
         if (!Resolve(entity, ref entity.Comp))
             return false;
 
         if (entity.Comp.SelectedUid is { } oldSelectedUid)
-            RemComp<ActiveGunSwitchingTargetComponent>(oldSelectedUid);
+            DeselectInternal(oldSelectedUid);
 
         entity.Comp.SelectedSlotId = null;
         entity.Comp.SelectedUid = null;
@@ -295,5 +308,27 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         RaiseLocalEvent(entity, ref ev);
 
         return true;
+    }
+
+    /// <summary>
+    ///     Only regards the thing being deselected and nothing else
+    /// </summary>
+    private void DeselectInternal(EntityUid uid)
+    {
+        RemComp<ActiveGunSwitchingTargetComponent>(uid);
+
+        if (TryComp<WieldableComponent>(uid, out var wieldableComponent))
+            _wieldableSystem.KsSetWieldedUnsafe((uid, wieldableComponent), false);
+    }
+
+    /// <summary>
+    ///     Only regards the thing being deselected and nothing else
+    /// </summary>
+    private void SelectInternal(EntityUid uid)
+    {
+        if (TryComp<WieldableComponent>(uid, out var wieldableComponent))
+            _wieldableSystem.KsSetWieldedUnsafe((uid, wieldableComponent), true);
+
+        AddComp<ActiveGunSwitchingTargetComponent>(uid);
     }
 }

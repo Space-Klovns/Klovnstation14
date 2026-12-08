@@ -50,17 +50,22 @@
       map: ["launcher1"]
     - state: launcher-added
       visible: false
-      offset: 0,0.1
+      offset: 0,0.15
       map: ["launcher2"]
     - state: launcher-added
       visible: false
-      offset: 0,0.2
+      offset: 0,0.3
       map: ["launcher3"]
+    - state: launcher-added
+      visible: false
+      offset: 0,0.45
+      map: ["launcher4"]
   - type: GunSwitching
     slots:
     - launcher1
     - launcher2
     - launcher3
+    - launcher4
   - type: ItemMapper
     sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi
     mapLayers:
@@ -73,14 +78,19 @@
       launcher3:
         minCount: 3
         whitelist: null
+      launcher4:
+        minCount: 4
+        whitelist: null
     containerWhitelist:
     - launcher1
     - launcher2
     - launcher3
+    - launcher4
     spriteLayers:
     - launcher1
     - launcher2
     - launcher3
+    - launcher4
   - type: ItemSlots
     slots:
       gun_magazine:
@@ -101,16 +111,25 @@
           - CartridgeRifle
       launcher1:
         name: Primary underbarrel
-        priority: 5
+        priority: 3
         locked: false
         whitelist: null # GG
+        startingItem: WeaponPulsePistol
       launcher2:
         name: Secondary underbarrel
         priority: 4
         locked: false
         whitelist: null # GG
+        startingItem: KsHyposprayTricordrazine
       launcher3:
         name: Tertiary underbarrel
-        priority: 3
+        priority: 5
         locked: false
         whitelist: null # GG
+        startingItem: WeaponSyringeShotgun
+      launcher4:
+        name: Fourth underbarrel
+        priority: 6
+        locked: false
+        whitelist: null # GG
+        startingItem: WeaponLauncherMultipleRocket
