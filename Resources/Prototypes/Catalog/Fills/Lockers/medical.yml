@@ -137,7 +137,7 @@
       - id: CheapRollerBedSpawnFolded
       - id: EmergencyRollerBedSpawnFolded
     # KS14: Removed slop plushies
-    - id: KsClothingNeckArmbandEMT # KS14
+    - id: KsClothingNeckArmbandEmt # KS14
 
 - type: entity
   parent: LockerParamedic
