@@ -1,0 +1,430 @@
+# The inside of the tank (Maps/_KS14/CrewVehicle/tank.yml and tank_empty.yml): its crew compartment, ahead of the engine
+#   bay, round the turret ring. Its front is east on its grid (the tank's cabinFront), as the art is drawn: the driver's
+#   console and the breech take the front half, the seats face them, and the racks and the hatch are at the back. Its
+#   grid has floor four tiles by three; the walls round it are drawn by KsCrewVehicleInteriorChassisTankWalls, stop
+#   people with KsCrewVehicleInteriorWallTank and block sight with a closed ring of KsCrewVehicleInteriorOccluderTank:
+#   there are no windows, and only the driver's seat looks out.
+
+# At the driver's console: drives, aims the turret and fires both guns, switching between them with one action.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseSeat
+  id: KsCrewVehicleSeatTankDriver
+  categories: [ HideSpawnMenu ]
+  name: driver's seat
+  description: The controls, the gun sight and both triggers are within reach from here.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/interior.rsi
+    state: car_seat
+    drawdepth: Objects
+  - type: KsCrewVehicleDriverSeat
+  - type: KsCrewVehicleGunnerSeat
+    mounts:
+    - cannon
+    - coax
+    cycleWeapons: true
+  # Looks out from the hull through the gun sight, zoomed out and leaning well toward the cursor.
+  - type: KsCrewVehicleViewSeat
+    pvsScale: 2.5
+    zoom: 1.75,1.75
+    cursorOffset: 4
+
+# Beside the breech, facing it, where a loader sits; a gunner's seat of its own if the machine gun is ever given one.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseSeat
+  id: KsCrewVehicleSeatTankCrew
+  categories: [ HideSpawnMenu ]
+  name: crew seat
+  description: A folding seat beside the breech.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/interior.rsi
+    state: car_seat
+    drawdepth: Objects
+
+- type: entity
+  parent: KsCrewVehicleInteriorBaseSeat
+  id: KsCrewVehicleSeatTankPassenger
+  categories: [ HideSpawnMenu ]
+  name: passenger seat
+  description: A hard seat between the loader's and the driver's.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/interior.rsi
+    state: car_seat
+    drawdepth: Objects
+
+# The cannon's breech, at the front beside the turret ring: one shell at a time goes in here, and the one in it can be
+#   taken back out. Two tiles wide, as drawn: the breech block, and the recoil guard to its right.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseAmmoPort
+  id: KsCrewVehicleAmmoPortTankCannon
+  categories: [ HideSpawnMenu ]
+  name: breech
+  description: The back end of the cannon. Load one shell at a time; check it to see what is in it.
+  placement:
+    mode: PlaceFree
+  components:
+  - type: Transform
+    anchored: false
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Tank/interior.rsi
+    drawdepth: Objects
+    layers:
+    - state: prop4
+      offset: -0.5,0
+    - state: prop5
+      offset: 0.5,0
+    - state: prop8_extra
+      offset: -0.5,0
+    - state: prop4_emissive
+      shader: unshaded
+      offset: -0.5,0
+      map: [ "emissiveBreech" ]
+  - type: EmissiveLayers
+    layers:
+    - emissiveBreech
+  - type: InteractionOutline
+  # Solid and climbable like a table. The recoil guard is a box of its own (x 2.8 to 3.47, y 2.16 to 3 on the grid); the
+  #   block beside it is not boxed, so the way past the guard's west side stays open. Under the guard is the end of the
+  #   driver's platform's raised edge, a ledge of two boxes: along y 1.94 to 2.09 (x 2.28 to 2.94) and a step up into the
+  #   guard's foot (x 2.84 to 3, y 2.09 to 2.16). Its outer faces are the sprite's edge, drawn 1 to 3 pixels thick, and
+  #   the boxes are 5 pixels deep so that nothing thin and fiddly is left to the physics.
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.2,-0.34,0.47,0.5"
+        density: 55
+        mask:
+        - TableMask
+        layer:
+        - TableLayer
+      fix2:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.72,-0.5625,-0.0625,-0.40625"
+        density: 55
+        mask:
+        - TableMask
+        layer:
+        - TableLayer
+      fix3:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.16,-0.40625,0,-0.34"
+        density: 55
+        mask:
+        - TableMask
+        layer:
+        - TableLayer
+  - type: Climbable
+  - type: KsCrewVehicleAmmoPort
+    mount: cannon
+    loadDelay: 2.5
+    canUnload: true
+
+# Feeds the machine gun beside the cannon.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseAmmoPort
+  id: KsCrewVehicleAmmoPortTankMachineGun
+  categories: [ HideSpawnMenu ]
+  name: machine gun loader
+  description: Feeds the machine gun beside the cannon. Hand it .30 rifle rounds, loose or boxed.
+  placement:
+    mode: PlaceFree
+  components:
+  - type: Transform
+    anchored: false
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/interior.rsi
+    drawdepth: Objects
+    layers:
+    - state: weapons_loader
+    - state: weapons_loader_emissive
+      shader: unshaded
+      map: [ "emissiveLoader" ]
+  - type: EmissiveLayers
+    layers:
+    - emissiveLoader
+  - type: InteractionOutline
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.2,-0.4,0.2,0.4"
+        hard: false
+        layer:
+        - MidImpassable
+  - type: KsCrewVehicleAmmoPort
+    mount: coax
+    loadDelay: 3
+
+# The hatch in the cabin's north wall, the tank's left side: drawn edge on in the wall, opening into the cabin. Its
+#   doorway on the hull is on the left, beside the compartment.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseExit
+  id: KsCrewVehicleExitDoorTank
+  categories: [ HideSpawnMenu ]
+  name: hatch
+  description: The way out, through the left side of the hull.
+  placement:
+    mode: PlaceFree
+  components:
+  - type: Transform
+    anchored: false
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Tank/interior.rsi
+    drawdepth: HighFloorObjects
+    enableOverrideDir: true
+    overrideDir: East
+    layers:
+    # The east frame is the hatch on a tile's east edge; turned a quarter, it lies along the wall at the tile's north edge.
+    - state: hatch
+      rotation: 90
+
+# The walls are drawn by the floor plan: these only stop people.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseWall
+  id: KsCrewVehicleInteriorWallTank
+  categories: [ HideSpawnMenu ]
+  name: tank wall
+  description: Armour plate, from the inside.
+  placement:
+    mode: PlaceFree
+  components:
+  - type: Transform
+    anchored: false
+
+# The cabin's outline, for sight: placed at the grid's origin with a polygon each in the map file, a closed ring over the
+#   walls with no gap anywhere.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseOccluder
+  id: KsCrewVehicleInteriorOccluderTank
+  categories: [ HideSpawnMenu ]
+  name: tank wall
+  description: Armour plate, from the inside.
+
+# A dim red lamp in the roof.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseLight
+  id: KsCrewVehicleInteriorDomeLightTank
+  categories: [ HideSpawnMenu ]
+  name: dome light
+  description: A small red lamp in the roof of the cabin.
+  components:
+  - type: PointLight
+    radius: 3
+    energy: 0.5
+    color: '#FF8060'
+
+# The driver's instruments, a cold glow at the front of the cabin.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseLight
+  id: KsCrewVehicleInteriorConsoleLightTank
+  categories: [ HideSpawnMenu ]
+  name: console glow
+  description: The driver's instruments, lit.
+  components:
+  - type: PointLight
+    radius: 1.75
+    energy: 0.3
+    color: '#80B0C0'
+
+# Over the hatch, so the way out shows in the dark.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseLight
+  id: KsCrewVehicleInteriorHatchLightTank
+  categories: [ HideSpawnMenu ]
+  name: hatch lamp
+  description: A small red lamp over the hatch.
+  components:
+  - type: PointLight
+    radius: 1.5
+    energy: 0.3
+    color: '#FF8060'
+
+# The driver's console, standing on its raised platform at the front right: its screens and stick on the platform's west
+#   edge, facing the driver's seat, with the platform's edge that runs on to the breech. Placed at the middle of its tile
+#   (2.5,0.5); its layers are the two tiles it is drawn on, the platform's floor showing round it, and the boxes are its
+#   outline as drawn: the sloped panel (x 2.22 to 2.66, y 0.41 to 1.28 on the grid) and the stick's base under it (x 2.03
+#   to 2.66, y 0.16 to 0.41). It stands on the kick plate along the south wall, boxed too (x 2 to 3, y 0 to 0.16), and
+#   the platform's raised west edge goes up from its panel (x 2.22 to 2.38, y 1.28 to 2.0: the sprite's line is the
+#   box's west face, which is 5 pixels deep) to the breech's base (see KsCrewVehicleAmmoPortTankCannon). Solid and
+#   climbable like a table. Drawn over the floor and under everything else.
+- type: entity
+  parent: KsCrewVehicleInteriorBase
+  id: KsCrewVehicleInteriorDriverConsoleTank
+  categories: [ HideSpawnMenu ]
+  name: driver's console
+  description: The driver's screens and control stick.
+  placement:
+    mode: PlaceFree
+  components:
+  - type: Transform
+    anchored: false
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Tank/interior.rsi
+    drawdepth: FloorObjects
+    layers:
+    - state: prop0
+    - state: prop2
+      offset: 0,1
+    - state: prop0_emissive
+      shader: unshaded
+      map: [ "emissiveConsole" ]
+  - type: EmissiveLayers
+    layers:
+    - emissiveConsole
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.28,-0.09,0.16,0.78"
+        density: 55
+        mask:
+        - TableMask
+        layer:
+        - TableLayer
+      fix2:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.47,-0.34,0.16,-0.09"
+        density: 55
+        mask:
+        - TableMask
+        layer:
+        - TableLayer
+      fix3:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.5,-0.5,0.5,-0.34"
+        density: 55
+        mask:
+        - TableMask
+        layer:
+        - TableLayer
+      fix4:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.28,0.78,-0.12375,1.5"
+        density: 55
+        mask:
+        - TableMask
+        layer:
+        - TableLayer
+  - type: Climbable
+
+# The floor plan, placed at the grid's origin: the floor and, at the front right, the platform of the driver's console,
+#   two tiles by two. Each layer is one tile, offset to its place. The row against the south wall has a kick plate, which
+#   runs on along the console's.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseDecoration
+  id: KsCrewVehicleInteriorChassisTank
+  categories: [ HideSpawnMenu ]
+  name: tank floor
+  description: The inside of a tank.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Tank/interior.rsi
+    layers:
+    # Floor, x 0 to 1 by y 0 to 2, under the breech, and showing past the console's west edge.
+    - state: prop1
+      offset: 0.5,0.5
+    - state: prop1
+      offset: 1.5,0.5
+    - state: prop3
+      offset: 0.5,1.5
+    - state: prop3
+      offset: 1.5,1.5
+    - state: prop3
+      offset: 0.5,2.5
+    - state: prop3
+      offset: 1.5,2.5
+    - state: prop3
+      offset: 2.5,2.5
+    - state: prop3
+      offset: 3.5,2.5
+    # The driver's platform: the floor of it. Its console (KsCrewVehicleInteriorDriverConsoleTank) is drawn over the
+    #   west tiles.
+    - state: prop3
+      offset: 2.5,1.5
+    - state: prop3
+      offset: 3.5,1.5
+    - state: prop1
+      offset: 2.5,0.5
+    - state: prop1
+      offset: 3.5,0.5
+
+# The walls round the floor, as the art is drawn for a cabin facing east: the north wall as a face, the rear bulkhead and
+#   the glacis edge on, west and east, and the south wall's face below the floor, raised by its four clear pixels to meet
+#   it.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseDecoration
+  id: KsCrewVehicleInteriorChassisTankWalls
+  categories: [ HideSpawnMenu ]
+  name: tank wall
+  description: Armour plate, from the inside.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Tank/interior.rsi
+    layers:
+    - state: wall
+      offset: 0.5,3.5
+    - state: wall
+      offset: 1.5,3.5
+    - state: wall
+      offset: 2.5,3.5
+    - state: wall
+      offset: 3.5,3.5
+    - state: back_3
+      offset: -0.5,3.5
+    - state: back_2
+      offset: -0.5,2.5
+    - state: back_2
+      offset: -0.5,1.5
+    - state: back_1
+      offset: -0.5,0.5
+    - state: front_3
+      offset: 4.5,3.5
+    - state: front_2
+      offset: 4.5,2.5
+    - state: front_2
+      offset: 4.5,1.5
+    - state: front_1
+      offset: 4.5,0.5
+    - state: exterior_1
+      offset: 0.5,-0.375
+    - state: exterior_2
+      offset: 1.5,-0.375
+    - state: exterior_2
+      offset: 2.5,-0.375
+    - state: exterior_3
+      offset: 3.5,-0.375
+
+# The radio and the fire-control readout, on the north wall over the breech: the top of the machine the breech is in.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseDecoration
+  id: KsCrewVehicleInteriorRadioTank
+  categories: [ HideSpawnMenu ]
+  name: radio
+  description: The tank's radio set, and the readout of the round in the breech.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Tank/interior.rsi
+    drawdepth: FloorObjects
+    layers:
+    - state: prop6
+      offset: -0.5,0
+    - state: prop7
+      offset: 0.5,0
+    - state: prop6_emissive
+      shader: unshaded
+      offset: -0.5,0
+      map: [ "emissiveRadio" ]
+  - type: EmissiveLayers
+    layers:
+    - emissiveRadio

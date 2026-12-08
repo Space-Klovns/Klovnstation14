@@ -40,7 +40,7 @@ namespace Content.Client.Jittering
             _animationPlayer.Play((uid, animationPlayer), GetAnimation(jittering, sprite), _jitterAnimationKey);
         }
 
-        private void OnShutdown(EntityUid uid, JitteringComponent jittering, ComponentShutdown args)
+        private void OnShutdown(EntityUid uid, JitteringComponent jittering, ref ComponentShutdown args)
         {
             // KS14 start: stopped on the next frame instead, unless the jitter is back by then
             if (KsTryDeferStop((uid, jittering)))

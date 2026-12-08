@@ -1,0 +1,309 @@
+# The MG humvee: one crew member drives and fires the roof gun from the driver's seat, three more ride along. Its
+#   interior is Maps/_KS14/CrewVehicle/humvee.yml; the pieces of it are in interior.yml beside this file.
+
+- type: entity
+  parent: KsCrewVehicleHullBase
+  id: KsCrewVehicleHumvee
+  name: humvee
+  description: A light armoured car with a machine gun on the roof. Four seats inside, one of them at the wheel and the trigger both.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/hull.rsi
+    drawdepth: Mobs
+    layers:
+    - state: humvee_base
+      map: [ "enum.KsCrewVehicleVisualLayers.Hull" ]
+    - state: wheels_idle
+      map: [ "enum.KsCrewVehicleVisualLayers.Wheels", "wheels" ]
+  - type: SpriteMovement
+    movementLayers:
+      wheels:
+        state: wheels_moving
+    noMovementLayers:
+      wheels:
+        state: wheels_idle
+  - type: Appearance
+  # Past half health, whatever the damage, the frame is battered (Hull_1) and the wheels wrecked (Wheels_1, drawn over the
+  #   intact ones, still or turning). The art has the two steps only.
+  - type: DamageVisuals
+    thresholds: [ 1 ]
+    damageDivisor: 500
+    trackAllDamage: true
+    targetLayers:
+    - enum.KsCrewVehicleVisualLayers.Hull
+    - enum.KsCrewVehicleVisualLayers.Wheels
+    damageOverlay:
+      sprite: _KS14/CrewVehicle/Humvee/hull.rsi
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.65,-1.2,0.65,1.2"
+        density: 400
+        mask:
+        - MobMask
+        # Not Impassable or HighImpassable, what items collide with: a hull drives over casings and dropped things.
+        layer:
+        - MidImpassable
+        - BulletImpassable
+        - Opaque
+      contact:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.9,-1.45,0.9,1.45"
+        hard: false
+        mask:
+        - MobMask
+        - MobLayer
+  # Six tiles a second flat out; it gets there in about a second and a half, and stops from it in about as long.
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 6
+    baseSprintSpeed: 6
+    baseAcceleration: 2
+    baseFriction: 2
+    baseWeightlessModifier: 0
+  # Parked, it rolls when shoved: a quarter of the ground friction its brakes give it while driven.
+  - type: KsCrewVehicleDrive
+    parkedFrictionModifier: 0.25
+  # Four more can ride on the roof.
+  - type: KsCrewVehicleRideable
+    maxRiders: 4
+  # Out of control half the time its driver is knocked out.
+  - type: KsCrewVehicleLossOfControl
+  # Started and stopped by the driver; a start takes as long as its sound, 1.6 s.
+  - type: KsCrewVehicleEngine
+    startDelay: 1.6
+  # Towable while the engine is off and nobody drives, at a quarter of the puller's pace.
+  - type: Pullable
+  - type: HeldSpeedModifier
+    walkModifier: 0.25
+    sprintModifier: 0.25
+    mirrorClothingModifier: false
+  # The headlight starts just past the front bumper: it lights the road, not the bonnet.
+  - type: PointLight
+    enabled: false
+    radius: 12
+    energy: 2.5
+    softness: 2
+    lightMask: ConeSingle
+    autoRot: true
+    offset: 0,-1.35
+  # Run over from 3 tiles a second, thrown from 5: at its top speed of 6, a throw force of 36.
+  - type: KsCrewVehicleRunOver
+    minSpeed: 3
+    throwSpeed: 5
+    throwForcePerSpeed: 6
+    damage:
+      types:
+        Blunt: 25
+    hitSound:
+      collection: MetalThud
+    throwSound:
+      path: /Audio/Effects/hit_kick.ogg
+  - type: KsCrewVehicleHorn
+    sound:
+      path: /Audio/_KS14/CrewVehicle/Humvee/horn.ogg
+  # Switched at the dash: what is said and played in the cabin is then broadcast from the hull, 20 tiles round.
+  - type: KsCrewVehicleIntercom
+    toggleSound:
+      path: /Audio/Machines/button.ogg
+  - type: KsCrewVehicleInterior
+    interiorPath: /Maps/_KS14/CrewVehicle/humvee.yml
+    # The cabin is the rear of the hull: the bonnet ahead of it is engine.
+    interiorAnchor: 1,1.5
+    # Half the light on the ground under the hull reaches the cabin, over its dim ambient and dome light.
+    outsideLightBleed: 0.5
+    # The cabin's own dim ambient light; the dome light adds to it.
+    cabinAmbient: '#303036'
+    maxOccupants: 4
+    ejectDamage:
+      types:
+        Blunt: 10
+    ejectStun: 2
+    # Two doors down each side. Left is +X: the hull faces -Y.
+    doorways:
+      frontLeft:
+        offset: 1,-0.1
+        radius: 0.45
+      rearLeft:
+        offset: 1,0.8
+        radius: 0.45
+      frontRight:
+        offset: -1,-0.1
+        radius: 0.45
+      rearRight:
+        offset: -1,0.8
+        radius: 0.45
+  # The gun sits a little behind the centre, near the roof hatch; its sprite is drawn on the hatch itself
+  #   (KsCrewVehicleWeaponHumveeMachineGun).
+  - type: KsCrewVehicleMounts
+    mounts:
+      turret:
+        prototype: KsCrewVehicleWeaponHumveeMachineGun
+        offset: 0,0.17
+  - type: Damageable
+    damageModifierSet: Metallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  # Worked out on the examiner's client too, so the line shows at once.
+  - type: KsExaminableDamage
+    messages: ShieldMessages
+  - type: Repairable
+    doAfterDelay: 3
+    fuelCost: 10
+    # A tenth of the hull a pass.
+    damageValue: -100
+  - type: KsParticles
+    prototype: KsSmokeBurning
+    emitting: false
+    # From the engine, under the bonnet.
+    rotatingOffset: 0,-0.8
+  - type: KsDamagedParticles
+    threshold: 500
+  # Snow, dust and splashes from each wheel (KsGroundEffectSystem).
+  - type: KsGroundEffectEmitter
+    contactPoints:
+    - -0.55,-0.85
+    - 0.55,-0.85
+    - -0.55,0.85
+    - 0.55,0.85
+  # Whoever is inside is thrown against the hit (KsCrewVehicleHitRecoilSystem). Damage is what the hull finally took, past
+  #   its Metallic set (Piercing x0.7, Blunt x0.7 - 5, Structural x0.5; explosions skip the set):
+  #   .35 pistol 16 Piercing -> 11; .30 light rifle 23 -> 16 (the roof gun's own rounds); .45 magnum 40 -> 28;
+  #   shotgun slug 40 -> 28; tank HE shell direct hit 40 Blunt + 60 Structural -> 53, and its blast (Default
+  #   explosion, 15 damage per intensity, max intensity 10) up to 150 on each tile of the hull it reaches;
+  #   tank AP shell 120 Piercing + 900 Structural -> 534. Saturating at 150 puts the pistol at 7% of the kick (0.06
+  #   tile), the rifle at 11%, an HE hit at 35% and a blast on the hull at the full 0.8; AP is capped there too.
+  - type: KsCrewVehicleHitRecoil
+    minDamage: 5
+    saturationDamage: 150
+    maxKick: 0.8
+  - type: Explosive
+    explosionType: Default
+    totalIntensity: 20
+    intensitySlope: 5
+    maxIntensity: 4
+    canCreateVacuum: false
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 1000
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:SpawnEntitiesBehavior
+        offset: 0
+        spawn:
+          KsCrewVehicleHumveeWreck:
+            min: 1
+            max: 1
+      - !type:ExplodeBehavior
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+
+# The roof gun. Its sprite, the turret and barrel seen from above, turns freely with the gun. The hull's four drawings put
+#   the roof hatch in a different spot each, so the sprite is moved onto the hatch of whichever is shown
+#   (KsCrewVehicleTurretSprite); the gun itself, and its muzzle, stay where the mount puts them.
+- type: entity
+  id: KsCrewVehicleWeaponHumveeMachineGun
+  categories: [ HideSpawnMenu ]
+  name: humvee machine gun
+  description: A belt-fed machine gun on a turret ring, fired from the driver's seat inside.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/hull.rsi
+    drawdepth: OverMobs
+    state: turret
+  # The middle of the hatch in each drawing of hull.rsi's humvee_base: its pixel from the frame's centre, over 32.
+  - type: KsCrewVehicleTurretSprite
+    pivotOffsets:
+      South: -0.016,0.328
+      North: -0.016,0.109
+      East: -0.156,0.391
+      West: 0.156,0.391
+  - type: Gun
+    fireRate: 5
+    minAngle: 1
+    maxAngle: 8
+    angleIncrease: 0.5
+    angleDecay: 8
+    selectedMode: FullAuto
+    availableModes:
+    - FullAuto
+    soundGunshot:
+      path: /Audio/_KS14/CrewVehicle/Humvee/cannon.ogg
+    soundEmpty:
+      path: /Audio/Weapons/Guns/Empty/lmg_empty.ogg
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+  - type: BallisticAmmoProvider
+    proto: CartridgeLightRifle
+    capacity: 500
+    whitelist:
+      tags:
+      - CartridgeLightRifle
+  - type: KsCrewVehicleWeapon
+    muzzleOffset: 0,-0.7
+    maxAimRange: 16
+  - type: KsCrewVehicleTurret
+    traverseRate: 180
+    fireTolerance: 20
+
+# What a destroyed humvee leaves behind: burnt-out and going nowhere, its gun bent.
+- type: entity
+  parent: BaseStructure
+  id: KsCrewVehicleHumveeWreck
+  name: humvee wreck
+  description: What's left of a humvee. Nobody is driving this anywhere again.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/hull.rsi
+    drawdepth: Mobs
+    layers:
+    - state: humvee_base
+    - state: Hull_1
+    - state: Wheels_1
+    # The broken turret and barrel, lifted onto the roof hatch of the south-facing drawing.
+    - state: humveeturret_1
+      offset: 0,0.34
+    - state: humveecannon_1
+      offset: 0,0.34
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.65,-1.2,0.65,1.2"
+        density: 400
+        mask:
+        - MachineMask
+        layer:
+        - Impassable
+        - MidImpassable
+        - HighImpassable
+        - BulletImpassable
+        - Opaque
+  - type: Damageable
+    damageModifierSet: Metallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 500
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          SheetSteel1:
+            min: 4
+            max: 8
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]

@@ -143,6 +143,16 @@ public sealed partial class KsKillCreditSystem : EntitySystem
     }
 
     /// <summary>
+    ///     A round carried on as a fresh one (through a crew vehicle) answers to whoever the original did.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnProjectileCarried(ref Content.Shared._KS14.Projectiles.KsProjectileCarriedEvent args)
+    {
+        if (TryComp<KsCreditOwnerComponent>(args.Original, out var ownerComponent) && ownerComponent.OwnerUserId is { } ownerUserId)
+            SetOwner(args.Copy, ownerUserId);
+    }
+
+    /// <summary>
     ///     What comes out of a flatpack answers to whoever unpacked it.
     /// </summary>
     [SubscribeLocalEvent]
@@ -150,6 +160,18 @@ public sealed partial class KsKillCreditSystem : EntitySystem
     {
         if (GetRecipient(args.User) is { } recipient)
             SetOwner(args.Unpacked, recipient);
+    }
+
+    /// <summary>
+    ///     Makes <paramref name="explosiveUid"/>'s explosion <paramref name="senderUid"/>'s doing, whatever sets it off
+    ///         (<see cref="KsExplosiveSenderComponent"/>), and has it answer to whoever the sender answers to now.
+    /// </summary>
+    public void SetSender(EntityUid explosiveUid, EntityUid senderUid)
+    {
+        EnsureComp<KsExplosiveSenderComponent>(explosiveUid).SenderUid = senderUid;
+
+        if (GetRecipient(senderUid) is { } recipient)
+            SetOwner(explosiveUid, recipient);
     }
 
     /// <summary>

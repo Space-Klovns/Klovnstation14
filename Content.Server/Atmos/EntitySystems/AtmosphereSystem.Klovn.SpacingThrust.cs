@@ -84,7 +84,7 @@ public sealed partial class AtmosphereSystem
         Subs.CVar(_cfg, KsCCVars.AtmosSpacingThrustMultiplier, value => KsSpacingThrustMultiplier = value, true);
         Subs.CVar(_cfg, KsCCVars.AtmosSpacingThrustSmoothing, value => KsSpacingThrustSmoothing = value, true);
 
-        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnKsRoundRestartCleanup);
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(KsOnRoundRestartCleanup);
     }
 
     /// <summary>
@@ -94,7 +94,7 @@ public sealed partial class AtmosphereSystem
     ///     Reservoirs are keyed by <see cref="EntityUid"/> rather than held on a component, and uids are recycled
     ///     between rounds, so anything left here would be paid out to whichever entity inherits the uid next round.
     /// </remarks>
-    private void OnKsRoundRestartCleanup(RoundRestartCleanupEvent ev)
+    private void KsOnRoundRestartCleanup(RoundRestartCleanupEvent ev)
     {
         _ksSpacingThrustAccumulators.Clear();
         _ksSpacingThrustAccumulators.TrimExcess();

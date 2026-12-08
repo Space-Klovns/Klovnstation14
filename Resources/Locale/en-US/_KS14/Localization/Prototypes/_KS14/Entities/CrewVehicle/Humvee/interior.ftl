@@ -1,0 +1,21 @@
+# Resources\Prototypes\_KS14\Entities\CrewVehicle\Humvee\interior.yml
+ent-KsCrewVehicleSeatHumveeDriver = driver's seat
+    .desc = The wheel, and the trigger of the roof gun, are both within reach from here.
+ent-KsCrewVehicleSeatHumveePassenger = passenger seat
+    .desc = A hard seat with a thin cushion. Better than walking.
+ent-KsCrewVehicleExitDoorHumvee = humvee door
+    .desc = The way out.
+ent-KsCrewVehicleAmmoPortHumvee = ammo loader
+    .desc = Feeds the roof gun. Hand it .30 rifle rounds, loose or boxed.
+ent-KsCrewVehicleInteriorDashHumvee = dashboard
+    .desc = Gauges, a radio and a jukebox, built into the front of the cabin. Right-click it for the intercom.
+ent-KsCrewVehicleInteriorWallHumvee = humvee wall
+    .desc = Armour plate, from the inside.
+ent-KsCrewVehicleInteriorOccluderHumvee = humvee cabin wall
+    .desc = Armour plate, from the inside.
+ent-KsCrewVehicleInteriorWindowHumvee = humvee window
+    .desc = Thick, scratched glass.
+ent-KsCrewVehicleInteriorChassisHumvee = humvee floor
+    .desc = The inside of a humvee.
+ent-KsCrewVehicleInteriorDomeLightHumvee = dome light
+    .desc = A small lamp in the roof of the cabin.

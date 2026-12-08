@@ -24,7 +24,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Lawnmower;
 
-[TestOf(typeof(SharedKsLawnmowerSystem))]
+[TestOf(typeof(KsSharedLawnmowerSystem))]
 public sealed class KsLawnmowerTest : MovementTest
 {
     private static readonly ProtoId<DamageTypePrototype> Blunt = "Blunt";

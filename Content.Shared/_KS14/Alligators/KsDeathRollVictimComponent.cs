@@ -26,10 +26,4 @@ public sealed partial class KsDeathRollVictimComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public TimeSpan StepTime = TimeSpan.FromSeconds(0.2);
-
-    /// <summary>
-    ///     The victim's draw depth before the client put them under the alligator. Client only.
-    /// </summary>
-    [ViewVariables]
-    public int? OriginalDrawDepth;
 }

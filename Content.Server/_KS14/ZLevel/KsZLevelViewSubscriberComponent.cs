@@ -6,7 +6,7 @@ namespace Content.Server._KS14.ZLevel;
 ///
 ///     This entire entity won't exist without an existing <see cref="ViewerUid"/>.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, UnsavedComponent]
 [Access(typeof(KsZLevelPvsSystem))]
 public sealed partial class KsZLevelViewSubscriberComponent : Component
 {
@@ -17,7 +17,7 @@ public sealed partial class KsZLevelViewSubscriberComponent : Component
     ///     Whether this one loads the z-level above the viewer rather than the one below.
     /// </summary>
     /// <remarks>
-    ///     A viewer can hold one of each, so shutdown has to know which of the two slots to clear - comparing
+    ///     A viewer can hold both kinds, so shutdown has to know which of the two to clear - comparing
     ///         uids would work right up until both were invalid at once.
     /// </remarks>
     [DataField, ViewVariables(VVAccess.ReadOnly)]
