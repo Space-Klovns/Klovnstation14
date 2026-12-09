@@ -39,6 +39,11 @@
   - type: EmitSoundOnDrop # KS14: pickup/drop sounds
     sound:
       path: /Audio/_KS14/Handling/grenade/grenade_drop.ogg
+  - type: ExtendDescription # KS14
+    descriptionList:
+      - description: Has a random timer between 1-10 seconds.
+        color: "#4f94ad"
+        requireDetailRange: true
 
 - type: entity
   parent: [ BaseItem, BaseMinorContraband ]
