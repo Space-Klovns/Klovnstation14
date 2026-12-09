@@ -34,13 +34,6 @@ public sealed partial class KsElevationComponent : Component
     public List<EntityUid> Leaving = new();
 
     /// <summary>
-    ///     Surfaces beside it that it is close enough to overlap and lower than, so drawn under them: a table it walks up
-    ///         against is drawn over it until it has climbed the steps up to it. Only for what such a surface would stop.
-    /// </summary>
-    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
-    public List<EntityUid> Behind = new();
-
-    /// <summary>
     ///     The highest <see cref="KsElevationSurfaceComponent.Height"/> of <see cref="Above"/>, in pixels: how far up it is
     ///         drawn, and how high it already is when it moves onto the next surface. Anything up this high walks onto a
     ///         surface no higher without colliding with it.

@@ -1,7 +1,6 @@
 using System.Numerics;
 using Content.Client._KS14.ZLevel;
 using Content.Shared._KS14.Elevation;
-using Content.Shared.Buckle.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Collections;
@@ -77,9 +76,7 @@ public sealed partial class KsElevationLiftApplySystem : EntitySystem
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private TransformSystem _transformSystem = default!;
 
-    [Dependency] private EntityQuery<BuckleComponent> _buckleQuery = default!;
     [Dependency] private EntityQuery<KsElevationComponent> _elevationQuery = default!;
-    [Dependency] private EntityQuery<KsStrapLiftComponent> _strapLiftQuery = default!;
 
     /// <summary>
     ///     How fast the lift eases to a new height, in pixels a second: stepping onto a table rises over a few frames
@@ -101,21 +98,10 @@ public sealed partial class KsElevationLiftApplySystem : EntitySystem
         var eyeRotation = _eyeManager.CurrentEye.Rotation;
         var lowered = new ValueList<EntityUid>();
 
-        // Riders are lifted from here rather than from buckle events, which a client doesn't see for everyone it sees.
-        var strapQuery = AllEntityQuery<KsStrapLiftComponent, StrapComponent>();
-        while (strapQuery.MoveNext(out var strapLiftComponent, out var strapComponent))
-        {
-            if (strapLiftComponent.Height <= 0f)
-                continue;
-
-            foreach (var buckledUid in strapComponent.BuckledEntities)
-                EnsureComp<KsElevationLiftComponent>(buckledUid);
-        }
-
         var query = AllEntityQuery<KsElevationLiftComponent, SpriteComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var liftComponent, out var spriteComponent, out var transformComponent))
         {
-            var targetHeight = MathF.Max(_elevationQuery.CompOrNull(uid)?.Height ?? 0f, GetStrapLift(uid));
+            var targetHeight = _elevationQuery.CompOrNull(uid)?.Height ?? 0f;
             liftComponent.Height = MoveTowards(liftComponent.Height, targetHeight, LiftSpeed * frameTime);
             if (liftComponent.Height <= 0f)
             {
@@ -141,15 +127,6 @@ public sealed partial class KsElevationLiftApplySystem : EntitySystem
 
         foreach (var uid in lowered)
             RemComp<KsElevationLiftComponent>(uid);
-    }
-
-    private float GetStrapLift(EntityUid uid)
-    {
-        return _buckleQuery.TryComp(uid, out var buckleComponent) &&
-               buckleComponent.BuckledTo is { } strapUid &&
-               _strapLiftQuery.TryComp(strapUid, out var strapLiftComponent)
-            ? strapLiftComponent.Height
-            : 0f;
     }
 
     private static float MoveTowards(float current, float target, float maxDelta)

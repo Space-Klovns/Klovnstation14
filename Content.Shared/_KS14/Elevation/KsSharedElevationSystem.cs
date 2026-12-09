@@ -373,19 +373,16 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
         }
 
         Box2? worldBounds = null;
-        var behind = new ValueList<EntityUid>();
         if (_physicsQuery.TryComp(uid, out var physicsComponent) &&
             _fixturesQuery.TryComp(uid, out var fixturesComponent) &&
             !_containerSystem.IsEntityInContainer(uid))
         {
             worldBounds = _physicsSystem.GetWorldAABB(uid, fixturesComponent, physicsComponent, transformComponent);
-            if (_climbingQuery.HasComp(uid) && !_itemQuery.HasComp(uid))
-                AddBehind((uid, fixturesComponent, transformComponent), worldBounds.Value, height, ref above, ref behind);
         }
 
         if (elevationComponent == null)
         {
-            if (above.Count == 0 && below.Count == 0 && behind.Count == 0)
+            if (above.Count == 0 && below.Count == 0)
                 return;
 
             elevationComponent = EnsureComp<KsElevationComponent>(uid);
@@ -402,7 +399,6 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
         if (SameSurfaces(elevationComponent.Above, ref above) &&
             SameSurfaces(elevationComponent.Below, ref below) &&
             SameSurfaces(elevationComponent.Leaving, ref leaving) &&
-            SameSurfaces(elevationComponent.Behind, ref behind) &&
             elevationComponent.Height.Equals(height))
         {
             return;
@@ -423,10 +419,6 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
         elevationComponent.Leaving.Clear();
         foreach (var surfaceUid in leaving)
             elevationComponent.Leaving.Add(surfaceUid);
-
-        elevationComponent.Behind.Clear();
-        foreach (var surfaceUid in behind)
-            elevationComponent.Behind.Add(surfaceUid);
 
         elevationComponent.Height = height;
         Dirty(uid, elevationComponent);
@@ -498,53 +490,6 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
 
         var stepHeight = _stepHeightQuery.CompOrNull(uid)?.Height ?? 0f;
         return reachHeight + stepHeight >= surfaceHeight;
-    }
-
-    /// <summary>
-    ///     Adds to <paramref name="behind"/> each surface on the tiles <paramref name="worldBounds"/> covers that the entity
-    ///         isn't on top of, is lower than, and would bump into: a table it has walked up against, or is climbing steps
-    ///         beside and isn't up to yet. Steps and walls aren't drawn over anything.
-    /// </summary>
-    private void AddBehind(
-        Entity<FixturesComponent, TransformComponent> entity,
-        Box2 worldBounds,
-        float height,
-        ref ValueList<EntityUid> above,
-        ref ValueList<EntityUid> behind)
-    {
-        if (entity.Comp2.GridUid is not { } gridUid || !_gridQuery.TryComp(gridUid, out var gridComponent))
-            return;
-
-        // What its body bumps into, not what its sensors (the climb sensor, which looks for tables) notice.
-        var hardMask = 0;
-        foreach (var fixture in entity.Comp1.Fixtures.Values)
-        {
-            if (fixture.Hard)
-                hardMask |= fixture.CollisionMask;
-        }
-
-        if (hardMask == 0)
-            return;
-
-        var localBounds = _transformSystem.GetInvWorldMatrix(gridUid).TransformBox(worldBounds);
-        var anchoredEnumerator = _mapSystem.GetLocalAnchoredEntities(gridUid, gridComponent, localBounds);
-        while (anchoredEnumerator.MoveNext())
-        {
-            var surfaceUid = anchoredEnumerator.Current;
-            if (above.Contains(surfaceUid) ||
-                behind.Contains(surfaceUid) ||
-                !_surfaceQuery.TryComp(surfaceUid, out var surfaceComponent) ||
-                surfaceComponent.Solid ||
-                surfaceComponent.Steps ||
-                surfaceComponent.Height <= height ||
-                !_physicsQuery.TryComp(surfaceUid, out var surfacePhysicsComponent) ||
-                (hardMask & surfacePhysicsComponent.CollisionLayer) == 0)
-            {
-                continue;
-            }
-
-            behind.Add(surfaceUid);
-        }
     }
 
     /// <summary>

@@ -9,7 +9,7 @@
   - type: Sprite
     sprite: _KS14/Structures/Steps/steps.rsi
     state: iron
-    drawdepth: HighFloorObjects
+    drawdepth: SmallObjects
     offset: 0,-0.125
   - type: InteractionOutline
   - type: Anchorable
