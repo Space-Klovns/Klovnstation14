@@ -29,7 +29,7 @@ namespace Content.Client.Access.UI
             _window.Title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
             _window.OnSubmit += SubmitData;
 
-            _window.PrivilegedIdButton.OnPressed += _ => SendMessage(new ItemSlotButtonPressedEvent(PrivilegedIdCardSlotId));
+            _window.PrivilegedIdButton.OnPressed += _ => SendPredictedMessage(new ItemSlotButtonPressedEvent(PrivilegedIdCardSlotId)); // KS14: SendMessage -> SendPredictedMessage, or the user hears no slot sound
         }
 
         public override void OnProtoReload(PrototypesReloadedEventArgs args)

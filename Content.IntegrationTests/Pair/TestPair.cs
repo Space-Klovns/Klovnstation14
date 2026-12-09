@@ -121,6 +121,14 @@ public sealed partial class TestPair : RobustIntegrationTest.TestPair
             Settings is PoolSettings { ServerLightTree: true } ? "true" : "false";
         // KS14 end
 
+        // KS14 start: send PVS states inside the tick, not on a pool thread overlapping the next one. Async, tick N's
+        //      send job can still be running when tick N+1 processes a client's disconnect, and the channel can close
+        //      between PvsSystem.SendSessionState's IsConnected check and IntegrationNetManager.ServerSendMessage's.
+        //      Lidgren drops that message; the integration net manager throws "Channel is not connected!", logged at
+        //      Error and pinned on whichever test next borrows the pair (a pool recycle disconnects the client).
+        opts.CVarOverrides[Robust.Shared.CVars.NetPvsAsync.Name] = "false";
+        // KS14 end
+
         opts.BeforeStart += () =>
         {
             // Server-only systems (i.e., systems that subscribe to events with server-only components)

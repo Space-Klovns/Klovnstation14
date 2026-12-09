@@ -61,7 +61,7 @@ public sealed partial class ContentAudioSystem
         Subs.CVar(_configManager, CCVars.AmbientMusicVolume, AmbienceCVarChanged, true);
         _sawmill = _logManager.GetSawmill("audio.ambience");
 
-        _configManager.OnValueChanged(Shared._KS14.CCVar.KsCCVars.MinAmbientMusicVolume, x => _minAmbMusicVolume = x * AmbientMusicMultiplier, invokeImmediately: true); // KS14
+        Subs.CVar(_configManager, Shared._KS14.CCVar.KsCCVars.MinAmbientMusicVolume, x => _minAmbMusicVolume = x * AmbientMusicMultiplier, invokeImmediately: true); // KS14
 
         // Reset audio
         _nextAudio = TimeSpan.MaxValue;

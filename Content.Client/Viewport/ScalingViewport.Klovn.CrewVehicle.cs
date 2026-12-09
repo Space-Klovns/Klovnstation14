@@ -59,10 +59,10 @@ namespace Content.Client.Viewport
             // Last frame's backdrop left this null; every other path starts from the default.
             _viewport!.ClearColor = Color.Black;
 
-            _crewVehicleLightSystem ??= _entityManager.System<KsCrewVehicleInteriorLightSystem>();
+            _crewVehicleLightSystem = _entityManager.System<KsCrewVehicleInteriorLightSystem>();
             _crewVehicleLightSystem.ClearOutsideLight(_viewport);
 
-            _crewVehicleAboveHullSystem ??= _entityManager.System<KsCrewVehicleAboveHullSystem>();
+            _crewVehicleAboveHullSystem = _entityManager.System<KsCrewVehicleAboveHullSystem>();
             _crewVehicleAboveHullSystem.ClearCapture(_viewport);
         }
 
@@ -113,7 +113,7 @@ namespace Content.Client.Viewport
 
             // What draws above the hull is captured and hidden in the backdrop, to be drawn over the cabin in pass two
             //      (KsCrewVehicleAboveHullOverlay); whatever happens, it is all shown again before anything else draws.
-            _crewVehicleAboveHullSystem ??= _entityManager.System<KsCrewVehicleAboveHullSystem>();
+            _crewVehicleAboveHullSystem = _entityManager.System<KsCrewVehicleAboveHullSystem>();
             _crewVehicleAboveHullSystem.BeginBackdrop(_viewport!, interiorMap, backdropMapId);
             try
             {
@@ -234,7 +234,8 @@ namespace Content.Client.Viewport
             out Vector2 hullPosition,
             out Angle hullRotation)
         {
-            _crewVehicleInteriorSystem ??= _entityManager.System<KsCrewVehicleInteriorSystem>();
+            // Looked up again each use: this viewport outlives a connection's systems.
+            _crewVehicleInteriorSystem = _entityManager.System<KsCrewVehicleInteriorSystem>();
             return _crewVehicleInteriorSystem.TryGetBackdropFrame(eye.Position.MapId,
                 out interiorMap,
                 out backdropMapUid,

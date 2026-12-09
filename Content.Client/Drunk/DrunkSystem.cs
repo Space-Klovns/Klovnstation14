@@ -28,6 +28,17 @@ public sealed partial class DrunkSystem : SharedDrunkSystem
         _overlay = new();
     }
 
+    // KS14 start: removing an overlay doesn't dispose it, and only disposing it drops its cvar subscription, which
+    //      otherwise keeps it and this connection's systems alive for good.
+    public override void Shutdown()
+    {
+        base.Shutdown();
+
+        _overlayMan.RemoveOverlay(_overlay);
+        _overlay.Dispose();
+    }
+    // KS14 end
+
     private void OnStatusApplied(Entity<DrunkStatusEffectComponent> entity, ref StatusEffectAppliedEvent args)
     {
         if (!_overlayMan.HasOverlay<DrunkOverlay>())

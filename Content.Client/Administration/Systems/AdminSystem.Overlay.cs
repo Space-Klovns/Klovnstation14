@@ -42,6 +42,11 @@ namespace Content.Client.Administration.Systems
         private void ShutdownOverlay()
         {
             _adminManager.AdminStatusUpdated -= OnAdminStatusUpdated;
+            // KS14 start: the overlay and configuration managers outlive this system, and each held the overlay, which
+            //      holds this system and every other one of its connection.
+            _overlayManager.RemoveOverlay(_adminNameOverlay);
+            _adminNameOverlay.KsUnsubscribeCVars();
+            // KS14 end
         }
 
         private void OnAdminStatusUpdated()
