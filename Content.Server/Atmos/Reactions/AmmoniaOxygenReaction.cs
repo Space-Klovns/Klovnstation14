@@ -8,16 +8,25 @@ namespace Content.Server.Atmos.Reactions;
 [UsedImplicitly]
 public sealed partial class AmmoniaOxygenReaction : IGasReactionEffect
 {
+    // KS14 start
     /// <summary>
-    ///     KS14: the mixture only burns at or above this pressure, in kPa.
+    ///    The mixture only burns at or above this pressure, in kPa.
     /// </summary>
     [DataField]
     public float MinimumPressure = 300f;
+    //KS14 end
 
     public ReactionResult React(GasMixture mixture, IGasMixtureHolder? holder, AtmosphereSystem atmosphereSystem, float heatScale)
     {
-        if (mixture.Pressure < MinimumPressure) // KS14
+        // KS14 start: a hotspot reacts on a slice of the tile's air heated to the flame, which reads as a different
+        //     pressure, so go by the tile's own air: what is left of it plus the slice, at its temperature
+        var pressure = mixture.Pressure;
+        if (holder is TileAtmosphere { Air: { } tileAir } && tileAir != mixture)
+            pressure = (tileAir.TotalMoles + mixture.TotalMoles) * Atmospherics.R * tileAir.Temperature / tileAir.Volume;
+
+        if (pressure < MinimumPressure)
             return ReactionResult.NoReaction;
+        // KS14 end
 
         var nAmmonia = mixture.GetMoles(Gas.Ammonia);
         var nOxygen = mixture.GetMoles(Gas.Oxygen);

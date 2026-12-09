@@ -59,6 +59,26 @@ public abstract partial class SharedAtmosphereSystem
     /// </summary>
     protected readonly float[] GasOxidiserFuelMask = new float[Atmospherics.AdjustedNumberOfGases /* KS14: TotalNumberOfGases -> AdjustedNumberOfGases, the length of a mixture's moles */];
 
+    // KS14 start
+    /// <summary>
+    /// Each gas's <see cref="GasPrototype.FuelMinimumPressure"/>.
+    /// </summary>
+    protected readonly float[] KsGasFuelMinimumPressures = new float[Atmospherics.TotalNumberOfGases];
+
+    /// <summary>
+    /// Zeroes the fuel moles of every gas that the mixture's pressure is too low to burn.
+    /// </summary>
+    protected void KsRemoveFuelBelowMinimumPressure(GasMixture mixture, Span<float> fuelMoles)
+    {
+        var pressure = mixture.Pressure;
+        for (var i = 0; i < KsGasFuelMinimumPressures.Length; i++)
+        {
+            if (pressure < KsGasFuelMinimumPressures[i])
+                fuelMoles[i] = 0f;
+        }
+    }
+    // KS14 end
+
     public string?[] GasReagents = new string[Atmospherics.TotalNumberOfGases];
     protected readonly GasPrototype[] GasPrototypes = new GasPrototype[Atmospherics.TotalNumberOfGases];
 
@@ -92,6 +112,7 @@ public abstract partial class SharedAtmosphereSystem
 
             // """Mask""" built here. Used to determine if a gas is fuel/oxidizer or not decently quickly and clearly.
             GasFuelMask[i] = GasPrototypes[i].IsFuel ? 1 : 0;
+            KsGasFuelMinimumPressures[i] = GasPrototypes[i].FuelMinimumPressure; // KS14
 
             // Same for oxidizer mask.
             GasOxidizerMask[i] = GasPrototypes[i].IsOxidizer ? 1 : 0;

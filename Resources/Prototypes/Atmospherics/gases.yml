@@ -92,6 +92,7 @@
   reagent: Ammonia
   pricePerMole: 0.15
   isFuel: true # KS14
+  fuelMinimumPressure: 300 # KS14: matches AmmoniaOxygenReaction's minimumPressure
 
 - type: gas
   id: NitrousOxide
