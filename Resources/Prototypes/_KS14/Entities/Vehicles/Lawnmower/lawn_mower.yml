@@ -6,9 +6,10 @@
   components:
   - type: Transform
     anchored: false
+  # Under the rider, whichever way it faces: the rider stands on its deck.
   - type: Sprite
     sprite: _KS14/Vehicles/Lawnmower/lawnmower.rsi
-    drawdepth: Mobs
+    drawdepth: BelowMobs
     layers:
     - state: lawnmower
       map: [ "mower" ]
@@ -71,13 +72,17 @@
     baseWalkSpeed: 2.5
     baseSprintSpeed: 4.5
     baseWeightlessModifier: 0
+  # Not lowered under the mower facing north as a chair's sitter is, and raised up the screen rather than offset, which
+  #     would turn with the mower and leave the rider's legs hanging out below it facing north.
   - type: Strap
     position: Stand
     size: 100
-    buckleOffset: 0,0.15
+    modifyBuckleDrawDepth: false
     whitelist:
       components:
       - HumanoidProfile
+  - type: KsStrapLift
+    height: 8
   - type: Vehicle
     # The rider sits on top rather than inside: hits on the mower are the mower's.
     transferDamage: false

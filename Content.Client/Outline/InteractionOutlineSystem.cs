@@ -220,7 +220,7 @@ public sealed partial class InteractionOutlineSystem : EntitySystem
         if (TryComp(ent.Owner, out SpriteComponent? sprite))
         {
             _sprite.RemovePostShader((ent.Owner, sprite), ContentPostShaderIds.InteractionOutline);
-            sprite.RenderOrder = 0;
+            /* sprite.RenderOrder = 0; */ // KS14: removed, AddOutline never raises it, and this lost which item was put on a pile last (KsElevationSystem.ItemMoved)
         }
 
         ent.Comp.Active = false;

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/651c5fd3262ef4257e70b90c7af82edeced2e17f/icons/obj/small_stairs.dmi, cropped to 32x32 by FrauzJ",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "iron",
+      "directions": 4
+    }
+  ]
+}

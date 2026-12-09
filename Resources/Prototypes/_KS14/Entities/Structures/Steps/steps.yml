@@ -1,0 +1,41 @@
+# Ported from tgstation's code/game/objects/structures/steps.dm (/obj/structure/steps): walk onto them, then onto the
+#     table or anything else as high beside them.
+- type: entity
+  parent: BaseFloorDecoration
+  id: KsSteps
+  name: steps
+  description: A small set of steps you can use to reach high shelves or climb onto platforms, just watch your ankles.
+  components:
+  - type: Sprite
+    sprite: _KS14/Structures/Steps/steps.rsi
+    state: iron
+    drawdepth: HighFloorObjects
+    offset: 0,-0.125
+  - type: InteractionOutline
+  - type: Anchorable
+    flags:
+    - Anchorable
+  - type: Rotatable
+  # A slope over the front of the tile, where the art is (it is drawn a little past that, towards what it leads to).
+  - type: KsElevationSurface
+    height: 6
+    steps: true
+    ramp: true
+    rampStart: 0
+  - type: Damageable
+    damageModifierSet: Metallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 50
+      behaviors:
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          SheetSteel1:
+            min: 2
+            max: 2
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
