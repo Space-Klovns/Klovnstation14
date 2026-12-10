@@ -57,4 +57,4 @@
         ents: []
   - type: PhysicalComposition
     materialComposition:
-      Steel: 1000
+      Steel: 500
