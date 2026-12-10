@@ -4,14 +4,17 @@ using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Stacks;
 using Content.Shared.Storage;
 using Robust.Shared.Containers;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.SalvageTablet;
 
 /// <summary>
-///     Counts ore that enters an ore bag toward the ore tasks of the S.P.A.M. attached to the bag.
+///     Counts ore that enters an ore bag toward the ore tasks of a S.P.A.M.: the one clipped to the bag, or any carried
+///         by whoever holds the bag.
 ///
 ///     Ore reaches a bag two ways: as its own entity, or as units merged into a stack already inside. Both are counted
-///         here, and each unit only once: a stack remembers how many of its units have been counted.
+///         here, and each unit only the first time it is bagged, whether a task wanted it then or not: a stack remembers
+///         how many of its units have been in a bag.
 /// </summary>
 public sealed partial class KsSalvageTabletOreSystem : EntitySystem
 {
@@ -24,8 +27,10 @@ public sealed partial class KsSalvageTabletOreSystem : EntitySystem
     [Dependency] private EntityQuery<KsSalvageTabletComponent> _tabletQuery = default!;
     [Dependency] private EntityQuery<StorageComponent> _storageQuery = default!;
 
+    private readonly HashSet<EntityUid> _accounts = new();
+
     /// <summary>
-    ///     How many units of the stack have been counted already.
+    ///     How many units of the stack have been in an ore bag already.
     /// </summary>
     public int GetCounted(Entity<StackComponent> stackEntity)
     {
@@ -36,18 +41,44 @@ public sealed partial class KsSalvageTabletOreSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Offers units of ore to the tasks of the tablet attached to the bag.
+    ///     Offers newly bagged units of ore to the tasks of the tablets that count for the bag. They go to one account at
+    ///         most, the first whose tasks want them.
     /// </summary>
-    /// <returns>Whether a task wanted them, which is when they stop being countable.</returns>
-    private bool TryCount(Entity<KsSalvageTabletOreBagComponent> bagEntity, StackComponent stackComponent, int amount)
+    private void Count(Entity<KsSalvageTabletOreBagComponent> bagEntity, StackComponent stackComponent, int amount)
     {
-        if (amount <= 0 ||
-            _itemSlotsSystem.GetItemOrNull(bagEntity.Owner, bagEntity.Comp.Slot) is not { } tabletUid ||
-            !_tabletQuery.TryComp(tabletUid, out var tabletComponent) ||
-            !_salvageTabletSystem.TryGetAccount((tabletUid, tabletComponent), out var accountEntity))
+        if (amount <= 0)
+            return;
+
+        _accounts.Clear();
+        var stackType = stackComponent.StackTypeId;
+
+        if (_itemSlotsSystem.GetItemOrNull(bagEntity.Owner, bagEntity.Comp.Slot) is { } clippedUid &&
+            TryAdvance(clippedUid, stackType, amount))
+            return;
+
+        if (!_salvageTabletSystem.TryGetHolder(bagEntity.Owner, out var holderUid))
+            return;
+
+        var tabletEnumerator = EntityQueryEnumerator<KsSalvageTabletComponent>();
+        while (tabletEnumerator.MoveNext(out var tabletUid, out _))
+        {
+            if (_salvageTabletSystem.TryGetHolder(tabletUid, out var tabletHolderUid) &&
+                tabletHolderUid == holderUid &&
+                TryAdvance(tabletUid, stackType, amount))
+                return;
+        }
+    }
+
+    /// <summary>
+    ///     Offers the units to the tasks of the tablet's account, unless that account has been offered them already.
+    /// </summary>
+    private bool TryAdvance(EntityUid tabletUid, ProtoId<StackPrototype> stackType, int amount)
+    {
+        if (!_tabletQuery.TryComp(tabletUid, out var tabletComponent) ||
+            !_salvageTabletSystem.TryGetAccount((tabletUid, tabletComponent), out var accountEntity) ||
+            !_accounts.Add(accountEntity.Owner))
             return false;
 
-        var stackType = stackComponent.StackTypeId;
         return _salvageTabletSystem.Advance<KsSalvageOreObjective>(accountEntity.AsNullable(), objective => objective.Stack == stackType, amount);
     }
 
@@ -76,8 +107,11 @@ public sealed partial class KsSalvageTabletOreSystem : EntitySystem
             return;
 
         var uncounted = stackComponent.Count - GetCounted((args.Entity, stackComponent));
-        if (TryCount(entity, stackComponent, uncounted))
-            EnsureComp<KsSalvageTabletCountedOreComponent>(args.Entity).Counted = stackComponent.Count;
+        if (uncounted <= 0)
+            return;
+
+        Count(entity, stackComponent, uncounted);
+        EnsureComp<KsSalvageTabletCountedOreComponent>(args.Entity).Counted = stackComponent.Count;
     }
 
     /// <summary>
@@ -96,8 +130,11 @@ public sealed partial class KsSalvageTabletOreSystem : EntitySystem
             donorCountedComponent.Counted = Math.Min(donorCountedComponent.Counted, donorStackComponent.Count) - movedCounted;
 
         var movedUncounted = args.Amount - movedCounted;
-        if (movedUncounted > 0 && IsInBagStorage(entity.Owner, out var bagEntity) && TryCount(bagEntity, entity.Comp, movedUncounted))
+        if (movedUncounted > 0 && IsInBagStorage(entity.Owner, out var bagEntity))
+        {
+            Count(bagEntity, entity.Comp, movedUncounted);
             movedCounted = args.Amount;
+        }
 
         if (movedCounted <= 0)
             return;

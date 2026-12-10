@@ -9,6 +9,7 @@ using Content.Shared.Containers.ItemSlots;
 using Content.Shared.DoAfter;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared.Inventory;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Storage.EntitySystems;
@@ -365,7 +366,8 @@ public sealed class KsSalvageTabletTest : GameTest
     }
 
     /// <summary>
-    ///     Ore counts as it enters a bag that has the tablet attached, and each unit only once.
+    ///     Ore counts as it enters a bag that has the tablet attached, and each unit only the first time it is bagged:
+    ///         ore bagged while nothing counted it doesn't count when it is bagged again.
     /// </summary>
     [Test]
     public async Task OreInABagWithTheTabletCountsOnce()
@@ -382,10 +384,11 @@ public sealed class KsSalvageTabletTest : GameTest
             SEntMan.System<KsSalvageTabletSystem>().TryLogin(Tablet(scene), scene.UserUid);
             SEntMan.System<KsSalvageTabletSystem>().TryTrackTask(Tablet(scene), _oreTaskId);
 
+            // On the floor, so nobody holds it.
             bagUid = SEntMan.SpawnEntity(OreBag, scene.Coordinates);
             firstOreUid = SEntMan.SpawnEntity(IronOre, scene.Coordinates);
             Assert.That(storageSystem.Insert(bagUid, firstOreUid, out _), Is.True);
-            Assert.That(Progress(), Is.Zero, "Ore must not count while no tablet is attached to the bag.");
+            Assert.That(Progress(), Is.Zero, "Ore must not count while no tablet is attached to the bag or carried by its holder.");
 
             Assert.That(SEntMan.System<ItemSlotsSystem>().TryInsert(bagUid, "ks_salvage_tablet", scene.TabletUid, scene.UserUid), Is.True,
                 "The tablet must fit the bag's slot.");
@@ -394,14 +397,76 @@ public sealed class KsSalvageTabletTest : GameTest
             Assert.That(storageSystem.Insert(bagUid, SEntMan.SpawnEntity(IronOre, scene.Coordinates), out _), Is.True);
             Assert.That(Progress(), Is.EqualTo(1), "Ore merged into a stack in the bag must count.");
 
-            // Out and back in: only the unit that was bagged before the tablet is still uncounted.
             SEntMan.System<SharedTransformSystem>().DropNextTo(firstOreUid, bagUid);
             Assert.That(storageSystem.Insert(bagUid, firstOreUid, out _), Is.True);
-            Assert.That(Progress(), Is.EqualTo(2), "Ore put in the bag as its own stack must count its uncounted units.");
+            Assert.That(Progress(), Is.EqualTo(1), "Ore that was bagged before must not count when it is bagged again.");
+        });
+    }
 
-            SEntMan.System<SharedTransformSystem>().DropNextTo(firstOreUid, bagUid);
-            Assert.That(storageSystem.Insert(bagUid, firstOreUid, out _), Is.True);
-            Assert.That(Progress(), Is.EqualTo(2), "Ore that was counted must not count again.");
+    /// <summary>
+    ///     A tablet needn't be clipped to the bag: ore counts for any tablet carried by whoever holds the bag, and only
+    ///         for theirs.
+    /// </summary>
+    [Test]
+    public async Task OreCountsForATabletTheBagsHolderCarries()
+    {
+        var scene = await SetUpAsync(SalvageId);
+
+        int Progress() => Account(scene).Tasks.First(task => task.Task.Id == OreTask).Progress;
+
+        await Server.WaitAssertion(() =>
+        {
+            var storageSystem = SEntMan.System<SharedStorageSystem>();
+            var inventorySystem = SEntMan.System<InventorySystem>();
+            var salvageTabletSystem = SEntMan.System<KsSalvageTabletSystem>();
+            Assert.That(salvageTabletSystem.TryLogin(Tablet(scene), scene.UserUid), Is.True);
+            Assert.That(salvageTabletSystem.TryTrackTask(Tablet(scene), _oreTaskId), Is.True);
+
+            var bagUid = SEntMan.SpawnEntity(OreBag, scene.Coordinates);
+            Assert.That(inventorySystem.TryEquip(scene.UserUid, bagUid, "belt", silent: true, force: true), Is.True);
+            Assert.That(storageSystem.Insert(bagUid, SEntMan.SpawnEntity(IronOre, scene.Coordinates), out _), Is.True);
+            Assert.That(Progress(), Is.EqualTo(1), "Ore bagged by someone carrying the tablet must count.");
+
+            var otherUid = SEntMan.SpawnEntity(Human, scene.Coordinates);
+            var otherBagUid = SEntMan.SpawnEntity(OreBag, scene.Coordinates);
+            Assert.That(inventorySystem.TryEquip(otherUid, otherBagUid, "belt", silent: true, force: true), Is.True);
+            Assert.That(storageSystem.Insert(otherBagUid, SEntMan.SpawnEntity(IronOre, scene.Coordinates), out _), Is.True);
+            Assert.That(Progress(), Is.EqualTo(1), "Ore bagged by someone else must not count for this tablet.");
+
+            var floorBagUid = SEntMan.SpawnEntity(OreBag, scene.Coordinates);
+            Assert.That(storageSystem.Insert(floorBagUid, SEntMan.SpawnEntity(IronOre, scene.Coordinates), out _), Is.True);
+            Assert.That(Progress(), Is.EqualTo(1), "Ore in a bag nobody holds, with no tablet clipped on, must not count.");
+        });
+    }
+
+    /// <summary>
+    ///     Ore bagged before its task is tracked has had its one chance: dumping it and bagging it again doesn't count.
+    /// </summary>
+    [Test]
+    public async Task OreBaggedBeforeTrackingNeverCounts()
+    {
+        var scene = await SetUpAsync(SalvageId);
+
+        int Progress() => Account(scene).Tasks.First(task => task.Task.Id == OreTask).Progress;
+
+        await Server.WaitAssertion(() =>
+        {
+            var storageSystem = SEntMan.System<SharedStorageSystem>();
+            var salvageTabletSystem = SEntMan.System<KsSalvageTabletSystem>();
+            Assert.That(salvageTabletSystem.TryLogin(Tablet(scene), scene.UserUid), Is.True);
+
+            var bagUid = SEntMan.SpawnEntity(OreBag, scene.Coordinates);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(scene.UserUid, bagUid, "belt", silent: true, force: true), Is.True);
+            var oreUid = SEntMan.SpawnEntity(IronOre, scene.Coordinates);
+            Assert.That(storageSystem.Insert(bagUid, oreUid, out _), Is.True);
+
+            Assert.That(salvageTabletSystem.TryTrackTask(Tablet(scene), _oreTaskId), Is.True);
+            SEntMan.System<SharedTransformSystem>().DropNextTo(oreUid, scene.UserUid);
+            Assert.That(storageSystem.Insert(bagUid, oreUid, out _), Is.True);
+            Assert.That(Progress(), Is.Zero, "Ore bagged before the task was tracked must not count when it is bagged again.");
+
+            Assert.That(storageSystem.Insert(bagUid, SEntMan.SpawnEntity(IronOre, scene.Coordinates), out _), Is.True);
+            Assert.That(Progress(), Is.EqualTo(1), "Fresh ore must count once the task is tracked.");
         });
     }
 
