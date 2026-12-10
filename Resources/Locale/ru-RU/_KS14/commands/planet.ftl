@@ -1,0 +1,10 @@
+cmd-ksplanet-desc = Создаёт сгенерированные планеты на новых картах или перечисляет их.
+cmd-ksplanet-help = Использование: ksplanet create <прототип планеты> [сид] | ksplanet info
+cmd-ksplanet-unknown = Прототипа планеты '{ $prototype }' не существует.
+cmd-ksplanet-bad-seed = '{ $value }' не является целым числом.
+cmd-ksplanet-created = Планета { $prototype } раскладывается на карте { $map }; она подгрузится, когда туда кто-нибудь отправится.
+cmd-ksplanet-none = Планет нет.
+cmd-ksplanet-status = Карта { $map }: { $prototype }, { $width }x{ $height }, разложена: { $ready }, загружено чанков: { $chunks }, на паузе: { $paused }
+cmd-ksplanet-action-completion = <create | info>
+cmd-ksplanet-prototype-completion = <прототип планеты>
+cmd-ksplanet-seed-completion = [сид]

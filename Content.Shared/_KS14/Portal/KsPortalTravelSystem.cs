@@ -505,14 +505,30 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         var newRotation = travellerRotation + relativeRotation;
         var newVelocity = relativeRotation.RotateVec(traveller.Comp3.LinearVelocity);
 
-        // Pulls are broken before the move, as in the stock portal, so nothing is dragged or yanked across.
+        // Pulls are broken before the move, as in the stock portal, so nothing is dragged or yanked across. A
+        //      portal that keeps pulls on one map brings the other end through instead, once the traveller is across.
+        var keepPulls = _viewQuery.TryComp(portalUid, out var sourceView)
+                        && sourceView.KeepPulls
+                        && destinationTransform.MapID == travellerTransform.MapID;
+        EntityUid? pullPartner = null;
+
         if (_pullableQuery.TryComp(traveller.Owner, out var pullableComponent) && pullableComponent.BeingPulled)
-            _pullingSystem.TryStopPull(traveller.Owner, pullableComponent);
+        {
+            if (keepPulls)
+                pullPartner = pullableComponent.Puller;
+            else
+                _pullingSystem.TryStopPull(traveller.Owner, pullableComponent);
+        }
 
         if (_pullerQuery.TryComp(traveller.Owner, out var pullerComponent)
             && pullerComponent.Pulling is { } pulledUid
             && _pullableQuery.TryComp(pulledUid, out var pulledComponent))
-            _pullingSystem.TryStopPull(pulledUid, pulledComponent);
+        {
+            if (keepPulls)
+                pullPartner = pulledUid;
+            else
+                _pullingSystem.TryStopPull(pulledUid, pulledComponent);
+        }
 
         _jointSystem.RemoveJoint(traveller.Owner, SharedGrapplingGunSystem.GrapplingJoint);
 
@@ -560,10 +576,55 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         traveller.Comp1.Sides[destinationUid.Value] = GetSide(destinationUid.Value, traveller.Owner, destinationDoorwayRotation);
         Dirty(traveller.Owner, traveller.Comp1);
 
+        if (pullPartner is { } partner)
+            BringPullPartner(partner, traveller.Owner, destinationUid.Value, portalPosition, doorwayRotation, destinationPosition, relativeRotation);
+
         var travelledEvent = new KsPortalTravelledEvent(relativeRotation);
         RaiseLocalEvent(traveller.Owner, ref travelledEvent);
 
         return true;
+    }
+
+    /// <summary>
+    ///     Brings the other end of a kept pull through after the traveller: as far along the doorway as it was, and as
+    ///         far past the destination as the traveller now is, so that it is through too and won't cross straight back.
+    /// </summary>
+    private void BringPullPartner(
+        EntityUid partnerUid,
+        EntityUid travellerUid,
+        EntityUid destinationUid,
+        Vector2 portalPosition,
+        Angle doorwayRotation,
+        Vector2 destinationPosition,
+        Angle relativeRotation)
+    {
+        if (!_transformQuery.TryComp(partnerUid, out var partnerTransform)
+            || partnerTransform.ParentUid != partnerTransform.MapUid && partnerTransform.ParentUid != partnerTransform.GridUid
+            || !_transformQuery.TryComp(travellerUid, out var travellerTransform))
+            return;
+
+        var (partnerPosition, partnerRotation) = _transformSystem.GetWorldPositionRotation(partnerTransform);
+        var partnerLocal = KsPortalTransform.ToPortalFrame(partnerPosition, portalPosition, doorwayRotation);
+        var destinationDoorway = doorwayRotation + relativeRotation;
+        var travellerLocal = KsPortalTransform.ToPortalFrame(_transformSystem.GetWorldPosition(travellerTransform), destinationPosition, destinationDoorway);
+
+        var newPosition = destinationPosition + destinationDoorway.RotateVec(new Vector2(partnerLocal.X, travellerLocal.Y));
+        _transformSystem.SetMapCoordinates((partnerUid, partnerTransform), new MapCoordinates(newPosition, travellerTransform.MapID));
+        _transformSystem.SetWorldRotationNoLerp((partnerUid, partnerTransform), partnerRotation + relativeRotation);
+
+        if (TryComp<PhysicsComponent>(partnerUid, out var partnerBody))
+            _physicsSystem.SetLinearVelocity(partnerUid, relativeRotation.RotateVec(partnerBody.LinearVelocity), body: partnerBody);
+
+        partnerTransform.ActivelyLerping = false;
+
+        // Whatever portals it was near are behind it; it is past the destination, as the traveller is.
+        if (TryComp<KsPortalTravellerComponent>(partnerUid, out var partnerTraveller))
+        {
+            partnerTraveller.Sides.Clear();
+            partnerTraveller.DoorwayRotations.Clear();
+            partnerTraveller.Sides[destinationUid] = Math.Sign(travellerLocal.Y);
+            Dirty(partnerUid, partnerTraveller);
+        }
     }
 
     /// <summary>

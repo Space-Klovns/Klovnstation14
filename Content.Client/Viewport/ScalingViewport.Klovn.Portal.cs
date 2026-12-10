@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Client._KS14.Planet;
 using Content.Client._KS14.Portal;
 using Content.Shared._KS14.Portal;
 using Content.Shared.Examine;
@@ -75,6 +76,7 @@ namespace Content.Client.Viewport
         private readonly Dictionary<EntityUid, PortalViewport> _portalViewports = [];
         private readonly List<PortalViewport> _portalFreeViewports = [];
         private readonly List<EntityUid> _portalReleaseScratch = [];
+        private readonly List<Vector2> _wrapReleaseScratch = [];
         private readonly List<PortalCandidate> _portalCandidates = [];
         private readonly List<KsPortalDraw> _portalDraws = [];
         private long _portalFrame;
@@ -110,10 +112,33 @@ namespace Content.Client.Viewport
                 entry.UsedThisFrame = false;
 
             _portalSystem = _entityManager.System<KsPortalRenderSystem>(); // looked up again each frame: this viewport outlives a connection's systems
+            _wrapSystem = _entityManager.System<KsPlanetWrapRenderSystem>();
+            _wrapDraws.Clear();
+
+            foreach (var entry in _wrapViewports.Values)
+                entry.UsedThisFrame = false;
 
             using (_portalProf.Group("KsPortal pre-pass"))
             {
                 var rendered = 0;
+
+                // A wrapping planet's edges, whatever the portal settings: they are the ground, not a gadget.
+                if (_eye != null && _viewport != null)
+                {
+                    KsPortalRenderSystem.PassActive = true;
+
+                    try
+                    {
+                        using (_portalProf.Group("KsPlanet wrap"))
+                        {
+                            DrawPlanetWrapPrePass(_eye);
+                        }
+                    }
+                    finally
+                    {
+                        KsPortalRenderSystem.PassActive = false;
+                    }
+                }
 
                 if (_portalSystem.Enabled &&
                     _portalSystem.MaxRendered > 0 &&
@@ -161,12 +186,16 @@ namespace Content.Client.Viewport
 
             if (_portalDraws.Count > 0)
                 _portalSystem.SetActive(_viewport!, _portalDraws);
+
+            if (_wrapDraws.Count > 0)
+                _wrapSystem.SetActive(_viewport!, _wrapDraws);
         }
 
         private void EndPortalPass()
         {
             // A pointer left behind would let another viewport composite this one's captures.
             _portalSystem?.ClearActive();
+            _wrapSystem?.ClearActive();
         }
 
         private void CollectPortalCandidates(IEye eye)
@@ -195,6 +224,7 @@ namespace Content.Client.Viewport
             while (enumerator.MoveNext(out var portalUid, out var viewComponent, out var linkedComponent, out var transformComponent))
             {
                 if (!viewComponent.Enabled ||
+                    !viewComponent.Rendered ||
                     transformComponent.MapID != mapId ||
                     linkedComponent.LinkedEntities.Count == 0)
                     continue;
@@ -310,7 +340,7 @@ namespace Content.Client.Viewport
                 out var eyeCentre,
                 out var eyeRotation);
 
-            var entry = AcquirePortalViewport(candidate.Uid);
+            var entry = AcquireViewport(_portalViewports, candidate.Uid);
             entry.UsedThisFrame = true;
 
             if (!CanReuseCapture(entry, candidate.Far, eyeCentre, eyeRotation, eye.Scale, destinationTransform.MapID))
@@ -384,26 +414,30 @@ namespace Content.Client.Viewport
         }
 
         /// <summary>
-        ///     The viewport a portal renders into: its own from earlier if it still has one, otherwise an idle
-        ///         one of the right size, otherwise a new one.
+        ///     The viewport a portal, or a view across a planet's edge, renders into: its own from earlier if it still
+        ///         has one, otherwise an idle one of the right size, otherwise a new one.
         /// </summary>
-        private PortalViewport AcquirePortalViewport(EntityUid portalUid)
+        /// <param name="resolutionScale">Of the main view's; the portal setting if not given.</param>
+        private PortalViewport AcquireViewport<TKey>(
+            Dictionary<TKey, PortalViewport> owned,
+            TKey portalUid,
+            float? resolutionScale = null) where TKey : notnull
         {
             KsPortalTransform.GetReducedViewport(
                 _viewport!.Size,
                 _viewport.RenderScale,
-                _portalSystem!.ResolutionScale,
+                resolutionScale ?? _portalSystem!.ResolutionScale,
                 out var size,
                 out var renderScale);
 
-            if (_portalViewports.TryGetValue(portalUid, out var existing))
+            if (owned.TryGetValue(portalUid, out var existing))
             {
                 if (existing.Size == size && existing.RenderScale == renderScale)
                     return existing;
 
                 // The viewport was resized, or the resolution setting changed, underneath it.
                 existing.Viewport.Dispose();
-                _portalViewports.Remove(portalUid);
+                owned.Remove(portalUid);
             }
 
             PortalViewport? entry = null;
@@ -439,7 +473,7 @@ namespace Content.Client.Viewport
 
             // A reused viewport still holds some other portal's picture.
             entry.HasCapture = false;
-            _portalViewports[portalUid] = entry;
+            owned[portalUid] = entry;
             return entry;
         }
 
@@ -451,27 +485,11 @@ namespace Content.Client.Viewport
         {
             var now = _portalTiming.RealTime;
 
-            if (_portalViewports.Count > 0)
-            {
-                _portalReleaseScratch.Clear();
+            ParkUnusedViewports(_portalViewports, _portalReleaseScratch, now);
+            ParkUnusedViewports(_wrapViewports, _wrapReleaseScratch, now);
 
-                foreach (var (portalUid, entry) in _portalViewports)
-                {
-                    if (!entry.UsedThisFrame)
-                        _portalReleaseScratch.Add(portalUid);
-                }
-
-                foreach (var portalUid in _portalReleaseScratch)
-                {
-                    var entry = _portalViewports[portalUid];
-                    _portalViewports.Remove(portalUid);
-                    entry.IdleSince = now;
-                    entry.HasCapture = false;
-                    _portalFreeViewports.Add(entry);
-                }
-            }
-
-            var maximumIdle = Math.Max(0, (_portalSystem?.MaxRendered ?? 0) - _portalViewports.Count);
+            // Up to three views across a planet's edges, besides the portals.
+            var maximumIdle = Math.Max(0, (_portalSystem?.MaxRendered ?? 0) + 3 - _portalViewports.Count - _wrapViewports.Count);
 
             for (var index = _portalFreeViewports.Count - 1; index >= 0; index--)
             {
@@ -484,10 +502,43 @@ namespace Content.Client.Viewport
             }
         }
 
+        /// <summary>
+        ///     Takes the viewports not used this frame off their owners and parks them for reuse.
+        /// </summary>
+        private void ParkUnusedViewports<TKey>(Dictionary<TKey, PortalViewport> owned, List<TKey> scratch, TimeSpan now)
+            where TKey : notnull
+        {
+            if (owned.Count == 0)
+                return;
+
+            scratch.Clear();
+
+            foreach (var (key, entry) in owned)
+            {
+                if (!entry.UsedThisFrame)
+                    scratch.Add(key);
+            }
+
+            foreach (var key in scratch)
+            {
+                var entry = owned[key];
+                owned.Remove(key);
+                entry.IdleSince = now;
+                entry.HasCapture = false;
+                _portalFreeViewports.Add(entry);
+            }
+        }
+
         private void ReleasePortalViewports()
         {
             foreach (var entry in _portalViewports.Values)
                 entry.Viewport.Dispose();
+
+            foreach (var entry in _wrapViewports.Values)
+                entry.Viewport.Dispose();
+
+            _wrapViewports.Clear();
+            _wrapDraws.Clear();
 
             foreach (var entry in _portalFreeViewports)
                 entry.Viewport.Dispose();

@@ -1,0 +1,53 @@
+using System.Numerics;
+
+namespace Content.Shared._KS14.Planet;
+
+/// <summary>
+///     Arithmetic for planets that wrap around.
+/// </summary>
+public static class KsPlanetWrap
+{
+    /// <summary>
+    ///     <paramref name="value"/> modulo <paramref name="size"/>, always from 0 up to <paramref name="size"/>.
+    /// </summary>
+    public static int Mod(int value, int size)
+    {
+        var mod = value % size;
+        return mod < 0 ? mod + size : mod;
+    }
+
+    /// <summary>
+    ///     Shortest signed distance from <paramref name="a"/> to <paramref name="b"/> on a ring of <paramref name="size"/>.
+    /// </summary>
+    public static int Delta(int a, int b, int size)
+    {
+        var delta = Mod(b - a, size);
+        return delta > size / 2 ? delta - size : delta;
+    }
+
+    /// <summary>
+    ///     What a view of <paramref name="seen"/> shows past the edges of a planet of <paramref name="size"/>, centred
+    ///         on the origin: each part of it lying over a neighbouring copy of the planet, and the shift that brings that
+    ///         part back onto the planet. Nothing for a view inside the planet; up to three parts near a corner.
+    /// </summary>
+    public static void ViewsAcross(Vector2 size, Box2 seen, List<(Vector2 Shift, Box2 Region)> views)
+    {
+        views.Clear();
+        var bounds = new Box2(-size / 2f, size / 2f);
+
+        for (var x = -1; x <= 1; x++)
+        {
+            for (var y = -1; y <= 1; y++)
+            {
+                if (x == 0 && y == 0)
+                    continue;
+
+                var copy = bounds.Translated(new Vector2(x * size.X, y * size.Y));
+                var region = copy.Intersect(seen);
+
+                if (region.Width > 0f && region.Height > 0f)
+                    views.Add((new Vector2(-x * size.X, -y * size.Y), region));
+            }
+        }
+    }
+}

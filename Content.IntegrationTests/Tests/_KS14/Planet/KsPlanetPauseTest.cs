@@ -1,0 +1,150 @@
+#nullable enable
+using System.Numerics;
+using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.Planet;
+using Content.Server.Shuttles.Events;
+using Content.Shared._KS14.CCVar;
+using Content.Shared.Station.Components;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.UnitTesting.Pool;
+
+namespace Content.IntegrationTests.Tests._KS14.Planet;
+
+/// <summary>
+///     A planet nobody is on is paused, freezing what was left there, and wakes when someone comes.
+/// </summary>
+[TestFixture]
+[TestOf(typeof(KsPlanetSystem))]
+public sealed class KsPlanetPauseTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  id: KsTestPauseItem
+
+- type: ksPlanet
+  id: KsTestPausePlanet
+  size: 128,128
+  baseTile: FloorSnow
+";
+
+    private async Task<EntityUid> MakePlanetAsync()
+    {
+        var server = Pair.Server;
+        var planets = server.System<KsPlanetSystem>();
+        EntityUid planet = default;
+
+        await server.WaitPost(() =>
+        {
+            planet = planets.CreatePlanet("KsTestPausePlanet", seed: 3);
+            planets.GetLayout(planet);
+        });
+
+        return planet;
+    }
+
+    private async Task RunSecondsAsync(float seconds)
+    {
+        var tickRate = Pair.Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+        await Pair.RunTicksSync((int) MathF.Ceiling(seconds * tickRate));
+    }
+
+    private bool Paused(EntityUid planet) => Pair.Server.System<SharedMapSystem>().IsPaused(planet);
+
+    private MapId MapOf(EntityUid planet) => Pair.Server.EntMan.GetComponent<TransformComponent>(planet).MapID;
+
+    [Test]
+    public async Task EmptyPlanetFreezesAndWakes()
+    {
+        var server = Pair.Server;
+        await OverrideCVar(Side.Server, KsCCVars.PlanetUnloadDelay, 0.5f);
+        var planet = await MakePlanetAsync();
+        var transform = server.System<SharedTransformSystem>();
+        EntityUid viewer = default, left = default;
+
+        await server.WaitAssertion(() => Assert.That(Paused(planet), "laid out with nobody there, it waits paused"));
+
+        await server.WaitPost(() =>
+        {
+            viewer = server.EntMan.SpawnEntity(null, new MapCoordinates(new Vector2(0.5f, 0.5f), MapOf(planet)));
+            server.EntMan.EnsureComponent<EyeComponent>(viewer);
+            server.PlayerMan.SetAttachedEntity(Pair.Player!, viewer);
+        });
+        await RunSecondsAsync(0.5f);
+
+        await server.WaitPost(() => left = server.EntMan.SpawnEntity("KsTestPauseItem", new MapCoordinates(new Vector2(3.5f, 3.5f), MapOf(planet))));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Paused(planet), Is.False, "a viewer wakes it");
+            Assert.That(server.EntMan.GetComponent<MetaDataComponent>(left).EntityPaused, Is.False);
+        });
+
+        var elsewhere = await Pair.CreateTestMap();
+        await server.WaitPost(() => transform.SetMapCoordinates(viewer, new MapCoordinates(Vector2.Zero, elsewhere.MapId)));
+        await RunSecondsAsync(2f);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Paused(planet), "empty, it pauses");
+            Assert.That(server.EntMan.GetComponent<MetaDataComponent>(left).EntityPaused, "and what was left there freezes");
+        });
+
+        await server.WaitPost(() => transform.SetMapCoordinates(viewer, new MapCoordinates(new Vector2(0.5f, 0.5f), MapOf(planet))));
+        await RunSecondsAsync(0.5f);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Paused(planet), Is.False, "coming back wakes it");
+            Assert.That(server.EntMan.GetComponent<MetaDataComponent>(left).EntityPaused, Is.False);
+        });
+    }
+
+    /// <summary>
+    ///     The round's planet holds the station, which keeps running whoever is watching.
+    /// </summary>
+    [Test]
+    public async Task PlanetWithAStationNeverPauses()
+    {
+        var server = Pair.Server;
+        var map = server.System<SharedMapSystem>();
+        EntityUid planet = default;
+
+        await server.WaitPost(() =>
+        {
+            var mapUid = map.CreateMap(out var mapId);
+            var station = map.CreateGridEntity(mapId);
+            map.SetTile(station, Vector2i.Zero, new Tile(1));
+            server.EntMan.AddComponent<StationMemberComponent>(station.Owner);
+
+            var planets = server.System<KsPlanetSystem>();
+            planets.MakePlanet(mapUid, "KsTestPausePlanet", seed: 3);
+            planets.GetLayout(mapUid);
+            planet = mapUid;
+        });
+
+        await RunSecondsAsync(1f);
+        await server.WaitAssertion(() => Assert.That(Paused(planet), Is.False));
+    }
+
+    [Test]
+    public async Task ShuttleHeadingThereWakesIt()
+    {
+        var server = Pair.Server;
+        var planet = await MakePlanetAsync();
+        await server.WaitAssertion(() => Assert.That(Paused(planet)));
+
+        await server.WaitPost(() =>
+        {
+            var ev = new FTLStartedEvent(EntityUid.Invalid, new EntityCoordinates(planet, Vector2.Zero), null, Matrix3x2.Identity, Angle.Zero);
+            server.EntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
+        });
+
+        await server.WaitAssertion(() => Assert.That(Paused(planet), Is.False, "an FTL towards it wakes it"));
+    }
+}

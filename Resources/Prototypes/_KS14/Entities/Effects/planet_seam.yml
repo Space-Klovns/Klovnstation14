@@ -1,0 +1,44 @@
+# The edge of a planet that wraps around: a doorway onto the opposite edge, streamed in with the chunks along it.
+- type: entity
+  id: KsPlanetSeam
+  name: planet seam
+  description: Where the world folds back on itself.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Physics
+    bodyType: Static
+  # Sensor only, as on the view portal; resized to the doorway's width at map init.
+  - type: Fixtures
+    fixtures:
+      ksPortalSensor:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-2,-1.5,2,1.5"
+        mask:
+        - Impassable
+        - HighImpassable
+        - MidImpassable
+        - LowImpassable
+        - BulletImpassable
+        layer:
+        - Impassable
+        - HighImpassable
+        - MidImpassable
+        hard: false
+  # Drawn and streamed a whole edge at a time, not as a portal window
+  - type: KsPortalView
+    width: 16
+    keepPulls: true
+    rendered: false
+
+# Something solid just inside one edge, stood in for just past the opposite one. Its fixtures are copied in code.
+- type: entity
+  id: KsPlanetSeamProxy
+  name: planet seam stand-in
+  description: The far side of something solid across the planet's seam.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+  - type: KsPlanetSeamProxy

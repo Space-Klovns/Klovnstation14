@@ -13,19 +13,25 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
     [Dependency] private MapLoaderSystem _mapLoaderSystem = default!;
     [Dependency] private TransformSystem _transformSystem = default!;
     [Dependency] private ShuttleSystem _shuttleSystem = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
 
-    // Gridspawner shouldn't rely on MapInitEvent because rn its used to load saltern
-    //      via a gridspawner on its planetmap
+    // The grid is loaded at startup rather than map-init, so that it is there as soon as the map that holds the spawner
+    //      is loaded, as scenario maps need.
 
-    // Smishing is done on map-init and not startup because
+    // Smishing is done on map-init and not startup, so that it clears away what the map put under the grid once the
+    //      map is all there. The spawner is only removed once it has.
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsGridSpawnerComponent> entity, ref MapInitEvent args)
     {
-        if (entity.Comp.SpawnedGridUid is not { } gridUid ||
-            !TryComp<MapGridComponent>(gridUid, out var gridComponent))
-            return;
+        Smimsh(entity);
+    }
 
-        _shuttleSystem.Smimsh(gridUid, grid: gridComponent);
+    private void Smimsh(Entity<KsGridSpawnerComponent> entity)
+    {
+        if (entity.Comp.SpawnedGridUid is { } gridUid && TryComp<MapGridComponent>(gridUid, out var gridComponent))
+            _shuttleSystem.Smimsh(gridUid, grid: gridComponent);
+
+        RemComp(entity, entity.Comp);
     }
 
     [SubscribeLocalEvent]
@@ -72,6 +78,8 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
         if (_mapLoaderSystem.TryLoadGrid(transformComponent.MapID, entity.Comp1.Path, out var gridEntity, offset: position, rot: rotation))
             entity.Comp1.SpawnedGridUid = gridEntity;
 
-        RemComp(entity, entity.Comp1);
+        // Loaded into a map that is already running: no map init is coming, so smimsh now.
+        if (_mapSystem.IsInitialized(transformComponent.MapID))
+            Smimsh((entity.Owner, entity.Comp1));
     }
 }
