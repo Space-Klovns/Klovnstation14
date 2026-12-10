@@ -459,8 +459,8 @@
     sound:
       collection: SyringeDrop
 
-  # KS14 start: syringes are syringe gun ammo. Fired from a gun they embed, inject 5u at once and 2u a second while
-  # embedded; a thrown one never embeds. Hardsuits stop the injection.
+  # KS14 start: syringes are syringe gun ammo. Fired from a gun they embed, inject 5u at once and 3u every 3 seconds
+  # while embedded; a thrown one never embeds. Hardsuits stop the injection.
   - type: EmbeddableProjectile
     offset: "0,-0.1"
     minimumSpeed: 3
@@ -471,9 +471,9 @@
     solution: injector
     pierceArmor: false
   - type: SolutionInjectWhileEmbedded
-    transferAmount: 2
+    transferAmount: 3
     solution: injector
-    updateInterval: 1
+    updateInterval: 3
     pierceArmor: false
   - type: Fixtures
     fixtures:
