@@ -791,18 +791,20 @@
       tags:
       - NukeOpsUplink
 
-- type: listing
-  id: UplinkNocturineChemistryBottle
-  name: uplink-nocturine-chemistry-bottle-name
-  description: uplink-nocturine-chemistry-bottle-desc
-  productEntity: ChemistryBottleNocturine
-  discountCategory: usualDiscounts
-  discountDownTo:
-    Telecrystal: 9 # KS14 Change: x3
-  cost:
-    Telecrystal: 18 # KS14 Change: x3
-  categories:
-  - UplinkChemicals
+# KS14 start: replaced by the poison kit (UplinkKsPoisonKit)
+# - type: listing
+#   id: UplinkNocturineChemistryBottle
+#   name: uplink-nocturine-chemistry-bottle-name
+#   description: uplink-nocturine-chemistry-bottle-desc
+#   productEntity: ChemistryBottleNocturine
+#   discountCategory: usualDiscounts
+#   discountDownTo:
+#     Telecrystal: 9 # KS14 Change: x3
+#   cost:
+#     Telecrystal: 18 # KS14 Change: x3
+#   categories:
+#   - UplinkChemicals
+# KS14 end
 
 - type: listing
   id: UplinkCombatMedkit

@@ -32,5 +32,19 @@ namespace Content.Server.Chemistry.Components
         /// </summary>
         [DataField]
         public ChemMasterDrawSource DrawSource = ChemMasterDrawSource.Internal;
+
+        // KS14 start: output fields the window remembers. Null lets the window fill in its own value.
+        [DataField]
+        public uint? KsPillDosage;
+
+        [DataField]
+        public uint? KsPillNumber;
+
+        [DataField]
+        public uint? KsBottleDosage;
+
+        [DataField]
+        public string? KsLabel;
+        // KS14 end
     }
 }

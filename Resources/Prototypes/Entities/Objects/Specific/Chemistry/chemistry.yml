@@ -459,45 +459,22 @@
     sound:
       collection: SyringeDrop
 
-- type: entity
-  parent: BaseSyringe
-  id: Syringe
-  components:
-  - type: Tag
-    tags:
-    - Syringe
-    - Trash
-
-- type: entity
-  name: mini syringe
-  parent: [SolutionToolVeryTiny, Syringe]
-  description: A regular syringe, reshaped to fit inside of a gun.
-  id: MiniSyringe
-  components:
-  - type: Sprite
-    sprite: Objects/Specific/Chemistry/syringe.rsi
-    layers:
-      - state: minisyringe1
-        map: ["enum.SolutionContainerLayers.Fill"]
-        visible: false
-      - state: syringeproj
-  - type: SolutionContainerVisuals
-    maxFillLevels: 3
-    fillBaseName: minisyringe
-    inHandsMaxFillLevels: 3
-    inHandsFillBaseName: -fill-
+  # KS14 start: syringes are syringe gun ammo. Fired from a gun they embed, inject 5u at once and 2u a second while
+  # embedded; a thrown one never embeds. Hardsuits stop the injection.
   - type: EmbeddableProjectile
     offset: "0,-0.1"
     minimumSpeed: 3
     removalTime: 0.25
     embedOnThrow: false
-  - type: SolutionInjectWhileEmbedded
-    transferAmount: 1
-    solution: injector
-    updateInterval: 2
   - type: SolutionInjectOnEmbed
-    transferAmount: 1
+    transferAmount: 5
     solution: injector
+    pierceArmor: false
+  - type: SolutionInjectWhileEmbedded
+    transferAmount: 2
+    solution: injector
+    updateInterval: 1
+    pierceArmor: false
   - type: Fixtures
     fixtures:
       fix1:
@@ -522,11 +499,16 @@
     damage:
       types:
         Piercing: 5
+  # KS14 end
+- type: entity
+  parent: BaseSyringe
+  id: Syringe
+  components:
   - type: Tag
     tags:
     - Syringe
     - Trash
-    - SyringeGunAmmo
+    - SyringeGunAmmo # KS14
 
 - type: entity
   abstract: true
@@ -535,6 +517,10 @@
   components:
   - type: Injector
     activeModeProtoId: SyringeInjectMode
+  - type: Tag # KS14: syringe gun ammo
+    tags:
+    - Syringe
+    - SyringeGunAmmo
 
 - type: entity
   id: SyringeBluespace
@@ -585,6 +571,7 @@
     tags:
     - Syringe
     - Trash
+    - SyringeGunAmmo # KS14
 
 - type: entity
   name: pill
@@ -601,7 +588,7 @@
   - type: Pill
   - type: Edible
     delay: 0.6
-    forceFeedDelay: 2
+    forceFeedDelay: 3 # KS14: was 2
     transferAmount: null
     edible: Pill
   - type: BadFood
@@ -640,7 +627,7 @@
   - type: Solution
     solution:
       canReact: false
-      maxVol: 20
+      maxVol: 40 # KS14: was 20
 
 - type: entity
   name: pill canister

@@ -21,7 +21,7 @@ public sealed partial class PlumbingPillPressComponent : Component
     public string BufferSolutionName = "buffer";
 
     /// <summary>
-    ///     The dosage per pill/patch in units. Clamped 1–20.
+    ///     The dosage per pill/patch in units. Clamped 1–40. KS14: was 1–20
     /// </summary>
     [DataField, AutoNetworkedField]
     public uint Dosage = 10;

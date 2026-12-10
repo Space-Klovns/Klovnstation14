@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Client._KS14.Tgui.Controls;
 using Content.Client.Stylesheets;
 using Content.Client.UserInterface.Controls;
+using Content.Shared._KS14.Chemistry.ChemMaster;
 using Content.Shared.Chemistry;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Chemistry.Reagent;
@@ -59,6 +60,27 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
     public event Action<uint, string>? OnCreateBottlePressed;
     public event Action<ReagentId, ChemMasterReagentAmount, bool>? OnReagentButtonPressed;
 
+    /// <summary>
+    ///     The player changed an output field, for the machine to remember.
+    /// </summary>
+    public event Action<KsChemMasterRememberField, uint, string?>? OnRemember;
+
+    /// <summary>
+    ///     The player relabelled the input container; empty removes its label.
+    /// </summary>
+    public event Action<string>? OnRelabel;
+
+    private readonly BoxContainer _inputLabelRow;
+    private readonly LineEdit _inputLabelEdit;
+
+    /// <summary>
+    ///     The longest label the machine writes, from its <c>KsSlotLabeler</c>.
+    /// </summary>
+    public void SetRelabelMaxLength(int maxLength)
+    {
+        _inputLabelEdit.IsValid = text => text.Length <= maxLength;
+    }
+
     public KsTguiChemMasterWindow()
     {
         IoCManager.InjectDependencies(this);
@@ -78,6 +100,19 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
             Title = Loc.GetString("ks-tgui-chem-input-container"),
             Buttons = MakeRow(ValveButton, InputEjectButton),
         };
+
+        // Relabelling the container in the slot, sent on Enter or the button.
+        _inputLabelEdit = new LineEdit
+        {
+            HorizontalExpand = true,
+            PlaceHolder = Loc.GetString("ks-tgui-chem-container-label-placeholder"),
+        };
+        _inputLabelEdit.OnTextEntered += args => OnRelabel?.Invoke(args.Text);
+        var relabelButton = new KsTguiButton { Text = Loc.GetString("ks-tgui-chem-container-relabel"), Icon = KsTguiIcons.Edit };
+        relabelButton.OnPressed += _ => OnRelabel?.Invoke(_inputLabelEdit.Text);
+        _inputLabelRow = MakeRow(_inputLabelEdit, relabelButton);
+        _inputLabelRow.Margin = new Thickness(0f, 0f, 0f, 4f);
+        _inputSection.AddChild(_inputLabelRow);
         _inputSection.AddChild(_inputInfo);
 
         // Buffer.
@@ -134,6 +169,12 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         PillDosage = new KsTguiNumberInput { Format = "0", WidthPixels = 100f, MinValue = 1f };
         PillDosage.SetValue(1f);
         BottleDosage = new KsTguiNumberInput { Format = "0", WidthPixels = 100f };
+
+        // Only the player's own edits: SetValue, the limits and Text raise nothing.
+        PillDosage.OnCommitted += value => OnRemember?.Invoke(KsChemMasterRememberField.PillDosage, (uint)value, null);
+        PillNumber.OnCommitted += value => OnRemember?.Invoke(KsChemMasterRememberField.PillNumber, (uint)value, null);
+        BottleDosage.OnCommitted += value => OnRemember?.Invoke(KsChemMasterRememberField.BottleDosage, (uint)value, null);
+        LabelLineEdit.OnTextChanged += args => OnRemember?.Invoke(KsChemMasterRememberField.Label, 0, args.Text);
 
         CreatePillButton = new KsTguiButton { Text = Loc.GetString("chem-master-window-create-button"), Icon = KsTguiIcons.Flask };
         CreatePillButton.OnPressed += _ => OnCreatePillsPressed?.Invoke(
@@ -295,8 +336,16 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
     public void UpdateState(ChemMasterBoundUserInterfaceState state)
     {
-        if (state.UpdateLabel)
+        // A remembered label stays; otherwise one is made from the reagents.
+        if (state.KsLabel != null)
+        {
+            if (!LabelLineEdit.HasKeyboardFocus())
+                LabelLine = state.KsLabel;
+        }
+        else if (state.UpdateLabel)
+        {
             LabelLine = GenerateLabel(state);
+        }
 
         UpdatePanelInfo(state);
 
@@ -313,6 +362,9 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         }
 
         InputEjectButton.Filled = state.InputContainerInfo is not null;
+        _inputLabelRow.Visible = state.InputContainerInfo is not null;
+        if (!_inputLabelEdit.HasKeyboardFocus())
+            _inputLabelEdit.Text = state.KsInputLabel ?? string.Empty;
         OutputEjectButton.Filled = state.OutputContainerInfo is not null;
         CreateBottleButton.Disabled = state.OutputContainerInfo?.Reagents == null;
 
@@ -347,8 +399,11 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
             _ => 0,
         };
 
+        // Remembered values beat the computed ones. SetValue leaves a box the player is typing in alone.
         PillDosage.MaxValue = state.PillDosageLimit;
-        PillDosage.SetValue((int)Math.Min(outputVolume, state.PillDosageLimit));
+        PillDosage.SetValue(state.KsPillDosage is { } dosage
+            ? (int)Math.Min(dosage, state.PillDosageLimit)
+            : (int)Math.Min(outputVolume, state.PillDosageLimit));
 
         for (var i = 0; i < PillTypeButtons.Length; i++)
         {
@@ -358,12 +413,16 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         PillNumber.MaxValue = pillNumberMax;
         BottleDosage.MaxValue = bottleAmountMax;
 
-        // Avoid division by zero
-        PillNumber.SetValue(PillDosage.Value > 0
-            ? Math.Min(outputVolume / PillDosage.Value, pillNumberMax)
-            : 0);
+        if (state.KsPillNumber is { } number)
+            PillNumber.SetValue(Math.Min(number, Math.Max(pillNumberMax, 0)));
+        else // Avoid division by zero
+            PillNumber.SetValue(PillDosage.Value > 0
+                ? Math.Min(outputVolume / PillDosage.Value, pillNumberMax)
+                : 0);
 
-        BottleDosage.SetValue(Math.Min(bottleAmountMax, outputVolume));
+        BottleDosage.SetValue(state.KsBottleDosage is { } bottle
+            ? Math.Min(bottle, Math.Max(bottleAmountMax, 0))
+            : Math.Min(bottleAmountMax, outputVolume));
     }
 
     /// <summary>

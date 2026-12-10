@@ -29,3 +29,9 @@ entity-effect-guidebook-gib =
         [1] Gibs
         *[other] gib
     } the mob
+
+ks-entity-effect-guidebook-random =
+    { $chance ->
+        [1] Each time, one at random of:
+        *[other] sometimes, one at random of:
+    } { $effects }

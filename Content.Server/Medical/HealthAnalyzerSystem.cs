@@ -256,6 +256,10 @@ public sealed partial class HealthAnalyzerSystem : EntitySystem
             null,
             bleeding,
             unrevivable
-        );
+        )
+        {
+            KsBloodReagents = KsGetBloodReagents(entity, bloodstream), // KS14
+            KsStomachReagents = KsGetStomachReagents(entity), // KS14
+        };
     }
 }

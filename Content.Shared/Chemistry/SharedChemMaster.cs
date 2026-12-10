@@ -209,6 +209,19 @@ namespace Content.Shared.Chemistry
         public readonly bool ValveOpen;
         // Starlight-end
 
+        // KS14 start: output fields the machine remembers, null for the window's own value.
+        // Mutable so the window can lay its unanswered changes over them.
+        public uint? KsPillDosage;
+        public uint? KsPillNumber;
+        public uint? KsBottleDosage;
+        public string? KsLabel;
+
+        /// <summary>
+        /// The label on the container in the input slot, null if none.
+        /// </summary>
+        public string? KsInputLabel;
+        // KS14 end
+
         public ChemMasterBoundUserInterfaceState(
             ChemMasterMode mode, ChemMasterSortingType sortingType, ContainerInfo? inputContainerInfo, ContainerInfo? outputContainerInfo,
             IReadOnlyList<ReagentQuantity> bufferReagents, FixedPoint2 bufferCurrentVolume,

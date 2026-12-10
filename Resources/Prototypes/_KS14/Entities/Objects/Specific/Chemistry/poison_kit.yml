@@ -1,0 +1,189 @@
+# tgstation's chemical kit, with this codebase's poisons: bottles, two loaded syringes and an empty one to use the rest.
+- type: entity
+  parent: [BoxCardboard, BaseSyndicateContraband]
+  id: KsBoxPoisonKit
+  name: poison kit
+  description: A syndicate box of bottled poisons, two loaded syringes and an empty one. Read the labels before you taste anything.
+  components:
+  - type: Storage
+    grid:
+    - 0,0,4,2
+  - type: EntityTableContainerFill
+    containers:
+      storagebase: !type:AllSelector
+        children:
+        - id: ChemistryBottleLead
+        - id: KsChemistryBottleHeartbreakerToxin
+        - id: KsChemistryBottleAmatoxin
+        - id: KsChemistryBottleCarpoToxin
+        - id: KsChemistryBottleFentanyl
+        - id: KsChemistryBottleHemorrhinol
+        - id: KsChemistryBottleChloralHydrate
+        - id: KsChemistryBottleTazinide
+        - id: KsSyringeMechanotoxin
+        - id: ChemistryBottleMuteToxin
+        - id: KsChemistryBottleNorepinephricAcid
+        - id: KsChemistryBottleHistamine
+        - id: KsChemistryBottleGastroToxin
+        - id: KsSyringePhlogiston
+        - id: Syringe
+  - type: Sprite
+    layers:
+    - state: box_of_doom
+    - state: bottle
+
+- type: entity
+  id: KsChemistryBottleHeartbreakerToxin
+  suffix: heartbreaker toxin
+  parent: BaseChemistryBottleFilled
+  components:
+  - type: Label
+    currentLabel: reagent-name-heartbreaker-toxin
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: HeartbreakerToxin
+        Quantity: 30
+
+- type: entity
+  id: KsChemistryBottleAmatoxin
+  suffix: amatoxin
+  parent: BaseChemistryBottleFilled
+  components:
+  - type: Label
+    currentLabel: reagent-name-amatoxin
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: Amatoxin
+        Quantity: 30
+
+- type: entity
+  id: KsChemistryBottleCarpoToxin
+  suffix: carpotoxin
+  parent: BaseChemistryBottleFilled
+  components:
+  - type: Label
+    currentLabel: reagent-name-carpotoxin
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: CarpoToxin
+        Quantity: 30
+
+- type: entity
+  id: KsChemistryBottleFentanyl
+  suffix: fentanyl
+  parent: BaseChemistryBottleFilled
+  components:
+  - type: Label
+    currentLabel: reagent-name-fentanyl
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: Fentanyl
+        Quantity: 30
+
+- type: entity
+  id: KsChemistryBottleHemorrhinol
+  suffix: hemorrhinol
+  parent: BaseChemistryBottleFilled
+  components:
+  - type: Label
+    currentLabel: reagent-name-hemorrhinol
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: Hemorrhinol
+        Quantity: 30
+
+- type: entity
+  id: KsChemistryBottleChloralHydrate
+  suffix: chloral hydrate
+  parent: BaseChemistryBottleFilled
+  components:
+  - type: Label
+    currentLabel: reagent-name-chloral-hydrate
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: ChloralHydrate
+        Quantity: 30
+
+- type: entity
+  id: KsChemistryBottleTazinide
+  suffix: tazinide
+  parent: BaseChemistryBottleFilled
+  components:
+  - type: Label
+    currentLabel: reagent-name-tazinide
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: Tazinide
+        Quantity: 30
+
+- type: entity
+  id: KsChemistryBottleNorepinephricAcid
+  suffix: norepinephric acid
+  parent: BaseChemistryBottleFilled
+  components:
+  - type: Label
+    currentLabel: reagent-name-norepinephric-acid
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: NorepinephricAcid
+        Quantity: 30
+
+- type: entity
+  id: KsChemistryBottleHistamine
+  suffix: histamine
+  parent: BaseChemistryBottleFilled
+  components:
+  - type: Label
+    currentLabel: reagent-name-histamine
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: Histamine
+        Quantity: 30
+
+- type: entity
+  id: KsChemistryBottleGastroToxin
+  suffix: gastrotoxin
+  parent: BaseChemistryBottleFilled
+  components:
+  - type: Label
+    currentLabel: reagent-name-gastrotoxin
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: GastroToxin
+        Quantity: 30
+
+- type: entity
+  parent: PrefilledSyringe
+  id: KsSyringeMechanotoxin
+  suffix: mechanotoxin
+  components:
+  - type: Label
+    currentLabel: reagent-name-mechanotoxin
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: Mechanotoxin
+        Quantity: 15
+
+- type: entity
+  parent: PrefilledSyringe
+  id: KsSyringePhlogiston
+  suffix: phlogiston
+  components:
+  - type: Label
+    currentLabel: reagent-name-phlogiston
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: Phlogiston
+        Quantity: 15

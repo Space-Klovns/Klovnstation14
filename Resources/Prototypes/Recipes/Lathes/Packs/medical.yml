@@ -99,13 +99,13 @@
   - SyringeCryostasis
   - BluespaceBeaker
   - SyringeBluespace
-  - LauncherSyringe
-  - MiniSyringe
+  - KsMedicalSyringeGun # KS14: was LauncherSyringe and MiniSyringe
   - AdvancedJetInjector
 
 - type: latheRecipePack
   id: MedicalBoards
   recipes:
+  - KsSmokeMachineMachineCircuitboard # KS14
   - StasisBedMachineCircuitboard
   - CryoPodMachineCircuitboard
   - BiomassReclaimerMachineCircuitboard

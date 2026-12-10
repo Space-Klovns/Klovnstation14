@@ -316,16 +316,16 @@
   id: LauncherSyringe
   name: research-technology-launcher-syringe
   icon:
-    sprite: Objects/Weapons/Guns/Cannons/syringe_gun.rsi
-    state: syringe_gun
+    sprite: _KS14/Objects/Weapons/Guns/medical_syringe_gun.rsi # KS14: was the traitor gun's sprite
+    state: icon
   discipline: CivilianServices
-  tier: 3
-  cost: 15000
+  tier: 2 # KS14: was 3 at 15000 after BluespaceChemistry; now makes the medical syringe gun
+  cost: 7500
   recipeUnlocks:
-  - LauncherSyringe
-  - MiniSyringe
+  - KsMedicalSyringeGun
+  - KsSmokeMachineMachineCircuitboard # KS14: tg unlocks it with its medbay equipment
   # Goobstation R&D Console rework start
-  position: 2,7
+  position: 3,6
   technologyPrerequisites:
-  - BluespaceChemistry
+  - BiochemicalStasis
   # Goobstation R&D Console rework end

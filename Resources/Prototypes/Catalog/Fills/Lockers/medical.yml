@@ -89,6 +89,7 @@
   id: LockerFillChemistry
   table: !type:AllSelector
     children:
+    - id: KsWeaponMedicalSyringeGun # KS14
     - id: ClothingEyesGlassesChemical
     - id: ChemBag
     - id: RPLD # Starlight

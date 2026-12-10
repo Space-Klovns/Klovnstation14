@@ -110,3 +110,6 @@ PaperSalvageJobLabel: null
 
 #2026-11-23 White-phosphor scenario NVGs renamed to the advanced variant
 ScenarioNightVisionGogglesBasicWhite: ScenarioNightVisionGogglesAdvanced
+
+# 2026-12-10 Syringe guns fire ordinary syringes
+MiniSyringe: Syringe

@@ -1402,7 +1402,7 @@
   id: Syringe # Storage whitelist: ClothingBeltPlant, ChemBag, SmartFridge. CargoBounty: BountySyringe
 
 - type: Tag
-  id: SyringeGunAmmo # Storage whitelist: LauncherSyringe
+  id: SyringeGunAmmo # Storage whitelist: LauncherSyringe, KsWeaponMedicalSyringeGun # KS14
 
 - type: Tag
   id: Spellbook # Storage whitelist: Bookshelf

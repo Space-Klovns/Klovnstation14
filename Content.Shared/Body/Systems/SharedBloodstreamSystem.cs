@@ -340,6 +340,10 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
             // TODO: Use Solutions API for this when it exists
             TryRegulateBloodLevel(ent.AsNullable(), ent.Comp.BloodReferenceSolution.Volume);
         }
+
+        // KS14: the temporary solution is emptied too; the metabolizers empty the rest of the body's solutions
+        if (SolutionContainer.ResolveSolution(ent.Owner, ent.Comp.BloodTemporarySolutionName, ref ent.Comp.TemporarySolution))
+            SolutionContainer.RemoveAllSolution(ent.Comp.TemporarySolution.Value);
     }
 
     private void OnMetabolismExclusion(Entity<BloodstreamComponent> ent, ref MetabolismExclusionEvent args)
@@ -519,6 +523,7 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
         }
 
         var leakedBlood = SolutionContainer.SplitSolution(ent.Comp.BloodSolution.Value, amount);
+        KsKeepStayingReagents(ent.Comp.BloodSolution.Value, leakedBlood); // KS14
 
         if (!SolutionContainer.ResolveSolution(ent.Owner, ent.Comp.BloodTemporarySolutionName, ref ent.Comp.TemporarySolution, out var tempSolution))
             return true;
@@ -536,6 +541,23 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
 
         return true;
     }
+
+    // KS14 start
+    /// <summary>
+    ///     Puts back into the blood any reagent that bleeding must not take out of it.
+    /// </summary>
+    private void KsKeepStayingReagents(Entity<SolutionComponent> blood, Solution leaked)
+    {
+        foreach (var quantity in leaked.Contents.ToArray())
+        {
+            if (!ProtoMan.TryIndex<ReagentPrototype>(quantity.Reagent.Prototype, out var reagent) || !reagent.KsStaysInBlood)
+                continue;
+
+            var kept = leaked.RemoveReagent(quantity);
+            SolutionContainer.TryAddReagent(blood, quantity.Reagent, kept, out _);
+        }
+    }
+    // KS14 end
 
     /// <summary>
     /// Tries to make an entity bleed more or less.

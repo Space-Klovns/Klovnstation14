@@ -312,7 +312,7 @@
   components:
   - type: Metabolizer
     maxReagents: 6
-    stages: [ Digestion, Bloodstream, Metabolites ]
+    stages: [ Digestion, KsPillDigestion, Bloodstream, Metabolites ] # KS14: added KsPillDigestion
 
 - type: entity
   parent: OrganDionaBrain

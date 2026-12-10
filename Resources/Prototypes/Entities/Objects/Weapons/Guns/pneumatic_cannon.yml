@@ -146,7 +146,7 @@
 
 - type: entity
   name: syringe gun
-  parent: BaseStorageItem
+  parent: [BaseStorageItem, BaseSyndicateContraband] # KS14: a traitor item; medical gets KsWeaponMedicalSyringeGun
   id: LauncherSyringe
   description: Load full of poisoned syringes for optimal fun.
   components:
@@ -157,7 +157,7 @@
   - type: Storage
     maxItemSize: Normal
     grid:
-    - 0,0,2,0
+    - 0,0,0,0 # KS14: one syringe, was three
     whitelist:
       tags:
       - SyringeGunAmmo
@@ -175,9 +175,16 @@
   - type: ContainerAmmoProvider
     container: storagebase
   - type: Item
-    size: Large
+    size: Small # KS14: fits a pocket, was Large 3x2
     shape:
-    - 0,0,2,1
+    - 0,0,1,1
+  - type: Clothing # KS14: worn like a sidearm
+    sprite: _KS14/Objects/Weapons/Guns/syringe_gun_worn.rsi
+    quickEquip: false
+    slots:
+    - Back
+    - Belt
+    - suitStorage
   - type: ContainerContainer
     containers:
       storagebase: !type:Container

@@ -56,5 +56,12 @@ public sealed partial class EdiblePrototype : IPrototype
     [DataField]
     public SpriteSpecifier? VerbIcon;
 
+    // KS14 start
+    /// <summary>
+    /// The stomach solution this goes into when swallowed. Null uses the stomach's main solution.
+    /// </summary>
+    [DataField]
+    public string? KsStomachSolution;
+    // KS14 end
 
 }

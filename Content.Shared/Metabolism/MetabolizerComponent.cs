@@ -1,4 +1,5 @@
 using Content.Shared.Body.Components;
+using Content.Shared.Body.Systems; // KS14
 using Content.Shared.FixedPoint;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
@@ -66,6 +67,14 @@ public sealed partial class MetabolizerComponent : Component
             SolutionOnBody = false,
             TransferSolutionName = BloodstreamComponent.DefaultBloodSolutionName,
             TransferEfficacy = 0.5
+        },
+        // KS14: pills sit in their own stomach solution and reach the blood whole
+        ["KsPillDigestion"] = new()
+        {
+            SolutionName = StomachSystem.KsPillSolutionName,
+            SolutionOnBody = false,
+            TransferSolutionName = BloodstreamComponent.DefaultBloodSolutionName,
+            KsEffectsStage = "Digestion",
         },
         ["Bloodstream"] = new()
         {
@@ -156,4 +165,12 @@ public sealed partial class MetabolismSolutionEntry
     /// </summary>
     [DataField]
     public bool TransferSolutionOnBody = true;
+
+    // KS14 start
+    /// <summary>
+    /// Which stage's metabolism entries reagents use while in this solution. Null uses the stage this entry is keyed by.
+    /// </summary>
+    [DataField]
+    public ProtoId<MetabolismStagePrototype>? KsEffectsStage;
+    // KS14 end
 }

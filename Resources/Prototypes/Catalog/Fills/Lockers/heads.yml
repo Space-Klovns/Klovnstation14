@@ -221,6 +221,8 @@
     - id: Hypospray
     - id: MedTekCartridge
     - id: CloningConsoleComputerCircuitboard # ks14
+    - id: KsWeaponMedicalSyringeGun # KS14
+    - id: KsBoxPax # KS14
     - id: CloningPodMachineCircuitboard # ks14
     - id: MedicalScannerMachineCircuitboard # ks14
     # Standard command gear

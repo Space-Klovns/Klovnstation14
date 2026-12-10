@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server.Chemistry.Components;
+using Content.Shared._KS14.Chemistry.ChemMaster;
+using Content.Shared._KS14.Labels;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
@@ -84,7 +87,7 @@ public sealed class KsChemMasterTest : GameTest
     [TestCase(20u, 214748365u)] // The original multiplication wrapped to a small positive volume.
     [TestCase(2u, 0u)]
     [TestCase(0u, 1u)]
-    [TestCase(21u, 1u)]
+    [TestCase(51u, 1u)] // Just over the machine's pill limit.
     public async Task RejectsInvalidRequest(uint dosage, uint number)
     {
         await WithMachine(false, () =>
@@ -309,6 +312,105 @@ public sealed class KsChemMasterTest : GameTest
         });
     }
 
+    [Test]
+    public async Task MakesPillsUpToTheMachineLimit()
+    {
+        await WithMachine(false, () =>
+        {
+            var limit = _entities.GetComponent<ChemMasterComponent>(_machineUid).PillDosageLimit;
+            Create(limit, 1);
+            var pill = _storageComponent.Container.ContainedEntities.Single();
+            Assert.That(_solutions.TryGetSolution(pill, SharedChemMaster.PillSolutionName, out _, out var solution), Is.True);
+            Assert.That(solution!.Volume, Is.EqualTo((FixedPoint2) limit));
+        });
+    }
+
+    [Test]
+    public async Task MakesPillsFromAJug()
+    {
+        await WithMachine(true, () =>
+        {
+            Create(10, 1);
+            Assert.That(_created, Has.Count.EqualTo(1), "A jug must work as the ChemMaster's input container.");
+        }, inputPrototype: "Jug");
+    }
+
+    [Test]
+    public async Task RelabelsTheInputContainer()
+    {
+        await WithMachine(false, () =>
+        {
+            var input = Server.System<ItemSlotsSystem>().GetItemOrNull(_machineUid, SharedChemMaster.InputSlotName)!.Value;
+            var maxLength = _entities.GetComponent<KsSlotLabelerComponent>(_machineUid).MaxLength;
+
+            Relabel("acid");
+            Assert.That(Label(input), Is.EqualTo("acid"));
+            Assert.That(Server.System<SharedUserInterfaceSystem>().TryGetUiState<ChemMasterBoundUserInterfaceState>(
+                _machineUid, ChemMasterUiKey.Key, out var state), Is.True);
+            Assert.That(state!.KsInputLabel, Is.EqualTo("acid"), "The window must be sent the container's new label.");
+
+            Relabel(new string('x', maxLength + 1));
+            Assert.That(Label(input), Is.EqualTo("acid"), "An over-long label must be refused.");
+
+            Relabel("");
+            Assert.That(Label(input), Is.Null, "An empty label removes it.");
+        });
+    }
+
+    private void Relabel(string label)
+    {
+        _entities.EventBus.RaiseLocalEvent(_machineUid, new KsSlotLabelerSetLabelMessage(label)
+        {
+            Actor = _actorUid,
+            UiKey = ChemMasterUiKey.Key,
+        });
+    }
+
+    [Test]
+    public async Task RemembersOutputFields()
+    {
+        await WithMachine(false, () =>
+        {
+            var chemMaster = _entities.GetComponent<ChemMasterComponent>(_machineUid);
+
+            Remember(KsChemMasterRememberField.PillDosage, 15);
+            Remember(KsChemMasterRememberField.PillNumber, 4);
+            Remember(KsChemMasterRememberField.BottleDosage, 25);
+            Remember(KsChemMasterRememberField.Label, 0, "custom");
+
+            Assert.That(chemMaster.KsPillDosage, Is.EqualTo(15u));
+            Assert.That(chemMaster.KsPillNumber, Is.EqualTo(4u));
+            Assert.That(chemMaster.KsBottleDosage, Is.EqualTo(25u));
+            Assert.That(chemMaster.KsLabel, Is.EqualTo("custom"));
+
+            Assert.That(Server.System<SharedUserInterfaceSystem>().TryGetUiState<ChemMasterBoundUserInterfaceState>(
+                _machineUid, ChemMasterUiKey.Key, out var state), Is.True);
+            Assert.That(state!.KsPillDosage, Is.EqualTo(15u), "The window must be sent what the machine remembers.");
+            Assert.That(state.KsPillNumber, Is.EqualTo(4u));
+            Assert.That(state.KsBottleDosage, Is.EqualTo(25u));
+            Assert.That(state.KsLabel, Is.EqualTo("custom"));
+
+            // Out-of-range values are refused, and clearing the label returns it to the generated one.
+            Remember(KsChemMasterRememberField.PillDosage, chemMaster.PillDosageLimit + 1);
+            Remember(KsChemMasterRememberField.PillDosage, 0);
+            Remember(KsChemMasterRememberField.Label, 0, new string('x', (int) SharedChemMaster.LabelMaxLength + 1));
+            Assert.That(chemMaster.KsPillDosage, Is.EqualTo(15u));
+            Assert.That(chemMaster.KsLabel, Is.EqualTo("custom"));
+
+            Remember(KsChemMasterRememberField.Label, 0, "");
+            Assert.That(chemMaster.KsLabel, Is.Null);
+        });
+    }
+
+    private void Remember(KsChemMasterRememberField field, uint amount, string? label = null)
+    {
+        _entities.EventBus.RaiseLocalEvent(_machineUid, new KsChemMasterRememberMessage(field, amount, label)
+        {
+            Actor = _actorUid,
+            UiKey = ChemMasterUiKey.Key,
+        });
+    }
+
     private void Create(uint dosage, uint number, string label = "medicine")
     {
         _entities.EventBus.RaiseLocalEvent(_machineUid, new ChemMasterCreatePillsMessage(dosage, number, label)
@@ -318,7 +420,7 @@ public sealed class KsChemMasterTest : GameTest
         });
     }
 
-    private string? Label(EntityUid uid) => _entities.GetComponent<LabelComponent>(uid).CurrentLabel;
+    private string? Label(EntityUid uid) => _entities.TryGetComponent<LabelComponent>(uid, out var label) ? label.CurrentLabel : null;
 
     private IEnumerable<AudioComponent> NewInsertionSounds()
     {
@@ -338,7 +440,7 @@ public sealed class KsChemMasterTest : GameTest
             Assert.That(_created, Is.Empty, "Invalid requests must be rejected before spawning entities.");
     }
 
-    private async Task WithMachine(bool external, Action assertions, bool highDose = false)
+    private async Task WithMachine(bool external, Action assertions, bool highDose = false, EntProtoId? inputPrototype = null)
     {
         var map = await Pair.CreateTestMap();
         _entities = Server.ResolveDependency<IEntityManager>();
@@ -348,7 +450,7 @@ public sealed class KsChemMasterTest : GameTest
             _machineUid = _entities.SpawnEntity(highDose ? _highDosePrototype : MachinePrototype, map.GridCoords);
             _actorUid = _entities.SpawnEntity(null, map.GridCoords);
             _canisterUid = _entities.SpawnEntity(CanisterPrototype, map.GridCoords);
-            var beakerUid = _entities.SpawnEntity(BeakerPrototype, map.GridCoords);
+            var beakerUid = _entities.SpawnEntity(inputPrototype ?? BeakerPrototype, map.GridCoords);
             var itemSlotsSystem = Server.System<ItemSlotsSystem>();
             Assert.That(itemSlotsSystem.TryInsert(_machineUid, SharedChemMaster.OutputSlotName, _canisterUid, user: null), Is.True);
             Assert.That(itemSlotsSystem.TryInsert(_machineUid, SharedChemMaster.InputSlotName, beakerUid, user: null), Is.True);
@@ -360,8 +462,11 @@ public sealed class KsChemMasterTest : GameTest
                 Actor = _actorUid,
                 UiKey = ChemMasterUiKey.Key,
             });
-            Assert.That(_solutions.TryGetSolution(external ? beakerUid : _machineUid,
-                external ? "beaker" : SharedChemMaster.BufferSolutionName, out var source, out var solution), Is.True);
+            Entity<SolutionComponent>? source;
+            Solution? solution;
+            Assert.That(external
+                ? _solutions.TryGetFitsInDispenser(beakerUid, out source, out solution)
+                : _solutions.TryGetSolution(_machineUid, SharedChemMaster.BufferSolutionName, out source, out solution), Is.True);
             _source = solution!;
             Assert.That(_solutions.TryAddReagent(source!.Value, WaterReagent, 50), Is.True);
             Assert.That(_solutions.TryAddReagent(source.Value, SugarReagent, 50), Is.True);

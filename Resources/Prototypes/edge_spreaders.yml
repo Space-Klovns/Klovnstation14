@@ -8,7 +8,7 @@
 
 - type: edgeSpreader
   id: Smoke
-  updatesPerSecond: 8
+  updatesPerSecond: 16 # KS14: was 8
 
 - type: edgeSpreader
   id: MetalFoam

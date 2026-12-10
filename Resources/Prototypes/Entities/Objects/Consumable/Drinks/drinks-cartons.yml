@@ -44,7 +44,7 @@
   - type: Item
     size: Large
     shape:
-    - 0,0,1,3
+    - 0,0,1,2 # KS14: 2x3, was 2x4
   - type: Tag
     tags:
     - DrinkBottle # Need this to fit in the soda dispenser, probably needs a better name

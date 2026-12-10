@@ -9,6 +9,8 @@
   - type: Item
     size: Large
     sprite: Objects/Specific/Chemistry/jug.rsi
+    shape: # KS14: 2x3 in bags, was the Large default of 4x2
+    - 0,0,1,2
   - type: SolutionContainerVisuals
     maxFillLevels: 6
     inHandsMaxFillLevels: 5
@@ -19,6 +21,9 @@
   - type: Tag
     tags:
     - ChemDispensable
+    - KsJug # KS14: fits a storage's jug slots
+  - type: FitsInDispenser # KS14: goes in the ChemMaster like a beaker
+    solution: drink
   - type: EmitSoundOnPickup # KS14: pickup/drop sounds
     sound:
       path: /Audio/_KS14/Handling/beaker_pickup.ogg

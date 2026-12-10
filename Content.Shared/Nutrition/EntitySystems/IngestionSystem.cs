@@ -316,18 +316,16 @@ public sealed partial class IngestionSystem : EntitySystem
         Entity<StomachComponent>? stomachToUse = null;
         foreach (var ent in stomachs)
         {
-            var owner = ent.Owner;
-            if (!_solutionContainer.ResolveSolution(owner, StomachSystem.DefaultSolutionName, ref ent.Comp.Solution, out var stomachSol))
-                continue;
-
-            if (stomachSol.AvailableVolume <= highestAvailable)
+            // KS14: the pill solution shares the stomach's room. Was the stomach solution's AvailableVolume
+            var available = _stomach.KsGetAvailableVolume(ent.Owner);
+            if (available <= highestAvailable)
                 continue;
 
             if (!IsDigestibleBy(food, ent))
                 continue;
 
             stomachToUse = ent;
-            highestAvailable = stomachSol.AvailableVolume;
+            highestAvailable = available;
         }
 
         // All stomachs are full or we have no stomachs
@@ -383,7 +381,9 @@ public sealed partial class IngestionSystem : EntitySystem
         };
         RaiseLocalEvent(food, ref afterEv);
 
-        _stomach.TryTransferSolution((stomachToUse.Value, stomachToUse.Value.Comp), split);
+        // KS14: an edible type can pick its stomach solution, so pills go to the one without the digestion loss
+        var stomachSolution = GetEdibleType(food) is { } edibleType ? ProtoMan.Index(edibleType).KsStomachSolution : null;
+        _stomach.TryTransferSolution((stomachToUse.Value, stomachToUse.Value.Comp), split, stomachSolution);
 
         if (!afterEv.Destroy)
         {

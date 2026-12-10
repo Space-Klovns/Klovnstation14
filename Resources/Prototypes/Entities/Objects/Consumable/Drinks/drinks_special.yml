@@ -25,6 +25,8 @@
   components:
   - type: Item
     size: Large
+    shape: # KS14: 2x3 in bags, was the Large default of 4x2
+    - 0,0,1,2
   - type: Solution
     solution:
       reagents:
@@ -126,7 +128,7 @@
   - type: Item
     sprite: Objects/Consumable/Drinks/shaker.rsi
     shape:
-    - 0,0,0,2 # 3 tall
+    - 0,0,0,1 # KS14: 1x2, was 3 tall
   - type: PhysicalComposition
     materialComposition:
       Steel: 50

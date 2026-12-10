@@ -1,3 +1,4 @@
+using Content.Shared.Chemistry.Reagent; // KS14
 using Robust.Shared.Serialization;
 
 namespace Content.Shared.MedicalScanner;
@@ -28,6 +29,18 @@ public struct HealthAnalyzerUiState
     public bool? ScanMode;
     public bool? Bleeding;
     public bool? Unrevivable;
+
+    // KS14 start
+    /// <summary>
+    /// Reagents in the bloodstream, blood itself left out. Null when not scanned.
+    /// </summary>
+    public List<ReagentQuantity>? KsBloodReagents;
+
+    /// <summary>
+    /// Reagents still in the stomachs, waiting to be absorbed. Null when not scanned.
+    /// </summary>
+    public List<ReagentQuantity>? KsStomachReagents;
+    // KS14 end
 
     public HealthAnalyzerUiState() { }
 
