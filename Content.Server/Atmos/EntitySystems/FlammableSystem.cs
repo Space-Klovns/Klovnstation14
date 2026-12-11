@@ -1,3 +1,4 @@
+using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
 using Content.Server.Administration.Logs;
 using Content.Server.Atmos.Components;
 using Content.Server.Stunnable;
@@ -152,7 +153,7 @@ namespace Content.Server.Atmos.EntitySystems
                 return;
 
             var isHotEvent = new IsHotEvent();
-            RaiseLocalEvent(args.Used, isHotEvent);
+            RaiseLocalEvent(args.Used, ref /* KS14: by ref */ isHotEvent);
 
             if (!isHotEvent.IsHot)
                 return;
@@ -185,7 +186,7 @@ namespace Content.Server.Atmos.EntitySystems
             }
             else
             {
-                _popup.PopupEntity(Loc.GetString(component.ExtinguishFailed), uid);
+                _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */(component.ExtinguishFailed), uid);
             }
         }
 
@@ -232,7 +233,7 @@ namespace Content.Server.Atmos.EntitySystems
             SetFireStacks(otherUid, avg / mass2, otherFlammable, ignite: true);
         }
 
-        private void OnIsHot(EntityUid uid, FlammableComponent flammable, IsHotEvent args)
+        private void OnIsHot(EntityUid uid, FlammableComponent flammable, ref /* KS14: by ref */ IsHotEvent args)
         {
             args.IsHot = flammable.OnFire;
         }
@@ -277,6 +278,11 @@ namespace Content.Server.Atmos.EntitySystems
             _appearance.SetData(uid, FireVisuals.OnFire, flammable.OnFire, appearance);
             _appearance.SetData(uid, FireVisuals.FireStacks, flammable.FireStacks, appearance);
 
+            if (flammable.Displacement != null)
+                _appearance.SetData(uid, FireVisuals.FireDisplacement, flammable.Displacement.Value.Id, appearance);
+            else
+                _appearance.RemoveData(uid, FireVisuals.FireDisplacement);
+
             // Also enable toggleable-light visuals
             // This is intended so that matches & candles can re-use code for un-shaded layers on in-hand sprites.
             // However, this could cause conflicts if something is ACTUALLY both a toggleable light and flammable.
@@ -305,7 +311,7 @@ namespace Content.Server.Atmos.EntitySystems
             }
             else
             {
-                flammable.OnFire |= ignite;
+                flammable.OnFire |= ignite && (flammable.OnFire || KsCanBurn(uid)) /* KS14: something may keep it from catching fire */;
                 UpdateAppearance(uid, flammable);
             }
         }
@@ -341,7 +347,7 @@ namespace Content.Server.Atmos.EntitySystems
                 flammable.FireStacks = Math.Max(flammable.FirestacksOnIgnite, flammable.FireStacks);
             }
 
-            if (flammable.FireStacks > 0 && !flammable.OnFire)
+            if (flammable.FireStacks > 0 && !flammable.OnFire && KsCanBurn(uid) /* KS14: something may keep it from catching fire */)
             {
                 if (ignitionSourceUser != null)
                     _adminLogger.Add(LogType.Flammable, $"{ToPrettyString(uid):target} set on fire by {ToPrettyString(ignitionSourceUser.Value):actor} with {ToPrettyString(ignitionSource):tool}");
@@ -382,7 +388,8 @@ namespace Content.Server.Atmos.EntitySystems
         }
 
         public void Resist(EntityUid uid,
-            FlammableComponent? flammable = null)
+            FlammableComponent? flammable = null,
+            bool keepHold = false /* KS14: see NpcStopDropRollSystem */)
         {
             if (!Resolve(uid, ref flammable))
                 return;
@@ -392,8 +399,8 @@ namespace Content.Server.Atmos.EntitySystems
 
             flammable.ResistCompleteTime = _timing.CurTime + flammable.ResistTime;
 
-            _popup.PopupEntity(Loc.GetString("flammable-component-resist-message"), uid, uid);
-            _stunSystem.TryUpdateParalyzeDuration(uid, flammable.ResistTime);
+            _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("flammable-component-resist-message"), uid, uid);
+            _stunSystem.TryUpdateParalyzeDuration(uid, flammable.ResistTime, drop: !keepHold /* KS14 */);
         }
 
         public override void Update(float frameTime)
@@ -440,6 +447,18 @@ namespace Content.Server.Atmos.EntitySystems
                     continue;
                 }
 
+                // KS14 start: something may put it out, as foam does
+                if (!KsCanBurn(uid))
+                {
+                    Extinguish(uid, flammable);
+                    if (!flammable.OnFire)
+                    {
+                        _alertsSystem.ClearAlert(uid, flammable.FireAlert);
+                        continue;
+                    }
+                }
+                // KS14 end
+
                 _alertsSystem.ShowAlert(uid, flammable.FireAlert);
 
                 if (flammable.FireStacks > 0)
@@ -457,7 +476,7 @@ namespace Content.Server.Atmos.EntitySystems
                     _ignitionSourceSystem.SetIgnited((uid, source));
 
                     if (TryComp(uid, out TemperatureComponent? temp))
-                        _temperatureSystem.ChangeHeat(uid, 12500 * flammable.FireStacks, false, temp);
+                        _temperatureSystem.ChangeHeat(uid, flammable.HeatPerFireStack /* KS14: 12500 -> datafield */ * flammable.FireStacks, false, temp);
 
                     var ev = new GetFireProtectionEvent();
                     // let the thing on fire handle it
@@ -475,6 +494,27 @@ namespace Content.Server.Atmos.EntitySystems
                     Extinguish(uid, flammable);
                 }
             }
+        }
+
+        public void CopyComponent(Entity<FlammableComponent?> entity, EntityUid clone)
+        {
+            if (!Resolve(entity, ref entity.Comp, false))
+                return;
+
+            // Don't clone being on fire here.
+            var cloneComp = EnsureComp<FlammableComponent>(clone);
+            cloneComp.Displacement = entity.Comp.Displacement;
+            cloneComp.AlwaysCombustible = entity.Comp.AlwaysCombustible;
+            cloneComp.CanExtinguish = entity.Comp.CanExtinguish;
+            cloneComp.Damage = entity.Comp.Damage.Clone();
+            cloneComp.FirestackFade = entity.Comp.FirestackFade;
+            cloneComp.FirestacksOnIgnite = entity.Comp.FirestacksOnIgnite;
+            cloneComp.MaximumFireStacks = entity.Comp.MaximumFireStacks;
+            cloneComp.MinimumFireStacks = entity.Comp.MinimumFireStacks;
+            cloneComp.ResistTime = entity.Comp.ResistTime;
+            Dirty(clone, cloneComp);
+
+            UpdateAppearance(clone, cloneComp);
         }
     }
 }

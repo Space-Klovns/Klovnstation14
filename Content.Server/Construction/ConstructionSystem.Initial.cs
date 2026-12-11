@@ -1,3 +1,4 @@
+using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -32,6 +33,7 @@ namespace Content.Server.Construction
         [Dependency] private EntityLookupSystem _lookupSystem = default!;
         [Dependency] private SharedTransformSystem _transformSystem = default!;
         [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
+        [Dependency] private Content.Shared._KS14.LearnedRecipes.KsLearnedRecipesSystem _learnedRecipesSystem = default!; // KS14
 
         // --- WARNING! LEGACY CODE AHEAD! ---
         // This entire file contains the legacy code for initial construction.
@@ -48,7 +50,7 @@ namespace Content.Server.Construction
         }
 
         // LEGACY CODE. See warning at the top of the file!
-        private IEnumerable<EntityUid> EnumerateNearby(EntityUid user)
+        public /* KS14: was private, for KsNearbyEntitiesCondition */ IEnumerable<EntityUid> EnumerateNearby(EntityUid user)
         {
             foreach (var item in _handsSystem.EnumerateHeld(user))
             {
@@ -108,7 +110,7 @@ namespace Content.Server.Construction
 
             if (existed)
             {
-                _popup.PopupEntity(Loc.GetString("construction-system-construct-cannot-start-another-construction"), user, user);
+                _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("construction-system-construct-cannot-start-another-construction"), user, user);
                 return null;
             }
 
@@ -262,7 +264,7 @@ namespace Content.Server.Construction
 
             if (failed)
             {
-                _popup.PopupEntity(Loc.GetString("construction-system-construct-no-materials"), user, user);
+                _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("construction-system-construct-no-materials"), user, user);
                 FailCleanup();
                 return null;
             }
@@ -371,9 +373,10 @@ namespace Content.Server.Construction
                 return false;
             }
 
-            if (_whitelistSystem.IsWhitelistFail(constructionPrototype.EntityWhitelist, user))
+            if (_whitelistSystem.IsWhitelistFail(constructionPrototype.EntityWhitelist, user)
+                || !_learnedRecipesSystem.CanUse(user, constructionPrototype)) // KS14
             {
-                _popup.PopupEntity(Loc.GetString("construction-system-cannot-start"), user, user);
+                _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("construction-system-cannot-start"), user, user);
                 return false;
             }
 
@@ -390,7 +393,10 @@ namespace Content.Server.Construction
             foreach (var condition in constructionPrototype.Conditions)
             {
                 if (!condition.Condition(user, user.ToCoordinates(0, 0), Direction.South))
+                {
+                    _popup.PopupEntity(KsPopupMessage.Create("construction-system-cannot-start"), user, user); // KS14: upstream fails silently
                     return false;
+                }
             }
 
             if (pathFind == null)
@@ -456,17 +462,23 @@ namespace Content.Server.Construction
                 return;
             }
 
-            if (_whitelistSystem.IsWhitelistFail(constructionPrototype.EntityWhitelist, user))
+            if (_whitelistSystem.IsWhitelistFail(constructionPrototype.EntityWhitelist, user)
+                || !_learnedRecipesSystem.CanUse(user, constructionPrototype)) // KS14
             {
-                _popup.PopupEntity(Loc.GetString("construction-system-cannot-start"), user, user);
+                _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("construction-system-cannot-start"), user, user);
                 return;
             }
 
             if (_container.IsEntityInContainer(user))
             {
-                _popup.PopupEntity(Loc.GetString("construction-system-inside-container"), user, user);
+                _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("construction-system-inside-container"), user, user);
                 return;
             }
+
+            // KS14 start: KsCanStartConstructionEvent, e.g. no building inside crew vehicles
+            if (!KsCanStartConstruction(user, GetCoordinates(ev.Location), constructionPrototype, ev.Ack, args.SenderSession))
+                return;
+            // KS14 end
 
             var startNode = constructionGraph.Nodes[constructionPrototype.StartNode];
             var targetNode = constructionGraph.Nodes[constructionPrototype.TargetNode];
@@ -477,7 +489,7 @@ namespace Content.Server.Construction
             {
                 if (!set.Add(ev.Ack))
                 {
-                    _popup.PopupEntity(Loc.GetString("construction-system-already-building"), user, user);
+                    _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("construction-system-already-building"), user, user);
                     return;
                 }
             }

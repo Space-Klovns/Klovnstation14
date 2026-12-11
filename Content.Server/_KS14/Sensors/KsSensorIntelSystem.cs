@@ -72,29 +72,15 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnThermalSourceLifecycle(EntityUid uid, KsThermalSourceComponent comp, ComponentStartup args) => DirtySignatureGrid(uid);
     [SubscribeLocalEvent]
-    private void OnThermalSourceLifecycle(EntityUid uid, KsThermalSourceComponent comp, ComponentShutdown args) => DirtySignatureGrid(uid);
+    private void OnThermalSourceLifecycle(EntityUid uid, KsThermalSourceComponent comp, ref ComponentShutdown args) => DirtySignatureGrid(uid);
     [SubscribeLocalEvent]
     private void OnThermalSourceAnchor(EntityUid uid, KsThermalSourceComponent comp, ref AnchorStateChangedEvent args) => DirtySignatureGrid(uid);
     [SubscribeLocalEvent]
     private void OnRadarSourceLifecycle(EntityUid uid, KsRadarSourceComponent comp, ComponentStartup args) => DirtySignatureGrid(uid);
     [SubscribeLocalEvent]
-    private void OnRadarSourceLifecycle(EntityUid uid, KsRadarSourceComponent comp, ComponentShutdown args) => DirtySignatureGrid(uid);
+    private void OnRadarSourceLifecycle(EntityUid uid, KsRadarSourceComponent comp, ref ComponentShutdown args) => DirtySignatureGrid(uid);
     [SubscribeLocalEvent]
     private void OnRadarSourceAnchor(EntityUid uid, KsRadarSourceComponent comp, ref AnchorStateChangedEvent args) => DirtySignatureGrid(uid);
-
-    [SubscribeLocalEvent]
-    private void OnThermalSourceReAnchor(EntityUid uid, KsThermalSourceComponent comp, ref ReAnchorEvent args)
-    {
-        _dirtySignatureGrids.Add(args.OldGrid);
-        _dirtySignatureGrids.Add(args.Grid);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnRadarSourceReAnchor(EntityUid uid, KsRadarSourceComponent comp, ref ReAnchorEvent args)
-    {
-        _dirtySignatureGrids.Add(args.OldGrid);
-        _dirtySignatureGrids.Add(args.Grid);
-    }
 
     [SubscribeLocalEvent]
     private void OnGridTileChanged(EntityUid uid, MapGridComponent comp, ref TileChangedEvent args) => _dirtySignatureGrids.Add(uid);

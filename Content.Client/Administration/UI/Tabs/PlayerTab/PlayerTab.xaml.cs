@@ -113,6 +113,12 @@ public sealed partial class PlayerTab : Control
             OverlayButton.OnPressed -= OverlayButtonPressed;
 
             ListHeader.OnHeaderClicked -= HeaderClicked;
+
+            // KS14 start: the configuration manager outlives this tab, which holds the AdminSystem it was made for
+            _config.UnsubValueChanged(CCVars.AdminPlayerTabRoleSetting, RoleSettingChanged);
+            _config.UnsubValueChanged(CCVars.AdminPlayerTabColorSetting, ColorSettingChanged);
+            _config.UnsubValueChanged(CCVars.AdminPlayerTabSymbolSetting, SymbolSettingChanged);
+            // KS14 end
         }
     }
 
@@ -169,7 +175,8 @@ public sealed partial class PlayerTab : Control
             new StyleBoxFlat(button.Index % 2 == 0 ? _altColor : _defaultColor),
             _playerTabColorSetting,
             _playerTabRoleSetting,
-            _playerTabSymbolSetting);
+            _playerTabSymbolSetting,
+            button.Index % 2 == 0 /* KS14: added arg */);
         button.AddChild(entry);
         button.ToolTip = $"{player.Username}, {player.CharacterName}, {player.IdentityName}, {player.StartingJob}";
         button.StyleClasses.Clear();

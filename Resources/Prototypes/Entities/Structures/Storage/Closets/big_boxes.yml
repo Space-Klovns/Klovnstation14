@@ -22,6 +22,9 @@
             - MobLayer
           hard: true
     - type: Pullable
+    - type: Vehicle
+    - type: ContainerVehicle
+      containerId: entity_storage
     - type: CardboardBox
       effectSound: /Audio/Effects/chime.ogg
     - type: InputMover
@@ -38,7 +41,8 @@
       damageContainer: Box
     - type: Sprite
       noRot: true
-      sprite: Structures/Storage/closet.rsi
+      sprite: _KS14/Structures/Storage/closet.rsi # KS14: Structures/Storage/closet.rsi -> _KS14/Structures/Storage/closet.rsi, tgstation's closets
+      offset: 0,0.25 # KS14: tgstation's closets are 48px tall and stand on the bottom of their tile
       layers:
       - state: cardboard
         map: ["enum.StorageVisualLayers.Base"]
@@ -57,6 +61,11 @@
       containers:
         - entity_storage
     - type: GravityAffected
+    - type: MovementSpeedModifier
+      weightlessModifier: 0
+      acceleration: 2
+      friction: 2
+      frictionNoInput: 6
 
 - type: entity
   id: StealthBox

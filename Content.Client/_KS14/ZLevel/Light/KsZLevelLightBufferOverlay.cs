@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.OverlayZIndex;
 using Content.Client.Light;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.ZLevel;
@@ -39,10 +40,10 @@ public sealed partial class KsZLevelLightBufferOverlay : Overlay
     ///     The last thing to add light before the blur, so that what it adds gets blurred.
     /// </summary>
     /// <remarks>
-    ///     This ties with <see cref="TileEmissionOverlay"/>, which is harmless: both only add light, and
-    ///         addition does not care which order it happens in.
+    ///     Written after <see cref="TileEmissionOverlay"/> in <see cref="BeforeLightingZIndex"/>, but both only add
+    ///         light, and addition does not care which order it happens in.
     /// </remarks>
-    public const int ContentZIndex = LightBlurOverlay.ContentZIndex - 1;
+    public static readonly int ContentZIndex = BeforeLightingZIndex.ZLevelLightBuffer.ToZIndex();
 
     /// <summary>
     ///     <see cref="SharedPointLightComponent"/>'s own defaults, which have no named constants to borrow.
@@ -123,9 +124,8 @@ public sealed partial class KsZLevelLightBufferOverlay : Overlay
             (Vector2)target.Size / (Vector2)viewport.LightRenderTarget.Size;
 
         var hasLightFromAbove = TryGetLightFromAbove(mapUid, out var aboveCapture, out var aboveDim);
-        var hasLightFromBelow = TryGetLightFromBelow(mapUid, out var belowCapture, out var belowDim);
-
-        if (!hasLightFromAbove && !hasLightFromBelow)
+        // KS14: no light from below - a platform crossing a gap is lit only by the z-level above it
+        if (!hasLightFromAbove)
             return;
 
         // The light target is not the viewport's resolution, so world-space geometry drawn into it needs the
@@ -137,17 +137,15 @@ public sealed partial class KsZLevelLightBufferOverlay : Overlay
         var debugFlat = _lightBufferSystem.DebugFlat;
         var shader = _shader;
 
-        // Both can land on one pass - a platform partway up a shaft is lit by the floor it left and by the
-        //      one it is heading for - and the shader is additive, so the two simply sum.
-        if (hasLightFromAbove)
-            Composite(aboveCapture, aboveDim, maskWeight: 1f);
+        // A Vector3, not a Color: a colour uniform is converted to linear on the way in, and the light map holds
+        //      the ambient colour as it is.
+        _zLevelSystem.TryGetZLevelAbove(mapUid, out var aboveEntity);
+        var sharedAmbient = aboveEntity is { } above
+            ? KsZLevelLightLeak.GetSharedAmbient(GetAmbient(above.Owner), GetAmbient(mapUid))
+            : Vector3.Zero;
 
-        if (hasLightFromBelow)
-            Composite(belowCapture, belowDim, maskWeight: 0f);
+        Composite(aboveCapture, aboveDim, maskWeight: 1f);
 
-        // One shader instance serves both, because RenderInRenderTarget flushes the render queue around the
-        //      action it is handed (Clyde.HLR.cs): each composite's uniforms are consumed before the next
-        //      one sets its own.
         void Composite(KsZLevelLightCapture capture, float dim, float maskWeight)
         {
             // Drawn over the world area it covered when it was taken, which is what lines it up against a
@@ -158,6 +156,7 @@ public sealed partial class KsZLevelLightBufferOverlay : Overlay
             shader.SetParameter("MASK_TEXTURE", capture.Colour.Texture);
             shader.SetParameter("dim", dim);
             shader.SetParameter("maskWeight", maskWeight);
+            shader.SetParameter("sharedAmbient", sharedAmbient);
 
             worldHandle.RenderInRenderTarget(
                 target,
@@ -182,46 +181,9 @@ public sealed partial class KsZLevelLightBufferOverlay : Overlay
         }
     }
 
-    /// <summary>
-    ///     The captured light map of the z-level a gap map is crossing away from, and how much of it survives
-    ///         the climb.
-    /// </summary>
-    /// <remarks>
-    ///     Only a gap map is ever lit from below, and it is the one pass that has to be. A z-level is a floor
-    ///         with lights standing on it; a gap is empty air with one grid floating in it, so the only thing
-    ///         that can light that grid's underside is the room underneath it.
-    ///     Without this the grid is not merely dim, it is invisible for as long as the viewer's FOV is on.
-    ///         The engine strips light from an occluder's own tiles - fov-lighting.swsl samples the near face
-    ///         of the depth map, unlike the hard FOV pass, which samples the far one - and hands it back by
-    ///         bleeding light from the lit pixels beside it (Clyde.LightRendering.cs, BlurOntoWalls and
-    ///         MergeWallLayer). A hull with nothing lit around it therefore bleeds black and disappears,
-    ///         outer walls and all, while everything on an ordinary z-level has a lit floor next to it.
-    /// </remarks>
-    private bool TryGetLightFromBelow(EntityUid mapUid, out KsZLevelLightCapture capture, out float dim)
+    private Color GetAmbient(EntityUid mapUid)
     {
-        capture = default!;
-        dim = 0f;
-
-        if (!_entityManager.TryGetComponent<KsZLevelGapComponent>(mapUid, out var gapComponent))
-            return false;
-
-        if (!_entityManager.TryGetComponent<MapComponent>(gapComponent.LowerZLevel, out var anchorMapComponent))
-            return false;
-
-        if (!_lightBufferSystem!.TryGetCapture(anchorMapComponent.MapId, out capture))
-            return false;
-
-        // How far the grid has actually climbed, rather than its progress: the same real distance the
-        //      downward leak attenuates over, so a platform just off the floor is bright and one near the
-        //      ceiling is not.
-        dim = KsZLevelLightLeak.GetHoleFactor(
-            SharedKsZLevelGapSystem.GetPlaneAltitude((mapUid, gapComponent)) * _levelHeight,
-            _referenceRadius,
-            DefaultFalloff,
-            DefaultCurveFactor
-        ) * _energyMultiplier;
-
-        return dim > 0f;
+        return _entityManager.GetComponentOrNull<MapLightComponent>(mapUid)?.AmbientLightColor ?? MapLightComponent.DefaultColor;
     }
 
     /// <summary>

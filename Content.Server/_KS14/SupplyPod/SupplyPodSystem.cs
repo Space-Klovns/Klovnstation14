@@ -121,6 +121,23 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         BeginDescent(entity, EnsureComp<ActiveSupplyPodComponent>(entity.Owner), _gameTiming.CurTime);
     }
 
+    /// <summary>
+    ///     Drops a pod from the sky with the given things inside it.
+    /// </summary>
+    public EntityUid SpawnPodWithContents(EntProtoId protoId, EntityCoordinates coordinates, IEnumerable<EntProtoId> contents)
+    {
+        // Spawning the pod starts its fall, and it stays shut until it lands.
+        var podUid = Spawn(protoId, coordinates);
+        foreach (var contentId in contents)
+        {
+            var contentUid = Spawn(contentId, coordinates);
+            if (!_entityStorageSystem.Insert(contentUid, podUid))
+                Log.Error($"Could not put {ToPrettyString(contentUid)} in supply pod {ToPrettyString(podUid)}.");
+        }
+
+        return podUid;
+    }
+
     #region Grounded pods
 
     /// <summary>
@@ -180,7 +197,7 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
 
         // Whatever is standing in the pod rides along, and nothing gets at the cargo mid-flight.
         if (TryComp<EntityStorageComponent>(entity.Owner, out var entityStorageComponent))
-            _entityStorageSystem.CloseStorage(entity.Owner, entityStorageComponent);
+            _entityStorageSystem.CloseStorage((entity.Owner, entityStorageComponent));
 
         if (TryComp<LockComponent>(entity.Owner, out var lockComponent))
             _lockSystem.Lock(entity.Owner, null, lockComponent);
@@ -258,7 +275,9 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         if (wasAscending)
             RaiseLaunched(entity.Owner, ascending: false);
 
-        SpawnTrail(entity, activeComponent, transformComponent, curTime, entity.Comp.FallDuration);
+        // A pod seen only for the end of its fall leaves its trail only over that end.
+        var visibleDescent = GetVisibleDescent(entity.Comp);
+        SpawnTrail(entity, activeComponent, transformComponent, curTime + entity.Comp.FallDuration - visibleDescent, visibleDescent);
     }
 
     /// <summary>
@@ -269,7 +288,7 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         Entity<SupplyPodComponent> entity,
         ActiveSupplyPodComponent activeComponent,
         TransformComponent transformComponent,
-        TimeSpan curTime,
+        TimeSpan revealStartTime,
         TimeSpan revealDuration)
     {
         if (entity.Comp.TrailProto is not { } trailProto)
@@ -288,7 +307,7 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         }
 
         trailComponent.Length = (int)MathF.Ceiling(entity.Comp.Height / trailComponent.Spacing);
-        trailComponent.RevealStartTime = curTime;
+        trailComponent.RevealStartTime = revealStartTime;
         trailComponent.RevealDuration = revealDuration;
 
         // Pointing the trail at the pod itself makes the reveal track the pod's animated position

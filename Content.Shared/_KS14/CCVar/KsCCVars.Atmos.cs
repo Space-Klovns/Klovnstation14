@@ -42,4 +42,129 @@ public sealed partial class KsCCVars
     [CVarControl(AdminFlags.Fun)]
     public static readonly CVarDef<float> AtmosSpacingThrustSmoothing =
         CVarDef.Create("klovn.atmos.spacing_thrust_smoothing", 0.5f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     How often, in seconds, something touching a puddle is asked whether it is hot, and so heats the puddle. The
+    ///         heat it puts in scales with the interval, so this sets how smoothly a puddle warms, not how fast.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosHotPuddleCheckInterval =
+        CVarDef.Create("klovn.atmos.hot_puddle_check_interval", 0.08f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     How well an uncovered puddle, ice sheet or open container radiates heat to the air around it, or into vacuum,
+    ///         from 0 (not at all) to 1 (a black body), over its radiating area. Radiation grows with the fourth power of
+    ///         temperature, so this mostly decides how hot a burning puddle can get against the fire heating it. 0 turns
+    ///         it off.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosPuddleEmissivity =
+        CVarDef.Create("klovn.atmos.puddle_emissivity", 0.9f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Units per second a puddle or ice sheet loses in vacuum, on top of whatever boils or sublimes off it: in thin
+    ///         enough air, either cools itself by boiling until it stalls, and would otherwise sit in a spaced room for
+    ///         ever. What goes is that reagent's gas on the tile when it has one, or simply gone. Vacuum is air thinner than
+    ///         <see cref="AtmosPuddleVacuumPressure"/>, space included. Fast, so a spaced room is clear within
+    ///         seconds rather than littered for minutes: a 30u pool lasts about 6 s. 0 turns it off.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosPuddleVacuumDissipationRate =
+        CVarDef.Create("klovn.atmos.puddle_vacuum_dissipation_rate", 5f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Units per second a puddle or ice sheet loses where a map's own air reaches it: on a planet's surface, or on a
+    ///         grid tile open to the planet, such as a lattice or a grid with no atmosphere of its own. Weather and wind
+    ///         dry it, whatever it is and however cold the planet. Air thinner than <see cref="AtmosPuddleVacuumPressure"/>
+    ///         is vacuum instead. 0 turns it off.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosPuddleExposedDissipationRate =
+        CVarDef.Create("klovn.atmos.puddle_exposed_dissipation_rate", 0.1f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Pressure, in kPa, below which the air over a puddle or ice sheet counts as vacuum for
+    ///         <see cref="AtmosPuddleVacuumDissipationRate"/>. Well below anything breathable, and above what a spaced
+    ///         room is left with.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosPuddleVacuumPressure =
+        CVarDef.Create("klovn.atmos.puddle_vacuum_pressure", 1f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     How often, in seconds, every puddle's tile effects run: catching fire, boiling, and the rest. Each run covers
+    ///         the time since the last, so this sets how quickly a puddle reacts, not how fast anything happens. Every
+    ///         puddle with tile effects is updated each time, so halving it doubles that work.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosPuddleTileEffectInterval =
+        CVarDef.Create("klovn.atmos.puddle_tile_effect_interval", 0.25f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     How fast, in tiles per second, flame runs across a spill of something an open flame lights (welding fuel,
+    ///         napalm), however cold it is. It moves in whole tiles once per puddle tile-effect update
+    ///         (<see cref="AtmosPuddleTileEffectInterval"/>), carrying the fraction over, so the interval doesn't change
+    ///         the speed. 0 turns it off, so a spill only catches as its tiles heat up.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosFlameSpreadRate =
+        CVarDef.Create("klovn.atmos.flame_spread_rate", 6f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Isentropic efficiency of atmos pumps, from 0 to 1: a pump compressing gas heats it by the ideal adiabatic rise
+    ///         over this. Lower is hotter.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosPumpEfficiency =
+        CVarDef.Create("klovn.atmos.pump_efficiency", 0.7f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Share of a pump's compression heat that stays in the gas it moves, as if through an aftercooler; the rest goes
+    ///         into the pump's tile air, so no heat is created or destroyed. 1 keeps it all in the gas. The balance knob
+    ///         for pump heat: the default leaves pumped gas a little warm and the pump's room warmer.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosPumpCompressionHeatFraction =
+        CVarDef.Create("klovn.atmos.pump_compression_heat_fraction", 0.1f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Share of the compression heat a powered device doesn't keep in its gas that it turns back into electricity, from
+    ///         0 to 1, rather than heating its room. The device isn't billed for what it recovers. The balance knob for how
+    ///         hot a working pump's room gets. A device off the grid recovers nothing.
+    /// </summary>
+    /// <remarks>
+    ///     The default breaks the second law on purpose: see <c>KsTransferThermoSystem.Apply</c>.
+    /// </remarks>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosPumpHeatRecovery =
+        CVarDef.Create("klovn.atmos.pump_heat_recovery", 0.95f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Share of the compression heat a device with no power receiver at all, such as a filter or a mixer, doesn't keep in
+    ///         its gas that it takes away rather than heating its room, from 0 to 1. Such a device can't be billed or
+    ///         powered, so this stands in for <see cref="AtmosPumpHeatRecovery"/>; without it, a filter would heat its room
+    ///         twenty times more than a pump doing the same work. A device that has a receiver but no power still recovers
+    ///         nothing.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosUnpoweredHeatRecovery =
+        CVarDef.Create("klovn.atmos.unpowered_heat_recovery", 0.95f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     How far past its idle load a compressing device's electrical load can climb, as a multiple of that idle load: at
+    ///         4, a 200 W pump draws at most 1 kW. What is left of its work past that goes unpaid. Mind that this adds up:
+    ///         an APC with many devices on it stops them climbing past what it can sustain.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> AtmosPumpMaxLoadMultiplier =
+        CVarDef.Create("klovn.atmos.pump_max_load_multiplier", 4f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Share of a cooking-off pipe net's explosive fluid its bursting pipes spray onto their tiles, from 0 to 1, as
+    ///         liquid at the net's temperature. The rest goes into the explosions. 0 makes them pure blasts; 1 sprays
+    ///         everything and explodes nothing.
+    /// </summary>
+    [CVarControl(AdminFlags.Fun)]
+    public static readonly CVarDef<float> AtmosPipeCookOffSpillFraction =
+        CVarDef.Create("klovn.atmos.pipe_cookoff_spill_fraction", 0.3f, CVar.SERVERONLY);
 }

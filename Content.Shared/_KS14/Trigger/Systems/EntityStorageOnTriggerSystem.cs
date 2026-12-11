@@ -1,8 +1,9 @@
 using Content.Shared.Storage.Components;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Trigger;
+using Content.Shared._KS14.Trigger.Components;
 
-namespace Content.Shared._KS14.Trigger.Components.Effects;
+namespace Content.Shared._KS14.Trigger.Systems;
 
 public sealed partial class EntityStorageOnTriggerSystem : XOnTriggerSystem<EntityStorageOnTriggerComponent>
 {
@@ -25,7 +26,7 @@ public sealed partial class EntityStorageOnTriggerSystem : XOnTriggerSystem<Enti
                     !_entityStorageSystem.CanOpen(userUid, targetUid, silent: true /* intentional */, component: entityStorageComponent))
                     return;
 
-                _entityStorageSystem.OpenStorage(targetUid, component: entityStorageComponent);
+                _entityStorageSystem.OpenStorage((targetUid, entityStorageComponent));
                 args.Handled = true;
                 break;
             case StorageAction.Close:
@@ -33,7 +34,7 @@ public sealed partial class EntityStorageOnTriggerSystem : XOnTriggerSystem<Enti
                     !_entityStorageSystem.CanClose(targetUid, userUid, silent: true /* intentional */))
                     return;
 
-                _entityStorageSystem.CloseStorage(targetUid, component: entityStorageComponent);
+                _entityStorageSystem.CloseStorage((targetUid, entityStorageComponent));
                 args.Handled = true;
                 break;
         }

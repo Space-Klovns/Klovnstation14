@@ -1,3 +1,4 @@
+using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
 using Content.Server._KS14.Sensors; // KS14
 using Content.Server.Power.EntitySystems;
 using Content.Server.Shuttles.Components;
@@ -83,7 +84,7 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
         RefreshShuttleConsoles();
     }
 
-    private void OnFtlDestShutdown(EntityUid uid, FTLDestinationComponent component, ComponentShutdown args)
+    private void OnFtlDestShutdown(EntityUid uid, FTLDestinationComponent component, ref ComponentShutdown args)
     {
         RefreshShuttleConsoles();
     }
@@ -308,13 +309,13 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
         }
     }
 
-    protected override void HandlePilotShutdown(EntityUid uid, PilotComponent component, ComponentShutdown args)
+    protected override void HandlePilotShutdown(EntityUid uid, PilotComponent component, ref ComponentShutdown args)
     {
-        base.HandlePilotShutdown(uid, component, args);
+        base.HandlePilotShutdown(uid, component, ref args);
         RemovePilot(uid, component);
     }
 
-    private void OnConsoleShutdown(EntityUid uid, ShuttleConsoleComponent component, ComponentShutdown args)
+    private void OnConsoleShutdown(EntityUid uid, ShuttleConsoleComponent component, ref ComponentShutdown args)
     {
         ClearPilots(component);
     }
@@ -355,7 +356,7 @@ public sealed partial class ShuttleConsoleSystem : SharedShuttleConsoleSystem
 
         _alertsSystem.ClearAlert(pilotUid, pilotComponent.PilotingAlert);
 
-        _popup.PopupEntity(Loc.GetString("shuttle-pilot-end"), pilotUid, pilotUid);
+        _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("shuttle-pilot-end"), pilotUid, pilotUid);
 
         if (pilotComponent.LifeStage < ComponentLifeStage.Stopping)
             RemComp<PilotComponent>(pilotUid);

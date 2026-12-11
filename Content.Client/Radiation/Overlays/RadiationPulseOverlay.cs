@@ -36,6 +36,11 @@ namespace Content.Client.Radiation.Overlays
 
         protected override bool BeforeDraw(in OverlayDrawArgs args)
         {
+            // KS14 start: not drawn into portal views (viewer state or screen-texture effect)
+            if (Content.Client._KS14.Portal.KsPortalRenderSystem.PassActive)
+                return false;
+            // KS14 end
+
             RadiationQuery(args.Viewport.Eye);
             return _pulses.Count > 0;
         }
@@ -77,7 +82,7 @@ namespace Content.Client.Radiation.Overlays
         //Queries all pulses on the map and either adds or removes them from the list of rendered pulses based on whether they should be drawn (in range? on the same z-level/map? pulse entity still exists?)
         private void RadiationQuery(IEye? currentEye)
         {
-            _transform ??= _entityManager.System<TransformSystem>();
+            _transform = /* KS14: ??= -> =, this overlay outlives the systems; cached, it kept the first connection's world alive */ _entityManager.System<TransformSystem>();
 
             if (currentEye == null)
             {

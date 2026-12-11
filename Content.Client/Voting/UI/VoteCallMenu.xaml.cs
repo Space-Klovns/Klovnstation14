@@ -73,7 +73,7 @@ namespace Content.Client.Voting.UI
                 VoteTypeButton.AddItem(Loc.GetString(option.Name), (int)voteType);
             }
 
-            _state.OnStateChanged += OnStateChanged;
+            /* _state.OnStateChanged += OnStateChanged; */ // KS14: moved to Opened, so Close can undo it; the state manager outlives this menu
             VoteTypeButton.OnItemSelected += VoteTypeSelected;
             CreateButton.OnPressed += CreatePressed;
             FollowButton.OnPressed += FollowSelected;
@@ -87,6 +87,7 @@ namespace Content.Client.Voting.UI
 
             _voteManager.CanCallVoteChanged += CanCallVoteChanged;
             _votingSystem.VotePlayerListResponse += UpdateVotePlayerList;
+            _state.OnStateChanged += OnStateChanged; // KS14: moved from the constructor
             _votingSystem.RequestVotePlayerList();
         }
 
@@ -96,6 +97,7 @@ namespace Content.Client.Voting.UI
 
             _voteManager.CanCallVoteChanged -= CanCallVoteChanged;
             _votingSystem.VotePlayerListResponse -= UpdateVotePlayerList;
+            _state.OnStateChanged -= OnStateChanged; // KS14
         }
 
         protected override void FrameUpdate(FrameEventArgs args)

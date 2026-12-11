@@ -27,14 +27,18 @@ namespace Content.Client.Chemistry.UI
         {
             base.Open();
 
+            if (KsTryOpenTgui()) // KS14
+                return;
+
             // Setup window layout/elements
             _window = this.CreateWindow<ChemMasterWindow>();
             _window.Title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
 
             // Setup static button actions.
-            _window.InputEjectButton.OnPressed += _ => SendMessage(
+            // KS14: SendMessage -> SendPredictedMessage, or the user hears no slot sound
+            _window.InputEjectButton.OnPressed += _ => SendPredictedMessage(
                 new ItemSlotButtonPressedEvent(SharedChemMaster.InputSlotName));
-            _window.OutputEjectButton.OnPressed += _ => SendMessage(
+            _window.OutputEjectButton.OnPressed += _ => SendPredictedMessage(
                 new ItemSlotButtonPressedEvent(SharedChemMaster.OutputSlotName));
             _window.BufferTransferButton.OnPressed += _ => SendMessage(
                 new ChemMasterSetModeMessage(ChemMasterMode.Transfer));
@@ -77,6 +81,7 @@ namespace Content.Client.Chemistry.UI
             var castState = (ChemMasterBoundUserInterfaceState)state;
 
             _window?.UpdateState(castState); // Update window state
+            _ksTguiWindow?.UpdateState(castState); // KS14
         }
     }
 }

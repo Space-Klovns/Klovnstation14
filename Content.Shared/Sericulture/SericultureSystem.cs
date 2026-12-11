@@ -1,3 +1,4 @@
+using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
 using Content.Shared.Actions;
 using Content.Shared.Cloning.Events;
 using Content.Shared.DoAfter;
@@ -63,7 +64,7 @@ public abstract partial class SharedSericultureSystem : EntitySystem
     /// <summary>
     /// Takeths away the action to preform sericulture from the entity.
     /// </summary>
-    private void OnCompRemove(EntityUid uid, SericultureComponent comp, ComponentShutdown args)
+    private void OnCompRemove(EntityUid uid, SericultureComponent comp, ref ComponentShutdown args)
     {
         _actionsSystem.RemoveAction(uid, comp.ActionEntity);
     }
@@ -76,7 +77,7 @@ public abstract partial class SharedSericultureSystem : EntitySystem
                 _hungerSystem.GetHunger(hungerComp) - comp.HungerCost,
                 hungerComp))
         {
-            _popupSystem.PopupClient(Loc.GetString(comp.PopupText), uid, uid);
+            _popupSystem.PopupClient(KsPopupMessage.Create /* KS14: localize popups on the recipient */(comp.PopupText), uid, uid);
             return;
         }
 
@@ -104,7 +105,7 @@ public abstract partial class SharedSericultureSystem : EntitySystem
                 _hungerSystem.GetHunger(hungerComp) - comp.HungerCost,
                 hungerComp))
         {
-            _popupSystem.PopupClient(Loc.GetString(comp.PopupText), uid, uid);
+            _popupSystem.PopupClient(KsPopupMessage.Create /* KS14: localize popups on the recipient */(comp.PopupText), uid, uid);
             return;
         }
 
@@ -112,7 +113,7 @@ public abstract partial class SharedSericultureSystem : EntitySystem
 
         if (!_netManager.IsClient) // Have to do this because spawning stuff in shared is CBT.
         {
-            var newEntity = Spawn(comp.EntityProduced, Transform(uid).Coordinates);
+            var newEntity = SpawnNextToOrDrop(comp.EntityProduced, uid);
 
             _stackSystem.TryMergeToHands(newEntity, uid);
         }

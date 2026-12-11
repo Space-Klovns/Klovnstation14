@@ -44,8 +44,7 @@
       amount: 2
     - id: NetworkConfigurator
     - id: Binoculars
-    - id: PlushieLizardJobWarden
-      prob: 0.02
+    # KS14: Removed slop plushies and spacelaw
 
 - type: entityTable
   id: FillLockerWardenHarduit
@@ -88,6 +87,8 @@
     - id: HoloprojectorSecurity
       prob: 0.6
     # KS14: Removed slop plushies and spacelaw
+    - id: KsClothingNeckArmbandSecurity # KS14
+      prob: 0.3
 - type: entity
   id: LockerBrigmedicFilled
   suffix: Brigmedic, Filled
@@ -129,8 +130,8 @@
         weight: 0.8
       - id: MedkitBurnFilled
         weight: 1.8
-    - id: ClothingNeckCloakMoth #bzzz Moth-pocalypse
-      prob: 0.15
+    # KS14: Removed slop plushies and spacelaw
+    - id: KsClothingNeckArmbandSecurity # KS14
 
 - type: entity
   id: LockerDetectiveFilled
@@ -162,8 +163,7 @@
     - id: HoloprojectorSecurity
     - id: BoxEvidenceMarkers
     - id: HandLabeler
-    - id: PlushieLizardJobDetective
-      prob: 0.02
+    # KS14: Removed slop plushies and spacelaw
 
 - type: entity
   id: ClosetBombFilled

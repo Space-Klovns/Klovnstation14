@@ -98,7 +98,7 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
         UpdatesOutsidePrediction = true;
         UpdatesAfter.Add(typeof(AmbientSoundTreeSystem));
 
-        _cfg.OnValueChanged(Shared._KS14.CCVar.KsCCVars.MinAmbientEffectsVolume, x => _minAmbFxVolume = x * ContentAudioSystem.AmbienceMultiplier, invokeImmediately: true); // KS14
+        Subs.CVar(_cfg, Shared._KS14.CCVar.KsCCVars.MinAmbientEffectsVolume, x => _minAmbFxVolume = x * ContentAudioSystem.AmbienceMultiplier, invokeImmediately: true); // KS14
 
         Subs.CVar(_cfg, CCVars.AmbientCooldown, SetCooldown, true);
         Subs.CVar(_cfg, CCVars.MaxAmbientSources, SetAmbientCount, true);
@@ -107,7 +107,7 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
         SubscribeLocalEvent<AmbientSoundComponent, ComponentShutdown>(OnShutdown);
     }
 
-    private void OnShutdown(EntityUid uid, AmbientSoundComponent component, ComponentShutdown args)
+    private void OnShutdown(EntityUid uid, AmbientSoundComponent component, ref ComponentShutdown args)
     {
         if (!_playingSounds.Remove((uid, component), out var sound))
             return;

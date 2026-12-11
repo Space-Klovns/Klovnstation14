@@ -1,3 +1,4 @@
+using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
 using Content.Shared.CCVar;
@@ -60,7 +61,7 @@ public abstract partial class SharedGenpopSystem : EntitySystem
         ent.Comp.LinkedId = EntityUid.Invalid;
 
         _lock.Lock(ent.Owner, args.Actor);
-        _entityStorage.CloseStorage(ent);
+        _entityStorage.CloseStorage(ent.Owner, args.Actor);
 
         CreateId(ent, args.Name, args.Sentence, args.Crime);
     }
@@ -81,7 +82,7 @@ public abstract partial class SharedGenpopSystem : EntitySystem
 
         if (!_accessReader.IsAllowed(user, ent))
         {
-            _popup.PopupClient(Loc.GetString("lock-comp-has-user-access-fail"), user);
+            _popup.PopupClient(KsPopupMessage.Create /* KS14: localize popups on the recipient */("lock-comp-has-user-access-fail"), user);
             return;
         }
 
@@ -106,7 +107,7 @@ public abstract partial class SharedGenpopSystem : EntitySystem
         if (!_accessReader.FindPotentialAccessItems(args.User).Contains(ent.Comp.LinkedId.Value))
         {
             if (!args.Silent)
-                _popup.PopupClient(Loc.GetString("lock-comp-has-user-access-fail"), ent, args.User);
+                _popup.PopupClient(KsPopupMessage.Create /* KS14: localize popups on the recipient */("lock-comp-has-user-access-fail"), ent, args.User);
             args.Cancelled = true;
             return;
         }
@@ -115,7 +116,7 @@ public abstract partial class SharedGenpopSystem : EntitySystem
             !expireIdCard.Expired)
         {
             if (!args.Silent)
-                _popup.PopupClient(Loc.GetString("genpop-prisoner-id-popup-not-served"), ent, args.User);
+                _popup.PopupClient(KsPopupMessage.Create /* KS14: localize popups on the recipient */("genpop-prisoner-id-popup-not-served"), ent, args.User);
             args.Cancelled = true;
         }
     }
@@ -200,7 +201,7 @@ public abstract partial class SharedGenpopSystem : EntitySystem
 
         ent.Comp.LinkedId = null;
         _lock.Unlock(ent.Owner, user);
-        _entityStorage.OpenStorage(ent.Owner);
+        _entityStorage.OpenStorage(ent.Owner, user);
 
         if (TryComp<ExpireIdCardComponent>(ent.Comp.LinkedId, out var expire))
             IdCard.ExpireId((ent.Comp.LinkedId.Value, expire));

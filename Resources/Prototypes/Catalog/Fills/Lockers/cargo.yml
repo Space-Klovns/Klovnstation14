@@ -24,7 +24,10 @@
     - id: WeaponPlasmaCutter # KS14
     - id: MineralScanner # KS14
     - id: ClothingOuterExplorerSuit # KS14
+    - id: KsSalvageTablet # KS14
     # KS14: Removed slop plushie
+    - id: KsClothingNeckArmbandYellow # KS14
+      prob: 0.3
 
 - type: entity
   id: LockerSalvageSpecialistFilledHardsuit

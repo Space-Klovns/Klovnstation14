@@ -22,7 +22,7 @@ public sealed partial class GunComponent : Component
 
     // KS14 Addition
     [DataField]
-    public _KS14.Farsound.FarSoundData? FarSoundGunshot = null;
+    public _KS14.FarSound.FarSoundData? FarSoundGunshot = null;
 
     /// <summary>
     /// The sound to use when the gun is fired.
@@ -65,6 +65,7 @@ public sealed partial class GunComponent : Component
     /// Used for recoil purposes.
     /// </summary>
     [DataField]
+    [AutoNetworkedField] // KS14: with CurrentAngle, or a client's predicted spread parts from the server's
     public TimeSpan LastFire = TimeSpan.Zero;
 
     /// <summary>

@@ -24,16 +24,29 @@ public sealed partial class PlanetLightSystem : EntitySystem
 
             if (value)
             {
-                _overlayMan.AddOverlay(new AmbientOcclusionOverlay());
+                // KS14 start: the surface overlay draws what the AO overlay builds, so they come and go together
+                var ambientOcclusionOverlay = new AmbientOcclusionOverlay();
+                _ksAmbientOcclusionOverlay = ambientOcclusionOverlay; // KS14: disposed when removed
+                _overlayMan.AddOverlay(ambientOcclusionOverlay);
+                _overlayMan.AddOverlay(new Content.Client._KS14.Light.KsSurfaceAmbientOcclusionOverlay(ambientOcclusionOverlay));
+                // KS14 end
             }
             else
             {
                 _overlayMan.RemoveOverlay<AmbientOcclusionOverlay>();
+                Content.Client._KS14.Graphics.KsOverlayManagerExtensions.KsRemoveAndDisposeOverlay<Content.Client._KS14.Light.KsSurfaceAmbientOcclusionOverlay>(_overlayMan); // KS14: disposed too, freeing its unique shader
+                // KS14 start: removing an overlay doesn't dispose it, and only disposing it lets go of its cvar
+                //      subscriptions and render targets.
+                _ksAmbientOcclusionOverlay?.Dispose();
+                _ksAmbientOcclusionOverlay = null;
+                // KS14 end
             }
         }
     }
 
     private bool _ambientOcclusion;
+
+    private AmbientOcclusionOverlay? _ksAmbientOcclusionOverlay; // KS14
 
     public override void Initialize()
     {
@@ -41,10 +54,10 @@ public sealed partial class PlanetLightSystem : EntitySystem
 
         SubscribeLocalEvent<GetClearColorEvent>(OnClearColor);
 
-        _cfgManager.OnValueChanged(CCVars.AmbientOcclusion, val =>
+        Subs.CVar/* KS14: unsubscribed at shutdown */(_cfgManager, CCVars.AmbientOcclusion, val =>
         {
             AmbientOcclusion = val;
-        }, true);
+        }, invokeImmediately: true /* KS14: named */);
 
         _overlayMan.AddOverlay(new BeforeLightTargetOverlay());
         _overlayMan.AddOverlay(new RoofOverlay(EntityManager));
@@ -68,5 +81,6 @@ public sealed partial class PlanetLightSystem : EntitySystem
         _overlayMan.RemoveOverlay<LightBlurOverlay>();
         _overlayMan.RemoveOverlay<SunShadowOverlay>();
         _overlayMan.RemoveOverlay<AfterLightTargetOverlay>();
+        AmbientOcclusion = false; // KS14: removes and disposes the AO overlays, which held this connection's entities
     }
 }

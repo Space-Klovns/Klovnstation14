@@ -12,6 +12,7 @@ using Robust.Shared.Enums;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using Content.Client._KS14.OverlayZIndex; // KS14
 
 namespace Content.Client.Overlays;
 
@@ -44,7 +45,7 @@ public sealed partial class StencilOverlay : Overlay
 
     public StencilOverlay(ParallaxSystem parallax, SharedTransformSystem transform, SharedMapSystem map, SpriteSystem sprite, WeatherSystem weather, StatusEffectsSystem statusEffects)
     {
-        ZIndex = ParallaxSystem.ParallaxZIndex + 1;
+        ZIndex = WorldSpaceBelowFovZIndex.Weather.ToZIndex(); // KS14: ParallaxSystem.ParallaxZIndex + 1 -> WorldSpaceBelowFovZIndex.Weather
         _parallax = parallax;
         _transform = transform;
         _map = map;
@@ -73,6 +74,11 @@ public sealed partial class StencilOverlay : Overlay
 
         if (_entManager.TryGetComponent<RestrictedRangeComponent>(mapUid, out var restrictedRangeComponent))
             DrawRestrictedRange(args, res, restrictedRangeComponent, invMatrix);
+
+        // KS14 start: the Field Commander fog
+        if (_entManager.TryGetComponent<Content.Shared._KS14.FieldCommander.KsFieldCommanderFogComponent>(mapUid, out var fieldCommanderFogComponent))
+            DrawFieldCommanderFog(args, res, fieldCommanderFogComponent, invMatrix);
+        // KS14 end
 
         args.WorldHandle.UseShader(null);
         args.WorldHandle.SetTransform(Matrix3x2.Identity);

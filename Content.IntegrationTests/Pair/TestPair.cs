@@ -115,6 +115,20 @@ public sealed partial class TestPair : RobustIntegrationTest.TestPair
             LoadConfigAndUserData = false,
         };
 
+        // KS14 start: only read at startup, so it has to go in here rather than be overridden per test. Always set,
+        //      either way, so a config preset that turns it on cannot hand every test a light tree.
+        opts.CVarOverrides[Robust.Shared.CVars.LookupEnableServerLightTree.Name] =
+            Settings is PoolSettings { ServerLightTree: true } ? "true" : "false";
+        // KS14 end
+
+        // KS14 start: send PVS states inside the tick, not on a pool thread overlapping the next one. Async, tick N's
+        //      send job can still be running when tick N+1 processes a client's disconnect, and the channel can close
+        //      between PvsSystem.SendSessionState's IsConnected check and IntegrationNetManager.ServerSendMessage's.
+        //      Lidgren drops that message; the integration net manager throws "Channel is not connected!", logged at
+        //      Error and pinned on whichever test next borrows the pair (a pool recycle disconnects the client).
+        opts.CVarOverrides[Robust.Shared.CVars.NetPvsAsync.Name] = "false";
+        // KS14 end
+
         opts.BeforeStart += () =>
         {
             // Server-only systems (i.e., systems that subscribe to events with server-only components)
@@ -123,6 +137,7 @@ public sealed partial class TestPair : RobustIntegrationTest.TestPair
             entSysMan.LoadExtraSystemType<DeviceNetworkTestSystem>();
             entSysMan.LoadExtraSystemType<TestDestructibleListenerSystem>();
             entSysMan.LoadExtraSystemType<ChemicalFireEventListenerSystem>(); // KS14
+            entSysMan.LoadExtraSystemType<Tests._KS14.Nuke.KsNukeExplodedListenerSystem>(); // KS14
         };
         return opts;
     }

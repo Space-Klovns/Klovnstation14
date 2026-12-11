@@ -101,6 +101,11 @@
     damage:
       types:
         Asphyxiation: 0.5
+    # KS14 start: this species' own rate in crit too, rather than inheriting the base's
+    critDamage:
+      types:
+        Asphyxiation: 0.5
+    # KS14 end
     damageRecovery:
       types:
         Asphyxiation: -1.0
@@ -289,6 +294,9 @@
     data:
       sprite: Mobs/Customization/eyes.rsi
       state: diona
+  - type: EyeBlinking
+    eyelidsSprite: /Textures/Mobs/Species/Diona/parts.rsi
+  - type: Appearance
 
 - type: entity
   parent: [ OrganBaseLungs, OrganDionaInternal, OrganDionaMetabolizer ]

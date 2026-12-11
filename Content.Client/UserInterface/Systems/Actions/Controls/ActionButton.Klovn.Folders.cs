@@ -1,4 +1,3 @@
-// KS14: added in this fork
 using System.Collections.Generic;
 using Content.Client._KS14.Actions;
 using Content.Client._KS14.Actions.UI;
@@ -40,7 +39,7 @@ public sealed partial class ActionButton
                 previews.Add(memberAction);
         }
 
-        _spriteSys ??= _entities.System<SpriteSystem>();
+        _spriteSys = _entities.System<SpriteSystem>(); // looked up again: the button outlives a connection's systems
         _ksFolderIcon.SetFolder(previews, _spriteSys);
         _ksFolderIcon.Visible = true;
         SetActionIcon(null);

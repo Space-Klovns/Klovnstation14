@@ -31,6 +31,7 @@ namespace Content.Client.Lobby
         [Dependency] private IVoteManager _voteManager = default!;
         [Dependency] private ClientsidePlaytimeTrackingManager _playtimeTracking = default!;
         [Dependency] private IPrototypeManager _protoMan = default!;
+        [Dependency] private Robust.Client.Player.IPlayerManager _playerManager = default!; // KS14: the banner's player count
 
         private ClientGameTicker _gameTicker = default!;
         private ContentAudioSystem _contentAudioSystem = default!;
@@ -67,11 +68,16 @@ namespace Content.Client.Lobby
                 : lobbyNameCvar;
 
             var width = _cfg.GetCVar(CCVars.ServerLobbyRightPanelWidth);
-            Lobby.RightSide.SetWidth = width;
+            Lobby.RightSide.SetWidth = (float)width * 0.85f /* KS14: client-side 0.85 factor, thinner chat column */;
+
+            // KS14 start: the build line, bottom left
+            var buildVersion = _cfg.GetCVar(Robust.Shared.CVars.BuildVersion);
+            Lobby.KsSetVersionText(Loc.GetString("ks-kharkiv-corner-version", ("build", string.IsNullOrEmpty(buildVersion) ? "dev" : buildVersion)));
+            // KS14 end
 
             UpdateLobbyUi();
 
-            Lobby.CharacterPreview.CharacterSetupButton.OnPressed += OnSetupPressed;
+            Lobby.KsCharacterSetupRequested += OnSetupRequested; // KS14: CharacterPreview.CharacterSetupButton.OnPressed += OnSetupPressed -> the menu item and tab
             Lobby.ManifestButton.OnPressed += OnManifestPressed;
             Lobby.ReadyButton.OnPressed += OnReadyPressed;
             Lobby.ReadyButton.OnToggled += OnReadyToggled;
@@ -85,6 +91,7 @@ namespace Content.Client.Lobby
         {
             var chatController = _userInterfaceManager.GetUIController<ChatUIController>();
             chatController.SetMainChat(false);
+            Lobby!.Chat.Main = false; // KS14: the screen is already unloaded here, so SetMainChat found no chat box and the lobby's stayed Main
             _gameTicker.InfoBlobUpdated -= UpdateLobbyUi;
             _gameTicker.LobbyStatusUpdated -= LobbyStatusUpdated;
             _gameTicker.LobbyLateJoinStatusUpdated -= LobbyLateJoinStatusUpdated;
@@ -92,7 +99,7 @@ namespace Content.Client.Lobby
 
             _voteManager.ClearPopupContainer();
 
-            Lobby!.CharacterPreview.CharacterSetupButton.OnPressed -= OnSetupPressed;
+            Lobby!.KsCharacterSetupRequested -= OnSetupRequested; // KS14: CharacterPreview.CharacterSetupButton.OnPressed -= OnSetupPressed
             Lobby!.ManifestButton.OnPressed -= OnManifestPressed;
             Lobby!.ReadyButton.OnPressed -= OnReadyPressed;
             Lobby!.ReadyButton.OnToggled -= OnReadyToggled;
@@ -106,7 +113,7 @@ namespace Content.Client.Lobby
             Lobby?.SwitchState(state);
         }
 
-        private void OnSetupPressed(BaseButton.ButtonEventArgs args)
+        private void OnSetupRequested() // KS14: OnSetupPressed(BaseButton.ButtonEventArgs args) -> any button that leads to setup
         {
             SetReady(false);
             Lobby?.SwitchState(LobbyGui.LobbyGuiState.CharacterSetup);
@@ -129,7 +136,7 @@ namespace Content.Client.Lobby
                 return;
             }
 
-            new LateJoinGui().OpenCentered();
+            Content.Client._KS14.Tgui.Windows.LateJoin.KsLateJoinWindowFactory.Create()/* KS14: new LateJoinGui() -> the window for the active theme */.OpenCentered();
         }
 
         private void OnReadyToggled(BaseButton.ButtonToggledEventArgs args)
@@ -141,22 +148,24 @@ namespace Content.Client.Lobby
         {
             if (_gameTicker.IsGameStarted)
             {
-                Lobby!.StartTime.Text = string.Empty;
                 var roundTime = _gameTiming.CurTime.Subtract(_gameTicker.RoundStartTimeSpan);
+                Lobby!.KsSetRoundElapsed(roundTime); // KS14: StartTime.Text = string.Empty -> hides the countdown, or shows the round's length in the Kharkiv layout
+                Lobby!.KsSetPlayerCount(_playerManager.PlayerCount); // KS14: added
                 Lobby!.StationTime.Text = Loc.GetString("lobby-state-player-status-round-time", ("hours", roundTime.Hours), ("minutes", roundTime.Minutes));
                 return;
             }
 
             Lobby!.StationTime.Text = Loc.GetString("lobby-state-player-status-round-not-started");
+            Lobby!.KsSetPlayerCount(_playerManager.PlayerCount); // KS14: added
             string text;
 
             if (_gameTicker.Paused)
             {
-                text = Loc.GetString("lobby-state-paused");
+                text = Loc.GetString("ks-lobby-countdown-paused") /* KS14: lobby-state-paused -> ks-lobby-countdown-paused */;
             }
             else if (_gameTicker.StartTime < _gameTiming.CurTime)
             {
-                Lobby!.StartTime.Text = Loc.GetString("lobby-state-soon");
+                Lobby!.KsSetCountdown(null, Loc.GetString("ks-lobby-countdown-soon")); // KS14: StartTime.Text = lobby-state-soon -> value only
                 return;
             }
             else
@@ -165,7 +174,7 @@ namespace Content.Client.Lobby
                 var seconds = difference.TotalSeconds;
                 if (seconds < 0)
                 {
-                    text = Loc.GetString(seconds < -5 ? "lobby-state-right-now-question" : "lobby-state-right-now-confirmation");
+                    text = Loc.GetString(seconds < -5 ? "ks-lobby-countdown-right-now-question" : "ks-lobby-countdown-right-now") /* KS14: lobby-state-right-now-* -> ks-lobby-countdown-right-now* */;
                 }
                 else if (difference.TotalHours >= 1)
                 {
@@ -177,7 +186,10 @@ namespace Content.Client.Lobby
                 }
             }
 
-            Lobby!.StartTime.Text = Loc.GetString("lobby-state-round-start-countdown-text", ("timeLeft", text));
+            // KS14 start: single "Round starts In: x" line -> caption over big value, which heats up near the start
+            double? secondsLeft = _gameTicker.Paused ? null : (_gameTicker.StartTime - _gameTiming.CurTime).TotalSeconds;
+            Lobby!.KsSetCountdown(Loc.GetString("ks-lobby-countdown-caption"), text, secondsLeft: secondsLeft);
+            // KS14 end
         }
 
         private void LobbyStatusUpdated()
@@ -195,7 +207,7 @@ namespace Content.Client.Lobby
         {
             if (_gameTicker.IsGameStarted)
             {
-                Lobby!.ReadyButton.Text = Loc.GetString("lobby-state-ready-button-join-state");
+                Lobby!.KsSetReadyStatus(KsLobbyReadyStatus.Join); // KS14: ReadyButton.Text = lobby-state-ready-button-join-state -> the layout shows it (button text, or a line under the Kharkiv title)
                 Lobby!.ReadyButton.ToggleMode = false;
                 Lobby!.ReadyButton.Pressed = false;
                 Lobby!.ObserveButton.Disabled = false;
@@ -203,9 +215,9 @@ namespace Content.Client.Lobby
             }
             else
             {
-                Lobby!.StartTime.Text = string.Empty;
+                Lobby!.KsSetCountdown(null, null); // KS14: StartTime.Text = string.Empty -> hide the countdown block (FrameUpdate refills it)
                 Lobby!.ReadyButton.Pressed = _gameTicker.AreWeReady;
-                Lobby!.ReadyButton.Text = Loc.GetString(Lobby!.ReadyButton.Pressed ? "lobby-state-player-status-ready" : "lobby-state-player-status-not-ready");
+                Lobby!.KsSetReadyStatus(Lobby!.ReadyButton.Pressed ? KsLobbyReadyStatus.Ready : KsLobbyReadyStatus.NotReady); // KS14: ReadyButton.Text = lobby-state-player-status-ready / -not-ready
                 Lobby!.ReadyButton.ToggleMode = true;
                 Lobby!.ReadyButton.Disabled = false;
                 Lobby!.ObserveButton.Disabled = true;

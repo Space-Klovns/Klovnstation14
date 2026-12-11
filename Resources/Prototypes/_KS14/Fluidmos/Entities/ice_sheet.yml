@@ -1,0 +1,75 @@
+# What freezes out of a tile's puddle (FreezeTileEffect), one sheet per tile (KsIceSheetSystem). Modelled on IceCrust but
+#     not parented to it: its temperature is its solution's, not a Temperature component's. Drawn as the puddle it froze
+#     out of, frozen: the puddle's shapes by how full it is, smoothed into the sheets beside it once full
+#     (KsIceSheetVisualizerSystem). Tinted by what froze into it, and slippery only once it is more than frost.
+- type: entity
+  id: KsIceSheet
+  categories: [ HideSpawnMenu ]
+  name: ice
+  description: A sheet of frozen liquid. Cold and slippery.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+    noRot: true
+  - type: MeleeSound
+    soundGroups:
+      Brute:
+        collection: GlassBreak
+  - type: Sprite
+    sprite: _KS14/Fluidmos/ice_sheet.rsi
+    layers:
+    - state: splata
+    drawdepth: FloorObjects
+    color: "#ffffff44"
+  - type: IconSmooth
+    key: ksIceSheets
+    additionalKeys:
+    - walls
+    base: splat
+    mode: CardinalFlags
+    enabled: false
+  - type: Appearance
+  - type: Clickable
+  - type: Physics
+  - type: Fixtures
+    fixtures:
+      fix1:
+        hard: false
+        density: 7
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.4,-0.4,0.4,0.4"
+        layer:
+        - MidImpassable
+  - type: Damageable
+    damageModifierSet: Wood
+  - type: Injurable
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 10
+      behaviors:
+      - !type:SpillBehavior
+        solution: ice
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+  - type: FrictionContacts
+  - type: TileFrictionModifier
+    modifier: 0.05
+  - type: SolutionManager
+    solutions:
+    - KsSolutionIceSheet
+  - type: KsIceSheet
+
+- type: entity
+  parent: Solution
+  id: KsSolutionIceSheet
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Solution
+    id: ice
+    solution:
+      maxVol: 1000

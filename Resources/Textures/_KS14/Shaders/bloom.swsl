@@ -1,48 +1,52 @@
 light_mode unshaded;
 
-uniform highp float bloom_intensity = 2.2;
-uniform highp float threshold = 0.15;
+// No initialisers here: GLSL ES (compatibility mode) refuses them, and the shader fails to compile. The defaults
+//      (bloom_intensity 1.5, threshold 0.15, bloom_softness 0.15) are the Emissive prototype's params.
+uniform highp float bloom_intensity;
+uniform highp float threshold;
+uniform highp float bloom_softness;
 
 void fragment() {
-    lowp vec4 base = zTextureSpec(TEXTURE, UV);
+    highp vec4 base = texture2D(TEXTURE, UV);
 
-    // Luminance (how "bright" a pixel is)
-    lowp float brightness = dot(base.rgb, vec3(0.299, 0.587, 0.114));
+    highp vec3 blur = vec3(0.0);
+    highp float total = 0.0;
 
-    // Only keep bright parts (emissive mask)
-    lowp vec4 emissive = base * step(threshold, brightness);
+    // A 3x3 tent (1 2 1 / 2 4 2 / 1 2 1), row by row. Loops, not a const table: GLSL ES 1.0 (compatibility mode) has
+    //      neither const arrays nor array constructors.
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            highp vec2 offset = vec2(float(x), float(y));
+            highp float kernel = (2.0 - abs(offset.x)) * (2.0 - abs(offset.y));
 
-    // 3x3 Gaussian kernel
-    const lowp float kernel[9] = float[9](
-        1.0, 2.0, 1.0,
-        2.0, 4.0, 2.0,
-        1.0, 2.0, 1.0
-    );
+            highp vec3 s = texture2D(
+                TEXTURE,
+                UV + offset * TEXTURE_PIXEL_SIZE
+            ).rgb;
 
-    const lowp vec2 offsets[9] = vec2[9](
-        vec2(-1, -1), vec2(0, -1), vec2(1, -1),
-        vec2(-1,  0), vec2(0,  0), vec2(1,  0),
-        vec2(-1,  1), vec2(0,  1), vec2(1,  1)
-    );
+            highp float brightness = dot(
+                s, vec3(0.299, 0.587, 0.114)
+            );
 
-    lowp vec4 blur = vec4(0.0);
-    lowp float total = 0.0;
+            highp float mask = smoothstep(
+                threshold,
+                threshold + bloom_softness,
+                brightness
+            );
 
-    for (int i = 0; i < 9; i++) {
-        lowp vec2 offset = offsets[i] * TEXTURE_PIXEL_SIZE;
-        lowp vec4 sample = zTextureSpec(TEXTURE, UV + offset);
-
-        // apply threshold per sample too
-        lowp float b = dot(sample.rgb, vec3(0.299, 0.587, 0.114));
-        sample *= step(threshold, b);
-
-        blur += sample * kernel[i];
-        total += kernel[i];
+            blur += s * mask * kernel;
+            total += kernel;
+        }
     }
 
     blur /= total;
 
-    blur = pow(blur, vec4(0.7)); // softer falloff → bigger glow radius
+    // Screen blend prevents harsh additive color buildup.
+    highp vec3 glow = blur * bloom_intensity;
+    highp vec3 result = 1.0 - (1.0 - base.rgb) * (1.0 - glow);
 
-    COLOR = base + blur * bloom_intensity;
+    // Keep the bloom subtle.
+    result = mix(base.rgb, result, 0.25);
+
+    COLOR = vec4(result, base.a);
 }

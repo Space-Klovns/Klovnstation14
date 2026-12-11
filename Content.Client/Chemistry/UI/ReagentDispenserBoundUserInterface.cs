@@ -30,12 +30,15 @@ namespace Content.Client.Chemistry.UI
         {
             base.Open();
 
+            if (KsTryOpenTgui()) // KS14
+                return;
+
             // Setup window layout/elements
             _window = this.CreateWindow<ReagentDispenserWindow>();
             _window.SetInfoFromEntity(EntMan, Owner);
 
             // Setup static button actions.
-            _window.EjectButton.OnPressed += _ => SendMessage(new ItemSlotButtonPressedEvent(SharedReagentDispenser.OutputSlotName));
+            _window.EjectButton.OnPressed += _ => SendPredictedMessage(new ItemSlotButtonPressedEvent(SharedReagentDispenser.OutputSlotName)); // KS14: SendMessage -> SendPredictedMessage, or the user hears no slot sound
             _window.ClearButton.OnPressed += _ => SendMessage(new ReagentDispenserClearContainerSolutionMessage());
 
             _window.AmountGrid.OnButtonPressed += s => SendMessage(new ReagentDispenserSetDispenseAmountMessage(s));
@@ -58,6 +61,7 @@ namespace Content.Client.Chemistry.UI
 
             var castState = (ReagentDispenserBoundUserInterfaceState)state;
             _window?.UpdateState(castState); //Update window state
+            _ksTguiWindow?.UpdateState(castState); // KS14
         }
     }
 }

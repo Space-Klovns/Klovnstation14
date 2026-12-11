@@ -51,11 +51,21 @@ namespace Content.Client.Singularity
 
         protected override bool BeforeDraw(in OverlayDrawArgs args)
         {
+            // KS14 start: not drawn into portal views (viewer state or screen-texture effect)
+            if (Content.Client._KS14.Portal.KsPortalRenderSystem.PassActive)
+                return false;
+            // KS14 end
+
+            // KS14 start: looked up every draw, before any early return: this overlay outlives the systems, and a copy
+            //      kept from an old connection kept that connection's whole world alive.
+            var hasTransformSystem = _entMan.TrySystem(out _xformSystem);
+            // KS14 end
+
             if (_reducedMotion)
                 return false;
             if (args.Viewport.Eye == null)
                 return false;
-            if (_xformSystem is null && !_entMan.TrySystem(out _xformSystem))
+            if (!hasTransformSystem || _xformSystem is null /* KS14: was _xformSystem is null && !_entMan.TrySystem(out _xformSystem) */)
                 return false;
 
             _count = 0;

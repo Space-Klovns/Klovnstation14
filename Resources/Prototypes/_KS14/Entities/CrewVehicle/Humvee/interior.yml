@@ -1,0 +1,206 @@
+# The inside of the humvee (Maps/_KS14/CrewVehicle/humvee.yml). Its front is north; the art it was drawn from faced east,
+#   so the floor plan and doors are turned in the map file. Its grid has floor only under the floor plan, two tiles by
+#   three; everything here is unanchored so that it can sit where the art has it, the walls and glass just off the floor.
+
+- type: entity
+  parent: KsCrewVehicleInteriorBaseSeat
+  id: KsCrewVehicleSeatHumveeDriver
+  categories: [ HideSpawnMenu ]
+  name: driver's seat
+  description: The wheel, and the trigger of the roof gun, are both within reach from here.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/interior.rsi
+    state: car_seat
+    drawdepth: Objects
+  - type: KsCrewVehicleDriverSeat
+  - type: KsCrewVehicleGunnerSeat
+    mounts:
+    - turret
+  # Looks out from the hull, zoomed out a little and leaning toward the cursor to aim the gun.
+  - type: KsCrewVehicleViewSeat
+    pvsScale: 2
+    zoom: 1.5,1.5
+    cursorOffset: 3
+
+- type: entity
+  parent: KsCrewVehicleInteriorBaseSeat
+  id: KsCrewVehicleSeatHumveePassenger
+  categories: [ HideSpawnMenu ]
+  name: passenger seat
+  description: A hard seat with a thin cushion. Better than walking.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/interior.rsi
+    state: car_seat
+    drawdepth: Objects
+
+# Drawn as the door with its little window, on the wall it leads out of.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseExit
+  id: KsCrewVehicleExitDoorHumvee
+  categories: [ HideSpawnMenu ]
+  name: humvee door
+  description: The way out.
+  placement:
+    mode: PlaceFree
+  components:
+  - type: Transform
+    anchored: false
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/interior.rsi
+    drawdepth: HighFloorObjects
+    layers:
+    - state: exit_door
+    # semi-unshaded: half lit by the room, half always on; only the unshaded half glows
+    - state: exit_door_emissive
+      color: '#FFFFFF80'
+    - state: exit_door_emissive
+      shader: unshaded
+      color: '#FFFFFF80'
+      map: [ "emissiveDoor" ]
+    - state: viewport_door
+  - type: EmissiveLayers
+    layers:
+    - emissiveDoor
+
+# Stands between the seats, where everyone can reach it. Not solid: it is narrower than a tile.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseAmmoPort
+  id: KsCrewVehicleAmmoPortHumvee
+  categories: [ HideSpawnMenu ]
+  name: ammo loader
+  description: Feeds the roof gun. Hand it .30 rifle rounds, loose or boxed.
+  placement:
+    mode: PlaceFree
+  components:
+  - type: Transform
+    anchored: false
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/interior.rsi
+    drawdepth: Objects
+    layers:
+    - state: weapons_loader
+    - state: weapons_loader_emissive
+      shader: unshaded
+      map: [ "emissiveLoader" ]
+  - type: EmissiveLayers
+    layers:
+    - emissiveLoader
+  - type: InteractionOutline
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.2,-0.4,0.2,0.4"
+        hard: false
+        layer:
+        - MidImpassable
+  - type: KsCrewVehicleAmmoPort
+    mount: turret
+
+# The dashboard, cut out of the floor plan's art and drawn exactly over where it was (the floor plan, KsCrewVehicleInteriorChassisHumvee,
+#   still draws it too, under this). A jukebox is built into it, which the primary click opens, and the hull's intercom is
+#   switched from its alternative verb: whoever can reach it can. It is behind the windscreen's panes, beyond the seats, so
+#   nobody walks there: its body is not solid, only long enough to reach it anywhere along its length.
+- type: entity
+  parent: KsCrewVehicleInteriorBase
+  id: KsCrewVehicleInteriorDashHumvee
+  categories: [ HideSpawnMenu ]
+  name: dashboard
+  description: Gauges, a radio and a jukebox, built into the front of the cabin. Right-click it for the intercom.
+  placement:
+    mode: PlaceFree
+  components:
+  - type: Transform
+    anchored: false
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/dash.rsi
+    state: dash
+    drawdepth: FloorObjects
+  - type: InteractionOutline
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.1875,-0.9375,0.1875,0.9375"
+        hard: false
+        layer:
+        - MidImpassable
+  - type: Jukebox
+  - type: ActivatableUI
+    key: enum.JukeboxUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.JukeboxUiKey.Key:
+        type: JukeboxBoundUserInterface
+  - type: KsCrewVehicleIntercomPanel
+
+# The walls and glass are drawn by the floor plan (KsCrewVehicleInteriorChassisHumvee): these only stop people. Sight
+#   is stopped by the cabin's outline (KsCrewVehicleInteriorOccluderHumvee).
+- type: entity
+  parent: KsCrewVehicleInteriorBaseWall
+  id: KsCrewVehicleInteriorWallHumvee
+  categories: [ HideSpawnMenu ]
+  name: humvee wall
+  description: Armour plate, from the inside.
+  placement:
+    mode: PlaceFree
+  components:
+  - type: Transform
+    anchored: false
+
+- type: entity
+  parent: KsCrewVehicleInteriorBaseWindow
+  id: KsCrewVehicleInteriorWindowHumvee
+  categories: [ HideSpawnMenu ]
+  name: humvee window
+  description: Thick, scratched glass.
+  placement:
+    mode: PlaceFree
+  components:
+  - type: Transform
+    anchored: false
+
+# The cabin's outline, for sight: placed at the grid's origin with a polygon each in the map file, a closed ring round
+#   the floor plan open only where the art has glass, the windscreen's two panes and the small window in each door.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseOccluder
+  id: KsCrewVehicleInteriorOccluderHumvee
+  categories: [ HideSpawnMenu ]
+  name: humvee cabin wall
+  description: Armour plate, from the inside.
+
+# A weak warm light in the roof, enough to see the seats by when it is dark outside.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseLight
+  id: KsCrewVehicleInteriorDomeLightHumvee
+  categories: [ HideSpawnMenu ]
+  name: dome light
+  description: A small lamp in the roof of the cabin.
+  components:
+  - type: PointLight
+    radius: 2.5
+    energy: 0.6
+    color: '#FFE4C0'
+
+# The floor plan: seats, doors and loader stand on it. The windscreen's glass is drawn over its front.
+- type: entity
+  parent: KsCrewVehicleInteriorBaseDecoration
+  id: KsCrewVehicleInteriorChassisHumvee
+  categories: [ HideSpawnMenu ]
+  name: humvee floor
+  description: The inside of a humvee.
+  components:
+  - type: Sprite
+    sprite: _KS14/CrewVehicle/Humvee/chassis.rsi
+    layers:
+    - state: humvee_chassis
+    - sprite: _KS14/CrewVehicle/Humvee/interior.rsi
+      state: viewport_frontwindow_north
+      offset: 0.19,0.53
+    - sprite: _KS14/CrewVehicle/Humvee/interior.rsi
+      state: viewport_frontwindow_north
+      offset: 0.19,-0.38

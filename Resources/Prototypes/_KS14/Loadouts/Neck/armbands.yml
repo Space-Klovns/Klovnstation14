@@ -1,0 +1,44 @@
+- type: loadout
+  id: ClothingNeckArmbandRed
+  equipment:
+    neck: KsClothingNeckArmbandRed
+
+- type: loadout
+  id: ClothingNeckArmbandSecurity
+  equipment:
+    neck: KsClothingNeckArmbandSecurity
+
+- type: loadout
+  id: ClothingNeckArmbandHydro
+  equipment:
+    neck: KsClothingNeckArmbandHydro
+
+- type: loadout
+  id: ClothingNeckArmbandWhite
+  equipment:
+    neck: KsClothingNeckArmbandWhite
+
+- type: loadout
+  id: ClothingNeckArmbandEmt
+  equipment:
+    neck: KsClothingNeckArmbandEmt
+
+- type: loadout
+  id: ClothingNeckArmbandMedical
+  equipment:
+    neck: KsClothingNeckArmbandMedical
+
+- type: loadout
+  id: ClothingNeckArmbandPurple
+  equipment:
+    neck: KsClothingNeckArmbandPurple
+
+- type: loadout
+  id: ClothingNeckArmbandEngineering
+  equipment:
+    neck: KsClothingNeckArmbandEngineering
+
+- type: loadout
+  id: ClothingNeckArmbandYellow
+  equipment:
+    neck: KsClothingNeckArmbandYellow

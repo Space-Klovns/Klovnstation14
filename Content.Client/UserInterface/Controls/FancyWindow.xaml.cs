@@ -30,12 +30,19 @@ namespace Content.Client.UserInterface.Controls
             CloseButton.OnPressed += _ => Close();
             HelpButton.OnPressed += _ => Help();
             XamlChildren = ContentsContainer.Children;
+            KsAddEdgeGrip(); // KS14: resize from the edges even under edge-to-edge contents
         }
 
         public string? Title
         {
-            get => WindowTitle.Text;
-            set => WindowTitle.Text = value;
+            get => _ksRawTitle; // KS14: WindowTitle.Text -> the title as it was given, not as shown
+            // KS14 start: the tgui theme shows lowercase titles in title case
+            set
+            {
+                _ksRawTitle = value;
+                KsRefreshTitle();
+            }
+            // KS14 end
         }
 
         private string? _stylesheet;
@@ -61,6 +68,7 @@ namespace Content.Client.UserInterface.Controls
                 _helpGuidebookIds = value;
                 HelpButton.Disabled = _helpGuidebookIds == null;
                 HelpButton.Visible = !HelpButton.Disabled;
+                KsRefreshHelpButton(); // KS14
             }
         }
 
@@ -68,12 +76,17 @@ namespace Content.Client.UserInterface.Controls
         {
             if (HelpGuidebookIds is null)
                 return;
-            _guidebookSystem ??= _sysMan.GetEntitySystem<GuidebookSystem>();
+            _guidebookSystem = /* KS14: ??= -> =, some windows outlive a connection's systems */ _sysMan.GetEntitySystem<GuidebookSystem>();
             _guidebookSystem.OpenHelp(HelpGuidebookIds);
         }
 
         protected override DragMode GetDragModeFor(Vector2 relativeMousePos)
         {
+            // KS14 start: tgui moves from the title bar only, and resizes from the south and east only
+            if (KsChromed)
+                return KsTguiDragMode(relativeMousePos);
+            // KS14 end
+
             var mode = DragMode.Move;
 
             if (Resizable)

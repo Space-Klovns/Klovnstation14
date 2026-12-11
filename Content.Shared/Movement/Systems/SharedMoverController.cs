@@ -131,6 +131,7 @@ public abstract partial class SharedMoverController : VirtualController
             if (!MoverQuery.TryComp(relay.RelayEntity, out var relayTargetMover))
                 return;
 
+            KsUpdateRelayedFrame(uid, mover); // KS14: a relaying mover that borrows its frame still follows it
             // Always lerp rotation so relay entities aren't cooked.
             LerpRotation(uid, mover, frameTime);
             var dirtied = false;
@@ -150,12 +151,6 @@ public abstract partial class SharedMoverController : VirtualController
             if (relayTargetMover.TargetRelativeRotation != mover.TargetRelativeRotation)
             {
                 relayTargetMover.TargetRelativeRotation = mover.TargetRelativeRotation;
-                dirtied = true;
-            }
-
-            if (relayTargetMover.CanMove != mover.CanMove)
-            {
-                relayTargetMover.CanMove = mover.CanMove;
                 dirtied = true;
             }
 
@@ -179,7 +174,7 @@ public abstract partial class SharedMoverController : VirtualController
             // Update relative movement
             if (mover.LerpTarget < Timing.CurTime)
             {
-                TryUpdateRelative(uid, mover, xform);
+                TryUpdateRelative(uid, mover, KsFrameTransform(uid, xform) /* KS14: xform -> its borrowed frame's, if any */);
             }
 
             LerpRotation(uid, mover, frameTime);
@@ -301,7 +296,7 @@ public abstract partial class SharedMoverController : VirtualController
         }
 
         // KS14 Change Start: wishdir update
-        var ksUpdateWishDirEvent = new UpdateWishDirEvent(wishDir);
+        var ksUpdateWishDirEvent = new UpdateWishDirEvent(wishDir, frameTime);
         RaiseLocalEvent(entity.Owner, ref ksUpdateWishDirEvent);
 
         wishDir = ksUpdateWishDirEvent.WishDir;
@@ -481,6 +476,7 @@ public abstract partial class SharedMoverController : VirtualController
 
         _aroundColliderSet.Clear();
         lookupSystem.GetEntitiesIntersecting(transform.MapID, enlargedAABB, _aroundColliderSet);
+        GetHardCollisionBits(uid, out var ksMoverLayer, out var ksMoverMask); // KS14: the mover's hard fixtures, once for every candidate
         foreach (var otherEntity in _aroundColliderSet)
         {
             if (otherEntity == uid)
@@ -492,8 +488,13 @@ public abstract partial class SharedMoverController : VirtualController
             // Only allow pushing off of anchored things that have collision.
             if (otherCollider.BodyType != BodyType.Static ||
                 !otherCollider.CanCollide ||
+                // KS14 start: only hard fixtures count, so nothing is pushed off a sensor such as a puddle
+                /*
                 (collider.CollisionMask & otherCollider.CollisionLayer) == 0 &&
                 (otherCollider.CollisionMask & collider.CollisionLayer) == 0 ||
+                */
+                !KsCanPushOff(ksMoverLayer, ksMoverMask, otherEntity) ||
+                // KS14 end
                 PullableQuery.TryComp(otherEntity, out var pullable) && pullable.BeingPulled)
             {
                 continue;
