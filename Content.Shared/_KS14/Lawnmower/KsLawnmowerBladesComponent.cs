@@ -12,7 +12,7 @@ using Robust.Shared.Utility;
 namespace Content.Shared._KS14.Lawnmower;
 
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
-[Access(typeof(SharedKsLawnmowerBladesSystem))]
+[Access(typeof(KsSharedLawnmowerBladesSystem))]
 public sealed partial class KsLawnmowerBladesComponent : Component
 {
     /// <summary>

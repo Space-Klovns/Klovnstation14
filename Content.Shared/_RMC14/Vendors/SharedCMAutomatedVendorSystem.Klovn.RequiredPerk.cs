@@ -7,7 +7,7 @@ namespace Content.Shared._RMC14.Vendors;
 /// </summary>
 public abstract partial class SharedCMAutomatedVendorSystem
 {
-    [Dependency] private SharedKsPerkSystem _ksPerkSystem = default!;
+    [Dependency] private KsSharedPerkSystem _ksPerkSystem = default!;
 
     /// <summary>
     ///     Whether <paramref name="user"/> may take <paramref name="entry"/> at all, before stock, points or choices.

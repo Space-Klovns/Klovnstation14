@@ -594,7 +594,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
                 var existingVerts = _verts.GetOrNew(beaconColor);
                 var existingEdges = _edges.GetOrNew(beaconColor);
 
-                AddKsBeaconGlyph(existingEdges, existingVerts, beaconUiPos, GetMapObjectRadius() * MinimapScale);
+                KsAddBeaconGlyph(existingEdges, existingVerts, beaconUiPos, GetMapObjectRadius() * MinimapScale);
                 _beacons.Add(mapO);
 
                 _ksBeaconLabels.Add((beaconUiPos, beaconName));
@@ -632,7 +632,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
 
             // KS survey glyph instead of the stock wizden diamond: corner brackets
             // around a small lozenge read as "charted return" on the instrument face.
-            AddKsScannedGridGlyph(existingEdges, existingVerts, gridUiPos, GetMapObjectRadius() * MinimapScale);
+            KsAddScannedGridGlyph(existingEdges, existingVerts, gridUiPos, GetMapObjectRadius() * MinimapScale);
 
             if (iffComp != null && (iffComp.Flags & IFFFlags.HideLabel) != 0x0)
                 continue;
@@ -729,7 +729,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
                     // Might need to clip the line if it's too far.
                     handle.DrawDottedLine(gridUiPos, mouseLocalPos, color, (float)realTime.TotalSeconds * 30f);
 
-                    DrawKsFtlDesignator(handle, mouseLocalPos, _ftlAngle, GetMapObjectRadius() * MinimapScale, color);
+                    KsDrawFtlDesignator(handle, mouseLocalPos, _ftlAngle, GetMapObjectRadius() * MinimapScale, color);
                 }
             }
         }
@@ -754,7 +754,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
     ///         pixels off the stock diamond radius, so it keeps the constant on-chart
     ///         footprint across zoom.
     /// </summary>
-    private static void AddKsScannedGridGlyph(List<Vector2> edges, List<Vector2> verts, Vector2 centre, float radiusPx)
+    private static void KsAddScannedGridGlyph(List<Vector2> edges, List<Vector2> verts, Vector2 centre, float radiusPx)
     {
         var half = radiusPx * 1.4f;
         var arm = half * 0.5f;
@@ -801,7 +801,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
     ///         fixed nav mark, batched like the grid glyphs so the faint interior
     ///         fill keeps working unchanged.
     /// </summary>
-    private static void AddKsBeaconGlyph(List<Vector2> edges, List<Vector2> verts, Vector2 centre, float radiusPx)
+    private static void KsAddBeaconGlyph(List<Vector2> edges, List<Vector2> verts, Vector2 centre, float radiusPx)
     {
         var top = centre + new Vector2(0f, -radiusPx);
         var right = centre + new Vector2(radiusPx * 0.866f, radiusPx * 0.5f);
@@ -825,7 +825,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
     ///         diamond so the cursor speaks the instrument's glyph language. The
     ///         colour carries the verdict, Good for clear and Warning for blocked.
     /// </summary>
-    private static void DrawKsFtlDesignator(DrawingHandleScreen handle, Vector2 centre, Angle facing, float radiusPx, Color color)
+    private static void KsDrawFtlDesignator(DrawingHandleScreen handle, Vector2 centre, Angle facing, float radiusPx, Color color)
     {
         var half = radiusPx * 1.2f;
 

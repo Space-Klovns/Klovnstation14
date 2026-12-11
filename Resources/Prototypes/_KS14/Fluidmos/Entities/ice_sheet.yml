@@ -61,12 +61,12 @@
     modifier: 0.05
   - type: SolutionManager
     solutions:
-    - SolutionKsIceSheet
+    - KsSolutionIceSheet
   - type: KsIceSheet
 
 - type: entity
   parent: Solution
-  id: SolutionKsIceSheet
+  id: KsSolutionIceSheet
   categories: [ HideSpawnMenu ]
   components:
   - type: Solution

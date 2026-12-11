@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Server._KS14.NPC.TargetShape;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 
@@ -10,6 +11,13 @@ public sealed partial class NpcPerceptionSystem
     ///     A target with stealth below this visibility, from -1 to 1, is not seen at all.
     /// </summary>
     private const float StealthVisibilityThreshold = 0.5f;
+
+    [Dependency] private NpcTargetShapeSystem _npcTargetShapeSystem = default!;
+
+    /// <summary>
+    ///     Where <see cref="InLineOfSightOfAnyPart"/> looks, reused: perception runs on the main thread only.
+    /// </summary>
+    private readonly Vector2[] _shapeSamplePoints = new Vector2[NpcTargetShapeSystem.MaxSamplePoints];
 
     /// <summary>
     ///     Whether the NPC can see the target now. Inside any container it cannot, ever. Otherwise it needs line of
@@ -48,9 +56,11 @@ public sealed partial class NpcPerceptionSystem
         if (targetMapCoordinates.MapId != observerMapCoordinates.MapId)
             return false;
 
-        var distanceSquared = (targetMapCoordinates.Position - observerMapCoordinates.Position).LengthSquared();
+        // To the nearest part of a vehicle's hull, not its middle, which can be a tank's length further off
+        var nearest = _npcTargetShapeSystem.GetNearestPoint(targetUid, observerMapCoordinates.Position);
+        var distanceSquared = (nearest - observerMapCoordinates.Position).LengthSquared();
         if (distanceSquared > range * range ||
-            !_npcLineOfSightSystem.InLineOfSight(observerMapCoordinates, targetMapCoordinates, range, entity.Comp.SeesThroughSmoke))
+            !InLineOfSightOfAnyPart(entity, observerMapCoordinates, targetUid, targetMapCoordinates, range))
             return false;
 
         targetVelocity = _physicsSystem.GetMapLinearVelocity(targetUid);
@@ -72,6 +82,34 @@ public sealed partial class NpcPerceptionSystem
 
         return watched is { } watchedContact &&
             (now - watchedContact.LastConspicuous <= entity.Comp.DarkTrackTime || speed >= entity.Comp.TrackSpeed);
+    }
+
+    /// <summary>
+    ///     Whether the observer has a line of sight to any part of <paramref name="targetUid"/>: its middle, or for a vehicle,
+    ///         any of its body's sample points (<see cref="NpcTargetShapeSystem.GetSamplePoints"/>), whose middle a wall corner
+    ///         or window frame can hide with most of the hull in view. Its range is already checked, to the nearest part.
+    /// </summary>
+    private bool InLineOfSightOfAnyPart(Entity<NpcPerceptionComponent> entity,
+        MapCoordinates observerMapCoordinates,
+        EntityUid targetUid,
+        MapCoordinates targetMapCoordinates,
+        float range)
+    {
+        if (!_npcTargetShapeSystem.HasShape(targetUid))
+            return _npcLineOfSightSystem.InLineOfSight(observerMapCoordinates, targetMapCoordinates, range, entity.Comp.SeesThroughSmoke);
+
+        var count = _npcTargetShapeSystem.GetSamplePoints(targetUid, _shapeSamplePoints);
+        for (var i = 0; i < count; i++)
+        {
+            // No range: a far corner of a hull whose near edge is in range is still that hull
+            if (_npcLineOfSightSystem.InLineOfSight(observerMapCoordinates,
+                    new MapCoordinates(_shapeSamplePoints[i], observerMapCoordinates.MapId),
+                    range: 0f,
+                    entity.Comp.SeesThroughSmoke))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>

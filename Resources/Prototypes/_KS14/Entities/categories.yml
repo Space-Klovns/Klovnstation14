@@ -7,7 +7,7 @@
   description: entity-category-desc-ks-trail
   hideSpawnMenu: true
 
-# Foam blankets are laid by SharedKsFoamBlanketSystem.Deploy, which a spawned one would skip. KsFoamBlanketComponent
+# Foam blankets are laid by KsSharedFoamBlanketSystem.Deploy, which a spawned one would skip. KsFoamBlanketComponent
 #     implies this category.
 - type: entityCategory
   id: KsFoamBlanket

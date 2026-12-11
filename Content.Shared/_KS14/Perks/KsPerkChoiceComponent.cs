@@ -9,7 +9,7 @@ namespace Content.Shared._KS14.Perks;
 ///         it has no way to close, and the server opens it again if it closes anyway.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
-[Access(typeof(SharedKsPerkChoiceSystem))]
+[Access(typeof(KsSharedPerkChoiceSystem))]
 public sealed partial class KsPerkChoiceComponent : Component
 {
     /// <summary>

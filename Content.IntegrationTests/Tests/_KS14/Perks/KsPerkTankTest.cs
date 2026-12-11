@@ -270,7 +270,7 @@ public sealed class KsPerkTankTest : GameTest
         {
             bodyUid = server.EntMan.SpawnAtPosition(body ?? _body, new EntityCoordinates(testMap.Grid, x, 0.5f));
             if (perk is { } perkId)
-                Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(bodyUid, perkId), "the test perk should be given");
+                Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(bodyUid, perkId), "the test perk should be given");
         });
         await Pair.RunTicksSync(2);
         return (testMap, bodyUid);
@@ -425,7 +425,7 @@ public sealed class KsPerkTankTest : GameTest
         {
             nearUid = entMan.SpawnAtPosition(_body, new EntityCoordinates(testMap.Grid, 2.5f, 0.5f));
             tankUid = entMan.SpawnAtPosition(_body, new EntityCoordinates(testMap.Grid, 5.5f, 0.5f));
-            Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(tankUid, _drawFirePerk), "the test perk should be given");
+            Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(tankUid, _drawFirePerk), "the test perk should be given");
             // A priority it had already, to be put back afterwards.
             entMan.AddComponent<KsNpcTargetPriorityComponent>(tankUid).Priority = 0.05f;
         });
@@ -492,7 +492,7 @@ public sealed class KsPerkTankTest : GameTest
 
         await server.WaitPost(() =>
         {
-            Assert.That(server.System<SharedKsPerkSystem>().TryAddPerk(bodyUid, _vendorPerk), "the test perk should be given");
+            Assert.That(server.System<KsSharedPerkSystem>().TryAddPerk(bodyUid, _vendorPerk), "the test perk should be given");
             Vend();
         });
         await Pair.RunTicksSync(2);

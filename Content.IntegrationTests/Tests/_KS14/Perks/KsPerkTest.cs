@@ -26,8 +26,8 @@ namespace Content.IntegrationTests.Tests._KS14.Perks;
 ///         defender's pick follows them to every later body.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsPerkSystem))]
-[TestOf(typeof(SharedKsPerkChoiceSystem))]
+[TestOf(typeof(KsSharedPerkSystem))]
+[TestOf(typeof(KsSharedPerkChoiceSystem))]
 public sealed class KsPerkTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
@@ -182,7 +182,7 @@ public sealed class KsPerkTest : GameTest
         var server = Pair.Server;
         var entMan = server.EntMan;
         var testMap = await Pair.CreateTestMap();
-        var perkSystem = server.System<SharedKsPerkSystem>();
+        var perkSystem = server.System<KsSharedPerkSystem>();
         var mindSystem = server.System<Content.Server.Mind.MindSystem>();
         var mobStateSystem = server.System<Content.Shared.Mobs.Systems.MobStateSystem>();
         EntityUid bodyUid = default;
@@ -238,7 +238,7 @@ public sealed class KsPerkTest : GameTest
     {
         var server = Pair.Server;
         var testMap = await Pair.CreateTestMap();
-        var perkSystem = server.System<SharedKsPerkSystem>();
+        var perkSystem = server.System<KsSharedPerkSystem>();
         var statusEffectsSystem = server.System<StatusEffectsSystem>();
         var timing = server.ResolveDependency<IGameTiming>();
 
@@ -296,7 +296,7 @@ public sealed class KsPerkTest : GameTest
         await Client.WaitAssertion(() =>
         {
             var clientBodyUid = ToClientUid(bodyUid);
-            Assert.That(Client.System<SharedKsPerkSystem>().HasPerk(clientBodyUid, _grantsPerk), Is.True, "the client doesn't know the body holds the perk");
+            Assert.That(Client.System<KsSharedPerkSystem>().HasPerk(clientBodyUid, _grantsPerk), Is.True, "the client doesn't know the body holds the perk");
         });
 
         await server.WaitAssertion(() =>
@@ -343,7 +343,7 @@ public sealed class KsPerkTest : GameTest
         {
             bodyUid = server.EntMan.SpawnAtPosition(_body, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             server.PlayerMan.SetAttachedEntity(Pair.Player!, bodyUid);
-            Assert.That(server.System<SharedKsPerkChoiceSystem>().RequestChoice(bodyUid, new[] { _perkA, _perkB }), Is.True);
+            Assert.That(server.System<KsSharedPerkChoiceSystem>().RequestChoice(bodyUid, new[] { _perkA, _perkB }), Is.True);
         });
 
         await Pair.RunTicksSync(5);
@@ -417,8 +417,8 @@ public sealed class KsPerkTest : GameTest
     public async Task InvalidPerkIsRejected()
     {
         var server = Pair.Server;
-        var choiceSystem = server.System<SharedKsPerkChoiceSystem>();
-        var perkSystem = server.System<SharedKsPerkSystem>();
+        var choiceSystem = server.System<KsSharedPerkChoiceSystem>();
+        var perkSystem = server.System<KsSharedPerkSystem>();
         var bodyUid = await OpenPicker();
 
         foreach (var perk in new[] { _grantsPerk, _missingPerk })
@@ -451,8 +451,8 @@ public sealed class KsPerkTest : GameTest
     public async Task FieldCommanderChoiceIsReappliedOnTheNextSpawn()
     {
         var server = Pair.Server;
-        var choiceSystem = server.System<SharedKsPerkChoiceSystem>();
-        var perkSystem = server.System<SharedKsPerkSystem>();
+        var choiceSystem = server.System<KsSharedPerkChoiceSystem>();
+        var perkSystem = server.System<KsSharedPerkSystem>();
         var testMap = await Pair.CreateTestMap();
         EntityUid ruleUid = default;
         EntityUid firstBody = default;

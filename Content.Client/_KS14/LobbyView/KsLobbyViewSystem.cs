@@ -25,6 +25,15 @@ public sealed partial class KsLobbyViewSystem : KsSharedLobbyViewSystem
         _stateManager.OnStateChanged += OnStateChanged;
     }
 
+    public override void Shutdown()
+    {
+        base.Shutdown();
+
+        // The state manager outlives this system: kept subscribed, it keeps every entity system of each connection
+        //      since alive, and with them every sprite their trees held.
+        _stateManager.OnStateChanged -= OnStateChanged;
+    }
+
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);

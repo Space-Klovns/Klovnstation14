@@ -18,7 +18,7 @@ namespace Content.IntegrationTests.Tests._KS14.Lawnmower;
 /// <summary>
 ///     Driving a mower without stopping plays its drive clips back to back, with no silence between them.
 /// </summary>
-[TestOf(typeof(SharedKsLawnmowerBladesSystem))]
+[TestOf(typeof(KsSharedLawnmowerBladesSystem))]
 public sealed class KsLawnmowerDriveSoundTest : GameTest
 {
     private readonly EntProtoId _rider = "KsLawnmowerDriveSoundTestRider";

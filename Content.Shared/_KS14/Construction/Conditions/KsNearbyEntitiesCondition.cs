@@ -20,7 +20,7 @@ public sealed partial class KsNearbyEntitiesCondition : IConstructionCondition
 
     public bool Condition(EntityUid user, EntityCoordinates location, Direction direction)
     {
-        return IoCManager.Resolve<IEntityManager>().System<SharedKsNearbyEntitiesSystem>().AllPresent(user, Entries);
+        return IoCManager.Resolve<IEntityManager>().System<KsSharedNearbyEntitiesSystem>().AllPresent(user, Entries);
     }
 
     public ConstructionGuideEntry? GenerateGuideEntry()

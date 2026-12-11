@@ -43,6 +43,7 @@ namespace Content.Shared.GameTicking
 
         public override void Shutdown()
         {
+            base.Shutdown(); // KS14: was missing, so the base's subscription cleanup never ran
             _replay.RecordingStarted -= OnRecordingStart;
         }
 

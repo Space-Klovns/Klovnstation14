@@ -74,7 +74,7 @@ namespace Content.Client.Hands
                 return;
             }
 
-            _hands ??= _entMan.System<HandsSystem>();
+            _hands = /* KS14: ??= -> =, looked up each draw rather than kept from an old connection */ _entMan.System<HandsSystem>();
             var handEntity = _hands.GetActiveHandEntity();
 
             if (handEntity == null || !_entMan.TryGetComponent(handEntity, out SpriteComponent? sprite))

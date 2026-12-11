@@ -99,7 +99,7 @@ public sealed class KsNpcTurretTargetingTest : GameTest
     public async Task TestKeepTargetUntilLost(bool keepTarget)
     {
         var (entManager, gridUid) = await SetUpOpenGrid();
-        var lockSystem = entManager.System<SharedKsTargetLockOnSystem>();
+        var lockSystem = entManager.System<KsSharedTargetLockOnSystem>();
         var transformSystem = entManager.System<SharedTransformSystem>();
         var tickRate = (float)Pair.Server.ResolveDependency<IGameTiming>().TickRate;
         EntityUid turretUid = default, firstUid = default, secondUid = default;
