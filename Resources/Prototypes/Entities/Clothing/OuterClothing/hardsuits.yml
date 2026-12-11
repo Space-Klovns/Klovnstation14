@@ -130,24 +130,18 @@
   - type: Armor
     modifiers:
       coefficients:
-        Blunt: 0.6
-        Slash: 0.6
-        Piercing: 0.65
+        Blunt: 0.7
+        Slash: 0.7
+        Piercing: 0.6
         Heat: 0.9
         Cold: 0.7
         Radiation: 0.4
         Caustic: 0.7
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 5
-        Slash: 5
-        Piercing: 4
-        Heat: 5
-        Cold: 5
-        Radiation: 5
-        Caustic: 5
-  - type: ClothingSpeedModifier # KS14 changed
-    walkModifier: 0.80
-    sprintModifier: 0.80
+      flatReductions: #KS14 modified
+        Piercing: 7.4
+  - type: ClothingSpeedModifier
+    walkModifier: 0.75
+    sprintModifier: 0.75
   - type: HeldSpeedModifier
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitSalvage
@@ -157,7 +151,6 @@
     - WhitelistChameleon
 
 #Goliath Hardsuit
-#KS14 change: some minor tweak on stats
 - type: entity
   parent: [ClothingOuterHardsuitBase, BaseCargoContraband]
   id: ClothingOuterHardsuitGoliath
@@ -182,16 +175,10 @@
         Heat: 0.7 #Goliath hide gets grilled instead of you
         Cold: 0.7
         Radiation: 0.1
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 6
-        Slash: 6
-        Piercing: 5
-        Heat: 6
-        Cold: 6
-        Caustic: 5
+        Caustic: 0.8
   - type: ClothingSpeedModifier
-    walkModifier: 0.85
-    sprintModifier: 0.85
+    walkModifier: 0.8
+    sprintModifier: 0.8
   - type: HeldSpeedModifier
   - type: ToggleableClothing
     clothingPrototype: ClothingHeadHelmetHardsuitGoliath
@@ -229,13 +216,8 @@
         Heat: 0.3
         Cold: 0.3
         Radiation: 0.1
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 6
-        Slash: 6
-        Piercing: 5
-        Heat: 6
-        Cold: 6
-        Caustic: 5
+      flatReductions: #KS14 modified
+        Piercing: 8.9
   - type: ExplosionResistance
     damageCoefficient: 0.2
   - type: TemperatureProtection
@@ -268,11 +250,8 @@
         Piercing: 0.6
         Heat: 0.8
         Caustic: 0.7
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 4
-        Slash: 4
-        Piercing: 5
-        Heat: 2
+      flatReductions: #KS14 modified
+        Piercing: 7.4
   - type: ClothingSpeedModifier
     walkModifier: 0.75
     sprintModifier: 0.75
@@ -338,10 +317,8 @@
         Slash: 0.45
         Piercing: 0.35
         Caustic: 0.7
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 8
-        Slash: 8
-        Piercing: 7
+      flatReductions: #KS14 modified
+        Piercing: 11
   - type: ClothingSpeedModifier
     walkModifier: 0.75
     sprintModifier: 0.75
@@ -374,11 +351,8 @@
         Heat: 0.6
         Radiation: 0.5
         Caustic: 0.6
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 3
-        Slash: 3
-        Piercing: 5
-        Heat: 3
+      flatReductions: #KS14 modified
+        Piercing: 7.4
   - type: ClothingSpeedModifier # KS14 modified
     walkModifier: 0.85
     sprintModifier: 0.85
@@ -417,8 +391,6 @@
         Heat: 0.4
         Radiation: 0.0
         Caustic: 0.7
-      flatReductions: #KS14 change: armor prot rework
-        Heat: 6
   - type: ClothingSpeedModifier
     walkModifier: 0.8
     sprintModifier: 0.8
@@ -451,13 +423,7 @@
         Slash: 0.9
         Piercing: 0.9
         Heat: 0.8
-      flatReductions: #KS14 change: a bit of everything since its kind of an environmental suit
-        Blunt: 2
-        Slash: 2
-        Piercing: 2
-        Heat: 2
-        Cold: 2
-        Caustic: 10
+        Caustic: 0.1
   - type: ZombificationResistance
     zombificationResistanceCoefficient: 0 # KS14 - y not lets make cmo only one truly resistable
   - type: ClothingSpeedModifier
@@ -492,15 +458,8 @@
         Slash: 0.9
         Piercing: 0.9
         Heat: 0.3
-        Radiation: 0.3
+        Radiation: 0.01
         Caustic: 0.2
-      flatReductions: #KS14 change: a bit of everything since its kind of an environmental suit
-        Blunt: 2
-        Slash: 2
-        Piercing: 2
-        Heat: 8
-        Caustic: 10
-        Radiation: 10
   - type: ExplosionResistance
     damageCoefficient: 0.1
   - type: ZombificationResistance
@@ -549,12 +508,9 @@
         Piercing: 0.5
         Radiation: 0.5
         Heat: 0.8
-        Caustic: 0.7
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 4
-        Slash: 4
-        Piercing: 8
-        Heat: 6
+        Caustic: 0.5
+      flatReductions: #KS14 modified
+        Piercing: 8.9
   - type: ClothingSpeedModifier
     walkModifier: 0.8
     sprintModifier: 0.8
@@ -590,13 +546,8 @@
         Cold: 0.9
         Radiation: 0.5
         Caustic: 0.8
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 4
-        Slash: 4
-        Piercing: 4
-        Heat: 4
-        Cold: 4
-        Caustic: 4
+      flatReductions: #KS14 modified
+        Piercing: 5.7
   - type: ClothingSpeedModifier
     walkModifier: 0.9
     sprintModifier: 0.9
@@ -635,13 +586,8 @@
         Cold: 0.8
         Radiation: 0.5
         Caustic: 0.5
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 5
-        Slash: 5
-        Piercing: 7
-        Heat: 5
-        Cold: 5
-        Caustic: 5
+      flatReductions: #KS14 modified
+        Piercing: 9.6
   - type: ClothingSpeedModifier
     walkModifier: 0.9
     sprintModifier: 0.9
@@ -708,14 +654,8 @@
         Cold: 0.2
         Radiation: 0.01
         Caustic: 0.4
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 5
-        Slash: 5
-        Piercing: 5
-        Heat: 9
-        Cold: 5
-        Caustic: 5
-        Radiation: 1
+      flatReductions: #KS14 modified
+        Piercing: 8.1
   - type: Item
     size: Huge
   - type: ToggleableClothing
@@ -756,13 +696,8 @@
         Cold: 0.5
         Radiation: 0.25
         Caustic: 0.4
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 6
-        Slash: 6
-        Piercing: 9
-        Heat: 6
-        Cold: 6
-        Caustic: 6
+      flatReductions: #KS14 modified
+        Piercing: 11
   - type: ClothingSpeedModifier
     walkModifier: 0.9
     sprintModifier: 0.9
@@ -839,14 +774,8 @@
         Heat: 0.6
         Radiation: 0.05
         Caustic: 0.1
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 4
-        Slash: 4
-        Piercing: 4
-        Heat: 4
-        Cold: 4
-        Caustic: 4
-        Radiation: 2
+      flatReductions: #KS14 modified
+        Piercing: 7.4
   - type: ClothingSpeedModifier
     walkModifier: 0.85
     sprintModifier: 0.85
@@ -908,18 +837,11 @@
   - type: Armor
     modifiers:
       coefficients:
-        Blunt: 0.6
-        Slash: 0.6
-        Piercing: 0.5
-        Heat: 0.6
+        Blunt: 0.8
+        Slash: 0.8
+        Piercing: 0.9
+        Heat: 0.4
         Caustic: 0.75
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 4
-        Slash: 4
-        Piercing: 5
-        Heat: 4
-        Cold: 4
-        Caustic: 5
   - type: ClothingSpeedModifier
     walkModifier: 0.6
     sprintModifier: 0.6
@@ -955,12 +877,8 @@
         Piercing: 0.5
         Heat: 0.4
         Caustic: 0.75
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 5
-        Slash: 5
-        Piercing: 8
-        Heat: 5
-        Cold: 5
+      flatReductions: #KS14 modified
+        Piercing: 8.9
   - type: ClothingSpeedModifier
     walkModifier: 0.8
     sprintModifier: 0.8
@@ -1087,20 +1005,14 @@
   - type: Armor
     modifiers:
       coefficients:
-        Blunt: 0.3
-        Slash: 0.3
-        Piercing: 0.3
-        Heat: 0.3
-        Radiation: 0.3
-        Caustic: 0.3
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 10
-        Slash: 10
-        Piercing: 10
-        Heat: 10
-        Cold: 10
-        Radiation: 10
-        Caustic: 10
+        Blunt: 0.1 #best armor in the game
+        Slash: 0.1
+        Piercing: 0.1
+        Heat: 0.1
+        Radiation: 0.1
+        Caustic: 0.1
+      flatReductions: #KS14 modified
+        Piercing: 14
   - type: ClothingSpeedModifier
     walkModifier: 1.0
     sprintModifier: 1.0
@@ -1130,21 +1042,16 @@
   - type: Armor
     modifiers:
       coefficients:
-        Blunt: 0.5
-        Slash: 0.5
-        Piercing: 0.6
-        Heat: 0.6
-        Cold: 0.6
-        Shock: 0.6
+        Blunt: 0.5 # KS, zeds deal blunt aswell
+        Slash: 0.5 # KS, zeds deal blunt and slash dumbass :fortune:
+        Piercing: 0.55
+        Heat: 0.35 # KS14, changes heat cold shock and caustic because its overtuned for what CBURN is
+        Cold: 0.35 # KS14
+        Shock: 0.35 # KS14
         Radiation: 0.1
-        Caustic: 0.5
-      flatReductions: #KS14 change: armor prot rework
-        Blunt: 6
-        Slash: 6
-        Piercing: 4
-        Heat: 4
-        Cold: 4
-        Shock: 4
+        Caustic: 0.5 # KS14
+      flatReductions: #KS14 modified
+        Piercing: 8.1
   - type: ZombificationResistance
     zombificationResistanceCoefficient: 0.25
   - type: ClothingSpeedModifier
@@ -1228,6 +1135,8 @@
         Slash: 0.9
         Piercing: 0.7
         Caustic: 0.8
+      flatReductions: #KS14 modified
+        Piercing: 5.7
   - type: ClothingSpeedModifier
     walkModifier: 0.9
     sprintModifier: 0.9
