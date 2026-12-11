@@ -3,10 +3,27 @@
   id: KsRaidSpecialRoom # Dungeon configs whitelist this atlas's rooms by tag.
 
 - type: dungeonRoom
+  id: KsRaidPowerRoom
+  size: 5,5
+  atlas: /Maps/_KS14/Extraction/Dungeon/special_rooms.yml
+  offset: 0,0
+  tags:
+  - KsRaidSpecialRoom
+  ksDoors:
+  - side: South
+    offset: 2
+  ksFill:
+    npcs: false
+    loot: false
+    lights: false
+    hazards: false
+    points: false
+
+- type: dungeonRoom
   id: KsRaidTurretControlRoom
   size: 7,7
   atlas: /Maps/_KS14/Extraction/Dungeon/special_rooms.yml
-  offset: 0,0
+  offset: 0,7
   tags:
   - KsRaidSpecialRoom
   ksDoors:

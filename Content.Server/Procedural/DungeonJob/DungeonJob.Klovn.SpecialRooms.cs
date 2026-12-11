@@ -47,7 +47,7 @@ public sealed partial class DungeonJob
 
             for (var slot = 0; slot < preset.RoomPacks.Count; slot++)
             {
-                if (plan.ContainsKey(slot) || !KsSlotInRegion(preset, preset.RoomPacks[slot], request.Region))
+                if (plan.ContainsKey(slot) || !KsSlotInRegion(preset, preset.RoomPacks[slot], request.Region, request.Quarter))
                     continue;
 
                 if (KsFitSpecialRoom(room, preset.RoomPacks[slot].Size, roomPackProtos) is { } planned)
@@ -69,10 +69,18 @@ public sealed partial class DungeonJob
     }
 
     /// <summary>
-    ///     Whether a preset slot (in preset tiles, right and top excluded) is in a special room's region.
+    ///     Whether a preset slot (in preset tiles, right and top excluded) is in a special room's region, and in its
+    ///         quarter of the preset if it asks for one (<see cref="KsSpecialRoomRequest.Quarter"/>).
     /// </summary>
-    private static bool KsSlotInRegion(DungeonPresetPrototype preset, Box2i slot, KsSpecialRoomRegion region)
+    private static bool KsSlotInRegion(DungeonPresetPrototype preset, Box2i slot, KsSpecialRoomRegion region, int quarter = -1)
     {
+        if (quarter >= 0)
+        {
+            var centre = new Vector2i((slot.Left + slot.Right) / 2, (slot.Bottom + slot.Top) / 2);
+            if (KsDungeonSectors.FromPreset(preset)?.AreaAt(centre) is not { Region: KsDungeonRegion.Outer } area || area.Sector != quarter)
+                return false;
+        }
+
         return region switch
         {
             KsSpecialRoomRegion.Belt => preset.KsBelt is { } belt &&

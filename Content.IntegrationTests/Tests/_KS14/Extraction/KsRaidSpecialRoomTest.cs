@@ -501,7 +501,11 @@ public sealed class KsRaidSpecialRoomTest : GameTest
         records.Unreachable.Add(roomIndex);
         Assert.That(KsRaidLayoutSystem.GetSpecialRoomProblem(_controlRoom, records, raidRoomOf), Does.Contain("joined to no corridor"), "door joined to nothing");
 
-        records.Missing.Add(_controlRoom);
-        Assert.That(KsRaidLayoutSystem.GetSpecialRoomProblem(_controlRoom, records, raidRoomOf), Does.Contain("was not placed"), "recorded missing");
+        // A room asked for twice, placed once: the second is the one not placed.
+        Assert.That(KsRaidLayoutSystem.GetSpecialRoomProblem(_controlRoom, records, raidRoomOf, occurrence: 1), Does.Contain("was not placed"), "second request");
+
+        var missing = new KsRaidDungeonRoomRecords();
+        missing.Missing.Add(_controlRoom);
+        Assert.That(KsRaidLayoutSystem.GetSpecialRoomProblem(_controlRoom, missing, raidRoomOf), Does.Contain("was not placed"), "recorded missing");
     }
 }

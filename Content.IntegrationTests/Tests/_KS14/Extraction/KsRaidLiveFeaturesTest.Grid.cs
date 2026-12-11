@@ -99,6 +99,7 @@ public sealed partial class KsRaidLiveFeaturesTest
 
             Assert.That(DoorPowerHolds(theme, mapUid, true, out var problem), Is.True, $"{label}: {problem}");
             WriteGridDraw(mapUid, gridComponent, label);
+            CheckPowerRooms(theme, mapUid, label);
         });
 
         await AssertNoFlicker(theme, mapUid, label);
