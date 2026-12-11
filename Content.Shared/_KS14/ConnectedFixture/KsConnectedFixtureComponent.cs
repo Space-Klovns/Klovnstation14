@@ -6,8 +6,10 @@ namespace Content.Shared._KS14.ConnectedFixture;
 ///         <see cref="Key"/>: a row of tables collides as one top, with no gaps between them.
 /// </summary>
 /// <remarks>
-///     The fixture must be a <c>PolygonShape</c>; anything else is left alone. Reshaped on the server, which sends the
-///         fixtures to clients.
+///     The fixture must be a <c>PolygonShape</c> in the entity's prototype; anything else is left alone. Its unjoined shape
+///         is the prototype's, in the grid's frame: unturned, south is the bottom. Reshaped on the server, which sends the
+///         fixtures to clients, and only on a map that is initialised: a map being mapped keeps the prototype's shape, so
+///         saving it writes no fixtures.
 /// </remarks>
 [RegisterComponent, Access(typeof(KsConnectedFixtureSystem))]
 public sealed partial class KsConnectedFixtureComponent : Component
@@ -17,12 +19,6 @@ public sealed partial class KsConnectedFixtureComponent : Component
     /// </summary>
     [DataField]
     public string Fixture = "fix1";
-
-    /// <summary>
-    ///     Its bounds where nothing joins it, in the grid's frame: unturned, south is the bottom.
-    /// </summary>
-    [DataField]
-    public Box2 Bounds = new(-0.5f, -0.5f, 0.5f, 0.5f);
 
     /// <summary>
     ///     What it joins: entities with the same key.

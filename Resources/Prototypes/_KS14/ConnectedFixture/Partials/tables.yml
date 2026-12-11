@@ -1,0 +1,14 @@
+# Tables collide as one top where they touch (KsConnectedFixture); their fixture's shape is in base_structuretables.yml.
+- type: !PartialOnly entity
+  id: TableBase
+  components:
+  - type: KsConnectedFixture
+    key: Table
+
+# Its fixture is a box that is solid to the floor, which the component leaves alone; the component is here only to override
+#     the key it inherits, so a counter is not joined to tables.
+- type: !PartialOnly entity
+  id: CounterBase
+  components:
+  - type: KsConnectedFixture
+    key: Counter

@@ -45,7 +45,6 @@ public sealed class KsConnectedFixtureTest : GameTest
         layer:
         - TableLayer
   - type: KsConnectedFixture
-    bounds: -0.25,-0.25,0.25,0.375
     key: Test
 ";
 
@@ -106,6 +105,65 @@ public sealed class KsConnectedFixtureTest : GameTest
         await RunTicksSync(5);
 
         await Server.WaitAssertion(() => AssertBounds(LocalBounds(tableUid, 1), unturned, "turned, the same on the grid"));
+    }
+
+    /// <summary>
+    ///     A map being mapped is saved as it is, and a reshaped fixture would be written into every save.
+    /// </summary>
+    [Test]
+    public async Task OnAMapNotYetInitialisedNothingIsReshapedUntilItIs()
+    {
+        var testMap = await Pair.CreateTestMap(initialized: false);
+        _gridUid = testMap.Grid;
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            var gridComponent = SEntMan.GetComponent<MapGridComponent>(_gridUid);
+            for (var x = 0; x <= 3; x++)
+                mapSystem.SetTile(_gridUid, gridComponent, new Vector2i(x, 0), testMap.Tile.Tile);
+        });
+
+        var leftUid = await SpawnAt(1);
+        var rightUid = await SpawnAt(2);
+        await RunTicksSync(5);
+
+        var alone = new Box2(-0.25f, -0.25f, 0.25f, 0.375f);
+        await Server.WaitAssertion(() =>
+        {
+            AssertBounds(LocalBounds(leftUid, 1), alone, "left, map not initialised");
+            AssertBounds(LocalBounds(rightUid, 2), alone, "right, map not initialised");
+        });
+
+        await Server.WaitPost(() => SEntMan.System<SharedMapSystem>().InitializeMap(testMap.MapId));
+        await RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            AssertBounds(LocalBounds(leftUid, 1), new Box2(-0.25f, -0.25f, 0.5f, 0.375f), "left, joined at map init");
+            AssertBounds(LocalBounds(rightUid, 2), new Box2(-0.5f, -0.25f, 0.25f, 0.375f), "right, joined at map init");
+        });
+    }
+
+    [Test]
+    public async Task TornFromItsTileItGoesBackToItsOwnShape()
+    {
+        await CreateRow();
+        var leftUid = await SpawnAt(1);
+        await RunTicksSync(5);
+        var rightUid = await SpawnAt(2);
+        await RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+            AssertBounds(LocalBounds(rightUid, 2), new Box2(-0.5f, -0.25f, 0.25f, 0.375f), "precondition: joined"));
+
+        await Server.WaitPost(() => SEntMan.System<SharedTransformSystem>().Unanchor(rightUid));
+        await RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            AssertBounds(LocalBounds(rightUid, 2), new Box2(-0.25f, -0.25f, 0.25f, 0.375f), "the loose one is alone again");
+            AssertBounds(LocalBounds(leftUid, 1), new Box2(-0.25f, -0.25f, 0.25f, 0.375f), "and so is the one it left");
+        });
     }
 
     [Test]
