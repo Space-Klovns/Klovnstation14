@@ -2,8 +2,10 @@ using System.Numerics;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Doors.Components;
 using Content.Shared.Physics;
+using Content.Shared.Tag;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Extraction.Generation;
 
@@ -26,6 +28,12 @@ public enum KsRaidTileFlags : byte
     ///     Something anchored on it that stops a mob, other than a door: a wall, a machine.
     /// </summary>
     Blocked = 1 << 2,
+
+    /// <summary>
+    ///     Set with <see cref="Blocked"/> when what stops the mob is a real wall or window
+    ///         (<see cref="KsRaidTileSystem.WallTags"/>): the only thing a wall fixture is hung on.
+    /// </summary>
+    Wall = 1 << 3,
 }
 
 /// <summary>
@@ -37,6 +45,13 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
+    [Dependency] private TagSystem _tagSystem = default!;
+
+    /// <summary>
+    ///     The tags that make a structure a real wall or window, the one list every wall-hung fixture of the raid
+    ///         that wants a wall and not just any solid thing (a table, a machine, a girder) goes by.
+    /// </summary>
+    public static readonly ProtoId<TagPrototype>[] WallTags = ["Wall", "Window"];
 
     public static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
 
@@ -159,6 +174,9 @@ public sealed partial class KsRaidTileSystem : EntitySystem
                     flags |= KsRaidTileFlags.Door;
                 else if ((physicsComponent.CollisionLayer & mobMask) != 0)
                     flags |= KsRaidTileFlags.Blocked;
+
+                if ((flags & KsRaidTileFlags.Door) == 0 && _tagSystem.HasAnyTag(anchoredUid.Value, WallTags))
+                    flags |= KsRaidTileFlags.Wall;
             }
 
             tiles[tileRef.Value.GridIndices] = flags;
@@ -185,11 +203,15 @@ public sealed partial class KsRaidTileSystem : EntitySystem
 
     /// <summary>
     ///     Whether <paramref name="tile"/> is free floor (no door, nothing solid) with a wall on one of its four sides:
-    ///         <paramref name="wallSide"/> is the first such side, north first and then clockwise. A wall is a tile of the
+    ///         <paramref name="wallSide"/> is the first such side, north first and then clockwise. A wall is (by default) a tile of the
     ///         grid with something on it that stops a mob: the void past the map's end or a breach is no wall, whatever
     ///         <see cref="GetFlags"/> reads it as.
     /// </summary>
-    public static bool TryGetWallSide(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile, out Direction wallSide)
+    public static bool TryGetWallSide(
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        Vector2i tile,
+        out Direction wallSide,
+        KsRaidTileFlags wallFlag = KsRaidTileFlags.Blocked)
     {
         wallSide = Direction.Invalid;
         if ((GetFlags(tiles, tile) & (KsRaidTileFlags.Free | KsRaidTileFlags.Door | KsRaidTileFlags.Blocked)) != KsRaidTileFlags.Free)
@@ -197,7 +219,7 @@ public sealed partial class KsRaidTileSystem : EntitySystem
 
         foreach (var side in WallSides)
         {
-            if (!tiles.TryGetValue(tile + side.ToIntVec(), out var sideFlags) || (sideFlags & KsRaidTileFlags.Blocked) == 0)
+            if (!tiles.TryGetValue(tile + side.ToIntVec(), out var sideFlags) || (sideFlags & wallFlag) == 0)
                 continue;
 
             wallSide = side;
@@ -226,7 +248,8 @@ public sealed partial class KsRaidTileSystem : EntitySystem
         int radius,
         HashSet<Vector2i> reserved,
         out Vector2i mountTile,
-        out Angle rotation)
+        out Angle rotation,
+        KsRaidTileFlags wallFlag = KsRaidTileFlags.Blocked)
     {
         mountTile = default;
         rotation = Angle.Zero;
@@ -241,7 +264,7 @@ public sealed partial class KsRaidTileSystem : EntitySystem
                 var distance = Math.Abs(x) + Math.Abs(y);
                 if (reserved.Contains(tile)
                     || found && (distance > foundDistance || distance == foundDistance && KsTileOrder.Compare(tile, mountTile) > 0)
-                    || !TryGetWallSide(tiles, tile, out var side))
+                    || !TryGetWallSide(tiles, tile, out var side, wallFlag))
                 {
                     continue;
                 }

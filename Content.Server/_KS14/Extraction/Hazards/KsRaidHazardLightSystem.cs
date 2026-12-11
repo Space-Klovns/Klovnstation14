@@ -27,7 +27,7 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
 
     /// <summary>
     ///     Mounts <paramref name="prototype"/> on the nearest free floor tile to <paramref name="anchor"/> that has a
-    ///         wall beside it and nothing reserved on it, facing away from the wall, and reserves the tile. Draws nothing:
+    ///         real wall or window beside it (<see cref="KsRaidTileSystem.WallTags"/>: not a table, a door or a machine) and nothing reserved on it, facing away from the wall, and reserves the tile. Draws nothing:
     ///         the same map gets the same light. The tile, or null if no tile near the anchor will do.
     /// </summary>
     /// <param name="tiles">The tiles as they stand (<see cref="KsRaidTileSystem.ClassifyTiles"/>).</param>
@@ -50,7 +50,7 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
             KsRaidReserve.Security);
         KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Hazards, reserved);
 
-        if (!KsRaidTileSystem.TryFindWallMount(tiles, anchor, MountReach, reserved, out var mountTile, out var rotation))
+        if (!KsRaidTileSystem.TryFindWallMount(tiles, anchor, MountReach, reserved, out var mountTile, out var rotation, wallFlag: KsRaidTileFlags.Wall))
             return null;
 
         var lightUid = SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, mountTile));

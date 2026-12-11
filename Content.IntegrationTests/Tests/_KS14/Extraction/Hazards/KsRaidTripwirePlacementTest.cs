@@ -54,6 +54,9 @@ public sealed class KsRaidTripwirePlacementTest : GameTest
   components:
   - type: Transform
     anchored: true
+  - type: Tag
+    tags:
+    - Wall
   - type: Physics
     bodyType: Static
   - type: Fixtures

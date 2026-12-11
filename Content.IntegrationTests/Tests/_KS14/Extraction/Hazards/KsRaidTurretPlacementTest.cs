@@ -687,7 +687,7 @@ public sealed class KsRaidTurretPlacementTest : GameTest
                     warnings.Exists(warning => Math.Max(Math.Abs(warning.X - light.X), Math.Abs(warning.Y - light.Y)) <= KsRaidHazardLightSystem.MountReach + 2),
                     Is.True,
                     $"the light at {light} should be by a warning sign");
-                Assert.That(KsRaidTileSystem.TryGetWallSide(tiles, light, out _), Is.True, $"the light at {light} should hang against a wall");
+                Assert.That(KsRaidTileSystem.TryGetWallSide(tiles, light, out _, KsRaidTileFlags.Wall), Is.True, $"the light at {light} should hang against a wall");
             }
         });
 
