@@ -468,6 +468,51 @@ public sealed class KsRaidResponseTest : GameTest
         Assert.That(Probe.Triggered[0].TriggerIndex, Is.EqualTo(killedIndex));
     }
 
+    /// <summary>
+    ///     A death counts for the garrison trigger only when its killer is a contractor still present (alive or critical, a
+    ///         player attached), not one in the set that has since died: the same reader as the other triggers.
+    /// </summary>
+    [Test]
+    public async Task GarrisonDeathsByAContractorNoLongerPresentDoNotCount()
+    {
+        var (ruleUid, _) = await StartRaid(_rule);
+        var killedIndex = IndexOf<KsRaidResponseGarrisonKilled>(SComp<KsRaidResponseComponent>(ruleUid));
+        var contractorUid = await DeployContractor(_mob);
+        var mobStateSystem = Server.System<MobStateSystem>();
+        var garrison = new List<EntityUid>();
+
+        await Server.WaitPost(() =>
+        {
+            var coordinates = SComp<TransformComponent>(contractorUid).Coordinates;
+            garrison.Add(SEntMan.SpawnEntity(_garrison, coordinates));
+            garrison.Add(SEntMan.SpawnEntity(_garrison, coordinates));
+            mobStateSystem.ChangeMobState(contractorUid, MobState.Dead);
+        });
+
+        foreach (var garrisonUid in garrison)
+        {
+            await Server.WaitPost(() => mobStateSystem.ChangeMobState(garrisonUid, MobState.Dead, origin: contractorUid));
+            await Pair.RunTicksSync(1);
+        }
+
+        Assert.That(Probe.Triggered, Is.Empty, "deaths caused by a contractor who is no longer present should count for nothing");
+
+        // Present again, the same two killed afresh count.
+        await Server.WaitPost(() => mobStateSystem.ChangeMobState(contractorUid, MobState.Alive));
+        foreach (var garrisonUid in garrison)
+        {
+            await Server.WaitPost(() =>
+            {
+                mobStateSystem.ChangeMobState(garrisonUid, MobState.Alive);
+                mobStateSystem.ChangeMobState(garrisonUid, MobState.Dead, origin: contractorUid);
+            });
+            await Pair.RunTicksSync(1);
+        }
+
+        Assert.That(Probe.Triggered, Has.Count.EqualTo(1), "and a present contractor's kills count");
+        Assert.That(Probe.Triggered[0].TriggerIndex, Is.EqualTo(killedIndex));
+    }
+
     [Test]
     public async Task LosingThePowerSetsItOffAndADeadPlantIsLeftAlone()
     {

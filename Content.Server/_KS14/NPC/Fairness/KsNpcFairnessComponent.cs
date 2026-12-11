@@ -140,6 +140,14 @@ public sealed partial class KsNpcFairnessComponent : Component
     public TimeSpan BreakOffReadyAt;
 
     /// <summary>
+    ///     The soonest it may look for cover to break off to again, after a search that found none
+    ///         (<see cref="KsNpcSurviveSettings.CoverSearchRetryTime"/>): until then it is not due to break off, so the
+    ///         search is not run on every replan.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan BreakOffSearchReadyAt;
+
+    /// <summary>
     ///     The soonest it may retreat alone again: the end of its last lone hold, plus
     ///         <see cref="KsNpcSurviveSettings.LoneRearmTime"/>.
     /// </summary>
