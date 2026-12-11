@@ -104,7 +104,7 @@ public sealed partial class DungeonJob
 
     /// <summary>
     ///     After <c>SetDungeonEntrance</c>: a room with door rules but no fixed doors whose entrance breaks them has it
-    ///         moved to the middle of its first allowed side (in <see cref="KsSides"/> order) that is not reserved, or
+    ///         moved to the middle of its first allowed side (in <see cref="KsSides"/> order) that is not reserved and has no room just beyond it (failing that, one that has), or
     ///         taken away if none is or it may have no door. No draws.
     /// </summary>
     private void KsKeepEntranceRules(Dungeon dungeon, HashSet<Vector2i> reservedTiles)
@@ -125,18 +125,22 @@ public sealed partial class DungeonJob
             if (rules.MaxDoors is <= 0)
                 continue;
 
-            foreach (var side in KsSides)
+            // As SetDungeonEntrance: a side with another room two tiles out is the last resort, not the first pick.
+            for (var pass = 0; pass < 2 && room.Entrances.Count == 0; pass++)
             {
-                if (rules.AllowedSides is { } sides && (sides & side.AsFlag()) == 0)
-                    continue;
+                foreach (var side in KsSides)
+                {
+                    if (rules.AllowedSides is { } sides && (sides & side.AsFlag()) == 0)
+                        continue;
 
-                var tile = KsSideDoor(room, side);
+                    var tile = KsSideDoor(room, side);
 
-                if (reservedTiles.Contains(tile))
-                    continue;
+                    if (reservedTiles.Contains(tile) || (pass == 0 && dungeon.RoomTiles.Contains(tile + side.ToIntVec() * 2)))
+                        continue;
 
-                room.Entrances.Add(tile);
-                break;
+                    room.Entrances.Add(tile);
+                    break;
+                }
             }
         }
     }
