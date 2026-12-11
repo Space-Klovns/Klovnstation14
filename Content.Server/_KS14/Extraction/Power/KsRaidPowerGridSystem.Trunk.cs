@@ -48,6 +48,17 @@ public sealed partial class KsRaidPowerGridSystem
                 routable[tile] = flags;
         }
 
+        // A cable on a tile beside a substation joins it, so no run passes its neighbours but its own lead: cutting the
+        // lead must leave the substation without the trunk.
+        foreach (var strip in strips.Where(strip => strip.LeadTile != null))
+        {
+            foreach (var offset in KsRaidTileSystem.Neighbours)
+            {
+                if (strip.Tiles[0] + offset != strip.LeadTile)
+                    routable.Remove(strip.Tiles[0] + offset);
+            }
+        }
+
         var others = strips.Skip(1).OrderBy(strip => GetDistance(strip.Tiles[0], coreSpot[0])).ThenBy(strip => strip.District).ToList();
         foreach (var strip in others)
         {

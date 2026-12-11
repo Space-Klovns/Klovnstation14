@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -39,14 +40,14 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 ///         Every number is the prototypes'. Without the module the test is ignored.
 /// </summary>
 [TestFixture]
-public sealed class KsRaidLiveFeaturesTest : GameTest
+public sealed partial class KsRaidLiveFeaturesTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
 
     private readonly EntProtoId _moduleRule = "KsExtractionRule";
 
     private const float GenerationCapSeconds = 120f;
-    private const int SettleTicks = 10;
+    private const int SettleCapTicks = 1200;
 
     // Fixed, so a failure is the same failure on every run.
     private static readonly int[] Seeds = [1000, 4100, 4200, 4300];
@@ -297,28 +298,58 @@ public sealed class KsRaidLiveFeaturesTest : GameTest
         foreach (var on in new[] { true, false })
         {
             await Server.WaitPost(() => Server.System<KsRaidPowerSystem>().TrySwitchPower(mapUid, on));
-            await Pair.RunTicksSync(SettleTicks);
+
+            // The district grid's chain settles by batteries filling and draining, not in a fixed number of ticks.
+            var settled = await WaitUntil(() => DoorPowerHolds(theme, mapUid, on, out _));
+            TestContext.Out.WriteLine($"{label}: plant {(on ? "on" : "off")}, doors settled after {settled} ticks");
             await Server.WaitAssertion(() =>
             {
-                var raidMap = SComp<KsRaidMapComponent>(mapUid);
-                var grid = new Entity<MapGridComponent>(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid));
-                var airlocks = Server.System<KsRaidTileSystem>().GetAirlocks(raidMap, grid);
-                var plant = airlocks.Where(airlock => theme.Zones[airlock.Zone].DoorPower == KsRaidDoorPower.Plant).Select(airlock => airlock.Uid).ToList();
-                var always = airlocks.Where(airlock => theme.Zones[airlock.Zone].DoorPower == KsRaidDoorPower.Always).Select(airlock => airlock.Uid).ToList();
-                Assert.That(plant, Is.Not.Empty, $"{label}: no airlock follows the plant");
-                Assert.That(always, Is.Not.Empty, $"{label}: no airlock is always powered");
-
+                var holds = DoorPowerHolds(theme, mapUid, on, out var problem);
                 if (on)
                     WriteDraw(mapUid, label);
 
-                var state = on ? "on" : "off";
-                Assert.That(plant.Count(uid => SComp<AirlockComponent>(uid).Powered != on), Is.Zero,
-                    $"{label}: of {plant.Count} Plant airlocks, some do not have power exactly while the plant runs (plant {state})");
-                Assert.That(always.Count(uid => !SComp<AirlockComponent>(uid).Powered), Is.Zero,
-                    $"{label}: of {always.Count} Always airlocks, some have no power (plant {state})");
-
+                Assert.That(holds, Is.True, $"{label}: {problem} (plant {(on ? "on" : "off")})");
             });
         }
+    }
+
+    /// <summary>
+    ///     Whether the <see cref="KsRaidDoorPower.Plant"/> airlocks have power exactly when <paramref name="on"/> and the
+    ///         <see cref="KsRaidDoorPower.Always"/> ones always; otherwise what is wrong.
+    /// </summary>
+    private bool DoorPowerHolds(KsRaidThemePrototype theme, EntityUid mapUid, bool on, out string problem)
+    {
+        var raidMap = SComp<KsRaidMapComponent>(mapUid);
+        var grid = new Entity<MapGridComponent>(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid));
+        var airlocks = Server.System<KsRaidTileSystem>().GetAirlocks(raidMap, grid);
+        var plant = airlocks.Where(airlock => theme.Zones[airlock.Zone].DoorPower == KsRaidDoorPower.Plant).Select(airlock => airlock.Uid).ToList();
+        var always = airlocks.Where(airlock => theme.Zones[airlock.Zone].DoorPower == KsRaidDoorPower.Always).Select(airlock => airlock.Uid).ToList();
+        Assert.That(plant, Is.Not.Empty, "no airlock follows the plant");
+        Assert.That(always, Is.Not.Empty, "no airlock is always powered");
+
+        var wrongPlant = plant.Count(uid => SComp<AirlockComponent>(uid).Powered != on);
+        var unpoweredAlways = always.Count(uid => !SComp<AirlockComponent>(uid).Powered);
+        problem = $"of {plant.Count} Plant airlocks, {wrongPlant} do not have power exactly while the plant runs; of {always.Count} Always airlocks, {unpoweredAlways} have no power";
+        return wrongPlant == 0 && unpoweredAlways == 0;
+    }
+
+    /// <summary>
+    ///     Runs ticks until <paramref name="condition"/> (evaluated on the server) holds, up to <see cref="SettleCapTicks"/>;
+    ///         the caller asserts afterwards, so a timeout reads as the assertion's own failure.
+    /// </summary>
+    private async Task<int> WaitUntil(Func<bool> condition)
+    {
+        for (var tick = 0; tick < SettleCapTicks; tick++)
+        {
+            var holds = false;
+            await Server.WaitPost(() => holds = condition());
+            if (holds)
+                return tick;
+
+            await Pair.RunTicksSync(1);
+        }
+
+        return SettleCapTicks;
     }
 
     /// <summary>

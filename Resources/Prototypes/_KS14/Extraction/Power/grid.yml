@@ -58,10 +58,12 @@
   # Bare plating under it, so the cable and the machine's wiring are in reach.
   - type: KsFloorFootprint
     tile: Plating
-  # Small, and with a ramp as fast as its supply: it follows its input rather than buffering it.
+  # A ramp as fast as its supply, and a buffer sized for the ceiling it sets rather than for time: a battery gives no
+  # more than its charge a tick (maxCharge x 30 a second). 500 J was a 15 kW ceiling and a sector's low-voltage draw
+  # reaches 35 kW (the belt 53 kW), so a relay browned out; 5000 J is 150 kW, about three times the largest.
   - type: Battery
-    maxCharge: 500
-    startingCharge: 500
+    maxCharge: 5000
+    startingCharge: 5000
   - type: PowerNetworkBattery
     maxSupply: 300000
     maxChargeRate: 300000
@@ -85,9 +87,11 @@
   # Bare plating under it, so the cable and the machine's wiring are in reach.
   - type: KsFloorFootprint
     tile: Plating
+  # Sized as the substation (a live raid's low-voltage draw: 2 to 53 kW a district): with the substation's, the doors
+  # and lights run on it for 0.2 to 4 s after the lead is cut, the time depending on what the district draws.
   - type: Battery
-    maxCharge: 500
-    startingCharge: 500
+    maxCharge: 5000
+    startingCharge: 5000
   - type: PowerNetworkBattery
     maxSupply: 300000
     maxChargeRate: 300000
