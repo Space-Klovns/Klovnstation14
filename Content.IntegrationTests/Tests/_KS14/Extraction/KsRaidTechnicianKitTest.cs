@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Server._KS14.NPC.Repair;
 using Content.Server.Cargo.Systems;
 using Content.Server.Humanoid.Components;
 using Content.Shared.Clothing.Components;
@@ -34,6 +35,8 @@ public sealed class KsRaidTechnicianKitTest : GameTest
     private const int MaxSpawns = 80;
 
     private readonly EntProtoId _moduleRule = "KsExtractionRule";
+    private readonly EntProtoId _cable = "CableHVStack10";
+    private readonly EntProtoId _combatGloves = "ClothingHandsGlovesCombat";
     private readonly EntProtoId _technicianSpawner = "KsRaidSpawnerOperativeNtTechnician";
 
     private List<StartingGearPrototype> TechnicianGears()
@@ -136,6 +139,48 @@ public sealed class KsRaidTechnicianKitTest : GameTest
         }
 
         Assert.That(seenGears, Has.Count.EqualTo(gears.Count), $"in {MaxSpawns} technicians, only {string.Join(", ", seenGears)} came up");
+    }
+
+    /// <summary>
+    ///     What the repair crew needs on the body: every technician carries the HV cable it mends a lead with in the vest, the
+    ///         spawner's settings make it a repair crew member, and the seniors, who keep combat gloves on, carry a proper
+    ///         insulated pair in the bag (the gear's own storage list holds it, which the kit test above shows is what ends
+    ///         up in the bag, with nothing spilled).
+    /// </summary>
+    [Test]
+    public void TestTechniciansCarryCableAndSeniorsAProperInsulatedPair()
+    {
+        if (!SProtoMan.HasIndex(_moduleRule))
+        {
+            Assert.Ignore($"{_moduleRule} is module data and the module is not here.");
+            return;
+        }
+
+        var spawner = SProtoMan.Index(_technicianSpawner);
+        Assert.That(spawner.TryGetComponent<RandomHumanoidSpawnerComponent>(out var spawnerComponent, SEntMan.ComponentFactory), Is.True);
+        var settings = SProtoMan.Index(spawnerComponent!.SettingsPrototypeId!.Value);
+        Assert.That(settings.Components!.ContainsKey(SEntMan.ComponentFactory.GetComponentName<KsNpcRepairCrewComponent>()), Is.True,
+            "the technicians are not repair crew");
+
+        var gears = TechnicianGears();
+        var seniors = 0;
+        foreach (var gear in gears)
+        {
+            var cableId = SProtoMan.Index(_cable).ID;
+            Assert.That(gear.Storage["outerClothing"].Select(id => id.Id), Does.Contain(cableId), $"{gear.ID}: no cable in the vest");
+
+            var worn = SProtoMan.Index(gear.Equipment["gloves"]);
+            if (worn.ID != _combatGloves.Id)
+                continue;
+
+            seniors++;
+            var insulatedPair = gear.Storage["back"].Select(id => SProtoMan.Index(id)).Where(prototype =>
+                prototype.TryGetComponent<InsulatedComponent>(out var insulatedComponent, SEntMan.ComponentFactory) &&
+                insulatedComponent!.Coefficient == 0f).ToList();
+            Assert.That(insulatedPair, Has.Count.EqualTo(1), $"{gear.ID}: the bag should hold exactly one proper insulated pair");
+        }
+
+        Assert.That(seniors, Is.GreaterThan(0), "no technician gear keeps combat gloves on");
     }
 
     /// <summary>

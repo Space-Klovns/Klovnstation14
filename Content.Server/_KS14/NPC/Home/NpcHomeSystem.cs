@@ -29,6 +29,7 @@ public sealed partial class NpcHomeSystem : EntitySystem
     private void OnSteering(Entity<NpcHomeComponent> entity, ref NPCSteeringEvent args)
     {
         if (entity.Comp.ChaseLeash <= 0f ||
+            entity.Comp.Away ||
             !args.Steering.CanSeek ||
             !TryGetHomeMapCoordinates(entity.Comp, out var homeMapCoordinates) ||
             homeMapCoordinates.MapId != args.Transform.MapID)
@@ -76,6 +77,24 @@ public sealed partial class NpcHomeSystem : EntitySystem
             return;
 
         entity.Comp.Home = _transformSystem.GetMoverCoordinates(coordinates);
+    }
+
+    /// <summary>
+    ///     Sends <paramref name="entity"/> away from its post on an errand, or ends the errand: while away no leash holds it
+    ///         and it is not sent back to its post (<see cref="NpcHomeComponent.Away"/>).
+    /// </summary>
+    public void SetAway(Entity<NpcHomeComponent?> entity, bool away)
+    {
+        if (_homeQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false))
+            entity.Comp.Away = away;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="entity"/> is on an errand away from its post (<see cref="SetAway"/>).
+    /// </summary>
+    public bool IsAway(Entity<NpcHomeComponent?> entity)
+    {
+        return _homeQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) && entity.Comp.Away;
     }
 
     /// <summary>
@@ -129,7 +148,7 @@ public sealed partial class NpcHomeSystem : EntitySystem
     /// </summary>
     private bool IsWithin(NpcHomeComponent homeComponent, MapCoordinates spot, float leash)
     {
-        if (leash <= 0f || !TryGetHomeMapCoordinates(homeComponent, out var homeMapCoordinates))
+        if (leash <= 0f || homeComponent.Away || !TryGetHomeMapCoordinates(homeComponent, out var homeMapCoordinates))
             return true;
 
         return spot.MapId == homeMapCoordinates.MapId &&
