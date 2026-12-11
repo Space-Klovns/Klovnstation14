@@ -14,6 +14,14 @@ public sealed partial class KsRaidPowerGridComponent : Component
     public Dictionary<Vector2i, int> DistrictOfTile = new();
 
     /// <summary>
+    ///     The district whose low-voltage network each tile's cable belongs to: <see cref="DistrictOfTile"/>, except that a
+    ///         stretch of a district cut off from its strip by other districts' tiles (a bulkhead gate across the belt) takes
+    ///         its neighbour's, so every stretch can be joined to a strip. Set when the low-voltage cable is split.
+    /// </summary>
+    [ViewVariables]
+    public Dictionary<Vector2i, int> LowVoltageDistrictOfTile = new();
+
+    /// <summary>
     ///     The strip of each district that has one, by district; a district without one follows the core's.
     /// </summary>
     [ViewVariables]
@@ -94,6 +102,13 @@ public sealed class KsRaidStrip
     ///         has none (the core's, beside the generator, or a strip with no floor to spare beside its substation).
     /// </summary>
     public Vector2i? LeadTile;
+
+    /// <summary>
+    ///     Where the district's low-voltage cable meets the strip's, on the tile across from the area power receiver's wall;
+    ///         null in a strip whose cable stays apart (the core's, which is the network's head, or any when the plant does
+    ///         not join the network).
+    /// </summary>
+    public Vector2i? JoinTile;
 
     public EntityUid Substation;
     public EntityUid Apc;

@@ -53,6 +53,16 @@ public sealed partial class KsRaidPowerGridSystem : EntitySystem
     }
 
     /// <summary>
+    ///     The district a tile's low-voltage cable belongs to (<see cref="KsRaidPowerGridComponent.LowVoltageDistrictOfTile"/>): no network spans two. A district with no strip has no source
+    ///         for its cable, which stays dead (its bus loads follow the core's relay, but a cable is not carried across
+    ///         the districts between).
+    /// </summary>
+    public int GetLowVoltageDistrict(KsRaidPowerGridComponent gridComponent, Vector2i tile)
+    {
+        return gridComponent.LowVoltageDistrictOfTile.GetValueOrDefault(tile, KsRaidDistricts.Core);
+    }
+
+    /// <summary>
     ///     A load joining the bus on a raid map with a grid follows the relay of its tile's district.
     /// </summary>
     [SubscribeLocalEvent]
@@ -100,7 +110,7 @@ public sealed partial class KsRaidPowerGridSystem : EntitySystem
         var strips = new List<KsRaidStrip> { MakeStrip(raidMap.Comp, tiles, KsRaidDistricts.Core, coreRoom, coreSpot[1..]) };
         foreach (var district in GetStripDistricts(raidMap.Comp, theme, roomDistricts))
         {
-            if (!TryPickStrip(raidMap.Comp, tiles, reserved, roomDistricts, district, random, out var strip))
+            if (!TryPickStrip(raidMap.Comp, tiles, reserved, roomDistricts, district, power.JoinNetwork, random, out var strip))
             {
                 failure = $"no room of the {KsRaidDistricts.GetName(district)} district has space for its substation strip";
                 return false;

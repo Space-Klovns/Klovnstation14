@@ -37,7 +37,7 @@ public sealed partial class KsRaidPowerGridSystem
         out int roomIndex,
         out Vector2i[] spot)
     {
-        return TryPickLine(raidMapComponent, rooms, tiles, reserved, random, StripLength + 1, out roomIndex, out spot);
+        return TryPickLine(raidMapComponent, rooms, tiles, reserved, random, StripLength + 1, needsJoinTile: false, out roomIndex, out spot);
     }
 
     private static bool TryPickLine(
@@ -47,6 +47,7 @@ public sealed partial class KsRaidPowerGridSystem
         HashSet<Vector2i> reserved,
         System.Random random,
         int length,
+        bool needsJoinTile,
         out int roomIndex,
         out Vector2i[] spot)
     {
@@ -74,7 +75,8 @@ public sealed partial class KsRaidPowerGridSystem
                 roomTilesOf[room] = roomTiles;
             }
 
-            return TryGetMountSide(line, tiles, roomTiles, againstWall, out _);
+            return TryGetMountSide(line, tiles, roomTiles, againstWall, out _)
+                && (!needsJoinTile || roomTiles.Contains(GetJoinTile(line, ResolveMountSide(line, tiles, roomTiles))));
         }
 
         return KsRaidSpotPicker.TryPick(raidMapComponent, rooms, tiles, reserved, random, LinesAt, Accepts, out roomIndex, out spot);
@@ -110,6 +112,26 @@ public sealed partial class KsRaidPowerGridSystem
         return false;
     }
 
+    /// <summary>
+    ///     The wall side a strip on <paramref name="line"/> mounts its area power receiver on: one every tile of the line has
+    ///         a wall on if there is one, else the receiver's own.
+    /// </summary>
+    private static Direction ResolveMountSide(Vector2i[] line, Dictionary<Vector2i, KsRaidTileFlags> tiles, HashSet<Vector2i> roomTiles)
+    {
+        return TryGetMountSide(line, tiles, roomTiles, onEveryTile: true, out var onEvery)
+            ? onEvery
+            : TryGetMountSide(line, tiles, roomTiles, onEveryTile: false, out var onApc) ? onApc : Direction.Invalid;
+    }
+
+    /// <summary>
+    ///     The tile across the line from its wall, beside the area power receiver's: where the district's low-voltage
+    ///         cable meets the strip's.
+    /// </summary>
+    private static Vector2i GetJoinTile(Vector2i[] line, Direction wallSide)
+    {
+        return line[^2] - wallSide.ToIntVec();
+    }
+
     private static bool IsWall(Dictionary<Vector2i, KsRaidTileFlags> tiles, HashSet<Vector2i> roomTiles, Vector2i tile)
     {
         return !roomTiles.Contains(tile) && tiles.TryGetValue(tile, out var flags) && (flags & KsRaidTileFlags.Blocked) != 0;
@@ -123,9 +145,7 @@ public sealed partial class KsRaidPowerGridSystem
         Vector2i[] stripTiles)
     {
         HashSet<Vector2i> roomTiles = [.. raidMapComponent.Rooms[roomIndex].Tiles];
-        var side = TryGetMountSide(stripTiles, tiles, roomTiles, onEveryTile: true, out var onEvery)
-            ? onEvery
-            : TryGetMountSide(stripTiles, tiles, roomTiles, onEveryTile: false, out var onApc) ? onApc : Direction.Invalid;
+        var side = ResolveMountSide(stripTiles, tiles, roomTiles);
 
         return new KsRaidStrip
         {
@@ -147,12 +167,13 @@ public sealed partial class KsRaidPowerGridSystem
         HashSet<Vector2i> reserved,
         int[] roomDistricts,
         int district,
+        bool needsJoinTile,
         System.Random random,
         out KsRaidStrip strip)
     {
         strip = null!;
         var rooms = GetStripRooms(raidMapComponent, roomDistricts, district);
-        if (!TryPickLine(raidMapComponent, rooms, tiles, reserved, random, StripLength, out var roomIndex, out var spot))
+        if (!TryPickLine(raidMapComponent, rooms, tiles, reserved, random, StripLength, needsJoinTile, out var roomIndex, out var spot))
             return false;
 
         strip = MakeStrip(raidMapComponent, tiles, district, roomIndex, spot);
@@ -250,8 +271,27 @@ public sealed partial class KsRaidPowerGridSystem
         _transformSystem.SetLocalRotation(strip.Apc, KsRaidTileSystem.GetWallMountRotation(strip.WallSide));
         strip.Relay = SpawnAt(grid, isCore ? power.Injector : settings.Relay, relayTile);
 
+        if (!isCore && power.JoinNetwork)
+            JoinStripToDistrict(grid, gridComponent, strip, power);
+
         if (!isCore && _sourceQuery.TryComp(strip.Relay, out var sourceComponent))
             _powerBusSystem.SetChannel((strip.Relay, sourceComponent), strip.Channel);
+    }
+
+    /// <summary>
+    ///     Opens the strip's low-voltage cable to its district's: a cable on its join tile, which is no longer kept clear.
+    /// </summary>
+    private void JoinStripToDistrict(
+        Entity<MapGridComponent> grid,
+        KsRaidPowerGridComponent gridComponent,
+        KsRaidStrip strip,
+        KsRaidPowerSettings power)
+    {
+        var joinTile = GetJoinTile(strip.Tiles, strip.WallSide);
+        gridComponent.IsolatedLowVoltageTiles.Remove(joinTile);
+        strip.JoinTile = joinTile;
+        if (!HasLowVoltageCable(grid, joinTile))
+            SpawnAt(grid, power.Cable, joinTile);
     }
 
     private EntityUid SpawnAt(Entity<MapGridComponent> grid, EntProtoId prototype, Vector2i tile)
