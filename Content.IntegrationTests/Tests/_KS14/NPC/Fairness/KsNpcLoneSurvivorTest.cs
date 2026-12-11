@@ -237,14 +237,14 @@ public sealed class KsNpcLoneSurvivorTest : GameTest
             hostileUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 0, 0);
             godmodeSystem.EnableGodmode(hostileUid);
 
-            scavengerUid = entManager.SpawnAttachedTo(_scavenger, new EntityCoordinates(gridUid, new Vector2(6.5f, 0.5f)));
+            scavengerUid = entManager.SpawnAttachedTo(_scavenger, new EntityCoordinates(gridUid, new Vector2(8.5f, 0.5f)));
             godmodeSystem.EnableGodmode(scavengerUid); // a hurt one breaks off instead
             Assert.That(entManager.GetComponent<KsNpcFairnessComponent>(scavengerUid).Survive?.AloneRange, Is.Not.Null,
                 "the scavenger should have an alone range");
 
             if (survivor)
             {
-                var allyUid = entManager.SpawnAttachedTo(_scavenger, new EntityCoordinates(gridUid, new Vector2(6.5f, 2.5f)));
+                var allyUid = entManager.SpawnAttachedTo(_scavenger, new EntityCoordinates(gridUid, new Vector2(8.5f, 2.5f)));
                 entManager.System<MobStateSystem>().ChangeMobState(allyUid, MobState.Dead);
             }
         });

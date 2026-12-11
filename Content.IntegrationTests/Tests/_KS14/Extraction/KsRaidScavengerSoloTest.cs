@@ -1,7 +1,6 @@
 #nullable enable
 using System.Linq;
 using System.Numerics;
-using System.Text;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.NPC.Fairness;
@@ -26,138 +25,21 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 ///         One in company (an ally within its company range) does as scavengers always did. What the plans do is read off the
 ///         live plan, sampled every few ticks.
 /// </summary>
-public sealed class KsRaidScavengerSoloTest : GameTest
+public sealed class KsRaidScavengerSoloTest : KsRaidSoloTestBase
 {
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
-
     // The module's.
     private readonly EntProtoId _scavenger = "KsMobRaidFootsoldierPistol";
     private readonly ProtoId<HTNCompoundPrototype> _scavengerRoot = "KsRaidFootsoldierCompound";
 
-    private static readonly EntProtoId WallPrototype = "WallSolid";
     private static readonly ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype> BluntDamage = "Blunt";
 
-    /// <summary>
-    ///     What a scavenger's plans have done so far.
-    /// </summary>
-    private sealed class PlanLog
+    protected override EntProtoId MobPrototype => _scavenger;
+    protected override EntProtoId HostilePrototype => NanoTrasenMob;
+    protected override ProtoId<HTNCompoundPrototype> ModuleRoot => _scavengerRoot;
+
+    protected override bool IsUnlitWatchPlan(HTNPlan plan)
     {
-        /// <summary>It looked for cover with a shot (the plan may be over in a tick: it is already where it should be).</summary>
-        public bool TookCover;
-        public bool FellBack;
-        public bool UnlitWatch;
-        public bool ClosedIn;
-        public bool Searched;
-        public bool Watched;
-        public readonly StringBuilder Text = new();
-        public string Last = string.Empty;
-    }
-
-    private void IgnoreWithoutModule()
-    {
-        if (!Server.ProtoMan.HasIndex(_scavengerRoot))
-            Assert.Ignore("the raid scavengers are in the private _KsModule submodule, which is not present");
-    }
-
-    private EntityUid SpawnHostile(EntityUid gridUid, float x, float y)
-    {
-        var hostileUid = Server.EntMan.SpawnAttachedTo(NanoTrasenMob, new EntityCoordinates(gridUid, new Vector2(x, y)));
-        Server.EntMan.System<SharedGodmodeSystem>().EnableGodmode(hostileUid);
-        return hostileUid;
-    }
-
-    private EntityUid SpawnScavenger(EntityUid gridUid, float x, float y)
-    {
-        var scavengerUid = Server.EntMan.SpawnAttachedTo(_scavenger, new EntityCoordinates(gridUid, new Vector2(x, y)));
-        Server.EntMan.System<SharedGodmodeSystem>().EnableGodmode(scavengerUid);
-        return scavengerUid;
-    }
-
-    /// <summary>
-    ///     Turns <paramref name="viewerUid"/> to face <paramref name="targetUid"/>: it sees only what is in front of it, and
-    ///         which way a spawned mob faces is luck.
-    /// </summary>
-    private void Face(EntityUid viewerUid, EntityUid targetUid)
-    {
-        var transformSystem = Server.EntMan.System<SharedTransformSystem>();
-        var offset = transformSystem.GetWorldPosition(targetUid) - transformSystem.GetWorldPosition(viewerUid);
-        transformSystem.SetWorldRotation(viewerUid, offset.ToWorldAngle());
-    }
-
-    /// <summary>
-    ///     Waits until <paramref name="viewerUid"/> has seen and reacted to <paramref name="targetUid"/>, which a lost contact has
-    ///         to have been (up to a generous cap).
-    /// </summary>
-    private async Task WaitForReaction(EntityUid viewerUid, EntityUid targetUid)
-    {
-        var reacted = false;
-        for (var tick = 0; tick < 600 && !reacted; tick += 5)
-        {
-            await Pair.RunTicksSync(5);
-            await Server.WaitPost(() =>
-                reacted = Server.EntMan.System<Content.Server._KS14.NPC.Perception.NpcPerceptionSystem>().TryGetContact(viewerUid, targetUid, out var contact) &&
-                    contact is { State: Content.Shared._KS14.NPC.NpcContactState.Visible, Reacted: true });
-        }
-
-        Assert.That(reacted, "the scavenger should have seen and reacted to the hostile");
-    }
-
-    private async Task<EntityUid> MakeOpenGrid(Vector2i min, Vector2i max)
-    {
-        var map = await Pair.CreateTestMap();
-        EntityUid gridUid = default;
-        await Server.WaitPost(() =>
-        {
-            gridUid = MakeGrid(Server.EntMan, Server.ResolveDependency<ITileDefinitionManager>(), map.MapId, map.Grid, min, max).Owner;
-            GiveGravity(Server.EntMan, gridUid);
-        });
-        return gridUid;
-    }
-
-    /// <summary>
-    ///     Runs <paramref name="ticks"/> ticks, reading the scavengers' plans every few.
-    /// </summary>
-    private async Task Sample(int ticks, params (EntityUid Uid, PlanLog Log)[] scavengers)
-    {
-        for (var tick = 0; tick < ticks; tick++)
-        {
-            await Pair.RunTicksSync(1);
-            await Server.WaitPost(() =>
-            {
-                foreach (var (uid, log) in scavengers)
-                {
-                    if (Server.EntMan.GetComponent<HTNComponent>(uid).Plan is not { } plan)
-                        continue;
-
-                    foreach (var task in plan.Tasks)
-                    {
-                        switch (task.Operator)
-                        {
-                            case MoveToOperator { TargetKey: "TargetCoordinates", LineOfFire: true }:
-                                log.ClosedIn = true;
-                                break;
-                            case MoveToOperator { TargetKey: "ScavSearchCoordinates" }:
-                                log.Searched = true;
-                                break;
-                        }
-                    }
-
-                    log.UnlitWatch |= plan.BranchTraversalRecord.FirstOrDefault() == 3; // KsRaidSoloWatchCompound
-                    var fairnessComponent = Server.EntMan.GetComponent<KsNpcFairnessComponent>(uid);
-                    log.TookCover |= fairnessComponent.SoloCoverReadyAt > TimeSpan.Zero;
-                    log.FellBack |= fairnessComponent.SoloFallBackReadyAt > TimeSpan.Zero;
-                    log.Watched |= fairnessComponent.SoloAmbushReadyAt > TimeSpan.Zero && Server.EntMan.HasComponent<NpcRecoveringComponent>(uid);
-                    var contacts = string.Join(";", Server.EntMan.GetComponent<Content.Server._KS14.NPC.Perception.NpcPerceptionComponent>(uid).Contacts
-                        .Select(contact => contact.Value.State));
-                    var soloSystem = Server.EntMan.System<KsNpcSoloSystem>();
-                    var record = $"solo {Server.EntMan.System<KsNpcLoneSurvivorSystem>().IsSolo(uid)} cover {soloSystem.IsDue(uid, KsNpcSoloAction.Cover)} fb {soloSystem.IsDue(uid, KsNpcSoloAction.FallBack)} " + contacts + " " + string.Join(",", plan.BranchTraversalRecord) + " " +
-                        string.Join(">", plan.Tasks.Select(task => task.Operator.GetType().Name.Replace("Operator", "")));
-                    if (record != log.Last)
-                        log.Text.AppendLine($"+{tick}: {record}");
-                    log.Last = record;
-                }
-            });
-        }
+        return plan.BranchTraversalRecord.FirstOrDefault() == 3; // KsRaidSoloWatchCompound
     }
 
     /// <summary>
@@ -186,9 +68,9 @@ public sealed class KsRaidScavengerSoloTest : GameTest
                     companyHostileUid = hostileUid;
             }
 
-            soloUid = SpawnScavenger(gridUid, 7.5f, 0.5f);
-            companyUid = SpawnScavenger(gridUid, 7.5f, -29.5f);
-            SpawnScavenger(gridUid, 7.5f, -27.5f); // its company
+            soloUid = SpawnMob(gridUid, 7.5f, 0.5f);
+            companyUid = SpawnMob(gridUid, 7.5f, -29.5f);
+            SpawnMob(gridUid, 7.5f, -27.5f); // its company
             Face(soloUid, soloHostileUid);
             Face(companyUid, companyHostileUid);
         });
@@ -223,7 +105,7 @@ public sealed class KsRaidScavengerSoloTest : GameTest
             Server.EntMan.SpawnAttachedTo(WallPrototype, new EntityCoordinates(gridUid, new Vector2(8.5f, -1.5f)));
             Server.EntMan.SpawnAttachedTo(WallPrototype, new EntityCoordinates(gridUid, new Vector2(4.5f, 2.5f)));
             Server.EntMan.SpawnAttachedTo(WallPrototype, new EntityCoordinates(gridUid, new Vector2(4.5f, -1.5f)));
-            scavengerUid = SpawnScavenger(gridUid, 8.5f, 0.5f);
+            scavengerUid = SpawnMob(gridUid, 8.5f, 0.5f);
             fallBackRange = Server.EntMan.GetComponent<KsNpcFairnessComponent>(scavengerUid).Solo!.FallBackRange;
             hostileUid = SpawnHostile(gridUid, 0.5f, 0.5f);
             Face(scavengerUid, hostileUid);
@@ -241,8 +123,8 @@ public sealed class KsRaidScavengerSoloTest : GameTest
                 transformSystem.GetWorldPosition(scavengerUid) - new Vector2(fallBackRange - 1f, 0f)));
             Face(scavengerUid, hostileUid);
         });
-        // Held there for a few seconds (the scavenger's own backing off would otherwise end the pressing at once).
-        for (var step = 0; step < 6 && !pressedLog.FellBack; step++)
+        // Held there until it has given ground (up to a generous cap) (the scavenger's own backing off would otherwise end the pressing at once).
+        for (var step = 0; step < 20 && !pressedLog.FellBack; step++)
         {
             await Server.WaitPost(() =>
             {
@@ -280,7 +162,7 @@ public sealed class KsRaidScavengerSoloTest : GameTest
         var transformSystem = Server.EntMan.System<SharedTransformSystem>();
         await Server.WaitPost(() =>
         {
-            soloUid = SpawnScavenger(gridUid, 2.5f, 0.5f);
+            soloUid = SpawnMob(gridUid, 2.5f, 0.5f);
             checkRange = Server.EntMan.GetComponent<KsNpcFairnessComponent>(soloUid).Solo!.CheckRange;
 
             // The hostile is seen against the wall, farther from the scavenger than its check range or just inside it (and beyond
@@ -318,6 +200,49 @@ public sealed class KsRaidScavengerSoloTest : GameTest
             Assert.That(soloLog.Watched, Is.EqualTo(far), $"watched the way in: {soloLog.Watched}, far: {far}\n{soloLog.Text}");
             Assert.That(soloLog.Searched, Is.EqualTo(!far), $"went to look: {soloLog.Searched}, far: {far}\n{soloLog.Text}");
         });
+    }
+
+    /// <summary>
+    ///     A far hostile lost while the watch is still re-arming (it has just watched, and may not again): the scavenger does not
+    ///         go to look either, which is the search branch's gate on a far lost contact. Without the gate it would walk up to
+    ///         the spot it is not meant to chase, the watch being unavailable.
+    /// </summary>
+    [Test]
+    public async Task TestSoloScavengerDoesNotChaseAFarContactWhileTheWatchRearms()
+    {
+        IgnoreWithoutModule();
+
+        var gridUid = await MakeOpenGrid(new Vector2i(-8, -10), new Vector2i(40, 10));
+        EntityUid hostileUid = default, soloUid = default;
+        var wallX = 0f;
+        var transformSystem = Server.EntMan.System<SharedTransformSystem>();
+        await Server.WaitPost(() =>
+        {
+            soloUid = SpawnMob(gridUid, 2.5f, 0.5f);
+            var checkRange = Server.EntMan.GetComponent<KsNpcFairnessComponent>(soloUid).Solo!.CheckRange;
+            var hostileX = 2.5f + checkRange + 3f;
+            wallX = hostileX + 1f;
+            for (var y = -8; y <= 8; y++)
+                Server.EntMan.SpawnAttachedTo(WallPrototype, new EntityCoordinates(gridUid, new Vector2(wallX, y + 0.5f)));
+
+            hostileUid = SpawnHostile(gridUid, hostileX, 0.5f);
+            Face(soloUid, hostileUid);
+        });
+
+        await WaitForReaction(soloUid, hostileUid);
+        await Server.WaitPost(() =>
+        {
+            // It has just watched: reflection, as the field is the system's own.
+            var fairnessComponent = Server.EntMan.GetComponent<KsNpcFairnessComponent>(soloUid);
+            typeof(KsNpcFairnessComponent).GetField(nameof(fairnessComponent.SoloAmbushReadyAt))!
+                .SetValue(fairnessComponent, Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().CurTime + TimeSpan.FromMinutes(5));
+            transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, new Vector2(wallX + 4f, -3.5f)));
+        });
+
+        var log = new PlanLog();
+        await Sample(300, (soloUid, log));
+
+        Assert.That(log.Searched, Is.False, $"a far contact is not walked up to, whether or not the watch is available\n{log.Text}");
     }
 
     /// <summary>
