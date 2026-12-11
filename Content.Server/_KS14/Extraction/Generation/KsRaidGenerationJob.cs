@@ -73,6 +73,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private readonly KsRaidFootprintSystem _footprintSystem;
     private readonly KsRaidGrimeSystem _grimeSystem;
     private readonly KsRaidDoorSystem _doorSystem;
+    private readonly KsRaidWallMountSystem _wallMountSystem;
     private readonly Func<Task> _nextTick;
 
     public readonly EntityUid RuleUid;
@@ -103,6 +104,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         KsRaidFootprintSystem footprintSystem,
         KsRaidGrimeSystem grimeSystem,
         KsRaidDoorSystem doorSystem,
+        KsRaidWallMountSystem wallMountSystem,
         Func<Task> nextTick,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
@@ -131,6 +133,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _footprintSystem = footprintSystem;
         _grimeSystem = grimeSystem;
         _doorSystem = doorSystem;
+        _wallMountSystem = wallMountSystem;
         _nextTick = nextTick;
         RuleUid = ruleUid;
         _themeId = themeId;
@@ -245,6 +248,10 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         grid.Comp.CanSplit = false;
         _breachSystem.Carve((mapUid, raidMapComponent), grid, theme, StageRandom(seed, BreachSalt));
         await SuspendIfOutOfTime();
+
+        // what the dungeon hung on the walls, whatever hung it, faces somewhere it can be used from; draws nothing
+        var (turnedMounts, removedMounts) = _wallMountSystem.FaceOpenSides(grid);
+        _sawmill.Info($"Raid map for theme {_themeId} (seed {_seed}): {turnedMounts} wall mounts turned, {removedMounts} with no usable side removed");
 
         // the airlocks take the look of their area, before the power sees the final doors; draws nothing
         _doorSystem.Restyle((mapUid, raidMapComponent), grid, theme);

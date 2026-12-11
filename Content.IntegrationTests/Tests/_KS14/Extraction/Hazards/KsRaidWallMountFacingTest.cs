@@ -59,6 +59,69 @@ public sealed class KsRaidWallMountFacingTest : GameTest
   - type: WallMount
   - type: Transform
 
+# What an extinguisher cabinet is to the generator: a wall mount, spawned where the layer says.
+- type: entity
+  id: KsTestWallMountCabinet
+  components:
+  - type: WallMount
+  - type: Transform
+
+- type: entityTable
+  id: KsTestWallMountCabinets
+  table: !type:AllSelector
+    children:
+    - id: KsTestWallMountCabinet
+
+# The narrow dungeon with a wall mount layer like the live themes' (upstream's, as it is), hanging cabinets on the walls around rooms.
+- type: dungeonConfig
+  id: KsTestWallMountLayer
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - KsTestDungeonCorePreset
+  - !type:KsCoreDunGen
+    cores:
+    - KsTestDungeonCore
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SalvageExperiment
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+  - !type:KsCorridorNetworkDunGen
+    width: 1
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonDoor
+  - !type:WallMountDunGen
+    prob: 0.5
+    contents: KsTestWallMountCabinets
+    tile: FloorSteel
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    tile: FloorSteel
+
+- type: ksRaidTheme
+  id: KsTestWallMountLayerTheme
+  dungeon: KsTestWallMountLayer
+  requireCore: true
+  insertionCount: 2
+  extractionCount: 1
+  minExtractionDistance: 2
+  minReachableRooms: 3
+  npcSafeDistance: 0
+  zones:
+  - powered: true
+
+# The narrow dungeon with a wall mount layer like the live themes' (upstream's, as it is), hanging cabinets on the walls around rooms.
 - type: entity
   id: KsTestWallMountLoot
   components:
@@ -140,6 +203,7 @@ public sealed class KsRaidWallMountFacingTest : GameTest
 ";
 
     private readonly ProtoId<KsRaidThemePrototype> _theme = "KsTestRaidThemeWallMounts";
+    private readonly ProtoId<KsRaidThemePrototype> _layerTheme = "KsTestWallMountLayerTheme";
     private readonly EntProtoId _extractionPoint = "KsTestWallMountBeacon";
 
     private const string TestPrefix = "KsTestWallMount";
@@ -183,64 +247,66 @@ public sealed class KsRaidWallMountFacingTest : GameTest
 
     private List<string> FindProblems(Entity<MapGridComponent> grid, out int count, out int nonLights)
     {
-        var tileSystem = SEntMan.System<KsRaidTileSystem>();
-        var mapSystem = SEntMan.System<SharedMapSystem>();
-        var tiles = tileSystem.ClassifyTiles(grid);
+        return KsRaidWallMountFacing.FindProblems(SEntMan, grid, out count, out nonLights, prefix: TestPrefix, skipIdPrefix: ArrowSign);
+    }
+
+    /// <summary>
+    ///     Upstream's wall mount layer hangs everything unturned, facing south, and a room template can be mapped
+    ///         facing a wall. Every <see cref="WallMountComponent"/> on the grid is checked, whatever placed it, and the raid
+    ///         turned them to face a floor, and the layer did hang cabinets.
+    /// </summary>
+    [Test]
+    public async Task ADungeonLayerHangsMountsFacingTheFloor()
+    {
+        var result = await Check(_layerTheme);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Problems, Is.Empty, "a wall mount faces no floor");
+            Assert.That(result.Cabinets, Is.GreaterThan(0), "the layer hung no cabinets");
+        });
+    }
+
+    private int CountCabinets(Entity<MapGridComponent> grid)
+    {
+        var count = 0;
+        var query = SEntMan.AllEntityQueryEnumerator<WallMountComponent, TransformComponent, MetaDataComponent>();
+        while (query.MoveNext(out _, out _, out var transformComponent, out var metaData))
+        {
+            if (transformComponent.GridUid == grid.Owner && metaData.EntityPrototype?.ID == "KsTestWallMountCabinet")
+                count++;
+        }
+
+        return count;
+    }
+
+    private async Task<(List<string> Problems, int Cabinets)> Check(ProtoId<KsRaidThemePrototype> themeId)
+    {
+        var theme = SProtoMan.Index(themeId);
         var problems = new List<string>();
-        var mounted = new HashSet<EntityUid>();
-        count = 0;
-        nonLights = 0;
+        var cabinets = 0;
 
-        var wallMounts = SEntMan.AllEntityQueryEnumerator<WallMountComponent, TransformComponent>();
-        while (wallMounts.MoveNext(out var uid, out _, out var transformComponent))
+        foreach (var seed in Seeds)
         {
-            if (transformComponent.GridUid == grid.Owner)
-                mounted.Add(uid);
+            var mapUid = await KsRaidGoldenGeneration.GenerateRaid(Pair, theme, _extractionPoint, seed);
+            Assert.That(mapUid, Is.Not.Null, $"seed {seed}: no raid was made");
+
+            await Server.WaitAssertion(() =>
+            {
+                var raidMap = SComp<KsRaidMapComponent>(mapUid!.Value);
+                var grid = new Entity<MapGridComponent>(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid));
+                var found = KsRaidWallMountFacing.FindProblems(SEntMan, grid, out _, out _);
+                cabinets += CountCabinets(grid);
+                problems.AddRange(found.Select(problem => $"{themeId} seed {seed}: {problem}"));
+                SEntMan.DeleteEntity(mapUid.Value);
+            });
         }
 
-        var lights = SEntMan.AllEntityQueryEnumerator<PoweredLightComponent, TransformComponent>();
-        while (lights.MoveNext(out var uid, out _, out var transformComponent))
+        foreach (var group in problems.GroupBy(problem => problem.Split(": ")[1].Split(' ')[0]))
         {
-            if (transformComponent.GridUid == grid.Owner)
-                mounted.Add(uid);
+            TestContext.Out.WriteLine($"{themeId}: {group.Count()} of {group.Key} wrong, e.g. {group.First()}");
         }
 
-        var emergency = SEntMan.AllEntityQueryEnumerator<EmergencyLightComponent, TransformComponent>();
-        while (emergency.MoveNext(out var uid, out _, out var transformComponent))
-        {
-            if (transformComponent.GridUid == grid.Owner)
-                mounted.Add(uid);
-        }
-
-        foreach (var uid in mounted)
-        {
-            // The room templates are mapped content with fittings of their own: only what the theme's data placed.
-            var name = SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID;
-            if (name == null || !name.StartsWith(TestPrefix))
-                continue;
-
-            if (name == ArrowSign)
-                continue;
-
-            var transformComponent = SEntMan.GetComponent<TransformComponent>(uid);
-            var tile = mapSystem.TileIndicesFor(grid.Owner, grid.Comp, transformComponent.Coordinates);
-            var facingAngle = transformComponent.LocalRotation;
-            var isLight = SEntMan.HasComponent<PoweredLightComponent>(uid) || SEntMan.HasComponent<EmergencyLightComponent>(uid);
-            if (SEntMan.TryGetComponent<WallMountComponent>(uid, out var wallMountComponent) && !isLight)
-                facingAngle += wallMountComponent.Direction;
-
-            var facing = facingAngle.GetCardinalDir().ToIntVec();
-            count++;
-            if (!isLight)
-                nonLights++;
-
-            var onWall = (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Blocked) != 0;
-            if (onWall && !KsRaidTileSystem.IsWalkable(tiles, tile + facing))
-                problems.Add($"{name} on the wall at {tile} faces {tile + facing}, which is no floor");
-            else if (!onWall && (KsRaidTileSystem.GetFlags(tiles, tile - facing) & KsRaidTileFlags.Blocked) == 0)
-                problems.Add($"{name} on the floor at {tile} has no wall behind it ({tile - facing})");
-        }
-
-        return problems;
+        return (problems, cabinets);
     }
 }
