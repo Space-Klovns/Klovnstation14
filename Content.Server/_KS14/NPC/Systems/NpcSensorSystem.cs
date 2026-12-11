@@ -10,6 +10,8 @@ namespace Content.Server._KS14.NPC.Systems;
 public sealed partial class NpcSensorSystem : SharedNpcSensorSystem
 {
     [Dependency] private EntityLookupSystem _lookupSystem = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _planetWrapSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private HTNSystem _htnSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
 
@@ -17,6 +19,9 @@ public sealed partial class NpcSensorSystem : SharedNpcSensorSystem
     [Dependency] private EntityQuery<HTNComponent> _htnQuery = default!;
 
     public const string DisturbanceCoordinatesSensorKey = "__Sensor__Disturbance.TargetCoordinates";
+
+    private readonly List<System.Numerics.Vector2> _disturbanceCentres = new();
+    private readonly HashSet<Entity<NpcSensorsComponent>> _disturbanceHearers = new();
 
     [SubscribeLocalEvent]
     private void OnTrigger(Entity<NpcDisturbOnTriggerComponent> entity, ref TriggerEvent args)
@@ -83,13 +88,25 @@ public sealed partial class NpcSensorSystem : SharedNpcSensorSystem
         if (radius <= 0f)
             return;
 
-        var entities = _lookupSystem.GetEntitiesInRange<NpcSensorsComponent>(coordinates, radius, flags: LookupFlags.Approximate | LookupFlags.Sundries | LookupFlags.Dynamic | LookupFlags.Uncontained);
-        foreach (var entity in entities)
+        // On a wrapping planet, heard across an edge as well.
+        var mapCoordinates = _transformSystem.ToMapCoordinates(coordinates);
+        _planetWrapSystem.SearchCentres(mapCoordinates.MapId, mapCoordinates.Position, radius, _disturbanceCentres);
+        _disturbanceHearers.Clear();
+
+        foreach (var centre in _disturbanceCentres)
+        {
+            _lookupSystem.GetEntitiesInRange(new MapCoordinates(centre, mapCoordinates.MapId),
+                radius,
+                _disturbanceHearers,
+                LookupFlags.Approximate | LookupFlags.Sundries | LookupFlags.Dynamic | LookupFlags.Uncontained);
+        }
+
+        foreach (var entity in _disturbanceHearers)
         {
             if (entity.Owner == source)
                 continue;
 
-            AddEffect(entity!, DisturbanceCoordinatesSensorKey, coordinates);
+            AddEffect((entity.Owner, entity.Comp), DisturbanceCoordinatesSensorKey, coordinates);
         }
     }
 }

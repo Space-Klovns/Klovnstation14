@@ -19,8 +19,9 @@ namespace Content.Client.Viewport
     /// </summary>
     /// <remarks>
     ///     Rendered alongside portal views, with their viewports, eye and loop guard, but not counted against the portal
-    ///         limit: there are at most three, and none away from an edge. Each is rendered with FOV, from the same spot
-    ///         across the planet, so walls over there hide what is behind them.
+    ///         limit: there are at most three, and none away from an edge. Each is rendered unlit and without FOV: the
+    ///         main view's lighting and FOV fall on it where it is drawn, so light and shadow run on across the edge
+    ///         rather than meeting a second lighting worked out from an eye across the planet.
     /// </remarks>
     public sealed partial class ScalingViewport
     {
@@ -62,8 +63,8 @@ namespace Content.Client.Viewport
                 _portalEye.Offset = Vector2.Zero;
                 _portalEye.Rotation = eye.Rotation;
                 _portalEye.Scale = eye.Scale;
-                _portalEye.DrawFov = eye.DrawFov;
-                _portalEye.DrawLight = eye.DrawLight && _portalSystem!.Lighting;
+                _portalEye.DrawFov = false;
+                _portalEye.DrawLight = false;
 
                 entry.Viewport.Eye = _portalEye;
                 entry.Viewport.Render();

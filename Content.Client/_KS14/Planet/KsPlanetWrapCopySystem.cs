@@ -14,9 +14,9 @@ namespace Content.Client._KS14.Planet;
 ///         over the far edge is listed for <see cref="KsPlanetWrapSpriteOverlay"/> to draw where it hangs over this side.
 /// </summary>
 /// <remarks>
-///     A light's copy lights the ground past this edge, where its light would fall, and the view rendered from across
-///         the edge. An occluder's copy casts shadows there and blocks the viewer's sight past the edge, as the wall it
-///         copies would. Lights are copied when their light reaches over an edge; occluders and sprites when they show
+///     The views past the edges are drawn unlit and take this viewport's lighting, so these copies are what light and
+///         shade them: a light's copy lights the ground past this edge, where its light would fall, and an occluder's copy
+///         casts shadows there and blocks the viewer's sight past the edge, as the wall it copies would. Lights are copied when their light reaches over an edge; occluders and sprites when they show
 ///         past an edge in view.
 /// </remarks>
 public sealed partial class KsPlanetWrapCopySystem : EntitySystem

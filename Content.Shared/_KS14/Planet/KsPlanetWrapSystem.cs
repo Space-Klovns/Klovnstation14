@@ -93,6 +93,60 @@ public sealed partial class KsPlanetWrapSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Whether <paramref name="a"/> and <paramref name="b"/> are on the same map and no further apart than
+    ///         <paramref name="range"/>, itself included, the short way round a wrapping planet.
+    /// </summary>
+    public bool InRange(MapCoordinates a, MapCoordinates b, float range)
+    {
+        return a.MapId == b.MapId && Delta(a, b).LengthSquared() <= range * range;
+    }
+
+    /// <summary>
+    ///     The stretches of the straight line from <paramref name="from"/> to <paramref name="to"/> on a wrapping planet,
+    ///         where each really lies: <paramref name="to"/> may be past an edge, as <see cref="NearestImage"/> gives it,
+    ///         and the line goes on from the opposite edge where it crosses one. On any other map, or from off the
+    ///         planet, the line itself.
+    /// </summary>
+    public void SplitAcross(MapId mapId, Vector2 from, Vector2 to, List<(Vector2 Start, Vector2 End)> pieces)
+    {
+        pieces.Clear();
+        var length = (to - from).Length();
+
+        if (!TryGetWrapSize(mapId, out var size) || length == 0f)
+        {
+            pieces.Add((from, to));
+            return;
+        }
+
+        var half = size / 2f;
+
+        if (!new Box2(-half, half).Contains(from))
+        {
+            pieces.Add((from, to));
+            return;
+        }
+
+        var direction = (to - from) / length;
+        var start = from;
+        var travelled = 0f;
+
+        for (var i = 0; i < MaxCrossings; i++)
+        {
+            var exit = DistanceToExit(start, direction, half);
+
+            if (travelled + exit >= length)
+                break;
+
+            var edge = start + direction * exit;
+            pieces.Add((start, edge));
+            travelled += exit;
+            start = WrapOnto(edge, size, half);
+        }
+
+        pieces.Add((start, start + direction * (length - travelled)));
+    }
+
+    /// <summary>
     ///     Where to search around <paramref name="position"/> for things within <paramref name="range"/>: the position
     ///         itself, and on a wrapping planet the same spot across each edge that range reaches past, so that what
     ///         stands just across is found too. What is found there is found where it really is.
@@ -162,19 +216,7 @@ public sealed partial class KsPlanetWrapSystem : EntitySystem
             // Past the edge, only stand-ins for what the next stretch reaches for real; a stand-in's near face lies
             //      on the edge itself, so it is no further than the way out.
             results.RemoveAll(hit => hit.Distance > exit || _proxyQuery.HasComp(hit.HitEntity));
-            start = origin + direction * exit;
-
-            // The way back onto the planet is across whichever edge was reached.
-            if (start.X >= half.X)
-                start.X -= size.X;
-            else if (start.X <= -half.X)
-                start.X += size.X;
-
-            if (start.Y >= half.Y)
-                start.Y -= size.Y;
-            else if (start.Y <= -half.Y)
-                start.Y += size.Y;
-
+            start = WrapOnto(origin + direction * exit, size, half);
             travelled = exit;
             var ray = new CollisionRay(start, direction, collisionMask);
 
@@ -183,6 +225,24 @@ public sealed partial class KsPlanetWrapSystem : EntitySystem
                 results.Add(new RayCastResults(hit.Distance + travelled, hit.HitPos, hit.HitEntity));
             }
         }
+    }
+
+    /// <summary>
+    ///     A point reached on an edge, brought back onto the planet across whichever edge it is on.
+    /// </summary>
+    private static Vector2 WrapOnto(Vector2 point, Vector2 size, Vector2 half)
+    {
+        if (point.X >= half.X)
+            point.X -= size.X;
+        else if (point.X <= -half.X)
+            point.X += size.X;
+
+        if (point.Y >= half.Y)
+            point.Y -= size.Y;
+        else if (point.Y <= -half.Y)
+            point.Y += size.Y;
+
+        return point;
     }
 
     /// <summary>

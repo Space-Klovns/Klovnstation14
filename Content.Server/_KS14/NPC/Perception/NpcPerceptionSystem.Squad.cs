@@ -86,7 +86,7 @@ public sealed partial class NpcPerceptionSystem
             return true;
         }
 
-        var ownerPosition = _transformSystem.GetMapCoordinates(entity.Owner).Position;
+        var ownerCoordinates = _transformSystem.GetMapCoordinates(entity.Owner);
         var best = NpcBestOf<NpcContact>.Lowest();
 
         foreach (var contact in entity.Comp.Contacts.Values)
@@ -94,7 +94,7 @@ public sealed partial class NpcPerceptionSystem
             if (contact.State != NpcContactState.Visible || !contact.Reacted)
                 continue;
 
-            var distanceSquared = (_transformSystem.ToMapCoordinates(contact.LastKnownCoordinates).Position - ownerPosition).LengthSquared();
+            var distanceSquared = _planetWrapSystem.Delta(ownerCoordinates, _transformSystem.ToMapCoordinates(contact.LastKnownCoordinates)).LengthSquared();
             best.Offer(contact, distanceSquared);
         }
 

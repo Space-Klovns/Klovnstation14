@@ -7,12 +7,14 @@ namespace Content.Shared.NPC.Systems;
 public sealed partial class NpcFactionSystem
 {
     private readonly HashSet<Entity<NpcFactionMemberComponent>> _klovnNearbyMembers = new();
+    private readonly List<Vector2> _klovnSearchCentres = new();
 
     /// <summary>
     ///     <see cref="GetNearbyHostiles(Entity{NpcFactionMemberComponent?, FactionExceptionComponent?}, float)"/>,
     ///         filling <paramref name="results"/> instead of building a chain of enumerators, for callers that run
     ///         it several times a second. Contained entities are left out, and so is anything in the aggro set that
-    ///         is out of range, which the original does not range-check.
+    ///         is out of range, which the original does not range-check. On a wrapping planet, those just across an
+    ///         edge are near too.
     /// </summary>
     /// <remarks>
     ///     <paramref name="results"/> is not cleared first.
@@ -28,10 +30,15 @@ public sealed partial class NpcFactionSystem
 
         // A box and a distance check rather than GetEntitiesInRange, which builds a new circle shape for every call.
         _klovnNearbyMembers.Clear();
-        _lookup.GetEntitiesIntersecting(mapCoordinates.MapId,
-            Box2.CenteredAround(mapCoordinates.Position, new Vector2(range * 2f, range * 2f)),
-            _klovnNearbyMembers,
-            LookupFlags.Approximate | LookupFlags.Uncontained);
+        _ksPlanetWrap.SearchCentres(mapCoordinates.MapId, mapCoordinates.Position, range, _klovnSearchCentres);
+
+        foreach (var centre in _klovnSearchCentres)
+        {
+            _lookup.GetEntitiesIntersecting(mapCoordinates.MapId,
+                Box2.CenteredAround(centre, new Vector2(range * 2f, range * 2f)),
+                _klovnNearbyMembers,
+                LookupFlags.Approximate | LookupFlags.Uncontained);
+        }
 
         Resolve(entity, ref entity.Comp2, false);
 
@@ -40,7 +47,7 @@ public sealed partial class NpcFactionSystem
             // The same tests as GetNearbyFactions and IsEntityFriendly, without HashSet.Overlaps: it takes an
             //      IEnumerable, so it boxes the other set's enumerator on every call.
             if (member.Owner == entity.Owner ||
-                (_xform.GetMapCoordinates(member.Owner).Position - mapCoordinates.Position).LengthSquared() > range * range ||
+                !_ksPlanetWrap.InRange(_xform.GetMapCoordinates(member.Owner), mapCoordinates, range) ||
                 !AnyIn(member.Comp.Factions, entity.Comp1.HostileFactions) ||
                 AnyIn(member.Comp.Factions, entity.Comp1.Factions) ||
                 AnyIn(member.Comp.Factions, entity.Comp1.FriendlyFactions) ||
@@ -58,9 +65,7 @@ public sealed partial class NpcFactionSystem
             if (hostileUid == entity.Owner || entity.Comp2.Ignored.Contains(hostileUid) || TerminatingOrDeleted(hostileUid))
                 continue;
 
-            var hostileCoordinates = _xform.GetMapCoordinates(hostileUid);
-            if (hostileCoordinates.MapId != mapCoordinates.MapId ||
-                (hostileCoordinates.Position - mapCoordinates.Position).LengthSquared() > range * range)
+            if (!_ksPlanetWrap.InRange(_xform.GetMapCoordinates(hostileUid), mapCoordinates, range))
                 continue;
 
             results.Add(hostileUid);

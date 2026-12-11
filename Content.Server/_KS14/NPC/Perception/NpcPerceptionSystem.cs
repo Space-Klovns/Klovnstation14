@@ -494,7 +494,7 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
                 return true;
 
             var contactMapCoordinates = _transformSystem.ToMapCoordinates(contact.LastKnownCoordinates);
-            if (NpcCoordinates.IsWithin(contactMapCoordinates, observerMapCoordinates, maxDistance))
+            if (_planetWrapSystem.InRange(contactMapCoordinates, observerMapCoordinates, maxDistance))
                 return true;
         }
 

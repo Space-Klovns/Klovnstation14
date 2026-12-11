@@ -910,4 +910,105 @@ public sealed class KsPlanetWrapTest : GameTest
 
         Assert.That(hurt, $"the {mob} hurt the human across the seam");
     }
+
+    /// <summary>
+    ///     An NPC with perception, such as an operative, sees a hostile just across the seam; a rock just across it, in
+    ///         between, hides the hostile as it would anywhere else.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task OperativeSeesAcrossTheSeam(bool rockBetween)
+    {
+        var server = Pair.Server;
+        await OverrideCVar(Side.Server, KsCCVars.NpcLightDetection, false);
+        var (planet, _, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, Edge - 4f));
+        var perception = server.System<Content.Server._KS14.NPC.Perception.NpcPerceptionSystem>();
+        EntityUid observer = default, target = default;
+
+        await server.WaitPost(() =>
+        {
+            observer = server.EntMan.SpawnEntity(Tests._KS14.NPC.KsNpcSquadTestHelpers.LonerMob,
+                new EntityCoordinates(planet, new Vector2(0.5f, Edge - 2.5f)));
+            server.System<Content.Server.NPC.Systems.NPCSystem>().SleepNPC(observer);
+            target = server.EntMan.SpawnEntity(Tests._KS14.NPC.KsNpcSquadTestHelpers.NanoTrasenMob,
+                new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 2.5f)));
+            server.System<Content.Server.NPC.Systems.NPCSystem>().SleepNPC(target);
+
+            if (rockBetween)
+                server.EntMan.SpawnEntity("WallRockSnow", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 0.5f)));
+        });
+
+        await RunSecondsAsync(0.5f);
+
+        await server.WaitAssertion(() =>
+        {
+            perception.UpdateNow(observer);
+            Assert.That(perception.IsVisible(observer, target), Is.EqualTo(!rockBetween),
+                rockBetween ? "the rock across the seam hides the hostile" : "the hostile 5 tiles across the seam is seen");
+        });
+    }
+
+    /// <summary>
+    ///     Gunfire just across the seam is heard by an NPC on this side of it.
+    /// </summary>
+    [Test]
+    public async Task NpcHearsADisturbanceAcrossTheSeam()
+    {
+        var server = Pair.Server;
+        var (planet, _, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, Edge - 4f));
+        EntityUid listener = default;
+
+        await server.WaitPost(() =>
+        {
+            listener = server.EntMan.SpawnEntity(Tests._KS14.NPC.KsNpcSquadTestHelpers.SyndicateMob,
+                new EntityCoordinates(planet, new Vector2(0.5f, Edge - 2.5f)));
+            server.System<Content.Server.NPC.Systems.NPCSystem>().SleepNPC(listener);
+        });
+
+        await server.WaitAssertion(() =>
+        {
+            server.System<Content.Server._KS14.NPC.Systems.NpcSensorSystem>()
+                .DoDisturbance(new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 1.5f)), 6f);
+
+            var sensors = server.EntMan.GetComponent<Content.Server._KS14.NPC.Components.NpcSensorsComponent>(listener);
+            Assert.That(sensors.AggregatedEffects.ContainsKey(Content.Server._KS14.NPC.Systems.NpcSensorSystem.DisturbanceCoordinatesSensorKey),
+                "gunfire 4 tiles across the seam is heard");
+        });
+    }
+
+    /// <summary>
+    ///     A sound just across the seam is heard from across it, beside the listener, not from the far side of the planet,
+    ///         which is out of hearing.
+    /// </summary>
+    [Test]
+    public async Task SoundAcrossTheSeamIsHeardFromAcrossIt()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var listenerAt = new Vector2(0.5f, Edge - 4f);
+        var (planet, _, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", listenerAt);
+
+        await server.WaitPost(() =>
+            server.System<Robust.Shared.Audio.Systems.SharedAudioSystem>().PlayPvs(
+                new Robust.Shared.Audio.SoundPathSpecifier("/Audio/Effects/thudswoosh.ogg"),
+                new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 2f)),
+                Robust.Shared.Audio.AudioParams.Default.WithLoop(true)));
+
+        await RunSecondsAsync(1f);
+
+        await client.WaitAssertion(() =>
+        {
+            var heard = new List<Vector2>();
+            var query = client.EntMan.AllEntityQueryEnumerator<Robust.Shared.Audio.Components.AudioComponent>();
+
+            while (query.MoveNext(out var audio))
+            {
+                heard.Add(audio.Position);
+            }
+
+            Assert.That(heard, Has.Count.EqualTo(1), "the sound reached the client");
+            Assert.That(Vector2.Distance(heard[0], new Vector2(0.5f, Edge + 2f)), Is.LessThan(0.5f),
+                $"the sound is placed across the seam from the listener, at {heard[0]}");
+        });
+    }
 }
