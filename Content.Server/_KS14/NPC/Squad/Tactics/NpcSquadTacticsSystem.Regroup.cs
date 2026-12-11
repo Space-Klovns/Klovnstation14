@@ -104,6 +104,7 @@ public sealed partial class NpcSquadTacticsSystem
     {
         if (!_homeQuery.TryComp(walkerUid, out var homeComponent) ||
             homeComponent.ReturnDistance <= 0f ||
+            homeComponent.Away ||
             !_npcHomeSystem.TryGetHome((walkerUid, homeComponent), out var home) ||
             !IsQuietForHome(issuerUid, walkerUid, homeComponent, settings))
             return false;

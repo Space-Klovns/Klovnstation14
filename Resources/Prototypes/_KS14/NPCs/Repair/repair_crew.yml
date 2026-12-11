@@ -1,0 +1,19 @@
+# Puts a dark raid district's power back, for an NPC with KsNpcRepairCrew that was sent to it (KsNpcRepairCrewSystem): walk
+#   to the next thing to mend (the strip's relay switch, its APC breaker, the cut lead), then do it, and again until nothing
+#   is left. Fails to plan without a job or with nothing left to do, so whatever is below it in a root takes over.
+- type: htnCompound
+  id: KsRepairCrewCompound
+  branches:
+  - preconditions:
+    - !type:KsRepairWorkPrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:KsPickRepairStepOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: true
+        targetKey: RepairCoordinates
+        pathfindKey: RepairPathfind
+        rangeKey: RepairRange
+    - !type:HTNPrimitiveTask
+      operator: !type:KsRepairStepOperator

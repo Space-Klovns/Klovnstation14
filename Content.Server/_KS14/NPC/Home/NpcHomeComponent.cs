@@ -46,4 +46,11 @@ public sealed partial class NpcHomeComponent : Component
     /// </summary>
     [DataField]
     public string CombatMarker = "OpInCombat";
+
+    /// <summary>
+    ///     On an errand far from its post (see <c>KsNpcRepairCrewSystem</c>): no leash holds it, and it does not walk back to
+    ///         its post until the errand is over. Set through <see cref="NpcHomeSystem.SetAway"/>.
+    /// </summary>
+    [ViewVariables]
+    public bool Away;
 }
