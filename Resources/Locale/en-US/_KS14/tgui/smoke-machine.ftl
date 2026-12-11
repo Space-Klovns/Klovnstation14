@@ -1,9 +1,0 @@
-ks-tgui-smoke-machine-title = Smoke Machine
-ks-tgui-smoke-machine-tank = Dispersal Tank
-ks-tgui-smoke-machine-on = On
-ks-tgui-smoke-machine-off = Off
-ks-tgui-smoke-machine-range = Range
-ks-tgui-smoke-machine-contents = Contents
-ks-tgui-smoke-machine-purge = Purge
-ks-tgui-smoke-machine-volume = { NATURALFIXED($volume, 2) } / { NATURALFIXED($max, 2) }
-ks-tgui-smoke-machine-reagent = { NATURALFIXED($amount, 2) } units of { $reagent }

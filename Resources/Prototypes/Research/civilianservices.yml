@@ -323,7 +323,6 @@
   cost: 7500
   recipeUnlocks:
   - KsMedicalSyringeGun
-  - KsSmokeMachineMachineCircuitboard # KS14: tg unlocks it with its medbay equipment
   # Goobstation R&D Console rework start
   position: 3,6
   technologyPrerequisites:

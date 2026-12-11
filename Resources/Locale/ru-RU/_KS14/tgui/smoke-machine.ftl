@@ -1,9 +1,0 @@
-ks-tgui-smoke-machine-title = Дым-машина
-ks-tgui-smoke-machine-tank = Распылительный бак
-ks-tgui-smoke-machine-on = Вкл
-ks-tgui-smoke-machine-off = Выкл
-ks-tgui-smoke-machine-range = Радиус
-ks-tgui-smoke-machine-contents = Содержимое
-ks-tgui-smoke-machine-purge = Слить
-ks-tgui-smoke-machine-volume = { NATURALFIXED($volume, 2) } / { NATURALFIXED($max, 2) }
-ks-tgui-smoke-machine-reagent = { NATURALFIXED($amount, 2) } ед. { $reagent }

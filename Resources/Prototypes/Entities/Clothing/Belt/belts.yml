@@ -199,32 +199,6 @@
     sprite: Clothing/Belt/militarywebbingmed.rsi
   - type: Clothing
     sprite: Clothing/Belt/militarywebbingmed.rsi
-  # KS14 start: two jug holders, shown above the storage grid
-  - type: ItemSlots
-    slots:
-      jugLeft:
-        name: ks-storage-slot-jug
-        whitelist:
-          tags:
-          - KsJug
-      jugRight:
-        name: ks-storage-slot-jug
-        whitelist:
-          tags:
-          - KsJug
-  - type: KsStorageSlots
-    slots:
-    - slot: jugLeft
-      column: 1
-    - slot: jugRight
-      column: 5
-  - type: ContainerContainer
-    containers:
-      storagebase: !type:Container
-        ents: []
-      jugLeft: !type:ContainerSlot
-      jugRight: !type:ContainerSlot
-  # KS14 end
 
 - type: entity
   parent: [ BaseCentcommContraband, ClothingBeltMilitaryWebbing ]

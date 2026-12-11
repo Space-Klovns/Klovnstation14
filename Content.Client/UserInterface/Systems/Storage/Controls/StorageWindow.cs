@@ -142,31 +142,20 @@ public sealed partial class StorageWindow : BaseWindow
                     Children =
                     {
                         _sidebar,
-                        // KS14 start: the slot row (StorageWindow.Klovn.Slots.cs) sits above the grid
-                        new BoxContainer
+                        new Control
                         {
-                            Orientation = BoxContainer.LayoutOrientation.Vertical,
                             Children =
                             {
-                                _ksSlotRow,
-                                new Control
-                                {
-                                    Children =
-                                    {
-                                        _backgroundGrid,
-                                        _pieceGrid
-                                    }
-                                }
+                                _backgroundGrid,
+                                _pieceGrid
                             }
                         }
-                        // KS14 end
                     }
                 }
             }
         };
 
         AddChild(container);
-        KsInitializeSlotRow(); // KS14
     }
 
     protected override void OnThemeUpdated()
@@ -189,7 +178,6 @@ public sealed partial class StorageWindow : BaseWindow
     {
         Visible = entity != null;
         StorageEntity = entity;
-        _ksSlotRowStale = true; // KS14
         if (entity == null)
             return;
 
@@ -530,8 +518,6 @@ public sealed partial class StorageWindow : BaseWindow
             _isDirty = false;
             BuildItemPieces();
         }
-
-        KsUpdateSlotRow(); // KS14
 
         var containerSystem = _entity.System<SharedContainerSystem>();
 

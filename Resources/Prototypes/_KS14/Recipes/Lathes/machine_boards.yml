@@ -1,4 +1,0 @@
-- type: latheRecipe
-  parent: [ BaseGoldCircuitboardRecipe, BaseMedicalMachineRecipeCategory ]
-  id: KsSmokeMachineMachineCircuitboard
-  result: KsSmokeMachineMachineCircuitboard

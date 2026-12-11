@@ -7,13 +7,4 @@ namespace Content.Client.Chemistry.Visualizers;
 /// </summary>
 [RegisterComponent]
 [Access(typeof(SmokeVisualizerSystem))]
-public sealed partial class SmokeVisualsComponent : Component
-{
-    // KS14 start
-    /// <summary>
-    /// If set, the smoke's alpha, whatever its reagents' colour; the smoke machine's smoke is faint.
-    /// </summary>
-    [DataField]
-    public float? KsAlpha;
-    // KS14 end
-}
+public sealed partial class SmokeVisualsComponent : Component {}

@@ -32,6 +32,3 @@
 
 - type: Tag # .50 AE magazines, Desert Eagle and Regal Condor
   id: KsMagazine50AE
-
-- type: Tag # KS14: chemistry jugs, for storage jug slots
-  id: KsJug
