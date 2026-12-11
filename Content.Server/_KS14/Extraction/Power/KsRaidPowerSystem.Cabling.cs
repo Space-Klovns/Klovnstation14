@@ -24,15 +24,10 @@ public sealed partial class KsRaidPowerSystem
     [Dependency] private SharedPowerReceiverSystem _powerReceiverSystem = default!;
     [Dependency] private EntityQuery<ApcComponent> _apcQuery = default!;
     [Dependency] private EntityQuery<PowerSupplierComponent> _supplierQuery = default!;
+    [Dependency] private EntityQuery<PowerNetworkBatteryComponent> _networkBatteryQuery = default!;
     [Dependency] private EntityQuery<ExtensionCableReceiverComponent> _extensionReceiverQuery = default!;
     [Dependency] private EntityQuery<NodeContainerComponent> _nodeContainerQuery = default!;
     [Dependency] private NodeGroupSystem _nodeGroupSystem = default!;
-
-    /// <summary>
-    ///     What a step of new cable costs onto a tile holding something that stops a mob (a wall, a machine), against 1
-    ///         onto open floor or a door, as AutoCabling weighs it.
-    /// </summary>
-    private const int BlockedCableCost = 20;
 
     /// <summary>
     ///     Every tile of the grid holding a low-voltage cable.
@@ -104,15 +99,17 @@ public sealed partial class KsRaidPowerSystem
     ///         AutoCabling joins the atlas into one network, but later stages (breaches) can cut it into several, and a
     ///         cable terminal keeps two touching cables apart. A cable on an island a breach left in the void, which no
     ///         floor joins to the rest, stays apart. What is joined is the engine's own answer: the node groups
-    ///         after an update, not a model of them. Each join is the cheapest run of new cable
-    ///         (<see cref="TryFindCableRun"/>) from the plant's network to a cable outside it.
+    ///         after an update, not a model of them. Cable on <paramref name="isolated"/> tiles (a district strip's own) is
+    ///         left alone. Each join is the cheapest run of new cable
+    ///         (<see cref="KsRaidCableRouter.TryFindRun"/>) from the plant's network to a cable outside it.
     /// </summary>
     private void ConnectPlant(
         Entity<MapGridComponent> grid,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> cableTiles,
         Vector2i generatorTile,
-        EntProtoId cable)
+        EntProtoId cable,
+        HashSet<Vector2i> isolated)
     {
         var cutEdges = GetTerminalCutEdges(grid);
 
@@ -120,13 +117,13 @@ public sealed partial class KsRaidPowerSystem
         while (true)
         {
             _nodeGroupSystem.ForceUpdate();
-            var (joined, apart) = GetLowVoltageNetworkSplit(grid, generatorTile);
+            var (joined, apart) = GetLowVoltageNetworkSplit(grid, generatorTile, isolated);
             if (apart.Count == 0)
                 return;
 
             // No run at all: what is left stands on floor nothing joins to the rest (an island a breach left in the
             // void), which no cable can reach.
-            if (!TryFindCableRun(tiles, apart, joined, cutEdges, out var path))
+            if (!KsRaidCableRouter.TryFindRun(tiles, apart, joined, cutEdges, out var path))
             {
                 Log.Info($"Raid power left {apart.Count} low-voltage cable tiles on floor cut off from the plant's on {ToPrettyString(grid)}.");
                 return;
@@ -151,7 +148,10 @@ public sealed partial class KsRaidPowerSystem
     ///         <paramref name="generatorTile"/>, and the tiles of those on any other. Node groups are read as they
     ///         stand, so update them first.
     /// </summary>
-    private (HashSet<Vector2i> Joined, HashSet<Vector2i> Apart) GetLowVoltageNetworkSplit(Entity<MapGridComponent> grid, Vector2i generatorTile)
+    private (HashSet<Vector2i> Joined, HashSet<Vector2i> Apart) GetLowVoltageNetworkSplit(
+        Entity<MapGridComponent> grid,
+        Vector2i generatorTile,
+        HashSet<Vector2i> isolated)
     {
         var groupOfTile = new Dictionary<Vector2i, INodeGroup?>();
         var children = Transform(grid).ChildEnumerator;
@@ -163,8 +163,12 @@ public sealed partial class KsRaidPowerSystem
                 && cableComponent.CableType == CableType.Apc
                 && _nodeContainerQuery.TryComp(childUid, out var nodeContainerComponent))
             {
+                var tile = _mapSystem.TileIndicesFor(grid, transformComponent.Coordinates);
+                if (isolated.Contains(tile))
+                    continue;
+
                 var node = nodeContainerComponent.Nodes.Values.FirstOrDefault(node => node is CableNode);
-                groupOfTile[_mapSystem.TileIndicesFor(grid, transformComponent.Coordinates)] = node?.NodeGroup;
+                groupOfTile[tile] = node?.NodeGroup;
             }
         }
 
@@ -207,68 +211,6 @@ public sealed partial class KsRaidPowerSystem
     }
 
     /// <summary>
-    ///     The cheapest run of tiles over the grid (<see cref="BlockedCableCost"/>) from any of
-    ///         <paramref name="sources"/> to the nearest of <paramref name="targets"/> that is not one of them, never
-    ///         stepping across one of <paramref name="cutEdges"/>; ties go by <see cref="KsTileOrder"/>.
-    ///         <paramref name="path"/> holds the tiles between the two, none of which holds cable yet if every cable
-    ///         tile is a source or a target. False if no target is left to reach.
-    /// </summary>
-    private static bool TryFindCableRun(
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
-        HashSet<Vector2i> targets,
-        HashSet<Vector2i> sources,
-        HashSet<(Vector2i, Vector2i)> cutEdges,
-        out List<Vector2i> path)
-    {
-        path = new List<Vector2i>();
-        var costs = new Dictionary<Vector2i, int>();
-        var previous = new Dictionary<Vector2i, Vector2i>();
-        var frontier = new PriorityQueue<Vector2i, (int Cost, Vector2i Tile)>(Comparer<(int Cost, Vector2i Tile)>.Create(
-            (first, second) => first.Cost != second.Cost
-                ? first.Cost.CompareTo(second.Cost)
-                : KsTileOrder.Compare(first.Tile, second.Tile)));
-
-        foreach (var tile in sources)
-        {
-            costs[tile] = 0;
-            frontier.Enqueue(tile, (0, tile));
-        }
-
-        while (frontier.TryDequeue(out var tile, out var priority))
-        {
-            if (priority.Cost > costs[tile])
-                continue;
-
-            if (!sources.Contains(tile) && targets.Contains(tile))
-            {
-                for (var step = previous[tile]; !sources.Contains(step); step = previous[step])
-                {
-                    path.Add(step);
-                }
-
-                return true;
-            }
-
-            foreach (var offset in Neighbours)
-            {
-                var next = tile + offset;
-                if (!tiles.TryGetValue(next, out var flags) || cutEdges.Contains((tile, next)))
-                    continue;
-
-                var cost = priority.Cost + ((flags & KsRaidTileFlags.Blocked) != 0 ? BlockedCableCost : 1);
-                if (costs.TryGetValue(next, out var known) && known <= cost)
-                    continue;
-
-                costs[next] = cost;
-                previous[next] = tile;
-                frontier.Enqueue(next, (cost, next));
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
     ///     Powers each airlock as its zone's <see cref="KsRaidZone.DoorPower"/> says. A door belongs to the zone of a
     ///         room it opens into, or, opening into none, to the zone of its tile. With the plant on the network, a
     ///         <see cref="KsRaidDoorPower.Plant"/> door that no cable reaches is cabled to the nearest cable, in
@@ -303,7 +245,7 @@ public sealed partial class KsRaidPowerSystem
         {
             if (_extensionReceiverQuery.TryComp(doorUid, out var receiverComponent)
                 && receiverComponent.Provider == null
-                && TryFindCableRun(tiles, cableTiles, [tile], [], out var path))
+                && KsRaidCableRouter.TryFindRun(tiles, cableTiles, [tile], [], out var path))
             {
                 LayCable(grid, cableTiles, tile, power.Cable);
                 foreach (var step in path)

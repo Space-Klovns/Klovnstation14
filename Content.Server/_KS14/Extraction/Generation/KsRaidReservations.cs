@@ -27,6 +27,9 @@ public enum KsRaidReserve
 
     /// <summary>Security fixtures and the fields between generators.</summary>
     Security,
+
+    /// <summary>The district power grid's strips, with their lead tiles.</summary>
+    PowerGrid,
 }
 
 public sealed partial class KsRaidReservations : EntitySystem
@@ -34,6 +37,7 @@ public sealed partial class KsRaidReservations : EntitySystem
     [Dependency] private EntityQuery<KsRaidHazardComponent> _hazardQuery = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _powerQuery = default!;
     [Dependency] private EntityQuery<KsRaidSecurityComponent> _securityQuery = default!;
+    [Dependency] private EntityQuery<KsRaidPowerGridComponent> _powerGridQuery = default!;
 
     /// <summary>
     ///     A new set holding the tiles of each of <paramref name="sources"/>, added in the order given. A source
@@ -63,6 +67,10 @@ public sealed partial class KsRaidReservations : EntitySystem
                 case KsRaidReserve.CorridorLights:
                     if (_powerQuery.TryComp(raidMap.Owner, out var lightComponent))
                         reserved.UnionWith(lightComponent.CorridorLightTiles);
+                    break;
+                case KsRaidReserve.PowerGrid:
+                    if (_powerGridQuery.TryComp(raidMap.Owner, out var powerGridComponent))
+                        reserved.UnionWith(powerGridComponent.ReservedTiles);
                     break;
                 case KsRaidReserve.Security:
                     if (_securityQuery.TryComp(raidMap.Owner, out var securityComponent))

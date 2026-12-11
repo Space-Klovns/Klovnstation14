@@ -118,7 +118,7 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     ///     The area of a tile of a sectored map: -2 the core's square, -1 the belt, else the sector (0 north-east, 1
     ///         north-west, 2 south-west, 3 south-east; 4 outside the belt of an unquartered map).
     /// </summary>
-    private static int GetArea(KsRaidMapComponent raidMapComponent, Vector2i tile)
+    public static int GetArea(KsRaidMapComponent raidMapComponent, Vector2i tile)
     {
         var core = raidMapComponent.CoreBounds!.Value;
         if (core.ContainsTile(tile))

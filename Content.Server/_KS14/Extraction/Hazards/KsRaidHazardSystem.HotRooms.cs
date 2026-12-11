@@ -54,6 +54,7 @@ public sealed partial class KsRaidHazardSystem
             KsRaidReserve.Insertions,
             KsRaidReserve.Extractions,
             KsRaidReserve.Plant,
+            KsRaidReserve.PowerGrid,
             KsRaidReserve.Security);
 
         var taken = new HashSet<Vector2i>();

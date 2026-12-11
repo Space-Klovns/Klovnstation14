@@ -44,6 +44,8 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
     [Dependency] private KsRaidReservations _raidReservations = default!;
     [Dependency] private KsRaidHazardLightSystem _hazardLightSystem = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _raidPowerQuery = default!;
+    [Dependency] private EntityQuery<KsRaidPowerGridComponent> _powerGridQuery = default!;
+    [Dependency] private KsRaidPowerGridSystem _powerGridSystem = default!;
 
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<KsPowerSwitchComponent> _switchQuery = default!;
@@ -148,35 +150,50 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         reserved.UnionWith(raidMap.Comp.ExtractionTiles);
 
         var rooms = GetPlantRooms(raidMap.Comp, random);
-        if (!TryPickPlantSpot(raidMap.Comp, rooms, tiles, reserved, random, out var roomIndex, out var generatorTile, out var injectorTile))
+        var picked = power.Grid == null
+            ? KsRaidSpotPicker.TryPick(raidMap.Comp, rooms, tiles, reserved, random, GetPlantSpotsAt, null, out var roomIndex, out var plantTiles)
+            : _powerGridSystem.TryPickCoreSpot(raidMap.Comp, rooms, tiles, reserved, random, out roomIndex, out plantTiles);
+        if (!picked)
         {
-            failure = $"none of the {rooms.Count} rooms the power plant may go in has two free tiles for it";
+            failure = $"none of the {rooms.Count} rooms the power plant may go in has space for it";
             return false;
         }
 
         var raidPowerComponent = EnsureComp<KsRaidPowerComponent>(raidMap);
         raidPowerComponent.PlantRoom = roomIndex;
-        raidPowerComponent.PlantTiles = [generatorTile, injectorTile];
+        raidPowerComponent.PlantTiles = [.. plantTiles];
 
-        if (!power.JoinNetwork)
-            IsolatePlant(grid, generatorTile, injectorTile);
+        var generatorTile = plantTiles[0];
+        HashSet<Vector2i> cableTiles;
+        if (power.Grid == null)
+        {
+            cableTiles = PlacePlant(raidPowerComponent, grid, power, generatorTile, plantTiles[1]);
+        }
+        else if (!TryPlaceGridPlant(raidMap, raidPowerComponent, grid, theme, power, tiles, reserved, plantTiles, random, out cableTiles, out failure))
+        {
+            return false;
+        }
 
-        var cableTiles = GetLowVoltageCableTiles(grid);
-        LayCable(grid, cableTiles, generatorTile, power.Cable);
-        LayCable(grid, cableTiles, injectorTile, power.Cable);
-        var generatorUid = SpawnAtPosition(power.Generator, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, generatorTile));
-        raidPowerComponent.Generator = generatorUid;
-        raidPowerComponent.Injector = SpawnAtPosition(power.Injector, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, injectorTile));
+        // The plant's low-voltage network: the generator's own cable, or the core strip's area power receiver.
+        var networkTile = power.Grid == null ? generatorTile : plantTiles[2];
 
-        if (power.JoinNetwork)
-            SilenceRivalSources(grid, generatorUid);
+        // New low-voltage cable keeps clear of the district strips' isolated cable (none without a grid).
+        var isolated = _powerGridQuery.TryComp(raidMap, out var powerGridComponent)
+            ? powerGridComponent.IsolatedLowVoltageTiles
+            : new HashSet<Vector2i>();
+        var routable = new Dictionary<Vector2i, KsRaidTileFlags>(tiles);
+        foreach (var tile in isolated)
+        {
+            routable.Remove(tile);
+        }
 
+        cableTiles.ExceptWith(isolated);
         Feed((raidMap.Owner, raidMap.Comp, raidPowerComponent), grid, theme, power);
-        ApplyDoorPower(raidMap.Comp, grid, tiles, cableTiles, theme, power);
+        ApplyDoorPower(raidMap.Comp, grid, routable, cableTiles, theme, power);
 
         // Last, so the doors' runs are joined too.
         if (power.JoinNetwork)
-            ConnectPlant(grid, tiles, cableTiles, generatorTile, power.Cable);
+            ConnectPlant(grid, routable, cableTiles, networkTile, power.Cable, isolated);
 
         // After the feed, which would cut it off: the light is a bus load of its own.
         if (power.HazardLight is { } hazardLight)
@@ -215,133 +232,6 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
             rooms.Insert(0, generatorRoom);
 
         return rooms;
-    }
-
-    /// <summary>
-    ///     Two orthogonally adjacent free tiles of one room, neither reserved nor beside a door, whose taking leaves the
-    ///         rest of the room as walkable from its doors as it was. Against a wall if any room allows it, so the
-    ///         middle stays open.
-    /// </summary>
-    private static bool TryPickPlantSpot(
-        KsRaidMapComponent raidMapComponent,
-        List<int> rooms,
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
-        HashSet<Vector2i> reserved,
-        System.Random random,
-        out int roomIndex,
-        out Vector2i generatorTile,
-        out Vector2i injectorTile)
-    {
-        foreach (var againstWall in new[] { true, false })
-        {
-            foreach (var index in rooms)
-            {
-                var room = raidMapComponent.Rooms[index];
-                var roomTiles = new HashSet<Vector2i>(room.Tiles);
-
-                bool Usable(Vector2i tile)
-                {
-                    if (!roomTiles.Contains(tile) || reserved.Contains(tile) || (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Free) == 0)
-                        return false;
-
-                    var touchesWall = false;
-                    foreach (var offset in Neighbours)
-                    {
-                        var neighbour = tile + offset;
-                        var flags = KsRaidTileSystem.GetFlags(tiles, neighbour);
-                        if ((flags & KsRaidTileFlags.Door) != 0)
-                            return false;
-
-                        touchesWall |= !roomTiles.Contains(neighbour) && (flags & KsRaidTileFlags.Blocked) != 0;
-                    }
-
-                    return !againstWall || touchesWall;
-                }
-
-                var reachable = ReachableFromDoors(roomTiles, tiles, null, null);
-                var spots = new List<(Vector2i, Vector2i)>();
-                foreach (var tile in room.Tiles)
-                {
-                    foreach (var offset in new[] { new Vector2i(1, 0), new Vector2i(0, 1) })
-                    {
-                        var other = tile + offset;
-                        if (!Usable(tile) || !Usable(other))
-                            continue;
-
-                        // Nothing but the two tiles themselves is lost to the doors.
-                        var lost = (reachable.Contains(tile) ? 1 : 0) + (reachable.Contains(other) ? 1 : 0);
-                        if (ReachableFromDoors(roomTiles, tiles, tile, other).Count >= reachable.Count - lost)
-                            spots.Add((tile, other));
-                    }
-                }
-
-                if (spots.Count == 0)
-                    continue;
-
-                (generatorTile, injectorTile) = spots[random.Next(spots.Count)];
-                roomIndex = index;
-                return true;
-            }
-        }
-
-        roomIndex = -1;
-        generatorTile = injectorTile = default;
-        return false;
-    }
-
-    /// <summary>
-    ///     The free tiles of a room that can be walked to from its doors (or, for a room without one, from any of its
-    ///         free tiles), leaving out <paramref name="firstTaken"/> and <paramref name="secondTaken"/>.
-    /// </summary>
-    private static HashSet<Vector2i> ReachableFromDoors(
-        HashSet<Vector2i> roomTiles,
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
-        Vector2i? firstTaken,
-        Vector2i? secondTaken)
-    {
-        bool Open(Vector2i tile) => roomTiles.Contains(tile)
-                                    && tile != firstTaken
-                                    && tile != secondTaken
-                                    && (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Free) != 0;
-
-        var reached = new HashSet<Vector2i>();
-        var queue = new Queue<Vector2i>();
-        foreach (var tile in roomTiles)
-        {
-            if (!Open(tile))
-                continue;
-
-            foreach (var offset in Neighbours)
-            {
-                if ((KsRaidTileSystem.GetFlags(tiles, tile + offset) & KsRaidTileFlags.Door) != 0 && reached.Add(tile))
-                    queue.Enqueue(tile);
-            }
-        }
-
-        if (queue.Count == 0)
-        {
-            foreach (var tile in roomTiles)
-            {
-                if (!Open(tile))
-                    continue;
-
-                reached.Add(tile);
-                queue.Enqueue(tile);
-                break;
-            }
-        }
-
-        while (queue.TryDequeue(out var tile))
-        {
-            foreach (var offset in Neighbours)
-            {
-                var next = tile + offset;
-                if (Open(next) && reached.Add(next))
-                    queue.Enqueue(next);
-            }
-        }
-
-        return reached;
     }
 
     /// <summary>

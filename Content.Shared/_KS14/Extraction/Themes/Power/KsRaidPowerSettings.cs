@@ -50,4 +50,11 @@ public sealed partial class KsRaidPowerSettings
     /// </summary>
     [DataField]
     public EntProtoId? HazardLight;
+
+    /// <summary>
+    ///     The district power grid: a chain of real machines per district, each with a bus relay of its own that the
+    ///         district's bus loads follow. Null: one bus for the whole map, as the plant's injector feeds it.
+    /// </summary>
+    [DataField]
+    public KsRaidPowerGridSettings? Grid;
 }

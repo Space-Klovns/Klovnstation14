@@ -1,0 +1,83 @@
+using Robust.Shared.Prototypes;
+
+namespace Content.Shared._KS14.Extraction.Themes.Power;
+
+/// <summary>
+///     Which district the core's connector rooms belong to, for the district power grid.
+/// </summary>
+public enum KsRaidConnectorDistrict : byte
+{
+    /// <summary>
+    ///     The core's: its connector gates follow the core's relay.
+    /// </summary>
+    Core,
+
+    /// <summary>
+    ///     The belt's: blacking out the belt darkens the core's connector gates.
+    /// </summary>
+    Belt,
+}
+
+/// <summary>
+///     The district power grid of a raid (<see cref="KsRaidPowerSettings.Grid"/>): one real chain per district (the core,
+///         the belt, each sector), generator to high-voltage trunk to substation to area power receiver to bus relay,
+///         and each district's bus loads follow their own district's relay. Null in the settings: one bus for the map.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsRaidPowerGridSettings
+{
+    /// <summary>
+    ///     The high-voltage cable of the trunk from the generator to every district's strip.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId TrunkCable;
+
+    /// <summary>
+    ///     The trunk's last tile before a district's substation, on bare plating inside the strip's room, where a
+    ///         saboteur can reach it; the trunk cable if null, with its last tile under the floor.
+    /// </summary>
+    [DataField]
+    public EntProtoId? LeadCable;
+
+    /// <summary>
+    ///     The medium-voltage cable between a strip's substation and its area power receiver.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId FeederCable;
+
+    [DataField(required: true)]
+    public EntProtoId Substation;
+
+    /// <summary>
+    ///     Wall-mounted in each strip, facing away from the wall.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId Apc;
+
+    /// <summary>
+    ///     Every district's bus relay but the core's, which is <see cref="KsRaidPowerSettings.Injector"/>.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId Relay;
+
+    /// <summary>
+    ///     Hung beside each door of a strip's room outside the core; none if null.
+    /// </summary>
+    [DataField]
+    public EntProtoId? RoomSign;
+
+    [DataField]
+    public KsRaidConnectorDistrict ConnectorDistrict = KsRaidConnectorDistrict.Core;
+
+    /// <summary>
+    ///     Not yet: one low-voltage network per district, fed by its own area power receiver.
+    /// </summary>
+    [DataField]
+    public bool SplitLowVoltage;
+
+    /// <summary>
+    ///     Not yet: how many area power receivers each district gets when its low-voltage network is split.
+    /// </summary>
+    [DataField]
+    public int ApcsPerDistrict = 1;
+}

@@ -37,12 +37,27 @@
   - type: PowerSupplier
     voltage: High
 
+# The last tile of a sector's trunk before its substation: on plating inside the strip's room, where it can be cut.
+- type: entity
+  parent: KsRaidCableHv
+  id: KsRaidCableHvLead
+  name: arc-sleeved HV power cable
+  suffix: Lead
+  description: A high voltage power cable. Arc-suppression sleeves are fitted along its length.
+  components:
+  # Bare plating under it, so the cable and the machine's wiring are in reach.
+  - type: KsFloorFootprint
+    tile: Plating
+
 - type: entity
   parent: BaseSubstation
   id: KsRaidSubstation
   name: sector substation
   description: Steps the trunk voltage down for its sector. An arc-suppression collar is bolted around the terminals.
   components:
+  # Bare plating under it, so the cable and the machine's wiring are in reach.
+  - type: KsFloorFootprint
+    tile: Plating
   # Small, and with a ramp as fast as its supply: it follows its input rather than buffering it.
   - type: Battery
     maxCharge: 500
@@ -67,6 +82,9 @@
   suffix: Raid
   description: The control terminal of a sector's wiring. An arc-suppression collar is bolted around the terminals.
   components:
+  # Bare plating under it, so the cable and the machine's wiring are in reach.
+  - type: KsFloorFootprint
+    tile: Plating
   - type: Battery
     maxCharge: 500
     startingCharge: 500
@@ -85,3 +103,7 @@
   id: KsRaidBusRelay
   name: sector bus relay
   description: Feeds its sector's containment bus from the sector's power, with a switch on its front.
+  components:
+  # Bare plating under it, so the strip's wiring is in reach.
+  - type: KsFloorFootprint
+    tile: Plating
