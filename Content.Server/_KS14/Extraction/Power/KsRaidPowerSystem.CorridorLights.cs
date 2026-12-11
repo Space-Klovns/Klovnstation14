@@ -51,7 +51,7 @@ public sealed partial class KsRaidPowerSystem
             if (roomTiles.Contains(tile)
                 || reserved.Contains(tile)
                 || raidMap.Comp.CoreBounds is { } coreBounds && coreBounds.ContainsTile(tile)
-                || !KsRaidTileSystem.TryGetWallSide(tiles, tile, out var wallSide)
+                || !KsRaidTileSystem.TryGetWallSide(tiles, tile, out var wallSide, wallFlag: KsRaidTileFlags.Wall)
                 || !_raidTileSystem.IsFloor(grid, tile))
             {
                 continue;
