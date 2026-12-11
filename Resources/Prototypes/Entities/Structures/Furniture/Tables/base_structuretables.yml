@@ -14,14 +14,26 @@
   - type: Fixtures
     fixtures:
       fix1:
+        # KS14 start: the tabletop only, not the legs under its front, so people stand up against it; a polygon, kept
+        #     square to the grid and joined to the next table by KsConnectedFixture. Was an AABB of -0.45,-0.45,0.45,0.45.
         shape:
-          !type:PhysShapeAabb
-          bounds: "-0.45,-0.45,0.45,0.45"
+          !type:PolygonShape
+            vertices:
+            - "-0.4375,-0.28125"
+            - "0.4375,-0.28125"
+            - "0.4375,0.4375"
+            - "-0.4375,0.4375"
+        # KS14 end
         density: 55
         mask: # tables should collide with other tables
         - TableMask
         layer:
         - TableLayer
+  # KS14 start: see the fixture above
+  - type: KsConnectedFixture
+    bounds: -0.4375,-0.28125,0.4375,0.4375
+    key: Table
+  # KS14 end
   - type: SpriteFade
   - type: Sprite
   - type: Icon
@@ -34,6 +46,8 @@
     bonkDamage:
       types:
         Blunt: 4
+  - type: KsElevationSurface # KS14: what is put on it is drawn on top of it, what is pushed in along the floor under it
+    height: 6
   # KS14 start: shoving someone into a table puts them on it
   - type: KsShoveObstacle
     placeOnto: true
@@ -69,3 +83,5 @@
         - TableMask
         layer:
         - TableLayer
+  - type: KsConnectedFixture # KS14: solid to the floor, so its own box stays; not joined to tables
+    key: Counter
