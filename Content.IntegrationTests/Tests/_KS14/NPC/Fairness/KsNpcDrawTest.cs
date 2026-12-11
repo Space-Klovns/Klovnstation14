@@ -43,16 +43,10 @@ public sealed class KsNpcDrawTest : GameTest
     //   is), gets the dark factor, whatever the test map's light.
     [TestPrototypes]
     private const string Prototypes = @"
-- type: localizedDataset
-  id: KsDrawTestContactLines
-  values:
-    prefix: ks-raid-scavenger-line-contact-
-    count: 1
-
 - type: npcVoiceSet
   id: KsDrawTestVoice
   callouts:
-    Contact: KsDrawTestContactLines
+    Contact: KsRaidScavengerContact # what is said doesn't matter, only that something is
 
 - type: entity
   parent: KsSquadTestMobSyndicate
