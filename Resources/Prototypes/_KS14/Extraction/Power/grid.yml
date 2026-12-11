@@ -1,0 +1,87 @@
+# The raid facility's power chain (stages of the power hierarchy): a high voltage generator, a substation, an area
+# power receiver and a bus relay, each following its input through a battery small enough to follow it within a few
+# ticks. Every one of them, and the cable between, is fitted against arc flashes: the arc flash components stay (so
+# the machines are the stock ones) with no bolts and no fire, and the descriptions say so.
+
+- type: entity
+  parent: CableHV
+  id: KsRaidCableHv
+  name: arc-sleeved HV power cable
+  description: A high voltage power cable. Arc-suppression sleeves are fitted along its length.
+  components:
+  - type: ArcFlashCable
+    lightningAmount: 0
+    electricalFirePrototype: null
+
+- type: entity
+  parent: CableMV
+  id: KsRaidCableMv
+  name: arc-sleeved MV power cable
+  description: A medium voltage power cable. Arc-suppression sleeves are fitted along its length.
+  components:
+  - type: ArcFlashCable
+    lightningAmount: 0
+    electricalFirePrototype: null
+
+- type: entity
+  parent: KsRaidPlantGenerator
+  id: KsRaidPlantGeneratorHv
+  name: containment trunk generator
+  description: A sealed containment generator on the high voltage trunk, with its switch on the side.
+  components:
+  - type: NodeContainer
+    nodes:
+      output:
+        !type:CableDeviceNode
+        nodeGroupID: HVPower
+  - type: PowerSupplier
+    voltage: High
+
+- type: entity
+  parent: BaseSubstation
+  id: KsRaidSubstation
+  name: sector substation
+  description: Steps the trunk voltage down for its sector. An arc-suppression collar is bolted around the terminals.
+  components:
+  # Small, and with a ramp as fast as its supply: it follows its input rather than buffering it.
+  - type: Battery
+    maxCharge: 500
+    startingCharge: 500
+  - type: PowerNetworkBattery
+    maxSupply: 300000
+    maxChargeRate: 300000
+    supplyRampTolerance: 300000
+    supplyRampRate: 300000
+  - type: ArcFlashAnchorable
+    lightningAmount: 0
+    electricalFirePrototype: null
+  - type: ArcFlashDeconstructable
+    lightningAmount: 0
+    electricalFirePrototype: null
+
+# Wall-mounted like any other: its front is the way it faces, away from the wall.
+- type: entity
+  parent: APCBasic
+  id: KsRaidApc
+  name: sector area power receiver
+  suffix: Raid
+  description: The control terminal of a sector's wiring. An arc-suppression collar is bolted around the terminals.
+  components:
+  - type: Battery
+    maxCharge: 500
+    startingCharge: 500
+  - type: PowerNetworkBattery
+    maxSupply: 300000
+    maxChargeRate: 300000
+    supplyRampTolerance: 300000
+    supplyRampRate: 300000
+  - type: ArcFlashDeconstructable
+    lightningAmount: 0
+    electricalFirePrototype: null
+
+# One per district: it is the containment bus injector of that district (its channel is set when it is placed).
+- type: entity
+  parent: KsRaidPlantInjector
+  id: KsRaidBusRelay
+  name: sector bus relay
+  description: Feeds its sector's containment bus from the sector's power, with a switch on its front.

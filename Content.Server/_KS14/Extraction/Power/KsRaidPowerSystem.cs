@@ -105,7 +105,8 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnPowerBusChanged(ref KsPowerBusChangedEvent args)
     {
-        if (!_raidMapQuery.TryComp(args.MapUid, out var raidMapComponent))
+        // The plant's own bus only: a district relay's channel is not the raid's power.
+        if (args.Channel != 0 || !_raidMapQuery.TryComp(args.MapUid, out var raidMapComponent))
             return;
 
         var cause = KsRaidPowerChangeCause.Plant;

@@ -14,4 +14,17 @@ public sealed partial class KsPowerBusLoadComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
     public EntityUid? BusMap;
+
+    /// <summary>
+    ///     The channel of the bus it follows unless something answers otherwise when it joins (a
+    ///         <c>KsPowerBusGetLoadChannelEvent</c> handler). 0 is the plain bus.
+    /// </summary>
+    [DataField]
+    public int Channel;
+
+    /// <summary>
+    ///     The channel it follows now, as joined.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public int BusChannel;
 }
