@@ -14,10 +14,13 @@ using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server.NPC.Queries;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.NPC;
+using Content.Shared.Light.Components;
 using Content.Shared.NPC.Prototypes;
 using Content.Shared.NPC.Systems;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
@@ -88,7 +91,11 @@ public sealed class KsRaidDarkNpcTest : GameTest
         Lit,
         Dim,
         Dark,
+        Ambient, // the raid's roof light, no lamp
+        AmbientLit, // the same, and a lamp
     }
+
+    private Color _ambient;
 
     [Test]
     public async Task RaidNpcsLeaveAHostileTheyCouldNotAimAtAlone()
@@ -101,21 +108,7 @@ public sealed class KsRaidDarkNpcTest : GameTest
 
         await OverrideCVar(Side.Server, KsCCVars.NpcLightDetection, true);
 
-        // Every NPC the module's raids place, found through the rule's themes.
-        Assert.That(SProtoMan.Index(_moduleRule).TryGetComponent<KsExtractionRuleComponent>(out var moduleRule, SEntMan.ComponentFactory), Is.True);
-        var raidNpcs = new List<EntProtoId>();
-        foreach (var raid in moduleRule!.Raids)
-        {
-            foreach (var themeId in raid.Themes)
-            {
-                foreach (var entry in SProtoMan.Index(themeId).Zones.SelectMany(zone => zone.Npcs))
-                {
-                    if (!raidNpcs.Contains(entry.Entity))
-                        raidNpcs.Add(entry.Entity);
-                }
-            }
-        }
-
+        var raidNpcs = GetRaidNpcs(out _);
         Assert.That(raidNpcs, Is.Not.Empty, "the module's raids place no NPC");
 
         var dimOffset = await FindDimOffset();
@@ -155,6 +148,85 @@ public sealed class KsRaidDarkNpcTest : GameTest
                 // Control: the stock footsoldier, whose queries ask for no light, picks the unlit one at range.
                 Assert.That(await QueriesPick(StockFootsoldierPrototype, Lighting.Dark, RangeTiles, dimOffset), Is.True,
                     "control: the stock footsoldier should pick an unlit hostile at range, or the scene proves nothing");
+            }
+            else
+            {
+                Assert.Fail($"{npc.Id} is neither NanoTrasen paramilitary nor a Syndicate scavenger: this test does not know what it should see");
+            }
+        }
+
+        Assert.That(checkedNanoTrasen, Is.GreaterThan(0), "the module's raids place no NanoTrasen paramilitary");
+        Assert.That(checkedScavengers, Is.GreaterThan(0), "the module's raids place no scavengers");
+    }
+
+    /// <summary>
+    ///     Every NPC the module's raids place, found through the rule's themes, and, as <paramref name="brightestRoofLight"/>, the brightest <see cref="KsRaidThemePrototype.RoofLight"/> of their themes.
+    /// </summary>
+    private List<EntProtoId> GetRaidNpcs(out Color brightestRoofLight)
+    {
+        Assert.That(SProtoMan.Index(_moduleRule).TryGetComponent<KsExtractionRuleComponent>(out var moduleRule, SEntMan.ComponentFactory), Is.True);
+        var raidNpcs = new List<EntProtoId>();
+        brightestRoofLight = Color.Black;
+        foreach (var raid in moduleRule!.Raids)
+        {
+            foreach (var themeId in raid.Themes)
+            {
+                var theme = SProtoMan.Index(themeId);
+                if (theme.RoofLight.R > brightestRoofLight.R)
+                    brightestRoofLight = theme.RoofLight;
+
+                foreach (var entry in theme.Zones.SelectMany(zone => zone.Npcs))
+                {
+                    if (!raidNpcs.Contains(entry.Entity))
+                        raidNpcs.Add(entry.Entity);
+                }
+            }
+        }
+
+        return raidNpcs;
+    }
+
+    /// <summary>
+    ///     The raid's ambient light, what the roof over its grid leaves inside before any lamp, is 10% (as the owner asked),
+    ///         and no raid NPC without night vision sees a hostile it alone lights, though one under a lamp is seen.
+    /// </summary>
+    [Test]
+    public async Task RaidNpcsDoNotSeeAHostileInTheRaidsAmbientLightAlone()
+    {
+        if (!SProtoMan.HasIndex(_moduleRule))
+        {
+            Assert.Ignore("The raid's NPCs are module data and the module is not here.");
+            return;
+        }
+
+        await OverrideCVar(Side.Server, KsCCVars.NpcLightDetection, true);
+
+        var raidNpcs = GetRaidNpcs(out _ambient);
+        Assert.That(_ambient.R, Is.EqualTo(0.10f).Within(0.005f), "the raid's ambient light is 10%");
+        Assert.That(raidNpcs, Is.Not.Empty, "the module's raids place no NPC");
+
+        var checkedNanoTrasen = 0;
+        var checkedScavengers = 0;
+        foreach (var npc in raidNpcs)
+        {
+            var (probeUid, _) = await SpawnScene(npc, Lighting.Lit, RangeTiles, 0f);
+            var factionSystem = SEntMan.System<NpcFactionSystem>();
+
+            if (factionSystem.IsMember(probeUid, _nanoTrasenOperative))
+            {
+                checkedNanoTrasen++;
+                Assert.That(await PerceptionSees(npc, Lighting.AmbientLit, RangeTiles, 0f), Is.True,
+                    $"{npc.Id}: a hostile under a lamp in the ambient light should be seen");
+                Assert.That(await PerceptionSees(npc, Lighting.Ambient, RangeTiles, 0f), Is.False,
+                    $"{npc.Id}: a hostile lit by the ambient light alone should not be seen from afar");
+            }
+            else if (factionSystem.IsMember(probeUid, SyndicateFaction))
+            {
+                checkedScavengers++;
+                Assert.That(await QueriesPick(npc, Lighting.AmbientLit, RangeTiles, 0f), Is.True,
+                    $"{npc.Id}: a hostile under a lamp in the ambient light should be picked");
+                Assert.That(await QueriesPick(npc, Lighting.Ambient, RangeTiles, 0f), Is.False,
+                    $"{npc.Id}: a hostile lit by the ambient light alone should not be picked from afar");
             }
             else
             {
@@ -241,8 +313,15 @@ public sealed class KsRaidDarkNpcTest : GameTest
             factionSystem.ClearFactions(targetUid);
             factionSystem.AddFaction(targetUid, _contractor);
 
+            if (lighting is Lighting.Ambient or Lighting.AmbientLit)
+            {
+                SEntMan.EnsureComponent<MapLightComponent>(map.MapUid);
+                SEntMan.EnsureComponent<ImplicitRoofComponent>(gridUid).Color = _ambient;
+            }
+
             switch (lighting)
             {
+                case Lighting.AmbientLit:
                 case Lighting.Lit:
                     SEntMan.SpawnEntity(_lamp, new EntityCoordinates(gridUid, targetPosition));
                     break;
