@@ -140,6 +140,8 @@
 
   It offers six tasks at a time: ore to bring in, or creatures to kill and then scan with the S.P.A.M. Track up to two of them. Only a tracked task counts progress, and its timer starts when you track it. A task you don't want can be thrown away with its [color=red]X[/color], but only once every few minutes.
 
+  Ore tasks count ore as it goes into an [color=cyan]ore bag[/color] while you carry a logged-in S.P.A.M., or while one is clipped to the bag. Each piece of ore counts only the first time it goes into a bag a S.P.A.M. is counting for, even if no task wanted it then, so track the task before you start mining. Ore bagged with no S.P.A.M. counting, by a cyborg or by other crew, still counts when you bag it.
+
   Tasks pay mining points and reputation, and smelting ore pays mining points too. Reputation raises your rank, which unlocks more of the S.P.A.M.'s catalogue. Add what you want to the cart and order it, and it arrives by drop pod.
 
   <Box>

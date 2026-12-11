@@ -158,9 +158,9 @@ namespace Content.Shared.Atmos
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public GasMixture Remove(float amount)
+        public GasMixture Remove(float amount, bool includeLiquid = true /* KS14: added, false leaves liquid behind */)
         {
-            return RemoveRatio(amount / TransferMoles /* KS14: TotalMoles -> TransferMoles, counts fluid */);
+            return RemoveRatio(amount / KsGetTransferMoles(includeLiquid) /* KS14: TotalMoles -> TransferMoles, counts fluid */, includeLiquid /* KS14: added */);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
