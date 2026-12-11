@@ -3,6 +3,8 @@ using Content.Shared._KS14.Chemistry.ChemMaster;
 using Content.Shared._KS14.Labels;
 using Content.Shared.Labels.Components;
 using Content.Shared.Chemistry;
+using Content.Shared.FixedPoint;
+using Robust.Shared.Utility;
 
 namespace Content.Server.Chemistry.EntitySystems;
 
@@ -24,18 +26,18 @@ public sealed partial class ChemMasterSystem
     {
         var comp = chemMaster.Comp;
 
+        // A client can send any number; clamp it to what the machine could ever make.
+        var outputMax = KsGetOutputMax(chemMaster);
         switch (message.Field)
         {
             case KsChemMasterRememberField.PillDosage:
-                if (message.Amount == 0 || message.Amount > comp.PillDosageLimit)
-                    return;
-                comp.KsPillDosage = message.Amount;
+                comp.KsPillDosage = Math.Clamp(message.Amount, 1u, Math.Max(comp.PillDosageLimit, 1u));
                 break;
             case KsChemMasterRememberField.PillNumber:
-                comp.KsPillNumber = message.Amount;
+                comp.KsPillNumber = Math.Min(message.Amount, outputMax);
                 break;
             case KsChemMasterRememberField.BottleDosage:
-                comp.KsBottleDosage = message.Amount;
+                comp.KsBottleDosage = Math.Min(message.Amount, outputMax);
                 break;
             case KsChemMasterRememberField.Label:
                 if (message.Label != null && message.Label.Length > SharedChemMaster.LabelMaxLength)
@@ -49,13 +51,44 @@ public sealed partial class ChemMasterSystem
         UpdateUiState(chemMaster);
     }
 
+    /// <summary>
+    ///     The most units the machine could put out in one go, the size of its buffer: no batch can have more pills,
+    ///         or a bottle more units.
+    /// </summary>
+    private uint KsGetOutputMax(Entity<ChemMasterComponent> chemMaster)
+    {
+        return _solutionContainerSystem.TryGetSolution(chemMaster.Owner, SharedChemMaster.BufferSolutionName, out _, out var buffer)
+            ? (uint) Math.Max(buffer.MaxVolume.Int(), 0)
+            : 0u;
+    }
+
+    /// <summary>
+    ///     Forgets the remembered pill count and label once they were for a batch that is gone: when the buffer has been
+    ///         emptied, or another container (or none) is in the input slot. The window goes back to working them out.
+    /// </summary>
+    private void KsForgetBatch(Entity<ChemMasterComponent> chemMaster, EntityUid? input, bool bufferFilled)
+    {
+        var comp = chemMaster.Comp;
+        if (comp.KsLastInput != input || comp.KsBufferFilled && !bufferFilled)
+        {
+            comp.KsPillNumber = null;
+            comp.KsLabel = null;
+        }
+
+        comp.KsLastInput = input;
+        comp.KsBufferFilled = bufferFilled;
+    }
+
     private void KsFillRemembered(Entity<ChemMasterComponent> chemMaster, ChemMasterBoundUserInterfaceState state)
     {
         var comp = chemMaster.Comp;
-        state.KsInputLabel = _itemSlotsSystem.GetItemOrNull(chemMaster.Owner, SharedChemMaster.InputSlotName) is { } input
-            && TryComp<LabelComponent>(input, out var label)
-                ? label.CurrentLabel
-                : null;
+        var input = _itemSlotsSystem.GetItemOrNull(chemMaster.Owner, SharedChemMaster.InputSlotName);
+        KsForgetBatch(chemMaster, input, state.BufferCurrentVolume is { } bufferVolume && bufferVolume > FixedPoint2.Zero);
+
+        // LabelSystem stores the label escaped for markup; the window edits the text itself.
+        state.KsInputLabel = input is { } inputUid && TryComp<LabelComponent>(inputUid, out var label) && label.CurrentLabel is { } current
+            ? FormattedMessage.RemoveMarkupPermissive(current)
+            : null;
         state.KsPillDosage = comp.KsPillDosage;
         state.KsPillNumber = comp.KsPillNumber;
         state.KsBottleDosage = comp.KsBottleDosage;

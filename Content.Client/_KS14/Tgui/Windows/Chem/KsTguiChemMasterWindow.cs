@@ -71,6 +71,11 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
     public event Action<string>? OnRelabel;
 
     private readonly BoxContainer _inputLabelRow;
+
+    /// <summary>
+    ///     The label box shows a label the machine remembers, to be replaced by a made one once it forgets it.
+    /// </summary>
+    private bool _showsRememberedLabel;
     private readonly LineEdit _inputLabelEdit;
 
     /// <summary>
@@ -336,15 +341,18 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
     public void UpdateState(ChemMasterBoundUserInterfaceState state)
     {
-        // A remembered label stays; otherwise one is made from the reagents.
+        // A remembered label stays; otherwise one is made from the reagents, also once the machine forgets the
+        // remembered one (cleared, buffer emptied, input changed), unless the player is typing.
         if (state.KsLabel != null)
         {
             if (!LabelLineEdit.HasKeyboardFocus())
                 LabelLine = state.KsLabel;
+            _showsRememberedLabel = true;
         }
-        else if (state.UpdateLabel)
+        else if (state.UpdateLabel || _showsRememberedLabel && !LabelLineEdit.HasKeyboardFocus())
         {
             LabelLine = GenerateLabel(state);
+            _showsRememberedLabel = false;
         }
 
         UpdatePanelInfo(state);

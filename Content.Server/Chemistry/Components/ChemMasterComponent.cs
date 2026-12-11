@@ -45,6 +45,18 @@ namespace Content.Server.Chemistry.Components
 
         [DataField]
         public string? KsLabel;
+
+        /// <summary>
+        /// The input container the remembered pill count and label were for. Another one forgets them.
+        /// </summary>
+        [DataField]
+        public EntityUid? KsLastInput;
+
+        /// <summary>
+        /// Whether the buffer had anything in it at the last update. Emptying it forgets the pill count and label.
+        /// </summary>
+        [DataField]
+        public bool KsBufferFilled;
         // KS14 end
     }
 }

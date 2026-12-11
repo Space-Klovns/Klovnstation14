@@ -112,6 +112,11 @@ namespace Content.Client.Chemistry.UI
         // KS14 start
         public event Action<KsChemMasterRememberField, uint, string?>? OnKsRemember;
 
+        /// <summary>
+        ///     The label box shows a label the machine remembers, to be replaced by a made one once it forgets it.
+        /// </summary>
+        private bool _ksShowsRememberedLabel;
+
         private void KsRememberSpin(SpinBox box, KsChemMasterRememberField field, int value)
         {
             if (box.Value != value || value < 0)
@@ -181,15 +186,20 @@ namespace Content.Client.Chemistry.UI
         {
             var castState = (ChemMasterBoundUserInterfaceState)state;
 
-            // KS14 start: a remembered label stays; otherwise one is made from the reagents
+            // KS14 start: a remembered label stays; otherwise one is made from the reagents, also once the machine
+            // forgets the remembered one (cleared, buffer emptied, input changed), unless the player is typing
             if (castState.KsLabel != null)
             {
                 if (!LabelLineEdit.HasKeyboardFocus())
                     LabelLine = castState.KsLabel;
+                _ksShowsRememberedLabel = true;
             }
-            else if (castState.UpdateLabel)
-            // KS14 end
+            else if (castState.UpdateLabel || _ksShowsRememberedLabel && !LabelLineEdit.HasKeyboardFocus())
+            {
                 LabelLine = GenerateLabel(castState);
+                _ksShowsRememberedLabel = false;
+            }
+            // KS14 end
 
             // Ensure the Panel Info is updated, including UI elements for Buffer Volume, Output Container and so on
             UpdatePanelInfo(castState);

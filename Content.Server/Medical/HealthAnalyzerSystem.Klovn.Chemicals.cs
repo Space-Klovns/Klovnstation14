@@ -4,15 +4,13 @@ using Content.Shared.Body.Events;
 using Content.Shared.Body.Systems;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
-using Robust.Shared.Prototypes;
 
 namespace Content.Server.Medical;
 
 // The analyzer lists the chemicals in a patient's blood and stomach.
 public sealed partial class HealthAnalyzerSystem
 {
-    [Dependency] private BodySystem _ksBody = default!;
-    [Dependency] private IPrototypeManager _ksPrototypes = default!;
+    [Dependency] private BodySystem _ksBodySystem = default!;
 
     private List<ReagentQuantity>? KsGetBloodReagents(EntityUid patient, BloodstreamComponent? bloodstream)
     {
@@ -36,7 +34,7 @@ public sealed partial class HealthAnalyzerSystem
 
     private List<ReagentQuantity>? KsGetStomachReagents(EntityUid patient)
     {
-        if (!_ksBody.TryGetOrgansWithComponent<StomachComponent>(patient, out var stomachs))
+        if (!_ksBodySystem.TryGetOrgansWithComponent<StomachComponent>(patient, out var stomachs))
             return null;
 
         // Food and pill solutions together, as the patient would think of one stomach.
@@ -44,9 +42,9 @@ public sealed partial class HealthAnalyzerSystem
         foreach (var stomach in stomachs)
         {
             if (_solutionContainerSystem.TryGetSolution(stomach.Owner, StomachSystem.DefaultSolutionName, out _, out var food))
-                total.AddSolution(food, _ksPrototypes);
+                total.AddSolution(food, ProtoMan);
             if (_solutionContainerSystem.TryGetSolution(stomach.Owner, StomachSystem.KsPillSolutionName, out _, out var pills))
-                total.AddSolution(pills, _ksPrototypes);
+                total.AddSolution(pills, ProtoMan);
         }
 
         return [.. total.Contents];

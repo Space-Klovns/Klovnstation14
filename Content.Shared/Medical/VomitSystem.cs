@@ -71,7 +71,8 @@ public sealed partial class VomitSystem : EntitySystem
             args.Args.Sol.AddSolution(pillSol, ProtoMan);
             pillSol.RemoveAllSolution();
             _solutionContainer.UpdateChemicals(pillSoln.Value);
-        } // KS14 end
+        }
+        // KS14 end
         args.Args = args.Args with { Handled = true };
     }
 

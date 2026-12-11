@@ -1,6 +1,6 @@
 # The CMO's box of pax syringes, for calming a patient down from a distance with the syringe gun.
 - type: entity
-  parent: BoxCardboard
+  parent: [BoxCardboard, BaseMedicalContraband]
   id: KsBoxPax
   name: pax syringe box
   description: A box of syringes filled with pax, for patients who won't stop swinging.

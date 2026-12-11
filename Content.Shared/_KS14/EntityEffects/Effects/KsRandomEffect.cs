@@ -1,6 +1,6 @@
 using Content.Shared.EntityEffects;
 using Content.Shared.Localizations;
-using Content.Shared.Random.Helpers;
+using Content.Shared._KS14.Random.Helpers;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -16,13 +16,25 @@ public sealed partial class KsRandomEffectEntityEffectSystem : EntityEffectSyste
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedEntityEffectsSystem _entityEffectsSystem = default!;
 
+    /// <summary>
+    ///     Keeps these picks apart from other rolls seeded from the same tick and entities.
+    /// </summary>
+    private const int RollSalt = 0x4B5252; // "KRR"
+
     protected override void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<KsRandomEffect> args)
     {
         var effects = args.Effect.Effects;
         if (effects.Length == 0)
             return;
 
-        var random = SharedRandomExtensions.PredictedRandom(_gameTiming, GetNetEntity(entity.Owner), args.User is { } user ? GetNetEntity(user) : null);
+        // Seeded from what client and server agree on, so the pick is predicted. The effect's own seed tells it apart
+        // from another random effect, or another roll, on the same body in the same tick.
+        var random = KsSharedRandomExtensions.RandomWithHashCodeCombinedSeed(
+            (int) _gameTiming.CurTick.Value,
+            KsSharedRandomExtensions.GetNetId(entity.AsNullable(), EntityManager),
+            args.User is { } user ? KsSharedRandomExtensions.GetNetId(user, EntityManager) : 0,
+            RollSalt,
+            args.Effect.Seed);
         _entityEffectsSystem.TryApplyEffect(entity.Owner, effects[random.Next(effects.Length)], args.Scale, args.User);
     }
 }
@@ -35,6 +47,13 @@ public sealed partial class KsRandomEffect : EntityEffectBase<KsRandomEffect>
     /// </summary>
     [DataField(required: true)]
     public EntityEffect[] Effects = [];
+
+    /// <summary>
+    ///     Mixed into the roll. Two random effects that can apply to one body in the same tick (two reagents, or one
+    ///         reagent in two stages) pick the same index unless their seeds differ.
+    /// </summary>
+    [DataField]
+    public int Seed;
 
     public override string? EntityEffectGuidebookText(IPrototypeManager prototype, IEntitySystemManager entSys)
     {

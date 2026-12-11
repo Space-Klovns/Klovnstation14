@@ -316,15 +316,16 @@
   id: LauncherSyringe
   name: research-technology-launcher-syringe
   icon:
-    sprite: _KS14/Objects/Weapons/Guns/medical_syringe_gun.rsi # KS14: was the traitor gun's sprite
-    state: icon
+    sprite: _KS14/Objects/Weapons/Guns/medical_syringe_gun.rsi # KS14: Objects/Weapons/Guns/Cannons/syringe_gun.rsi -> the medical gun's
+    state: icon # KS14: syringe_gun -> icon
   discipline: CivilianServices
-  tier: 2 # KS14: was 3 at 15000 after BluespaceChemistry; now makes the medical syringe gun
-  cost: 7500
+  tier: 2 # KS14: 3 -> 2, it now makes the medical syringe gun
+  cost: 7500 # KS14: 15000 -> 7500
   recipeUnlocks:
-  - KsMedicalSyringeGun
+  # KS14: was LauncherSyringe and MiniSyringe; the traitor gun is uplink-only and mini syringes are gone
+  - KsMedicalSyringeGun # KS14
   # Goobstation R&D Console rework start
-  position: 3,6
+  position: 3,6 # KS14: 2,7 -> 3,6, to sit after Biochemical Stasis
   technologyPrerequisites:
-  - BiochemicalStasis
+  - BiochemicalStasis # KS14: BluespaceChemistry -> BiochemicalStasis
   # Goobstation R&D Console rework end

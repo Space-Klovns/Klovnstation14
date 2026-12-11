@@ -33,9 +33,9 @@
     - state: bottle
 
 - type: entity
+  parent: BaseChemistryBottleFilled
   id: KsChemistryBottleHeartbreakerToxin
   suffix: heartbreaker toxin
-  parent: BaseChemistryBottleFilled
   components:
   - type: Label
     currentLabel: reagent-name-heartbreaker-toxin
@@ -46,9 +46,9 @@
         Quantity: 30
 
 - type: entity
+  parent: BaseChemistryBottleFilled
   id: KsChemistryBottleAmatoxin
   suffix: amatoxin
-  parent: BaseChemistryBottleFilled
   components:
   - type: Label
     currentLabel: reagent-name-amatoxin
@@ -59,9 +59,9 @@
         Quantity: 30
 
 - type: entity
+  parent: BaseChemistryBottleFilled
   id: KsChemistryBottleCarpoToxin
   suffix: carpotoxin
-  parent: BaseChemistryBottleFilled
   components:
   - type: Label
     currentLabel: reagent-name-carpotoxin
@@ -72,9 +72,9 @@
         Quantity: 30
 
 - type: entity
+  parent: BaseChemistryBottleFilled
   id: KsChemistryBottleFentanyl
   suffix: fentanyl
-  parent: BaseChemistryBottleFilled
   components:
   - type: Label
     currentLabel: reagent-name-fentanyl
@@ -85,9 +85,9 @@
         Quantity: 30
 
 - type: entity
+  parent: BaseChemistryBottleFilled
   id: KsChemistryBottleHemorrhinol
   suffix: hemorrhinol
-  parent: BaseChemistryBottleFilled
   components:
   - type: Label
     currentLabel: reagent-name-hemorrhinol
@@ -98,9 +98,9 @@
         Quantity: 30
 
 - type: entity
+  parent: BaseChemistryBottleFilled
   id: KsChemistryBottleChloralHydrate
   suffix: chloral hydrate
-  parent: BaseChemistryBottleFilled
   components:
   - type: Label
     currentLabel: reagent-name-chloral-hydrate
@@ -111,9 +111,9 @@
         Quantity: 30
 
 - type: entity
+  parent: BaseChemistryBottleFilled
   id: KsChemistryBottleTazinide
   suffix: tazinide
-  parent: BaseChemistryBottleFilled
   components:
   - type: Label
     currentLabel: reagent-name-tazinide
@@ -124,9 +124,9 @@
         Quantity: 30
 
 - type: entity
+  parent: BaseChemistryBottleFilled
   id: KsChemistryBottleNorepinephricAcid
   suffix: norepinephric acid
-  parent: BaseChemistryBottleFilled
   components:
   - type: Label
     currentLabel: reagent-name-norepinephric-acid
@@ -137,9 +137,9 @@
         Quantity: 30
 
 - type: entity
+  parent: BaseChemistryBottleFilled
   id: KsChemistryBottleHistamine
   suffix: histamine
-  parent: BaseChemistryBottleFilled
   components:
   - type: Label
     currentLabel: reagent-name-histamine
@@ -150,9 +150,9 @@
         Quantity: 30
 
 - type: entity
+  parent: BaseChemistryBottleFilled
   id: KsChemistryBottleGastroToxin
   suffix: gastrotoxin
-  parent: BaseChemistryBottleFilled
   components:
   - type: Label
     currentLabel: reagent-name-gastrotoxin

@@ -1,4 +1,5 @@
 using Content.Shared.EntityConditions;
+using Content.Shared.Localizations;
 using Content.Shared.StatusEffectNew;
 using Robust.Shared.Prototypes;
 
@@ -27,6 +28,6 @@ public sealed partial class KsStatusEffectCondition : EntityConditionBase<KsStat
 
     public override string EntityConditionGuidebookText(IPrototypeManager prototype) =>
         Loc.GetString("ks-entity-condition-guidebook-status-effect",
-            ("effect", prototype.Index(EffectProto).Name),
+            ("effect", IoCManager.Resolve<ContentLocalizationManager>().GetLocalizedPrototypeName(prototype.Index(EffectProto))),
             ("inverted", Inverted));
 }

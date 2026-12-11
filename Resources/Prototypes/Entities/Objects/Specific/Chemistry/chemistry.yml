@@ -458,9 +458,9 @@
   - type: EmitSoundOnDrop # KS14: pickup/drop sounds
     sound:
       collection: SyringeDrop
-
-  # KS14 start: syringes are syringe gun ammo. Fired from a gun they embed, inject 5u at once and 3u every 3 seconds
-  # while embedded; a thrown one never embeds. Hardsuits stop the injection.
+  # KS14 start: syringes are syringe gun ammo, as the mini syringe was. Fired from a gun they embed, inject 5u at once
+  # and 3u every 3 seconds while embedded; a thrown one never embeds. Hardsuits stop the injection. The bluespace
+  # syringe inherits these too, but has no SyringeGunAmmo tag, so no gun takes it.
   - type: EmbeddableProjectile
     offset: "0,-0.1"
     minimumSpeed: 3
@@ -500,6 +500,7 @@
       types:
         Piercing: 5
   # KS14 end
+
 - type: entity
   parent: BaseSyringe
   id: Syringe
@@ -510,6 +511,68 @@
     - Trash
     - SyringeGunAmmo # KS14
 
+# KS14: removed, syringe guns fire ordinary syringes; migrated to Syringe. Its embedding and injection moved to
+# BaseSyringe, with the injection raised from 1u on embed and 1u every 2 seconds.
+#- type: entity
+#  name: mini syringe
+#  parent: [SolutionToolVeryTiny, Syringe]
+#  description: A regular syringe, reshaped to fit inside of a gun.
+#  id: MiniSyringe
+#  components:
+#  - type: Sprite
+#    sprite: Objects/Specific/Chemistry/syringe.rsi
+#    layers:
+#      - state: minisyringe1
+#        map: ["enum.SolutionContainerLayers.Fill"]
+#        visible: false
+#      - state: syringeproj
+#  - type: SolutionContainerVisuals
+#    maxFillLevels: 3
+#    fillBaseName: minisyringe
+#    inHandsMaxFillLevels: 3
+#    inHandsFillBaseName: -fill-
+#  - type: EmbeddableProjectile
+#    offset: "0,-0.1"
+#    minimumSpeed: 3
+#    removalTime: 0.25
+#    embedOnThrow: false
+#  - type: SolutionInjectWhileEmbedded
+#    transferAmount: 1
+#    solution: injector
+#    updateInterval: 2
+#  - type: SolutionInjectOnEmbed
+#    transferAmount: 1
+#    solution: injector
+#  - type: Fixtures
+#    fixtures:
+#      fix1:
+#        shape: !type:PhysShapeCircle
+#          radius: 0.2
+#        density: 5
+#        mask:
+#        - ItemMask
+#        restitution: 0.3
+#        friction: 0.2
+#      projectile:
+#        shape:
+#          !type:PhysShapeAabb
+#          bounds: "-0.1,-0.3,0.1,0.3"
+#        hard: false
+#        mask:
+#        - Impassable
+#        - BulletImpassable
+#  - type: Projectile
+#    deleteOnCollide: false
+#    onlyCollideWhenShot: true
+#    damage:
+#      types:
+#        Piercing: 5
+#  - type: Tag
+#    tags:
+#    - Syringe
+#    - Trash
+#    - SyringeGunAmmo
+
 - type: entity
   abstract: true
   parent: BaseSyringe
@@ -517,10 +580,12 @@
   components:
   - type: Injector
     activeModeProtoId: SyringeInjectMode
-  - type: Tag # KS14: syringe gun ammo
+  # KS14 start: prefilled syringes are syringe gun ammo
+  - type: Tag
     tags:
     - Syringe
     - SyringeGunAmmo
+  # KS14 end
 
 - type: entity
   id: SyringeBluespace
@@ -588,7 +653,7 @@
   - type: Pill
   - type: Edible
     delay: 0.6
-    forceFeedDelay: 3 # KS14: was 2
+    forceFeedDelay: 3 # KS14: 2 -> 3
     transferAmount: null
     edible: Pill
   - type: BadFood
@@ -627,7 +692,7 @@
   - type: Solution
     solution:
       canReact: false
-      maxVol: 40 # KS14: was 20
+      maxVol: 40 # KS14: 20 -> 40
 
 - type: entity
   name: pill canister

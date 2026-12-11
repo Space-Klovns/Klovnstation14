@@ -8,10 +8,6 @@
   id: Digestion
   name: metabolism-stage-digestion
 
-- type: metabolismStage # KS14: pill contents, absorbed without the digestion loss
-  id: KsPillDigestion
-  name: metabolism-stage-ks-pill-digestion
-
 - type: metabolismStage
   id: Bloodstream
   name: metabolism-stage-bloodstream

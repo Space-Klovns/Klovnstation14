@@ -5,17 +5,10 @@ using Content.Shared.Rejuvenate;
 
 namespace Content.Shared.Metabolism;
 
-// KS14: rejuvenating empties every solution the body's metabolizers read from, not just the blood.
+// Rejuvenating empties every solution the body's metabolizers read from, not just the blood.
+// BodySystem relays the event (BodySystem.Klovn.Relay.cs).
 public sealed partial class MetabolizerSystem
 {
-    [Dependency] private BodySystem _ksBody = default!;
-
-    [SubscribeLocalEvent]
-    private void OnKsBodyRejuvenate(Entity<BodyComponent> body, ref RejuvenateEvent args)
-    {
-        _ksBody.RelayEvent(body, args);
-    }
-
     [SubscribeLocalEvent]
     private void OnKsRejuvenate(Entity<MetabolizerComponent> ent, ref BodyRelayedEvent<RejuvenateEvent> args)
     {

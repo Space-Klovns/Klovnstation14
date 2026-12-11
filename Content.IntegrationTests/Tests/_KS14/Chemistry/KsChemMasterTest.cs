@@ -390,15 +390,87 @@ public sealed class KsChemMasterTest : GameTest
             Assert.That(state.KsBottleDosage, Is.EqualTo(25u));
             Assert.That(state.KsLabel, Is.EqualTo("custom"));
 
-            // Out-of-range values are refused, and clearing the label returns it to the generated one.
-            Remember(KsChemMasterRememberField.PillDosage, chemMaster.PillDosageLimit + 1);
-            Remember(KsChemMasterRememberField.PillDosage, 0);
+            // An over-long label is refused, and clearing the label returns it to the generated one.
             Remember(KsChemMasterRememberField.Label, 0, new string('x', (int) SharedChemMaster.LabelMaxLength + 1));
-            Assert.That(chemMaster.KsPillDosage, Is.EqualTo(15u));
             Assert.That(chemMaster.KsLabel, Is.EqualTo("custom"));
 
             Remember(KsChemMasterRememberField.Label, 0, "");
             Assert.That(chemMaster.KsLabel, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task ClampsRememberedNumbers()
+    {
+        await WithMachine(false, () =>
+        {
+            var chemMaster = _entities.GetComponent<ChemMasterComponent>(_machineUid);
+            Assert.That(_solutions.TryGetSolution(_machineUid, SharedChemMaster.BufferSolutionName, out _, out var buffer), Is.True);
+            var outputMax = (uint) buffer!.MaxVolume.Int();
+
+            Remember(KsChemMasterRememberField.PillDosage, uint.MaxValue);
+            Assert.That(chemMaster.KsPillDosage, Is.EqualTo(chemMaster.PillDosageLimit), "A dosage over the limit is clamped to it.");
+            Remember(KsChemMasterRememberField.PillDosage, 0);
+            Assert.That(chemMaster.KsPillDosage, Is.EqualTo(1u), "A pill holds at least 1u.");
+
+            Remember(KsChemMasterRememberField.PillNumber, uint.MaxValue);
+            Assert.That(chemMaster.KsPillNumber, Is.EqualTo(outputMax), "No batch has more pills than the buffer has units.");
+            Remember(KsChemMasterRememberField.BottleDosage, uint.MaxValue);
+            Assert.That(chemMaster.KsBottleDosage, Is.EqualTo(outputMax), "No bottle takes more than the buffer holds.");
+        });
+    }
+
+    [Test]
+    public async Task ForgetsPillCountAndLabelWhenTheBufferEmpties()
+    {
+        await WithMachine(false, () =>
+        {
+            var chemMaster = _entities.GetComponent<ChemMasterComponent>(_machineUid);
+            Remember(KsChemMasterRememberField.PillDosage, 10);
+            Remember(KsChemMasterRememberField.PillNumber, 4);
+            Remember(KsChemMasterRememberField.BottleDosage, 25);
+            Remember(KsChemMasterRememberField.Label, 0, "custom");
+
+            Assert.That(_solutions.TryGetSolution(_machineUid, SharedChemMaster.BufferSolutionName, out var buffer, out _), Is.True);
+            _solutions.RemoveAllSolution(buffer!.Value);
+
+            Assert.That(chemMaster.KsPillNumber, Is.Null, "The pill count was for a batch that is gone.");
+            Assert.That(chemMaster.KsLabel, Is.Null, "The label was for a batch that is gone.");
+            Assert.That(chemMaster.KsPillDosage, Is.EqualTo(10u), "The dosage is a preference, kept between batches.");
+            Assert.That(chemMaster.KsBottleDosage, Is.EqualTo(25u));
+        });
+    }
+
+    [Test]
+    public async Task ForgetsPillCountAndLabelWhenTheInputChanges()
+    {
+        await WithMachine(false, () =>
+        {
+            var chemMaster = _entities.GetComponent<ChemMasterComponent>(_machineUid);
+            Remember(KsChemMasterRememberField.PillNumber, 4);
+            Remember(KsChemMasterRememberField.Label, 0, "custom");
+
+            var itemSlots = Server.System<ItemSlotsSystem>();
+            Assert.That(itemSlots.TryEject(_machineUid, SharedChemMaster.InputSlotName, user: null, out _), Is.True);
+
+            Assert.That(chemMaster.KsPillNumber, Is.Null, "The pill count was for the container that left.");
+            Assert.That(chemMaster.KsLabel, Is.Null, "The label was for the container that left.");
+        });
+    }
+
+    [Test]
+    public async Task SendsTheInputLabelUnescaped()
+    {
+        await WithMachine(false, () =>
+        {
+            const string label = @"[acid] \ base";
+            var input = Server.System<ItemSlotsSystem>().GetItemOrNull(_machineUid, SharedChemMaster.InputSlotName)!.Value;
+
+            Relabel(label);
+            Assert.That(Label(input), Is.Not.EqualTo(label), "The label is stored escaped for markup.");
+            Assert.That(Server.System<SharedUserInterfaceSystem>().TryGetUiState<ChemMasterBoundUserInterfaceState>(
+                _machineUid, ChemMasterUiKey.Key, out var state), Is.True);
+            Assert.That(state!.KsInputLabel, Is.EqualTo(label), "The window must be sent the text the player wrote.");
         });
     }
 
