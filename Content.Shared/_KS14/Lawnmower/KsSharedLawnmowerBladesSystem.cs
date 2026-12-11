@@ -154,8 +154,10 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
         var mowerPosition = _transformSystem.GetWorldPosition(mower.Owner);
         foreach (var victimUid in _touching)
         {
+            // Someone driving a vehicle (another mower's rider) is up on it, out of the blades' reach.
             if (victimUid == riderUid || TerminatingOrDeleted(victimUid) || EntityManager.IsQueuedForDeletion(victimUid) ||
                 mower.Comp.HitTargets.Contains(GetNetEntity(victimUid)) ||
+                HasComp<VehicleOperatorComponent>(victimUid) ||
                 !TryComp<MobStateComponent>(victimUid, out var mobStateComponent))
             {
                 continue;
