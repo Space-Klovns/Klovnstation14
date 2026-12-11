@@ -1,3 +1,4 @@
+using Content.Shared.Procedural;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Extraction.Themes.Power;
@@ -65,6 +66,14 @@ public sealed partial class KsRaidPowerGridSettings
     /// </summary>
     [DataField]
     public EntProtoId? RoomSign;
+
+    /// <summary>
+    ///     The special room (a dungeon room placed by id) every district but the core's keeps its strip in: the raid asks
+    ///         the dungeon for one in each sector and one in the belt, and a strip stands against the wall opposite the
+    ///         room's one door. None if null: a strip goes in the farthest room of its district that has space.
+    /// </summary>
+    [DataField]
+    public ProtoId<DungeonRoomPrototype>? PowerRoom;
 
     [DataField]
     public KsRaidConnectorDistrict ConnectorDistrict = KsRaidConnectorDistrict.Core;

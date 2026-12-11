@@ -16,6 +16,15 @@ public sealed partial class KsSpecialRoomRequest
 
     [DataField]
     public KsSpecialRoomRegion Region = KsSpecialRoomRegion.Any;
+
+    /// <summary>
+    ///     With <see cref="KsSpecialRoomRegion.Outer"/> on a preset with sectors: only a slot in this quarter of the
+    ///         preset (0 to 3, as <see cref="Content.Shared.Procedural.KsDungeonSectors.AreaAt"/> numbers the sectors,
+    ///         judged on the preset as drawn, before it is turned). The preset is turned as a whole, so one request
+    ///         for each quarter puts one room in each sector of the map, whichever way round it comes out. -1: any.
+    /// </summary>
+    [DataField]
+    public int Quarter = -1;
 }
 
 /// <summary>

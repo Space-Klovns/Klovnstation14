@@ -7,6 +7,7 @@ using Content.Shared._KS14.Procedural;
 using Content.Shared._KS14.Extraction.Themes.Power;
 using Content.Shared._KS14.Power.Bus;
 using Content.Shared.Power;
+using Content.Shared.Procedural;
 
 namespace Content.Server._KS14.Extraction.Power;
 
@@ -158,8 +159,9 @@ public sealed partial class KsRaidPowerGridSystem
     }
 
     /// <summary>
-    ///     The strip of a district other than the core's, in the room of the district farthest from the insertions that has a
-    ///         spot (<see cref="KsRaidSpotPicker"/>), drawn from <paramref name="random"/>.
+    ///     The strip of a district other than the core's, in its power room if the settings have one, else in the room of
+    ///         the district farthest from the insertions that has a spot (<see cref="KsRaidSpotPicker"/>), drawn from
+    ///         <paramref name="random"/>.
     /// </summary>
     private static bool TryPickStrip(
         KsRaidMapComponent raidMapComponent,
@@ -168,10 +170,14 @@ public sealed partial class KsRaidPowerGridSystem
         int[] roomDistricts,
         int district,
         bool needsJoinTile,
+        ProtoId<DungeonRoomPrototype>? powerRoom,
         System.Random random,
         out KsRaidStrip strip)
     {
         strip = null!;
+        if (powerRoom is { } room)
+            return TryPickPowerRoomStrip(raidMapComponent, tiles, reserved, roomDistricts, room, district, needsJoinTile, random, out strip);
+
         var rooms = GetStripRooms(raidMapComponent, roomDistricts, district);
         if (!TryPickLine(raidMapComponent, rooms, tiles, reserved, random, StripLength, needsJoinTile, out var roomIndex, out var spot))
             return false;

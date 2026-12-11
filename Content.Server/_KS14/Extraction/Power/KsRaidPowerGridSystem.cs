@@ -110,7 +110,7 @@ public sealed partial class KsRaidPowerGridSystem : EntitySystem
         var strips = new List<KsRaidStrip> { MakeStrip(raidMap.Comp, tiles, KsRaidDistricts.Core, coreRoom, coreSpot[1..]) };
         foreach (var district in GetStripDistricts(raidMap.Comp, theme, roomDistricts))
         {
-            if (!TryPickStrip(raidMap.Comp, tiles, reserved, roomDistricts, district, power.JoinNetwork, random, out var strip))
+            if (!TryPickStrip(raidMap.Comp, tiles, reserved, roomDistricts, district, power.JoinNetwork, settings.PowerRoom, random, out var strip))
             {
                 failure = $"no room of the {KsRaidDistricts.GetName(district)} district has space for its substation strip";
                 return false;

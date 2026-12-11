@@ -84,7 +84,23 @@ public sealed partial class KsRaidLayoutSystem
             plan.Requests.Add(new KsSpecialRoomRequest { Room = specialRoom.Room, Region = region });
         }
 
+        if (ringZones && theme.Power?.Grid?.PowerRoom is { } powerRoom)
+            AddPowerRoomRequests(plan, powerRoom);
+
         return true;
+    }
+
+    /// <summary>
+    ///     A power room for each district but the core's: one in the belt, and one in each quarter of the outer ring,
+    ///         which the dungeon's turning of the preset makes one in each sector.
+    /// </summary>
+    private static void AddPowerRoomRequests(KsRaidSpecialRoomPlan plan, ProtoId<DungeonRoomPrototype> powerRoom)
+    {
+        plan.Requests.Add(new KsSpecialRoomRequest { Room = powerRoom, Region = KsSpecialRoomRegion.Belt });
+        for (var quarter = 0; quarter < SectorCount; quarter++)
+        {
+            plan.Requests.Add(new KsSpecialRoomRequest { Room = powerRoom, Region = KsSpecialRoomRegion.Outer, Quarter = quarter });
+        }
     }
 
     private static bool Holds(KsRaidThemePrototype theme, KsRaidSpecialRoomCondition condition, int[]? zoneOfSector)
@@ -185,9 +201,12 @@ public sealed partial class KsRaidLayoutSystem
         if (plan == null)
             return true;
 
+        var asked = new Dictionary<ProtoId<DungeonRoomPrototype>, int>();
         foreach (var request in plan.Requests)
         {
-            if (GetSpecialRoomProblem(request.Room, records, raidRoomOf) is not { } problem)
+            var occurrence = asked.GetValueOrDefault(request.Room);
+            asked[request.Room] = occurrence + 1;
+            if (GetSpecialRoomProblem(request.Room, records, raidRoomOf, occurrence) is not { } problem)
                 continue;
 
             if (!plan.GoOnWithout)
@@ -202,19 +221,22 @@ public sealed partial class KsRaidLayoutSystem
         return true;
     }
 
+    /// <param name="occurrence">Which of the requests for <paramref name="room"/> this is, from 0.</param>
     internal static string? GetSpecialRoomProblem(
         ProtoId<DungeonRoomPrototype> room,
         KsRaidDungeonRoomRecords? records,
-        Dictionary<int, int> raidRoomOf)
+        Dictionary<int, int> raidRoomOf,
+        int occurrence = 0)
     {
-        if (records == null || records.Missing.Contains(room))
+        if (records == null)
             return $"special room {room} was not placed";
 
-        var placed = records.SpecialRooms.FindIndex(specialRoom => specialRoom.Prototype == room);
-        if (placed < 0)
+        // The room asked for a second time is the second one placed, and so on.
+        var placedRooms = records.SpecialRooms.FindAll(specialRoom => specialRoom.Prototype == room);
+        if (occurrence >= placedRooms.Count)
             return $"special room {room} was not placed";
 
-        var roomIndex = records.SpecialRooms[placed].Room;
+        var roomIndex = placedRooms[occurrence].Room;
         if (records.Unreachable.Contains(roomIndex))
             return $"special room {room}'s door was joined to no corridor";
 

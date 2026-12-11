@@ -32,3 +32,16 @@ WWWKWWW
 .......
 2.....4
 ...D...
+
+; The district power room: a bare 5x5 (a size every pack has) with one door, on the south side, as drawn. A district's
+; substation strip (substation, area power receiver on the wall, bus relay, the high-voltage lead tile) is put in it at
+; generation, along the wall opposite the door (the top row here, which it keeps clear), with the area power receiver
+; on that wall; the room's own two wall lights are mapped, on its side walls beside the middle row, so the strip, the
+; tile in front of it and the door row stay free. The walls round it are the dungeon's. fill=none: the raid places
+; nobody and nothing else in it.
+@special KsRaidPowerRoom FloorSteel fill=none
+.....
+.....
+2...4
+.....
+..D..
