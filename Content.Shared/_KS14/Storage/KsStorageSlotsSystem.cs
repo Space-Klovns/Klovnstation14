@@ -66,7 +66,8 @@ public sealed partial class KsStorageSlotsSystem : EntitySystem
     {
         if (!ValidateInput(args, msg.Storage, out var player, out var storage)
             || !TryGetEntity(msg.Item, out var item)
-            || !TryGetShownSlot(storage, item.Value, out var slot))
+            || !TryGetShownSlot(storage, item.Value, out var slot)
+            || !_actionBlockerSystem.CanInteract(player, item)) // as storage's own clicks: the item itself must be interactable
             return;
 
         if (!_handsSystem.TryGetActiveItem(player.AsNullable(), out var held))

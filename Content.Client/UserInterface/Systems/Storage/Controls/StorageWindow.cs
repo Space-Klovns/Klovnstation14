@@ -400,6 +400,7 @@ public sealed partial class StorageWindow : BaseWindow
     public void FlagDirty()
     {
         _isDirty = true;
+        _ksSlotRowStale = true; // KS14
     }
 
     public void RemoveGrid(ItemGridPiece control)

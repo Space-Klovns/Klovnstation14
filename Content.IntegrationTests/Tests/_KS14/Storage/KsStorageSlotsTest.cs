@@ -146,4 +146,52 @@ public sealed class KsStorageSlotsTest : GameTest
             Assert.That(Server.System<SharedHandsSystem>().IsHolding(_human, _jug), Is.True, "An empty hand must take the jug.");
         });
     }
+
+    [Test]
+    public async Task SlottedJugIsReachedOnlyThroughTheOpenWindow()
+    {
+        await SetUp();
+
+        await Server.WaitAssertion(() =>
+            Assert.That(Server.System<SharedInteractionSystem>().CanAccess(_human, _jug), Is.False,
+                "With the window closed, a slotted jug is out of reach as a stored item is."));
+
+        await SetWindowOpen(true);
+        await Server.WaitAssertion(() =>
+            Assert.That(Server.System<SharedInteractionSystem>().CanAccess(_human, _jug), Is.True,
+                "With the window open, a slotted jug is reached through it."));
+
+        await SetWindowOpen(false);
+        await Server.WaitAssertion(() =>
+            Assert.That(Server.System<SharedInteractionSystem>().CanAccess(_human, _jug), Is.False));
+    }
+
+    /// <summary>
+    ///     The jug slots are added to upstream's rigs by partial prototypes: each must still be the upstream rig, with its
+    ///         storage, as well as hold two jugs.
+    /// </summary>
+    [Test]
+    public async Task RigsKeepTheirStorageAndGainTwoJugSlots(
+        [Values("ClothingBeltMilitaryWebbingMed", "ClothingBeltMedical", "ClothingBeltMedicalFilled")] string rigId)
+    {
+        EntProtoId rigPrototype = rigId;
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var rig = SEntMan.SpawnEntity(rigPrototype, new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+
+            var shown = SComp<KsStorageSlotsComponent>(rig);
+            Assert.That(shown.Slots, Has.Count.EqualTo(2));
+
+            var slots = Server.System<ItemSlotsSystem>();
+            foreach (var entry in shown.Slots)
+            {
+                Assert.That(slots.TryGetSlot(rig, entry.Slot, out var slot), Is.True, $"{entry.Slot} must be an item slot.");
+                Assert.That(slot!.Whitelist, Is.Not.Null);
+            }
+
+            var storage = SComp<StorageComponent>(rig);
+            Assert.That(storage.Grid, Is.Not.Empty, "The rig keeps its storage grid.");
+        });
+    }
 }

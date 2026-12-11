@@ -15,7 +15,7 @@ public sealed partial class KsStorageSlotsComponent : Component
     public List<KsStorageSlotEntry> Slots = new();
 }
 
-[DataDefinition, Serializable, NetSerializable]
+[DataDefinition]
 public sealed partial class KsStorageSlotEntry
 {
     /// <summary>

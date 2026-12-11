@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Numerics;
 using Content.Shared._KS14.Storage;
 using Content.Shared.Containers.ItemSlots;
@@ -19,12 +18,7 @@ public sealed partial class StorageWindow
     private static readonly Vector2 KsSlotSpriteScale = new(2, 2);
 
     private readonly LayoutContainer _ksSlotRow = new() { Visible = false, MouseFilter = MouseFilterMode.Stop };
-    private readonly List<EntityUid?> _ksShownSlotItems = new();
-    private readonly List<EntityUid?> _ksSlotItemsScratch = new();
 
-    /// <summary>
-    ///     Set when the window shows another storage, so the row rebuilds even if both show nothing.
-    /// </summary>
     private bool _ksSlotRowStale = true;
 
     private void KsInitializeSlotRow()
@@ -40,27 +34,15 @@ public sealed partial class StorageWindow
     }
 
     /// <summary>
-    ///     Rebuilds the row when what sits in the shown slots changed. Cheap enough for every frame: a few slot lookups.
+    ///     Rebuilds the row if it was marked stale: the window shows another storage, or <see cref="FlagDirty"/> was called,
+    ///         which <c>KsStorageSlotsRefreshSystem</c> does when a shown slot's contents change.
     /// </summary>
     private void KsUpdateSlotRow()
     {
-        _ksSlotItemsScratch.Clear();
-        if (StorageEntity is { } storage && _entity.TryGetComponent<KsStorageSlotsComponent>(storage, out var slots))
-        {
-            var itemSlotsSystem = _entity.System<ItemSlotsSystem>();
-            foreach (var entry in slots.Slots)
-            {
-                _ksSlotItemsScratch.Add(itemSlotsSystem.GetItemOrNull(storage, entry.Slot));
-            }
-        }
-
-        if (!_ksSlotRowStale && _ksSlotItemsScratch.SequenceEqual(_ksShownSlotItems))
+        if (!_ksSlotRowStale)
             return;
 
         _ksSlotRowStale = false;
-
-        _ksShownSlotItems.Clear();
-        _ksShownSlotItems.AddRange(_ksSlotItemsScratch);
         KsBuildSlotRow();
     }
 
@@ -74,11 +56,12 @@ public sealed partial class StorageWindow
             || _emptyTexture == null)
             return;
 
+        var itemSlotsSystem = _entity.System<ItemSlotsSystem>();
         var cellWidth = _emptyTexture.Size.X * KsSlotSpriteScale.X;
         var rowHeight = 0f;
-        for (var i = 0; i < slots.Slots.Count && i < _ksShownSlotItems.Count; i++)
+        for (var i = 0; i < slots.Slots.Count; i++)
         {
-            if (_ksShownSlotItems[i] is not { } item)
+            if (itemSlotsSystem.GetItemOrNull(storage, slots.Slots[i].Slot) is not { } item)
                 continue;
 
             var view = new SpriteView
