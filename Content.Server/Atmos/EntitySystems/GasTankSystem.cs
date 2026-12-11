@@ -18,6 +18,7 @@ public sealed partial class GasTankSystem : SharedGasTankSystem
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private Content.Server._KS14.Atmos.KsTransferThermoSystem _ksTransferThermoSystem = default!; // KS14
     [Dependency] private Content.Server._KS14.Fluidmos.KsFluidmosTileSystem _ksFluidmosTileSystem = default!; // KS14
+    [Dependency] private Content.Shared._KS14.Fluidmos.KsFluidmosPropertiesSystem _ksFluidmosPropertiesSystem = default!; // KS14
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedTransformSystem _xform = default!;
@@ -136,12 +137,12 @@ public sealed partial class GasTankSystem : SharedGasTankSystem
 
     public GasMixture RemoveAirOutput(Entity<GasTankComponent> gasTank, float volume)
     {
-        var mixture = _atmosphereSystem.RemoveVolumeAtPressure(gasTank.Comp.Air, volume, gasTank.Comp.ReleasePressure);
+        var mixture = _atmosphereSystem.RemoveVolumeAtPressure(gasTank.Comp.Air, volume, gasTank.Comp.ReleasePressure, includeLiquid: false /* KS14: added, the breath leaves liquid in the tank */);
         // We resize the volume because lungs breathe in volume rather than being pressure based atm.
         // If we don't do this, they won't consume all of the outputted gas or will consume way too much.
         mixture.Volume = volume;
 
-        mixture.ReturnFluidTo(gasTank.Comp.Air); // KS14: nobody inhales fluid; it stays in the tank
+        mixture.KsReturnUnbreathableVaporTo(gasTank.Comp.Air, _ksFluidmosPropertiesSystem); // KS14: the breath keeps only the vapor a lung can convert exactly
 
         return mixture;
     }

@@ -117,6 +117,37 @@ public sealed partial class GasMixture
     }
 
     /// <summary>
+    ///     What <see cref="GasMixture.Remove"/> divides by: <see cref="TransferMoles"/>, or without the liquid's pseudo-moles
+    ///         for a draw that leaves the liquid behind (<paramref name="includeLiquid"/> false), so the liquid doesn't
+    ///         shrink the gas it shares the volume with.
+    /// </summary>
+    public float KsGetTransferMoles(bool includeLiquid)
+    {
+        if (includeLiquid)
+            return TransferMoles;
+
+        return TotalMoles + (Fluid?.VaporMoles ?? 0f);
+    }
+
+    /// <summary>
+    ///     Gives <paramref name="origin"/> back the vapor in this mixture that a lung could not turn into reagent: below
+    ///         0.01u of a reagent, or the fraction of a step past it (<see cref="KsFluidMixture.TakeUnbreathableVapor"/>).
+    ///         Leaves what remains here exactly convertible, so nothing is lost to rounding at the lung.
+    /// </summary>
+    public void KsReturnUnbreathableVaporTo(GasMixture origin, KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        if (Fluid is not { IsEmpty: false } fluid)
+            return;
+
+        var remainder = fluid.TakeUnbreathableVapor(propertiesSystem);
+        if (remainder.IsEmpty)
+            return;
+
+        origin.Fluid ??= new KsFluidMixture(remainder.Count);
+        origin.Fluid.Add(remainder);
+    }
+
+    /// <summary>
     ///     The fluid half of <see cref="RemoveRatio"/>.
     /// </summary>
     private void KsSplitFluid(GasMixture removed, float ratio, bool includeLiquid)

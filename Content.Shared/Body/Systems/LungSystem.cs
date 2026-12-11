@@ -87,6 +87,7 @@ public sealed partial class LungSystem : EntitySystem
     {
         var solution = new Solution();
         GasToReagent(gas, solution);
+        KsAddUnlinkedVaporAsReagents(gas, solution); // KS14: unlinked vapor is a reagent and would be breathed in too
         return solution;
     }
 }

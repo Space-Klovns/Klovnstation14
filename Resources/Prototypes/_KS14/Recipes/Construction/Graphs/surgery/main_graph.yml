@@ -8,6 +8,8 @@
       category: Eyes
     - !type:RemoveAttachableOrganCategory
       category: Ears
+    - !type:KsSetWoundTending
+      enabled: false
     edges:
     - to: OpenIncision # Start surgery -> Incision
       steps:
@@ -23,13 +25,21 @@
       category: Eyes
     - !type:AddAttachableOrganCategory
       category: Ears
+    - !type:KsSetWoundTending # KsWoundTending: wounds can be tended while the incision is open
+      enabled: true
     edges:
     # Cauterise to stop surgery early
     - to: start
+      completed: # cauterise finish
+      - !type:PlaySound
+        sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Welding
         doAfter: 6.5
     - to: start
+      completed: # cauterise finish
+      - !type:PlaySound
+        sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Cauterisation
         doAfter: 2.5
@@ -68,6 +78,9 @@
         category: Head
       - !type:HasTag
         tag: KsSurgeryMainBrainExposed
+      completed: # cauterise finish
+      - !type:PlaySound
+        sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Cauterisation
         doAfter: 2
@@ -282,6 +295,9 @@
       category: Lungs
     edges:
     - to: Close Ribcage
+      completed: # cauterise finish
+      - !type:PlaySound
+        sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Cauterisation
         doAfter: 1
