@@ -52,6 +52,33 @@ public sealed class KsRaidFootprintTest : GameTest
     tile: FloorTechMaintDark
     decals: [ WarnBox ]
 
+- type: entity
+  id: KsTestFootprintCatwalk
+  components:
+  - type: Transform
+    anchored: true
+  - type: Tag
+    tags:
+    - Catwalk
+
+- type: entity
+  id: KsTestFootprintFloorThing
+  components:
+  - type: Transform
+    anchored: true
+  - type: KsFloorFootprint
+    tile: FloorTechMaintDark
+
+- type: entity
+  id: KsTestFootprintKeepingFloorThing
+  components:
+  - type: Transform
+    anchored: true
+  - type: KsFloorFootprint
+    tile: FloorTechMaintDark
+    clearCatwalk: false
+    clearDecals: false
+
 - type: ksRaidTheme
   id: KsTestRaidThemeFootprint
   dungeon: KsTestRaidConfigNarrow
@@ -188,5 +215,62 @@ public sealed class KsRaidFootprintTest : GameTest
         });
 
         Assert.That(gates, Is.GreaterThan(0), "precondition: no gate was placed on any raid, so none was checked");
+    }
+
+    private readonly EntProtoId _catwalk = "KsTestFootprintCatwalk";
+    private readonly EntProtoId _floorThing = "KsTestFootprintFloorThing";
+    private readonly EntProtoId _keepingFloorThing = "KsTestFootprintKeepingFloorThing";
+    private readonly ProtoId<ContentTileDefinition> _floor = "Plating";
+    private readonly ProtoId<DecalPrototype> _stripe = "WarnLineW";
+
+    /// <summary>
+    ///     A thing that lays its own floor (a gate row across a hallway) takes the corridor's catwalk and stripes off
+    ///         the tile it stands on, and leaves them either side; one that asks to keep them leaves them.
+    /// </summary>
+    [Test]
+    public async Task AFloorLayingThingTakesTheCatwalkAndStripesOffItsTile()
+    {
+        var testMap = await Pair.CreateTestMap();
+        var mapSystem = SEntMan.System<SharedMapSystem>();
+        var decalSystem = SEntMan.System<DecalSystem>();
+        var tiles = new[] { new Vector2i(0, 0), new Vector2i(1, 0), new Vector2i(2, 0) };
+        var catwalks = new List<EntityUid>();
+
+        await Server.WaitPost(() =>
+        {
+            foreach (var tile in tiles)
+            {
+                mapSystem.SetTile(testMap.Grid.Owner, testMap.Grid.Comp, tile, new Tile(SProtoMan.Index(_floor).TileId));
+                var coordinates = mapSystem.GridTileToLocal(testMap.Grid.Owner, testMap.Grid.Comp, tile);
+                catwalks.Add(SEntMan.SpawnEntity(_catwalk, coordinates));
+                decalSystem.TryAddDecal(_stripe, new EntityCoordinates(testMap.Grid.Owner, tile), out _);
+            }
+
+            SEntMan.SpawnEntity(_floorThing, mapSystem.GridTileToLocal(testMap.Grid.Owner, testMap.Grid.Comp, tiles[1]));
+            SEntMan.SpawnEntity(_keepingFloorThing, mapSystem.GridTileToLocal(testMap.Grid.Owner, testMap.Grid.Comp, tiles[2]));
+            Server.System<KsRaidFootprintSystem>().Apply(testMap.Grid);
+        });
+
+        await Pair.RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(mapSystem.GetTileRef(testMap.Grid.Owner, testMap.Grid.Comp, tiles[1]).Tile.TypeId, Is.EqualTo(SProtoMan.Index(_footprintTile).TileId), "precondition: the thing laid its tile");
+                Assert.That(SEntMan.Deleted(catwalks[0]), Is.False, "the catwalk beside the thing stays");
+                Assert.That(SEntMan.Deleted(catwalks[1]), Is.True, "the catwalk under the thing goes");
+                Assert.That(SEntMan.Deleted(catwalks[2]), Is.False, "a footprint that keeps the catwalk leaves it");
+                Assert.That(CountStripes(testMap.Grid, tiles[0]), Is.EqualTo(1), "the stripe beside the thing stays");
+                Assert.That(CountStripes(testMap.Grid, tiles[1]), Is.EqualTo(0), "the stripe under the thing goes");
+                Assert.That(CountStripes(testMap.Grid, tiles[2]), Is.EqualTo(1), "a footprint that keeps decals leaves them");
+            });
+        });
+    }
+
+    private int CountStripes(Entity<MapGridComponent> grid, Vector2i tile)
+    {
+        var bounds = new Box2(tile, tile + new System.Numerics.Vector2(0.99f, 0.99f));
+        return SEntMan.System<DecalSystem>().GetDecalsIntersecting(grid.Owner, bounds).Count(pair => pair.Decal.Id == _stripe.Id);
     }
 }

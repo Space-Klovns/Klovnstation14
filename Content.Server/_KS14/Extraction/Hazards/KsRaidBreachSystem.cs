@@ -122,7 +122,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     {
         var room = raidMap.Comp.Rooms[roomIndex];
         var doors = KsRaidHazardSystem.GetRoomDoors(raidMap.Comp, room, tiles);
-        var candidates = GetCandidates(raidMap.Comp, room, doors, settings, tiles, random);
+        var candidates = GetCandidates(raidMap.Comp, room, doors, settings, tiles, settings.WallBites ? GetMountedWalls(grid) : new HashSet<Vector2i>(), random);
 
         // A room that takes no hazards keeps its floor, its walls and its door, whatever room the breach is in.
         var keptRooms = new HashSet<Vector2i>();
@@ -155,7 +155,8 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
 
     /// <summary>
     ///     Does what <see cref="TryPlan"/> checked: clears the band of everything on it, takes the floor out, stocks
-    ///         the island, hands the edge to the NPCs as void, hangs the signs, and brings the layout in line.
+    ///         the island, hands the edge to the NPCs as void, takes the wall fittings left hanging over it, hangs the
+    ///         signs, and brings the layout in line.
     /// </summary>
     private void Apply(
         Entity<KsRaidMapComponent> raidMap,
@@ -217,6 +218,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
 
         PlaceEdgeMarker(grid, settings, plan.Edge);
         RetileEdge(grid, settings, plan.Edge, random);
+        RemoveStrandedFittings(grid, band, plan.Edge);
 
         if (settings.DoorSign is { } doorSign)
         {

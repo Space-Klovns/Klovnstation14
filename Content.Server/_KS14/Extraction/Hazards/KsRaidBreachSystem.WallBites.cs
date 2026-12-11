@@ -1,5 +1,7 @@
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Extraction;
+using Content.Shared.Wall;
+using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Extraction.Hazards;
 
@@ -8,12 +10,14 @@ public sealed partial class KsRaidBreachSystem
     /// <summary>
     ///     The wall tiles a fissure bites at its ends (<see cref="Content.Shared._KS14.Extraction.Themes.Hazards.KsRaidZoneBreaches.WallBites"/>):
     ///         past each end tile of the room, the tile in line with it, where it is wall and nothing but void lies
-    ///         beyond it and wall or void to its sides, so the hole can only ever open onto the void.
+    ///         beyond it and wall or void to its sides, so the hole can only ever open onto the void. A wall carrying a
+    ///         fitting that matters (<paramref name="mountedWalls"/>) is left standing.
     /// </summary>
-    private static List<Vector2i> GetWallBites(
+    internal static List<Vector2i> GetWallBites(
         KsRaidMapComponent raidMap,
-        RoomOutline outline,
+        HashSet<Vector2i> roomTiles,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        HashSet<Vector2i> mountedWalls,
         bool rowsAlongX,
         List<KsFissureSpan> fissure)
     {
@@ -28,7 +32,7 @@ public sealed partial class KsRaidBreachSystem
             {
                 var endTile = TileAt(rowsAlongX, end.Column, row);
                 var wall = endTile + outward;
-                if (outline.RoomTiles.Contains(endTile) && CanBite(raidMap, outline, tiles, wall, outward))
+                if (roomTiles.Contains(endTile) && !mountedWalls.Contains(wall) && CanBite(raidMap, roomTiles, tiles, wall, outward))
                     bites.Add(wall);
             }
         }
@@ -38,12 +42,12 @@ public sealed partial class KsRaidBreachSystem
 
     private static bool CanBite(
         KsRaidMapComponent raidMap,
-        RoomOutline outline,
+        HashSet<Vector2i> roomTiles,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         Vector2i wall,
         Vector2i outward)
     {
-        if (outline.RoomTiles.Contains(wall) || !IsWall(raidMap, tiles, wall))
+        if (roomTiles.Contains(wall) || !IsWall(raidMap, tiles, wall))
             return false;
 
         // Straight on, only void; to the sides, void or wall.
@@ -68,5 +72,27 @@ public sealed partial class KsRaidBreachSystem
     private static bool IsWallOrVoid(KsRaidMapComponent raidMap, Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
     {
         return !tiles.ContainsKey(tile) || IsWall(raidMap, tiles, tile);
+    }
+
+    /// <summary>
+    ///     The tiles of the grid with something mounted on them that a hole must not take: a console, a sign, a switch,
+    ///         anything with a wall mount that is no light fitting (lights are taken off the hole's edge by
+    ///         <see cref="RemoveStrandedFittings"/>).
+    /// </summary>
+    private HashSet<Vector2i> GetMountedWalls(Entity<MapGridComponent> grid)
+    {
+        var mounted = new HashSet<Vector2i>();
+        var query = AllEntityQuery<WallMountComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var transformComponent))
+        {
+            if (transformComponent.GridUid != grid.Owner)
+                continue;
+
+            var tile = _mapSystem.TileIndicesFor(grid.Owner, grid.Comp, transformComponent.Coordinates);
+            if (!_raidTileSystem.TryGetMountTile(uid, tile, out _))
+                mounted.Add(tile);
+        }
+
+        return mounted;
     }
 }

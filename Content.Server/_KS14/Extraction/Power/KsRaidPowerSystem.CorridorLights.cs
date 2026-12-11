@@ -13,7 +13,8 @@ public sealed partial class KsRaidPowerSystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     /// <summary>
-    ///     Mounts the zones' <see cref="KsRaidZone.CorridorLights"/> on corridor floor beside a wall, facing away from it,
+    ///     Mounts the zones' <see cref="KsRaidZone.CorridorLights"/> on corridor floor (not lattice) beside a wall (not
+    ///         void: <see cref="KsRaidTileSystem.TryGetWallSide"/>), facing away from it,
     ///         no two of a zone closer than its <see cref="KsRaidZone.CorridorLightSpacing"/>. Corridor tiles are the free
     ///         tiles in no room and no door, outside the core's square. Run after <see cref="TryPower"/>: the lights
     ///         are bus loads themselves, so they are fed whatever their zone, and go out with the plant. Returns how many
@@ -38,7 +39,8 @@ public sealed partial class KsRaidPowerSystem
             roomTiles.UnionWith(room.Tiles);
         }
 
-        var reserved = _raidReservations.Collect(raidMap, KsRaidReserve.Insertions, KsRaidReserve.Extractions);
+        // A breach's island and edge are no corridor, though no room holds them any more.
+        var reserved = _raidReservations.Collect(raidMap, KsRaidReserve.Hazards, KsRaidReserve.Insertions, KsRaidReserve.Extractions);
 
         // A room that takes no lights keeps them off its door too: a doorway left without a door is corridor floor.
         KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Lights, reserved);
@@ -49,7 +51,8 @@ public sealed partial class KsRaidPowerSystem
             if (roomTiles.Contains(tile)
                 || reserved.Contains(tile)
                 || raidMap.Comp.CoreBounds is { } coreBounds && coreBounds.ContainsTile(tile)
-                || !KsRaidTileSystem.TryGetWallSide(tiles, tile, out var wallSide))
+                || !KsRaidTileSystem.TryGetWallSide(tiles, tile, out var wallSide)
+                || !_raidTileSystem.IsFloor(grid, tile))
             {
                 continue;
             }

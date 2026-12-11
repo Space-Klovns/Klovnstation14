@@ -42,9 +42,10 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
     ///         approach up to <see cref="SignReach"/> tiles: a wall facing the way the door does, along its own wall or
     ///         one the approach passes through (an airlock's outer door), within as many tiles to either side; a wall
     ///         beside the approach within as many; or the wall across it within twice that. Faces the tile it is seen
-    ///         from, or points along <paramref name="arrowRotation"/> if given. Where none of those is a free wall (a
-    ///         door between windows, opening on a room of machines), it hangs on the nearest of them that is a full
-    ///         window instead. False if neither is near enough.
+    ///         from, or points along <paramref name="arrowRotation"/> if given. A sign without an arrow is turned to open
+    ///         floor if the side it would face has none, and a wall with none beside it takes none. Where none of those
+    ///         is a free wall (a door between windows, opening on a room of machines), it hangs on the nearest of them
+    ///         that is a full window instead. False if neither is near enough.
     /// </summary>
     public bool PlaceSign(
         Entity<MapGridComponent> grid,
@@ -108,8 +109,9 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
 
         // Stable: equal costs keep the order above. A wall anywhere in reach before a window.
         var ordered = candidates.OrderBy(candidate => candidate.Cost).ToList();
-        if (!TryPickMount(grid, tiles, signed, ordered, IsWall, out var mount)
-            && !TryPickMount(grid, tiles, signed, ordered, IsFullWindow, out mount))
+        var turnToFloor = arrowRotation == null;
+        if (!TryPickMount(grid, tiles, signed, ordered, IsWall, turnToFloor, out var mount)
+            && !TryPickMount(grid, tiles, signed, ordered, IsFullWindow, turnToFloor, out mount))
         {
             return false;
         }
@@ -121,8 +123,9 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The first of <paramref name="ordered"/> that is blocked, unsigned, passes <paramref name="isMount"/> and has
-    ///         nothing mounted on it yet.
+    ///     The first of <paramref name="ordered"/> that is blocked, unsigned, passes <paramref name="isMount"/>, has
+    ///         nothing mounted on it yet and, if <paramref name="turnToFloor"/>, a side with open floor to face (the
+    ///         asked one first).
     /// </summary>
     private bool TryPickMount(
         Entity<MapGridComponent> grid,
@@ -130,6 +133,7 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
         HashSet<Vector2i> signed,
         List<(Vector2i Tile, Vector2i Facing, int Cost)> ordered,
         Func<Entity<MapGridComponent>, Vector2i, bool> isMount,
+        bool turnToFloor,
         out (Vector2i Tile, Vector2i Facing) mount)
     {
         foreach (var (tile, facing, _) in ordered)
@@ -142,7 +146,14 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
                 continue;
             }
 
-            mount = (tile, facing);
+            // A sign reads from open floor: turned to the way it was asked to face, or failing that the nearest way
+            //   that has some (a flank wall at a corner, say, whose outward side is more wall). An arrow points where
+            //   it is told.
+            Vector2i? readFrom = turnToFloor ? KsRaidTileSystem.FindOpenSide(tiles, tile, facing) : facing;
+            if (readFrom is not { } readFacing)
+                continue;
+
+            mount = (tile, readFacing);
             return true;
         }
 

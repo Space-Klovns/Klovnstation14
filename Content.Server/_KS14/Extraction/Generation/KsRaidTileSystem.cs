@@ -185,7 +185,9 @@ public sealed partial class KsRaidTileSystem : EntitySystem
 
     /// <summary>
     ///     Whether <paramref name="tile"/> is free floor (no door, nothing solid) with a wall on one of its four sides:
-    ///         <paramref name="wallSide"/> is the first such side, north first and then clockwise.
+    ///         <paramref name="wallSide"/> is the first such side, north first and then clockwise. A wall is a tile of the
+    ///         grid with something on it that stops a mob: the void past the map's end or a breach is no wall, whatever
+    ///         <see cref="GetFlags"/> reads it as.
     /// </summary>
     public static bool TryGetWallSide(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile, out Direction wallSide)
     {
@@ -195,7 +197,7 @@ public sealed partial class KsRaidTileSystem : EntitySystem
 
         foreach (var side in WallSides)
         {
-            if ((GetFlags(tiles, tile + side.ToIntVec()) & KsRaidTileFlags.Blocked) == 0)
+            if (!tiles.TryGetValue(tile + side.ToIntVec(), out var sideFlags) || (sideFlags & KsRaidTileFlags.Blocked) == 0)
                 continue;
 
             wallSide = side;

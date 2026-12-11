@@ -1,6 +1,8 @@
 using Content.Shared._KS14.Procedural;
 using Content.Shared._KS14.Procedural.Footprints;
 using Content.Server.Decals;
+using Content.Shared.Tag;
+using Robust.Shared.Prototypes;
 using Robust.Server.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -18,7 +20,10 @@ public sealed partial class KsRaidFootprintSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private DecalSystem _decalSystem = default!;
     [Dependency] private ITileDefinitionManager _tileDefinitionManager = default!;
+    [Dependency] private TagSystem _tagSystem = default!;
     [Dependency] private EntityQuery<KsFloorFootprintComponent> _footprintQuery = default!;
+
+    private static readonly ProtoId<TagPrototype> CatwalkTag = "Catwalk";
 
     /// <summary>
     ///     Applies the footprint of every anchored entity of the grid. Does nothing for a grid with none.
@@ -54,13 +59,27 @@ public sealed partial class KsRaidFootprintSystem : EntitySystem
 
         foreach (var (tile, footprint) in footprints)
         {
-            if (footprint.ClearDecals && footprint.Decals.Count > 0)
+            var laysFloor = footprint.Tile != null;
+            if (footprint.ClearDecals && (laysFloor || footprint.Decals.Count > 0))
                 ClearTileDecals(grid.Owner, tile);
+
+            if (footprint.ClearCatwalk && laysFloor)
+                ClearTileCatwalks(grid, tile);
 
             foreach (var decalId in footprint.Decals)
             {
                 _decalSystem.TryAddDecal(decalId, new EntityCoordinates(grid.Owner, tile), out _, color: footprint.DecalColor);
             }
+        }
+    }
+
+    private void ClearTileCatwalks(Entity<MapGridComponent> grid, Vector2i tile)
+    {
+        var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
+        while (anchored.MoveNext(out var anchoredUid))
+        {
+            if (anchoredUid is { } uid && _tagSystem.HasTag(uid, CatwalkTag))
+                QueueDel(uid);
         }
     }
 

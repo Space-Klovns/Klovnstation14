@@ -82,6 +82,15 @@ public static class KsRaidGoldenGeneration
         return snapshot;
     }
 
+    /// <summary>
+    ///     The raid map the job makes from <paramref name="seed"/>, as the golden test makes it, or null if every attempt
+    ///         was discarded. The caller deletes the map.
+    /// </summary>
+    public static async Task<EntityUid?> GenerateRaid(TestPair pair, KsRaidThemePrototype theme, EntProtoId extractionPoint, int seed)
+    {
+        return (await RunJob(pair, theme, extractionPoint, seed)).Result;
+    }
+
     private static void AddMapSections(TestPair pair, KsRaidGoldenSnapshot snapshot, EntityUid mapUid, Entity<MapGridComponent> grid, bool generatedOnly)
     {
         var entityManager = pair.Server.EntMan;
@@ -123,6 +132,7 @@ public static class KsRaidGoldenGeneration
                 entityManager.System<KsRaidFootprintSystem>(),
                 entityManager.System<KsRaidGrimeSystem>(),
                 entityManager.System<Content.Server._KS14.Extraction.Doors.KsRaidDoorSystem>(),
+                entityManager.System<KsRaidWallMountSystem>(),
                 NextTick,
                 EntityUid.Invalid,
                 theme.ID,

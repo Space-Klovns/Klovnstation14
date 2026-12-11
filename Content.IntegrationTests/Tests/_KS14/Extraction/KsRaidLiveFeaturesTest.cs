@@ -168,9 +168,8 @@ public sealed class KsRaidLiveFeaturesTest : GameTest
     }
 
     /// <summary>
-    ///     The outer corridors have catwalks, each on the dressing's walkway tile, outside every room and the belt. A
-    ///         thing placed later with a floor footprint (a gate in a row across the hallway) lays its own tile over the
-    ///         walkway's; those are counted, not checked.
+    ///     The outer corridors have catwalks, each on the dressing's walkway tile, outside every room and the belt, and
+    ///         none under a thing with a floor footprint (a gate in a row across the hallway, which lays its own tile).
     /// </summary>
     private void CheckCatwalks(KsRaidThemePrototype theme, Entity<KsRaidMapComponent> raidMap, string label)
     {
@@ -188,14 +187,12 @@ public sealed class KsRaidLiveFeaturesTest : GameTest
                 footprintTiles.Add(TileOf(grid, footprintUid));
         }
 
-        int catwalks = 0, underFootprints = 0;
+        var catwalks = 0;
         foreach (var (uid, tile) in PlacedOf(grid, dressing.Walkway!.Value))
         {
             catwalks++;
-            if (footprintTiles.Contains(tile))
-                underFootprints++;
-            else
-                Assert.That(TileIdAt(grid, tile), Is.EqualTo(dressing.WalkwayTile.Id), $"{label}: catwalk {uid} at {tile}");
+            Assert.That(footprintTiles, Does.Not.Contain(tile), $"{label}: catwalk {uid} at {tile} is under a gate");
+            Assert.That(TileIdAt(grid, tile), Is.EqualTo(dressing.WalkwayTile.Id), $"{label}: catwalk {uid} at {tile}");
 
             Assert.That(roomTiles, Does.Not.Contain(tile), $"{label}: catwalk {uid} at {tile} is in a room");
             if (raidMap.Comp.BeltBounds is { } belt)
@@ -203,7 +200,7 @@ public sealed class KsRaidLiveFeaturesTest : GameTest
         }
 
         Assert.That(catwalks, Is.GreaterThan(0), $"{label}: no catwalk in the outer corridors");
-        TestContext.Out.WriteLine($"{label}: {catwalks} catwalks, {underFootprints} of them under a footprint's tile");
+        TestContext.Out.WriteLine($"{label}: {catwalks} catwalks");
     }
 
     /// <summary>

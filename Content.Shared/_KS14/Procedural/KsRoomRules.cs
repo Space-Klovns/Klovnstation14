@@ -172,8 +172,11 @@ public static class KsRoomRules
     }
 
     /// <summary>
-    ///     The door at the middle of one side of a room of <paramref name="size"/>, where <c>SetDungeonEntrance</c>
-    ///         puts one.
+    ///     The door at offset <c>length / 2</c> along one side of a room of <paramref name="size"/>: the middle tile of
+    ///         an odd side, the one past the middle of an even side. <c>SetDungeonEntrance</c> halves the bounds' width
+    ///         instead, which is one less (the bounds include their last tile), so on an even side it picks the tile
+    ///         before this one. Only the side of the result is used by callers (the door rules are per side), so the
+    ///         two never disagree on anything that matters.
     /// </summary>
     public static KsConnectorDoor SideMiddle(Direction side, Vector2i size)
     {

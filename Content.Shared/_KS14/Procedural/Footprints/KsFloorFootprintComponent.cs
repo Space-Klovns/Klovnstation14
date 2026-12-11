@@ -31,8 +31,16 @@ public sealed partial class KsFloorFootprintComponent : Component
     public Color? DecalColor;
 
     /// <summary>
-    ///     Whether the decals already on the tile (a corridor's skirting) are removed first.
+    ///     Whether the decals already on the tile (a corridor's skirting, its walkway stripes) are removed first, when
+    ///         the footprint lays a <see cref="Tile"/> or puts decals of its own.
     /// </summary>
     [DataField]
     public bool ClearDecals = true;
+
+    /// <summary>
+    ///     Whether a catwalk on the tile (a corridor's walkway) is removed when the footprint lays a <see cref="Tile"/>:
+    ///         the walkway runs up to the thing and on past it, not under it.
+    /// </summary>
+    [DataField]
+    public bool ClearCatwalk = true;
 }

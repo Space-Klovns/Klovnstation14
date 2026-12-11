@@ -95,6 +95,7 @@ public sealed partial class KsRaidBreachSystem
         List<(Vector2i Door, Vector2i IntoRoom)> doors,
         KsRaidZoneBreaches settings,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        HashSet<Vector2i> mountedWalls,
         System.Random random)
     {
         var candidates = new List<BandCandidate>();
@@ -117,7 +118,7 @@ public sealed partial class KsRaidBreachSystem
                     AddBandCandidates(candidates, room, outline, settings, rowsAlongX);
                     break;
                 case KsRaidBreachShape.Fissure:
-                    AddFissureCandidates(candidates, raidMap, room, outline, settings, tiles, rowsAlongX, random);
+                    AddFissureCandidates(candidates, raidMap, room, outline, settings, tiles, mountedWalls, rowsAlongX, random);
                     break;
             }
         }
@@ -171,6 +172,7 @@ public sealed partial class KsRaidBreachSystem
         RoomOutline outline,
         KsRaidZoneBreaches settings,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        HashSet<Vector2i> mountedWalls,
         bool rowsAlongX,
         System.Random random)
     {
@@ -199,7 +201,7 @@ public sealed partial class KsRaidBreachSystem
                 continue;
 
             if (settings.WallBites)
-                band.AddRange(GetWallBites(raidMap, outline, tiles, rowsAlongX, fissure));
+                band.AddRange(GetWallBites(raidMap, outline.RoomTiles, tiles, mountedWalls, rowsAlongX, fissure));
 
             AddClassified(candidates, outline, rowsAlongX, spans, band);
         }

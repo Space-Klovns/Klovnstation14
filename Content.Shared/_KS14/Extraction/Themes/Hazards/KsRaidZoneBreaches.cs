@@ -78,6 +78,14 @@ public sealed partial class KsRaidZoneBreaches
     [DataField]
     public float LargeChance;
 
+    /// <summary>
+    ///     Fissures only: the chance, per tile along it away from its ends, that one side of the fissure alone steps a
+    ///         row in or out, so its two sides never run parallel for long. Above zero, a fissure at least four tiles long
+    ///         across at least three rows always gets one such notch, however short it is. Zero (the default): none.
+    /// </summary>
+    [DataField]
+    public float Ragged;
+
     [DataField]
     public int LargeMaxWidth = 5;
 
