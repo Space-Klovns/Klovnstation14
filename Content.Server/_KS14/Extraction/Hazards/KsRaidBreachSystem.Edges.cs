@@ -46,4 +46,29 @@ public sealed partial class KsRaidBreachSystem
         if (changes.Count > 0)
             _mapSystem.SetTiles(grid, changes);
     }
+
+    /// <summary>
+    ///     Takes the wall fittings round the hole that it left with nothing to hang on or stand on: those of
+    ///         <paramref name="edge"/> mounted on a tile the band took (a bitten wall, or floor), and those whose tile
+    ///         was re-tiled as no floor (lattice). Every tile against the band is in the edge.
+    /// </summary>
+    private void RemoveStrandedFittings(Entity<MapGridComponent> grid, HashSet<Vector2i> band, List<Vector2i> edge)
+    {
+        var stranded = new List<EntityUid>();
+        foreach (var tile in edge)
+        {
+            var floor = _raidTileSystem.IsFloor(grid, tile);
+            var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
+            while (anchored.MoveNext(out var anchoredUid))
+            {
+                if (_raidTileSystem.TryGetMountTile(anchoredUid.Value, tile, out var mountTile) && (!floor || band.Contains(mountTile)))
+                    stranded.Add(anchoredUid.Value);
+            }
+        }
+
+        foreach (var uid in stranded)
+        {
+            Del(uid);
+        }
+    }
 }

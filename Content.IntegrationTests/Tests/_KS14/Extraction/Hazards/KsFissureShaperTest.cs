@@ -23,7 +23,7 @@ public sealed class KsFissureShaperTest
     private const int RowMin = -5;
     private const int RowMax = 34;
 
-    private static KsRaidZoneBreaches Settings(int minWidth, int maxWidth, float largeChance = 0f, int largeMaxWidth = 5)
+    private static KsRaidZoneBreaches Settings(int minWidth, int maxWidth, float largeChance = 0f, int largeMaxWidth = 5, float ragged = 0f)
     {
         return new KsRaidZoneBreaches
         {
@@ -33,6 +33,7 @@ public sealed class KsFissureShaperTest
             Meander = 0.5f,
             LargeChance = largeChance,
             LargeMaxWidth = largeMaxWidth,
+            Ragged = ragged,
         };
     }
 
@@ -141,6 +142,43 @@ public sealed class KsFissureShaperTest
             Assert.That(widestUsual, Is.LessThanOrEqualTo(maxWidth + 1), "never past the usual most");
             Assert.That(widestLarge, Is.GreaterThan(maxWidth + 1), "a large one goes past it");
             Assert.That(widestLarge, Is.LessThanOrEqualTo(largeMaxWidth + 1), "but not past the large most");
+        });
+    }
+
+    /// <summary>
+    ///     Across a small room (four to eight tiles long, three to six rows), the fissure is no straight-sided slot: the
+    ///         spans between its tapered ends do not all cover the same rows, and over many seeds both sides get notched.
+    /// </summary>
+    [Test]
+    public void AShortFissureIsNoRectangle()
+    {
+        var settings = Settings(1, 3, largeChance: 0.25f, ragged: 0.5f);
+        settings.Meander = 0.35f;
+        var drawn = 0;
+        var plain = 0;
+        var bothSides = 0;
+        for (var length = 4; length <= 8; length++)
+        {
+            for (var height = 3; height <= 6; height++)
+            {
+                for (var seed = 0; seed < 100; seed++)
+                {
+                    var spans = KsFissureShaper.Shape(0, length - 1, 0, height - 1, settings, new System.Random(seed));
+                    var middle = spans.GetRange(1, spans.Count - 2);
+                    drawn++;
+                    if (middle.Select(span => (span.Low, span.High)).Distinct().Count() == 1)
+                        plain++;
+
+                    if (middle.Select(span => span.Low).Distinct().Count() > 1 && middle.Select(span => span.High).Distinct().Count() > 1)
+                        bothSides++;
+                }
+            }
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plain, Is.Zero, $"{plain} of {drawn} short fissures are a slot with tapered ends");
+            Assert.That(bothSides, Is.GreaterThan(drawn / 2), $"only {bothSides} of {drawn} short fissures are ragged on both sides");
         });
     }
 

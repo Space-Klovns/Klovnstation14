@@ -145,7 +145,8 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
 
     /// <summary>
     ///     Does what <see cref="TryPlan"/> checked: clears the band of everything on it, takes the floor out, stocks
-    ///         the island, hands the edge to the NPCs as void, hangs the signs, and brings the layout in line.
+    ///         the island, hands the edge to the NPCs as void, takes the wall fittings left hanging over it, hangs the
+    ///         signs, and brings the layout in line.
     /// </summary>
     private void Apply(
         Entity<KsRaidMapComponent> raidMap,
@@ -207,6 +208,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
 
         PlaceEdgeMarker(grid, settings, plan.Edge);
         RetileEdge(grid, settings, plan.Edge, random);
+        RemoveStrandedFittings(grid, band, plan.Edge);
 
         if (settings.DoorSign is { } doorSign)
         {

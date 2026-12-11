@@ -12,10 +12,9 @@ public sealed partial class KsRaidPowerSystem
     [Dependency] private EntityTableSystem _entityTableSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
-    private static readonly Direction[] CorridorLightSides = [Direction.North, Direction.East, Direction.South, Direction.West];
-
     /// <summary>
-    ///     Mounts the zones' <see cref="KsRaidZone.CorridorLights"/> on corridor floor beside a wall, facing away from it,
+    ///     Mounts the zones' <see cref="KsRaidZone.CorridorLights"/> on corridor floor (not lattice) beside a wall (not
+    ///         void: <see cref="KsRaidTileSystem.TryGetWallSide"/>), facing away from it,
     ///         no two of a zone closer than its <see cref="KsRaidZone.CorridorLightSpacing"/>. Corridor tiles are the free
     ///         tiles in no room and no door, outside the core's square. Run after <see cref="TryPower"/>: the lights
     ///         are bus loads themselves, so they are fed whatever their zone, and go out with the plant. Returns how many
@@ -40,7 +39,8 @@ public sealed partial class KsRaidPowerSystem
             roomTiles.UnionWith(room.Tiles);
         }
 
-        var reserved = _raidReservations.Collect(raidMap, KsRaidReserve.Insertions, KsRaidReserve.Extractions);
+        // A breach's island and edge are no corridor, though no room holds them any more.
+        var reserved = _raidReservations.Collect(raidMap, KsRaidReserve.Hazards, KsRaidReserve.Insertions, KsRaidReserve.Extractions);
 
         var candidates = new List<(Vector2i Tile, Direction WallSide)>();
         foreach (var (tile, flags) in tiles)
@@ -53,15 +53,8 @@ public sealed partial class KsRaidPowerSystem
                 continue;
             }
 
-            foreach (var side in CorridorLightSides)
-            {
-                var neighbourFlags = KsRaidTileSystem.GetFlags(tiles, tile + side.ToIntVec());
-                if ((neighbourFlags & KsRaidTileFlags.Blocked) == 0)
-                    continue;
-
-                candidates.Add((tile, side));
-                break;
-            }
+            if (KsRaidTileSystem.TryGetWallSide(tiles, tile, out var wallSide) && _raidTileSystem.IsFloor(grid, tile))
+                candidates.Add((tile, wallSide));
         }
 
         // The dictionary's order is not a stable one: sorted, one seed is one map.
