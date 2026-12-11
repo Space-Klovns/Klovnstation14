@@ -191,6 +191,8 @@ public sealed class KsPowerBusChannelTest : GameTest
         var rig = await BuildRig();
         await AssertLit(rig, plain: true, one: true, two: true, "while every plant runs");
 
+        // The probe outlives a test: forget what earlier ones changed.
+        await Server.WaitPost(() => Probe.Changes.Clear());
         await SetOn(rig.GeneratorOne, false);
         await AssertLit(rig, plain: true, one: false, two: true, "with plant 1 off");
         await Server.WaitAssertion(() =>
@@ -268,5 +270,26 @@ public sealed class KsPowerBusChannelTest : GameTest
         });
         await SetOn(rig.GeneratorOne, false);
         await AssertLit(rig, plain: true, one: false, two: true, "after the answer was withdrawn and re-joined");
+    }
+
+    [Test]
+    public async Task ASourceCanBeMovedToAnotherChannelWhileLive()
+    {
+        var rig = await BuildRig(plantTwo: false);
+        await AssertLit(rig, plain: true, one: true, two: false, "before the move");
+
+        // Plant 1's injector goes to channel 2: channel 1 loses its only source, channel 2 gains one.
+        await Server.WaitPost(() =>
+        {
+            var anchored = SEntMan.System<SharedMapSystem>().GetAnchoredEntitiesEnumerator(rig.Grid.Owner, rig.Grid.Comp, PlantOneTile + new Vector2i(1, 0));
+            while (anchored.MoveNext(out var uid))
+            {
+                if (SEntMan.TryGetComponent(uid.Value, out Content.Shared._KS14.Power.Bus.KsPowerBusSourceComponent? source))
+                    SEntMan.System<KsPowerBusSystem>().SetChannel((uid.Value, source), 2);
+            }
+        });
+
+        await Pair.RunTicksSync(SettleTicks);
+        await AssertLit(rig, plain: true, one: false, two: true, "after the move");
     }
 }

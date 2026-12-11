@@ -60,6 +60,22 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
         }
     }
 
+    /// <summary>
+    ///     Moves a source to <paramref name="channel"/>: what it feeds follows, if it is live now. For a source placed
+    ///         by code that knows its channel, right after it spawns.
+    /// </summary>
+    public void SetChannel(Entity<KsPowerBusSourceComponent> source, int channel)
+    {
+        if (source.Comp.Channel == channel)
+            return;
+
+        var registered = source.Comp.RegisteredMap != null;
+        Unregister(source);
+        source.Comp.Channel = channel;
+        if (registered)
+            Register(source);
+    }
+
     [SubscribeLocalEvent]
     private void OnSourcePowerChanged(Entity<KsPowerBusSourceComponent> entity, ref PowerChangedEvent args)
     {
