@@ -66,18 +66,9 @@
   - !type:BoilTileEffect
     evaporate: true
 
-# Burns a little harder than welding fuel: the same ignition point and burn rate, a slightly longer-lived fire.
 - type: !PartialOnly reagent
   id: Ammonia
   tileEffects:
-  - !type:LogicAndTileEffect
-    conditions:
-    - !type:CheckTemperatureTileEffect
-      minimum: 400
-    effects:
-    - !type:ChemicalFireTileEffect
-      removed: 2
-      durationScale: 2.5
   - !type:BoilTileEffect
     evaporate: true
 
