@@ -20,7 +20,7 @@
 # Cartridges
 
 - type: entity
-  parent: [ BaseCartridge, BaseSecurityContraband ]
+  parent: BaseCartridgePistol
   id: KsCartridge57x28
   name: cartridge (5.7x28mm)
   description: A small bottlenecked round with a steel-cored spitzer bullet. Light, fast and made to defeat soft armour.
@@ -30,64 +30,38 @@
     - KsCartridge57x28
   - type: CartridgeAmmo
     proto: KsBullet57x28
-  - type: Sprite
-    sprite: Objects/Weapons/Guns/Ammunition/Casings/ammo_casing.rsi
-    layers:
-    - state: base
-      map: [ "enum.AmmoVisualLayers.Base" ]
-  - type: Appearance
-  - type: SpentAmmoVisuals
 
 # Boxes
 
 - type: entity
-  parent: [ BaseItem, BaseSecurityContraband ]
+  parent: [ BaseMagazineBoxPistol, BaseSecurityContraband ]
   id: KsMagazineBox57x28
   name: ammunition box (5.7x28mm)
   description: A cardboard box of 5.7x28mm rounds.
   components:
   - type: BallisticAmmoProvider
-    mayTransfer: true
     whitelist:
       tags:
       - KsCartridge57x28
     proto: KsCartridge57x28
-    capacity: 60
-  - type: Item
-    size: Small
-  - type: ContainerContainer
-    containers:
-      ballistic-ammo: !type:Container
   - type: Sprite
-    sprite: Objects/Weapons/Guns/Ammunition/Boxes/pistol.rsi
     layers:
     - state: base
       map: ["enum.GunVisualLayers.Base"]
     - state: mag-1
       map: ["enum.GunVisualLayers.Mag"]
-  - type: MagazineVisuals
-    magState: mag
-    steps: 3
-    zeroVisible: false
-  - type: Appearance
-  - type: EmitSoundOnPickup
-    sound:
-      path: /Audio/_KS14/Handling/ammobox_pickup.ogg
-  - type: EmitSoundOnDrop
-    sound:
-      path: /Audio/_KS14/Handling/ammobox_drop.ogg
 
 # Magazines
 
 - type: entity
   parent: MagazinePistolSubMachineGunTopMounted
-  id: KsMagazineWt55057x28
+  id: KsMagazineWt550
   name: WT550 magazine (5.7x28mm top-mounted)
   description: Unconventional top feeding magazine for the Head of Security's WT550, holding 5.7x28mm rounds. It doesn't fit the 9x19mm model.
   components:
   - type: Tag
     tags:
-    - KsMagazineWt55057x28
+    - KsMagazineWt550
   - type: BallisticAmmoProvider
     proto: KsCartridge57x28
     whitelist:
@@ -95,8 +69,8 @@
       - KsCartridge57x28
 
 - type: entity
-  parent: KsMagazineWt55057x28
-  id: KsMagazineWt55057x28Empty
+  parent: KsMagazineWt550
+  id: KsMagazineWt550Empty
   suffix: Empty
   components:
   - type: BallisticAmmoProvider

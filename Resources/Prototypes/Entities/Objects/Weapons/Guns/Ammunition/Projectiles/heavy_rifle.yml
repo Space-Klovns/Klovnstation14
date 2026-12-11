@@ -7,9 +7,7 @@
   - type: Projectile
     damage:
       types:
-        Piercing: 30 # KS14: 20 -> 30, full-power .308 hits harder than 7.62x39mm
-      percentilePenetration: # KS14: added
-        Piercing: 0.3 # KS14: added
+        Piercing: 20
 
 - type: entity
   parent: BulletHeavyRifle
@@ -20,4 +18,4 @@
   - type: Projectile
     damage:
       types:
-        Piercing: 15 # KS14: 10 -> 15, scaled with BulletHeavyRifle
+        Piercing: 15 # KS14: 10 -> 15, the full-power .308 hits harder than 7.62x39mm

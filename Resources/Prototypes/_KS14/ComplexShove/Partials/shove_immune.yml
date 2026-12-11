@@ -1,0 +1,41 @@
+# Riot armour, the security hardsuits and shields keep their wearer or holder on their feet when shoved.
+- type: !PartialOnly entity
+  id: ClothingOuterArmorRiot
+  components:
+  - type: KsShoveImmune
+
+- type: !PartialOnly entity
+  id: ClothingOuterHardsuitSecurity
+  components:
+  - type: KsShoveImmune
+
+- type: !PartialOnly entity
+  id: ClothingOuterHardsuitSecurityRed
+  components:
+  - type: KsShoveImmune
+
+- type: !PartialOnly entity
+  id: RiotShield
+  components:
+  - type: KsShoveImmune
+    source: Held
+
+- type: !PartialOnly entity
+  id: RiotLaserShield
+  components:
+  - type: KsShoveImmune
+    source: Held
+
+- type: !PartialOnly entity
+  id: RiotBulletShield
+  components:
+  - type: KsShoveImmune
+    source: Held
+
+# Only while it's switched on.
+- type: !PartialOnly entity
+  id: EnergyShield
+  components:
+  - type: KsShoveImmune
+    source: Held
+    requiresActivated: true

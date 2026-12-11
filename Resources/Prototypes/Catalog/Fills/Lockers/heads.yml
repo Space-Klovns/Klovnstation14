@@ -325,11 +325,6 @@
     children:
     # - id: WeaponEnergyShotgun #KS14: less of it in game so fights dont end in picosecond
     - id: WeaponEnergyMagnum
-    # KS14 start: the HoS's own 5.7x28mm WT550, cargo and armory ones stay on 9x19mm
-    - id: KsWeaponSubMachineGunWt55057x28
-    - id: KsMagazineWt55057x28
-      amount: 2
-    # KS14 end
     - id: BoxEncryptionKeySecurity
     - id: CigarGoldCase
       prob: 0.50

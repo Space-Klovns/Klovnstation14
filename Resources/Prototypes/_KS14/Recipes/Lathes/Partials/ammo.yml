@@ -3,8 +3,8 @@
   id: SecurityAmmoStatic
   recipes:
   - KsMagazineBox57x28
-  - KsMagazineWt55057x28
-  - KsMagazineWt55057x28Empty
+  - KsMagazineWt550
+  - KsMagazineWt550Empty
   - KsMagazineBoxHeavyRifle
 
 # 12.7x99mm stays contraband: the emagged autolathe, which already prints its boxes, also prints the Hristov's magazines.

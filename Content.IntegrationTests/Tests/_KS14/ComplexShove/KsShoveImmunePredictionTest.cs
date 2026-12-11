@@ -9,31 +9,43 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.ComplexShove;
 
 /// <summary>
-///     Shoves are predicted, so whether someone is shove immune has to be answered the same on the shover's client as on the
-///         server: an energy shield that only protects while on must do so on a client that isn't the holder's.
+///     Shoves are predicted, so whether someone is shove immune has to be answered the same on the client as on the server: a
+///         shield that only protects while on must do so on the holder's own client, which the toggle reaches over the network.
 /// </summary>
 [TestOf(typeof(KsShoveImmuneSystem))]
 public sealed class KsShoveImmunePredictionTest : InteractionTest
 {
     protected override string PlayerPrototype => "MobHuman";
 
-    private static readonly EntProtoId EnergyShield = "EnergyShield";
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: BaseItem
+  id: KsShoveImmunePredictionToggledShield
+  components:
+  - type: ItemToggle
+  - type: KsShoveImmune
+    source: Held
+    requiresActivated: true
+";
+
+    private readonly EntProtoId _toggledShield = "KsShoveImmunePredictionToggledShield";
 
     [Test]
-    public async Task EnergyShieldImmunityFollowsItsToggleOnTheClient()
+    public async Task ToggledShieldImmunityFollowsItsToggleOnTheClient()
     {
-        var shieldNetEntity = await PlaceInHands(EnergyShield);
+        var shieldNetEntity = await PlaceInHands(_toggledShield);
         var shieldUid = SEntMan.GetEntity(shieldNetEntity);
         var playerUid = SEntMan.GetEntity(Player);
         var clientPlayerUid = CEntMan.GetEntity(Player);
 
         await RunTicks(5);
-        // The shield starts on (the energy shield recharges as it is switched on): switch it off first.
+        // Switch it off first, whatever it starts as.
         await Server.WaitPost(() => SEntMan.System<ItemToggleSystem>().TryDeactivate(shieldUid, playerUid));
         await RunTicks(5);
         await Client.WaitAssertion(() =>
             Assert.That(CEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(clientPlayerUid), Is.False,
-                "A switched-off energy shield made its holder shove immune on a client."));
+                "A switched-off shield made its holder shove immune on a client."));
 
         await Server.WaitPost(() => Assert.That(SEntMan.System<ItemToggleSystem>().TryActivate(shieldUid, playerUid)));
         await RunTicks(5);
@@ -42,6 +54,6 @@ public sealed class KsShoveImmunePredictionTest : InteractionTest
             Assert.That(SEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(playerUid), Is.True, "The server disagrees."));
         await Client.WaitAssertion(() =>
             Assert.That(CEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(clientPlayerUid), Is.True,
-                "A switched-on energy shield didn't make its holder shove immune on a client: shoves would mispredict."));
+                "A switched-on shield didn't make its holder shove immune on a client: shoves would mispredict."));
     }
 }

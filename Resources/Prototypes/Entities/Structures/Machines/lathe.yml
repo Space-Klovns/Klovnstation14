@@ -157,7 +157,6 @@
     - SecurityAmmoStatic
     - KlovnEmagStatic #klovn
     - SyndicateAmmoStatic
-    - KsAutolatheAmmoStatic # KS14: loose rounds, one at a time, emagged only
   - type: BlueprintReceiver
     whitelist:
       tags:

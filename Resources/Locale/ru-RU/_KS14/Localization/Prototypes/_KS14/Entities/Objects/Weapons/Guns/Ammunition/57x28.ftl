@@ -11,10 +11,10 @@ ent-KsMagazineBox57x28 = коробка патронов (5,7x28 мм)
     .desc = Картонная коробка с патронами калибра 5,7x28 мм.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Ammunition\57x28.yml
-ent-KsMagazineWt55057x28 = магазин WT550 (5,7x28 мм, надствольный)
+ent-KsMagazineWt550 = магазин WT550 (5,7x28 мм, надствольный)
     .desc = Необычный надствольный магазин для WT550 главы службы безопасности под патроны 5,7x28 мм. К модели под 9x19 мм не подходит.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Ammunition\57x28.yml
-ent-KsMagazineWt55057x28Empty = магазин WT550 (5,7x28 мм, надствольный)
+ent-KsMagazineWt550Empty = магазин WT550 (5,7x28 мм, надствольный)
     .desc = Необычный надствольный магазин для WT550 главы службы безопасности под патроны 5,7x28 мм. К модели под 9x19 мм не подходит.
     .suffix = Пусто

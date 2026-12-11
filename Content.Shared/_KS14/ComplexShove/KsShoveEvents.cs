@@ -89,4 +89,9 @@ public enum KsShoveOutcome : byte
     ///     Buckled to something: the shove did nothing to them.
     /// </summary>
     Unmoved,
+
+    /// <summary>
+    ///     Wearing or holding something shove immune: the shove did nothing to them.
+    /// </summary>
+    Resisted,
 }

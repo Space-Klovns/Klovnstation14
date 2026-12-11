@@ -1,0 +1,8 @@
+# The Head of Security's own 5.7x28mm WT550. The cargo and armory ones stay on 9x19mm.
+- type: !PartialOnly entityTable
+  id: LockerFillHeadOfSecurityNoHardsuit
+  table: !type:AllSelector
+    children:
+    - id: KsWeaponSubMachineGunWt550
+    - id: KsMagazineWt550
+      amount: 2

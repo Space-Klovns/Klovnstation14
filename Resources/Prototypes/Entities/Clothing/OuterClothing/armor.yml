@@ -346,7 +346,6 @@
   - type: ExplosionResistance
     damageCoefficient: 0.9
   - type: GroupExamine
-  - type: KsShoveImmune # KS14: shoves don't move the wearer
 
 - type: entity
   parent: [ ClothingOuterBaseLarge, BaseMajorContraband, AllowSuitStorageClothing ]

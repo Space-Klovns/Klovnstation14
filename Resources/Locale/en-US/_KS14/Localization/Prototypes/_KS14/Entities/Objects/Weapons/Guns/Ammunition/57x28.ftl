@@ -11,10 +11,10 @@ ent-KsMagazineBox57x28 = ammunition box (5.7x28mm)
     .desc = A cardboard box of 5.7x28mm rounds.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Ammunition\57x28.yml
-ent-KsMagazineWt55057x28 = WT550 magazine (5.7x28mm top-mounted)
+ent-KsMagazineWt550 = WT550 magazine (5.7x28mm top-mounted)
     .desc = Unconventional top feeding magazine for the Head of Security's WT550, holding 5.7x28mm rounds. It doesn't fit the 9x19mm model.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Ammunition\57x28.yml
-ent-KsMagazineWt55057x28Empty = WT550 magazine (5.7x28mm top-mounted)
+ent-KsMagazineWt550Empty = WT550 magazine (5.7x28mm top-mounted)
     .desc = Unconventional top feeding magazine for the Head of Security's WT550, holding 5.7x28mm rounds. It doesn't fit the 9x19mm model.
     .suffix = Empty

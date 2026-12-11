@@ -1,6 +1,6 @@
 - type: entity
   parent: WeaponSubMachineGunWt550
-  id: KsWeaponSubMachineGunWt55057x28
+  id: KsWeaponSubMachineGunWt550
   name: WT550
   suffix: 5.7x28mm
   description: The Head of Security's own WT550, rechambered for the armour-piercing 5.7x28mm round. It feeds from special top-mounted 5.7x28mm magazines.
@@ -9,13 +9,13 @@
     slots:
       gun_magazine:
         name: Magazine
-        startingItem: KsMagazineWt55057x28
+        startingItem: KsMagazineWt550
         insertSound: /Audio/Weapons/Guns/MagIn/smg_magin.ogg
         ejectSound: /Audio/Weapons/Guns/MagOut/smg_magout.ogg
         priority: 2
         whitelist:
           tags:
-          - KsMagazineWt55057x28
+          - KsMagazineWt550
         whitelistFailPopup: gun-magazine-whitelist-fail
       gun_chamber:
         name: Chamber

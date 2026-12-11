@@ -1,4 +1,6 @@
 using Content.IntegrationTests.Fixtures;
+using Content.Shared.Lathe;
+using Content.Shared.Materials.OreSilo;
 using Content.Shared.Lathe.Prototypes;
 using Content.Shared.Research.Prototypes;
 using Robust.Shared.Prototypes;
@@ -14,6 +16,11 @@ public sealed class KsLathePackPartialsTest : GameTest
     private static readonly ProtoId<LatheRecipePackPrototype> SecurityAmmoStatic = "SecurityAmmoStatic";
     private static readonly ProtoId<LatheRecipePackPrototype> SyndicateAmmoStatic = "SyndicateAmmoStatic";
     private static readonly ProtoId<LatheRecipePackPrototype> ScienceWeapons = "ScienceWeapons";
+
+    private static readonly ProtoId<LatheRecipePackPrototype> AutolatheAmmoStatic = "KsAutolatheAmmoStatic";
+    private static readonly ProtoId<LatheRecipePrototype> LaserCarbine = "WeaponLaserCarbineProjectile";
+    private static readonly ProtoId<LatheRecipePrototype> KsHeavyRifleBoxRecipe = "KsMagazineBoxHeavyRifle";
+    private static readonly EntProtoId Autolathe = "Autolathe";
 
     private static readonly ProtoId<LatheRecipePrototype> UpstreamSecurityRecipe = "MagazineBoxPistol";
     private static readonly ProtoId<LatheRecipePrototype> KsSecurityRecipe = "KsMagazineBox57x28";
@@ -31,10 +38,30 @@ public sealed class KsLathePackPartialsTest : GameTest
             Assert.Multiple(() =>
             {
                 AssertPack(protoMan, SecurityAmmoStatic, UpstreamSecurityRecipe, KsSecurityRecipe);
+                AssertPack(protoMan, SecurityAmmoStatic, UpstreamSecurityRecipe, KsHeavyRifleBoxRecipe);
                 AssertPack(protoMan, SyndicateAmmoStatic, UpstreamSyndicateRecipe, KsSyndicateRecipe);
                 AssertPack(protoMan, ScienceWeapons, UpstreamScienceRecipe, KsScienceRecipe);
+
+                // Science gets the temperature gun only: the lethal lasers stay on the secfab.
+                Assert.That(protoMan.Index(ScienceWeapons).Recipes, Does.Not.Contain(LaserCarbine));
             });
         }
+    }
+
+    /// <summary>
+    ///     The autolathe keeps its ore silo link, and prints loose rounds only once emagged.
+    /// </summary>
+    [Test]
+    public void AutolatheKeepsSiloAndLooseRoundsAreEmagOnly()
+    {
+        var autolathe = SProtoMan.Index(Autolathe);
+        Assert.That(autolathe.TryGetComponent<OreSiloClientComponent>(out _, Server.EntMan.ComponentFactory), "Lost its silo link.");
+        Assert.That(autolathe.TryGetComponent<LatheComponent>(out var lathe, Server.EntMan.ComponentFactory));
+        Assert.That(autolathe.TryGetComponent<EmagLatheRecipesComponent>(out var emag, Server.EntMan.ComponentFactory));
+
+        Assert.That(lathe!.StaticPacks, Does.Not.Contain(AutolatheAmmoStatic), "Loose rounds are on the unemagged autolathe.");
+        Assert.That(emag!.EmagStaticPacks, Does.Contain(AutolatheAmmoStatic), "Loose rounds are not on the emagged autolathe.");
+        Assert.That(emag.EmagStaticPacks, Does.Contain(SecurityAmmoStatic), "Lost upstream's emag packs.");
     }
 
     private static void AssertPack(IPrototypeManager protoMan,

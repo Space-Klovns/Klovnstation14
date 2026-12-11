@@ -37,7 +37,7 @@
   id: KsCartridge57x28
 
 - type: Tag # 5.7x28mm top-mounted magazines, the Head of Security's WT550
-  id: KsMagazineWt55057x28
+  id: KsMagazineWt550
 
 - type: Tag # 12.7x99mm box magazines, the Hristov
   id: KsMagazineAntiMateriel

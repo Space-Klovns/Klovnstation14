@@ -93,7 +93,7 @@
 
 - type: entity
   name: Hristov
-  parent: [BaseItem, BaseGunWieldable, BaseSyndicateContraband] # KS14: BaseWeaponSniper -> BaseItem, magazine-fed instead of an internal box
+  parent: [BaseWeaponSniper, BaseGunWieldable, BaseSyndicateContraband]
   id: WeaponSniperHristov
   description: For when you absolutely, positively need to make someone regret their life choices from a safe distance. Uses 12.7x99mm ammo. # KS14: .60 anti-materiel -> real calibre
   components:
@@ -103,19 +103,8 @@
     - 0,0,5,1
   - type: Sprite
     sprite: Objects/Weapons/Guns/Snipers/heavy_sniper.rsi
-    # KS14 start: the layer BaseWeaponSniper gave it
-    layers:
-    - state: base
-      map: ["enum.GunVisualLayers.Base"]
-    # KS14 end
   - type: Clothing
     sprite: Objects/Weapons/Guns/Snipers/heavy_sniper.rsi
-    # KS14 start: the slots BaseWeaponSniper gave it
-    quickEquip: false
-    slots:
-    - Back
-    - suitStorage
-    # KS14 end
   - type: GunRequiresWield
   - type: Gun
     fireRate: 0.4
@@ -129,41 +118,12 @@
       sound: /Audio/_KS14/Weapons/Guns/FarsoundGunshots/sniper.ogg
       range: 15,200
     # KS14: Farsound end
-  # KS14 start: fed from a detachable 12.7x99mm magazine; the rest restates what BaseWeaponSniper gave it
-  - type: ChamberMagazineAmmoProvider
-    soundRack:
-      path: /Audio/Weapons/Guns/Cock/sf_rifle_cock.ogg
-  - type: ItemSlots
-    slots:
-      gun_magazine:
-        name: Magazine
-        startingItem: KsMagazineAntiMateriel
-        insertSound: /Audio/Weapons/Guns/MagIn/batrifle_magin.ogg
-        ejectSound: /Audio/Weapons/Guns/MagOut/batrifle_magout.ogg
-        priority: 2
-        whitelist:
-          tags:
-          - KsMagazineAntiMateriel
-        whitelistFailPopup: gun-magazine-whitelist-fail
-      gun_chamber:
-        name: Chamber
-        priority: 1
-        whitelist:
-          tags:
-          - CartridgeAntiMateriel
-  - type: ContainerContainer
-    containers:
-      gun_magazine: !type:ContainerSlot
-      gun_chamber: !type:ContainerSlot
-  - type: Appearance
-  - type: AmmoCounter
-  - type: EmitSoundOnPickup
-    sound:
-      path: /Audio/_KS14/Handling/gun/ballistics/rifle/rifle_pickup1.ogg
-  - type: EmitSoundOnDrop
-    sound:
-      path: /Audio/_KS14/Handling/gun/ballistics/rifle/rifle_drop1.ogg
-  # KS14 end
+  - type: BallisticAmmoProvider
+    whitelist:
+      tags:
+      - CartridgeAntiMateriel
+    capacity: 5
+    proto: CartridgeAntiMateriel
   # - type: SpeedModifiedOnWield
   #   walkModifier: 0.25
   #   sprintModifier: 0.25
