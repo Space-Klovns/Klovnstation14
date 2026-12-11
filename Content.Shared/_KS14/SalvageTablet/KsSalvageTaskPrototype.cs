@@ -75,7 +75,7 @@ public abstract partial class KsSalvageTaskObjective
 }
 
 /// <summary>
-///     Put ore of one kind into an ore bag that has the tablet attached.
+///     Put ore of one kind into an ore bag while carrying the tablet, or with it clipped to the bag.
 /// </summary>
 public sealed partial class KsSalvageOreObjective : KsSalvageTaskObjective
 {

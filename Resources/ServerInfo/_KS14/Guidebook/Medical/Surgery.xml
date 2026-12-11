@@ -20,10 +20,19 @@
   - Re-adding the heart/lungs: while the ribcage is open, use the organ on the body
   - Cutting the heart/lungs out: while the ribcage is open, select the operation and examine the patient to see steps
 
+  - Tending physical wounds or burns: while the incision is open, use a hemostat. It heals 5 damage a step and keeps going until it's done: physical wounds first, then burns.
+  - Mending poisoning: the same, with mechanical pinches or an alien hemostat. A plain hemostat can't.
+
   ### Individual limbs
   - Opening an incision: same as for the body
   - Cauterising an incision: same as for the body
 
   - Cutting hands/feet off: use a saw on the limb
   - Re-adding hands/feet: while the incision is opened, use the body-part on the limb to reattach it
+
+  ## Tools
+  - Advanced tools (advanced laser scalpel, mechanical pinches, searing tool) work twice as fast as basic ones, and are researched. Syndicate tools are as fast. Medical cyborgs start with them in a surgery module.
+  - Alien tools work four times as fast, and are sometimes found among salvage.
+  - The surgical omnitool is every surgical tool in one, at basic speed. Use it in hand to switch. The Syndicate's version is as fast as advanced tools and can mend poisoning.
+  - Tools not made for surgery, like wirecutters as a hemostat, are slower.
 </Document>

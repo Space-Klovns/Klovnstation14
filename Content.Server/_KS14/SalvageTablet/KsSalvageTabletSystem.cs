@@ -222,6 +222,37 @@ public sealed partial class KsSalvageTabletSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Whether a tracked task of the account wants it: what <see cref="Advance{T}"/> would move forward, without moving it.
+    /// </summary>
+    public bool Wants<T>(Entity<KsMinerAccountComponent> accountEntity, Predicate<T> matches) where T : KsSalvageTaskObjective
+    {
+        foreach (var task in accountEntity.Comp.Tasks)
+        {
+            if (task.Tracked &&
+                ProtoMan.TryIndex(task.Task, out var taskPrototype) &&
+                taskPrototype.Objective is T objective &&
+                matches(objective))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Whether the mob carries a tablet logged in with the account, however deep (see <see cref="TryGetHolder"/>).
+    /// </summary>
+    public bool IsCarriedBy(Entity<KsMinerAccountComponent> accountEntity, EntityUid holderUid)
+    {
+        foreach (var tabletUid in accountEntity.Comp.Tablets)
+        {
+            if (TryGetHolder(tabletUid, out var tabletHolderUid) && tabletHolderUid == holderUid)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     ///     Counts something done toward the account's tasks. Every tracked task whose objective matches moves forward,
     ///         and a finished one pays out and is replaced.
     /// </summary>

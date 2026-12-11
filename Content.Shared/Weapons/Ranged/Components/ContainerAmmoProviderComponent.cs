@@ -8,6 +8,7 @@ namespace Content.Shared.Weapons.Ranged.Components;
 /// </summary>
 [RegisterComponent]
 [Access(typeof(SharedGunSystem))]
+[AutoGenerateComponentState] // KS14: autonetworked
 public sealed partial class ContainerAmmoProviderComponent : AmmoProviderComponent
 {
     [DataField("container", required: true)]
@@ -16,5 +17,6 @@ public sealed partial class ContainerAmmoProviderComponent : AmmoProviderCompone
 
     [DataField("provider")]
     [ViewVariables]
+    [AutoNetworkedField] // KS14: autonetworked
     public EntityUid? ProviderUid;
 }

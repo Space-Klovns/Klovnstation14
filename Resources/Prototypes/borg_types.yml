@@ -163,6 +163,7 @@
   - BorgModuleChemical
   - BorgModuleTopicals
   - BorgModuleRescue
+  - KsBorgModuleSurgery # KS14: advanced surgical tools
 
   radioChannels:
   - Science
