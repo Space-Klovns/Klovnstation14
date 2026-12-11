@@ -117,26 +117,34 @@ public sealed partial class GasMixture
     }
 
     /// <summary>
-    ///     Gives this mixture's liquid and solid back to <paramref name="origin"/> but keeps its vapor, for draws that
-    ///         breathe the vapor but must not take fluid into the lungs.
+    ///     What <see cref="GasMixture.Remove"/> divides by: <see cref="TransferMoles"/>, or without the liquid's pseudo-moles
+    ///         for a draw that leaves the liquid behind (<paramref name="includeLiquid"/> false), so the liquid doesn't
+    ///         shrink the gas it shares the volume with.
     /// </summary>
-    public void ReturnCondensedTo(GasMixture origin)
+    public float KsGetTransferMoles(bool includeLiquid)
     {
-        if (Fluid is { IsEmpty: false } fluid)
-        {
-            var condensed = fluid.RemoveCondensed();
-            if (!condensed.IsEmpty)
-            {
-                origin.Fluid ??= new KsFluidMixture(condensed.Count);
-                origin.Fluid.Add(condensed);
-            }
+        if (includeLiquid)
+            return TransferMoles;
 
-            if (!fluid.IsEmpty)
-                return;
-        }
+        return TotalMoles + (Fluid?.VaporMoles ?? 0f);
+    }
 
-        Fluid = null;
-        FluidCapable = false;
+    /// <summary>
+    ///     Gives <paramref name="origin"/> back the vapor in this mixture that a lung could not turn into reagent: below
+    ///         0.01u of a reagent, or the fraction of a step past it (<see cref="KsFluidMixture.TakeUnbreathableVapor"/>).
+    ///         Leaves what remains here exactly convertible, so nothing is lost to rounding at the lung.
+    /// </summary>
+    public void KsReturnUnbreathableVaporTo(GasMixture origin, KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        if (Fluid is not { IsEmpty: false } fluid)
+            return;
+
+        var remainder = fluid.TakeUnbreathableVapor(propertiesSystem);
+        if (remainder.IsEmpty)
+            return;
+
+        origin.Fluid ??= new KsFluidMixture(remainder.Count);
+        origin.Fluid.Add(remainder);
     }
 
     /// <summary>

@@ -58,13 +58,27 @@ safe. It is set by the owner and is not saved, so the owner sets it again on eve
 
 Packets split off a capable mixture inherit the flag, and so does `GasMixture.CopyFrom`. Immutable mixtures never hold
 fluid. `SharedAtmosphereSystem.Klovn.Fluidmos.cs` has the fluid half of `Merge`: merging fluid into a mixture that
-can't hold it asserts in Debug, logs, and drops the fluid. Reaching here means some route from a device to a tile
+can't hold it asserts in Debug, logs, and drops the fluid. Reaching that means some route from a device to a tile
 didn't detach the fluid first, which is a bug.
 
-An internals draw is the one packet that keeps its fluid: `GasTankSystem.RemoveAirOutput` calls
-`GasMixture.ReturnCondensedTo`, which gives the tank's liquid and solid back and leaves the unlinked vapor in the
-breath. `LungSystem.KsInhaleVapor` turns that vapor into reagents in the lung's solution before the gas joins
-`LungComponent.Air`, which is never fluid-capable. So a tank's vapor is breathed in, and its liquid and solid are not.
+An internals draw is the one packet that keeps fluid, and only its vapor. `GasTankSystem.RemoveAirOutput` draws with
+`includeLiquid: false`, so liquid (and solids, which never move) stay in the tank and don't count in the draw's
+denominator: a tank full of liquid gives the same gas per breath as a dry one. It then hands back, through
+`GasMixture.KsReturnUnbreathableVaporTo`, the vapor a lung can't convert exactly (under 0.01u of a reagent, or the
+fraction of a 0.01u step), so that what the breath carries converts without remainder. A tank so dilute that a breath
+carries under 0.01u of a reagent therefore never delivers it.
+
+`LungSystem.KsInhaleUnlinkedVapor` turns the breath's vapor into reagents in the lung solution before the gas joins
+`LungComponent.Air`, which is never fluid-capable. If the lung solution doesn't resolve, or the breath holds liquid, the
+fluid is left on the gas for the merge guard to report instead of being deleted. After the lungs have metabolized,
+`LungSystem.KsPassUnlinkedVaporToBloodstream` moves whatever non-gas reagent is left (lungs only pass on 0.25u per
+reagent per breath, and exhaling clears the lung solution) to the body's bloodstream, whole, so nothing is deleted. A
+lung outside a body has nowhere to move it to.
+
+**Scale.** Unlinked vapor becomes reagent in physical units, 1u = 1g, so a mole is its molar mass in units (about 46u
+for ethanol). A mole of linked gas becomes `BreathMolesToReagentMultiplier` = 1144u. The same moles of unlinked vapor
+are therefore about 1/25 of the dose of the gas reagent. That is deliberate for now; revisit it with the metabolism
+refactor, which should stop converting gas to reagents.
 
 ### Linked and unlinked reagents
 

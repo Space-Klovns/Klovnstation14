@@ -269,15 +269,6 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     }
 
     /// <summary>
-    ///     Moves all the solid and liquid into a new mixture, leaving the vapor here. The reverse of a draw that breathes
-    ///         the vapor but keeps the fluid.
-    /// </summary>
-    public KsFluidMixture RemoveCondensed()
-    {
-        return new KsFluidMixture { Reagents = Reagents.SplitCondensed() };
-    }
-
-    /// <summary>
     ///     Adds <paramref name="fraction"/> of every phase of <paramref name="other"/>, which is not modified.
     /// </summary>
     public void Add(KsFluidMixture other, float fraction = 1f)
@@ -408,7 +399,8 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
             if (amount.Vapor <= 0f)
                 continue;
 
-            var quantity = GetVaporQuantity(key, amount.Vapor * ratio, propertiesSystem, out var molesPerUnit);
+            var molesPerUnit = propertiesSystem.GetMolesPerUnit(key.Prototype);
+            var quantity = FixedPoint2.New(amount.Vapor * ratio / molesPerUnit);
             if (quantity <= FixedPoint2.Zero)
                 continue;
 
@@ -421,7 +413,37 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     }
 
     /// <summary>
+    ///     Takes the vapor that <see cref="TakeVaporAsSolution"/> could not turn into whole 0.01u of reagent: all of a
+    ///         reagent that amounts to less than 0.01u, and the fraction of a step left over from the rest. What stays
+    ///         here converts exactly. For draws that must hand back what the lungs cannot take.
+    /// </summary>
+    public KsFluidMixture TakeUnbreathableVapor(KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        var remainder = new KsFluidMixture();
+        for (var i = Reagents.Count - 1; i >= 0; i--)
+        {
+            var key = Reagents.GetKey(i);
+            var amount = Reagents.GetAmount(i);
+            if (amount.Vapor <= 0f)
+                continue;
+
+            var molesPerUnit = propertiesSystem.GetMolesPerUnit(key.Prototype);
+            var breathable = (float)FixedPoint2.New(amount.Vapor / molesPerUnit) * molesPerUnit;
+            var unbreathable = MathF.Max(amount.Vapor - breathable, 0f);
+            if (unbreathable <= 0f)
+                continue;
+
+            remainder.SetAmount(key, new KsFluidAmount(0f, 0f, unbreathable));
+            amount.Vapor = breathable;
+            Reagents.Set(key, amount);
+        }
+
+        return remainder;
+    }
+
+    /// <summary>
     ///     All the unlinked vapor, in proportion, as a solution of the units it came from, without changing the mixture.
+    ///         "Get" does not mutate, unlike <see cref="TakeVaporAsSolution"/>.
     /// </summary>
     public Solution GetVaporAsSolution(KsFluidmosPropertiesSystem propertiesSystem)
     {
@@ -431,7 +453,7 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
             if (amount.Vapor <= 0f)
                 continue;
 
-            var quantity = GetVaporQuantity(key, amount.Vapor, propertiesSystem, out _);
+            var quantity = FixedPoint2.New(amount.Vapor / propertiesSystem.GetMolesPerUnit(key.Prototype));
             if (quantity <= FixedPoint2.Zero)
                 continue;
 
@@ -439,18 +461,6 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
         }
 
         return solution;
-    }
-
-    private static FixedPoint2 GetVaporQuantity(
-        KsFluidReagentKey key,
-        float vaporMoles,
-        KsFluidmosPropertiesSystem propertiesSystem,
-        out float molesPerUnit)
-    {
-        molesPerUnit = propertiesSystem.TryGetProperties(key.Prototype, out var properties)
-            ? properties.MolesPerUnit
-            : KsPhaseMath.MolesPerUnit(KsFluidmos.DefaultMolarMass);
-        return FixedPoint2.New(vaporMoles / molesPerUnit);
     }
 
     public bool Equals(KsFluidMixture? other)

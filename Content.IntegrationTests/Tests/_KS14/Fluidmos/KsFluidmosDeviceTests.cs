@@ -502,12 +502,10 @@ public sealed class KsFluidmosDeviceTests : GameTest
 
             FillWithFluid(tank.Comp.Air);
 
-            // Put some solid in too, so the assertion below is not vacuous.
-            Assert.That(tank.Comp.Air.Fluid!.TryGetAmount(WaterKey, out var water), "The tank has no water.");
-            tank.Comp.Air.Fluid.SetAmount(WaterKey, new KsFluidAmount(5f, water.Liquid, water.Vapor));
+            // Enough pressure that a breath carries more than the 0.01u of vapor a lung can take.
+            tank.Comp.ReleasePressure = Atmospherics.OneAtmosphere;
 
-            var liquidBefore = tank.Comp.Air.Fluid.LiquidUnits;
-            var solidBefore = tank.Comp.Air.Fluid.SolidUnits;
+            var liquidBefore = tank.Comp.Air.Fluid!.LiquidUnits;
             var vaporBefore = tank.Comp.Air.Fluid.VaporMoles;
 
             var breath = gasTankSystem.RemoveAirOutput(tank, Atmospherics.BreathVolume);
@@ -518,9 +516,7 @@ public sealed class KsFluidmosDeviceTests : GameTest
                 Assert.That(breath.Fluid, Is.Not.Null, "Internals delivered no vapor.");
                 Assert.That(breath.Fluid!.VaporMoles, Is.GreaterThan(0f), "Internals delivered no vapor.");
                 Assert.That(breath.Fluid.LiquidUnits, Is.EqualTo(0f), "Internals delivered liquid.");
-                Assert.That(breath.Fluid.SolidUnits, Is.EqualTo(0f), "Internals delivered solid.");
-                Assert.That(tank.Comp.Air.Fluid!.LiquidUnits, Is.EqualTo(liquidBefore).Within(0.001f), "The tank lost liquid to a breath.");
-                Assert.That(tank.Comp.Air.Fluid.SolidUnits, Is.EqualTo(solidBefore).Within(0.001f), "The tank lost solid to a breath.");
+                Assert.That(tank.Comp.Air.Fluid.LiquidUnits, Is.EqualTo(liquidBefore).Within(0.001f), "The tank lost liquid to a breath.");
                 Assert.That(tank.Comp.Air.Fluid.VaporMoles, Is.LessThan(vaporBefore), "The tank kept all its vapor.");
             }
         });
