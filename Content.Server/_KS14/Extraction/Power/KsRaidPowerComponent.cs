@@ -6,7 +6,7 @@ namespace Content.Server._KS14.Extraction.Power;
 ///     On a raid map with power (<c>KsRaidThemePrototype.Power</c>): its plant and what the plant feeds. Raid maps are
 ///         never saved, so none of this is a <c>[DataField]</c>.
 /// </summary>
-[RegisterComponent, Access(typeof(KsRaidPowerSystem))]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsRaidPowerSystem))]
 public sealed partial class KsRaidPowerComponent : Component
 {
     [ViewVariables]
@@ -54,8 +54,16 @@ public sealed partial class KsRaidPowerComponent : Component
 
     /// <summary>
     ///     The state <see cref="KsRaidPowerSystem.TrySwitchPower"/> last switched the plant to, until the bus follows:
-    ///         that change is remote, not the plant's.
+    ///         that change is remote, not the plant's. Only until <see cref="RemoteSwitchEnd"/>: a switch that did not
+    ///         bring the bus round (a cut cable, an unanchored injector) must not mark the repair that does, later, as
+    ///         remote.
     /// </summary>
     [ViewVariables]
     public bool? RemoteSwitch;
+
+    /// <summary>
+    ///     When <see cref="RemoteSwitch"/> stops counting.
+    /// </summary>
+    [ViewVariables, AutoPausedField]
+    public TimeSpan RemoteSwitchEnd;
 }

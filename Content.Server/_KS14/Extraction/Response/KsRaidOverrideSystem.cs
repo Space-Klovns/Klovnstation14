@@ -28,7 +28,8 @@ namespace Content.Server._KS14.Extraction.Response;
 /// <remarks>
 ///     Everything that stops it is an event: the crew's deaths and removal, the plant's power going down
 ///         (<see cref="KsRaidPowerChangedEvent"/>), a contractor working the console, an admin. Stopping puts the end time back
-///         as it was. The only thing on a clock is the wind-up's end, one comparison a tick on the raid map's state.
+///         as it was. Only two things are on a clock, the wind-up's end and the crew's scheduled switch-on: two
+///         comparisons a tick on the raid map's state.
 /// </remarks>
 public sealed partial class KsRaidOverrideSystem : EntitySystem
 {
@@ -46,7 +47,6 @@ public sealed partial class KsRaidOverrideSystem : EntitySystem
     [Dependency] private EntityQuery<KsRaidOverrideStateComponent> _stateQuery = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
     [Dependency] private EntityQuery<KsExtractionRuleComponent> _ruleQuery = default!;
-    [Dependency] private EntityQuery<KsRaidResponseStateComponent> _responseStateQuery = default!;
     [Dependency] private EntityQuery<KsRaidResonatorControlComponent> _consoleQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
@@ -81,6 +81,9 @@ public sealed partial class KsRaidOverrideSystem : EntitySystem
         {
             if (stateComponent.Stage == KsRaidOverrideStage.WindingUp && now >= stateComponent.WindUpEnd)
                 CompleteWindUp((mapUid, stateComponent));
+
+            if (stateComponent.RestoreAt is { } restoreAt && now >= restoreAt)
+                TryRestorePower((mapUid, stateComponent));
         }
     }
 

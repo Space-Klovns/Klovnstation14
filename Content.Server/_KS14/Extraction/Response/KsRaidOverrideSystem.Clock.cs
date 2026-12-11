@@ -141,7 +141,8 @@ public sealed partial class KsRaidOverrideSystem
     }
 
     /// <summary>
-    ///     The plant going down stops it; coming back up starts the crew from the beginning.
+    ///     The plant going down stops it, and the crew will switch it back on after a while; coming back up starts the
+    ///         crew from the beginning, and says so if the crew's own switch did it.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnRaidPowerChanged(ref KsRaidPowerChangedEvent args)
@@ -149,14 +150,26 @@ public sealed partial class KsRaidOverrideSystem
         if (!_stateQuery.TryComp(args.RaidMapUid, out var stateComponent))
             return;
 
+        var map = (args.RaidMapUid, stateComponent);
+        var restoredByCrew = stateComponent.RestoreRequested && args.Cause == KsRaidPowerChangeCause.Remote;
+        stateComponent.RestoreRequested = false;
+        stateComponent.RestoreAt = null;
+
         if (!args.Powered)
         {
-            Abort((args.RaidMapUid, stateComponent), AbortReason.Stopped);
+            Abort(map, AbortReason.Stopped);
+            ScheduleRestorePower(map, args.Cause);
             return;
         }
 
+        if (restoredByCrew && !stateComponent.PowerRestored)
+        {
+            stateComponent.PowerRestored = true;
+            _raidAnnouncementSystem.Announce(args.RaidMapUid, KsPopupMessage.Create(PowerRestoredMessage));
+        }
+
         if (_overrideQuery.TryComp(stateComponent.RuleUid, out var overrideComponent))
-            TryBeginWindUp((args.RaidMapUid, stateComponent), overrideComponent);
+            TryBeginWindUp(map, overrideComponent);
     }
 
     /// <summary>

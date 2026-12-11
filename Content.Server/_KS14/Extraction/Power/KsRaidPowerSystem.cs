@@ -13,6 +13,7 @@ using Content.Shared.Power;
 using Content.Shared.Power.Components;
 using Content.Shared.Whitelist;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Extraction.Power;
 
@@ -27,7 +28,8 @@ namespace Content.Server._KS14.Extraction.Power;
 /// </summary>
 /// <remarks>
 ///     Other areas hear of the power through <see cref="KsRaidPowerChangedEvent"/>, and switch it from afar with
-///         <see cref="TrySwitchPower"/>, which works the generator's own switch, so a player can switch it back.
+///         <see cref="TrySwitchPower"/>, which works the plant's own switches (off: the generator's; on: both), so a player
+///         can switch it back.
 /// </remarks>
 public sealed partial class KsRaidPowerSystem : EntitySystem
 {
@@ -41,6 +43,15 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
     [Dependency] private KsRaidReservations _raidReservations = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _raidPowerQuery = default!;
 
+    [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private EntityQuery<KsPowerSwitchComponent> _switchQuery = default!;
+
+    /// <summary>
+    ///     How long after a remote switch the bus coming round still counts as the switch's doing: the power network
+    ///         takes a few ticks to settle.
+    /// </summary>
+    private static readonly TimeSpan RemoteSwitchWindow = TimeSpan.FromSeconds(1);
+
     private static readonly Vector2i[] Neighbours = KsRaidTileSystem.Neighbours;
 
     /// <summary>
@@ -52,9 +63,10 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Switches the raid's generator on or off from afar, as if by hand: a player can switch it back. Does nothing
-    ///         to a cut cable, an unanchored or switched-off injector or a destroyed plant, so switching on does not
-    ///         undo sabotage. False if the map has no generator left to switch.
+    ///     Switches the raid's plant from afar, as if by hand: a player can switch it back. Off is the generator's switch
+    ///         alone. On is both the generator's and the injector's, whoever switched them off, so it undoes the
+    ///         switches and nothing else: a cut cable, an unanchored or a destroyed machine stays as it is, and the bus
+    ///         stays dead. False if the map has no generator left to switch.
     /// </summary>
     public bool TrySwitchPower(Entity<KsRaidPowerComponent?> raidMap, bool on)
     {
@@ -65,12 +77,29 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
             return false;
         }
 
-        // A switch the bus is already at changes nothing, and must not mark the next change as this one.
-        if (IsPowered(raidMap.Owner) != on)
+        var injectorUid = on && raidMap.Comp.Injector is { } plantInjectorUid && !TerminatingOrDeleted(plantInjectorUid)
+            ? plantInjectorUid
+            : (EntityUid?) null;
+
+        // A switch the bus is already at, or that moves no switch, changes nothing, and must not mark the next change
+        // as this one.
+        var movesASwitch = IsSwitchedOn(generatorUid) != on || (injectorUid != null && !IsSwitchedOn(injectorUid.Value));
+        if (IsPowered(raidMap.Owner) != on && movesASwitch)
+        {
             raidMap.Comp.RemoteSwitch = on;
+            raidMap.Comp.RemoteSwitchEnd = _gameTiming.CurTime + RemoteSwitchWindow;
+        }
 
         _powerSwitchSystem.SetOn(generatorUid, on);
+        if (injectorUid is { } injectorToSwitch)
+            _powerSwitchSystem.SetOn(injectorToSwitch, true);
+
         return true;
+    }
+
+    private bool IsSwitchedOn(EntityUid uid)
+    {
+        return _switchQuery.TryComp(uid, out var switchComponent) && switchComponent.On;
     }
 
     [SubscribeLocalEvent]
@@ -84,7 +113,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         {
             if (!raidPowerComponent.HasBeenLive)
                 cause = KsRaidPowerChangeCause.Opening;
-            else if (raidPowerComponent.RemoteSwitch == args.Live)
+            else if (raidPowerComponent.RemoteSwitch == args.Live && _gameTiming.CurTime <= raidPowerComponent.RemoteSwitchEnd)
                 cause = KsRaidPowerChangeCause.Remote;
 
             raidPowerComponent.HasBeenLive |= args.Live;

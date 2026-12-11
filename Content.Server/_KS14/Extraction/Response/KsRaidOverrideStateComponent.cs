@@ -79,8 +79,22 @@ public sealed partial class KsRaidOverrideStateComponent : Component
     public bool Forced;
 
     /// <summary>
-    ///     The Redacted have switched the power back on once, and do not again.
+    ///     The Redacted have announced switching the power back on, once, and do not again.
     /// </summary>
     [ViewVariables]
     public bool PowerRestored;
+
+    /// <summary>
+    ///     The crew's switch-on has been sent and the bus has not followed yet: if it comes live as a remote change it
+    ///         is theirs to announce. Cleared by any change of the bus.
+    /// </summary>
+    [ViewVariables]
+    public bool RestoreRequested;
+
+    /// <summary>
+    ///     When the crew switch the plant back on, after the power went down while they held the console; null when
+    ///         nothing is scheduled.
+    /// </summary>
+    [ViewVariables, AutoPausedField]
+    public TimeSpan? RestoreAt;
 }

@@ -57,10 +57,20 @@ public sealed partial class KsRaidOverrideComponent : Component
     public TimeSpan MinGain = TimeSpan.FromSeconds(60);
 
     /// <summary>
-    ///     Whether the Redacted, on arriving, switch the plant back on if it was their own cut that left it down.
+    ///     Whether the Redacted keep the plant on from the core: on arriving, and again <see cref="RestoreDelay"/> after
+    ///         the power goes down while they hold the console, they switch the plant's generator and injector back on
+    ///         (whoever switched them off). That undoes switches only: a cut cable, an unanchored or a destroyed machine
+    ///         keeps the plant down until a contractor repairs it, and the override starts when they do.
     /// </summary>
     [DataField]
     public bool RestorePower = true;
+
+    /// <summary>
+    ///     How long after the power goes down, with the crew at the core, they switch it back on: what flipping a switch
+    ///         off buys the contractors.
+    /// </summary>
+    [DataField]
+    public TimeSpan RestoreDelay = TimeSpan.FromSeconds(20);
 
     /// <summary>
     ///     Whether each arriving member's post becomes the tile in front of the console, so the squad keeps coming back to it.

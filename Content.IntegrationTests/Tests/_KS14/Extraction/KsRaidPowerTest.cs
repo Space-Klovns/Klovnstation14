@@ -9,6 +9,7 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.Power;
 using Content.Server.Power.Components;
 using Content.Shared._KS14.Extraction.Themes.Power;
+using Content.Shared._KS14.Power;
 using Content.Shared._KS14.Power.Bus;
 using Content.Shared.Doors.Components;
 using Content.Shared.Light.Components;
@@ -365,6 +366,50 @@ public sealed class KsRaidPowerTest : GameTest
 
         await EndRaid(ruleUid);
     }
+
+    [Test]
+    public async Task SwitchingOnFromAfarUndoesBothSwitchesAndSwitchingOffOnlyTheGenerators()
+    {
+        var probe = Server.System<KsRaidPowerProbeSystem>();
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+        var raidMapUid = await WaitForRaid(ruleUid);
+        var powerSystem = Server.System<KsRaidPowerSystem>();
+        var switchSystem = Server.System<KsPowerSwitchSystem>();
+        var power = SComp<KsRaidPowerComponent>(raidMapUid);
+
+        // The injector off by hand: the generator is untouched, and the bus is dead.
+        await Server.WaitPost(() =>
+        {
+            switchSystem.SetOn(power.Injector!.Value, false);
+        });
+        await Pair.RunTicksSync(SettleTicks);
+        await Server.WaitPost(() => probe.Records.Clear());
+        Assert.That(powerSystem.IsPowered(raidMapUid), Is.False, "precondition: the injector's switch is the bus's");
+
+        await Server.WaitPost(() => Assert.That(powerSystem.TrySwitchPower(raidMapUid, true), Is.True));
+        await Pair.RunTicksSync(SettleTicks);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(IsSwitchedOn(power.Generator!.Value), Is.True);
+            Assert.That(IsSwitchedOn(power.Injector!.Value), Is.True, "switching on from afar should undo the injector's switch too");
+            Assert.That(powerSystem.IsPowered(raidMapUid), Is.True);
+            Assert.That(probe.Records.Select(record => (record.Powered, record.Cause)), Is.EqualTo(new[] { (true, KsRaidPowerChangeCause.Remote) }));
+            probe.Records.Clear();
+        });
+
+        await Server.WaitPost(() => Assert.That(powerSystem.TrySwitchPower(raidMapUid, false), Is.True));
+        await Pair.RunTicksSync(SettleTicks);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(IsSwitchedOn(power.Generator!.Value), Is.False);
+            Assert.That(IsSwitchedOn(power.Injector!.Value), Is.True, "switching off from afar is the generator's alone");
+            Assert.That(probe.Records.Select(record => (record.Powered, record.Cause)), Is.EqualTo(new[] { (false, KsRaidPowerChangeCause.Remote) }));
+        });
+
+        await EndRaid(ruleUid);
+    }
+
+    private bool IsSwitchedOn(EntityUid uid) => SComp<KsPowerSwitchComponent>(uid).On;
 
     /// <summary>
     ///     Every airlock on the map that opens into a room, with that room's zone.

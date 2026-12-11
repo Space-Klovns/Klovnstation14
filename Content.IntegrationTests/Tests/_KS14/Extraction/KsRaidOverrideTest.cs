@@ -72,7 +72,7 @@ public sealed partial class KsRaidOverrideProbeSystem : EntitySystem
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsRaidOverrideSystem))]
-public sealed class KsRaidOverrideTest : GameTest
+public sealed partial class KsRaidOverrideTest : GameTest
 {
     private readonly EntProtoId _rule = "KsTestExtractionRuleOverride";
     private readonly EntProtoId _slowRule = "KsTestExtractionRuleOverrideSlow";
@@ -118,6 +118,7 @@ public sealed class KsRaidOverrideTest : GameTest
     windUp: 10
     countdown: 60
     minGain: 20
+    restoreDelay: 6
 
 # Its squads are out of time at once, so none arrives.
 - type: entity
@@ -434,7 +435,8 @@ public sealed class KsRaidOverrideTest : GameTest
                 });
                 break;
             case StopPath.PowerCut:
-                await SetGenerator(mapUid, on: false);
+                // Sabotage: a switch the crew would put back (RestoreDelay) does not keep it stopped.
+                await Break(mapUid, Sabotage.UnanchoredInjector);
                 break;
             case StopPath.Contractor:
                 await Move(crew, FarFromConsole(ruleUid, mapUid));

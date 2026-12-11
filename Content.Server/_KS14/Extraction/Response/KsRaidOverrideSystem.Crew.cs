@@ -41,17 +41,8 @@ public sealed partial class KsRaidOverrideSystem
                 _npcHomeSystem.SetHome(memberUid, stateComponent.ConsoleFront);
         }
 
-        // Their own cut, put right from the core, so the console has power to work with. Anyone else's stays as it is.
-        if (overrideComponent.RestorePower
-            && !stateComponent.PowerRestored
-            && _responseStateQuery.TryComp(args.RaidMapUid, out var responseStateComponent)
-            && responseStateComponent.PowerCut == KsRaidResponsePowerCut.Cut
-            && !_raidPowerSystem.IsPowered(args.RaidMapUid)
-            && _raidPowerSystem.TrySwitchPower(args.RaidMapUid, on: true))
-        {
-            stateComponent.PowerRestored = true;
-            _raidAnnouncementSystem.Announce(args.RaidMapUid, KsPopupMessage.Create(PowerRestoredMessage));
-        }
+        // Whoever put the power out, the console needs it: switch it back on from the core.
+        TryRestorePower((args.RaidMapUid, stateComponent));
 
         TryBeginWindUp((args.RaidMapUid, stateComponent), overrideComponent);
     }
