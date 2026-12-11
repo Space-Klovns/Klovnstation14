@@ -37,27 +37,27 @@ public sealed class KsInternalsVaporTests : GameTest
     private static readonly EntProtoId BreathMaskPrototype = "ClothingMaskBreath";
     private static readonly EntProtoId OxygenTankPrototype = "OxygenTankFilled";
 
+    /// <summary>
+    ///     Liquid water a tank holds in these tests, and expects to still hold after any number of breaths.
+    /// </summary>
+    private const float TankLiquidUnits = 20f;
+
     private sealed record Breather(
         EntityUid Human,
         Entity<GasTankComponent> Tank,
         List<Entity<LungComponent>> Lungs);
 
     /// <summary>
-    ///     A human on internals from a tank of its usual gas, holding ethanol vapor and some liquid water. The vapor is
+    ///     A tank of its usual gas, holding ethanol vapor and <see cref="TankLiquidUnits"/> of liquid water. The vapor is
     ///         <paramref name="vaporFraction"/> of the gas's moles.
     /// </summary>
-    private Breather SetUpBreather(TestMapData testMap, float vaporFraction, float? releasePressure = null)
+    private Entity<GasTankComponent> SetUpTank(TestMapData testMap, float vaporFraction, float? releasePressure = null)
     {
         var entMan = Pair.Server.EntMan;
         var properties = entMan.System<KsFluidmosPropertiesSystem>();
-        var bodySystem = entMan.System<BodySystem>();
-        var internalsSystem = entMan.System<InternalsSystem>();
 
         Assert.That(properties.TryGetProperties(EthanolReagent, out _), "Ethanol has no Fluidmos properties.");
 
-        var human = entMan.SpawnEntity(HumanPrototype, testMap.GridCoords);
-        var internals = entMan.GetComponent<InternalsComponent>(human);
-        var mask = entMan.SpawnEntity(BreathMaskPrototype, testMap.GridCoords);
         var tankUid = entMan.SpawnEntity(OxygenTankPrototype, testMap.GridCoords);
         var tank = new Entity<GasTankComponent>(tankUid, entMan.GetComponent<GasTankComponent>(tankUid));
 
@@ -66,13 +66,28 @@ public sealed class KsInternalsVaporTests : GameTest
 
         tank.Comp.Air.Temperature = Atmospherics.T20C;
         tank.Comp.Air.Fluid = new KsFluidMixture();
-        tank.Comp.Air.Fluid.AddLiquid(new KsFluidReagentKey(WaterReagent, null), 20f);
+        tank.Comp.Air.Fluid.AddLiquid(new KsFluidReagentKey(WaterReagent, null), TankLiquidUnits);
         tank.Comp.Air.Fluid.SetAmount(
             new KsFluidReagentKey(EthanolReagent, null),
             new KsFluidAmount(0f, 0f, vaporFraction * tank.Comp.Air.TotalMoles));
+        return tank;
+    }
+
+    /// <summary>
+    ///     A human on internals from <paramref name="tank"/>.
+    /// </summary>
+    private Breather SetUpBreather(TestMapData testMap, Entity<GasTankComponent> tank)
+    {
+        var entMan = Pair.Server.EntMan;
+        var bodySystem = entMan.System<BodySystem>();
+        var internalsSystem = entMan.System<InternalsSystem>();
+
+        var human = entMan.SpawnEntity(HumanPrototype, testMap.GridCoords);
+        var internals = entMan.GetComponent<InternalsComponent>(human);
+        var mask = entMan.SpawnEntity(BreathMaskPrototype, testMap.GridCoords);
 
         internalsSystem.ConnectBreathTool((human, internals), mask);
-        Assert.That(internalsSystem.TryConnectTank((human, internals), tankUid), "Could not connect the tank.");
+        Assert.That(internalsSystem.TryConnectTank((human, internals), tank.Owner), "Could not connect the tank.");
         Assert.That(internalsSystem.AreInternalsWorking(human), "Internals are not working.");
 
         var body = entMan.GetComponent<BodyComponent>(human);
@@ -102,6 +117,24 @@ public sealed class KsInternalsVaporTests : GameTest
         return (float)total;
     }
 
+    /// <summary>
+    ///     Ethanol vapor the lungs hold back for the next breath, in the units it will become.
+    /// </summary>
+    private float PendingEthanolUnits(Breather breather)
+    {
+        var entMan = Pair.Server.EntMan;
+        var properties = entMan.System<KsFluidmosPropertiesSystem>();
+        var total = 0f;
+        foreach (var lung in breather.Lungs)
+        {
+            if (entMan.TryGetComponent(lung.Owner, out KsLungVaporComponent? vapor) &&
+                vapor.Pending.TryGetAmount(new KsFluidReagentKey(EthanolReagent, null), out var ethanol))
+                total += ethanol.Vapor / properties.GetMolesPerUnit(EthanolReagent);
+        }
+
+        return total;
+    }
+
     private float BloodEthanolUnits(Breather breather)
     {
         var solutionSystem = Pair.Server.System<SharedSolutionContainerSystem>();
@@ -112,8 +145,7 @@ public sealed class KsInternalsVaporTests : GameTest
 
     /// <summary>
     ///     Whatever the breaths do, the ethanol in the tank, the lungs and the blood adds up to what the tank started
-    ///         with. A dilute tank breathes out less than the 0.01u a lung can take in one breath, and a fraction of a step
-    ///         is always left over: both go back to the tank.
+    ///         with. A fraction of a 0.01u step is always left over in a breath, and waits in the lung.
     /// </summary>
     [Test]
     [TestCase(0.01f)]
@@ -126,7 +158,7 @@ public sealed class KsInternalsVaporTests : GameTest
         await server.WaitAssertion(() =>
         {
             var respiratorSystem = server.EntMan.System<RespiratorSystem>();
-            var breather = SetUpBreather(testMap, vaporFraction);
+            var breather = SetUpBreather(testMap, SetUpTank(testMap, vaporFraction));
             var before = TankEthanolUnits(breather);
             Assert.That(before, Is.GreaterThan(0f), "The tank has no ethanol vapor.");
 
@@ -135,16 +167,17 @@ public sealed class KsInternalsVaporTests : GameTest
                 respiratorSystem.Inhale(breather.Human);
                 respiratorSystem.Exhale(breather.Human, new GasMixture());
 
-                var after = TankEthanolUnits(breather) + LungEthanolUnits(breather) + BloodEthanolUnits(breather);
+                var after = TankEthanolUnits(breather) + PendingEthanolUnits(breather) + LungEthanolUnits(breather) + BloodEthanolUnits(breather);
                 Assert.That(after, Is.EqualTo(before).Within(0.0005f), $"Ethanol was created or destroyed by breath {breath}.");
             }
 
-            Assert.That(breather.Tank.Comp.Air.Fluid!.LiquidUnits, Is.EqualTo(20f).Within(0.001f), "The tank lost liquid to a breath.");
+            Assert.That(breather.Tank.Comp.Air.Fluid!.LiquidUnits, Is.EqualTo(TankLiquidUnits).Within(0.001f), "The tank lost liquid to a breath.");
         });
     }
 
     /// <summary>
-    ///     A breath of vapor is more than a lung passes on in one go. The rest goes to the bloodstream, not the bin.
+    ///     A breath of vapor is more than a lung passes on in one go. The rest goes to the bloodstream, not the bin, except the
+    ///         fraction of a 0.01u step that waits in the lung for the next breath.
     /// </summary>
     [Test]
     public async Task VaporPastTheLungTransferRateReachesTheBlood()
@@ -156,7 +189,7 @@ public sealed class KsInternalsVaporTests : GameTest
         {
             var entMan = server.EntMan;
             var respiratorSystem = entMan.System<RespiratorSystem>();
-            var breather = SetUpBreather(testMap, 0.9f, Atmospherics.OneAtmosphere);
+            var breather = SetUpBreather(testMap, SetUpTank(testMap, 0.9f, Atmospherics.OneAtmosphere));
             var before = TankEthanolUnits(breather);
 
             respiratorSystem.Inhale(breather.Human);
@@ -170,7 +203,7 @@ public sealed class KsInternalsVaporTests : GameTest
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(LungEthanolUnits(breather), Is.EqualTo(0f), "The lungs kept vapor after exhaling.");
-                Assert.That(BloodEthanolUnits(breather), Is.EqualTo(breathUnits).Within(0.0005f),
+                Assert.That(BloodEthanolUnits(breather), Is.EqualTo(breathUnits - PendingEthanolUnits(breather)).Within(0.0005f),
                     "Vapor the lungs could not pass on did not all reach the bloodstream.");
             }
         });
@@ -190,15 +223,98 @@ public sealed class KsInternalsVaporTests : GameTest
         {
             var entMan = server.EntMan;
             var gasTankSystem = entMan.System<GasTankSystem>();
-            var dryBreather = SetUpBreather(testMap, 0f);
-            dryBreather.Tank.Comp.Air.Fluid = null;
-            var wetBreather = SetUpBreather(testMap, 0f);
+            var dryTank = SetUpTank(testMap, 0f);
+            dryTank.Comp.Air.Fluid = null;
+            var wetTank = SetUpTank(testMap, 0f);
 
-            var dryBreath = gasTankSystem.RemoveAirOutput(dryBreather.Tank, Atmospherics.BreathVolume);
-            var wetBreath = gasTankSystem.RemoveAirOutput(wetBreather.Tank, Atmospherics.BreathVolume);
+            var dryBreath = gasTankSystem.RemoveAirOutput(dryTank, Atmospherics.BreathVolume);
+            var wetBreath = gasTankSystem.RemoveAirOutput(wetTank, Atmospherics.BreathVolume);
 
             Assert.That(wetBreath.TotalMoles, Is.EqualTo(dryBreath.TotalMoles).Within(dryBreath.TotalMoles * 0.001f),
                 "Liquid in the tank shrank the breath's gas.");
+        });
+    }
+
+    /// <summary>
+    ///     A draw from a tank full of liquid delivers the tank's vapor but none of its liquid.
+    /// </summary>
+    [Test]
+    public async Task InternalsDeliverVaporButNoLiquid()
+    {
+        var server = Pair.Server;
+        var testMap = await Pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var gasTankSystem = server.EntMan.System<GasTankSystem>();
+            var tank = SetUpTank(testMap, 0.3f, Atmospherics.OneAtmosphere);
+            Assert.That(tank.Comp.Air.FluidCapable, "Gas tank air cannot hold fluid.");
+
+            var vaporBefore = tank.Comp.Air.Fluid!.VaporMoles;
+            var breath = gasTankSystem.RemoveAirOutput(tank, Atmospherics.BreathVolume);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(breath.TotalMoles, Is.GreaterThan(0f), "Internals delivered no gas.");
+                Assert.That(breath.Fluid, Is.Not.Null, "Internals delivered no vapor.");
+                Assert.That(breath.Fluid!.VaporMoles, Is.GreaterThan(0f), "Internals delivered no vapor.");
+                Assert.That(breath.Fluid.LiquidUnits, Is.EqualTo(0f), "Internals delivered liquid.");
+                Assert.That(tank.Comp.Air.Fluid!.LiquidUnits, Is.EqualTo(TankLiquidUnits).Within(0.001f), "The tank lost liquid to a breath.");
+                Assert.That(tank.Comp.Air.Fluid.VaporMoles, Is.LessThan(vaporBefore), "The tank kept all its vapor.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A tank so dilute that one breath carries under the 0.01u a solution holds still delivers its vapor: the
+    ///         fraction waits in the lung, and the ethanol is conserved all the while.
+    /// </summary>
+    [Test]
+    public async Task DiluteTankDeliversOverManyBreaths()
+    {
+        var server = Pair.Server;
+        var testMap = await Pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var entMan = server.EntMan;
+            var respiratorSystem = entMan.System<RespiratorSystem>();
+            var gasTankSystem = entMan.System<GasTankSystem>();
+            var properties = entMan.System<KsFluidmosPropertiesSystem>();
+
+            // Halve the vapor fraction until a breath carries well under one step, measured on a tank of its own.
+            var vaporFraction = 0.01f;
+            float breathUnits;
+            do
+            {
+                vaporFraction /= 2f;
+                var probeTank = SetUpTank(testMap, vaporFraction);
+                var vaporBefore = probeTank.Comp.Air.Fluid!.VaporMoles;
+                gasTankSystem.RemoveAirOutput(probeTank, Atmospherics.BreathVolume);
+                breathUnits = (vaporBefore - probeTank.Comp.Air.Fluid.VaporMoles) / properties.GetMolesPerUnit(EthanolReagent);
+            }
+            while (breathUnits > 0.005f && vaporFraction > 1e-9f);
+
+            Assert.That(breathUnits, Is.GreaterThan(0f).And.LessThan(0.01f), "No breath carries a fraction of a step.");
+
+            var breather = SetUpBreather(testMap, SetUpTank(testMap, vaporFraction));
+            var before = TankEthanolUnits(breather);
+
+            // Enough breaths to gather several steps, with room to spare.
+            var breaths = (int)(0.05f / breathUnits) + 10;
+            var delivered = false;
+            for (var breath = 0; breath < breaths && !delivered; breath++)
+            {
+                respiratorSystem.Inhale(breather.Human);
+                respiratorSystem.Exhale(breather.Human, new GasMixture());
+
+                var total = TankEthanolUnits(breather) + PendingEthanolUnits(breather) + LungEthanolUnits(breather) + BloodEthanolUnits(breather);
+                Assert.That(total, Is.EqualTo(before).Within(before * 0.001f + 1e-6f), $"Ethanol was created or destroyed by breath {breath}.");
+
+                delivered = LungEthanolUnits(breather) + BloodEthanolUnits(breather) > 0f;
+            }
+
+            Assert.That(delivered, "A tank too dilute for one breath never delivered its ethanol.");
         });
     }
 
