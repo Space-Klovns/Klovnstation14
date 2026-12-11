@@ -146,6 +146,9 @@ public sealed class KsRaidScavengerCombatTest : GameTest
 
                 hostiles[row] = SpawnHostile(gridUid, 0.5f, rowY + 0.5f);
                 scavengers[row] = SpawnScavenger(gridUid, 5.5f, rowY + 0.5f);
+
+                // In company: one always on its own is defensive and takes cover with a shot, not out of sight (KsNpcSoloSystem).
+                SpawnScavenger(gridUid, 5.5f, rowY + 2.5f);
             }
         });
 

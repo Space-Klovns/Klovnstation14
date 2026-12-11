@@ -8,7 +8,7 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///         prototypes, and the Redacted through <c>KsRaidResponse.arrivalComponents</c>); turrets never.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem), typeof(KsNpcSurviveSystem), typeof(KsNpcLoneSurvivorSystem),
+[Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem), typeof(KsNpcSurviveSystem), typeof(KsNpcLoneSurvivorSystem), typeof(KsNpcSoloSystem),
     typeof(KsNpcHesitationSystem), typeof(KsNpcOpenReloadSystem))]
 public sealed partial class KsNpcFairnessComponent : Component
 {
@@ -52,6 +52,13 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [DataField, AlwaysPushInheritance]
     public KsNpcFriendlyFireSettings? FriendlyFire;
+
+    /// <summary>
+    ///     Defending, strategic play when always on its own: cover with a line of fire, falling back, watching the way in.
+    ///         Null for none: it fights alone as it does in company. See <see cref="KsNpcSoloSystem"/>.
+    /// </summary>
+    [DataField, AlwaysPushInheritance]
+    public KsNpcSoloSettings? Solo;
 
     // Runtime state below: not saved, not settable from VV.
 
@@ -160,6 +167,25 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan? LoneSurvivorSince;
+
+    /// <summary>
+    ///     The soonest a solo NPC looks for cover with a line of fire again (<see cref="KsNpcSoloSettings.CoverInterval"/>).
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan SoloCoverReadyAt;
+
+    /// <summary>
+    ///     The soonest a solo NPC gives ground again (<see cref="KsNpcSoloSettings.FallBackInterval"/>).
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan SoloFallBackReadyAt;
+
+    /// <summary>
+    ///     The soonest a solo NPC sets up a watch again: the end of its last one plus
+    ///         <see cref="KsNpcSoloSettings.AmbushRearmTime"/>.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan SoloAmbushReadyAt;
 
     /// <summary>
     ///     Until when it holds fire, shaken by a comrade dropping near it (<see cref="KsNpcHesitationSystem"/>).

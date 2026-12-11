@@ -11,7 +11,7 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///         <see cref="KsNpcFairnessComponent"/> go down within that range, and was then left with no living one within it
 ///         (<see cref="KsNpcFairnessComponent.LoneSurvivorSince"/>, set when the ally goes down). An NPC that was always on its
 ///         own is no survivor and fights as any other. While it is alone in its fight (<see cref="IsAloneInFight"/>: a
-///         survivor, and still nobody near), it never pushes, and does not close in while a lone retreat is armed
+///         survivor, and still nobody near, or a solo NPC), it never pushes, and does not close in while a lone retreat is armed
 ///         (<see cref="IsLoneCloseInBarred"/>). Once nothing is in sight it gets to cover and holds a corner
 ///         (<c>LoneRetreatDuePrecondition</c>, then <c>StartLoneHoldOperator</c>) for a time drawn between
 ///         <see cref="KsNpcSurviveSettings.LoneMinHoldTime"/> and <see cref="KsNpcSurviveSettings.LoneMaxHoldTime"/>: the hold
@@ -69,12 +69,33 @@ public sealed partial class KsNpcLoneSurvivorSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Whether <paramref name="uid"/> is alone in its fight, so that it never pushes: a lone survivor
+    ///         (<see cref="IsAloneSurvivor"/>) or an NPC that is always on its own (<see cref="IsSolo"/>). Two sources, one
+    ///         posture. False for an NPC with neither kind of settings. Pure: a lookup.
+    /// </summary>
+    public bool IsAloneInFight(EntityUid uid)
+    {
+        return IsAloneSurvivor(uid) || IsSolo(uid);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="uid"/> has <see cref="KsNpcFairnessComponent.Solo"/> settings and no living friendly NPC with
+    ///         <see cref="KsNpcFairnessComponent"/> within <see cref="KsNpcSoloSettings.CompanyRange"/>. Pure: a lookup.
+    /// </summary>
+    public bool IsSolo(EntityUid uid)
+    {
+        return _fairnessQuery.TryComp(uid, out var fairnessComponent) &&
+               fairnessComponent.Solo is { } settings &&
+               !HasCompanyNear(uid, settings.CompanyRange);
+    }
+
+    /// <summary>
     ///     Whether <paramref name="uid"/> is a lone survivor (<see cref="KsNpcFairnessComponent.LoneSurvivorSince"/>, within
     ///         <see cref="KsNpcSurviveSettings.LoneMemory"/>) with still no living friendly NPC with
     ///         <see cref="KsNpcFairnessComponent"/> within <see cref="KsNpcSurviveSettings.AloneRange"/>. False for an NPC
     ///         without the settings, and for one that was always on its own. Pure: a lookup.
     /// </summary>
-    public bool IsAloneInFight(EntityUid uid)
+    public bool IsAloneSurvivor(EntityUid uid)
     {
         if (!_fairnessQuery.TryComp(uid, out var fairnessComponent) ||
             fairnessComponent.Survive is not { AloneRange: { } aloneRange } settings ||
@@ -96,7 +117,7 @@ public sealed partial class KsNpcLoneSurvivorSystem : EntitySystem
     {
         return _fairnessQuery.TryComp(uid, out var fairnessComponent) &&
                _gameTiming.CurTime >= fairnessComponent.LoneRetreatReadyAt &&
-               IsAloneInFight(uid);
+               IsAloneSurvivor(uid);
     }
 
     /// <summary>
@@ -112,7 +133,7 @@ public sealed partial class KsNpcLoneSurvivorSystem : EntitySystem
             return false;
         }
 
-        return IsAloneInFight(uid);
+        return IsAloneSurvivor(uid);
     }
 
     /// <summary>
