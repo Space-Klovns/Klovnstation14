@@ -24,7 +24,7 @@
       flatReductions: #KS14 change: armor prot rework
         Blunt: 3
         Slash: 3
-        Piercing: 4
+        Piercing: 4 # KS14: 5.7 -> 4
         Heat: 2
   - type: ExplosionResistance
     damageCoefficient: 0.90
@@ -69,7 +69,7 @@
         Piercing: 0.4
         Heat: 0.9
       flatReductions: #KS14 change: armor prot rework
-        Piercing: 10
+        Piercing: 10 # KS14: 10.3 -> 10
   - type: ExplosionResistance
     damageCoefficient: 0.80
 
@@ -91,7 +91,7 @@
         Piercing: 0.9
         Heat: 0.4
       flatReductions: #KS14 change: armor prot rework
-        Heat: 7
+        Heat: 3
   - type: Reflect
     reflectProb: 0.8
     reflects:
@@ -126,9 +126,9 @@
       flatReductions: #KS14 change: armor prot rework
         Blunt: 5
         Slash: 5
-        Piercing: 5
-        Heat: 5
-        Caustic: 5
+        Piercing: 5 # KS14: 8.9 -> 5
+        Heat: 3
+        Caustic: 3
   - type: ExplosionResistance
     damageCoefficient: 0.65
   - type: GroupExamine
@@ -177,7 +177,7 @@
         Piercing: 0.3
         Heat: 0.9
       flatReductions: #KS14 change: armor prot rework
-        Piercing: 11
+        Piercing: 11 # KS14: 11.6 -> 11
   - type: ExplosionResistance # KS14 modified
     damageCoefficient: 0.9
   - type: StaticPrice
@@ -202,12 +202,13 @@
       coefficients:
         Blunt: 0.7
         Slash: 0.7
-        Piercing: 0.65
+        Piercing: 0.65 # KS14: 0.7 -> 0.65
         Heat: 0.3
         Radiation: 0.5
         Caustic: 0.5
       flatReductions: #KS14 change: armor prot rework
-        Heat: 7
+        Heat: 3
+        # KS14: removed Piercing: 5.7 (flatReductions)
   - type: ExplosionResistance
     damageCoefficient: 0.5
   - type: Reflect
@@ -239,7 +240,7 @@
         Piercing: 0.4
         Heat: 0.9
       flatReductions: #KS14 change: armor prot rework
-        Piercing: 10
+        Piercing: 10 # KS14: 10.3 -> 10
   - type: ExplosionResistance
     damageCoefficient: 0.9
 
@@ -271,9 +272,9 @@
       flatReductions: #KS14 change: armor prot rework
         Blunt: 10
         Slash: 10
-        Piercing: 10
-        Heat: 10
-        Caustic: 5
+        Piercing: 10 # KS14: 11 -> 10
+        Heat: 3
+        Caustic: 3
   - type: ExplosionResistance
     damageCoefficient: 0.35
   - type: StaminaResistance # do not add these to other equipment or mobs, we don't want to microbalance these everywhere
@@ -354,6 +355,7 @@
       flatReductions: #KS14 change: armor prot rework
         Blunt: 6
         Slash: 6
+        # KS14: removed Piercing: 6.6 (flatReductions)
   - type: ClothingSpeedModifier # KS14 modified
     walkModifier: 1
     sprintModifier: 1

@@ -21,7 +21,7 @@
       flatReductions: #KS14 change: armor prot rework
         Blunt: 1.5
         Slash: 1.5
-        Piercing: 2
+        Piercing: 2 # KS14: 3.1 -> 2
         Heat: 3
         Cold: 3
         Shock: 5
@@ -57,7 +57,7 @@
         Slash: 4
         Piercing: 3
         Heat: 3
-        Radiation: 5
+        Radiation: 3
 
 # Black plate armour, with sprites from Stalker14. Between a bulletproof vest and the raid suit: all-round protection, no
 #   resistance to vacuum, and the suit storage slot an air tank goes in.

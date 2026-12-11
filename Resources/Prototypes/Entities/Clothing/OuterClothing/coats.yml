@@ -76,7 +76,7 @@
       flatReductions: #KS14 change: armor prot rework
         Blunt: 4
         Slash: 4
-        Piercing: 6
+        Piercing: 6 # KS14: 7.4 -> 6
         Heat: 3
   - type: ExplosionResistance # KS14 modified
     damageCoefficient: 0.9
