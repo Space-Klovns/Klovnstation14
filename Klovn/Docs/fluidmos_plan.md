@@ -418,8 +418,11 @@ Add `GasMixture.Klovn.Fluid.cs` and KS-marked one-liners in `GasMixture.cs`.
 - `RemoveRatio`, `CopyFrom`, `Clear`, `Multiply`, `Clone`, `Equals`, `GetHashCode`: each gets one null-guarded fluid
   line.
 - New methods:
-  - `RemoveRatio(ratio, includeLiquid: false)` for gas-tank internals and the gas side of the phase separator.
+  - `RemoveRatio(ratio, includeLiquid: false)` for the gas side of the phase separator.
   - `RemoveLiquidRatio(ratio)` for the liquid side of the phase separator.
+  - `Remove(amount, includeLiquid: false)` and `RemoveVolumeAtPressure(..., includeLiquid: false)` for gas-tank
+    internals: the liquid stays in the tank and out of the draw's denominator.
+  - `KsReturnUnbreathableVaporTo(origin, propertiesSystem)` gives back the vapor a lung can't convert exactly.
 
 `SharedAtmosphereSystem.Gases.cs`, KS-marked:
 - `GetHeatCapacity`, both overloads: add `Fluid.HeatCapacity / HeatScale` so scaling stays consistent with gas.
@@ -688,8 +691,8 @@ Call it after the tile→pipe Remove in siphoning devices.
   - `Air` is already a DataField, so a mapper can prefill one with YAML `fluid: reagents: [...]`.
   - Add a `KsFluidmosCanisterWater` example prototype under `_KS14/Fluidmos/`.
   - Add fluid entries to the canister BUI state (KS-marked field) and list them in the window.
-- **Gas tanks**: internals draws use `includeLiquid: false` and exclude vapor, so nobody inhales fluid. The release
-  valve goes through `ReleaseToTile`.
+- **Gas tanks**: internals draws take vapor with the gas but leave liquid and solid in the tank, so a breath carries the
+  tank's vapor into the lungs as reagents. The release valve goes through `ReleaseToTile`.
 - **`KsFluidPort`**: a unary atmos device under `Server/_KS14/Fluidmos/Devices/` and `Shared/_KS14/Fluidmos/`.
   - It holds a `fluidport` solution (300u) with Refillable, Drainable and Examinable solution components, so beakers,
     jugs and plumbing can work with it.
@@ -1152,7 +1155,7 @@ values from the constants and prototypes rather than copying numbers into the te
   - The scrubber absorbs smoke, and a siphoning vent drains a puddle.
   - The fluid port round-trips reagent data.
   - Phase-separator outputs.
-  - Gas-tank internals deliver no fluid.
+  - Gas-tank internals deliver vapor but no liquid or solid.
   - Splitting a pipe net and reconnecting it conserves fluid.
 - **`KsPuddlePhaseTests`**:
   - A hot water puddle boils down to `Tb(P)` and adds the matching WaterVapor moles to its tile.

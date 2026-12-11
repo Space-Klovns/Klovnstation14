@@ -16,6 +16,14 @@
     - Saw open ribcage
     blacklistedTargets:
     - start
+  - type: KsWoundTending # enabled by SurgeryGraph while the incision is open
+    entries:
+    - group: Brute
+      quality: Clamping
+    - group: Burn
+      quality: Clamping
+    - group: Toxin
+      quality: Detoxification
   - type: WormWithoutOrgans
     categories:
     - FootLeft
