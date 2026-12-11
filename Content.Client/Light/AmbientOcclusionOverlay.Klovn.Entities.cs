@@ -2,7 +2,6 @@ using System.Numerics;
 using Content.Client._KS14.Light;
 using Content.Client.Graphics;
 using Content.Shared.Placeable;
-using Content.Shared.Stealth.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Utility;
@@ -31,8 +30,7 @@ public sealed partial class AmbientOcclusionOverlay
     // A pile of items blurs into one blob: past the first few on a tile, another silhouette changes nothing visible.
     private const int MaxItemsPerTile = 10;
 
-    // Barely visible sprites (faded wallmounts, cloaked things) cast nothing visible either. Stealth hides a sprite with a
-    //      shader, not its colour, so a stealthed one is left out by its StealthComponent.
+    // Barely visible sprites (faded wallmounts, cloaked things) cast nothing visible either.
     private const float MinCasterAlpha = 0.1f;
 
     // Items drawn so far this frame per world tile, for MaxItemsPerTile.
@@ -46,7 +44,6 @@ public sealed partial class AmbientOcclusionOverlay
 
     private EntityQuery<SpriteComponent> _spriteQuery;
     private EntityQuery<PlaceableSurfaceComponent> _placeableSurfaceQuery;
-    private EntityQuery<StealthComponent> _stealthQuery;
     private bool _queriesResolved;
 
     /// <summary>
@@ -74,7 +71,6 @@ public sealed partial class AmbientOcclusionOverlay
         {
             _spriteQuery = _entManager.GetEntityQuery<SpriteComponent>();
             _placeableSurfaceQuery = _entManager.GetEntityQuery<PlaceableSurfaceComponent>();
-            _stealthQuery = _entManager.GetEntityQuery<StealthComponent>();
             _queriesResolved = true;
         }
 
@@ -93,8 +89,7 @@ public sealed partial class AmbientOcclusionOverlay
             if (!_spriteQuery.TryComp(uid, out var spriteComponent)
                 || !spriteComponent.Visible
                 || spriteComponent.DrawDepth >= KsAmbientOcclusionCasterSystem.MinEffectDrawDepth
-                || spriteComponent.Color.A < MinCasterAlpha
-                || _stealthQuery.TryComp(uid, out var stealthComponent) && stealthComponent.Enabled)
+                || spriteComponent.Color.A < MinCasterAlpha)
                 continue;
 
             var spriteEntity = new Entity<SpriteComponent>(uid, spriteComponent);
