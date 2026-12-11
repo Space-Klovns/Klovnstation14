@@ -76,12 +76,6 @@ public sealed partial class KsRaidPurgeStage
     public LocId? Announcement;
 
     /// <summary>
-    ///     Null: the announcer's own.
-    /// </summary>
-    [DataField]
-    public SoundSpecifier? AnnouncementSound;
-
-    /// <summary>
     ///     How the facility's bus lights look through this stage. Null: as they are.
     /// </summary>
     [DataField]
@@ -191,10 +185,4 @@ public sealed partial class KsRaidPurgePulse
 
     [DataField]
     public LocId? Announcement;
-
-    /// <summary>
-    ///     Null: the announcer's own.
-    /// </summary>
-    [DataField]
-    public SoundSpecifier? AnnouncementSound;
 }

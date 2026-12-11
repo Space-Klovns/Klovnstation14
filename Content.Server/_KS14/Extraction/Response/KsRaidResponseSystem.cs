@@ -216,7 +216,7 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
             _audioSystem.PlayGlobal(responseComponent.PowerCutSound, Filter.BroadcastMap(Transform(raid.Owner).MapID), recordReplay: true);
 
         var announcement = stateComponent.PowerCut == KsRaidResponsePowerCut.Cut ? IsolationMessage : LockMessage;
-        _raidAnnouncementSystem.Announce(raid.Owner, KsPopupMessage.Create(announcement), responseComponent.AnnouncementSound);
+        _raidAnnouncementSystem.Announce(raid.Owner, KsPopupMessage.Create(announcement));
 
         stateComponent.Sites = PickSites(raid, responseComponent);
         if (stateComponent.Sites.Count < responseComponent.SquadCount)

@@ -2,7 +2,6 @@ using Content.Server._KS14.Announcements;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.PopupLocalization;
-using Robust.Shared.Audio;
 
 namespace Content.Server._KS14.Extraction.Announcements;
 
@@ -24,14 +23,20 @@ public sealed partial class KsRaidAnnouncementSystem : EntitySystem
     ///     Says <paramref name="message"/> to everyone on the raid map. False, with nothing said, if its rule makes no
     ///         announcements.
     /// </summary>
-    /// <param name="sound">Null: the announcer's own.</param>
-    public bool Announce(EntityUid raidMapUid, KsPopupMessage message, SoundSpecifier? sound = null)
+    public bool Announce(EntityUid raidMapUid, KsPopupMessage message)
     {
         if (!_raidMapQuery.TryComp(raidMapUid, out var raidMapComponent)
             || !_announcerQuery.TryComp(raidMapComponent.RuleUid, out var announcerComponent))
             return false;
 
-        _announcementSystem.AnnounceOnMap(raidMapUid, announcerComponent.Sender, message, sound ?? announcerComponent.Sound, announcerComponent.Color);
+        announcerComponent.Styles.TryGetValue(message.Id, out var style);
+        _announcementSystem.AnnounceOnMap(
+            raidMapUid,
+            announcerComponent.Sender,
+            message,
+            style?.Sound ?? announcerComponent.Sound,
+            style?.Color ?? announcerComponent.Color,
+            style?.Volume);
         return true;
     }
 
