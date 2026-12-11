@@ -145,6 +145,7 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
                 && TryFindShieldRow(raidMap.Comp, roomTiles, connector.OuterDoor, inward, security.ShieldRowDepth, minLength: 3, generatorRange, tiles, reserved, out var row))
             {
                 PlaceShieldPair(run, security.ShieldGenerator, row, room.Zone, index);
+                PlaceConnectorLight(run, security, row);
                 continue;
             }
 
@@ -153,7 +154,26 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
                 continue;
 
             PlaceGates(run, security.Gate, [gateTile], KsRaidSecurityKind.ConnectorGate, room.Zone, index);
+            PlaceConnectorLight(run, security, [gateTile]);
         }
+    }
+
+    /// <summary>
+    ///     The hazard light of a connector's gate or forcefield row, on the side or sides it is approached from; the
+    ///         tiles it takes are kept clear of the fixtures placed after.
+    /// </summary>
+    private void PlaceConnectorLight(SecurityRun run, KsRaidConnectorSecurity security, List<Vector2i> siteTiles)
+    {
+        if (security.HazardLight is not { } hazardLight)
+            return;
+
+        run.Reserved.UnionWith(_hazardLightSystem.TryPlaceAtSite(
+            run.RaidMap,
+            run.Grid,
+            run.Tiles,
+            hazardLight,
+            siteTiles,
+            security.HazardLightBothSides));
     }
 
     /// <summary>
@@ -364,6 +384,7 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
 
             perZone[zone] = perZone.GetValueOrDefault(zone) + 1;
             PlaceGates(run, security.Gate, [tile], KsRaidSecurityKind.PassageGate, zone);
+            PlaceGateLight(run, security, [tile]);
         }
     }
 

@@ -44,4 +44,17 @@ public sealed partial class KsRaidConnectorSecurity
     /// </summary>
     [DataField]
     public int ShieldRowDepth = 2;
+
+    /// <summary>
+    ///     A hazard light on each side of a connector's gate, or of its forcefield pair's row (so one by each approach);
+    ///         null places none. Switched on and fed by the power bus.
+    /// </summary>
+    [DataField]
+    public EntProtoId? HazardLight;
+
+    /// <summary>
+    ///     Whether <see cref="HazardLight"/> is hung on both sides of the fixture or only one.
+    /// </summary>
+    [DataField]
+    public bool HazardLightBothSides = true;
 }

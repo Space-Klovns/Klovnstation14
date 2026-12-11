@@ -63,4 +63,58 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
         hazardComponent.ReservedTiles.Add(mountTile);
         return mountTile;
     }
+
+    /// <summary>
+    ///     Marks a fixture that stands on <paramref name="siteTiles"/> (a single tile, or a row across a passage): one
+    ///         light by its first tile, or with <paramref name="bothSides"/> one on each side the passage is approached
+    ///         from, <see cref="MountReach"/> tiles up and down it (<see cref="GetApproachAxis"/>), so a player coming
+    ///         from either way sees it first. A side with no wall to hang on gets none. The tiles the lights took.
+    /// </summary>
+    public List<Vector2i> TryPlaceAtSite(
+        Entity<KsRaidMapComponent> raidMap,
+        Entity<MapGridComponent> grid,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        EntProtoId prototype,
+        IReadOnlyList<Vector2i> siteTiles,
+        bool bothSides)
+    {
+        var lightTiles = new List<Vector2i>();
+        var anchors = new List<Vector2i>();
+        if (bothSides)
+        {
+            var approach = GetApproachAxis(tiles, siteTiles) * MountReach;
+            anchors.Add(siteTiles[0] + approach);
+            anchors.Add(siteTiles[0] - approach);
+        }
+        else
+        {
+            anchors.Add(siteTiles[0]);
+        }
+
+        foreach (var anchor in anchors)
+        {
+            if (TryPlace(raidMap, grid, tiles, prototype, anchor) is { } lightTile)
+                lightTiles.Add(lightTile);
+        }
+
+        return lightTiles;
+    }
+
+    /// <summary>
+    ///     The unit step along which a fixture on <paramref name="siteTiles"/> is approached: across a row's own line,
+    ///         and for a single tile the axis with walkable floor on both sides of it (the x axis if neither or both).
+    /// </summary>
+    public static Vector2i GetApproachAxis(Dictionary<Vector2i, KsRaidTileFlags> tiles, IReadOnlyList<Vector2i> siteTiles)
+    {
+        if (siteTiles.Count > 1)
+        {
+            var line = siteTiles[^1] - siteTiles[0];
+            return Math.Abs(line.X) >= Math.Abs(line.Y) ? new Vector2i(0, 1) : new Vector2i(1, 0);
+        }
+
+        var tile = siteTiles[0];
+        var throughX = KsRaidTileSystem.IsWalkable(tiles, tile + new Vector2i(1, 0)) && KsRaidTileSystem.IsWalkable(tiles, tile - new Vector2i(1, 0));
+        var throughY = KsRaidTileSystem.IsWalkable(tiles, tile + new Vector2i(0, 1)) && KsRaidTileSystem.IsWalkable(tiles, tile - new Vector2i(0, 1));
+        return throughY && !throughX ? new Vector2i(0, 1) : new Vector2i(1, 0);
+    }
 }
