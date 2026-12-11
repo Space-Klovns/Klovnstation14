@@ -74,7 +74,8 @@
         Piercing: 0.5 #Some nukie tier physical protection...
         Heat: 0.8
         Radiation: 0.8 #Hey, it's a bunch of solid steel.
-      flatReductions: #KS14 change: armor prot rework
+      # KS14 start: armour rework, per-type flats
+      flatReductions:
         Blunt: 6
         Slash: 6
         Piercing: 6 # KS14: 8.9 -> 6
@@ -82,6 +83,7 @@
         Cold: 3
         Shock: 6
         Radiation: 2
+      # KS14 end
   - type: ExplosionResistance
     damageCoefficient: 0.80
   - type: ClothingSpeedModifier #But that protection comes at a price.

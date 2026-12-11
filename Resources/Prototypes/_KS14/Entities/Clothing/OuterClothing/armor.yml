@@ -18,13 +18,15 @@
         Heat: 0.80
         Cold: 0.80
         Shock: 0.80
-      flatReductions: #KS14 change: armor prot rework
+      # KS14 start: armour rework, per-type flats
+      flatReductions:
         Blunt: 1.5
         Slash: 1.5
         Piercing: 2 # KS14: 3.1 -> 2
         Heat: 3
         Cold: 3
         Shock: 5
+      # KS14 end
   - type: ExplosionResistance
     damageCoefficient: 0.75
   - type: ClothingGrantComponent # KS14 - arc flash
@@ -52,12 +54,14 @@
         Piercing: 0.75
         Radiation: 0.35
         Heat: 0.75
-      flatReductions: #KS14 change: armor prot rework
+      # KS14 start: armour rework, per-type flats
+      flatReductions:
         Blunt: 4
         Slash: 4
         Piercing: 3
         Heat: 3
         Radiation: 3
+      # KS14 end
 
 # Black plate armour, with sprites from Stalker14. Between a bulletproof vest and the raid suit: all-round protection, no
 #   resistance to vacuum, and the suit storage slot an air tank goes in.
@@ -78,7 +82,9 @@
         Slash: 0.6
         Piercing: 0.5
         Heat: 0.75
+      # KS14 start: armour rework, per-type flats
       flatReductions:
         Piercing: 10
+      # KS14 end
   - type: ExplosionResistance
     damageCoefficient: 0.7
