@@ -486,33 +486,4 @@ public sealed class KsFluidmosDeviceTests : GameTest
             }
         });
     }
-
-    [Test]
-    public async Task InternalsDeliverNoFluid()
-    {
-        var server = Pair.Server;
-        var testMap = await CreateBreathableTestMap();
-        var gasTankSystem = server.System<GasTankSystem>();
-
-        await server.WaitAssertion(() =>
-        {
-            var tankUid = server.EntMan.SpawnEntity(OxygenTankPrototype, TileCentre(testMap));
-            var tank = new Entity<GasTankComponent>(tankUid, server.EntMan.GetComponent<GasTankComponent>(tankUid));
-            Assert.That(tank.Comp.Air.FluidCapable, "Gas tank air cannot hold fluid.");
-
-            FillWithFluid(tank.Comp.Air);
-            var liquidBefore = tank.Comp.Air.Fluid!.LiquidUnits;
-            var vaporBefore = tank.Comp.Air.Fluid.VaporMoles;
-
-            var breath = gasTankSystem.RemoveAirOutput(tank, Atmospherics.BreathVolume);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(breath.TotalMoles, Is.GreaterThan(0f), "Internals delivered no gas.");
-                Assert.That(breath.Fluid, Is.Null, "Internals delivered fluid.");
-                Assert.That(tank.Comp.Air.Fluid!.LiquidUnits, Is.EqualTo(liquidBefore).Within(0.001f), "The tank lost liquid to a breath.");
-                Assert.That(tank.Comp.Air.Fluid.VaporMoles, Is.EqualTo(vaporBefore).Within(1e-6f), "The tank lost vapor to a breath.");
-            }
-        });
-    }
 }

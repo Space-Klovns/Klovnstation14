@@ -1,0 +1,74 @@
+{
+    "version": 1,
+    "license": "CC-BY-SA-3.0",
+    "copyright": "Taken from bay12",
+    "size": {
+        "x": 32,
+        "y": 32
+    },
+    "states": [
+        {
+            "name": "red"
+        },
+        {
+            "name": "redwhite"
+        },
+        {
+            "name": "hydro"
+        },
+        {
+            "name": "med"
+        },
+        {
+            "name": "medgreen"
+        },
+        {
+            "name": "medblue"
+        },
+        {
+            "name": "rnd"
+        },
+        {
+            "name": "engie"
+        },
+        {
+            "name": "cargo"
+        },
+        {
+            "name": "red-equipped-NECK",
+            "directions": 4
+        },
+        {
+            "name": "redwhite-equipped-NECK",
+            "directions": 4
+        },
+        {
+            "name": "hydro-equipped-NECK",
+            "directions": 4
+        },
+        {
+            "name": "med-equipped-NECK",
+            "directions": 4
+        },
+        {
+            "name": "medgreen-equipped-NECK",
+            "directions": 4
+        },
+        {
+            "name": "medblue-equipped-NECK",
+            "directions": 4
+        },
+        {
+            "name": "rnd-equipped-NECK",
+            "directions": 4
+        },
+        {
+            "name": "engie-equipped-NECK",
+            "directions": 4
+        },
+        {
+            "name": "cargo-equipped-NECK",
+            "directions": 4
+        }
+    ]
+}

@@ -1,0 +1,33 @@
+- type: latheRecipe
+  abstract: true
+  parent: BaseToolRecipe
+  id: KsBaseAdvancedSurgicalRecipe
+  completetime: 4
+  materials:
+    Steel: 300
+    Plastic: 100
+    Silver: 100
+
+- type: latheRecipe
+  parent: KsBaseAdvancedSurgicalRecipe
+  id: KsScalpelLaserAdvanced
+  result: KsScalpelLaserAdvanced
+
+- type: latheRecipe
+  parent: KsBaseAdvancedSurgicalRecipe
+  id: KsHemostatAdvanced
+  result: KsHemostatAdvanced
+
+- type: latheRecipe
+  parent: KsBaseAdvancedSurgicalRecipe
+  id: KsCauteryAdvanced
+  result: KsCauteryAdvanced
+
+- type: latheRecipe
+  parent: BaseToolRecipe
+  id: KsSurgicalOmnitool
+  result: KsSurgicalOmnitool
+  completetime: 4
+  materials:
+    Steel: 600
+    Plastic: 200

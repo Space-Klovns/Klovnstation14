@@ -474,10 +474,10 @@ public abstract partial class SharedAtmosphereSystem
     /// <param name="mixture">mixture of gas</param>
     /// <param name="volume">volume we're attempting to remove</param>
     /// <param name="pressure">pressure that volume will be removed at.</param>
-    public GasMixture RemoveVolumeAtPressure(GasMixture mixture, float volume, float pressure)
+    public GasMixture RemoveVolumeAtPressure(GasMixture mixture, float volume, float pressure, bool includeLiquid = true /* KS14: added */)
     {
         var molesNeeded = pressure * volume / (Atmospherics.R * mixture.Temperature);
-        return mixture.Remove(molesNeeded);
+        return mixture.Remove(molesNeeded, includeLiquid /* KS14: added */);
     }
 
     /// <summary>

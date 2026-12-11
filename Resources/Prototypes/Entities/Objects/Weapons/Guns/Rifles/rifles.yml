@@ -143,7 +143,7 @@
   - type: Gun # KS14 modified
     angleIncrease: 0 # KS14 modified
   - type: Sprite
-    sprite: Objects/Weapons/Guns/Rifles/carbine.rsi
+    sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi # KS14: use KS14 sprite
     layers:
       - state: base
         map: ["enum.GunVisualLayers.Base"]
@@ -151,6 +151,18 @@
         map: ["enum.GunVisualLayers.Mag"]
   - type: Clothing
     sprite: Objects/Weapons/Guns/Rifles/carbine.rsi
+  # KS14 start
+  - type: ItemMapper
+    sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi
+    mapLayers:
+      launcher:
+        whitelist: null
+    containerWhitelist:
+    - launcher
+  - type: GunSwitching
+    slots:
+    - launcher
+  # KS14 end
   - type: ItemSlots
     slots:
       gun_magazine:
@@ -169,10 +181,23 @@
         whitelist:
           tags:
             - CartridgeRifle
+      # KS14 start: gun switching
+      launcher:
+        name: Launcher
+        priority: 3
+        startingItem: KsWeaponAttachmentGrenadeLauncher
+        locked: false
+        whitelist:
+          tags:
+          - KsAttachmentGrenadeLauncher
+      # KS14 end
   - type: ContainerContainer
     containers:
       gun_magazine: !type:ContainerSlot
       gun_chamber: !type:ContainerSlot
+      # KS14 start: gun switching
+      launcher: !type:ContainerSlot
+      # KS14 end
   - type: MagazineVisuals
     magState: mag
     steps: 1

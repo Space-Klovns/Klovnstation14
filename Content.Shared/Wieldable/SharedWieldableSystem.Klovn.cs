@@ -20,5 +20,7 @@ public abstract partial class SharedWieldableSystem
 
         return result;
     }
-    // KS14 end
+
+    public void KsSetWieldedUnsafe(Entity<WieldableComponent> entity, bool wielded)
+        => SetWielded(entity, wielded);
 }
