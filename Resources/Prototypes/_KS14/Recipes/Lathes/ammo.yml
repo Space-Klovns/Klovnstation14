@@ -20,7 +20,7 @@
   materials:
     Steel: 30
 
-# 7.62x51mm
+# .308
 - type: latheRecipe
   parent: BaseAmmoBoxRecipe
   id: KsMagazineBoxHeavyRifle

@@ -34,7 +34,7 @@
     zeroVisible: false
   - type: Appearance
   - type: StaticPrice
-    price: 150
+    price: 20 # the five rounds in it sell for 100 on top; a print costs 250 steel
 
 - type: entity
   parent: KsMagazineAntiMateriel

@@ -1,16 +1,19 @@
-# 7.62x51mm box, so the minigun's round can be printed and carried. Upstream only ever spawns it inside the minigun.
+# .308 box, so the minigun's round can be printed and carried. Upstream only ever spawns it inside the minigun.
 
 - type: entity
   parent: BaseCartridgeHeavyRifle
   id: KsCartridgeHeavyRifle
-  name: cartridge (7.62x51mm)
+  name: cartridge (.308)
   description: A full-power battle rifle round. Heavier and harder-hitting than 7.62x39mm.
+  components:
+  - type: CartridgeAmmo
+    proto: BulletMinigun # the minigun is the only gun that fires it, and fires the same bullet from its box as from its belt
 
 - type: entity
   parent: [ BaseItem, BaseSecurityContraband ]
   id: KsMagazineBoxHeavyRifle
-  name: ammunition box (7.62x51mm)
-  description: A cardboard box of full-power 7.62x51mm rounds.
+  name: ammunition box (.308)
+  description: A cardboard box of full-power .308 rounds.
   components:
   - type: BallisticAmmoProvider
     mayTransfer: true

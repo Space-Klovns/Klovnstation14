@@ -36,7 +36,7 @@
   name: minigun
   id: WeaponMinigun
   parent: [ BaseWeaponHeavyMachineGun, BaseMajorContraband ]
-  description: Vzzzzzt! Rahrahrahrah! Vrrrrr! Uses 7.62x51mm ammo. # KS14: .10 rifle -> real calibre
+  description: Vzzzzzt! Rahrahrahrah! Vrrrrr! Uses .308 ammo. # KS14: .10 rifle -> .308
   components:
   - type: Sprite
     sprite: Objects/Weapons/Guns/HMGs/minigun.rsi

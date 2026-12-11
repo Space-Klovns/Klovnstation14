@@ -775,6 +775,27 @@ public sealed class KsShoveTest : GameTest
     }
 
     /// <summary>
+    ///     Immunity is for staying on your feet: someone down in riot armour is kicked over like anyone else.
+    /// </summary>
+    [Test]
+    public async Task DownedShoveImmuneTargetIsStillKicked()
+    {
+        var (shoverUid, targetUid, _) = await SetUp(_human);
+
+        await Server.WaitAssertion(() =>
+        {
+            var armor = SEntMan.SpawnEntity(RiotArmor, SEntMan.GetComponent<TransformComponent>(targetUid).Coordinates);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(targetUid, armor, "outerClothing", silent: true, force: true));
+            Assert.That(SEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(targetUid), "The armour must protect while standing.");
+            Assert.That(SEntMan.System<SharedStunSystem>().TryKnockdown(targetUid, TimeSpan.FromSeconds(30), drop: false));
+            Assert.That(SEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(targetUid), Is.False, "The armour protected someone down.");
+
+            Shove(shoverUid, targetUid);
+            Assert.That(SEntMan.HasComponent<StunnedComponent>(targetUid), "A shove must kick over someone down, armour or not.");
+        });
+    }
+
+    /// <summary>
     ///     An energy shield in hand stops shoves only while it's on.
     /// </summary>
     [Test]

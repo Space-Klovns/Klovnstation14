@@ -8,20 +8,16 @@ namespace Content.Shared._KS14.Projectiles;
 /// </summary>
 public sealed partial class KsPassesTransparentSystem : EntitySystem
 {
-    public override void Initialize()
-    {
-        base.Initialize();
+    [Dependency] private EntityQuery<TargetedProjectileComponent> _targetedQuery = default!;
 
-        SubscribeLocalEvent<KsPassesTransparentComponent, PreventCollideEvent>(OnPreventCollide);
-    }
-
+    [SubscribeLocalEvent]
     private void OnPreventCollide(Entity<KsPassesTransparentComponent> ent, ref PreventCollideEvent args)
     {
         if (args.Cancelled || (args.OtherFixture.CollisionLayer & (int) ent.Comp.OpaqueLayers) != 0)
             return;
 
         // Aimed at: the shooter clicked it, so it takes the hit.
-        if (CompOrNull<TargetedProjectileComponent>(ent)?.Target == args.OtherEntity)
+        if (_targetedQuery.CompOrNull(ent)?.Target == args.OtherEntity)
             return;
 
         args.Cancelled = true;

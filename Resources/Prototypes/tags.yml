@@ -263,7 +263,7 @@
   id: CartridgeDebug # Specialty ammo for debug guns like the deadly WeaponPistolDebug.
 
 - type: Tag
-  id: CartridgeHeavyRifle # 7.62x51mm ammo type only used by WeaponMinigun (but the tag is unused).
+  id: CartridgeHeavyRifle # .308 ammo type only used by WeaponMinigun (but the tag is unused).
 
 - type: Tag
   id: CartridgeLightRifle # 7.62x39mm used by lmgs and middle range rifles like WeaponLightMachineGunL6, WeaponRifleAk, WeaponSniperMosin.

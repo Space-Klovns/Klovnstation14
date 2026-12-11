@@ -1,7 +1,7 @@
-# KS14: .10 винтовочный -> real calibre
-ent-BaseCartridgeHeavyRifle = патрон (7,62x51 мм)
+# KS14: .10 винтовочный -> .308
+ent-BaseCartridgeHeavyRifle = патрон (.308)
     .desc = { ent-BaseCartridge.desc }
 
-# KS14: .10 винтовочный -> real calibre
-ent-CartridgeMinigun = патрон (7,62x51 мм)
+# KS14: .10 винтовочный -> .308
+ent-CartridgeMinigun = патрон (.308)
     .desc = { ent-BaseCartridgeHeavyRifle.desc }

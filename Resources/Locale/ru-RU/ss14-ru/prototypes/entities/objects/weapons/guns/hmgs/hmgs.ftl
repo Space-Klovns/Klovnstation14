@@ -1,6 +1,6 @@
 ent-BaseWeaponHeavyMachineGun = BaseWeaponHeavyMachineGun
     .desc = Пали и моли.
 
-# KS14: .10 винтовочный -> real calibre
+# KS14: .10 винтовочный -> .308
 ent-WeaponMinigun = миниган
-    .desc = Вззззззт! Рахрахрахрах! Врррр! Использует патроны калибра 7,62x51 мм.
+    .desc = Вззззззт! Рахрахрахрах! Врррр! Использует патроны калибра .308.

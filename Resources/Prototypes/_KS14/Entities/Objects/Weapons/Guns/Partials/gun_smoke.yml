@@ -45,3 +45,9 @@
   id: BaseWeaponBallisticTurret
   components:
   - type: KsGunFiringSmoke
+
+# The Hristov isn't a BaseWeaponSniper child any more (it takes a magazine), so it gets the smoke on its own.
+- type: !PartialOnly entity
+  id: WeaponSniperHristov
+  components:
+  - type: KsGunFiringSmoke

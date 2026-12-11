@@ -4,8 +4,11 @@
   name: uplink-ks-pistol-deagle-name
   description: uplink-ks-pistol-deagle-desc
   productEntity: KsWeaponPistolDeagle
+  discountCategory: rareDiscounts
+  discountDownTo:
+    Telecrystal: 18
   cost:
-    Telecrystal: 45
+    Telecrystal: 36
   categories:
   - UplinkWeaponry
 
