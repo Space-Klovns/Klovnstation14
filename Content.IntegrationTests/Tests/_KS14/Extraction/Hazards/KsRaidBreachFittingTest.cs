@@ -97,6 +97,8 @@ public sealed class KsRaidBreachFittingTest : GameTest
     private readonly ProtoId<KsRaidThemePrototype> _theme = "KsTestRaidThemeBreachFittings";
     private readonly EntProtoId _extractionPoint = "KsTestBreachFittingBeacon";
 
+    private const string CorridorLight = "KsTestBreachFittingLight";
+
     private static readonly int[] Seeds = [1, 2, 3, 4, 5, 6];
 
     [Test]
@@ -118,6 +120,8 @@ public sealed class KsRaidBreachFittingTest : GameTest
                 sawIsland |= SEntMan.TryGetComponent<KsRaidHazardComponent>(mapUid.Value, out var hazardComponent)
                     && hazardComponent.Breaches.Any(breach => breach.Kind == KsRaidBreachKind.Island);
                 problems.AddRange(FindStrandedFittings(grid).Select(problem => $"seed {seed}: {problem}"));
+                if (hazardComponent != null)
+                    problems.AddRange(FindFittingsOnHazardTiles(grid, hazardComponent).Select(problem => $"seed {seed}: {problem}"));
                 sawFittings |= GetFittings(grid).Count > 0;
                 SEntMan.DeleteEntity(mapUid.Value);
             });
@@ -152,6 +156,27 @@ public sealed class KsRaidBreachFittingTest : GameTest
         }
 
         return fittings;
+    }
+
+    /// <summary>
+    ///     Every corridor light standing on a tile a breach reserved (its island or its edge): they keep off them.
+    /// </summary>
+    private List<string> FindFittingsOnHazardTiles(Entity<MapGridComponent> grid, KsRaidHazardComponent hazardComponent)
+    {
+        var mapSystem = SEntMan.System<SharedMapSystem>();
+        var problems = new List<string>();
+        foreach (var uid in GetFittings(grid))
+        {
+            // Only the corridor lights: a room's own lights are mapped with it, and the breach clears its band of them.
+            if (SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID != CorridorLight)
+                continue;
+
+            var tile = mapSystem.TileIndicesFor(grid.Owner, grid.Comp, SEntMan.GetComponent<TransformComponent>(uid).Coordinates);
+            if (hazardComponent.ReservedTiles.Any(reserved => reserved == tile))
+                problems.Add($"{SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID} at {tile} stands on a tile a breach reserved");
+        }
+
+        return problems;
     }
 
     /// <summary>
