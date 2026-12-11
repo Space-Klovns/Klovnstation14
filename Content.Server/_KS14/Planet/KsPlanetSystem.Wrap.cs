@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Shared._KS14.Planet;
+using Content.Shared._KS14.Portal;
 using Content.Shared.Teleportation.Systems;
 using Robust.Server.GameObjects;
 using Robust.Shared.Map;
@@ -28,6 +29,7 @@ public sealed partial class KsPlanetSystem
     [Dependency] private LinkedEntitySystem _links = default!;
     [Dependency] private ViewSubscriberSystem _viewSubscribers = default!;
 
+    [Dependency] private EntityQuery<ActorComponent> _actorQuery = default!;
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
     [Dependency] private EntityQuery<KsPlanetMirrorEyeComponent> _mirrorQuery = default!;
     [Dependency] private EntityQuery<KsPlanetSeamProxyComponent> _proxyQuery = default!;
@@ -58,12 +60,14 @@ public sealed partial class KsPlanetSystem
     private readonly Dictionary<ICommonSession, Dictionary<Vector2, EntityUid>> _mirrorEyes = new();
 
     private readonly List<Vector2> _shifts = new();
+    private readonly List<Vector2> _keptShifts = new();
     private readonly List<Vector2> _unwantedShifts = new();
     private readonly List<ICommonSession> _goneSessions = new();
 
     private void InitializeWrap()
     {
         SubscribeLocalEvent<AnchorStateChangedEvent>(OnAnchorStateChanged);
+        SubscribeLocalEvent<ActorComponent, KsPortalTravelledEvent>(OnActorTravelled);
     }
 
     #region Seams
@@ -72,7 +76,7 @@ public sealed partial class KsPlanetSystem
     ///     Every seam along an edge chunk: one doorway on each of the two edges it joins, linked to the other.
     /// </summary>
     /// <returns>Keys: (0, column) for the south and north edges, (1, row) for the west and east.</returns>
-    private static IEnumerable<Vector2i> SeamsOf(KsPlanetLayout layout, Vector2i chunk)
+    private static IEnumerable<Vector2i> SeamsOf(KsPlanetTerrain layout, Vector2i chunk)
     {
         var bounds = layout.Bounds;
         var origin = chunk * ChunkSize;
@@ -87,7 +91,7 @@ public sealed partial class KsPlanetSystem
     /// <summary>
     ///     The two chunks a seam joins.
     /// </summary>
-    private static (Vector2i First, Vector2i Second) ChunksOf(KsPlanetLayout layout, Vector2i seam)
+    private static (Vector2i First, Vector2i Second) ChunksOf(KsPlanetTerrain layout, Vector2i seam)
     {
         var bounds = layout.Bounds;
 
@@ -96,7 +100,7 @@ public sealed partial class KsPlanetSystem
             : (new Vector2i(bounds.Left / ChunkSize, seam.Y), new Vector2i(bounds.Right / ChunkSize - 1, seam.Y));
     }
 
-    private void OnWrapChunkLoaded(Entity<KsPlanetDataComponent, MapGridComponent> planet, KsPlanetLayout layout, Vector2i chunk)
+    private void OnWrapChunkLoaded(Entity<KsPlanetDataComponent, MapGridComponent> planet, KsPlanetTerrain layout, Vector2i chunk)
     {
         if (!layout.Wrap)
             return;
@@ -130,7 +134,7 @@ public sealed partial class KsPlanetSystem
         }
     }
 
-    private void OnWrapChunkUnloaded(Entity<KsPlanetDataComponent> planet, KsPlanetLayout layout, Vector2i chunk)
+    private void OnWrapChunkUnloaded(Entity<KsPlanetDataComponent> planet, KsPlanetTerrain layout, Vector2i chunk)
     {
         if (!layout.Wrap)
             return;
@@ -154,7 +158,7 @@ public sealed partial class KsPlanetSystem
     ///     A pair of doorways on opposite edges, at rotation 0 or a quarter turn, so the crossing is a plain shift by
     ///         the planet's size.
     /// </summary>
-    private (EntityUid A, EntityUid B) SpawnSeam(EntityUid planet, KsPlanetLayout layout, Vector2i seam)
+    private (EntityUid A, EntityUid B) SpawnSeam(EntityUid planet, KsPlanetTerrain layout, Vector2i seam)
     {
         var bounds = layout.Bounds;
         var along = seam.Y * ChunkSize + ChunkSize / 2f;
@@ -175,7 +179,7 @@ public sealed partial class KsPlanetSystem
 
     #region Stand-ins
 
-    private static bool NearEdge(KsPlanetLayout layout, Vector2i indices)
+    private static bool NearEdge(KsPlanetTerrain layout, Vector2i indices)
     {
         var bounds = layout.Bounds;
 
@@ -187,7 +191,7 @@ public sealed partial class KsPlanetSystem
     ///     Where stand-ins for something at this tile go: shifted across each edge it is near, and across both at a
     ///         corner.
     /// </summary>
-    private static IEnumerable<Vector2> ShiftsFor(KsPlanetLayout layout, Vector2i indices)
+    private static IEnumerable<Vector2> ShiftsFor(KsPlanetTerrain layout, Vector2i indices)
     {
         var bounds = layout.Bounds;
         var x = indices.X < bounds.Left + ProxyBand ? layout.Width : indices.X >= bounds.Right - ProxyBand ? -layout.Width : 0;
@@ -208,7 +212,7 @@ public sealed partial class KsPlanetSystem
         if (_proxyQuery.HasComp(args.Entity) ||
             args.Transform.GridUid is not { } gridUid ||
             !_dataQuery.TryComp(gridUid, out var data) ||
-            data.Layout is not { Wrap: true } layout)
+            data.Terrain is not { Wrap: true } layout)
         {
             return;
         }
@@ -227,7 +231,7 @@ public sealed partial class KsPlanetSystem
     ///     Gives an anchored entity near an edge a stand-in past each opposite edge, made of its hard fixtures, or takes
     ///         them away if it has none.
     /// </summary>
-    private void UpdateProxies(Entity<KsPlanetDataComponent, MapGridComponent> planet, KsPlanetLayout layout, EntityUid source)
+    private void UpdateProxies(Entity<KsPlanetDataComponent, MapGridComponent> planet, KsPlanetTerrain layout, EntityUid source)
     {
         RemoveProxies(planet.Comp1, source);
 
@@ -309,7 +313,7 @@ public sealed partial class KsPlanetSystem
     {
         foreach (var planet in _active)
         {
-            if (!_dataQuery.TryComp(planet, out var data) || data.Layout is not { Wrap: true } layout)
+            if (!_dataQuery.TryComp(planet, out var data) || data.Terrain is not { Wrap: true } layout)
                 continue;
 
             var mapId = Transform(planet).MapID;
@@ -347,6 +351,9 @@ public sealed partial class KsPlanetSystem
                     continue;
 
                 _transform.SetWorldPosition((uid, xform), new Vector2(x, y));
+
+                if (_actorQuery.TryComp(uid, out var actor))
+                    UpdateMirrorEyes(actor.PlayerSession);
             }
         }
     }
@@ -370,21 +377,7 @@ public sealed partial class KsPlanetSystem
     {
         foreach (var session in _players.Sessions)
         {
-            _shifts.Clear();
-
-            if (session.AttachedEntity is { } attached &&
-                _xformQuery.TryComp(attached, out var xform) &&
-                _dataQuery.TryComp(xform.MapUid, out var data) &&
-                data.Layout is { Wrap: true } layout)
-            {
-                MirrorShifts(layout, _transform.GetWorldPosition(xform), _shifts);
-
-                if (_shifts.Count > 0)
-                    PlaceMirrorEyes(session, xform.MapUid.Value, _transform.GetWorldPosition(xform));
-            }
-
-            if (_shifts.Count == 0 && _mirrorEyes.ContainsKey(session))
-                RemoveMirrorEyes(session);
+            UpdateMirrorEyes(session);
         }
 
         // Players who left the server altogether.
@@ -403,13 +396,50 @@ public sealed partial class KsPlanetSystem
     }
 
     /// <summary>
-    ///     How far across the planet what lies past each edge in view is: the shifts from a point past an edge to the
-    ///         same point on the planet.
+    ///     A player who has just crossed is given the eyes for their new side at once: left to the next update, which
+    ///         may come before the crossing in a tick, the side they came from would be out of view for a tick, and
+    ///         everything over there, decals included, would be sent again and pop back in late.
     /// </summary>
-    private void MirrorShifts(KsPlanetLayout layout, Vector2 position, List<Vector2> shifts)
+    private void OnActorTravelled(Entity<ActorComponent> ent, ref KsPortalTravelledEvent args)
+    {
+        UpdateMirrorEyes(ent.Comp.PlayerSession);
+    }
+
+    private void UpdateMirrorEyes(ICommonSession session)
+    {
+        _shifts.Clear();
+        _keptShifts.Clear();
+
+        if (session.AttachedEntity is { } attached &&
+            _xformQuery.TryComp(attached, out var xform) &&
+            _dataQuery.TryComp(xform.MapUid, out var data) &&
+            data.Terrain is { Wrap: true } layout)
+        {
+            var position = _transform.GetWorldPosition(xform);
+            MirrorShifts(layout, position, _loadRange, _shifts);
+            MirrorShifts(layout, position, _loadRange + MirrorLinger, _keptShifts);
+
+            if (_keptShifts.Count > 0)
+                PlaceMirrorEyes(session, xform.MapUid.Value, position);
+        }
+
+        if (_keptShifts.Count == 0 && _mirrorEyes.ContainsKey(session))
+            RemoveMirrorEyes(session);
+    }
+
+    /// <summary>
+    ///     How far past the range eyes are made at an existing one is kept: walking back and forth along that line
+    ///         would otherwise drop and remake the eye, and send everything across the seam again each time.
+    /// </summary>
+    private const int MirrorLinger = KsPlanetTerrain.ChunkSize;
+
+    /// <summary>
+    ///     How far across the planet what lies past each edge within <paramref name="range"/> is: the shifts from a
+    ///         point past an edge to the same point on the planet.
+    /// </summary>
+    private static void MirrorShifts(KsPlanetTerrain layout, Vector2 position, float range, List<Vector2> shifts)
     {
         var bounds = layout.Bounds;
-        var range = _loadRange;
         var x = position.X > bounds.Right - range ? -layout.Width : position.X < bounds.Left + range ? layout.Width : 0;
         var y = position.Y > bounds.Top - range ? -layout.Height : position.Y < bounds.Bottom + range ? layout.Height : 0;
 
@@ -436,7 +466,7 @@ public sealed partial class KsPlanetSystem
 
         foreach (var (shift, eye) in eyes)
         {
-            if (!_shifts.Contains(shift) || TerminatingOrDeleted(eye) || Transform(eye).MapUid != planet)
+            if (!_keptShifts.Contains(shift) || TerminatingOrDeleted(eye) || Transform(eye).MapUid != planet)
                 _unwantedShifts.Add(shift);
         }
 
@@ -445,7 +475,7 @@ public sealed partial class KsPlanetSystem
             RemoveMirrorEye(session, eyes, shift);
         }
 
-        foreach (var shift in _shifts)
+        foreach (var shift in _keptShifts)
         {
             var target = position + shift;
 
@@ -454,6 +484,10 @@ public sealed partial class KsPlanetSystem
                 _transform.SetWorldPosition(eye, target);
                 continue;
             }
+
+            // Only kept, not made, out here.
+            if (!_shifts.Contains(shift))
+                continue;
 
             eye = Spawn(null, new EntityCoordinates(planet, target));
             EnsureComp<EyeComponent>(eye);

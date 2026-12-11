@@ -7,11 +7,11 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.Planet;
 
 /// <summary>
-///     The server's side of a planet: its layout, once laid out, and what of it is streamed in.
+///     The server's side of a planet: its terrain, held region by region, and what of it is streamed in.
 /// </summary>
 /// <remarks>
 ///     Nothing here is saved. A saved planet would want its seed, prototype, grid footprints and
-///         <see cref="Modified"/>, and the rest rebuilt from those.
+///         <see cref="Modified"/>, and the rest rebuilt from those, as regions already are whenever they are dropped.
 /// </remarks>
 [RegisterComponent, Access(typeof(KsPlanetSystem))]
 public sealed partial class KsPlanetDataComponent : Component
@@ -23,15 +23,19 @@ public sealed partial class KsPlanetDataComponent : Component
     public int Seed;
 
     /// <summary>
-    ///     Waiting for a free worker to lay the planet out.
+    ///     Builds the planet's regions. Made with the planet, and only read afterwards, by any number of workers.
     /// </summary>
-    public KsPlanetLayoutGenerator? Generator;
+    public KsPlanetRegionGenerator? Generator;
 
-    public Task<KsPlanetLayout>? Job;
+    /// <summary>
+    ///     The regions held, and the planet's shape and palettes.
+    /// </summary>
+    public KsPlanetTerrain? Terrain;
 
-    public CancellationTokenSource? Cancel;
-
-    public KsPlanetLayout? Layout;
+    /// <summary>
+    ///     Regions being built on workers.
+    /// </summary>
+    public readonly Dictionary<Vector2i, (Task<KsPlanetRegion> Task, CancellationTokenSource Cancel)> Building = new();
 
     /// <summary>
     ///     Whether this system paused the planet's map for being empty, and so may unpause it.
@@ -100,10 +104,23 @@ public sealed class KsPlanetChunk
     ///     When the chunk goes, if no loader comes back first.
     /// </summary>
     public TimeSpan? UnloadAt;
+
+    /// <summary>
+    ///     How many of the chunk's tiles have had their entity and decals put down. Its tiles go in at once; what stands
+    ///         on them is filled in a slice at a time, under the streaming budget.
+    /// </summary>
+    public int Filled;
+
+    /// <summary>
+    ///     Whether the chunk's one-off spawns (mobs, geysers) are done, which comes after every tile.
+    /// </summary>
+    public bool PlacementsDone;
+
+    public bool Complete => PlacementsDone;
 }
 
 /// <summary>
-///     Raised on a planet's map once its layout is ready.
+///     Raised on a planet's map once it is made: its terrain can be asked for from then on, region by region.
 /// </summary>
 [ByRefEvent]
-public readonly record struct KsPlanetReadyEvent(KsPlanetLayout Layout);
+public readonly record struct KsPlanetReadyEvent(KsPlanetTerrain Terrain);

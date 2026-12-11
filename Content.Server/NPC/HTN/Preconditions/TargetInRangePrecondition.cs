@@ -9,6 +9,7 @@ public sealed partial class TargetInRangePrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;
     private SharedTransformSystem _transformSystem = default!;
+    private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
 
     [DataField("targetKey", required: true)] public string TargetKey = default!;
 
@@ -18,6 +19,7 @@ public sealed partial class TargetInRangePrecondition : HTNPrecondition
     {
         base.Initialize(sysManager);
         _transformSystem = sysManager.GetEntitySystem<SharedTransformSystem>();
+        _ksPlanetWrap = sysManager.GetEntitySystem<Content.Shared._KS14.Planet.KsPlanetWrapSystem>(); // KS14
     }
 
     [DataField]
@@ -32,6 +34,6 @@ public sealed partial class TargetInRangePrecondition : HTNPrecondition
             !_entManager.TryGetComponent<TransformComponent>(target, out var targetXform))
             return false;
 
-        return _transformSystem.InRange(coordinates, targetXform.Coordinates, blackboard.GetValueOrDefault<float>(RangeKey, _entManager)) ^ Invert;
+        return _ksPlanetWrap.InRange(coordinates, targetXform.Coordinates, blackboard.GetValueOrDefault<float>(RangeKey, _entManager)) ^ Invert; // KS14: _transformSystem.InRange
     }
 }

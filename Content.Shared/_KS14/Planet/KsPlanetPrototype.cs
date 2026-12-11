@@ -56,13 +56,6 @@ public sealed partial class KsPlanetPrototype : IPrototype, IInheritingPrototype
     public int SeamBlend = 64;
 
     /// <summary>
-    ///     Tiles inside each edge of a wrapping planet kept free of anything solid, so the seam always runs through open
-    ///         ground.
-    /// </summary>
-    [DataField]
-    public int SeamClearance = 2;
-
-    /// <summary>
     ///     Tile everywhere nothing else is put.
     /// </summary>
     [DataField(required: true)]

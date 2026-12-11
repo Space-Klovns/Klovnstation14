@@ -69,6 +69,15 @@ public sealed partial class KsPlanetCommand : LocalizedEntityCommands
     private void Info(IConsoleShell shell)
     {
         var statuses = _planets.GetStatuses();
+        var stats = _planets.Stats;
+
+        shell.WriteLine(Loc.GetString("cmd-ksplanet-totals",
+            ("planets", statuses.Count),
+            ("active", stats.PlanetsActive),
+            ("regions", stats.RegionsHeld),
+            ("megabytes", (stats.RegionsHeld * KsPlanetRegion.Size * KsPlanetRegion.Size * 2 / (1024f * 1024f)).ToString("F1")),
+            ("generated", stats.RegionsGenerated),
+            ("streaming", (stats.StreamingMillisecondsTotal / Math.Max(1, stats.StreamingTicks)).ToString("F2"))));
 
         if (statuses.Count == 0)
         {
@@ -83,7 +92,7 @@ public sealed partial class KsPlanetCommand : LocalizedEntityCommands
                 ("prototype", status.Prototype),
                 ("width", status.Size.X),
                 ("height", status.Size.Y),
-                ("ready", status.Ready ? "true" : "false"),
+                ("regions", status.Regions),
                 ("chunks", status.LoadedChunks),
                 ("paused", status.Paused ? "true" : "false")));
         }

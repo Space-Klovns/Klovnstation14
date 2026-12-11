@@ -12,13 +12,14 @@ namespace Content.Server._KS14.Planet;
 public sealed partial class KsPlanetRuleOverrideComponent : Component
 {
     /// <summary>
-    ///     Tiles from the edge of the station's largest grid.
+    ///     Tiles from the edge of the station's largest grid. The spot is always one the station can be walked to from
+    ///         without breaking through anything.
     /// </summary>
     [DataField]
-    public float MinDistance = 25f;
+    public float MinDistance = 5f;
 
     [DataField]
-    public float MaxDistance = 40f;
+    public float MaxDistance = 10f;
 
     /// <summary>
     ///     Given to each antag on the planet, into their bag or their hands.

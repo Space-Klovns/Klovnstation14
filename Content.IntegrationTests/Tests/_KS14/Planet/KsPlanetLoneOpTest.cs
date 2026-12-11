@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
@@ -16,6 +17,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Planet;
@@ -35,9 +37,31 @@ public sealed class KsPlanetLoneOpTest : GameTest
   id: KsTestLoneOpPlanet
   size: 256,256
   baseTile: FloorSnow
+  # Thick rock, so that most spots near the station are walled off from it.
+  entities:
+  - barrier: true
+    entities:
+    - KsTestLoneOpRock
+    threshold: -0.45
+    noise:
+      seed: 0
+      noiseType: Cellular
+      frequency: 0.08
+      fractalType: FBm
+      octaves: 3
+      cellularDistanceFunction: Euclidean
+      cellularReturnType: Distance2
+
+- type: entity
+  id: KsTestLoneOpRock
+  components:
+  - type: Transform
+    anchored: true
 ";
 
     private const string Rule = "LoneOpsSpawn";
+    private static readonly ProtoId<AntagSpecifierPrototype> LoneOp = "LoneOp";
+    private static readonly ProtoId<GameMapPrototype> DevMap = "Dev";
 
     /// <summary>
     ///     Loads the Dev station, on a planet if asked, and adds the lone op rule. Returns the rule and the station's
@@ -47,6 +71,7 @@ public sealed class KsPlanetLoneOpTest : GameTest
     {
         var server = Pair.Server;
         await OverrideCVar(Side.Server, KsCCVars.PlanetForce, planet ? "KsTestLoneOpPlanet" : string.Empty);
+        await OverrideCVar(Side.Server, KsCCVars.PlanetSeed, 12345);
 
         EntityUid rule = default, stationGrid = default;
         var mapsBefore = 0;
@@ -54,7 +79,7 @@ public sealed class KsPlanetLoneOpTest : GameTest
         await server.WaitPost(() =>
         {
             var map = server.System<SharedMapSystem>();
-            server.System<GameTicker>().LoadGameMap(server.ProtoMan.Index<GameMapPrototype>("Dev"), out var mapId);
+            server.System<GameTicker>().LoadGameMap(server.ProtoMan.Index(DevMap), out var mapId);
             map.InitializeMap(mapId);
 
             stationGrid = map.GetAllGrids(mapId)
@@ -90,14 +115,86 @@ public sealed class KsPlanetLoneOpTest : GameTest
 
             var bounds = transform.GetWorldMatrix(stationGrid)
                 .TransformBox(server.EntMan.GetComponent<MapGridComponent>(stationGrid).LocalAABB);
-            var halfExtent = MathF.Max(bounds.Width, bounds.Height) / 2f;
-            var distance = (spot.Position - bounds.Center).Length() - halfExtent;
-            Assert.That(distance, Is.InRange(overrideComp.MinDistance - 1f, overrideComp.MaxDistance + 1f), "out of sight of the station, but near");
+            var dx = MathF.Max(MathF.Max(bounds.Left - spot.Position.X, spot.Position.X - bounds.Right), 0f);
+            var dy = MathF.Max(MathF.Max(bounds.Bottom - spot.Position.Y, spot.Position.Y - bounds.Top), 0f);
+            var distance = MathF.Sqrt(dx * dx + dy * dy);
+            Assert.That(distance, Is.InRange(overrideComp.MinDistance, overrideComp.MaxDistance), "a short walk from the station");
+
+            // And that walk needs nothing broken: open ground all the way, near the station, as the planet lays it out.
+            var terrain = server.System<KsPlanetSystem>().GetTerrain(transform.GetMap(stationGrid)!.Value)!;
+            var goal = bounds.Enlarged(1f);
+            var nearby = bounds.Enlarged(overrideComp.MaxDistance + 2f);
+
+            bool Walkable(Vector2i start)
+            {
+                var seen = new HashSet<Vector2i> { start };
+                var frontier = new Queue<Vector2i>();
+                frontier.Enqueue(start);
+
+                while (frontier.TryDequeue(out var tile))
+                {
+                    if (goal.Contains((System.Numerics.Vector2) tile + new System.Numerics.Vector2(0.5f)))
+                        return true;
+
+                    foreach (var step in new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) })
+                    {
+                        var next = tile + step;
+
+                        if (nearby.Contains((System.Numerics.Vector2) next + new System.Numerics.Vector2(0.5f)) &&
+                            seen.Add(next) && terrain.TryGet(next, out _, out var entity) && entity == 0)
+                        {
+                            frontier.Enqueue(next);
+                        }
+                    }
+                }
+
+                return false;
+            }
+
+            // The control: open ground in the ring that is walled off from the station does exist here, so a spot
+            // picked without checking could land in it.
+            var walledOff = 0;
+
+            for (var y = (int) MathF.Floor(nearby.Bottom); y < nearby.Top; y++)
+            {
+                for (var x = (int) MathF.Floor(nearby.Left); x < nearby.Right; x++)
+                {
+                    var tile = new Vector2i(x, y);
+                    var centre = (System.Numerics.Vector2) tile + new System.Numerics.Vector2(0.5f);
+                    var tdx = MathF.Max(MathF.Max(bounds.Left - centre.X, centre.X - bounds.Right), 0f);
+                    var tdy = MathF.Max(MathF.Max(bounds.Bottom - centre.Y, centre.Y - bounds.Top), 0f);
+                    var ring = MathF.Sqrt(tdx * tdx + tdy * tdy);
+
+                    if (ring >= overrideComp.MinDistance && ring <= overrideComp.MaxDistance &&
+                        terrain.TryGet(tile, out _, out var entity) && entity == 0 && !Walkable(tile))
+                    {
+                        walledOff++;
+                    }
+                }
+            }
+
+            TestContext.Out.WriteLine($"walled-off open tiles in the ring: {walledOff}");
+            Assert.That(walledOff, Is.GreaterThan(0), "the test planet has walled-off ground near the station");
+
+            var start = new Vector2i((int) MathF.Floor(spot.Position.X), (int) MathF.Floor(spot.Position.Y));
+            var reached = Walkable(start);
+
+            // Many more spots, so a missing check would be caught whatever this one happened to be.
+            var planets = server.System<KsPlanetSystem>();
+            var planetUid = transform.GetMap(stationGrid)!.Value;
+
+            for (var seed = 0; seed < 400; seed++)
+            {
+                Assert.That(planets.TryFindOpenTile(planetUid, bounds, overrideComp.MinDistance, overrideComp.MaxDistance,
+                    new System.Random(seed), out var other), $"a spot for seed {seed}");
+                Assert.That(Walkable(other), $"the spot for seed {seed}, {other}, can be walked from");
+            }
+            Assert.That(reached, "the station can be walked to from the spot");
 
             // Where the antag selection system asks, it is told that spot.
             var ev = new AntagSelectLocationEvent(
                 (rule, server.EntMan.GetComponent<AntagSelectionComponent>(rule)),
-                server.ProtoMan.Index<AntagSpecifierPrototype>("LoneOp"));
+                server.ProtoMan.Index(LoneOp));
             server.EntMan.EventBus.RaiseLocalEvent(rule, ref ev, true);
             Assert.That(ev.Coordinates, Is.EqualTo(new[] { spot }));
         });
@@ -134,7 +231,7 @@ public sealed class KsPlanetLoneOpTest : GameTest
                 null,
                 mob,
                 (rule, server.EntMan.GetComponent<AntagSelectionComponent>(rule)),
-                server.ProtoMan.Index<AntagSpecifierPrototype>("LoneOp"));
+                server.ProtoMan.Index(LoneOp));
             server.EntMan.EventBus.RaiseLocalEvent(rule, ref ev, true);
 
             var containers = server.System<SharedContainerSystem>();

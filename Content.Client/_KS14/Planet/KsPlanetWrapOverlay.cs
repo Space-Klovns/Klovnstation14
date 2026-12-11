@@ -11,13 +11,14 @@ namespace Content.Client._KS14.Planet;
 ///     Draws what lies across each edge of a wrapping planet past that edge.
 /// </summary>
 /// <remarks>
-///     Below the viewer's FOV, so that walls on this side still hide what is across; the views themselves were
-///         rendered with the FOV of an eye across the edge, so walls over there hide things too. Unshaded, as the views
-///         were lit in their own passes.
+///     Under the entities, so that someone standing across the edge is drawn whole over the view rather than cut off by
+///         it; there is no ground past the edge for the view to cover. Below the viewer's FOV too, so that walls on this
+///         side still hide what is across; the views themselves were rendered with the FOV of an eye across the edge, so
+///         walls over there hide things as well. Unshaded, as the views were lit in their own passes.
 /// </remarks>
 public sealed partial class KsPlanetWrapOverlay : Overlay
 {
-    public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV;
+    public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowEntities;
 
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;

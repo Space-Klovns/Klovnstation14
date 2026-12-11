@@ -59,6 +59,7 @@ namespace Content.Client.Viewport
             public IClydeViewport Viewport = default!;
             public Vector2i Size;
             public Vector2 RenderScale;
+            public bool Filter;
             public TimeSpan IdleSince;
             public bool UsedThisFrame;
 
@@ -418,10 +419,15 @@ namespace Content.Client.Viewport
         ///         has one, otherwise an idle one of the right size, otherwise a new one.
         /// </summary>
         /// <param name="resolutionScale">Of the main view's; the portal setting if not given.</param>
+        /// <param name="filter">
+        ///     Whether the picture is smoothed when drawn: right for a portal, drawn scaled and turned; wrong for a view
+        ///         drawn pixel for pixel, where smoothing only blurs fine textures into stripes.
+        /// </param>
         private PortalViewport AcquireViewport<TKey>(
             Dictionary<TKey, PortalViewport> owned,
             TKey portalUid,
-            float? resolutionScale = null) where TKey : notnull
+            float? resolutionScale = null,
+            bool filter = true) where TKey : notnull
         {
             KsPortalTransform.GetReducedViewport(
                 _viewport!.Size,
@@ -432,7 +438,7 @@ namespace Content.Client.Viewport
 
             if (owned.TryGetValue(portalUid, out var existing))
             {
-                if (existing.Size == size && existing.RenderScale == renderScale)
+                if (existing.Size == size && existing.RenderScale == renderScale && existing.Filter == filter)
                     return existing;
 
                 // The viewport was resized, or the resolution setting changed, underneath it.
@@ -445,7 +451,7 @@ namespace Content.Client.Viewport
             for (var index = _portalFreeViewports.Count - 1; index >= 0; index--)
             {
                 var free = _portalFreeViewports[index];
-                if (free.Size != size || free.RenderScale != renderScale)
+                if (free.Size != size || free.RenderScale != renderScale || free.Filter != filter)
                     continue;
 
                 _portalFreeViewports.RemoveAt(index);
@@ -457,7 +463,7 @@ namespace Content.Client.Viewport
             {
                 var viewport = _clyde.CreateViewport(
                     size,
-                    new TextureSampleParameters { Filter = true },
+                    new TextureSampleParameters { Filter = filter },
                     name: "ks-portal-view");
 
                 viewport.RenderScale = renderScale;
@@ -468,6 +474,7 @@ namespace Content.Client.Viewport
                     Viewport = viewport,
                     Size = size,
                     RenderScale = renderScale,
+                    Filter = filter,
                 };
             }
 

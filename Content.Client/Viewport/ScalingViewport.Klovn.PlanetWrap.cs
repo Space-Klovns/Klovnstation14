@@ -53,8 +53,9 @@ namespace Content.Client.Viewport
 
             foreach (var (shift, region) in _wrapViews)
             {
-                // Full resolution: it is the ground under the player's feet, and a softer strip past the edge would show.
-                var entry = AcquireViewport(_wrapViewports, shift, resolutionScale: 1f);
+                // Full resolution and unsmoothed: it is the ground under the player's feet, drawn pixel for pixel, and a
+                //      softer strip past the edge would show, or striped ice turn to moire.
+                var entry = AcquireViewport(_wrapViewports, shift, resolutionScale: 1f, filter: false);
                 entry.UsedThisFrame = true;
 
                 _portalEye.Position = new MapCoordinates(centre + shift, eye.Position.MapId);

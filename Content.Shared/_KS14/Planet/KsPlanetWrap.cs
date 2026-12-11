@@ -50,4 +50,17 @@ public static class KsPlanetWrap
             }
         }
     }
+
+    /// <summary>
+    ///     The copy of <paramref name="to"/> nearest <paramref name="from"/> on a planet of <paramref name="size"/> that
+    ///         wraps: <paramref name="to"/> itself, or it shifted by the planet's width or height, whichever is closest.
+    ///         Something one tile across an edge is one tile away, not the planet's width.
+    /// </summary>
+    public static Vector2 NearestImage(Vector2 from, Vector2 to, Vector2 size)
+    {
+        var delta = to - from;
+        delta.X -= size.X * MathF.Round(delta.X / size.X);
+        delta.Y -= size.Y * MathF.Round(delta.Y / size.Y);
+        return from + delta;
+    }
 }

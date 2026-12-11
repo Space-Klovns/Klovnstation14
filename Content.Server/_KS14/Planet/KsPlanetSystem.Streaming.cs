@@ -40,7 +40,12 @@ public sealed partial class KsPlanetSystem
     [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
 
     private static readonly ProtoId<TagPrototype> AllowBiomeLoadingTag = "AllowBiomeLoading";
-    private const int ChunkSize = KsPlanetLayout.ChunkSize;
+    private const int ChunkSize = KsPlanetTerrain.ChunkSize;
+
+    /// <summary>
+    ///     Tiles past what a loader keeps streamed in that its regions are built ahead: a few seconds' walk.
+    /// </summary>
+    private const float RegionPrefetch = 32f;
 
     /// <summary>
     ///     Planets with anything streamed in or wanted. Only these are looked at each tick.
@@ -61,7 +66,20 @@ public sealed partial class KsPlanetSystem
     private readonly List<(EntityUid Planet, Vector2i Chunk, float Distance)> _queue = new();
     private readonly List<(Vector2i, Tile)> _tiles = new();
     private List<Entity<MapGridComponent>> _foreignGrids = new();
-    private readonly List<Vector2i> _unload = new();
+    private readonly List<(EntityUid Planet, Vector2i Chunk, TimeSpan Due)> _unload = new();
+    private readonly List<(EntityUid Planet, Vector2i Chunk, float Distance)> _filling = new();
+
+    /// <summary>
+    ///     Chunks unloaded each tick whatever the budget, so unloading always keeps up.
+    /// </summary>
+    private const int MinUnloadsPerTick = 4;
+
+    /// <summary>
+    ///     Tiles filled each tick whatever the budget, and how many between looks at the clock.
+    /// </summary>
+    private const int MinFillPerTick = 32;
+
+    private const int FillSlice = 8;
     private readonly Stopwatch _stopwatch = new();
 
     private float _loadRange;
@@ -95,9 +113,14 @@ public sealed partial class KsPlanetSystem
         if (_active.Count == 0)
             return;
 
+        // Each of these has the budget to itself, and always makes some progress, so that none can starve the others:
+        //      loading once used it all whenever players kept moving, and nothing was ever unloaded.
+        _stopwatch.Restart();
+        UnloadUnwanted();
+        _stopwatch.Restart();
+        FillChunks();
         _stopwatch.Restart();
         LoadWanted();
-        UnloadUnwanted();
         StartRuins();
         WrapStrays();
     }
@@ -117,16 +140,17 @@ public sealed partial class KsPlanetSystem
             }
         }
 
-        var pinned = EntityQueryEnumerator<KsPlanetDataComponent>();
+        // All, paused included: a map before the round starts is paused, and that is when pins are wanted.
+        var pinned = AllEntityQuery<KsPlanetDataComponent>();
 
         while (pinned.MoveNext(out var uid, out var data))
         {
-            if (data.Layout == null || data.Pins.Count == 0)
+            if (data.Terrain == null || data.Pins.Count == 0)
                 continue;
 
             foreach (var pin in data.Pins)
             {
-                AddArea(uid, data.Layout, new Box2(pin.BottomLeft, pin.TopRight), pin.Center, 0f);
+                AddArea(uid, data.Terrain, new Box2(pin.BottomLeft, pin.TopRight), pin.Center, 0f);
             }
         }
     }
@@ -136,7 +160,7 @@ public sealed partial class KsPlanetSystem
         if (!_handled.Add(uid) ||
             !_xformQuery.TryComp(uid, out var xform) ||
             !_dataQuery.TryComp(xform.MapUid, out var data) ||
-            data.Layout == null ||
+            data.Terrain == null ||
             _ghostQuery.HasComp(uid) && !_tags.HasTag(uid, AllowBiomeLoadingTag))
         {
             return;
@@ -144,15 +168,18 @@ public sealed partial class KsPlanetSystem
 
         var position = _transform.GetWorldPosition(xform);
         var keep = _loadRange + ChunkSize;
-        AddArea(xform.MapUid.Value, data.Layout, Box2.CenteredAround(position, new Vector2(_loadRange * 2f)), position, keep);
+        AddArea(xform.MapUid.Value, data.Terrain, Box2.CenteredAround(position, new Vector2(_loadRange * 2f)), position, keep);
     }
 
     /// <summary>
     ///     Wants every chunk in an area, and keeps those within <paramref name="keepMargin"/> more of it.
     /// </summary>
-    private void AddArea(EntityUid planet, KsPlanetLayout layout, Box2 area, Vector2 centre, float keepMargin)
+    private void AddArea(EntityUid planet, KsPlanetTerrain layout, Box2 area, Vector2 centre, float keepMargin)
     {
-        if (_active.Add(planet) && _dataQuery.TryComp(planet, out var data))
+        if (!_dataQuery.TryComp(planet, out var data))
+            return;
+
+        if (_active.Add(planet))
             Unpause((planet, data));
 
         if (!_wanted.TryGetValue(planet, out var wanted))
@@ -172,6 +199,16 @@ public sealed partial class KsPlanetSystem
             kept.Add(chunk);
         }
 
+        // Regions are wanted further out than chunks, so they are built before their chunks are needed.
+        foreach (var chunk in ChunksIn(layout, area.Enlarged(keepMargin + RegionPrefetch)))
+        {
+            if (!layout.TryGetRegionIndex(chunk * ChunkSize, out var region))
+                continue;
+
+            var regionCentre = (Vector2) (layout.Origin + region * KsPlanetRegion.Size) + new Vector2(KsPlanetRegion.Size / 2f);
+            WantRegion(planet, data, region, (regionCentre - centre).LengthSquared());
+        }
+
         foreach (var chunk in ChunksIn(layout, area))
         {
             var chunkCentre = (Vector2) (chunk * ChunkSize) + new Vector2(ChunkSize / 2f);
@@ -185,7 +222,7 @@ public sealed partial class KsPlanetSystem
     /// <summary>
     ///     The planet's chunks an area covers, wrapped back onto the planet if it wraps and clipped to it if not.
     /// </summary>
-    private static IEnumerable<Vector2i> ChunksIn(KsPlanetLayout layout, Box2 area)
+    private static IEnumerable<Vector2i> ChunksIn(KsPlanetTerrain layout, Box2 area)
     {
         var bottomLeft = new Vector2i((int) MathF.Floor(area.Left / ChunkSize), (int) MathF.Floor(area.Bottom / ChunkSize));
         var topRight = new Vector2i((int) MathF.Floor(area.Right / ChunkSize), (int) MathF.Floor(area.Top / ChunkSize));
@@ -261,15 +298,22 @@ public sealed partial class KsPlanetSystem
     /// </summary>
     private void FlushPins(Entity<KsPlanetDataComponent> planet)
     {
-        if (planet.Comp.Layout is not { } layout)
+        if (planet.Comp.Terrain is not { } layout)
             return;
 
         foreach (var pin in planet.Comp.Pins)
         {
             foreach (var chunk in ChunksIn(layout, new Box2(pin.BottomLeft, pin.TopRight)))
             {
-                if (!planet.Comp.Loaded.ContainsKey(chunk))
-                    TryLoadChunk(planet, chunk);
+                if (planet.Comp.Loaded.ContainsKey(chunk))
+                    continue;
+
+                // Only the regions under the start area are built here, if they aren't yet.
+                if (layout.TryGetRegionIndex(chunk * ChunkSize, out var region))
+                    EnsureRegion(planet, region);
+
+                if (TryLoadChunk(planet, chunk))
+                    FillChunk(planet, chunk, budgeted: false);
             }
         }
     }
@@ -277,10 +321,19 @@ public sealed partial class KsPlanetSystem
     private bool TryLoadChunk(EntityUid planet, Vector2i chunk)
     {
         if (!_dataQuery.TryComp(planet, out var data) ||
-            data.Layout is not { } layout ||
+            data.Terrain is not { } layout ||
             !_gridQuery.TryComp(planet, out var grid) ||
-            IsRuinPending(data, layout, chunk))
+            IsRuinPending(data, layout, chunk) ||
+            !layout.TryGetRegionIndex(chunk * ChunkSize, out var regionIndex))
         {
+            return false;
+        }
+
+        // Not built yet: ask, nearest first, and come back next tick.
+        if (!layout.Regions.TryGetValue(regionIndex, out var region))
+        {
+            RequestRegion(planet, regionIndex, 0f);
+            Stats.ChunkLoadsDeferred++;
             return false;
         }
 
@@ -303,13 +356,13 @@ public sealed partial class KsPlanetSystem
                 var indices = origin + new Vector2i(x, y);
 
                 if (modified?.Contains(indices) == true ||
-                    !layout.TryGetIndex(indices, out var index) ||
+                    !layout.TryGet(indices, out var tileValue, out _) ||
                     _map.TryGetTileRef(planet, grid, indices, out var existing) && !existing.Tile.IsEmpty)
                 {
                     continue;
                 }
 
-                var definition = (ContentTileDefinition) _tileDefinitions[layout.TilePalette[layout.Tiles[index]]];
+                var definition = (ContentTileDefinition) _tileDefinitions[layout.TilePalette[tileValue]];
                 _tiles.Add((indices, new Tile(definition.TileId, variant: _tile.PickVariant(definition, variants))));
             }
         }
@@ -317,38 +370,108 @@ public sealed partial class KsPlanetSystem
         _map.SetTiles(planet, grid, _tiles);
         _tiles.Clear();
 
-        // Entities and decals, wherever nothing is already.
-        for (var y = 0; y < ChunkSize; y++)
+        OnWrapChunkLoaded((planet, data, grid), layout, chunk);
+        Stats.ChunksLoaded++;
+        return true;
+    }
+
+    /// <summary>
+    ///     Puts down what stands on loaded chunks' tiles, nearest the players first, a slice at a time under the budget.
+    /// </summary>
+    private void FillChunks()
+    {
+        _filling.Clear();
+
+        foreach (var planet in _active)
         {
-            for (var x = 0; x < ChunkSize; x++)
+            if (!_dataQuery.TryComp(planet, out var data))
+                continue;
+
+            _wanted.TryGetValue(planet, out var wanted);
+
+            foreach (var (chunk, state) in data.Loaded)
             {
-                var indices = origin + new Vector2i(x, y);
-
-                if (modified?.Contains(indices) == true ||
-                    !layout.TryGetIndex(indices, out var index) ||
-                    UnderForeignGrid(indices) ||
-                    _map.GetAnchoredEntitiesEnumerator(planet, grid, indices).MoveNext(out _))
-                {
+                if (state.Complete)
                     continue;
-                }
 
-                if (layout.EntityPalette[layout.Entities[index]] is { } prototype)
-                {
-                    var ent = Spawn(prototype, _map.GridTileToLocal(planet, grid, indices));
-
-                    if (_xformQuery.TryComp(ent, out var xform) && !xform.Anchored)
-                        _transform.AnchorEntity((ent, xform), (planet, grid), indices);
-
-                    state.Entities[ent] = indices;
-                    continue;
-                }
-
-                LoadDecals(planet, data, layout, state, indices, index);
+                var distance = wanted != null && wanted.TryGetValue(chunk, out var d) ? d : float.MaxValue;
+                _filling.Add((planet, chunk, distance));
             }
         }
 
+        if (_filling.Count == 0)
+            return;
+
+        _filling.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+        var filled = 0;
+
+        foreach (var (planet, chunk, _) in _filling)
+        {
+            if (filled >= MinFillPerTick && OverBudget)
+                break;
+
+            filled += FillChunk(planet, chunk, budgeted: filled >= MinFillPerTick);
+        }
+    }
+
+    /// <summary>
+    ///     Fills in a loaded chunk: each tile's entity or decals, then the chunk's one-off spawns.
+    /// </summary>
+    /// <param name="budgeted">Whether to stop once over the budget; the round start fills its chunks whole.</param>
+    /// <returns>How many tiles were filled.</returns>
+    private int FillChunk(EntityUid planet, Vector2i chunk, bool budgeted)
+    {
+        if (!_dataQuery.TryComp(planet, out var data) ||
+            data.Terrain is not { } layout ||
+            !_gridQuery.TryComp(planet, out var grid) ||
+            !data.Loaded.TryGetValue(chunk, out var state) ||
+            !layout.TryGetRegionIndex(chunk * ChunkSize, out var regionIndex) ||
+            !layout.Regions.TryGetValue(regionIndex, out var region))
+        {
+            return 0;
+        }
+
+        var origin = chunk * ChunkSize;
+        data.Modified.TryGetValue(chunk, out var modified);
+        _foreignGrids.Clear();
+        _map.FindGridsIntersecting(planet, new Box2(origin, origin + new Vector2i(ChunkSize, ChunkSize)), ref _foreignGrids, includeMap: false);
+
+        var filled = 0;
+
+        while (state.Filled < ChunkSize * ChunkSize)
+        {
+            if (budgeted && filled % FillSlice == 0 && filled > 0 && OverBudget)
+                return filled;
+
+            var indices = origin + new Vector2i(state.Filled % ChunkSize, state.Filled / ChunkSize);
+            state.Filled++;
+            filled++;
+
+            // Wherever nothing is already.
+            if (modified?.Contains(indices) == true ||
+                !layout.TryGet(indices, out var tileValue, out var entityValue) ||
+                UnderForeignGrid(indices) ||
+                _map.GetAnchoredEntitiesEnumerator(planet, grid, indices).MoveNext(out _))
+            {
+                continue;
+            }
+
+            if (layout.EntityPalette[entityValue] is { } prototype)
+            {
+                var ent = Spawn(prototype, _map.GridTileToLocal(planet, grid, indices));
+
+                if (_xformQuery.TryComp(ent, out var xform) && !xform.Anchored)
+                    _transform.AnchorEntity((ent, xform), (planet, grid), indices);
+
+                state.Entities[ent] = indices;
+                continue;
+            }
+
+            LoadDecals(planet, data, layout, state, indices, tileValue);
+        }
+
         // One-off spawns, which stay whatever happens to the chunk.
-        if (layout.Placements.TryGetValue(chunk, out var placements))
+        if (!state.PlacementsDone && region.Placements.TryGetValue(chunk, out var placements))
         {
             foreach (var placement in placements)
             {
@@ -365,25 +488,25 @@ public sealed partial class KsPlanetSystem
             }
         }
 
-        OnWrapChunkLoaded((planet, data, grid), layout, chunk);
-        return true;
+        state.PlacementsDone = true;
+        return filled;
     }
 
     private void LoadDecals(
         EntityUid planet,
         KsPlanetDataComponent data,
-        KsPlanetLayout layout,
+        KsPlanetTerrain layout,
         KsPlanetChunk state,
         Vector2i indices,
-        int index)
+        byte tileValue)
     {
         if (data.DecalNoise.Count == 0)
             return;
 
         var proto = _proto.Index(data.Prototype);
-        var tileId = _tileDefinitions[layout.TilePalette[layout.Tiles[index]]].ID;
-        var x = index % layout.Width;
-        var y = index / layout.Width;
+        var tileId = _tileDefinitions[layout.TilePalette[tileValue]].ID;
+        var x = indices.X - layout.Origin.X;
+        var y = indices.Y - layout.Origin.Y;
 
         // Last layer first, and the first one that puts anything down is the only one, as with biomes.
         for (var i = proto.Decals.Count - 1; i >= 0; i--)
@@ -451,17 +574,17 @@ public sealed partial class KsPlanetSystem
     {
         var now = _timing.CurTime;
         var toRemove = new ValueList<EntityUid>();
+        _unload.Clear();
 
         foreach (var planet in _active)
         {
-            if (!_dataQuery.TryComp(planet, out var data) || !_gridQuery.TryComp(planet, out var grid))
+            if (!_dataQuery.TryComp(planet, out var data) || !_gridQuery.TryComp(planet, out _))
             {
                 toRemove.Add(planet);
                 continue;
             }
 
             _kept.TryGetValue(planet, out var kept);
-            _unload.Clear();
 
             foreach (var (chunk, state) in data.Loaded)
             {
@@ -474,19 +597,31 @@ public sealed partial class KsPlanetSystem
                 state.UnloadAt ??= now + _unloadDelay;
 
                 if (state.UnloadAt <= now)
-                    _unload.Add(chunk);
+                    _unload.Add((planet, chunk, state.UnloadAt.Value));
             }
+        }
 
-            foreach (var chunk in _unload)
+        // Longest due first, across every planet, and always a few: unloading must keep up with loading.
+        _unload.Sort((a, b) => a.Due.CompareTo(b.Due));
+        var unloaded = 0;
+
+        foreach (var (planet, chunk, _) in _unload)
+        {
+            if (unloaded >= MinUnloadsPerTick && OverBudget)
+                break;
+
+            UnloadChunk((planet, _dataQuery.Comp(planet), _gridQuery.Comp(planet)), chunk);
+            unloaded++;
+        }
+
+        foreach (var planet in _active)
+        {
+            if (_dataQuery.TryComp(planet, out var data) &&
+                data.Loaded.Count == 0 &&
+                (!_kept.TryGetValue(planet, out var kept) || kept.Count == 0))
             {
-                if (OverBudget)
-                    break;
-
-                UnloadChunk((planet, data, grid), chunk);
-            }
-
-            if (data.Loaded.Count == 0 && kept is not { Count: > 0 })
                 toRemove.Add(planet);
+            }
         }
 
         foreach (var planet in toRemove)
@@ -505,7 +640,7 @@ public sealed partial class KsPlanetSystem
     {
         var (uid, data, grid) = planet;
 
-        if (!data.Loaded.Remove(chunk, out var state) || data.Layout is not { } layout)
+        if (!data.Loaded.Remove(chunk, out var state) || data.Terrain is not { } layout)
             return;
 
         if (!data.Modified.TryGetValue(chunk, out var modified))
@@ -536,12 +671,12 @@ public sealed partial class KsPlanetSystem
             {
                 var indices = origin + new Vector2i(x, y);
 
-                if (modified.Contains(indices) || !layout.TryGetIndex(indices, out var index))
+                if (modified.Contains(indices) || !layout.TryGet(indices, out var tileValue, out _))
                     continue;
 
                 if (_map.GetAnchoredEntitiesEnumerator(uid, grid, indices).MoveNext(out _) ||
                     !_map.TryGetTileRef(uid, grid, indices, out var tileRef) ||
-                    tileRef.Tile.TypeId != layout.TilePalette[layout.Tiles[index]])
+                    tileRef.Tile.TypeId != layout.TilePalette[tileValue])
                 {
                     modified.Add(indices);
                     continue;
@@ -558,6 +693,7 @@ public sealed partial class KsPlanetSystem
             data.Modified[chunk] = modified;
 
         OnWrapChunkUnloaded((uid, data), layout, chunk);
+        Stats.ChunksUnloaded++;
     }
 
     /// <summary>
@@ -584,7 +720,7 @@ public sealed partial class KsPlanetSystem
 
     #region Ruins
 
-    private bool IsRuinPending(KsPlanetDataComponent data, KsPlanetLayout layout, Vector2i chunk)
+    private bool IsRuinPending(KsPlanetDataComponent data, KsPlanetTerrain layout, Vector2i chunk)
     {
         if (layout.Ruins.Count == 0)
             return false;
@@ -611,7 +747,7 @@ public sealed partial class KsPlanetSystem
         foreach (var (planet, kept) in _kept)
         {
             if (!_dataQuery.TryComp(planet, out var data) ||
-                data.Layout is not { Ruins.Count: > 0 } layout ||
+                data.Terrain is not { Ruins.Count: > 0 } layout ||
                 !_gridQuery.TryComp(planet, out var grid))
             {
                 continue;

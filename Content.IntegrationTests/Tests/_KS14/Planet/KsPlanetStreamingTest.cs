@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
@@ -50,7 +51,7 @@ public sealed class KsPlanetStreamingTest : GameTest
 
 - type: ksPlanet
   id: KsTestPlanetLarge
-  size: 1024,1024
+  size: 2048,2048
   baseTile: FloorSnow
   entities:
   - barrier: true
@@ -74,7 +75,7 @@ public sealed class KsPlanetStreamingTest : GameTest
         await server.WaitPost(() =>
         {
             planet = planets.CreatePlanet(proto, seed: 7);
-            Assert.That(planets.GetLayout(planet), Is.Not.Null);
+            Assert.That(planets.GetTerrain(planet), Is.Not.Null);
         });
 
         return planet;
@@ -230,52 +231,117 @@ public sealed class KsPlanetStreamingTest : GameTest
     }
 
     /// <summary>
-    ///     Thirty full-size planets with nobody on them get laid out and then cost nothing: no tiles, no entities.
+    ///     Three hundred full-size planets with nobody on them: made at once, with no terrain built, paused, and costing
+    ///         next to no memory.
     /// </summary>
     [Test]
     public async Task ManyIdlePlanetsCostNothing()
     {
         var server = Pair.Server;
         var planets = server.System<KsPlanetSystem>();
-        var made = new EntityUid[30];
+        var made = new EntityUid[300];
+        long before = 0, after = 0;
+        var elapsed = TimeSpan.Zero;
+
         await server.WaitPost(() =>
         {
+            before = GC.GetTotalMemory(true);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+
             for (var i = 0; i < made.Length; i++)
             {
                 made[i] = planets.CreatePlanet("KsTestPlanetLarge", seed: i);
             }
+
+            elapsed = watch.Elapsed;
         });
 
-        // They lay themselves out a few at a time, in the background, while the server runs.
-        var ready = false;
-
-        for (var i = 0; i < 6000 && !ready; i++)
-        {
-            await Pair.RunTicksSync(5);
-            await server.WaitPost(() => ready = made.All(p => planets.IsReady(p)));
-        }
+        await Pair.RunTicksSync(30);
 
         await server.WaitAssertion(() =>
         {
+            after = GC.GetTotalMemory(true);
             var map = server.System<SharedMapSystem>();
 
             foreach (var planet in made)
             {
-                Assert.That(planets.IsReady(planet), $"{planet} laid out");
+                Assert.That(planets.IsReady(planet), $"{planet} is a planet at once");
+                Assert.That(planets.GetTerrain(planet)!.Regions, Is.Empty, "no terrain is built for nobody");
                 var grid = server.EntMan.GetComponent<MapGridComponent>(planet);
                 Assert.That(map.GetAllTiles(planet, grid).Any(), Is.False, "an idle planet has no tiles in");
                 Assert.That(map.IsPaused(planet), "and sits paused");
             }
         });
 
-        // What a planet keeps after laying out: two bytes a tile, and next to nothing else for a planet without mobs.
+        var megabytes = (after - before) / (1024f * 1024f);
+        TestContext.Out.WriteLine($"300 idle 2048x2048 planets: made in {elapsed.TotalMilliseconds:F0} ms, {megabytes:F1} MB");
+        Assert.That(elapsed, Is.LessThan(TimeSpan.FromSeconds(5)), "making a planet does no terrain work");
+        Assert.That(megabytes, Is.LessThan(100f), "an idle planet costs next to no memory");
+    }
+
+    /// <summary>
+    ///     Regions nobody is near are dropped, and come back exactly as they were.
+    /// </summary>
+    [Test]
+    public async Task DroppedRegionsComeBackTheSame()
+    {
+        var server = Pair.Server;
+        await OverrideCVar(Side.Server, KsCCVars.PlanetUnloadDelay, 0.5f);
+        await OverrideCVar(Side.Server, KsCCVars.PlanetRegionTtl, 0.5f);
+        var planets = server.System<KsPlanetSystem>();
+        var planet = await MakePlanetAsync("KsTestPlanetLarge");
+        var viewer = await PutViewerAsync(At(planet, new Vector2(0.5f, 0.5f)));
+        await RunSecondsAsync(1.5f);
+
+        var area = new List<Vector2i>();
+
+        for (var y = -16; y <= 16; y++)
+        {
+            for (var x = -16; x <= 16; x++)
+            {
+                area.Add(new Vector2i(x, y));
+            }
+        }
+
+        HashSet<Vector2i> Boulders() => area.Where(t => HasBoulder(planet, t)).ToHashSet();
+
+        HashSet<Vector2i> first = default!;
+        await server.WaitPost(() => first = Boulders());
+        Assert.That(first, Is.Not.Empty, "the test planet has rock here");
+
+        var elsewhere = await Pair.CreateTestMap();
+        var transform = server.EntMan.System<SharedTransformSystem>();
+        await server.WaitPost(() => transform.SetMapCoordinates(viewer, new MapCoordinates(Vector2.Zero, elsewhere.MapId)));
+        await RunSecondsAsync(3f);
+        await server.WaitAssertion(() => Assert.That(planets.GetTerrain(planet)!.Regions, Is.Empty, "the regions were dropped"));
+
+        await server.WaitPost(() => transform.SetMapCoordinates(viewer, At(planet, new Vector2(0.5f, 0.5f))));
+        await RunSecondsAsync(1.5f);
+        await server.WaitAssertion(() => Assert.That(Boulders(), Is.EquivalentTo(first), "rebuilt exactly"));
+    }
+
+    /// <summary>
+    ///     Starting a round on a big planet builds only the regions under the start area, not the planet.
+    /// </summary>
+    [Test]
+    public async Task RoundStartBuildsOnlyTheStartArea()
+    {
+        var server = Pair.Server;
+        var planets = server.System<KsPlanetSystem>();
+        var map = server.System<SharedMapSystem>();
+
         await server.WaitAssertion(() =>
         {
-            foreach (var planet in made)
-            {
-                var layout = planets.GetLayout(planet)!;
-                Assert.That(layout.Tiles.Length + layout.Entities.Length, Is.EqualTo(2 * layout.Width * layout.Height));
-            }
+            var mapUid = map.CreateMap(out var mapId, runMapInit: false);
+            var station = map.CreateGridEntity(mapId);
+            map.SetTile(station, Vector2i.Zero, new Tile(1));
+            planets.MakePlanet(mapUid, "KsTestPlanetLarge", seed: 4);
+
+            map.InitializeMap(mapId);
+
+            var terrain = planets.GetTerrain(mapUid)!;
+            Assert.That(terrain.Regions.Count, Is.InRange(1, 9), "only the regions under the start area");
+            Assert.That(HasTile(mapUid, new Vector2i(40, 0)), "and the start area is in");
         });
     }
 
@@ -300,6 +366,65 @@ public sealed class KsPlanetStreamingTest : GameTest
             Assert.That(made[0].Prototype.Id, Is.EqualTo("KsTestPlanetSolid"));
             Assert.That(made[0].Size, Is.EqualTo(new Vector2i(128, 128)));
             Assert.DoesNotThrow(() => consoleHost.ExecuteCommand("ksplanet info"));
+        });
+    }
+
+    /// <summary>
+    ///     A loader that never stops reaching new ground still has the ground behind it streamed out: loading must not
+    ///         take all the time unloading needs.
+    /// </summary>
+    [Test]
+    public async Task UnloadingKeepsUpWithAMovingLoader()
+    {
+        var server = Pair.Server;
+        await OverrideCVar(Side.Server, KsCCVars.PlanetUnloadDelay, 0.5f);
+        // Next to no time to spend: only the guaranteed minimum gets done each tick.
+        await OverrideCVar(Side.Server, KsCCVars.PlanetStreamBudget, 0.01f);
+        var planets = server.System<KsPlanetSystem>();
+        var planet = await MakePlanetAsync("KsTestPlanetLarge");
+        var viewer = await PutViewerAsync(At(planet, new Vector2(0.5f, 0.5f)));
+        var transform = server.System<SharedTransformSystem>();
+        var tickRate = server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+        var peak = 0;
+
+        // Thirty seconds at a run, always onto fresh ground.
+        for (var second = 0; second < 30; second++)
+        {
+            for (var tick = 0; tick < tickRate; tick++)
+            {
+                await server.WaitPost(() => transform.SetWorldPosition(viewer, transform.GetWorldPosition(viewer) + new Vector2(7f / tickRate, 0f)));
+                await Pair.RunTicksSync(1);
+            }
+
+            await server.WaitPost(() => peak = Math.Max(peak, planets.GetStatuses().Single(s => s.Map == planet).LoadedChunks));
+        }
+
+        // What a loader keeps around it, with room for the delay before a chunk goes.
+        Assert.That(peak, Is.LessThan(80), "chunks behind the loader were streamed out as it went");
+        Assert.That(planets.Stats.ChunksUnloaded, Is.GreaterThan(0));
+    }
+
+    /// <summary>
+    ///     A chunk filled a slice at a time still ends up with everything the layout puts on it.
+    /// </summary>
+    [Test]
+    public async Task SlicedChunksFillCompletely()
+    {
+        var server = Pair.Server;
+        await OverrideCVar(Side.Server, KsCCVars.PlanetStreamBudget, 0.01f);
+        var planet = await MakePlanetAsync("KsTestPlanetSolid");
+        await PutViewerAsync(At(planet, new Vector2(0.5f, 0.5f)));
+        await RunSecondsAsync(5f);
+
+        await server.WaitAssertion(() =>
+        {
+            for (var y = 0; y < 16; y++)
+            {
+                for (var x = 0; x < 16; x++)
+                {
+                    Assert.That(HasBoulder(planet, new Vector2i(x, y)), $"rock at {x},{y}");
+                }
+            }
         });
     }
 }

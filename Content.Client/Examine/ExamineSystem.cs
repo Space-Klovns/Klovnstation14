@@ -32,6 +32,8 @@ namespace Content.Client.Examine
         [Dependency] private IEyeManager _eyeManager = default!;
         [Dependency] private VerbSystem _verbSystem = default!;
         [Dependency] private SpriteSystem _sprite = default!;
+        [Dependency] private Content.Shared.Interaction.SharedInteractionSystem _ksInteraction = default!; // KS14
+        [Dependency] private SharedTransformSystem _ksTransform = default!; // KS14
 
         private List<Verb> _verbList = new();
 
@@ -100,12 +102,23 @@ namespace Content.Client.Examine
             {
                 // TODO fix this. This should be using the examiner's eye component, not eye manager.
                 var b = _eyeManager.GetWorldViewbounds();
-                if (!b.Contains(target.Position))
+                if (!KsIsInView(b, _ksTransform.GetMapCoordinates(examiner), target)) // KS14
                     return false;
             }
 
             return base.CanExamine(examiner, target, predicate, examined, examinerComp);
         }
+
+        // KS14 Start
+        /// <summary>
+        ///     Whether <paramref name="target"/> is in a view of <paramref name="bounds"/> seen by
+        ///         <paramref name="examiner"/>: across a wrapping planet's edge, it is seen where it shows, just past it.
+        /// </summary>
+        public bool KsIsInView(Box2Rotated bounds, MapCoordinates examiner, MapCoordinates target)
+        {
+            return bounds.Contains(_ksInteraction.KsNearestImage(examiner, target).Position);
+        }
+        // KS14 End
 
         private bool HandleExamine(in PointerInputCmdHandler.PointerInputCmdArgs args)
         {

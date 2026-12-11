@@ -18,7 +18,7 @@ namespace Content.IntegrationTests.Tests._KS14.Planet;
 ///     The planet layout on its own: what goes where, without any map.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(KsPlanetLayoutGenerator))]
+[TestOf(typeof(KsPlanetRegionGenerator))]
 public sealed class KsPlanetLayoutTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false };
@@ -111,6 +111,16 @@ public sealed class KsPlanetLayoutTest : GameTest
   id: KsTestPlanetFlat
   wrap: false
 
+- type: ksPlanet
+  parent: KsTestPlanet
+  id: KsTestPlanetWide
+  size: 256,256
+
+- type: ksPlanet
+  parent: KsTestPlanetWide
+  id: KsTestPlanetWideUnconnected
+  ensureConnectivity: false
+
 # Ice lakes everywhere the noise dips, crossed by rivers that keep ice away from them.
 - type: ksPlanet
   id: KsTestIcePlanet
@@ -152,18 +162,21 @@ public sealed class KsPlanetLayoutTest : GameTest
 
     private static readonly Box2i Station = new(-5, -5, 5, 5);
 
-    private KsPlanetLayout Lay(string proto, int seed)
+    private static readonly ProtoId<KsPlanetPrototype> TestPlanet = "KsTestPlanet";
+    private static readonly ProtoId<KsPlanetPrototype> WidePlanet = "KsTestPlanetWide";
+
+    private KsPlanetLayout Lay(ProtoId<KsPlanetPrototype> proto, int seed)
     {
         var server = Pair.Server;
-        var generator = new KsPlanetLayoutGenerator(
-            server.ProtoMan.Index<KsPlanetPrototype>(proto),
+        var generator = new KsPlanetRegionGenerator(
+            server.ProtoMan.Index(proto),
             seed,
             new[] { Station },
             server.ProtoMan,
             server.ResolveDependency<ITileDefinitionManager>(),
             server.ResolveDependency<ISerializationManager>());
 
-        return generator.Generate();
+        return generator.GenerateAll();
     }
 
     private static Vector2i TileOf(KsPlanetLayout layout, int index)
@@ -255,7 +268,7 @@ public sealed class KsPlanetLayoutTest : GameTest
     {
         await Pair.Server.WaitAssertion(() =>
         {
-            var proto = Pair.Server.ProtoMan.Index<KsPlanetPrototype>("KsTestPlanet");
+            var proto = Pair.Server.ProtoMan.Index(TestPlanet);
 
             for (var seed = 1; seed <= 5; seed++)
             {
@@ -288,20 +301,21 @@ public sealed class KsPlanetLayoutTest : GameTest
     /// <summary>
     ///     Rivers and rock never leave open ground the station can't walk to.
     /// </summary>
-    [Test]
-    public async Task EveryOpenRegionReachesTheStation()
+    [TestCase("KsTestPlanet", "KsTestPlanetUnconnected")]
+    [TestCase("KsTestPlanetWide", "KsTestPlanetWideUnconnected")]
+    public async Task EveryOpenRegionReachesTheStation(string planet, string control)
     {
         await Pair.Server.WaitAssertion(() =>
         {
-            var proto = Pair.Server.ProtoMan.Index<KsPlanetPrototype>("KsTestPlanet");
+            var proto = Pair.Server.ProtoMan.Index<KsPlanetPrototype>(planet);
             var sawCutOff = false;
 
             for (var seed = 1; seed <= 10; seed++)
             {
-                // The control: the same planet without the connectivity pass does cut regions off.
-                sawCutOff |= CutOffRegions(Lay("KsTestPlanetUnconnected", seed), proto.MinRegionSize) > 0;
+                // The control: the same planet without the connectivity pass does cut areas off.
+                sawCutOff |= CutOffRegions(Lay(control, seed), proto.MinRegionSize) > 0;
 
-                Assert.That(CutOffRegions(Lay("KsTestPlanet", seed), proto.MinRegionSize), Is.Zero,
+                Assert.That(CutOffRegions(Lay(planet, seed), proto.MinRegionSize), Is.Zero,
                     $"open ground cut off from the station (seed {seed})");
             }
 
@@ -319,7 +333,7 @@ public sealed class KsPlanetLayoutTest : GameTest
         {
             var server = Pair.Server;
             var tileDefinitions = server.ResolveDependency<ITileDefinitionManager>();
-            var proto = server.ProtoMan.Index<KsPlanetPrototype>("KsTestPlanet");
+            var proto = server.ProtoMan.Index(TestPlanet);
             var minDistance = proto.Entities.Single(e => !e.Barrier).MinBarrierDistance;
             var layout = Lay("KsTestPlanet", 99);
             var trees = 0;
@@ -362,7 +376,7 @@ public sealed class KsPlanetLayoutTest : GameTest
         await Pair.Server.WaitAssertion(() =>
         {
             var serialization = Pair.Server.ResolveDependency<ISerializationManager>();
-            var source = Pair.Server.ProtoMan.Index<KsPlanetPrototype>("KsTestPlanet").Entities[0].Noise;
+            var source = Pair.Server.ProtoMan.Index(TestPlanet).Entities[0].Noise;
             const int size = 128;
 
             var wrapped = new KsPlanetNoise(source, 5, size, size, wrap: true, blend: 32, serialization);
@@ -449,15 +463,14 @@ public sealed class KsPlanetLayoutTest : GameTest
     }
 
     /// <summary>
-    ///     A wrapping planet keeps the rows along its edges free of anything solid, so its seams run through open ground.
+    ///     A wrapping planet's edges come out like anywhere else: rock reaches right up to them, the seam running through
+    ///         it as through open ground.
     /// </summary>
     [Test]
-    public async Task EdgesOfAWrappingPlanetAreOpen()
+    public async Task RockReachesTheEdgesOfAWrappingPlanet()
     {
         await Pair.Server.WaitAssertion(() =>
         {
-            var clearance = Pair.Server.ProtoMan.Index<KsPlanetPrototype>("KsTestPlanet").SeamClearance;
-
             int EntitiesInRing(KsPlanetLayout layout, int from, int to)
             {
                 var count = 0;
@@ -477,11 +490,50 @@ public sealed class KsPlanetLayoutTest : GameTest
             }
 
             var wrapping = Lay("KsTestPlanet", 5);
-            Assert.That(EntitiesInRing(wrapping, 0, clearance), Is.Zero, "nothing along the edges");
-            Assert.That(EntitiesInRing(wrapping, clearance, clearance + 2), Is.GreaterThan(0), "rock just inside them");
+            Assert.That(EntitiesInRing(wrapping, 0, 2), Is.GreaterThan(0), "rock along the edges");
+            Assert.That(EntitiesInRing(wrapping, 0, 1), Is.GreaterThan(0), "right up to them");
+        });
+    }
 
-            Assert.That(EntitiesInRing(Lay("KsTestPlanetFlat", 5), 0, clearance), Is.GreaterThan(0),
-                "a planet that doesn't wrap keeps its edges as they come");
+    /// <summary>
+    ///     A region comes out the same whatever was built before it, and however many are built at once.
+    /// </summary>
+    [Test]
+    public async Task RegionsDontDependOnOrder()
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var server = Pair.Server;
+            KsPlanetRegionGenerator Generator() => new(
+                server.ProtoMan.Index(WidePlanet),
+                77,
+                new[] { Station },
+                server.ProtoMan,
+                server.ResolveDependency<ITileDefinitionManager>(),
+                server.ResolveDependency<ISerializationManager>());
+
+            var inOrder = Generator().GenerateAll();
+
+            var reversed = Generator();
+            var indices = new List<Vector2i>();
+
+            for (var y = 0; y < reversed.Terrain.RegionsY; y++)
+            {
+                for (var x = 0; x < reversed.Terrain.RegionsX; x++)
+                {
+                    indices.Add(new Vector2i(x, y));
+                }
+            }
+
+            indices.Reverse();
+            var regions = new KsPlanetRegion[indices.Count];
+            System.Threading.Tasks.Parallel.For(0, indices.Count, i => regions[i] = reversed.Generate(indices[i]));
+            var outOfOrder = new KsPlanetLayout(reversed.Terrain, regions);
+
+            Assert.That(outOfOrder.Tiles, Is.EqualTo(inOrder.Tiles));
+            Assert.That(outOfOrder.Entities, Is.EqualTo(inOrder.Entities));
+            Assert.That(outOfOrder.Placements.Values.SelectMany(p => p).Select(p => p.Id).Order(),
+                Is.EqualTo(inOrder.Placements.Values.SelectMany(p => p).Select(p => p.Id).Order()));
         });
     }
 }

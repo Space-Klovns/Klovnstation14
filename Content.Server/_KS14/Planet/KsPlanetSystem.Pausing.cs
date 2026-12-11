@@ -28,8 +28,7 @@ public sealed partial class KsPlanetSystem
             !_proto.Index(data.Prototype).PauseWhenEmpty ||
             !_map.IsInitialized(planet.Owner) ||
             _map.IsPaused(planet.Owner) ||
-            data.Generator != null ||
-            data.Job != null ||
+            data.Building.Count > 0 ||
             data.Loaded.Count > 0 ||
             data.BuildingRuins.Count > 0 ||
             HoldsStation(planet))

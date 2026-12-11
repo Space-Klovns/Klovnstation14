@@ -90,6 +90,48 @@ public sealed class KsPlanetWrapTest : GameTest
         - Impassable
         - MidImpassable
 
+- type: entity
+  id: KsTestWrapExaminer
+  components:
+  - type: Eye
+  - type: Examiner
+
+- type: entity
+  id: KsTestWrapWall
+  components:
+  - type: Occluder
+    polygon:
+    - -0.5,-0.5
+    - 0.5,-0.5
+    - -0.5,0.5
+
+- type: entity
+  id: KsTestWrapCrateSprite
+  components:
+  - type: Sprite
+    sprite: Structures/Storage/Crates/generic.rsi
+    state: icon
+
+- type: entity
+  id: KsTestWrapHostile
+  components:
+  - type: NpcFactionMember
+    factions:
+    - SimpleHostile
+
+- type: entity
+  id: KsTestWrapCrew
+  components:
+  - type: NpcFactionMember
+    factions:
+    - NanoTrasen
+
+- type: entity
+  id: KsTestWrapLamp
+  components:
+  - type: PointLight
+    radius: 5
+
 - type: ksPlanet
   id: KsTestWrapPlanet
   size: 128,128
@@ -116,7 +158,7 @@ public sealed class KsPlanetWrapTest : GameTest
         await server.WaitPost(() =>
         {
             planet = planets.CreatePlanet(proto, seed: 1);
-            planets.GetLayout(planet);
+            planets.GetTerrain(planet);
             mapId = server.EntMan.GetComponent<TransformComponent>(planet).MapID;
 
             viewer = server.EntMan.SpawnEntity(null, new MapCoordinates(viewerAt, mapId));
@@ -381,5 +423,491 @@ public sealed class KsPlanetWrapTest : GameTest
 
         var area = views.Sum(v => v.Region.Width * v.Region.Height);
         Assert.That(area, Is.EqualTo(30f * 20f - 19f * 14f).Within(0.01f), "together they cover exactly what lies off the planet");
+    }
+    /// <summary>
+    ///     Reaching across an edge measures to what stands just across it, so something one tile across the seam is
+    ///         within reach, and something solid across the seam still blocks the way to what lies behind it.
+    /// </summary>
+    [TestCase("KsTestWrapPlanet", true)]
+    [TestCase("KsTestFlatPlanet", false)]
+    public async Task ReachAcrossAnEdge(string proto, bool wraps)
+    {
+        var server = Pair.Server;
+        var interaction = server.System<Content.Shared.Interaction.SharedInteractionSystem>();
+        var (planet, mapId, _) = await PlanetWithViewerAsync(proto, new Vector2(0.5f, Edge - 4f));
+        EntityUid user = default, near = default, rock = default, behind = default;
+
+        await server.WaitPost(() =>
+        {
+            user = server.EntMan.SpawnEntity("KsTestWrapMover", new EntityCoordinates(planet, new Vector2(0.5f, Edge - 0.4f)));
+            near = server.EntMan.SpawnEntity("KsTestWrapMover", new EntityCoordinates(planet, new Vector2(-1f, -Edge + 0.4f)));
+            rock = server.EntMan.SpawnEntity("KsTestWrapRock", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 0.5f)));
+            behind = server.EntMan.SpawnEntity("KsTestWrapMover", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 1.3f)));
+        });
+        await Pair.RunTicksSync(1);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(interaction.InRangeUnobstructed(user, near), Is.EqualTo(wraps), "someone just across the edge");
+            Assert.That(interaction.InRangeUnobstructed(user, rock), Is.EqualTo(wraps), "the rock across the edge, past its own stand-in");
+            Assert.That(server.System<Content.Shared.Examine.ExamineSystemShared>().InRangeUnOccluded(user, near), Is.EqualTo(wraps), "examined across the edge");
+            Assert.That(interaction.InRangeUnobstructed(user, behind), Is.False, "behind the rock across the edge");
+            Assert.That(interaction.InRangeUnobstructed(
+                new MapCoordinates(new Vector2(4.5f, Edge - 0.4f), mapId),
+                new MapCoordinates(new Vector2(4.5f, -Edge + 0.4f), mapId)), Is.EqualTo(wraps), "a point just across the edge");
+        });
+    }
+    /// <summary>
+    ///     A ray that reaches an edge goes on from the opposite one, hitting what really stands there rather than the
+    ///         stand-ins past the edge.
+    /// </summary>
+    [TestCase("KsTestWrapPlanet", true)]
+    [TestCase("KsTestFlatPlanet", false)]
+    public async Task RayGoesOnAcrossAnEdge(string proto, bool wraps)
+    {
+        var server = Pair.Server;
+        var physics = server.System<Robust.Shared.Physics.Systems.SharedPhysicsSystem>();
+        var rays = server.System<KsPlanetWrapSystem>();
+        var (planet, mapId, _) = await PlanetWithViewerAsync(proto, new Vector2(0.5f, Edge - 4f));
+        EntityUid mob = default, rock = default;
+
+        await server.WaitPost(() =>
+        {
+            mob = server.EntMan.SpawnEntity("KsTestWrapMover", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 1.5f)));
+            rock = server.EntMan.SpawnEntity("KsTestWrapRock", new EntityCoordinates(planet, new Vector2(4.5f, -Edge + 0.5f)));
+        });
+        await Pair.RunTicksSync(1);
+
+        List<Robust.Shared.Physics.RayCastResults> Cast(float x)
+        {
+            var origin = new Vector2(x, Edge - 2f);
+            var mask = (int) (Content.Shared.Physics.CollisionGroup.Impassable | Content.Shared.Physics.CollisionGroup.MidImpassable);
+            var ray = new Robust.Shared.Physics.CollisionRay(origin, Vector2.UnitY, mask);
+            var results = physics.IntersectRay(mapId, ray, 10f, null, false).ToList();
+            rays.ContinueAcross(mapId, origin, Vector2.UnitY, 10f, mask, null, results);
+            return results;
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            var atMob = Cast(0.5f);
+            var atRock = Cast(4.5f);
+
+            if (!wraps)
+            {
+                Assert.That(atMob, Is.Empty, "nothing past the edge of a planet that does not wrap");
+                Assert.That(atRock, Is.Empty);
+                return;
+            }
+
+            Assert.That(atMob.Select(h => h.HitEntity), Is.EqualTo(new[] { mob }), "the mob just across the edge");
+            Assert.That(atMob[0].Distance, Is.EqualTo(3.25f).Within(0.05f), "as far as it is, through the edge");
+            Assert.That(atMob[0].HitPos.Y, Is.LessThan(0f), "where it really stands");
+            Assert.That(atRock.Select(h => h.HitEntity), Is.EqualTo(new[] { rock }), "the rock itself, not its stand-in");
+        });
+    }
+    /// <summary>
+    ///     A light near an edge gets a copy on the client past the opposite edge, where its light falls across the seam;
+    ///         a light away from the edges, or across the planet from the viewer, gets none.
+    /// </summary>
+    [Test]
+    public async Task LightNearAnEdgeShinesAcrossIt()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var (planet, _, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, -Edge + 6f));
+        EntityUid near = default;
+
+        await server.WaitPost(() =>
+        {
+            near = server.EntMan.SpawnEntity("KsTestWrapLamp", new EntityCoordinates(planet, new Vector2(0.5f, Edge - 2f)));
+            server.EntMan.SpawnEntity("KsTestWrapLamp", new EntityCoordinates(planet, new Vector2(40.5f, 0.5f)));
+            server.EntMan.SpawnEntity("KsTestWrapLamp", new EntityCoordinates(planet, new Vector2(60.5f, Edge - 2f)));
+        });
+        await RunSecondsAsync(0.5f);
+
+        List<Vector2> Copies()
+        {
+            var transform = client.System<SharedTransformSystem>();
+            var copies = new List<Vector2>();
+            var query = client.EntMan.AllEntityQueryEnumerator<KsPlanetWrapCopyComponent, TransformComponent>();
+
+            while (query.MoveNext(out var uid, out _, out _))
+            {
+                copies.Add(transform.GetWorldPosition(uid));
+            }
+
+            return copies;
+        }
+
+        await client.WaitAssertion(() =>
+            Assert.That(Copies(), Is.EqualTo(new[] { new Vector2(0.5f, -Edge - 2f) }), "one copy, of the lamp at the north edge, past the south one"));
+
+        await server.WaitPost(() => server.System<Robust.Server.GameObjects.PointLightSystem>().SetEnabled(near, false));
+        await RunSecondsAsync(0.5f);
+
+        await client.WaitAssertion(() => Assert.That(Copies(), Is.Empty, "switched off, it is gone"));
+    }
+
+    /// <summary>
+    ///     A click past a wrapping planet's edge is taken where what it shows stands, across the planet.
+    /// </summary>
+    [Test]
+    public async Task ClickPastAnEdgeIsTakenAcrossThePlanet()
+    {
+        var client = Pair.Client;
+        var (_, mapId, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, -Edge + 6f));
+        var (_, flatMapId, _) = await PlanetWithViewerAsync("KsTestFlatPlanet", new Vector2(0.5f, -Edge + 6f));
+
+        await client.WaitAssertion(() =>
+        {
+            Assert.That(Content.Client._KS14.Planet.KsPlanetWrapClick.TryWrap(client.EntMan, new MapCoordinates(new Vector2(0.5f, -Edge - 2f), mapId), out var wrapped), Is.True);
+            Assert.That(wrapped.Position, Is.EqualTo(new Vector2(0.5f, Edge - 2f)), "past the south edge, at the north one");
+
+            Assert.That(Content.Client._KS14.Planet.KsPlanetWrapClick.TryWrap(client.EntMan, new MapCoordinates(new Vector2(Edge + 1f, Edge + 1f), mapId), out wrapped), Is.True);
+            Assert.That(wrapped.Position, Is.EqualTo(new Vector2(-Edge + 1f, -Edge + 1f)), "past a corner, at the opposite one");
+
+            Assert.That(Content.Client._KS14.Planet.KsPlanetWrapClick.TryWrap(client.EntMan, new MapCoordinates(new Vector2(0.5f, -Edge + 2f), mapId), out _), Is.False, "on the planet");
+            Assert.That(Content.Client._KS14.Planet.KsPlanetWrapClick.TryWrap(client.EntMan, new MapCoordinates(new Vector2(0.5f, -Edge - 2f), flatMapId), out _), Is.False, "a planet that does not wrap");
+        });
+    }
+    /// <summary>
+    ///     Something just across the edge can be examined from this side; on a planet that does not wrap, the same
+    ///         thing is a planet's width away.
+    /// </summary>
+    [TestCase("KsTestWrapPlanet", true)]
+    [TestCase("KsTestFlatPlanet", false)]
+    public async Task ExamineAcrossAnEdge(string proto, bool wraps)
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var (planet, _, _) = await PlanetWithViewerAsync(proto, new Vector2(0.5f, Edge - 4f));
+        EntityUid examiner = default, target = default;
+
+        await server.WaitPost(() =>
+        {
+            examiner = server.EntMan.SpawnEntity("KsTestWrapExaminer", new EntityCoordinates(planet, new Vector2(0.5f, Edge - 1f)));
+            target = server.EntMan.SpawnEntity("KsTestWrapLamp", new EntityCoordinates(planet, new Vector2(1.5f, -Edge + 1f)));
+            server.PlayerMan.SetAttachedEntity(Pair.Player!, examiner);
+        });
+        await RunSecondsAsync(0.5f);
+
+        await client.WaitAssertion(() =>
+        {
+            var examine = client.System<Content.Shared.Examine.ExamineSystemShared>();
+            var transform = client.System<SharedTransformSystem>();
+            var examinerAt = transform.GetMapCoordinates(Pair.ToClientUid(examiner));
+            var targetAt = transform.GetMapCoordinates(Pair.ToClientUid(target));
+
+            // The headless client has no view of its own, so the check the window makes is given one.
+            var view = new Box2Rotated(Box2.CenteredAround(examinerAt.Position, new Vector2(15f, 15f)));
+            Assert.That(client.System<Content.Client.Examine.ExamineSystem>().KsIsInView(view, examinerAt, targetAt), Is.EqualTo(wraps), "in view");
+            Assert.That(examine.InRangeUnOccluded(Pair.ToClientUid(examiner), Pair.ToClientUid(target)), Is.EqualTo(wraps), "in range");
+        });
+    }
+    /// <summary>
+    ///     Walking across the seam keeps the side walked from in view throughout, so its decals, shown past the new
+    ///         edge, never drop out to be sent again; taken far away, they do drop out.
+    /// </summary>
+    [Test]
+    public async Task CrossingKeepsTheSideLeftInView()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        await OverrideCVar(Side.Server, Robust.Shared.CVars.NetPVS, true);
+        await OverrideCVar(Side.Server, KsCCVars.PortalPvsRange, 0f);
+        var (planet, mapId, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, Edge - 4f));
+
+        var decalAt = new Vector2(0.5f, Edge - 3f);
+        var chunk = new Vector2i(0, (int) MathF.Floor(decalAt.Y / 16f));
+        EntityUid mob = default;
+
+        await server.WaitPost(() =>
+        {
+            mob = server.EntMan.SpawnEntity("KsTestWrapMover", new MapCoordinates(new Vector2(0.5f, Edge - 2f), mapId));
+            server.PlayerMan.SetAttachedEntity(Pair.Player!, mob);
+            var decal = server.ProtoMan.EnumeratePrototypes<Content.Shared.Decals.DecalPrototype>().First().ID;
+            Assert.That(server.System<Content.Server.Decals.DecalSystem>().TryAddDecal(decal, new EntityCoordinates(planet, decalAt), out _));
+        });
+        await Pair.RunTicksSync(5);
+
+        bool DecalsShown()
+        {
+            var shown = false;
+            client.WaitPost(() => shown = client.System<Robust.Client.GameStates.ClientChunkEntitySystem>()
+                .TryGetChunk(Pair.ToClientUid(planet), chunk, out _)).Wait();
+            return shown;
+        }
+
+        Assert.That(DecalsShown(), "the decal's chunk reached the client");
+
+        await server.WaitPost(() =>
+        {
+            var mover = new Entity<InputMoverComponent>(mob, server.EntMan.GetComponent<InputMoverComponent>(mob));
+            server.EntMan.System<SharedMoverController>().SetVelocityDirection(mover, Direction.North, subTick: 0, enabled: true);
+        });
+
+        var crossed = false;
+        var tickRate = server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+
+        for (var tick = 0; tick < 3 * tickRate; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            Assert.That(DecalsShown(), $"the side walked from stayed in view, tick {tick}");
+
+            await server.WaitPost(() => crossed |= PositionOf(mob).Y < 0f);
+
+            if (crossed && tick > 2 * tickRate)
+                break;
+        }
+
+        Assert.That(crossed, "the mob crossed the seam");
+
+        await server.WaitPost(() => server.System<SharedTransformSystem>().SetWorldPosition(mob, new Vector2(40.5f, 0.5f)));
+        await RunSecondsAsync(1f);
+        Assert.That(DecalsShown(), Is.False, "taken far away, the decals drop out");
+    }
+    /// <summary>
+    ///     A wall across the edge, in view past it, gets an occluder copy where it shows, of its own shape, so it casts
+    ///         shadows and blocks sight there; a wall away from the edges gets none, and the copy goes with its wall.
+    /// </summary>
+    [Test]
+    public async Task WallAcrossAnEdgeCastsShadowsPastIt()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var (planet, _, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, -Edge + 6f));
+        EntityUid wall = default;
+
+        await server.WaitPost(() =>
+        {
+            wall = server.EntMan.SpawnEntity("KsTestWrapWall", new EntityCoordinates(planet, new Vector2(0.5f, Edge - 2f)));
+            server.EntMan.SpawnEntity("KsTestWrapWall", new EntityCoordinates(planet, new Vector2(0.5f, 0.5f)));
+        });
+        await RunSecondsAsync(0.5f);
+
+        List<(Vector2 Position, int Corners)> Occluders()
+        {
+            var transform = client.System<SharedTransformSystem>();
+            var copies = new List<(Vector2, int)>();
+            var query = client.EntMan.AllEntityQueryEnumerator<KsPlanetWrapCopyComponent, OccluderComponent>();
+
+            while (query.MoveNext(out var uid, out _, out var occluder))
+            {
+                copies.Add((transform.GetWorldPosition(uid), occluder.Enabled ? occluder.Polygon.Length : 0));
+            }
+
+            return copies;
+        }
+
+        await client.WaitAssertion(() =>
+            Assert.That(Occluders(), Is.EqualTo(new[] { (new Vector2(0.5f, -Edge - 2f), 3) }), "one copy, of the wall at the north edge, past the south one, its shape and on"));
+
+        await server.WaitPost(() => server.EntMan.DeleteEntity(wall));
+        await RunSecondsAsync(0.5f);
+
+        await client.WaitAssertion(() => Assert.That(Occluders(), Is.Empty, "mined, its copy goes"));
+    }
+
+    /// <summary>
+    ///     A sprite across the edge that hangs over it is drawn where it hangs over this side; one further in is not, nor
+    ///         a rock on the edge, whose lips only look as if they hang over it and which the view past the edge draws.
+    /// </summary>
+    [Test]
+    public async Task SpriteHangingOverTheFarEdgeIsDrawnThisSide()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var (planet, _, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, -Edge + 6f));
+        EntityUid hanging = default;
+
+        await server.WaitPost(() =>
+        {
+            hanging = server.EntMan.SpawnEntity("KsTestWrapCrateSprite", new EntityCoordinates(planet, new Vector2(0.5f, Edge - 0.3f)));
+            server.EntMan.SpawnEntity("KsTestWrapCrateSprite", new EntityCoordinates(planet, new Vector2(3.5f, Edge - 3f)));
+            server.EntMan.SpawnEntity("WallRockSnow", new EntityCoordinates(planet, new Vector2(6.5f, Edge - 0.5f)));
+        });
+        await RunSecondsAsync(0.5f);
+
+        await client.WaitAssertion(() =>
+        {
+            var copies = client.System<Content.Client._KS14.Planet.KsPlanetWrapCopySystem>();
+            copies.GatherOverhanging(client.ResolveDependency<Robust.Client.Graphics.IEyeManager>().CurrentEye);
+            var overhanging = copies.Overhanging;
+            Assert.That(overhanging, Is.EqualTo(new[] { (Pair.ToClientUid(hanging), new Vector2(0f, -2f * Edge)) }));
+        });
+    }
+    /// <summary>
+    ///     A path between two spots a few tiles apart across the seam goes across it, a few polys long; on a planet that
+    ///         does not wrap, there is no such short way.
+    /// </summary>
+    [TestCase("KsTestWrapPlanet", true)]
+    [TestCase("KsTestFlatPlanet", false)]
+    public async Task PathGoesAcrossTheSeam(string proto, bool wraps)
+    {
+        var server = Pair.Server;
+        var pathfinding = server.System<Content.Server.NPC.Pathfinding.PathfindingSystem>();
+        var (planet, _, _) = await PlanetWithViewerAsync(proto, new Vector2(0.5f, Edge - 4f));
+        await RunSecondsAsync(2f);
+
+        Task<Content.Server.NPC.Pathfinding.PathResultEvent> pathTask = default!;
+        await server.WaitPost(() => pathTask = pathfinding.GetPath(
+            new EntityCoordinates(planet, new Vector2(0.5f, Edge - 1.5f)),
+            new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 1.5f)),
+            0f,
+            Content.Server.NPC.Pathfinding.PathfindingSystem.PathfindingCollisionLayer,
+            Content.Server.NPC.Pathfinding.PathfindingSystem.PathfindingCollisionMask,
+            System.Threading.CancellationToken.None,
+            Content.Server.NPC.Pathfinding.PathFlags.None));
+
+        for (var i = 0; i < 300 && !pathTask.IsCompleted; i++)
+        {
+            await Pair.RunTicksSync(1);
+        }
+
+        Assert.That(pathTask.IsCompletedSuccessfully, "the path request never finished");
+        var result = await pathTask;
+
+        if (wraps)
+        {
+            Assert.That(result.Result, Is.EqualTo(Content.Server.NPC.Pathfinding.PathResult.Path));
+            Assert.That(result.Path, Has.Count.LessThan(12), "three tiles, across the seam");
+        }
+        else
+        {
+            Assert.That(result.Result != Content.Server.NPC.Pathfinding.PathResult.Path || result.Path.Count > 60, "no short way");
+        }
+    }
+    /// <summary>
+    ///     An NPC sent to a spot a few tiles away across the seam walks there through it, rather than the long way round
+    ///         the planet.
+    /// </summary>
+    [Test]
+    public async Task NpcWalksAcrossTheSeam()
+    {
+        var server = Pair.Server;
+        var (planet, mapId, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, Edge - 4f));
+        await RunSecondsAsync(1f);
+        EntityUid npc = default;
+        var destination = new Vector2(0.5f, -Edge + 2.5f);
+
+        await server.WaitPost(() =>
+        {
+            npc = server.EntMan.SpawnEntity("KsTestWrapMover", new MapCoordinates(new Vector2(0.5f, Edge - 2.5f), mapId));
+            server.EntMan.EnsureComponent<Content.Shared.NPC.ActiveNPCComponent>(npc);
+            server.System<Content.Server.NPC.Systems.NPCSteeringSystem>().Register(npc, new EntityCoordinates(planet, destination));
+        });
+
+        var crossed = false;
+        var arrived = false;
+        var lowest = float.MaxValue;
+
+        for (var step = 0; step < 10 * 30 && !arrived; step++)
+        {
+            await Pair.RunTicksSync(2);
+
+            await server.WaitPost(() =>
+            {
+                var position = PositionOf(npc);
+                crossed |= position.Y < 0f;
+                lowest = MathF.Min(lowest, crossed ? float.MaxValue : position.Y);
+                arrived = crossed && (position - destination).Length() < 1.5f;
+            });
+        }
+
+        Assert.That(lowest, Is.GreaterThan(Edge - 4f), "it never set off the long way, south");
+        Assert.That(crossed, "it went through the seam");
+        Assert.That(arrived, "and got there");
+    }
+    /// <summary>
+    ///     An NPC notices a hostile standing just across the seam, and reckons it as near as it is; on a planet that
+    ///         does not wrap, it is a planet's width away.
+    /// </summary>
+    [TestCase("KsTestWrapPlanet", true)]
+    [TestCase("KsTestFlatPlanet", false)]
+    public async Task NpcNoticesAHostileAcrossTheSeam(string proto, bool wraps)
+    {
+        var server = Pair.Server;
+        var (planet, _, _) = await PlanetWithViewerAsync(proto, new Vector2(0.5f, Edge - 4f));
+        EntityUid npc = default, crew = default;
+
+        await server.WaitPost(() =>
+        {
+            npc = server.EntMan.SpawnEntity("KsTestWrapHostile", new EntityCoordinates(planet, new Vector2(0.5f, Edge - 1f)));
+            crew = server.EntMan.SpawnEntity("KsTestWrapCrew", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 1f)));
+        });
+        await Pair.RunTicksSync(1);
+
+        await server.WaitAssertion(() =>
+        {
+            var hostiles = server.System<Content.Shared.NPC.Systems.NpcFactionSystem>().GetNearbyHostiles(npc, 5f).ToList();
+            Assert.That(hostiles, wraps ? Is.EqualTo(new[] { crew }) : Is.Empty, "noticed across the seam");
+
+            var near = server.System<KsPlanetWrapSystem>().InRange(
+                server.EntMan.GetComponent<TransformComponent>(npc).Coordinates,
+                server.EntMan.GetComponent<TransformComponent>(crew).Coordinates,
+                2.5f);
+            Assert.That(near, Is.EqualTo(wraps), "two tiles off, through the seam");
+        });
+    }
+    /// <summary>
+    ///     A rock on an edge joins a rock across the seam, drawing no lip into it; one with nothing across draws its lip.
+    /// </summary>
+    [Test]
+    public async Task RocksJoinAcrossTheSeam()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var (planet, _, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, Edge - 4f));
+        EntityUid joined = default, alone = default;
+
+        await server.WaitPost(() =>
+        {
+            joined = server.EntMan.SpawnEntity("WallRockSnow", new EntityCoordinates(planet, new Vector2(0.5f, Edge - 0.5f)));
+            server.EntMan.SpawnEntity("WallRockSnow", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 0.5f)));
+            alone = server.EntMan.SpawnEntity("WallRockSnow", new EntityCoordinates(planet, new Vector2(4.5f, Edge - 0.5f)));
+        });
+        await RunSecondsAsync(0.5f);
+
+        await client.WaitAssertion(() =>
+        {
+            // Layers as WallRockSnow lists them: the rock, then its south, east, north and west lips.
+            const int northLip = 3;
+            Assert.That(client.EntMan.GetComponent<Robust.Client.GameObjects.SpriteComponent>(Pair.ToClientUid(joined))[northLip].Visible, Is.False,
+                "no lip into the rock across the seam");
+            Assert.That(client.EntMan.GetComponent<Robust.Client.GameObjects.SpriteComponent>(Pair.ToClientUid(alone))[northLip].Visible, Is.True,
+                "a lip where nothing is across");
+        });
+    }
+    /// <summary>
+    ///     A planet's own hostile mobs, one fighting up close and one from range, notice someone a few tiles across the
+    ///         seam and hurt them, as they would someone the same distance away on their own side.
+    /// </summary>
+    [TestCase("MobGoliath")]
+    [TestCase("MobWatcherIcewing")]
+    public async Task PlanetMobAttacksAcrossTheSeam(string mob)
+    {
+        var server = Pair.Server;
+        var (planet, _, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, Edge - 4f));
+        await RunSecondsAsync(1f);
+        EntityUid victim = default;
+
+        await server.WaitPost(() =>
+        {
+            server.EntMan.SpawnEntity(mob, new EntityCoordinates(planet, new Vector2(0.5f, Edge - 1.5f)));
+            victim = server.EntMan.SpawnEntity("MobHuman", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 1.5f)));
+        });
+
+        var hurt = false;
+        var tickRate = server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+
+        for (var second = 0; second < 30 && !hurt; second++)
+        {
+            await Pair.RunTicksSync(tickRate);
+            await server.WaitPost(() =>
+                hurt = server.System<Content.Shared.Damage.Systems.DamageableSystem>().GetTotalDamage(victim) > 0);
+        }
+
+        Assert.That(hurt, $"the {mob} hurt the human across the seam");
     }
 }

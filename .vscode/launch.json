@@ -117,7 +117,7 @@
             "type": "coreclr",
             "request": "launch",
             "program": "${workspaceFolder}/bin/Content.Server/Content.Server.dll",
-            // Puts the map on a snow planet running -256 to 256 (klovn.planet.force); "SnowPlanet" for the full -1024 to 1024 one
+            // Puts the map on a snow planet running -512 to 512 (klovn.planet.force); "SnowPlanet" for the full -1024 to 1024 one
             "args": [
                 "--cvar",
                 "klovn.planet.force=DevSnowPlanet"

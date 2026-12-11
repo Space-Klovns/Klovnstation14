@@ -37,7 +37,7 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.planet.start_area", 64, CVar.SERVERONLY);
 
     /// <summary>
-    ///     Planet layouts laid out at once, each on a worker thread. The rest wait their turn.
+    ///     Planet regions generated at once, each on a worker thread, nearest the players first. The rest wait their turn.
     /// </summary>
     [CVarControl(AdminFlags.Debug)]
     public static readonly CVarDef<int> PlanetMaxJobs =
@@ -50,4 +50,12 @@ public sealed partial class KsCCVars
     [CVarControl(AdminFlags.Mapping)]
     public static readonly CVarDef<string> PlanetForce =
         CVarDef.Create("klovn.planet.force", string.Empty, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Seconds a planet region nobody is near is kept before it is dropped. It is rebuilt exactly if it is wanted again,
+    ///         so this only trades memory against generating it twice.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> PlanetRegionTtl =
+        CVarDef.Create("klovn.planet.region_ttl", 300f, CVar.SERVERONLY);
 }

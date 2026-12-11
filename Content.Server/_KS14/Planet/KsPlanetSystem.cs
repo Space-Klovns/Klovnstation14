@@ -1,6 +1,4 @@
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Content.Server.GameTicking;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Planet;
@@ -15,9 +13,9 @@ using Robust.Shared.Serialization.Manager;
 namespace Content.Server._KS14.Planet;
 
 /// <summary>
-///     Makes planets: a map whose surface is laid out from a <see cref="KsPlanetPrototype"/> on a worker thread and then
-///         streamed in around whoever is on it. Every planet, the round's or any other, goes through
-///         <see cref="MakePlanet"/>.
+///     Makes planets: a map whose surface is generated from a <see cref="KsPlanetPrototype"/> region by region, on
+///         workers, as players come near, and streamed in around them. Every planet, the round's or any other, goes
+///         through <see cref="MakePlanet"/>; making one does no terrain work at all, so hundreds can exist at once.
 /// </summary>
 public sealed partial class KsPlanetSystem : EntitySystem
 {
@@ -39,6 +37,7 @@ public sealed partial class KsPlanetSystem : EntitySystem
         SubscribeLocalEvent<KsPlanetDataComponent, ComponentShutdown>(OnShutdown);
 
         InitializeStreaming();
+        InitializeRegions();
         InitializePausing();
         InitializeWrap();
     }
@@ -47,38 +46,19 @@ public sealed partial class KsPlanetSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        var query = EntityQueryEnumerator<KsPlanetDataComponent>();
-        var running = 0;
-
-        while (query.MoveNext(out var uid, out var data))
-        {
-            if (data.Job is { IsCompleted: true })
-                FinishJob((uid, data));
-
-            if (data.Job != null)
-                running++;
-        }
-
-        // Layouts are CPU-heavy, so only a few at a time: thirty planets made at once queue up rather than starve
-        // everything else on the thread pool.
-        var maxJobs = _config.GetCVar(KsCCVars.PlanetMaxJobs);
-        query = EntityQueryEnumerator<KsPlanetDataComponent>();
-
-        while (running < maxJobs && query.MoveNext(out _, out var data))
-        {
-            if (data.Generator == null)
-                continue;
-
-            StartJob(data);
-            running++;
-        }
-
+        _streamWatch.Restart();
         UpdateStreaming();
+        UpdateRegions();
+
+        var elapsed = _streamWatch.Elapsed.TotalMilliseconds;
+        Stats.StreamingTicks++;
+        Stats.StreamingMillisecondsTotal += elapsed;
+        Stats.StreamingMillisecondsMax = Math.Max(Stats.StreamingMillisecondsMax, elapsed);
+        SampleStats();
     }
 
     /// <summary>
-    ///     Makes a new map into a planet and returns it. It is a planet once its layout is ready, a second or two
-    ///         later for a 1024x1024 one; <see cref="KsPlanetReadyEvent"/> is raised on it then.
+    ///     Makes a new map into a planet and returns it, ready at once: its ground is generated as players reach it.
     /// </summary>
     public EntityUid CreatePlanet(ProtoId<KsPlanetPrototype> proto, int? seed = null, bool runMapInit = true)
     {
@@ -120,7 +100,8 @@ public sealed partial class KsPlanetSystem : EntitySystem
             .ToList();
 
         var footprintList = footprints.ToList();
-        data.Generator = new KsPlanetLayoutGenerator(proto, seed.Value, footprintList, _proto, _tileDefinitions, _serialization);
+        data.Generator = new KsPlanetRegionGenerator(proto, seed.Value, footprintList, _proto, _tileDefinitions, _serialization);
+        data.Terrain = data.Generator.Terrain;
 
         // Streamed in ahead of the round, so that it doesn't start with every chunk around the station at once.
         if (!_map.IsInitialized(mapUid))
@@ -133,41 +114,36 @@ public sealed partial class KsPlanetSystem : EntitySystem
             }
         }
 
-        Log.Info($"Laying out planet {protoId} ({proto.Size.X}x{proto.Size.Y}, seed {seed}) on {ToPrettyString(mapUid)}");
+        Log.Info($"Made planet {protoId} ({proto.Size.X}x{proto.Size.Y}, seed {seed}) on {ToPrettyString(mapUid)}");
+
+        var ev = new KsPlanetReadyEvent(data.Terrain);
+        RaiseLocalEvent(mapUid, ref ev);
+
+        // Nobody there yet: wait paused. The first loader wakes it.
+        if (!_active.Contains(mapUid))
+            TryPauseEmpty((mapUid, data));
     }
 
     /// <summary>
-    ///     Whether the planet is laid out and streaming.
+    ///     Whether the map is a planet.
     /// </summary>
     public bool IsReady(Entity<KsPlanetDataComponent?> planet)
     {
-        return Resolve(planet, ref planet.Comp, false) && planet.Comp.Layout != null;
+        return Resolve(planet, ref planet.Comp, false) && planet.Comp.Terrain != null;
     }
 
     /// <summary>
-    ///     The planet's layout, waiting for it if it isn't done yet.
+    ///     The planet's terrain: its shape, palettes, ruins and whichever regions are held.
     /// </summary>
-    public KsPlanetLayout? GetLayout(Entity<KsPlanetDataComponent?> planet)
+    public KsPlanetTerrain? GetTerrain(Entity<KsPlanetDataComponent?> planet)
     {
-        if (!Resolve(planet, ref planet.Comp, false))
-            return null;
-
-        if (planet.Comp.Generator != null)
-            StartJob(planet.Comp);
-
-        if (planet.Comp.Layout == null && planet.Comp.Job != null)
-        {
-            Log.Warning($"Waiting for the layout of planet {ToPrettyString(planet)}");
-            ((IAsyncResult) planet.Comp.Job).AsyncWaitHandle.WaitOne();
-            FinishJob((planet, planet.Comp));
-        }
-
-        return planet.Comp.Layout;
+        return Resolve(planet, ref planet.Comp, false) ? planet.Comp.Terrain : null;
     }
 
     /// <summary>
-    ///     A random open tile of the planet's own ground, nothing on it, between two distances from a world box such as
-    ///         a station's: somewhere to put someone down on foot.
+    ///     A random open tile of the planet's own ground, nothing on it, between two distances from the edge of a world
+    ///         box such as a station's, from which the box can be walked to without breaking anything: somewhere to put
+    ///         someone down on foot. Generates the regions it looks at if it must.
     /// </summary>
     public bool TryFindOpenTile(
         Entity<KsPlanetDataComponent?> planet,
@@ -179,21 +155,39 @@ public sealed partial class KsPlanetSystem : EntitySystem
     {
         tile = default;
 
-        if (GetLayout(planet) is not { } layout)
+        if (!Resolve(planet, ref planet.Comp, false) || planet.Comp.Terrain is not { } terrain)
             return false;
 
-        var halfExtent = MathF.Max(around.Width, around.Height) / 2f;
+        // Everything a spot or its walk can touch, built now, once.
+        var area = around.Enlarged(maxDistance + 2f);
+        var areaTiles = new Box2i(
+            (int) MathF.Floor(area.Left), (int) MathF.Floor(area.Bottom),
+            (int) MathF.Ceiling(area.Right), (int) MathF.Ceiling(area.Top));
 
-        for (var attempt = 0; attempt < 200; attempt++)
+        for (var y = areaTiles.Bottom; y < areaTiles.Top; y += KsPlanetRegion.Size / 2)
         {
-            var angle = random.NextSingle() * MathF.Tau;
-            var distance = halfExtent + minDistance + random.NextSingle() * (maxDistance - minDistance);
-            var point = around.Center + new System.Numerics.Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
-            var candidate = new Vector2i((int) MathF.Floor(point.X), (int) MathF.Floor(point.Y));
+            for (var x = areaTiles.Left; x < areaTiles.Right; x += KsPlanetRegion.Size / 2)
+            {
+                EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(x, y));
+            }
 
-            if (!layout.TryGetIndex(candidate, out var index) ||
-                layout.Tiles[index] != KsPlanetLayout.BaseTileIndex ||
-                layout.Entities[index] != 0)
+            EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(areaTiles.Right - 1, y));
+        }
+
+        EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(areaTiles.Left, areaTiles.Top - 1));
+        EnsureRegionAt((planet, planet.Comp), terrain, areaTiles.TopRight - Vector2i.One);
+
+        for (var attempt = 0; attempt < 300; attempt++)
+        {
+            var candidate = new Vector2i(
+                random.Next(areaTiles.Left, areaTiles.Right),
+                random.Next(areaTiles.Bottom, areaTiles.Top));
+            var centre = (System.Numerics.Vector2) candidate + new System.Numerics.Vector2(0.5f);
+            var distance = DistanceToBox(centre, around);
+
+            if (distance < minDistance || distance > maxDistance ||
+                !IsOpen(terrain, candidate, requireBase: true) ||
+                !CanWalkTo(terrain, candidate, around, areaTiles))
             {
                 continue;
             }
@@ -205,20 +199,74 @@ public sealed partial class KsPlanetSystem : EntitySystem
         return false;
     }
 
+    private void EnsureRegionAt(Entity<KsPlanetDataComponent> planet, KsPlanetTerrain terrain, Vector2i tile)
+    {
+        if (terrain.TryGetRegionIndex(terrain.WrapTile(tile), out var region))
+            EnsureRegion(planet, region);
+    }
+
+    private static float DistanceToBox(System.Numerics.Vector2 point, Box2 box)
+    {
+        var dx = MathF.Max(MathF.Max(box.Left - point.X, point.X - box.Right), 0f);
+        var dy = MathF.Max(MathF.Max(box.Bottom - point.Y, point.Y - box.Top), 0f);
+        return MathF.Sqrt(dx * dx + dy * dy);
+    }
+
+    /// <summary>
+    ///     Whether nothing the layout puts down stands on a tile: no rock, tree or river.
+    /// </summary>
+    private static bool IsOpen(KsPlanetTerrain terrain, Vector2i tile, bool requireBase)
+    {
+        return terrain.TryGet(terrain.WrapTile(tile), out var tileValue, out var entityValue) &&
+               entityValue == 0 &&
+               (!requireBase || tileValue == KsPlanetTerrain.BaseTileIndex);
+    }
+
+    /// <summary>
+    ///     Whether the box can be reached from a tile over open layout ground, staying inside <paramref name="limit"/>.
+    /// </summary>
+    private static bool CanWalkTo(KsPlanetTerrain terrain, Vector2i from, Box2 box, Box2i limit)
+    {
+        var goal = box.Enlarged(1f);
+        var seen = new HashSet<Vector2i> { from };
+        var frontier = new Queue<Vector2i>();
+        frontier.Enqueue(from);
+        var steps = new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) };
+
+        while (frontier.TryDequeue(out var tile))
+        {
+            if (goal.Contains((System.Numerics.Vector2) tile + new System.Numerics.Vector2(0.5f)))
+                return true;
+
+            foreach (var step in steps)
+            {
+                var next = tile + step;
+
+                if (!limit.Contains(next) || !seen.Add(next) || !IsOpen(terrain, next, requireBase: false))
+                    continue;
+
+                frontier.Enqueue(next);
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     ///     Every planet and what it is doing, for admins profiling them.
     /// </summary>
     public List<KsPlanetStatus> GetStatuses()
     {
         var statuses = new List<KsPlanetStatus>();
-        var query = EntityQueryEnumerator<KsPlanetDataComponent, KsPlanetComponent>();
+        // Paused ones too: most idle planets are.
+        var query = AllEntityQuery<KsPlanetDataComponent, KsPlanetComponent>();
 
         while (query.MoveNext(out var uid, out var data, out var planet))
         {
             statuses.Add(new KsPlanetStatus(uid,
                 data.Prototype,
                 planet.Size,
-                data.Layout != null,
+                data.Terrain?.Regions.Count ?? 0,
                 data.Loaded.Count,
                 _map.IsPaused(uid)));
         }
@@ -229,56 +277,12 @@ public sealed partial class KsPlanetSystem : EntitySystem
     private static void Validate(KsPlanetPrototype proto)
     {
         if (proto.Size.X <= 0 || proto.Size.Y <= 0 ||
-            proto.Size.X % KsPlanetPrototype.SizeStep != 0 || proto.Size.Y % KsPlanetPrototype.SizeStep != 0 ||
+            proto.Size.X % KsPlanetRegionGenerator.RegionSize != 0 || proto.Size.Y % KsPlanetRegionGenerator.RegionSize != 0 ||
             proto.Size.X > KsPlanetPrototype.MaxSize || proto.Size.Y > KsPlanetPrototype.MaxSize)
         {
             throw new ArgumentException(
-                $"Planet {proto.ID} is {proto.Size}: each side must be a multiple of {KsPlanetPrototype.SizeStep} up to {KsPlanetPrototype.MaxSize}");
+                $"Planet {proto.ID} is {proto.Size}: each side must be a multiple of {KsPlanetRegionGenerator.RegionSize} up to {KsPlanetPrototype.MaxSize}");
         }
-    }
-
-    private static void StartJob(KsPlanetDataComponent data)
-    {
-        var generator = data.Generator!;
-        data.Generator = null;
-        data.Cancel = new CancellationTokenSource();
-        var token = data.Cancel.Token;
-        data.Job = Task.Run(() => generator.Generate(token), token);
-    }
-
-    private void FinishJob(Entity<KsPlanetDataComponent> planet)
-    {
-        var job = planet.Comp.Job;
-
-        if (job == null)
-            return;
-
-        planet.Comp.Job = null;
-        planet.Comp.Cancel?.Dispose();
-        planet.Comp.Cancel = null;
-
-        if (job.IsCanceled)
-            return;
-
-        if (job.Exception is { } exception)
-        {
-            Log.Error($"Failed to lay out planet {ToPrettyString(planet)}: {exception}");
-            return;
-        }
-
-        // The job has finished, so this doesn't wait.
-#pragma warning disable RA0004
-        var layout = job.Result;
-#pragma warning restore RA0004
-        planet.Comp.Layout = layout;
-        Log.Info($"Planet {ToPrettyString(planet)} laid out");
-
-        var ev = new KsPlanetReadyEvent(layout);
-        RaiseLocalEvent(planet, ref ev);
-
-        // Laid out with nobody there yet: wait paused. The first loader wakes it.
-        if (!_active.Contains(planet))
-            TryPauseEmpty(planet);
     }
 
     /// <summary>
@@ -381,30 +385,34 @@ public sealed partial class KsPlanetSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The round is starting: make sure the planet is laid out and the area around the station is in.
+    ///     The round is starting: make sure the area around the station is in. Only the regions under it are waited
+    ///         for, never the planet.
     /// </summary>
     private void OnMapInit(Entity<KsPlanetDataComponent> planet, ref MapInitEvent args)
     {
-        GetLayout(planet.AsNullable());
         FlushPins(planet);
         planet.Comp.Pins.Clear();
     }
 
     private void OnShutdown(Entity<KsPlanetDataComponent> planet, ref ComponentShutdown args)
     {
+        foreach (var (_, cancel) in planet.Comp.Building.Values)
+        {
+            cancel.Cancel();
+        }
+
+        planet.Comp.Building.Clear();
         planet.Comp.Generator = null;
-        planet.Comp.Cancel?.Cancel();
-        planet.Comp.Cancel = null;
-        planet.Comp.Job = null;
-        planet.Comp.Layout = null;
+        planet.Comp.Terrain = null;
         _active.Remove(planet);
     }
 }
 
+/// <param name="Regions">Regions of terrain held: 32 KB each.</param>
 public readonly record struct KsPlanetStatus(
     EntityUid Map,
     ProtoId<KsPlanetPrototype> Prototype,
     Vector2i Size,
-    bool Ready,
+    int Regions,
     int LoadedChunks,
     bool Paused);

@@ -43,7 +43,7 @@ public sealed class KsPlanetPauseTest : GameTest
         await server.WaitPost(() =>
         {
             planet = planets.CreatePlanet("KsTestPausePlanet", seed: 3);
-            planets.GetLayout(planet);
+            planets.GetTerrain(planet);
         });
 
         return planet;
@@ -124,7 +124,7 @@ public sealed class KsPlanetPauseTest : GameTest
 
             var planets = server.System<KsPlanetSystem>();
             planets.MakePlanet(mapUid, "KsTestPausePlanet", seed: 3);
-            planets.GetLayout(mapUid);
+            planets.GetTerrain(mapUid);
             planet = mapUid;
         });
 

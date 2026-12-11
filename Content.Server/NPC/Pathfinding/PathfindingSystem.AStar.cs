@@ -87,6 +87,7 @@ public sealed partial class PathfindingSystem
             ? request.End.Position
             : _transform.WithEntityId(request.End, endNode.GraphUid).Position;
         var arrivalDistanceSquared = request.Distance * request.Distance;
+        request.KsWrapSize = KsGetWrapSize(endNode.GraphUid);
 
         // The coarse maps' estimate, worked out before searching, over as many slices as it takes. A goal they show
         //      cannot be reached is given up on now, rather than after searching to the node limit. See
@@ -120,7 +121,7 @@ public sealed partial class PathfindingSystem
             //      only for one on another, past a portal
             if ((request.Distance > 0f &&
                 (currentNode.GraphUid == endNode.GraphUid
-                    ? (currentNode.Box.Center - endLocalPosition).LengthSquared() <= arrivalDistanceSquared
+                    ? KsWrapDiff(currentNode.Box.Center - endLocalPosition, request.KsWrapSize).LengthSquared() <= arrivalDistanceSquared
                     : currentNode.Coordinates.TryDistance(EntityManager, request.End, out var distance) && distance <= request.Distance)) ||
                 ReferenceEquals(currentNode, endNode))
             // KS14 end
