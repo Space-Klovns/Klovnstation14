@@ -9,6 +9,8 @@
   - type: Item
     size: Large
     sprite: Objects/Specific/Chemistry/jug.rsi
+    shape: # KS14: 2x3 in bags, was the Large default of 4x2
+    - 0,0,1,2
   - type: SolutionContainerVisuals
     maxFillLevels: 6
     inHandsMaxFillLevels: 5
