@@ -28,9 +28,6 @@
   - type: Tool
     qualities:
       - Cutting
-      - Clamping # KS14: stands in for a hemostat in surgery, slower
-    ksQualityDelayMultipliers: # KS14: not a surgical tool
-      Clamping: 1.5
     useSound:
       path: /Audio/Items/wirecutter.ogg
   - type: RandomSprite

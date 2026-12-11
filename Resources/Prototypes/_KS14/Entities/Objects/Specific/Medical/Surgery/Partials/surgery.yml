@@ -1,0 +1,39 @@
+# Upstream surgical tools: surgery sounds play as each step starts (ToolComponent.KsSoundOnStart).
+
+- type: !PartialOnly entity
+  id: Cautery
+  components:
+  - type: Tool
+    useSound: !Clear # cautery1.ogg plays when cauterising finishes, from the surgery graph
+      path: /Audio/_KS14/Handling/surgery/cautery2.ogg
+    ksSoundOnStart: true
+
+- type: !PartialOnly entity
+  id: Scalpel
+  components:
+  - type: Tool
+    ksSoundOnStart: true
+
+# Syndicate tools are tier 2. Upstream's 1.5.
+- type: !PartialOnly entity
+  id: ScalpelAdvanced
+  components:
+  - type: Tool
+    speedModifier: 2
+
+# Tends wounds while an incision is open (KsWoundTending).
+- type: !PartialOnly entity
+  id: Hemostat
+  components:
+  - type: Tool
+    qualities:
+    - Clamping
+    useSound:
+      path: /Audio/_KS14/Handling/surgery/hemostat1.ogg
+
+# Inherited by the saws that have a sound.
+- type: !PartialOnly entity
+  id: Saw
+  components:
+  - type: Tool
+    ksSoundOnStart: true

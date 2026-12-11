@@ -1,0 +1,6 @@
+- type: !PartialOnly entity
+  id: MedicalTechFab
+  components:
+  - type: Lathe
+    dynamicPacks:
+    - KsAdvancedSurgery

@@ -36,8 +36,7 @@
     qualities:
     - Cauterisation
     useSound:
-      path: /Audio/_KS14/Handling/surgery/cautery2.ogg # KS14: cautery1.ogg plays when cauterising finishes
-    ksSoundOnStart: true # KS14: surgery sounds play as each step starts
+      collection: KsSurgeryCautery # KS14
   - type: MeleeWeapon
     damage:
        types:
@@ -85,7 +84,6 @@
     # KS14: Removed speed modifier
     useSound: # KS14
       path: /Audio/_KS14/Handling/surgery/scalpel2.ogg
-    ksSoundOnStart: true # KS14: surgery sounds play as each step starts
   - type: Utensil
     types:
       - Knife
@@ -140,7 +138,7 @@
   - type: Item
     heldPrefix: advanced
   - type: Tool # KS14
-    speedModifier: 2 # KS14: 1.5 -> 2, syndicate tools are tier 2
+    speedModifier: 1.5
   - type: MeleeWeapon
     damage:
       types:
@@ -185,14 +183,6 @@
   - type: Item
     heldPrefix: hemostat
     storedRotation: 90
-  # KS14 start: used to tend wounds in surgery
-  - type: Tool
-    qualities:
-    - Clamping
-    useSound:
-      path: /Audio/_KS14/Handling/surgery/hemostat1.ogg
-    ksSoundOnStart: true # surgery sounds play as each step starts
-  # KS14 end
 
   # - type: entity
   #   name: bone setter
@@ -222,7 +212,6 @@
   - type: Tool
     qualities:
       - Sawing
-    ksSoundOnStart: true # KS14: surgery sounds play as each step starts
 # No melee for regular saw because have you ever seen someone use a band saw as a weapon? It's dumb.
 
 - type: entity
