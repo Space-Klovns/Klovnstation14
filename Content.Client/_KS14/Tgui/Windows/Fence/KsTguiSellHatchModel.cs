@@ -26,11 +26,12 @@ public sealed record KsTguiSellHatchModel(
             picked.Add(row.Uid);
         }
 
+        var covered = CoveredBy(picked);
         var value = 0d;
         itemCount = 0;
         foreach (var row in Rows)
         {
-            if (!picked.Contains(row.Uid) && !IsCoveredBy(row, picked))
+            if (!picked.Contains(row.Uid) && !covered.Contains(row.Uid))
                 continue;
 
             value += row.OwnValue;
@@ -41,31 +42,19 @@ public sealed record KsTguiSellHatchModel(
     }
 
     /// <summary>
-    ///     Whether a row above this one, the bag it's in, is among <paramref name="picked"/>: selling that sells this.
+    ///     The rows that a row in <paramref name="picked"/> above them, the bag they are in, sells along: every row
+    ///         under a picked one, at any depth. One pass, as a container's row comes before its contents'.
     /// </summary>
-    public bool IsCoveredBy(KsTguiSellHatchRowModel row, IReadOnlySet<EntityUid> picked)
+    public HashSet<EntityUid> CoveredBy(IReadOnlySet<EntityUid> picked)
     {
-        var parentUid = row.ParentRowUid;
-        while (parentUid is { } ancestorUid)
-        {
-            if (picked.Contains(ancestorUid))
-                return true;
-
-            parentUid = FindRow(ancestorUid)?.ParentRowUid;
-        }
-
-        return false;
-    }
-
-    public KsTguiSellHatchRowModel? FindRow(EntityUid uid)
-    {
+        var covered = new HashSet<EntityUid>();
         foreach (var row in Rows)
         {
-            if (row.Uid == uid)
-                return row;
+            if (row.ParentRowUid is { } parentUid && (picked.Contains(parentUid) || covered.Contains(parentUid)))
+                covered.Add(row.Uid);
         }
 
-        return null;
+        return covered;
     }
 }
 

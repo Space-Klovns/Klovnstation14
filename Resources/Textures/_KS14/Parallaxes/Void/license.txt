@@ -1,0 +1,3 @@
+
+All files in this directory are licensed under CC-BY-NC-SA-3.0
+Copyright info: Taken from goonstation at https://github.com/goonstation/goonstation/blob/61906c560f450db93f4ef9b520fa22213ff3327d/icons/misc/parallax.dmi, modified: the void_clouds states given an alpha channel from their brightness, so they layer over the void state

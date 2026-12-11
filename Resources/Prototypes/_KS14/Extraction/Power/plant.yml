@@ -90,7 +90,7 @@
     enabled: false
     range: 4
     sound:
-      path: /Audio/Ambience/Objects/gravity_gen_hum.ogg
+      path: /Audio/Ambience/Objects/reclaimer_ambience.ogg
   - type: AmbientOnPowered
   - type: KsPowerSwitch
   # One throw at a time (the interaction system holds activations off for the delay): a switch clicked as fast as one

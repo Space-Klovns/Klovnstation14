@@ -89,6 +89,13 @@ public sealed partial class KsRaidMapComponent : Component
     public List<KsRaidConnector> Connectors = new();
 
     /// <summary>
+    ///     The doorway tiles the dungeon generator put doors on (its entrances and fork door tiles). A door anywhere else
+    ///         was mapped inside a room template, and the look of an area is not for it.
+    /// </summary>
+    [ViewVariables]
+    public HashSet<Vector2i> DoorTiles = new();
+
+    /// <summary>
     ///     Index into <see cref="Rooms"/> of the core's generator room, if it has one that can be walked to.
     /// </summary>
     [ViewVariables]

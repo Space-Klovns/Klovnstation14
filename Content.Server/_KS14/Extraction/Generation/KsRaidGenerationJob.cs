@@ -258,6 +258,13 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
             return failure;
         }
 
+        raidMapComponent.DoorTiles.Clear();
+        foreach (var dungeon in dungeons)
+        {
+            raidMapComponent.DoorTiles.UnionWith(dungeon.Entrances);
+            raidMapComponent.DoorTiles.UnionWith(dungeon.KsDoorTiles);
+        }
+
         // Carving a breach must never split the grid either, so this is no longer after the lock; own stream.
         grid.Comp.CanSplit = false;
         _breachSystem.Carve((mapUid, raidMapComponent), grid, theme, StageRandom(seed, BreachSalt));

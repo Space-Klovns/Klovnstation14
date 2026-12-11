@@ -113,6 +113,33 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
     }
 
     /// <summary>
+    ///     A message naming more than <see cref="SharedKsRaidSellPointSystem.MaxSellItems"/> items is refused whole, with
+    ///         the refusal shown, rather than dropped without a word.
+    /// </summary>
+    [Test]
+    public async Task OverLongSellMessageIsRefusedAloud()
+    {
+        await SetUpWorld();
+        EntityUid lootUid = default;
+        await Server.WaitAssertion(() =>
+        {
+            lootUid = SpawnLoot();
+            StartRaid();
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(A1, lootUid), "precondition: held");
+        });
+        var bui = await OpenSellUi();
+
+        await ClientSell(bui, Enumerable.Repeat(lootUid, SharedKsRaidSellPointSystem.MaxSellItems + 1).ToArray());
+        var popups = await CountPopups(Localised("ks-extraction-fence-refused-too-many"), 10);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(lootUid), Is.False, "an over-long message sold");
+            Assert.That(GetScrip(), Is.EqualTo(StartingScrip), "an over-long message paid");
+        });
+        Assert.That(popups, Is.EqualTo(1), "the refusal should be shown, once");
+    }
+
+    /// <summary>
     ///     A shut hatch buys nothing, however the message is made.
     /// </summary>
     [Test]

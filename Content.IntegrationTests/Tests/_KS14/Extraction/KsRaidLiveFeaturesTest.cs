@@ -199,6 +199,10 @@ public sealed class KsRaidLiveFeaturesTest : GameTest
         Assert.That(airlocks, Is.Not.Empty, $"{label}: no airlock");
         foreach (var airlock in airlocks)
         {
+            // A door mapped inside a room template keeps its own prototype (the live atlases map none at the moment).
+            if (!raidMap.Comp.DoorTiles.Contains(airlock.Tile) && !gateDoorTiles.Contains(airlock.Tile))
+                continue;
+
             var wanted = gateDoorTiles.Contains(airlock.Tile) && theme.GateAirlock is { } gateAirlock
                 ? gateAirlock
                 : theme.Zones[airlock.Zone].Airlock;
