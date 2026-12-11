@@ -243,7 +243,7 @@ public sealed class KsRaidHazardLightTest : GameTest
         {
             Assert.That(SEntMan.HasComponent<KsPowerBusLoadComponent>(uid), Is.True, $"{label} at {tile} should be a bus load");
             Assert.That(
-                KsRaidTileSystem.TryGetWallSide(tiles, tile, out _),
+                KsRaidTileSystem.TryGetWallSide(tiles, tile, out _, KsRaidTileFlags.Wall),
                 Is.True,
                 $"{label} at {tile} should hang against a wall");
         }
