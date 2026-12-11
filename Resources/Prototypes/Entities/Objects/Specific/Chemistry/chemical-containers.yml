@@ -19,8 +19,10 @@
   - type: Tag
     tags:
     - ChemDispensable
-  - type: FitsInDispenser # KS14: goes in the ChemMaster like a beaker
+  # KS14 start: goes in the ChemMaster like a beaker
+  - type: FitsInDispenser
     solution: drink
+  # KS14 end
   - type: EmitSoundOnPickup # KS14: pickup/drop sounds
     sound:
       path: /Audio/_KS14/Handling/beaker_pickup.ogg

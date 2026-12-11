@@ -35,6 +35,34 @@ namespace Content.Client.Chemistry.UI
 
         private const string PillsRsiPath = "/Textures/Objects/Specific/Chemistry/pills.rsi";
 
+        // KS14 start
+        public event Action<KsChemMasterRememberField, uint, string?>? OnKsRemember;
+
+        /// <summary>
+        ///     The label box shows a label the machine remembers, to be replaced by a made one once it forgets it.
+        /// </summary>
+        private bool _ksShowsRememberedLabel;
+
+        private void KsRememberSpin(SpinBox box, KsChemMasterRememberField field, int value)
+        {
+            if (box.Value != value || value < 0)
+                return;
+
+            OnKsRemember?.Invoke(field, (uint)value, null);
+        }
+
+        /// <summary>
+        ///     Shows a value from the server, unless the player is typing in the box.
+        /// </summary>
+        private static void KsShowSpin(SpinBox box, int value)
+        {
+            if (box.LineEditControl.HasKeyboardFocus())
+                return;
+
+            box.OverrideValue(value);
+        }
+        // KS14 end
+
         /// <summary>
         /// Create and initialize the chem master UI client-side. Creates the basic layout,
         /// actual data isn't filled in until the server sends data about the chem master.
@@ -108,34 +136,6 @@ namespace Content.Client.Chemistry.UI
             LabelLineEdit.OnTextChanged += args => OnKsRemember?.Invoke(KsChemMasterRememberField.Label, 0, args.Text);
             // KS14 end
         }
-
-        // KS14 start
-        public event Action<KsChemMasterRememberField, uint, string?>? OnKsRemember;
-
-        /// <summary>
-        ///     The label box shows a label the machine remembers, to be replaced by a made one once it forgets it.
-        /// </summary>
-        private bool _ksShowsRememberedLabel;
-
-        private void KsRememberSpin(SpinBox box, KsChemMasterRememberField field, int value)
-        {
-            if (box.Value != value || value < 0)
-                return;
-
-            OnKsRemember?.Invoke(field, (uint)value, null);
-        }
-
-        /// <summary>
-        ///     Shows a value from the server, unless the player is typing in the box.
-        /// </summary>
-        private static void KsShowSpin(SpinBox box, int value)
-        {
-            if (box.LineEditControl.HasKeyboardFocus())
-                return;
-
-            box.OverrideValue(value);
-        }
-        // KS14 end
 
         private ReagentButton MakeReagentButton(string text, ChemMasterReagentAmount amount, ReagentId id, bool isBuffer, string styleClass)
         {

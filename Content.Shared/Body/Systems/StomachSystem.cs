@@ -26,8 +26,10 @@ public sealed partial class StomachSystem : EntitySystem
             || !CanTransferSolution(entity, solution))
             return false;
 
-        if (KsTryTransferToSolution(entity, solution, solutionName)) // KS14: an edible can pick its stomach solution, such as the pill one
+        // KS14 start: an edible can pick its stomach solution, such as the pill one
+        if (KsTryTransferToSolution(entity, solution, solutionName))
             return true;
+        // KS14 end
 
         _solutionContainerSystem.TryAddSolution(entity.Comp1.Solution.Value, solution);
         return true;

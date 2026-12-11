@@ -501,6 +501,7 @@
         Piercing: 5
   # KS14 end
 
+# KS14 start: Syringe moved below BaseSyringe's ammo components, and is syringe gun ammo
 - type: entity
   parent: BaseSyringe
   id: Syringe
@@ -509,9 +510,11 @@
     tags:
     - Syringe
     - Trash
-    - SyringeGunAmmo # KS14
+    - SyringeGunAmmo
 
-# KS14: removed, syringe guns fire ordinary syringes; migrated to Syringe. Its embedding and injection moved to
+# KS14 end
+
+# KS14 start: removed, syringe guns fire ordinary syringes; migrated to Syringe. Its embedding and injection moved to
 # BaseSyringe, with the injection raised from 1u on embed and 1u every 2 seconds.
 #- type: entity
 #  name: mini syringe
@@ -572,6 +575,7 @@
 #    - Syringe
 #    - Trash
 #    - SyringeGunAmmo
+# KS14 end
 
 - type: entity
   abstract: true

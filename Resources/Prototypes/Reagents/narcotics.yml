@@ -392,10 +392,11 @@
         effectProto: StatusEffectBlindness
         type: Add
         conditions:
+        # KS14 start: blindness from 10u, was 20u.
         - !type:ReagentCondition
           reagent: NorepinephricAcid
-          min: 10 # KS14: 20 -> 10
-      # KS14 start: from 20u it burns the eyes like welding does, a step of eye damage every 3 seconds. The eye strain
+          min: 10
+      # From 20u it burns the eyes like welding does, a step of eye damage every 3 seconds. The eye strain
       # status effect is the timer: both effects wait for it to run out, then the second starts it again.
       - !type:EyeDamage
         amount: 1
