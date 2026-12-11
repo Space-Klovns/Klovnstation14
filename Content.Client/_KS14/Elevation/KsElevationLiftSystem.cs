@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client._KS14.ZLevel;
+using Content.Client.Jittering;
 using Content.Shared._KS14.Elevation;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -8,39 +9,21 @@ using Robust.Shared.Collections;
 namespace Content.Client._KS14.Elevation;
 
 /// <summary>
-///     On an entity drawn raised, on this client: how far up it is drawn now, easing towards its
-///         <see cref="KsElevationComponent.Height"/>, and what that added to its sprite's offset this frame.
-/// </summary>
-[RegisterComponent, Access(typeof(KsElevationSystem), typeof(KsElevationLiftSystem), typeof(KsElevationLiftApplySystem))]
-public sealed partial class KsElevationLiftComponent : Component
-{
-    /// <summary>
-    ///     How far up it is drawn now, in pixels.
-    /// </summary>
-    [ViewVariables(VVAccess.ReadOnly)]
-    public float Height;
-
-    /// <summary>
-    ///     What <see cref="KsElevationLiftApplySystem"/> added to the sprite's offset, taken off again before the next
-    ///         frame's animations run.
-    /// </summary>
-    [ViewVariables(VVAccess.ReadOnly)]
-    public Vector2 AppliedOffset;
-}
-
-/// <summary>
-///     The first half of drawing a raised entity up the screen: takes last frame's lift off its sprite's offset before the
-///         animation player writes the offset, so an animation of it (a lunge, a jitter) composes with the offset it left
-///         rather than with the lift. <see cref="KsElevationLiftApplySystem"/> lays the lift again after.
+///     The first half of drawing a raised entity up the screen: takes the lift off its sprite's offset before each tick
+///         (<see cref="TakeOffLifts"/>, from <c>KsEntryPoint</c>) and before the animation player writes the offset, so
+///         everything else only ever sees the offset without it. <see cref="KsElevationLiftApplySystem"/> lays the lift
+///         again just before the frame is drawn.
 /// </summary>
 /// <remarks>
-///     The lift is taken off by subtracting it, not by putting back a saved offset, so a system that set the offset
-///         between frames keeps what it set. One that saved the offset between frames saved the lift with it: a jitter
-///         that starts on a table is drawn that much higher while it lasts.
+///     Systems that save the offset during a tick and put it back later (a jitter, a stamina sway) would otherwise save
+///         the lift with it: drawn twice as high while it lasts, and left that high for good if they put it back after
+///         the mob was off the table and the lift gone.
 /// </remarks>
 public sealed partial class KsElevationLiftSystem : EntitySystem
 {
     [Dependency] private SpriteSystem _spriteSystem = default!;
+
+    [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
 
     public override void Initialize()
     {
@@ -53,15 +36,39 @@ public sealed partial class KsElevationLiftSystem : EntitySystem
 
     public override void FrameUpdate(float frameTime)
     {
+        TakeOffLifts();
+    }
+
+    /// <summary>
+    ///     Takes every lift off its sprite's offset. Run before each tick, and before each frame's animations.
+    /// </summary>
+    public void TakeOffLifts()
+    {
         var query = AllEntityQuery<KsElevationLiftComponent, SpriteComponent>();
         while (query.MoveNext(out var uid, out var liftComponent, out var spriteComponent))
         {
-            if (liftComponent.AppliedOffset == Vector2.Zero)
-                continue;
-
-            _spriteSystem.SetOffset((uid, spriteComponent), spriteComponent.Offset - liftComponent.AppliedOffset);
-            liftComponent.AppliedOffset = Vector2.Zero;
+            TakeOff((uid, liftComponent, spriteComponent));
         }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnLiftShutdown(Entity<KsElevationLiftComponent> entity, ref ComponentShutdown args)
+    {
+        if (_spriteQuery.TryComp(entity, out var spriteComponent))
+            TakeOff((entity.Owner, entity.Comp, spriteComponent));
+    }
+
+    private void TakeOff(Entity<KsElevationLiftComponent, SpriteComponent> entity)
+    {
+        var (uid, liftComponent, spriteComponent) = entity;
+        if (liftComponent.AppliedOffset == Vector2.Zero)
+            return;
+
+        // Otherwise something set it since, to a value without the lift.
+        if (spriteComponent.Offset == liftComponent.LiftedOffset)
+            _spriteSystem.SetOffset((uid, spriteComponent), spriteComponent.Offset - liftComponent.AppliedOffset);
+
+        liftComponent.AppliedOffset = Vector2.Zero;
     }
 }
 
@@ -89,6 +96,7 @@ public sealed partial class KsElevationLiftApplySystem : EntitySystem
         base.Initialize();
 
         UpdatesAfter.Add(typeof(AnimationPlayerSystem));
+        UpdatesAfter.Add(typeof(JitteringSystem)); // which puts a saved offset back on the frame a jitter ends
         UpdatesBefore.Add(typeof(KsZLevelTransitSpriteLiftSystem));
         UpdatesOutsidePrediction = true;
     }
@@ -123,6 +131,7 @@ public sealed partial class KsElevationLiftApplySystem : EntitySystem
 
             _spriteSystem.SetOffset((uid, spriteComponent), spriteComponent.Offset + offset);
             liftComponent.AppliedOffset = offset;
+            liftComponent.LiftedOffset = spriteComponent.Offset;
         }
 
         foreach (var uid in lowered)

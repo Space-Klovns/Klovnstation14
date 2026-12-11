@@ -34,8 +34,6 @@
     bonkDamage:
       types:
         Blunt: 4
-  - type: KsElevationSurface # KS14: what is put on it is drawn on top of it, what is pushed in along the floor under it
-    height: 6
   # KS14 start: shoving someone into a table puts them on it
   - type: KsShoveObstacle
     placeOnto: true

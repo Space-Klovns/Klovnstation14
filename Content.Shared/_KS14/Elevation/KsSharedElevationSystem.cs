@@ -17,21 +17,21 @@ namespace Content.Shared._KS14.Elevation;
 
 /// <summary>
 ///     Works out which surfaces (<see cref="KsElevationSurfaceComponent"/>) on its tile an item or a climber is on top of
-///         and which it is under (<see cref="KsElevationComponent"/>), as it moves and as surfaces are built and removed.
-///         The client draws it accordingly; here, what is on top of a surface stops colliding with it, so something stuck
-///         in a wall can be pulled out, and a <see cref="KsStepHeightComponent"/> walks over low surfaces.
+///         (<see cref="KsElevationComponent"/>), as it moves and as surfaces are built and removed. What is on top of a
+///         surface stops colliding with it, so something stuck in a wall can be pulled out of it, and a mob on steps walks
+///         onto the table beside them; the client draws a mob on top raised.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         How it got onto the tile decides. Physics moving it there slid it along the floor: under a surface, unless
-///             it is thrown, climbing it, or already as high and stepping across (table to table). Anything else put it
-///             there (spawned, dropped, placed with a click, teleported, a map loaded): on top. A surface built where it
-///             already is goes over it. <see cref="KsElevationSurfaceComponent.Solid"/> surfaces are never under
-///             anything and are never slid onto, so nothing walks along walls.
+///         How it got onto the tile decides. Physics moving it there slid it along the floor: not on top, unless it is
+///             thrown, climbing it, or already as high and stepping across (steps to table, table to table). Anything
+///             else put it there (spawned, dropped, placed with a click, teleported, a map initialised): on top. A
+///             surface built where it already is doesn't lift it. A <see cref="KsElevationSurfaceComponent.Solid"/>
+///             surface is only ever under something whose middle is inside it, so nothing walks along walls or through
+///             the solid half of a diagonal one.
 ///     </para>
 ///     <para>
-///         Only items and climbers are tracked. A climber is never under anything: one that passes under a table
-///             without climbing it is a mouse, drawn under it already, or flies over it.
+///         Only items and climbers are tracked, and items only against surfaces they would collide with.
 ///     </para>
 /// </remarks>
 public abstract partial class KsSharedElevationSystem : EntitySystem
@@ -39,6 +39,7 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
+    [Dependency] private FixtureSystem _fixtureSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
@@ -51,21 +52,20 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<ItemComponent> _itemQuery = default!;
-    [Dependency] private EntityQuery<KsStepHeightComponent> _stepHeightQuery = default!;
     [Dependency] private EntityQuery<KsElevationSurfaceComponent> _surfaceQuery = default!;
     [Dependency] private EntityQuery<ThrownItemComponent> _thrownItemQuery = default!;
 
     /// <summary>
-    ///     Whether physics is stepping now: a move made meanwhile is physics sliding the entity along, and any other move
-    ///         put it where it is.
-    /// </summary>
-    private bool _inPhysicsStep;
-
-    /// <summary>
-    ///     Put on top of something while physics stepped: their contacts with it are dropped once the step is done, not
-    ///         in the middle of it.
+    ///     Put on top of something: their hard contacts with it are dropped at the next physics step, not from inside
+    ///         whatever moved them, which may be the engine in the middle of moving a grid.
     /// </summary>
     private readonly HashSet<EntityUid> _dropContactsQueue = new();
+
+    /// <summary>
+    ///     Tiles a surface was built on or removed from, refreshed in <see cref="Update"/> rather than from inside the
+    ///         anchoring, which tile removal and grid splits raise in the middle of reparenting.
+    /// </summary>
+    private readonly HashSet<(EntityUid GridUid, Vector2i Tile)> _tileRefreshQueue = new();
 
     private readonly HashSet<EntityUid> _tileEntities = new();
 
@@ -90,51 +90,48 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
         BuiltOver,
     }
 
-    private enum Placement : byte
+    /// <summary>
+    ///     An item came out into the world from a hand or a container: dropped, placed, thrown.
+    /// </summary>
+    protected virtual void ItemPutDown(EntityUid itemUid)
     {
-        None,
-        Above,
-        Below,
     }
 
-    /// <summary>
-    ///     Whether <paramref name="entity"/> is on top of <paramref name="surfaceUid"/>.
-    /// </summary>
-    public bool IsAbove(Entity<KsElevationComponent?> entity, EntityUid surfaceUid)
+    public override void Update(float frameTime)
     {
-        return _elevationQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) &&
-               entity.Comp.Above.Contains(surfaceUid);
-    }
+        base.Update(frameTime);
 
-    /// <summary>
-    ///     Whether <paramref name="entity"/> is under <paramref name="surfaceUid"/>.
-    /// </summary>
-    public bool IsBelow(Entity<KsElevationComponent?> entity, EntityUid surfaceUid)
-    {
-        return _elevationQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) &&
-               entity.Comp.Below.Contains(surfaceUid);
-    }
+        if (_tileRefreshQueue.Count == 0)
+            return;
 
-    /// <summary>
-    ///     An item moved in the world, other than only turning.
-    /// </summary>
-    protected virtual void ItemMoved(EntityUid itemUid)
-    {
+        // Refreshing raises events whose handlers may build or remove a surface, queueing more.
+        var tiles = new ValueList<(EntityUid GridUid, Vector2i Tile)>();
+        foreach (var tile in _tileRefreshQueue)
+            tiles.Add(tile);
+
+        _tileRefreshQueue.Clear();
+        foreach (var (gridUid, tile) in tiles)
+            RefreshTile(gridUid, tile);
     }
 
     [SubscribeLocalEvent]
     private void OnPhysicsBeforeSolve(ref PhysicsUpdateBeforeSolveEvent args)
     {
-        _inPhysicsStep = true;
+        DrainDropContactsQueue();
     }
 
     [SubscribeLocalEvent]
     private void OnPhysicsAfterSolve(ref PhysicsUpdateAfterSolveEvent args)
     {
-        _inPhysicsStep = false;
+        DrainDropContactsQueue();
+    }
+
+    private void DrainDropContactsQueue()
+    {
         if (_dropContactsQueue.Count == 0)
             return;
 
+        // Ending a contact raises EndCollideEvent, whose handlers may move something onto a surface, queueing more.
         var queued = new ValueList<EntityUid>();
         foreach (var uid in _dropContactsQueue)
             queued.Add(uid);
@@ -164,41 +161,55 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
         if (args.OnlyRotation)
             return;
 
-        if (!_containerSystem.IsEntityInContainer(entity))
-            ItemMoved(entity.Owner);
+        if (args.ParentChanged && !_containerSystem.IsEntityInContainer(entity))
+            ItemPutDown(entity.Owner);
 
-        OnTrackedMove(entity.Owner);
+        OnTrackedMove(entity.Owner, ref args);
     }
 
     [SubscribeLocalEvent]
     private void OnClimbingMove(Entity<ClimbingComponent> entity, ref MoveEvent args)
     {
         if (!args.OnlyRotation && !_itemQuery.HasComp(entity))
-            OnTrackedMove(entity.Owner);
+            OnTrackedMove(entity.Owner, ref args);
     }
 
-    private void OnTrackedMove(EntityUid uid)
+    private void OnTrackedMove(EntityUid uid, ref MoveEvent args)
     {
         if (_timing.ApplyingState)
             return;
 
-        Refresh(uid, _inPhysicsStep ? Arrival.Slid : Arrival.PutThere);
+        Refresh(uid, GetArrival(ref args));
+    }
+
+    /// <summary>
+    ///     A move made while physics steps (a body moving, a controller sliding it) slid it there. Anything else, or a
+    ///         jump no physics step makes (to another parent, or more than a tile at once, as a portal entered from a
+    ///         collision does), put it there.
+    /// </summary>
+    private Arrival GetArrival(ref MoveEvent args)
+    {
+        if (_physicsSystem.EffectiveCurTime == null || args.ParentChanged)
+            return Arrival.PutThere;
+
+        return (args.NewPosition.Position - args.OldPosition.Position).LengthSquared() > 1f
+            ? Arrival.PutThere
+            : Arrival.Slid;
     }
 
     [SubscribeLocalEvent]
     private void OnSurfaceMapInit(Entity<KsElevationSurfaceComponent> entity, ref MapInitEvent args)
     {
-        RefreshTile(entity, removed: false);
+        QueueTileRefresh(Transform(entity));
     }
 
     /// <summary>
-    ///     Also what a deleted surface is forgotten by: it is detached, and so unanchored, while still on its tile, and
-    ///         off the grid by the time its components shut down.
+    ///     Also what a deleted surface is forgotten by: it is detached, and so unanchored, while still on its tile.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnSurfaceAnchorStateChanged(Entity<KsElevationSurfaceComponent> entity, ref AnchorStateChangedEvent args)
     {
-        RefreshTile(entity, removed: !args.Anchored);
+        QueueTileRefresh(args.Transform);
     }
 
     /// <summary>
@@ -208,7 +219,7 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
     private void OnSurfaceShutdown(Entity<KsElevationSurfaceComponent> entity, ref ComponentShutdown args)
     {
         if (!Terminating(entity))
-            RefreshTile(entity, removed: true);
+            QueueTileRefresh(Transform(entity));
     }
 
     /// <summary>
@@ -229,7 +240,7 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
 
         if (_surfaceQuery.TryComp(args.OtherEntity, out var surfaceComponent) &&
             !surfaceComponent.Solid &&
-            surfaceComponent.Height <= GetReachHeight(entity.Comp) + (_stepHeightQuery.CompOrNull(entity)?.Height ?? 0f))
+            surfaceComponent.Height <= GetReachHeight(entity.Comp))
         {
             args.Cancelled = true;
         }
@@ -269,39 +280,28 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
         return surface.Comp.Height * Math.Clamp((along - start) / (0.5f - start), 0f, 1f);
     }
 
-    [SubscribeLocalEvent]
-    private void OnStepHeightPreventCollide(Entity<KsStepHeightComponent> entity, ref PreventCollideEvent args)
+    private void QueueTileRefresh(TransformComponent surfaceTransform)
     {
-        if (!args.Cancelled &&
-            args.OurFixture.Hard &&
-            args.OtherFixture.Hard &&
-            _surfaceQuery.TryComp(args.OtherEntity, out var surfaceComponent) &&
-            !surfaceComponent.Solid &&
-            surfaceComponent.Height <= entity.Comp.Height)
+        // Built, anchored and deleted by the server; the client is sent what came of it.
+        if (_netManager.IsClient ||
+            surfaceTransform.GridUid is not { } gridUid ||
+            !_gridQuery.TryComp(gridUid, out var gridComponent) ||
+            !_mapSystem.IsInitialized(surfaceTransform.MapUid))
         {
-            args.Cancelled = true;
+            return;
         }
+
+        _tileRefreshQueue.Add((gridUid, _mapSystem.TileIndicesFor(gridUid, gridComponent, surfaceTransform.Coordinates)));
     }
 
     /// <summary>
-    ///     Refreshes what is on <paramref name="surface"/>'s tile, after it was built there or before it goes.
+    ///     Refreshes what is on a tile a surface was built on or removed from.
     /// </summary>
-    /// <param name="removed">It is leaving the tile: whatever was on top of it or under it forgets it.</param>
-    private void RefreshTile(Entity<KsElevationSurfaceComponent> surface, bool removed)
+    private void RefreshTile(EntityUid gridUid, Vector2i tile)
     {
-        // Built, anchored and deleted by the server; the client is sent what came of it.
-        if (_netManager.IsClient)
+        if (TerminatingOrDeleted(gridUid) || !_gridQuery.TryComp(gridUid, out var gridComponent))
             return;
 
-        var transformComponent = Transform(surface);
-        if (transformComponent.GridUid is not { } gridUid ||
-            TerminatingOrDeleted(gridUid) ||
-            !_gridQuery.TryComp(gridUid, out var gridComponent))
-        {
-            return;
-        }
-
-        var tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
         _tileEntities.Clear();
         _entityLookupSystem.GetLocalEntitiesIntersecting(
             gridUid,
@@ -310,19 +310,23 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
             flags: LookupFlags.Dynamic | LookupFlags.Sundries | LookupFlags.Approximate,
             gridComp: gridComponent);
 
+        // Copied out: refreshing raises events, whose handlers may come back here.
+        var tracked = new ValueList<EntityUid>();
         foreach (var uid in _tileEntities)
         {
-            if (uid != surface.Owner && (_itemQuery.HasComp(uid) || _climbingQuery.HasComp(uid)))
-                Refresh(uid, Arrival.BuiltOver, ignoredSurfaceUid: removed ? surface.Owner : null);
+            if (_itemQuery.HasComp(uid) || _climbingQuery.HasComp(uid))
+                tracked.Add(uid);
         }
+
+        foreach (var uid in tracked)
+            Refresh(uid, Arrival.BuiltOver);
     }
 
     /// <summary>
-    ///     Works out what <paramref name="uid"/> is on top of and under now, keeping what it already was for every surface
-    ///         still on its tile, unless it was <see cref="Arrival.PutThere"/> again.
+    ///     Works out what <paramref name="uid"/> is on top of now, keeping what it already was for every surface still on
+    ///         its tile, unless it was <see cref="Arrival.PutThere"/> again.
     /// </summary>
-    /// <param name="ignoredSurfaceUid">A surface still anchored on the tile that is about to go.</param>
-    private void Refresh(EntityUid uid, Arrival arrival, EntityUid? ignoredSurfaceUid = null)
+    private void Refresh(EntityUid uid, Arrival arrival)
     {
         if (TerminatingOrDeleted(uid))
             return;
@@ -332,72 +336,72 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
             return;
 
         var elevationComponent = _elevationQuery.CompOrNull(uid);
-        var above = new ValueList<EntityUid>();
-        var below = new ValueList<EntityUid>();
-        var height = 0f;
+        var wasAnywhere = elevationComponent != null &&
+                          (elevationComponent.Above.Count > 0 || elevationComponent.Leaving.Count > 0);
+        var inContainer = _containerSystem.IsEntityInContainer(uid);
 
-        if (transformComponent.GridUid is { } gridUid &&
-            _gridQuery.TryComp(gridUid, out var gridComponent) &&
-            !_containerSystem.IsEntityInContainer(uid))
+        var above = new ValueList<EntityUid>();
+        var height = 0f;
+        Vector2? worldPosition = null;
+
+        if (!inContainer &&
+            transformComponent.GridUid is { } gridUid &&
+            _gridQuery.TryComp(gridUid, out var gridComponent))
         {
-            var worldPosition = _transformSystem.GetWorldPosition(transformComponent);
+            // A climber is drawn raised on anything; an item cares only about what it would collide with.
+            var everySurface = _climbingQuery.HasComp(uid);
+            var physicsComponent = _physicsQuery.CompOrNull(uid);
             var reachHeight = elevationComponent == null ? 0f : GetReachHeight(elevationComponent);
             var tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
             var anchoredEnumerator = _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, gridComponent, tile);
             while (anchoredEnumerator.MoveNext(out var anchoredUid))
             {
-                if (anchoredUid == uid ||
-                    anchoredUid == ignoredSurfaceUid ||
-                    !_surfaceQuery.TryComp(anchoredUid, out var surfaceComponent))
-                {
+                if (anchoredUid == uid || !_surfaceQuery.TryComp(anchoredUid, out var surfaceComponent))
                     continue;
-                }
 
                 var surface = new Entity<KsElevationSurfaceComponent>(anchoredUid.Value, surfaceComponent);
-
-                // Behind where a slope starts: floor.
-                if (GetHeightAt(surface, worldPosition) is not { } surfaceHeight)
+                if (!everySurface && !CanCollide(physicsComponent, surface))
                     continue;
 
-                switch (Place(uid, surface, surfaceHeight, reachHeight, elevationComponent, arrival))
+                var surfaceHeight = surfaceComponent.Height;
+                if (surfaceComponent.Ramp)
                 {
-                    case Placement.Above:
-                        above.Add(surface);
-                        height = MathF.Max(height, surfaceHeight);
-                        break;
-                    case Placement.Below:
-                        below.Add(surface);
-                        break;
+                    worldPosition ??= _transformSystem.GetWorldPosition(transformComponent);
+
+                    // Behind where a slope starts: floor.
+                    if (GetHeightAt(surface, worldPosition.Value) is not { } rampHeight)
+                        continue;
+
+                    surfaceHeight = rampHeight;
                 }
+
+                if (!IsOnTop(uid, surface, surfaceHeight, reachHeight, elevationComponent, arrival, transformComponent, ref worldPosition))
+                    continue;
+
+                above.Add(surface);
+                height = MathF.Max(height, surfaceHeight);
             }
         }
 
-        Box2? worldBounds = null;
-        if (_physicsQuery.TryComp(uid, out var physicsComponent) &&
-            _fixturesQuery.TryComp(uid, out var fixturesComponent) &&
-            !_containerSystem.IsEntityInContainer(uid))
-        {
-            worldBounds = _physicsSystem.GetWorldAABB(uid, fixturesComponent, physicsComponent, transformComponent);
-        }
+        // Not on anything, and wasn't: nothing to do, which is every move of nearly everything.
+        if (above.Count == 0 && !wasAnywhere)
+            return;
 
-        if (elevationComponent == null)
-        {
-            if (above.Count == 0 && below.Count == 0)
-                return;
-
-            elevationComponent = EnsureComp<KsElevationComponent>(uid);
-        }
+        elevationComponent ??= EnsureComp<KsElevationComponent>(uid);
 
         var leaving = new ValueList<EntityUid>();
-        if (worldBounds is { } bounds && (elevationComponent.Above.Count > 0 || elevationComponent.Leaving.Count > 0))
+        if (wasAnywhere &&
+            !inContainer &&
+            _physicsQuery.TryComp(uid, out var ownPhysicsComponent) &&
+            _fixturesQuery.TryComp(uid, out var fixturesComponent))
         {
-            AddLeaving(elevationComponent.Above, ref above, bounds, ref leaving);
-            AddLeaving(elevationComponent.Leaving, ref above, bounds, ref leaving);
+            var worldBounds = _physicsSystem.GetWorldAABB(uid, fixturesComponent, ownPhysicsComponent, transformComponent);
+            AddLeaving(elevationComponent.Above, ref above, worldBounds, ref leaving);
+            AddLeaving(elevationComponent.Leaving, ref above, worldBounds, ref leaving);
         }
 
         // On a slope the height changes as it walks, with nothing else changing.
         if (SameSurfaces(elevationComponent.Above, ref above) &&
-            SameSurfaces(elevationComponent.Below, ref below) &&
             SameSurfaces(elevationComponent.Leaving, ref leaving) &&
             elevationComponent.Height.Equals(height))
         {
@@ -412,24 +416,21 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
         foreach (var surfaceUid in above)
             elevationComponent.Above.Add(surfaceUid);
 
-        elevationComponent.Below.Clear();
-        foreach (var surfaceUid in below)
-            elevationComponent.Below.Add(surfaceUid);
-
         elevationComponent.Leaving.Clear();
         foreach (var surfaceUid in leaving)
             elevationComponent.Leaving.Add(surfaceUid);
 
         elevationComponent.Height = height;
-        Dirty(uid, elevationComponent);
 
         if (newlyAbove)
-        {
-            if (_inPhysicsStep)
-                _dropContactsQueue.Add(uid);
-            else
-                DropContactsWithAbove(uid);
-        }
+            _dropContactsQueue.Add(uid);
+
+        DirtyAndRaise(uid, elevationComponent);
+    }
+
+    private void DirtyAndRaise(EntityUid uid, KsElevationComponent elevationComponent)
+    {
+        Dirty(uid, elevationComponent);
 
         var changedEvent = new KsElevationChangedEvent();
         RaiseLocalEvent(uid, ref changedEvent);
@@ -437,46 +438,71 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
 
     /// <param name="surfaceHeight">How high <paramref name="surface"/> is where <paramref name="uid"/> is.</param>
     /// <param name="reachHeight">How high <paramref name="uid"/> could get onto from where it was (<see cref="GetReachHeight"/>).</param>
-    private Placement Place(
+    private bool IsOnTop(
         EntityUid uid,
         Entity<KsElevationSurfaceComponent> surface,
         float surfaceHeight,
         float reachHeight,
         KsElevationComponent? elevationComponent,
-        Arrival arrival)
+        Arrival arrival,
+        TransformComponent transformComponent,
+        ref Vector2? worldPosition)
     {
+        var wasOnTop = elevationComponent != null && elevationComponent.Above.Contains(surface);
+
+        // In it, and only while still in it: never slid into, and a mob beside a diagonal one isn't on it.
+        if (surface.Comp.Solid)
+        {
+            if (arrival == Arrival.Slid && !wasOnTop)
+                return false;
+
+            worldPosition ??= _transformSystem.GetWorldPosition(transformComponent);
+            return IsInside(surface, worldPosition.Value);
+        }
+
         if (surface.Comp.Steps)
-            return Placement.Above;
+            return true;
 
-        if (arrival != Arrival.PutThere && elevationComponent != null)
+        if (arrival != Arrival.PutThere && wasOnTop)
+            return true;
+
+        return arrival switch
         {
-            if (elevationComponent.Above.Contains(surface))
-                return Placement.Above;
-
-            if (elevationComponent.Below.Contains(surface))
-                return Placement.Below;
-        }
-
-        switch (arrival)
-        {
-            case Arrival.PutThere:
-                return Placement.Above;
-            case Arrival.BuiltOver:
-                return surface.Comp.Solid ? Placement.Above : NotAbove(uid);
-            default:
-                // Stuck against a wall is not on it, however it hit it.
-                if (surface.Comp.Solid)
-                    return Placement.None;
-
-                return _thrownItemQuery.HasComp(uid) || CanStepOnto(uid, surface, surfaceHeight, reachHeight)
-                    ? Placement.Above
-                    : NotAbove(uid);
-        }
+            Arrival.PutThere => true,
+            Arrival.BuiltOver => false,
+            _ => _thrownItemQuery.HasComp(uid) || CanStepOnto(uid, surface, surfaceHeight, reachHeight),
+        };
     }
 
-    private Placement NotAbove(EntityUid uid)
+    /// <summary>
+    ///     Whether <paramref name="worldPosition"/> is inside one of <paramref name="surface"/>'s hard fixtures: deeper in
+    ///         it than anything only touching it, or pressed against it, ever is.
+    /// </summary>
+    private bool IsInside(EntityUid surface, Vector2 worldPosition)
     {
-        return _itemQuery.HasComp(uid) ? Placement.Below : Placement.None;
+        if (!_fixturesQuery.TryComp(surface, out var fixturesComponent))
+            return false;
+
+        var physicsTransform = _physicsSystem.GetPhysicsTransform(surface);
+        foreach (var fixture in fixturesComponent.Fixtures.Values)
+        {
+            if (fixture.Hard && _fixtureSystem.TestPoint(fixture.Shape, physicsTransform, worldPosition))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Whether a body could collide with <paramref name="surfaceUid"/> at all, by their collision layers and masks.
+    /// </summary>
+    private bool CanCollide(PhysicsComponent? physicsComponent, EntityUid surfaceUid)
+    {
+        if (physicsComponent == null || !_physicsQuery.TryComp(surfaceUid, out var surfacePhysicsComponent))
+            return false;
+
+        return (physicsComponent.CollisionMask & surfacePhysicsComponent.CollisionLayer) != 0 ||
+               (surfacePhysicsComponent.CollisionMask & physicsComponent.CollisionLayer) != 0;
     }
 
     private bool CanStepOnto(EntityUid uid, Entity<KsElevationSurfaceComponent> surface, float surfaceHeight, float reachHeight)
@@ -488,13 +514,12 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
             return true;
         }
 
-        var stepHeight = _stepHeightQuery.CompOrNull(uid)?.Height ?? 0f;
-        return reachHeight + stepHeight >= surfaceHeight;
+        return reachHeight >= surfaceHeight;
     }
 
     /// <summary>
     ///     Adds to <paramref name="leaving"/> each of <paramref name="surfaces"/> that it is no longer on top of but still
-    ///         overlaps.
+    ///         overlaps. Never a solid one: out of it is off it.
     /// </summary>
     private void AddLeaving(
         List<EntityUid> surfaces,
@@ -508,7 +533,8 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
             if (above.Contains(surfaceUid) ||
                 leaving.Contains(surfaceUid) ||
                 TerminatingOrDeleted(surfaceUid) ||
-                !_surfaceQuery.HasComp(surfaceUid) ||
+                !_surfaceQuery.TryComp(surfaceUid, out var surfaceComponent) ||
+                surfaceComponent.Solid ||
                 !_physicsQuery.TryComp(surfaceUid, out var physicsComponent) ||
                 !_fixturesQuery.TryComp(surfaceUid, out var fixturesComponent))
             {
@@ -536,8 +562,8 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
 
     /// <summary>
     ///     Ends the hard contacts <paramref name="uid"/> has with what it is on top of now: the next ones are prevented
-    ///         (<see cref="OnElevationPreventCollide"/>), but one there already, as with an item lying in a wall, would
-    ///         keep pushing it out.
+    ///         (<see cref="OnElevationPreventCollide"/>), but one there already, as with an item lying against a wall it
+    ///         is then put into, would keep pushing it out.
     /// </summary>
     private void DropContactsWithAbove(EntityUid uid)
     {

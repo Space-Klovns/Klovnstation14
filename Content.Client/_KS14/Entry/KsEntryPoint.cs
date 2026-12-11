@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Client._KS14.AdminMusic;
+using Content.Client._KS14.Elevation;
 using Content.Client._KS14.IoC;
 using Content.Client._KS14.TTS;
 using Content.Client._KS14.Voice;
@@ -10,6 +11,7 @@ using Robust.Client;
 using Robust.Shared.Configuration;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Entry;
 
@@ -22,6 +24,7 @@ internal sealed partial class KsEntryPoint : GameClient
     [Dependency] private IResourceManager _resourceManager = default!;
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private IBaseClient _baseClient = default!;
+    [Dependency] private IEntitySystemManager _entitySystemManager = default!;
     [Dependency] private ILogManager _logManager = default!;
     [Dependency] private SystemCollectionHookManager _systemCollectionHookManager = default!;
     [Dependency] private KsAdminMusicManager _adminMusicManager = default!;
@@ -108,6 +111,20 @@ internal sealed partial class KsEntryPoint : GameClient
     {
         base.Init();
         _baseClient.PlayerJoinedServer += (_, _) => _systemCollectionHookManager.TryInit();
+    }
+
+    public override void Update(ModUpdateLevel level, FrameEventArgs frameEventArgs)
+    {
+        base.Update(level, frameEventArgs);
+
+        // Before the tick, so nothing the tick runs saves a mob's offset with its lift (KsElevationLiftSystem). The
+        //      system is looked up every time: a new connection makes new ones.
+        if (level == ModUpdateLevel.PreEngine &&
+            _baseClient.RunLevel is (ClientRunLevel.InGame or ClientRunLevel.SinglePlayerGame) &&
+            _entitySystemManager.TryGetEntitySystem<KsElevationLiftSystem>(out var liftSystem))
+        {
+            liftSystem.TakeOffLifts();
+        }
     }
 
     public override void Shutdown()

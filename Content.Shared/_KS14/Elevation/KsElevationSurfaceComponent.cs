@@ -3,15 +3,14 @@ using Robust.Shared.GameStates;
 namespace Content.Shared._KS14.Elevation;
 
 /// <summary>
-///     Something anchored that other things can be on top of, or under: a table, a wall, a set of steps. What is on top of
-///         it is drawn over it, raised by <see cref="Height"/>, and doesn't collide with it; what is under it is drawn under
-///         it.
+///     Something anchored that other things can be on top of: a table, a wall, a set of steps. What is on top of it doesn't
+///         collide with it, and a mob on top of it is drawn raised by <see cref="Height"/>.
 /// </summary>
 /// <remarks>
-///     Which of the two something is follows how it got onto the tile (<see cref="KsSharedElevationSystem"/>): placed,
-///         thrown, spawned or teleported there it is on top; pushed or pulled in along the floor it is under, unless it
-///         is already as high or can step up this high (<see cref="KsStepHeightComponent"/>); there first, and this built
-///         over it, it is under. Networked, as collisions are predicted from it.
+///     Whether something is on top follows how it got onto the tile (<see cref="KsSharedElevationSystem"/>): placed,
+///         thrown, spawned or teleported there it is on top; walked or pushed in along the floor it is not, unless it is
+///         already as high (from steps, or the next table) or climbing it. Items are only tracked against surfaces they
+///         would collide with, which in practice is walls. Networked, as collisions are predicted from it.
 /// </remarks>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 [Access(typeof(KsSharedElevationSystem))]
@@ -24,16 +23,16 @@ public sealed partial class KsElevationSurfaceComponent : Component
     public float Height = 6f;
 
     /// <summary>
-    ///     Nothing can be under it, and nothing gets on top of it by moving across from beside it, even from as high: only
-    ///         by being put there, or by being there when it was built. Walls, which something stuck in should be seen
-    ///         and pulled out of, but not walked along.
+    ///     Nothing gets on top of it by moving across from beside it, even from as high, and something is only ever on top
+    ///         of it while its middle is inside the surface's hard fixtures: put there, or there when it was built, and
+    ///         not yet out. Walls, which something stuck in should be pulled out of, but not walked along or through.
     /// </summary>
     [DataField, AutoNetworkedField]
     public bool Solid;
 
     /// <summary>
     ///     A set of steps: anything that walks onto it is on top of it, however high it is, and from there is as high as
-    ///         it is, to walk onto whatever else is no higher: a table, from steps beside it. Nothing is under it.
+    ///         it is, to walk onto whatever else is no higher: a table, from steps beside it.
     /// </summary>
     [DataField, AutoNetworkedField]
     public bool Steps;

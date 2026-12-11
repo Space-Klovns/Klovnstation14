@@ -1,5 +1,4 @@
-# Ported from tgstation's code/game/objects/structures/steps.dm (/obj/structure/steps): walk onto them, then onto the
-#     table or anything else as high beside them.
+# A small set of steps: walk onto them, then onto the table or anything else as high beside them.
 - type: entity
   parent: BaseFloorDecoration
   id: KsSteps
