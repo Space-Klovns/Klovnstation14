@@ -89,7 +89,7 @@ public static class KsRaidGoldenGeneration
         snapshot.AddSection("entities", KsRaidGoldenCapture.EntityLines(entityManager, mapUid, grid.Owner, generatedOnly));
     }
 
-    private static async Task<KsRaidGenerationJob> RunJob(TestPair pair, KsRaidThemePrototype theme, EntProtoId extractionPoint, int seed)
+    public static async Task<KsRaidGenerationJob> RunJob(TestPair pair, KsRaidThemePrototype theme, EntProtoId extractionPoint, int seed)
     {
         var server = pair.Server;
         var entityManager = server.EntMan;
@@ -126,7 +126,7 @@ public static class KsRaidGoldenGeneration
                 NextTick,
                 EntityUid.Invalid,
                 theme.ID,
-                entityManager.System<KsRaidGenerationSystem>().GetDungeonConfig(theme),
+                requests => entityManager.System<KsRaidGenerationSystem>().GetDungeonConfig(theme, requests),
                 extractionPoint,
                 seed,
                 0,

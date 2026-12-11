@@ -15,6 +15,7 @@ namespace Content.Server._KS14.Extraction.Security;
 public sealed partial class KsRaidSecuritySystem
 {
     [Dependency] private KsRaidHazardSystem _raidHazardSystem = default!;
+    [Dependency] private KsRaidHazardLightSystem _hazardLightSystem = default!;
 
     private static readonly Vector2i[] PositiveAxes = [new(1, 0), new(0, 1)];
 
@@ -54,6 +55,7 @@ public sealed partial class KsRaidSecuritySystem
                 continue;
 
             PlaceGates(run, settings.Gate, gateTiles, KsRaidSecurityKind.Checkpoint, room.Zone);
+            PlaceGateLight(run, settings, gateTiles);
         }
     }
 
@@ -229,6 +231,19 @@ public sealed partial class KsRaidSecuritySystem
     ///         first, then by tile, before the shuffle), tries the preferred ones first, and places sites while under
     ///         the count and clear of everything (<see cref="IsSiteClear"/>, <see cref="KsRaidWayOutGuard"/>).
     /// </summary>
+    /// <summary>
+    ///     The hazard light of a checkpoint or a gate row, mounted by its first gate tile, which is at the wall end of a
+    ///         row; the tile it takes is kept clear of the fixtures placed after.
+    /// </summary>
+    private void PlaceGateLight(SecurityRun run, KsRaidPassageSecurity settings, List<Vector2i> gateTiles)
+    {
+        if (settings.HazardLight is not { } hazardLight)
+            return;
+
+        if (_hazardLightSystem.TryPlace(run.RaidMap, run.Grid, run.Tiles, hazardLight, gateTiles[0]) is { } lightTile)
+            run.Reserved.Add(lightTile);
+    }
+
     private void PlaceCountedSites(
         SecurityRun run,
         KsRaidThemePrototype theme,
@@ -272,6 +287,9 @@ public sealed partial class KsRaidSecuritySystem
                     continue;
 
                 PlaceGates(run, settings.Gate, site.Tiles, kind, zone);
+                if (kind == KsRaidSecurityKind.RowGate)
+                    PlaceGateLight(run, settings, site.Tiles);
+
                 placed++;
             }
         }

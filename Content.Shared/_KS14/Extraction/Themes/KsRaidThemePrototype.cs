@@ -162,6 +162,14 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
     public KsRaidTurretControl? TurretControl;
 
     /// <summary>
+    ///     Rooms placed exactly once each in a raid whose condition holds. The condition is decided before the
+    ///         dungeon; a raid whose dungeon could not place or join one is generated again from the next seed, and the
+    ///         last attempt goes on without it. Empty: no room is asked for, and the layout draws as it always has.
+    /// </summary>
+    [DataField]
+    public List<KsRaidSpecialRoom> SpecialRooms = new();
+
+    /// <summary>
     ///     Whether the theme's zones are ring zones (<see cref="KsRaidZone.Ring"/>), for a sectored map.
     /// </summary>
     public bool HasRingZones()

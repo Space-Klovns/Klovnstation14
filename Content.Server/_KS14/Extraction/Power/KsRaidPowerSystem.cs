@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Power;
 using Content.Server._KS14.Power.Bus;
 using Content.Server.Power.Components;
@@ -41,6 +42,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
     [Dependency] private EntityQuery<CableComponent> _cableQuery = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
     [Dependency] private KsRaidReservations _raidReservations = default!;
+    [Dependency] private KsRaidHazardLightSystem _hazardLightSystem = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _raidPowerQuery = default!;
 
     [Dependency] private IGameTiming _gameTiming = default!;
@@ -176,6 +178,10 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         if (power.JoinNetwork)
             ConnectPlant(grid, tiles, cableTiles, generatorTile, power.Cable);
 
+        // After the feed, which would cut it off: the light is a bus load of its own.
+        if (power.HazardLight is { } hazardLight)
+            _hazardLightSystem.TryPlace(raidMap, grid, tiles, hazardLight, generatorTile);
+
         return true;
     }
 
@@ -191,6 +197,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         {
             var room = raidMapComponent.Rooms[index];
             if (index != raidMapComponent.GeneratorRoom
+                && KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Hazards)
                 && (hasCore ? room.Role == KsRaidRoomRole.Core : room.Zone == raidMapComponent.DeepestZone))
             {
                 rooms.Add(index);
@@ -391,6 +398,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
             if (!transformComponent.Anchored
                 || childUid == raidMap.Comp2.Generator
                 || childUid == raidMap.Comp2.Injector
+                || HasComp<KsPowerBusLoadComponent>(childUid)
                 || !_entityWhitelistSystem.IsValid(power.Feed, childUid))
             {
                 continue;

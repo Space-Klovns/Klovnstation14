@@ -10,6 +10,7 @@ using Content.Shared.EntityTable;
 using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Loot;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
@@ -35,6 +36,11 @@ public enum KsRaidSpawnKind : byte
     ///     A light from the zone's light table.
     /// </summary>
     Light,
+
+    /// <summary>
+    ///     A container the zone adds for its loot (<see cref="KsRaidLootContainers.Generated"/>).
+    /// </summary>
+    Container,
 }
 
 /// <summary>
@@ -136,12 +142,16 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     /// <summary>
     ///     The rooms to fill, in the order the layout gave them, then shuffled: a reached cap leaves random rooms empty.
     ///         Gate rooms are passed through, never held, and hot rooms are soaked in radiation: nobody and nothing is
-    ///         put in them.
+    ///         put in them. Nor in a room whose template takes no NPCs, loot or lights.
     /// </summary>
     private static List<KsRaidRoom> GetRoomsToFill(KsRaidMapComponent raidMapComponent, System.Random random)
     {
         var rooms = new List<KsRaidRoom>(raidMapComponent.Rooms);
-        rooms.RemoveAll(room => room.Role == KsRaidRoomRole.Gate || (room.Hazard & KsRaidRoomHazard.Hot) != 0);
+        rooms.RemoveAll(room => room.Role == KsRaidRoomRole.Gate
+            || (room.Hazard & KsRaidRoomHazard.Hot) != 0
+            || (!KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Npcs)
+                && !KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Loot)
+                && !KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Lights)));
         KsRaidRandom.Shuffle(rooms, random);
         return rooms;
     }
@@ -211,29 +221,59 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
 
         var zone = run.Theme.Zones[room.Zone];
         var source = KsRaidNpcSource.OfZone(zone);
-        var group = EnsureReinforcementGroup(run, room, source);
+        var takesNpcs = KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Npcs);
+        var group = takesNpcs ? EnsureReinforcementGroup(run, room, source) : null;
         var candidates = GetRoomCandidates(run, room);
 
         // The zone's own NPCs keep apart from its strays; the loot does not.
         var nearStrays = zone.Strays is { } strays ? TakeNearStrays(run, candidates, strays.Separation) : null;
-        foreach (var spawn in SpawnRoomNpcs(run, source, group, candidates, npcCap))
+        if (takesNpcs)
         {
-            yield return spawn;
+            foreach (var spawn in SpawnRoomNpcs(run, source, group, candidates, npcCap))
+            {
+                yield return spawn;
+            }
         }
 
         if (nearStrays != null)
             candidates.InsertRange(0, nearStrays);
 
+        // The zone's containers, found and added, before the loot that may go into them.
+        var generated = new List<KsRaidSpawn>();
+        var containers = zone.LootContainers != null && KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Loot)
+            ? PrepareContainers(run, room, zone.LootContainers, candidates, generated)
+            : null;
+        foreach (var spawn in generated)
+        {
+            yield return spawn;
+        }
+
         // Loot, then lights: lights light what is there, and take no tile from the NPCs or the loot. A room out of
         // free tiles stops there, the tables after it included.
         foreach (var (prototype, kind) in RollRoomTables(zone, run.Random))
         {
-            if (!TryTakeTiles(run, candidates, 1, out var tiles))
+            if (!KsRaidTileSystem.RoomTakes(room, kind == KsRaidSpawnKind.Light ? KsRaidRoomPart.Lights : KsRaidRoomPart.Loot))
+                continue;
+
+            var spawnUid = kind == KsRaidSpawnKind.Item && containers != null
+                ? TrySpawnLoot(run, prototype, candidates, containers)
+                : TrySpawnOnFreeTile(run, prototype, candidates);
+            if (spawnUid == null)
                 yield break;
 
-            var spawnUid = SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(run.Grid.Owner, run.Grid.Comp, tiles[0]));
-            yield return new KsRaidSpawn(spawnUid, kind);
+            yield return new KsRaidSpawn(spawnUid.Value, kind);
         }
+    }
+
+    /// <summary>
+    ///     Spawns <paramref name="prototype"/> on a free tile of the room, null when it has none left.
+    /// </summary>
+    private EntityUid? TrySpawnOnFreeTile(KsRaidPopulationRun run, EntProtoId prototype, List<Vector2i> candidates)
+    {
+        if (!TryTakeTiles(run, candidates, 1, out var tiles))
+            return null;
+
+        return SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(run.Grid.Owner, run.Grid.Comp, tiles[0]));
     }
 
     /// <summary>

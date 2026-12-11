@@ -32,4 +32,11 @@ public sealed partial class KsRaidZoneHotRooms
 
     [DataField]
     public int MinFreeTiles = 12;
+
+    /// <summary>
+    ///     A hazard light mounted on the nearest free wall tile within two of the outside of each hot room door; null places none. It is
+    ///         switched on and fed by the power bus, so it goes out with the plant. Drawn from no random stream.
+    /// </summary>
+    [DataField]
+    public EntProtoId? HazardLight;
 }

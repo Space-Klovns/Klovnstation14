@@ -102,4 +102,11 @@ public sealed partial class KsRaidZoneBreaches
 
     [DataField]
     public float EdgeChance;
+
+    /// <summary>
+    ///     A hazard light mounted on the nearest free wall tile within two of the outside of each breached compartment's door; null places none. It is
+    ///         switched on and fed by the power bus, so it goes out with the plant. Drawn from no random stream.
+    /// </summary>
+    [DataField]
+    public EntProtoId? HazardLight;
 }

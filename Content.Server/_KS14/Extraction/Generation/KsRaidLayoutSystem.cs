@@ -82,7 +82,9 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         System.Random random,
         [NotNullWhen(false)] out string? failure,
         KsDungeonCore? core = null,
-        KsDungeonSectors? sectors = null)
+        KsDungeonSectors? sectors = null,
+        KsRaidDungeonRoomRecords? roomRecords = null,
+        KsRaidSpecialRoomPlan? specialRoomPlan = null)
     {
         if (theme.RequireCore && core == null)
         {
@@ -167,6 +169,12 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             rooms.Add(room);
         }
 
+        if (roomRecords != null)
+            ApplyRoomRecords(rooms, raidRoomOf, roomRecords);
+
+        if (!TryGetSpecialRooms(theme, roomRecords, specialRoomPlan, raidRoomOf, out var specialRooms, out failure))
+            return false;
+
         // With a core, the outer rooms share every zone but the deepest. Ring zones go by sector, and a kind may be in
         // no sector at all.
         var outerZoneCount = core == null ? theme.Zones.Count : Math.Max(theme.Zones.Count - 1, 1);
@@ -189,7 +197,11 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         var raidSectors = new List<KsRaidSector>();
         if (ringZones)
         {
-            if (!TryDrawSectorZones(theme, random, out var zoneOfSector, out failure))
+            // Drawn before the dungeon where the theme's special rooms hang on it: the same stream, the same draws.
+            int[] zoneOfSector;
+            if (specialRoomPlan?.ZoneOfSector is { } drawn)
+                zoneOfSector = drawn;
+            else if (!TryDrawSectorZones(theme, random, out zoneOfSector, out failure))
                 return false;
 
             AssignRingZones(rooms, theme, zoneOfSector, raidSectors);
@@ -203,7 +215,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         var extractionPool = new List<Vector2i>();
         foreach (var room in rooms)
         {
-            if (room.Role == KsRaidRoomRole.Gate)
+            if (room.Role == KsRaidRoomRole.Gate || !KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Points))
                 continue;
 
             var isOuter = room.Role == KsRaidRoomRole.Outer;
@@ -312,6 +324,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         raidMapComponent.BeltBounds = sectors?.Belt;
         raidMapComponent.Gates = gates;
         raidMapComponent.Sectors = raidSectors;
+        raidMapComponent.SpecialRooms = specialRooms;
 
         failure = null;
         return true;
@@ -628,7 +641,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///         <see cref="KsRaidZone.SectorWeight"/> among the zones short of their <see cref="KsRaidZone.MaxSectors"/>.
     ///         <paramref name="zoneOfSector"/> is indexed by sector.
     /// </summary>
-    private static bool TryDrawSectorZones(
+    internal static bool TryDrawSectorZones(
         KsRaidThemePrototype theme,
         System.Random random,
         out int[] zoneOfSector,
@@ -879,7 +892,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         var rooms = new ValueList<KsRaidRoom>();
         foreach (var room in raidMap.Comp.Rooms)
         {
-            if (room.Zone == raidMap.Comp.DeepestZone && room.Tiles.Count > 0)
+            if (room.Zone == raidMap.Comp.DeepestZone && room.Tiles.Count > 0 && KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Points))
                 rooms.Add(room);
         }
 

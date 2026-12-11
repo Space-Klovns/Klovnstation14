@@ -60,6 +60,7 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
             Security = securityComponent,
             WayOut = new KsRaidWayOutGuard(raidMap.Comp, securityComponent.ReservedTiles),
         };
+        KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Hazards, run.Reserved);
 
         // Sites that later fixtures keep their distance from; the plant is one.
         if (_raidPowerQuery.TryComp(raidMap.Owner, out var raidPowerComponent))

@@ -11,6 +11,7 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Server.Procedural;
 using Content.Server.Shuttles.Systems;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.GameTicking;
 using Content.Shared.Procedural;
 using Content.Shared.Procedural.DungeonGenerators;
@@ -122,7 +123,7 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             NextTick,
             rule.Owner,
             theme,
-            GetDungeonConfig(ProtoMan.Index(theme)),
+            requests => GetDungeonConfig(ProtoMan.Index(theme), requests),
             rule.Comp.ExtractionPoint is { } extractionPoint ? (EntProtoId?) extractionPoint : null,
             seed,
             raidIndex,
@@ -143,19 +144,28 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
 
     /// <summary>
     ///     The dungeon config a theme's raids are generated from: its config, or where the theme names presets of its
-    ///         own, a copy of the config with those in place of every <see cref="PrefabDunGen"/>'s.
+    ///         own, a copy of the config with those in place of every <see cref="PrefabDunGen"/>'s. Where an attempt asks
+    ///         for special rooms, a copy whose every <see cref="PrefabDunGen"/> is asked for them. The prototype itself
+    ///         is never changed.
     /// </summary>
-    public DungeonConfig GetDungeonConfig(KsRaidThemePrototype theme)
+    public DungeonConfig GetDungeonConfig(KsRaidThemePrototype theme, List<KsSpecialRoomRequest>? specialRooms = null)
     {
         DungeonConfig config = ProtoMan.Index(theme.Dungeon);
-        if (theme.Presets == null)
+        var hasSpecialRooms = specialRooms is { Count: > 0 };
+        if (theme.Presets == null && !hasSpecialRooms)
             return config;
 
         var copy = _serializationManager.CreateCopy(config, notNullableOverride: true);
         foreach (var layer in copy.Layers)
         {
-            if (layer is PrefabDunGen prefab)
+            if (layer is not PrefabDunGen prefab)
+                continue;
+
+            if (theme.Presets != null)
                 prefab.Presets = new List<ProtoId<DungeonPresetPrototype>>(theme.Presets);
+
+            if (hasSpecialRooms)
+                prefab.KsSpecialRooms = new List<KsSpecialRoomRequest>(specialRooms!);
         }
 
         return copy;

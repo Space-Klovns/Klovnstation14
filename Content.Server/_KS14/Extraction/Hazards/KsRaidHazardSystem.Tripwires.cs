@@ -47,6 +47,7 @@ public sealed partial class KsRaidHazardSystem
             KsRaidReserve.Extractions,
             KsRaidReserve.Plant,
             KsRaidReserve.Security);
+        KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Hazards, reserved);
 
         // Fixtures a post keeps its distance from.
         var sites = new List<Vector2i>();

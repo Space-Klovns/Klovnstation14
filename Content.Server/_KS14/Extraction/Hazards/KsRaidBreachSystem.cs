@@ -38,6 +38,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookupSystem = default!;
     [Dependency] private EntityTableSystem _entityTableSystem = default!;
     [Dependency] private PathfindingSystem _pathfindingSystem = default!;
+    [Dependency] private KsRaidHazardLightSystem _hazardLightSystem = default!;
     [Dependency] private ITileDefinitionManager _tileDefinitionManager = default!;
     [Dependency] private EntityQuery<NpcTileDangerComponent> _tileDangerQuery = default!;
 
@@ -93,7 +94,10 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     /// </summary>
     private static bool IsBreachableRoom(KsRaidMapComponent raidMap, KsRaidRoom room)
     {
-        if (room.Role != KsRaidRoomRole.Outer || room.Ring != KsRaidRing.Outer || room.Hazard != KsRaidRoomHazard.None)
+        if (room.Role != KsRaidRoomRole.Outer
+            || room.Ring != KsRaidRing.Outer
+            || room.Hazard != KsRaidRoomHazard.None
+            || !KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Hazards))
             return false;
 
         foreach (var tile in room.Tiles)
@@ -120,6 +124,10 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         var doors = KsRaidHazardSystem.GetRoomDoors(raidMap.Comp, room, tiles);
         var candidates = GetCandidates(raidMap.Comp, room, doors, settings, tiles, random);
 
+        // A room that takes no hazards keeps its floor, its walls and its door, whatever room the breach is in.
+        var keptRooms = new HashSet<Vector2i>();
+        KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Hazards, keptRooms);
+
         while (candidates.Count > 0)
         {
             // The kind is drawn by weight among what is left; a kind with no weight is never drawn.
@@ -133,7 +141,9 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             var candidate = ofKind[random.Next(ofKind.Count)];
             candidates.Remove(candidate);
 
-            if (!TryPlan(raidMap.Comp, settings, voidTiles, candidate, out var plan))
+            if (!TryPlan(raidMap.Comp, settings, voidTiles, candidate, out var plan)
+                || keptRooms.Overlaps(plan.Band)
+                || keptRooms.Overlaps(plan.Island))
                 continue;
 
             Apply(raidMap, grid, settings, hazardComponent, tiles, signed, voidTiles, roomIndex, doors, plan, random);
@@ -236,6 +246,14 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         hazardComponent.ReservedTiles.UnionWith(plan.Island);
         hazardComponent.ReservedTiles.UnionWith(plan.Edge);
         voidTiles.UnionWith(plan.Edge);
+
+        if (settings.HazardLight is { } hazardLight)
+        {
+            foreach (var (door, intoRoom) in doors)
+            {
+                _hazardLightSystem.TryPlace(raidMap, grid, tiles, hazardLight, door - intoRoom);
+            }
+        }
     }
 
     /// <summary>

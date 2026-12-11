@@ -1,5 +1,6 @@
 using Content.Shared.EntityTable;
 using Content.Shared._KS14.Extraction.Themes.Hazards;
+using Content.Shared._KS14.Extraction.Themes.Loot;
 using Content.Shared._KS14.Extraction.Themes.Security;
 using Robust.Shared.Prototypes;
 
@@ -59,6 +60,12 @@ public sealed partial class KsRaidZone
 
     [DataField]
     public int LootRollsPerRoom;
+
+    /// <summary>
+    ///     Part of this zone's loot, and of its hot rooms', goes into containers. Null: all of it lies on the floor.
+    /// </summary>
+    [DataField]
+    public KsRaidLootContainers? LootContainers;
 
     /// <summary>
     ///     Fed by the raid's power bus (<see cref="KsRaidThemePrototype.Power"/>): its lights go out when the plant is
