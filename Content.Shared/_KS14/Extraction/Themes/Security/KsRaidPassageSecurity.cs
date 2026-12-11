@@ -81,9 +81,17 @@ public sealed partial class KsRaidPassageSecurity
     public float CheckpointChance;
 
     /// <summary>
-    ///     A hazard light mounted on the nearest free wall tile within two of each checkpoint and each gate row; null places none. It is
-    ///         switched on and fed by the power bus, so it goes out with the plant. Drawn from no random stream.
+    ///     A hazard light mounted on the nearest free wall tile within two of each gate site (every checkpoint, row,
+    ///         throat gate and doorway gate); null places none. It is switched on and fed by the power bus, so it goes
+    ///         out with the plant. Drawn from no random stream.
     /// </summary>
     [DataField]
     public EntProtoId? HazardLight;
+
+    /// <summary>
+    ///     Whether <see cref="HazardLight"/> is hung on both sides a gate is approached from (one up the passage, one
+    ///         down it) instead of one by the gate.
+    /// </summary>
+    [DataField]
+    public bool HazardLightBothSides;
 }

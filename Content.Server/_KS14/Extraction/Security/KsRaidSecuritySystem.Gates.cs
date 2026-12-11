@@ -232,16 +232,22 @@ public sealed partial class KsRaidSecuritySystem
     ///         the count and clear of everything (<see cref="IsSiteClear"/>, <see cref="KsRaidWayOutGuard"/>).
     /// </summary>
     /// <summary>
-    ///     The hazard light of a checkpoint or a gate row, mounted by its first gate tile, which is at the wall end of a
-    ///         row; the tile it takes is kept clear of the fixtures placed after.
+    ///     The hazard light of a gate site (a checkpoint, a row, a throat or a doorway), by its first gate tile, which is
+    ///         at the wall end of a row, or on each side it is approached from; the tiles it takes are kept clear of the
+    ///         fixtures placed after.
     /// </summary>
     private void PlaceGateLight(SecurityRun run, KsRaidPassageSecurity settings, List<Vector2i> gateTiles)
     {
         if (settings.HazardLight is not { } hazardLight)
             return;
 
-        if (_hazardLightSystem.TryPlace(run.RaidMap, run.Grid, run.Tiles, hazardLight, gateTiles[0]) is { } lightTile)
-            run.Reserved.Add(lightTile);
+        run.Reserved.UnionWith(_hazardLightSystem.TryPlaceAtSite(
+            run.RaidMap,
+            run.Grid,
+            run.Tiles,
+            hazardLight,
+            gateTiles,
+            settings.HazardLightBothSides));
     }
 
     private void PlaceCountedSites(
@@ -287,8 +293,7 @@ public sealed partial class KsRaidSecuritySystem
                     continue;
 
                 PlaceGates(run, settings.Gate, site.Tiles, kind, zone);
-                if (kind == KsRaidSecurityKind.RowGate)
-                    PlaceGateLight(run, settings, site.Tiles);
+                PlaceGateLight(run, settings, site.Tiles);
 
                 placed++;
             }

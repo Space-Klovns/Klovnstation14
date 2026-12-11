@@ -32,6 +32,8 @@ public sealed class KsRaidTripwirePlacementTest : GameTest
 
     private readonly ProtoId<KsRaidThemePrototype> _theme = "KsTestRaidThemeTripwires";
     private readonly EntProtoId _postPrototype = "KsTestTripwirePlaced";
+    private readonly ProtoId<KsRaidThemePrototype> _lightsTheme = "KsTestRaidThemeTripwireLights";
+    private readonly EntProtoId _lightPrototype = "KsTestTripwireHazardLight";
     private readonly EntProtoId _wallPrototype = "KsTestTripwirePlacementWall";
 
     private const int Right = 40;
@@ -64,6 +66,24 @@ public sealed class KsRaidTripwirePlacementTest : GameTest
         - MobMask
         layer:
         - Impassable
+
+- type: entity
+  id: KsTestTripwireHazardLight
+  components:
+  - type: Transform
+  - type: ApcPowerReceiver
+
+- type: ksRaidTheme
+  id: KsTestRaidThemeTripwireLights
+  dungeon: KsTestRaidConfigNarrow
+  zones:
+  - tripwires:
+      tripwire: KsTestTripwirePlaced
+      minPerGroup: 3
+      maxPerGroup: 3
+      minSpacing: 4
+      safeDistance: 6
+      hazardLight: KsTestTripwireHazardLight
 
 - type: ksRaidTheme
   id: KsTestRaidThemeTripwires
@@ -183,6 +203,39 @@ public sealed class KsRaidTripwirePlacementTest : GameTest
                     var apart = Math.Abs(beamOf[first][0].X - beamOf[second][0].X);
                     Assert.That(apart, Is.GreaterThanOrEqualTo(settings.MinSpacing), "posts should keep their spacing");
                 }
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A tripwire theme that names a hazard light hangs one on each side of every beam, up and down the passage,
+    ///         each against a wall and off the beam.
+    /// </summary>
+    [Test]
+    public async Task EveryBeamHasALightOnBothSides()
+    {
+        var (raidMap, grid) = await Build();
+        var theme = Server.ProtoMan.Index(_lightsTheme);
+        await Server.WaitPost(() => SEntMan.System<KsRaidHazardSystem>().Place(raidMap, grid, theme, new System.Random(7)));
+
+        await Server.WaitAssertion(() =>
+        {
+            var hazard = SComp<KsRaidHazardComponent>(raidMap.Owner);
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            var lightXs = new List<int>();
+            var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+            while (query.MoveNext(out _, out var metaDataComponent, out var transformComponent))
+            {
+                if (metaDataComponent.EntityPrototype?.ID == _lightPrototype.Id)
+                    lightXs.Add(mapSystem.TileIndicesFor(grid.Owner, grid.Comp, transformComponent.Coordinates).X);
+            }
+
+            Assert.That(hazard.Tripwires, Is.Not.Empty, "precondition: tripwires were placed");
+            foreach (var postUid in hazard.Tripwires)
+            {
+                var beamX = mapSystem.TileIndicesFor(grid.Owner, grid.Comp, SComp<TransformComponent>(postUid).Coordinates).X;
+                Assert.That(lightXs.Exists(x => x < beamX && beamX - x <= 2 * KsRaidHazardLightSystem.MountReach), Is.True, $"a light up the passage from the beam at x {beamX}");
+                Assert.That(lightXs.Exists(x => x > beamX && x - beamX <= 2 * KsRaidHazardLightSystem.MountReach), Is.True, $"a light down the passage from the beam at x {beamX}");
             }
         });
     }

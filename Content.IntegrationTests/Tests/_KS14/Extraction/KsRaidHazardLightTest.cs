@@ -59,6 +59,10 @@ public sealed class KsRaidHazardLightTest : GameTest
   id: KsTestHazardLightGate
 
 - type: entity
+  parent: KsTestHazardLightBase
+  id: KsTestHazardLightCheckpoint
+
+- type: entity
   id: KsTestHazardLightEdge
   components:
   - type: Transform
@@ -158,7 +162,8 @@ public sealed class KsRaidHazardLightTest : GameTest
       minSpacing: 0
       safeDistance: 0
       checkpointChance: 1
-      hazardLight: KsTestHazardLightGate
+      hazardLight: KsTestHazardLightCheckpoint
+      hazardLightBothSides: true
   - ring: Core
 
 - type: entity
@@ -185,6 +190,7 @@ public sealed class KsRaidHazardLightTest : GameTest
     private readonly EntProtoId _hotLight = "KsTestHazardLightHot";
     private readonly EntProtoId _breachLight = "KsTestHazardLightBreach";
     private readonly EntProtoId _gateLight = "KsTestHazardLightGate";
+    private readonly EntProtoId _checkpointLight = "KsTestHazardLightCheckpoint";
     private readonly EntProtoId _stockLight = "PoweredLightHazardYellow";
 
     private const float GenerationCapSeconds = 120f;
@@ -318,14 +324,16 @@ public sealed class KsRaidHazardLightTest : GameTest
     }
 
     /// <summary>
-    ///     Gate rows and checkpoints get a light within reach of their first gate; the doorway gates, which the data does
-    ///         not name, get none.
+    ///     Every gate site of the outer zone (rows, doorways, throats) gets one light within reach of its first gate; every
+    ///         checkpoint of the belt, whose data hangs lights on both sides, gets them on both sides of its passage
+    ///         where there is a wall to hang on, and across the seeds some get both.
     /// </summary>
     [Test]
-    public async Task TestGateRowsAndCheckpointsGetLights()
+    public async Task TestGateSitesGetLightsOnTheSidesTheDataAsks()
     {
         var theme = SProtoMan.Index(_gatesTheme);
         var lighted = 0;
+        var bothSided = 0;
         foreach (var seed in GateSeeds)
         {
             await KsRaidTestHelpers.LayOutTheme(Pair, theme, seed, MaxTicksPerDungeon, (built, _, raidMap, _) =>
@@ -336,23 +344,41 @@ public sealed class KsRaidHazardLightTest : GameTest
                 var grid = SComp<MapGridComponent>(raidMap.Owner);
                 SEntMan.System<KsRaidSecuritySystem>().Place(raidMap, (raidMap.Owner, grid), theme, new System.Random(seed));
                 var security = SComp<KsRaidSecurityComponent>(raidMap.Owner);
-                var lights = GetLights(raidMap.Owner, _gateLight);
-                var fixtures = security.Fixtures.Where(fixture => fixture.Kind is KsRaidSecurityKind.RowGate or KsRaidSecurityKind.Checkpoint).ToList();
-                Assert.That(fixtures, Is.Not.Empty, $"seed {seed}: precondition: the theme places gate rows or checkpoints");
-                Assert.That(lights, Has.Count.EqualTo(fixtures.Count), $"seed {seed}: one light per row or checkpoint, none for doorways");
-                foreach (var fixture in fixtures)
+                var gateLights = GetLights(raidMap.Owner, _gateLight);
+                var checkpointLights = GetLights(raidMap.Owner, _checkpointLight);
+                var outerSites = security.Fixtures.Where(fixture => fixture.Kind is KsRaidSecurityKind.RowGate or KsRaidSecurityKind.DoorwayGate or KsRaidSecurityKind.PassageGate).ToList();
+                var checkpoints = security.Fixtures.Where(fixture => fixture.Kind == KsRaidSecurityKind.Checkpoint).ToList();
+                Assert.That(outerSites.Count(fixture => fixture.Kind == KsRaidSecurityKind.DoorwayGate), Is.GreaterThan(0), $"seed {seed}: precondition: the theme places doorway gates");
+                Assert.That(checkpoints, Is.Not.Empty, $"seed {seed}: precondition: the theme places checkpoints");
+                Assert.That(gateLights, Has.Count.LessThanOrEqualTo(outerSites.Count), $"seed {seed}: at most one light per outer gate site");
+                foreach (var fixture in outerSites)
                 {
                     Assert.That(
-                        lights.Exists(light => Reach(light.Tile, fixture.Tiles[0]) <= KsRaidHazardLightSystem.MountReach),
+                        gateLights.Exists(light => Reach(light.Tile, fixture.Tiles[0]) <= KsRaidHazardLightSystem.MountReach),
                         Is.True,
-                        $"seed {seed}: a light by the gate at {fixture.Tiles[0]}");
+                        $"seed {seed}: a light by the {fixture.Kind} at {fixture.Tiles[0]}");
                 }
 
-                AssertAgainstWall(raidMap.Owner, lights, $"seed {seed}: a gate light");
+                var tiles = SEntMan.System<KsRaidTileSystem>().ClassifyTiles((raidMap.Owner, grid));
+                foreach (var fixture in checkpoints)
+                {
+                    var axis = KsRaidHazardLightSystem.GetApproachAxis(tiles, fixture.Tiles);
+                    var offsets = checkpointLights
+                        .Select(light => (light.Tile - fixture.Tiles[0]))
+                        .Where(offset => Math.Max(Math.Abs(offset.X), Math.Abs(offset.Y)) <= 2 * KsRaidHazardLightSystem.MountReach)
+                        .Select(offset => offset.X * axis.X + offset.Y * axis.Y)
+                        .ToList();
+                    Assert.That(offsets, Is.Not.Empty, $"seed {seed}: a light by the checkpoint at {fixture.Tiles[0]}");
+                    if (offsets.Exists(offset => offset > 0) && offsets.Exists(offset => offset < 0))
+                        bothSided++;
+                }
+
+                AssertAgainstWall(raidMap.Owner, gateLights.Concat(checkpointLights), $"seed {seed}: a gate light");
                 lighted++;
             });
         }
 
         Assert.That(lighted, Is.GreaterThan(0), "precondition: some layout was built");
+        Assert.That(bothSided, Is.GreaterThan(0), "no checkpoint had a light on each side of its passage");
     }
 }
