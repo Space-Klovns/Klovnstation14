@@ -94,6 +94,7 @@ public sealed partial class KsRaidPowerGridSystem : EntitySystem
         var gridComponent = EnsureComp<KsRaidPowerGridComponent>(raidMap.Owner);
         var roomDistricts = GetRoomDistricts(raidMap.Comp, settings);
         gridComponent.DistrictOfTile = GetTileDistricts(raidMap.Comp, roomDistricts, tiles);
+        gridComponent.RemoteSwitchWindow = settings.RemoteSwitchWindow;
 
         reserved.UnionWith(coreSpot);
         var strips = new List<KsRaidStrip> { MakeStrip(raidMap.Comp, tiles, KsRaidDistricts.Core, coreRoom, coreSpot[1..]) };

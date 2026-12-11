@@ -68,9 +68,9 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
 
     /// <summary>
     ///     Switches the raid's plant from afar, as if by hand: a player can switch it back. Off is the generator's switch
-    ///         alone. On is both the generator's and the injector's, whoever switched them off, so it undoes the
-    ///         switches and nothing else: a cut cable, an unanchored or a destroyed machine stays as it is, and the bus
-    ///         stays dead. False if the map has no generator left to switch.
+    ///         alone. On is both the generator's and the injector's, and with a power grid every district's relay switch
+    ///         and APC breaker too, whoever switched them off, so it undoes the switches and nothing else: a cut cable,
+    ///         an unanchored or a destroyed machine stays as it is, and the bus stays dead. False if the map has no generator left to switch.
     /// </summary>
     public bool TrySwitchPower(Entity<KsRaidPowerComponent?> raidMap, bool on)
     {
@@ -91,8 +91,11 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         if (IsPowered(raidMap.Owner) != on && movesASwitch)
         {
             raidMap.Comp.RemoteSwitch = on;
-            raidMap.Comp.RemoteSwitchEnd = _gameTiming.CurTime + RemoteSwitchWindow;
+            raidMap.Comp.RemoteSwitchEnd = _gameTiming.CurTime + (_powerGridSystem.GetRemoteSwitchWindow(raidMap.Owner) ?? RemoteSwitchWindow);
         }
+
+        // With a grid, every district's chain too: on closes every strip's relay and breaker.
+        _powerGridSystem.SwitchStrips(raidMap.Owner, on, generatorMoves: IsSwitchedOn(generatorUid) != on);
 
         _powerSwitchSystem.SetOn(generatorUid, on);
         if (injectorUid is { } injectorToSwitch)

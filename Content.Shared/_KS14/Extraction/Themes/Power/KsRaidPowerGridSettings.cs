@@ -70,6 +70,14 @@ public sealed partial class KsRaidPowerGridSettings
     public KsRaidConnectorDistrict ConnectorDistrict = KsRaidConnectorDistrict.Core;
 
     /// <summary>
+    ///     How long after a remote switch (<c>KsRaidPowerSystem.TrySwitchPower</c>) a district's bus coming round still
+    ///         counts as the switch's doing: the chain of two batteries takes longer to settle than the plain plant
+    ///         (about 16 ticks down and 3 up at the live battery sizes, measured), so this is that with a wide margin.
+    /// </summary>
+    [DataField]
+    public TimeSpan RemoteSwitchWindow = TimeSpan.FromSeconds(3);
+
+    /// <summary>
     ///     Not yet: one low-voltage network per district, fed by its own area power receiver.
     /// </summary>
     [DataField]

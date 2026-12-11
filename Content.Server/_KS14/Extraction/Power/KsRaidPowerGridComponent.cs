@@ -4,7 +4,7 @@ namespace Content.Server._KS14.Extraction.Power;
 ///     On a raid map with a power grid (<c>KsRaidPowerSettings.Grid</c>): its districts, and the strip of machines each
 ///         one's power runs through. Raid maps are never saved, so none of this is a <c>[DataField]</c>.
 /// </summary>
-[RegisterComponent, Access(typeof(KsRaidPowerGridSystem), Other = AccessPermissions.ReadExecute)]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsRaidPowerGridSystem), Other = AccessPermissions.ReadExecute)]
 public sealed partial class KsRaidPowerGridComponent : Component
 {
     /// <summary>
@@ -37,6 +37,31 @@ public sealed partial class KsRaidPowerGridComponent : Component
     /// </summary>
     [ViewVariables]
     public HashSet<Vector2i> IsolatedLowVoltageTiles = new();
+
+    /// <summary>
+    ///     How long a district's bus coming round after a remote switch counts as the switch's doing
+    ///         (<c>KsRaidPowerGridSettings.RemoteSwitchWindow</c>).
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan RemoteSwitchWindow = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    ///     The districts whose bus has been live: a change of theirs from now on is not the raid opening.
+    /// </summary>
+    [ViewVariables]
+    public HashSet<int> LiveBefore = new();
+
+    /// <summary>
+    ///     By district, the state the last remote switch put it to, until its bus follows (or its window ends).
+    /// </summary>
+    [ViewVariables]
+    public Dictionary<int, bool> RemoteSwitch = new();
+
+    /// <summary>
+    ///     By district, when its <see cref="RemoteSwitch"/> stops counting.
+    /// </summary>
+    [ViewVariables, AutoPausedField]
+    public Dictionary<int, TimeSpan> RemoteSwitchEnd = new();
 }
 
 /// <summary>
