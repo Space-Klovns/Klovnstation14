@@ -42,6 +42,13 @@ public sealed partial class KsNpcSurviveSettings
     public float? CoverRange;
 
     /// <summary>
+    ///     How long after a search for cover to break off to found none it does not search again, however hurt it is: it
+    ///         fights on meanwhile. Without it the search would run on every replan.
+    /// </summary>
+    [DataField]
+    public TimeSpan CoverSearchRetryTime = TimeSpan.FromSeconds(4);
+
+    /// <summary>
     ///     A lone survivor (<see cref="KsNpcLoneSurvivorSystem"/>): when a friendly NPC with <see cref="KsNpcFairnessComponent"/>
     ///         goes down within this many tiles of it and leaves it no living one within them, it is alone in its fight while
     ///         that lasts. Alone, it never pushes nor closes in on a hostile while a lone retreat is armed, and once nothing

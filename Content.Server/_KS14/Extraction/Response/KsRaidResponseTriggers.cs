@@ -53,7 +53,7 @@ public sealed partial class KsRaidResponseGarrisonKilled : KsRaidResponseTrigger
     public List<ProtoId<NpcFactionPrototype>> Factions = new();
 
     /// <summary>
-    ///     Only deaths a contractor of the raid caused count.
+    ///     Only deaths a contractor of the raid caused count: one still present (<c>KsRaidContractorSystem.IsPresent</c>), not a ghost or a body its player left.
     /// </summary>
     [DataField]
     public bool ByContractors = true;

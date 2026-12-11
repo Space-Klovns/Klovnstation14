@@ -14,7 +14,7 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///         <see cref="KsNpcSurviveSettings.BreakOffFraction"/> of its critical threshold gets to cover and holds there for a time
 ///         drawn between <see cref="KsNpcSurviveSettings.MinHoldTime"/> and <see cref="KsNpcSurviveSettings.MaxHoldTime"/>, then
 ///         fights again, at the same health. It may break off again only <see cref="KsNpcSurviveSettings.RearmTime"/> after the
-///         hold.
+///         hold, and a search that found no cover is not repeated for <see cref="KsNpcSurviveSettings.CoverSearchRetryTime"/>.
 ///     <para>
 ///         The hold is <see cref="NpcRecoverySystem"/>'s wait for meds, with no meds (<see cref="NpcRecoverySystem.StartHold"/>),
 ///             so the HTN branches that keep a recovering NPC in place keep this one there too. HTN asks
@@ -42,6 +42,7 @@ public sealed partial class KsNpcSurviveSystem : EntitySystem
         if (!_fairnessQuery.TryComp(uid, out var fairnessComponent) ||
             fairnessComponent.Survive is not { } settings ||
             _gameTiming.CurTime < fairnessComponent.BreakOffReadyAt ||
+            _gameTiming.CurTime < fairnessComponent.BreakOffSearchReadyAt ||
             _npcRecoverySystem.IsRecovering(uid))
         {
             return false;
@@ -64,6 +65,19 @@ public sealed partial class KsNpcSurviveSystem : EntitySystem
 
         var holdTime = StartHold(uid, settings.MinHoldTime, settings.MaxHoldTime);
         fairnessComponent.BreakOffReadyAt = _gameTiming.CurTime + holdTime + settings.RearmTime;
+    }
+
+    /// <summary>
+    ///     Records that <paramref name="uid"/>'s search for cover to break off to found none: it is not due to break off again
+    ///         for <see cref="KsNpcSurviveSettings.CoverSearchRetryTime"/>.
+    /// </summary>
+    public void StartCoverSearchBackoff(EntityUid uid)
+    {
+        if (_fairnessQuery.TryComp(uid, out var fairnessComponent) &&
+            fairnessComponent.Survive is { } settings)
+        {
+            fairnessComponent.BreakOffSearchReadyAt = _gameTiming.CurTime + settings.CoverSearchRetryTime;
+        }
     }
 
     /// <summary>
