@@ -48,7 +48,7 @@ public sealed partial class KsNpcRepairCrewComponent : Component
     ///     Metres: how close it walks to what it works on. Less than <see cref="ReachRange"/>, so it arrives in reach.
     /// </summary>
     [DataField]
-    public float WalkRange = 1.2f;
+    public float WalkRange = 1.5f;
 
     /// <summary>
     ///     Heard at the start of every act, where the NPC is.

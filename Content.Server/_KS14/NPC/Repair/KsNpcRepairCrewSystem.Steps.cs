@@ -8,8 +8,10 @@ using Content.Shared.DoAfter;
 using Content.Shared.Inventory;
 using Content.Shared.Power;
 using Content.Shared.Stacks;
+using Content.Shared.Wall;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.NPC.Repair;
@@ -32,6 +34,7 @@ public sealed partial class KsNpcRepairCrewSystem
     [Dependency] private EntityQuery<KsPowerSwitchComponent> _switchQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _mapGridQuery = default!;
     [Dependency] private EntityQuery<StackComponent> _stackQuery = default!;
+    [Dependency] private EntityQuery<WallMountComponent> _wallMountQuery = default!;
 
     /// <summary>
     ///     The act <paramref name="entity"/> does next on its job's strip, and where it is: false without a job, or with
@@ -51,17 +54,31 @@ public sealed partial class KsNpcRepairCrewSystem
     {
         if (IsStanding(strip.Relay) && _switchQuery.TryComp(strip.Relay, out var switchComponent) && !switchComponent.On)
         {
-            step = new KsRepairStep(KsRepairStepKind.Switch, strip.Relay, Transform(strip.Relay).Coordinates);
+            step = new KsRepairStep(KsRepairStepKind.Switch, strip.Relay, GetWorkCoordinates(strip.Relay));
             return true;
         }
 
         if (IsStanding(strip.Apc) && _apcQuery.TryComp(strip.Apc, out var apcComponent) && !apcComponent.MainBreakerEnabled)
         {
-            step = new KsRepairStep(KsRepairStepKind.Breaker, strip.Apc, Transform(strip.Apc).Coordinates);
+            step = new KsRepairStep(KsRepairStepKind.Breaker, strip.Apc, GetWorkCoordinates(strip.Apc));
             return true;
         }
 
         return TryGetMend(crew, strip, out step);
+    }
+
+    /// <summary>
+    ///     Where to walk to work <paramref name="machineUid"/>: the machine itself, or, for a wall mount (inside its wall, which
+    ///         nobody can stand at), the floor in front of it, the way its mount faces.
+    /// </summary>
+    private EntityCoordinates GetWorkCoordinates(EntityUid machineUid)
+    {
+        var coordinates = Transform(machineUid).Coordinates;
+        if (!_wallMountQuery.TryComp(machineUid, out var wallMountComponent))
+            return coordinates;
+
+        var facing = wallMountComponent.Direction + _transformSystem.GetWorldRotation(machineUid);
+        return coordinates.Offset(facing.ToWorldVec());
     }
 
     /// <summary>
@@ -179,12 +196,13 @@ public sealed partial class KsNpcRepairCrewSystem
             _ => crew.Comp.MendDelay,
         };
 
-        // The mend's target is the substation, a tile off; the walk to the lead tile, and not moving, are what keep it in place.
+        // No range check of the do-after's own: it asks for a ray clear of walls, and a wall-mounted APC or relay is behind one
+        // (the do-after is refused or broken at once). The walk to within reach, and not moving, are what keep the act in place.
         return new DoAfterArgs(EntityManager, crew.Owner, delay, new KsRepairStepDoAfterEvent(), crew.Owner, target: step.Target)
         {
             BreakOnMove = true,
             BreakOnDamage = true,
-            DistanceThreshold = crew.Comp.ReachRange + 1.5f,
+            DistanceThreshold = null,
         };
     }
 
