@@ -118,7 +118,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     {
         var room = raidMap.Comp.Rooms[roomIndex];
         var doors = KsRaidHazardSystem.GetRoomDoors(raidMap.Comp, room, tiles);
-        var candidates = GetCandidates(raidMap.Comp, room, doors, settings, tiles, random);
+        var candidates = GetCandidates(raidMap.Comp, room, doors, settings, tiles, settings.WallBites ? GetMountedWalls(grid) : new HashSet<Vector2i>(), random);
 
         while (candidates.Count > 0)
         {
