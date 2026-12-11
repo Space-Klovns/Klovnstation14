@@ -73,7 +73,7 @@ public sealed partial class KsRaidResponseSystem
         {
             if (responseComponent.Triggers[index] is not KsRaidResponseGarrisonKilled garrisonKilled
                 || !_npcFactionSystem.IsMemberOfAny(args.Target, garrisonKilled.Factions)
-                || garrisonKilled.ByContractors && (args.Origin is not { } originUid || !raid.Comp1.Contractors.Contains(originUid)))
+                || garrisonKilled.ByContractors && (args.Origin is not { } originUid || !raid.Comp1.Contractors.Contains(originUid) || !_contractorSystem.IsPresent(originUid, raid.Owner)))
                 continue;
 
             if (!raid.Comp1.Killed.TryGetValue(index, out var killed))

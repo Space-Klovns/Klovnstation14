@@ -6,6 +6,7 @@ using System.Text;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Fairness;
 using Content.Server._KS14.NPC.Recovery;
+using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
@@ -14,6 +15,7 @@ using Content.Shared.Interaction;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Physics;
+using Robust.Shared.CPUJob.JobQueues;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -98,6 +100,68 @@ public sealed class KsNpcSurviveTest : GameTest
       breakOffFraction: 0.5
       minHoldTime: 100
       maxHoldTime: 200
+
+- type: entity
+  parent: KsSquadTestMobSyndicate
+  id: KsSurviveTestMobSearchRetry
+  components:
+  - type: KsNpcFairness
+    draw:
+      time: 0
+    survive:
+      breakOffFraction: 0.5
+      coverSearchRetryTime: 3
+
+# The raid scavengers' break-off branch with the cover search stood in for: a task that plans only with a key that is missing
+#   (no spot found), or with one that a SetFloatOperator wrote (a spot found). Branch 1 is the fight on.
+- type: htnCompound
+  id: KsSurviveTestNoCoverRoot
+  branches:
+  - preconditions:
+    - !type:BreakOffDuePrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      optional: true
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsSurviveTestSpot
+      operator: !type:NoOperator
+    - !type:HTNPrimitiveTask
+      optional: true
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsSurviveTestSpot
+        inverted: true
+      operator: !type:BackOffCoverSearchOperator
+    - !type:HTNPrimitiveTask
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsSurviveTestSpot
+      operator: !type:NoOperator
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:NoOperator
+
+- type: htnCompound
+  id: KsSurviveTestCoverRoot
+  branches:
+  - preconditions:
+    - !type:BreakOffDuePrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:SetFloatOperator
+        targetKey: KsSurviveTestSpot
+        amount: 1
+    - !type:HTNPrimitiveTask
+      optional: true
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsSurviveTestSpot
+        inverted: true
+      operator: !type:BackOffCoverSearchOperator
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:NoOperator
 ";
 
     /// <summary>
@@ -292,6 +356,88 @@ public sealed class KsNpcSurviveTest : GameTest
             Assert.That(hidden, Is.False, $"nor leave the hostile's sight:\n{log}");
         }
 
+    }
+
+    /// <summary>
+    ///     A search for cover that finds none (its branch fails) is not repeated until the settings' retry time is up, however
+    ///         many times it replans; then it searches, and fails, again. A search that finds a spot backs nothing off.
+    /// </summary>
+    [Test]
+    public async Task TestFailedCoverSearchIsNotRepeatedUntilItsRetryTime()
+    {
+        var (entManager, grid) = await SetUp();
+        var surviveSystem = entManager.System<KsNpcSurviveSystem>();
+        var timing = Server.ResolveDependency<IGameTiming>();
+        EntityUid mobUid = default;
+        KsNpcSurviveSettings settings = default!;
+
+        await Server.WaitPost(() =>
+        {
+            mobUid = SpawnAt(entManager, "KsSurviveTestMobSearchRetry", grid, 0, 0);
+            settings = entManager.GetComponent<KsNpcFairnessComponent>(mobUid).Survive!;
+            SetDamage(entManager, mobUid, BreakOffDamage(entManager, mobUid) + 5f);
+        });
+
+        var plans = new List<List<int>?>();
+        for (var i = 0; i < 3; i++)
+        {
+            await Server.WaitPost(() => plans.Add(Plan("KsSurviveTestNoCoverRoot", mobUid)));
+        }
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(plans[0], Is.EqualTo(new List<int> { 1 }), "no spot: the break-off branch fails and it fights on");
+            Assert.That(entManager.GetComponent<KsNpcFairnessComponent>(mobUid).BreakOffSearchReadyAt,
+                Is.GreaterThan(timing.CurTime), "the failed search should set a retry time");
+            Assert.That(surviveSystem.IsBreakOffDue(mobUid), Is.False, "no new search before the retry time");
+        });
+
+        // Planned again while the retry time is not up: the branch is not tried, so nothing is pushed further out.
+        var readyAt = entManager.GetComponent<KsNpcFairnessComponent>(mobUid).BreakOffSearchReadyAt;
+        await Pair.RunTicksSync(Ticks(timing, settings.CoverSearchRetryTime) + 1);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(surviveSystem.IsBreakOffDue(mobUid), "past the retry time and still hurt, it searches again");
+            Assert.That(entManager.GetComponent<KsNpcFairnessComponent>(mobUid).BreakOffSearchReadyAt, Is.EqualTo(readyAt));
+        });
+
+        await Server.WaitPost(() => Plan("KsSurviveTestNoCoverRoot", mobUid));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(entManager.GetComponent<KsNpcFairnessComponent>(mobUid).BreakOffSearchReadyAt, Is.GreaterThan(readyAt),
+                "the second search failed too, and is backed off again");
+            Assert.That(surviveSystem.IsBreakOffDue(mobUid), Is.False);
+        });
+
+        // A search that finds a spot: the branch plans and nothing is backed off.
+        var foundUid = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+        {
+            foundUid = SpawnAt(entManager, "KsSurviveTestMobSearchRetry", grid, 1, 0);
+            SetDamage(entManager, foundUid, BreakOffDamage(entManager, foundUid) + 5f);
+            Assert.That(Plan("KsSurviveTestCoverRoot", foundUid), Is.EqualTo(new List<int> { 0 }), "a spot found: the branch plans");
+            Assert.That(entManager.GetComponent<KsNpcFairnessComponent>(foundUid).BreakOffSearchReadyAt, Is.EqualTo(TimeSpan.Zero));
+            Assert.That(surviveSystem.IsBreakOffDue(foundUid), "nothing backed off");
+        });
+    }
+
+    /// <summary>
+    ///     Plans <paramref name="rootCompound"/> for <paramref name="ownerUid"/>, and returns the branches it took.
+    /// </summary>
+    private List<int>? Plan(string rootCompound, EntityUid ownerUid)
+    {
+        var blackboard = new NPCBlackboard();
+        blackboard.SetValue(NPCBlackboard.Owner, ownerUid);
+
+        var job = new HTNPlanJob(10, Server.ProtoMan, new HTNCompoundTask { Task = rootCompound }, blackboard, null);
+        for (var i = 0; i < 100 && job.Status != JobStatus.Finished; i++)
+        {
+            job.Run();
+        }
+
+        Assert.That(job.Exception, Is.Null);
+        return job.Result?.BranchTraversalRecord;
     }
 
     private static float BreakOffDamage(IEntityManager entManager, EntityUid mobUid)
