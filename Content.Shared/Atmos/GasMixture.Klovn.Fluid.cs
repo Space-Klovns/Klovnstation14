@@ -50,9 +50,16 @@ public sealed partial class GasMixture
             if (Fluid == null)
                 return TotalMoles;
 
-            return TotalMoles + Fluid.VaporMoles + Fluid.LiquidUnits * KsFluidmos.LiquidPseudoMolesPerUnit;
+            return KsGasAndVaporMoles + Fluid.LiquidUnits * KsFluidmos.LiquidPseudoMolesPerUnit;
         }
     }
+
+    /// <summary>
+    ///     Gas moles plus unlinked vapor moles: what <see cref="TransferMoles"/> is without the liquid's pseudo-moles, and
+    ///         what <see cref="Pressure"/> counts. What a draw that leaves the liquid behind divides by.
+    /// </summary>
+    [ViewVariables]
+    public float KsGasAndVaporMoles => TotalMoles + (Fluid?.VaporMoles ?? 0f);
 
     /// <summary>
     ///     Pressure with fluid present: gas and vapor over the free volume, plus a hydraulic term once liquid and solid
@@ -74,7 +81,7 @@ public sealed partial class GasMixture
 
         var condensedVolume = condensedUnits * KsFluidmos.LitersPerUnit;
         var freeVolume = MathF.Max(Volume - condensedVolume, Volume * KsFluidmos.MinFreeVolumeFraction);
-        var pressure = (TotalMoles + (Fluid?.VaporMoles ?? 0f)) * Atmospherics.R * Temperature / freeVolume;
+        var pressure = KsGasAndVaporMoles * Atmospherics.R * Temperature / freeVolume;
 
         var fullVolume = Volume * (1f - KsFluidmos.MinFreeVolumeFraction);
         if (condensedVolume > fullVolume)
@@ -101,7 +108,7 @@ public sealed partial class GasMixture
     }
 
     /// <summary>
-    ///     Gives this mixture's fluid back to <paramref name="origin"/>, for draws that must take gas only (internals, gas
+    ///     Gives this mixture's fluid back to <paramref name="origin"/>, for draws that must take gas only (gas
     ///         grenades), and leaves this mixture unable to hold fluid.
     /// </summary>
     public void ReturnFluidTo(GasMixture origin)
@@ -114,37 +121,6 @@ public sealed partial class GasMixture
 
         Fluid = null;
         FluidCapable = false;
-    }
-
-    /// <summary>
-    ///     What <see cref="GasMixture.Remove"/> divides by: <see cref="TransferMoles"/>, or without the liquid's pseudo-moles
-    ///         for a draw that leaves the liquid behind (<paramref name="includeLiquid"/> false), so the liquid doesn't
-    ///         shrink the gas it shares the volume with.
-    /// </summary>
-    public float KsGetTransferMoles(bool includeLiquid)
-    {
-        if (includeLiquid)
-            return TransferMoles;
-
-        return TotalMoles + (Fluid?.VaporMoles ?? 0f);
-    }
-
-    /// <summary>
-    ///     Gives <paramref name="origin"/> back the vapor in this mixture that a lung could not turn into reagent: below
-    ///         0.01u of a reagent, or the fraction of a step past it (<see cref="KsFluidMixture.TakeUnbreathableVapor"/>).
-    ///         Leaves what remains here exactly convertible, so nothing is lost to rounding at the lung.
-    /// </summary>
-    public void KsReturnUnbreathableVaporTo(GasMixture origin, KsFluidmosPropertiesSystem propertiesSystem)
-    {
-        if (Fluid is not { IsEmpty: false } fluid)
-            return;
-
-        var remainder = fluid.TakeUnbreathableVapor(propertiesSystem);
-        if (remainder.IsEmpty)
-            return;
-
-        origin.Fluid ??= new KsFluidMixture(remainder.Count);
-        origin.Fluid.Add(remainder);
     }
 
     /// <summary>

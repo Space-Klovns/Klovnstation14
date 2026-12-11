@@ -1,16 +1,15 @@
-using System.Linq;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.FixedPoint;
-using Robust.Shared.Utility;
 
 namespace Content.Shared.Body.Systems;
 
 public sealed partial class LungSystem
 {
     [Dependency] private KsFluidmosPropertiesSystem _ksFluidmosPropertiesSystem = default!;
+    [Dependency] private SharedBloodstreamSystem _bloodstreamSystem = default!;
 
     /// <summary>
     ///     Breathes in a gas mixture's unlinked vapor, adding it to the lung's solution as reagents in physical units
@@ -19,94 +18,77 @@ public sealed partial class LungSystem
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         The breath holds vapor only (<c>GasTankSystem.RemoveAirOutput</c> leaves liquid and solid behind), and
-    ///         anything finer than 0.01u was already returned to the tank at the draw, so nothing is lost here.
-    ///         Condensed fluid in the breath, or a lung solution that doesn't resolve, leaves the fluid on the gas for
-    ///         the merge guard to report rather than silently deleting it.
+    ///         The breath holds vapor only (<c>GasTankSystem.RemoveAirOutput</c> leaves liquid and solid behind). A
+    ///         solution holds whole 0.01u, so the fraction of a step a breath doesn't fill waits in the lung's
+    ///         <see cref="KsLungVaporComponent"/> for the next breath: a dilute tank delivers over many breaths.
+    ///         Condensed fluid in the breath is left on the gas for the merge guard to report rather than silently
+    ///         deleted.
     ///     </para>
     ///     <para>
     ///         The caller updates the solution's chemicals afterwards (<see cref="GasToReagent(EntityUid, LungComponent)"/>).
     ///         The vapor takes the solution's temperature, discarding its own heat.
     ///     </para>
     /// </remarks>
-    public void KsInhaleUnlinkedVapor(Entity<LungComponent> entity, GasMixture gas)
+    /// <returns>What was added to the lung's solution, or null if nothing was.</returns>
+    public Solution? KsInhaleUnlinkedVapor(Entity<LungComponent> entity, GasMixture gas)
     {
-        if (gas.Fluid is not { } fluid)
-            return;
+        if (gas.Fluid is not { } fluid || fluid.CondensedUnits > 0f)
+            return null;
 
-        DebugTools.Assert(fluid.CondensedUnits <= 0f, "A breath carried liquid or solid into a lung.");
-        if (fluid.CondensedUnits > 0f)
-            return;
-
-        if (fluid.VaporMoles > 0f)
-        {
-            var (uid, lung) = entity;
-            if (!_solutionContainerSystem.ResolveSolution(uid, lung.SolutionName, ref lung.Solution, out var solution))
-                return;
-
-            var inhaledSolution = fluid.TakeVaporAsSolution(fluid.VaporMoles, _ksFluidmosPropertiesSystem);
-            DebugTools.Assert(fluid.VaporMoles < KsFluidmos.MinVaporMoles, "A breath's vapor did not convert exactly.");
-            if (inhaledSolution.Volume > FixedPoint2.Zero)
-            {
-                inhaledSolution.Temperature = solution.Temperature;
-                solution.AddSolution(inhaledSolution, ProtoMan);
-            }
-        }
-
+        var (uid, lung) = entity;
+        var pending = EnsureComp<KsLungVaporComponent>(uid).Pending;
+        pending.Add(fluid);
         gas.Fluid = null;
-        gas.FluidCapable = false;
+
+        if (pending.VaporMoles <= 0f ||
+            !_solutionContainerSystem.ResolveSolution(uid, lung.SolutionName, ref lung.Solution, out var solution))
+            return null;
+
+        var inhaledSolution = pending.TakeVaporAsSolution(pending.VaporMoles, _ksFluidmosPropertiesSystem);
+        if (inhaledSolution.Volume <= FixedPoint2.Zero)
+            return null;
+
+        inhaledSolution.Temperature = solution.Temperature;
+        solution.AddSolution(inhaledSolution, ProtoMan);
+        return inhaledSolution;
     }
 
     /// <summary>
-    ///     Moves every reagent in the lung's solution that is not a linked gas to the body's bloodstream, whole and
-    ///         unscaled, so nothing is deleted when the lung is cleared on exhale. Lungs only pass on 0.25u of a reagent
-    ///         per breath (<c>MetabolismSolutionEntry.TransferRate</c>), which is less than a breath of vapor carries. Gas
-    ///         reagents are rebuilt from the lung's air each breath and are left alone.
+    ///     Moves what <see cref="KsInhaleUnlinkedVapor"/> added to the lung's solution, and the lung did not pass on, to the
+    ///         body's bloodstream, whole and unscaled, so nothing is deleted when the lung is cleared on exhale. Lungs
+    ///         only pass on 0.25u of a reagent per breath (<c>MetabolismSolutionEntry.TransferRate</c>), which is less
+    ///         than a breath of vapor carries.
     /// </summary>
     /// <remarks>
-    ///     Call it after the lung has metabolized. Without a body or bloodstream nothing moves, and the exhale clears the
-    ///         lung as before.
+    ///     Call it after the lung has metabolized. Without a body or bloodstream, or if the bloodstream is full, nothing
+    ///         moves, and the exhale clears the lung as before.
     /// </remarks>
-    public void KsPassUnlinkedVaporToBloodstream(Entity<LungComponent> entity)
+    public void KsPassInhaledVaporToBloodstream(Entity<LungComponent> entity, Solution? inhaledVapor)
     {
+        if (inhaledVapor is not { Volume.Value: > 0 })
+            return;
+
         var (uid, lung) = entity;
-        if (!TryComp<OrganComponent>(uid, out var organ) || organ.Body is not { } body)
+        if (!TryComp<OrganComponent>(uid, out var organ) || organ.Body is not { } body ||
+            !_solutionContainerSystem.ResolveSolution(uid, lung.SolutionName, ref lung.Solution, out var lungSolution))
             return;
 
-        if (!_solutionContainerSystem.ResolveSolution(uid, lung.SolutionName, ref lung.Solution, out var lungSolution) ||
-            !_solutionContainerSystem.TryGetSolution(body,
-                BloodstreamComponent.DefaultBloodSolutionName,
-                out var bloodstreamEntity,
-                out var bloodstreamSolution))
-            return;
-
-        var moved = false;
-        foreach (var (reagent, quantity) in lungSolution.Contents.ToArray())
+        var toBlood = new Solution();
+        foreach (var (reagent, inhaled) in inhaledVapor.Contents)
         {
-            if (IsGasReagent(reagent.Prototype))
+            var left = lungSolution.GetReagentQuantity(reagent);
+            var quantity = FixedPoint2.Min(left, inhaled);
+            if (quantity <= FixedPoint2.Zero)
                 continue;
 
-            lungSolution.RemoveReagent(reagent, quantity);
-            bloodstreamSolution.AddReagent(reagent, quantity);
-            moved = true;
+            _solutionContainerSystem.RemoveReagent(lung.Solution.Value, reagent, quantity);
+            toBlood.AddReagent(reagent, quantity);
         }
 
-        if (!moved)
+        if (toBlood.Volume <= FixedPoint2.Zero)
             return;
 
-        _solutionContainerSystem.UpdateChemicals(lung.Solution.Value);
-        _solutionContainerSystem.UpdateChemicals(bloodstreamEntity.Value);
-    }
-
-    private bool IsGasReagent(string reagentPrototype)
-    {
-        foreach (var gasReagent in _atmos.GasReagents)
-        {
-            if (gasReagent == reagentPrototype)
-                return true;
-        }
-
-        return false;
+        _bloodstreamSystem.TryAddToBloodstream(body, toBlood);
     }
 
     /// <summary>
