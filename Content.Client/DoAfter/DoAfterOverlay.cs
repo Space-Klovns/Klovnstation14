@@ -140,7 +140,7 @@ public sealed partial class DoAfterOverlay : Overlay
                 // by the bar.
                 var spriteBounds = _sprite.GetLocalBounds((uid, sprite));
                 var yFinished = spriteBounds.Height / 2f + 0.05f;
-                var yStart = yFinished / 5f; //KS14 edit: per request of CERTAIN individual
+                var yStart = yFinished / 5f; // KS14: 6 -> 5, start the bar a bit higher
                 var yOffset = MathHelper.Lerp(yStart, yFinished, Easings.OutSine((float)Math.Clamp(elapsed / MaxYPosTime, 0.0, 1.0)));
 
                 // Position above the entity (we've already applied the matrix transform to the entity itself)
