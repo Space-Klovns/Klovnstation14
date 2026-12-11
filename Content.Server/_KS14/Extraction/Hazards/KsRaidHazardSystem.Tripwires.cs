@@ -46,6 +46,7 @@ public sealed partial class KsRaidHazardSystem
             KsRaidReserve.Insertions,
             KsRaidReserve.Extractions,
             KsRaidReserve.Plant,
+            KsRaidReserve.PowerGrid,
             KsRaidReserve.Security);
         KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Hazards, reserved);
 

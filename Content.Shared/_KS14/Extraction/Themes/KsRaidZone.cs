@@ -75,6 +75,13 @@ public sealed partial class KsRaidZone
     public bool Powered;
 
     /// <summary>
+    ///     Whether this zone's sector gets a substation strip of its own on a raid with a power grid
+    ///         (<see cref="Power.KsRaidPowerSettings.Grid"/>). False: its bus loads follow the core's relay.
+    /// </summary>
+    [DataField]
+    public bool Substation = true;
+
+    /// <summary>
     ///     What powers this zone's airlocks, a door belonging to the zone of the room it opens into. Needs
     ///         <see cref="KsRaidThemePrototype.Power"/>.
     /// </summary>

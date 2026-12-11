@@ -51,13 +51,12 @@ public sealed class KsRaidNtOperativeContentTest : GameTest
     private readonly EntProtoId _moduleRule = "KsExtractionRule";
     private readonly ProtoId<NpcFactionPrototype> _contractor = "KsContractor";
     private readonly ProtoId<NpcFactionPrototype> _nanoTrasenOperative = "KsNanoTrasenOperative";
-    private readonly ProtoId<StartingGearPrototype> _pistolGear = "KsRaidOperativeNtPistolGear";
-
-    private readonly EntProtoId[] _pistolTroopers =
+    // Each pistol-armed spawner and the gear its bag is packed from (a technician's junior and senior kits pack the same bag).
+    private readonly (EntProtoId Trooper, ProtoId<StartingGearPrototype> Gear)[] _pistolTroopers =
     [
-        "KsRaidSpawnerOperativeNtArmedPistol",
-        "KsRaidSpawnerOperativeNtCorePistol",
-        "KsRaidSpawnerOperativeNtTechnician",
+        ("KsRaidSpawnerOperativeNtArmedPistol", "KsRaidOperativeNtPistolGear"),
+        ("KsRaidSpawnerOperativeNtCorePistol", "KsRaidOperativeNtPistolGear"),
+        ("KsRaidSpawnerOperativeNtTechnician", "KsRaidTechnicianNtJuniorGear"),
     ];
 
     private static readonly EntProtoId TargetPrototype = "MobHuman";
@@ -112,13 +111,13 @@ public sealed class KsRaidNtOperativeContentTest : GameTest
             return;
         }
 
-        var gear = SProtoMan.Index(_pistolGear);
-        Assert.That(gear.Storage.TryGetValue("back", out var packed), Is.True, $"{_pistolGear.Id} packs nothing in the bag");
-        var packedMagazines = packed!.Count(item => SProtoMan.Index(item).HasComp<BallisticAmmoProviderComponent>(SEntMan.ComponentFactory));
-        Assert.That(packedMagazines, Is.GreaterThan(0), $"{_pistolGear.Id} packs no magazine");
-
-        foreach (var trooper in _pistolTroopers)
+        foreach (var (trooper, gearId) in _pistolTroopers)
         {
+            var gear = SProtoMan.Index(gearId);
+            Assert.That(gear.Storage.TryGetValue("back", out var packed), Is.True, $"{gearId.Id} packs nothing in the bag");
+            var packedMagazines = packed!.Count(item => SProtoMan.Index(item).HasComp<BallisticAmmoProviderComponent>(SEntMan.ComponentFactory));
+            Assert.That(packedMagazines, Is.GreaterThan(0), $"{gearId.Id} packs no magazine");
+
             var (npcUid, _) = await SpawnScene(trooper, distance: null);
 
             await Server.WaitAssertion(() =>

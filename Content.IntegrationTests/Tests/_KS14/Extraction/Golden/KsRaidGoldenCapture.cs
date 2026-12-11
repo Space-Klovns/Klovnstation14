@@ -127,14 +127,21 @@ public static class KsRaidGoldenCapture
     }
 
     /// <summary>
-    ///     What the raid's own stages place: the test prototypes of the themes and the cable the power stage lays. The
+    ///     What the raid's own stages place: the test prototypes of the themes, the cable the power stage lays and the grid's chain machines. The
     ///         rest of a raid map is the dungeon rooms' random spawners (loot, soap, folders), which draw from the shared
     ///         random as the dungeon job's wall-clock slices fall, so they differ from run to run; dropped here on
     ///         purpose, and the dungeon alone (snapshotted whole) still guards the prefab content.
     /// </summary>
+    private static readonly HashSet<string> GridPrototypes =
+    [
+        "KsRaidPlantGeneratorHv", "KsRaidSubstation", "KsRaidApc", "KsRaidBusRelay", "KsRaidCableHv", "KsRaidCableMv",
+        "KsRaidCableHvLead",
+    ];
+
     private static bool IsGenerated(string prototypeId)
     {
-        return prototypeId.StartsWith("KsTest", StringComparison.Ordinal) || prototypeId == "CableApcExtension";
+        return prototypeId.StartsWith("KsTest", StringComparison.Ordinal) || prototypeId == "CableApcExtension"
+            || GridPrototypes.Contains(prototypeId);
     }
 
     private static string Format(Vector2i tile)

@@ -74,6 +74,19 @@ public readonly record struct KsRaidPowerChangedEvent(
     KsRaidPowerChangeCause Cause = KsRaidPowerChangeCause.Plant);
 
 /// <summary>
+///     One district's power of a raid with a power grid came up or went down: the bus channel of its strip's relay. Raised
+///         for the core too (<see cref="KsRaidPowerChangedEvent"/> is the core's alone), and not for a district without a
+///         strip of its own, which follows the core's. <paramref name="District"/> is a <c>KsRaidDistricts</c> id.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidDistrictPowerChangedEvent(
+    EntityUid RuleUid,
+    EntityUid RaidMapUid,
+    int District,
+    bool Powered,
+    KsRaidPowerChangeCause Cause = KsRaidPowerChangeCause.Plant);
+
+/// <summary>
 ///     What changed a raid facility's power (<see cref="KsRaidPowerChangedEvent"/>).
 /// </summary>
 public enum KsRaidPowerChangeCause : byte
