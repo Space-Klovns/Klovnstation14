@@ -1,3 +1,5 @@
+using Content.Shared.Inventory;
+
 namespace Content.Shared._KS14.ComplexShove;
 
 /// <summary>
@@ -18,6 +20,19 @@ public record struct KsShoveCollideEvent(EntityUid Shover, EntityUid Target, Ent
 public record struct KsShoveAttemptEvent(EntityUid Shover, EntityUid Target)
 {
     public bool Handled;
+}
+
+/// <summary>
+///     Raised on someone to ask whether anything they wear (outside the pockets) or hold stops a shove, relayed to their
+///         worn and held items. A handler sets <see cref="Immune"/>; it doesn't weigh whether they are standing.
+///     A pure question: handlers change only the event.
+/// </summary>
+[ByRefEvent]
+public record struct KsGetShoveImmunityEvent : IInventoryRelayEvent
+{
+    public bool Immune;
+
+    SlotFlags IInventoryRelayEvent.TargetSlots => SlotFlags.WITHOUT_POCKET;
 }
 
 /// <summary>

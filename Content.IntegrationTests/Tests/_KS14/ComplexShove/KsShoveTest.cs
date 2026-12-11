@@ -812,4 +812,36 @@ public sealed class KsShoveTest : GameTest
             Assert.That(immune.IsShoveImmune(targetUid), Is.True, "A switched-on energy shield didn't stop a shove.");
         });
     }
+
+    /// <summary>
+    ///     Armour protects worn, not carried: held in a hand, riot armour does nothing.
+    /// </summary>
+    [Test]
+    public async Task WornOnlyItemHeldInHandDoesNotProtect()
+    {
+        var (_, targetUid, _) = await SetUp(_human);
+
+        await Server.WaitAssertion(() =>
+        {
+            var armor = SEntMan.SpawnEntity(RiotArmor, SEntMan.GetComponent<TransformComponent>(targetUid).Coordinates);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(targetUid, armor), "Could not pick up the armour.");
+            Assert.That(SEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(targetUid), Is.False,
+                "Riot armour carried in a hand stopped a shove.");
+        });
+    }
+
+    /// <summary>
+    ///     A shield in hand protects someone with no inventory at all.
+    /// </summary>
+    [Test]
+    public async Task ShieldHeldByAMobWithoutAnInventoryProtects()
+    {
+        var (_, targetUid, _) = await SetUp(_human);
+        await Server.WaitPost(() => SEntMan.RemoveComponent<InventoryComponent>(targetUid));
+        await PickUp(targetUid, Shield);
+
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(targetUid),
+                "A shield held by someone with hands but no inventory didn't stop a shove."));
+    }
 }

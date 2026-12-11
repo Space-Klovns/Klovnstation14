@@ -18,8 +18,3 @@ ent-KsMagazineWt55057x28 = магазин WT550 (5,7x28 мм, надстволь
 ent-KsMagazineWt55057x28Empty = магазин WT550 (5,7x28 мм, надствольный)
     .desc = Необычный надствольный магазин для WT550 главы службы безопасности под патроны 5,7x28 мм. К модели под 9x19 мм не подходит.
     .suffix = Пусто
-
-# Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Ammunition\57x28.yml
-ent-KsWeaponSubMachineGunWt55057x28 = WT550
-    .desc = Личный WT550 главы службы безопасности, переделанный под бронебойный патрон 5,7x28 мм. Питается от особых надствольных магазинов под 5,7x28 мм.
-    .suffix = 5,7x28 мм

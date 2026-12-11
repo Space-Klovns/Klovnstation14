@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server._KS14.NPC.TargetShape;
 using Content.Server._KS14.WeldedParts;
+using Content.Shared._KS14.Projectiles;
 using Content.Server.Interaction;
 using Content.Server.Weapons.Ranged.Systems;
 using Content.Shared.Interaction;
@@ -666,7 +667,14 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
 
             if (prototype.TryComp<FixturesComponent>(out var fixturesComponent, Factory) &&
                 fixturesComponent.Fixtures.TryGetValue(SharedProjectileSystem.ProjectileFixture, out var fixture))
-                return new NpcShotInfo((CollisionGroup) fixture.CollisionMask, false, GetHalfWidth(fixture.Shape), pelletSpread, pelletCount);
+            {
+                // A round that passes what isn't opaque (KsPassesTransparent) only stops at what is, unless aimed at it.
+                var mask = (CollisionGroup) fixture.CollisionMask;
+                if (prototype.TryComp<KsPassesTransparentComponent>(out var passesTransparent, Factory))
+                    mask &= passesTransparent.OpaqueLayers;
+
+                return new NpcShotInfo(mask, false, GetHalfWidth(fixture.Shape), pelletSpread, pelletCount);
+            }
 
             if (prototype.TryComp<CartridgeAmmoComponent>(out var cartridgeComponent, Factory))
                 prototypeId = cartridgeComponent.Prototype;

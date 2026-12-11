@@ -1,6 +1,6 @@
 using Content.Shared._KS14.Grab;
 using Content.Shared._KS14.KsPopup;
-using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Hands;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle;
@@ -14,12 +14,9 @@ namespace Content.Shared._KS14.ComplexShove;
 /// </summary>
 public sealed partial class KsShoveImmuneSystem : EntitySystem
 {
-    [Dependency] private SharedHandsSystem _handsSystem = default!;
-    [Dependency] private InventorySystem _inventorySystem = default!;
     [Dependency] private ItemToggleSystem _itemToggleSystem = default!;
     [Dependency] private KsPopupSystem _ksPopupSystem = default!;
     [Dependency] private StandingStateSystem _standingStateSystem = default!;
-    [Dependency] private EntityQuery<KsShoveImmuneComponent> _immuneQuery = default!;
 
     private static readonly KsAudiencePopups ResistPopups =
         new("ks-shove-immune-user", "ks-shove-immune-target", "ks-shove-immune-others");
@@ -33,33 +30,31 @@ public sealed partial class KsShoveImmuneSystem : EntitySystem
         if (_standingStateSystem.IsDown(target))
             return false;
 
-        foreach (var held in _handsSystem.EnumerateHeld(target))
-        {
-            if (Protects(held, KsShoveImmuneSource.Held))
-                return true;
-        }
-
-        if (!_inventorySystem.TryGetContainerSlotEnumerator(target, out var slots, SlotFlags.WITHOUT_POCKET))
-            return false;
-
-        while (slots.NextItem(out var worn))
-        {
-            if (Protects(worn, KsShoveImmuneSource.Worn))
-                return true;
-        }
-
-        return false;
+        var ev = new KsGetShoveImmunityEvent();
+        RaiseLocalEvent(target, ref ev);
+        return ev.Immune;
     }
 
-    private bool Protects(EntityUid item, KsShoveImmuneSource source)
+    private bool Protects(Entity<KsShoveImmuneComponent> item, KsShoveImmuneSource source)
     {
-        return _immuneQuery.TryComp(item, out var immune) && immune.Source == source &&
-               (!immune.RequiresActivated || _itemToggleSystem.IsActivated(item));
+        return item.Comp.Source == source && (!item.Comp.RequiresActivated || _itemToggleSystem.IsActivated(item.Owner));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnWornGetShoveImmunity(Entity<KsShoveImmuneComponent> ent, ref InventoryRelayedEvent<KsGetShoveImmunityEvent> args)
+    {
+        args.Args.Immune |= Protects(ent, KsShoveImmuneSource.Worn);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHeldGetShoveImmunity(Entity<KsShoveImmuneComponent> ent, ref HeldRelayedEvent<KsGetShoveImmunityEvent> args)
+    {
+        args.Args.Immune |= Protects(ent, KsShoveImmuneSource.Held);
     }
 
     // Behind the grab: someone held tight by their shover is pinned, armour or not.
     [SubscribeLocalEvent(after: [typeof(KsGrabSystem)])]
-    private void OnShoveAttempt(Entity<InventoryComponent> ent, ref KsShoveAttemptEvent args)
+    private void OnShoveAttempt(Entity<StandingStateComponent> ent, ref KsShoveAttemptEvent args)
     {
         if (args.Handled || !IsShoveImmune(ent))
             return;
