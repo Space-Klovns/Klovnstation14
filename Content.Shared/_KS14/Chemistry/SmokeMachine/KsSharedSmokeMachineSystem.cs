@@ -2,7 +2,6 @@ using System.Linq;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Database;
-using Content.Shared.FixedPoint;
 using Content.Shared.Power;
 using Content.Shared.Power.EntitySystems;
 using Robust.Shared.Audio;
@@ -32,7 +31,7 @@ public abstract partial class KsSharedSmokeMachineSystem : EntitySystem
         Subs.BuiEvents<KsSmokeMachineComponent>(KsSmokeMachineUiKey.Key, subs =>
         {
             subs.Event<BoundUIOpenedEvent>(OnUiOpened);
-            subs.Event<KsSmokeMachineTogglePowerMessage>(OnTogglePower);
+            subs.Event<KsSmokeMachineSetPowerMessage>(OnSetPower);
             subs.Event<KsSmokeMachineSetSettingMessage>(OnSetSetting);
             subs.Event<KsSmokeMachinePurgeMessage>(OnPurge);
         });
@@ -45,14 +44,6 @@ public abstract partial class KsSharedSmokeMachineSystem : EntitySystem
     {
         var radius = component.Setting * component.RangePerSetting;
         return 1 + 2 * radius * (radius + 1);
-    }
-
-    /// <summary>
-    ///     Units of the tank used per second of running at the current setting.
-    /// </summary>
-    public static FixedPoint2 UsePerSecond(KsSmokeMachineComponent component)
-    {
-        return component.UsePerSecondPerSetting * component.Setting;
     }
 
     /// <summary>
@@ -75,7 +66,6 @@ public abstract partial class KsSharedSmokeMachineSystem : EntitySystem
         if (on)
         {
             entity.Comp.NextPuff = GameTiming.CurTime;
-            entity.Comp.NextDrain = GameTiming.CurTime + entity.Comp.DrainInterval;
         }
 
         Dirty(entity);
@@ -96,16 +86,17 @@ public abstract partial class KsSharedSmokeMachineSystem : EntitySystem
         _audioSystem.PlayPredicted(entity.Comp.ClickSound, entity.Owner, user, AudioParams.Default.WithVolume(-2f));
     }
 
-    private void OnTogglePower(Entity<KsSmokeMachineComponent> entity, ref KsSmokeMachineTogglePowerMessage args)
+    private void OnSetPower(Entity<KsSmokeMachineComponent> entity, ref KsSmokeMachineSetPowerMessage args)
     {
         Click(entity, args.Actor);
-        if (entity.Comp.On)
+        if (!args.On)
         {
             SetOn(entity, false);
             return;
         }
 
-        if (!CanRun(entity))
+        // Already running: nothing to do, and nothing to log a second time (the message is replayed until acknowledged).
+        if (entity.Comp.On || !CanRun(entity))
             return;
 
         SetOn(entity, true);
@@ -164,6 +155,10 @@ public abstract partial class KsSharedSmokeMachineSystem : EntitySystem
 
     public void UpdateUserInterface(Entity<KsSmokeMachineComponent> entity)
     {
+        // A state is stored and sent to everyone who sees the machine: only worth building for an open window.
+        if (!_userInterfaceSystem.IsUiOpen(entity.Owner, KsSmokeMachineUiKey.Key))
+            return;
+
         var state = new KsSmokeMachineBuiState
         {
             On = entity.Comp.On,

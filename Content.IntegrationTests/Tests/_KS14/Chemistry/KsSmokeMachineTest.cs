@@ -13,8 +13,8 @@ using Robust.Shared.Timing;
 namespace Content.IntegrationTests.Tests._KS14.Chemistry;
 
 /// <summary>
-///     A running smoke machine puffs smoke carrying its tank's reagents and drains its tank every second at its range's
-///         rate. It stops when it can't run.
+///     A running smoke machine puffs smoke, each puff moving its reagents out of the tank (nothing else drains it), and
+///         waits while smoke sits on its tile. It stops when it can't run.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsSharedSmokeMachineSystem))]
@@ -47,9 +47,9 @@ public sealed class KsSmokeMachineTest : GameTest
         return tank;
     }
 
-    private void Toggle()
+    private void SetPower(bool on)
     {
-        SEntMan.EventBus.RaiseLocalEvent(_machine, new KsSmokeMachineTogglePowerMessage
+        SEntMan.EventBus.RaiseLocalEvent(_machine, new KsSmokeMachineSetPowerMessage(on)
         {
             Actor = _machine,
             UiKey = KsSmokeMachineUiKey.Key,
@@ -59,57 +59,92 @@ public sealed class KsSmokeMachineTest : GameTest
     private int SmokeCount() => SEntMan.EntityQuery<SmokeComponent>().Count();
 
     [Test]
-    public async Task PuffsAndDrainsBySettingWhileRunning()
+    public async Task PuffMovesItsReagentsOutOfTheTank()
     {
         var tank = await SpawnMachine(100);
         var tickRate = Server.ResolveDependency<IGameTiming>().TickRate;
-        var usePerSecond = FixedPoint2.Zero;
-        var drainInterval = TimeSpan.Zero;
+        var carryLimit = FixedPoint2.Zero;
+        var puffInterval = TimeSpan.Zero;
 
         await Server.WaitAssertion(() =>
         {
             var machine = SComp<KsSmokeMachineComponent>(_machine);
-            SEntMan.EventBus.RaiseLocalEvent(_machine, new KsSmokeMachineSetSettingMessage(machine.MaxSetting)
-            {
-                Actor = _machine,
-                UiKey = KsSmokeMachineUiKey.Key,
-            });
-            Assert.That(machine.Setting, Is.EqualTo(machine.MaxSetting));
-            usePerSecond = KsSharedSmokeMachineSystem.UsePerSecond(machine);
-            drainInterval = machine.DrainInterval;
-            Toggle();
+            carryLimit = machine.CarryLimit;
+            puffInterval = machine.PuffInterval;
+            SetPower(true);
             Assert.That(machine.On, Is.True, "A filled, anchored, powered machine must switch on.");
         });
 
         await Pair.RunTicksSync(2);
-        await Server.WaitAssertion(() => Assert.That(SmokeCount(), Is.GreaterThan(0), "A running machine must puff smoke."));
-
-        // It keeps draining while its smoke lingers, at its setting's rate, within one drain step either way.
-        const int drains = 4;
-        await Pair.RunTicksSync((int)(drains * drainInterval.TotalSeconds * tickRate));
         await Server.WaitAssertion(() =>
         {
-            var used = (FixedPoint2.New(100) - tank.Comp.Solution.Volume).Float();
-            var perDrain = (usePerSecond * (float) drainInterval.TotalSeconds).Float();
-            Assert.That(used, Is.InRange(perDrain * (drains - 1) - 0.01f, perDrain * (drains + 1) + 0.01f),
-                "A running machine must use its setting's rate every second.");
+            Assert.That(SmokeCount(), Is.GreaterThan(0), "A running machine must puff smoke.");
+            Assert.That(tank.Comp.Solution.Volume, Is.EqualTo(FixedPoint2.New(100) - carryLimit),
+                "A puff must take what it carries out of the tank.");
+        });
+
+        // Its smoke still sits on the tile, so the puffs after it wait, and a waiting puff takes nothing. Nor does
+        // anything else drain the tank.
+        await Pair.RunTicksSync((int)(3 * puffInterval.TotalSeconds * tickRate));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(tank.Comp.Solution.Volume, Is.EqualTo(FixedPoint2.New(100) - carryLimit),
+                "A puff that waits for the smoke to clear must not take anything, and the tank must not drain on its own.");
+            Assert.That(SComp<KsSmokeMachineComponent>(_machine).On, Is.True);
         });
     }
 
     [Test]
-    public async Task WiderRangeDrainsFaster()
+    public async Task SwitchesOffWhenTheLastPuffEmptiesTheTank()
+    {
+        var tank = await SpawnMachine(0);
+        await Server.WaitAssertion(() =>
+        {
+            var machine = SComp<KsSmokeMachineComponent>(_machine);
+            var solutions = Server.System<SharedSolutionContainerSystem>();
+            // Exactly one puff's worth.
+            Assert.That(solutions.TryAddReagent(tank, "Water", machine.CarryLimit), Is.True);
+            SetPower(true);
+        });
+
+        await Pair.RunTicksSync(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(tank.Comp.Solution.Volume, Is.EqualTo(FixedPoint2.Zero));
+            Assert.That(SComp<KsSmokeMachineComponent>(_machine).On, Is.False, "A dry machine must switch itself off.");
+        });
+    }
+
+    [Test]
+    public async Task SettingOnIsIdempotent()
+    {
+        await SpawnMachine(50);
+        await Server.WaitAssertion(() =>
+        {
+            var machine = SComp<KsSmokeMachineComponent>(_machine);
+            SetPower(true);
+            SetPower(true);
+            Assert.That(machine.On, Is.True, "Asking for on twice (a replayed message) must not turn it off.");
+            SetPower(false);
+            SetPower(false);
+            Assert.That(machine.On, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task WiderRangeFillsMoreTiles()
     {
         await SpawnMachine(0);
         await Server.WaitAssertion(() =>
         {
             var machine = SComp<KsSmokeMachineComponent>(_machine);
-            var narrow = KsSharedSmokeMachineSystem.UsePerSecond(machine);
+            var narrow = KsSharedSmokeMachineSystem.PuffTiles(machine);
             SEntMan.EventBus.RaiseLocalEvent(_machine, new KsSmokeMachineSetSettingMessage(machine.MaxSetting)
             {
                 Actor = _machine,
                 UiKey = KsSmokeMachineUiKey.Key,
             });
-            Assert.That(KsSharedSmokeMachineSystem.UsePerSecond(machine), Is.GreaterThan(narrow));
+            Assert.That(KsSharedSmokeMachineSystem.PuffTiles(machine), Is.GreaterThan(narrow));
         });
     }
 
@@ -121,7 +156,7 @@ public sealed class KsSmokeMachineTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var machine = SComp<KsSmokeMachineComponent>(_machine);
-            Toggle();
+            SetPower(true);
             Assert.That(machine.On, Is.False, "An empty machine must not switch on.");
         });
 
@@ -129,7 +164,7 @@ public sealed class KsSmokeMachineTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var machine = SComp<KsSmokeMachineComponent>(_machine);
-            Toggle();
+            SetPower(true);
             Assert.That(machine.On, Is.True);
 
             SEntMan.System<SharedTransformSystem>().Unanchor(_machine);

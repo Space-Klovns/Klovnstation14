@@ -17,7 +17,10 @@ public enum KsSmokeMachineVisuals : byte
 }
 
 [Serializable, NetSerializable]
-public sealed class KsSmokeMachineTogglePowerMessage : BoundUserInterfaceMessage;
+public sealed class KsSmokeMachineSetPowerMessage(bool on) : BoundUserInterfaceMessage
+{
+    public readonly bool On = on;
+}
 
 [Serializable, NetSerializable]
 public sealed class KsSmokeMachineSetSettingMessage(int setting) : BoundUserInterfaceMessage

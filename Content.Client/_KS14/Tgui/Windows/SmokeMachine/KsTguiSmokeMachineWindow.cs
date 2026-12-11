@@ -28,7 +28,10 @@ public sealed partial class KsTguiSmokeMachineWindow : FancyWindow
     private readonly BoxContainer _rangeButtons;
     private readonly BoxContainer _contents;
 
-    public event Action? OnTogglePower;
+    /// <summary>
+    ///     The power the player asked for: the opposite of what the window shows.
+    /// </summary>
+    public event Action<bool>? OnSetPower;
     public event Action<int>? OnSetSetting;
     public event Action? OnPurge;
 
@@ -48,7 +51,7 @@ public sealed partial class KsTguiSmokeMachineWindow : FancyWindow
         };
 
         _powerButton = new KsTguiButton();
-        _powerButton.OnPressed += _ => OnTogglePower?.Invoke();
+        _powerButton.OnPressed += _ => OnSetPower?.Invoke(!_powerButton.Selected);
         var tankSection = new KsTguiSection { Title = Loc.GetString("ks-tgui-smoke-machine-tank"), Buttons = _powerButton };
         var tankBody = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = KsTguiSection.Gap };
         _tankBar = new KsTguiProgressBar { HorizontalExpand = true };
@@ -71,8 +74,14 @@ public sealed partial class KsTguiSmokeMachineWindow : FancyWindow
         ContentsContainer.AddChild(root);
     }
 
+    /// <summary>
+    ///     The power the window last showed.
+    /// </summary>
+    public bool ShownOn { get; private set; }
+
     public void UpdateState(KsSmokeMachineBuiState state)
     {
+        ShownOn = state.On;
         _powerButton.Text = Loc.GetString(state.On ? "ks-tgui-smoke-machine-on" : "ks-tgui-smoke-machine-off");
         _powerButton.Icon = state.On ? KsTguiIcons.Power : KsTguiIcons.Times;
         _powerButton.Selected = state.On;

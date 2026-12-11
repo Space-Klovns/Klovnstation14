@@ -1,7 +1,7 @@
-# tgstation's smoke machine, at tg's tier-1 range settings (1 to 3), with a 480u tank that drains 5u a second per setting.
+# A smoke machine with range settings 1 to 3 and a 480u tank. Each puff, every 2 seconds, moves up to 20u out of the tank into the smoke.
 - type: entity
-  id: KsSmokeMachine
   parent: [ BaseMachinePowered, ConstructibleMachine ]
+  id: KsSmokeMachine
   name: smoke machine
   description: A machine with a centrifuge installed into it. It produces smoke with any reagents you put into the machine.
   placement:
@@ -89,8 +89,8 @@
 
 # The board.
 - type: entity
-  id: KsSmokeMachineMachineCircuitboard
   parent: BaseMachineCircuitboard
+  id: KsSmokeMachineMachineCircuitboard
   name: smoke machine machine board
   description: A machine printed circuit board for a smoke machine.
   components:
@@ -109,7 +109,7 @@
         amount: 1
         defaultPrototype: Igniter
 
-# The machine's smoke: see-through and faint, as tg's, and lasting as long as tg's chemical smoke.
+# The machine's smoke: see-through and faint, as tg's, and lasting as long as the machine's SmokeDuration.
 - type: entity
   parent: BaseFoam
   id: KsSmokeMachineSmoke
@@ -121,8 +121,6 @@
     state: chemsmoke
   - type: SmokeVisuals
     ksAlpha: 0.39 # tg's alpha of 100 out of 255
-  - type: TimedDespawn
-    lifetime: 20
   - type: Tag
     tags:
     - HideContextMenu
