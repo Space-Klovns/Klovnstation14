@@ -1,15 +1,17 @@
+using Content.Client._KS14.SpriteDepth;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Lawnmower;
 using Robust.Client.GameObjects;
 using Robust.Shared.Configuration;
 
-namespace Content.Client._KS14.Lawnmower;
+namespace Content.Client._KS14.Vehicle;
 
-public sealed partial class KsLawnmowerAppearanceSystem : EntitySystem
+public sealed partial class KsVehicleAppearanceSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private KsSharedLawnmowerSystem _lawnMowerSystem = default!;
+    [Dependency] private KsDrawDepthSystem _drawDepthSystem = default!;
 
     public override void Initialize()
     {
@@ -17,10 +19,12 @@ public sealed partial class KsLawnmowerAppearanceSystem : EntitySystem
         Subs.CVar(_configurationManager, KsCCVars.ClientLocale, _ => RefreshNames());
     }
 
-    [SubscribeLocalEvent]
+    // After KsDrawDepthBaseSystem puts the base depth back, so KsVehicleDrawDepthSystem's lays its own again.
+    [SubscribeLocalEvent(after: [typeof(KsDrawDepthBaseSystem)])]
     private void OnAppearanceChanged(Entity<KsLawnmowerComponent> entity, ref AppearanceChangeEvent args)
     {
         RefreshName(entity);
+        _drawDepthSystem.Refresh(entity.Owner);
     }
 
     private void RefreshNames()
