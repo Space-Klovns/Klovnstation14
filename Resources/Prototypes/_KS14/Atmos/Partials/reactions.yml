@@ -1,0 +1,5 @@
+# Ammonia only burns in compressed air, so a rotting body in a warm room does not set it off.
+- type: !PartialOnly gasReaction
+  id: AmmoniaOxygenReaction
+  effects:
+  - !CombineIndex:0 minimumPressure: 300

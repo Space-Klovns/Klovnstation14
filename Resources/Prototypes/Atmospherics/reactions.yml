@@ -47,8 +47,7 @@
     Oxygen: 0.01
     Ammonia: 0.01
   effects:
-  - !type:AmmoniaOxygenReaction
-    minimumPressure: 300 # KS14
+  - !type:AmmoniaOxygenReaction {}
 
 - type: gasReaction
   id: N2ODecomposition

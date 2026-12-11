@@ -113,14 +113,6 @@ public sealed partial class GasPrototype : IPrototype
     [DataField]
     public bool IsFuel;
 
-    //KS14 start
-    /// <summary>
-    /// Below this pressure, in kPa, the gas does not count as a fuel, so nothing can ignite it.
-    /// </summary>
-    [DataField]
-    public float FuelMinimumPressure;
-    //KS14 end
-
     /// <summary>
     /// Whether the gas is considered to be an oxidizer.
     /// Same reasoning as <see cref="IsFuel"/> but for oxidizers.

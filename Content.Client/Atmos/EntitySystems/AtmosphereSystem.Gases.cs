@@ -27,7 +27,6 @@ public sealed partial class AtmosphereSystem
     {
         var tmp = new float[Atmospherics.AdjustedNumberOfGases];
         NumericsHelpers.Multiply(mixture.Moles, GasFuelMask, tmp);
-        KsRemoveFuelBelowMinimumPressure(mixture, tmp); // KS14
         return NumericsHelpers.HorizontalAdd(tmp) > epsilon;
     }
 

@@ -70,7 +70,6 @@ namespace Content.Server.Atmos.EntitySystems
         {
             Span<float> tmp = stackalloc float[Atmospherics.AdjustedNumberOfGases];
             NumericsHelpers.Multiply(mixture.Moles, GasFuelMask, tmp);
-            KsRemoveFuelBelowMinimumPressure(mixture, tmp); // KS14
             return NumericsHelpers.HorizontalAdd(tmp) > epsilon;
         }
 
