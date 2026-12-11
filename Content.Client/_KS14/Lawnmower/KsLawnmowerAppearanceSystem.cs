@@ -4,9 +4,9 @@ using Content.Shared._KS14.Lawnmower;
 using Robust.Client.GameObjects;
 using Robust.Shared.Configuration;
 
-namespace Content.Client._KS14.Vehicle;
+namespace Content.Client._KS14.Lawnmower;
 
-public sealed partial class KsVehicleAppearanceSystem : EntitySystem
+public sealed partial class KsLawnmowerAppearanceSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
@@ -19,7 +19,7 @@ public sealed partial class KsVehicleAppearanceSystem : EntitySystem
         Subs.CVar(_configurationManager, KsCCVars.ClientLocale, _ => RefreshNames());
     }
 
-    // After KsDrawDepthBaseSystem puts the base depth back, so KsVehicleDrawDepthSystem's lays its own again.
+    // After KsDrawDepthBaseSystem puts the base depth back, so KsLawnmowerDrawDepthSystem's lays its own again.
     [SubscribeLocalEvent(after: [typeof(KsDrawDepthBaseSystem)])]
     private void OnAppearanceChanged(Entity<KsLawnmowerComponent> entity, ref AppearanceChangeEvent args)
     {

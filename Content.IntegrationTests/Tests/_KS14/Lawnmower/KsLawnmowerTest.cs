@@ -5,6 +5,7 @@ using Content.Server.Atmos.Components;
 using Content.Server.Zombies;
 using Content.Shared._KS14.Lawnmower;
 using Content.Shared.Buckle;
+using Content.Shared.Buckle.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
@@ -86,6 +87,23 @@ public sealed class KsLawnmowerTest : MovementTest
             Assert.That(Server.System<MobStateSystem>().IsDead(victimUid), Is.EqualTo(emagged));
             if (!emagged)
                 Assert.That(GetBluntDamage(victimUid), Is.EqualTo(FixedPoint2.Zero));
+        });
+    }
+
+    [Test]
+    public async Task RiderSitsAtTheStrapsBuckleOffset()
+    {
+        var origin = SEntMan.GetCoordinates(PlayerCoords);
+        var mowerUid = await SpawnEntity(Mower, origin);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.System<SharedBuckleSystem>().TryBuckle(SPlayer, SPlayer, mowerUid), Is.True);
+            var buckleOffset = SEntMan.GetComponent<StrapComponent>(mowerUid).BuckleOffset;
+            Assert.That(buckleOffset, Is.Not.EqualTo(Vector2.Zero), "the rider sits off the mower's centre, in its seat");
+            var seatDelta = Transform.GetWorldPosition(SPlayer) - Transform.GetWorldPosition(mowerUid);
+            var expectedDelta = Transform.GetWorldRotation(mowerUid).RotateVec(buckleOffset);
+            Assert.That((seatDelta - expectedDelta).Length(), Is.LessThan(0.01f));
         });
     }
 

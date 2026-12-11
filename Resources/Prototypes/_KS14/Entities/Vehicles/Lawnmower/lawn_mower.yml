@@ -6,7 +6,7 @@
   components:
   - type: Transform
     anchored: false
-  # Over the rider, who sits down in it, except facing north, where the rider is drawn over it (KsVehicleDrawDepthSystem).
+  # Over the rider, who sits down in it, except facing north, where the rider is drawn over it (KsLawnmowerDrawDepthSystem).
   - type: Sprite
     sprite: _KS14/Vehicles/Lawnmower/lawnmower.rsi
     drawdepth: OverMobs
@@ -76,6 +76,7 @@
   - type: Strap
     position: Stand
     size: 100
+    buckleOffset: 0,0.15
     modifyBuckleDrawDepth: false
     whitelist:
       components:
