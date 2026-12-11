@@ -2,6 +2,7 @@ using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.NPC.Home;
 using Content.Server._KS14.NPC.Systems;
+using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using System.Numerics;
 
@@ -39,6 +40,25 @@ public sealed partial class KsNpcRepairCrewSystem : EntitySystem
 
         if (TryPickCrew(args.RaidMapUid, args.District, strip, out var crew))
             AssignJob(crew, args.RaidMapUid, args.District);
+    }
+
+    /// <summary>
+    ///     A crew member that falls on its way, or at the strip, leaves its job to the next nearest living one: only
+    ///         when none is left does the district stay dark.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnMobStateChanged(Entity<KsNpcRepairCrewComponent> entity, ref MobStateChangedEvent args)
+    {
+        if (args.NewMobState == MobState.Alive ||
+            entity.Comp.JobRaidMap is not { } raidMapUid ||
+            entity.Comp.JobDistrict is not { } district)
+            return;
+
+        EndJob(entity);
+        if (_gridQuery.TryComp(raidMapUid, out var gridComponent) &&
+            gridComponent.Strips.TryGetValue(district, out var strip) &&
+            TryPickCrew(raidMapUid, district, strip, out var crew))
+            AssignJob(crew, raidMapUid, district);
     }
 
     /// <summary>

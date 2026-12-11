@@ -181,6 +181,29 @@ public sealed partial class KsRaidPowerGridTest
         });
     }
 
+    /// <summary>
+    ///     The crew member sent falls before it gets there: the job passes to the next one, who puts the district right.
+    /// </summary>
+    [Test]
+    public async Task WhenTheOneSentFallsTheNextNearestTakesTheJob()
+    {
+        var (near, far, strip, raidMapUid) = await SetUpCrewAtSector(1);
+
+        await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(strip.Relay, false));
+        await WaitUntil(() => !IsDistrictLive(raidMapUid, strip));
+        await Server.WaitAssertion(() => Assert.That(HasJob(near, strip), Is.True, "precondition: the nearer one is sent first"));
+
+        await Server.WaitPost(() => SEntMan.System<MobStateSystem>().ChangeMobState(near, MobState.Dead));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(HasJob(near, strip), Is.False, "the fallen one has no job left");
+            Assert.That(HasJob(far, strip), Is.True, "the job should pass to the next nearest living crew member");
+        });
+
+        await WaitUntilRepaired(() => IsDistrictLive(raidMapUid, strip));
+        await Server.WaitAssertion(() => Assert.That(SComp<KsPowerSwitchComponent>(strip.Relay).On, Is.True, "the second one closes the relay"));
+    }
+
     [Test]
     public async Task AnOpenBreakerIsClosedAgainByACrewMember()
     {
