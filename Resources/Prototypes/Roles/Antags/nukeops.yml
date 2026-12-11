@@ -183,8 +183,7 @@
   storage:
     back:
     - SyndiHypo
-    - SawAdvanced
-    - Cautery
+    - KsSurgicalOmnitoolSyndicate # KS14: replaces SawAdvanced and Cautery
     - CombatKnife
     - WeaponPistolViper
     - PinpointerSyndicateNuclear
