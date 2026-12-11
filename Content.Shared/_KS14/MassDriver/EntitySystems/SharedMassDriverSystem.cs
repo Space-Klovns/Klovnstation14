@@ -17,6 +17,28 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
 
     private readonly HashSet<EntityUid> _targets = new();
 
+    // Cached: a lambda written at the call site captures this and allocates a delegate for every active driver.
+    private Predicate<EntityUid> _isAnchored = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        _isAnchored = target => Transform(target).Anchored;
+    }
+
+    /// <summary>
+    /// Sets whether the driver is hacked, and sends it to clients: nothing else syncs it.
+    /// </summary>
+    public void SetHacked(Entity<MassDriverComponent> entity, bool hacked)
+    {
+        if (entity.Comp.Hacked == hacked)
+            return;
+
+        entity.Comp.Hacked = hacked;
+        Dirty(entity);
+    }
+
     #region Logic
 
     /// <summary>
@@ -59,7 +81,7 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
             _lookup.GetEntitiesIntersecting(uid, _targets);
 
             // Remove anchored entities since we can't throw them
-            _targets.RemoveWhere(e => Transform(e).Anchored);
+            _targets.RemoveWhere(_isAnchored);
             int entitiesCount = _targets.Count;
 
             if (entitiesCount == 0)

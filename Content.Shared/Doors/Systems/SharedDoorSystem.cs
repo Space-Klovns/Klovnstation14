@@ -54,8 +54,6 @@ public abstract partial class SharedDoorSystem : EntitySystem
     /// </summary>
     private readonly HashSet<Entity<DoorComponent>> _activeDoors = new();
 
-    private readonly List<Entity<DoorComponent>> _doorsToUpdate = new(); // KS14: snapshot active doors without allocating every tick
-
     private readonly HashSet<Entity<PhysicsComponent>> _doorIntersecting = new();
 
     public override void Initialize()
@@ -760,7 +758,7 @@ public abstract partial class SharedDoorSystem : EntitySystem
         _doorsToUpdate.Clear();
         _doorsToUpdate.AddRange(_activeDoors);
         // KS14 end
-        foreach (var ent in _doorsToUpdate) /* KS14: reuse the snapshot */
+        foreach (var ent in _doorsToUpdate /* KS14: _activeDoors.ToList() -> reused snapshot */)
         {
             var door = ent.Comp;
             if (door.Deleted || door.NextStateChange == null)

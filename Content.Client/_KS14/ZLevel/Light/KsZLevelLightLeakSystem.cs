@@ -179,6 +179,9 @@ public sealed partial class KsZLevelLightLeakSystem : EntitySystem
             light.Comp2.MapUid is not { } mapUid || !_zLevelQuery.HasComponent(mapUid) ||
             !_zLevelSystem.TryGetZLevelsBelow(mapUid, _levelsBelow) || _levelsBelow.Count == 0)
         {
+            // Switched off, pocketed, carried off the stack or turned down too far to reach.
+            // Taken now rather than deferred: deferred removals are flushed on the tick, and a light that has
+            //      gone out should not keep lighting the z-level below it until the next one.
             if (_leakQuery.HasComponent(light.Owner))
                 RemComp<KsZLevelLightLeakComponent>(light.Owner);
             return;

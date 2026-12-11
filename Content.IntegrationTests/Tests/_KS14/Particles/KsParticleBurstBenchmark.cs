@@ -91,6 +91,7 @@ public sealed class KsParticleBurstBenchmark : GameTest
         await Server.WaitPost(() =>
         {
             var system = SEntMan.System<BloodSpraySystem>();
+            // Mirrors BloodSpraySystem.SpawnSplatterParticles (private): a rename breaks this, but only when run.
             var spawn = typeof(BloodSpraySystem).GetMethod("SpawnSplatterParticles", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .CreateDelegate<Action<EntityUid, EntityCoordinates, Color, Vector2, float, float>>(system);
             var coordinates = new EntityCoordinates(map.Grid.Owner, Vector2.Zero);

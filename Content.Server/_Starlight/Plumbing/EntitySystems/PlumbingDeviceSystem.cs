@@ -37,7 +37,6 @@ public sealed partial class PlumbingDeviceSystem : EntitySystem
     [Dependency] private SharedAppearanceSystem _appearance = default!;
 
     private EntityQuery<TransformComponent> _xformQuery;
-    private readonly List<(EntityUid Uid, PlumbingDeviceComponent Device)> _devicesToUpdate = new(); // KS14: reuse the shuffle buffer
 
     private static readonly ProtoId<TagPrototype> PlungerTag = "Plunger";
 
@@ -82,9 +81,9 @@ public sealed partial class PlumbingDeviceSystem : EntitySystem
         }
 
         // Shuffle to ensure fair distribution when multiple devices pull from same network
-        _random.Shuffle(_devicesToUpdate); // KS14: reused snapshot
+        _random.Shuffle(_devicesToUpdate /* KS14: devicesToUpdate local -> reused field */);
 
-        foreach (var (uid, device) in _devicesToUpdate) // KS14: reused snapshot
+        foreach (var (uid, device) in _devicesToUpdate /* KS14: devicesToUpdate local -> reused field */)
         {
             device.NextUpdateTime = curTime + device.UpdateInterval;
 

@@ -7,6 +7,8 @@ namespace Content.Client._KS14.ZLevel.Light;
 /// <summary>
 ///     Caches a light's search for gaps in the floor and owns the stand-in lights illuminating lower levels.
 ///     An empty search result is cached until the next refresh.
+///         Every light that could shine down a z-level stack carries one, whether or not its floor has gaps: a lamp
+///         in a sealed room keeps one too, so that its empty search is not repeated every frame.
 /// </summary>
 [RegisterComponent]
 [Access(typeof(KsZLevelLightLeakSystem))]

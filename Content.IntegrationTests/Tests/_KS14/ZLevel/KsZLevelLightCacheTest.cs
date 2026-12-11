@@ -39,13 +39,16 @@ public sealed class KsZLevelLightCacheTest : KsZLevelTestBase
             var light = CEntMan.EnsureComponent<PointLightComponent>(uid);
             lights.SetRadius(uid, 3f, light);
             leaks.FrameUpdate(0f);
+            var cache = CEntMan.GetComponent<KsZLevelLightLeakComponent>(uid);
+            var nextSearch = cache.NextSearch;
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var frame = 0; frame < 120; frame++)
                 leaks.FrameUpdate(0f);
             var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             TestContext.Out.WriteLine($"Sealed floor, 120 lighting updates: {allocated} bytes.");
 
-            var cache = CEntMan.GetComponent<KsZLevelLightLeakComponent>(uid);
+            Assert.That(allocated, Is.Zero, "a cached empty search allocates nothing");
+            Assert.That(cache.NextSearch, Is.EqualTo(nextSearch), "and is not searched again");
             Assert.That(cache.Holes, Is.Empty);
             leaks.FrameUpdate(0f);
             Assert.That(CEntMan.GetComponent<KsZLevelLightLeakComponent>(uid), Is.SameAs(cache));

@@ -1,6 +1,7 @@
 using Content.Server.Wires;
 using Content.Shared._KS14.MassDriver;
 using Content.Shared._KS14.MassDriver.Components;
+using Content.Shared._KS14.MassDriver.EntitySystems;
 using Content.Shared.Wires;
 
 namespace Content.Server._KS14.MassDriver.EntitySystems;
@@ -52,11 +53,7 @@ public sealed partial class MassDriverSecurityWireAction : ComponentWireAction<M
 
     private void SetHacked(EntityUid uid, MassDriverComponent component, bool hacked)
     {
-        if (component.Hacked == hacked)
-            return;
-
-        component.Hacked = hacked;
-        EntityManager.Dirty(uid, component);
+        EntityManager.System<SharedMassDriverSystem>().SetHacked((uid, component), hacked);
     }
 
     private enum PulseTimeoutKey : byte

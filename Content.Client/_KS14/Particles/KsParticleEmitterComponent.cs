@@ -30,7 +30,7 @@ public sealed partial class KsParticleEmitterComponent : Component
     public bool SupersededByPrediction;
 
     /// <summary>
-    ///     Live particles occupy <c>[0, Alive)</c>. Grows by doubling up to the prototype's count.
+    ///     Live particles occupy <c>[0, Alive)</c>. Sized to the first burst; a continuous emitter grows by doubling up to the prototype's count.
     /// </summary>
     public KsParticle[] Particles = Array.Empty<KsParticle>();
 
@@ -70,7 +70,10 @@ public sealed partial class KsParticleEmitterComponent : Component
     [ViewVariables]
     public bool UsesZ;
 
-    // Seeded when a visible prototype is configured, before its first simulation step.
+    /// <summary>
+    ///     Seeded when a visible prototype is configured, before its first simulation step. Null on a server copy
+    ///         superseded by prediction, which is never stepped.
+    /// </summary>
     public System.Random Random = default!;
 
     /// <summary>
@@ -80,9 +83,15 @@ public sealed partial class KsParticleEmitterComponent : Component
     [ViewVariables]
     public KsParticleCollisionCache? Collision;
 
-    // Invalidated on prototype changes so the first frame always builds its transform.
+    /// <summary>
+    ///     The component scale the cached <see cref="Matrix"/> was built for. NaN after a prototype change, so the
+    ///         first frame always rebuilds it.
+    /// </summary>
     public float FrameScale = float.NaN;
 
+    /// <summary>
+    ///     Whether <see cref="WorldBounds"/> must be recomputed: set by every step, spawn, clear and transform change.
+    /// </summary>
     public bool BoundsDirty = true;
 
     #region Per frame, for the overlays
