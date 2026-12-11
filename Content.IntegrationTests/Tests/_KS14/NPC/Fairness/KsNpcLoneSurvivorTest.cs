@@ -202,9 +202,10 @@ public sealed class KsNpcLoneSurvivorTest : GameTest
     }
 
     /// <summary>
-    ///     A raid scavenger fighting a hostile that then gets out of its sight behind a wall: one whose ally beside it went down
-    ///         holds a corner (a lone hold); one always on its own does not. Times are the prototype's (it waits for the lost
-    ///         contact to age out of its memory at most).
+    ///     A raid scavenger fighting a hostile that then gets out of its sight behind a wall holds in both cases: one whose ally
+    ///         beside it went down holds a corner (a lone hold), one always on its own sets up watching the way in (a solo
+    ///         ambush: the hostile was last seen farther than its check range). Either way it does not walk after it. Times are
+    ///         the prototype's (it waits for the lost contact to age out of its memory at most).
     /// </summary>
     [TestCase(true)]
     [TestCase(false)]
@@ -236,14 +237,14 @@ public sealed class KsNpcLoneSurvivorTest : GameTest
             hostileUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 0, 0);
             godmodeSystem.EnableGodmode(hostileUid);
 
-            scavengerUid = entManager.SpawnAttachedTo(_scavenger, new EntityCoordinates(gridUid, new Vector2(6.5f, 0.5f)));
+            scavengerUid = entManager.SpawnAttachedTo(_scavenger, new EntityCoordinates(gridUid, new Vector2(8.5f, 0.5f)));
             godmodeSystem.EnableGodmode(scavengerUid); // a hurt one breaks off instead
             Assert.That(entManager.GetComponent<KsNpcFairnessComponent>(scavengerUid).Survive?.AloneRange, Is.Not.Null,
                 "the scavenger should have an alone range");
 
             if (survivor)
             {
-                var allyUid = entManager.SpawnAttachedTo(_scavenger, new EntityCoordinates(gridUid, new Vector2(6.5f, 2.5f)));
+                var allyUid = entManager.SpawnAttachedTo(_scavenger, new EntityCoordinates(gridUid, new Vector2(8.5f, 2.5f)));
                 entManager.System<MobStateSystem>().ChangeMobState(allyUid, MobState.Dead);
             }
         });
@@ -272,7 +273,7 @@ public sealed class KsNpcLoneSurvivorTest : GameTest
             });
         }
 
-        Assert.That(held, Is.EqualTo(survivor), $"held a corner: {held}, survivor: {survivor}\n{log}");
+        Assert.That(held, $"held a corner (survivor) or watched the way in (always solo): survivor {survivor}\n{log}");
     }
 
     /// <summary>

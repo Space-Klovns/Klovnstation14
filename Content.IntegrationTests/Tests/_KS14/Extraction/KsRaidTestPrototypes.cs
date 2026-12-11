@@ -985,6 +985,7 @@ public static class KsRaidTestPrototypes
   - type: KsExtractionRule
     firstRaidDelay: 0
     collapseGrace: 1
+    contractorLeaveGrace: 20
     purgeDamage:
       types:
         Blunt: 50

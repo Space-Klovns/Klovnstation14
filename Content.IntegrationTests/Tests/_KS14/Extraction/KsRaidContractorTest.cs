@@ -49,7 +49,6 @@ public sealed class KsRaidContractorTest : GameTest
         Alive,
         Critical,
         Ghost,
-        PlayerLeft,
         Dead,
     }
 
@@ -83,9 +82,6 @@ public sealed class KsRaidContractorTest : GameTest
                 case Contractor.Dead:
                     Server.System<MobStateSystem>().ChangeMobState(contractorUid, MobState.Dead);
                     break;
-                case Contractor.PlayerLeft:
-                    Server.PlayerMan.SetAttachedEntity(Pair.Player!, null);
-                    break;
             }
         });
 
@@ -101,6 +97,62 @@ public sealed class KsRaidContractorTest : GameTest
         await DeployToCore(_mob, mapUid);
         await RunSeconds(checkSeconds);
         Assert.That(probe.Triggered, Is.Not.Empty, "precondition: a living controlled contractor in the core sets the response off");
+    }
+
+    /// <summary>
+    ///     A body its player left (a disconnect, or ghosting) keeps counting for the rule's grace and not after, a dead one never
+    ///         does, and a player taking the body again clears the grace.
+    /// </summary>
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public async Task ABodyItsPlayerLeftCountsOnlyForTheGrace(bool dies, bool reattaches)
+    {
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+        await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
+        var mapUid = SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
+        await Server.WaitPost(() => KsRaidTestHelpers.SleepNpcs(Pair, mapUid));
+        var grace = (float) SComp<KsExtractionRuleComponent>(ruleUid).ContractorLeaveGrace.TotalSeconds;
+        Assert.That(grace, Is.GreaterThan(4f), "setup: the test rule has a grace to measure");
+
+        var contractorUid = await DeployToCore(_mob, mapUid);
+        var contractorSystem = Server.System<KsRaidContractorSystem>();
+        var present = false;
+        async Task ReadPresent() => await Server.WaitPost(() => present = contractorSystem.IsPresent(contractorUid, mapUid));
+
+        await ReadPresent();
+        Assert.That(present, Is.True, "precondition: controlled, it counts");
+
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(Pair.Player!, null));
+        await RunSeconds(1f);
+        await ReadPresent();
+        Assert.That(present, Is.True, "its player just left: it still counts");
+
+        if (dies)
+        {
+            await Server.WaitPost(() => Server.System<MobStateSystem>().ChangeMobState(contractorUid, MobState.Dead));
+            await ReadPresent();
+            Assert.That(present, Is.False, "dead, it stops counting at once, grace or not");
+            return;
+        }
+
+        if (reattaches)
+        {
+            await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(Pair.Player!, contractorUid));
+            await RunSeconds(grace + 2f);
+            await ReadPresent();
+            Assert.That(present, Is.True, "a player took it again: it counts past the old grace");
+            Assert.That(Server.EntMan.HasComponent<KsRaidContractorGraceComponent>(contractorUid), Is.False, "and the grace is cleared");
+            return;
+        }
+
+        await RunSeconds(grace - 3f);
+        await ReadPresent();
+        Assert.That(present, Is.True, "before the grace is over it still counts");
+
+        await RunSeconds(5f);
+        await ReadPresent();
+        Assert.That(present, Is.False, "after the grace it is only a body");
     }
 
     /// <summary>

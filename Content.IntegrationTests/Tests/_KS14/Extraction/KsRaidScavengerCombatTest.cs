@@ -146,6 +146,10 @@ public sealed class KsRaidScavengerCombatTest : GameTest
 
                 hostiles[row] = SpawnHostile(gridUid, 0.5f, rowY + 0.5f);
                 scavengers[row] = SpawnScavenger(gridUid, 5.5f, rowY + 0.5f);
+
+                // In company: one always on its own is defensive and takes cover with a shot, not out of sight (KsNpcSoloSystem).
+                //      Behind the wall, out of sight of the hostile: one that shot at it too would take its fire turn off the other's.
+                SpawnScavenger(gridUid, 9.5f, rowY + 5.5f);
             }
         });
 
@@ -374,6 +378,8 @@ public sealed class KsRaidScavengerCombatTest : GameTest
 
             hostileUid = SpawnHostile(gridUid, 11.5f, 0.5f);
             scavengerUid = SpawnScavenger(gridUid, 2.5f, 0.5f);
+            // In company: one always on its own checks only a last-seen spot that is near, and watches for a far one (KsNpcSoloSystem).
+            SpawnScavenger(gridUid, 2.5f, 3.5f);
         });
 
         await RunSeconds(3);
