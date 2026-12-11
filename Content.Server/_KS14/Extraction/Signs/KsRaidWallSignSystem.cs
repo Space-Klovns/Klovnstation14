@@ -23,6 +23,12 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
     [Dependency] private EntityQuery<WallMountComponent> _wallMountQuery = default!;
 
     private static readonly ProtoId<TagPrototype> WallTag = "Wall";
+    private static readonly ProtoId<TagPrototype> WindowTag = "Window";
+
+    /// <summary>
+    ///     How far, in tiles on each axis, a window's bounds must reach to fill its tile; a directional pane is a fifth.
+    /// </summary>
+    private const float FullWindowSize = 0.9f;
 
     /// <summary>
     ///     How far from a door, in tiles along its approach and then to either side of it, a sign may hang when no wall
@@ -36,7 +42,9 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
     ///         approach up to <see cref="SignReach"/> tiles: a wall facing the way the door does, along its own wall or
     ///         one the approach passes through (an airlock's outer door), within as many tiles to either side; a wall
     ///         beside the approach within as many; or the wall across it within twice that. Faces the tile it is seen
-    ///         from, or points along <paramref name="arrowRotation"/> if given. False if no wall is near enough.
+    ///         from, or points along <paramref name="arrowRotation"/> if given. Where none of those is a free wall (a
+    ///         door between windows, opening on a room of machines), it hangs on the nearest of them that is a full
+    ///         window instead. False if neither is near enough.
     /// </summary>
     public bool PlaceSign(
         Entity<MapGridComponent> grid,
@@ -98,24 +106,47 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
             }
         }
 
-        // Stable: equal costs keep the order above.
-        var ordered = candidates.OrderBy(candidate => candidate.Cost);
+        // Stable: equal costs keep the order above. A wall anywhere in reach before a window.
+        var ordered = candidates.OrderBy(candidate => candidate.Cost).ToList();
+        if (!TryPickMount(grid, tiles, signed, ordered, IsWall, out var mount)
+            && !TryPickMount(grid, tiles, signed, ordered, IsFullWindow, out mount))
+        {
+            return false;
+        }
+
+        signed.Add(mount.Tile);
+        var rotation = arrowRotation ?? new Vector2(mount.Facing.X, mount.Facing.Y).ToAngle() + KsRaidHazardSystem.WorldVecOffset;
+        SpawnAttachedTo(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, mount.Tile), rotation: rotation);
+        return true;
+    }
+
+    /// <summary>
+    ///     The first of <paramref name="ordered"/> that is blocked, unsigned, passes <paramref name="isMount"/> and has
+    ///         nothing mounted on it yet.
+    /// </summary>
+    private bool TryPickMount(
+        Entity<MapGridComponent> grid,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        HashSet<Vector2i> signed,
+        List<(Vector2i Tile, Vector2i Facing, int Cost)> ordered,
+        Func<Entity<MapGridComponent>, Vector2i, bool> isMount,
+        out (Vector2i Tile, Vector2i Facing) mount)
+    {
         foreach (var (tile, facing, _) in ordered)
         {
             if (signed.Contains(tile)
                 || (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Blocked) == 0
-                || !IsWall(grid, tile)
+                || !isMount(grid, tile)
                 || HoldsWallMount(grid, tile))
             {
                 continue;
             }
 
-            signed.Add(tile);
-            var rotation = arrowRotation ?? new Vector2(facing.X, facing.Y).ToAngle() + KsRaidHazardSystem.WorldVecOffset;
-            SpawnAttachedTo(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile), rotation: rotation);
+            mount = (tile, facing);
             return true;
         }
 
+        mount = default;
         return false;
     }
 
@@ -128,6 +159,25 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
         while (anchored.MoveNext(out var anchoredUid))
         {
             if (anchoredUid is { } uid && _tagSystem.HasTag(uid, WallTag))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Whether a window filling the whole tile is anchored on it: not a directional pane along one edge.
+    /// </summary>
+    public bool IsFullWindow(Entity<MapGridComponent> grid, Vector2i tile)
+    {
+        var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
+        while (anchored.MoveNext(out var anchoredUid))
+        {
+            if (anchoredUid is not { } uid || !_tagSystem.HasTag(uid, WindowTag))
+                continue;
+
+            var bounds = _lookupSystem.GetWorldAABB(uid);
+            if (bounds.Width >= FullWindowSize && bounds.Height >= FullWindowSize)
                 return true;
         }
 

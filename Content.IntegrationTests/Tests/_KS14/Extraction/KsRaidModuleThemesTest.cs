@@ -236,7 +236,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
         }
 
         // Every door beside the room's tiles has a sign near it. None may be skipped: every door the themes make has a
-        //   wall within reach, so a door left unsigned is a placement that gave up, not a door with nowhere to hang one.
+        //   wall or a full window within reach, so a door left unsigned is a placement that gave up, not a door with nowhere to hang one.
         void CheckRoomDoors(EntProtoId sign, KsRaidRoom room, string what)
         {
             var roomTiles = new HashSet<Vector2i>(room.Tiles);
