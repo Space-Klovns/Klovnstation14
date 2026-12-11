@@ -94,7 +94,7 @@ public sealed partial class AmbientOcclusionOverlay
                 || !spriteComponent.Visible
                 || spriteComponent.DrawDepth >= KsAmbientOcclusionCasterSystem.MinEffectDrawDepth
                 || spriteComponent.Color.A < MinCasterAlpha
-                || _stealthQuery.TryComp(uid, out var stealthComponent) && stealthComponent.Enabled)
+                || (_stealthQuery.TryComp(uid, out var stealthComponent) && stealthComponent.Enabled))
                 continue;
 
             var spriteEntity = new Entity<SpriteComponent>(uid, spriteComponent);

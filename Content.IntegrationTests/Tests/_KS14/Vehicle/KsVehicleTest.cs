@@ -11,6 +11,7 @@ using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Movement.Components;
+using Content.Shared.Storage.Components;
 using Content.Shared.Vehicle.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -190,6 +191,32 @@ public sealed class KsVehicleTest : GameTest
             Assert.That(Server.EntMan.Deleted(bulletUid) ||
                         Server.EntMan.GetComponent<TransformComponent>(bulletUid).LocalPosition.Y > 2f, Is.True,
                 "and fly on, not stop inside it");
+        });
+    }
+
+    /// <summary>
+    ///     An operator shut inside what they drive (a stealth box) has its walls in the way: their round hits it.
+    /// </summary>
+    [Test]
+    public async Task TestAnOperatorShutInsideTheirVehicleHitsIt()
+    {
+        var (vehicleUid, riderUid) = await SpawnRiderOnVehicle();
+        EntityUid bulletUid = default;
+
+        await Server.WaitPost(() =>
+        {
+            var entManager = Server.EntMan;
+            entManager.AddComponent<InsideEntityStorageComponent>(riderUid);
+            bulletUid = entManager.SpawnAtPosition(_bullet, entManager.GetComponent<TransformComponent>(riderUid).Coordinates);
+            entManager.System<GunSystem>().ShootProjectile(bulletUid, new Vector2(0f, 1f), Vector2.Zero, gunUid: null, user: riderUid);
+        });
+
+        await Pair.RunTicksSync(15);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(IsDamaged(vehicleUid, _takenDamage), Is.True,
+                "a round fired from inside the vehicle should hit it");
         });
     }
 
