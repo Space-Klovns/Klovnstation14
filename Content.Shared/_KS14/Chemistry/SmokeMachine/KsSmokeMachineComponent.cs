@@ -31,7 +31,7 @@ public sealed partial class KsSmokeMachineComponent : Component
     /// <summary>
     ///     The smoke's radius, in tiles, per setting. A puff fills the diamond of that radius.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public int RangePerSetting = 3;
 
     /// <summary>

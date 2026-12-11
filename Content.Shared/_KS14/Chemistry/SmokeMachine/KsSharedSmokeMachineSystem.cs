@@ -22,7 +22,6 @@ public abstract partial class KsSharedSmokeMachineSystem : EntitySystem
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedPowerReceiverSystem _powerReceiverSystem = default!;
-    [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
 
     public override void Initialize()
     {
@@ -30,7 +29,6 @@ public abstract partial class KsSharedSmokeMachineSystem : EntitySystem
 
         Subs.BuiEvents<KsSmokeMachineComponent>(KsSmokeMachineUiKey.Key, subs =>
         {
-            subs.Event<BoundUIOpenedEvent>(OnUiOpened);
             subs.Event<KsSmokeMachineSetPowerMessage>(OnSetPower);
             subs.Event<KsSmokeMachineSetSettingMessage>(OnSetSetting);
             subs.Event<KsSmokeMachinePurgeMessage>(OnPurge);
@@ -70,12 +68,7 @@ public abstract partial class KsSharedSmokeMachineSystem : EntitySystem
 
         Dirty(entity);
         _appearanceSystem.SetData(entity.Owner, KsSmokeMachineVisuals.Running, on);
-        UpdateUserInterface(entity);
-    }
-
-    private void OnUiOpened(Entity<KsSmokeMachineComponent> entity, ref BoundUIOpenedEvent args)
-    {
-        UpdateUserInterface(entity);
+        UpdateUi(entity);
     }
 
     /// <summary>
@@ -117,7 +110,7 @@ public abstract partial class KsSharedSmokeMachineSystem : EntitySystem
 
         entity.Comp.Setting = args.Setting;
         Dirty(entity);
-        UpdateUserInterface(entity);
+        UpdateUi(entity);
     }
 
     private void OnPurge(Entity<KsSmokeMachineComponent> entity, ref KsSmokeMachinePurgeMessage args)
@@ -130,7 +123,7 @@ public abstract partial class KsSharedSmokeMachineSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnSolutionChanged(Entity<KsSmokeMachineComponent> entity, ref SolutionChangedEvent args)
     {
-        UpdateUserInterface(entity);
+        UpdateUi(entity);
     }
 
     [SubscribeLocalEvent]
@@ -147,33 +140,10 @@ public abstract partial class KsSharedSmokeMachineSystem : EntitySystem
             SetOn(entity, false);
     }
 
-    [SubscribeLocalEvent]
-    private void OnAfterState(Entity<KsSmokeMachineComponent> entity, ref AfterAutoHandleStateEvent args)
+    /// <summary>
+    ///     Refreshes an open window. Only the client has one, and it reads the component and the tank itself.
+    /// </summary>
+    protected virtual void UpdateUi(Entity<KsSmokeMachineComponent> entity)
     {
-        UpdateUserInterface(entity);
-    }
-
-    public void UpdateUserInterface(Entity<KsSmokeMachineComponent> entity)
-    {
-        // A state is stored and sent to everyone who sees the machine: only worth building for an open window.
-        if (!_userInterfaceSystem.IsUiOpen(entity.Owner, KsSmokeMachineUiKey.Key))
-            return;
-
-        var state = new KsSmokeMachineBuiState
-        {
-            On = entity.Comp.On,
-            Setting = entity.Comp.Setting,
-            MaxSetting = entity.Comp.MaxSetting,
-            RangePerSetting = entity.Comp.RangePerSetting,
-        };
-
-        if (SolutionContainerSystem.TryGetSolution(entity.Owner, entity.Comp.Solution, out _, out var tank))
-        {
-            state.Volume = tank.Volume;
-            state.MaxVolume = tank.MaxVolume;
-            state.Contents = tank.Contents.ToList();
-        }
-
-        _userInterfaceSystem.SetUiState(entity.Owner, KsSmokeMachineUiKey.Key, state);
     }
 }

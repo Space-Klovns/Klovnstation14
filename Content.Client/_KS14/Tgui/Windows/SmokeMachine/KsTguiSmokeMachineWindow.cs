@@ -2,7 +2,9 @@ using System.Numerics;
 using Content.Client._KS14.Tgui.Controls;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._KS14.Chemistry.SmokeMachine;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.FixedPoint;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -79,33 +81,35 @@ public sealed partial class KsTguiSmokeMachineWindow : FancyWindow
     /// </summary>
     public bool ShownOn { get; private set; }
 
-    public void UpdateState(KsSmokeMachineBuiState state)
+    public void Update(KsSmokeMachineComponent machine, Solution? tank)
     {
-        ShownOn = state.On;
-        _powerButton.Text = Loc.GetString(state.On ? "ks-tgui-smoke-machine-on" : "ks-tgui-smoke-machine-off");
-        _powerButton.Icon = state.On ? KsTguiIcons.Power : KsTguiIcons.Times;
-        _powerButton.Selected = state.On;
+        var volume = tank?.Volume ?? FixedPoint2.Zero;
+        var maxVolume = tank?.MaxVolume ?? FixedPoint2.Zero;
+        ShownOn = machine.On;
+        _powerButton.Text = Loc.GetString(machine.On ? "ks-tgui-smoke-machine-on" : "ks-tgui-smoke-machine-off");
+        _powerButton.Icon = machine.On ? KsTguiIcons.Power : KsTguiIcons.Times;
+        _powerButton.Selected = machine.On;
 
         // As tg: the bar is the fraction full, so its colour ranges are fractions too.
-        _tankBar.Value = state.MaxVolume > 0 ? state.Volume.Float() / state.MaxVolume.Float() : 0f;
-        _tankBar.Text = Loc.GetString("ks-tgui-smoke-machine-volume", ("volume", state.Volume.Float()), ("max", state.MaxVolume.Float()));
+        _tankBar.Value = maxVolume > 0 ? volume.Float() / maxVolume.Float() : 0f;
+        _tankBar.Text = Loc.GetString("ks-tgui-smoke-machine-volume", ("volume", volume.Float()), ("max", maxVolume.Float()));
 
         _rangeButtons.RemoveAllChildren();
-        for (var setting = 1; setting <= state.MaxSetting; setting++)
+        for (var setting = 1; setting <= machine.MaxSetting; setting++)
         {
             var chosen = setting;
             var button = new KsTguiButton
             {
-                Text = (setting * state.RangePerSetting).ToString(),
+                Text = (setting * machine.RangePerSetting).ToString(),
                 Icon = KsTguiIcons.Plus,
-                Selected = setting == state.Setting,
+                Selected = setting == machine.Setting,
             };
             button.OnPressed += _ => OnSetSetting?.Invoke(chosen);
             _rangeButtons.AddChild(button);
         }
 
         _contents.RemoveAllChildren();
-        foreach (var quantity in state.Contents)
+        foreach (var quantity in tank?.Contents ?? [])
         {
             var name = _prototypeManager.TryIndex<ReagentPrototype>(quantity.Reagent.Prototype, out var reagent)
                 ? reagent.LocalizedName
