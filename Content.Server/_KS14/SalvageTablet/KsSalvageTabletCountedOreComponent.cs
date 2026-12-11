@@ -9,6 +9,9 @@ namespace Content.Server._KS14.SalvageTablet;
 [Access(typeof(KsSalvageTabletOreSystem))]
 public sealed partial class KsSalvageTabletCountedOreComponent : Component
 {
-    [DataField]
-    public int Counted;
+    /// <remarks>
+    ///     Saved as <c>counted</c>, from before the units were called spent.
+    /// </remarks>
+    [DataField("counted")]
+    public int Spent;
 }

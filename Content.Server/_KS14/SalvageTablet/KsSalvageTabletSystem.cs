@@ -228,10 +228,7 @@ public sealed partial class KsSalvageTabletSystem : EntitySystem
     {
         foreach (var task in accountEntity.Comp.Tasks)
         {
-            if (task.Tracked &&
-                ProtoMan.TryIndex(task.Task, out var taskPrototype) &&
-                taskPrototype.Objective is T objective &&
-                matches(objective))
+            if (IsWanted(task, matches, out _, out _))
                 return true;
         }
 
@@ -239,13 +236,43 @@ public sealed partial class KsSalvageTabletSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether the mob carries a tablet logged in with the account, however deep (see <see cref="TryGetHolder"/>).
+    ///     The one test of whether a task takes something: it is tracked, and its objective is a <typeparamref name="T"/>
+    ///         that <paramref name="matches"/>. <see cref="Wants{T}"/> and <see cref="Advance{T}"/> both go through it, so
+    ///         they cannot disagree.
     /// </summary>
-    public bool IsCarriedBy(Entity<KsMinerAccountComponent> accountEntity, EntityUid holderUid)
+    private bool IsWanted<T>(
+        KsSalvageActiveTask task,
+        Predicate<T> matches,
+        [NotNullWhen(true)] out KsSalvageTaskPrototype? taskPrototype,
+        [NotNullWhen(true)] out T? objective) where T : KsSalvageTaskObjective
+    {
+        taskPrototype = null;
+        objective = null;
+        if (!task.Tracked ||
+            !ProtoMan.TryIndex(task.Task, out var indexedPrototype) ||
+            indexedPrototype.Objective is not T indexedObjective ||
+            !matches(indexedObjective))
+            return false;
+
+        taskPrototype = indexedPrototype;
+        objective = indexedObjective;
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether the account has a tablet clipped into the bag's slot, or carried by <paramref name="bagHolderUid"/>
+    ///         however deep (see <see cref="TryGetHolder"/>).
+    /// </summary>
+    public bool CountsFor(Entity<KsMinerAccountComponent> accountEntity, Entity<KsSalvageTabletOreBagComponent> bagEntity, EntityUid? bagHolderUid)
     {
         foreach (var tabletUid in accountEntity.Comp.Tablets)
         {
-            if (TryGetHolder(tabletUid, out var tabletHolderUid) && tabletHolderUid == holderUid)
+            if (_containerSystem.TryGetContainingContainer(tabletUid, out var container) &&
+                container.Owner == bagEntity.Owner &&
+                container.ID == bagEntity.Comp.Slot)
+                return true;
+
+            if (bagHolderUid is { } holderUid && TryGetHolder(tabletUid, out var tabletHolderUid) && tabletHolderUid == holderUid)
                 return true;
         }
 
@@ -267,10 +294,7 @@ public sealed partial class KsSalvageTabletSystem : EntitySystem
         for (var index = tasks.Count - 1; index >= 0; index--)
         {
             var task = tasks[index];
-            if (!task.Tracked ||
-                !ProtoMan.TryIndex(task.Task, out var taskPrototype) ||
-                taskPrototype.Objective is not T objective ||
-                !matches(objective))
+            if (!IsWanted(task, matches, out var taskPrototype, out _))
                 continue;
 
             advanced = true;

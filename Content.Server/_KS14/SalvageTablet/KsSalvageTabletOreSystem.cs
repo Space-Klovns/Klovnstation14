@@ -21,7 +21,7 @@ public sealed partial class KsSalvageTabletOreSystem : EntitySystem
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private EntityQuery<StackComponent> _stackQuery = default!;
-    [Dependency] private EntityQuery<KsSalvageTabletCountedOreComponent> _countedQuery = default!;
+    [Dependency] private EntityQuery<KsSalvageTabletCountedOreComponent> _spentQuery = default!;
     [Dependency] private EntityQuery<KsSalvageTabletOreBagComponent> _oreBagQuery = default!;
     [Dependency] private EntityQuery<KsSalvageTabletComponent> _tabletQuery = default!;
     [Dependency] private EntityQuery<StorageComponent> _storageQuery = default!;
@@ -29,12 +29,26 @@ public sealed partial class KsSalvageTabletOreSystem : EntitySystem
     /// <summary>
     ///     How many units of the stack are spent: bagged once while a S.P.A.M. counted for the bag.
     /// </summary>
-    public int GetCounted(Entity<StackComponent> stackEntity)
+    public int GetSpent(Entity<StackComponent> stackEntity)
     {
-        // Units that were used up took their count with them.
-        return _countedQuery.TryComp(stackEntity.Owner, out var countedComponent)
-            ? Math.Min(countedComponent.Counted, stackEntity.Comp.Count)
+        // Units that were used up took their mark with them.
+        return _spentQuery.TryComp(stackEntity.Owner, out var spentComponent)
+            ? Math.Min(spentComponent.Spent, stackEntity.Comp.Count)
             : 0;
+    }
+
+    /// <summary>
+    ///     The only writer of the mark: clamped to what the stack can hold, and gone when nothing is spent, so a stack
+    ///         never keeps an empty component.
+    /// </summary>
+    /// <param name="capacity">How many units the stack holds, or is about to hold.</param>
+    private void SetSpent(Entity<StackComponent> stackEntity, int spent, int capacity)
+    {
+        spent = Math.Clamp(spent, 0, capacity);
+        if (spent == 0)
+            RemComp<KsSalvageTabletCountedOreComponent>(stackEntity.Owner);
+        else
+            EnsureComp<KsSalvageTabletCountedOreComponent>(stackEntity.Owner).Spent = spent;
     }
 
     /// <summary>
@@ -42,52 +56,59 @@ public sealed partial class KsSalvageTabletOreSystem : EntitySystem
     ///         any carried by whoever holds the bag. They go to one account at most, the first whose tracked tasks want them.
     /// </summary>
     /// <returns>
-    ///     Whether a logged-in S.P.A.M. counts for the bag, whether or not a task wanted the units. That is what spends
-    ///         them: ore bagged with no S.P.A.M. counting (by a borg, by other crew) stays fresh.
+    ///     Whether the units are now spent: a logged-in S.P.A.M. counts for the bag, whether or not a task wanted the
+    ///         units. Ore bagged with no S.P.A.M. counting (by a borg, by other crew) stays fresh.
     /// </returns>
-    private bool Count(Entity<KsSalvageTabletOreBagComponent> bagEntity, StackComponent stackComponent, int amount)
+    private bool TrySpend(Entity<KsSalvageTabletOreBagComponent> bagEntity, StackComponent stackComponent, int amount)
     {
-        if (amount <= 0)
-            return false;
-
         var stackType = stackComponent.StackTypeId;
         Predicate<KsSalvageOreObjective> matches = objective => objective.Stack == stackType;
 
-        var counted = false;
-        EntityUid? clippedAccountUid = null;
-        if (_itemSlotsSystem.GetItemOrNull(bagEntity.Owner, bagEntity.Comp.Slot) is { } clippedUid &&
-            _tabletQuery.TryComp(clippedUid, out var clippedTabletComponent) &&
-            _salvageTabletSystem.TryGetAccount((clippedUid, clippedTabletComponent), out var clippedAccountEntity))
+        var hasClippedAccount = TryGetClippedAccount(bagEntity, out var clippedAccountEntity);
+        EntityUid? bagHolderUid = _salvageTabletSystem.TryGetHolder(bagEntity.Owner, out var holderUid) ? holderUid : null;
+
+        var bagCounted = false;
+
+        // One account is offered the units once, however many of its tablets count for the bag.
+        bool Offer(Entity<KsMinerAccountComponent> accountEntity)
         {
-            counted = true;
-            clippedAccountUid = clippedAccountEntity.Owner;
-            if (_salvageTabletSystem.Advance(clippedAccountEntity.AsNullable(), matches, amount))
-                return true;
+            // Once something counts for the bag, an account that wants nothing has nothing left to decide.
+            var wants = _salvageTabletSystem.Wants(accountEntity, matches);
+            if (!wants && bagCounted || !_salvageTabletSystem.CountsFor(accountEntity, bagEntity, bagHolderUid))
+                return false;
+
+            bagCounted = true;
+            return wants && _salvageTabletSystem.Advance(accountEntity.AsNullable(), matches, amount);
         }
 
-        if (!_salvageTabletSystem.TryGetHolder(bagEntity.Owner, out var holderUid))
-            return counted;
+        // The clipped tablet's account goes first, so the bag's own tablet wins over one its holder carries.
+        if (hasClippedAccount && Offer(clippedAccountEntity))
+            return true;
 
-        // Accounts, not tablets: only logged-in cards have one, each is offered the units once however many of its
-        //      tablets the holder carries, and the tracked tasks are checked before any tablet's holder is worked out.
         var accountEnumerator = EntityQueryEnumerator<KsMinerAccountComponent>();
         while (accountEnumerator.MoveNext(out var accountUid, out var accountComponent))
         {
-            if (accountUid == clippedAccountUid || accountComponent.LifeStage > ComponentLifeStage.Running)
+            if (hasClippedAccount && accountUid == clippedAccountEntity.Owner || accountComponent.LifeStage > ComponentLifeStage.Running)
                 continue;
 
-            // Once something counts for the bag, an account that wants nothing has nothing left to decide.
-            var wants = _salvageTabletSystem.Wants((accountUid, accountComponent), matches);
-            if (!wants && counted ||
-                !_salvageTabletSystem.IsCarriedBy((accountUid, accountComponent), holderUid))
-                continue;
-
-            counted = true;
-            if (wants && _salvageTabletSystem.Advance((accountUid, accountComponent), matches, amount))
+            if (Offer((accountUid, accountComponent)))
                 return true;
         }
 
-        return counted;
+        return bagCounted;
+    }
+
+    private bool TryGetClippedAccount(Entity<KsSalvageTabletOreBagComponent> bagEntity, out Entity<KsMinerAccountComponent> accountEntity)
+    {
+        accountEntity = default;
+        return _itemSlotsSystem.GetItemOrNull(bagEntity.Owner, bagEntity.Comp.Slot) is { } clippedUid &&
+               _tabletQuery.TryComp(clippedUid, out var clippedTabletComponent) &&
+               _salvageTabletSystem.TryGetAccount((clippedUid, clippedTabletComponent), out accountEntity);
+    }
+
+    private bool IsBagStorage(EntityUid bagUid, BaseContainer container)
+    {
+        return _storageQuery.TryComp(bagUid, out var storageComponent) && storageComponent.Container == container;
     }
 
     private bool IsInBagStorage(EntityUid uid, out Entity<KsSalvageTabletOreBagComponent> bagEntity)
@@ -95,8 +116,7 @@ public sealed partial class KsSalvageTabletOreSystem : EntitySystem
         bagEntity = default;
         if (!_containerSystem.TryGetContainingContainer(uid, out var container) ||
             !_oreBagQuery.TryComp(container.Owner, out var oreBagComponent) ||
-            !_storageQuery.TryComp(container.Owner, out var storageComponent) ||
-            storageComponent.Container != container)
+            !IsBagStorage(container.Owner, container))
             return false;
 
         bagEntity = (container.Owner, oreBagComponent);
@@ -109,19 +129,17 @@ public sealed partial class KsSalvageTabletOreSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnInserted(Entity<KsSalvageTabletOreBagComponent> entity, ref EntInsertedIntoContainerMessage args)
     {
-        if (!_stackQuery.TryComp(args.Entity, out var stackComponent) ||
-            !_storageQuery.TryComp(entity.Owner, out var storageComponent) ||
-            storageComponent.Container != args.Container)
+        if (!_stackQuery.TryComp(args.Entity, out var stackComponent) || !IsBagStorage(entity.Owner, args.Container))
             return;
 
-        var uncounted = stackComponent.Count - GetCounted((args.Entity, stackComponent));
-        if (uncounted > 0 && Count(entity, stackComponent, uncounted))
-            EnsureComp<KsSalvageTabletCountedOreComponent>(args.Entity).Counted = stackComponent.Count;
+        var fresh = stackComponent.Count - GetSpent((args.Entity, stackComponent));
+        if (fresh > 0 && TrySpend(entity, stackComponent, fresh))
+            SetSpent((args.Entity, stackComponent), stackComponent.Count, stackComponent.Count);
     }
 
     /// <summary>
-    ///     Units moving from one stack to another: the counted ones stay counted, and the rest are counted now if they
-    ///         are moving into a bag.
+    ///     Units moving from one stack to another: the spent ones stay spent, and the rest are spent now if they are
+    ///         moving into a bag.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnTransfer(Entity<StackComponent> entity, ref KsStackTransferEvent args)
@@ -129,21 +147,20 @@ public sealed partial class KsSalvageTabletOreSystem : EntitySystem
         if (!_stackQuery.TryComp(args.Donor, out var donorStackComponent))
             return;
 
-        // Counted units move first, so a stack can never hand its uncounted ones over twice.
-        var movedCounted = Math.Min(GetCounted((args.Donor, donorStackComponent)), args.Amount);
-        if (_countedQuery.TryComp(args.Donor, out var donorCountedComponent))
-            donorCountedComponent.Counted = Math.Min(donorCountedComponent.Counted, donorStackComponent.Count) - movedCounted;
+        // Spent units move first, so a stack can never hand its fresh ones over twice. The event comes before either
+        //      count changes, so the donor is clamped to the count it still has and the recipient to the one it will have.
+        var donorEntity = (args.Donor, donorStackComponent);
+        var movedSpent = Math.Min(GetSpent(donorEntity), args.Amount);
+        SetSpent(donorEntity, GetSpent(donorEntity) - movedSpent, donorStackComponent.Count);
 
-        var movedUncounted = args.Amount - movedCounted;
-        if (movedUncounted > 0 && IsInBagStorage(entity.Owner, out var bagEntity) && Count(bagEntity, entity.Comp, movedUncounted))
-            movedCounted = args.Amount;
+        var movedFresh = args.Amount - movedSpent;
+        if (movedFresh > 0 && IsInBagStorage(entity.Owner, out var bagEntity) && TrySpend(bagEntity, entity.Comp, movedFresh))
+            movedSpent = args.Amount;
 
-        if (movedCounted <= 0)
+        if (movedSpent <= 0)
             return;
 
-        // Clamped as it is read: the receiving stack may have lost counted units since.
-        var recipientCounted = GetCounted(entity);
-        EnsureComp<KsSalvageTabletCountedOreComponent>(entity.Owner).Counted = recipientCounted + movedCounted;
+        SetSpent(entity, GetSpent(entity) + movedSpent, entity.Comp.Count + args.Amount);
     }
 
     /// <summary>
@@ -158,10 +175,9 @@ public sealed partial class KsSalvageTabletOreSystem : EntitySystem
             return;
 
         // The units have left this stack already, so it held them both before.
-        var counted = Math.Min(entity.Comp.Counted, stackComponent.Count + newStackComponent.Count);
-        var newCounted = Math.Min(counted, newStackComponent.Count);
-        entity.Comp.Counted = counted - newCounted;
-        if (newCounted > 0)
-            EnsureComp<KsSalvageTabletCountedOreComponent>(args.NewId).Counted = newCounted;
+        var spent = Math.Min(entity.Comp.Spent, stackComponent.Count + newStackComponent.Count);
+        var newSpent = Math.Min(spent, newStackComponent.Count);
+        SetSpent((entity.Owner, stackComponent), spent - newSpent, stackComponent.Count);
+        SetSpent((args.NewId, newStackComponent), newSpent, newStackComponent.Count);
     }
 }
