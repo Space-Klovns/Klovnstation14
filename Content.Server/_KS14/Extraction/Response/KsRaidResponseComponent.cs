@@ -61,13 +61,6 @@ public sealed partial class KsRaidResponseComponent : Component
     public SoundSpecifier? PowerCutSound;
 
     /// <summary>
-    ///     The facility's announcement as the rifts open (if the rule has a <c>KsRaidAnnouncer</c>). Null: the
-    ///         announcer's own sound.
-    /// </summary>
-    [DataField]
-    public SoundSpecifier? AnnouncementSound = new SoundPathSpecifier("/Audio/Misc/notice1.ogg");
-
-    /// <summary>
     ///     Opened at each site for <see cref="TelegraphTime"/>.
     /// </summary>
     [DataField]

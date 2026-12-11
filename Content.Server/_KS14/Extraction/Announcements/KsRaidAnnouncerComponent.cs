@@ -13,11 +13,19 @@ public sealed partial class KsRaidAnnouncerComponent : Component
     public LocId Sender = "ks-extraction-announce-sender";
 
     /// <summary>
-    ///     For an announcement that names no sound of its own.
+    ///     For an announcement whose style names no sound.
     /// </summary>
     [DataField]
     public SoundSpecifier? Sound = new SoundPathSpecifier("/Audio/_KS14/Announcements/announce_dig.ogg");
 
     [DataField]
     public Color? Color;
+
+    /// <summary>
+    ///     The style of each announcement, by the id of its message: every announcement the facility makes has its
+    ///         place here. One missing, or a field of its style unset, is this announcer's own <see cref="Sound"/> and
+    ///         <see cref="Color"/>.
+    /// </summary>
+    [DataField]
+    public Dictionary<LocId, KsRaidAnnouncementStyle> Styles = new();
 }

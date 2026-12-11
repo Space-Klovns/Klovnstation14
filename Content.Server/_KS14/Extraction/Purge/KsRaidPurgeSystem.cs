@@ -114,7 +114,7 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
 
         var pulse = ProtoMan.Index(clockComponent.Sequence).Pulse;
         if (pulse.Announcement is { } announcement)
-            _raidAnnouncementSystem.Announce(args.RaidMapUid, KsPopupMessage.Create(announcement), pulse.AnnouncementSound);
+            _raidAnnouncementSystem.Announce(args.RaidMapUid, KsPopupMessage.Create(announcement));
     }
 
     /// <summary>
@@ -178,7 +178,7 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
                 announcement,
                 ("minutes", (int) stage.Remaining.TotalMinutes),
                 ("seconds", (int) stage.Remaining.TotalSeconds));
-            _raidAnnouncementSystem.Announce(map.Owner, message, stage.AnnouncementSound);
+            _raidAnnouncementSystem.Announce(map.Owner, message);
         }
 
         Reschedule(map);

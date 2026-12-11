@@ -26,18 +26,19 @@ public sealed partial class KsAnnouncementSystem : EntitySystem
     /// <summary>
     ///     To every player whose entity, a ghost included, is on <paramref name="mapUid"/>'s map, and nobody else.
     /// </summary>
-    public void AnnounceOnMap(EntityUid mapUid, LocId sender, KsPopupMessage message, SoundSpecifier? sound, Color? color = null)
+    /// <param name="volume">In decibels. Null: upstream's announcement volume.</param>
+    public void AnnounceOnMap(EntityUid mapUid, LocId sender, KsPopupMessage message, SoundSpecifier? sound, Color? color = null, float? volume = null)
     {
-        Announce(Filter.BroadcastMap(Transform(mapUid).MapID), sender, message, sound, color);
+        Announce(Filter.BroadcastMap(Transform(mapUid).MapID), sender, message, sound, color, volume);
     }
 
-    public void Announce(Filter filter, LocId sender, KsPopupMessage message, SoundSpecifier? sound, Color? color = null)
+    public void Announce(Filter filter, LocId sender, KsPopupMessage message, SoundSpecifier? sound, Color? color = null, float? volume = null)
     {
         var ev = new KsAnnouncementEvent(KsPopupMessage.Create(sender).ToPayload(EntityManager), message.ToPayload(EntityManager), color);
         RaiseNetworkEvent(ev, filter);
 
         if (sound != null)
-            _audioSystem.PlayGlobal(sound, filter, recordReplay: true, AnnouncementAudioParams);
+            _audioSystem.PlayGlobal(sound, filter, recordReplay: true, volume is { } volumeDecibels ? AnnouncementAudioParams.WithVolume(volumeDecibels) : AnnouncementAudioParams);
 
         // The log is read in the server's language.
         _adminLogManager.Add(LogType.Chat, LogImpact.Low, $"Announcement from {Loc.GetString(sender)}: {message.Format(EntityManager)}");
