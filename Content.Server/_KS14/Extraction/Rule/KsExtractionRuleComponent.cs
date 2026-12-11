@@ -73,6 +73,13 @@ public sealed partial class KsExtractionRuleComponent : Component
     public TimeSpan CollapseGrace = TimeSpan.FromSeconds(20);
 
     /// <summary>
+    ///     How long a contractor whose player let go of its living body on the raid map (a disconnect, or ghosting) still counts
+    ///         as present for the response and the reinforcements (<c>KsRaidContractorSystem.IsPresent</c>). Zero: not at all.
+    /// </summary>
+    [DataField]
+    public TimeSpan ContractorLeaveGrace = TimeSpan.FromMinutes(2);
+
+    /// <summary>
     ///     Dealt to every living mob on the raid map each <see cref="PurgeDamageInterval"/> of the purge, ignoring
     ///         resistances. Meant to kill within <see cref="CollapseGrace"/>; whoever still has a living body on the map
     ///         when it is deleted dies then.
