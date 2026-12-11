@@ -125,10 +125,10 @@ public sealed partial class KsRaidPowerGridTest : GameTest
         }
     }
 
-    private async Task<EntityUid> MakeRaid(int seed)
+    private async Task<EntityUid> MakeRaid(int seed, EntProtoId? rule = null, ProtoId<Content.Shared._KS14.Extraction.Themes.KsRaidThemePrototype>? theme = null)
     {
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
-        await KsRaidTestHelpers.ReplaceRaids(Pair, ruleUid, [(SProtoMan.Index(_theme), seed)]);
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, rule ?? _rule);
+        await KsRaidTestHelpers.ReplaceRaids(Pair, ruleUid, [(SProtoMan.Index(theme ?? _theme), seed)]);
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
         var raidMapUid = SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
         await Server.WaitPost(() => KsRaidTestHelpers.SleepNpcs(Pair, raidMapUid));

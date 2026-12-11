@@ -192,10 +192,21 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
 
         cableTiles.ExceptWith(isolated);
         Feed((raidMap.Owner, raidMap.Comp, raidPowerComponent), grid, theme, power);
-        ApplyDoorPower(raidMap.Comp, grid, routable, cableTiles, theme, power);
+
+        // With a grid and the network joined, each district's cable is its own, fed by its own strip.
+        var districtGrid = power.Grid != null && power.JoinNetwork ? powerGridComponent : null;
+        if (districtGrid != null)
+        {
+            _powerGridSystem.AssignLowVoltageDistricts(districtGrid, tiles);
+            SplitLowVoltage(grid, districtGrid, tiles, cableTiles);
+        }
+
+        ApplyDoorPower(raidMap.Comp, grid, routable, cableTiles, theme, power, districtGrid);
 
         // Last, so the doors' runs are joined too.
-        if (power.JoinNetwork)
+        if (districtGrid != null)
+            ConnectDistricts(grid, routable, cableTiles, districtGrid, power.Cable);
+        else if (power.JoinNetwork)
             ConnectPlant(grid, routable, cableTiles, networkTile, power.Cable, isolated);
 
         // After the feed, which would cut it off: the light is a bus load of its own.
