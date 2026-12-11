@@ -29,7 +29,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsRaidPowerGridSystem))]
-public sealed class KsRaidPowerGridTest : GameTest
+public sealed partial class KsRaidPowerGridTest : GameTest
 {
     [TestPrototypes]
     private const string Prototypes = @"
@@ -103,11 +103,27 @@ public sealed class KsRaidPowerGridTest : GameTest
     private const float GenerationCapSeconds = 180f;
 
     /// <summary>
-    ///     Ticks for the chains to come up from the battery's start (measured lag at the live sizes is far below).
+    ///     The most ticks to wait for a chain to settle (battery fill or drain, relay switching). Far above the lag
+    ///         measured at the live sizes; a wait ends as soon as its condition holds, so the cap only matters on failure.
     /// </summary>
-    private const int SettleTicks = 200;
+    private const int SettleCapTicks = 1200;
 
-    private const int LagTicks = 120;
+    /// <summary>
+    ///     Runs ticks until <paramref name="condition"/> (evaluated on the server) holds, up to <see cref="SettleCapTicks"/>.
+    ///         The caller asserts afterwards, so a timeout reads as the assertion's own failure.
+    /// </summary>
+    private async Task WaitUntil(Func<bool> condition)
+    {
+        for (var tick = 0; tick < SettleCapTicks; tick++)
+        {
+            var holds = false;
+            await Server.WaitPost(() => holds = condition());
+            if (holds)
+                return;
+
+            await Pair.RunTicksSync(1);
+        }
+    }
 
     private async Task<EntityUid> MakeRaid(int seed)
     {
@@ -116,7 +132,8 @@ public sealed class KsRaidPowerGridTest : GameTest
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
         var raidMapUid = SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
         await Server.WaitPost(() => KsRaidTestHelpers.SleepNpcs(Pair, raidMapUid));
-        await Pair.RunTicksSync(SettleTicks);
+        await WaitUntil(() => SComp<KsRaidPowerGridComponent>(raidMapUid).Strips.Values.All(strip => IsDistrictLive(raidMapUid, strip)
+            && AllPowered(LoadsOf(raidMapUid, strip.Channel))));
         return raidMapUid;
     }
 
@@ -155,7 +172,9 @@ public sealed class KsRaidPowerGridTest : GameTest
 
     private async Task AssertOnlyDark(EntityUid raidMapUid, KsRaidPowerGridComponent gridComponent, int darkDistrict, string what)
     {
-        await Pair.RunTicksSync(LagTicks);
+        await WaitUntil(() => gridComponent.Strips.All(pair => pair.Key == darkDistrict
+            ? !IsDistrictLive(raidMapUid, pair.Value) && NonePowered(LoadsOf(raidMapUid, pair.Value.Channel))
+            : IsDistrictLive(raidMapUid, pair.Value) && AllPowered(LoadsOf(raidMapUid, pair.Value.Channel))));
         await Server.WaitAssertion(() =>
         {
             foreach (var (district, strip) in gridComponent.Strips)
@@ -269,7 +288,7 @@ public sealed class KsRaidPowerGridTest : GameTest
         var switchSystem = Server.System<KsPowerSwitchSystem>();
 
         await Server.WaitPost(() => switchSystem.SetOn(generatorUid, false));
-        await Pair.RunTicksSync(LagTicks);
+        await WaitUntil(() => gridComponent.Strips.Values.All(strip => !IsDistrictLive(raidMapUid, strip)));
         await Server.WaitAssertion(() =>
         {
             foreach (var strip in gridComponent.Strips.Values)
@@ -310,7 +329,7 @@ public sealed class KsRaidPowerGridTest : GameTest
             SEntMan.DeleteEntity(leadUid);
         });
 
-        await Pair.RunTicksSync(LagTicks);
+        await WaitUntil(() => !IsDistrictLive(raidMapUid, strip));
         await Server.WaitAssertion(() =>
         {
             Assert.That(IsDistrictLive(raidMapUid, strip), Is.False, "cutting the lead should put its district down");
@@ -324,7 +343,7 @@ public sealed class KsRaidPowerGridTest : GameTest
             SEntMan.SpawnAtPosition(LeadCable, mapSystem.GridTileToLocal(raidMap.GridUid, grid, strip.LeadTile!.Value));
         });
 
-        await Pair.RunTicksSync(LagTicks);
+        await WaitUntil(() => IsDistrictLive(raidMapUid, strip));
         await Server.WaitAssertion(() => Assert.That(IsDistrictLive(raidMapUid, strip), Is.True, "mending the lead should bring its district back"));
     }
 

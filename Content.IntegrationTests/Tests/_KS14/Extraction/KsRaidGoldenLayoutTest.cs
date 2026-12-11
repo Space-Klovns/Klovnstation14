@@ -285,13 +285,63 @@ public sealed class KsRaidGoldenLayoutTest : GameTest
   - ring: Belt
   - ring: Core
     powered: true
+
+# The sectored dungeon with the district power grid: a substation strip per district, the HV trunk and its lead
+# cable, one load channel per district. The live chain's machines, as the strips are what is being guarded.
+- type: ksRaidTheme
+  id: KsTestRaidThemeGoldenGrid
+  dungeon: KsTestDungeonSectored
+  requireCore: true
+  minCoreWalkRatio: 1.5
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 20
+  npcSafeDistance: 3
+  power:
+    generator: KsRaidPlantGeneratorHv
+    injector: KsRaidBusRelay
+    cable: CableApcExtension
+    joinNetwork: false
+    grid:
+      trunkCable: KsRaidCableHv
+      leadCable: KsRaidCableHvLead
+      feederCable: KsRaidCableMv
+      substation: KsRaidSubstation
+      apc: KsRaidApc
+      relay: KsRaidBusRelay
+      roomSign: SignElectricalMed
+  zones:
+  - ring: Outer
+    sectorWeight: 1
+    minSectors: 1
+    corridorLights: KsTestRaidBusLights
+    corridorLightSpacing: 4
+  - ring: Outer
+    sectorWeight: 2
+    maxSectors: 2
+    corridorLights: KsTestRaidBusLights
+    corridorLightSpacing: 4
+  - ring: Belt
+    corridorLights: KsTestRaidBusLights
+    corridorLightSpacing: 4
+  - ring: Core
+    powered: true
+    corridorLights: KsTestRaidBusLights
+    corridorLightSpacing: 4
 ";
+
+    private static readonly string[] GridStages =
+    [
+        "KsRaidPlantGeneratorHv", "KsRaidSubstation", "KsRaidApc", "KsRaidBusRelay", "KsRaidCableHvLead", "KsRaidCableHv",
+        "KsRaidCableMv", "KsTestRaidBusLight", "KsTestGoldenBeacon",
+    ];
 
     private sealed record Config(string Name, ProtoId<KsRaidThemePrototype> Theme, string[] Stages);
 
     private static readonly Config Plain = new("Plain", "KsTestRaidThemePopulated", ["KsTestRaidNpcA", "KsTestRaidNpcB", "KsTestRaidLoot", "KsTestGoldenBeacon"]);
     private static readonly Config Facility = new("Facility", "KsTestRaidThemeGoldenFacility", FacilityStages);
     private static readonly Config Sectored = new("Sectored", "KsTestRaidThemeGoldenSectored", SectoredStages);
+    private static readonly Config Grid = new("Grid", "KsTestRaidThemeGoldenGrid", GridStages);
 
     /// <summary>
     ///     The recorded digests, one per config, seed and kind (<c>dungeon</c> alone, or the whole <c>raid</c>). See
@@ -307,6 +357,14 @@ public sealed class KsRaidGoldenLayoutTest : GameTest
         ["Facility 3 raid"] = "layout=21:9b383546df0d tiles=1532:5ef2bee52969 entities=472:d5e97e91c979",
         ["Facility 4 dungeon"] = "dungeon=39:f1f6e03012fe tiles=1720:c5738802a7a1 entities=1783:4327a152affc",
         ["Facility 4 raid"] = "layout=23:e6e739bfc3be tiles=1707:c90c50aa5a52 entities=510:a68be5715ce5",
+        ["Grid 1 dungeon"] = "dungeon=154:72cbffba5cd2 tiles=7278:9ff1c71fb905 entities=5396:c4c297d82961",
+        ["Grid 1 raid"] = "layout=78:b273944ea198 tiles=7278:cbad58748e8d entities=1388:d17efc9c0741",
+        ["Grid 2 dungeon"] = "dungeon=122:b015f294e9f6 tiles=6606:0cd6c65b9a60 entities=5089:872dd9299778",
+        ["Grid 2 raid"] = "layout=65:ceaf745a3d16 tiles=6606:053c79ea0ee2 entities=1297:9cdc8f7e3b3b",
+        ["Grid 3 dungeon"] = "dungeon=147:ab120f91a297 tiles=7303:71bfd779400c entities=5446:03a613cdf477",
+        ["Grid 3 raid"] = "layout=75:ca459a02fa25 tiles=7303:dc447eb808f1 entities=1370:35d18c3ebdd5",
+        ["Grid 4 dungeon"] = "dungeon=148:623fc5392b8a tiles=6787:3611ff8b4b47 entities=5292:409969811420",
+        ["Grid 4 raid"] = "layout=74:5c66d24054ab tiles=6787:fbc893e54124 entities=1508:7554c82cdc49",
         ["Plain 1 dungeon"] = "dungeon=18:33bd2a1f4d01 tiles=1638:eb3bf77917dd entities=1214:4199acd32399",
         ["Plain 1 raid"] = "layout=19:f7e7ca0f651a tiles=1638:eb3bf77917dd entities=251:3b8a0a6fccc7",
         ["Plain 2 dungeon"] = "dungeon=18:85d9f3f951fe tiles=1707:d7c9bc3041fd entities=1282:a8119ccc043f",
@@ -341,6 +399,12 @@ public sealed class KsRaidGoldenLayoutTest : GameTest
     public Task SectoredThemeMakesTheRecordedMaps()
     {
         return CheckConfig(Sectored);
+    }
+
+    [Test]
+    public Task GridThemeMakesTheRecordedMaps()
+    {
+        return CheckConfig(Grid);
     }
 
     private async Task CheckConfig(Config config)
