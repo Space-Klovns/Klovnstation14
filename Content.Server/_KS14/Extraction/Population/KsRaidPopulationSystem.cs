@@ -10,6 +10,7 @@ using Content.Shared.EntityTable;
 using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Loot;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
@@ -35,6 +36,11 @@ public enum KsRaidSpawnKind : byte
     ///     A light from the zone's light table.
     /// </summary>
     Light,
+
+    /// <summary>
+    ///     A container the zone adds for its loot (<see cref="KsRaidLootContainers.Generated"/>).
+    /// </summary>
+    Container,
 }
 
 /// <summary>
@@ -232,6 +238,16 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         if (nearStrays != null)
             candidates.InsertRange(0, nearStrays);
 
+        // The zone's containers, found and added, before the loot that may go into them.
+        var generated = new List<KsRaidSpawn>();
+        var containers = zone.LootContainers != null && KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Loot)
+            ? PrepareContainers(run, room, zone.LootContainers, candidates, generated)
+            : null;
+        foreach (var spawn in generated)
+        {
+            yield return spawn;
+        }
+
         // Loot, then lights: lights light what is there, and take no tile from the NPCs or the loot. A room out of
         // free tiles stops there, the tables after it included.
         foreach (var (prototype, kind) in RollRoomTables(zone, run.Random))
@@ -239,12 +255,25 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
             if (!KsRaidTileSystem.RoomTakes(room, kind == KsRaidSpawnKind.Light ? KsRaidRoomPart.Lights : KsRaidRoomPart.Loot))
                 continue;
 
-            if (!TryTakeTiles(run, candidates, 1, out var tiles))
+            var spawnUid = kind == KsRaidSpawnKind.Item && containers != null
+                ? TrySpawnLoot(run, prototype, candidates, containers)
+                : TrySpawnOnFreeTile(run, prototype, candidates);
+            if (spawnUid == null)
                 yield break;
 
-            var spawnUid = SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(run.Grid.Owner, run.Grid.Comp, tiles[0]));
-            yield return new KsRaidSpawn(spawnUid, kind);
+            yield return new KsRaidSpawn(spawnUid.Value, kind);
         }
+    }
+
+    /// <summary>
+    ///     Spawns <paramref name="prototype"/> on a free tile of the room, null when it has none left.
+    /// </summary>
+    private EntityUid? TrySpawnOnFreeTile(KsRaidPopulationRun run, EntProtoId prototype, List<Vector2i> candidates)
+    {
+        if (!TryTakeTiles(run, candidates, 1, out var tiles))
+            return null;
+
+        return SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(run.Grid.Owner, run.Grid.Comp, tiles[0]));
     }
 
     /// <summary>

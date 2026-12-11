@@ -6,9 +6,12 @@ using Content.Server.NPC.Pathfinding;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Extraction.Themes.Hazards;
+using Content.Shared._KS14.Extraction.Themes.Loot;
+using Content.Server._KS14.Extraction.Population.Containers;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.EntityTable;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Extraction.Hazards;
 
@@ -17,6 +20,7 @@ public sealed partial class KsRaidHazardSystem
     [Dependency] private EntityTableSystem _entityTableSystem = default!;
     [Dependency] private PathfindingSystem _pathfindingSystem = default!;
     [Dependency] private KsRaidHazardLightSystem _hazardLightSystem = default!;
+    [Dependency] private KsRaidLootContainerSystem _lootContainerSystem = default!;
     [Dependency] private EntityQuery<NpcTileDangerComponent> _tileDangerQuery = default!;
 
     /// <summary>
@@ -81,7 +85,7 @@ public sealed partial class KsRaidHazardSystem
                 if (IsCutRoom(raidMap.Comp, tiles, taken, room))
                     continue;
 
-                SoakRoom(raidMap, grid, settings, hazardComponent, roomIndex, tiles, signed, random);
+                SoakRoom(raidMap, grid, settings, theme.Zones[zone].LootContainers, hazardComponent, roomIndex, tiles, signed, random);
                 taken.UnionWith(room.Tiles);
                 perZone[zone] = perZone.GetValueOrDefault(zone) + 1;
                 placed++;
@@ -209,10 +213,28 @@ public sealed partial class KsRaidHazardSystem
         return reach;
     }
 
+    /// <summary>
+    ///     Spawns a hot room's loot item into one of the pool's containers by the zone's share. False, spawning nothing,
+    ///         when it is to lie on the floor.
+    /// </summary>
+    private bool TryPlaceInContainer(EntProtoId prototype, KsRaidLootContainerPool pool, System.Random random)
+    {
+        if (!KsRaidLootContainerSystem.HasRoom(pool) || random.NextDouble() >= pool.Settings.Share)
+            return false;
+
+        var item = SpawnAtPosition(prototype, Transform(pool.Containers[0].Uid).Coordinates);
+        if (_lootContainerSystem.TryInsert(item, pool, random))
+            return true;
+
+        Del(item);
+        return false;
+    }
+
     private void SoakRoom(
         Entity<KsRaidMapComponent> raidMap,
         Entity<MapGridComponent> grid,
         KsRaidZoneHotRooms settings,
+        KsRaidLootContainers? lootContainers,
         KsRaidHazardComponent hazardComponent,
         int roomIndex,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
@@ -275,10 +297,14 @@ public sealed partial class KsRaidHazardSystem
         var lootTiles = free.FindAll(tile => !sourceTiles.Contains(tile));
         KsRaidRandom.Shuffle(lootTiles, random);
         var next = 0;
+        var containerPool = lootContainers is { Share: > 0f } ? _lootContainerSystem.GatherPool(grid, room.Tiles, lootContainers) : null;
         for (var roll = 0; roll < settings.LootRolls; roll++)
         {
             foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(settings.Loot), random))
             {
+                if (containerPool != null && TryPlaceInContainer(prototype, containerPool, random))
+                    continue;
+
                 if (next >= lootTiles.Count)
                     break;
 

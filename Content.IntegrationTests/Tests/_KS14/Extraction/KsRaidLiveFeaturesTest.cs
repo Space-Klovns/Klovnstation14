@@ -5,6 +5,10 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Population;
+using Content.Server._KS14.Extraction.Population.Containers;
+using Content.Shared._KS14.Extraction.Scoring;
+using Content.Shared.Item;
+using Robust.Shared.Containers;
 using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server.Power.Components;
@@ -75,6 +79,7 @@ public sealed class KsRaidLiveFeaturesTest : GameTest
         // Strays standing at the opening, by zone, over every raid.
         var straysOfZone = new Dictionary<int, int>();
         var strayZones = new HashSet<int>();
+        var lootPlaces = new Dictionary<string, (int Floor, int Container)>();
         for (var raid = 0; raid < raidsToMake.Count; raid++)
         {
             var (theme, seed) = raidsToMake[raid];
@@ -97,6 +102,7 @@ public sealed class KsRaidLiveFeaturesTest : GameTest
                 CheckGates(theme, (mapUid, raidMap), label);
                 CheckAirlocks(theme, (mapUid, raidMap), label);
                 CountStrays(theme, (mapUid, raidMap), straysOfZone, strayZones, label);
+                CountLootPlaces(theme, mapUid, lootPlaces, label);
             });
 
             await CheckDoorPower(theme, mapUid, label);
@@ -112,9 +118,53 @@ public sealed class KsRaidLiveFeaturesTest : GameTest
             TestContext.Out.WriteLine($"zone {zone}: {straysOfZone.GetValueOrDefault(zone)} strays standing at the opening over {raidsToMake.Count} raids");
         }
 
+        foreach (var (themeId, (floor, container)) in lootPlaces)
+        {
+            TestContext.Out.WriteLine($"{themeId}: loot on the floor {floor}, in containers {container}, over {Seeds.Length} raids");
+            Assert.That(container, Is.Positive, $"{themeId}: no loot went into a container over {Seeds.Length} raids");
+        }
+
         Assert.That(strayZones, Is.Not.Empty, "no sector kind of the module's themes has strays");
         Assert.That(strayZones.Sum(zone => straysOfZone.GetValueOrDefault(zone)), Is.GreaterThan(0),
             "no stray stood in a sector of a kind with strays in any raid");
+    }
+
+    /// <summary>
+    ///     Counts the raid's loot on the floor and in containers into <paramref name="places"/> by theme, in fit
+    ///         containers only: what a room's template locked away is no part of the count.
+    /// </summary>
+    private void CountLootPlaces(
+        KsRaidThemePrototype theme,
+        EntityUid mapUid,
+        Dictionary<string, (int Floor, int Container)> places,
+        string label)
+    {
+        var containerSystem = Server.System<SharedContainerSystem>();
+        var fitSystem = Server.System<KsRaidLootContainerSystem>();
+        var (floor, inContainers) = places.GetValueOrDefault(theme.ID);
+        var query = SEntMan.AllEntityQueryEnumerator<KsRaidLootComponent, TransformComponent>();
+        while (query.MoveNext(out var lootUid, out _, out var transformComponent))
+        {
+            if (transformComponent.MapUid != mapUid)
+                continue;
+
+            if (!containerSystem.TryGetContainingContainer((lootUid, null, null), out var container))
+            {
+                floor++;
+                continue;
+            }
+
+            // Loot in loot (a bag the table drops, with its contents) is not the population's doing.
+            if (SEntMan.HasComponent<KsRaidLootComponent>(container.Owner) || SEntMan.HasComponent<ItemComponent>(container.Owner))
+                continue;
+
+            // What a room's template put in a locker it keeps shut is loot already, as it always was; only the fit
+            // containers are the population's to fill, and the mechanism test checks that it fills no other.
+            if (fitSystem.TryGetKind(container.Owner, out _))
+                inContainers++;
+        }
+
+        places[theme.ID] = (floor, inContainers);
     }
 
     /// <summary>
