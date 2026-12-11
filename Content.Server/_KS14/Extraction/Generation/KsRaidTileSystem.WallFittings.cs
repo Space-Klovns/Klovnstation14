@@ -34,6 +34,26 @@ public sealed partial class KsRaidTileSystem
     }
 
     /// <summary>
+    ///     The side a fitting on the wall tile <paramref name="tile"/> is to face: <paramref name="preferred"/> if there
+    ///         is something to walk on there, else the first of the other three (north, east, south, west) that has. Null
+    ///         if the wall has no open side. A fitting facing a wall or a window is used by no one.
+    /// </summary>
+    public static Vector2i? FindOpenSide(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile, Vector2i preferred)
+    {
+        if (IsWalkable(tiles, tile + preferred))
+            return preferred;
+
+        foreach (var side in WallSides)
+        {
+            var offset = side.ToIntVec();
+            if (IsWalkable(tiles, tile + offset))
+                return offset;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     ///     Whether <paramref name="tile"/> is floor to stand a fitting on: a tile, and not one that counts as space
     ///         (lattice).
     /// </summary>

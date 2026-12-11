@@ -36,7 +36,9 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
     ///         approach up to <see cref="SignReach"/> tiles: a wall facing the way the door does, along its own wall or
     ///         one the approach passes through (an airlock's outer door), within as many tiles to either side; a wall
     ///         beside the approach within as many; or the wall across it within twice that. Faces the tile it is seen
-    ///         from, or points along <paramref name="arrowRotation"/> if given. False if no wall is near enough.
+    ///         from, or points along <paramref name="arrowRotation"/> if given. A sign without an arrow is turned to open
+    ///         floor if the side it would face has none, and a wall with none beside it takes none. False if no wall is
+    ///         near enough.
     /// </summary>
     public bool PlaceSign(
         Entity<MapGridComponent> grid,
@@ -110,8 +112,14 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
                 continue;
             }
 
+            // A sign reads from open floor: turned to the way it was asked to face, or failing that the nearest way
+            //   that has some (a flank wall at a corner, say, whose outward side is more wall).
+            Vector2i? readFrom = arrowRotation == null ? KsRaidTileSystem.FindOpenSide(tiles, tile, facing) : facing;
+            if (readFrom is not { } readFacing)
+                continue;
+
             signed.Add(tile);
-            var rotation = arrowRotation ?? new Vector2(facing.X, facing.Y).ToAngle() + KsRaidHazardSystem.WorldVecOffset;
+            var rotation = arrowRotation ?? new Vector2(readFacing.X, readFacing.Y).ToAngle() + KsRaidHazardSystem.WorldVecOffset;
             SpawnAttachedTo(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile), rotation: rotation);
             return true;
         }
