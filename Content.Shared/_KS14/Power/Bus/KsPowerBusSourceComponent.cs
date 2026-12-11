@@ -10,6 +10,13 @@ namespace Content.Shared._KS14.Power.Bus;
 public sealed partial class KsPowerBusSourceComponent : Component
 {
     /// <summary>
+    ///     The channel it feeds: loads of that channel only. 0 is the plain bus. Set in data; read when it registers,
+    ///         so not for writing at runtime.
+    /// </summary>
+    [DataField, ViewVariables(VVAccess.ReadOnly)]
+    public int Channel;
+
+    /// <summary>
     ///     Shown at the source when its map's bus comes up or goes down.
     /// </summary>
     [DataField]

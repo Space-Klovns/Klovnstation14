@@ -10,9 +10,9 @@ using Robust.Server.Audio;
 namespace Content.Server._KS14.Power.Bus;
 
 /// <summary>
-///     The wireless power bus: per map, every <see cref="KsPowerBusLoadComponent"/> has power exactly while some
-///         <see cref="KsPowerBusSourceComponent"/> on that map is powered. Driven by the sources' power changing,
-///         never polled.
+///     The wireless power bus: per map and channel, every <see cref="KsPowerBusLoadComponent"/> has power exactly while
+///         some <see cref="KsPowerBusSourceComponent"/> of its channel on that map is powered. Driven by the sources'
+///         power changing, never polled. Channel 0 is the plain bus: with no channels assigned, one bus per map.
 /// </summary>
 /// <remarks>
 ///     A load is switched through its power receiver's <c>NeedsPower</c> (false while live: powered with no cable;
@@ -33,11 +33,31 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
     private readonly List<EntityUid> _loadScratch = new();
 
     /// <summary>
-    ///     Whether the power bus of <paramref name="mapUid"/> is live.
+    ///     Whether the power bus of <paramref name="mapUid"/> is live on <paramref name="channel"/>.
     /// </summary>
-    public bool IsLive(EntityUid mapUid)
+    public bool IsLive(EntityUid mapUid, int channel = 0)
     {
-        return _busMapQuery.TryComp(mapUid, out var busMapComponent) && busMapComponent.LiveSources.Count > 0;
+        return _busMapQuery.TryComp(mapUid, out var busMapComponent)
+            && busMapComponent.LiveSources.TryGetValue(channel, out var liveSources)
+            && liveSources.Count > 0;
+    }
+
+    /// <summary>
+    ///     Joins every load of <paramref name="mapUid"/> to its bus again, asking for each one's channel anew: for when
+    ///         whatever answers <see cref="KsPowerBusGetLoadChannelEvent"/> has just learned its answers.
+    /// </summary>
+    public void RejoinLoads(EntityUid mapUid)
+    {
+        if (!_busMapQuery.TryComp(mapUid, out var busMapComponent))
+            return;
+
+        // A copy: joining moves a load out of the set and back in.
+        var loadUids = new List<EntityUid>(busMapComponent.Loads);
+        foreach (var loadUid in loadUids)
+        {
+            if (_loadQuery.TryComp(loadUid, out var loadComponent) && loadComponent.BusMap == mapUid)
+                JoinBus((loadUid, loadComponent), mapUid);
+        }
     }
 
     [SubscribeLocalEvent]
@@ -104,9 +124,14 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
             return;
         }
 
+        // Starts from the load's own channel; whatever answers may move it.
+        var channelEvent = new KsPowerBusGetLoadChannelEvent(load, joinedMapUid, load.Comp.Channel);
+        RaiseLocalEvent(ref channelEvent);
+
         load.Comp.BusMap = joinedMapUid;
+        load.Comp.BusChannel = channelEvent.Channel;
         EnsureComp<KsPowerBusMapComponent>(joinedMapUid).Loads.Add(load);
-        Apply(load, IsLive(joinedMapUid));
+        Apply(load, IsLive(joinedMapUid, channelEvent.Channel));
     }
 
     private void LeaveBus(Entity<KsPowerBusLoadComponent> load)
@@ -126,8 +151,14 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
 
         var busMapComponent = EnsureComp<KsPowerBusMapComponent>(mapUid);
         source.Comp.RegisteredMap = mapUid;
-        if (busMapComponent.LiveSources.Add(source) && busMapComponent.LiveSources.Count == 1)
-            SetBus((mapUid, busMapComponent), live: true);
+        if (!busMapComponent.LiveSources.TryGetValue(source.Comp.Channel, out var liveSources))
+        {
+            liveSources = new HashSet<EntityUid>();
+            busMapComponent.LiveSources[source.Comp.Channel] = liveSources;
+        }
+
+        if (liveSources.Add(source) && liveSources.Count == 1)
+            SetBus((mapUid, busMapComponent), source.Comp.Channel, live: true);
     }
 
     private void Unregister(Entity<KsPowerBusSourceComponent> source)
@@ -139,11 +170,15 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
         if (!_busMapQuery.TryComp(mapUid, out var busMapComponent) || TerminatingOrDeleted(mapUid))
             return;
 
-        if (busMapComponent.LiveSources.Remove(source) && busMapComponent.LiveSources.Count == 0)
-            SetBus((mapUid, busMapComponent), live: false);
+        var channel = source.Comp.Channel;
+        if (!busMapComponent.LiveSources.TryGetValue(channel, out var liveSources) || !liveSources.Remove(source) || liveSources.Count > 0)
+            return;
+
+        busMapComponent.LiveSources.Remove(channel);
+        SetBus((mapUid, busMapComponent), channel, live: false);
     }
 
-    private void SetBus(Entity<KsPowerBusMapComponent> map, bool live)
+    private void SetBus(Entity<KsPowerBusMapComponent> map, int channel, bool live)
     {
         var mapUid = map.Owner;
 
@@ -154,7 +189,7 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
         _loadScratch.AddRange(map.Comp.Loads);
         foreach (var loadUid in _loadScratch)
         {
-            if (_loadQuery.TryComp(loadUid, out var loadComponent) && loadComponent.BusMap == mapUid)
+            if (_loadQuery.TryComp(loadUid, out var loadComponent) && loadComponent.BusMap == mapUid && loadComponent.BusChannel == channel)
                 Apply((loadUid, loadComponent), live);
         }
 
@@ -164,7 +199,7 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
         var sourceQuery = EntityQueryEnumerator<KsPowerBusSourceComponent, TransformComponent>();
         while (sourceQuery.MoveNext(out var sourceUid, out var sourceComponent, out var transformComponent))
         {
-            if (transformComponent.MapUid != mapUid || TerminatingOrDeleted(sourceUid))
+            if (transformComponent.MapUid != mapUid || sourceComponent.Channel != channel || TerminatingOrDeleted(sourceUid))
                 continue;
 
             if ((live ? sourceComponent.OnlinePopup : sourceComponent.OfflinePopup) is { } popup)
@@ -173,7 +208,7 @@ public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
             _audioSystem.PlayPvs(live ? sourceComponent.OnlineSound : sourceComponent.OfflineSound, sourceUid);
         }
 
-        var ev = new KsPowerBusChangedEvent(mapUid, live);
+        var ev = new KsPowerBusChangedEvent(mapUid, live, channel);
         RaiseLocalEvent(ref ev);
     }
 

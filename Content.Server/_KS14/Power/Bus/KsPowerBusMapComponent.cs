@@ -7,10 +7,10 @@ namespace Content.Server._KS14.Power.Bus;
 public sealed partial class KsPowerBusMapComponent : Component
 {
     /// <summary>
-    ///     The sources live on it now.
+    ///     The sources live on it now, by channel; a channel with none live has no entry.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
-    public HashSet<EntityUid> LiveSources = new();
+    public Dictionary<int, HashSet<EntityUid>> LiveSources = new();
 
     /// <summary>
     ///     Every load on it, live or not: what a change of its bus switches, and nothing else.
