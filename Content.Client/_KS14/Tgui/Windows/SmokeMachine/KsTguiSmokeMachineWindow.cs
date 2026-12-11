@@ -1,0 +1,120 @@
+using System.Numerics;
+using Content.Client._KS14.Tgui.Controls;
+using Content.Client.UserInterface.Controls;
+using Content.Shared._KS14.Chemistry.SmokeMachine;
+using Content.Shared.Chemistry.Reagent;
+using Robust.Client.Graphics;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Prototypes;
+
+namespace Content.Client._KS14.Tgui.Windows.SmokeMachine;
+
+/// <summary>
+///     tgui's SmokeMachine: the dispersal tank with its power switch, a range button per setting, and the tank's contents
+///         with a purge button.
+/// </summary>
+public sealed partial class KsTguiSmokeMachineWindow : FancyWindow
+{
+    /// <summary>
+    ///     tg's tank bar turns bad below 30%.
+    /// </summary>
+    private const float LowTankFraction = 0.3f;
+
+    [Dependency] private IPrototypeManager _prototypeManager = default!;
+
+    private readonly KsTguiButton _powerButton;
+    private readonly KsTguiProgressBar _tankBar;
+    private readonly BoxContainer _rangeButtons;
+    private readonly BoxContainer _contents;
+
+    public event Action? OnTogglePower;
+    public event Action<int>? OnSetSetting;
+    public event Action? OnPurge;
+
+    public KsTguiSmokeMachineWindow()
+    {
+        IoCManager.InjectDependencies(this);
+
+        Title = Loc.GetString("ks-tgui-smoke-machine-title");
+        MinSize = new Vector2(350f, 0f);
+        SetWidth = 350f;
+
+        var root = new BoxContainer
+        {
+            Orientation = BoxContainer.LayoutOrientation.Vertical,
+            SeparationOverride = KsTguiSection.Gap,
+            Margin = new Thickness(6f),
+        };
+
+        _powerButton = new KsTguiButton();
+        _powerButton.OnPressed += _ => OnTogglePower?.Invoke();
+        var tankSection = new KsTguiSection { Title = Loc.GetString("ks-tgui-smoke-machine-tank"), Buttons = _powerButton };
+        var tankBody = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = KsTguiSection.Gap };
+        _tankBar = new KsTguiProgressBar { HorizontalExpand = true };
+        _tankBar.AddRange(KsTguiColor.Bad, float.NegativeInfinity, LowTankFraction);
+        tankBody.AddChild(_tankBar);
+        var settings = new KsTguiLabeledList();
+        _rangeButtons = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal };
+        settings.AddItem(Loc.GetString("ks-tgui-smoke-machine-range")).XamlChildren.Add(_rangeButtons);
+        tankBody.AddChild(settings);
+        tankSection.AddChild(tankBody);
+        root.AddChild(tankSection);
+
+        var purgeButton = new KsTguiButton { Text = Loc.GetString("ks-tgui-smoke-machine-purge"), Icon = KsTguiIcons.Trash };
+        purgeButton.OnPressed += _ => OnPurge?.Invoke();
+        var contentsSection = new KsTguiSection { Title = Loc.GetString("ks-tgui-smoke-machine-contents"), Buttons = purgeButton };
+        _contents = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical };
+        contentsSection.AddChild(_contents);
+        root.AddChild(contentsSection);
+
+        ContentsContainer.AddChild(root);
+    }
+
+    public void UpdateState(KsSmokeMachineBuiState state)
+    {
+        _powerButton.Text = Loc.GetString(state.On ? "ks-tgui-smoke-machine-on" : "ks-tgui-smoke-machine-off");
+        _powerButton.Icon = state.On ? KsTguiIcons.Power : KsTguiIcons.Times;
+        _powerButton.Selected = state.On;
+
+        // As tg: the bar is the fraction full, so its colour ranges are fractions too.
+        _tankBar.Value = state.MaxVolume > 0 ? state.Volume.Float() / state.MaxVolume.Float() : 0f;
+        _tankBar.Text = Loc.GetString("ks-tgui-smoke-machine-volume", ("volume", state.Volume.Float()), ("max", state.MaxVolume.Float()));
+
+        _rangeButtons.RemoveAllChildren();
+        for (var setting = 1; setting <= state.MaxSetting; setting++)
+        {
+            var chosen = setting;
+            var button = new KsTguiButton
+            {
+                Text = (setting * state.RangePerSetting).ToString(),
+                Icon = KsTguiIcons.Plus,
+                Selected = setting == state.Setting,
+            };
+            button.OnPressed += _ => OnSetSetting?.Invoke(chosen);
+            _rangeButtons.AddChild(button);
+        }
+
+        _contents.RemoveAllChildren();
+        foreach (var quantity in state.Contents)
+        {
+            var name = _prototypeManager.TryIndex<ReagentPrototype>(quantity.Reagent.Prototype, out var reagent)
+                ? reagent.LocalizedName
+                : quantity.Reagent.Prototype.ToString();
+            // The reagent's colour as a strip beside it, as the dispenser's reagent cards show it.
+            var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 4 };
+            row.AddChild(new PanelContainer
+            {
+                SetWidth = 4f,
+                VerticalExpand = true,
+                PanelOverride = new StyleBoxFlat { BackgroundColor = reagent?.SubstanceColor ?? Color.White },
+            });
+            row.AddChild(new Label
+            {
+                Text = Loc.GetString("ks-tgui-smoke-machine-reagent", ("amount", quantity.Quantity.Float()), ("reagent", name)),
+                StyleClasses = { "KsTguiLabelKey" },
+            });
+            _contents.AddChild(row);
+        }
+    }
+}
