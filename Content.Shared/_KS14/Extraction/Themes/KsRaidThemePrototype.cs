@@ -57,11 +57,12 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
     /// <summary>
     ///     The light under the facility's roof: what every tile of the raid grid is lit by before any lamp, as the map's
     ///         <see cref="AmbientLight"/> reaches only what is open to space. Drawn over the ambient by its alpha (opaque
-    ///         replaces it), and read the same way by the NPCs' sight. 10% grey by default (luminance 0.10): dim, and
-    ///         below what the raid NPCs' sight asks for (their minimumLightLevel), unless they have night vision.
+    ///         replaces it), and read the same way by the NPCs' sight. 10% grey at 163/255 alpha by default: over the
+    ///         raid's black ambient, about 6.4% light. Dim, and below what the raid NPCs' sight asks for (their
+    ///         minimumLightLevel), unless they have night vision.
     /// </summary>
     [DataField]
-    public Color RoofLight = new(0.10f, 0.10f, 0.10f);
+    public Color RoofLight = new(0.10f, 0.10f, 0.10f, 163f / 255f);
 
     /// <summary>
     ///     The air is the standard oxygen and nitrogen mixture at this temperature.

@@ -187,7 +187,8 @@ public sealed class KsRaidDarkNpcTest : GameTest
     }
 
     /// <summary>
-    ///     The raid's ambient light, what the roof over its grid leaves inside before any lamp, is 10% (as the owner asked),
+    ///     The raid's ambient light, what the roof over its grid leaves inside before any lamp, is 10% grey at 150 to 175
+    ///         alpha (as the owner asked),
     ///         and no raid NPC without night vision sees a hostile it alone lights, though one under a lamp is seen.
     /// </summary>
     [Test]
@@ -202,7 +203,8 @@ public sealed class KsRaidDarkNpcTest : GameTest
         await OverrideCVar(Side.Server, KsCCVars.NpcLightDetection, true);
 
         var raidNpcs = GetRaidNpcs(out _ambient);
-        Assert.That(_ambient.R, Is.EqualTo(0.10f).Within(0.005f), "the raid's ambient light is 10%");
+        Assert.That(_ambient.R, Is.EqualTo(0.10f).Within(0.005f), "the raid's roof light is 10% grey");
+        Assert.That(_ambient.A, Is.InRange(150f / 255f, 175f / 255f), "the raid's roof light is drawn at 150 to 175 alpha");
         Assert.That(raidNpcs, Is.Not.Empty, "the module's raids place no NPC");
 
         var checkedNanoTrasen = 0;
@@ -284,7 +286,8 @@ public sealed class KsRaidDarkNpcTest : GameTest
                 var level = lightSystem.GetLightLevel(probeUid);
                 SEntMan.DeleteEntity(probeUid);
                 levels.Add($"{x}:{level:0.000}");
-                if (level >= aimLevel * 0.4f && level <= aimLevel * 0.8f)
+                // Below 70% of the stock aim level: the raid NPCs see from 80% of it (0.08), just above the raid's own light.
+                if (level >= aimLevel * 0.4f && level <= aimLevel * 0.7f)
                     found = x;
             }
         });
