@@ -282,7 +282,7 @@ public sealed partial class KsPlanetSystem
                     restitution: fixture.Restitution);
             }
 
-            // Spawned without fixtures, the body had its collision switched off.
+            // Spawned with no fixtures, so collision starts off.
             _physics.SetCanCollide(proxy, true);
             proxies.Add(proxy);
         }

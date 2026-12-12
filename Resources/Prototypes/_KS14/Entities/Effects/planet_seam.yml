@@ -31,7 +31,7 @@
     keepPulls: true
     rendered: false
 
-# Something solid just inside one edge, stood in for just past the opposite one. Its fixtures are copied in code.
+# Something solid just inside one edge, stood in for just past the opposite one. Its fixtures are copied in code, which then turns its collision on.
 - type: entity
   id: KsPlanetSeamProxy
   name: planet seam stand-in
@@ -40,5 +40,6 @@
   components:
   - type: Physics
     bodyType: Static
+    canCollide: false
   - type: Fixtures
   - type: KsPlanetSeamProxy
