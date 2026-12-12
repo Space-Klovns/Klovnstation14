@@ -384,7 +384,7 @@ public sealed partial class KsRaidSecurityTest
 
         await ForEachGatedLayout(_countsTheme, (theme, raidMap, security, label) =>
         {
-            var groups = SEntMan.System<KsRaidHazardSystem>().GetGroups(raidMap.Comp);
+            var groups = KsRaidTileSystem.GetGroups(raidMap.Comp);
             Assert.That(security.Fixtures.Select(fixture => fixture.Kind), Has.None.EqualTo(KsRaidSecurityKind.Checkpoint), $"{label}: no checkpoint without a checkpoint chance");
 
             for (var zone = 0; zone < theme.Zones.Count; zone++)

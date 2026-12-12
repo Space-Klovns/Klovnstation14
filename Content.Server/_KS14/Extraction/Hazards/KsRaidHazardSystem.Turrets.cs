@@ -75,7 +75,7 @@ public sealed partial class KsRaidHazardSystem
 
         var tiles = _raidTileSystem.ClassifyTiles(grid);
         var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMap.Comp, grid);
-        var groups = GetGroups(raidMap.Comp);
+        var groups = KsRaidTileSystem.GetGroups(raidMap.Comp);
 
         // The plant, and the corridor lights: a turret never shares a tile with one.
         var reserved = _raidReservations.Collect(
@@ -128,7 +128,7 @@ public sealed partial class KsRaidHazardSystem
             var inRoom = roomOfTile.TryGetValue(tile, out var roomIndex);
             var groupIndex = inRoom
                 ? groupOfRoom[roomIndex]
-                : GetGroupIndexOfTile(raidMap.Comp, groups, tile, tileZone);
+                : KsRaidTileSystem.GetGroupIndexOfTile(raidMap.Comp, groups, tile, tileZone);
             if (groupIndex < 0 || groups[groupIndex].Zone != tileZone)
                 continue;
 

@@ -30,7 +30,6 @@ namespace Content.Server._KS14.Extraction.Hazards;
 /// </remarks>
 public sealed partial class KsRaidBreachSystem : EntitySystem
 {
-    [Dependency] private KsRaidHazardSystem _hazardSystem = default!;
     [Dependency] private KsRaidWallSignSystem _wallSignSystem = default!;
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
@@ -56,7 +55,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
 
         var hazardComponent = EnsureComp<KsRaidHazardComponent>(raidMap.Owner);
         var tiles = _raidTileSystem.ClassifyTiles(grid);
-        var groups = _hazardSystem.GetGroups(raidMap.Comp);
+        var groups = KsRaidTileSystem.GetGroups(raidMap.Comp);
 
         var signed = new HashSet<Vector2i>();
         var voidTiles = new HashSet<Vector2i>();
@@ -121,7 +120,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         System.Random random)
     {
         var room = raidMap.Comp.Rooms[roomIndex];
-        var doors = KsRaidHazardSystem.GetRoomDoors(raidMap.Comp, room, tiles);
+        var doors = KsRaidTileSystem.GetRoomDoors(raidMap.Comp, room, tiles);
         var candidates = GetCandidates(raidMap.Comp, room, doors, settings, tiles, settings.WallBites ? GetMountedWalls(grid) : new HashSet<Vector2i>(), random);
 
         // A room that takes no hazards keeps its floor, its walls and its door, whatever room the breach is in.
