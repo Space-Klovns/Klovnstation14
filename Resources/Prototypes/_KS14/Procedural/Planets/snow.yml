@@ -1,8 +1,8 @@
-# Ice moon, -1024 to 1024: snowfields broken by rock, frozen lakes, and rivers of liquid plasma
+# Ice moon, -512 to 512: snowfields broken by rock, frozen lakes, and rivers of liquid plasma
 # that break in places so they can be crossed.
 - type: ksPlanet
   id: SnowPlanet
-  size: 2048,2048
+  size: 1024,1024
   wrap: true
   baseTile: FloorSnow
   tiles:
@@ -229,8 +229,7 @@
   - type: ExplosionAirtightGrid
   - type: RadiationGridResistance
 
-# A smaller one, for dev starts straight onto a planet (klovn.planet.force): -512 to 512.
+# The same planet under the name dev starts straight onto a planet (klovn.planet.force) have used.
 - type: ksPlanet
   parent: SnowPlanet
   id: DevSnowPlanet
-  size: 1024,1024
