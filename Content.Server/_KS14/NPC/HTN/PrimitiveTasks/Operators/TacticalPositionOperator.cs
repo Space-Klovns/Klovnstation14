@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Server._KS14.NPC.Exposure;
+using Content.Server._KS14.NPC.Funnel;
 using Content.Server._KS14.NPC.KillZones;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
@@ -44,6 +45,7 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private NpcTacticalPositionClaimSystem _npcTacticalPositionClaimSystem = default!;
     [Dependency] private NpcKillZoneSystem _npcKillZoneSystem = default!;
+    [Dependency] private NpcFunnelSystem _npcFunnelSystem = default!;
     [Dependency] private NpcExposureSystem _npcExposureSystem = default!;
     [Dependency] private NpcLineOfFireSystem _npcLineOfFireSystem = default!;
     [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
@@ -177,6 +179,16 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
     [DataField] public string? FovReferenceCoordinatesKey;
 
     [DataField] public float FovAngle = 65f;
+
+    /// <summary>
+    ///     If set, scores whether a candidate is in a narrow corridor in the lane of the hostile at
+    ///         <see cref="FunnelReferenceCoordinatesKey"/> (see <see cref="NpcFunnelSystem"/>), 1 for in one, 0 for not.
+    ///         An inverse curve keeps the owner out of the funnel. Needs <see cref="FunnelReferenceCoordinatesKey"/> and
+    ///         the owner to have an <see cref="NpcFunnelComponent"/>.
+    /// </summary>
+    [DataField] public IUtilityCurve? FunnelCurve;
+
+    [DataField] public string? FunnelReferenceCoordinatesKey;
 
     [DataField] public IUtilityCurve FovCurve = new BoolCurve();
 

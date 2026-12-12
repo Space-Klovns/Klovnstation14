@@ -3412,13 +3412,14 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
         bool withSquadmate = false,
         System.Action<IEntityManager, EntityUid, EntityUid>? stage = null,
         bool withPen = false,
+        bool withCorridor = false,
         ProtoId<HTNCompoundPrototype>? root = null)
     {
         var protoManager = Pair.Server.ResolveDependency<IPrototypeManager>();
         if (!protoManager.HasIndex(_operativeRoot))
             Assert.Ignore("the operative HTN is in the private _KsModule submodule, which is not present");
 
-        var (entManager, mobUid) = await SetUpOperativeInRoom(mobPrototype, withSquadmate, withPen);
+        var (entManager, mobUid) = await SetUpOperativeInRoom(mobPrototype, withSquadmate, withPen, withCorridor);
         var sensorSystem = entManager.System<NpcSensorSystem>();
         var squadSystem = entManager.System<NpcSquadSystem>();
         var timing = Pair.Server.ResolveDependency<IGameTiming>();
@@ -3478,11 +3479,13 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
     ///     A lone operative stand-in in a small walled room with one airlock, left long enough for the navmesh
     ///         to build and its one-man squad to form.
     /// </summary>
+    /// <param name="withCorridor">Also walls off a one-tile corridor along y 3, x 1 to 4, open to the room at its east end.</param>
     /// <param name="withPen">Also fences off the room's corner at 0,0 with grilles, before the navmesh builds: what is in it
     ///     can be seen, and nothing can walk to it.</param>
     private async Task<(IEntityManager EntManager, EntityUid MobUid)> SetUpOperativeInRoom(string mobPrototype = SyndicateMob,
         bool withSquadmate = false,
-        bool withPen = false)
+        bool withPen = false,
+        bool withCorridor = false)
     {
         var server = Pair.Server;
         var entManager = server.ResolveDependency<IEntityManager>();
@@ -3510,6 +3513,16 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
 
             if (withSquadmate)
                 SpawnAt(entManager, SyndicateMob, gridUid, 2, 1);
+
+            if (withCorridor)
+            {
+                // A corridor one tile wide, from 1,3 to 4,3, opening east into the room.
+                for (var x = 1; x <= 4; x++)
+                {
+                    SpawnAt(entManager, "WallSolid", gridUid, x, 2);
+                    SpawnAt(entManager, "WallSolid", gridUid, x, 4);
+                }
+            }
 
             if (withPen)
             {

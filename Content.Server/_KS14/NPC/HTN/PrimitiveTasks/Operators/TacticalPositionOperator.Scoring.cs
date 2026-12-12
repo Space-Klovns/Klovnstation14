@@ -24,6 +24,7 @@ public sealed partial class TacticalPositionOperator
             + (CoverStepCurve is not null && LosReferenceCoordinatesKey is not null ? 1 : 0)
             + (WallCurve is not null ? 1 : 0)
             + (FovReferenceCoordinatesKey is not null ? 1 : 0)
+            + (FunnelCurve is not null && FunnelReferenceCoordinatesKey is not null ? 1 : 0)
             + (RandomProbability > 0f ? 1 : 0)
             + (KillZoneAvoidance > 0f ? 1 : 0)
             + (_plan.CrossfireDirections.Count > 0 ? 1 : 0)
@@ -130,6 +131,12 @@ public sealed partial class TacticalPositionOperator
         if (FovReferenceCoordinatesKey is not null &&
             blackboard.TryGetValue<EntityCoordinates>(FovReferenceCoordinatesKey, out var fovReference, _entityManager) &&
             !TryApplyCurve(ref score, FovCurve, EvaluateFov(owner, candidate.Coordinates, fovReference, FovAngle), considerationCount))
+            return 0f;
+
+        if (FunnelCurve is not null &&
+            FunnelReferenceCoordinatesKey is not null &&
+            blackboard.TryGetValue<EntityCoordinates>(FunnelReferenceCoordinatesKey, out var funnelReference, _entityManager) &&
+            !TryApplyCurve(ref score, FunnelCurve, _npcFunnelSystem.IsInLane(owner, candidate.Coordinates, funnelReference) ? 1f : 0f, considerationCount))
             return 0f;
 
         if (RandomProbability > 0f &&
