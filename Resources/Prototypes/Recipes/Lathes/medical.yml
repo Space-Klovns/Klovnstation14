@@ -233,9 +233,10 @@
     Steel: 100
     Wood: 100
 
+# KS14: the lathe makes the medical syringe gun; the old one is a traitor item
 - type: latheRecipe
-  id: LauncherSyringe
-  result: LauncherSyringe
+  id: KsMedicalSyringeGun # KS14: LauncherSyringe -> KsMedicalSyringeGun
+  result: KsWeaponMedicalSyringeGun # KS14: LauncherSyringe -> KsWeaponMedicalSyringeGun
   completetime: 10
   materials:
     Silver: 200
@@ -243,14 +244,7 @@
     Plastic: 200
     Glass: 100
 
-- type: latheRecipe
-  id: MiniSyringe
-  result: MiniSyringe
-  completetime: 2
-  materials:
-    Steel: 200
-    Glass: 100
-    Plastic: 100
+# KS14: mini syringes removed, guns fire ordinary syringes
 
 - type: latheRecipe
   id: JetInjector

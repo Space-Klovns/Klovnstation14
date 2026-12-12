@@ -68,11 +68,13 @@ public sealed class PlumbingPillPressToggleMessage : BoundUserInterfaceMessage
 }
 
 /// <summary>
-///     Message to set the dosage (1–20).
+///     Message to set the dosage (1–40). KS14: was 1–20
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class PlumbingPillPressSetDosageMessage : BoundUserInterfaceMessage
 {
+    public const uint KsMaxDosage = 40; // KS14: shared so the window and the server agree, matches the ChemMaster
+
     public uint Dosage { get; }
 
     public PlumbingPillPressSetDosageMessage(uint dosage)

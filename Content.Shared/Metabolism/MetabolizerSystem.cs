@@ -162,7 +162,7 @@ public sealed partial class MetabolizerSystem : EntitySystem
             if (ev.Reagents.Contains(reagent))
                 continue;
 
-            if (proto.Metabolisms is null || !proto.Metabolisms.Metabolisms.TryGetValue(stage, out var entry))
+            if (proto.Metabolisms is null || !proto.Metabolisms.Metabolisms.TryGetValue(solutionData.KsEffectsStage ?? stage /* KS14 */, out var entry))
             {
                 var mostToTransfer = FixedPoint2.Clamp(solutionData.TransferRate, 0, quantity);
 

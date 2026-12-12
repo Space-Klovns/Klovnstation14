@@ -2,7 +2,7 @@
   parent: [BaseStorageItem, BaseGunWieldable, BaseMinorContraband]
   id: WeaponSyringeShotgun
   name: syringe shotgun
-  description: Made from a syringe gun, this unwieldy crime against humanity lets you shoot up to 5 syringes at a time. Takes mini-syringes.
+  description: Made from a syringe gun, this unwieldy crime against humanity lets you shoot up to 5 syringes at a time. Takes syringes.
   components:
   - type: Storage
     maxItemSize: Normal

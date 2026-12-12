@@ -67,6 +67,15 @@ public sealed partial class MetabolizerComponent : Component
             TransferSolutionName = BloodstreamComponent.DefaultBloodSolutionName,
             TransferEfficacy = 0.5
         },
+        // KS14 start: pills sit in their own stomach solution and reach the blood whole
+        ["KsPillDigestion"] = new()
+        {
+            SolutionName = Content.Shared.Body.Systems.StomachSystem.KsPillSolutionName,
+            SolutionOnBody = false,
+            TransferSolutionName = BloodstreamComponent.DefaultBloodSolutionName,
+            KsEffectsStage = "Digestion",
+        },
+        // KS14 end
         ["Bloodstream"] = new()
         {
             SolutionName = BloodstreamComponent.DefaultBloodSolutionName,

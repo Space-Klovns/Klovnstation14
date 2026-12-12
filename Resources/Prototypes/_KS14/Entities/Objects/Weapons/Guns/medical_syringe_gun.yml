@@ -1,0 +1,60 @@
+# tgstation's medical syringe gun: one ordinary syringe, fired so it embeds and drips its contents in.
+- type: entity
+  parent: [BaseStorageItem, BaseMedicalContraband]
+  id: KsWeaponMedicalSyringeGun
+  name: medical syringe gun
+  description: A spring loaded gun designed to fit syringes, used to incapacitate unruly patients from a distance.
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Weapons/Guns/medical_syringe_gun.rsi
+    layers:
+    - state: icon
+    - state: loaded
+      map: [ loaded ]
+      visible: false
+  - type: Appearance
+  - type: ItemMapper
+    spriteLayers:
+    - loaded
+    mapLayers:
+      loaded:
+        whitelist:
+          tags:
+          - SyringeGunAmmo
+  - type: Item
+    size: Large
+    sprite: _KS14/Objects/Weapons/Guns/medical_syringe_gun_inhands_64x.rsi
+    shape:
+    - 0,0,3,1
+  - type: Clothing
+    sprite: _KS14/Objects/Weapons/Guns/medical_syringe_gun_worn.rsi
+    quickEquip: false
+    slots:
+    - Back
+    - suitStorage
+  - type: Storage
+    maxItemSize: Normal
+    grid:
+    - 0,0,0,0
+    whitelist:
+      tags:
+      - SyringeGunAmmo
+  - type: Gun
+    fireRate: 1
+    selectedMode: SemiAuto
+    availableModes:
+    - SemiAuto
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/syringe_gun.ogg
+    soundEmpty:
+      path: /Audio/Weapons/Guns/Empty/empty.ogg
+    clumsyProof: true
+  - type: ContainerAmmoProvider
+    container: storagebase
+  - type: ContainerContainer
+    containers:
+      storagebase: !type:Container
+        ents: []
+  - type: PhysicalComposition
+    materialComposition:
+      Steel: 500

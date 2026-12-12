@@ -1,0 +1,27 @@
+# Swallowed pills sit in their own stomach solution, which this stage absorbs. It comes right after Digestion, in
+#     every stomach that has its own list of stages.
+- type: !PartialOnly entity
+  id: OrganBaseStomach
+  components:
+  - type: Metabolizer
+    stages:
+    - !Index:1 KsPillDigestion
+
+- type: !PartialOnly entity
+  id: OrganDionaStomach
+  components:
+  - type: Metabolizer
+    stages:
+    - !Index:1 KsPillDigestion
+
+- type: !PartialOnly entity
+  id: OrganSlimePersonCore
+  components:
+  - type: Metabolizer
+    stages:
+    - !Index:1 KsPillDigestion
+
+# Pills are swallowed into the pill solution; the Pill edible type picks it.
+- type: !PartialOnly edible
+  id: Pill
+  ksStomachSolution: ksPillStomach

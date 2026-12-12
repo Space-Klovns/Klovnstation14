@@ -16,7 +16,7 @@ public sealed partial class StomachSystem : EntitySystem
         return Resolve(entity, ref entity.Comp1, logMissing: false)
             && _solutionContainerSystem.ResolveSolution((entity, entity.Comp2), DefaultSolutionName, ref entity.Comp1.Solution, out var stomachSolution)
             // TODO: For now no partial transfers. Potentially change by design
-            && stomachSolution.CanAddSolution(solution);
+            && solution.Volume <= KsGetAvailableVolume(entity) /* KS14: was stomachSolution.CanAddSolution(solution), the pill solution shares the room */;
     }
 
     public bool TryTransferSolution(Entity<StomachComponent?, SolutionManagerComponent?> entity, Solution solution)

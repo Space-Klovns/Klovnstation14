@@ -1,7 +1,13 @@
 <BoxContainer
     xmlns="https://spacestation14.io"
     VerticalExpand="True"
+    Orientation="Horizontal"> <!-- KS14: Vertical -> Horizontal, so the chemicals can sit in a column to the right -->
+<!-- KS14 start: the stock content is the left column -->
+<BoxContainer
+    VerticalExpand="True"
+    HorizontalExpand="True"
     Orientation="Vertical">
+<!-- KS14 end -->
     <Label
         Name="NoPatientDataText"
         Text="{Loc health-analyzer-window-no-patient-data-text}" />
@@ -51,4 +57,11 @@
         Orientation="Vertical">
     </BoxContainer>
 
+<!-- KS14 start: closes the left column; chemicals in the blood and stomach, filled from code, in a column to the right -->
+</BoxContainer>
+
+    <PanelContainer Name="KsChemicalsDivider" Visible="False" StyleClasses="LowDivider" Margin="5 0" />
+
+    <BoxContainer Name="KsChemicalsContainer" Visible="False" Orientation="Vertical" MinWidth="180" />
+<!-- KS14 end -->
 </BoxContainer>

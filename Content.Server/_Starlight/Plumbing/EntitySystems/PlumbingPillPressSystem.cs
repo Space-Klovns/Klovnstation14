@@ -39,7 +39,7 @@ public sealed partial class PlumbingPillPressSystem : EntitySystem
     private const int MaxOutputEntitiesOnTile = 30;
 
     /// <summary>Max dosage matches the ChemMaster limit.</summary>
-    private const uint MaxDosage = 20;
+    private const uint MaxDosage = PlumbingPillPressSetDosageMessage.KsMaxDosage; // KS14: was 20
     private const uint MinDosage = 1;
     private const uint MaxPillTypes = SharedChemMaster.PillTypes;
 

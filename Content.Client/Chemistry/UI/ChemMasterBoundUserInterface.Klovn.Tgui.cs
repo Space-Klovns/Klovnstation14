@@ -36,6 +36,10 @@ public sealed partial class ChemMasterBoundUserInterface
         window.OnPillTypePressed += pillType => SendMessage(new ChemMasterSetPillTypeMessage(pillType));
         window.OnReagentButtonPressed += (id, amount, isBuffer) => SendMessage(new ChemMasterReagentAmountButtonMessage(id, amount, isBuffer));
         window.OnToggleValveButtonPressed += () => SendMessage(new ChemMasterToggleValveMessage());
+        window.OnRemember += KsRemember;
+        window.OnRelabel += KsRelabel;
+        if (KsGetRelabelMaxLength() is { } maxLength)
+            window.SetRelabelMaxLength(maxLength);
         return true;
     }
 }

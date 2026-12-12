@@ -29,6 +29,18 @@ public struct HealthAnalyzerUiState
     public bool? Bleeding;
     public bool? Unrevivable;
 
+    // KS14 start
+    /// <summary>
+    /// Reagents in the bloodstream, blood itself left out. Null when not scanned.
+    /// </summary>
+    public List<Content.Shared.Chemistry.Reagent.ReagentQuantity>? KsBloodReagents;
+
+    /// <summary>
+    /// Reagents still in the stomachs, waiting to be absorbed. Null when not scanned.
+    /// </summary>
+    public List<Content.Shared.Chemistry.Reagent.ReagentQuantity>? KsStomachReagents;
+    // KS14 end
+
     public HealthAnalyzerUiState() { }
 
     public HealthAnalyzerUiState(NetEntity? targetEntity, float temperature, float bloodLevel, bool? scanMode, bool? bleeding, bool? unrevivable)

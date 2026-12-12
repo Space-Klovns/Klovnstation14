@@ -23,3 +23,25 @@
       components:
       - Physics
   - type: WeightlessnessStatusEffect
+
+# Does nothing itself: norepinephric acid adds it with each step of eye damage and waits for it to run out before the
+#     next, so the damage comes in steps a few seconds apart.
+- type: entity
+  parent: MobStatusEffectDebuff
+  id: KsStatusEffectEyeStrain
+  name: eye strain
+  components:
+  - type: StatusEffect
+    whitelist:
+      components:
+      - Blindable
+
+# Doubles the blood lost while bleeding. Hemorrhinol keeps it going while it is in the blood.
+- type: entity
+  parent: MobStatusEffectDebuff
+  id: KsStatusEffectHemorrhageSevere
+  name: severe hemorrhage
+  components:
+  - type: HemophiliaStatusEffect
+    bleedReductionMultiplier: 1
+    bleedAmountMultiplier: 2

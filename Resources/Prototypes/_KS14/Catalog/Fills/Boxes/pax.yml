@@ -1,0 +1,32 @@
+# The CMO's box of pax syringes, for calming a patient down from a distance with the syringe gun.
+- type: entity
+  parent: [BoxCardboard, BaseMedicalContraband]
+  id: KsBoxPax
+  name: pax syringe box
+  description: A box of syringes filled with pax, for patients who won't stop swinging.
+  components:
+  - type: Storage
+    grid:
+    - 0,0,2,2
+  - type: EntityTableContainerFill
+    containers:
+      storagebase:
+        id: KsSyringePax
+        amount: 9
+  - type: Sprite
+    layers:
+    - state: box
+    - state: syringe
+
+- type: entity
+  parent: PrefilledSyringe
+  id: KsSyringePax
+  suffix: pax
+  components:
+  - type: Label
+    currentLabel: reagent-name-pax
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: Pax
+        Quantity: 15

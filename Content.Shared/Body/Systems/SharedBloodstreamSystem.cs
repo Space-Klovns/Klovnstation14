@@ -340,6 +340,11 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
             // TODO: Use Solutions API for this when it exists
             TryRegulateBloodLevel(ent.AsNullable(), ent.Comp.BloodReferenceSolution.Volume);
         }
+
+        // KS14 start: the temporary solution is emptied too; the metabolizers empty the rest of the body's solutions
+        if (SolutionContainer.ResolveSolution(ent.Owner, ent.Comp.BloodTemporarySolutionName, ref ent.Comp.TemporarySolution))
+            SolutionContainer.RemoveAllSolution(ent.Comp.TemporarySolution.Value);
+        // KS14 end
     }
 
     private void OnMetabolismExclusion(Entity<BloodstreamComponent> ent, ref MetabolismExclusionEvent args)
@@ -519,6 +524,7 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
         }
 
         var leakedBlood = SolutionContainer.SplitSolution(ent.Comp.BloodSolution.Value, amount);
+        KsKeepStayingReagents(ent.Comp.BloodSolution.Value, leakedBlood); // KS14
 
         if (!SolutionContainer.ResolveSolution(ent.Owner, ent.Comp.BloodTemporarySolutionName, ref ent.Comp.TemporarySolution, out var tempSolution))
             return true;

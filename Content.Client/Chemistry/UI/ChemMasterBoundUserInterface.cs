@@ -27,6 +27,8 @@ namespace Content.Client.Chemistry.UI
         {
             base.Open();
 
+            KsOpenRemember(); // KS14
+
             if (KsTryOpenTgui()) // KS14
                 return;
 
@@ -65,6 +67,7 @@ namespace Content.Client.Chemistry.UI
 
             _window.OnReagentButtonPressed += (args, button) => SendMessage(new ChemMasterReagentAmountButtonMessage(button.Id, button.Amount, button.IsBuffer));
             _window.OnToggleValveButtonPressed += () => SendMessage(new ChemMasterToggleValveMessage()); // Starlight-edit: Plumbing valve
+            KsWireWindow(_window); // KS14
         }
 
         /// <summary>
@@ -79,6 +82,7 @@ namespace Content.Client.Chemistry.UI
             base.UpdateState(state);
 
             var castState = (ChemMasterBoundUserInterfaceState)state;
+            KsReplayRemembered(castState); // KS14
 
             _window?.UpdateState(castState); // Update window state
             _ksTguiWindow?.UpdateState(castState); // KS14

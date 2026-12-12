@@ -9,3 +9,9 @@ reagent-effect-condition-guidebook-blood-reagent-threshold =
 
 reagent-effect-condition-guidebook-total-damage =
     the target has taken at least {NATURALFIXED($min, 2)} damage
+
+ks-entity-condition-guidebook-status-effect =
+    the target { $inverted ->
+        [true] isn't under
+        *[false] is under
+    } { $effect }

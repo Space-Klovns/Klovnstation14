@@ -16,6 +16,13 @@
                 <!-- Starlight-end -->
             </BoxContainer>
 
+            <!-- KS14 start: relabels the container in the input slot -->
+            <BoxContainer Name="KsRelabelRow" Access="Public" Orientation="Horizontal" Visible="False">
+                <LineEdit Name="KsRelabelLineEdit" Access="Public" HorizontalExpand="True" PlaceHolder="{Loc 'ks-tgui-chem-container-label-placeholder'}" />
+                <Button Name="KsRelabelButton" Access="Public" Text="{Loc 'ks-tgui-chem-container-relabel'}" />
+            </BoxContainer>
+            <!-- KS14 end -->
+
             <PanelContainer VerticalExpand="True" MinSize="0 200">
                 <PanelContainer.PanelOverride>
                     <gfx:StyleBoxFlat BackgroundColor="#1B1B1E" />

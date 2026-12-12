@@ -28,3 +28,9 @@ reagent-effect-guidebook-add-to-chemicals =
         [1] к
        *[-1] из
     } решение
+
+ks-entity-effect-guidebook-random =
+    { $chance ->
+        [1] Каждый раз одно случайное из:
+        *[other] иногда одно случайное из:
+    } { $effects }
