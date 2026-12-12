@@ -9,8 +9,6 @@ namespace Content.Server._KS14.Extraction.Power;
 /// </summary>
 public static class KsRaidSpotPicker
 {
-    private static readonly Vector2i[] Neighbours = KsRaidTileSystem.Neighbours;
-
     /// <summary>
     ///     The candidate spots that start on <paramref name="tile"/> of a room, each the tiles one group takes.
     /// </summary>
@@ -92,7 +90,7 @@ public static class KsRaidSpotPicker
             return false;
 
         var touchesWall = false;
-        foreach (var offset in Neighbours)
+        foreach (var offset in KsRaidTileSystem.Neighbours)
         {
             var neighbour = tile + offset;
             var flags = KsRaidTileSystem.GetFlags(tiles, neighbour);
@@ -125,7 +123,7 @@ public static class KsRaidSpotPicker
             if (!Open(tile))
                 continue;
 
-            foreach (var offset in Neighbours)
+            foreach (var offset in KsRaidTileSystem.Neighbours)
             {
                 if ((KsRaidTileSystem.GetFlags(tiles, tile + offset) & KsRaidTileFlags.Door) != 0 && reached.Add(tile))
                     queue.Enqueue(tile);
@@ -147,7 +145,7 @@ public static class KsRaidSpotPicker
 
         while (queue.TryDequeue(out var tile))
         {
-            foreach (var offset in Neighbours)
+            foreach (var offset in KsRaidTileSystem.Neighbours)
             {
                 var next = tile + offset;
                 if (Open(next) && reached.Add(next))

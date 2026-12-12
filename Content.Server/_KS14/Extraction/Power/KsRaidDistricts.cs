@@ -1,3 +1,5 @@
+using Content.Server._KS14.Extraction.Generation;
+
 namespace Content.Server._KS14.Extraction.Power;
 
 /// <summary>
@@ -11,11 +13,25 @@ public static class KsRaidDistricts
     public const int Belt = -1;
 
     /// <summary>
+    ///     Not a district: the area number of a tile outside the core and the belt on a map with no sectors.
+    ///         <see cref="KsRaidTileSystem.GetArea"/> answers it; the grid files the tile under the core.
+    /// </summary>
+    public const int Outside = 4;
+
+    private const int ChannelOffset = 2;
+
+    /// <summary>
+    ///     The bus channel of the plant's own bus, the core's: the channel the plant's injector feeds and a district's
+    ///         relay is not on.
+    /// </summary>
+    public const int PlantChannel = Core + ChannelOffset;
+
+    /// <summary>
     ///     The bus channel of <paramref name="district"/>: core 0, belt 1, sectors 2 to 5.
     /// </summary>
     public static int GetChannel(int district)
     {
-        return district + 2;
+        return district + ChannelOffset;
     }
 
     public static string GetName(int district)

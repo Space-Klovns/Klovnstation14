@@ -46,6 +46,7 @@ public sealed partial class KsRaidPowerGridTest : GameTest
     generator: KsRaidPlantGeneratorHv
     injector: KsRaidBusRelay
     cable: CableApcExtension
+    remoteSwitchWindow: 6
     grid:
       trunkCable: KsRaidCableHv
       leadCable: KsRaidCableHvLead
