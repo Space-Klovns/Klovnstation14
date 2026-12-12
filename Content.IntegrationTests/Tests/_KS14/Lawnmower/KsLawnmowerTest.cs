@@ -17,6 +17,7 @@ using Content.Shared.Movement.Components;
 using Content.Shared.Preferences.Loadouts;
 using Content.Shared.Standing;
 using Content.Shared.VendingMachines;
+using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -86,6 +87,37 @@ public sealed class KsLawnmowerTest : MovementTest
             Assert.That(Server.System<MobStateSystem>().IsDead(victimUid), Is.EqualTo(emagged));
             if (!emagged)
                 Assert.That(GetBluntDamage(victimUid), Is.EqualTo(FixedPoint2.Zero));
+        });
+    }
+
+    /// <summary>
+    ///     The rider is drawn in the seat, ahead of the mower's centre whichever way it faces, not on top of the centre.
+    /// </summary>
+    [Test]
+    public async Task RiderIsDrawnInTheSeatAheadOfTheMowersCentre()
+    {
+        var origin = SEntMan.GetCoordinates(PlayerCoords);
+        var mowerUid = await SpawnEntity(Mower, origin);
+
+        await Server.WaitAssertion(() =>
+        {
+            Transform.SetLocalRotation(mowerUid, Angle.FromDegrees(90));
+            Assert.That(Server.System<SharedBuckleSystem>().TryBuckle(SPlayer, SPlayer, mowerUid), Is.True);
+        });
+        await RunTicks(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientTransform = CEntMan.System<SharedTransformSystem>();
+            var clientMower = ToClient(SEntMan.GetNetEntity(mowerUid));
+            // Where the rider stands, not the rider sprite's own offset (a mob is drawn a little above its feet).
+            var drawnDelta = clientTransform.GetWorldPosition(CPlayer) - clientTransform.GetWorldPosition(clientMower);
+            var forward = clientTransform.GetWorldRotation(clientMower).RotateVec(Vector2.UnitY);
+
+            var ahead = Vector2.Dot(drawnDelta, forward);
+            Assert.That(ahead, Is.GreaterThan(0.05f), "the rider is drawn ahead of the centre");
+            Assert.That(Math.Abs(Vector2.Dot(drawnDelta, new Vector2(forward.Y, -forward.X))), Is.LessThan(0.05f),
+                "and not to either side of it");
         });
     }
 

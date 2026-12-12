@@ -1,0 +1,8 @@
+# A lawn mower's engine: left behind as it drives, under whoever rides it.
+- type: ksParticles
+  parent: KsSmokeBurning
+  id: KsLawnmowerEngineSmoke
+  spawning: 10
+  scale: 0.8
+  space: World
+  layer: BelowMobs
