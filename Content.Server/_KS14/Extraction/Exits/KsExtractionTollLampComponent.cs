@@ -1,3 +1,5 @@
+using Content.Shared._KS14.Extraction.Exits;
+
 namespace Content.Server._KS14.Extraction.Exits;
 
 /// <summary>
@@ -14,6 +16,13 @@ public sealed partial class KsExtractionTollLampComponent : Component
     /// </summary>
     [DataField]
     public float Radius = 4f;
+
+    /// <summary>
+    ///     The colour of the gate's light for each lamp state. A state without one leaves the light as it is. Keep it the
+    ///         same as the lamp layer's colours in the sprite's visualizer.
+    /// </summary>
+    [DataField]
+    public Dictionary<KsExtractionTollLampState, Color> Colors = new();
 
     /// <summary>
     ///     The contractors inside the sensor now.

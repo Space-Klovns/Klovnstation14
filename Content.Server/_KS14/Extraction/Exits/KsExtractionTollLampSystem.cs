@@ -20,6 +20,7 @@ public sealed partial class KsExtractionTollLampSystem : EntitySystem
 {
     [Dependency] private KsRaidScoringSystem _scoringSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
+    [Dependency] private SharedPointLightSystem _pointLightSystem = default!;
     [Dependency] private FixtureSystem _fixtureSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
@@ -97,7 +98,11 @@ public sealed partial class KsExtractionTollLampSystem : EntitySystem
 
     private void Refresh(Entity<KsExtractionTollLampComponent> lamp)
     {
-        _appearanceSystem.SetData(lamp, KsExtractionTollLampVisuals.State, GetState(lamp));
+        var state = GetState(lamp);
+        _appearanceSystem.SetData(lamp, KsExtractionTollLampVisuals.State, state);
+
+        if (lamp.Comp.Colors.TryGetValue(state, out var color))
+            _pointLightSystem.SetColor(lamp, color);
     }
 
     private KsExtractionTollLampState GetState(Entity<KsExtractionTollLampComponent> lamp)
