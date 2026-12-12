@@ -25,8 +25,9 @@ public sealed partial class ChemMasterBoundUserInterface
         _ksTguiWindow = window;
         window.Title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
 
-        window.OnInputEjectPressed += message => SendMessage(message);
-        window.OnOutputEjectPressed += message => SendMessage(message);
+        // Predicted: the slot's sound plays for the user from their client, and the server's leaves them out.
+        window.OnInputEjectPressed += message => SendPredictedMessage(message);
+        window.OnOutputEjectPressed += message => SendPredictedMessage(message);
         window.OnModePressed += mode => SendMessage(new ChemMasterSetModeMessage(mode));
         window.OnCreatePillsPressed += (dosage, number, label) => SendMessage(new ChemMasterCreatePillsMessage(dosage, number, label));
         window.OnCreateBottlePressed += (dosage, label) => SendMessage(new ChemMasterOutputToBottleMessage(dosage, label));

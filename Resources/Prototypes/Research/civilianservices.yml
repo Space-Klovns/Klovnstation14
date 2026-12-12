@@ -324,6 +324,7 @@
   recipeUnlocks:
   # KS14: was LauncherSyringe and MiniSyringe; the traitor gun is uplink-only and mini syringes are gone
   - KsMedicalSyringeGun # KS14
+  - KsSmokeMachineMachineCircuitboard # KS14: tg unlocks it with its medbay equipment
   # Goobstation R&D Console rework start
   position: 3,6 # KS14: 2,7 -> 3,6, to sit after Biochemical Stasis
   technologyPrerequisites:

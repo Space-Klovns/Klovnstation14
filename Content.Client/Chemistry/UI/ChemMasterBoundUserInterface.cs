@@ -37,9 +37,10 @@ namespace Content.Client.Chemistry.UI
             _window.Title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
 
             // Setup static button actions.
-            _window.InputEjectButton.OnPressed += _ => SendMessage(
+            // KS14: SendMessage -> SendPredictedMessage, or the user hears no slot sound
+            _window.InputEjectButton.OnPressed += _ => SendPredictedMessage(
                 new ItemSlotButtonPressedEvent(SharedChemMaster.InputSlotName));
-            _window.OutputEjectButton.OnPressed += _ => SendMessage(
+            _window.OutputEjectButton.OnPressed += _ => SendPredictedMessage(
                 new ItemSlotButtonPressedEvent(SharedChemMaster.OutputSlotName));
             _window.BufferTransferButton.OnPressed += _ => SendMessage(
                 new ChemMasterSetModeMessage(ChemMasterMode.Transfer));

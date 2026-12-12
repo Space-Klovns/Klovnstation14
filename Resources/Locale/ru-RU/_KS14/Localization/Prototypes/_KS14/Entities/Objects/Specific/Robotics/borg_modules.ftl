@@ -9,3 +9,6 @@ ent-BorgModulePatrol = патрульный киборг-модуль
 # Resources\Prototypes\_KS14\Entities\Objects\Specific\Robotics\borg_modules.yml
 ent-BorgModuleProtection = модуль защиты киборга
     .desc = Технологическое устройство, наделяющее киборгов новыми способностями.
+# Resources\Prototypes\_KS14\Entities\Objects\Specific\Robotics\borg_modules.yml
+ent-KsBorgModuleSurgery = хирургический модуль киборга
+    .desc = Технологическое устройство, наделяющее киборгов новыми способностями.

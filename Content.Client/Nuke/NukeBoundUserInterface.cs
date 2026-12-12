@@ -38,7 +38,7 @@ namespace Content.Client.Nuke
 
             _menu.EjectButton.OnPressed += _ =>
             {
-                SendMessage(new ItemSlotButtonPressedEvent(SharedNukeComponent.NukeDiskSlotId));
+                SendPredictedMessage(new ItemSlotButtonPressedEvent(SharedNukeComponent.NukeDiskSlotId)); // KS14: SendMessage -> SendPredictedMessage, or the user hears no slot sound
             };
             _menu.AnchorButton.OnPressed += _ =>
             {
