@@ -1,15 +1,22 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Pair;
 using Content.Shared._KS14.ConnectedFixture;
+using Content.Shared.Placeable;
+using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Physics.Collision.Shapes;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Markdown.Mapping;
+using Robust.Shared.Serialization.Markdown.Sequence;
+using Robust.Shared.Serialization.Markdown.Value;
 
 namespace Content.IntegrationTests.Tests._KS14.ConnectedFixture;
 
@@ -21,7 +28,7 @@ namespace Content.IntegrationTests.Tests._KS14.ConnectedFixture;
 [TestOf(typeof(KsConnectedFixtureSystem))]
 public sealed class KsConnectedFixtureTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+    public override PoolSettings PoolSettings => new() { Connected = true };
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -49,12 +56,14 @@ public sealed class KsConnectedFixtureTest : GameTest
 ";
 
     private readonly EntProtoId _table = "KsConnectedFixtureTestTable";
+    private static readonly EntProtoId LiveTable = "Table";
+    private static readonly EntProtoId LiveCounter = "TableCounterWood";
 
     private EntityUid _gridUid;
 
-    private async Task CreateRow()
+    private async Task<TestMapData> CreateRow(bool initialized = true)
     {
-        var testMap = await Pair.CreateTestMap();
+        var testMap = await Pair.CreateTestMap(initialized: initialized);
         _gridUid = testMap.Grid;
         await Server.WaitPost(() =>
         {
@@ -63,6 +72,8 @@ public sealed class KsConnectedFixtureTest : GameTest
             for (var x = 0; x <= 3; x++)
                 mapSystem.SetTile(_gridUid, gridComponent, new Vector2i(x, 0), testMap.Tile.Tile);
         });
+
+        return testMap;
     }
 
     private async Task<EntityUid> SpawnAt(float x)
@@ -75,9 +86,9 @@ public sealed class KsConnectedFixtureTest : GameTest
     /// <summary>
     ///     The fixture's bounds in the grid's frame, about its tile's centre, less the skin every polygon has.
     /// </summary>
-    private Box2 LocalBounds(EntityUid uid, float x)
+    private Box2 LocalBounds(EntityUid uid, float x, IEntityManager? entityManager = null)
     {
-        return SEntMan.System<SharedPhysicsSystem>().GetWorldAABB(uid)
+        return (entityManager ?? SEntMan).System<SharedPhysicsSystem>().GetWorldAABB(uid)
             .Enlarged(-PhysicsConstants.PolygonRadius)
             .Translated(-new Vector2(x + 0.5f, 0.5f));
     }
@@ -113,15 +124,7 @@ public sealed class KsConnectedFixtureTest : GameTest
     [Test]
     public async Task OnAMapNotYetInitialisedNothingIsReshapedUntilItIs()
     {
-        var testMap = await Pair.CreateTestMap(initialized: false);
-        _gridUid = testMap.Grid;
-        await Server.WaitPost(() =>
-        {
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var gridComponent = SEntMan.GetComponent<MapGridComponent>(_gridUid);
-            for (var x = 0; x <= 3; x++)
-                mapSystem.SetTile(_gridUid, gridComponent, new Vector2i(x, 0), testMap.Tile.Tile);
-        });
+        var testMap = await CreateRow(initialized: false);
 
         var leftUid = await SpawnAt(1);
         var rightUid = await SpawnAt(2);
@@ -181,10 +184,106 @@ public sealed class KsConnectedFixtureTest : GameTest
             AssertBounds(LocalBounds(rightUid, 2), new Box2(-0.5f, -0.25f, 0.25f, 0.375f), "the right one reaches left");
         });
 
+        // The shape reaches clients through the fixtures' state.
+        var clientRightUid = Pair.ToClientUid(rightUid);
+        await Client.WaitAssertion(() =>
+            AssertBounds(LocalBounds(clientRightUid, 2, CEntMan), new Box2(-0.5f, -0.25f, 0.25f, 0.375f), "the client's right one reaches left"));
+
         await Server.WaitPost(() => SEntMan.DeleteEntity(rightUid));
         await RunTicksSync(5);
 
         await Server.WaitAssertion(() =>
             AssertBounds(LocalBounds(leftUid, 1), new Box2(-0.25f, -0.25f, 0.25f, 0.375f), "alone again"));
+    }
+
+    /// <summary>
+    ///     A save writes a component where it differs from its prototype: a turned table's reshaped fixture must not.
+    /// </summary>
+    [Test]
+    public async Task ASavedMapCarriesNoReshapedFixtureAndTheLiveOneIsKept()
+    {
+        var testMap = await CreateRow();
+        var tableUid = await SpawnAt(1);
+        await RunTicksSync(5);
+
+        await Server.WaitPost(() =>
+            SEntMan.System<SharedTransformSystem>().SetLocalRotation(tableUid, Angle.FromDegrees(90)));
+        await RunTicksSync(5);
+
+        var unturned = new Box2(-0.25f, -0.25f, 0.25f, 0.375f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(LivePolygonDiffersFromPrototype(tableUid), Is.True, "precondition: the turned table is reshaped");
+            AssertBounds(LocalBounds(tableUid, 1), unturned, "precondition: and square to the grid");
+        });
+
+        HashSet<string>? savedComponents = null;
+        await Server.WaitAssertion(() =>
+        {
+            var (node, _) = SEntMan.System<MapLoaderSystem>().SerializeEntitiesRecursive([testMap.MapUid]);
+            savedComponents = SavedComponents(node, _table);
+        });
+
+        Assert.That(savedComponents, Is.Not.Null, "the table is in the save");
+        Assert.That(savedComponents, Does.Not.Contain("Fixtures"), "no reshaped fixture is saved");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(LivePolygonDiffersFromPrototype(tableUid), Is.True, "the live fixture is reshaped again after the save");
+            AssertBounds(LocalBounds(tableUid, 1), unturned, "and square to the grid");
+        });
+    }
+
+    private bool LivePolygonDiffersFromPrototype(EntityUid uid)
+    {
+        var live = (PolygonShape) SEntMan.GetComponent<FixturesComponent>(uid).Fixtures["fix1"].Shape;
+        Assert.That(SProtoMan.Index(_table).TryComp<FixturesComponent>(out var prototypeFixtures, SEntMan.ComponentFactory), Is.True);
+        var prototype = (PolygonShape) prototypeFixtures!.Fixtures["fix1"].Shape;
+        for (var i = 0; i < prototype.VertexCount; i++)
+        {
+            if (!live.Vertices[i].EqualsApprox(prototype.Vertices[i], 0.0001))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     The names of the components written for the first entity of <paramref name="prototype"/> in a map save.
+    /// </summary>
+    private static HashSet<string>? SavedComponents(MappingDataNode node, EntProtoId prototype)
+    {
+        foreach (var group in (SequenceDataNode) node["entities"])
+        {
+            var groupNode = (MappingDataNode) group;
+            if (groupNode["proto"].ToString() != prototype.Id)
+                continue;
+
+            var components = new HashSet<string>();
+            var entity = (MappingDataNode) ((SequenceDataNode) groupNode["entities"])[0];
+            if (entity.TryGet("components", out SequenceDataNode? componentNodes))
+            {
+                foreach (var component in componentNodes)
+                    components.Add(((ValueDataNode) ((MappingDataNode) component)["type"]).Value);
+            }
+
+            return components;
+        }
+
+        return null;
+    }
+
+    [Test]
+    public void ThePartialsGiveTablesAndCountersTheirOwnKeys()
+    {
+        var table = SProtoMan.Index(LiveTable);
+        Assert.That(table.TryComp<KsConnectedFixtureComponent>(out var tableComponent, SEntMan.ComponentFactory), Is.True);
+        Assert.That(tableComponent!.Key, Is.EqualTo("Table"));
+        Assert.That(table.TryComp<PlaceableSurfaceComponent>(out _, SEntMan.ComponentFactory), Is.True,
+            "and it has what upstream gave it");
+
+        var counter = SProtoMan.Index(LiveCounter);
+        Assert.That(counter.TryComp<KsConnectedFixtureComponent>(out var counterComponent, SEntMan.ComponentFactory), Is.True);
+        Assert.That(counterComponent!.Key, Is.EqualTo("Counter"));
     }
 }

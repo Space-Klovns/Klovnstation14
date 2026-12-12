@@ -23,6 +23,6 @@ public sealed partial class KsConnectedFixtureComponent : Component
     /// <summary>
     ///     What it joins: entities with the same key.
     /// </summary>
-    [DataField]
-    public string Key = string.Empty;
+    [DataField(required: true)]
+    public string Key = default!;
 }

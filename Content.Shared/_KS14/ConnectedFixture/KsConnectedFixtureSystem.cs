@@ -1,5 +1,6 @@
 using System.Numerics;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Map.Events;
 using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Collision.Shapes;
@@ -27,6 +28,9 @@ public sealed partial class KsConnectedFixtureSystem : EntitySystem
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     private static readonly Vector2i[] Neighbours = [new(-1, 0), new(1, 0), new(0, -1), new(0, 1)];
+
+    // Waiting to be put back after a save, which must not carry a reshaped fixture.
+    private readonly List<EntityUid> _restoreAfterSave = new();
 
     // Waiting to be reshaped, and the batch being reshaped, so that nothing queued meanwhile is lost.
     private readonly HashSet<EntityUid> _pending = new();
@@ -81,28 +85,99 @@ public sealed partial class KsConnectedFixtureSystem : EntitySystem
 
         _pending.Add(entity.Owner);
 
+        if (!TryGetTile(entity, out var grid, out var tile))
+            return;
+
+        foreach (var offset in Neighbours)
+        {
+            var anchoredEnumerator = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile + offset);
+            while (anchoredEnumerator.MoveNext(out var neighbourUid))
+            {
+                if (IsPartner(neighbourUid.Value, entity))
+                    _pending.Add(neighbourUid.Value);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     A save writes a component only where it differs from its prototype, so a reshaped fixture would be written
+    ///         into every save of a map in play: put the prototype's shapes back for the save, and reshape after it.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnBeforeSerialization(BeforeSerializationEvent args)
+    {
+        if (_netManager.IsClient)
+            return;
+
+        // All of them: a map being saved may be paused, which the plain enumerator skips.
+        var query = AllEntityQuery<KsConnectedFixtureComponent, FixturesComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var connectedComponent, out var fixturesComponent, out var transformComponent))
+        {
+            if (!args.MapIds.Contains(transformComponent.MapID) ||
+                !fixturesComponent.Fixtures.TryGetValue(connectedComponent.Fixture, out var fixture) ||
+                fixture.Shape is not PolygonShape polygon ||
+                GetPrototypeVertices((uid, connectedComponent)) is not { } vertices ||
+                SameVertices(polygon, vertices))
+            {
+                continue;
+            }
+
+            _physicsSystem.SetVertices(uid, connectedComponent.Fixture, fixture, polygon, vertices, fixturesComponent);
+            _restoreAfterSave.Add(uid);
+        }
+    }
+
+    // Straight away rather than queued: a save is not an engine callback, and no state is sent between the two events.
+    [SubscribeLocalEvent]
+    private void OnAfterSerialization(AfterSerializationEvent args)
+    {
+        foreach (var uid in _restoreAfterSave)
+        {
+            if (_connectedQuery.TryComp(uid, out var connectedComponent))
+                Refresh((uid, connectedComponent));
+        }
+
+        _restoreAfterSave.Clear();
+    }
+
+    private bool TryGetTile(Entity<KsConnectedFixtureComponent> entity, out Entity<MapGridComponent> grid, out Vector2i tile)
+    {
+        grid = default;
+        tile = default;
+
         var transformComponent = Transform(entity);
         if (transformComponent.GridUid is not { } gridUid ||
             TerminatingOrDeleted(gridUid) ||
             !_gridQuery.TryComp(gridUid, out var gridComponent))
         {
-            return;
+            return false;
         }
 
-        var tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
-        foreach (var offset in Neighbours)
+        grid = (gridUid, gridComponent);
+        tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="neighbourUid"/> is another entity that <paramref name="entity"/> joins.
+    /// </summary>
+    private bool IsPartner(EntityUid neighbourUid, Entity<KsConnectedFixtureComponent> entity)
+    {
+        return neighbourUid != entity.Owner &&
+               _connectedQuery.TryComp(neighbourUid, out var neighbourComponent) &&
+               neighbourComponent.Key == entity.Comp.Key;
+    }
+
+    private bool Joins(Entity<KsConnectedFixtureComponent> entity, Entity<MapGridComponent> grid, Vector2i tile)
+    {
+        var anchoredEnumerator = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
+        while (anchoredEnumerator.MoveNext(out var neighbourUid))
         {
-            var anchoredEnumerator = _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, gridComponent, tile + offset);
-            while (anchoredEnumerator.MoveNext(out var neighbourUid))
-            {
-                if (neighbourUid != entity.Owner &&
-                    _connectedQuery.TryComp(neighbourUid, out var neighbourComponent) &&
-                    neighbourComponent.Key == entity.Comp.Key)
-                {
-                    _pending.Add(neighbourUid.Value);
-                }
-            }
+            if (IsPartner(neighbourUid.Value, entity))
+                return true;
         }
+
+        return false;
     }
 
     private void Refresh(Entity<KsConnectedFixtureComponent> entity)
@@ -116,25 +191,32 @@ public sealed partial class KsConnectedFixtureSystem : EntitySystem
             !_fixturesQuery.TryComp(entity, out var fixturesComponent) ||
             !fixturesComponent.Fixtures.TryGetValue(entity.Comp.Fixture, out var fixture) ||
             fixture.Shape is not PolygonShape polygon ||
-            GetUnjoinedBounds(entity) is not { } bounds)
+            GetPrototypeVertices(entity) is not { } prototypeVertices)
         {
             return;
         }
 
+        var bounds = new Box2(prototypeVertices[0], prototypeVertices[0]);
+        foreach (var vertex in prototypeVertices)
+            bounds = bounds.ExtendToContain(vertex);
+
         // Only an anchored one joins; one torn from its tile (an explosion, the tile gone) goes back to its own shape.
-        if (transformComponent.Anchored &&
-            transformComponent.GridUid is { } gridUid &&
-            _gridQuery.TryComp(gridUid, out var gridComponent))
+        if (transformComponent.Anchored && TryGetTile(entity, out var grid, out var tile))
         {
-            var tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
-            if (Joins(entity, (gridUid, gridComponent), tile + new Vector2i(-1, 0)))
-                bounds.Left = -0.5f;
-            if (Joins(entity, (gridUid, gridComponent), tile + new Vector2i(1, 0)))
-                bounds.Right = 0.5f;
-            if (Joins(entity, (gridUid, gridComponent), tile + new Vector2i(0, -1)))
-                bounds.Bottom = -0.5f;
-            if (Joins(entity, (gridUid, gridComponent), tile + new Vector2i(0, 1)))
-                bounds.Top = 0.5f;
+            // Neighbours' order: left, right, bottom, top.
+            for (var i = 0; i < Neighbours.Length; i++)
+            {
+                if (!Joins(entity, grid, tile + Neighbours[i]))
+                    continue;
+
+                switch (i)
+                {
+                    case 0: bounds.Left = -0.5f; break;
+                    case 1: bounds.Right = 0.5f; break;
+                    case 2: bounds.Bottom = -0.5f; break;
+                    default: bounds.Top = 0.5f; break;
+                }
+            }
         }
 
         // From the grid's frame into the entity's own, which is turned by its rotation on the grid.
@@ -154,9 +236,9 @@ public sealed partial class KsConnectedFixtureSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The bounds of <paramref name="entity"/>'s fixture in its prototype, if that is a polygon.
+    ///     The corners of <paramref name="entity"/>'s fixture in its prototype, if that is a polygon.
     /// </summary>
-    private Box2? GetUnjoinedBounds(Entity<KsConnectedFixtureComponent> entity)
+    private Vector2[]? GetPrototypeVertices(Entity<KsConnectedFixtureComponent> entity)
     {
         if (MetaData(entity).EntityPrototype is not { } prototype ||
             !prototype.TryComp<FixturesComponent>(out var prototypeFixtures, Factory) ||
@@ -167,27 +249,9 @@ public sealed partial class KsConnectedFixtureSystem : EntitySystem
             return null;
         }
 
-        var bounds = new Box2(prototypePolygon.Vertices[0], prototypePolygon.Vertices[0]);
-        for (var i = 1; i < prototypePolygon.VertexCount; i++)
-            bounds = bounds.ExtendToContain(prototypePolygon.Vertices[i]);
-
-        return bounds;
-    }
-
-    private bool Joins(Entity<KsConnectedFixtureComponent> entity, Entity<MapGridComponent> grid, Vector2i tile)
-    {
-        var anchoredEnumerator = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
-        while (anchoredEnumerator.MoveNext(out var neighbourUid))
-        {
-            if (neighbourUid != entity.Owner &&
-                _connectedQuery.TryComp(neighbourUid, out var neighbourComponent) &&
-                neighbourComponent.Key == entity.Comp.Key)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        var vertices = new Vector2[prototypePolygon.VertexCount];
+        Array.Copy(prototypePolygon.Vertices, vertices, vertices.Length);
+        return vertices;
     }
 
     /// <summary>
