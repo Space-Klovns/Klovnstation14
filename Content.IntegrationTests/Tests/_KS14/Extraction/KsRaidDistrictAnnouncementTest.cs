@@ -188,6 +188,26 @@ public sealed class KsRaidDistrictAnnouncementTest : GameTest
     }
 
     [Test]
+    public async Task ThePlantGoingDownAndUpAddsNoDistrictAnnouncements()
+    {
+        var (raidMapUid, _) = await EnterRaid();
+        var generator = SComp<KsRaidPowerComponent>(raidMapUid).Generator!.Value;
+        var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
+        var sectorStrips = gridComponent.Strips.Values.Where(strip => strip.District >= 0).ToList();
+
+        // The districts' power comes down the trunk from the plant, so they follow it, with the chain's lag.
+        foreach (var on in new[] { false, true })
+        {
+            await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(generator, on));
+            await WaitUntil(() => sectorStrips.All(strip => IsLive(raidMapUid, strip) == on));
+            await Pair.RunTicksSync(SettleTicks);
+            Assert.That(sectorStrips.All(strip => IsLive(raidMapUid, strip) == on), Is.True, $"precondition: the districts follow the plant {(on ? "up" : "down")}");
+        }
+
+        await Client.WaitAssertion(() => Assert.That(Heard, Does.Not.Contain(DistrictLost).And.Not.Contain(DistrictRestored), "only the plant's own announcements"));
+    }
+
+    [Test]
     public async Task AFlappingDistrictIsAnnouncedOncePerCooldown()
     {
         var (raidMapUid, strip) = await EnterRaid();

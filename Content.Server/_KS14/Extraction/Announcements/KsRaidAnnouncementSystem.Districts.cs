@@ -1,5 +1,6 @@
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Power;
+using Content.Server._KS14.Power.Bus;
 using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Timing;
 
@@ -13,19 +14,23 @@ namespace Content.Server._KS14.Extraction.Announcements;
 public sealed partial class KsRaidAnnouncementSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private KsPowerBusSystem _powerBusSystem = default!;
 
     private static readonly LocId DistrictPowerLostMessage = "ks-extraction-announce-district-power-lost";
     private static readonly LocId DistrictPowerRestoredMessage = "ks-extraction-announce-district-power-restored";
 
     /// <summary>
     ///     Only by someone's hand in the district. The core has its own announcements, the raid opening says nothing, and
-    ///         a switch from afar is announced by whoever made it.
+    ///         a switch from afar is announced by whoever made it. While the core's bus is dead the plant is down and the
+    ///         districts follow it down the trunk (and up again, before the core's own bus returns): the plant's
+    ///         announcements cover those.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnDistrictPowerChanged(ref KsRaidDistrictPowerChangedEvent args)
     {
         if (args.Cause != KsRaidPowerChangeCause.Plant
             || args.District == KsRaidDistricts.Core
+            || !_powerBusSystem.IsLive(args.RaidMapUid, KsRaidDistricts.GetChannel(KsRaidDistricts.Core))
             || !_announcerQuery.TryComp(args.RuleUid, out var announcerComponent))
             return;
 
