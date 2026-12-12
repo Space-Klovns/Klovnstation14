@@ -154,6 +154,9 @@ public sealed partial class KsRaidScoringSystem : EntitySystem
     {
         var vendorUserComponent = EnsureComp<CMVendorUserComponent>(bodyUid);
         _automatedVendorSystem.SetExtraPoints((bodyUid, vendorUserComponent), ledger.Comp.PointsType, entry.Scrip);
+
+        var ev = new KsRaidScripChangedEvent(bodyUid, entry.Scrip);
+        RaiseLocalEvent(ref ev);
     }
 
     [SubscribeLocalEvent]

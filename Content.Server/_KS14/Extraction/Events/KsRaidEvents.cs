@@ -176,3 +176,11 @@ public record struct KsRaidGetPurgeReachEvent(EntityUid RaidMapUid, bool Limited
 /// </summary>
 [ByRefEvent]
 public readonly record struct KsRaidLedgerChangedEvent;
+
+/// <summary>
+///     A contractor's scrip was set on their body (spent, earned, or copied over when they got the body): whatever
+///         shows what a body can afford reads it again. Broadcast.
+/// </summary>
+/// <param name="BodyUid">The body whose balance is now <paramref name="Scrip"/>.</param>
+[ByRefEvent]
+public readonly record struct KsRaidScripChangedEvent(EntityUid BodyUid, int Scrip);
