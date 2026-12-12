@@ -275,4 +275,26 @@ public sealed class KsRaidHazardLightMountTest : GameTest
             Assert.That(lights, Has.Count.EqualTo(2), "both jambs of the site, though the room takes no hazards");
         });
     }
+
+    /// <summary>
+    ///     A single-tile gate in open space, in a wall line (walls to its west and east) with a table right north of it:
+    ///         its jambs are the walls, so it is approached north-south, though the walkable floor around it (only
+    ///         the south side is walkable) would say east-west.
+    /// </summary>
+    [Test]
+    public async Task SingleTileGateInAWallLineTakesItsJambsFromTheWalls()
+    {
+        var testMap = await Pair.CreateTestMap();
+        var tiles = await BuildAsync(testMap, new Vector2i(-1, 0), new Vector2i(1, 0));
+        await Server.WaitPost(() => Spawn(testMap, _solid, new Vector2i(0, 1)));
+        await Pair.RunTicksSync(2);
+        await Server.WaitPost(() => tiles = SEntMan.System<KsRaidTileSystem>().ClassifyTiles(testMap.Grid));
+        await Server.WaitAssertion(() =>
+        {
+            var site = new[] { new Vector2i(0, 0) };
+            Assert.That(KsRaidHazardLightSystem.GetApproachAxis(tiles, site), Is.EqualTo(new Vector2i(0, 1)));
+            var mounts = Mounts(tiles, site, new Vector2i(0, -1));
+            Assert.That(mounts.Select(m => m.Tile), Is.EquivalentTo(new[] { new Vector2i(-1, -1), new Vector2i(1, -1) }));
+        });
+    }
 }

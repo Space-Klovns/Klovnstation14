@@ -223,7 +223,7 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
 
     /// <summary>
     ///     The unit step along which a fixture on <paramref name="siteTiles"/> is approached: across a row's own line,
-    ///         and for a single tile the axis with walkable floor on both sides of it (the x axis if neither or both).
+    ///         and for a single tile across the axis with a wall on both sides of it (its jambs); if neither or both has, the axis with walkable floor on both sides of it (the x axis if neither or both).
     /// </summary>
     public static Vector2i GetApproachAxis(Dictionary<Vector2i, KsRaidTileFlags> tiles, IReadOnlyList<Vector2i> siteTiles)
     {
@@ -233,7 +233,13 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
             return Math.Abs(line.X) >= Math.Abs(line.Y) ? new Vector2i(0, 1) : new Vector2i(1, 0);
         }
 
+        // A single tile: its wall line is the axis with a wall on both sides (the jambs); it is approached across that line.
         var tile = siteTiles[0];
+        var wallsAlongX = IsWall(tiles, tile + new Vector2i(1, 0)) && IsWall(tiles, tile - new Vector2i(1, 0));
+        var wallsAlongY = IsWall(tiles, tile + new Vector2i(0, 1)) && IsWall(tiles, tile - new Vector2i(0, 1));
+        if (wallsAlongX != wallsAlongY)
+            return wallsAlongX ? new Vector2i(0, 1) : new Vector2i(1, 0);
+
         var throughX = KsRaidTileSystem.IsWalkable(tiles, tile + new Vector2i(1, 0)) && KsRaidTileSystem.IsWalkable(tiles, tile - new Vector2i(1, 0));
         var throughY = KsRaidTileSystem.IsWalkable(tiles, tile + new Vector2i(0, 1)) && KsRaidTileSystem.IsWalkable(tiles, tile - new Vector2i(0, 1));
         return throughY && !throughX ? new Vector2i(0, 1) : new Vector2i(1, 0);
