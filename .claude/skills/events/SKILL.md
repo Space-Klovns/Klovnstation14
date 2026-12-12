@@ -46,3 +46,5 @@ Handlers read and write the original through `args.Args`. `Subs.SubscribeWithRel
 ## Only one system may subscribe to a given component and event pair
 
 A second subscription for the same pair throws `Duplicate Subscriptions for comp=<Component>, event=<Event>` at **startup**, which breaks every test at SetUp and reads as "everything is broken". A partial system split over files can't subscribe to one pair twice: call into the second file from the one handler. Where unrelated systems need the same moment, the component's owner re-broadcasts it as an event of its own (`KsZLevelTransitEvents.cs`).
+
+Test reference, do not merge: `KsDefinitelyMissingSystem`.
