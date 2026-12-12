@@ -48,6 +48,10 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         component.BaseSeed = RobustRandom.Next();
         component.RaidIndex = 0;
         SetPhase((uid, component), KsRaidPhase.Intermission, Timing.CurTime + component.FirstRaidDelay);
+
+        // This rule's ledger is now the one to read.
+        var ledgerChangedEv = new KsRaidLedgerChangedEvent();
+        RaiseLocalEvent(ref ledgerChangedEv);
     }
 
     protected override void Ended(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, GameRuleEndedEvent args)
@@ -64,6 +68,10 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
             TearDownRaid((uid, component));
 
         SetPhase((uid, component), KsRaidPhase.Finished, component.PhaseEnd);
+
+        // An ended rule's ledger stays, but no longer comes first.
+        var ledgerChangedEv = new KsRaidLedgerChangedEvent();
+        RaiseLocalEvent(ref ledgerChangedEv);
     }
 
     protected override void ActiveTick(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, float frameTime)
@@ -311,17 +319,5 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     {
         if (RuleQuery.TryComp(args.RuleUid, out var component))
             component.Extractions++;
-    }
-
-    // Class event: broadcast, by value.
-    [SubscribeLocalEvent]
-    private void OnPlayerSpawnComplete(PlayerSpawnCompleteEvent args)
-    {
-        var query = QueryActiveRules();
-        if (!query.MoveNext(out _, out _, out _, out _))
-            return;
-
-        // Every body a player is given in an extraction round is theirs alone; see the ownership system.
-        _ownershipSystem.SetOwner(args.Mob, args.Player.UserId);
     }
 }

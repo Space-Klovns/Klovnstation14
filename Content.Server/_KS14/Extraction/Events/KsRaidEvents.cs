@@ -157,3 +157,11 @@ public readonly record struct KsRaidExposureChangedEvent(EntityUid MobUid, bool 
 /// <param name="Radius">How far from <see cref="Origin"/> it has reached; infinite once it reaches everything.</param>
 [ByRefEvent]
 public record struct KsRaidGetPurgeReachEvent(EntityUid RaidMapUid, bool Limited = false, System.Numerics.Vector2 Origin = default, float Radius = float.PositiveInfinity);
+
+/// <summary>
+///     Which ledger counts may have changed: one started or shut down, or a rule started or ended (an ended rule's ledger
+///         stays, but a running rule's comes first). Whatever shows the ledger (hatches, boards) reads it again.
+///         Broadcast.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidLedgerChangedEvent;

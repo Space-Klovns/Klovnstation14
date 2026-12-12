@@ -35,6 +35,8 @@ public sealed class KsRaidTestIds
     public readonly EntProtoId CrowdedRuleId = "KsTestExtractionRuleCrowded";
     public readonly EntProtoId FlakyRuleId = "KsTestExtractionRuleFlaky";
     public readonly EntProtoId EndlessRuleId = "KsTestExtractionRuleEndless";
+    public readonly EntProtoId EndlessLongRuleId = "KsTestExtractionRuleEndlessLong";
+    public readonly EntProtoId EndlessLongAltRuleId = "KsTestExtractionRuleEndlessLongAlt";
     public readonly EntProtoId NonEndingRuleId = "KsTestExtractionRuleNonEnding";
     public readonly EntProtoId EndlessFailingRuleId = "KsTestExtractionRuleEndlessFailing";
     public readonly EntProtoId RoofLitRuleId = "KsTestExtractionRuleRoofLit";
@@ -279,6 +281,7 @@ public static class KsRaidTestPrototypes
   - type: KsExtractionRule
     repeat: true
     endsRound: false
+    claimAllSpawns: false
     firstRaidDelay: 0
     intermission: 0.5
     collapseGrace: 1
@@ -295,6 +298,39 @@ public static class KsRaidTestPrototypes
     - duration: 2
       themes:
       - KsTestRaidTheme
+
+# Like the endless rule, with one raid that lasts until a test ends it, and a ledger with terms of its own.
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleEndlessLong
+  components:
+  - type: KsRaidLedger
+    startingScrip: 7
+    sellRate: 0.5
+  - type: KsExtractionRule
+    repeat: true
+    endsRound: false
+    claimAllSpawns: false
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidTheme
+
+# The same with another sell rate, to tell the two ledgers apart.
+- type: entity
+  parent: KsTestExtractionRuleEndlessLong
+  id: KsTestExtractionRuleEndlessLongAlt
+  components:
+  - type: KsRaidLedger
+    sellRate: 0.25
 
 # Runs out like a round-ending rule, but leaves the round alone.
 - type: entity

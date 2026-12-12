@@ -6,3 +6,4 @@ ks-extraction-admin-generation-failed = The extraction raid { $raid } could not 
 ks-extraction-admin-second-rule-refused = An extraction rule is already running; the second one was ended.
 ks-extraction-raid-map-name = Raw bluespace
 ks-extraction-raid-grid-name = Raid facility
+ks-extraction-admin-no-return-point = An extraction raid opened with no return point or deploy pad placed, so contractors cannot be returned.

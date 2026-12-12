@@ -6,3 +6,4 @@ ks-extraction-admin-generation-failed = Рейд извлечения { $raid } 
 ks-extraction-admin-second-rule-refused = Правило извлечения уже запущено; второе было завершено.
 ks-extraction-raid-map-name = Сырой блюспейс
 ks-extraction-raid-grid-name = Комплекс рейда
+ks-extraction-admin-no-return-point = Рейд извлечения открылся без точки возврата и площадки высадки, поэтому подрядчиков некуда возвращать.

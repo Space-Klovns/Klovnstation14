@@ -1,10 +1,12 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
 using Content.Shared.Item;
 using Content.Shared.Popups;
 using Content.Shared.Strip.Components;
+using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.GameStates;
 using Robust.Shared.Network;
@@ -21,10 +23,23 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
     public static readonly LocId RefusePickupKey = "ks-extraction-ownership-refuse-pickup";
 
     [Dependency] private INetManager _netManager = default!;
+    [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
     [Dependency] private EntityQuery<KsRaidLastHolderComponent> _lastHolderQuery = default!;
+
+    /// <summary>
+    ///     <see cref="KsCCVars.ExtractionNewLifeRule"/>: whether items are stamped and the stamps refuse anything.
+    /// </summary>
+    private bool _newLifeRule;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        Subs.CVar(_configurationManager, KsCCVars.ExtractionNewLifeRule, value => _newLifeRule = value, invokeImmediately: true);
+    }
 
     /// <summary>
     ///     Gives a body to a player. Server only.
@@ -44,7 +59,7 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
     /// </summary>
     public void Stamp(EntityUid itemUid, Entity<KsRaidBodyComponent> body)
     {
-        if (_netManager.IsClient)
+        if (_netManager.IsClient || !_newLifeRule)
             return;
 
         var lastHolderComponent = EnsureComp<KsRaidLastHolderComponent>(itemUid);
@@ -61,7 +76,8 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
     /// </summary>
     public bool IsOtherSelf(EntityUid actorUid, Entity<KsRaidBodyComponent> body)
     {
-        return actorUid != body.Owner
+        return _newLifeRule
+               && actorUid != body.Owner
                && _bodyQuery.TryComp(actorUid, out var actorBodyComponent)
                && IsSamePlayer(actorBodyComponent, body.Comp);
     }
@@ -94,6 +110,9 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
     /// </summary>
     public bool IsForbidden(EntityUid itemUid, Entity<KsRaidBodyComponent> receiver)
     {
+        if (!_newLifeRule)
+            return false;
+
         var node = itemUid;
         while (node != receiver.Owner)
         {
