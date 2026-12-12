@@ -238,7 +238,7 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
                 MetaData(sellableUid).EntityPrototype?.ID,
                 units,
                 _lootSystem.GetUnitPrice(sellableUid),
-                _lootSystem.GetRaidIndex(sellableUid)));
+                _lootSystem.GetRaidStamp(sellableUid)));
         }
 
         return soldItems;

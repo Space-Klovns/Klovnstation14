@@ -92,7 +92,7 @@ public sealed partial class KsRaidMissionSystem : SharedKsRaidMissionSystem
         if (!_ledgerQuery.TryComp(args.RuleUid, out var ledgerComponent))
             return;
 
-        var generationArgs = new KsRaidMissionGenerationArgs(EntityManager, args.RaidMapUid, args.RaidIndex, ledgerComponent.Missions, _random);
+        var generationArgs = new KsRaidMissionGenerationArgs(EntityManager, args.RaidMapUid, args.RaidIndex, args.RaidStamp, ledgerComponent.Missions, _random);
         var posted = new List<KsRaidMissionEntry>();
         foreach (var generator in ledgerComponent.Generators)
         {

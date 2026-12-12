@@ -11,10 +11,49 @@ namespace Content.Shared._KS14.Extraction.Exits;
 ///         networked, so the client predicts the refusal. The server alone takes the scrip, in its own system, once the
 ///         contractor is through.
 /// </summary>
-public abstract partial class SharedKsExtractionTollSystem : EntitySystem
+public abstract partial class KsSharedExtractionTollSystem : EntitySystem
 {
     [Dependency] protected EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
     [Dependency] private EntityQuery<CMVendorUserComponent> _vendorUserQuery = default!;
+    [Dependency] private IViewVariablesManager _viewVariablesManager = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        // The VV window writes past [Access]: a write of the price goes through the setter, so the lamp follows.
+        _viewVariablesManager.GetTypeHandler<KsExtractionTollComponent>().AddPath(
+            nameof(KsExtractionTollComponent.Price),
+            (_, tollComponent) => tollComponent.Price,
+            (uid, price, tollComponent) =>
+            {
+                if (tollComponent != null || TryComp(uid, out tollComponent))
+                    SetPrice((uid, tollComponent), price);
+            });
+    }
+
+    public override void Shutdown()
+    {
+        base.Shutdown();
+
+        _viewVariablesManager.GetTypeHandler<KsExtractionTollComponent>().RemovePath(nameof(KsExtractionTollComponent.Price));
+    }
+
+    /// <summary>
+    ///     Sets the scrip a ride costs, and tells what shows it (<see cref="KsExtractionTollPriceChangedEvent"/>).
+    /// </summary>
+    public void SetPrice(Entity<KsExtractionTollComponent> toll, int price)
+    {
+        price = Math.Max(price, 0);
+        if (toll.Comp.Price == price)
+            return;
+
+        toll.Comp.Price = price;
+        Dirty(toll);
+
+        var ev = new KsExtractionTollPriceChangedEvent();
+        RaiseLocalEvent(toll, ref ev);
+    }
 
     [SubscribeLocalEvent]
     private void OnCanExtract(Entity<KsExtractionTollComponent> entity, ref KsCanExtractEvent args)
@@ -34,7 +73,7 @@ public abstract partial class SharedKsExtractionTollSystem : EntitySystem
         var balance = GetBalance(args.User, pointsType);
         if (balance < entity.Comp.Price)
         {
-            args.Refuse(KsPopupMessage.Create(entity.Comp.InsufficientMessage, ("price", entity.Comp.Price), ("balance", balance)), entity.Comp.InsufficientSound);
+            args.Refuse(KsPopupMessage.Create(entity.Comp.InsufficientMessage, ("price", entity.Comp.Price), ("balance", balance)), entity.Comp.InsufficientSound, KsExtractRefusalRank.Price);
         }
     }
 

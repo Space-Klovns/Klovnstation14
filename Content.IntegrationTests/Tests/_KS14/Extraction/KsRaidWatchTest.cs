@@ -126,7 +126,7 @@ public sealed class KsRaidWatchTest : GameTest
         {
             var end = Server.ResolveDependency<IGameTiming>().CurTime + duration;
             Raise(new KsRaidPhaseChangedEvent(_ruleUid, KsRaidPhase.Active, end, true));
-            Raise(new KsRaidStartedEvent(_ruleUid, raidMapUid, 0, end, Warnings: warnings));
+            Raise(new KsRaidStartedEvent(_ruleUid, raidMapUid, 0, 1, end, Warnings: warnings));
         });
     }
 

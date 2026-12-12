@@ -114,7 +114,7 @@ public sealed class KsRaidExitGenerationTest : GameTest
             Assert.That(plain, Is.EqualTo(1), "one plain way out should be kept");
 
             var padComponent = SComp<KsExtractionCratePadComponent>(pads[0]);
-            Assert.That(padComponent.RaidIndex, Is.EqualTo(rule.RaidIndex), "the pad should serve the raid that opened");
+            Assert.That(padComponent.RaidStamp, Is.EqualTo(rule.RaidStamp), "the pad should serve the raid that opened");
 
             var crates = new List<EntityUid>();
             var query = SEntMan.AllEntityQueryEnumerator<KsRaidManifestCrateComponent, TransformComponent>();
@@ -129,7 +129,7 @@ public sealed class KsRaidExitGenerationTest : GameTest
             {
                 Assert.That(SComp<MetaDataComponent>(crateUid).EntityPrototype?.ID, Is.EqualTo(_crate.Id));
                 Assert.That(lootSystem.GetLoot(crateUid), Is.GreaterThan(0), "a laid crate should be stamped when the raid opens");
-                Assert.That(lootSystem.GetRaidIndex(crateUid), Is.EqualTo(rule.RaidIndex), "stamped as this raid's loot");
+                Assert.That(lootSystem.GetRaidStamp(crateUid), Is.EqualTo(rule.RaidStamp), "stamped as this raid's loot");
 
                 var tile = mapSystem.TileIndicesFor(raidMap.GridUid, gridComponent, SComp<TransformComponent>(crateUid).Coordinates);
                 Assert.That(raidMap.ExtractionTiles, Does.Not.Contain(tile), "no crate on an extraction tile");

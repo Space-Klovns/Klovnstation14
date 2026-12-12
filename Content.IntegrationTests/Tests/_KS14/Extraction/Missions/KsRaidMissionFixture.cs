@@ -76,7 +76,7 @@ public abstract class KsRaidMissionFixture : GameTest
 
     protected void StartRaid(int raidIndex)
     {
-        var ev = new KsRaidStartedEvent(RuleUid, MissionMap.MapUid, raidIndex, TimeSpan.FromMinutes(5));
+        var ev = new KsRaidStartedEvent(RuleUid, MissionMap.MapUid, raidIndex, raidIndex + 1, TimeSpan.FromMinutes(5));
         SEntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
     }
 

@@ -12,9 +12,10 @@ public sealed partial class KsExtractionTollLampComponent : Component
     public const string FixtureId = "tollLamp";
 
     /// <summary>
-    ///     How far, in tiles, a contractor counts as nearby.
+    ///     How far, in tiles, a contractor counts as nearby. Read once, when the sensor is made at map init, so not
+    ///         writable in VV.
     /// </summary>
-    [DataField]
+    [DataField, ViewVariables(VVAccess.ReadOnly)]
     public float Radius = 4f;
 
     /// <summary>

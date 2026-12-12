@@ -3,9 +3,9 @@ namespace Content.Shared._KS14.Extraction.Scoring;
 
 /// <summary>
 ///     One thing in a sale, read when the sale was worked out: <paramref name="Units"/> loot units of the entity,
-///         each worth <paramref name="UnitPrice"/>, stamped in raid <paramref name="RaidIndex"/>.
+///         each worth <paramref name="UnitPrice"/>, stamped in raid <paramref name="RaidStamp"/>.
 /// </summary>
-public readonly record struct KsRaidSoldItem(EntityUid Uid, EntProtoId? Prototype, int Units, double UnitPrice, int RaidIndex);
+public readonly record struct KsRaidSoldItem(EntityUid Uid, EntProtoId? Prototype, int Units, double UnitPrice, int RaidStamp);
 
 /// <summary>
 ///     Raised on the sell hatch to ask what a sale is worth beyond its items' prices. A pure Get, raised on both

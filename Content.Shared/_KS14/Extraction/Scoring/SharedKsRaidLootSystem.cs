@@ -43,9 +43,9 @@ public abstract partial class SharedKsRaidLootSystem : EntitySystem
     /// <summary>
     ///     The raid the entity was stamped in. Zero if it isn't loot.
     /// </summary>
-    public int GetRaidIndex(EntityUid uid)
+    public int GetRaidStamp(EntityUid uid)
     {
-        return _lootQuery.TryComp(uid, out var lootComponent) ? lootComponent.RaidIndex : 0;
+        return _lootQuery.TryComp(uid, out var lootComponent) ? lootComponent.RaidStamp : 0;
     }
 
     /// <summary>
@@ -55,7 +55,7 @@ public abstract partial class SharedKsRaidLootSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCanMergeStacks(Entity<KsRaidLootComponent> recipient, ref KsCanMergeStacksEvent args)
     {
-        if (GetLoot(recipient.Owner) > 0 && GetLoot(args.Donor) > 0 && GetRaidIndex(args.Donor) != recipient.Comp.RaidIndex)
+        if (GetLoot(recipient.Owner) > 0 && GetLoot(args.Donor) > 0 && GetRaidStamp(args.Donor) != recipient.Comp.RaidStamp)
             args.Cancelled = true;
     }
 

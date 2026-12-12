@@ -114,7 +114,7 @@ public sealed class KsRaidTraderTest : GameTest
 
     private void StartRaid()
     {
-        var ev = new KsRaidStartedEvent(_ruleUid, _map.MapUid, 0, TimeSpan.FromMinutes(5));
+        var ev = new KsRaidStartedEvent(_ruleUid, _map.MapUid, 0, 1, TimeSpan.FromMinutes(5));
         SEntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
     }
 

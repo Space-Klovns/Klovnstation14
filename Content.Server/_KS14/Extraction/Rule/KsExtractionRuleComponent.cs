@@ -168,6 +168,14 @@ public sealed partial class KsExtractionRuleComponent : Component
     [ViewVariables]
     public int RaidIndex;
 
+    /// <summary>
+    ///     The open raid's identity, unique for the server's lifetime: a new one each time a raid opens, across rules and
+    ///         re-rolls, never 0. Its loot is stamped with it, and pads and bounties compare it. 0 until the first raid
+    ///         opens. <see cref="RaidIndex"/> is only the raid's place in the run.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public int RaidStamp;
+
     [ViewVariables]
     public EntityUid? RaidMapUid;
 

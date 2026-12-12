@@ -27,7 +27,7 @@ public abstract partial class SharedKsRaidSellBountySystem : EntitySystem
             var objective = (KsRaidSellItemObjective) entry.Objective;
             foreach (var item in items)
             {
-                if (item.Prototype != objective.Item || item.RaidIndex != objective.RaidIndex)
+                if (item.Prototype != objective.Item || item.RaidStamp != objective.RaidStamp)
                     continue;
 
                 var left = unitsLeft.GetValueOrDefault(item.Uid, item.Units);

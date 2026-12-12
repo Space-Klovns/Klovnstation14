@@ -7,6 +7,7 @@ ks-extraction-toll-examine = A screen reads: TOLL { $price } SCRIP.
 ks-extraction-crate-pad-empty = CARGO PAD: CRADLE EMPTY. LOAD A MANIFEST CRATE.
 ks-extraction-crate-pad-unstamped = CARGO PAD: CRATE NOT ON THE FACILITY MANIFEST.
 ks-extraction-crate-pad-stale = CARGO PAD: CRATE IS FROM AN EARLIER MANIFEST.
+ks-extraction-crate-pad-spent = CARGO PAD: CRATE ALREADY DELIVERED.
 ks-extraction-crate-pad-delivered = The cargo pad logs the crate to you: { $score } points.
 ks-extraction-crate-pad-dead = The cargo pad is shut. The raid it served is over.
 ks-extraction-crate-pad-charging = The cargo pad calls a pod down for { THE($user) }.
