@@ -86,16 +86,4 @@ public sealed partial class KsRaidPowerGridSettings
     /// </summary>
     [DataField]
     public TimeSpan RemoteSwitchWindow = TimeSpan.FromSeconds(6);
-
-    /// <summary>
-    ///     Not yet: one low-voltage network per district, fed by its own area power receiver.
-    /// </summary>
-    [DataField]
-    public bool SplitLowVoltage;
-
-    /// <summary>
-    ///     Not yet: how many area power receivers each district gets when its low-voltage network is split.
-    /// </summary>
-    [DataField]
-    public int ApcsPerDistrict = 1;
 }

@@ -72,7 +72,8 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
     public float Temperature = Atmospherics.T20C;
 
     /// <summary>
-    ///     Client parallax id (<c>ParallaxComponent</c> holds a string, as parallax is client-dependent).
+    ///     Client parallax id (<c>ParallaxComponent</c> holds a string, as parallax is client-dependent; the prototype
+    ///         type is client-only, so a <c>ProtoId</c> is not possible here). The default is the public building block.
     /// </summary>
     [DataField]
     public string Parallax = "KsRawBluespace";
