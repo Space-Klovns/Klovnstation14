@@ -7,3 +7,12 @@ ent-KsRaidEscapePod = escape pod
 # Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
 ent-KsRaidExtractionTollGate = toll gate
     .desc = A bluespace anchor with a coin slot bolted on. It keys the Pobeg for whoever pays.
+# Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
+ent-KsRaidExtractionCratePad = cargo pad
+    .desc = A bluespace anchor with a crate cradle welded on. It calls a cargo pod for whoever loads it with a crate off the facility manifest.
+# Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
+ent-KsRaidCargoPod = cargo pod
+    .desc = A facility cargo pod, on its way up to the Pobeg with a crate and its handler.
+# Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
+ent-KsRaidManifestCrate = manifest crate
+    .desc = A heavy crate stamped with the facility's cargo manifest. It takes both hands to carry.

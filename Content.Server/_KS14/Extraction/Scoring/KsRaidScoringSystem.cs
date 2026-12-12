@@ -117,9 +117,31 @@ public sealed partial class KsRaidScoringSystem : EntitySystem
     /// </summary>
     public void AddScore(Entity<KsRaidLedgerComponent> ledger, Entity<KsRaidBodyComponent> body, int delta)
     {
+        AddScore(ledger, body, delta, countRun: true);
+    }
+
+    /// <summary>
+    ///     Scores cargo carried out beside a contractor (a crate pad's crate) to them: what it and its contents are worth
+    ///         that was not scored before, marking it scored, without counting a run. The run is counted when the
+    ///         contractor's extraction is (<see cref="KsRaidExtractedEvent"/>). Returns the score added.
+    /// </summary>
+    public int ScoreCargo(Entity<KsRaidLedgerComponent> ledger, Entity<KsRaidBodyComponent> body, EntityUid cargoUid)
+    {
+        var unscored = _lootSystem.TakeUnscored(cargoUid);
+        var value = _lootSystem.GetUnitPrice(cargoUid) * unscored + SumUnscoredValue(cargoUid);
+        var delta = (int) Math.Round(value * ledger.Comp.ScoreRate);
+
+        AddScore(ledger, body, delta, countRun: false);
+        return delta;
+    }
+
+    private void AddScore(Entity<KsRaidLedgerComponent> ledger, Entity<KsRaidBodyComponent> body, int delta, bool countRun)
+    {
         var entry = EnsureEntry(ledger, body.Comp.UserId);
         entry.Score += delta;
-        entry.Extractions++;
+        if (countRun)
+            entry.Extractions++;
+
         entry.Name = MetaData(body.Owner).EntityName;
 
         var ev = new KsRaidScoreChangedEvent(ledger.Owner, body.Comp.UserId, entry.Score);

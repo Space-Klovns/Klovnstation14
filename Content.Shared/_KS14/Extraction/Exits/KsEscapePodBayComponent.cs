@@ -1,6 +1,4 @@
-using Content.Shared._KS14.SupplyPod;
 using Robust.Shared.Audio;
-using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Extraction.Exits;
 
@@ -8,8 +6,8 @@ namespace Content.Shared._KS14.Extraction.Exits;
 ///     Makes an extraction point a facility escape pod bay: it launches no one while it has no power. The bay is a power
 ///         load of its raid map's bus (<c>KsPowerBusLoad</c>), so on a map with the district grid it follows its own
 ///         district's strip and the district's strip-less neighbours follow the core, with no lookup of ours. Only
-///         settings: the bay's lines and sounds, which the client reads from the prototype as the server does, and the
-///         pod its contractors board.
+///         settings: the bay's lines and sounds, which the client reads from the prototype as the server does. The pod
+///         its contractors board is the point's <see cref="KsExtractionPodComponent"/>.
 /// </summary>
 [RegisterComponent]
 public sealed partial class KsEscapePodBayComponent : Component
@@ -40,12 +38,4 @@ public sealed partial class KsEscapePodBayComponent : Component
 
     [DataField]
     public SoundSpecifier? PowerLostSound;
-
-    /// <summary>
-    ///     The pod a contractor the bay accepts boards: spawned grounded on the bay's tile with them inside, launched,
-    ///         and gone at the top of its climb, the Pobeg having picked it up; their extraction finishes there. Null for
-    ///         none: the bay then extracts at once, as a beacon does.
-    /// </summary>
-    [DataField]
-    public EntProtoId<SupplyPodComponent>? PodPrototype;
 }
