@@ -41,4 +41,11 @@ public sealed partial class KsRaidAnnouncerComponent : Component
     /// </summary>
     [ViewVariables]
     public Dictionary<(int District, bool Powered), TimeSpan> DistrictNextAnnounce = new();
+
+    /// <summary>
+    ///     The districts that were live as the plant went down and have not come back since: their power follows the
+    ///         plant's down the trunk and up again, so the plant's announcements cover them.
+    /// </summary>
+    [ViewVariables]
+    public HashSet<int> DistrictsFollowingPlant = new();
 }

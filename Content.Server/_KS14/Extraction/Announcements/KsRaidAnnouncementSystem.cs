@@ -47,6 +47,7 @@ public sealed partial class KsRaidAnnouncementSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRaidPowerChanged(ref KsRaidPowerChangedEvent args)
     {
+        NotePlantDown(ref args); // KS14: districts that follow the plant down are not announced one by one
         if (args.Cause != KsRaidPowerChangeCause.Plant)
             return;
 
