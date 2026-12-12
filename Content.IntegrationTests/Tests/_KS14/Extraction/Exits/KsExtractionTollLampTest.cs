@@ -31,10 +31,15 @@ public sealed class KsExtractionTollLampTest : GameTest
   id: KsTestRaidTollLampGate
   components:
   - type: Appearance
+  - type: PointLight
   - type: KsExtractionToll
     price: 20
   - type: KsExtractionTollLamp
     radius: 3
+    colors:
+      Amber: ""#ffb347""
+      Blue: ""#4fb3ff""
+      Green: ""#4cff6b""
 
 - type: entity
   parent: KsTestRaidMob
@@ -132,6 +137,19 @@ public sealed class KsExtractionTollLampTest : GameTest
         return state;
     }
 
+    /// <summary>
+    ///     The state of the lamp, having checked the gate's light is the colour the component names for it.
+    /// </summary>
+    private KsExtractionTollLampState LampWithLight()
+    {
+        var state = Lamp();
+        var colors = SEntMan.GetComponent<KsExtractionTollLampComponent>(_gateUid).Colors;
+        Assert.That(colors.TryGetValue(state, out var expected), Is.True, $"a colour for {state}");
+        Assert.That(Server.System<SharedPointLightSystem>().TryGetLight(_gateUid, out var light));
+        Assert.That(light!.Color, Is.EqualTo(expected), $"the light follows the {state} lamp");
+        return state;
+    }
+
     private int Price()
     {
         return SEntMan.GetComponent<KsExtractionTollComponent>(_gateUid).Price;
@@ -146,7 +164,7 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SetUpGate();
         await SpawnContractor(Price() * 2, Far);
 
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
     }
 
     [Test]
@@ -156,7 +174,7 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SpawnContractor(Price(), Near);
         await SpawnContractor(Price() * 2, Near);
 
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Green)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green)));
     }
 
     [Test]
@@ -167,7 +185,7 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SpawnContractor(Price() - 1, Near);
         await SpawnContractor(Price() * 2, Far);
 
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Blue)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
     }
 
     [Test]
@@ -177,7 +195,7 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SpawnContractor(Price() - 1, Near);
         await SpawnContractor(0, Near);
 
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
     }
 
     [Test]
@@ -186,16 +204,16 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SetUpGate();
         var richUid = await SpawnContractor(Price(), Near);
         var poorUid = await SpawnContractor(0, Near);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Blue)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
 
         await MoveTo(poorUid, Far);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Green), "the one who can't pay left"));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green), "the one who can't pay left"));
 
         await MoveTo(richUid, Far);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber), "nobody is left"));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber), "nobody is left"));
 
         await MoveTo(poorUid, Near);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber), "someone who can't pay came"));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber), "someone who can't pay came"));
     }
 
     [Test]
@@ -203,16 +221,16 @@ public sealed class KsExtractionTollLampTest : GameTest
     {
         await SetUpGate();
         var mobUid = await SpawnContractor(0, Near);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
 
         await SetScrip(mobUid, Price());
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Green), "earned enough"));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green), "earned enough"));
 
         await SpawnContractor(0, Near);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Blue)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
 
         await SetScrip(mobUid, Price() - 1);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber), "spent below the price"));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber), "spent below the price"));
     }
 
     [Test]
@@ -221,11 +239,11 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SetUpGate();
         var richUid = await SpawnContractor(Price(), Near);
         await SpawnContractor(0, Near);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Blue)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
 
         await Server.WaitPost(() => SEntMan.DeleteEntity(richUid));
         await Pair.RunTicksSync(5);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
     }
 
     /// <summary>
@@ -238,7 +256,7 @@ public sealed class KsExtractionTollLampTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber));
+            Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber));
             var fixturesComponent = SEntMan.GetComponent<FixturesComponent>(_gateUid);
             Assert.That(fixturesComponent.Fixtures.TryGetValue(KsExtractionTollLampComponent.FixtureId, out var fixture), "the lamp's sensor");
             Assert.That(fixture!.Hard, Is.False);
