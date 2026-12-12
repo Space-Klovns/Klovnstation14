@@ -1,6 +1,5 @@
 using Content.Client._KS14.Tgui;
 using Content.Client._KS14.Tgui.Windows.Chem;
-using Content.Shared._KS14.Labels;
 using Content.Shared.Chemistry;
 using Content.Shared.Containers.ItemSlots;
 using Robust.Client.GameObjects;
@@ -37,9 +36,9 @@ public sealed partial class ChemMasterBoundUserInterface
         window.OnReagentButtonPressed += (id, amount, isBuffer) => SendMessage(new ChemMasterReagentAmountButtonMessage(id, amount, isBuffer));
         window.OnToggleValveButtonPressed += () => SendMessage(new ChemMasterToggleValveMessage());
         window.OnRemember += KsRemember;
-        window.OnRelabel += label => _ksPrediction?.SendMessage(new KsSlotLabelerSetLabelMessage(label));
-        if (EntMan.TryGetComponent<KsSlotLabelerComponent>(Owner, out var labeler))
-            window.SetRelabelMaxLength(labeler.MaxLength);
+        window.OnRelabel += KsRelabel;
+        if (KsGetRelabelMaxLength() is { } maxLength)
+            window.SetRelabelMaxLength(maxLength);
         return true;
     }
 }

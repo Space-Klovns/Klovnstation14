@@ -14,7 +14,7 @@ using Content.Shared.FixedPoint;
 using Robust.Client.Graphics;
 using static Robust.Client.UserInterface.Controls.BoxContainer;
 using Robust.Client.GameObjects;
-using Content.Shared._KS14.Chemistry.ChemMaster; // KS14
+using Content.Client._KS14.Chemistry.ChemMaster; // KS14
 
 namespace Content.Client.Chemistry.UI
 {
@@ -34,34 +34,6 @@ namespace Content.Client.Chemistry.UI
         public readonly Button[] PillTypeButtons;
 
         private const string PillsRsiPath = "/Textures/Objects/Specific/Chemistry/pills.rsi";
-
-        // KS14 start
-        public event Action<KsChemMasterRememberField, uint, string?>? OnKsRemember;
-
-        /// <summary>
-        ///     The label box shows a label the machine remembers, to be replaced by a made one once it forgets it.
-        /// </summary>
-        private bool _ksShowsRememberedLabel;
-
-        private void KsRememberSpin(SpinBox box, KsChemMasterRememberField field, int value)
-        {
-            if (box.Value != value || value < 0)
-                return;
-
-            OnKsRemember?.Invoke(field, (uint)value, null);
-        }
-
-        /// <summary>
-        ///     Shows a value from the server, unless the player is typing in the box.
-        /// </summary>
-        private static void KsShowSpin(SpinBox box, int value)
-        {
-            if (box.LineEditControl.HasKeyboardFocus())
-                return;
-
-            box.OverrideValue(value);
-        }
-        // KS14 end
 
         /// <summary>
         /// Create and initialize the chem master UI client-side. Creates the basic layout,
@@ -128,13 +100,7 @@ namespace Content.Client.Chemistry.UI
             ValveButton.OnPressed += _ => OnToggleValveButtonPressed?.Invoke();
             // Starlight-end
 
-            // KS14 start: the player's own edits are remembered by the machine. OverrideValue and Text raise nothing,
-            // so state updates don't echo back. A typed number the box refused isn't sent.
-            PillDosage.ValueChanged += args => KsRememberSpin(PillDosage, KsChemMasterRememberField.PillDosage, args.Value);
-            PillNumber.ValueChanged += args => KsRememberSpin(PillNumber, KsChemMasterRememberField.PillNumber, args.Value);
-            BottleDosage.ValueChanged += args => KsRememberSpin(BottleDosage, KsChemMasterRememberField.BottleDosage, args.Value);
-            LabelLineEdit.OnTextChanged += args => OnKsRemember?.Invoke(KsChemMasterRememberField.Label, 0, args.Text);
-            // KS14 end
+            KsInitializeRemember(); // KS14
         }
 
         private ReagentButton MakeReagentButton(string text, ChemMasterReagentAmount amount, ReagentId id, bool isBuffer, string styleClass)
@@ -186,20 +152,8 @@ namespace Content.Client.Chemistry.UI
         {
             var castState = (ChemMasterBoundUserInterfaceState)state;
 
-            // KS14 start: a remembered label stays; otherwise one is made from the reagents, also once the machine
-            // forgets the remembered one (cleared, buffer emptied, input changed), unless the player is typing
-            if (castState.KsLabel != null)
-            {
-                if (!LabelLineEdit.HasKeyboardFocus())
-                    LabelLine = castState.KsLabel;
-                _ksShowsRememberedLabel = true;
-            }
-            else if (castState.UpdateLabel || _ksShowsRememberedLabel && !LabelLineEdit.HasKeyboardFocus())
-            {
-                LabelLine = GenerateLabel(castState);
-                _ksShowsRememberedLabel = false;
-            }
-            // KS14 end
+            if (_ksLabel.TryGetLabel(castState, LabelLineEdit.HasKeyboardFocus(), () => GenerateLabel(castState), out var ksLabel)) // KS14: was castState.UpdateLabel -> GenerateLabel
+                LabelLine = ksLabel;
 
             // Ensure the Panel Info is updated, including UI elements for Buffer Volume, Output Container and so on
             UpdatePanelInfo(castState);
@@ -217,6 +171,7 @@ namespace Content.Client.Chemistry.UI
             }
 
             InputEjectButton.Disabled = castState.InputContainerInfo is null;
+            KsUpdateRelabel(castState); // KS14
             OutputEjectButton.Disabled = castState.OutputContainerInfo is null;
             CreateBottleButton.Disabled = castState.OutputContainerInfo?.Reagents == null;
 
@@ -251,20 +206,12 @@ namespace Content.Client.Chemistry.UI
             PillDosage.IsValid = x => x > 0 && x <= castState.PillDosageLimit;
             BottleDosage.IsValid = x => x >= 0 && x <= bottleAmountMax;
 
-            KsShowSpin(PillDosage, castState.KsPillDosage is { } dosage
-                ? (int)Math.Min(dosage, castState.PillDosageLimit)
-                : (int)Math.Min(outputVolume, castState.PillDosageLimit));
+            KsShowSpin(PillDosage, KsChemMasterOutputFields.PillDosage(castState, outputVolume));
 
             PillTypeButtons[castState.SelectedPillType].Pressed = true;
 
-            if (castState.KsPillNumber is { } number)
-                KsShowSpin(PillNumber, (int)Math.Min(number, (uint)Math.Max(pillNumberMax, 0)));
-            else // Avoid division by zero
-                KsShowSpin(PillNumber, PillDosage.Value > 0 ? Math.Min(outputVolume / PillDosage.Value, pillNumberMax) : 0);
-
-            KsShowSpin(BottleDosage, castState.KsBottleDosage is { } bottle
-                ? (int)Math.Min(bottle, (uint)Math.Max(bottleAmountMax, 0))
-                : Math.Min(bottleAmountMax, outputVolume));
+            KsShowSpin(PillNumber, KsChemMasterOutputFields.PillNumber(castState, outputVolume, pillNumberMax, PillDosage.Value));
+            KsShowSpin(BottleDosage, KsChemMasterOutputFields.BottleDosage(castState, outputVolume, bottleAmountMax));
             // KS14 end
         }
         /// <summary>

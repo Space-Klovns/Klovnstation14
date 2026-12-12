@@ -39,11 +39,7 @@
           components:
           - FitsInDispenser
   - type: ChemMaster
-    pillDosageLimit: 40 # KS14: was 20
-  # KS14 start: the window relabels the inserted container
-  - type: KsSlotLabeler
-    slot: beakerSlot
-  # KS14 end
+    pillDosageLimit: 20
   - type: Physics
     bodyType: Static
   - type: Fixtures

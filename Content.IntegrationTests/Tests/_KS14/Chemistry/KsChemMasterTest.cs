@@ -56,6 +56,7 @@ public sealed class KsChemMasterTest : GameTest
     private static readonly EntProtoId CanisterPrototype = "PillCanister";
     private static readonly EntProtoId BeakerPrototype = "LargeBeaker";
     private static readonly EntProtoId BottlePrototype = "ChemistryEmptyBottle01";
+    private static readonly EntProtoId JugPrototype = "Jug";
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
     private static readonly ProtoId<ReagentPrototype> SugarReagent = "Sugar";
     private readonly EntProtoId _highDosePrototype = "KsTestChemMasterHighDose";
@@ -332,7 +333,7 @@ public sealed class KsChemMasterTest : GameTest
         {
             Create(10, 1);
             Assert.That(_created, Has.Count.EqualTo(1), "A jug must work as the ChemMaster's input container.");
-        }, inputPrototype: "Jug");
+        }, inputPrototype: JugPrototype);
     }
 
     [Test]
@@ -378,24 +379,24 @@ public sealed class KsChemMasterTest : GameTest
             Remember(KsChemMasterRememberField.BottleDosage, 25);
             Remember(KsChemMasterRememberField.Label, 0, "custom");
 
-            Assert.That(chemMaster.KsPillDosage, Is.EqualTo(15u));
-            Assert.That(chemMaster.KsPillNumber, Is.EqualTo(4u));
-            Assert.That(chemMaster.KsBottleDosage, Is.EqualTo(25u));
-            Assert.That(chemMaster.KsLabel, Is.EqualTo("custom"));
+            Assert.That(chemMaster.KsRemembered.PillDosage, Is.EqualTo(15u));
+            Assert.That(chemMaster.KsRemembered.PillNumber, Is.EqualTo(4u));
+            Assert.That(chemMaster.KsRemembered.BottleDosage, Is.EqualTo(25u));
+            Assert.That(chemMaster.KsRemembered.Label, Is.EqualTo("custom"));
 
             Assert.That(Server.System<SharedUserInterfaceSystem>().TryGetUiState<ChemMasterBoundUserInterfaceState>(
                 _machineUid, ChemMasterUiKey.Key, out var state), Is.True);
-            Assert.That(state!.KsPillDosage, Is.EqualTo(15u), "The window must be sent what the machine remembers.");
-            Assert.That(state.KsPillNumber, Is.EqualTo(4u));
-            Assert.That(state.KsBottleDosage, Is.EqualTo(25u));
-            Assert.That(state.KsLabel, Is.EqualTo("custom"));
+            Assert.That(state!.KsRemembered.PillDosage, Is.EqualTo(15u), "The window must be sent what the machine remembers.");
+            Assert.That(state.KsRemembered.PillNumber, Is.EqualTo(4u));
+            Assert.That(state.KsRemembered.BottleDosage, Is.EqualTo(25u));
+            Assert.That(state.KsRemembered.Label, Is.EqualTo("custom"));
 
             // An over-long label is refused, and clearing the label returns it to the generated one.
             Remember(KsChemMasterRememberField.Label, 0, new string('x', (int) SharedChemMaster.LabelMaxLength + 1));
-            Assert.That(chemMaster.KsLabel, Is.EqualTo("custom"));
+            Assert.That(chemMaster.KsRemembered.Label, Is.EqualTo("custom"));
 
             Remember(KsChemMasterRememberField.Label, 0, "");
-            Assert.That(chemMaster.KsLabel, Is.Null);
+            Assert.That(chemMaster.KsRemembered.Label, Is.Null);
         });
     }
 
@@ -409,14 +410,14 @@ public sealed class KsChemMasterTest : GameTest
             var outputMax = (uint) buffer!.MaxVolume.Int();
 
             Remember(KsChemMasterRememberField.PillDosage, uint.MaxValue);
-            Assert.That(chemMaster.KsPillDosage, Is.EqualTo(chemMaster.PillDosageLimit), "A dosage over the limit is clamped to it.");
+            Assert.That(chemMaster.KsRemembered.PillDosage, Is.EqualTo(chemMaster.PillDosageLimit), "A dosage over the limit is clamped to it.");
             Remember(KsChemMasterRememberField.PillDosage, 0);
-            Assert.That(chemMaster.KsPillDosage, Is.EqualTo(1u), "A pill holds at least 1u.");
+            Assert.That(chemMaster.KsRemembered.PillDosage, Is.EqualTo(1u), "A pill holds at least 1u.");
 
             Remember(KsChemMasterRememberField.PillNumber, uint.MaxValue);
-            Assert.That(chemMaster.KsPillNumber, Is.EqualTo(outputMax), "No batch has more pills than the buffer has units.");
+            Assert.That(chemMaster.KsRemembered.PillNumber, Is.EqualTo(outputMax), "No batch has more pills than the buffer has units.");
             Remember(KsChemMasterRememberField.BottleDosage, uint.MaxValue);
-            Assert.That(chemMaster.KsBottleDosage, Is.EqualTo(outputMax), "No bottle takes more than the buffer holds.");
+            Assert.That(chemMaster.KsRemembered.BottleDosage, Is.EqualTo(outputMax), "No bottle takes more than the buffer holds.");
         });
     }
 
@@ -434,10 +435,10 @@ public sealed class KsChemMasterTest : GameTest
             Assert.That(_solutions.TryGetSolution(_machineUid, SharedChemMaster.BufferSolutionName, out var buffer, out _), Is.True);
             _solutions.RemoveAllSolution(buffer!.Value);
 
-            Assert.That(chemMaster.KsPillNumber, Is.Null, "The pill count was for a batch that is gone.");
-            Assert.That(chemMaster.KsLabel, Is.Null, "The label was for a batch that is gone.");
-            Assert.That(chemMaster.KsPillDosage, Is.EqualTo(10u), "The dosage is a preference, kept between batches.");
-            Assert.That(chemMaster.KsBottleDosage, Is.EqualTo(25u));
+            Assert.That(chemMaster.KsRemembered.PillNumber, Is.Null, "The pill count was for a batch that is gone.");
+            Assert.That(chemMaster.KsRemembered.Label, Is.Null, "The label was for a batch that is gone.");
+            Assert.That(chemMaster.KsRemembered.PillDosage, Is.EqualTo(10u), "The dosage is a preference, kept between batches.");
+            Assert.That(chemMaster.KsRemembered.BottleDosage, Is.EqualTo(25u));
         });
     }
 
@@ -453,8 +454,8 @@ public sealed class KsChemMasterTest : GameTest
             var itemSlots = Server.System<ItemSlotsSystem>();
             Assert.That(itemSlots.TryEject(_machineUid, SharedChemMaster.InputSlotName, user: null, out _), Is.True);
 
-            Assert.That(chemMaster.KsPillNumber, Is.Null, "The pill count was for the container that left.");
-            Assert.That(chemMaster.KsLabel, Is.Null, "The label was for the container that left.");
+            Assert.That(chemMaster.KsRemembered.PillNumber, Is.Null, "The pill count was for the container that left.");
+            Assert.That(chemMaster.KsRemembered.Label, Is.Null, "The label was for the container that left.");
         });
     }
 

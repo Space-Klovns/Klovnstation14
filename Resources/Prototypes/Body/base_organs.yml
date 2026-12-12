@@ -416,7 +416,7 @@
     - SolutionStomach
   - type: Metabolizer
     maxReagents: 3
-    stages: [ Digestion, KsPillDigestion ] # KS14: added KsPillDigestion
+    stages: [ Digestion ]
   - type: Sprite
     layers:
     - state: stomach

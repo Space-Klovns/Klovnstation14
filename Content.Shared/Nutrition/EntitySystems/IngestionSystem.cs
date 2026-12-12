@@ -382,10 +382,7 @@ public sealed partial class IngestionSystem : EntitySystem
         };
         RaiseLocalEvent(food, ref afterEv);
 
-        // KS14 start: an edible type can pick its stomach solution, so pills go to the one without the digestion loss
-        var stomachSolution = GetEdibleType(food) is { } edibleType ? ProtoMan.Index(edibleType).KsStomachSolution : null;
-        _stomach.TryTransferSolution((stomachToUse.Value, stomachToUse.Value.Comp), split, stomachSolution);
-        // KS14 end
+        _stomach.KsTryTransferSolution((stomachToUse.Value, stomachToUse.Value.Comp), split, KsGetStomachSolution(food)); // KS14: pills go to their own stomach solution
 
         if (!afterEv.Destroy)
         {

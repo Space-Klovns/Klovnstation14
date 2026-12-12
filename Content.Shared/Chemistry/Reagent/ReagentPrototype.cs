@@ -179,14 +179,6 @@ namespace Content.Shared.Chemistry.Reagent
         [DataField]
         public bool WorksOnTheDead;
 
-        // KS14 start
-        /// <summary>
-        ///     If true, bleeding never takes this reagent out of the blood; the rest of what bleeds out still goes.
-        /// </summary>
-        [DataField]
-        public bool KsStaysInBlood;
-        // KS14 end
-
         [DataField, AlwaysPushInheritance]
         public ReagentMetabolisms? Metabolisms;
 

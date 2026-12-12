@@ -1,4 +1,3 @@
-using Content.Shared.Chemistry.Reagent; // KS14
 using Robust.Shared.Serialization;
 
 namespace Content.Shared.MedicalScanner;
@@ -34,12 +33,12 @@ public struct HealthAnalyzerUiState
     /// <summary>
     /// Reagents in the bloodstream, blood itself left out. Null when not scanned.
     /// </summary>
-    public List<ReagentQuantity>? KsBloodReagents;
+    public List<Content.Shared.Chemistry.Reagent.ReagentQuantity>? KsBloodReagents;
 
     /// <summary>
     /// Reagents still in the stomachs, waiting to be absorbed. Null when not scanned.
     /// </summary>
-    public List<ReagentQuantity>? KsStomachReagents;
+    public List<Content.Shared.Chemistry.Reagent.ReagentQuantity>? KsStomachReagents;
     // KS14 end
 
     public HealthAnalyzerUiState() { }

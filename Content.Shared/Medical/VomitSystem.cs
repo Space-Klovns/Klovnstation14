@@ -65,14 +65,7 @@ public sealed partial class VomitSystem : EntitySystem
         // Remind the stomach that it's empty.
         _solutionContainer.UpdateChemicals(ent.Comp.Solution.Value);
 
-        // KS14 start: swallowed pills come up too
-        if (_solutionContainer.TryGetSolution(ent.Owner, StomachSystem.KsPillSolutionName, out var pillSoln, out var pillSol))
-        {
-            args.Args.Sol.AddSolution(pillSol, ProtoMan);
-            pillSol.RemoveAllSolution();
-            _solutionContainer.UpdateChemicals(pillSoln.Value);
-        }
-        // KS14 end
+        EntityManager.System<StomachSystem>().KsTakeAllInto(ent.Owner, args.Args.Sol); // KS14: swallowed pills come up too
         args.Args = args.Args with { Handled = true };
     }
 

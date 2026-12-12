@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Client.Message;
 using Content.Shared._KS14.Chemistry;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.FixedPoint;
 using Content.Shared.MedicalScanner;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface.Controls;
@@ -30,10 +31,10 @@ public sealed partial class HealthAnalyzerControl
 
         // Overdoses are of what is in the blood; the stomach only holds what is still on its way there.
         if (hasBlood)
-            KsDrawChemicalList("ks-health-analyzer-chemicals-bloodstream", state.KsBloodReagents!, showOverdose: true);
+            KsDrawChemicalList("ks-health-analyzer-chemicals-bloodstream", state.KsBloodReagents!, KsReagentOverdose.IsOverdosing);
 
         if (hasStomach)
-            KsDrawChemicalList("ks-health-analyzer-chemicals-stomach", state.KsStomachReagents!, showOverdose: false);
+            KsDrawChemicalList("ks-health-analyzer-chemicals-stomach", state.KsStomachReagents!, isOverdosing: null);
     }
 
     private void KsHideChemicals()
@@ -43,7 +44,7 @@ public sealed partial class HealthAnalyzerControl
         KsChemicalsContainer.Visible = false;
     }
 
-    private void KsDrawChemicalList(LocId title, List<ReagentQuantity> reagents, bool showOverdose)
+    private void KsDrawChemicalList(LocId title, List<ReagentQuantity> reagents, Func<ReagentPrototype, FixedPoint2, bool>? isOverdosing)
     {
         KsChemicalsContainer.AddChild(new Label
         {
@@ -76,7 +77,7 @@ public sealed partial class HealthAnalyzerControl
             });
 
             var overdose = new RichTextLabel { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VAlignment.Center };
-            if (showOverdose && reagent != null && KsReagentOverdose.IsOverdosing(reagent, quantity.Quantity))
+            if (isOverdosing != null && reagent != null && isOverdosing(reagent, quantity.Quantity))
                 overdose.SetMarkup(Loc.GetString("ks-health-analyzer-chemical-overdosing"));
             grid.AddChild(overdose);
         }

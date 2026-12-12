@@ -458,64 +458,19 @@
   - type: EmitSoundOnDrop # KS14: pickup/drop sounds
     sound:
       collection: SyringeDrop
-  # KS14 start: syringes are syringe gun ammo, as the mini syringe was. Fired from a gun they embed, inject 5u at once
-  # and 3u every 3 seconds while embedded; a thrown one never embeds. Hardsuits stop the injection. The bluespace
-  # syringe inherits these too, but has no SyringeGunAmmo tag, so no gun takes it.
-  - type: EmbeddableProjectile
-    offset: "0,-0.1"
-    minimumSpeed: 3
-    removalTime: 0.25
-    embedOnThrow: false
-  - type: SolutionInjectOnEmbed
-    transferAmount: 5
-    solution: injector
-    pierceArmor: false
-  - type: SolutionInjectWhileEmbedded
-    transferAmount: 3
-    solution: injector
-    updateInterval: 3
-    pierceArmor: false
-  - type: Fixtures
-    fixtures:
-      fix1:
-        shape: !type:PhysShapeCircle
-          radius: 0.2
-        density: 5
-        mask:
-        - ItemMask
-        restitution: 0.3
-        friction: 0.2
-      projectile:
-        shape:
-          !type:PhysShapeAabb
-          bounds: "-0.1,-0.3,0.1,0.3"
-        hard: false
-        mask:
-        - Impassable
-        - BulletImpassable
-  - type: Projectile
-    deleteOnCollide: false
-    onlyCollideWhenShot: true
-    damage:
-      types:
-        Piercing: 5
-  # KS14 end
 
-# KS14 start: Syringe moved below BaseSyringe's ammo components, and is syringe gun ammo
 - type: entity
-  parent: BaseSyringe
+  parent: [KsBaseSyringeAmmo, BaseSyringe] # KS14: BaseSyringe -> added KsBaseSyringeAmmo, syringes are syringe gun ammo
   id: Syringe
   components:
   - type: Tag
     tags:
     - Syringe
     - Trash
-    - SyringeGunAmmo
-
-# KS14 end
+    - SyringeGunAmmo # KS14
 
 # KS14 start: removed, syringe guns fire ordinary syringes; migrated to Syringe. Its embedding and injection moved to
-# BaseSyringe, with the injection raised from 1u on embed and 1u every 2 seconds.
+# KsBaseSyringeAmmo, with the injection raised from 1u on embed and 1u every 2 seconds.
 #- type: entity
 #  name: mini syringe
 #  parent: [SolutionToolVeryTiny, Syringe]
@@ -579,7 +534,7 @@
 
 - type: entity
   abstract: true
-  parent: BaseSyringe
+  parent: [KsBaseSyringeAmmo, BaseSyringe] # KS14: BaseSyringe -> added KsBaseSyringeAmmo
   id: PrefilledSyringe
   components:
   - type: Injector
@@ -622,7 +577,7 @@
 
 - type: entity
   id: SyringeCryostasis
-  parent: [SolutionCryo, BaseSyringe]
+  parent: [KsBaseSyringeAmmo, SolutionCryo, BaseSyringe] # KS14: [SolutionCryo, BaseSyringe] -> added KsBaseSyringeAmmo
   name: cryostasis syringe
   description: A syringe used to contain chemicals or solutions without reactions.
   components:

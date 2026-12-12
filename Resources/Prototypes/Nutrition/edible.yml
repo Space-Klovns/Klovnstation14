@@ -48,4 +48,3 @@
   noun: edible-noun-pill
   verbName: ingestion-verb-food
   verbIcon: /Textures/Interface/VerbIcons/cutlery.svg.192dpi.png
-  ksStomachSolution: ksPillStomach # KS14: pills reach the blood without the digestion loss

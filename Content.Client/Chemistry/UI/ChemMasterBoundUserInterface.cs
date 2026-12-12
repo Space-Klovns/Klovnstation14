@@ -66,7 +66,7 @@ namespace Content.Client.Chemistry.UI
 
             _window.OnReagentButtonPressed += (args, button) => SendMessage(new ChemMasterReagentAmountButtonMessage(button.Id, button.Amount, button.IsBuffer));
             _window.OnToggleValveButtonPressed += () => SendMessage(new ChemMasterToggleValveMessage()); // Starlight-edit: Plumbing valve
-            _window.OnKsRemember += KsRemember; // KS14
+            KsWireWindow(_window); // KS14
         }
 
         /// <summary>

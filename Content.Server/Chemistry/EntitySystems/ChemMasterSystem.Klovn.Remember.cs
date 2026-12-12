@@ -24,29 +24,14 @@ public sealed partial class ChemMasterSystem
 
     private void OnKsRememberMessage(Entity<ChemMasterComponent> chemMaster, ref KsChemMasterRememberMessage message)
     {
-        var comp = chemMaster.Comp;
+        if (message.Label != null && message.Label.Length > SharedChemMaster.LabelMaxLength)
+            return;
 
         // A client can send any number; clamp it to what the machine could ever make.
-        var outputMax = KsGetOutputMax(chemMaster);
-        switch (message.Field)
-        {
-            case KsChemMasterRememberField.PillDosage:
-                comp.KsPillDosage = Math.Clamp(message.Amount, 1u, Math.Max(comp.PillDosageLimit, 1u));
-                break;
-            case KsChemMasterRememberField.PillNumber:
-                comp.KsPillNumber = Math.Min(message.Amount, outputMax);
-                break;
-            case KsChemMasterRememberField.BottleDosage:
-                comp.KsBottleDosage = Math.Min(message.Amount, outputMax);
-                break;
-            case KsChemMasterRememberField.Label:
-                if (message.Label != null && message.Label.Length > SharedChemMaster.LabelMaxLength)
-                    return;
-                comp.KsLabel = string.IsNullOrEmpty(message.Label) ? null : message.Label;
-                break;
-            default:
-                return;
-        }
+        chemMaster.Comp.KsRemembered = message.ApplyTo(
+            chemMaster.Comp.KsRemembered,
+            maxPillDosage: chemMaster.Comp.PillDosageLimit,
+            maxOutput: KsGetOutputMax(chemMaster));
 
         UpdateUiState(chemMaster);
     }
@@ -71,8 +56,8 @@ public sealed partial class ChemMasterSystem
         var comp = chemMaster.Comp;
         if (comp.KsLastInput != input || comp.KsBufferFilled && !bufferFilled)
         {
-            comp.KsPillNumber = null;
-            comp.KsLabel = null;
+            comp.KsRemembered.PillNumber = null;
+            comp.KsRemembered.Label = null;
         }
 
         comp.KsLastInput = input;
@@ -89,9 +74,6 @@ public sealed partial class ChemMasterSystem
         state.KsInputLabel = input is { } inputUid && TryComp<LabelComponent>(inputUid, out var label) && label.CurrentLabel is { } current
             ? FormattedMessage.RemoveMarkupPermissive(current)
             : null;
-        state.KsPillDosage = comp.KsPillDosage;
-        state.KsPillNumber = comp.KsPillNumber;
-        state.KsBottleDosage = comp.KsBottleDosage;
-        state.KsLabel = comp.KsLabel;
+        state.KsRemembered = comp.KsRemembered;
     }
 }

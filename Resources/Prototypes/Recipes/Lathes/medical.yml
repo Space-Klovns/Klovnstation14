@@ -233,11 +233,10 @@
     Steel: 100
     Wood: 100
 
-# KS14 start: the lathe makes the medical syringe gun; the old one is a traitor item. Was LauncherSyringe
+# KS14: the lathe makes the medical syringe gun; the old one is a traitor item
 - type: latheRecipe
-  id: KsMedicalSyringeGun
-  result: KsWeaponMedicalSyringeGun
-# KS14 end
+  id: KsMedicalSyringeGun # KS14: LauncherSyringe -> KsMedicalSyringeGun
+  result: KsWeaponMedicalSyringeGun # KS14: LauncherSyringe -> KsWeaponMedicalSyringeGun
   completetime: 10
   materials:
     Silver: 200

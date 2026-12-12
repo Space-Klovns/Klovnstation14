@@ -14,7 +14,7 @@ public sealed partial class KsSlotLabelerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnSetLabel(Entity<KsSlotLabelerComponent> entity, ref KsSlotLabelerSetLabelMessage args)
     {
-        var label = string.IsNullOrWhiteSpace(args.Label) ? null : args.Label.Trim();
+        var label = args.NormalizedLabel;
         if (label?.Length > entity.Comp.MaxLength)
             return;
 

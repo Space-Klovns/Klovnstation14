@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Client._KS14.Tgui.Controls;
 using Content.Client.Stylesheets;
 using Content.Client.UserInterface.Controls;
+using Content.Client._KS14.Chemistry.ChemMaster;
 using Content.Shared._KS14.Chemistry.ChemMaster;
 using Content.Shared.Chemistry;
 using Content.Shared.Containers.ItemSlots;
@@ -72,10 +73,7 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
     private readonly BoxContainer _inputLabelRow;
 
-    /// <summary>
-    ///     The label box shows a label the machine remembers, to be replaced by a made one once it forgets it.
-    /// </summary>
-    private bool _showsRememberedLabel;
+    private readonly KsRememberedLabel _rememberedLabel = new();
     private readonly LineEdit _inputLabelEdit;
 
     /// <summary>
@@ -341,19 +339,8 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
     public void UpdateState(ChemMasterBoundUserInterfaceState state)
     {
-        // A remembered label stays; otherwise one is made from the reagents, also once the machine forgets the
-        // remembered one (cleared, buffer emptied, input changed), unless the player is typing.
-        if (state.KsLabel != null)
-        {
-            if (!LabelLineEdit.HasKeyboardFocus())
-                LabelLine = state.KsLabel;
-            _showsRememberedLabel = true;
-        }
-        else if (state.UpdateLabel || _showsRememberedLabel && !LabelLineEdit.HasKeyboardFocus())
-        {
-            LabelLine = GenerateLabel(state);
-            _showsRememberedLabel = false;
-        }
+        if (_rememberedLabel.TryGetLabel(state, LabelLineEdit.HasKeyboardFocus(), () => GenerateLabel(state), out var label))
+            LabelLine = label;
 
         UpdatePanelInfo(state);
 
@@ -409,9 +396,7 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
         // Remembered values beat the computed ones. SetValue leaves a box the player is typing in alone.
         PillDosage.MaxValue = state.PillDosageLimit;
-        PillDosage.SetValue(state.KsPillDosage is { } dosage
-            ? (int)Math.Min(dosage, state.PillDosageLimit)
-            : (int)Math.Min(outputVolume, state.PillDosageLimit));
+        PillDosage.SetValue(KsChemMasterOutputFields.PillDosage(state, outputVolume));
 
         for (var i = 0; i < PillTypeButtons.Length; i++)
         {
@@ -421,16 +406,8 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         PillNumber.MaxValue = pillNumberMax;
         BottleDosage.MaxValue = bottleAmountMax;
 
-        if (state.KsPillNumber is { } number)
-            PillNumber.SetValue(Math.Min(number, Math.Max(pillNumberMax, 0)));
-        else // Avoid division by zero
-            PillNumber.SetValue(PillDosage.Value > 0
-                ? Math.Min(outputVolume / PillDosage.Value, pillNumberMax)
-                : 0);
-
-        BottleDosage.SetValue(state.KsBottleDosage is { } bottle
-            ? Math.Min(bottle, Math.Max(bottleAmountMax, 0))
-            : Math.Min(bottleAmountMax, outputVolume));
+        PillNumber.SetValue(KsChemMasterOutputFields.PillNumber(state, outputVolume, pillNumberMax, (int)PillDosage.Value));
+        BottleDosage.SetValue(KsChemMasterOutputFields.BottleDosage(state, outputVolume, bottleAmountMax));
     }
 
     /// <summary>

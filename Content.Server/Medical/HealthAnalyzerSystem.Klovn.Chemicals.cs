@@ -11,16 +11,17 @@ namespace Content.Server.Medical;
 public sealed partial class HealthAnalyzerSystem
 {
     [Dependency] private BodySystem _ksBodySystem = default!;
+    [Dependency] private StomachSystem _ksStomachSystem = default!;
 
-    private List<ReagentQuantity>? KsGetBloodReagents(EntityUid patient, BloodstreamComponent? bloodstream)
+    private List<ReagentQuantity>? KsGetBloodReagents(Entity<BloodstreamComponent?> patient)
     {
-        if (bloodstream == null
-            || !_solutionContainerSystem.ResolveSolution(patient, bloodstream.BloodSolutionName, ref bloodstream.BloodSolution, out var blood))
+        if (patient.Comp is not { } bloodstream
+            || !_solutionContainerSystem.ResolveSolution(patient.Owner, bloodstream.BloodSolutionName, ref bloodstream.BloodSolution, out var blood))
             return null;
 
         // The same reagents metabolism skips as blood.
         var exclusion = new MetabolismExclusionEvent();
-        RaiseLocalEvent(patient, ref exclusion);
+        RaiseLocalEvent(patient.Owner, ref exclusion);
 
         var reagents = new List<ReagentQuantity>();
         foreach (var quantity in blood.Contents)
@@ -41,10 +42,7 @@ public sealed partial class HealthAnalyzerSystem
         var total = new Solution();
         foreach (var stomach in stomachs)
         {
-            if (_solutionContainerSystem.TryGetSolution(stomach.Owner, StomachSystem.DefaultSolutionName, out _, out var food))
-                total.AddSolution(food, ProtoMan);
-            if (_solutionContainerSystem.TryGetSolution(stomach.Owner, StomachSystem.KsPillSolutionName, out _, out var pills))
-                total.AddSolution(pills, ProtoMan);
+            total.AddSolution(_ksStomachSystem.KsGetContents(stomach.Owner), ProtoMan);
         }
 
         return [.. total.Contents];

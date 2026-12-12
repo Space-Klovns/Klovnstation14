@@ -32,31 +32,5 @@ namespace Content.Server.Chemistry.Components
         /// </summary>
         [DataField]
         public ChemMasterDrawSource DrawSource = ChemMasterDrawSource.Internal;
-
-        // KS14 start: output fields the window remembers. Null lets the window fill in its own value.
-        [DataField]
-        public uint? KsPillDosage;
-
-        [DataField]
-        public uint? KsPillNumber;
-
-        [DataField]
-        public uint? KsBottleDosage;
-
-        [DataField]
-        public string? KsLabel;
-
-        /// <summary>
-        /// The input container the remembered pill count and label were for. Another one forgets them.
-        /// </summary>
-        [DataField]
-        public EntityUid? KsLastInput;
-
-        /// <summary>
-        /// Whether the buffer had anything in it at the last update. Emptying it forgets the pill count and label.
-        /// </summary>
-        [DataField]
-        public bool KsBufferFilled;
-        // KS14 end
     }
 }

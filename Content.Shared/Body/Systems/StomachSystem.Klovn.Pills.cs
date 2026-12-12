@@ -42,19 +42,47 @@ public sealed partial class StomachSystem
     }
 
     /// <summary>
-    /// Puts <paramref name="solution"/> into the stomach's <paramref name="solutionName"/> solution, if it names one
+    /// What is in the stomach: its food and its pills together, as one new solution to read from.
+    /// </summary>
+    public Solution KsGetContents(Entity<SolutionManagerComponent?> stomach)
+    {
+        var contents = new Solution();
+        if (_solutionContainerSystem.TryGetSolution(stomach, DefaultSolutionName, out _, out var food))
+            contents.AddSolution(food, ProtoMan);
+        if (_solutionContainerSystem.TryGetSolution(stomach, KsPillSolutionName, out _, out var pills))
+            contents.AddSolution(pills, ProtoMan);
+
+        return contents;
+    }
+
+    /// <summary>
+    /// Empties the stomach's pill solution into <paramref name="into"/>. The food solution is left to the caller.
+    /// </summary>
+    public void KsTakeAllInto(Entity<SolutionManagerComponent?> stomach, Solution into)
+    {
+        if (!_solutionContainerSystem.TryGetSolution(stomach, KsPillSolutionName, out var pillSolution, out var pills))
+            return;
+
+        into.AddSolution(pills, ProtoMan);
+        pills.RemoveAllSolution();
+        _solutionContainerSystem.UpdateChemicals(pillSolution.Value);
+    }
+
+    /// <summary>
+    /// <see cref="TryTransferSolution"/>, into the stomach's <paramref name="solutionName"/> solution if it names one
     /// other than the main one and the stomach has it.
     /// </summary>
-    /// <returns>
-    /// False when the main solution should take it instead: no name was given, or the stomach lacks that solution
-    /// (one initialised before it was added, loaded from a save), so nothing swallowed is lost.
-    /// </returns>
-    private bool KsTryTransferToSolution(Entity<StomachComponent?, SolutionManagerComponent?> entity, Solution solution, string? solutionName)
+    /// <remarks>
+    /// A stomach without that solution (one initialised before it was added, loaded from a save) takes it in its main
+    /// one, so nothing swallowed is lost.
+    /// </remarks>
+    public bool KsTryTransferSolution(Entity<StomachComponent?, SolutionManagerComponent?> entity, Solution solution, string? solutionName)
     {
         if (solutionName == null
             || solutionName == DefaultSolutionName
+            || !CanTransferSolution(entity, solution)
             || !_solutionContainerSystem.TryGetSolution((entity, entity.Comp2), solutionName, out var target, out _))
-            return false;
+            return TryTransferSolution(entity, solution);
 
         _solutionContainerSystem.TryAddSolution(target.Value, solution);
         return true;

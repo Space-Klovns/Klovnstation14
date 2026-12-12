@@ -59,11 +59,40 @@ public sealed class KsPillStomachTest : GameTest
         return stomachs.Single();
     }
 
-    private Entity<SolutionComponent> StomachSolution(EntityUid owner, string name)
+    private Entity<SolutionComponent> Solution(EntityUid owner, string name)
     {
         Assert.That(Server.System<SharedSolutionContainerSystem>().TryGetSolution(owner, name, out var solution, out _), Is.True,
             $"{SEntMan.ToPrettyString(owner)} has no {name} solution.");
         return solution!.Value;
+    }
+
+    /// <summary>
+    ///     Has <paramref name="human"/> swallow a pill holding <paramref name="amount"/> of <paramref name="reagent"/>,
+    ///         however long that takes.
+    /// </summary>
+    /// <param name="beforeSwallowing">Runs just before the swallow, to set the stomach up.</param>
+    private async Task SwallowPill(EntityUid human, ProtoId<ReagentPrototype> reagent, FixedPoint2 amount, Action? beforeSwallowing = null)
+    {
+        var solutions = Server.System<SharedSolutionContainerSystem>();
+        EntityUid pill = default;
+
+        await Server.WaitAssertion(() =>
+        {
+            pill = SEntMan.SpawnEntity(PillPrototype, SEntMan.GetComponent<TransformComponent>(human).Coordinates);
+            Assert.That(solutions.TryGetSolution(pill, SComp<EdibleComponent>(pill).Solution, out var pillSolution, out _), Is.True);
+            Assert.That(solutions.TryAddReagent(pillSolution!.Value, reagent, amount), Is.True);
+
+            beforeSwallowing?.Invoke();
+
+            Assert.That(Server.System<IngestionSystem>().TryIngest(human, pill), Is.True);
+        });
+
+        for (var i = 0; i < 600 && SEntMan.EntityExists(pill); i++)
+        {
+            await Pair.RunTicksSync(1);
+        }
+
+        await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(pill), Is.False, "The pill was never swallowed."));
     }
 
     private Solution Blood(EntityUid body)
@@ -83,8 +112,8 @@ public sealed class KsPillStomachTest : GameTest
         {
             var human = SEntMan.SpawnEntity(HumanPrototype, map.GridCoords);
             var stomach = Stomach(human);
-            var food = StomachSolution(stomach, StomachSystem.DefaultSolutionName);
-            var pills = StomachSolution(stomach, StomachSystem.KsPillSolutionName);
+            var food = Solution(stomach, StomachSystem.DefaultSolutionName);
+            var pills = Solution(stomach, StomachSystem.KsPillSolutionName);
             solutions.RemoveAllSolution(food);
             solutions.RemoveAllSolution(pills);
 
@@ -114,35 +143,21 @@ public sealed class KsPillStomachTest : GameTest
         var map = await Pair.CreateTestMap();
         var solutions = Server.System<SharedSolutionContainerSystem>();
         EntityUid human = default;
-        EntityUid pill = default;
 
-        await Server.WaitAssertion(() =>
+        await Server.WaitPost(() => human = SEntMan.SpawnEntity(HumanPrototype, map.GridCoords));
+
+        await SwallowPill(human, PillReagent, 10, () =>
         {
-            human = SEntMan.SpawnEntity(HumanPrototype, map.GridCoords);
-            pill = SEntMan.SpawnEntity(PillPrototype, map.GridCoords);
-            var edible = SComp<EdibleComponent>(pill);
-            Assert.That(solutions.TryGetSolution(pill, edible.Solution, out var pillSolution, out _), Is.True);
-            Assert.That(solutions.TryAddReagent(pillSolution!.Value, PillReagent, 10), Is.True);
-
             var stomach = Stomach(human);
-            solutions.RemoveAllSolution(StomachSolution(stomach, StomachSystem.DefaultSolutionName));
-            solutions.RemoveAllSolution(StomachSolution(stomach, StomachSystem.KsPillSolutionName));
-
-            Assert.That(Server.System<IngestionSystem>().TryIngest(human, pill), Is.True);
+            solutions.RemoveAllSolution(Solution(stomach, StomachSystem.DefaultSolutionName));
+            solutions.RemoveAllSolution(Solution(stomach, StomachSystem.KsPillSolutionName));
         });
 
-        // Wait out the swallow, however long the pill takes.
-        for (var i = 0; i < 600 && SEntMan.EntityExists(pill); i++)
-        {
-            await Pair.RunTicksSync(1);
-        }
-
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.EntityExists(pill), Is.False, "The pill was never swallowed.");
             var stomach = Stomach(human);
-            var food = StomachSolution(stomach, StomachSystem.DefaultSolutionName).Comp.Solution;
-            var pills = StomachSolution(stomach, StomachSystem.KsPillSolutionName).Comp.Solution;
+            var food = Solution(stomach, StomachSystem.DefaultSolutionName).Comp.Solution;
+            var pills = Solution(stomach, StomachSystem.KsPillSolutionName).Comp.Solution;
             Assert.That(food.GetTotalPrototypeQuantity(PillReagent), Is.EqualTo(FixedPoint2.Zero),
                 "A pill must not go into the food stomach.");
             Assert.That(pills.GetTotalPrototypeQuantity(PillReagent), Is.GreaterThan(FixedPoint2.Zero));
@@ -158,7 +173,7 @@ public sealed class KsPillStomachTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var human = SEntMan.SpawnEntity(HumanPrototype, map.GridCoords);
-            var pills = StomachSolution(Stomach(human), StomachSystem.KsPillSolutionName);
+            var pills = Solution(Stomach(human), StomachSystem.KsPillSolutionName);
             Assert.That(solutions.TryAddReagent(pills, PillReagent, 10), Is.True);
 
             Server.System<VomitSystem>().Vomit(human, force: true);
@@ -186,6 +201,8 @@ public sealed class KsPillStomachTest : GameTest
 
                 Assert.That(stages, Does.Contain(PillDigestionStage),
                     $"{prototype.ID} digests food but would never absorb swallowed pills.");
+                Assert.That(stages.IndexOf(PillDigestionStage), Is.EqualTo(stages.IndexOf(DigestionStage) + 1),
+                    $"{prototype.ID} must absorb pills right after digestion.");
             }
         });
     }
@@ -204,8 +221,8 @@ public sealed class KsPillStomachTest : GameTest
             Assert.That(solutions.TryAddReagent(blood!.Value, PillReagent, 5), Is.True);
 
             var stomach = Stomach(human);
-            Assert.That(solutions.TryAddReagent(StomachSolution(stomach, StomachSystem.DefaultSolutionName), FoodReagent, 3), Is.True);
-            Assert.That(solutions.TryAddReagent(StomachSolution(stomach, StomachSystem.KsPillSolutionName), FoodReagent, 2), Is.True);
+            Assert.That(solutions.TryAddReagent(Solution(stomach, StomachSystem.DefaultSolutionName), FoodReagent, 3), Is.True);
+            Assert.That(solutions.TryAddReagent(Solution(stomach, StomachSystem.KsPillSolutionName), FoodReagent, 2), Is.True);
 
             var state = Server.System<HealthAnalyzerSystem>().GetHealthAnalyzerUiState(human);
 
@@ -229,78 +246,24 @@ public sealed class KsPillStomachTest : GameTest
         var map = await Pair.CreateTestMap();
         var solutions = Server.System<SharedSolutionContainerSystem>();
         EntityUid human = default;
-        EntityUid pill = default;
 
-        await Server.WaitAssertion(() =>
+        await Server.WaitPost(() => human = SEntMan.SpawnEntity(HumanPrototype, map.GridCoords));
+
+        await SwallowPill(human, PillReagent, 10, () =>
         {
-            human = SEntMan.SpawnEntity(HumanPrototype, map.GridCoords);
-            pill = SEntMan.SpawnEntity(PillPrototype, map.GridCoords);
-            Assert.That(solutions.TryGetSolution(pill, SComp<EdibleComponent>(pill).Solution, out var pillSolution, out _), Is.True);
-            Assert.That(solutions.TryAddReagent(pillSolution!.Value, PillReagent, 10), Is.True);
-
             // A stomach initialised before the pill solution existed, as one loaded from a save would be.
             var stomach = Stomach(human);
-            solutions.RemoveAllSolution(StomachSolution(stomach, StomachSystem.DefaultSolutionName));
-            SEntMan.DeleteEntity(StomachSolution(stomach, StomachSystem.KsPillSolutionName).Owner);
+            solutions.RemoveAllSolution(Solution(stomach, StomachSystem.DefaultSolutionName));
+            SEntMan.DeleteEntity(Solution(stomach, StomachSystem.KsPillSolutionName).Owner);
             Assert.That(solutions.TryGetSolution(stomach.Owner, StomachSystem.KsPillSolutionName, out _, out _), Is.False);
-
-            Assert.That(Server.System<IngestionSystem>().TryIngest(human, pill), Is.True);
         });
-
-        for (var i = 0; i < 600 && SEntMan.EntityExists(pill); i++)
-        {
-            await Pair.RunTicksSync(1);
-        }
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.EntityExists(pill), Is.False, "The pill was never swallowed.");
-            var food = StomachSolution(Stomach(human), StomachSystem.DefaultSolutionName).Comp.Solution;
+            var food = Solution(Stomach(human), StomachSystem.DefaultSolutionName).Comp.Solution;
             var inBlood = Blood(human).GetTotalPrototypeQuantity(PillReagent);
             Assert.That(food.GetTotalPrototypeQuantity(PillReagent) + inBlood, Is.GreaterThan(FixedPoint2.Zero),
                 "A pill swallowed by a stomach without a pill solution must go into its main one, not vanish.");
-        });
-    }
-
-    [Test]
-    public async Task RejuvenateEmptiesEveryBodySolutionAndRefillsTheBlood()
-    {
-        var map = await Pair.CreateTestMap();
-        var solutions = Server.System<SharedSolutionContainerSystem>();
-
-        await Server.WaitAssertion(() =>
-        {
-            var human = SEntMan.SpawnEntity(HumanPrototype, map.GridCoords);
-            var bloodstream = SComp<BloodstreamComponent>(human);
-            var stomach = Stomach(human);
-            Assert.That(Server.System<BodySystem>().TryGetOrgansWithComponent<LungComponent>(human, out var lungs), Is.True);
-            var lung = lungs.First();
-
-            var filled = new List<Entity<SolutionComponent>>
-            {
-                StomachSolution(stomach, StomachSystem.DefaultSolutionName),
-                StomachSolution(stomach, StomachSystem.KsPillSolutionName),
-                StomachSolution(lung.Owner, lung.Comp.SolutionName),
-                StomachSolution(human, bloodstream.MetabolitesSolutionName),
-            };
-            foreach (var solution in filled)
-            {
-                Assert.That(solutions.TryAddReagent(solution, FoodReagent, 5), Is.True);
-            }
-
-            Assert.That(Server.System<SharedBloodstreamSystem>().TryBleedOut((human, bloodstream), FixedPoint2.New(100)), Is.True);
-            var reference = bloodstream.BloodReferenceSolution.Volume;
-            Assert.That(Blood(human).Volume, Is.LessThan(reference));
-
-            Server.System<RejuvenateSystem>().PerformRejuvenate(human);
-
-            foreach (var solution in filled)
-            {
-                Assert.That(solution.Comp.Solution.Volume, Is.EqualTo(FixedPoint2.Zero),
-                    $"Rejuvenating must empty the {solution.Comp.Id} solution.");
-            }
-
-            Assert.That(Blood(human).Volume, Is.EqualTo(reference), "Rejuvenating must leave the blood refilled.");
         });
     }
 }

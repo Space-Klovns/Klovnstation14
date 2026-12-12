@@ -99,7 +99,8 @@
   - SyringeCryostasis
   - BluespaceBeaker
   - SyringeBluespace
-  - KsMedicalSyringeGun # KS14: was LauncherSyringe and MiniSyringe
+  - LauncherSyringe
+  - MiniSyringe
   - AdvancedJetInjector
 
 - type: latheRecipePack

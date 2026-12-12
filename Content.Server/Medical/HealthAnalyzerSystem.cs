@@ -258,7 +258,7 @@ public sealed partial class HealthAnalyzerSystem : EntitySystem
             unrevivable
         ) // KS14 start: the chemicals in the blood and stomach
         {
-            KsBloodReagents = KsGetBloodReagents(entity, bloodstream),
+            KsBloodReagents = KsGetBloodReagents((entity, bloodstream)),
             KsStomachReagents = KsGetStomachReagents(entity),
         };
         // KS14 end

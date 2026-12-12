@@ -19,17 +19,12 @@ public sealed partial class StomachSystem : EntitySystem
             && solution.Volume <= KsGetAvailableVolume(entity) /* KS14: was stomachSolution.CanAddSolution(solution), the pill solution shares the room */;
     }
 
-    public bool TryTransferSolution(Entity<StomachComponent?, SolutionManagerComponent?> entity, Solution solution, string? solutionName = null /* KS14 */)
+    public bool TryTransferSolution(Entity<StomachComponent?, SolutionManagerComponent?> entity, Solution solution)
     {
         if (!Resolve(entity, ref entity.Comp1, logMissing: false)
             || !_solutionContainerSystem.ResolveSolution((entity, entity.Comp2), DefaultSolutionName, ref entity.Comp1.Solution)
             || !CanTransferSolution(entity, solution))
             return false;
-
-        // KS14 start: an edible can pick its stomach solution, such as the pill one
-        if (KsTryTransferToSolution(entity, solution, solutionName))
-            return true;
-        // KS14 end
 
         _solutionContainerSystem.TryAddSolution(entity.Comp1.Solution.Value, solution);
         return true;

@@ -42,6 +42,33 @@ public sealed partial class ChemMasterBoundUserInterface : IBuiPreTickUpdate
         }
     }
 
+    /// <summary>
+    ///     Sends the relabelling of the container in the input slot, empty to remove its label.
+    /// </summary>
+    private void KsRelabel(string label)
+    {
+        _ksPrediction?.SendMessage(new KsSlotLabelerSetLabelMessage(label));
+    }
+
+    /// <summary>
+    ///     The longest label the machine writes to its input container, null if it can't relabel it.
+    /// </summary>
+    private int? KsGetRelabelMaxLength()
+    {
+        return EntMan.TryGetComponent<KsSlotLabelerComponent>(Owner, out var labeler) ? labeler.MaxLength : null;
+    }
+
+    /// <summary>
+    ///     Connects the stock window to remembering the output fields and to relabelling the input container.
+    /// </summary>
+    private void KsWireWindow(ChemMasterWindow window)
+    {
+        window.OnKsRemember += KsRemember;
+        window.OnKsRelabel += KsRelabel;
+        if (KsGetRelabelMaxLength() is { } maxLength)
+            window.KsSetRelabelMaxLength(maxLength);
+    }
+
     void IBuiPreTickUpdate.PreTickUpdate()
     {
         if (_ksPrediction == null)
@@ -65,29 +92,9 @@ public sealed partial class ChemMasterBoundUserInterface : IBuiPreTickUpdate
         foreach (var message in _ksPrediction.MessagesToReplay())
         {
             if (message is KsSlotLabelerSetLabelMessage relabel)
-            {
-                state.KsInputLabel = string.IsNullOrWhiteSpace(relabel.Label) ? null : relabel.Label.Trim();
-                continue;
-            }
-
-            if (message is not KsChemMasterRememberMessage remember)
-                continue;
-
-            switch (remember.Field)
-            {
-                case KsChemMasterRememberField.PillDosage:
-                    state.KsPillDosage = remember.Amount;
-                    break;
-                case KsChemMasterRememberField.PillNumber:
-                    state.KsPillNumber = remember.Amount;
-                    break;
-                case KsChemMasterRememberField.BottleDosage:
-                    state.KsBottleDosage = remember.Amount;
-                    break;
-                case KsChemMasterRememberField.Label:
-                    state.KsLabel = string.IsNullOrEmpty(remember.Label) ? null : remember.Label;
-                    break;
-            }
+                state.KsInputLabel = relabel.NormalizedLabel;
+            else if (message is KsChemMasterRememberMessage remember)
+                state.KsRemembered = remember.ApplyTo(state.KsRemembered);
         }
     }
 }

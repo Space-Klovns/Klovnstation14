@@ -29,6 +29,11 @@ public sealed partial class KsSlotLabelerComponent : Component
 public sealed class KsSlotLabelerSetLabelMessage(string? label) : BoundUserInterfaceMessage
 {
     public readonly string? Label = label;
+
+    /// <summary>
+    ///     <see cref="Label"/> as the item gets it: trimmed, and null when there is nothing in it.
+    /// </summary>
+    public string? NormalizedLabel => string.IsNullOrWhiteSpace(Label) ? null : Label.Trim();
 }
 
 /// <summary>

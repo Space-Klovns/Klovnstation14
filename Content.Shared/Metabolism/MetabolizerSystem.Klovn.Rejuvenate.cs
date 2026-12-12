@@ -15,16 +15,16 @@ public sealed partial class MetabolizerSystem
         // The bloodstream refills the blood itself; emptying it here would undo that.
         var bloodSolution = TryComp<BloodstreamComponent>(args.Body, out var bloodstream) ? bloodstream.BloodSolutionName : null;
 
-        var organ = new Entity<MetabolizerComponent, OrganComponent?, SolutionManagerComponent?>(ent.Owner, ent.Comp, null, null);
-        _organQuery.Resolve(organ, ref organ.Comp2, false);
-        _solutionQuery.Resolve(organ, ref organ.Comp3, false);
+        Entity<MetabolizerComponent, OrganComponent?, SolutionManagerComponent?> organ = (ent.Owner, ent.Comp, null, null);
+        _organQuery.Resolve(organ, ref organ.Comp2, logMissing: false);
+        _solutionQuery.Resolve(organ, ref organ.Comp3, logMissing: false);
 
         foreach (var (_, solutionData) in ent.Comp.Solutions)
         {
             if (solutionData.SolutionOnBody && solutionData.SolutionName == bloodSolution)
                 continue;
 
-            if (LookupSolution(organ, solutionData, false, out _, out var solutionEntity, out _))
+            if (LookupSolution(organ, solutionData, lookupTransfer: false, out _, out var solutionEntity, out _))
                 _solutionContainerSystem.RemoveAllSolution(solutionEntity.Value);
         }
     }
