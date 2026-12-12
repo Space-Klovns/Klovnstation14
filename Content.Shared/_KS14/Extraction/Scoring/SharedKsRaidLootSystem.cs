@@ -40,6 +40,14 @@ public abstract partial class SharedKsRaidLootSystem : EntitySystem
     }
 
     /// <summary>
+    ///     The raid the entity was stamped in. Zero if it isn't loot.
+    /// </summary>
+    public int GetRaidIndex(EntityUid uid)
+    {
+        return _lootQuery.TryComp(uid, out var lootComponent) ? lootComponent.RaidIndex : 0;
+    }
+
+    /// <summary>
     ///     Takes units out of the loot, as when part of a stack is sold.
     /// </summary>
     public void RemoveLootUnits(EntityUid uid, int units)

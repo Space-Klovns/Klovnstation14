@@ -35,4 +35,10 @@ public sealed partial class KsRaidLootComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public double UnitPrice;
+
+    /// <summary>
+    ///     The raid this was stamped in. Missions count only what came out of their own raid.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public int RaidIndex;
 }

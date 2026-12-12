@@ -143,7 +143,9 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
 
     /// <summary>
     ///     Buys the roots and everything loot inside them, in one sale: one sum, one credit, one popup, one sound. A
-    ///         root inside another root, or named twice, is bought once.
+    ///         root inside another root, or named twice, is bought once. What the sale is worth beyond the prices is
+    ///         asked of whoever listens (<see cref="KsRaidGetSaleBonusEvent"/>), and they are told it was paid
+    ///         (<see cref="KsRaidSoldEvent"/>) before the items go.
     /// </summary>
     private void TrySell(Entity<KsRaidSellPointComponent> sellPoint, EntityUid userUid, IReadOnlyList<EntityUid> roots)
     {
@@ -181,7 +183,11 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
             return;
         }
 
-        var scrip = (int) Math.Floor(value * sellRate);
+        var soldItems = CollectSoldItems(sellable);
+        var bonusEv = new KsRaidGetSaleBonusEvent(userUid, soldItems);
+        RaiseLocalEvent(sellPoint.Owner, ref bonusEv);
+
+        var scrip = (int) Math.Floor((value + bonusEv.BonusValue) * sellRate);
         Credit(sellPoint, userUid, scrip);
 
         // Named before the item is gone.
@@ -191,10 +197,36 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
         _popupSystem.PopupEntity(message, sellPoint.Owner, userUid);
         _audioSystem.PlayPredicted(sellPoint.Comp.SellSound, sellPoint.Owner, userUid);
 
+        var soldEv = new KsRaidSoldEvent(userUid, soldItems, scrip);
+        RaiseLocalEvent(sellPoint.Owner, ref soldEv);
+
         foreach (var sellableUid in sellable)
         {
             Dispose(sellableUid, userUid);
         }
+    }
+
+    /// <summary>
+    ///     What each entity of the sale sells, read before anything is spent.
+    /// </summary>
+    private List<KsRaidSoldItem> CollectSoldItems(List<EntityUid> sellable)
+    {
+        var soldItems = new List<KsRaidSoldItem>(sellable.Count);
+        foreach (var sellableUid in sellable)
+        {
+            var units = _lootSystem.GetLoot(sellableUid);
+            if (units <= 0)
+                continue;
+
+            soldItems.Add(new KsRaidSoldItem(
+                sellableUid,
+                MetaData(sellableUid).EntityPrototype?.ID,
+                units,
+                _lootSystem.GetUnitPrice(sellableUid),
+                _lootSystem.GetRaidIndex(sellableUid)));
+        }
+
+        return soldItems;
     }
 
     /// <summary>
