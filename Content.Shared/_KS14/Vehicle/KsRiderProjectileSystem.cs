@@ -1,5 +1,5 @@
 using Content.Shared._Trauma.Projectiles;
-using Content.Shared.Storage.Components;
+using Content.Shared.Vehicle.Components;
 using Content.Shared.Vehicle.Systems;
 using Robust.Shared.Physics.Events;
 
@@ -15,7 +15,7 @@ public sealed partial class KsRiderProjectileSystem : EntitySystem
     [Dependency] private CrewVehicle.Ride.KsCrewVehicleRideSystem _rideSystem = default!;
     [Dependency] private VehicleSystem _vehicleSystem = default!;
 
-    [Dependency] private EntityQuery<InsideEntityStorageComponent> _insideEntityStorageQuery = default!;
+    [Dependency] private EntityQuery<ContainerVehicleComponent> _containerVehicleQuery = default!;
 
     /// <summary>
     ///     The vehicle <paramref name="shooterUid"/> fires from, whose body its shots pass through: the one it operates,
@@ -23,13 +23,13 @@ public sealed partial class KsRiderProjectileSystem : EntitySystem
     /// </summary>
     /// <remarks>
     ///     A rider is asked here, not through the event, which NPCs also ask to find whom to shoot back at: a rider is in
-    ///         plain sight, not the hull. An operator shut inside what they drive (a box) fires from nothing: its walls
-    ///         are in the way, and their shots hit it as from inside a locker.
+    ///         plain sight, not the hull. An operator carried inside their vehicle (a box) fires from inside it: its
+    ///         walls are in the way, and their shots hit it as from inside a locker.
     /// </remarks>
     public EntityUid? GetShooterVehicle(EntityUid shooterUid)
     {
         if (_vehicleSystem.GetOperatedVehicleOrNull(shooterUid) is { } operatedUid)
-            return _insideEntityStorageQuery.HasComp(shooterUid) ? null : operatedUid;
+            return _containerVehicleQuery.HasComp(operatedUid) ? null : operatedUid;
 
         if (_rideSystem.GetRiddenHull(shooterUid) is { } riddenUid)
             return riddenUid;

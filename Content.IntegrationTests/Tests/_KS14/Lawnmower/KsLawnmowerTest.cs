@@ -31,7 +31,7 @@ public sealed class KsLawnmowerTest : MovementTest
     private static readonly ProtoId<DamageTypePrototype> Blunt = "Blunt";
     private static readonly EntProtoId Mower = "KsLawnmower";
     private static readonly EntProtoId EmaggedMower = "KsLawnmowerEmagged";
-    private static readonly EntProtoId Chair = "VehicleWheelchair";
+    private readonly EntProtoId _otherVehicle = "KsLawnmowerTestOtherVehicle";
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Shorts = "KsClothingUniformGrillingShorts";
     private static readonly EntProtoId Emag = "EmagUnlimited";
@@ -45,6 +45,21 @@ public sealed class KsLawnmowerTest : MovementTest
 
     protected override int Tiles => 6;
 
+    // Something a person drives that is not a mower.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  id: KsLawnmowerTestOtherVehicle
+  components:
+  - type: InputMover
+  - type: Physics
+    bodyType: KinematicController
+  - type: Strap
+  - type: Vehicle
+    requiresHands: false
+  - type: StrapVehicle
+";
+
     /// <summary>
     ///     Another mower's rider is out of the blades' reach, but the driver of any other vehicle is not.
     /// </summary>
@@ -55,7 +70,7 @@ public sealed class KsLawnmowerTest : MovementTest
         var origin = SEntMan.GetCoordinates(PlayerCoords);
         var mowerUid = await SpawnEntity(EmaggedMower, origin);
         var victimUid = await SpawnEntity(Human, origin.Offset(new Vector2(2, 0)));
-        var vehicleUid = await SpawnEntity(ridingMower ? Mower : Chair, origin.Offset(new Vector2(2, 0)));
+        var vehicleUid = await SpawnEntity(ridingMower ? Mower : _otherVehicle, origin.Offset(new Vector2(2, 0)));
 
         await Server.WaitAssertion(() =>
         {

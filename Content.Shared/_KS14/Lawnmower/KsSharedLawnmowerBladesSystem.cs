@@ -16,6 +16,7 @@ using Content.Shared.Standing;
 using Content.Shared.Stunnable;
 using Content.Shared.Throwing;
 using Content.Shared.Vehicle.Components;
+using Content.Shared.Vehicle.Systems;
 using Content.Shared.Zombies;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
@@ -48,9 +49,9 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private StandingStateSystem _standingSystem = default!;
     [Dependency] private ThrowingSystem _throwingSystem = default!;
+    [Dependency] private VehicleSystem _vehicleSystem = default!;
 
     [Dependency] private EntityQuery<KsLawnmowerComponent> _lawnmowerQuery = default!;
-    [Dependency] private EntityQuery<VehicleOperatorComponent> _vehicleOperatorQuery = default!;
 
     // Scratch set for the mower being updated.
     private readonly HashSet<EntityUid> _touching = new();
@@ -151,11 +152,13 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
         return !TryGetEntity(targetNetEntity, out var targetUid) || !_touching.Contains(targetUid.Value);
     }
 
+    /// <summary>
+    ///     Whether <paramref name="victimUid"/> drives a mower: up on it, out of another mower's blades' reach. Drivers of
+    ///         other vehicles are not.
+    /// </summary>
     private bool IsRidingMower(EntityUid victimUid)
     {
-        return _vehicleOperatorQuery.TryComp(victimUid, out var operatorComponent) &&
-               operatorComponent.Vehicle is { } vehicleUid &&
-               _lawnmowerQuery.HasComp(vehicleUid);
+        return _vehicleSystem.GetOperatedVehicleOrNull(victimUid) is { } vehicleUid && _lawnmowerQuery.HasComp(vehicleUid);
     }
 
     private bool ProcessContacts(Entity<KsLawnmowerBladesComponent> mower, EntityUid riderUid, Vector2 direction)
@@ -164,7 +167,6 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
         var mowerPosition = _transformSystem.GetWorldPosition(mower.Owner);
         foreach (var victimUid in _touching)
         {
-            // Another mower's rider is up on it, out of the blades' reach. Drivers of other vehicles are not.
             if (victimUid == riderUid || TerminatingOrDeleted(victimUid) || EntityManager.IsQueuedForDeletion(victimUid) ||
                 mower.Comp.HitTargets.Contains(GetNetEntity(victimUid)) ||
                 IsRidingMower(victimUid) ||
