@@ -13,6 +13,7 @@ public sealed partial class NpcFactionSystem : EntitySystem
 {
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedTransformSystem _xform = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
 
     /// <summary>
     /// To avoid prototype mutability we store an intermediary data class that gets used instead.
@@ -209,9 +210,21 @@ public sealed partial class NpcFactionSystem : EntitySystem
     private IEnumerable<EntityUid> GetNearbyFactions(EntityUid entity, float range, [ForbidLiteral] HashSet<ProtoId<NpcFactionPrototype>> factions)
     {
         var xform = Transform(entity);
-        foreach (var ent in _lookup.GetEntitiesInRange<NpcFactionMemberComponent>(_xform.GetMapCoordinates((entity, xform)), range))
+        // KS14 Start: on a wrapping planet, also those just across the seam, each once
+        // foreach (var ent in _lookup.GetEntitiesInRange<NpcFactionMemberComponent>(_xform.GetMapCoordinates((entity, xform)), range))
+        var ksMapPos = _xform.GetMapCoordinates((entity, xform));
+        var ksCentres = new List<System.Numerics.Vector2>();
+        _ksPlanetWrap.SearchCentres(ksMapPos.MapId, ksMapPos.Position, range, ksCentres);
+        HashSet<EntityUid>? ksFound = ksCentres.Count > 1 ? new() : null;
+
+        foreach (var ksCentre in ksCentres)
+        foreach (var ent in _lookup.GetEntitiesInRange<NpcFactionMemberComponent>(new Robust.Shared.Map.MapCoordinates(ksCentre, ksMapPos.MapId), range))
+        // KS14 End
         {
             if (ent.Owner == entity)
+                continue;
+
+            if (ksFound != null && !ksFound.Add(ent.Owner)) // KS14
                 continue;
 
             if (!factions.Overlaps(ent.Comp.Factions))

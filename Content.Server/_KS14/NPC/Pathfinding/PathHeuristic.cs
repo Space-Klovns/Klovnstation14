@@ -53,6 +53,11 @@ public sealed class PathHeuristic
     public Vector2 StartPosition;
 
     /// <summary>
+    ///     The size of the planet searched, if it wraps; zero otherwise.
+    /// </summary>
+    public Vector2 WrapSize;
+
+    /// <summary>
     ///     The cheapest walk from the start to the goal the search from the goal has found so far.
     /// </summary>
     public float BestFromStart;
@@ -81,6 +86,7 @@ public sealed class PathHeuristic
         Frontier = 0f;
         StartGraphUid = default;
         StartPosition = default;
+        WrapSize = default;
         BestFromStart = 0f;
         SearchDone = false;
         Queue.Clear();

@@ -1,0 +1,236 @@
+# Ice moon, -1024 to 1024: snowfields broken by rock, frozen lakes, and rivers of liquid plasma
+# that break in places so they can be crossed.
+- type: ksPlanet
+  id: SnowPlanet
+  size: 2048,2048
+  wrap: true
+  baseTile: FloorSnow
+  tiles:
+  # Frozen lakes in the low ground
+  - tile: FloorIce
+    invert: true
+    threshold: 0.7
+    noise:
+      seed: 0
+      noiseType: OpenSimplex2
+      frequency: 0.02
+      fractalType: None
+  rivers:
+  - coreEntity: FloorLiquidPlasmaEntity
+    coreThreshold: 0.95
+    # Plasma runs through snow: no ice beside it
+    clearTiles:
+    - FloorIce
+    clearRadius: 4
+    noise:
+      seed: 3
+      noiseType: OpenSimplex2
+      frequency: 0.003
+      lacunarity: 1.50
+      fractalType: Ridged
+      octaves: 1
+    # Breaks in the plasma you can walk across
+    crossingThreshold: 0.55
+    crossingNoise:
+      seed: 4
+      noiseType: OpenSimplex2
+      frequency: 0.02
+      fractalType: None
+  barrierTiles:
+  - FloorIce
+  entities:
+  # Rock formations
+  - barrier: true
+    entities:
+    - WallRockSnow
+    allowedTiles:
+    - FloorSnow
+    threshold: -0.30
+    noise:
+      seed: 0
+      noiseType: Cellular
+      frequency: 0.05
+      lacunarity: 2
+      fractalType: FBm
+      octaves: 5
+      cellularDistanceFunction: Euclidean
+      cellularReturnType: Distance2
+  # Forests, thinning out towards their edges and standing back from ice and rock
+  - entities:
+    - FloraTreeSnow
+    - FloraTreeConifer
+    - FloraTreeStumpConifer
+    allowedTiles:
+    - FloorSnow
+    threshold: 0.2
+    edgeFalloff: 0.3
+    density: 0.4
+    minBarrierDistance: 4
+    barrierFalloff: 6
+    noise:
+      seed: 1
+      noiseType: OpenSimplex2
+      frequency: 0.012
+      fractalType: FBm
+      octaves: 3
+  # The odd lone tree out on the open snow
+  - entities:
+    - FloraTreeSnow
+    allowedTiles:
+    - FloorSnow
+    threshold: -1
+    density: 0.004
+    minBarrierDistance: 3
+    noise:
+      seed: 2
+      noiseType: OpenSimplex2
+      frequency: 0.01
+  decals:
+  # Sparse vegetation
+  - !type:BiomeDecalLayer
+    allowedTiles:
+    - FloorSnow
+    divisions: 2
+    threshold: -0.50
+    noise:
+      seed: 0
+      noiseType: Cellular
+      frequency: 1
+    decals:
+    - grasssnowa1
+    - grasssnowa2
+    - grasssnowa3
+    - grasssnowb1
+    - grasssnowb2
+    - grasssnowb3
+    - grasssnowc1
+    - grasssnowc2
+    - grasssnowc3
+  # Dense, bland grass
+  - !type:BiomeDecalLayer
+    allowedTiles:
+    - FloorSnow
+    divisions: 1
+    threshold: -0.35
+    noise:
+      seed: 0
+      noiseType: Cellular
+      frequency: 0.2
+      fractalType: FBm
+      octaves: 5
+      lacunarity: 2
+      cellularDistanceFunction: Euclidean
+      cellularReturnType: Distance2
+    decals:
+    - grasssnow
+    - grasssnow01
+    - grasssnow02
+    - grasssnow03
+    - grasssnow04
+    - grasssnow05
+    - grasssnow06
+    - grasssnow07
+    - grasssnow08
+    - grasssnow09
+    - grasssnow10
+    - grasssnow11
+    - grasssnow12
+    - grasssnow13
+  # Little bit of coloured grass
+  - !type:BiomeDecalLayer
+    allowedTiles:
+    - FloorSnow
+    divisions: 1
+    threshold: -0.0
+    noise:
+      seed: 0
+      noiseType: Cellular
+      frequency: 1
+      fractalType: None
+      cellularDistanceFunction: Euclidean
+      cellularReturnType: Distance2
+    decals:
+    - bushsnowa1
+    - bushsnowa2
+    - bushsnowa3
+    - bushsnowb3
+    - bushsnowb2
+    - bushsnowb3
+  markers:
+  - layer: OreArtifactFragmentLow
+  - layer: OreSaltLow
+  - layer: OreIronLow
+  - layer: OreQuartzLow
+  - layer: OrePlasmaLow
+  - layer: OreSilverLow
+  - layer: OreGoldLow
+  - layer: OreDiamondLow
+  - layer: OreUraniumLow
+  - layer: OreArtifactFragment
+  - layer: OreSalt
+  - layer: OreIron
+  - layer: OreQuartz
+  - layer: OrePlasma
+  - layer: OreSilver
+  - layer: OreGold
+  - layer: OreDiamond
+  - layer: OreUranium
+  - layer: WatchersIcewing
+    minBarrierDistance: 3
+  - layer: Goliath
+    minBarrierDistance: 3
+  - layer: Basilisk
+    minBarrierDistance: 3
+  - layer: RandomGeysers
+  - layer: OreVentsIceBasic
+  - layer: OreVentsIceRare
+  mapComponents:
+  - type: Gravity
+    gravityShakeSound: !type:SoundPathSpecifier
+      path: /Audio/Effects/alert.ogg
+    inherent: True
+    enabled: True
+  - type: MapLight
+    ambientLightColor: '#FFFFFF00'
+  - type: Roof
+  - type: LightCycle
+    maxLightLevel: 1
+    minLightLevel: 0.12
+    offset: 2600
+    duration: 2700
+    originalColor: '#748FE8FF'
+  - type: AutomaticNightshift
+    startTimeFraction: 0.7
+    proto: NightshiftSaltern
+  - type: SunShadow
+  - type: SunShadowCycle
+    directions:
+    - direction: 0,3
+    - alpha: 0.5
+      direction: -3,-0.1
+      ratio: 0.25
+    - alpha: 0.8
+      direction: 0,-3
+      ratio: 0.5
+    - alpha: 0.5
+      direction: 3,-0.1
+      ratio: 0.75
+    duration: 7200
+  - type: MapAtmosphere
+    space: False
+    mixture:
+      volume: 2500
+      immutable: True
+      temperature: 200
+      moles:
+        Oxygen: 12
+        Nitrogen: 78
+        CarbonDioxide: 21
+  - type: ExplosionAirtightGrid
+  - type: RadiationGridResistance
+
+# A smaller one, for dev starts straight onto a planet (klovn.planet.force): -512 to 512.
+- type: ksPlanet
+  parent: SnowPlanet
+  id: DevSnowPlanet
+  size: 1024,1024

@@ -113,6 +113,19 @@
             "stopAtEntry": false
         },
         {
+            "name": "Server - Planetmap",
+            "type": "coreclr",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/Content.Server/Content.Server.dll",
+            // Puts the map on a snow planet running -512 to 512 (klovn.planet.force); "SnowPlanet" for the full -1024 to 1024 one
+            "args": [
+                "--cvar",
+                "klovn.planet.force=DevSnowPlanet"
+            ],
+            "console": "integratedTerminal",
+            "stopAtEntry": false
+        },
+        {
             "name": "Client - DebugOpt, Quick, Buggy",
             "type": "coreclr",
             "request": "launch",
@@ -134,6 +147,14 @@
             "name": "Server/Client",
             "configurations": [
                 "Server",
+                "Client"
+            ],
+            "preLaunchTask": "build"
+        },
+        {
+            "name": "Server/Client - (Debug Planetmap)",
+            "configurations": [
+                "Server - Planetmap",
                 "Client"
             ],
             "preLaunchTask": "build"

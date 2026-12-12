@@ -146,7 +146,7 @@ public sealed partial class NPCSteeringSystem
         }
 
         // We've arrived, nothing else matters.
-        if (xform.Coordinates.TryDistance(EntityManager, destinationCoordinates, out var targetDistance) &&
+        if (_ksPlanetWrap.TryDistance(xform.Coordinates, destinationCoordinates, out var targetDistance) /* KS14: the short way round a wrapping planet */ &&
             inLos &&
             targetDistance <= steering.Range)
         {
@@ -219,7 +219,7 @@ public sealed partial class NPCSteeringSystem
             return false;
         }
 
-        var direction = targetMap.Position - ourMap.Position;
+        var direction = _ksPlanetWrap.Delta(ourMap, targetMap); // KS14: targetMap.Position - ourMap.Position; across a wrapping planet's seam if shorter
 
         // Need to be pretty close if it's just a node to make sure LOS for door bashes or the likes.
         bool arrived;
@@ -309,7 +309,7 @@ public sealed partial class NPCSteeringSystem
                 }
 
                 // Gonna resume now business as usual
-                direction = targetMap.Position - ourMap.Position;
+                direction = _ksPlanetWrap.Delta(ourMap, targetMap); // KS14: targetMap.Position - ourMap.Position
                 ResetStuck(steering, ourCoordinates);
             }
             else
@@ -696,7 +696,7 @@ public sealed partial class NPCSteeringSystem
             // If any nodes are 'behind us' relative to the target we'll prune them.
             // This isn't perfect but should fix most cases of stutter stepping.
             if (nodeMap.MapId == mapCoordinates.MapId &&
-                Vector2.Dot(direction, nodeMap.Position - mapCoordinates.Position) < 0f)
+                Vector2.Dot(direction, _ksPlanetWrap.Delta(mapCoordinates, nodeMap) /* KS14: nodeMap.Position - mapCoordinates.Position */) < 0f)
             {
                 nodes.RemoveAt(i);
                 continue;

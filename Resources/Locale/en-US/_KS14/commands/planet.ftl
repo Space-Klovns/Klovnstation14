@@ -1,0 +1,11 @@
+cmd-ksplanet-desc = Makes generated planets on new maps, or lists them.
+cmd-ksplanet-help = Usage: ksplanet create <planet prototype> [seed] | ksplanet info
+cmd-ksplanet-unknown = There is no planet prototype '{ $prototype }'.
+cmd-ksplanet-bad-seed = '{ $value }' is not a whole number.
+cmd-ksplanet-created = Made { $prototype } on map { $map }; its ground is generated as someone goes there.
+cmd-ksplanet-totals = { $planets } planets, { $active } streaming; { $regions } regions held ({ $megabytes } MB), { $generated } generated so far; { $streaming } ms a tick on average
+cmd-ksplanet-none = There are no planets.
+cmd-ksplanet-status = Map { $map }: { $prototype }, { $width }x{ $height }, regions held: { $regions }, chunks loaded: { $chunks }, paused: { $paused }
+cmd-ksplanet-action-completion = <create | info>
+cmd-ksplanet-prototype-completion = <planet prototype>
+cmd-ksplanet-seed-completion = [seed]

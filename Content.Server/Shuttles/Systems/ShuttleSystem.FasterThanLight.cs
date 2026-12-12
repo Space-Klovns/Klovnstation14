@@ -882,7 +882,8 @@ public sealed partial class ShuttleSystem
             offset = -shuttleGrid.LocalAABB.Center;
         }
 
-        if (!_mapQuery.HasComp(targetXform.GridUid))
+        // KS14: a grid landing on a planet keeps the rotation it was saved with
+        if (!_mapQuery.HasComp(targetXform.GridUid) && !HasComp<Content.Shared._KS14.Planet.KsPlanetComponent>(targetXform.MapUid))
         {
             angle = _random.NextAngle();
         }

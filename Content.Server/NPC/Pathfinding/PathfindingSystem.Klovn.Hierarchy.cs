@@ -68,15 +68,18 @@ public sealed partial class PathfindingSystem
     ///     Drops the coarse maps of the chunks just rebuilt, and of their neighbours, whose border polys they changed.
     ///         On the main thread, while no search runs.
     /// </summary>
-    private static void DropAbstractions(Entity<GridPathfindingComponent> pathfinding, GridPathfindingChunk[] rebuiltChunks)
+    private void DropAbstractions(Entity<GridPathfindingComponent> pathfinding, GridPathfindingChunk[] rebuiltChunks)
     {
+        var wrapSize = KsGetWrapSize(pathfinding.Owner);
+
         foreach (var chunk in rebuiltChunks)
         {
             chunk.KsAbstractions = null;
 
             foreach (var offset in ChunkNeighborOffsets)
             {
-                if (pathfinding.Comp.Chunks.TryGetValue(chunk.Origin + offset, out var neighborChunk))
+                // On a wrapping planet, the chunks across the seam are neighbours too.
+                if (KsGetNeighborChunk(pathfinding.Comp, chunk.Origin + offset, wrapSize, out _) is { } neighborChunk)
                     neighborChunk.KsAbstractions = null;
             }
         }
@@ -314,6 +317,7 @@ public sealed partial class PathfindingSystem
         heuristic.Profile = new PathProfile(request.Flags, request.CollisionLayer, request.CollisionMask);
         heuristic.StartGraphUid = startNode.GraphUid;
         heuristic.StartPosition = startNode.Box.Center;
+        heuristic.WrapSize = request.KsWrapSize;
 
         if (!FindGoal(request, heuristic, endNode, endLocalPosition) ||
             !FindStart(heuristic, startNode) ||
@@ -337,7 +341,7 @@ public sealed partial class PathfindingSystem
         return ReferenceEquals(poly, endNode) ||
             request.Distance > 0f &&
             poly.GraphUid == endNode.GraphUid &&
-            (poly.Box.Center - endLocalPosition).LengthSquared() <= request.Distance * request.Distance;
+            KsWrapDiff(poly.Box.Center - endLocalPosition, request.KsWrapSize).LengthSquared() <= request.Distance * request.Distance;
     }
 
     /// <summary>
@@ -592,7 +596,7 @@ public sealed partial class PathfindingSystem
         if (cluster.Region.Chunk.GraphUid != heuristic.StartGraphUid)
             return 0f;
 
-        var difference = Vector2.Abs(cluster.Region.Polys[cluster.PolyIndex].Box.Center - heuristic.StartPosition);
+        var difference = Vector2.Abs(KsWrapDiff(cluster.Region.Polys[cluster.PolyIndex].Box.Center - heuristic.StartPosition, heuristic.WrapSize));
         return difference.X + difference.Y + (1.41f - 2) * MathF.Min(difference.X, difference.Y);
     }
 

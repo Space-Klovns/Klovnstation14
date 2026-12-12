@@ -62,6 +62,7 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private RayCastSystem _rayCastSystem = default!;
     [Dependency] private KsWeldedPartsSystem _weldedPartsSystem = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private NpcTargetShapeSystem _npcTargetShapeSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
@@ -444,6 +445,8 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
         if (from.MapId != to.MapId || from.MapId == MapId.Nullspace)
             return false;
 
+        // Across a wrapping planet's seam, if that is the short way.
+        to = _planetWrapSystem.NearestImage(from, to);
         var translation = to.Position - from.Position;
         if (translation.LengthSquared() < 0.0001f)
             return true;
@@ -551,6 +554,7 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     /// </summary>
     public float GetClearDistance(EntityUid shooterUid, MapCoordinates from, MapCoordinates to)
     {
+        to = _planetWrapSystem.NearestImage(from, to);
         return TryGetFirstHit(from, to, GetShotMask(shooterUid), out var hit) ? hit.Distance : (to.Position - from.Position).Length();
     }
 
@@ -564,6 +568,9 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     {
         hit = default;
 
+        // Across a wrapping planet's seam, if that is the short way. Past the edge the ray meets only the stand-ins for
+        //      what is solid just across it.
+        to = _planetWrapSystem.NearestImage(from, to);
         var direction = to.Position - from.Position;
         if (from.MapId != to.MapId || direction.LengthSquared() < 0.0001f)
             return false;

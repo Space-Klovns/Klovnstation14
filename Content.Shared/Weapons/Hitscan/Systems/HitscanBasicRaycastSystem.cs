@@ -31,6 +31,7 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
     [Dependency] private ISharedAdminLogManager _log = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private Content.Shared._KS14.Vehicle.KsRiderProjectileSystem _ksRiderProjectileSystem = default!; // KS14
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
 
     [Dependency] private EntityQuery<HitscanBasicVisualsComponent> _visualsQuery = default!;
 
@@ -62,6 +63,8 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
             RaiseLocalEvent(ref ksResultsEv);
         }
         // KS14 end
+
+        _ksPlanetWrap.ContinueAcross(mapCords.MapId, mapCords.Position, args.ShotDirection, ent.Comp.MaxDistance, (int) ent.Comp.CollisionMask, shooter, rayCastResults); // KS14: on through the edge of a wrapping planet, after the rewind, which measures along the straight ray only
 
         // KS14 start: shots pass through the vehicle they are fired from, by its operator or a gun mounted on it
         if (_ksRiderProjectileSystem.GetShooterVehicle(shooter) is { } ksShooterVehicleUid)

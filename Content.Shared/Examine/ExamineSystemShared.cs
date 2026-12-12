@@ -203,6 +203,8 @@ namespace Content.Shared.Examine
             if (other.MapId != origin.MapId ||
                 other.MapId == MapId.Nullspace) return false;
 
+            other = _interactionSystem.KsNearestImage(origin, other); // KS14: across the edge of a wrapping planet
+
             var dir = other.Position - origin.Position;
             var length = dir.Length();
 

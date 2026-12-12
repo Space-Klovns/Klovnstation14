@@ -1,7 +1,7 @@
 using Content.Server._KS14.NPC.Perception;
-using Content.Server._KS14.NPC.Utility;
 using Content.Server.NPC;
 using Content.Server.NPC.Queries.Considerations;
+using Content.Shared._KS14.Planet;
 using Robust.Server.GameObjects;
 using Robust.Shared.Map;
 
@@ -17,6 +17,7 @@ namespace Content.Server._KS14.NPC.Queries.Considerations;
 /// </remarks>
 public sealed partial class ContactInLOSCon : KsBelievedContactCon
 {
+    [Dependency] private KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
     [Dependency] private TransformSystem _transformSystem = default!;
 
@@ -30,7 +31,7 @@ public sealed partial class ContactInLOSCon : KsBelievedContactCon
         var believedMapCoordinates = _transformSystem.ToMapCoordinates(believedCoordinates);
 
         if (NpcPerceptionSystem.IsVisible(ownerUid, targetUid))
-            return NpcCoordinates.IsWithin(ownerCoordinates, believedMapCoordinates, range) ? 1f : 0f;
+            return _planetWrapSystem.InRange(ownerCoordinates, believedMapCoordinates, range) ? 1f : 0f;
 
         return _npcLineOfSightSystem.InLineOfSight(ownerCoordinates, believedMapCoordinates, range) ? 1f : 0f;
     }

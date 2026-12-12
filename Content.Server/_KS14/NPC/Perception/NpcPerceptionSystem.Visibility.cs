@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server._KS14.NPC.TargetShape;
 using Content.Shared._KS14.NPC;
+using Content.Shared._KS14.Planet;
 using Robust.Shared.Map;
 
 namespace Content.Server._KS14.NPC.Perception;
@@ -12,6 +13,7 @@ public sealed partial class NpcPerceptionSystem
     /// </summary>
     private const float StealthVisibilityThreshold = 0.5f;
 
+    [Dependency] private KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private NpcTargetShapeSystem _npcTargetShapeSystem = default!;
 
     /// <summary>
@@ -56,8 +58,10 @@ public sealed partial class NpcPerceptionSystem
         if (targetMapCoordinates.MapId != observerMapCoordinates.MapId)
             return false;
 
-        // To the nearest part of a vehicle's hull, not its middle, which can be a tank's length further off
-        var nearest = _npcTargetShapeSystem.GetNearestPoint(targetUid, observerMapCoordinates.Position);
+        // To the nearest part of a vehicle's hull, not its middle, which can be a tank's length further off. On a
+        //      wrapping planet, of the target as it stands nearest, across an edge if that is nearer.
+        var shift = _planetWrapSystem.NearestImage(observerMapCoordinates, targetMapCoordinates).Position - targetMapCoordinates.Position;
+        var nearest = _npcTargetShapeSystem.GetNearestPoint(targetUid, observerMapCoordinates.Position - shift) + shift;
         var distanceSquared = (nearest - observerMapCoordinates.Position).LengthSquared();
         if (distanceSquared > range * range ||
             !InLineOfSightOfAnyPart(entity, observerMapCoordinates, targetUid, targetMapCoordinates, range))

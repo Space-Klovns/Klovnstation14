@@ -18,6 +18,7 @@ public sealed partial class NPCJukeSystem : EntitySystem
     [Dependency] private MeleeWeaponSystem _melee = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
 
     [Dependency] private EntityQuery<NPCMeleeCombatComponent> _npcMeleeQuery = default!;
     [Dependency] private EntityQuery<NPCRangedCombatComponent> _npcRangedQuery = default!;
@@ -206,6 +207,7 @@ public sealed partial class NPCJukeSystem : EntitySystem
                 // If we get whacky boss mobs might need nearestpos that's more of a PITA
                 // so will just use this for now.
                 var targetOffset = targetWorldPosition - args.WorldPosition;
+                targetOffset = _ksPlanetWrap.Delta(new Robust.Shared.Map.MapCoordinates(args.WorldPosition, args.Transform.MapID), new Robust.Shared.Map.MapCoordinates(targetWorldPosition, args.Transform.MapID)); // KS14: across a wrapping planet's seam if nearer
                 if (targetOffset == Vector2.Zero)
                     targetOffset = _random.NextVector2();
 

@@ -622,12 +622,33 @@ namespace Content.Shared.Interaction
         ///     If it returns true, it will be ignored.
         /// </param>
         /// <returns>Length of resulting ray.</returns>
+        // KS14 Start: on a wrapping planet, what stands just across an edge is near, not a planet's width away
+        /// <summary>
+        ///     The copy of <paramref name="other"/> nearest <paramref name="origin"/>, if both are on a planet that wraps;
+        ///         otherwise <paramref name="other"/> as it is.
+        /// </summary>
+        public MapCoordinates KsNearestImage(MapCoordinates origin, MapCoordinates other)
+        {
+            if (origin.MapId != other.MapId ||
+                origin.MapId == MapId.Nullspace ||
+                !TryComp<Content.Shared._KS14.Planet.KsPlanetComponent>(_map.GetMapOrInvalid(origin.MapId), out var planet) ||
+                !planet.Wrap)
+            {
+                return other;
+            }
+
+            var image = Content.Shared._KS14.Planet.KsPlanetWrap.NearestImage(origin.Position, other.Position, planet.Size);
+            return new MapCoordinates(image, other.MapId);
+        }
+        // KS14 End
+
         public float UnobstructedDistance(
             MapCoordinates origin,
             MapCoordinates other,
             int collisionMask = (int)InRangeUnobstructedMask,
             Ignored? predicate = null)
         {
+            other = KsNearestImage(origin, other); // KS14: across the edge of a wrapping planet
             var dir = other.Position - origin.Position;
 
             if (dir.LengthSquared().Equals(0f))
@@ -678,6 +699,8 @@ namespace Content.Shared.Interaction
 
             if (!checkAccess)
                 return true;
+
+            other = KsNearestImage(origin, other); // KS14: across the edge of a wrapping planet
 
             var dir = other.Position - origin.Position;
             var length = dir.Length();
@@ -777,6 +800,7 @@ namespace Content.Shared.Interaction
             var inRange = true;
             MapCoordinates originPos = default;
             var targetPos = _transform.ToMapCoordinates(otherCoordinates);
+            targetPos = KsNearestImage(_transform.GetMapCoordinates(origin.Owner), targetPos); // KS14: across the edge of a wrapping planet
             Angle targetRot = _transform.GetWorldRotation(otherCoordinates.EntityId) + otherAngle;
 
             // So essentially:
@@ -865,7 +889,7 @@ namespace Content.Shared.Interaction
         {
             var transform = Transform(target);
             var (position, rotation) = _transform.GetWorldPositionRotation(transform);
-            var mapPos = new MapCoordinates(position, transform.MapID);
+            var mapPos = KsNearestImage(origin, new MapCoordinates(position, transform.MapID)); // KS14: across the edge of a wrapping planet
             var combinedPredicate = GetPredicate(origin, target, mapPos, rotation, collisionMask, predicate);
 
             return InRangeUnobstructed(origin, mapPos, range, collisionMask, combinedPredicate);
@@ -930,6 +954,17 @@ namespace Content.Shared.Interaction
                     ignored.UnionWith(_map.GetAnchoredEntities((gridUid, grid), targetCoords));
             }
             // ES END
+
+            // KS14 Start: reached across the edge of a wrapping planet, the target and what it is mounted on stand
+            //      past that edge as seam stand-ins, which would otherwise block the way to it
+            if (!_transform.GetMapCoordinates(target).Position.EqualsApprox(targetCoords.Position))
+            {
+                foreach (var proxy in _lookup.GetEntitiesInRange<Content.Shared._KS14.Planet.KsPlanetSeamProxyComponent>(targetCoords, 0.01f))
+                {
+                    ignored.Add(proxy);
+                }
+            }
+            // KS14 End
 
             Ignored combinedPredicate = e => e == target || (predicate?.Invoke(e) ?? false) || ignored.Contains(e);
             return combinedPredicate;
