@@ -44,6 +44,13 @@ public sealed partial class KsPlanetDataComponent : Component
     public bool PausedEmpty;
 
     /// <summary>
+    ///     Overrides <see cref="KsPlanetPrototype.PauseWhenEmpty"/>, for a planet whose map something else keeps running or
+    ///         pauses itself: an expedition's, whose timer must keep going with nobody there.
+    /// </summary>
+    [ViewVariables]
+    public bool? PauseWhenEmpty;
+
+    /// <summary>
     ///     Per-planet copies of the decal noises, for the streaming system alone.
     /// </summary>
     public List<KsPlanetNoise> DecalNoise = new();

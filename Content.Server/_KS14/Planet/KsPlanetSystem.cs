@@ -60,10 +60,14 @@ public sealed partial class KsPlanetSystem : EntitySystem
     /// <summary>
     ///     Makes a new map into a planet and returns it, ready at once: its ground is generated as players reach it.
     /// </summary>
-    public EntityUid CreatePlanet(ProtoId<KsPlanetPrototype> proto, int? seed = null, bool runMapInit = true)
+    public EntityUid CreatePlanet(
+        ProtoId<KsPlanetPrototype> proto,
+        int? seed = null,
+        bool runMapInit = true,
+        bool? pauseWhenEmpty = null)
     {
         var mapUid = _map.CreateMap(out _, runMapInit);
-        MakePlanet(mapUid, proto, seed);
+        MakePlanet(mapUid, proto, seed, pauseWhenEmpty: pauseWhenEmpty);
         return mapUid;
     }
 
@@ -71,11 +75,13 @@ public sealed partial class KsPlanetSystem : EntitySystem
     ///     Makes a map into a planet, kept clear around the grids already on it.
     /// </summary>
     /// <param name="footprints">World tiles to keep clear and connect from. Every grid on the map, if null.</param>
+    /// <param name="pauseWhenEmpty">Overrides <see cref="KsPlanetPrototype.PauseWhenEmpty"/>.</param>
     public void MakePlanet(
         EntityUid mapUid,
         ProtoId<KsPlanetPrototype> protoId,
         int? seed = null,
-        IEnumerable<Box2i>? footprints = null)
+        IEnumerable<Box2i>? footprints = null,
+        bool? pauseWhenEmpty = null)
     {
         var proto = _proto.Index(protoId);
         Validate(proto);
@@ -95,6 +101,7 @@ public sealed partial class KsPlanetSystem : EntitySystem
         var data = EnsureComp<KsPlanetDataComponent>(mapUid);
         data.Prototype = protoId;
         data.Seed = seed.Value;
+        data.PauseWhenEmpty = pauseWhenEmpty;
         data.DecalNoise = proto.Decals
             .Select(d => new KsPlanetNoise(d.Noise, seed.Value, proto.Size.X, proto.Size.Y, proto.Wrap, proto.SeamBlend, _serialization))
             .ToList();
@@ -164,18 +171,7 @@ public sealed partial class KsPlanetSystem : EntitySystem
             (int) MathF.Floor(area.Left), (int) MathF.Floor(area.Bottom),
             (int) MathF.Ceiling(area.Right), (int) MathF.Ceiling(area.Top));
 
-        for (var y = areaTiles.Bottom; y < areaTiles.Top; y += KsPlanetRegion.Size / 2)
-        {
-            for (var x = areaTiles.Left; x < areaTiles.Right; x += KsPlanetRegion.Size / 2)
-            {
-                EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(x, y));
-            }
-
-            EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(areaTiles.Right - 1, y));
-        }
-
-        EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(areaTiles.Left, areaTiles.Top - 1));
-        EnsureRegionAt((planet, planet.Comp), terrain, areaTiles.TopRight - Vector2i.One);
+        EnsureRegionsIn(planet, areaTiles);
 
         for (var attempt = 0; attempt < 300; attempt++)
         {
@@ -197,6 +193,29 @@ public sealed partial class KsPlanetSystem : EntitySystem
         }
 
         return false;
+    }
+
+    /// <summary>
+    ///     Makes sure every region under a box of world tiles is held, building any that aren't here and now, so that
+    ///         <see cref="KsPlanetTerrain.TryGet"/> answers for the whole box.
+    /// </summary>
+    public void EnsureRegionsIn(Entity<KsPlanetDataComponent?> planet, Box2i area)
+    {
+        if (!Resolve(planet, ref planet.Comp, false) || planet.Comp.Terrain is not { } terrain)
+            return;
+
+        for (var y = area.Bottom; y < area.Top; y += KsPlanetRegion.Size / 2)
+        {
+            for (var x = area.Left; x < area.Right; x += KsPlanetRegion.Size / 2)
+            {
+                EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(x, y));
+            }
+
+            EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(area.Right - 1, y));
+        }
+
+        EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(area.Left, area.Top - 1));
+        EnsureRegionAt((planet, planet.Comp), terrain, area.TopRight - Vector2i.One);
     }
 
     private void EnsureRegionAt(Entity<KsPlanetDataComponent> planet, KsPlanetTerrain terrain, Vector2i tile)

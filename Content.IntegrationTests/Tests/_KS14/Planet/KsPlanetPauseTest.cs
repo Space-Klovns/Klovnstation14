@@ -132,6 +132,31 @@ public sealed class KsPlanetPauseTest : GameTest
         await server.WaitAssertion(() => Assert.That(Paused(planet), Is.False));
     }
 
+    /// <summary>
+    ///     A planet made not to pause when empty, as an expedition's is, keeps running with nobody there; the same planet
+    ///         made the ordinary way pauses.
+    /// </summary>
+    [Test]
+    public async Task PlanetMadeNotToPauseKeepsRunning()
+    {
+        var server = Pair.Server;
+        var planets = server.System<KsPlanetSystem>();
+        EntityUid kept = default, ordinary = default;
+
+        await server.WaitPost(() =>
+        {
+            kept = planets.CreatePlanet("KsTestPausePlanet", seed: 3, pauseWhenEmpty: false);
+            ordinary = planets.CreatePlanet("KsTestPausePlanet", seed: 3);
+        });
+
+        await RunSecondsAsync(1f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Paused(ordinary), "the ordinary one pauses");
+            Assert.That(Paused(kept), Is.False, "the one made not to keeps running");
+        });
+    }
+
     [Test]
     public async Task ShuttleHeadingThereWakesIt()
     {

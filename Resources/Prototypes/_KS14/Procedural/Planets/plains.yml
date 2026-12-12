@@ -203,3 +203,28 @@
         Nitrogen: 82.10312
   - type: ExplosionAirtightGrid
   - type: RadiationGridResistance
+
+# Plains with no mobs, for gateway destinations.
+- type: ksPlanet
+  parent: PlainsPlanet
+  id: GatewayPlainsPlanet
+  markers:
+  - layer: OreArtifactFragmentLow
+  - layer: OreSaltLow
+  - layer: OreIronLow
+  - layer: OreQuartzLow
+  - layer: OrePlasmaLow
+  - layer: OreSilverLow
+  - layer: OreGoldLow
+  - layer: OreDiamondLow
+  - layer: OreUraniumLow
+  - layer: OreArtifactFragment
+  - layer: OreSalt
+  - layer: OreIron
+  - layer: OreQuartz
+  - layer: OrePlasma
+  - layer: OreSilver
+  - layer: OreGold
+  - layer: OreDiamond
+  - layer: OreUranium
+  - layer: RandomGeysers

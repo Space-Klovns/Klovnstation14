@@ -27,7 +27,7 @@ public sealed partial class GatewayGeneratorSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private ITileDefinitionManager _tileDefManager = default!;
-    [Dependency] private BiomeSystem _biome = default!;
+    [Dependency] private Content.Server._KS14.Planet.KsPlanetSystem _ksPlanet = default!; // KS14: BiomeSystem _biome
     [Dependency] private DungeonSystem _dungeon = default!;
     [Dependency] private GatewaySystem _gateway = default!;
     [Dependency] private MetaDataSystem _metadata = default!;
@@ -36,7 +36,16 @@ public sealed partial class GatewayGeneratorSystem : EntitySystem
     [Dependency] private TileSystem _tile = default!;
 
     private static readonly ProtoId<LocalizedDatasetPrototype> PlanetNames = "NamesBorer";
-    private static readonly ProtoId<BiomeTemplatePrototype> BiomeTemplate = "Continental";
+    // KS14 Start: a generated planet instead of a biome
+    // private static readonly ProtoId<BiomeTemplatePrototype> BiomeTemplate = "Continental";
+    private static readonly ProtoId<Content.Shared._KS14.Planet.KsPlanetPrototype> Planet = "GatewayPlainsPlanet";
+
+    /// <summary>
+    /// Tiles each way from where the dungeon goes that the planet keeps clear for it, since it is only built once the
+    /// gateway opens.
+    /// </summary>
+    private const int DungeonClearance = 64;
+    // KS14 End
     private static readonly ProtoId<DungeonConfigPrototype> DungeonConfig = "Experiment";
 
     // TODO:
@@ -111,7 +120,15 @@ public sealed partial class GatewayGeneratorSystem : EntitySystem
         };
         AddComp(mapUid, restricted);
 
-        _biome.EnsurePlanet(mapUid, ProtoMan.Index(BiomeTemplate), seed);
+        // KS14 Start: a generated planet, kept clear for the landing pad and the dungeon to come
+        // _biome.EnsurePlanet(mapUid, ProtoMan.Index(BiomeTemplate), seed);
+        var dungeonPosition = GetDungeonPosition(origin, seed);
+        _ksPlanet.MakePlanet(mapUid, Planet, seed, new List<Box2i>
+        {
+            new(origin - new Vector2i(2, 2), origin + new Vector2i(3, 3)),
+            new(dungeonPosition - new Vector2i(DungeonClearance, DungeonClearance), dungeonPosition + new Vector2i(DungeonClearance, DungeonClearance)),
+        });
+        // KS14 End
 
         var grid = Comp<MapGridComponent>(mapUid);
 
@@ -141,6 +158,16 @@ public sealed partial class GatewayGeneratorSystem : EntitySystem
         _gateway.SetEnabled(gatewayUid, true, gatewayComp);
         generator.Generated.Add(mapUid);
     }
+
+    // KS14 Start: where the dungeon goes, for the planet to keep clear before it is built
+    private Vector2i GetDungeonPosition(Vector2i origin, int seed)
+    {
+        var random = new Random(seed);
+        var dungeonDistance = random.Next(3, 6);
+        var dungeonRotation = _dungeon.GetDungeonRotation(seed);
+        return (origin + dungeonRotation.RotateVec(new Vector2i(0, dungeonDistance))).Floored();
+    }
+    // KS14 End
 
     private void OnGeneratorAttemptOpen(Entity<GatewayGeneratorDestinationComponent> ent, ref AttemptGatewayOpenEvent args)
     {
@@ -178,41 +205,46 @@ public sealed partial class GatewayGeneratorSystem : EntitySystem
         // Do dungeon
         var seed = ent.Comp.Seed;
         var origin = ent.Comp.Origin;
-        var random = new Random(seed);
-        var dungeonDistance = random.Next(3, 6);
-        var dungeonRotation = _dungeon.GetDungeonRotation(seed);
-        var dungeonPosition = (origin + dungeonRotation.RotateVec(new Vector2i(0, dungeonDistance))).Floored();
+        // KS14 Start: worked out once for the planet too
+        // var random = new Random(seed);
+        // var dungeonDistance = random.Next(3, 6);
+        // var dungeonRotation = _dungeon.GetDungeonRotation(seed);
+        // var dungeonPosition = (origin + dungeonRotation.RotateVec(new Vector2i(0, dungeonDistance))).Floored();
+        var dungeonPosition = GetDungeonPosition(origin, seed);
+        // KS14 End
 
         _dungeon.GenerateDungeon(ProtoMan.Index(DungeonConfig), args.MapUid, grid, dungeonPosition, seed);
 
         // TODO: Dungeon mobs + loot.
 
-        // Do markers on the map.
-        if (TryComp(ent.Owner, out BiomeComponent? biomeComp) && generatorComp != null)
-        {
-            // - Loot
-            var lootLayers = generatorComp.LootLayers.ToList();
+        // KS14 Start: the planet's own markers; gateway planets have no mobs
+        // // Do markers on the map.
+        // if (TryComp(ent.Owner, out BiomeComponent? biomeComp) && generatorComp != null)
+        // {
+        //     // - Loot
+        //     var lootLayers = generatorComp.LootLayers.ToList();
 
-            for (var i = 0; i < generatorComp.LootLayerCount; i++)
-            {
-                var layerIdx = random.Next(lootLayers.Count);
-                var layer = lootLayers[layerIdx];
-                lootLayers.RemoveSwap(layerIdx);
+        //     for (var i = 0; i < generatorComp.LootLayerCount; i++)
+        //     {
+        //         var layerIdx = random.Next(lootLayers.Count);
+        //         var layer = lootLayers[layerIdx];
+        //         lootLayers.RemoveSwap(layerIdx);
 
-                _biome.AddMarkerLayer(ent.Owner, biomeComp, layer.Id);
-            }
+        //         _biome.AddMarkerLayer(ent.Owner, biomeComp, layer.Id);
+        //     }
 
-            // - Mobs
-            var mobLayers = generatorComp.MobLayers.ToList();
+        //     // - Mobs
+        //     var mobLayers = generatorComp.MobLayers.ToList();
 
-            for (var i = 0; i < generatorComp.MobLayerCount; i++)
-            {
-                var layerIdx = random.Next(mobLayers.Count);
-                var layer = mobLayers[layerIdx];
-                mobLayers.RemoveSwap(layerIdx);
+        //     for (var i = 0; i < generatorComp.MobLayerCount; i++)
+        //     {
+        //         var layerIdx = random.Next(mobLayers.Count);
+        //         var layer = mobLayers[layerIdx];
+        //         mobLayers.RemoveSwap(layerIdx);
 
-                _biome.AddMarkerLayer(ent.Owner, biomeComp, layer.Id);
-            }
-        }
+        //         _biome.AddMarkerLayer(ent.Owner, biomeComp, layer.Id);
+        //     }
+        // }
+        // KS14 End
     }
 }

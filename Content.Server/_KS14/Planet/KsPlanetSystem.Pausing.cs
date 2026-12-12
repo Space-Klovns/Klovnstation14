@@ -25,7 +25,7 @@ public sealed partial class KsPlanetSystem
         var data = planet.Comp;
 
         if (data.PausedEmpty ||
-            !_proto.Index(data.Prototype).PauseWhenEmpty ||
+            !(data.PauseWhenEmpty ?? _proto.Index(data.Prototype).PauseWhenEmpty) ||
             !_map.IsInitialized(planet.Owner) ||
             _map.IsPaused(planet.Owner) ||
             data.Building.Count > 0 ||

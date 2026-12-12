@@ -52,15 +52,16 @@ public sealed partial class PlanetCommand : LocalizedEntityCommands
             return;
         }
 
-        if (!_protoManager.TryIndex<BiomeTemplatePrototype>(args[1], out var biomeTemplate))
+        // KS14 Start: a generated planet instead of a biome
+        if (!_protoManager.HasIndex<Content.Shared._KS14.Planet.KsPlanetPrototype>(args[1]))
         {
             shell.WriteError(Loc.GetString("cmd-planet-map-prototype", ("prototype", args[1])));
             return;
         }
 
-        var biomeSystem = _entManager.System<BiomeSystem>();
         var mapUid = _map.GetMapOrInvalid(mapId);
-        biomeSystem.EnsurePlanet(mapUid, biomeTemplate);
+        _entManager.System<Content.Server._KS14.Planet.KsPlanetSystem>().MakePlanet(mapUid, args[1]);
+        // KS14 End
 
         shell.WriteLine(Loc.GetString("cmd-planet-success", ("mapId", mapId)));
     }
@@ -72,8 +73,11 @@ public sealed partial class PlanetCommand : LocalizedEntityCommands
 
         if (args.Length == 2)
         {
-            var options = _protoManager.EnumeratePrototypes<BiomeTemplatePrototype>()
-                .Select(o => new CompletionOption(o.ID, "Biome"));
+            // KS14 Start: planet prototypes instead of biome templates
+            var options = _protoManager.EnumeratePrototypes<Content.Shared._KS14.Planet.KsPlanetPrototype>()
+                .Where(o => !o.Abstract)
+                .Select(o => new CompletionOption(o.ID, "Planet"));
+            // KS14 End
             return CompletionResult.FromOptions(options);
         }
 
