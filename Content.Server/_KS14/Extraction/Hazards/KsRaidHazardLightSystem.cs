@@ -38,7 +38,7 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
         EntProtoId prototype,
         Vector2i anchor)
     {
-        var reserved = CollectReserved(raidMap);
+        var reserved = CollectReserved(raidMap, closeRooms: true);
         if (!KsRaidTileSystem.TryFindWallMount(tiles, anchor, MountReach, reserved, out var mountTile, out var rotation, wallFlag: KsRaidTileFlags.Wall))
             return null;
 
@@ -46,7 +46,11 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
         return mountTile;
     }
 
-    private HashSet<Vector2i> CollectReserved(Entity<KsRaidMapComponent> raidMap)
+    /// <summary>
+    ///     What a light may not take: other placements' tiles. A light is no hazard, so for a site's lights
+    ///         (<paramref name="closeRooms"/> false) the rooms that take no hazards stay open to it.
+    /// </summary>
+    private HashSet<Vector2i> CollectReserved(Entity<KsRaidMapComponent> raidMap, bool closeRooms)
     {
         var reserved = _raidReservations.Collect(
             raidMap,
@@ -57,7 +61,9 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
             KsRaidReserve.PowerGrid,
             KsRaidReserve.CorridorLights,
             KsRaidReserve.Security);
-        KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Hazards, reserved);
+        if (closeRooms)
+            KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Hazards, reserved);
+
         return reserved;
     }
 
@@ -85,7 +91,7 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
     ///         from, or with <paramref name="bothSides"/> on both sides, mirrored. The side of a one-sided hazard is the
     ///         one the raiders arrive from: the side of the row nearer the insertions on foot
     ///         (<see cref="KsRaidMapComponent.Distance"/>, +<see cref="GetApproachAxis"/> if neither is known). A jamb
-    ///         with no spot gets none. The tiles the lights took.
+    ///         with no spot gets none. Rooms that take no hazards are open to these lights. The tiles the lights took.
     /// </summary>
     public List<Vector2i> TryPlaceAtSite(
         Entity<KsRaidMapComponent> raidMap,
@@ -97,7 +103,7 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
     {
         var axis = GetApproachAxis(tiles, siteTiles);
         var sides = bothSides ? new[] { axis, -axis } : new[] { GetArrivalSide(raidMap.Comp, siteTiles, axis) };
-        var reserved = CollectReserved(raidMap);
+        var reserved = CollectReserved(raidMap, closeRooms: false);
 
         var lightTiles = new List<Vector2i>();
         foreach (var (mountTile, rotation) in GetJambMounts(tiles, reserved, siteTiles, axis, sides))

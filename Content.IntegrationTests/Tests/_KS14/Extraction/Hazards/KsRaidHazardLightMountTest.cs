@@ -4,6 +4,7 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Hazards;
+using Content.Shared._KS14.Procedural;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -46,6 +47,11 @@ public sealed class KsRaidHazardLightMountTest : GameTest
         - Impassable
 
 - type: entity
+  id: KsTestMountLight
+  components:
+  - type: ApcPowerReceiver
+
+- type: entity
   parent: KsTestMountSolid
   id: KsTestMountWall
   components:
@@ -64,6 +70,7 @@ public sealed class KsRaidHazardLightMountTest : GameTest
 
     private readonly EntProtoId _solid = "KsTestMountSolid";
     private readonly EntProtoId _wall = "KsTestMountWall";
+    private readonly EntProtoId _light = "KsTestMountLight";
     private readonly EntProtoId _window = "KsTestMountWindow";
 
     private static readonly Vector2i Anchor = new(0, 0);
@@ -246,6 +253,26 @@ public sealed class KsRaidHazardLightMountTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(Mounts(tiles, [new Vector2i(0, 0)], new Vector2i(0, 1)), Is.Empty);
+        });
+    }
+
+    /// <summary>
+    ///     A site whose jamb spots lie in a room that takes no hazards still gets its lights: a light is no hazard.
+    /// </summary>
+    [Test]
+    public async Task LightsHangInRoomsThatTakeNoHazards()
+    {
+        var testMap = await Pair.CreateTestMap();
+        var tiles = await BuildAsync(testMap, new Vector2i(-1, 0), new Vector2i(1, 0));
+        await Server.WaitAssertion(() =>
+        {
+            var raidMapUid = SEntMan.Spawn();
+            var raidMap = SEntMan.AddComponent<KsRaidMapComponent>(raidMapUid);
+            raidMap.Rooms.Add(new KsRaidRoom { Bounds = new Box2i(-3, -3, 3, 3), Fill = new KsRoomFill { Hazards = false } });
+
+            var system = SEntMan.System<KsRaidHazardLightSystem>();
+            var lights = system.TryPlaceAtSite((raidMapUid, raidMap), testMap.Grid, tiles, _light, [new Vector2i(0, 0)], bothSides: false);
+            Assert.That(lights, Has.Count.EqualTo(2), "both jambs of the site, though the room takes no hazards");
         });
     }
 }
