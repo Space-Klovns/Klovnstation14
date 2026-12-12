@@ -57,7 +57,7 @@
     doAfterDelay: 3
   # Smokes from the engine at its front once half broken, until welded back below it.
   - type: KsParticles
-    prototype: KsSmokeBurningSmall
+    prototype: KsLawnmowerEngineSmoke
     emitting: false
     # The sprite sits low in its tile; the engine is a fifth of a tile ahead of that, whichever way it faces.
     offset: 0,-0.05

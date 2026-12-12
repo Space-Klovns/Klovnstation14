@@ -5,7 +5,6 @@ using Content.Server.Atmos.Components;
 using Content.Server.Zombies;
 using Content.Shared._KS14.Lawnmower;
 using Content.Shared.Buckle;
-using Content.Shared.Buckle.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
@@ -18,6 +17,7 @@ using Content.Shared.Movement.Components;
 using Content.Shared.Preferences.Loadouts;
 using Content.Shared.Standing;
 using Content.Shared.VendingMachines;
+using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -90,20 +90,34 @@ public sealed class KsLawnmowerTest : MovementTest
         });
     }
 
+    /// <summary>
+    ///     The rider is drawn in the seat, ahead of the mower's centre whichever way it faces, not on top of the centre.
+    /// </summary>
     [Test]
-    public async Task RiderSitsAtTheStrapsBuckleOffset()
+    public async Task RiderIsDrawnInTheSeatAheadOfTheMowersCentre()
     {
         var origin = SEntMan.GetCoordinates(PlayerCoords);
         var mowerUid = await SpawnEntity(Mower, origin);
 
         await Server.WaitAssertion(() =>
         {
+            Transform.SetLocalRotation(mowerUid, Angle.FromDegrees(90));
             Assert.That(Server.System<SharedBuckleSystem>().TryBuckle(SPlayer, SPlayer, mowerUid), Is.True);
-            var buckleOffset = SEntMan.GetComponent<StrapComponent>(mowerUid).BuckleOffset;
-            Assert.That(buckleOffset, Is.Not.EqualTo(Vector2.Zero), "the rider sits off the mower's centre, in its seat");
-            var seatDelta = Transform.GetWorldPosition(SPlayer) - Transform.GetWorldPosition(mowerUid);
-            var expectedDelta = Transform.GetWorldRotation(mowerUid).RotateVec(buckleOffset);
-            Assert.That((seatDelta - expectedDelta).Length(), Is.LessThan(0.01f));
+        });
+        await RunTicks(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientTransform = CEntMan.System<SharedTransformSystem>();
+            var clientMower = ToClient(SEntMan.GetNetEntity(mowerUid));
+            // Where the rider stands, not the rider sprite's own offset (a mob is drawn a little above its feet).
+            var drawnDelta = clientTransform.GetWorldPosition(CPlayer) - clientTransform.GetWorldPosition(clientMower);
+            var forward = clientTransform.GetWorldRotation(clientMower).RotateVec(Vector2.UnitY);
+
+            var ahead = Vector2.Dot(drawnDelta, forward);
+            Assert.That(ahead, Is.GreaterThan(0.05f), "the rider is drawn ahead of the centre");
+            Assert.That(Math.Abs(Vector2.Dot(drawnDelta, new Vector2(forward.Y, -forward.X))), Is.LessThan(0.05f),
+                "and not to either side of it");
         });
     }
 

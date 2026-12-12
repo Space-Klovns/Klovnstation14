@@ -1,6 +1,7 @@
 using Content.Client._KS14.Standing;
 using Content.Client.DamageState;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 
 namespace Content.Client._KS14.SpriteDepth;
 
@@ -28,10 +29,48 @@ namespace Content.Client._KS14.SpriteDepth;
 /// </remarks>
 public sealed partial class KsDrawDepthSystem : EntitySystem
 {
+    [Dependency] private IEyeManager _eyeManager = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<KsDrawDepthComponent> _drawDepthQuery = default!;
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
+
+    /// <summary>
+    ///     Which way <paramref name="uid"/> faces on the screen: its world rotation, grid turns included, and the eye's.
+    /// </summary>
+    public Direction GetScreenDirection(EntityUid uid)
+    {
+        return (_transformSystem.GetWorldRotation(uid) + _eyeManager.CurrentEye.Rotation).GetCardinalDir();
+    }
+
+    /// <summary>
+    ///     Has <paramref name="uid"/>'s depth refreshed, from now on, whenever the way it faces on the screen changes: its
+    ///         own turning, its grid's, or the eye's, none of which a contributor can watch for itself with one event.
+    ///         The change is also raised on it as <see cref="KsScreenFacingChangedEvent"/>.
+    /// </summary>
+    public void EnsureScreenFacing(EntityUid uid)
+    {
+        if (!HasComp<KsScreenFacingDrawDepthComponent>(uid))
+            AddComp(uid, new KsScreenFacingDrawDepthComponent { Direction = GetScreenDirection(uid) });
+    }
+
+    public override void FrameUpdate(float frameTime)
+    {
+        var query = EntityQueryEnumerator<KsScreenFacingDrawDepthComponent>();
+        while (query.MoveNext(out var uid, out var facingComponent))
+        {
+            var direction = GetScreenDirection(uid);
+            if (direction == facingComponent.Direction)
+                continue;
+
+            facingComponent.Direction = direction;
+            Refresh(uid);
+
+            var facingChangedEvent = new KsScreenFacingChangedEvent();
+            RaiseLocalEvent(uid, ref facingChangedEvent);
+        }
+    }
 
     /// <summary>
     ///     Works out the depth <paramref name="entity"/> is drawn at from its contributors and puts the sprite there. The
@@ -155,3 +194,21 @@ public record struct KsGetDrawDepthEvent(int BaseDrawDepth)
 /// </summary>
 [ByRefEvent]
 public record struct KsDrawDepthChangedEvent;
+
+/// <summary>
+///     On an entity whose contributors depend on which way it faces on the screen (<see cref="KsDrawDepthSystem.EnsureScreenFacing"/>):
+///         the way it faced when they were last asked.
+/// </summary>
+[RegisterComponent, Access(typeof(KsDrawDepthSystem))]
+public sealed partial class KsScreenFacingDrawDepthComponent : Component
+{
+    [ViewVariables(VVAccess.ReadOnly)]
+    public Direction Direction;
+}
+
+/// <summary>
+///     Raised on an entity by <see cref="KsDrawDepthSystem"/> after the way it faces on the screen changed and its own
+///         depth was refreshed, for whatever is drawn relative to it (the entities buckled to it).
+/// </summary>
+[ByRefEvent]
+public record struct KsScreenFacingChangedEvent;
