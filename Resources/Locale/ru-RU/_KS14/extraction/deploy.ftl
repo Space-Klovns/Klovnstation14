@@ -33,3 +33,6 @@ ks-extraction-beacon-examine = { $live ->
     [true] Он пульсирует, готовый вытянуть вас домой.
    *[false] Он мёртв.
 }
+ks-extraction-lift-no-power = ЛИФТ ОТКЛЮЧЁН - В ЭТОМ СЕКТОРЕ НЕТ ПИТАНИЯ
+ks-extraction-lift-power-restored = Мотор лифта раскручивается. Питание восстановлено.
+ks-extraction-lift-power-lost = Мотор лифта глохнет. Питания нет.

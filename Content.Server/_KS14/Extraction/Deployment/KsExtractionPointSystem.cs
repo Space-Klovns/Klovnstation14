@@ -27,12 +27,17 @@ public sealed partial class KsExtractionPointSystem : SharedKsExtractionPointSys
     /// </summary>
     public bool TryExtract(EntityUid mobUid, EntityUid pointUid)
     {
-        if (Transform(pointUid).MapUid is not { } mapUid
+        if (!CanExtract(pointUid, mobUid, out _)
+            || Transform(pointUid).MapUid is not { } mapUid
             || !_ruleSystem.IsActiveRaidMap(mapUid)
             || !_ruleSystem.TryGetRule(mapUid, out var rule)
             || !_ruleSystem.TryPickReturnPoint(out var destination)
             || !_travelSystem.TryTravel(mobUid, destination))
             return false;
+
+        // Before the run is counted: the point's kind takes what it asked for first.
+        var usedEvent = new KsExtractionPointUsedEvent(mobUid);
+        RaiseLocalEvent(pointUid, ref usedEvent);
 
         var ev = new KsRaidExtractedEvent(rule.Owner, mobUid);
         RaiseLocalEvent(ref ev);
