@@ -1,0 +1,144 @@
+- type: entity
+  parent: WeaponRifleM90GrenadeLauncher
+  id: KsWeaponRifleM90GrenadeLauncherClean
+  suffix: No GL
+  components:
+  - type: ItemSlots
+    slots:
+      gun_magazine:
+        name: Magazine
+        startingItem: MagazineRifle
+        insertSound: /Audio/Weapons/Guns/MagIn/batrifle_magin.ogg
+        ejectSound: /Audio/Weapons/Guns/MagOut/batrifle_magout.ogg
+        priority: 2
+        whitelist:
+          tags:
+          - MagazineRifle
+        whitelistFailPopup: gun-magazine-whitelist-fail
+      gun_chamber:
+        name: Chamber
+        priority: 1
+        whitelist:
+          tags:
+          - CartridgeRifle
+      launcher: # no starting item
+        name: Launcher
+        priority: 3
+        locked: false
+        whitelist:
+          tags:
+          - KsAttachmentGrenadeLauncher
+
+# TODO KS14 LOC: russian locale for this
+- type: entity
+  parent: WeaponRifleM90GrenadeLauncher
+  id: KsWeaponRifleBfgAdmin
+  suffix: Admin
+  name: M90 BFG
+  description: Hoooly shit! At some point you gotta stop, right?
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi
+    color: '#00FF00'
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-0
+      map: ["enum.GunVisualLayers.Mag"]
+    - state: launcher-added
+      visible: false
+      map: ["launcher1"]
+    - state: launcher-added
+      visible: false
+      offset: 0,0.15
+      map: ["launcher2"]
+    - state: launcher-added
+      visible: false
+      offset: 0,0.3
+      map: ["launcher3"]
+    - state: launcher-added
+      visible: false
+      offset: 0,0.45
+      map: ["launcher4"]
+  - type: GunSwitching
+    slots:
+    - launcher1
+    - launcher2
+    - launcher3
+    - launcher4
+  - type: ItemMapper
+    sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi
+    mapLayers:
+      launcher1:
+        minCount: 1
+        whitelist: null
+      launcher2:
+        minCount: 2
+        whitelist: null
+      launcher3:
+        minCount: 3
+        whitelist: null
+      launcher4:
+        minCount: 4
+        whitelist: null
+    containerWhitelist:
+    - launcher1
+    - launcher2
+    - launcher3
+    - launcher4
+    spriteLayers:
+    - launcher1
+    - launcher2
+    - launcher3
+    - launcher4
+  - type: ItemSlots
+    slots:
+      gun_magazine:
+        name: Magazine
+        startingItem: MagazineRifle
+        insertSound: /Audio/Weapons/Guns/MagIn/batrifle_magin.ogg
+        ejectSound: /Audio/Weapons/Guns/MagOut/batrifle_magout.ogg
+        priority: 2
+        whitelist:
+          tags:
+          - MagazineRifle
+        whitelistFailPopup: gun-magazine-whitelist-fail
+      gun_chamber:
+        name: Chamber
+        priority: 1
+        whitelist:
+          tags:
+          - CartridgeRifle
+      launcher1:
+        name: Primary underbarrel
+        priority: 3
+        locked: false
+        whitelist: null # GG
+        startingItem: WeaponPulsePistol
+      launcher2:
+        name: Secondary underbarrel
+        priority: 4
+        locked: false
+        whitelist: null # GG
+        startingItem: KsHyposprayTricordrazine
+      launcher3:
+        name: Tertiary underbarrel
+        priority: 5
+        locked: false
+        whitelist: null # GG
+        startingItem: WeaponSyringeShotgun
+      launcher4:
+        name: Fourth underbarrel
+        priority: 6
+        locked: false
+        whitelist: null # GG
+        startingItem: WeaponLauncherMultipleRocket
+
+  - type: ContainerContainer
+    containers:
+      gun_magazine: !type:ContainerSlot
+      gun_chamber: !type:ContainerSlot
+      launcher1: !type:ContainerSlot
+      launcher2: !type:ContainerSlot
+      launcher3: !type:ContainerSlot
+      launcher4: !type:ContainerSlot

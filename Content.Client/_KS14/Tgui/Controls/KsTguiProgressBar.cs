@@ -35,15 +35,23 @@ public sealed class KsTguiProgressBar : Control
     private const float BorderLayoutPixels = 1f;
 
     /// <summary>
+    ///     <c>border-radius</c>, in virtual pixels. The track and the fill are rounded inside it.
+    /// </summary>
+    private const float CornerRadius = 2f;
+
+    /// <summary>
     ///     <c>--progress-bar-transition</c>, for the fill's width and colour and the border's colour.
     /// </summary>
     public const float TransitionSeconds = 1f;
 
     private readonly KsTguiAnimatedNumber _label;
-    private readonly KsTguiStyleBox _border = new(XColor.Black.WithAlpha(0f), 2f)
+    private readonly KsTguiStyleBox _border = new(XColor.Black.WithAlpha(0f), CornerRadius)
     {
         BorderThickness = new Thickness(1f),
     };
+
+    private readonly KsTguiStyleBox _track = new(XColor.Black.WithAlpha(0f));
+    private readonly KsTguiStyleBox _fill = new(XColor.Black.WithAlpha(0f));
 
     private readonly List<(KsTguiColor Color, float Min, float Max)> _ranges = new();
 
@@ -444,22 +452,51 @@ public sealed class KsTguiProgressBar : Control
         var box = PixelSizeBox;
         var border = MathF.Max(1f, MathF.Round(UIScale));
 
-        var backdrop = _backgroundColor ?? _backdrop;
-        if (backdrop.A > 0f)
-            handle.DrawRect(box, backdrop);
-
         // Drawn once before it is laid out, at no size: the inner box would invert.
         if (box.Width < 2f * border || box.Height < 2f * border)
             return;
+
+        // The track and the fill reach halfway under the border, rounded to match. Drawn to the outer edge, their soft corners
+        //      and the border's would stack over the same corner pixels, and two half-covering layers let the colour under
+        //      the border show through. Here their soft edges end under the border, which is opaque and drawn last, and their
+        //      solid part meets its inner edge. Radii here are device pixels, so these boxes are drawn at scale 1.
+        var half = border / 2f;
+        var under = new UIBox2(box.Left + half, box.Top + half, box.Right - half, box.Bottom - half);
+        var underRadius = MathF.Max(0f, CornerRadius * UIScale - half);
+
+        var backdrop = _backgroundColor ?? _backdrop;
+        if (backdrop.A > 0f)
+        {
+            _track.BackgroundColor = backdrop;
+            _track.Radius = underRadius;
+            _track.Draw(handle, under, 1f);
+        }
 
         var inner = new UIBox2(box.Left + border, box.Top + border, box.Right - border, box.Bottom - border);
         var fillWidth = inner.Width * DisplayedFraction;
         if (fillWidth > 0f)
         {
-            var fill = _mirrored
-                ? new UIBox2(inner.Right - fillWidth, inner.Top, inner.Right, inner.Bottom)
-                : new UIBox2(inner.Left, inner.Top, inner.Left + fillWidth, inner.Bottom);
-            handle.DrawRect(fill, DisplayedFillColor);
+            // The end the fill grows from is rounded; its moving end stays square until it reaches the far corners, and rounds
+            //      into them as it does. A full fill reaches under the border too, so its far corners are the track's.
+            var length = fillWidth >= inner.Width ? under.Width : fillWidth + half;
+            var moving = Math.Clamp(length - (under.Width - underRadius), 0f, underRadius);
+
+            UIBox2 fill;
+            if (_mirrored)
+            {
+                fill = new UIBox2(under.Right - length, under.Top, under.Right, under.Bottom);
+                _fill.RadiusTopLeft = _fill.RadiusBottomLeft = moving;
+                _fill.RadiusTopRight = _fill.RadiusBottomRight = underRadius;
+            }
+            else
+            {
+                fill = new UIBox2(under.Left, under.Top, under.Left + length, under.Bottom);
+                _fill.RadiusTopLeft = _fill.RadiusBottomLeft = underRadius;
+                _fill.RadiusTopRight = _fill.RadiusBottomRight = moving;
+            }
+
+            _fill.BackgroundColor = DisplayedFillColor;
+            _fill.Draw(handle, fill, 1f);
         }
 
         _border.BorderColor = DisplayedBorderColor;
