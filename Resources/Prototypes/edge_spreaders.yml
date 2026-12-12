@@ -8,7 +8,9 @@
 
 - type: edgeSpreader
   id: Smoke
-  updatesPerSecond: 8
+  # Every smoke and chemical foam uses this spreader, not only the smoke machine's: at 8 the machine's large puffs
+  # (up to 181 tiles) took too long to fill, and the speed-up is kept for all of them, at twice the spreader's server cost.
+  updatesPerSecond: 16 # KS14: 8 -> 16, for all smoke and foam
 
 - type: edgeSpreader
   id: MetalFoam

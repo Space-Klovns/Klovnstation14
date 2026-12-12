@@ -9,17 +9,27 @@ using Robust.Shared.Serialization;
 namespace Content.Shared._KS14.Klovnmed.WoundTending;
 
 /// <summary>
-///     Lets wounds on this entity be tended with tools while <see cref="Enabled"/>, such as while an incision is open.
-///         Each use heals the first of <see cref="Entries"/> the tool can tend and that has damage, and keeps going
-///         until there is nothing left it can tend.
+///     Lets wounds on this entity be tended with tools while <see cref="Enabled"/>: while its construction graph is on
+///         one of <see cref="Nodes"/>, such as while a surgical incision is open.
+///         Each use heals the first of <see cref="Entries"/> the tool can tend that has damage, and keeps going until
+///         there is nothing left it can tend.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 [Access(typeof(KsWoundTendingSystem))]
 public sealed partial class KsWoundTendingComponent : Component
 {
-    /// <seealso cref="KsWoundTendingSystem.SetEnabled"/>
-    [DataField, AutoNetworkedField]
-    [ViewVariables(VVAccess.ReadOnly)]
+    /// <summary>
+    ///     Construction nodes on which the wound is open. Transient nodes, which go straight back to one of these,
+    ///         need no entry.
+    /// </summary>
+    [DataField]
+    public HashSet<string> Nodes = new();
+
+    /// <summary>
+    ///     Whether wounds can be tended now. Only the server knows the construction node, so it mirrors it here.
+    /// </summary>
+    /// <seealso cref="KsWoundTendingSystem.OnNodeChanged"/>
+    [AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public bool Enabled;
 
     /// <summary>
@@ -42,19 +52,33 @@ public sealed partial class KsWoundTendingEntry
     public ProtoId<DamageGroupPrototype> Group;
 
     /// <summary>
-    ///     The tool quality needed to tend <see cref="Group"/>.
+    ///     Only these types of <see cref="Group"/> are tended, or all of them if null.
+    /// </summary>
+    [DataField]
+    public HashSet<ProtoId<DamageTypePrototype>>? Types;
+
+    /// <summary>
+    ///     The tool quality made for tending this. A tool with it tends by being used on the patient.
     /// </summary>
     [DataField(required: true)]
     public ProtoId<ToolQualityPrototype> Quality;
 
     /// <summary>
-    ///     How much of <see cref="Group"/> each step heals.
+    ///     Qualities that can stand in for <see cref="Quality"/>, and how many times longer they take. A tool with only
+    ///         a substitute tends through the verb, so using it on the patient is left to whatever it's made for
+    ///         (wirecutters still amputate).
+    /// </summary>
+    [DataField]
+    public Dictionary<ProtoId<ToolQualityPrototype>, float> Substitutes = new();
+
+    /// <summary>
+    ///     How much of it each step heals.
     /// </summary>
     [DataField]
     public FixedPoint2 Amount = 5;
 
     /// <summary>
-    ///     <see cref="Group"/> is only tended while its damage is above this.
+    ///     It's only tended while its damage is above this.
     /// </summary>
     [DataField]
     public FixedPoint2 Threshold = FixedPoint2.Zero;
@@ -69,10 +93,17 @@ public sealed partial class KsWoundTendingDoAfterEvent : DoAfterEvent
     /// </summary>
     public int Entry;
 
-    public KsWoundTendingDoAfterEvent(int entry)
+    /// <summary>
+    ///     How many times longer than <see cref="KsWoundTendingComponent.Delay"/> each step of this tending takes.
+    ///         A repeat only goes on at the same speed.
+    /// </summary>
+    public float DelayMultiplier;
+
+    public KsWoundTendingDoAfterEvent(int entry, float delayMultiplier)
     {
         Entry = entry;
+        DelayMultiplier = delayMultiplier;
     }
 
-    public override DoAfterEvent Clone() => new KsWoundTendingDoAfterEvent(Entry);
+    public override DoAfterEvent Clone() => new KsWoundTendingDoAfterEvent(Entry, DelayMultiplier);
 }

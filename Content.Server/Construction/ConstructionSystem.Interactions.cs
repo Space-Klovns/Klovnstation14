@@ -41,7 +41,7 @@ namespace Content.Server.Construction
             // Event handling. Add your subscriptions here! Just make sure they're all handled by EnqueueEvent.
             SubscribeLocalEvent<ConstructionComponent, InteractUsingEvent>(EnqueueEvent,
                 new[] { typeof(AnchorableSystem), typeof(PryingSystem), typeof(WeldableSystem) },
-                new[] { typeof(EncryptionKeySystem), typeof(Content.Shared._KS14.Klovnmed.WoundTending.KsWoundTendingSystem) /* KS14: tending is predicted, so it decides first */ });
+                new[] { typeof(EncryptionKeySystem) });
             SubscribeLocalEvent<ConstructionComponent, OnTemperatureChangeEvent>(EnqueueEvent);
             SubscribeLocalEvent<ConstructionComponent, PartAssemblyPartInsertedEvent>(EnqueueEvent);
         }

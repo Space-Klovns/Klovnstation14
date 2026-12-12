@@ -422,7 +422,8 @@ Add `GasMixture.Klovn.Fluid.cs` and KS-marked one-liners in `GasMixture.cs`.
   - `RemoveLiquidRatio(ratio)` for the liquid side of the phase separator.
   - `Remove(amount, includeLiquid: false)` and `RemoveVolumeAtPressure(..., includeLiquid: false)` for gas-tank
     internals: the liquid stays in the tank and out of the draw's denominator.
-  - `KsReturnUnbreathableVaporTo(origin, propertiesSystem)` gives back the vapor a lung can't convert exactly.
+  - `KsGasAndVaporMoles`: gas plus vapor moles, what a draw that leaves the liquid behind divides by. The lung keeps the
+    vapor it can't yet convert in `KsLungVaporComponent.Pending`.
 
 `SharedAtmosphereSystem.Gases.cs`, KS-marked:
 - `GetHeatCapacity`, both overloads: add `Fluid.HeatCapacity / HeatScale` so scaling stays consistent with gas.

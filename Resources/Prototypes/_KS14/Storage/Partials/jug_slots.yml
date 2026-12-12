@@ -1,0 +1,57 @@
+# Two jug holders shown above the grid (KsStorageSlots), on the nukie/deathsquad medical chest rig and on the station
+# medical belt (which the EMT belt and the filled belt inherit).
+- type: !PartialOnly entity
+  id: ClothingBeltMilitaryWebbingMed
+  components:
+  - type: ItemSlots
+    slots:
+      jugLeft:
+        name: ks-storage-slot-jug
+        whitelist:
+          tags:
+          - KsJug
+      jugRight:
+        name: ks-storage-slot-jug
+        whitelist:
+          tags:
+          - KsJug
+  - type: KsStorageSlots
+    slots:
+    - slot: jugLeft
+      column: 1
+    - slot: jugRight
+      column: 5
+  - type: ContainerContainer
+    containers:
+      storagebase: !type:Container
+        ents: []
+      jugLeft: !type:ContainerSlot
+      jugRight: !type:ContainerSlot
+
+- type: !PartialOnly entity
+  id: ClothingBeltMedical
+  components:
+  - type: ItemSlots
+    slots:
+      jugLeft:
+        name: ks-storage-slot-jug
+        whitelist:
+          tags:
+          - KsJug
+      jugRight:
+        name: ks-storage-slot-jug
+        whitelist:
+          tags:
+          - KsJug
+  - type: KsStorageSlots
+    slots:
+    - slot: jugLeft
+      column: 1
+    - slot: jugRight
+      column: 5
+  - type: ContainerContainer
+    containers:
+      storagebase: !type:Container
+        ents: []
+      jugLeft: !type:ContainerSlot
+      jugRight: !type:ContainerSlot
