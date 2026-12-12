@@ -1,0 +1,14 @@
+# Spilled ammonia burns a little harder than welding fuel: the same ignition point and burn rate, a slightly longer-lived
+#     fire. The puddle's tile effects each run in a tile update; the test shows the fire still starts when the fluidmos boil
+#     effect sits beside it.
+- type: !PartialOnly reagent
+  id: Ammonia
+  tileEffects:
+  - !type:LogicAndTileEffect
+    conditions:
+    - !type:CheckTemperatureTileEffect
+      minimum: 400
+    effects:
+    - !type:ChemicalFireTileEffect
+      removed: 2
+      durationScale: 2.5

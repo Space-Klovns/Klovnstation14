@@ -52,7 +52,7 @@ public sealed partial class GunSystem
             Control = ent.Comp.Control
         };
 
-        RaiseLocalEvent(ent, ev, false);
+        RaiseLocalEvent(KsGetSwitchedGunUid(ent) /* KS14: used switched gun instead of this entity solely, if applicable */, ev, false);
     }
 
     protected override void UpdateAmmoCount(EntityUid uid, bool prediction = true)
