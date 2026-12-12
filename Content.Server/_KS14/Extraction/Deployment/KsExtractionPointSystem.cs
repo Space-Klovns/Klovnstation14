@@ -23,21 +23,46 @@ public sealed partial class KsExtractionPointSystem : SharedKsExtractionPointSys
 
     /// <summary>
     ///     Takes the mob to a return point, if the extraction point stands in the open raid. False, and the mob stays,
-    ///         otherwise, or when there is no return point or the mob can't be moved.
+    ///         otherwise, or when there is no return point or the mob can't be moved. A kind of point that carries the
+    ///         mob off itself (<see cref="KsExtractionPointDepartEvent"/>) has it by the time this returns true, and
+    ///         takes it back later.
     /// </summary>
     public bool TryExtract(EntityUid mobUid, EntityUid pointUid)
     {
         if (!CanExtract(pointUid, mobUid, out _)
             || Transform(pointUid).MapUid is not { } mapUid
             || !_ruleSystem.IsActiveRaidMap(mapUid)
+            || !_ruleSystem.TryPickReturnPoint(out _))
+            return false;
+
+        var departEvent = new KsExtractionPointDepartEvent(mobUid);
+        RaiseLocalEvent(pointUid, ref departEvent);
+
+        return departEvent.Handled || TryCompleteExtraction(mobUid, pointUid);
+    }
+
+    /// <summary>
+    ///     Takes a mob still on its raid map back to a return point and counts the run, for the point it left by. The
+    ///         raid need not be open any more: a mob a point accepted while it was may be taken out during the purge.
+    ///         False, and the mob stays, when the raid is gone, there is no return point or the mob can't be moved.
+    /// </summary>
+    /// <param name="pointUid">
+    ///     The point the mob left by; told of the use (<see cref="KsExtractionPointUsedEvent"/>) if it still exists.
+    /// </param>
+    public bool TryCompleteExtraction(EntityUid mobUid, EntityUid pointUid)
+    {
+        if (Transform(mobUid).MapUid is not { } mapUid
             || !_ruleSystem.TryGetRule(mapUid, out var rule)
             || !_ruleSystem.TryPickReturnPoint(out var destination)
             || !_travelSystem.TryTravel(mobUid, destination))
             return false;
 
         // Before the run is counted: the point's kind takes what it asked for first.
-        var usedEvent = new KsExtractionPointUsedEvent(mobUid);
-        RaiseLocalEvent(pointUid, ref usedEvent);
+        if (!TerminatingOrDeleted(pointUid))
+        {
+            var usedEvent = new KsExtractionPointUsedEvent(mobUid);
+            RaiseLocalEvent(pointUid, ref usedEvent);
+        }
 
         var ev = new KsRaidExtractedEvent(rule.Owner, mobUid);
         RaiseLocalEvent(ref ev);

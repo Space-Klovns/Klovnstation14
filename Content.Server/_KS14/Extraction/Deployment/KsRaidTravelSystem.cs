@@ -26,6 +26,24 @@ public sealed partial class KsRaidTravelSystem : EntitySystem
     /// </summary>
     public bool TryTravel(EntityUid mobUid, EntityCoordinates destination)
     {
+        if (!TryLetGo(mobUid))
+            return false;
+
+        _transformSystem.SetCoordinates(mobUid, destination);
+
+        // A sleeping body keeps the contacts of where it was.
+        if (_physicsQuery.TryComp(mobUid, out var physics))
+            _physicsSystem.WakeBody(mobUid, body: physics);
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Gets the mob off whatever it is buckled to, and out of every pull, so that it can leave alone. False, and
+    ///         nothing is let go of, if it can't be unbuckled.
+    /// </summary>
+    public bool TryLetGo(EntityUid mobUid)
+    {
         if (_buckleSystem.IsBuckled(mobUid) && !_buckleSystem.TryUnbuckle(mobUid, mobUid, popup: false))
             return false;
 
@@ -38,12 +56,6 @@ public sealed partial class KsRaidTravelSystem : EntitySystem
         {
             _pullingSystem.TryStopPull(pulledUid, pulledPullable);
         }
-
-        _transformSystem.SetCoordinates(mobUid, destination);
-
-        // A sleeping body keeps the contacts of where it was.
-        if (_physicsQuery.TryComp(mobUid, out var physics))
-            _physicsSystem.WakeBody(mobUid, body: physics);
 
         return true;
     }

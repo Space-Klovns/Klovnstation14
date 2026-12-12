@@ -64,6 +64,17 @@ public readonly record struct KsRaidExtractedEvent(EntityUid RuleUid, EntityUid 
 [ByRefEvent]
 public readonly record struct KsExtractionPointUsedEvent(EntityUid MobUid);
 
+/// <summary>
+///     Raised at an extraction point that accepted a mob, before it is taken back. A kind of point that carries the mob
+///         off itself (an escape pod bay) sets <see cref="Handled"/>, and finishes the extraction later with
+///         <c>KsExtractionPointSystem.TryCompleteExtraction</c>; unhandled, the mob is taken back at once.
+/// </summary>
+[ByRefEvent]
+public record struct KsExtractionPointDepartEvent(EntityUid MobUid)
+{
+    public bool Handled;
+}
+
 [ByRefEvent]
 public readonly record struct KsRaidScoreChangedEvent(EntityUid RuleUid, NetUserId UserId, int Score);
 
