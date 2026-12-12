@@ -41,3 +41,6 @@
 
 - type: Tag # 12.7x99mm box magazines, the Hristov
   id: KsMagazineAntiMateriel
+
+- type: Tag # chemistry jugs, for storage jug slots
+  id: KsJug

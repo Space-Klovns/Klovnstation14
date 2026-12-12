@@ -23,6 +23,7 @@
   - type: Tag
     tags:
     - ChemDispensable
+    - KsJug # KS14: fits a storage's jug slots
   - type: EmitSoundOnPickup # KS14: pickup/drop sounds
     sound:
       path: /Audio/_KS14/Handling/beaker_pickup.ogg

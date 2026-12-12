@@ -324,6 +324,7 @@
   recipeUnlocks:
   - LauncherSyringe
   - MiniSyringe
+  - KsSmokeMachineMachineCircuitboard # KS14: tg unlocks it with its medbay equipment
   # Goobstation R&D Console rework start
   position: 2,7
   technologyPrerequisites:
