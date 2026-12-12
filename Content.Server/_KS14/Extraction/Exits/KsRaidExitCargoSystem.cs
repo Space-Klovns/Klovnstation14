@@ -41,7 +41,7 @@ public sealed partial class KsRaidExitCargoSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Room tiles with nothing solid on them that no earlier stage keeps clear, in room order.
+    ///     Room tiles with nothing solid on them that no earlier stage keeps clear, outside the special rooms, in room order.
     /// </summary>
     private List<Vector2i> GetFreeRoomTiles(Entity<KsRaidMapComponent> raidMap, Entity<MapGridComponent> grid)
     {
@@ -58,9 +58,14 @@ public sealed partial class KsRaidExitCargoSystem : EntitySystem
 
         var free = new List<Vector2i>();
         var seen = new HashSet<Vector2i>();
-        foreach (var room in raidMap.Comp.Rooms)
+        var rooms = raidMap.Comp.Rooms;
+        for (var roomIndex = 0; roomIndex < rooms.Count; roomIndex++)
         {
-            foreach (var tile in room.Tiles)
+            // A special room (the control room, the power room) is laid out whole by its prefab: nothing is added to it.
+            if (raidMap.Comp.SpecialRooms.Contains(roomIndex))
+                continue;
+
+            foreach (var tile in rooms[roomIndex].Tiles)
             {
                 if (seen.Add(tile)
                     && !reserved.Contains(tile)
