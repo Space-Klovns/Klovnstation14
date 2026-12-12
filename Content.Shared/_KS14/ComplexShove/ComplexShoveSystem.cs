@@ -136,7 +136,7 @@ public sealed partial class ComplexShoveSystem : EntitySystem
         if (_standingStateSystem.IsDown(target.AsNullable()))
         {
             // Knocked down again they can't be, but they can still be sent onto a table, or into a closet, behind them.
-            if (TryGetObstacle(shover, target, targetPosition, direction, out var behind) &&
+            if (TryGetObstacle(shover, target, targetPosition, direction, out var behind, ignoreUnderTarget: true) &&
                 TrySendDownedInto(shover, target, targetPosition, behind.Value))
             {
                 obstacle = behind.Value.Owner;
@@ -318,8 +318,9 @@ public sealed partial class ComplexShoveSystem : EntitySystem
     /// <summary>
     ///     The <see cref="KsShoveObstacleComponent"/> behind <paramref name="target"/>, at the end of the shover's probe.
     /// </summary>
+    /// <param name="ignoreUnderTarget">Skip an obstacle the target is lying on (within <see cref="ComplexShoveComponent.OnObstacleDistance"/>).</param>
     private bool TryGetObstacle(Entity<ComplexShoveComponent> shover, EntityUid target, MapCoordinates targetPosition,
-        Vector2 direction, [NotNullWhen(true)] out Entity<KsShoveObstacleComponent>? obstacle)
+        Vector2 direction, [NotNullWhen(true)] out Entity<KsShoveObstacleComponent>? obstacle, bool ignoreUnderTarget = false)
     {
         obstacle = null;
         _obstacles.Clear();
@@ -333,6 +334,13 @@ public sealed partial class ComplexShoveSystem : EntitySystem
 
             if (candidate.Comp.IgnoredWhileDown && _standingStateSystem.IsDown(candidate.Owner))
                 continue;
+
+            // Someone lying on a table is not behind it: joined tables reach under the probe, and the next one is the obstacle.
+            if (ignoreUnderTarget &&
+                (_transformSystem.GetMapCoordinates(candidate).Position - targetPosition.Position).Length() < shover.Comp.OnObstacleDistance)
+            {
+                continue;
+            }
 
             if (obstacle == null || candidate.Comp.Priority > obstacle.Value.Comp.Priority)
                 obstacle = candidate;
