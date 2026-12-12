@@ -2,6 +2,7 @@ using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.Damage;
 using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared.Maps;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Extraction.Rule;
@@ -121,6 +122,27 @@ public sealed partial class KsExtractionRuleComponent : Component
     /// </summary>
     [DataField]
     public bool ClaimAllSpawns = true;
+
+    /// <summary>
+    ///     A map loaded as a second station when the rule starts, holding the deploy pad, sell hatch, tally board and
+    ///         return points, and the contractor job in late join. Null: the rule uses whatever the admins place on the
+    ///         station that is already there. The hub is left standing when the rule ends.
+    /// </summary>
+    [DataField]
+    public ProtoId<GameMapPrototype>? HubMap;
+
+    /// <summary>
+    ///     The loaded <see cref="HubMap"/>'s map, or null.
+    /// </summary>
+    [ViewVariables]
+    public EntityUid? HubMapUid;
+
+    /// <summary>
+    ///     The hub's station, or null. A player who spawns at it is given a raid body, as the hub's whole crew are
+    ///         contractors.
+    /// </summary>
+    [ViewVariables]
+    public EntityUid? HubStationUid;
 
     /// <summary>
     ///     From a raid that could not be generated to the next generation.
