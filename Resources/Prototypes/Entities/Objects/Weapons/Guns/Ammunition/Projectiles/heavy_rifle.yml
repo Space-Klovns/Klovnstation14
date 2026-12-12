@@ -2,7 +2,7 @@
   parent: BaseBullet
   id: BulletHeavyRifle
   categories: [ HideSpawnMenu ]
-  name: bullet (.10 rifle)
+  name: bullet (.308) # KS14: .10 rifle -> .308
   components:
   - type: Projectile
     damage:
@@ -13,9 +13,9 @@
   parent: BulletHeavyRifle
   id: BulletMinigun
   categories: [ HideSpawnMenu ]
-  name: minigun bullet (.10 rifle)
+  name: minigun bullet (.308) # KS14: .10 rifle -> .308
   components:
   - type: Projectile
     damage:
       types:
-        Piercing: 10
+        Piercing: 15 # KS14: 10 -> 15, the full-power .308 hits harder than 7.62x39mm

@@ -36,6 +36,8 @@ namespace Content.Shared._KS14.ComplexShove;
 ///         <item>Someone in crit or stamina crit is only pushed.</item>
 ///         <item><see cref="KsShoveAttemptEvent"/> lets something else take the shove, as a grab does to pin its victim.</item>
 ///         <item>Someone already down is kicked onto their side and paralyzed, once until they stand up.</item>
+///         <item>Someone standing who wears or holds something shove immune (<see cref="KsShoveImmuneComponent"/>)
+///             doesn't budge.</item>
 ///         <item>Someone shoved into a <see cref="KsShoveObstacleComponent"/> (a table, another person) is knocked over by it.</item>
 ///         <item>Someone shoved against a wall or anything else solid is knocked down, if an earlier shove staggered
 ///             them; if not, they are pushed and staggered.</item>
@@ -49,6 +51,7 @@ public sealed partial class ComplexShoveSystem : EntitySystem
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private KsPopupSystem _ksPopupSystem = default!;
+    [Dependency] private KsShoveImmuneSystem _shoveImmuneSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private MovementModStatusSystem _movementModStatusSystem = default!;
     [Dependency] private RayCastSystem _rayCastSystem = default!;
@@ -145,6 +148,15 @@ public sealed partial class ComplexShoveSystem : EntitySystem
                 Push(shover, target, direction, targetDown: true);
 
             return downOutcome;
+        }
+
+        // Armour or a shield keeps someone on their feet. It doesn't help once they're down, which is handled above.
+        if (_shoveImmuneSystem.IsShoveImmune(target))
+        {
+            _ksPopupSystem.PopupUserTargetOthers(target, shover, target, shover.Comp.ImmunePopups, PopupType.Small,
+                ("shover", Identity.Entity(shover, EntityManager)),
+                ("target", Identity.Entity(target, EntityManager)));
+            return KsShoveOutcome.Resisted;
         }
 
         if (TryGetObstacle(shover, target, targetPosition, direction, out var found))

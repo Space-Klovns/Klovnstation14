@@ -1,0 +1,23 @@
+# The Desert Eagle and its magazines. There is no loose .50 AE anywhere, uplink or lathe: spare rounds are meant to be rare.
+- type: listing
+  id: UplinkKsPistolDeagle
+  name: uplink-ks-pistol-deagle-name
+  description: uplink-ks-pistol-deagle-desc
+  productEntity: KsWeaponPistolDeagle
+  discountCategory: rareDiscounts
+  discountDownTo:
+    Telecrystal: 18
+  cost:
+    Telecrystal: 36
+  categories:
+  - UplinkWeaponry
+
+- type: listing
+  id: UplinkKsMagazine50AE
+  name: uplink-ks-magazine-50ae-name
+  description: uplink-ks-magazine-50ae-desc
+  productEntity: KsMagazine50AE
+  cost:
+    Telecrystal: 10
+  categories:
+  - UplinkAmmo

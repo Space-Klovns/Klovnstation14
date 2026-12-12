@@ -33,7 +33,7 @@
 - type: entity
   parent: BaseMagazineBoxRifle
   id: MagazineBoxRifleBig
-  name: ammunition box (.20 rifle)
+  name: ammunition box (5.56x45mm) # KS14: .20 rifle -> real calibre
   components:
   - type: BallisticAmmoProvider
     capacity: 200
@@ -53,8 +53,8 @@
 - type: entity
   parent: BaseMagazineBoxRifle
   id: MagazineBoxRifle
-  name: ammunition box (.20 rifle)
-  description: A cardboard box of .20 rifle rounds. Intended to hold general-purpose kinetic ammunition.
+  name: ammunition box (5.56x45mm) # KS14: .20 rifle -> real calibre
+  description: A cardboard box of 5.56x45mm rounds. Intended to hold general-purpose kinetic ammunition. # KS14: .20 rifle -> real calibre
   components:
   - type: BallisticAmmoProvider
     proto: CartridgeRifle
@@ -68,8 +68,8 @@
 - type: entity
   parent: BaseMagazineBoxRifle
   id: MagazineBoxRiflePractice
-  name: ammunition box (.20 rifle practice)
-  description: A cardboard box of .20 rifle rounds. Intended to hold harmless practice ammunition.
+  name: ammunition box (5.56x45mm practice) # KS14: .20 rifle -> real calibre
+  description: A cardboard box of 5.56x45mm rounds. Intended to hold harmless practice ammunition. # KS14: .20 rifle -> real calibre
   components:
   - type: BallisticAmmoProvider
     proto: CartridgeRiflePractice
@@ -84,8 +84,8 @@
 - type: entity
   id: MagazineBoxRifleIncendiary
   parent: BaseMagazineBoxRifle
-  name: ammunition box (.20 rifle incendiary)
-  description: A cardboard box of .20 rifle rounds. Intended to hold self-igniting incendiary ammunition.
+  name: ammunition box (5.56x45mm incendiary) # KS14: .20 rifle -> real calibre
+  description: A cardboard box of 5.56x45mm rounds. Intended to hold self-igniting incendiary ammunition. # KS14: .20 rifle -> real calibre
   components:
   - type: BallisticAmmoProvider
     proto: CartridgeRifleIncendiary
@@ -100,8 +100,8 @@
 - type: entity
   id: MagazineBoxRifleUranium
   parent: BaseMagazineBoxRifle
-  name: ammunition box (.20 rifle uranium)
-  description: A cardboard box of .20 rifle rounds. Intended to hold exotic uranium-core ammunition.
+  name: ammunition box (5.56x45mm uranium) # KS14: .20 rifle -> real calibre
+  description: A cardboard box of 5.56x45mm rounds. Intended to hold exotic uranium-core ammunition. # KS14: .20 rifle -> real calibre
   components:
   - type: BallisticAmmoProvider
     proto: CartridgeRifleUranium

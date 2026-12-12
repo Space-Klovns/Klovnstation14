@@ -1,0 +1,29 @@
+# .308 box, so the minigun's round can be printed and carried. Upstream only ever spawns it inside the minigun.
+
+- type: entity
+  parent: CartridgeMinigun
+  id: KsCartridgeHeavyRifle
+  name: cartridge (.308)
+  description: A full-power battle rifle round. Heavier and harder-hitting than 7.62x39mm.
+  components:
+  - type: CartridgeAmmo
+    deleteOnSpawn: false # the belt round, but the casing stays when it's fired from a box
+
+- type: entity
+  parent: [ BaseMagazineBoxLightRifle, BaseSecurityContraband ]
+  id: KsMagazineBoxHeavyRifle
+  name: ammunition box (.308)
+  description: A cardboard box of full-power .308 rounds.
+  components:
+  - type: BallisticAmmoProvider
+    whitelist:
+      tags:
+      - CartridgeHeavyRifle
+    proto: KsCartridgeHeavyRifle
+    capacity: 40
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-1
+      map: ["enum.GunVisualLayers.Mag"]

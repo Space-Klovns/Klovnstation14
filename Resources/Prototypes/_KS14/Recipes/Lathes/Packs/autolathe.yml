@@ -1,0 +1,7 @@
+# Loose rounds on the autolathe, one at a time
+- type: latheRecipePack
+  id: KsAutolatheAmmoStatic
+  recipes:
+  - KsCartridgePistol
+  - KsShellShotgunImprovised
+  - KsCartridgeMagnum

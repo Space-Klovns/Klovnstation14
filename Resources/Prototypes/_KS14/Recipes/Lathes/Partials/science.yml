@@ -1,0 +1,6 @@
+# Science can print the temperature gun on the protolathe too, still unlocked by its arsenal research.
+# The lethal lasers stay on the secfab.
+- type: !PartialOnly latheRecipePack
+  id: ScienceWeapons
+  recipes:
+  - WeaponTemperatureGun

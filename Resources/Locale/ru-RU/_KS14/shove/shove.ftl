@@ -26,3 +26,8 @@ ks-shove-paralyze-target = { CAPITALIZE(THE($shover)) } пинком перев�
 ks-shove-disarm-others = { CAPITALIZE(THE($shover)) } выбивает всё из рук { THE($target) }!
 ks-shove-disarm-user = Ты выбиваешь всё из рук { THE($target) }!
 ks-shove-disarm-target = { CAPITALIZE(THE($shover)) } выбивает всё у тебя из рук!
+
+# Толчок того, кто носит или держит то, что его останавливает (антибунтовая броня, щит).
+ks-shove-immune-others = { CAPITALIZE(THE($shover)) } толкает { THE($target) }, но { THE($target) } даже не шелохнётся!
+ks-shove-immune-user = Ты толкаешь { THE($target) }, но { THE($target) } даже не шелохнётся!
+ks-shove-immune-target = { CAPITALIZE(THE($shover)) } толкает тебя, но ты даже не шелохнёшься!
