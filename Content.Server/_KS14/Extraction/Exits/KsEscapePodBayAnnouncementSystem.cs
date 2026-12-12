@@ -8,16 +8,16 @@ using Robust.Shared.Audio.Systems;
 namespace Content.Server._KS14.Extraction.Exits;
 
 /// <summary>
-///     The lift's own voice when its power goes or returns: a line and a sound for everyone near. Silent while its raid
-///         is not open, as a lift powers up and down as the raid is made and closed.
+///     The escape pod bay's own voice when its power goes or returns: a line and a sound for everyone near. Silent
+///         while its raid is not open, as a bay powers up and down as the raid is made and closed.
 /// </summary>
-public sealed partial class KsExtractionLiftAnnouncementSystem : EntitySystem
+public sealed partial class KsEscapePodBayAnnouncementSystem : EntitySystem
 {
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
 
     [SubscribeLocalEvent]
-    private void OnPowerChanged(Entity<KsExtractionLiftComponent> entity, ref PowerChangedEvent args)
+    private void OnPowerChanged(Entity<KsEscapePodBayComponent> entity, ref PowerChangedEvent args)
     {
         if (!TryComp<KsExtractionPointComponent>(entity, out var pointComponent) || !pointComponent.Live)
             return;

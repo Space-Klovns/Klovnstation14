@@ -163,6 +163,13 @@ public sealed partial class ActiveSupplyPodComponent : Component
     public EntityCoordinates? DropoffCoordinates;
 
     /// <summary>
+    ///     Whether an ascending pod leaves for good: deleted at the top of its climb instead of
+    ///         coming back down. Server-side bookkeeping only.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool Departing;
+
+    /// <summary>
     ///     <see cref="LaunchFinishTime"/> that the client is currently animating towards. Client-side
     ///         bookkeeping only; a pod flips from ascent to descent without the component ever being
     ///         removed, so this is what tells the client its animation is for the previous leg.
