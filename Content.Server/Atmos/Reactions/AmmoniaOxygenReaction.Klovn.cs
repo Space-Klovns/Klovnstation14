@@ -5,28 +5,42 @@ namespace Content.Server.Atmos.Reactions;
 public sealed partial class AmmoniaOxygenReaction
 {
     /// <summary>
-    ///     The mixture only burns at or above this pressure, in kPa. Zero burns at any pressure.
+    ///     The mixture only burns if it is at least this dense: the pressure it would have at
+    ///         <see cref="Atmospherics.T20C"/>, in kPa. Zero burns at any density.
     /// </summary>
     [DataField]
     public float MinimumPressure;
 
     /// <summary>
-    ///     Whether the air being reacted is at <see cref="MinimumPressure"/>. A hotspot reacts on a slice of its tile's
-    ///         air that was heated to the flame, which reads as a different pressure from the tile's, so a tile's own
-    ///         air is what counts: what is left of it, with the slice put back, at its temperature.
+    ///     Whether the air being reacted is dense enough to burn (<see cref="MinimumPressure"/>).
     /// </summary>
+    /// <remarks>
+    ///     Judged at a reference temperature, not the air's own: heat raises pressure without adding any gas, so on its
+    ///         actual pressure a spark that heats a room's air would make that air dense enough to burn a cycle later.
+    ///         A hotspot reacts on a slice of its tile's air with the tile's volume, so the slice counts together with
+    ///         what is left of the tile's air.
+    /// </remarks>
     public bool KsHasMinimumPressure(GasMixture mixture, IGasMixtureHolder? holder)
     {
         if (MinimumPressure <= 0f)
             return true;
 
-        var pressure = mixture.Pressure;
-        if (holder is TileAtmosphere { Air: { } tileAir } && tileAir != mixture && tileAir.TotalMoles > 0f)
+        var moles = KsGasMoles(mixture);
+        var freeVolume = mixture.FreeVolume;
+        if (holder is TileAtmosphere { Air: { } tileAir } && tileAir != mixture)
         {
-            // Goes through the tile's own pressure, so a liquid on the tile still takes up room.
-            pressure = tileAir.Pressure * (tileAir.TotalMoles + mixture.TotalMoles) / tileAir.TotalMoles;
+            moles += KsGasMoles(tileAir);
+            freeVolume = tileAir.FreeVolume;
         }
 
-        return pressure >= MinimumPressure;
+        return freeVolume > 0f && moles * Atmospherics.R * Atmospherics.T20C / freeVolume >= MinimumPressure;
+    }
+
+    /// <summary>
+    ///     Gas moles, unlinked vapor included.
+    /// </summary>
+    private static float KsGasMoles(GasMixture mixture)
+    {
+        return mixture.TotalMoles + (mixture.Fluid?.VaporMoles ?? 0f);
     }
 }
