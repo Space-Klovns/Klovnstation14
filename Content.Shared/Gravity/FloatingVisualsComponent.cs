@@ -3,7 +3,7 @@ using Robust.Shared.GameStates;
 
 namespace Content.Shared.Gravity;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(/* KS14: added arg */ raiseAfterAutoHandleState: true)]
 [Access(typeof(SharedFloatingVisualizerSystem))]
 public sealed partial class FloatingVisualsComponent : Component
 {
