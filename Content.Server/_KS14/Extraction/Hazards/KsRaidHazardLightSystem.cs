@@ -88,7 +88,7 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
     /// <summary>
     ///     Marks a fixture that stands on <paramref name="siteTiles"/> (a single tile is a row of one) by the one standard
     ///         (<see cref="TryFindJambMount"/>): ONE light at a jamb of the opening on the side the fixture is approached
-    ///         from, or with <paramref name="bothSides"/> one on each side. Which jamb alternates from site to site in
+    ///         from, or with <paramref name="bothSides"/> one on each side, each further side flipping the jamb (lit diagonally). Which jamb alternates from site to site in
     ///         placement order (<see cref="KsRaidHazardComponent.LightSites"/>: the first site's light at the row's first
     ///         end, the next at its last end, and so on, so a row of gates zig-zags); where the preferred jamb has no spot
     ///         the other is used. The side of a one-sided hazard is the
@@ -150,18 +150,21 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
         var lineStep = siteTiles.Count > 1 ? new Vector2i(Math.Sign(line.X), Math.Sign(line.Y)) : new Vector2i(axis.Y, axis.X);
 
         var mounts = new List<(Vector2i, Angle)>();
+        var sideIndex = 0;
         foreach (var side in sides)
         {
             var ends = new[] { (first, -lineStep), (last, lineStep) };
             for (var attempt = 0; attempt < ends.Length; attempt++)
             {
-                var (end, outward) = ends[(preferredEnd + attempt) % ends.Length];
+                var (end, outward) = ends[(preferredEnd + sideIndex + attempt) % ends.Length];
                 if (!TryFindJambMount(tiles, reserved, end, outward, side, out var mountTile, out var rotation))
                     continue;
 
                 mounts.Add((mountTile, rotation));
                 break;
             }
+
+            sideIndex++;
         }
 
         return mounts;

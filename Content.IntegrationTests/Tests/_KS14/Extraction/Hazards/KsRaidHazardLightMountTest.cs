@@ -206,7 +206,7 @@ public sealed class KsRaidHazardLightMountTest : GameTest
             Assert.That(last.Select(m => m.Tile), Is.EqualTo(new[] { new Vector2i(2, 1) }), "one light, at the last jamb");
 
             var both = Mounts(tiles, site, 0, new Vector2i(0, 1), new Vector2i(0, -1));
-            Assert.That(both.Select(m => m.Tile), Is.EquivalentTo(new[] { new Vector2i(-1, 1), new Vector2i(-1, -1) }), "one per side");
+            Assert.That(both.Select(m => m.Tile), Is.EquivalentTo(new[] { new Vector2i(-1, 1), new Vector2i(2, -1) }), "one per side, on opposite jambs");
             Assert.That(both.Where(m => m.Tile.Y < 0).All(m => m.Rotation.EqualsApprox(Facing(Direction.South))), Is.True, "the far side faces its own approach");
         });
     }
