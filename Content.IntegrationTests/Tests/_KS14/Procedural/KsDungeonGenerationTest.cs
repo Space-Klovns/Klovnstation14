@@ -35,7 +35,7 @@ namespace Content.IntegrationTests.Tests._KS14.Procedural;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(DungeonSystem))]
-public sealed class KsDungeonGenerationTest : GameTest
+public sealed partial class KsDungeonGenerationTest : GameTest
 {
     // Generation is time-sliced across ticks; a generous cap, not a tuned wait.
     private const int MaxTicksPerDungeon = 20000;
