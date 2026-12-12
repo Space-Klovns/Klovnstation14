@@ -76,9 +76,15 @@ public sealed partial class KsRaidPowerChainTest : GameTest
         public EntityUid SubstationUid;
         public EntityUid ApcUid;
         public EntityUid RelayUid;
+        public EntityUid LoadUid;
     }
 
-    private async Task<Chain> BuildChain()
+    /// <summary>
+    ///     Builds the chain. With <paramref name="loaded"/> a load on the LV cable draws half of what a tick of the smaller
+    ///         battery can pass, so a cut empties the batteries within a few ticks whatever their size: a battery holds its
+    ///         charge for as long as the load draws it, and an idle chain on live-sized batteries outlasts the lag limit.
+    /// </summary>
+    private async Task<Chain> BuildChain(bool loaded = true)
     {
         var testMap = await Pair.CreateTestMap();
         var chain = new Chain { Grid = testMap.Grid, MapUid = testMap.MapUid };
@@ -112,8 +118,23 @@ public sealed partial class KsRaidPowerChainTest : GameTest
             SEntMan.System<KsPowerBusSystem>().SetChannel((chain.RelayUid, SComp<KsPowerBusSourceComponent>(chain.RelayUid)), RelayChannel);
         });
 
+        if (loaded)
+            await AddHalfTickLoad(chain);
+
         await Pair.RunTicksSync(StartTicks);
         return chain;
+    }
+
+    private async Task AddHalfTickLoad(Chain chain)
+    {
+        await Server.WaitPost(() =>
+        {
+            var smallest = Math.Min(SComp<BatteryComponent>(chain.SubstationUid).MaxCharge, SComp<BatteryComponent>(chain.ApcUid).MaxCharge);
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            var loadUid = SEntMan.SpawnAtPosition(_heavyLoad, mapSystem.GridTileToLocal(chain.Grid.Owner, chain.Grid.Comp, new Vector2i(5, 0)));
+            SEntMan.System<SharedPowerReceiverSystem>().SetLoad(loadUid, smallest * Server.Timing.TickRate / 2f);
+            chain.LoadUid = loadUid;
+        });
     }
 
     private bool RelayLive(Chain chain)
@@ -224,7 +245,7 @@ public sealed partial class KsRaidPowerChainTest : GameTest
     [TestCase(10000f)]
     public async Task MeasureLagPerBatterySize(float size)
     {
-        var chain = await BuildChain();
+        var chain = await BuildChain(loaded: false);
         var batterySystem = Server.System<SharedBatterySystem>();
         var switchSystem = Server.System<KsPowerSwitchSystem>();
         await Server.WaitPost(() =>
@@ -256,15 +277,7 @@ public sealed partial class KsRaidPowerChainTest : GameTest
     {
         var chain = await BuildChain();
         var switchSystem = Server.System<KsPowerSwitchSystem>();
-        EntityUid loadUid = default;
-        await Server.WaitPost(() =>
-        {
-            var smallest = Math.Min(SComp<BatteryComponent>(chain.SubstationUid).MaxCharge, SComp<BatteryComponent>(chain.ApcUid).MaxCharge);
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            loadUid = SEntMan.SpawnAtPosition(_heavyLoad, mapSystem.GridTileToLocal(chain.Grid.Owner, chain.Grid.Comp, new Vector2i(5, 0)));
-            SEntMan.System<SharedPowerReceiverSystem>().SetLoad(loadUid, smallest * Server.Timing.TickRate / 2f);
-        });
-
+        var loadUid = chain.LoadUid;
         await Pair.RunTicksSync(StartTicks);
         await Server.WaitAssertion(() =>
         {
