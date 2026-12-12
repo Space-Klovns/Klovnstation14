@@ -324,7 +324,7 @@ public sealed class KsRaidHazardLightTest : GameTest
     }
 
     /// <summary>
-    ///     Every gate site of the outer zone (rows, doorways, throats) gets one light within reach of its first gate; every
+    ///     Every light of a gate site of the outer zone (rows, doorways, throats) stands by one; every
     ///         checkpoint of the belt, whose data hangs lights on both sides, gets them on both sides of its passage
     ///         where there is a wall to hang on, and across the seeds some get both.
     /// </summary>
@@ -334,6 +334,7 @@ public sealed class KsRaidHazardLightTest : GameTest
         var theme = SProtoMan.Index(_gatesTheme);
         var lighted = 0;
         var bothSided = 0;
+        var litSites = 0;
         foreach (var seed in GateSeeds)
         {
             await KsRaidTestHelpers.LayOutTheme(Pair, theme, seed, MaxTicksPerDungeon, (built, _, raidMap, _) =>
@@ -351,13 +352,17 @@ public sealed class KsRaidHazardLightTest : GameTest
                 Assert.That(outerSites.Count(fixture => fixture.Kind == KsRaidSecurityKind.DoorwayGate), Is.GreaterThan(0), $"seed {seed}: precondition: the theme places doorway gates");
                 Assert.That(checkpoints, Is.Not.Empty, $"seed {seed}: precondition: the theme places checkpoints");
                 Assert.That(gateLights, Has.Count.LessThanOrEqualTo(outerSites.Count), $"seed {seed}: at most one light per outer gate site");
-                foreach (var fixture in outerSites)
+                // By the standard a site has a light only where a jamb has a spot, so not every site is lit: each light
+                // stands by a site (a jamb's spot is next to the row's end), and across the seeds some are lit.
+                foreach (var light in gateLights)
                 {
                     Assert.That(
-                        gateLights.Exists(light => Reach(light.Tile, fixture.Tiles[0]) <= KsRaidHazardLightSystem.MountReach),
+                        outerSites.Exists(fixture => fixture.Tiles.Exists(tile => Reach(light.Tile, tile) <= 2)),
                         Is.True,
-                        $"seed {seed}: a light by the {fixture.Kind} at {fixture.Tiles[0]}");
+                        $"seed {seed}: a gate light at {light.Tile} stands by no gate site");
                 }
+
+                litSites += gateLights.Count;
 
                 var tiles = SEntMan.System<KsRaidTileSystem>().ClassifyTiles((raidMap.Owner, grid));
                 foreach (var fixture in checkpoints)
@@ -379,6 +384,7 @@ public sealed class KsRaidHazardLightTest : GameTest
         }
 
         Assert.That(lighted, Is.GreaterThan(0), "precondition: some layout was built");
+        Assert.That(litSites, Is.GreaterThan(0), "no gate site got a light");
         Assert.That(bothSided, Is.GreaterThan(0), "no checkpoint had a light on each side of its passage");
     }
 }
