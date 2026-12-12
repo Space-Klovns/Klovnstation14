@@ -91,7 +91,7 @@ public sealed class KsExtractionHubMapTest : GameTest
             while (query.MoveNext(out var boardUid, out _, out var transform, out var metaData))
             {
                 // The sell hatch mirrors the missions too; the board is the entity made from the board's prototype.
-                if (transform.MapID == mapId && metaData.EntityPrototype?.ID == MissionBoardProto)
+                if (transform.MapID == mapId && metaData.EntityPrototype != null && metaData.EntityPrototype.ID == MissionBoardProto.Id)
                     boards.Add(boardUid);
             }
 
