@@ -13,6 +13,7 @@ using Robust.Shared.Enums;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
+using Robust.Shared.Profiling;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Reflection;
 
@@ -29,6 +30,7 @@ public sealed partial class EmissiveOverlay : Overlay
     [Dependency] private IReflectionManager _reflectionManager = default!;
     [Dependency] private IOverlayManager _overlay = default!;
     [Dependency] private IClyde _clyde = default!;
+    [Dependency] private ProfManager _prof = default!;
 
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -69,6 +71,8 @@ public sealed partial class EmissiveOverlay : Overlay
 
     // Scratch: one emission sprite's glowing layers and the colour each emits.
     private readonly List<(SpriteComponent.Layer Layer, Color Color)> _emittingLayers = [];
+
+
 
     public static readonly int ContentZIndex = BeforeLightingZIndex.Emissive.ToZIndex();
 
@@ -127,6 +131,7 @@ public sealed partial class EmissiveOverlay : Overlay
         //      into the bloom target at the sprite's own size. The enlarged quads can't be the bloom: added over the
         //      lit world, they'd wash it out.
         _draws.Clear();
+        using (_prof.Group("Emissive gather"))
         {
             foreach (var grid in _grids)
             {
@@ -231,7 +236,10 @@ public sealed partial class EmissiveOverlay : Overlay
                 }
 
                 if (_inViewEmitters.Count > 0)
+                {
+                    using var _ = _prof.Group("Emissive occluders");
                     _occlusionSystem.GatherEmissionSprites(_emissionSprites, grid, _inViewEmitters, eyeRotation);
+                }
             }
         }
 
@@ -282,6 +290,7 @@ public sealed partial class EmissiveOverlay : Overlay
         resources.SubRegion = new UIBox2i(halfDiff.X, halfDiff.Y, viewportLightSize.X + halfDiff.X, viewportLightSize.Y + halfDiff.Y);
 
         resources.Drawn = true;
+        using var bloomGroup = _prof.Group("Emissive bloom draw");
         worldHandle.RenderInRenderTarget(target,
             () =>
             {
@@ -324,8 +333,11 @@ public sealed partial class EmissiveOverlay : Overlay
             if (spriteComponent.AllLayers is not IReadOnlyList<ISpriteLayer> spriteLayers)
                 continue;
 
-            var (position, rotation) = _transformSystem.GetWorldPositionRotation(emissionSprite.Uid);
-            var spriteToTargetMatrix = KsSpriteLayerDraw.GetSpriteMatrix(spriteComponent, position, rotation, eyeRotation, out var angle)
+            var spriteToTargetMatrix = KsSpriteLayerDraw.GetSpriteMatrix(spriteComponent,
+                    emissionSprite.WorldPosition,
+                    emissionSprite.WorldRotation,
+                    eyeRotation,
+                    out var angle)
                 * worldToTargetMatrix;
 
             // Only an emitter that is in view glows; one gathered only for covering another is drawn black, like any sprite.

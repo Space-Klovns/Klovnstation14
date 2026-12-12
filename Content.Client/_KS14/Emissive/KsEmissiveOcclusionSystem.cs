@@ -25,6 +25,8 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
     /// </summary>
     public const float MinOccluderAlpha = 0.1f;
 
+    private const float EdgeTouchMargin = 0.02f;
+
     private static readonly int GhostsDrawDepth = (int)DrawDepth.Ghosts;
 
     [Dependency] private SpriteSystem _spriteSystem = default!;
@@ -59,16 +61,16 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
             if (!_spriteQuery.TryComp(emitter.Uid, out var emitterSprite) || !emitterSprite.Visible)
                 continue;
 
+            // Once per emitter: its bounds both sort it and are the box searched for what covers it.
+            var (emitterPosition, emitterRotation) = _transformSystem.GetWorldPositionRotation(emitter.Transform);
+            var emitterBounds = _spriteSystem.CalculateBounds((emitter.Uid, emitterSprite), emitterPosition, emitterRotation, eyeRotation);
             if (_seen.Add(emitter.Uid))
-                result.Add(MakeEmissionSprite(emitter.Uid, emitterSprite, emitter.Transform, eyeRotation));
+                result.Add(MakeEmissionSprite(emitter.Uid, emitterSprite, emitterPosition, emitterRotation, emitterBounds, eyeRotation));
 
             if (!hasTree)
                 continue;
 
-            var (emitterPosition, emitterRotation) = _transformSystem.GetWorldPositionRotation(emitter.Transform);
-            var emitterBounds = _spriteSystem.CalculateBounds((emitter.Uid, emitterSprite), emitterPosition, emitterRotation, eyeRotation)
-                .CalcBoundingBox();
-            var localBounds = gridInverseMatrix.TransformBox(emitterBounds);
+            var localBounds = gridInverseMatrix.TransformBox(emitterBounds.CalcBoundingBox()).Enlarged(-EdgeTouchMargin); // a sprite that only touches the edge covers nothing
             var emitterDrawDepth = emitterSprite.DrawDepth;
 
             _candidates.Clear();
@@ -88,6 +90,7 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
                 if (candidateSprite.DrawDepth < emitterDrawDepth
                     || candidateSprite.DrawDepth >= GhostsDrawDepth
                     || !candidateSprite.Visible
+                    || candidateSprite.DrawDepth == emitterDrawDepth && candidate.Transform.Anchored // anchored neighbours at the emitter's own depth only touch it
                     || candidateSprite.Color.A < MinOccluderAlpha
                     || _seen.Contains(candidate.Uid))
                     continue;
@@ -97,17 +100,22 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
                     continue;
 
                 _seen.Add(candidate.Uid);
-                result.Add(MakeEmissionSprite(candidate.Uid, candidateSprite, candidate.Transform, eyeRotation));
+                var (position, rotation) = _transformSystem.GetWorldPositionRotation(candidate.Transform);
+                var bounds = _spriteSystem.CalculateBounds((candidate.Uid, candidateSprite), position, rotation, eyeRotation);
+                result.Add(MakeEmissionSprite(candidate.Uid, candidateSprite, position, rotation, bounds, eyeRotation));
             }
         }
 
         result.Sort(KsEmissionSprite.DrawOrderComparer);
     }
 
-    private KsEmissionSprite MakeEmissionSprite(EntityUid uid, SpriteComponent sprite, TransformComponent transform, Angle eyeRotation)
+    private KsEmissionSprite MakeEmissionSprite(EntityUid uid,
+        SpriteComponent sprite,
+        Vector2 position,
+        Angle rotation,
+        Box2Rotated bounds,
+        Angle eyeRotation)
     {
-        var (position, rotation) = _transformSystem.GetWorldPositionRotation(transform);
-        var bounds = _spriteSystem.CalculateBounds((uid, sprite), position, rotation, eyeRotation);
 
         // The engine sorts by the bottom edge of the sprite's box on screen: the lowest point in the eye's frame, so a
         //      sprite lower on screen draws later. Its y runs down the screen, hence the sign.
@@ -115,7 +123,7 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
             MathF.Min(eyeRotation.RotateVec(bounds.BottomLeft).Y, eyeRotation.RotateVec(bounds.BottomRight).Y),
             MathF.Min(eyeRotation.RotateVec(bounds.TopLeft).Y, eyeRotation.RotateVec(bounds.TopRight).Y));
 
-        return new KsEmissionSprite(uid, sprite, _emissiveQuery.HasComp(uid), sprite.DrawDepth, sprite.RenderOrder, -lowest);
+        return new KsEmissionSprite(uid, sprite, _emissiveQuery.HasComp(uid), sprite.DrawDepth, sprite.RenderOrder, -lowest, position, rotation);
     }
 }
 
@@ -124,13 +132,16 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
 /// </summary>
 /// <param name="IsEmitter">Its emissive layers are drawn in colour; every other layer, and every layer of a sprite that isn't one, is black.</param>
 /// <param name="SortY">Larger is lower on screen, which draws later.</param>
+/// <param name="WorldPosition">Where it was when gathered, so drawing it needn't ask again.</param>
 public readonly record struct KsEmissionSprite(
     EntityUid Uid,
     SpriteComponent Sprite,
     bool IsEmitter,
     int DrawDepth,
     uint RenderOrder,
-    float SortY)
+    float SortY,
+    Vector2 WorldPosition,
+    Angle WorldRotation)
 {
     /// <summary>
     ///     The engine's own sprite order: draw depth, render order, how low on screen, then uid.
