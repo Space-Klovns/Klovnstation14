@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Server._KS14.Procedural;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Procedural;
@@ -43,15 +44,14 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         None = 0,
 
         /// <summary>
-        ///     A person can get onto it: floor, and nothing anchored on it that stops a walking mob, other than doors
-        ///         (they open) and climbables (tables can be vaulted).
+        ///     A person can get onto it: <see cref="KsTileWalkability.IsPassable"/> (doors open, tables are vaulted).
         /// </summary>
         Passable = 1 << 0,
 
         Door = 1 << 1,
 
         /// <summary>
-        ///     Nothing anchored on it that a standing mob would collide with, tables included.
+        ///     <see cref="KsTileWalkFlags.Free"/>: nothing anchored on it that a standing mob would collide with.
         /// </summary>
         MobFree = 1 << 2,
     }
@@ -1018,42 +1018,35 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Every non-empty tile of the grid, with what stands on it.
+    ///     Every non-empty tile of the grid, with what stands on it (<see cref="KsTileWalkability.Classify"/>).
     /// </summary>
-    private Dictionary<Vector2i, KsRaidLayoutTileFlags> ClassifyTiles(Entity<MapGridComponent> grid)
+    internal Dictionary<Vector2i, KsRaidLayoutTileFlags> ClassifyTiles(Entity<MapGridComponent> grid)
     {
+        var queries = new KsTileWalkabilityQueries(_physicsQuery, _doorQuery, _climbableQuery);
         var tiles = new Dictionary<Vector2i, KsRaidLayoutTileFlags>();
-        const int mobMask = (int) CollisionGroup.MobMask;
-        const int mobLayer = (int) CollisionGroup.MobLayer;
-
         var tileEnumerator = _mapSystem.GetAllTiles(grid.Owner, grid.Comp);
         while (tileEnumerator.MoveNext(out var tileRef))
         {
-            var flags = KsRaidLayoutTileFlags.Passable | KsRaidLayoutTileFlags.MobFree;
-
             var anchored = _mapSystem.GetAnchoredEntities(grid.Owner, grid.Comp, tileRef.Value.GridIndices);
-            while (anchored.MoveNext(out var anchoredUid))
-            {
-                if (!_physicsQuery.TryComp(anchoredUid, out var physicsComponent) || !physicsComponent.CanCollide || !physicsComponent.Hard)
-                    continue;
-
-                var isDoor = _doorQuery.HasComp(anchoredUid);
-                if (isDoor)
-                    flags |= KsRaidLayoutTileFlags.Door;
-
-                // Not only the Impassable layer: airlocks, machines and some walls block mobs through the Mid and
-                // High layers alone.
-                if ((physicsComponent.CollisionLayer & mobMask) != 0 && !isDoor && !_climbableQuery.HasComp(anchoredUid))
-                    flags &= ~KsRaidLayoutTileFlags.Passable;
-
-                if ((physicsComponent.CollisionLayer & mobMask) != 0 || (physicsComponent.CollisionMask & mobLayer) != 0)
-                    flags &= ~KsRaidLayoutTileFlags.MobFree;
-            }
-
-            tiles[tileRef.Value.GridIndices] = flags;
+            tiles[tileRef.Value.GridIndices] = ToLayoutFlags(KsTileWalkability.Classify(anchored, queries));
         }
 
         return tiles;
+    }
+
+    internal static KsRaidLayoutTileFlags ToLayoutFlags(KsTileWalkFlags walkFlags)
+    {
+        var flags = KsRaidLayoutTileFlags.None;
+        if (KsTileWalkability.IsPassable(walkFlags))
+            flags |= KsRaidLayoutTileFlags.Passable;
+
+        if ((walkFlags & KsTileWalkFlags.Door) != 0)
+            flags |= KsRaidLayoutTileFlags.Door;
+
+        if ((walkFlags & KsTileWalkFlags.Free) != 0)
+            flags |= KsRaidLayoutTileFlags.MobFree;
+
+        return flags;
     }
 
     /// <summary>
