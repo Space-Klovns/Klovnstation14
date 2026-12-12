@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Construction;
 using Content.Shared._KS14.Klovnmed.OrganAttachmentOperation;
 using Content.Shared.Body;
 using Robust.Shared.Prototypes;
@@ -9,9 +10,16 @@ namespace Content.Shared._KS14.Klovnmed.OrganAttachmentConstruction;
 ///     Handles <see cref="OrganAttachmentConstructionComponent"/>, and
 ///         networking the state of current construction node using it.
 /// </summary>
-public abstract partial class SharedOrganAttachmentConstructionSystem : EntitySystem
+public sealed partial class OrganAttachmentConstructionSystem : EntitySystem
 {
     [Dependency] private BodyHierarchySystem _bodyHierarchySystem = default!;
+
+    [SubscribeLocalEvent]
+    private void OnNodeChanged(Entity<OrganAttachmentConstructionComponent> entity, ref KsConstructionNodeChangedEvent args)
+    {
+        entity.Comp.NetNode = args.NewNode?.Name;
+        DirtyField(entity, entity.Comp, nameof(entity.Comp.NetNode));
+    }
 
     [SubscribeLocalEvent]
     private void OnGetCategories(Entity<OrganAttachmentConstructionComponent> entity, ref OrganAttachmentGetCategoriesEvent args)

@@ -28,7 +28,7 @@ public sealed partial class KsWoundTendingComponent : Component
     /// <summary>
     ///     Whether wounds can be tended now. Only the server knows the construction node, so it mirrors it here.
     /// </summary>
-    /// <seealso cref="KsWoundTendingSystem.SetNode"/>
+    /// <seealso cref="KsWoundTendingSystem.OnNodeChanged"/>
     [AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public bool Enabled;
 
@@ -94,15 +94,16 @@ public sealed partial class KsWoundTendingDoAfterEvent : DoAfterEvent
     public int Entry;
 
     /// <summary>
-    ///     Whether the tool may tend with one of the entry's <see cref="KsWoundTendingEntry.Substitutes"/>.
+    ///     How many times longer than <see cref="KsWoundTendingComponent.Delay"/> each step of this tending takes.
+    ///         A repeat only goes on at the same speed.
     /// </summary>
-    public bool AllowSubstitutes;
+    public float DelayMultiplier;
 
-    public KsWoundTendingDoAfterEvent(int entry, bool allowSubstitutes)
+    public KsWoundTendingDoAfterEvent(int entry, float delayMultiplier)
     {
         Entry = entry;
-        AllowSubstitutes = allowSubstitutes;
+        DelayMultiplier = delayMultiplier;
     }
 
-    public override DoAfterEvent Clone() => new KsWoundTendingDoAfterEvent(Entry, AllowSubstitutes);
+    public override DoAfterEvent Clone() => new KsWoundTendingDoAfterEvent(Entry, DelayMultiplier);
 }

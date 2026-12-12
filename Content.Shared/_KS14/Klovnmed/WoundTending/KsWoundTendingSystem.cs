@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Construction;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
@@ -35,15 +36,14 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
     [Dependency] private EntityQuery<ToolComponent> _toolQuery = default!;
 
     /// <summary>
-    ///     Enables tending while <paramref name="node"/>, the entity's construction node, is one of
-    ///         <see cref="KsWoundTendingComponent.Nodes"/>. Called by the server, which runs construction.
+    ///     Enables tending while the entity's construction node is one of <see cref="KsWoundTendingComponent.Nodes"/>.
+    ///         Raised on the server, which runs construction; this is how the client learns that the wound is open,
+    ///         and can predict tending it.
     /// </summary>
-    public void SetNode(Entity<KsWoundTendingComponent?> entity, string? node)
+    [SubscribeLocalEvent]
+    private void OnNodeChanged(Entity<KsWoundTendingComponent> entity, ref KsConstructionNodeChangedEvent args)
     {
-        if (!Resolve(entity.Owner, ref entity.Comp, logMissing: false))
-            return;
-
-        var enabled = node != null && entity.Comp.Nodes.Contains(node);
+        var enabled = args.NewNode is { } node && entity.Comp.Nodes.Contains(node.Name);
         if (entity.Comp.Enabled == enabled)
             return;
 
@@ -52,47 +52,52 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The first entry the tool can tend now, and how many times longer it takes with this tool.
+    ///     The first entry the tool can tend now, and how many times longer it takes with this tool. A quality that
+    ///         only stands in for the entry's own will do.
     /// </summary>
-    /// <param name="allowSubstitutes">Whether a quality that only stands in for the entry's own will do.</param>
-    public bool CanTend(Entity<KsWoundTendingComponent> entity, EntityUid toolUid, bool allowSubstitutes, out int entryIndex, out float delayMultiplier)
+    public bool TryGetStep(Entity<KsWoundTendingComponent> entity, EntityUid toolUid, out KsWoundTendingStep step)
     {
-        for (entryIndex = 0; entryIndex < entity.Comp.Entries.Count; entryIndex++)
+        step = default;
+        if (!entity.Comp.Enabled ||
+            !_damageableQuery.TryComp(entity.Owner, out var damageableComponent))
+            return false;
+
+        for (var entryIndex = 0; entryIndex < entity.Comp.Entries.Count; entryIndex++)
         {
-            if (CanTendEntry(entity, toolUid, entryIndex, allowSubstitutes, out delayMultiplier))
-                return true;
+            var entry = entity.Comp.Entries[entryIndex];
+            if (!TryGetDelayMultiplier(entry, toolUid, out var delayMultiplier) ||
+                GetTendableDamage((entity.Owner, damageableComponent), entry).GetTotal() <= entry.Threshold)
+                continue;
+
+            step = new KsWoundTendingStep(entryIndex, delayMultiplier);
+            return true;
         }
 
-        entryIndex = -1;
-        delayMultiplier = 1f;
         return false;
     }
 
     /// <summary>
-    ///     Whether the tool can tend this entry now.
+    ///     Whether a step that was chosen can still be taken: still open, still damaged, and the tool still as quick.
     /// </summary>
-    public bool CanTendEntry(Entity<KsWoundTendingComponent> entity, EntityUid toolUid, int entryIndex, bool allowSubstitutes, out float delayMultiplier)
+    private bool CanTendStep(Entity<KsWoundTendingComponent> entity, EntityUid toolUid, KsWoundTendingStep step)
     {
-        delayMultiplier = 1f;
         if (!entity.Comp.Enabled ||
-            entryIndex < 0 ||
-            entryIndex >= entity.Comp.Entries.Count ||
+            step.Entry < 0 ||
+            step.Entry >= entity.Comp.Entries.Count ||
             !_damageableQuery.TryComp(entity.Owner, out var damageableComponent))
             return false;
 
-        var entry = entity.Comp.Entries[entryIndex];
-        return TryGetDelayMultiplier(entry, toolUid, allowSubstitutes, out delayMultiplier) &&
+        var entry = entity.Comp.Entries[step.Entry];
+        return TryGetDelayMultiplier(entry, toolUid, out var delayMultiplier) &&
+               MathHelper.CloseTo(delayMultiplier, step.DelayMultiplier) &&
                GetTendableDamage((entity.Owner, damageableComponent), entry).GetTotal() > entry.Threshold;
     }
 
-    private bool TryGetDelayMultiplier(KsWoundTendingEntry entry, EntityUid toolUid, bool allowSubstitutes, out float delayMultiplier)
+    private bool TryGetDelayMultiplier(KsWoundTendingEntry entry, EntityUid toolUid, out float delayMultiplier)
     {
         delayMultiplier = 1f;
         if (_toolSystem.HasQuality(toolUid, entry.Quality))
             return true;
-
-        if (!allowSubstitutes)
-            return false;
 
         var found = false;
         foreach (var (quality, multiplier) in entry.Substitutes)
@@ -144,6 +149,11 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
     /// <returns>Whether it healed anything.</returns>
     private bool Tend(Entity<DamageableComponent> entity, KsWoundTendingEntry entry, EntityUid userUid)
     {
+        if (entry.Types is null)
+        {
+            return _damageableSystem.HealDistributed(entity.AsNullable(), -entry.Amount, entry.Group, userUid).GetTotal() < FixedPoint2.Zero;
+        }
+
         var damage = GetTendableDamage(entity, entry);
         var total = damage.GetTotal();
         if (total <= FixedPoint2.Zero)
@@ -152,20 +162,19 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
         if (total > entry.Amount)
             damage *= entry.Amount / total;
 
-        _damageableSystem.ChangeDamage(entity.AsNullable(), -damage, ignoreResistances: true, interruptsDoAfters: false, origin: userUid);
-        return GetTendableDamage(entity, entry).GetTotal() < total;
+        var healed = _damageableSystem.ChangeDamage(entity.AsNullable(), -damage, ignoreResistances: true, interruptsDoAfters: false, origin: userUid);
+        return healed.GetTotal() < FixedPoint2.Zero;
     }
 
-    private bool TryStartTending(Entity<KsWoundTendingComponent> entity, EntityUid userUid, EntityUid toolUid, bool allowSubstitutes)
+    private bool TryStartTending(Entity<KsWoundTendingComponent> entity, EntityUid userUid, EntityUid toolUid, KsWoundTendingStep step)
     {
-        if (!_toolQuery.TryComp(toolUid, out var toolComponent) ||
-            !CanTend(entity, toolUid, allowSubstitutes, out var entryIndex, out var delayMultiplier))
+        if (!_toolQuery.TryComp(toolUid, out var toolComponent))
             return false;
 
         var doAfterArgs = new DoAfterArgs(EntityManager,
             userUid,
-            entity.Comp.Delay * delayMultiplier / toolComponent.SpeedModifier,
-            new KsWoundTendingDoAfterEvent(entryIndex, allowSubstitutes),
+            entity.Comp.Delay * step.DelayMultiplier / toolComponent.SpeedModifier,
+            new KsWoundTendingDoAfterEvent(step.Entry, step.DelayMultiplier),
             entity.Owner,
             target: entity.Owner,
             used: toolUid)
@@ -191,13 +200,13 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
             !IsTendingTool(entity, args.Used))
             return;
 
-        if (!CanTend(entity, args.Used, allowSubstitutes: false, out _, out _))
+        if (!TryGetStep(entity, args.Used, out var step))
         {
             _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wound-tending-nothing-to-tend"), entity.Owner, args.User);
             return;
         }
 
-        args.Handled = TryStartTending(entity, args.User, args.Used, allowSubstitutes: false);
+        args.Handled = TryStartTending(entity, args.User, args.Used, step);
     }
 
     [SubscribeLocalEvent]
@@ -206,14 +215,14 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
         if (!args.CanAccess ||
             !args.CanInteract ||
             args.Using is not { } toolUid ||
-            !CanTend(entity, toolUid, allowSubstitutes: true, out _, out _))
+            !TryGetStep(entity, toolUid, out var step))
             return;
 
         var userUid = args.User;
         // An interaction verb, not a utility one: utility verbs are raised on the held tool, not the patient.
         args.Verbs.Add(new InteractionVerb
         {
-            Act = () => TryStartTending(entity, userUid, toolUid, allowSubstitutes: true),
+            Act = () => TryStartTending(entity, userUid, toolUid, step),
             IconEntity = GetNetEntity(toolUid),
             Text = Loc.GetString("ks-wound-tending-verb"),
             Message = Loc.GetString("ks-wound-tending-verb-message"),
@@ -224,19 +233,20 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
     private void OnDoAfterAttempt(Entity<KsWoundTendingComponent> entity, ref DoAfterAttemptEvent<KsWoundTendingDoAfterEvent> args)
     {
         if (args.Event.Used is not { } toolUid ||
-            !CanTendEntry(entity, toolUid, args.Event.Entry, args.Event.AllowSubstitutes, out _))
+            !CanTendStep(entity, toolUid, new KsWoundTendingStep(args.Event.Entry, args.Event.DelayMultiplier)))
             args.Cancel();
     }
 
+    /// <remarks>
+    ///     The attempt above is made every tick, right before a do-after completes, so a step whose wound has closed,
+    ///         or whose tool has changed mode, is cancelled before it gets here.
+    /// </remarks>
     [SubscribeLocalEvent]
     private void OnDoAfter(Entity<KsWoundTendingComponent> entity, ref KsWoundTendingDoAfterEvent args)
     {
-        // Checked again here, not only as it started: the incision may have been closed, or the tool switched to
-        // another mode, since.
         if (args.Cancelled ||
             args.Handled ||
             args.Used is not { } toolUid ||
-            !CanTendEntry(entity, toolUid, args.Entry, args.AllowSubstitutes, out var delayMultiplier) ||
             !_damageableQuery.TryComp(entity.Owner, out var damageableComponent))
             return;
 
@@ -247,14 +257,20 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
             return;
 
         // Keep going while there's anything left this tool can tend at the same speed: a repeat keeps its delay.
-        if (!CanTend(entity, toolUid, args.AllowSubstitutes, out var next, out var nextDelayMultiplier) ||
-            !MathHelper.CloseTo(nextDelayMultiplier, delayMultiplier))
+        if (!TryGetStep(entity, toolUid, out var next) ||
+            !MathHelper.CloseTo(next.DelayMultiplier, args.DelayMultiplier))
             return;
 
-        args.Entry = next;
+        args.Entry = next.Entry;
         args.Repeat = true;
 
         if (_toolQuery.TryComp(toolUid, out var toolComponent))
             _audioSystem.PlayPredicted(toolComponent.UseSound, entity.Owner, args.User);
     }
 }
+
+/// <summary>
+///     One thing a tool does to a patient: which of <see cref="KsWoundTendingComponent.Entries"/>, and how many times
+///         longer than <see cref="KsWoundTendingComponent.Delay"/> it takes with this tool.
+/// </summary>
+public readonly record struct KsWoundTendingStep(int Entry, float DelayMultiplier);

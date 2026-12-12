@@ -4,7 +4,9 @@
   id: Cautery
   components:
   - type: Tool
-    useSound: !Clear # cautery1.ogg plays when cauterising finishes, from the surgery graph
+    qualities:
+    - Cauterisation
+    useSound: # cautery1.ogg plays when cauterising finishes, from the surgery graph
       path: /Audio/_KS14/Handling/surgery/cautery2.ogg
     ksSoundOnStart: true
 
@@ -14,7 +16,7 @@
   - type: Tool
     ksSoundOnStart: true
 
-# Syndicate tools are tier 2. Upstream's 1.5.
+# Syndicate tools are tier 2.
 - type: !PartialOnly entity
   id: ScalpelAdvanced
   components:

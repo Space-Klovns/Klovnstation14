@@ -98,6 +98,16 @@ public sealed class KsWoundTendingTest : InteractionTest
     private const string ClosedNode = "closed";
     private const string AmputatedNode = "amputated";
 
+    /// <summary>
+    ///     A generous cap on how long a state takes to reach the client, which only ends a failing test sooner.
+    /// </summary>
+    private const int MaxTicksToReachClient = 100;
+
+    /// <summary>
+    ///     Slack on top of the time tending should take, for do-afters starting and ending between ticks.
+    /// </summary>
+    private const float TendingSecondsMargin = 2f;
+
     private KsWoundTendingComponent TendingComponent => SEntMan.GetComponent<KsWoundTendingComponent>(STarget!.Value);
 
     /// <summary>
@@ -108,7 +118,19 @@ public sealed class KsWoundTendingTest : InteractionTest
     private async Task SetNode(string node)
     {
         await Server.WaitPost(() => SConstruction.ChangeNode(STarget!.Value, null, node, true, null));
-        await RunTicks(5); // long enough for the state to reach the client
+
+        // Until the client has the server's state, rather than a guess at how long that takes.
+        var serverEnabled = TendingComponent.Enabled;
+        for (var tick = 0; tick < MaxTicksToReachClient; tick++)
+        {
+            if (CEntMan.TryGetComponent(CTarget, out KsWoundTendingComponent? clientComponent) &&
+                clientComponent.Enabled == serverEnabled)
+                return;
+
+            await RunTicks(1);
+        }
+
+        Assert.Fail($"the client never saw the wound {(serverEnabled ? "open" : "closed")}");
     }
 
     private async Task Damage(params (ProtoId<DamageTypePrototype> Type, FixedPoint2 Amount)[] damage)
@@ -137,7 +159,9 @@ public sealed class KsWoundTendingTest : InteractionTest
     private async Task AwaitTending()
     {
         var component = TendingComponent;
-        var maxSeconds = component.Delay.TotalSeconds * 2 * (float)(SeveralSteps / component.Entries[0].Amount) * 3;
+        var steps = (float)(SeveralSteps / component.Entries[0].Amount);
+        var slowestMultiplier = component.Entries.SelectMany(entry => entry.Substitutes.Values).DefaultIfEmpty(1f).Max();
+        var maxSeconds = component.Delay.TotalSeconds * slowestMultiplier * steps + TendingSecondsMargin;
         var ticksPerSecond = (int)STiming.TickRate;
         for (var tick = 0; tick < maxSeconds * ticksPerSecond && ActiveDoAfters.Any(); tick += 10)
             await RunTicks(10);
@@ -184,7 +208,7 @@ public sealed class KsWoundTendingTest : InteractionTest
         {
             var patientUid = CTarget!.Value;
             var patient = new Entity<KsWoundTendingComponent>(patientUid, CEntMan.GetComponent<KsWoundTendingComponent>(patientUid));
-            return clientTendingSystem.CanTend(patient, ToClient(toolNetEntity), allowSubstitutes: false, out _, out _);
+            return clientTendingSystem.TryGetStep(patient, ToClient(toolNetEntity), out _);
         }
 
         await Client.WaitAssertion(() => Assert.That(ClientCanTend(), Is.False, "closed"));
