@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.Extraction.Missions;
 ///         server's ledger is the authority and rewrites this whenever it changes; it is read-only in VV, where a
 ///         write would be overwritten and not seen by the ledger.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
 [Access(typeof(SharedKsRaidMissionSystem))]
 public sealed partial class KsRaidMissionBoardComponent : Component
 {

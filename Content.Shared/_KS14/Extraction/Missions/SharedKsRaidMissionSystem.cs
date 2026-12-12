@@ -1,3 +1,4 @@
+using Content.Shared.Localizations;
 using Robust.Shared.Audio.Systems;
 
 namespace Content.Shared._KS14.Extraction.Missions;
@@ -10,6 +11,7 @@ public abstract partial class SharedKsRaidMissionSystem : EntitySystem
 {
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
+    [Dependency] private ContentLocalizationManager _contentLocalizationManager = default!;
 
     /// <summary>
     ///     The unclaimed missions on the board that <paramref name="predicate"/> accepts, with their index in the
@@ -56,5 +58,25 @@ public abstract partial class SharedKsRaidMissionSystem : EntitySystem
     protected void PlayPosted(Entity<KsRaidMissionBoardComponent> board)
     {
         _audioSystem.PlayPvs(board.Comp.PostedSound, board.Owner);
+    }
+
+    /// <summary>
+    ///     What a player reads of <paramref name="entry"/>, in the current culture: on the client the player's own, and
+    ///         on the server whatever scope the caller is in (an examine request sets the examiner's).
+    /// </summary>
+    public KsRaidMissionLines Describe(KsRaidMissionEntry entry)
+    {
+        var display = entry.Objective.Describe();
+        var subjectName = display.Subject is { } subjectId && ProtoMan.TryIndex(subjectId, out var subjectPrototype)
+            ? _contentLocalizationManager.GetLocalizedPrototypeName(subjectPrototype)
+            : string.Empty;
+        var reward = entry.Reward.Describe();
+
+        return new KsRaidMissionLines(
+            Loc.GetString(display.Text, ("subject", subjectName)),
+            Loc.GetString(reward.Text, ("amount", reward.Amount)),
+            display.Subject,
+            entry.Claimed ? entry.ClaimedByName ?? string.Empty : null,
+            entry.Claimed);
     }
 }

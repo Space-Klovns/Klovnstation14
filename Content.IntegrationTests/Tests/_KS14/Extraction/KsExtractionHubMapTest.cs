@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.GameTicking;
+using Content.Shared._KS14.Extraction.Missions;
+using Content.Shared.Tag;
 using Content.Shared.Maps;
 using NUnit.Framework;
 using Robust.Shared.EntitySerialization;
@@ -61,6 +63,47 @@ public sealed class KsExtractionHubMapTest : GameTest
 
             SEntMan.DeleteEntity(Server.System<SharedMapSystem>().GetMapOrInvalid(mapId));
             SEntMan.DeleteEntity(referenceMap!.Value.Owner);
+        });
+    }
+
+    private static readonly ProtoId<TagPrototype> WallTag = "Wall";
+    private static readonly EntProtoId MissionBoardProto = "KsRaidMissionBoard";
+
+    /// <summary>
+    ///     The fence's bounty board is on the hub: one board, hung on a wall tile the players can see from the hub's
+    ///         floor, so its window can be opened and its notes read.
+    /// </summary>
+    [Test]
+    public async Task HubHasOneMissionBoardOnAWall()
+    {
+        if (!SProtoMan.HasIndex(_hubMap))
+            Assert.Ignore("The extraction hub lives in the private module, and it is not there.");
+
+        await Server.WaitAssertion(() =>
+        {
+            var ticker = Server.System<GameTicker>();
+            var mapSystem = Server.System<SharedMapSystem>();
+            var tagSystem = Server.System<TagSystem>();
+            ticker.LoadGameMap(SProtoMan.Index(_hubMap), out var mapId, DeserializationOptions.Default with { InitializeMaps = true });
+
+            var boards = new List<EntityUid>();
+            var query = SEntMan.EntityQueryEnumerator<KsRaidMissionBoardComponent, TransformComponent, MetaDataComponent>();
+            while (query.MoveNext(out var boardUid, out _, out var transform, out var metaData))
+            {
+                // The sell hatch mirrors the missions too; the board is the entity made from the board's prototype.
+                if (transform.MapID == mapId && metaData.EntityPrototype?.ID == MissionBoardProto)
+                    boards.Add(boardUid);
+            }
+
+            Assert.That(boards, Has.Count.EqualTo(1), "the hub should carry exactly one mission board");
+
+            var boardTransform = SEntMan.GetComponent<TransformComponent>(boards[0]);
+            Assert.That(SEntMan.TryGetComponent(boardTransform.ParentUid, out MapGridComponent? grid), "the board hangs on the hub's grid");
+            var tile = mapSystem.CoordinatesToTile(boardTransform.ParentUid, grid!, boardTransform.Coordinates);
+            var onWall = mapSystem.GetAnchoredEntities(boardTransform.ParentUid, grid!, tile).Any(uid => tagSystem.HasTag(uid, WallTag));
+            Assert.That(onWall, "the board should hang on a wall tile");
+
+            SEntMan.DeleteEntity(mapSystem.GetMapOrInvalid(mapId));
         });
     }
 }

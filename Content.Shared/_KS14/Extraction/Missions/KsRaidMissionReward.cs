@@ -11,6 +11,11 @@ public abstract partial class KsRaidMissionReward
     /// <summary>
     ///     Extra value, in price units before the sell rate, that completing the mission adds to a sale.
     /// </summary>
+    /// <summary>
+    ///     How a board says what this pays: a locale string that takes <c>$amount</c>.
+    /// </summary>
+    public abstract KsRaidMissionRewardDisplay Describe();
+
     public virtual double GetBonusValue(in KsRaidMissionContext context)
     {
         return 0d;
@@ -30,3 +35,6 @@ public abstract partial class KsRaidMissionReward
 ///         unit price; zero where there is none).
 /// </summary>
 public readonly record struct KsRaidMissionContext(EntityUid Seller, double SubjectValue = 0d);
+
+[Serializable, NetSerializable]
+public readonly record struct KsRaidMissionRewardDisplay(LocId Text, float Amount);

@@ -24,7 +24,13 @@ public abstract class KsRaidMissionFixture : GameTest
     protected const int ClaimScrip = 5;
     protected const int PostedCount = 2;
 
-    protected readonly EntProtoId RuleProto = "KsTestMissionRule";
+    private static readonly EntProtoId DefaultRuleProto = "KsTestMissionRule";
+
+    /// <summary>
+    ///     The rule a test world starts with; a fixture with a rule of its own overrides it.
+    /// </summary>
+    protected virtual EntProtoId RuleProto => DefaultRuleProto;
+
     protected readonly EntProtoId BoardProto = "KsTestMissionBoard";
     protected static readonly EntProtoId HumanPrototype = "MobHuman";
 

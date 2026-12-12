@@ -10,3 +10,12 @@ public enum KsRaidMissionBoardVisuals : byte
     /// </summary>
     OpenCount,
 }
+
+[Serializable, NetSerializable]
+public enum KsRaidMissionBoardLayers : byte
+{
+    /// <summary>
+    ///     The notes pinned to the board, one for each open mission.
+    /// </summary>
+    Notes,
+}
