@@ -2,5 +2,6 @@
   id: AllPlushiesTable
   table: !type:GroupSelector
     children:
-    - id: KsPlushieMelstroy
+    # KS14-TEMPDISABLE: Melstroy plushie temporarily out of the random plushie table, restore by uncommenting
+    # - id: KsPlushieMelstroy
     - id: KsPlushieMusorDrop
