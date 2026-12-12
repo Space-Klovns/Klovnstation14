@@ -57,7 +57,7 @@ public sealed partial class KsRaidLayoutSystem
     {
         plan = new KsRaidSpecialRoomPlan { GoOnWithout = lastAttempt };
         failure = null;
-        if (theme.SpecialRooms.Count == 0)
+        if (theme.SpecialRooms.Count == 0 && theme.Power?.Grid?.PowerRoom == null)
             return true;
 
         // A theme whose rings are broken is failed by the layout, with the reason, before it would draw.
@@ -85,20 +85,27 @@ public sealed partial class KsRaidLayoutSystem
         }
 
         if (ringZones && theme.Power?.Grid?.PowerRoom is { } powerRoom)
-            AddPowerRoomRequests(plan, powerRoom);
+            AddPowerRoomRequests(plan, theme, powerRoom);
 
         return true;
     }
 
     /// <summary>
-    ///     A power room for each district but the core's: one in the belt, and one in each quarter of the outer ring,
-    ///         which the dungeon's turning of the preset makes one in each sector.
+    ///     A power room for each district but the core's that has a strip: one in the belt, and one in each quarter of
+    ///         the outer ring, which the dungeon's turning of the preset makes one in each sector. A district whose
+    ///         zone has no <see cref="KsRaidZone.Substation"/> has no strip, so no room.
     /// </summary>
-    private static void AddPowerRoomRequests(KsRaidSpecialRoomPlan plan, ProtoId<DungeonRoomPrototype> powerRoom)
+    private static void AddPowerRoomRequests(KsRaidSpecialRoomPlan plan, KsRaidThemePrototype theme, ProtoId<DungeonRoomPrototype> powerRoom)
     {
-        plan.Requests.Add(new KsSpecialRoomRequest { Room = powerRoom, Region = KsSpecialRoomRegion.Belt });
+        if (theme.Zones.Exists(zone => zone.Ring == KsRaidRing.Belt && zone.Substation))
+            plan.Requests.Add(new KsSpecialRoomRequest { Room = powerRoom, Region = KsSpecialRoomRegion.Belt });
+
         for (var quarter = 0; quarter < SectorCount; quarter++)
         {
+            var zone = plan.ZoneOfSector is { } zoneOfSector && quarter < zoneOfSector.Length ? zoneOfSector[quarter] : -1;
+            if (zone >= 0 && !theme.Zones[zone].Substation)
+                continue;
+
             plan.Requests.Add(new KsSpecialRoomRequest { Room = powerRoom, Region = KsSpecialRoomRegion.Outer, Quarter = quarter });
         }
     }
