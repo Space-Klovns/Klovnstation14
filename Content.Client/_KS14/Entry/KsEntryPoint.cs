@@ -1,7 +1,7 @@
 using System.Linq;
 using Content.Client._KS14.AdminMusic;
-using Content.Client._KS14.Elevation;
 using Content.Client._KS14.IoC;
+using Content.Client._KS14.Sprite;
 using Content.Client._KS14.TTS;
 using Content.Client._KS14.Voice;
 using Content.Shared._KS14.Configuration;
@@ -117,13 +117,13 @@ internal sealed partial class KsEntryPoint : GameClient
     {
         base.Update(level, frameEventArgs);
 
-        // Before the tick, so nothing the tick runs saves a mob's offset with its lift (KsElevationLiftSystem). The
-        //      system is looked up every time: a new connection makes new ones.
+        // Before the tick, so nothing the tick runs saves a sprite's offset with what it is displaced by for the frame
+        //      (KsSpriteFrameOffsetSystem). The system is looked up every time: a new connection makes new ones.
         if (level == ModUpdateLevel.PreEngine &&
             _baseClient.RunLevel is (ClientRunLevel.InGame or ClientRunLevel.SinglePlayerGame) &&
-            _entitySystemManager.TryGetEntitySystem<KsElevationLiftSystem>(out var liftSystem))
+            _entitySystemManager.TryGetEntitySystem<KsSpriteFrameOffsetSystem>(out var frameOffsetSystem))
         {
-            liftSystem.TakeOffLifts();
+            frameOffsetSystem.TakeOffAll();
         }
     }
 

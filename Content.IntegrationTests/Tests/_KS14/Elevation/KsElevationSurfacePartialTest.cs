@@ -26,14 +26,14 @@ public sealed class KsElevationSurfacePartialTest : GameTest
         {
             var table = Server.ProtoMan.Index(Table);
             Assert.That(table.TryComp(out KsElevationSurfaceComponent? tableSurface, factory), Is.True, "a table is a surface");
-            Assert.That(tableSurface!.Solid, Is.False, "one walked onto from as high");
+            Assert.That(tableSurface!.Kind, Is.EqualTo(KsElevationSurfaceKind.Platform), "one walked onto from as high");
             Assert.That(table.TryComp(out ClimbableComponent? _, factory), Is.True, "and still climbable");
 
             foreach (var id in new[] { Wall, DiagonalWall })
             {
                 var wall = Server.ProtoMan.Index(id);
                 Assert.That(wall.TryComp(out KsElevationSurfaceComponent? wallSurface, factory), Is.True, $"{id} is a surface");
-                Assert.That(wallSurface!.Solid, Is.True, $"{id} is a solid one");
+                Assert.That(wallSurface!.Kind, Is.EqualTo(KsElevationSurfaceKind.Solid), $"{id} is a solid one");
                 Assert.That(wall.TryComp(out OccluderComponent? _, factory), Is.True, $"{id} still occludes");
             }
         });

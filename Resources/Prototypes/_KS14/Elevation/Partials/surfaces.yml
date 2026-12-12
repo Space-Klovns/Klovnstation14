@@ -13,4 +13,4 @@
   components:
   - type: KsElevationSurface
     height: 8
-    solid: true
+    kind: Solid

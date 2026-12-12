@@ -3,16 +3,21 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Client._KS14.Elevation;
+using Content.Client._KS14.Sprite;
 using Content.IntegrationTests.Tests.Movement;
 using Content.Shared._KS14.Elevation;
 using Content.Shared.Jittering;
 using Content.Shared.Movement.Pulling.Systems;
 using Robust.Client.GameObjects;
-using Robust.Client.Graphics;
+using Robust.Shared;
+using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Input;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.Elevation;
 
@@ -52,8 +57,7 @@ public sealed class KsElevationTest : MovementTest
     anchored: true
   - type: KsElevationSurface
     height: 6
-    steps: true
-    ramp: true
+    kind: Steps
     rampStart: 0
 
 - type: entity
@@ -75,7 +79,7 @@ public sealed class KsElevationTest : MovementTest
         - WallLayer
   - type: KsElevationSurface
     height: 8
-    solid: true
+    kind: Solid
 
 - type: entity
   id: KsElevationTestWallDiagonal
@@ -99,7 +103,7 @@ public sealed class KsElevationTest : MovementTest
         - WallLayer
   - type: KsElevationSurface
     height: 8
-    solid: true
+    kind: Solid
 
 - type: entity
   id: KsElevationTestItem
@@ -117,17 +121,66 @@ public sealed class KsElevationTest : MovementTest
         density: 20
         mask:
         - ItemMask
+
+# A mob with nothing else writing its sprite's offset (a live mob floats while weightless, which the jitter test would see).
+- type: entity
+  id: KsElevationTestMob
+  components:
+  - type: Sprite
+    noRot: true
+  - type: Eye
+  - type: MindContainer
+  - type: Physics
+    bodyType: KinematicController
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.35
+        density: 50
+        mask:
+        - MobMask
+        layer:
+        - MobLayer
+  - type: GravityAffected
+  - type: InputMover
+  - type: MobMover
+  - type: MovementSpeedModifier
+  - type: MobState
+  - type: Climbing
+  - type: Hands
+    hands:
+      hand_right:
+        location: Right
+    sortedHands:
+    - hand_right
+  - type: ComplexInteraction
+  - type: Puller
 ";
 
-    private readonly string _table = "KsElevationTestTable";
-    private readonly string _steps = "KsElevationTestSteps";
-    private readonly string _wall = "KsElevationTestWall";
-    private readonly string _diagonalWall = "KsElevationTestWallDiagonal";
-    private readonly string _item = "KsElevationTestItem";
+    protected override string PlayerPrototype => "KsElevationTestMob";
+
+    private readonly EntProtoId _table = "KsElevationTestTable";
+    private readonly EntProtoId _steps = "KsElevationTestSteps";
+    private readonly EntProtoId _wall = "KsElevationTestWall";
+    private readonly EntProtoId _diagonalWall = "KsElevationTestWallDiagonal";
+    private readonly EntProtoId _item = "KsElevationTestItem";
+
+    /// <summary>
+    ///     How far ahead of the server the client predicts, standing in for latency.
+    /// </summary>
+    private const int PredictedAheadTicks = 8;
 
     private bool ServerAbove(EntityUid uid, EntityUid surfaceUid)
     {
         return SEntMan.TryGetComponent(uid, out KsElevationComponent? elevationComponent) &&
+               Enumerable.Contains(elevationComponent.Above, surfaceUid);
+    }
+
+    private bool ClientAbove(EntityUid uid, EntityUid surfaceUid)
+    {
+        return CEntMan.TryGetComponent(uid, out KsElevationComponent? elevationComponent) &&
                Enumerable.Contains(elevationComponent.Above, surfaceUid);
     }
 
@@ -221,7 +274,7 @@ public sealed class KsElevationTest : MovementTest
     }
 
     /// <summary>
-    ///     A mob walks up steps onto the table beside them and off its far side, and its client predicts the same.
+    ///     A mob walks up steps onto the table beside them and off its far side.
     /// </summary>
     [Test]
     public async Task MobWalksUpStepsOntoATableAndOff()
@@ -234,8 +287,6 @@ public sealed class KsElevationTest : MovementTest
         await Server.WaitAssertion(() =>
             Assert.That(Transform.GetWorldRotation(stepsUid).ToWorldVec().X, Is.GreaterThan(0.99f),
                 "precondition: the steps rise east"));
-
-        await AssertClientAgrees(tableUid, "on the steps");
 
         // Short steps, until it is on the table.
         for (var i = 0; i < 20 && !await OnServer(() => ServerAbove(SPlayer, tableUid)); i++)
@@ -251,7 +302,6 @@ public sealed class KsElevationTest : MovementTest
                 Is.EqualTo(SEntMan.GetComponent<KsElevationSurfaceComponent>(tableUid).Height),
                 "as high as the table");
         });
-        await AssertClientAgrees(tableUid, "on the table");
 
         // Off the far side, onto the floor.
         var tableEastEdge = await OnServer(() => ServerWorldPosition(tableUid).X + 0.5f);
@@ -267,40 +317,120 @@ public sealed class KsElevationTest : MovementTest
             Assert.That(ServerAbove(SPlayer, tableUid), Is.False, "off the table");
             Assert.That(ServerHeight(SPlayer), Is.Zero, "on the floor");
         });
-        await AssertClientAgrees(tableUid, "on the floor");
     }
 
     /// <summary>
-    ///     The client's predicted elevation of its own mob is the server's.
+    ///     Walking up steps onto a table and off its far side, the client predicts its own mob onto the table and off it
+    ///         on the ticks the server puts it there, ahead of the server's word, and never drops it in between. The
+    ///         client predicts well ahead, as with real latency, so each tick resets what it predicted and predicts it
+    ///         again.
     /// </summary>
-    private async Task AssertClientAgrees(EntityUid serverTableUid, string where)
+    [Test]
+    public async Task ClientPredictsSteppingOntoTheTable()
     {
-        var serverAbove = new List<NetEntity>();
-        var serverHeight = 0f;
-        await Server.WaitPost(() =>
+        var stepsUid = await SpawnEntity(_steps, ToServer(PlayerCoords));
+        var tableUid = await SpawnEntity(_table, ToServer(TargetCoords));
+        // Rising towards the table, east.
+        await Server.WaitPost(() => Transform.SetLocalRotation(stepsUid, Direction.East.ToAngle()));
+
+        var clientConfiguration = Client.ResolveDependency<IConfigurationManager>();
+        var clientTiming = Client.ResolveDependency<IGameTiming>();
+        var tickBiasBefore = 0;
+        await Client.WaitPost(() =>
         {
-            if (SEntMan.TryGetComponent(SPlayer, out KsElevationComponent? elevationComponent))
-            {
-                serverAbove = elevationComponent.Above.Select(uid => SEntMan.GetNetEntity(uid)).ToList();
-                serverHeight = elevationComponent.Height;
-            }
+            tickBiasBefore = clientConfiguration.GetCVar(CVars.NetPredictTickBias);
+            clientConfiguration.SetCVar(CVars.NetPredictTickBias, PredictedAheadTicks);
         });
 
-        await Client.WaitAssertion(() =>
-        {
-            var clientAbove = new List<NetEntity>();
-            var clientHeight = 0f;
-            if (CEntMan.TryGetComponent(CPlayer, out KsElevationComponent? elevationComponent))
-            {
-                clientAbove = elevationComponent.Above.Select(uid => CEntMan.GetNetEntity(uid)).ToList();
-                clientHeight = elevationComponent.Height;
-            }
+        // Long enough for the client to settle that far ahead.
+        await RunTicks(STiming.TickRate);
+        var clientTableUid = ToClient(SEntMan.GetNetEntity(tableUid));
 
-            Assert.That(clientAbove, Is.EquivalentTo(serverAbove), $"{where}: the client is on top of what the server is");
-            Assert.That(clientHeight, Is.EqualTo(serverHeight), $"{where}: and as high");
-            Assert.That(clientAbove.Contains(SEntMan.GetNetEntity(serverTableUid)),
-                Is.EqualTo(serverAbove.Contains(SEntMan.GetNetEntity(serverTableUid))), $"{where}: the table agrees");
+        // On the table or not, by tick: on the client, what it predicted the first time it ran that tick.
+        var clientOnTable = new SortedDictionary<uint, bool>();
+        var serverOnTable = new SortedDictionary<uint, bool>();
+        var clientFirst = false;
+        var serverWasOn = false;
+        var serverOffFor = 0;
+        try
+        {
+            await SetMovementKey(DirectionFlag.East, BoundKeyState.Down);
+            for (var i = 0; i < STiming.TickRate * 4 && serverOffFor <= PredictedAheadTicks + 2; i++)
+            {
+                await RunTicks(1);
+                var onServer = false;
+                var onClient = false;
+                await Server.WaitPost(() =>
+                {
+                    onServer = ServerAbove(SPlayer, tableUid);
+                    serverOnTable.TryAdd(STiming.CurTick.Value, onServer);
+                });
+                await Client.WaitPost(() =>
+                {
+                    onClient = ClientAbove(CPlayer, clientTableUid);
+                    clientOnTable.TryAdd(clientTiming.CurTick.Value, onClient);
+                });
+
+                if (onClient && !serverWasOn)
+                    clientFirst = true;
+
+                serverWasOn |= onServer;
+                if (serverWasOn && !onServer)
+                    serverOffFor++;
+            }
+        }
+        finally
+        {
+            // The server acknowledges an input a tick bias after the client sent it: none left in flight for the next test.
+            await SetMovementKey(DirectionFlag.East, BoundKeyState.Up);
+            await RunTicks(PredictedAheadTicks + 2);
+            await Client.WaitPost(() => clientConfiguration.SetCVar(CVars.NetPredictTickBias, tickBiasBefore));
+        }
+
+        var serverOn = FirstTick(serverOnTable, true, 0);
+        var serverOff = serverOn == null ? null : FirstTick(serverOnTable, false, serverOn.Value);
+        Assert.That(serverOn, Is.Not.Null, "precondition: the server put it on the table");
+        Assert.That(serverOff, Is.Not.Null, "precondition: and off it");
+
+        // Input reaches the server on the tick the client ran it, so only a tick either way of rounding.
+        static bool WithinATick(uint? clientTick, uint serverTick)
+        {
+            return clientTick is { } tick && Math.Abs((long)tick - serverTick) <= 1;
+        }
+
+        var clientOn = FirstTick(clientOnTable, true, 0);
+        var clientOff = clientOn == null ? null : FirstTick(clientOnTable, false, clientOn.Value);
+        Assert.Multiple(() =>
+        {
+            Assert.That(clientFirst, Is.True, "the client predicts it onto the table before the server says so");
+            Assert.That(WithinATick(clientOn, serverOn!.Value), Is.True,
+                $"the client predicts it onto the table on the server's tick, {serverOn}, not {clientOn}");
+            Assert.That(WithinATick(clientOff, serverOff!.Value), Is.True,
+                $"and off it on the server's tick, {serverOff}, not {clientOff}");
         });
+
+        foreach (var (tick, onTable) in clientOnTable)
+        {
+            if (tick < clientOn!.Value)
+                continue;
+
+            Assert.That(onTable, Is.EqualTo(tick < clientOff!.Value),
+                $"the client predicted it {(onTable ? "on" : "off")} the table at tick {tick}, between on at {clientOn} and off at {clientOff}");
+        }
+    }
+
+    /// <summary>
+    ///     The first tick after <paramref name="after"/> whose value is <paramref name="value"/>.
+    /// </summary>
+    private static uint? FirstTick(SortedDictionary<uint, bool> byTick, bool value, uint after)
+    {
+        foreach (var (tick, tickValue) in byTick)
+        {
+            if (tick > after && tickValue == value)
+                return tick;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -330,39 +460,31 @@ public sealed class KsElevationTest : MovementTest
 
         await PutPlayer(ToServer(TargetCoords).Offset(new Vector2(0.25f, -0.25f)));
         await Server.WaitAssertion(() =>
-            Assert.That(ServerAbove(SPlayer, wallUid), Is.True,
-                $"put with its middle in the solid half, it is in it (at {ServerWorldPosition(SPlayer) - ServerWorldPosition(wallUid)} " +
-                $"from the wall, parent {SEntMan.GetComponent<TransformComponent>(SPlayer).ParentUid}, grid {SEntMan.GetComponent<TransformComponent>(SPlayer).GridUid}, " +
-                $"above {string.Join(",", SEntMan.GetComponentOrNull<KsElevationComponent>(SPlayer)?.Above ?? new())})"));
+            Assert.That(ServerAbove(SPlayer, wallUid), Is.True, "put with its middle in the solid half, it is in it"));
     }
 
     /// <summary>
     ///     A jitter that starts on a table saves the mob's offset without the lift, so when it ends after the mob is off
     ///         the table it doesn't leave the mob drawn that much higher.
     /// </summary>
-    /// <remarks>
-    ///     The test mob's offset also creeps by a little every tick on its own, so each offset is compared with one
-    ///         taken a few ticks before at most, within half the lift.
-    /// </remarks>
     [Test]
     public async Task JitterOnATableLeavesNoLiftBehind()
     {
         var tableUid = await SpawnEntity(_table, ToServer(TargetCoords));
         await RunTicks(5);
 
-        var tolerance = await OnServer(() =>
-            SEntMan.GetComponent<KsElevationSurfaceComponent>(tableUid).Height / EyeManager.PixelsPerMeter / 2f);
-
         await PutPlayer(ToServer(TargetCoords));
         await RunTicks(30);
-        await Client.WaitAssertion(() =>
-            Assert.That(CEntMan.TryGetComponent(CPlayer, out KsElevationLiftComponent? liftComponent) && liftComponent.Height > 0f,
-                Is.True, "precondition: drawn raised on the table"));
 
         // Its offset without the lift, just before the jitter starts.
         var unlifted = Vector2.Zero;
-        await Client.WaitPost(() => unlifted = CEntMan.GetComponent<SpriteComponent>(CPlayer).Offset -
-                                               CEntMan.GetComponent<KsElevationLiftComponent>(CPlayer).AppliedOffset);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.TryGetComponent(CPlayer, out KsSpriteFrameOffsetComponent? frameOffsetComponent) &&
+                        frameOffsetComponent.Applied.Y > 0f,
+                Is.True, "precondition: drawn raised on the table");
+            unlifted = CEntMan.GetComponent<SpriteComponent>(CPlayer).Offset - frameOffsetComponent!.Applied;
+        });
 
         await Server.WaitPost(() => SEntMan.System<SharedJitteringSystem>().AddJitter(SPlayer));
         var startOffset = (Vector2?) null;
@@ -377,7 +499,7 @@ public sealed class KsElevationTest : MovementTest
         }
 
         Assert.That(startOffset, Is.Not.Null, "precondition: jittering");
-        Assert.That(Vector2.Distance(startOffset!.Value, unlifted), Is.LessThan(tolerance),
+        Assert.That(Vector2.Distance(startOffset!.Value, unlifted), Is.LessThan(OffsetTolerance),
             $"the jitter saved {startOffset}, the offset with the lift, not {unlifted}");
 
         await PutPlayer(ToServer(PlayerCoords).Offset(new Vector2(-1f, 0f)));
@@ -398,10 +520,15 @@ public sealed class KsElevationTest : MovementTest
         await Client.WaitAssertion(() =>
         {
             var offset = CEntMan.GetComponent<SpriteComponent>(CPlayer).Offset;
-            Assert.That(Vector2.Distance(offset, startOffset!.Value), Is.LessThan(tolerance),
+            Assert.That(Vector2.Distance(offset, startOffset!.Value), Is.LessThan(OffsetTolerance),
                 $"the jitter ended at {offset}, not where it started, {startOffset}");
         });
     }
+
+    /// <summary>
+    ///     How far apart two sprite offsets meant to be the same may be: float error, nothing more.
+    /// </summary>
+    private const float OffsetTolerance = 1e-4f;
 
     /// <summary>
     ///     A mob already on a table when this client is told of it is drawn at the table's height at once, not seen to

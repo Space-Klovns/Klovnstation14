@@ -18,8 +18,7 @@
   # A slope over the front of the tile, where the art is (it is drawn a little past that, towards what it leads to).
   - type: KsElevationSurface
     height: 6
-    steps: true
-    ramp: true
+    kind: Steps
     rampStart: 0
   - type: Damageable
     damageModifierSet: Metallic

@@ -1,7 +1,7 @@
 using System.Numerics;
-using Content.Client._KS14.ZLevel;
-using Content.Client.Jittering;
+using Content.Client._KS14.Sprite;
 using Content.Shared._KS14.Elevation;
+using Content.Shared.Mobs.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Collections;
@@ -9,81 +9,18 @@ using Robust.Shared.Collections;
 namespace Content.Client._KS14.Elevation;
 
 /// <summary>
-///     The first half of drawing a raised entity up the screen: takes the lift off its sprite's offset before each tick
-///         (<see cref="TakeOffLifts"/>, from <c>KsEntryPoint</c>) and before the animation player writes the offset, so
-///         everything else only ever sees the offset without it. <see cref="KsElevationLiftApplySystem"/> lays the lift
-///         again just before the frame is drawn.
+///     Draws a mob on top of a surface raised (an item isn't): eases its lift towards its height and displaces its sprite
+///         by it for the frame (<see cref="KsSpriteFrameOffsetSystem"/>), turned so it points up the screen however the
+///         sprite and the eye are turned.
 /// </summary>
-/// <remarks>
-///     Systems that save the offset during a tick and put it back later (a jitter, a stamina sway) would otherwise save
-///         the lift with it: drawn twice as high while it lasts, and left that high for good if they put it back after
-///         the mob was off the table and the lift gone.
-/// </remarks>
 public sealed partial class KsElevationLiftSystem : EntitySystem
 {
-    [Dependency] private SpriteSystem _spriteSystem = default!;
-
-    [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
-
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        UpdatesAfter.Add(typeof(KsZLevelTransitSpriteSystem));
-        UpdatesBefore.Add(typeof(AnimationPlayerSystem));
-        UpdatesOutsidePrediction = true;
-    }
-
-    public override void FrameUpdate(float frameTime)
-    {
-        TakeOffLifts();
-    }
-
-    /// <summary>
-    ///     Takes every lift off its sprite's offset. Run before each tick, and before each frame's animations.
-    /// </summary>
-    public void TakeOffLifts()
-    {
-        var query = AllEntityQuery<KsElevationLiftComponent, SpriteComponent>();
-        while (query.MoveNext(out var uid, out var liftComponent, out var spriteComponent))
-        {
-            TakeOff((uid, liftComponent, spriteComponent));
-        }
-    }
-
-    [SubscribeLocalEvent]
-    private void OnLiftShutdown(Entity<KsElevationLiftComponent> entity, ref ComponentShutdown args)
-    {
-        if (_spriteQuery.TryComp(entity, out var spriteComponent))
-            TakeOff((entity.Owner, entity.Comp, spriteComponent));
-    }
-
-    private void TakeOff(Entity<KsElevationLiftComponent, SpriteComponent> entity)
-    {
-        var (uid, liftComponent, spriteComponent) = entity;
-        if (liftComponent.AppliedOffset == Vector2.Zero)
-            return;
-
-        // Otherwise something set it since, to a value without the lift.
-        if (spriteComponent.Offset == liftComponent.LiftedOffset)
-            _spriteSystem.SetOffset((uid, spriteComponent), spriteComponent.Offset - liftComponent.AppliedOffset);
-
-        liftComponent.AppliedOffset = Vector2.Zero;
-    }
-}
-
-/// <summary>
-///     The second half of drawing a raised entity up the screen (<see cref="KsElevationLiftSystem"/>): eases its lift
-///         towards its height and adds it to its sprite's offset, after the animation player, turned so it points up the
-///         screen however the sprite and the eye are turned.
-/// </summary>
-public sealed partial class KsElevationLiftApplySystem : EntitySystem
-{
     [Dependency] private IEyeManager _eyeManager = default!;
-    [Dependency] private SpriteSystem _spriteSystem = default!;
+    [Dependency] private KsSpriteFrameOffsetSystem _frameOffsetSystem = default!;
     [Dependency] private TransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<KsElevationComponent> _elevationQuery = default!;
+    [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
 
     /// <summary>
     ///     How fast the lift eases to a new height, in pixels a second: stepping onto a table rises over a few frames
@@ -95,10 +32,43 @@ public sealed partial class KsElevationLiftApplySystem : EntitySystem
     {
         base.Initialize();
 
-        UpdatesAfter.Add(typeof(AnimationPlayerSystem));
-        UpdatesAfter.Add(typeof(JitteringSystem)); // which puts a saved offset back on the frame a jitter ends
-        UpdatesBefore.Add(typeof(KsZLevelTransitSpriteLiftSystem));
+        UpdatesBefore.Add(typeof(KsSpriteFrameOffsetApplySystem));
         UpdatesOutsidePrediction = true;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnKsElevationChanged(Entity<KsElevationComponent> entity, ref KsElevationChangedEvent args)
+    {
+        RefreshLift(entity, snap: false);
+    }
+
+    /// <summary>
+    ///     An entity this client is only now told of (come into view, or after connecting) is already up there, rather
+    ///         than seen to climb.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnElevationHandleState(Entity<KsElevationComponent> entity, ref AfterAutoHandleStateEvent args)
+    {
+        RefreshLift(entity, snap: LifeStage(entity) < EntityLifeStage.Initialized);
+    }
+
+    private void RefreshLift(Entity<KsElevationComponent> entity, bool snap)
+    {
+        // Lowering is FrameUpdate's, which takes the lift away once it has eased down.
+        if (entity.Comp.Height <= 0f || !_mobStateQuery.HasComp(entity))
+            return;
+
+        if (EnsureComp<KsElevationLiftComponent>(entity, out var liftComponent) || !snap)
+            return;
+
+        liftComponent.Height = entity.Comp.Height;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnLiftShutdown(Entity<KsElevationLiftComponent> entity, ref ComponentShutdown args)
+    {
+        if (!TerminatingOrDeleted(entity))
+            _frameOffsetSystem.SetContribution(entity, KsSpriteFrameOffset.Elevation, Vector2.Zero);
     }
 
     public override void FrameUpdate(float frameTime)
@@ -129,9 +99,7 @@ public sealed partial class KsElevationLiftApplySystem : EntitySystem
                 offset = (-screenRotation).RotateVec(offset);
             }
 
-            _spriteSystem.SetOffset((uid, spriteComponent), spriteComponent.Offset + offset);
-            liftComponent.AppliedOffset = offset;
-            liftComponent.LiftedOffset = spriteComponent.Offset;
+            _frameOffsetSystem.SetContribution(uid, KsSpriteFrameOffset.Elevation, offset);
         }
 
         foreach (var uid in lowered)

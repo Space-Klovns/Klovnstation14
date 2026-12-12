@@ -1,4 +1,5 @@
 using Robust.Shared.GameStates;
+using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Elevation;
 
@@ -23,31 +24,42 @@ public sealed partial class KsElevationSurfaceComponent : Component
     public float Height = 6f;
 
     /// <summary>
-    ///     Nothing gets on top of it by moving across from beside it, even from as high, and something is only ever on top
-    ///         of it while its middle is inside the surface's hard fixtures: put there, or there when it was built, and
-    ///         not yet out. Walls, which something stuck in should be pulled out of, but not walked along or through.
+    ///     How something gets on top of it, and stays there.
     /// </summary>
     [DataField, AutoNetworkedField]
-    public bool Solid;
+    public KsElevationSurfaceKind Kind = KsElevationSurfaceKind.Platform;
+
+    /// <summary>
+    ///     Null for flat, as high all over. Otherwise a slope: it rises the way it faces, from nothing here to
+    ///         <see cref="Height"/> at the front edge of its tile, in tiles from the centre of its tile the way it faces
+    ///         (-0.5 is its back edge, 0 its middle). Behind it the tile is floor.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public float? RampStart;
+}
+
+/// <summary>
+///     How something gets on top of a <see cref="KsElevationSurfaceComponent"/>.
+/// </summary>
+[Serializable, NetSerializable]
+public enum KsElevationSurfaceKind : byte
+{
+    /// <summary>
+    ///     A table: on top if put there, thrown onto it, climbing it, or walking across from as high (steps, the next
+    ///         table).
+    /// </summary>
+    Platform,
+
+    /// <summary>
+    ///     Nothing gets on top of it by moving across from beside it, even from as high, and something is only ever on
+    ///         top of it while its middle is inside the surface's hard fixtures: put there, or there when it was built,
+    ///         and not yet out. Walls, which something stuck in should be pulled out of, but not walked along or through.
+    /// </summary>
+    Solid,
 
     /// <summary>
     ///     A set of steps: anything that walks onto it is on top of it, however high it is, and from there is as high as
     ///         it is, to walk onto whatever else is no higher: a table, from steps beside it.
     /// </summary>
-    [DataField, AutoNetworkedField]
-    public bool Steps;
-
-    /// <summary>
-    ///     A slope: rather than as high all over, it rises the way it faces, from nothing at <see cref="RampStart"/> to
-    ///         <see cref="Height"/> at the front edge of its tile. Behind <see cref="RampStart"/> the tile is floor.
-    /// </summary>
-    [DataField, AutoNetworkedField]
-    public bool Ramp;
-
-    /// <summary>
-    ///     Where a <see cref="Ramp"/> starts, in tiles from the centre of its tile the way it faces: -0.5 is its back edge,
-    ///         0 its middle.
-    /// </summary>
-    [DataField, AutoNetworkedField]
-    public float RampStart = -0.5f;
+    Steps,
 }

@@ -22,7 +22,7 @@ public sealed partial class KsElevationComponent : Component
     /// <summary>
     ///     Surfaces it was on top of and has moved off, but still overlaps the edge of. It doesn't collide with them until
     ///         it is clear, so stepping down off a table doesn't bounce it off. Never a
-    ///         <see cref="KsElevationSurfaceComponent.Solid"/> one, which collides again as soon as it is out of it.
+    ///         <see cref="KsElevationSurfaceKind.Solid"/> one, which collides again as soon as it is out of it.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public List<EntityUid> Leaving = new();

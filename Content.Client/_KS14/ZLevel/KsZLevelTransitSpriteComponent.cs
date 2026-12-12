@@ -12,21 +12,17 @@ namespace Content.Client._KS14.ZLevel;
 public sealed partial class KsZLevelTransitSpriteComponent : Component
 {
     /*
-        Offset, Scale and Color are all [Animatable], so none of them can be snapshotted once at the start of a
-            transit: whatever an in-progress animation happened to be showing at that instant would be treated
-            as the entity's real appearance for the rest of the fall, and restored as such at the end of it. A
-            stun's blue colour flash starting just before a fall is exactly that, and the entity stays blue.
+        Scale and Color are both [Animatable], so neither can be snapshotted once at the start of a transit:
+            whatever an in-progress animation happened to be showing at that instant would be treated as the
+            entity's real appearance for the rest of the fall, and restored as such at the end of it. A stun's
+            blue colour flash starting just before a fall is exactly that, and the entity stays blue.
 
         So these are rewritten every frame instead, recorded by the post-animation pass immediately before it
             layers the transit compensation on top. The pre-animation pass puts them back, which undoes our own
             last write and nothing else - whether the animation player wrote in between or not.
-    */
 
-    /// <summary>
-    ///     The sprite offset as the animation player left it, before the lift was added.
-    /// </summary>
-    [ViewVariables(VVAccess.ReadOnly)]
-    public Vector2 PreLiftOffset;
+        The offset that goes with them is KsSpriteFrameOffsetSystem's, with every other frame-only offset.
+    */
 
     /// <summary>
     ///     The sprite scale as the animation player left it, before the depth compensation was applied.
@@ -50,15 +46,7 @@ public sealed partial class KsZLevelTransitSpriteComponent : Component
     public int BaseDrawDepth;
 
     /// <summary>
-    ///     World-space displacement that keeps the sprite where the z-level it is falling from would have drawn
-    ///         it. Written by <see cref="KsZLevelTransitSpriteSystem"/> before the animation player runs, and
-    ///         added on top of the animation output by <see cref="KsZLevelTransitSpriteLiftSystem"/> after it.
-    /// </summary>
-    [ViewVariables(VVAccess.ReadOnly)]
-    public Vector2 Lift;
-
-    /// <summary>
-    ///     Scale factor that undoes the per-z-level camera shrink, for the same reason as <see cref="Lift"/>.
+    ///     Scale factor that undoes the per-z-level camera shrink, as the transit offset undoes its pull towards the eye.
     ///     1 once the entity has landed.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
