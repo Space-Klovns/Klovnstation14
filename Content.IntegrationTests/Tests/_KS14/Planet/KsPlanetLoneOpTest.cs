@@ -61,7 +61,7 @@ public sealed class KsPlanetLoneOpTest : GameTest
 
     private const string Rule = "LoneOpsSpawn";
     private static readonly ProtoId<AntagSpecifierPrototype> LoneOp = "LoneOp";
-    private static readonly ProtoId<GameMapPrototype> DevMap = "Dev";
+    private const string DevMap = "Dev";
 
     /// <summary>
     ///     Loads the Dev station, on a planet if asked, and adds the lone op rule. Returns the rule and the station's
@@ -79,7 +79,7 @@ public sealed class KsPlanetLoneOpTest : GameTest
         await server.WaitPost(() =>
         {
             var map = server.System<SharedMapSystem>();
-            server.System<GameTicker>().LoadGameMap(server.ProtoMan.Index(DevMap), out var mapId);
+            server.System<GameTicker>().LoadGameMap(server.ProtoMan.Index<GameMapPrototype>(DevMap), out var mapId);
             map.InitializeMap(mapId);
 
             stationGrid = map.GetAllGrids(mapId)

@@ -162,8 +162,8 @@ public sealed class KsPlanetLayoutTest : GameTest
 
     private static readonly Box2i Station = new(-5, -5, 5, 5);
 
-    private static readonly ProtoId<KsPlanetPrototype> TestPlanet = "KsTestPlanet";
-    private static readonly ProtoId<KsPlanetPrototype> WidePlanet = "KsTestPlanetWide";
+    private const string TestPlanet = "KsTestPlanet";
+    private const string WidePlanet = "KsTestPlanetWide";
 
     private KsPlanetLayout Lay(ProtoId<KsPlanetPrototype> proto, int seed)
     {
@@ -268,7 +268,7 @@ public sealed class KsPlanetLayoutTest : GameTest
     {
         await Pair.Server.WaitAssertion(() =>
         {
-            var proto = Pair.Server.ProtoMan.Index(TestPlanet);
+            var proto = Pair.Server.ProtoMan.Index<KsPlanetPrototype>(TestPlanet);
 
             for (var seed = 1; seed <= 5; seed++)
             {
@@ -333,7 +333,7 @@ public sealed class KsPlanetLayoutTest : GameTest
         {
             var server = Pair.Server;
             var tileDefinitions = server.ResolveDependency<ITileDefinitionManager>();
-            var proto = server.ProtoMan.Index(TestPlanet);
+            var proto = server.ProtoMan.Index<KsPlanetPrototype>(TestPlanet);
             var minDistance = proto.Entities.Single(e => !e.Barrier).MinBarrierDistance;
             var layout = Lay("KsTestPlanet", 99);
             var trees = 0;
@@ -376,7 +376,7 @@ public sealed class KsPlanetLayoutTest : GameTest
         await Pair.Server.WaitAssertion(() =>
         {
             var serialization = Pair.Server.ResolveDependency<ISerializationManager>();
-            var source = Pair.Server.ProtoMan.Index(TestPlanet).Entities[0].Noise;
+            var source = Pair.Server.ProtoMan.Index<KsPlanetPrototype>(TestPlanet).Entities[0].Noise;
             const int size = 128;
 
             var wrapped = new KsPlanetNoise(source, 5, size, size, wrap: true, blend: 32, serialization);
@@ -505,7 +505,7 @@ public sealed class KsPlanetLayoutTest : GameTest
         {
             var server = Pair.Server;
             KsPlanetRegionGenerator Generator() => new(
-                server.ProtoMan.Index(WidePlanet),
+                server.ProtoMan.Index<KsPlanetPrototype>(WidePlanet),
                 77,
                 new[] { Station },
                 server.ProtoMan,

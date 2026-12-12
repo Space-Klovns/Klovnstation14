@@ -11,7 +11,6 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
-using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Planet;
@@ -51,7 +50,7 @@ public sealed class KsPlanetForceTest : GameTest
 ";
 
     private const string DevMap = "Dev";
-    private static readonly ProtoId<KsPlanetPrototype> ForcedPlanet = "KsTestForcedPlanet";
+    private const string ForcedPlanet = "KsTestForcedPlanet";
 
     private async Task<MapId> LoadDevAsync()
     {
@@ -71,7 +70,7 @@ public sealed class KsPlanetForceTest : GameTest
     public async Task ForcedPlanetGoesUnderAWholeMap()
     {
         var server = Pair.Server;
-        await OverrideCVar(Side.Server, KsCCVars.PlanetForce, "KsTestForcedPlanet");
+        await OverrideCVar(Side.Server, KsCCVars.PlanetForce, ForcedPlanet);
         var mapId = await LoadDevAsync();
 
         await server.WaitAssertion(() =>
@@ -89,7 +88,7 @@ public sealed class KsPlanetForceTest : GameTest
             Assert.That(transform.GetWorldRotation(station.Owner).Theta, Is.EqualTo(0d).Within(1e-6), "and keeps its saved rotation");
 
             var planetGrid = server.EntMan.GetComponent<MapGridComponent>(mapUid);
-            var clearance = server.ProtoMan.Index(ForcedPlanet).StationClearance;
+            var clearance = server.ProtoMan.Index<KsPlanetPrototype>(ForcedPlanet).StationClearance;
 
             bool HasRock(Vector2i tile)
             {
@@ -158,7 +157,7 @@ public sealed class KsPlanetForceTest : GameTest
             if (planet)
             {
                 var planets = server.System<KsPlanetSystem>();
-                planets.MakePlanet(targetMap, "KsTestForcedPlanet", seed: 2);
+                planets.MakePlanet(targetMap, ForcedPlanet, seed: 2);
                 planets.GetTerrain(targetMap);
             }
 
