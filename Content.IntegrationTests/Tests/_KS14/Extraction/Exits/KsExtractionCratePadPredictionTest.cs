@@ -71,8 +71,12 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
     private const int ClientOnlyTicks = 3;
     private const int WatchTicks = 20;
 
-    [Test]
-    public async Task ClientPredictsTheRefusalOnceAndTheStart()
+    private EntityUid _ruleUid;
+
+    /// <summary>
+    ///     An open raid with the player's mob standing on a pad spawned at its first extraction point.
+    /// </summary>
+    private async Task<(EntityUid MobUid, EntityUid PadUid)> SetUpPad()
     {
         var testMap = await Pair.CreateTestMap();
         EntityUid mobUid = default, padUid = default;
@@ -83,9 +87,9 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, mobUid);
         });
 
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
-        await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
-        var raidMapUid = SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
+        _ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+        await KsRaidTestHelpers.WaitForPhase(Pair, _ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
+        var raidMapUid = SComp<KsExtractionRuleComponent>(_ruleUid).RaidMapUid!.Value;
 
         await Server.WaitPost(() =>
         {
@@ -95,6 +99,13 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
             Server.System<SharedTransformSystem>().SetCoordinates(mobUid, coordinates);
         });
         await Pair.RunTicksSync(10);
+        return (mobUid, padUid);
+    }
+
+    [Test]
+    public async Task ClientPredictsTheRefusalOnceAndTheStart()
+    {
+        var (mobUid, padUid) = await SetUpPad();
 
         var refusal = "";
         await Client.WaitAssertion(() =>
@@ -132,6 +143,51 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
         await ClientActivate(padUid);
         await Client.WaitRunTicks(ClientOnlyTicks);
         await Client.WaitAssertion(() => Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.True, "the client should predict a loaded pad locking on"));
+    }
+
+    /// <summary>
+    ///     A crate stamped in another raid than the one the pad serves: refused on the client before the server hears
+    ///         of the click, shown once.
+    /// </summary>
+    [Test]
+    public async Task ClientPredictsTheStaleCrateRefusal()
+    {
+        var (mobUid, padUid) = await SetUpPad();
+        await Server.WaitPost(() =>
+        {
+            var padComponent = SComp<KsExtractionCratePadComponent>(padUid);
+            var raidIndex = SComp<KsExtractionRuleComponent>(_ruleUid).RaidIndex;
+            Server.System<Content.Server._KS14.Extraction.Exits.KsExtractionCratePadSystem>().SetRaidIndex((padUid, padComponent), raidIndex + 1);
+
+            var crateUid = SEntMan.SpawnAtPosition(_crate, SComp<TransformComponent>(padUid).Coordinates);
+            Assert.That(Server.System<ItemSlotsSystem>().TryInsert(padUid, padComponent.SlotId, crateUid, user: null), Is.True);
+        });
+        await Pair.RunTicksSync(5);
+
+        var refusal = "";
+        await Client.WaitAssertion(() =>
+        {
+            var padComponent = CComp<KsExtractionCratePadComponent>(ToClientUid(padUid));
+            Assert.That(padComponent.RaidIndex, Is.Not.Null, "precondition: the client knows which raid the pad serves");
+            refusal = Client.ResolveDependency<ILocalizationManager>().GetString(padComponent.StaleMessage);
+        });
+
+        await ClientActivate(padUid);
+        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.False, "the client should start nothing for a stale crate");
+            Assert.That(PopupCount(refusal), Is.EqualTo(1), "the client should show the stale crate refusal at once");
+        });
+
+        var seen = new HashSet<PopupSystem.WorldPopupLabel>();
+        for (var tick = 0; tick < WatchTicks; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await Client.WaitPost(() => seen.UnionWith(CEntMan.System<PopupSystem>().WorldLabels.Where(label => label.Text == refusal)));
+        }
+
+        Assert.That(seen, Has.Count.EqualTo(1), "the server's copy of the refusal should be matched to the predicted one, not shown again");
     }
 
     private int PopupCount(string text)

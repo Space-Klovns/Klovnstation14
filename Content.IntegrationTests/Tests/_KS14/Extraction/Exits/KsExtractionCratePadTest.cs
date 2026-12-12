@@ -1,6 +1,7 @@
 #nullable enable
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Deployment;
+using Content.Server._KS14.Extraction.Exits;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.Extraction.Scoring;
@@ -72,6 +73,15 @@ public sealed class KsExtractionCratePadTest : GameTest
   - type: KsRaidLoot
     unitPrice: 120
 
+# Stamped in a raid long before the test's first one.
+- type: entity
+  parent: KsTestManifestCrateUnstamped
+  id: KsTestManifestCrateStale
+  components:
+  - type: KsRaidLoot
+    unitPrice: 120
+    raidIndex: 7
+
 - type: entity
   parent: KsTestExtractionRuleLong
   id: KsTestExtractionRuleCratePad
@@ -87,6 +97,7 @@ public sealed class KsExtractionCratePadTest : GameTest
     private readonly EntProtoId _padNoPod = "KsTestRaidCratePadNoPod";
     private readonly EntProtoId _crate = "KsTestManifestCrate";
     private readonly EntProtoId _unstampedCrate = "KsTestManifestCrateUnstamped";
+    private readonly EntProtoId _staleCrate = "KsTestManifestCrateStale";
 
     private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
     private static readonly EntProtoId LivePadPrototype = "KsRaidExtractionCratePad";
@@ -269,6 +280,39 @@ public sealed class KsExtractionCratePadTest : GameTest
             Assert.That(MapOf(_mobUid), Is.EqualTo(_raidMapUid), "a pad with an unstamped crate should take no one");
             Assert.That(CradleItem(), Is.EqualTo(crateUid), "a refused crate should stay in the cradle");
         });
+    }
+
+    /// <summary>
+    ///     A pad serving this raid turns away a crate stamped in another, and opens for one stamped in this one.
+    /// </summary>
+    [Test]
+    public async Task CrateStampedInAnotherRaidRefuses()
+    {
+        await SetUpPad();
+        var padComponent = SEntMan.GetComponent<KsExtractionCratePadComponent>(_padUid);
+        var raidIndex = SEntMan.GetComponent<KsExtractionRuleComponent>(_ruleUid).RaidIndex;
+        await Server.WaitPost(() => Server.System<KsExtractionCratePadSystem>().SetRaidIndex((_padUid, padComponent), raidIndex));
+
+        var staleUid = await LoadCrate(_staleCrate);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.System<KsRaidLootSystem>().GetRaidIndex(staleUid), Is.Not.EqualTo(raidIndex), "precondition: stamped in another raid");
+            Assert.That(Server.System<KsExtractionPointSystem>().CanExtract(_padUid, _mobUid, out var answer), Is.False, "a crate of another raid should not do");
+            Assert.That(answer.Refusal!.Value.Id, Is.EqualTo(padComponent.StaleMessage.Id));
+        });
+
+        await Activate();
+        await RunExtractionDelay();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(MapOf(_mobUid), Is.EqualTo(_raidMapUid), "a pad with a stale crate should take no one");
+            Assert.That(CradleItem(), Is.EqualTo(staleUid), "a refused crate should stay in the cradle");
+            Assert.That(Server.System<ItemSlotsSystem>().TryEject(_padUid, padComponent.SlotId, user: null, out _), Is.True);
+        });
+
+        await LoadCrate(_crate);
+        await Server.WaitAssertion(() =>
+            Assert.That(Server.System<KsExtractionPointSystem>().CanExtract(_padUid, _mobUid, out _), Is.True, "a crate of this raid should open the pad"));
     }
 
     /// <summary>
