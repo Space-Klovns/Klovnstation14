@@ -11,6 +11,7 @@ using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Movement.Components;
+using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Vehicle.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -28,6 +29,7 @@ public sealed class KsVehicleTest : GameTest
 {
     private readonly EntProtoId _rider = "KsVehicleTestRider";
     private readonly EntProtoId _vehicle = "KsVehicleTestVehicle";
+    private readonly EntProtoId _containerVehicle = "KsVehicleTestContainerVehicle";
     private readonly EntProtoId _bullet = "KsVehicleTestBullet";
     private readonly EntProtoId _handcuffs = "KsVehicleTestHandcuffs";
     private readonly ProtoId<DamageTypePrototype> _takenDamage = "KsVehicleTestTaken";
@@ -108,6 +110,33 @@ public sealed class KsVehicleTest : GameTest
   - type: Vehicle
     requiresHands: false
   - type: StrapVehicle
+
+# Carries its operator inside it, as a stealth box does.
+- type: entity
+  id: KsVehicleTestContainerVehicle
+  components:
+  - type: InputMover
+  - type: Physics
+    bodyType: KinematicController
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.4
+        density: 100
+        mask:
+        - MobMask
+        layer:
+        - BulletImpassable
+  - type: Damageable
+  - type: Injurable
+    damageContainer: KsVehicleTestContainer
+  - type: EntityStorage
+  - type: Vehicle
+    requiresHands: false
+  - type: ContainerVehicle
+    containerId: entity_storage
 
 - type: entity
   id: KsVehicleTestBullet
@@ -190,6 +219,43 @@ public sealed class KsVehicleTest : GameTest
             Assert.That(Server.EntMan.Deleted(bulletUid) ||
                         Server.EntMan.GetComponent<TransformComponent>(bulletUid).LocalPosition.Y > 2f, Is.True,
                 "and fly on, not stop inside it");
+        });
+    }
+
+    /// <summary>
+    ///     An operator carried inside their vehicle (a stealth box) has its walls in the way: their round hits it.
+    /// </summary>
+    [Test]
+    public async Task TestAnOperatorCarriedInsideTheirVehicleHitsIt()
+    {
+        var entManager = Server.EntMan;
+        var map = await Pair.CreateTestMap();
+        EntityUid vehicleUid = default, riderUid = default;
+
+        await Server.WaitPost(() =>
+        {
+            vehicleUid = entManager.SpawnEntity(_containerVehicle, map.MapCoords);
+            riderUid = entManager.SpawnEntity(_rider, map.MapCoords);
+        });
+
+        await Pair.RunTicksSync(5);
+
+        EntityUid bulletUid = default;
+        await Server.WaitPost(() =>
+        {
+            Assert.That(entManager.System<SharedEntityStorageSystem>().Insert(riderUid, vehicleUid), Is.True);
+            Assert.That(entManager.GetComponent<VehicleComponent>(vehicleUid).Operator, Is.EqualTo(riderUid),
+                "precondition: the one inside operates the vehicle");
+            bulletUid = entManager.SpawnAtPosition(_bullet, entManager.GetComponent<TransformComponent>(vehicleUid).Coordinates);
+            entManager.System<GunSystem>().ShootProjectile(bulletUid, new Vector2(0f, 1f), Vector2.Zero, gunUid: null, user: riderUid);
+        });
+
+        await Pair.RunTicksSync(15);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(IsDamaged(vehicleUid, _takenDamage), Is.True,
+                "a round fired from inside the vehicle should hit it");
         });
     }
 

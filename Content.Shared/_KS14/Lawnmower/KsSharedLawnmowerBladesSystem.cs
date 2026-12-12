@@ -16,6 +16,7 @@ using Content.Shared.Standing;
 using Content.Shared.Stunnable;
 using Content.Shared.Throwing;
 using Content.Shared.Vehicle.Components;
+using Content.Shared.Vehicle.Systems;
 using Content.Shared.Zombies;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
@@ -48,6 +49,9 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private StandingStateSystem _standingSystem = default!;
     [Dependency] private ThrowingSystem _throwingSystem = default!;
+    [Dependency] private VehicleSystem _vehicleSystem = default!;
+
+    [Dependency] private EntityQuery<KsLawnmowerComponent> _lawnmowerQuery = default!;
 
     // Scratch set for the mower being updated.
     private readonly HashSet<EntityUid> _touching = new();
@@ -148,6 +152,15 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
         return !TryGetEntity(targetNetEntity, out var targetUid) || !_touching.Contains(targetUid.Value);
     }
 
+    /// <summary>
+    ///     Whether <paramref name="victimUid"/> drives a mower: up on it, out of another mower's blades' reach. Drivers of
+    ///         other vehicles are not.
+    /// </summary>
+    private bool IsRidingMower(EntityUid victimUid)
+    {
+        return _vehicleSystem.GetOperatedVehicleOrNull(victimUid) is { } vehicleUid && _lawnmowerQuery.HasComp(vehicleUid);
+    }
+
     private bool ProcessContacts(Entity<KsLawnmowerBladesComponent> mower, EntityUid riderUid, Vector2 direction)
     {
         var crushed = false;
@@ -156,6 +169,7 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
         {
             if (victimUid == riderUid || TerminatingOrDeleted(victimUid) || EntityManager.IsQueuedForDeletion(victimUid) ||
                 mower.Comp.HitTargets.Contains(GetNetEntity(victimUid)) ||
+                IsRidingMower(victimUid) ||
                 !TryComp<MobStateComponent>(victimUid, out var mobStateComponent))
             {
                 continue;
