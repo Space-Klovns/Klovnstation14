@@ -136,6 +136,19 @@ public sealed partial class KsRaidScoringSystem : EntitySystem
         Mirror(ledger, body.Owner, entry);
     }
 
+    /// <summary>
+    ///     Takes scrip from a player's entry (made with the starting scrip if they have none), if it holds that much, and carries the total over to their body. The entry is
+    ///         the authority, not the body's copy. False, and nothing taken, when it holds less.
+    /// </summary>
+    public bool TrySpendScrip(Entity<KsRaidLedgerComponent> ledger, Entity<KsRaidBodyComponent> body, int amount)
+    {
+        if (EnsureEntry(ledger, body.Comp.UserId).Scrip < amount)
+            return false;
+
+        AddScrip(ledger, body, -amount);
+        return true;
+    }
+
     private void Mirror(Entity<KsRaidLedgerComponent> ledger, EntityUid bodyUid, KsRaidLedgerEntry entry)
     {
         var vendorUserComponent = EnsureComp<CMVendorUserComponent>(bodyUid);
