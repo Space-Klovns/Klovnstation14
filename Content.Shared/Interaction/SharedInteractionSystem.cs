@@ -1370,7 +1370,8 @@ namespace Content.Shared.Interaction
         /// <inheritdoc cref="CanAccessViaStorage(Robust.Shared.GameObjects.EntityUid,Robust.Shared.GameObjects.EntityUid)"/>
         public bool CanAccessViaStorage(EntityUid user, EntityUid target, BaseContainer container)
         {
-            if (StorageComponent.ContainerId != container.ID)
+            if (StorageComponent.ContainerId != container.ID
+                && !Content.Shared._KS14.Storage.KsStorageSlotsSystem.IsShownSlot(EntityManager, container) /* KS14: a storage's shown slots are reached through its window too */)
                 return false;
 
             // we don't check if the user can access the storage entity itself. This should be handed by the UI system.

@@ -1,7 +1,7 @@
 using Content.Shared.Construction;
 using Robust.Shared.Prototypes;
 using Content.Shared.Body;
-using Content.Server._KS14.Klovnmed.OrganAttachmentConstruction;
+using Content.Shared._KS14.Klovnmed.OrganAttachmentConstruction;
 
 namespace Content.Server._KS14.Construction.Completions;
 

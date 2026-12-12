@@ -13,7 +13,7 @@ namespace Content.Shared._KS14.Klovnmed.OrganAttachmentConstruction;
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 [AutoGenerateComponentState(fieldDeltas: true)]
-[Access(typeof(SharedOrganAttachmentConstructionSystem))]
+[Access(typeof(OrganAttachmentConstructionSystem))]
 public sealed partial class OrganAttachmentConstructionComponent : Component
 {
     /// <summary>
@@ -37,7 +37,7 @@ public sealed partial class OrganAttachmentConstructionComponent : Component
     ///    Current node name, networked.
     /// </summary>
     [DataField, AutoNetworkedField]
-    [ViewVariables(VVAccess.ReadWrite)]
+    [ViewVariables(VVAccess.ReadOnly)]
     public string? NetNode = null;
 
     /// <summary>

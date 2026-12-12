@@ -25,10 +25,10 @@
     containers:
       storagebase: !type:AllSelector
         children:
-        - id: Hemostat
+        - id: KsHemostatAdvanced # KS14: Hemostat -> KsHemostatAdvanced, syndicate tools are tier 2
         - id: SawAdvanced
         - id: Drill
-        - id: Cautery
+        - id: KsCauteryAdvanced # KS14: Cautery -> KsCauteryAdvanced, syndicate tools are tier 2
         - id: Retractor
         - id: ScalpelAdvanced
         - id: ClothingHandsGlovesNitrile

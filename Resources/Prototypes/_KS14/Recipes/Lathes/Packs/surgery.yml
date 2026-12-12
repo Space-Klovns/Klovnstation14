@@ -1,0 +1,7 @@
+- type: latheRecipePack
+  id: KsAdvancedSurgery
+  recipes:
+  - KsScalpelLaserAdvanced
+  - KsHemostatAdvanced
+  - KsCauteryAdvanced
+  - KsSurgicalOmnitool

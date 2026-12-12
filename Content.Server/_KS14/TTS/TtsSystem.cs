@@ -35,6 +35,7 @@ public sealed partial class TtsSystem : SharedTtsSystem
     private TtsCodecMode _codecMode = TtsCodecMode.Vorbis;
     private int _opusBitrate;
     private int _opusComplexity;
+    private KsTtsAlphabet _alphabet = KsTtsAlphabet.Latin;
 
     /// <summary>
     ///     The voices handed out at random: every <see cref="TtsVoicePrototype.Selectable"/> one.
@@ -67,6 +68,27 @@ public sealed partial class TtsSystem : SharedTtsSystem
         Subs.CVar(_configurationManager, KsCCVars.TtsCodec, OnCodecChanged, invokeImmediately: true);
         Subs.CVar(_configurationManager, KsCCVars.TtsOpusBitrate, value => _opusBitrate = KsTtsOpus.ClampBitrate(value), invokeImmediately: true);
         Subs.CVar(_configurationManager, KsCCVars.TtsOpusComplexity, value => _opusComplexity = KsTtsOpus.ClampComplexity(value), invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.TtsAlphabet, OnAlphabetChanged, invokeImmediately: true);
+    }
+
+    private void OnAlphabetChanged(string value)
+    {
+        switch (value.Trim().ToLowerInvariant())
+        {
+            case "latin":
+                _alphabet = KsTtsAlphabet.Latin;
+                break;
+            case "cyrillic":
+                _alphabet = KsTtsAlphabet.Cyrillic;
+                break;
+            case "both":
+                _alphabet = KsTtsAlphabet.Latin | KsTtsAlphabet.Cyrillic;
+                break;
+            default:
+                _alphabet = KsTtsAlphabet.Latin;
+                Log.Warning($"Unknown {KsCCVars.TtsAlphabet.Name} '{value}': expected latin, cyrillic or both. Using latin.");
+                break;
+        }
     }
 
     private void OnCodecChanged(string value)
@@ -144,6 +166,9 @@ public sealed partial class TtsSystem : SharedTtsSystem
 
     public void TrySpeak(EntityUid speakerUid, ProtoId<TtsVoicePrototype> voiceProto, string text)
     {
+        // First, so a line of nothing voiceable costs no cooldown, and the cooldown and cut count only what is voiced.
+        text = KsTtsTextFilter.Filter(text, _alphabet);
+
         if (text.Length < MinTextLength)
             return;
 
