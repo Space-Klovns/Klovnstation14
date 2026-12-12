@@ -19,3 +19,4 @@ ks-extraction-roundend-line = { $rank }. { ESCAPE($name) }: { $score } { $score 
    *[other] points
 }, { $scrip } scrip left
 ks-extraction-roundend-none = Nobody brought anything back.
+ks-extraction-fence-sold-bounty = The fence pays a bounty. { $scrip } scrip, { $bonus } of it the bounty.

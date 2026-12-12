@@ -18,6 +18,12 @@ public sealed partial class KsRaidSellPointComponent : Component
     public SoundSpecifier? RefuseSound;
 
     /// <summary>
+    ///     Played over the sell sound when a sale completes a bounty on the board.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? BountySound;
+
+    /// <summary>
     ///     Scrip paid per unit of price: the round's ledger's rate, copied here by the server so the client knows it;
     ///         null while there is no ledger and the hatch is closed. Not saved: it follows the ledger.
     /// </summary>

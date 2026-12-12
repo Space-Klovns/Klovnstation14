@@ -21,3 +21,7 @@
       path: /Audio/Machines/chime.ogg
     refuseSound:
       path: /Audio/Machines/buzz-sigh.ogg
+    bountySound:
+      path: /Audio/Effects/Cargo/ping.ogg
+  # Mirrors the posted missions, so a sale can see which bounties it completes.
+  - type: KsRaidMissionBoard

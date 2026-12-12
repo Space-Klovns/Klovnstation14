@@ -40,3 +40,8 @@ ks-extraction-roundend-line = { $rank }. { ESCAPE($name) }: { $score } { $score 
    *[many] осталось { $scrip } талонов
 }
 ks-extraction-roundend-none = Никто ничего не вынес.
+ks-extraction-fence-sold-bounty = Скупщик платит награду. { $scrip } { $scrip ->
+    [one] талон
+    [few] талона
+   *[many] талонов
+}, из них { $bonus } — награда.

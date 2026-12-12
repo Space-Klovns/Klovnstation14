@@ -22,6 +22,7 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
     protected static readonly LocId RefusedMessage = "ks-extraction-fence-refused";
     protected static readonly LocId SoldMessage = "ks-extraction-fence-sold";
     protected static readonly LocId SoldManyMessage = "ks-extraction-fence-sold-many";
+    protected static readonly LocId SoldBountyMessage = "ks-extraction-fence-sold-bounty";
     protected static readonly LocId RefusedNoneMessage = "ks-extraction-fence-refused-none";
     protected static readonly LocId RefusedTooManyMessage = "ks-extraction-fence-refused-too-many";
     protected static readonly LocId NotContractorMessage = "ks-extraction-fence-not-contractor";
@@ -191,11 +192,8 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
         Credit(sellPoint, userUid, scrip);
 
         // Named before the item is gone.
-        var message = roots.Count == 1
-            ? KsPopupMessage.Create(SoldMessage, ("item", roots[0]), ("scrip", scrip))
-            : KsPopupMessage.Create(SoldManyMessage, ("count", itemCount), ("scrip", scrip));
-        _popupSystem.PopupEntity(message, sellPoint.Owner, userUid);
-        _audioSystem.PlayPredicted(sellPoint.Comp.SellSound, sellPoint.Owner, userUid);
+        var bonusScrip = scrip - (int) Math.Floor(value * sellRate);
+        ShowSale(sellPoint, userUid, roots, itemCount, scrip, bonusScrip);
 
         var soldEv = new KsRaidSoldEvent(userUid, soldItems, scrip);
         RaiseLocalEvent(sellPoint.Owner, ref soldEv);
@@ -204,6 +202,23 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
         {
             Dispose(sellableUid, userUid);
         }
+    }
+
+    /// <summary>
+    ///     The popup and sound of a sale that was paid. A bounty on the board changes both: it is a find, not a sale.
+    /// </summary>
+    private void ShowSale(Entity<KsRaidSellPointComponent> sellPoint, EntityUid userUid, IReadOnlyList<EntityUid> roots, int itemCount, int scrip, int bonusScrip)
+    {
+        var message = bonusScrip > 0
+            ? KsPopupMessage.Create(SoldBountyMessage, ("scrip", scrip), ("bonus", bonusScrip))
+            : roots.Count == 1
+                ? KsPopupMessage.Create(SoldMessage, ("item", roots[0]), ("scrip", scrip))
+                : KsPopupMessage.Create(SoldManyMessage, ("count", itemCount), ("scrip", scrip));
+        _popupSystem.PopupEntity(message, sellPoint.Owner, userUid);
+        _audioSystem.PlayPredicted(sellPoint.Comp.SellSound, sellPoint.Owner, userUid);
+
+        if (bonusScrip > 0)
+            _audioSystem.PlayPredicted(sellPoint.Comp.BountySound, sellPoint.Owner, userUid);
     }
 
     /// <summary>

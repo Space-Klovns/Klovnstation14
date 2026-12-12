@@ -1,0 +1,54 @@
+using Content.Shared._KS14.Extraction.Scoring;
+
+namespace Content.Shared._KS14.Extraction.Missions.Bounties;
+
+/// <summary>
+///     The sell-item kind of mission, on the sell hatch: what a sale earns beyond its prices. Shared, so a client
+///         predicts the bonus and the popup the server's sale pays. The server's override claims the missions the sale
+///         completed.
+/// </summary>
+public abstract partial class SharedKsRaidSellBountySystem : EntitySystem
+{
+    [Dependency] private SharedKsRaidMissionSystem _missionSystem = default!;
+
+    /// <summary>
+    ///     The open sell-item missions the items complete, with the item that completes each: at most one item per
+    ///         mission, and a unit of loot serves at most one mission.
+    /// </summary>
+    public void FindCompleted(Entity<KsRaidMissionBoardComponent> board, IReadOnlyList<KsRaidSoldItem> items, List<(int Index, KsRaidMissionEntry Entry, KsRaidSoldItem Item)> output)
+    {
+        var open = new List<(int Index, KsRaidMissionEntry Entry)>();
+        _missionSystem.GetOpen(board, static entry => entry.Objective is KsRaidSellItemObjective, open);
+
+        var unitsLeft = new Dictionary<EntityUid, int>();
+        foreach (var (index, entry) in open)
+        {
+            var objective = (KsRaidSellItemObjective) entry.Objective;
+            foreach (var item in items)
+            {
+                if (item.Prototype != objective.Item || item.RaidIndex != objective.RaidIndex)
+                    continue;
+
+                var left = unitsLeft.GetValueOrDefault(item.Uid, item.Units);
+                if (left <= 0)
+                    continue;
+
+                unitsLeft[item.Uid] = left - 1;
+                output.Add((index, entry, item));
+                break;
+            }
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnGetSaleBonus(Entity<KsRaidMissionBoardComponent> board, ref KsRaidGetSaleBonusEvent args)
+    {
+        var completed = new List<(int Index, KsRaidMissionEntry Entry, KsRaidSoldItem Item)>();
+        FindCompleted(board, args.Items, completed);
+
+        foreach (var (_, entry, item) in completed)
+        {
+            args.BonusValue += entry.Reward.GetBonusValue(new KsRaidMissionContext(args.Seller, item.UnitPrice));
+        }
+    }
+}
