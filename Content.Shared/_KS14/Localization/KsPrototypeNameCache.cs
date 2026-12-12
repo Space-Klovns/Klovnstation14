@@ -45,7 +45,8 @@ public static class KsPrototypeNameCache
         {
             return ReadCultures(stream);
         }
-        catch (EndOfStreamException exception)
+        // IOException, not EndOfStreamException (what BinaryReader throws on a truncated file): the sandbox refuses the latter type.
+        catch (IOException exception)
         {
             throw new InvalidDataException("The packaged prototype-name cache is truncated.", exception);
         }
