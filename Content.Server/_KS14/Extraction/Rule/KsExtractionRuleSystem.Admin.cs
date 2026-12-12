@@ -44,7 +44,8 @@ public sealed partial class KsExtractionRuleSystem
 
         TearDownRaid(rule);
 
-        rule.Comp.RaidIndex = Math.Min(rule.Comp.RaidIndex, rule.Comp.Raids.Count - 1);
+        if (!rule.Comp.Repeat)
+            rule.Comp.RaidIndex = Math.Min(rule.Comp.RaidIndex, rule.Comp.Raids.Count - 1);
         usedSeed = seed ?? RobustRandom.Next();
         BeginGeneration(rule, themeOverride: theme, seedOverride: usedSeed);
         return true;

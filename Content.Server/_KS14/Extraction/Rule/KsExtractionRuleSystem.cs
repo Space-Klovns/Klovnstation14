@@ -17,8 +17,10 @@ namespace Content.Server._KS14.Extraction.Rule;
 
 /// <summary>
 ///     Runs the extraction round: a raid map is made, opened for its duration, purged and deleted, again for each raid
-///         the rule lists, and the round ends after the last. Other areas hear about each step through the events in
-///         <c>KsRaidEvents.cs</c> and ask about the current raid through the lookups at the end of this class.
+///         the rule lists, and the round ends after the last (or, for a rule that does not end rounds, the rule does;
+///         a repeating one never reaches the last). Other areas hear about each step through the events in
+///         <c>KsRaidEvents.cs</c> and ask about the current raid through the lookups in
+///         <c>KsExtractionRuleSystem.Lookups.cs</c>.
 /// </summary>
 public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtractionRuleComponent>
 {
@@ -33,6 +35,16 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     {
         base.Started(uid, component, gameRule, args);
 
+        if (HasOtherActiveRule((uid, component)))
+        {
+            // The lookups and the ledger assume one rule; this one never ran.
+            component.Refused = true;
+            component.Phase = KsRaidPhase.Finished;
+            _chatManager.SendAdminAlert(Loc.GetString("ks-extraction-admin-second-rule-refused"));
+            ForceEndSelf(uid, gameRule);
+            return;
+        }
+
         component.BaseSeed = RobustRandom.Next();
         component.RaidIndex = 0;
         SetPhase((uid, component), KsRaidPhase.Intermission, Timing.CurTime + component.FirstRaidDelay);
@@ -41,6 +53,10 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     protected override void Ended(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, GameRuleEndedEvent args)
     {
         base.Ended(uid, component, gameRule, args);
+
+        // A refused rule never touched the pads or the raid of the rule that is running.
+        if (component.Refused)
+            return;
 
         _generationSystem.Cancel(uid);
 
@@ -63,10 +79,10 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
                 if (now < component.PhaseEnd)
                     break;
 
-                if (component.RaidIndex >= component.Raids.Count)
-                    Finish(rule);
-                else
+                if (HasRaidsLeft(rule))
                     BeginGeneration(rule);
+                else
+                    Finish(rule);
 
                 break;
             case KsRaidPhase.Active:
@@ -106,7 +122,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
                 component.RaidsCompleted++;
                 component.RaidIndex++;
 
-                if (component.RaidIndex >= component.Raids.Count)
+                if (!HasRaidsLeft(rule))
                 {
                     Finish(rule);
                     break;
@@ -121,6 +137,17 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     {
         base.AppendRoundEndText(uid, component, gameRule, ref args);
 
+        if (component.Refused)
+            return;
+
+        if (component.Repeat)
+        {
+            args.AddLine(Loc.GetString("ks-extraction-roundend-summary-endless",
+                ("raids", component.RaidsCompleted),
+                ("extractions", component.Extractions)));
+            return;
+        }
+
         args.AddLine(Loc.GetString("ks-extraction-roundend-summary",
             ("raids", component.RaidsCompleted),
             ("total", component.Raids.Count),
@@ -134,7 +161,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         ProtoId<KsRaidThemePrototype>? themeOverride = null,
         int? seedOverride = null)
     {
-        var raid = rule.Comp.Raids[rule.Comp.RaidIndex];
+        var raid = GetRaidEntry(rule);
         var theme = themeOverride ?? RobustRandom.Pick(raid.Themes);
 
         // Generation tries seed, seed + 1, ...: a hash keeps one raid's tries from being the next raid's seed.
@@ -173,11 +200,11 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
             _chatManager.SendAdminAlert(Loc.GetString("ks-extraction-admin-generation-failed", ("raid", component.RaidIndex + 1)));
 
             component.RaidIndex++;
-            SetPhase((ruleUid, component), KsRaidPhase.Intermission, now);
+            SetPhase((ruleUid, component), KsRaidPhase.Intermission, now + component.FailureRetryDelay);
             return;
         }
 
-        var raid = component.Raids[component.RaidIndex];
+        var raid = GetRaidEntry((ruleUid, component));
 
         component.RaidMapUid = raidMapUid;
         _mapSystem.SetPaused(raidMapUid, false);
@@ -197,8 +224,54 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         RaiseLocalEvent(ref startedEv);
     }
 
+    /// <summary>
+    ///     The raid the rule's index names: for a repeating rule the list starts over after its last entry.
+    ///         Only for a rule that <see cref="HasRaidsLeft"/>.
+    /// </summary>
+    public KsRaidEntry GetRaidEntry(Entity<KsExtractionRuleComponent> rule)
+    {
+        var index = rule.Comp.Repeat ? rule.Comp.RaidIndex % rule.Comp.Raids.Count : rule.Comp.RaidIndex;
+        return rule.Comp.Raids[index];
+    }
+
+    /// <summary>
+    ///     Whether the rule has a raid to make next: always, if it repeats and lists any.
+    /// </summary>
+    public bool HasRaidsLeft(Entity<KsExtractionRuleComponent> rule)
+    {
+        return rule.Comp.Raids.Count > 0 && (rule.Comp.Repeat || rule.Comp.RaidIndex < rule.Comp.Raids.Count);
+    }
+
+    /// <summary>
+    ///     Whether this rule would run beside another extraction rule that is not a plain round-ending pair: the lookups
+    ///         and the ledger assume one rule the moment either runs beside a round (<see cref="IsEndless"/>).
+    /// </summary>
+    private bool HasOtherActiveRule(Entity<KsExtractionRuleComponent> rule)
+    {
+        var query = QueryActiveRules();
+        while (query.MoveNext(out var otherUid, out _, out var otherComponent, out _))
+        {
+            if (otherUid != rule.Owner && (IsEndless(rule.Comp) || IsEndless(otherComponent)))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsEndless(KsExtractionRuleComponent component)
+    {
+        return component.Repeat || !component.EndsRound;
+    }
+
     private void Finish(Entity<KsExtractionRuleComponent> rule)
     {
+        if (!rule.Comp.EndsRound)
+        {
+            // Ending the rule makes it Finished; the round goes on.
+            ForceEndSelf(rule.Owner);
+            return;
+        }
+
         SetPhase(rule, KsRaidPhase.Finished, rule.Comp.PhaseEnd);
         _roundEndSystem.EndRound(rule.Comp.RoundEndCountdown);
     }
@@ -229,7 +302,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         rule.Comp.Phase = phase;
         rule.Comp.PhaseEnd = phaseEnd;
 
-        var ev = new KsRaidPhaseChangedEvent(rule.Owner, phase, phaseEnd, rule.Comp.RaidIndex < rule.Comp.Raids.Count);
+        var ev = new KsRaidPhaseChangedEvent(rule.Owner, phase, phaseEnd, HasRaidsLeft(rule));
         RaiseLocalEvent(ref ev);
     }
 
@@ -250,129 +323,5 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
 
         // Every body a player is given in an extraction round is theirs alone; see the ownership system.
         _ownershipSystem.SetOwner(args.Mob, args.Player.UserId);
-    }
-
-    /// <summary>
-    ///     The raid map the entity is standing on.
-    /// </summary>
-    public bool TryGetRaidMap(EntityUid uid, [NotNullWhen(true)] out Entity<KsRaidMapComponent>? raidMap)
-    {
-        raidMap = null;
-
-        if (Transform(uid).MapUid is not { } mapUid || !_raidMapQuery.TryComp(mapUid, out var raidMapComponent))
-            return false;
-
-        raidMap = (mapUid, raidMapComponent);
-        return true;
-    }
-
-    /// <summary>
-    ///     Whether the map is the open raid of a rule.
-    /// </summary>
-    public bool IsActiveRaidMap(EntityUid mapUid)
-    {
-        return TryGetRule(mapUid, out var rule)
-               && rule.Comp.Phase == KsRaidPhase.Active
-               && rule.Comp.RaidMapUid == mapUid;
-    }
-
-    /// <summary>
-    ///     The extraction rule running this round, whatever phase it is in.
-    /// </summary>
-    public bool TryGetActiveRule(out Entity<KsExtractionRuleComponent> rule)
-    {
-        var query = QueryActiveRules();
-        while (query.MoveNext(out var ruleUid, out _, out var component, out _))
-        {
-            rule = (ruleUid, component);
-            return true;
-        }
-
-        rule = default;
-        return false;
-    }
-
-    /// <summary>
-    ///     The raid that is open right now, with its rule.
-    /// </summary>
-    public bool TryGetActiveRaid(out Entity<KsExtractionRuleComponent> rule, out Entity<KsRaidMapComponent> raidMap)
-    {
-        var query = EntityQueryEnumerator<KsExtractionRuleComponent>();
-        while (query.MoveNext(out var ruleUid, out var component))
-        {
-            if (component.Phase != KsRaidPhase.Active
-                || component.RaidMapUid is not { } mapUid
-                || !_raidMapQuery.TryComp(mapUid, out var raidMapComponent))
-                continue;
-
-            rule = (ruleUid, component);
-            raidMap = (mapUid, raidMapComponent);
-            return true;
-        }
-
-        rule = default;
-        raidMap = default;
-        return false;
-    }
-
-    /// <summary>
-    ///     The rule that made the raid map.
-    /// </summary>
-    public bool TryGetRule(EntityUid raidMapUid, out Entity<KsExtractionRuleComponent> rule)
-    {
-        rule = default;
-
-        if (!_raidMapQuery.TryComp(raidMapUid, out var raidMap)
-            || !RuleQuery.TryComp(raidMap.RuleUid, out var component))
-            return false;
-
-        rule = (raidMap.RuleUid, component);
-        return true;
-    }
-
-    /// <summary>
-    ///     Active: time left in the raid. Collapsing: zero. Otherwise null.
-    /// </summary>
-    public TimeSpan? GetTimeRemaining(Entity<KsExtractionRuleComponent?> rule)
-    {
-        if (!RuleQuery.Resolve(ref rule, logMissing: false) || rule.Comp is not { } component)
-            return null;
-
-        return component.Phase switch
-        {
-            KsRaidPhase.Active => component.PhaseEnd - Timing.CurTime,
-            KsRaidPhase.Collapsing => TimeSpan.Zero,
-            _ => null,
-        };
-    }
-
-    /// <summary>
-    ///     Intermission: time until the next raid is made. Null while one is being made, or when there is no next.
-    /// </summary>
-    public TimeSpan? GetTimeUntilNextRaid(Entity<KsExtractionRuleComponent?> rule)
-    {
-        if (!RuleQuery.Resolve(ref rule, logMissing: false)
-            || rule.Comp is not { Phase: KsRaidPhase.Intermission } component)
-            return null;
-
-        return component.PhaseEnd - Timing.CurTime;
-    }
-
-    /// <summary>
-    ///     Active: ends the raid now. For tests and admins.
-    /// </summary>
-    public void ForceEndRaid(Entity<KsExtractionRuleComponent> rule)
-    {
-        if (rule.Comp.Phase == KsRaidPhase.Active)
-            SetPhase(rule, KsRaidPhase.Active, Timing.CurTime);
-    }
-
-    /// <summary>
-    ///     Intermission: starts the next raid now. For tests and admins.
-    /// </summary>
-    public void SkipIntermission(Entity<KsExtractionRuleComponent> rule)
-    {
-        if (rule.Comp.Phase == KsRaidPhase.Intermission)
-            SetPhase(rule, KsRaidPhase.Intermission, Timing.CurTime);
     }
 }

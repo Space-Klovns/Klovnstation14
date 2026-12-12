@@ -363,7 +363,7 @@ public sealed partial class KsRaidStateCommand : KsRaidAdminCommandBase
 
         var phase = rule.Comp.Phase;
         shell.WriteLine(Loc.GetString("ks-raid-state-command-phase",
-            ("raid", Math.Min(rule.Comp.RaidIndex + 1, rule.Comp.Raids.Count)),
+            ("raid", rule.Comp is { Repeat: true, Raids.Count: > 0 } ? rule.Comp.RaidIndex % rule.Comp.Raids.Count + 1 : Math.Min(rule.Comp.RaidIndex + 1, rule.Comp.Raids.Count)),
             ("total", rule.Comp.Raids.Count),
             ("phase", phase.ToString().ToLowerInvariant())));
 
