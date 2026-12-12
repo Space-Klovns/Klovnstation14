@@ -5,6 +5,7 @@ using Content.Server._KS14.Extraction.Scoring;
 using Content.Shared._KS14.Extraction.Missions;
 using Content.Shared._KS14.Extraction.Ownership;
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.GameTicking.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Random;
 
@@ -22,21 +23,37 @@ public sealed partial class KsRaidMissionSystem : SharedKsRaidMissionSystem
     [Dependency] private KsRaidScoringSystem _scoringSystem = default!;
     [Dependency] private EntityQuery<KsRaidMissionLedgerComponent> _ledgerQuery = default!;
     [Dependency] private EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
+    [Dependency] private EntityQuery<ActiveGameRuleComponent> _activeRuleQuery = default!;
 
     /// <summary>
-    ///     The round's mission ledger: the first entity that has one, which is the rule entity.
+    ///     The mission ledger to use: a running rule's, else any (as <see cref="KsRaidScoringSystem.TryGetLedger"/>). One
+    ///         going out is skipped.
     /// </summary>
     public bool TryGetLedger([NotNullWhen(true)] out Entity<KsRaidMissionLedgerComponent> ledger)
     {
+        ledger = default;
+        var found = false;
+
         var query = EntityQueryEnumerator<KsRaidMissionLedgerComponent>();
-        if (query.MoveNext(out var ledgerUid, out var ledgerComponent))
+        while (query.MoveNext(out var ledgerUid, out var ledgerComponent))
         {
+            if (ledgerComponent.LifeStage >= ComponentLifeStage.Stopping)
+                continue;
+
+            if (_activeRuleQuery.HasComp(ledgerUid))
+            {
+                ledger = (ledgerUid, ledgerComponent);
+                return true;
+            }
+
+            if (found)
+                continue;
+
             ledger = (ledgerUid, ledgerComponent);
-            return true;
+            found = true;
         }
 
-        ledger = default;
-        return false;
+        return found;
     }
 
     /// <summary>
@@ -108,22 +125,20 @@ public sealed partial class KsRaidMissionSystem : SharedKsRaidMissionSystem
     }
 
     /// <summary>
-    ///     A ledger going takes the missions with it: the boards are emptied, unless another ledger is there.
+    ///     A ledger going takes the missions with it, and a rule starting or ending changes which ledger comes first:
+    ///         the boards show the one now in use, or nothing.
     /// </summary>
+    [SubscribeLocalEvent]
+    private void OnLedgerChanged(ref KsRaidLedgerChangedEvent args)
+    {
+        MirrorToBoards(TryGetLedger(out var ledger) ? ledger.Comp.Missions : []);
+    }
+
     [SubscribeLocalEvent]
     private void OnLedgerShutdown(Entity<KsRaidMissionLedgerComponent> ledger, ref ComponentShutdown args)
     {
-        var query = EntityQueryEnumerator<KsRaidMissionLedgerComponent>();
-        while (query.MoveNext(out var otherUid, out var otherComponent))
-        {
-            if (otherUid == ledger.Owner)
-                continue;
-
-            MirrorToBoards(otherComponent.Missions);
-            return;
-        }
-
-        MirrorToBoards([]);
+        // The one going has its stage set, so the lookup skips it.
+        MirrorToBoards(TryGetLedger(out var other) ? other.Comp.Missions : []);
     }
 
     private void MirrorToBoards(IReadOnlyList<KsRaidMissionEntry> missions)

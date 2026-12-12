@@ -2,6 +2,7 @@ using Content.Server._KS14.Extraction.Deployment;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server.Ghost;
 using Content.Server.Mind;
+using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Ghost;
@@ -136,26 +137,68 @@ public sealed partial class KsExtractionRuleSystem
     }
 
     /// <summary>
-    ///     A return point at random, from those not on a raid map.
+    ///     Where a returning contractor lands, at random: a return point not on a raid map, or, with none placed, a
+    ///         deploy pad not on one (where they left from).
     /// </summary>
     public bool TryPickReturnPoint(out EntityCoordinates coordinates)
     {
         coordinates = default;
 
         var candidates = new ValueList<EntityCoordinates>();
-        var query = EntityQueryEnumerator<KsRaidReturnPointComponent, TransformComponent>();
-        while (query.MoveNext(out _, out _, out var transformComponent))
-        {
-            if (transformComponent.MapUid is not { } mapUid || _raidMapQuery.HasComp(mapUid))
-                continue;
-
-            candidates.Add(transformComponent.Coordinates);
-        }
+        CollectReturnCandidates(ref candidates);
 
         if (candidates.Count == 0)
             return false;
 
         coordinates = candidates[RobustRandom.Next(candidates.Count)];
         return true;
+    }
+
+    private void CollectReturnCandidates(ref ValueList<EntityCoordinates> candidates)
+    {
+        var pointQuery = EntityQueryEnumerator<KsRaidReturnPointComponent, TransformComponent>();
+        while (pointQuery.MoveNext(out _, out _, out var pointTransformComponent))
+        {
+            if (!IsOffRaidMap(pointTransformComponent))
+                continue;
+
+            candidates.Add(pointTransformComponent.Coordinates);
+        }
+
+        if (candidates.Count > 0)
+            return;
+
+        var padQuery = EntityQueryEnumerator<KsRaidDeployPadComponent, TransformComponent>();
+        while (padQuery.MoveNext(out _, out _, out var padTransformComponent))
+        {
+            if (!IsOffRaidMap(padTransformComponent))
+                continue;
+
+            candidates.Add(padTransformComponent.Coordinates);
+        }
+    }
+
+    private bool IsOffRaidMap(TransformComponent transformComponent)
+    {
+        return transformComponent.MapUid is { } mapUid && !_raidMapQuery.HasComp(mapUid);
+    }
+
+    /// <summary>
+    ///     A raid that opens with nowhere to send a returning contractor tells the admins once, so they can place a
+    ///         return point. Draws no random numbers.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnRaidStartedWarnNoReturn(ref KsRaidStartedEvent args)
+    {
+        if (!RuleQuery.TryComp(args.RuleUid, out var component))
+            return;
+
+        var candidates = new ValueList<EntityCoordinates>();
+        CollectReturnCandidates(ref candidates);
+        if (candidates.Count > 0)
+            return;
+
+        component.NoReturnAlerts++;
+        _chatManager.SendAdminAlert(Loc.GetString("ks-extraction-admin-no-return-point"));
     }
 }

@@ -116,6 +116,13 @@ public sealed partial class KsExtractionRuleComponent : Component
     public bool EndsRound = true;
 
     /// <summary>
+    ///     Whether every player spawn while the rule runs is given a raid body (the round is all contractors). False:
+    ///         a body is claimed only when it is sent into a raid, so a station's crew can deploy as themselves.
+    /// </summary>
+    [DataField]
+    public bool ClaimAllSpawns = true;
+
+    /// <summary>
     ///     From a raid that could not be generated to the next generation.
     /// </summary>
     [DataField]
@@ -126,6 +133,12 @@ public sealed partial class KsExtractionRuleComponent : Component
     /// </summary>
     [ViewVariables]
     public bool Refused;
+
+    /// <summary>
+    ///     How many raids opened with nowhere to send a returning contractor, each of which told the admins.
+    /// </summary>
+    [ViewVariables]
+    public int NoReturnAlerts;
 
     [ViewVariables]
     public KsRaidPhase Phase;

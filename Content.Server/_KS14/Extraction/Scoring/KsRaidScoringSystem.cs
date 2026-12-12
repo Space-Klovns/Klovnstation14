@@ -4,6 +4,7 @@ using Content.Server.GameTicking;
 using Content.Shared._KS14.Extraction.Ownership;
 using Content.Shared._KS14.Vendors;
 using Content.Shared._RMC14.Vendors;
+using Content.Shared.GameTicking.Components;
 using Robust.Shared.Containers;
 using Robust.Shared.Network;
 
@@ -20,21 +21,51 @@ public sealed partial class KsRaidScoringSystem : EntitySystem
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
     [Dependency] private EntityQuery<ContainerManagerComponent> _containerManagerQuery = default!;
+    [Dependency] private EntityQuery<ActiveGameRuleComponent> _activeRuleQuery = default!;
 
     /// <summary>
-    ///     The round's ledger: the first entity that has one, which is the rule entity.
+    ///     The ledger to use: a running rule's, else any (an ended rule's keeps its ledger, so a rule started later must
+    ///         win). One going out is skipped. Asks the rule's entity, not the rule system, which this does not know.
     /// </summary>
     public bool TryGetLedger(out Entity<KsRaidLedgerComponent> ledger)
     {
+        ledger = default;
+        var found = false;
+
         var query = EntityQueryEnumerator<KsRaidLedgerComponent>();
-        if (query.MoveNext(out var ledgerUid, out var ledgerComponent))
+        while (query.MoveNext(out var ledgerUid, out var ledgerComponent))
         {
+            if (ledgerComponent.LifeStage >= ComponentLifeStage.Stopping)
+                continue;
+
+            if (_activeRuleQuery.HasComp(ledgerUid))
+            {
+                ledger = (ledgerUid, ledgerComponent);
+                return true;
+            }
+
+            if (found)
+                continue;
+
             ledger = (ledgerUid, ledgerComponent);
-            return true;
+            found = true;
         }
 
-        ledger = default;
-        return false;
+        return found;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnLedgerStartup(Entity<KsRaidLedgerComponent> ledger, ref ComponentStartup args)
+    {
+        var ev = new KsRaidLedgerChangedEvent();
+        RaiseLocalEvent(ref ev);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnLedgerShutdown(Entity<KsRaidLedgerComponent> ledger, ref ComponentShutdown args)
+    {
+        var ev = new KsRaidLedgerChangedEvent();
+        RaiseLocalEvent(ref ev);
     }
 
     /// <summary>

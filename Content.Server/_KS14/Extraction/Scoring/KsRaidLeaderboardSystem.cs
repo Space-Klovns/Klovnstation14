@@ -24,6 +24,20 @@ public sealed partial class KsRaidLeaderboardSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnScoreChanged(ref KsRaidScoreChangedEvent args)
     {
+        RefreshAll();
+    }
+
+    /// <summary>
+    ///     A ledger started or went, or a rule started or ended: every board shows the ledger now in use.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnLedgerChanged(ref KsRaidLedgerChangedEvent args)
+    {
+        RefreshAll();
+    }
+
+    private void RefreshAll()
+    {
         var query = EntityQueryEnumerator<KsRaidLeaderboardComponent>();
         while (query.MoveNext(out var boardUid, out var boardComponent))
         {

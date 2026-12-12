@@ -1,3 +1,4 @@
+using Content.Server._KS14.Extraction.Events;
 using Content.Shared._KS14.Extraction.Scoring;
 
 namespace Content.Server._KS14.Extraction.Scoring;
@@ -28,30 +29,16 @@ public sealed partial class KsRaidSellPointSystem : SharedKsRaidSellPointSystem
             SetLedgerTerms(sellPoint, sellRate: null, pointsType: null);
     }
 
+    /// <summary>
+    ///     A ledger started or went, or a rule started or ended: every hatch takes the terms of the ledger now in use.
+    /// </summary>
     [SubscribeLocalEvent]
-    private void OnLedgerStartup(Entity<KsRaidLedgerComponent> ledger, ref ComponentStartup args)
+    private void OnLedgerChanged(ref KsRaidLedgerChangedEvent args)
     {
-        RefreshAll(ledger.Comp.SellRate, ledger.Comp.PointsType);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnLedgerShutdown(Entity<KsRaidLedgerComponent> ledger, ref ComponentShutdown args)
-    {
-        // Another ledger, if there is one, takes over; the one going is still enumerated, so it is skipped.
-        float? sellRate = null;
-        string? pointsType = null;
-        var query = EntityQueryEnumerator<KsRaidLedgerComponent>();
-        while (query.MoveNext(out var otherUid, out var otherComponent))
-        {
-            if (otherUid != ledger.Owner)
-            {
-                sellRate = otherComponent.SellRate;
-                pointsType = otherComponent.PointsType;
-                break;
-            }
-        }
-
-        RefreshAll(sellRate, pointsType);
+        if (_scoringSystem.TryGetLedger(out var ledger))
+            RefreshAll(ledger.Comp.SellRate, ledger.Comp.PointsType);
+        else
+            RefreshAll(sellRate: null, pointsType: null);
     }
 
     private void RefreshAll(float? sellRate, string? pointsType)
