@@ -45,6 +45,7 @@ Much of this guide lives in skills under `.claude/skills/`. **Before working on 
 | Porting SS13 code or sprites | `dreammaker`, `/dmi-to-rsi` |
 | Seeing UI in a running client | `game-screenshots` |
 | Bumping `RobustToolbox` | §4 *Engine version* |
+| Changing `CONTRIBUTING.md` or any skill | `agent-docs` |
 
 ## 1. Project lineage
 

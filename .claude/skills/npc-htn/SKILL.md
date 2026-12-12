@@ -385,7 +385,7 @@ Consequences:
   that does to the record.
 - **Two branches of one compound can interrupt things they should not.** A running plan on branch 1 of compound X
   is beaten by any replan that took branch 0 at the same depth, even if that replan sits lower in the root. Squad
-  orders hit this: as branches of one `KsOperativeOrderCompound`, a Watch order (branch 1) lost to the room hold
+  orders hit this: as branches of one shared order compound (since split), a Watch order (branch 1) lost to the room hold
   (branch 0). The fix was one root branch per order kind, so the kind is decided at index 0, where root order means
   what it says. The search compounds split into two root branches for the same reason.
 - **A replan onto the same branch never replaces the running plan.** Its record is equal, not lower. If the running

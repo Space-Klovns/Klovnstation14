@@ -5,7 +5,7 @@ description: How client UI is built in this repo - XAML and its code-behind, lay
 
 # Client UI
 
-Facts read from `RobustToolbox` v291 (`RT` = `RobustToolbox/Robust.Client/UserInterface`) and content. Nothing
+Facts read from `RobustToolbox` (`RT` = `RobustToolbox/Robust.Client/UserInterface`) and content. Nothing
 headless draws, so styling and visuals are only verified once someone has looked in game. Say so when reporting.
 
 Already in `CLAUDE.md`, not repeated here: *CVars: unsubscribe from anything that does not live as long as the
@@ -19,7 +19,7 @@ process* (§6, applies to every `Control`). Client localisation is the `localiza
 | Named-control generator | `Robust.Client.NameGenerator/XamlUiPartialClassGenerator.cs` |
 | Layout | `RT/Control.Layout.cs`, `RT/Controls/BoxContainer.cs`, `LayoutContainer.cs` |
 | Hit testing / mouse | `RT/UserInterfaceManager.Input.cs` |
-| Selector specificity | `RT/Stylesheet.cs:209-232`, sort in `RT/Control.Styling.cs:221-246` |
+| Selector specificity | `RT/Stylesheet.cs`, sort in `RT/Control.Styling.cs` |
 | Active stylesheet and sheetlet order | `Content.Client/Stylesheets/StylesheetManager.cs`, `Stylesheets/NanotrasenStylesheet.cs` |
 | Selector helpers (`E<T>`, `CButton`, `.Class` ...) | `Content.Client/Stylesheets/StylesheetHelpers.cs` |
 | Class name constants | `Content.Client/Stylesheets/StyleClass.cs` |
@@ -62,12 +62,12 @@ process* (§6, applies to every `Control`). Client localisation is the `localiza
 ## Layout and mouse
 
 - **Constraint priority:** `MinSize` > `MaxSize` > `SetSize`.
-- **Measure is capped at the space offered** (`Control.Layout.cs:605`). A squeezed control reports less than it
+- **Measure is capped at the space offered** (`Control.Layout.cs`). A squeezed control reports less than it
   needs and is laid out at that size. It *vanishes* rather than overflowing, which is the root of the wrapping-window
   trap in *Wrapping text in a resizable window* below.
 - `Label` doesn't wrap. For free text (server names, character summaries), use a `RichTextLabel` with `MaxWidth`,
   which wraps, and fill it with `FormattedMessage.FromUnformatted` so player text can't inject markup.
-- **`ClipText="True"` measures zero width** (`Label.cs:372-375`: `MeasureOverride` returns `(0, textHeight)`).
+- **`ClipText="True"` measures zero width** (`Label.cs`: `MeasureOverride` returns `(0, textHeight)`).
   Unless the label is given width some other way (`HorizontalAlignment="Stretch"` in a sized parent, `MinWidth`), it
   takes up its height and draws nothing. The lobby's name, job and summary vanished this way, leaving an empty gap.
   Only clip a label whose width comes from its parent.
@@ -96,12 +96,12 @@ process* (§6, applies to every `Control`). Client localisation is the `localiza
   can't be re-added.
 - **Units:** `Size`, `MinSize` and `Position` are virtual (UI-scaled); `PixelSize` is device pixels.
 - **Edges can fall a pixel short.** `PixelPosition` and `PixelSize` are each truncated to int separately
-  (`Control.Layout.cs:116,168`), so at a fractional UI scale a bar laid out to the screen edge can stop one pixel
+  (`Control.Layout.cs`), so at a fractional UI scale a bar laid out to the screen edge can stop one pixel
   short of it. `StyleBox.Padding` **throws** if negative, so for edge-to-edge chrome use `KsStyleBoxGradient` (equal
   stops for a flat fill) with `Bleed` toward that edge, as `KsLobbyBottomBar` does. Anything drawn past the window
   edge simply isn't shown.
 - **A control's width can lag its text (stale arrange).** `Control.Arrange` re-measures a child whose measure went invalid
-  (`Control.Layout.cs:649`). If that changes the child's size, `Parent.InvalidateMeasure` → `InvalidateArrange` is
+  (`Control.Layout.cs`). If that changes the child's size, `Parent.InvalidateMeasure` → `InvalidateArrange` is
   dropped because the parent is still arranging (`_arranging`), so the parent ends the pass marked valid at its old
   size and stays there until something else changes it. The lobby's ready button kept NOT READY's width after
   switching to JOIN at round start.
@@ -166,11 +166,11 @@ PanelContainer rule, wherever either sits.
   - Baron's fonts lack some glyphs; its `DefaultFont` class falls back to the base font.
 - **ModulateSelf tints flat buttons.** `ButtonSheetlet.MakeButtonRules` sets `ModulateSelf` to a palette colour on
   every `CButton()` pseudo-state. That tint lands on anything the button itself draws: a `StyleBoxEmpty`, gradient or
-  flat box. It doesn't reach its label, which is a child (`UserInterfaceManager.cs:419,429`). Every state of a flat
+  flat box. It doesn't reach its label, which is a child (`UserInterfaceManager.cs`). Every state of a flat
   style must also set `.Prop(Control.StylePropertyModulateSelf, Color.White)` (`KsLobbySheetlet` does). Panels too:
   `PanelSheetlet` tints `BackgroundPanel`, so a rule giving it a new box without `.Modulate(Color.White)` comes out dark.
 - **Two layout helpers do nothing.** `.HorizontalAlignment()` and `.VerticalAlignment()` write to the `*Expand` key, so
-  they're dropped (`StylesheetHelpers.cs:81-89`). Use `.Prop(nameof(Control.VerticalAlignment), value)`.
+  they're dropped (`StylesheetHelpers.cs`). Use `.Prop(nameof(Control.VerticalAlignment), value)`.
 - **Layout styles need the exact type, and lose to any code.** `.Prop(nameof(Control.Margin), ...)` needs a `Thickness`
   and `MinWidth` a `float`, or it's silently ignored, and `MinSize` only works through its helper. A value set in XAML or
   code is permanent: the sheet can never take that control back (`Control.Layout.Styling.cs`). To let a theme decide a
@@ -293,7 +293,7 @@ colours itself (see below), so don't re-solve either.
 **This is a very common issue: a window's bottom row is cut off, and it comes from a hard-coded height.** Writing
 `SetSize="340 250" MinSize="340 250"` in XAML means guessing the contents' height, and nothing checks the guess:
 
-- **`SetHeight` beats what the contents ask for** (`Control.MeasureCore`, `Control.Layout.cs:600`). The window doesn't
+- **`SetHeight` beats what the contents ask for** (`Control.MeasureCore`, `Control.Layout.cs`). The window doesn't
   grow. A window with no `SetSize` is sized to its contents.
 - **`MinSize` is only your guess again.** It knows nothing about the contents, and neither does `FancyWindow`.
 - **`FancyWindow`'s `ContentsContainer` has `RectClipContent="True"`.** What doesn't fit is clipped with no error, and a
