@@ -1,8 +1,5 @@
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Voices;
-using Content.Shared.Mobs.Systems;
-using Content.Shared.NPC.Components;
-using Content.Shared.NPC.Systems;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
@@ -22,48 +19,48 @@ public sealed partial class KsNpcHesitationSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IRobustRandom _robustRandom = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
-    [Dependency] private MobStateSystem _mobStateSystem = default!;
-    [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
     [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
     [Dependency] private NpcVoiceSystem _npcVoiceSystem = default!;
+    [Dependency] private KsNpcCompanySystem _ksNpcCompanySystem = default!;
 
     [Dependency] private EntityQuery<KsNpcFairnessComponent> _fairnessQuery = default!;
-    [Dependency] private EntityQuery<NpcFactionMemberComponent> _factionMemberQuery = default!;
+
+    private readonly List<Entity<KsNpcFairnessComponent, TransformComponent>> _witnesses = new();
 
     /// <summary>
-    ///     Each NPC with the settings that saw the comrade drop starts hesitating. Deaths are rare, so this walks every fairness
-    ///         NPC once.
+    ///     Each friendly NPC with the settings within <see cref="KsNpcMistakesSettings.HesitateRange"/> that saw the comrade
+    ///         drop starts hesitating.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnKsNpcFairnessDowned(ref KsNpcFairnessDownedEvent args)
     {
-        var downedUid = args.DownedUid;
-        var downedMapCoordinates = _transformSystem.GetMapCoordinates(downedUid);
-        var downedEntity = (downedUid, _factionMemberQuery.CompOrNull(downedUid));
-
-        var query = EntityQueryEnumerator<KsNpcFairnessComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var fairnessComponent, out var transformComponent))
+        var downedMapCoordinates = _transformSystem.GetMapCoordinates(args.DownedUid);
+        _ksNpcCompanySystem.GetFriendlyWitnesses(args.DownedUid, GetHesitateRange, _witnesses);
+        foreach (var (uid, fairnessComponent, transformComponent) in _witnesses)
         {
-            if (uid == downedUid ||
-                fairnessComponent.Mistakes is not { } settings ||
-                settings.MaxHesitateTime <= TimeSpan.Zero ||
-                transformComponent.MapID != downedMapCoordinates.MapId)
-            {
-                continue;
-            }
-
-            var mapCoordinates = _transformSystem.GetMapCoordinates((uid, transformComponent));
-            if ((mapCoordinates.Position - downedMapCoordinates.Position).Length() > settings.HesitateRange ||
-                !_mobStateSystem.IsAlive(uid) ||
-                !_npcFactionSystem.IsEntityFriendly((uid, _factionMemberQuery.CompOrNull(uid)), downedEntity) ||
-                settings.HesitateNeedsSight &&
-                !_npcLineOfSightSystem.InLineOfSight(mapCoordinates, downedMapCoordinates, settings.HesitateRange))
+            var settings = fairnessComponent.Mistakes!;
+            if (settings.HesitateNeedsSight &&
+                !_npcLineOfSightSystem.InLineOfSight(_transformSystem.GetMapCoordinates((uid, transformComponent)),
+                    downedMapCoordinates,
+                    settings.HesitateRange))
             {
                 continue;
             }
 
             StartHesitating((uid, fairnessComponent), settings);
         }
+
+        _witnesses.Clear();
+    }
+
+    /// <summary>
+    ///     How near a comrade must drop for this NPC to hesitate; null for one that never does.
+    /// </summary>
+    private static float? GetHesitateRange(KsNpcFairnessComponent fairnessComponent)
+    {
+        return fairnessComponent.Mistakes is { } settings && settings.MaxHesitateTime > TimeSpan.Zero
+            ? settings.HesitateRange
+            : null;
     }
 
     /// <summary>

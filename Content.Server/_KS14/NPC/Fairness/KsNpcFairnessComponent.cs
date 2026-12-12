@@ -9,7 +9,7 @@ namespace Content.Server._KS14.NPC.Fairness;
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
 [Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem), typeof(KsNpcSurviveSystem), typeof(KsNpcLoneSurvivorSystem), typeof(KsNpcSoloSystem),
-    typeof(KsNpcHesitationSystem), typeof(KsNpcOpenReloadSystem))]
+    typeof(KsNpcHesitationSystem), typeof(KsNpcCompanySystem), typeof(KsNpcOpenReloadSystem))]
 public sealed partial class KsNpcFairnessComponent : Component
 {
     /// <summary>
@@ -59,6 +59,14 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [DataField, AlwaysPushInheritance]
     public KsNpcSoloSettings? Solo;
+
+    /// <summary>
+    ///     How old <see cref="HasCompanySolo"/> and <see cref="HasCompanyAlone"/> may get before they are worked out again, when
+    ///         asked: how late it notices a friend walking up or away. One arriving, leaving or going down is noticed at once.
+    ///         See <see cref="KsNpcCompanySystem"/>.
+    /// </summary>
+    [DataField]
+    public TimeSpan CompanyInterval = TimeSpan.FromSeconds(0.2);
 
     // Runtime state below: not saved, not settable from VV.
 
@@ -205,4 +213,23 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
     public bool OpenReload;
+
+    /// <summary>
+    ///     When <see cref="HasCompanySolo"/> and <see cref="HasCompanyAlone"/> are next worked out, if asked
+    ///         (<see cref="KsNpcCompanySystem"/>).
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan NextCompanyCheck;
+
+    /// <summary>
+    ///     Whether a living friendly fairness NPC was within <see cref="KsNpcSoloSettings.CompanyRange"/> at the last check.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool HasCompanySolo;
+
+    /// <summary>
+    ///     Whether a living friendly fairness NPC was within <see cref="KsNpcSurviveSettings.AloneRange"/> at the last check.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool HasCompanyAlone;
 }
