@@ -60,17 +60,40 @@ public sealed class KsMassDriverStateTest : GameTest
 
         await RunTicksSync(5);
         var clientUid = ToClientUid(uid);
-        await Server.WaitPost(() => action.Cut(uid, wire, SEntMan.GetComponent<MassDriverComponent>(uid)));
-        await AssertClientHacked(clientUid, true);
+        // WiresSystem marks the wire cut or mended only after its action returns, which a pending pulse timeout reads.
+        await Server.WaitPost(() =>
+        {
+            action.Cut(uid, wire);
+            wire.IsCut = true;
+        });
+        await AssertClientHacked(clientUid, true, "cut");
 
-        await Server.WaitPost(() => action.Mend(uid, wire, SEntMan.GetComponent<MassDriverComponent>(uid)));
-        await AssertClientHacked(clientUid, false);
+        await Server.WaitPost(() =>
+        {
+            action.Mend(uid, wire);
+            wire.IsCut = false;
+        });
+        await AssertClientHacked(clientUid, false, "mend");
+
+        // A pulse flips the state rather than forcing it: pulsed while intact it hacks, while cut it unhacks.
+        await Server.WaitPost(() => action.Pulse(uid, wire));
+        await AssertClientHacked(clientUid, true, "pulse while intact");
+
+        await Server.WaitPost(() =>
+        {
+            action.Cut(uid, wire);
+            wire.IsCut = true;
+        });
+        await AssertClientHacked(clientUid, true, "cut while pulsed");
+
+        await Server.WaitPost(() => action.Pulse(uid, wire));
+        await AssertClientHacked(clientUid, false, "pulse while cut");
     }
 
     /// <summary>Lets five ticks pass for the server's change to replicate, then checks the client's copy.</summary>
-    private async Task AssertClientHacked(EntityUid clientUid, bool expected)
+    private async Task AssertClientHacked(EntityUid clientUid, bool expected, string step = "")
     {
         await RunTicksSync(5);
-        await Client.WaitAssertion(() => Assert.That(CEntMan.GetComponent<MassDriverComponent>(clientUid).Hacked, Is.EqualTo(expected)));
+        await Client.WaitAssertion(() => Assert.That(CEntMan.GetComponent<MassDriverComponent>(clientUid).Hacked, Is.EqualTo(expected), step));
     }
 }
