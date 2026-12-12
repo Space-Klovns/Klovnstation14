@@ -500,7 +500,6 @@
     - KlovnMedicalDevicesStatic # KS14: wearable medical device recipes
     dynamicPacks:
     - Chemistry
-    - KsAdvancedSurgery # KS14: advanced surgical tools
   - type: Machine
     board: MedicalTechFabCircuitboard
   - type: StealTarget

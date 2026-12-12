@@ -8,8 +8,6 @@
       category: Eyes
     - !type:RemoveAttachableOrganCategory
       category: Ears
-    - !type:KsSetWoundTending
-      enabled: false
     edges:
     - to: OpenIncision # Start surgery -> Incision
       steps:
@@ -25,8 +23,6 @@
       category: Eyes
     - !type:AddAttachableOrganCategory
       category: Ears
-    - !type:KsSetWoundTending # KsWoundTending: wounds can be tended while the incision is open
-      enabled: true
     edges:
     # Cauterise to stop surgery early
     - to: start

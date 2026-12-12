@@ -34,5 +34,5 @@
   - Advanced tools (advanced laser scalpel, mechanical pinches, searing tool) work twice as fast as basic ones, and are researched. Syndicate tools are as fast. Medical cyborgs start with them in a surgery module.
   - Alien tools work four times as fast, and are sometimes found among salvage.
   - The surgical omnitool is every surgical tool in one, at basic speed. Use it in hand to switch. The Syndicate's version is as fast as advanced tools and can mend poisoning.
-  - Tools not made for surgery, like wirecutters as a hemostat, are slower.
+  - Wirecutters can stand in for a hemostat on physical wounds and burns, at 1.5 times the time. Use the "Tend wounds" verb with them, since using them on the patient cuts.
 </Document>
