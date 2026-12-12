@@ -7,16 +7,16 @@ namespace Content.Shared._KS14.Extraction.Themes.Hazards;
 ///     Tripwire alarms in each group of a zone.
 /// </summary>
 [DataDefinition]
-public sealed partial class KsRaidZoneTripwires
+public sealed partial class KsRaidZoneTripwires : KsRaidPerGroupSettings
 {
     [DataField(required: true)]
     public EntProtoId<KsTripwireComponent> Tripwire;
 
-    [DataField]
-    public int MinPerGroup = 2;
-
-    [DataField]
-    public int MaxPerGroup = 4;
+    public KsRaidZoneTripwires()
+    {
+        MinPerGroup = 2;
+        MaxPerGroup = 4;
+    }
 
     [DataField]
     public int MinSpacing = 10;

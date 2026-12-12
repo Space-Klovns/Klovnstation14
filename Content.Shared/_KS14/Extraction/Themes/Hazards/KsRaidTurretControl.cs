@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Extraction.Hazards;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Extraction.Themes.Hazards;
@@ -9,7 +10,7 @@ namespace Content.Shared._KS14.Extraction.Themes.Hazards;
 public sealed partial class KsRaidTurretControl
 {
     [DataField(required: true)]
-    public EntProtoId Console;
+    public EntProtoId<KsRaidTurretConsoleComponent> Console;
 
     /// <summary>
     ///     Wall signs at the doors into a turret group: a laser warning. Null: none.

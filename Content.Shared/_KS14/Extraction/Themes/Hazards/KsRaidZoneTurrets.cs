@@ -6,16 +6,16 @@ namespace Content.Shared._KS14.Extraction.Themes.Hazards;
 ///     Turrets in each group (sector, or zone on an unsectored map) of a zone.
 /// </summary>
 [DataDefinition]
-public sealed partial class KsRaidZoneTurrets
+public sealed partial class KsRaidZoneTurrets : KsRaidPerGroupSettings
 {
     [DataField(required: true)]
     public EntProtoId Turret;
 
-    [DataField]
-    public int MinPerGroup = 6;
-
-    [DataField]
-    public int MaxPerGroup = 9;
+    public KsRaidZoneTurrets()
+    {
+        MinPerGroup = 6;
+        MaxPerGroup = 9;
+    }
 
     /// <summary>
     ///     Odds of a site inside a room, facing a door.
