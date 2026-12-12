@@ -22,14 +22,15 @@ namespace Content.IntegrationTests.Tests._KS14.Atmos;
 [TestOf(typeof(AmmoniaOxygenReaction))]
 public sealed class KsAmmoniaBurnPressureTest : GameTest
 {
-    private static readonly ProtoId<GasReactionPrototype> ReactionPrototype = "AmmoniaOxygenReaction";
+    // An instance field: gas reactions are server-only, and the linter checks static ids on the client too.
+    private readonly ProtoId<GasReactionPrototype> _reactionPrototype = "AmmoniaOxygenReaction";
 
     private const float Temperature = 400f;
     private const float Volume = Atmospherics.CellVolume;
 
     private float GetMinimumPressure()
     {
-        var reaction = Pair.Server.ProtoMan.Index(ReactionPrototype);
+        var reaction = Pair.Server.ProtoMan.Index(_reactionPrototype);
         var effects = (List<IGasReactionEffect>) typeof(GasReactionPrototype)
             .GetField("_effects", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(reaction)!;
         var minimumPressure = effects.OfType<AmmoniaOxygenReaction>().Single().MinimumPressure;
