@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Numerics;
 using Content.Shared._KS14.Planet;
+using Content.Shared.Light.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Map;
@@ -14,10 +15,13 @@ namespace Content.Client._KS14.Planet;
 ///         over the far edge is listed for <see cref="KsPlanetWrapSpriteOverlay"/> to draw where it hangs over this side.
 /// </summary>
 /// <remarks>
-///     The views past the edges are drawn unlit and take this viewport's lighting, so these copies are what light and
-///         shade them: a light's copy lights the ground past this edge, where its light would fall, and an occluder's copy
-///         casts shadows there and blocks the viewer's sight past the edge, as the wall it copies would. Lights are copied when their light reaches over an edge; occluders and sprites when they show
-///         past an edge in view.
+///     Each view past an edge is lit in its own pass, from an eye across the planet, and this side's in the viewer's;
+///         the copies make the two agree at the edge. A light's copy lights the ground past the edge it reaches over. An
+///         occluder's copy casts shadows, sun shadows included, and blocks sight as the wall it copies would: those
+///         across an edge in view are copied past this edge, for the viewer's pass, and those on this side between the
+///         eye and that edge past the opposite one, for the view's, so a wall's shadow runs on over the edge in both.
+///         Lights are copied when their light reaches over an edge; occluders and sprites when they show past an edge
+///         in view.
 /// </remarks>
 public sealed partial class KsPlanetWrapCopySystem : EntitySystem
 {
@@ -34,6 +38,7 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
     [Dependency] private EntityQuery<KsPlanetWrapCopyComponent> _copyQuery = default!;
     [Dependency] private EntityQuery<OccluderComponent> _occluderQuery = default!;
     [Dependency] private EntityQuery<PointLightComponent> _lightQuery = default!;
+    [Dependency] private EntityQuery<SunShadowCastComponent> _sunShadowQuery = default!;
 
     private static readonly EntProtoId LightPrototype = "KsPlanetWrapLight";
     private static readonly EntProtoId OccluderPrototype = "KsPlanetWrapOccluder";
@@ -172,12 +177,15 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
     }
 
     /// <summary>
-    ///     For every edge in reach of the eye, the occluders on the planet just across it, to be copied past this edge.
+    ///     For every edge in reach of the eye, the occluders on the planet just across it, to be copied past this edge,
+    ///         and those on this side between the eye and the edge, to be copied past the opposite one.
     /// </summary>
     private void CopyFarSide(KsPlanetComponent planet, MapId mapId, Vector2 eye)
     {
         var size = (Vector2) planet.Size;
-        KsPlanetWrap.ViewsAcross(size, Box2.CenteredAround(eye, new Vector2(ViewReach * 2f)), _views);
+        var half = size / 2f;
+        var reach = Box2.CenteredAround(eye, new Vector2(ViewReach * 2f));
+        KsPlanetWrap.ViewsAcross(size, reach, _views);
 
         foreach (var (shift, region) in _views)
         {
@@ -195,6 +203,27 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
 
                 var (position, rotation) = _transform.GetWorldPositionRotation(uid);
                 _pending.Add((uid, CopyKind.Occluder, position, rotation, back));
+            }
+
+            // The view past this edge is rendered from an eye across the planet, past the opposite edge, where the
+            //      walls between this eye and this edge are not: they stand on this side. Copied there, they shade that
+            //      view as they shade this side.
+            var between = new Box2(
+                shift.X < 0f ? MathF.Max(reach.Left, eye.X) : reach.Left,
+                shift.Y < 0f ? MathF.Max(reach.Bottom, eye.Y) : reach.Bottom,
+                shift.X > 0f ? MathF.Min(reach.Right, eye.X) : reach.Right,
+                shift.Y > 0f ? MathF.Min(reach.Top, eye.Y) : reach.Top).Intersect(new Box2(-half, half));
+
+            _foundOccluders.Clear();
+            _lookup.GetEntitiesIntersecting(mapId, between, _foundOccluders);
+
+            foreach (var (uid, occluder) in _foundOccluders)
+            {
+                if (!occluder.Enabled || _copyQuery.HasComp(uid))
+                    continue;
+
+                var (position, rotation) = _transform.GetWorldPositionRotation(uid);
+                _pending.Add((uid, CopyKind.Occluder, position, rotation, shift));
             }
         }
     }
@@ -271,6 +300,9 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
 
                 if (entry.Kind == CopyKind.Occluder && _occluderQuery.TryComp(entry.Source, out var source))
                     _occluders.SetPolygon(copy, source.Polygon.ToArray());
+
+                if (_sunShadowQuery.TryComp(entry.Source, out var sunShadow))
+                    EnsureComp<SunShadowCastComponent>(copy).Points = sunShadow.Points;
             }
 
             _wanted.Add(key);

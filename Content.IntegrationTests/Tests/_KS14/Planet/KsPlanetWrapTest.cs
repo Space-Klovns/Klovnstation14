@@ -104,6 +104,19 @@ public sealed class KsPlanetWrapTest : GameTest
     - -0.5,-0.5
     - 0.5,-0.5
     - -0.5,0.5
+  - type: SunShadowCast
+    points:
+    - -0.5,-0.5
+    - 0.5,-0.5
+    - -0.5,0.5
+
+- type: entity
+  id: KsTestWrapGlow
+  components:
+  - type: Transform
+    anchored: true
+  - type: TileEmission
+    color: ""#974988""
 
 - type: entity
   id: KsTestWrapCrateSprite
@@ -670,6 +683,9 @@ public sealed class KsPlanetWrapTest : GameTest
     /// <summary>
     ///     A wall across the edge, in view past it, gets an occluder copy where it shows, of its own shape, so it casts
     ///         shadows and blocks sight there; a wall away from the edges gets none, and the copy goes with its wall.
+    ///         A wall on this side, between the viewer and the edge, is copied past the opposite edge, where the view
+    ///         past this one is rendered from, so it shades that view too; one behind the viewer is not. Copies cast sun
+    ///         shadows of their wall's shape.
     /// </summary>
     [Test]
     public async Task WallAcrossAnEdgeCastsShadowsPastIt()
@@ -677,12 +693,14 @@ public sealed class KsPlanetWrapTest : GameTest
         var server = Pair.Server;
         var client = Pair.Client;
         var (planet, _, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, -Edge + 6f));
-        EntityUid wall = default;
+        EntityUid wall = default, near = default;
 
         await server.WaitPost(() =>
         {
             wall = server.EntMan.SpawnEntity("KsTestWrapWall", new EntityCoordinates(planet, new Vector2(0.5f, Edge - 2f)));
             server.EntMan.SpawnEntity("KsTestWrapWall", new EntityCoordinates(planet, new Vector2(0.5f, 0.5f)));
+            near = server.EntMan.SpawnEntity("KsTestWrapWall", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 3f)));
+            server.EntMan.SpawnEntity("KsTestWrapWall", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 12f)));
         });
         await RunSecondsAsync(0.5f);
 
@@ -694,19 +712,62 @@ public sealed class KsPlanetWrapTest : GameTest
 
             while (query.MoveNext(out var uid, out _, out var occluder))
             {
-                copies.Add((transform.GetWorldPosition(uid), occluder.Enabled ? occluder.Polygon.Length : 0));
+                var sunShadow = client.EntMan.GetComponentOrNull<Content.Shared.Light.Components.SunShadowCastComponent>(uid);
+                copies.Add((transform.GetWorldPosition(uid), occluder.Enabled && sunShadow?.Points.Length == 3 ? occluder.Polygon.Length : 0));
             }
 
             return copies;
         }
 
         await client.WaitAssertion(() =>
-            Assert.That(Occluders(), Is.EqualTo(new[] { (new Vector2(0.5f, -Edge - 2f), 3) }), "one copy, of the wall at the north edge, past the south one, its shape and on"));
+            Assert.That(Occluders(), Is.EquivalentTo(new[] { (new Vector2(0.5f, -Edge - 2f), 3), (new Vector2(0.5f, Edge + 3f), 3) }),
+                "the wall at the north edge copied past the south one, and the one between the viewer and the south edge past the north one, each of its shape, on and casting sun shadows"));
 
-        await server.WaitPost(() => server.EntMan.DeleteEntity(wall));
+        await server.WaitPost(() =>
+        {
+            server.EntMan.DeleteEntity(wall);
+            server.EntMan.DeleteEntity(near);
+        });
         await RunSecondsAsync(0.5f);
 
-        await client.WaitAssertion(() => Assert.That(Occluders(), Is.Empty, "mined, its copy goes"));
+        await client.WaitAssertion(() => Assert.That(Occluders(), Is.Empty, "mined, their copies go"));
+    }
+
+    /// <summary>
+    ///     A glowing tile just across an edge glows past it, drawn shifted to where it shows there, so liquid plasma's glow
+    ///         runs on over the seam; a view away from it gets none of it.
+    /// </summary>
+    [Test]
+    public async Task GlowingTileAcrossAnEdgeGlowsPastIt()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var (planet, _, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, Edge - 6f));
+        EntityUid glow = default;
+
+        await server.WaitPost(() =>
+            glow = server.EntMan.SpawnEntity("KsTestWrapGlow", new EntityCoordinates(planet, new Vector2(3.5f, -Edge + 0.5f))));
+        await RunSecondsAsync(0.5f);
+
+        await client.WaitAssertion(() =>
+        {
+            var overlay = client.ResolveDependency<Robust.Client.Graphics.IOverlayManager>().GetOverlay<Content.Client.Light.TileEmissionOverlay>();
+            var mapId = client.EntMan.GetComponent<TransformComponent>(Pair.ToClientUid(planet)).MapID;
+            var clientGlow = Pair.ToClientUid(glow);
+            var emitters = new List<(Entity<Content.Shared.Light.Components.TileEmissionComponent> Emitter, Entity<Robust.Shared.Map.Components.MapGridComponent> Grid, Vector2 Shift)>();
+
+            List<(EntityUid, Vector2)> Found(Box2 bounds)
+            {
+                overlay.KsGatherEmitters(mapId, new Box2Rotated(bounds), emitters);
+                return emitters.Select(e => (e.Emitter.Owner, e.Shift)).ToList();
+            }
+
+            Assert.That(Found(new Box2(0f, Edge, 8f, Edge + 4f)), Is.EqualTo(new[] { (clientGlow, new Vector2(0f, -2f * Edge)) }),
+                "past the north edge, the tile on the south one, shifted to show there");
+            Assert.That(Found(new Box2(0f, -Edge, 8f, -Edge + 4f)), Is.EqualTo(new[] { (clientGlow, Vector2.Zero) }),
+                "beside it, where it stands");
+            Assert.That(Found(new Box2(0f, 0f, 8f, 8f)), Is.Empty, "away from it, none");
+        });
     }
 
     /// <summary>
