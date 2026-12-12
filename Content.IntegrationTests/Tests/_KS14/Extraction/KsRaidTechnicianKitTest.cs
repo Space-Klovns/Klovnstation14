@@ -3,15 +3,20 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Server._KS14.NPC.Lights;
 using Content.Server._KS14.NPC.Repair;
 using Content.Server.Cargo.Systems;
 using Content.Server.Humanoid.Components;
+using Content.Server.Light.EntitySystems;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Electrocution;
 using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Inventory;
+using Content.Shared.Light.Components;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Power.EntitySystems;
+using Content.Shared.PowerCell;
 using Content.Shared.Roles;
 using Content.Shared.Storage;
 using Robust.Shared.GameObjects;
@@ -97,6 +102,8 @@ public sealed class KsRaidTechnicianKitTest : GameTest
 
                 Assert.That(SEntMan.HasComponent<InsulatedComponent>(glovesUid.Value), Is.True, $"{glovesId} do not insulate");
 
+                AssertCarriesAWorkingLight(technician, gear.ID);
+
                 foreach (var (slot, prototypeId) in gear.Equipment)
                 {
                     Assert.That(inventorySystem.TryGetSlotEntity(technician, slot, out var worn), Is.True, $"{gear.ID}: nothing in {slot}");
@@ -139,6 +146,64 @@ public sealed class KsRaidTechnicianKitTest : GameTest
         }
 
         Assert.That(seenGears, Has.Count.EqualTo(gears.Count), $"in {MaxSpawns} technicians, only {string.Join(", ", seenGears)} came up");
+    }
+
+    /// <summary>
+    ///     The mob carries a light in a worn slot, its <see cref="KsNpcFlashlightComponent"/> has found it, and the light
+    ///         switches on (a cell in it, charged). Returns the light, switched off again.
+    /// </summary>
+    private EntityUid AssertCarriesAWorkingLight(EntityUid mob, string what)
+    {
+        Assert.That(SEntMan.TryGetComponent<KsNpcFlashlightComponent>(mob, out var flashlightComponent), Is.True, $"{what}: no KsNpcFlashlight");
+        var lightUid = flashlightComponent!.LightUid;
+        Assert.That(lightUid, Is.Not.Null, $"{what}: carries no light it has found");
+        Assert.That(SEntMan.TryGetComponent<HandheldLightComponent>(lightUid!.Value, out var handheldLightComponent), Is.True);
+
+        var handheldLightSystem = SEntMan.System<HandheldLightSystem>();
+        Assert.That(handheldLightSystem.TurnOn(mob, (lightUid.Value, handheldLightComponent!)), Is.True, $"{what}: its light does not switch on");
+        Assert.That(handheldLightComponent!.Activated, Is.True);
+        handheldLightSystem.TurnOff((lightUid.Value, handheldLightComponent), makeNoise: false);
+        return lightUid.Value;
+    }
+
+    /// <summary>
+    ///     A raid NT trooper and an elite, in the middle and the core zones, each wear a light in a pocket and track it,
+    ///         and a stock cell lights it for some minutes (24 for the seclite at the time of writing).
+    /// </summary>
+    [Test]
+    public async Task TestTroopersAndElitesCarryAWorkingPocketLight(
+        [Values("KsRaidSpawnerOperativeNtArmedPistol", "KsRaidSpawnerOperativeNtCorePistol", "KsRaidSpawnerOperativeNtArmedXL8", "KsRaidSpawnerOperativeNtCoreXL8")] string spawnerId)
+    {
+        if (!SProtoMan.HasIndex(_moduleRule))
+        {
+            Assert.Ignore($"{_moduleRule} is module data and the module is not here.");
+            return;
+        }
+
+        var map = await Pair.CreateTestMap();
+        await Server.WaitPost(() => SEntMan.SpawnAtPosition(spawnerId, map.GridCoords));
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            var query = SEntMan.AllEntityQueryEnumerator<InventoryComponent, TransformComponent>();
+            EntityUid mob = default;
+            while (query.MoveNext(out var uid, out _, out var transformComponent))
+            {
+                if (transformComponent.MapUid == map.MapUid)
+                    mob = uid;
+            }
+
+            Assert.That(mob, Is.Not.EqualTo(EntityUid.Invalid));
+            var lightUid = AssertCarriesAWorkingLight(mob, spawnerId);
+            Assert.That(SEntMan.System<InventorySystem>().TryGetContainingSlot(lightUid, out var slot), Is.True);
+            Assert.That(slot!.SlotFlags & SlotFlags.POCKET, Is.Not.EqualTo(SlotFlags.NONE), $"{spawnerId}: the light is not in a pocket");
+
+            var handheldLightComponent = SEntMan.GetComponent<HandheldLightComponent>(lightUid);
+            Assert.That(SEntMan.System<PowerCellSystem>().TryGetBatteryFromSlotOrEntity(lightUid, out var battery), Is.True);
+            var seconds = SEntMan.System<SharedBatterySystem>().GetCharge(battery!.Value.AsNullable()) / handheldLightComponent.Wattage;
+            Assert.That(seconds, Is.GreaterThan(5 * 60), $"{spawnerId}: a stock cell lights {seconds / 60f:F1} minutes");
+        });
     }
 
     /// <summary>
