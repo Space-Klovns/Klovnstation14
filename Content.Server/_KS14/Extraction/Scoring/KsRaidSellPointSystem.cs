@@ -7,7 +7,7 @@ namespace Content.Server._KS14.Extraction.Scoring;
 ///     The server's side of the hatch: keeps each hatch's rate on the round's ledger, so clients know whether and how
 ///         much it pays, and credits the scrip of a sale the shared system makes.
 /// </summary>
-public sealed partial class KsRaidSellPointSystem : SharedKsRaidSellPointSystem
+public sealed partial class KsRaidSellPointSystem : KsSharedRaidSellPointSystem
 {
     [Dependency] private KsRaidScoringSystem _scoringSystem = default!;
 

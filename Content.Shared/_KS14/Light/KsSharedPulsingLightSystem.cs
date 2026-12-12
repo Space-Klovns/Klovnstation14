@@ -3,7 +3,7 @@ namespace Content.Shared._KS14.Light;
 /// <summary>
 ///     Starts and stops a light's pulse (<see cref="KsPulsingLightComponent"/>); the client animates it.
 /// </summary>
-public abstract partial class SharedKsPulsingLightSystem : EntitySystem
+public abstract partial class KsSharedPulsingLightSystem : EntitySystem
 {
     /// <summary>
     ///     Pulses the light as <paramref name="pulse"/> says, or stops it pulsing if null.

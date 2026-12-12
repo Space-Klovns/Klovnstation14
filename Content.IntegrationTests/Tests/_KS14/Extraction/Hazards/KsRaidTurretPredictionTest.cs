@@ -27,7 +27,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction.Hazards;
 ///         turret.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsRaidTurretSystem))]
+[TestOf(typeof(KsSharedRaidTurretSystem))]
 public sealed class KsRaidTurretPredictionTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
@@ -46,7 +46,7 @@ public sealed class KsRaidTurretPredictionTest : GameTest
             consoleUid = SEntMan.SpawnAtPosition(_consolePrototype, testMap.GridCoords);
             SEntMan.System<Content.Shared.Power.EntitySystems.SharedPowerReceiverSystem>().SetNeedsPower(consoleUid, false);
             turretUid = SEntMan.SpawnAtPosition(_turretPrototype, testMap.GridCoords);
-            SEntMan.System<SharedKsRaidTurretSystem>().Link(
+            SEntMan.System<KsSharedRaidTurretSystem>().Link(
                 (consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)),
                 (turretUid, SComp<KsRaidTurretComponent>(turretUid)));
             mobUid = SEntMan.SpawnAtPosition(_humanPrototype, testMap.GridCoords);
@@ -130,7 +130,7 @@ public sealed class KsRaidTurretPredictionTest : GameTest
         {
             consoleUid = SEntMan.SpawnAtPosition(_consolePrototype, testMap.GridCoords);
             turretUid = SEntMan.SpawnAtPosition(_turretPrototype, testMap.GridCoords);
-            SEntMan.System<SharedKsRaidTurretSystem>().Link(
+            SEntMan.System<KsSharedRaidTurretSystem>().Link(
                 (consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)),
                 (turretUid, SComp<KsRaidTurretComponent>(turretUid)));
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, SEntMan.SpawnAtPosition(_humanPrototype, testMap.GridCoords));
@@ -145,7 +145,7 @@ public sealed class KsRaidTurretPredictionTest : GameTest
 
         await Server.WaitPost(() =>
         {
-            SEntMan.System<SharedKsRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Rogue);
+            SEntMan.System<KsSharedRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Rogue);
         });
         await Pair.RunTicksSync(20);
 

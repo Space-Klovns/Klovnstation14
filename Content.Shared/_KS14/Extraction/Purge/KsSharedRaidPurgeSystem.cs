@@ -6,7 +6,7 @@ namespace Content.Shared._KS14.Extraction.Purge;
 /// <summary>
 ///     The raid map's purge clock (<see cref="KsRaidPurgeClockComponent"/>): the only way it is written.
 /// </summary>
-public abstract partial class SharedKsRaidPurgeSystem : EntitySystem
+public abstract partial class KsSharedRaidPurgeSystem : EntitySystem
 {
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 

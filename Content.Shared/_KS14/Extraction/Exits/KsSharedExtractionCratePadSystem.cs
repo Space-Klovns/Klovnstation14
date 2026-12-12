@@ -15,7 +15,7 @@ namespace Content.Shared._KS14.Extraction.Exits;
 public abstract partial class KsSharedExtractionCratePadSystem : EntitySystem
 {
     [Dependency] protected ItemSlotsSystem _itemSlotsSystem = default!;
-    [Dependency] private SharedKsRaidLootSystem _lootSystem = default!;
+    [Dependency] private KsSharedRaidLootSystem _lootSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private EntityQuery<KsRaidManifestCrateComponent> _crateQuery = default!;
 

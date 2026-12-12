@@ -27,7 +27,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 ///         drives.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsRaidDeployPadSystem))]
+[TestOf(typeof(KsSharedRaidDeployPadSystem))]
 public sealed class KsRaidDeployPredictionTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };

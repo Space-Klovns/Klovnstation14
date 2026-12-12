@@ -33,7 +33,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction.Hazards;
 ///         stands up in it, sets it off again; the garrison, a crawler, an item and a dark or cut post do nothing; a post that is destroyed still rings. Every duration is read from the prototypes.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsTripwireSystem))]
+[TestOf(typeof(KsSharedTripwireSystem))]
 public sealed class KsTripwireTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;

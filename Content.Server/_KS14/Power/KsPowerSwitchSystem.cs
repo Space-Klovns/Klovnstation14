@@ -3,7 +3,7 @@ using Content.Shared._KS14.Power;
 
 namespace Content.Server._KS14.Power;
 
-public sealed partial class KsPowerSwitchSystem : SharedKsPowerSwitchSystem
+public sealed partial class KsPowerSwitchSystem : KsSharedPowerSwitchSystem
 {
     [Dependency] private EntityQuery<PowerSupplierComponent> _supplierQuery = default!;
 

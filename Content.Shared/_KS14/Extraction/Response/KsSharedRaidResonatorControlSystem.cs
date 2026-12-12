@@ -14,7 +14,7 @@ namespace Content.Shared._KS14.Extraction.Response;
 ///         stage the server's override sets, it says what it is doing when examined, and a contractor can work at it to
 ///         stop the override.
 /// </summary>
-public sealed partial class SharedKsRaidResonatorControlSystem : EntitySystem
+public sealed partial class KsSharedRaidResonatorControlSystem : EntitySystem
 {
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;

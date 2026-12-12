@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.Extraction.Deployment;
 ///     Stands on a raid map and takes whoever holds on to it for <see cref="ExtractDelay"/> back to a return point,
 ///         while the raid is open. Whether it is live is networked, so a client predicts it starting or refusing.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(SharedKsExtractionPointSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(KsSharedExtractionPointSystem))]
 public sealed partial class KsExtractionPointComponent : Component
 {
     [DataField]

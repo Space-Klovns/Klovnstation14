@@ -14,7 +14,7 @@ namespace Content.Shared._KS14.Extraction.Devices;
 ///         and the buzz's popup, which the holder's client shows on its own clock and the server sends to be matched
 ///         to it. Setting the raid state is the server's alone.
 /// </summary>
-public abstract partial class SharedKsRaidWatchSystem : EntitySystem
+public abstract partial class KsSharedRaidWatchSystem : EntitySystem
 {
     [Dependency] protected IGameTiming _timing = default!;
     [Dependency] protected SharedPopupSystem _popupSystem = default!;
@@ -27,7 +27,7 @@ public abstract partial class SharedKsRaidWatchSystem : EntitySystem
 
     private static readonly LocId IdleMessage = "ks-extraction-watch-examine-idle";
     private static readonly LocId TimeMessage = "ks-extraction-watch-examine-time";
-    private static readonly LocId PurgeMessage = "ks-extraction-watch-examine-purge";
+    private static readonly LocId ExaminePurgeMessage = "ks-extraction-watch-examine-purge";
     private static readonly LocId GarbledMessage = "ks-extraction-watch-examine-garbled";
 
     /// <summary>
@@ -65,7 +65,7 @@ public abstract partial class SharedKsRaidWatchSystem : EntitySystem
                 args.PushMarkup(Loc.GetString(TimeMessage, ("minutes", minutes), ("seconds", seconds)));
                 break;
             case KsRaidWatchPhase.Purging:
-                args.PushMarkup(Loc.GetString(PurgeMessage));
+                args.PushMarkup(Loc.GetString(ExaminePurgeMessage));
                 break;
             default:
                 args.PushMarkup(Loc.GetString(IdleMessage));

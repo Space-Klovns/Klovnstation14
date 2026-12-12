@@ -12,7 +12,7 @@ namespace Content.Shared._KS14.Extraction.Devices;
 ///         holder's radiation) the server tells the holder.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
-[Access(typeof(SharedKsRaidWatchSystem))]
+[Access(typeof(KsSharedRaidWatchSystem))]
 public sealed partial class KsRaidWatchComponent : Component
 {
     /// <summary>

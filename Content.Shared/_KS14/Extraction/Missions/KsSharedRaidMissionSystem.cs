@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.Extraction.Missions;
 ///     Reads the missions a board shows and keeps its copy and its look in step. The server's
 ///         <c>KsRaidMissionSystem</c> decides what is posted; this is all a client or another shared system needs.
 /// </summary>
-public abstract partial class SharedKsRaidMissionSystem : EntitySystem
+public abstract partial class KsSharedRaidMissionSystem : EntitySystem
 {
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;

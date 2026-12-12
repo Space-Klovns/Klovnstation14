@@ -42,7 +42,7 @@ public sealed partial class KsRaidOverrideSystem : EntitySystem
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
     [Dependency] private KsRaidAnnouncementSystem _raidAnnouncementSystem = default!;
     [Dependency] private NpcHomeSystem _npcHomeSystem = default!;
-    [Dependency] private SharedKsRaidResonatorControlSystem _consoleSystem = default!;
+    [Dependency] private KsSharedRaidResonatorControlSystem _consoleSystem = default!;
     [Dependency] private EntityQuery<KsRaidOverrideComponent> _overrideQuery = default!;
     [Dependency] private EntityQuery<KsRaidOverrideStateComponent> _stateQuery = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;

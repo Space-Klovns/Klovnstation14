@@ -22,7 +22,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 ///         slow to come here). Mechanism test on a locator of its own, in the test rule's raid.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsRaidPinpointerSystem))]
+[TestOf(typeof(KsSharedRaidPinpointerSystem))]
 public sealed class KsRaidPinpointerPredictionTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };

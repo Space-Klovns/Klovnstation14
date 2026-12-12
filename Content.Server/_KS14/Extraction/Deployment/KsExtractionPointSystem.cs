@@ -9,7 +9,7 @@ namespace Content.Server._KS14.Extraction.Deployment;
 ///         the raid opening to its purge, and takes whoever holds on to one long enough out of the raid, to a return
 ///         point.
 /// </summary>
-public sealed partial class KsExtractionPointSystem : SharedKsExtractionPointSystem
+public sealed partial class KsExtractionPointSystem : KsSharedExtractionPointSystem
 {
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
     [Dependency] private KsRaidTravelSystem _travelSystem = default!;

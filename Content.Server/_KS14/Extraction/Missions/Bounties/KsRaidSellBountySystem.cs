@@ -7,7 +7,7 @@ namespace Content.Server._KS14.Extraction.Missions.Bounties;
 ///     Claims the sell-item missions a sale completed, once it is paid: the first contractor to sell a wanted item
 ///         takes the bounty, and it is crossed off for everyone.
 /// </summary>
-public sealed partial class KsRaidSellBountySystem : SharedKsRaidSellBountySystem
+public sealed partial class KsRaidSellBountySystem : KsSharedRaidSellBountySystem
 {
     [Dependency] private KsRaidMissionSystem _missionSystem = default!;
 

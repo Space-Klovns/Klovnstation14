@@ -18,7 +18,7 @@ namespace Content.Client._KS14.Extraction.Purge;
 ///         frame to the next that a later end time would not undo: a moved end changes everything at once. Off the
 ///         map, or on one with no clock, there is nothing.
 /// </summary>
-public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
+public sealed partial class KsRaidPurgeSystem : KsSharedRaidPurgeSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IPlayerManager _playerManager = default!;

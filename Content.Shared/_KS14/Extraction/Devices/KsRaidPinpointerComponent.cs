@@ -14,7 +14,7 @@ namespace Content.Shared._KS14.Extraction.Devices;
 ///         beacon is, far more than the arrow tells its holder.
 /// </remarks>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
-[Access(typeof(SharedKsRaidPinpointerSystem))]
+[Access(typeof(KsSharedRaidPinpointerSystem))]
 public sealed partial class KsRaidPinpointerComponent : Component
 {
     /// <summary>

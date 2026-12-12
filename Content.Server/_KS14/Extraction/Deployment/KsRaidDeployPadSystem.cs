@@ -13,7 +13,7 @@ namespace Content.Server._KS14.Extraction.Deployment;
 ///         pad say when a raid opens, closes and is cleared away. The pad speaks through popups rather than chat, so
 ///         what it says follows each player's language.
 /// </summary>
-public sealed partial class KsRaidDeployPadSystem : SharedKsRaidDeployPadSystem
+public sealed partial class KsRaidDeployPadSystem : KsSharedRaidDeployPadSystem
 {
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
     [Dependency] private KsRaidLayoutSystem _layoutSystem = default!;

@@ -11,7 +11,7 @@ namespace Content.Server._KS14.Extraction.Scoring;
 ///     Stamps what lies on a raid map when the raid starts as loot, with its price then, and keeps the stamp true as
 ///         stacks split and merge. Items that appear later (debris, gibs, a mob's drops from its own body) are not loot.
 /// </summary>
-public sealed partial class KsRaidLootSystem : SharedKsRaidLootSystem
+public sealed partial class KsRaidLootSystem : KsSharedRaidLootSystem
 {
     [Dependency] private PricingSystem _pricingSystem = default!;
 

@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.Extraction.Devices;
 ///     The beacon locator's shared side: the networked list of live beacons, and picking the nearest of them. The
 ///         server keeps the list and the pinpointer's target; the client drives the arrow from the list.
 /// </summary>
-public abstract partial class SharedKsRaidPinpointerSystem : EntitySystem
+public abstract partial class KsSharedRaidPinpointerSystem : EntitySystem
 {
     [Dependency] protected SharedTransformSystem _transformSystem = default!;
 

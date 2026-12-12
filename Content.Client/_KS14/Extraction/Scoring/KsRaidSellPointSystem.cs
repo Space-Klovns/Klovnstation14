@@ -12,7 +12,7 @@ namespace Content.Client._KS14.Extraction.Scoring;
 ///         or out of anything they carry, a loot stamp or stack count on something they carry, the hatch's rate, and
 ///         their scrip. The window rebuilds once in its next frame, however many arrive.
 /// </summary>
-public sealed partial class KsRaidSellPointSystem : SharedKsRaidSellPointSystem
+public sealed partial class KsRaidSellPointSystem : KsSharedRaidSellPointSystem
 {
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private SharedUserInterfaceSystem _uiSystem = default!;

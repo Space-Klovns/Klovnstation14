@@ -14,7 +14,7 @@ namespace Content.Client._KS14.Extraction.Devices;
 ///         Switching it on is still the server's (upstream's toggle is not predicted). Only a locator the local player
 ///         carries: no other is sent the beacons.
 /// </summary>
-public sealed partial class KsRaidPinpointerSystem : SharedKsRaidPinpointerSystem
+public sealed partial class KsRaidPinpointerSystem : KsSharedRaidPinpointerSystem
 {
     [Dependency] private PinpointerSystem _pinpointerSystem = default!;
     [Dependency] private IPlayerManager _playerManager = default!;

@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.Extraction.Hazards;
 ///     A turret that answers to a <see cref="KsRaidTurretConsoleComponent"/>: its mode sets whom it shoots, whether
 ///         it works at all, and the colour of its lamp and laser sight.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(SharedKsRaidTurretSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(KsSharedRaidTurretSystem))]
 public sealed partial class KsRaidTurretComponent : Component
 {
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
@@ -40,7 +40,7 @@ public sealed partial class KsRaidTurretComponent : Component
 
     /// <summary>
     ///     The console it answers to; null once that is gone, and until it is linked. Kept in step with the console's
-    ///         <see cref="KsRaidTurretConsoleComponent.Turrets"/> by <see cref="SharedKsRaidTurretSystem"/>, so read-only
+    ///         <see cref="KsRaidTurretConsoleComponent.Turrets"/> by <see cref="KsSharedRaidTurretSystem"/>, so read-only
     ///         in VV.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]

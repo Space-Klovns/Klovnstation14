@@ -13,7 +13,7 @@ namespace Content.Shared._KS14.Extraction.Deployment;
 ///         do-after) or refusing, and its examine text, from whether the server networks it as live. Taking anyone
 ///         out of the raid is the server's alone (<see cref="Extract"/>).
 /// </summary>
-public abstract partial class SharedKsExtractionPointSystem : EntitySystem
+public abstract partial class KsSharedExtractionPointSystem : EntitySystem
 {
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;

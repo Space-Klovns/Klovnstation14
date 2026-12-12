@@ -9,14 +9,14 @@ namespace Content.Client._KS14.Extraction.Scoring;
 
 /// <summary>
 ///     Builds what the hatch's window shows from state the client already has: what the player carries
-///         (<see cref="SharedKsRaidLootSystem.CollectCarried"/>, the same list the server checks a sale against), the loot
+///         (<see cref="KsSharedRaidLootSystem.CollectCarried"/>, the same list the server checks a sale against), the loot
 ///         stamps, the hatch's rate and the player's scrip. Names and places in the player's language.
 /// </summary>
 public sealed class KsRaidSellHatchModelBuilder
 {
     private readonly IEntityManager _entityManager;
     private readonly ContentLocalizationManager _contentLocalizationManager;
-    private readonly SharedKsRaidLootSystem _lootSystem;
+    private readonly KsSharedRaidLootSystem _lootSystem;
     private readonly InventorySystem _inventorySystem;
     private readonly List<KsRaidCarriedItem> _carried = new();
 
@@ -24,7 +24,7 @@ public sealed class KsRaidSellHatchModelBuilder
     {
         _entityManager = entityManager;
         _contentLocalizationManager = contentLocalizationManager;
-        _lootSystem = entityManager.System<SharedKsRaidLootSystem>();
+        _lootSystem = entityManager.System<KsSharedRaidLootSystem>();
         _inventorySystem = entityManager.System<InventorySystem>();
     }
 

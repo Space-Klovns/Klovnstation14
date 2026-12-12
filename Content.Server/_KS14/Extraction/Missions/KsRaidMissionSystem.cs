@@ -15,7 +15,7 @@ namespace Content.Server._KS14.Extraction.Missions;
 ///         mission for a contractor. What completes a mission is for the system of its kind to decide, and then to call
 ///         <see cref="TryClaim"/>; nothing here knows a kind.
 /// </summary>
-public sealed partial class KsRaidMissionSystem : SharedKsRaidMissionSystem
+public sealed partial class KsRaidMissionSystem : KsSharedRaidMissionSystem
 {
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private KsAnnouncementSystem _announcementSystem = default!;

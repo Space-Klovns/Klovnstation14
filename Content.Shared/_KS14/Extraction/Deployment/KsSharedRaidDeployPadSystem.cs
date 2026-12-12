@@ -13,7 +13,7 @@ namespace Content.Shared._KS14.Extraction.Deployment;
 ///         refusing, and what it says on examine, from the raid state the server networks on the pad. Sending anyone
 ///         into the raid is the server's alone (<see cref="Deploy"/>).
 /// </summary>
-public abstract partial class SharedKsRaidDeployPadSystem : EntitySystem
+public abstract partial class KsSharedRaidDeployPadSystem : EntitySystem
 {
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] protected SharedPopupSystem _popupSystem = default!;

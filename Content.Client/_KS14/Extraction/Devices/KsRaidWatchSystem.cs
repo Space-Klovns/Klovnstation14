@@ -14,7 +14,7 @@ namespace Content.Client._KS14.Extraction.Devices;
 ///         the server sends the same popup on the same tick, which is matched to this one. The crackle of a garbled dial
 ///         is this client's alone. The purge, the stutters and the radiation ticks are the server's.
 /// </summary>
-public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
+public sealed partial class KsRaidWatchSystem : KsSharedRaidWatchSystem
 {
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
