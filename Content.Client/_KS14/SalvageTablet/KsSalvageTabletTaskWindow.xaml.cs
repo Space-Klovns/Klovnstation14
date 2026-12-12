@@ -29,7 +29,7 @@ public sealed partial class KsSalvageTabletTaskWindow : FancyWindow
     private readonly KsTguiProgressBar _progressBar;
     private readonly Label _rewardLabel;
     private readonly Label _timeLabel;
-    private readonly RichTextLabel _oreHintLabel;
+    private readonly RichTextLabel _hintLabel;
 
     private TimeSpan? _endTime;
     private TimeSpan _nextDropTime;
@@ -57,15 +57,14 @@ public sealed partial class KsSalvageTabletTaskWindow : FancyWindow
         _rewardLabel = new Label();
         _progressBar = new KsTguiProgressBar { MinValue = 0, MaxValue = 1 };
         _timeLabel = new Label();
-        // Wraps, within the window's width: how ore is counted isn't obvious, and the line runs long in Russian.
-        _oreHintLabel = new RichTextLabel { MaxWidth = 280, Visible = false };
-        _oreHintLabel.SetMessage(FormattedMessage.FromUnformatted(Loc.GetString("ks-salvage-tablet-task-ore-hint")));
+        // Wraps, within the window's width: a hint can run long, in Russian above all.
+        _hintLabel = new RichTextLabel { MaxWidth = 280, Visible = false };
 
         var text = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = 6 };
         text.AddChild(_rewardLabel);
         text.AddChild(_progressBar);
         text.AddChild(_timeLabel);
-        text.AddChild(_oreHintLabel);
+        text.AddChild(_hintLabel);
         TextHost.AddChild(KsSalvageTabletTaskCard.MakePlaque(text));
 
         TrackButton.OnPressed += _ => OnTrack?.Invoke(Task);
@@ -95,7 +94,10 @@ public sealed partial class KsSalvageTabletTaskWindow : FancyWindow
             return;
 
         Title = Loc.GetString(taskPrototype.Name);
-        _oreHintLabel.Visible = taskPrototype.Objective is KsSalvageOreObjective;
+        if (taskPrototype.Objective.Hint is { } hint)
+            _hintLabel.SetMessage(FormattedMessage.FromUnformatted(Loc.GetString(hint)));
+
+        _hintLabel.Visible = taskPrototype.Objective.Hint != null;
         _iconView.SetPrototype(taskPrototype.Icon);
         _rewardLabel.Text = Loc.GetString("ks-salvage-tablet-task-reward-long",
             ("points", taskPrototype.PointsPerUnit * task.Amount),
