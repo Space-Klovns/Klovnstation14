@@ -15,7 +15,7 @@ Coding conventions for this repo. Written for coding agents first, humans second
 
 ## Skills: read them, every time
 
-Much of this guide lives in skills under `.claude/skills/`. **Before working on anything in the table, call the Skill tool for each matching row**, even when the change looks small or you think you know the area. The stubs in this file are summaries; the rules and the traps that fail silently are in the skills. Reading one costs far less than a wrong guess. Read `events`, `component-state`, `engine-traps`, `partial-prototypes` and `localization` whole. For large area skills (`npc-htn`, `tgui`, ...), read the overview and every section your change touches. When several rows match, read them all; they cover different traps and don't override each other. A subagent prompt names the skills its task needs and, in case the agent has no Skill tool, their paths (`.claude/skills/<name>/SKILL.md`).
+Much of this guide lives in skills under `.claude/skills/`. **Before working on anything in the table, call the Skill tool for each matching row**, even when the change looks small or you think you know the area. The stubs in this file are summaries; the rules and the traps that fail silently are in the skills. Read `events`, `component-state`, `engine-traps`, `partial-prototypes` and `localization` whole. For large area skills (`npc-htn`, `tgui`, ...), read the overview and every section your change touches. When several rows match, read them all; they cover different traps and don't override each other. A subagent prompt names the skills its task needs and, in case the agent has no Skill tool, their paths (`.claude/skills/<name>/SKILL.md`).
 
 | When the work touches | Read |
 | --- | --- |
@@ -24,7 +24,7 @@ Much of this guide lives in skills under `.claude/skills/`. **Before working on 
 | Adding or changing a component or its fields; networked state, `[Access]`, VV, map saves, `UninitializedSaveTest` | `component-state` |
 | Any cvar; `stackalloc`, `unsafe`, `Span` return types, `Unsafe`/`MemoryMarshal`/`CollectionsMarshal`, or any `System.*` API you can't find used elsewhere in `Content.*` | `engine-traps` |
 | Float or `Vector2`/coordinate fields in client-sent messages; randomness in shared code; timers and `TimeSpan` fields | `engine-traps` |
-| Work inside engine callbacks (reparenting, grids, maps); an overlay, `Control` or viewport that holds a system | `engine-traps` |
+| Work inside engine callbacks (reparenting, grids, maps); an overlay, `Control` or viewport that holds a system; `[Dependency]` fields outside an `EntitySystem` | `engine-traps` |
 | Changing an upstream prototype from a fork file (`Partials`) | `partial-prototypes` |
 | Any popup, examine text, verb label, prototype name, `.ftl` file | `localization` (a popup from shared code: also §4 *Popups*) |
 | Spawning from predicted shared code, predicted effects | `prediction` |
@@ -144,13 +144,7 @@ if (Content.Client._KS14.Portal.KsPortalRenderSystem.PassActive /* KS14: added *
 
 ## 4. Code style and upstream SS14 standards
 
-Klovnstation 14 follows upstream Space Wizards' Den coding standards. Read and apply before any PR touching C# or YAML:
-
-- [Codebase info](https://docs.spacestation14.com/en/general-development/codebase-info.html) — landing page for the full conventions tree.
-- [Conventions](https://docs.spacestation14.com/en/general-development/codebase-info/conventions.html) — naming, comments, ECS rules (components hold *only* data; systems hold logic; events are struct `[ByRefEvent]`s named `...Event` with `OnXEvent` handlers), XAML/UI, performance, `TimeSpan`/field-deltas, YAML, localization, in-/out-of-simulation split. Primary document.
-- [Codebase organization](https://docs.spacestation14.com/en/general-development/codebase-info/codebase-organization.html) — project split, file layout, prototype organization (`base.yml` + per-type files, no `misc/` folders).
-- [Pull-request guidelines](https://docs.spacestation14.com/en/general-development/codebase-info/pull-request-guidelines.html) — separate PRs per feature/bug fix/refactor, test in-game, no web edits, no force-push after reviews.
-- [Style guide](https://docs.spacestation14.com/en/general-development/codebase-info/style-guide.html) — C# formatting.
+Klovnstation 14 follows upstream Space Wizards' Den coding standards ([codebase info](https://docs.spacestation14.com/en/general-development/codebase-info.html)). Read the [conventions](https://docs.spacestation14.com/en/general-development/codebase-info/conventions.html) and [style guide](https://docs.spacestation14.com/en/general-development/codebase-info/style-guide.html) before a PR touching C# or YAML; see also [codebase organization](https://docs.spacestation14.com/en/general-development/codebase-info/codebase-organization.html) and [PR guidelines](https://docs.spacestation14.com/en/general-development/codebase-info/pull-request-guidelines.html) (one PR per feature, fix or refactor; test in game; no web edits; no force-push after review). The essentials: components hold only data and systems hold the logic; prefer `TimeSpan` end times to accumulated deltas; every player-facing string is localised; prototypes go in `base.yml` plus per-type files, never a `misc/` folder.
 
 **One exception to upstream**: `codebase-organization` puts game code directly under `Content.Client/Shared/Server`. New fork code goes under `_KS14/` instead (§2). Upstream files edited in place keep their layout and carry markers (§3). Don't relocate or reformat **upstream** code unless you're already changing it: every move is a merge conflict paid for nothing. Fork code under `_KS14/` merges cleanly and is fair game to tidy whenever it has drifted from these rules.
 
@@ -259,17 +253,7 @@ Enforce "only written through this system" with `[Access(typeof(TheSystem))]` (a
 ### Dependencies and queries (C#)
 
 - **`[Dependency]` fields are writable, and their class `partial`** (source-generated injection): `[Dependency] private EntityLookupSystem _entityLookupSystem = default!;`.
-- **Don't re-declare what the base already injects.** A second field pointing at the same object compiles, works, and reads as if the two might differ; nothing warns. The inherited names break the verbosity rule, and that's fine.
-
-| Base type | Inherited member | Type |
-| --- | --- | --- |
-| `EntitySystem` (incl. `GameRuleSystem<T>`) | `EntityManager`, `ProtoMan`, `Factory`, `LogManager` / `Log`, `Loc` | `EntityManager`, `IPrototypeManager`, `IComponentFactory`, `ILogManager` / `ISawmill`, `ILocalizationManager` |
-| `BoundUserInterface` | `EntMan`, `PlayerManager`, `UiSystem` | `IEntityManager`, `ISharedPlayerManager`, `SharedUserInterfaceSystem` |
-| `Overlay` | `OverlayManager` | `IOverlayManager` (resolved in its constructor) |
-| `LocalizedCommands` | `LocalizationManager`, or `Loc` | `ILocalizationManager` |
-| `LocalizedEntityCommands` | the above, plus `EntityManager` | `EntityManager` |
-| `ToolshedCommand` | `Toolshed`, `Loc` | `ToolshedManager`, `ILocalizationManager` |
-
+- **Don't re-declare what the base already injects.** A second field pointing at the same object compiles, works, and reads as if the two might differ; nothing warns. The inherited names break the verbosity rule, and that's fine. `EntitySystem` gives `EntityManager`, `ProtoMan`, `Factory`, `Log` and `Loc`; the members `BoundUserInterface`, `Overlay` and the command bases inherit are tabled in skill `engine-traps`.
 - **Not everything on a base is visible**: `EntitySystem` injects `ISharedPlayerManager` and `IReplayRecordingManager` *privately*, so declaring your own is correct. And only `EntitySystem` has `ProtoMan`: an overlay, BUI, window, manager or HTN operator declares its own `IPrototypeManager`. Check the base before you declare.
 - **Use `EntityManager.TransformQuery` and `MetaQuery`**, not your own `EntityQuery<TransformComponent>` or `<MetaDataComponent>`. `Transform(uid)` and `MetaData(uid)` are fine when you only need the component.
 - **Inject `EntityQuery<T>`** (`[Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;`) rather than calling `GetEntityQuery<T>()` in `Initialize`: the systems' dependency collection (`IEntitySystemManager.DependencyCollection`) resolves queries and systems, unlike the default `IoCManager` one. Fall back to `GetEntityQuery<T>()` only where injection isn't available. Non-systems (overlays, UI, managers) can use `SystemCollectionHookManager.HookAction(collection => collection.InjectDependencies(overlay, oneOff: true))`.
@@ -344,7 +328,7 @@ dotnet build Content.Shared/Content.Shared.csproj -c Release                    
 dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~_KS14"   # assertions
 ```
 
-It bites hardest in test prototypes, where a wrong component combination is legal C# and YAML and only a debug assert objects: `SharedMoverController.HandleMobMovement` asserts that anything with an `InputMover` is a `KinematicController`, so a test mob with `bodyType: Dynamic` passes every Release run and fails every Debug one. The same goes for stack invariants, `Resolve` with `logMissing`, and the engine's transform and physics checks.
+It bites hardest in test prototypes, where a wrong component combination is legal C# and YAML and only a Debug assert objects (examples in skill `integration-testing`).
 
 Integration-test compile errors CI catches:
 
@@ -362,7 +346,7 @@ Each of these produced working, compiling, apparently-tested code that was wrong
 
 ### The sandbox rejects APIs no build warns about
 
-Content is checked against a whitelist only when a real client loads it; both builds pass. **Run `SandboxTest` whenever you use an API content hasn't used before** (`dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~SandboxTest"`, about 20 s). Known refusals: `stackalloc`, `unsafe`/pointers, methods *returning* `Span<T>`, `CollectionsMarshal`/`Unsafe`/`MemoryMarshal`, `System.Buffer`, `System.Tuple`, `System.Diagnostics.Debug`/`ConditionalAttribute`, `"..."u8`, non-empty collection expressions targeting `List<T>`, `new()` constraints. Full list and fixes: skill `engine-traps`. "Pool manager has not been initialized" across many tests is one pool-setup failure: find the single result that failed differently. When the sandbox forces a worse implementation, leave `// TODO SANDBOX: <what you'd use, and why>`.
+Content is checked against a whitelist only when a real client loads it; both builds pass. **Run `SandboxTest` whenever you use an API content hasn't used before** (`dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~SandboxTest"`). Known refusals: `stackalloc`, `unsafe`/pointers, methods *returning* `Span<T>`, `CollectionsMarshal`/`Unsafe`/`MemoryMarshal`, `System.Buffer`, `System.Tuple`, `System.Diagnostics.Debug`/`ConditionalAttribute`, `"..."u8`, non-empty collection expressions targeting `List<T>`, `new()` constraints. Full list and fixes: skill `engine-traps`. "Pool manager has not been initialized" across many tests is one pool-setup failure: find the single result that failed differently. When the sandbox forces a worse implementation, leave `// TODO SANDBOX: <what you'd use, and why>`.
 
 ### Client-sent numbers
 
@@ -370,11 +354,11 @@ The server flushes NaN only in plain `float`/`double`/`Half` message fields. Not
 
 ### Only one system may subscribe to a given component and event pair
 
-A second subscription for the same pair throws `Duplicate Subscriptions for comp=<Component>, event=<Event>` at **startup**, which breaks every test at SetUp and reads as "everything is broken". A partial system split over files can't subscribe to one pair twice: call into the second file from the one handler. Where unrelated systems need the same moment, the component's owner re-broadcasts it as an event of its own (`KsZLevelTransitEvents.cs`).
+A second subscription to the same pair throws `Duplicate Subscriptions` at startup and breaks every test at SetUp. Call into the second place from the one handler, or have the component's owner re-broadcast. Details: skill `events`.
 
 ### Clean up on `ComponentShutdown`, not `EntityTerminatingEvent`
 
-`EntityTerminatingEvent` fires only when the entity is deleted; `ComponentShutdown` also covers the component being removed, since deleting an entity shuts down each component. Undo a component's setup on its shutdown, and skip the parts that are pointless when the whole entity is going with `Terminating(uid)`. If another system already has that pair, call into yours from its handler (`PuddleSystem.OnPuddleCacheShutdown` for `KsHotPuddleSystem`).
+`EntityTerminatingEvent` misses a component removed from a living entity; `ComponentShutdown` covers both, so undo a component's setup there. Details: skill `component-state`.
 
 ### Tests
 
@@ -433,6 +417,6 @@ The cost of a session is roughly its context size times its turn count. Spend to
 - **Keep tool output small.** Build and test output goes to a file. Read the result line (`Passed!`/`Failed!`), the first `error CS` and the first failure block of each kind, and open more of the file when those don't explain it. Filter tests to the feature (`--filter "FullyQualifiedName~<Feature>"`) rather than running the whole suite, then widen the filter once the feature is green.
 - **Run long commands in the background** and wait for the notification rather than polling.
 - **Batch independent tool calls** in one message.
-- **Subagents only when they pay off.** Do lookups of a few tool calls yourself. Use `Explore` (or a cheaper model, where you can choose one) for a sweep across many files, or to keep a long build or test log out of your context. Parallel agents are fine for independent work, especially read-only (scouting, design, review). Agents that edit or build at the same time need disjoint files and separate output dirs. For many agents, or a large orchestrated task, suggest the `director` skill and let the user decide.
-- **Brief subagents with what they can't find themselves**: the goal, verified facts with `file:line`, what's already been ruled out, and the CLAUDE.md sections and skills to read. Give facts from the code with `file:line`; name docs and skills rather than pasting their text. Reuse an agent with `SendMessage` for a follow-up in the area it already knows.
+- **Subagents only when they pay off.** Do lookups of a few tool calls yourself; use `Explore` (or a cheaper model) for a sweep across many files or to keep a long log out of your context. Parallel agents are fine for independent, especially read-only, work; agents that edit or build at once need disjoint files and separate output dirs. For a large orchestrated task, suggest the `director` skill and let the user decide.
+- **Brief subagents with what they can't find themselves**: the goal, verified facts with `file:line`, what's already ruled out, and the sections and skills to read (by name, not pasted). Reuse an agent with `SendMessage` for a follow-up in its area.
 - **Two `dotnet` processes must not build the same output directory at once.** They lock each other's `bin/`/`obj/` files and fail with file-in-use errors that look like code errors. Parallel agents build into separate output dirs or take turns. The user's running client or debugger locks `bin/` too.

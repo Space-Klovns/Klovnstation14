@@ -36,7 +36,7 @@ Everything under `Robust.{Shared,Client,Server}/GameObjects/`, subfolders includ
 - **`[AutoPausedField]`** (with `[AutoGenerateComponentPause]`) shifts a `TimeSpan`, `TimeSpan?` or `Dictionary<TKey, TimeSpan>` forward by however long the entity was paused, and dirties it if it's also `[AutoNetworkedField]`. Use it on every absolute end time, or paused timers expire the moment they unpause.
 - **A sound played from a system starts on a tick**, so a clip queued for when the last one ends starts up to a tick late: queue it a tick early (`TickPeriod`) to loop without a gap (`KsSharedLawnmowerBladesSystem.PickDriveSound`).
 - **`ValueList<T>`** (`Robust.Shared.Collections`) is a `List<T>` in a struct, for method-local scratch lists. A copy shares the array but not the count, so pass it by `ref`; it doesn't throw if changed while enumerated.
-- **An enum's `Equals` boxes both sides** (it's `System.Enum`'s, taking `object`): two allocations where `==` is one integer compare. It matters in bulk: `PathfindingData.Equals` boxed `PathfindingBreadcrumbFlag`s under every `PathPoly` lookup, about 230 KB and 60% of an NPC tactical search's allocations. Use `==`, `!=` or `(flags & Flag) != 0`, above all in any `IEquatable<T>.Equals` or `GetHashCode` of a dictionary key, which runs on every lookup. `HasFlag` doesn't box on current .NET, but `&` doesn't rely on the JIT. To find allocations, `GC.GetTotalAllocatedBytes(precise: true)` says how much and an `EventListener` on `Microsoft-Windows-DotNETRuntime` (GC keyword `0x1`, `Verbose`) gets `GCAllocationTick` events naming the type; both work in integration tests.
+- **An enum's `Equals` boxes both sides** (it's `System.Enum`'s, taking `object`): two allocations where `==` is one integer compare. It matters in bulk: `PathfindingData.Equals` boxed `PathfindingBreadcrumbFlag`s under every `PathPoly` lookup and was most of an NPC tactical search's allocations. Use `==`, `!=` or `(flags & Flag) != 0`, above all in any `IEquatable<T>.Equals` or `GetHashCode` of a dictionary key, which runs on every lookup. `HasFlag` doesn't box on current .NET, but `&` doesn't rely on the JIT. To find allocations, `GC.GetTotalAllocatedBytes(precise: true)` says how much and an `EventListener` on `Microsoft-Windows-DotNETRuntime` (GC keyword `0x1`, `Verbose`) gets `GCAllocationTick` events naming the type; both work in integration tests.
 
 ## CVars: unsubscribe from anything that doesn't live as long as the process
 
@@ -67,7 +67,7 @@ The same applies to every other process-lifetime registry: `IPlayerManager` and 
 
 ## CVars: `CLIENTONLY` is not "a client-side setting"
 
-`CLIENTONLY`/`SERVERONLY` mean "don't register this on the other side at all". Shared code touching one throws there (`KeyNotFoundException: The given key 'klovn.zlevel.parallax_strength' was not present`), and from `Initialize` that stops the server and fails every test at SetUp. Pick by **who reads it**:
+`CLIENTONLY`/`SERVERONLY` mean "don't register this on the other side at all". Shared code touching one throws there (`KeyNotFoundException: The given key '<cvar name>' was not present`), and from `Initialize` that stops the server and fails every test at SetUp. Pick by **who reads it**:
 
 | Read from | Changed by | Flags |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ In tests, `OverrideCVar(Side.Server, ...)` on a `CLIENT` cvar is silently ignore
 
 ## The sandbox rejects APIs no build warns about
 
-Content assemblies are type-checked against a whitelist at load, not at compile time. Both configurations build clean, and a real client fails at connect with `Sandbox violation: Access to method not allowed: ...`. **Only `SandboxTest` checks it** (`Content.IntegrationTests/Tests/Utility/SandboxTest.cs`, about 20 s): it starts its own client and calls `CheckSandboxed` on `Content.Client` and `Content.Shared`, which applies the whitelist *and* ILVerify. Pooled pairs load content through `TestingModLoader`, whose `SetEnableSandboxing` does nothing, so a `stackalloc` planted in `Content.Shared` leaves every other test green. Run it whenever you use an API content hasn't used before:
+Content assemblies are type-checked against a whitelist at load, not at compile time. Both configurations build clean, and a real client fails at connect with `Sandbox violation: Access to method not allowed: ...`. **Only `SandboxTest` checks it** (`Content.IntegrationTests/Tests/Utility/SandboxTest.cs`): it starts its own client and calls `CheckSandboxed` on `Content.Client` and `Content.Shared`, which applies the whitelist *and* ILVerify. Pooled pairs load content through `TestingModLoader`, whose `SetEnableSandboxing` does nothing, so a `stackalloc` planted in `Content.Shared` leaves every other test green. Run it whenever you use an API content hasn't used before:
 
 ```sh
 dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~SandboxTest"
@@ -118,3 +118,16 @@ Some engine events are raised mid-operation, with the engine's iteration, broadp
 ## Never leak the old entity world past a reconnect
 
 **A client builds new entity systems on every connection, but the overlay manager, the UI and the viewports outlive them.** Something that lives longer than the systems (an overlay that is never removed, a `Control`, a `ScalingViewport`) and caches a system in a field (`_system ??= _entityManager.System<T>()`) keeps the old connection's whole entity world alive, and keeps drawing with it. Look the system up each time it is used (`_system = _entityManager.System<T>();`, one dictionary read), or resolve it in `BeforeDraw`. `KsReconnectReleasesOldWorldTest` checks that a reconnect releases the old world.
+
+## Members a base type already injects
+
+Don't re-declare these (CLAUDE.md §4 *Dependencies and queries*):
+
+| Base type | Inherited member | Type |
+| --- | --- | --- |
+| `EntitySystem` (incl. `GameRuleSystem<T>`) | `EntityManager`, `ProtoMan`, `Factory`, `LogManager` / `Log`, `Loc` | `EntityManager`, `IPrototypeManager`, `IComponentFactory`, `ILogManager` / `ISawmill`, `ILocalizationManager` |
+| `BoundUserInterface` | `EntMan`, `PlayerManager`, `UiSystem` | `IEntityManager`, `ISharedPlayerManager`, `SharedUserInterfaceSystem` |
+| `Overlay` | `OverlayManager` | `IOverlayManager` (resolved in its constructor) |
+| `LocalizedCommands` | `LocalizationManager`, or `Loc` | `ILocalizationManager` |
+| `LocalizedEntityCommands` | the above, plus `EntityManager` | `EntityManager` |
+| `ToolshedCommand` | `Toolshed`, `Loc` | `ToolshedManager`, `ILocalizationManager` |

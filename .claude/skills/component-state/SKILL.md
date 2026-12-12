@@ -118,3 +118,7 @@ It fails with `modifies component on spawn: <Comp>. Modified yaml: ...`. Fixes:
 - A component added, removed or changed on spawn (anchoring at spawn makes `Physics` static, for one): put it in the prototype as it ends up, or do it in `MapInit`.
 
 The test's own exclusions (`Metadata`/`Transform`/`Fixtures`, test prototypes, the `DEBUG` suffix) are not a fix.
+
+## Clean up on `ComponentShutdown`, not `EntityTerminatingEvent`
+
+`EntityTerminatingEvent` fires only when the entity is deleted; `ComponentShutdown` also covers the component being removed, since deleting an entity shuts down each component. Undo a component's setup on its shutdown, and skip the parts that are pointless when the whole entity is going with `Terminating(uid)`. If another system already has that pair, call into yours from its handler (`PuddleSystem.OnPuddleCacheShutdown` for `KsHotPuddleSystem`).
