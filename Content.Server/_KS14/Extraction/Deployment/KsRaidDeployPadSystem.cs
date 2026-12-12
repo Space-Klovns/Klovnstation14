@@ -55,7 +55,7 @@ public sealed partial class KsRaidDeployPadSystem : SharedKsRaidDeployPadSystem
         if (!_ruleSystem.TryGetActiveRule(out var rule))
             return;
 
-        var (state, stateEnd) = GetPadState(rule.Comp.Phase, rule.Comp.PhaseEnd, rule.Comp.RaidIndex < rule.Comp.Raids.Count);
+        var (state, stateEnd) = GetPadState(rule.Comp.Phase, rule.Comp.PhaseEnd, _ruleSystem.HasRaidsLeft(rule));
         SetState(entity, state, stateEnd);
     }
 

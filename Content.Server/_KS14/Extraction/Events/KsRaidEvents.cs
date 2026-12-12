@@ -13,8 +13,7 @@ namespace Content.Server._KS14.Extraction.Events;
 /// </summary>
 /// <param name="PhaseEnd">The rule's <see cref="KsExtractionRuleComponent.PhaseEnd"/>.</param>
 /// <param name="RaidsLeft">
-///     Whether the rule's <see cref="KsExtractionRuleComponent.RaidIndex"/> still names one of its raids: in an
-///         intermission, whether another raid is to come.
+///     Whether the rule has another raid to make (<c>HasRaidsLeft</c>): in an intermission, whether one is to come.
 /// </param>
 [ByRefEvent]
 public readonly record struct KsRaidPhaseChangedEvent(EntityUid RuleUid, KsRaidPhase Phase, TimeSpan PhaseEnd, bool RaidsLeft);

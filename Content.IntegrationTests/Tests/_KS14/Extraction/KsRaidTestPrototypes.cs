@@ -34,6 +34,9 @@ public sealed class KsRaidTestIds
     public readonly ProtoId<KsRaidThemePrototype> UnplaceableCappedThemeId = "KsTestRaidThemeUnplaceableCapped";
     public readonly EntProtoId CrowdedRuleId = "KsTestExtractionRuleCrowded";
     public readonly EntProtoId FlakyRuleId = "KsTestExtractionRuleFlaky";
+    public readonly EntProtoId EndlessRuleId = "KsTestExtractionRuleEndless";
+    public readonly EntProtoId NonEndingRuleId = "KsTestExtractionRuleNonEnding";
+    public readonly EntProtoId EndlessFailingRuleId = "KsTestExtractionRuleEndlessFailing";
     public readonly EntProtoId RoofLitRuleId = "KsTestExtractionRuleRoofLit";
     public readonly EntProtoId SealedCoreRuleId = "KsTestExtractionRuleSealedCore";
     public readonly EntProtoId PerRaidRuleId = "KsTestExtractionRulePerRaid";
@@ -266,6 +269,82 @@ public static class KsRaidTestPrototypes
       - KsTestRaidTheme
       warnings:
       - 1
+
+# Repeats and never ends the round: two short raids, then the list starts over.
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleEndless
+  components:
+  - type: KsRaidLedger
+  - type: KsExtractionRule
+    repeat: true
+    endsRound: false
+    firstRaidDelay: 0
+    intermission: 0.5
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 2
+      themes:
+      - KsTestRaidTheme
+    - duration: 2
+      themes:
+      - KsTestRaidTheme
+
+# Runs out like a round-ending rule, but leaves the round alone.
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleNonEnding
+  components:
+  - type: KsExtractionRule
+    endsRound: false
+    firstRaidDelay: 0
+    intermission: 0.5
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    raids:
+    - duration: 2
+      themes:
+      - KsTestRaidTheme
+
+# Every raid fails to generate: one attempt, and it throws.
+- type: ksRaidTheme
+  id: KsTestRaidThemeFailing
+  dungeon: KsTestRaidConfig
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 8
+  minReachableRooms: 3
+  npcSafeDistance: 2
+  generationAttempts: 1
+  zones:
+  - npcBudgetPerRoom: 1
+    npcs:
+    - entity: KsTestRaidNpcFlaky
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleEndlessFailing
+  components:
+  - type: KsExtractionRule
+    repeat: true
+    endsRound: false
+    failureRetryDelay: 2
+    firstRaidDelay: 0
+    roundEndCountdown: 600
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeFailing
 
 # One raid that lasts until a test ends it.
 - type: entity

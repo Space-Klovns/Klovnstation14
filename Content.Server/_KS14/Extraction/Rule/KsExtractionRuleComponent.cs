@@ -45,7 +45,7 @@ public sealed partial class KsRaidEntry
 
 /// <summary>
 ///     The extraction game rule: runs the round's raids one after another, each on a raid map made for it, and ends
-///         the round after the last. Settings of other areas (scoring, trading) are on their own components on the
+///         the round after the last, unless it repeats or does not end rounds. Settings of other areas (scoring, trading) are on their own components on the
 ///         same entity.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsExtractionRuleSystem), Other = AccessPermissions.Read)]
@@ -101,6 +101,31 @@ public sealed partial class KsExtractionRuleComponent : Component
     /// </summary>
     [DataField]
     public EntProtoId<KsExtractionPointComponent>? ExtractionPoint;
+
+    /// <summary>
+    ///     After the last entry the list starts over, so the raids never run out and the rule never finishes by itself.
+    ///         A raid's seed still comes from the index, which keeps counting: every lap makes new maps.
+    /// </summary>
+    [DataField]
+    public bool Repeat;
+
+    /// <summary>
+    ///     What finishing means: true ends the round; false ends only this rule, and the round goes on.
+    /// </summary>
+    [DataField]
+    public bool EndsRound = true;
+
+    /// <summary>
+    ///     From a raid that could not be generated to the next generation.
+    /// </summary>
+    [DataField]
+    public TimeSpan FailureRetryDelay;
+
+    /// <summary>
+    ///     Set when the rule started beside another extraction rule and ended itself at once, having run nothing.
+    /// </summary>
+    [ViewVariables]
+    public bool Refused;
 
     [ViewVariables]
     public KsRaidPhase Phase;
