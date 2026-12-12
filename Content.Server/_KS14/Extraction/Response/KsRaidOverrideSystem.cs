@@ -5,6 +5,7 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.NPC.Home;
+using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Response;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Mobs;
@@ -29,7 +30,8 @@ namespace Content.Server._KS14.Extraction.Response;
 ///     Everything that stops it is an event: the crew's deaths and removal, the plant's power going down
 ///         (<see cref="KsRaidPowerChangedEvent"/>), a contractor working the console, an admin. Stopping puts the end time back
 ///         as it was. Only two things are on a clock, the wind-up's end and the crew's scheduled switch-on: two
-///         comparisons a tick on the raid map's state.
+///         comparisons a tick on the raid map's state. While it winds up or runs, the crew's distance from the console is
+///         read each tick too, as nothing reports the crew walking (<see cref="UpdateDefended"/>).
 /// </remarks>
 public sealed partial class KsRaidOverrideSystem : EntitySystem
 {
@@ -84,7 +86,26 @@ public sealed partial class KsRaidOverrideSystem : EntitySystem
 
             if (stateComponent.RestoreAt is { } restoreAt && now >= restoreAt)
                 TryRestorePower((mapUid, stateComponent));
+
+            UpdateDefended(stateComponent);
         }
+    }
+
+    /// <summary>
+    ///     While the override winds up or runs, whether any of the crew stands within
+    ///         <see cref="KsRaidOverrideComponent.DefenseRange"/> of the console, networked on it so a contractor's client
+    ///         refuses them as the server does. Read each tick: nothing raises an event as the crew walk, and they are a
+    ///         squad or two, on one raid map at a time.
+    /// </summary>
+    private void UpdateDefended(KsRaidOverrideStateComponent stateComponent)
+    {
+        if (stateComponent.Stage is not (KsRaidOverrideStage.WindingUp or KsRaidOverrideStage.Running)
+            || stateComponent.ConsoleUid is not { } consoleUid
+            || !_consoleQuery.TryComp(consoleUid, out var consoleComponent)
+            || !_overrideQuery.TryComp(stateComponent.RuleUid, out var overrideComponent))
+            return;
+
+        _consoleSystem.SetDefended((consoleUid, consoleComponent), HasCrewWithin(stateComponent, consoleUid, overrideComponent.DefenseRange));
     }
 
     private bool TryGetMap(EntityUid consoleUid, out Entity<KsRaidOverrideStateComponent> map)
@@ -105,7 +126,7 @@ public sealed partial class KsRaidOverrideSystem : EntitySystem
 
     private static KsPopupMessage MinutesAndSeconds(LocId id, TimeSpan time)
     {
-        var totalSeconds = Math.Max((int) Math.Ceiling(time.TotalSeconds), 0);
-        return KsPopupMessage.Create(id, ("minutes", totalSeconds / 60), ("seconds", totalSeconds % 60));
+        var (minutes, seconds) = KsRaidTime.SplitTime(time);
+        return KsPopupMessage.Create(id, ("minutes", minutes), ("seconds", seconds));
     }
 }

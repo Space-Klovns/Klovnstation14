@@ -6,6 +6,7 @@ using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.NPC.Home;
 using Content.Shared._KS14.Extraction.Response;
+using Content.Shared._KS14.Procedural;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
@@ -91,9 +92,8 @@ public sealed partial class KsRaidOverrideSystem
         KsRaidMapComponent raidMapComponent,
         KsRaidOverrideComponent overrideComponent)
     {
-        var offset = tile - centre;
         if (tile == centre
-            || Math.Max(Math.Abs(offset.X), Math.Abs(offset.Y)) > overrideComponent.ConsoleSearchRadius
+            || KsTileMath.Chebyshev(tile, centre) > overrideComponent.ConsoleSearchRadius
             || KsRaidTileSystem.GetFlags(tiles, tile) != KsRaidTileFlags.Free
             || raidMapComponent.InsertionTiles.Contains(tile)
             || raidMapComponent.ExtractionTiles.Contains(tile))
@@ -159,19 +159,5 @@ public sealed partial class KsRaidOverrideSystem
     {
         if (TryGetMap(entity.Owner, out var map))
             Abort(map, AbortReason.Stopped);
-    }
-
-    /// <summary>
-    ///     The console is defended while any of the crew stands within <see cref="KsRaidOverrideComponent.DefenseRange"/> of it.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnCanAbort(Entity<KsRaidResonatorControlComponent> entity, ref KsRaidResonatorCanAbortEvent args)
-    {
-        if (!TryGetMap(entity.Owner, out var map)
-            || !_overrideQuery.TryComp(map.Comp.RuleUid, out var overrideComponent))
-            return;
-
-        if (HasCrewWithin(map.Comp, entity.Owner, overrideComponent.DefenseRange))
-            args.Cancelled = true;
     }
 }

@@ -246,6 +246,9 @@ public sealed partial class KsRaidOverrideTest : GameTest
                 SEntMan.System<SharedTransformSystem>().SetCoordinates(uid, coordinates);
             }
         });
+
+        // Whether the crew defend the console is read on a tick.
+        await Pair.RunTicksSync(1);
     }
 
     private async Task Kill(IEnumerable<EntityUid> uids)

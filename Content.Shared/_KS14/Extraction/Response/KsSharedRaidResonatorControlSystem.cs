@@ -32,10 +32,25 @@ public sealed partial class KsSharedRaidResonatorControlSystem : EntitySystem
         console.Comp.Stage = stage;
         console.Comp.WindUpEnd = stage == KsRaidResonatorControlStage.WindingUp ? end : TimeSpan.Zero;
         console.Comp.PurgeEnd = stage == KsRaidResonatorControlStage.Running ? end : TimeSpan.Zero;
+        if (stage == KsRaidResonatorControlStage.Idle)
+            console.Comp.Defended = false;
+
         Dirty(console);
 
         _appearanceSystem.SetData(console.Owner, KsRaidResonatorControlVisuals.Stage, stage);
         _ambientSoundSystem.SetAmbience(console.Owner, stage != KsRaidResonatorControlStage.Idle);
+    }
+
+    /// <summary>
+    ///     Sets whether any of the crew stands near enough to keep a contractor off, if that changed.
+    /// </summary>
+    public void SetDefended(Entity<KsRaidResonatorControlComponent> console, bool defended)
+    {
+        if (console.Comp.Defended == defended)
+            return;
+
+        console.Comp.Defended = defended;
+        Dirty(console);
     }
 
     [SubscribeLocalEvent]
@@ -52,7 +67,7 @@ public sealed partial class KsSharedRaidResonatorControlSystem : EntitySystem
             return;
         }
 
-        if (!CanAbort(entity, args.User))
+        if (entity.Comp.Defended)
         {
             _popupSystem.PopupEntity(KsPopupMessage.Create(entity.Comp.DefendedLine), entity, args.User, type: PopupType.SmallCaution);
             _audioSystem.PlayPredicted(entity.Comp.DeniedSound, entity, args.User);
@@ -79,7 +94,7 @@ public sealed partial class KsSharedRaidResonatorControlSystem : EntitySystem
         args.Handled = true;
 
         // The crew may have come back, or the override stopped by another hand, while the user worked.
-        if (entity.Comp.Stage == KsRaidResonatorControlStage.Idle || !CanAbort(entity, args.User))
+        if (entity.Comp.Stage == KsRaidResonatorControlStage.Idle || entity.Comp.Defended)
         {
             _audioSystem.PlayPredicted(entity.Comp.DeniedSound, entity, args.User);
             return;
@@ -87,13 +102,6 @@ public sealed partial class KsSharedRaidResonatorControlSystem : EntitySystem
 
         var ev = new KsRaidResonatorAbortRequestedEvent(args.User);
         RaiseLocalEvent(entity.Owner, ref ev);
-    }
-
-    private bool CanAbort(Entity<KsRaidResonatorControlComponent> console, EntityUid user)
-    {
-        var ev = new KsRaidResonatorCanAbortEvent(user);
-        RaiseLocalEvent(console.Owner, ref ev);
-        return !ev.Cancelled;
     }
 
     [SubscribeLocalEvent]
@@ -110,8 +118,8 @@ public sealed partial class KsSharedRaidResonatorControlSystem : EntitySystem
                 args.PushMarkup(Loc.GetString(entity.Comp.ExamineWindingUp, ("seconds", left)));
                 break;
             case KsRaidResonatorControlStage.Running:
-                var totalSeconds = Math.Max((int) Math.Ceiling((entity.Comp.PurgeEnd - now).TotalSeconds), 0);
-                args.PushMarkup(Loc.GetString(entity.Comp.ExamineRunning, ("minutes", totalSeconds / 60), ("seconds", totalSeconds % 60)));
+                var (minutes, seconds) = KsRaidTime.SplitTime(entity.Comp.PurgeEnd - now);
+                args.PushMarkup(Loc.GetString(entity.Comp.ExamineRunning, ("minutes", minutes), ("seconds", seconds)));
                 break;
             default:
                 args.PushMarkup(Loc.GetString(entity.Comp.ExamineIdle));

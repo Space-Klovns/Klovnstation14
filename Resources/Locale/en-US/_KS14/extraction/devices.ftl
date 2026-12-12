@@ -6,6 +6,7 @@ ks-extraction-watch-power = { $powered ->
     [true] Your chronometer stutters, then steadies: the facility's power is back.
    *[false] Your chronometer stutters and dims: the facility's power is gone.
 }
+ks-extraction-watch-override = The chronometer buzzes.
 ks-extraction-watch-examine-idle = The dial is still. No window is open.
 ks-extraction-watch-examine-time = Purge in [color=yellow]{ $minutes } min { $seconds } s[/color].
 ks-extraction-watch-examine-purge = [color=red]PURGE[/color] flashes on the dial.
