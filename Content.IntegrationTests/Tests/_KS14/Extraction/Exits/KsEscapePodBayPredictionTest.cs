@@ -23,28 +23,28 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.Extraction.Exits;
 
 /// <summary>
-///     The lift as a connected player's client sees it: the lift's power is networked, so a use of an unpowered lift is
-///         refused there at once, with the lift's line shown once (the server's copy is matched to it), and a use of a
-///         powered one starts its do-after before the server hears of it. Mechanism test, on the test lift.
+///     The bay as a connected player's client sees it: the bay's power is networked, so a use of an unpowered bay is
+///         refused there at once, with the bay's line shown once (the server's copy is matched to it), and a use of a
+///         powered one starts its do-after before the server hears of it. Mechanism test, on the test bay.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(KsExtractionLiftSystem))]
-public sealed class KsExtractionLiftPredictionTest : GameTest
+[TestOf(typeof(KsEscapePodBaySystem))]
+public sealed class KsEscapePodBayPredictionTest : GameTest
 {
     [TestPrototypes]
     private const string Prototypes = @"
 - type: entity
   parent: KsTestRaidBeacon
-  id: KsTestRaidLiftPredicted
+  id: KsTestRaidPodBayPredicted
   components:
   - type: ApcPowerReceiver
-  - type: KsExtractionLift
+  - type: KsEscapePodBay
 ";
 
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
 
     private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.LongRuleId;
-    private readonly EntProtoId _lift = "KsTestRaidLiftPredicted";
+    private readonly EntProtoId _podBay = "KsTestRaidPodBayPredicted";
 
     private static readonly EntProtoId HumanPrototype = "MobHuman";
     private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
@@ -65,7 +65,7 @@ public sealed class KsExtractionLiftPredictionTest : GameTest
     public async Task ClientPredictsTheRefusalOnceAndTheStart()
     {
         var testMap = await Pair.CreateTestMap();
-        EntityUid mobUid = default, liftUid = default;
+        EntityUid mobUid = default, podBayUid = default;
         await Server.WaitPost(() =>
         {
             SEntMan.SpawnAtPosition(ReturnPointPrototype, testMap.GridCoords);
@@ -81,25 +81,25 @@ public sealed class KsExtractionLiftPredictionTest : GameTest
         {
             var beaconUid = SComp<KsRaidMapComponent>(raidMapUid).ExtractionPoints[0];
             var coordinates = SComp<TransformComponent>(beaconUid).Coordinates;
-            liftUid = SEntMan.SpawnAtPosition(_lift, coordinates);
+            podBayUid = SEntMan.SpawnAtPosition(_podBay, coordinates);
             Server.System<SharedTransformSystem>().SetCoordinates(mobUid, coordinates);
         });
         await Pair.RunTicksSync(10);
 
-        var refusal = Client.ResolveDependency<ILocalizationManager>().GetString("ks-extraction-lift-no-power");
+        var refusal = Client.ResolveDependency<ILocalizationManager>().GetString("ks-escape-pod-bay-no-power");
         await Client.WaitAssertion(() =>
         {
-            Assert.That(CComp<KsExtractionPointComponent>(ToClientUid(liftUid)).Live, Is.True, "precondition: the client knows the raid is open");
-            Assert.That(CEntMan.System<SharedPowerReceiverSystem>().IsPowered(ToClientUid(liftUid)), Is.False, "precondition: the client sees the lift unpowered");
+            Assert.That(CComp<KsExtractionPointComponent>(ToClientUid(podBayUid)).Live, Is.True, "precondition: the client knows the raid is open");
+            Assert.That(CEntMan.System<SharedPowerReceiverSystem>().IsPowered(ToClientUid(podBayUid)), Is.False, "precondition: the client sees the bay unpowered");
         });
 
         // Unpowered: refused on the client before the server ticks, and shown once in all.
-        await ClientActivate(liftUid);
+        await ClientActivate(podBayUid);
         await Client.WaitRunTicks(ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
-            Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.False, "the client should start nothing at an unpowered lift");
-            Assert.That(PopupCount(refusal), Is.EqualTo(1), "the client should show the lift's refusal at once");
+            Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.False, "the client should start nothing at an unpowered bay");
+            Assert.That(PopupCount(refusal), Is.EqualTo(1), "the client should show the bay's refusal at once");
         });
 
         var seen = new HashSet<PopupSystem.WorldPopupLabel>();
@@ -112,13 +112,13 @@ public sealed class KsExtractionLiftPredictionTest : GameTest
         Assert.That(seen, Has.Count.EqualTo(1), "the server's copy of the refusal should be matched to the predicted one, not shown again");
 
         // Powered: the client starts the do-after before the server hears of the click.
-        await Server.WaitPost(() => Server.System<SharedPowerReceiverSystem>().SetNeedsPower(liftUid, false));
+        await Server.WaitPost(() => Server.System<SharedPowerReceiverSystem>().SetNeedsPower(podBayUid, false));
         await Pair.RunTicksSync(5);
-        await ClientActivate(liftUid);
+        await ClientActivate(podBayUid);
         await Client.WaitRunTicks(ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
-            Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.True, "the client should predict a powered lift locking on");
+            Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.True, "the client should predict a powered bay locking on");
         });
     }
 

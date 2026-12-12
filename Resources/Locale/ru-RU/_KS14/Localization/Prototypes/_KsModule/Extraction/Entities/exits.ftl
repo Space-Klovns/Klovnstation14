@@ -1,3 +1,6 @@
 # Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
-ent-KsRaidExtractionLift = грузовой лифт
-    .desc = Грузовой лифт, настроенный на Побег. Работает от питания сектора.
+ent-KsRaidEscapePodBay = отсек спасательной капсулы
+    .desc = Спасательная капсула объекта в пусковой люльке. Побег подбирает капсулы снаружи. Запускается от питания сектора.
+# Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
+ent-KsRaidEscapePod = спасательная капсула
+    .desc = Спасательная капсула объекта, летящая к Побегу.

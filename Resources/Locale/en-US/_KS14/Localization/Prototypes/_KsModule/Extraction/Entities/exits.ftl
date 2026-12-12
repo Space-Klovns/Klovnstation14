@@ -1,3 +1,6 @@
 # Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
-ent-KsRaidExtractionLift = extraction lift
-    .desc = A cargo lift keyed to the Pobeg. It runs on the sector's power.
+ent-KsRaidEscapePodBay = escape pod bay
+    .desc = A facility escape pod in its launch cradle. The Pobeg picks pods up outside. It launches on the sector's power.
+# Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
+ent-KsRaidEscapePod = escape pod
+    .desc = A facility escape pod, on its way up to the Pobeg.

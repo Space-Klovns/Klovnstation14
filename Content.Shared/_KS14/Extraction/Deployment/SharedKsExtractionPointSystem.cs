@@ -19,10 +19,6 @@ public abstract partial class SharedKsExtractionPointSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
 
-    private static readonly LocId DeadMessage = "ks-extraction-beacon-dead";
-    private static readonly LocId ChargingMessage = "ks-extraction-beacon-charging";
-    private static readonly LocId ExamineMessage = "ks-extraction-beacon-examine";
-
     [SubscribeLocalEvent]
     private void OnActivate(Entity<KsExtractionPointComponent> entity, ref ActivateInWorldEvent args)
     {
@@ -45,7 +41,7 @@ public abstract partial class SharedKsExtractionPointSystem : EntitySystem
         if (!_doAfterSystem.TryStartDoAfter(doAfter))
             return;
 
-        _popupSystem.PopupEntity(KsPopupMessage.Create(ChargingMessage, ("user", args.User)), entity, type: PopupType.Medium);
+        _popupSystem.PopupEntity(KsPopupMessage.Create(entity.Comp.ChargingMessage, ("user", args.User)), entity, type: PopupType.Medium);
         _audioSystem.PlayPredicted(entity.Comp.ChargeSound, entity, args.User);
     }
 
@@ -110,7 +106,7 @@ public abstract partial class SharedKsExtractionPointSystem : EntitySystem
         if (!args.IsInDetailsRange)
             return;
 
-        args.PushMarkup(Loc.GetString(ExamineMessage, ("live", entity.Comp.Live)));
+        args.PushMarkup(Loc.GetString(entity.Comp.ExamineMessage, ("live", entity.Comp.Live)));
 
         // What a live point is waiting for.
         if (entity.Comp.Live && !CanExtract(entity, args.Examiner, out var refusal) && refusal.Refusal is { } reason)
@@ -132,7 +128,7 @@ public abstract partial class SharedKsExtractionPointSystem : EntitySystem
     /// </param>
     protected void Refuse(Entity<KsExtractionPointComponent> point, EntityUid userUid, KsPopupMessage? message = null, SoundSpecifier? sound = null, bool predicted = true)
     {
-        _popupSystem.PopupEntity(message ?? KsPopupMessage.Create(DeadMessage), point, userUid, type: PopupType.SmallCaution);
+        _popupSystem.PopupEntity(message ?? KsPopupMessage.Create(point.Comp.DeadMessage), point, userUid, type: PopupType.SmallCaution);
 
         sound ??= point.Comp.RefuseSound;
         if (predicted)

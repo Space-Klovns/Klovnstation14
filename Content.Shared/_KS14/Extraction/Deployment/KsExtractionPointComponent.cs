@@ -26,6 +26,24 @@ public sealed partial class KsExtractionPointComponent : Component
     public SoundSpecifier? RefuseSound;
 
     /// <summary>
+    ///     Shown to someone who uses the point while its raid is not open.
+    /// </summary>
+    [DataField]
+    public LocId DeadMessage = "ks-extraction-beacon-dead";
+
+    /// <summary>
+    ///     Shown to everyone near when the point locks on to someone; takes <c>$user</c>.
+    /// </summary>
+    [DataField]
+    public LocId ChargingMessage = "ks-extraction-beacon-charging";
+
+    /// <summary>
+    ///     The point's examine line; takes <c>$live</c>, whether its raid is open.
+    /// </summary>
+    [DataField]
+    public LocId ExamineMessage = "ks-extraction-beacon-examine";
+
+    /// <summary>
     ///     The raid it stands in is open, as the server last saw it.
     /// </summary>
     [ViewVariables, AutoNetworkedField]
