@@ -92,7 +92,9 @@ public sealed class KsExtractionCratePadTest : KsExtractionCratePadFixture
             Assert.That(Server.System<ItemSlotsSystem>().TryEject(PadUid, padComponent.SlotId, user: null, out _), Is.True);
         });
 
-        await LoadCrate(CratePrototype);
+        var thisRaidCrateUid = await LoadCrate(CratePrototype);
+        // The test crate's stamp is its prototype's: the pad serves the raid that crate was stamped in.
+        await Server.WaitPost(() => Server.System<KsExtractionCratePadSystem>().SetRaidStamp((PadUid, padComponent), Server.System<KsRaidLootSystem>().GetRaidStamp(thisRaidCrateUid)));
         await Server.WaitAssertion(() =>
             Assert.That(Server.System<KsExtractionPointSystem>().CanExtract(PadUid, MobUid, out _), Is.True, "a crate of this raid should open the pad"));
     }
