@@ -15,6 +15,9 @@ public sealed partial class KsRaidMissionSystem : SharedKsRaidMissionSystem
     [SubscribeLocalEvent]
     private void OnBoardAfterState(Entity<KsRaidMissionBoardComponent> board, ref AfterAutoHandleStateEvent args)
     {
+        // The server has said what became of the claims this client predicted.
+        board.Comp.PendingClaims.Clear();
+
         if (_uiSystem.TryGetOpenUi<KsRaidMissionBoardBoundUserInterface>(board.Owner, KsRaidMissionBoardUiKey.Key, out var bui))
             bui.Update();
 

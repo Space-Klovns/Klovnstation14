@@ -2,7 +2,10 @@
 using System.Linq;
 using Content.Server._KS14.Extraction.Missions.Bounties;
 using Content.Shared._KS14.Extraction.Missions;
+using Content.Shared.Examine;
+using Content.Shared.Localizations;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 
 namespace Content.IntegrationTests.Tests._KS14.Extraction.Missions;
 
@@ -107,6 +110,25 @@ public sealed class KsRaidSellBountyTest : KsRaidSellBountyFixture
             var before = GetScrip();
             Sell(firstUid);
             Assert.That(GetScrip() - before, Is.EqualTo((int) Math.Floor(unitPrice * PremiumMultiple * SellRate)), "the premium multiple is paid");
+        });
+    }
+
+    /// <summary>
+    ///     The hatch carries a board for its bounties, but its examine does not list them: its window does.
+    /// </summary>
+    [Test]
+    public async Task HatchExamineDoesNotListTheBounties()
+    {
+        await SetUpWorld();
+        await Server.WaitAssertion(() =>
+        {
+            StartRaid(0);
+            var localization = Server.ResolveDependency<ContentLocalizationManager>();
+            using (localization.BeginCultureScope("en-US"))
+            {
+                var text = SEntMan.System<ExamineSystemShared>().GetExamineText(HatchUid, Contractor).ToMarkup();
+                Assert.That(text, Does.Not.Contain(Server.ResolveDependency<ILocalizationManager>().GetString("ks-extraction-mission-examine-header")));
+            }
         });
     }
 }

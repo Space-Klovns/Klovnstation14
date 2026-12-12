@@ -50,7 +50,9 @@ public sealed partial class KsRaidMissionSystem : SharedKsRaidMissionSystem
             return false;
 
         var entry = ledger.Comp.Missions[index];
-        if (entry.Claimed)
+        var claimEvent = new KsRaidCanClaimMissionEvent(entry, userUid);
+        RaiseLocalEvent(ref claimEvent);
+        if (!claimEvent.Allowed)
             return false;
 
         entry.Claimed = true;
@@ -126,7 +128,8 @@ public sealed partial class KsRaidMissionSystem : SharedKsRaidMissionSystem
 
     private void MirrorToBoards(IReadOnlyList<KsRaidMissionEntry> missions)
     {
-        var query = EntityQueryEnumerator<KsRaidMissionBoardComponent>();
+        // Every board, paused or not: a paused one must stay true to the ledger too.
+        var query = AllEntityQuery<KsRaidMissionBoardComponent>();
         while (query.MoveNext(out var boardUid, out var boardComponent))
         {
             SetMissions((boardUid, boardComponent), missions);

@@ -1,6 +1,5 @@
 using Content.Shared._KS14.Extraction.Missions;
 using Content.Shared._KS14.Extraction.Missions.Bounties;
-using Content.Shared._KS14.Extraction.Scoring;
 
 namespace Content.Server._KS14.Extraction.Missions.Bounties;
 
@@ -12,18 +11,9 @@ public sealed partial class KsRaidSellBountySystem : SharedKsRaidSellBountySyste
 {
     [Dependency] private KsRaidMissionSystem _missionSystem = default!;
 
-    [SubscribeLocalEvent]
-    private void OnSold(Entity<KsRaidMissionBoardComponent> board, ref KsRaidSoldEvent args)
+    protected override void ClaimCompleted(Entity<KsRaidMissionBoardComponent> board, int index, EntityUid sellerUid)
     {
-        if (!_missionSystem.TryGetLedger(out var ledger))
-            return;
-
-        var completed = new List<(int Index, KsRaidMissionEntry Entry, KsRaidSoldItem Item)>();
-        FindCompleted(board, args.Items, completed);
-
-        foreach (var (index, _, _) in completed)
-        {
-            _missionSystem.TryClaim(ledger, index, args.Seller);
-        }
+        if (_missionSystem.TryGetLedger(out var ledger))
+            _missionSystem.TryClaim(ledger, index, sellerUid);
     }
 }

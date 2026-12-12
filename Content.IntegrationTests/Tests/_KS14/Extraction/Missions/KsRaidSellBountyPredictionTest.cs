@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using Content.Client._KS14.Tgui.Windows.Fence;
 using Content.Server._KS14.Extraction.Missions;
@@ -160,5 +161,41 @@ public sealed class KsRaidSellBountyPredictionTest : KsRaidSellBountyFixture
             var clientHatch = CEntMan.GetComponent<KsRaidMissionBoardComponent>(Pair.ToClientUid(HatchUid));
             Assert.That(CEntMan.System<SharedKsRaidMissionSystem>().Describe(clientHatch.Missions.Single()).RewardColor, Is.EqualTo(premiumColour));
         });
+    }
+
+    /// <summary>
+    ///     Two predicted sales of one wanted item: the server pays the bounty once, so only the first sale predicts it;
+    ///         once the board's state arrives the prediction is forgotten and the bounty (still open) shows again.
+    /// </summary>
+    [Test]
+    public async Task ASecondPredictedSaleOfAWantedItemPredictsNoBonus()
+    {
+        await SetUpWindow();
+        var hatchUid = Pair.ToClientUid(HatchUid);
+        var firstUid = Pair.ToClientUid(_firstGemUid);
+        var secondUid = Pair.ToClientUid(_secondGemUid);
+        var contractorUid = Pair.ToClientUid(Contractor);
+
+        double PredictBonus(EntityUid itemUid)
+        {
+            var items = new List<KsRaidSoldItem> { new(itemUid, GemA, 1, _unitPrice, 0) };
+            var bonusEvent = new KsRaidGetSaleBonusEvent(contractorUid, items);
+            CEntMan.EventBus.RaiseLocalEvent(hatchUid, ref bonusEvent);
+            var soldEvent = new KsRaidSoldEvent(contractorUid, items, 0);
+            CEntMan.EventBus.RaiseLocalEvent(hatchUid, ref soldEvent);
+            return bonusEvent.BonusValue;
+        }
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(PredictBonus(firstUid), Is.GreaterThan(0), "the first sale predicts the bounty");
+            Assert.That(PredictBonus(secondUid), Is.EqualTo(0), "the second finds it used");
+        });
+
+        await Server.WaitPost(() => SEntMan.Dirty(HatchUid, SEntMan.GetComponent<KsRaidMissionBoardComponent>(HatchUid)));
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+            Assert.That(PredictBonus(firstUid), Is.GreaterThan(0), "the server's board did not claim it, so it is open again"));
     }
 }

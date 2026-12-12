@@ -4,6 +4,7 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Missions;
+using Content.Server._KS14.Extraction.Missions.Bounties;
 using Content.Server._KS14.Extraction.Scoring;
 using Content.Server.Cargo.Systems;
 using Content.Shared._KS14.Extraction.Missions;
@@ -28,8 +29,9 @@ public abstract class KsRaidSellBountyFixture : GameTest
     public override PoolSettings PoolSettings => new() { Dirty = true };
 
     protected const float SellRate = 1f;
-    protected const float BountyMultiple = 2f;
-    protected const float PremiumMultiple = 5f;
+    // What the test rules' prototypes pay, read from them.
+    protected float BountyMultiple => ((KsRaidSalePriceMultipleReward) Generator(RuleProto).Reward).Multiple;
+    protected float PremiumMultiple => ((KsRaidSalePriceMultipleReward) Generator(AlwaysPremiumRuleProto).PremiumReward!).Multiple;
     protected const string BagContainer = "ks_test_bounty_bag";
 
     protected readonly EntProtoId RuleProto = "KsTestBountyRule";
@@ -44,6 +46,13 @@ public abstract class KsRaidSellBountyFixture : GameTest
     protected readonly EntProtoId Banned = "KsTestBountyBanned";
     protected readonly EntProtoId Bag = "KsTestBountyBag";
     protected static readonly EntProtoId HumanPrototype = "MobHuman";
+
+    private KsRaidSellBountyGenerator Generator(EntProtoId ruleProto)
+    {
+        Assert.That(SProtoMan.Index(ruleProto).TryGetComponent<KsRaidMissionLedgerComponent>(out var ledger, SEntMan.ComponentFactory), Is.True,
+            "precondition: the rule has a ledger");
+        return ledger!.Generators.OfType<KsRaidSellBountyGenerator>().Single();
+    }
 
     [TestPrototypes]
     private const string Prototypes = @"

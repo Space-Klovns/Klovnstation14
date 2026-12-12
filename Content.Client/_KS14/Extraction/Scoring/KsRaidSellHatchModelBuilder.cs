@@ -146,7 +146,10 @@ public sealed class KsRaidSellHatchModelBuilder
             if (units <= 0)
                 continue;
 
-            soldItems.Add(new KsRaidSoldItem(soldUid, _entityManager.GetComponent<MetaDataComponent>(soldUid).EntityPrototype?.ID,
+            if (!_entityManager.TryGetComponent(soldUid, out MetaDataComponent? soldMetaData))
+                continue;
+
+            soldItems.Add(new KsRaidSoldItem(soldUid, soldMetaData.EntityPrototype?.ID,
                 units, _lootSystem.GetUnitPrice(soldUid), _lootSystem.GetRaidIndex(soldUid)));
         }
 
@@ -165,7 +168,9 @@ public sealed class KsRaidSellHatchModelBuilder
 
     private string EntityName(EntityUid uid)
     {
-        var metaDataComponent = _entityManager.GetComponent<MetaDataComponent>(uid);
+        if (!_entityManager.TryGetComponent(uid, out MetaDataComponent? metaDataComponent))
+            return string.Empty;
+
         return _contentLocalizationManager.GetLocalizedEntityName(uid, _entityManager, metaDataComponent.EntityName);
     }
 

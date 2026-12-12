@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Extraction.Missions;
+using Content.Shared._KS14.Extraction.Scoring;
 using Content.Shared.Examine;
 
 namespace Content.Server._KS14.Extraction.Missions;
@@ -12,7 +13,8 @@ public sealed partial class KsRaidMissionSystem
     [SubscribeLocalEvent]
     private void OnBoardExamined(Entity<KsRaidMissionBoardComponent> board, ref ExaminedEvent args)
     {
-        if (!args.IsInDetailsRange)
+        // The sell hatch carries a board for its bounties and says so in its own window.
+        if (!args.IsInDetailsRange || HasComp<KsRaidSellPointComponent>(board.Owner))
             return;
 
         args.PushMarkup(Loc.GetString("ks-extraction-mission-examine-header"));
