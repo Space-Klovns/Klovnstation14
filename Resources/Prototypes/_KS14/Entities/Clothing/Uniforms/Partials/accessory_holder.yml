@@ -1,0 +1,7 @@
+- type: !PartialOnly entity
+  id: UnsensoredClothingUniformBase
+  components:
+  - type: KsAccessoryHolder
+  - type: ContainerContainer
+    containers:
+      ks_accessories: !type:Container
