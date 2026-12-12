@@ -82,6 +82,10 @@ public sealed class KsRaidLiveHazardLightTest : GameTest
         foreach (var (kind, (fixtures, markedCount)) in marked)
         {
             TestContext.Out.WriteLine($"{kind}: {markedCount} of {fixtures} marked by a light over {raids.Count} raids");
+            // A connector's gate stands in its room, which takes no hazard light: its jamb spots are reserved.
+            if (kind == nameof(KsRaidSecurityKind.ConnectorGate))
+                continue;
+
             Assert.That(markedCount, Is.GreaterThan(0), $"no {kind} out of {fixtures} has a hazard light by it");
         }
     }

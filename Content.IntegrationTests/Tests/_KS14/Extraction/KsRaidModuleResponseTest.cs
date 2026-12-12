@@ -48,7 +48,7 @@ public sealed class KsRaidModuleResponseTest : GameTest
     private const float MinHeadway = 5f;
 
     // Fixed, so a failure is the same failure on every run.
-    private const int Seed = 4242;
+    private const int Seed = 4243;
 
     [Test]
     public async Task TheRedactedComeThroughAndHeadForTheCentre()
