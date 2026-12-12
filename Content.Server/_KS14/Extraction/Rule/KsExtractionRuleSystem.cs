@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Missions;
+using Content.Server._KS14.Extraction.Scoring;
 using Content.Server.Chat.Managers;
 using Content.Server.GameTicking;
 using Content.Server.GameTicking.Rules;
@@ -37,9 +39,11 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
 
         if (HasOtherActiveRule((uid, component)))
         {
-            // The lookups and the ledger assume one rule; this one never ran.
+            // The lookups and the ledger assume one rule; this one never ran, and leaves no ledger to read or tally.
             component.Refused = true;
             component.Phase = KsRaidPhase.Finished;
+            RemComp<KsRaidLedgerComponent>(uid);
+            RemComp<KsRaidMissionLedgerComponent>(uid);
             _chatManager.SendAdminAlert(Loc.GetString("ks-extraction-admin-second-rule-refused"));
             ForceEndSelf(uid, gameRule);
             return;
@@ -253,24 +257,18 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     }
 
     /// <summary>
-    ///     Whether this rule would run beside another extraction rule that is not a plain round-ending pair: the lookups
-    ///         and the ledger assume one rule the moment either runs beside a round (<see cref="IsEndless"/>).
+    ///     Whether another extraction rule is running: the lookups, the pads and the ledger assume one rule.
     /// </summary>
     private bool HasOtherActiveRule(Entity<KsExtractionRuleComponent> rule)
     {
         var query = QueryActiveRules();
-        while (query.MoveNext(out var otherUid, out _, out var otherComponent, out _))
+        while (query.MoveNext(out var otherUid, out _, out _, out _))
         {
-            if (otherUid != rule.Owner && (IsEndless(rule.Comp) || IsEndless(otherComponent)))
+            if (otherUid != rule.Owner)
                 return true;
         }
 
         return false;
-    }
-
-    private static bool IsEndless(KsExtractionRuleComponent component)
-    {
-        return component.Repeat || !component.EndsRound;
     }
 
     private void Finish(Entity<KsExtractionRuleComponent> rule)

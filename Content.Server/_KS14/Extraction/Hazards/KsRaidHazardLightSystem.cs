@@ -110,10 +110,14 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
 
         var hazardComponent = EnsureComp<KsRaidHazardComponent>(raidMap.Owner);
         var preferredEnd = hazardComponent.LightSites % 2;
-        hazardComponent.LightSites++;
+        var mounts = GetJambMounts(tiles, reserved, siteTiles, axis, sides, preferredEnd);
 
-        var lightTiles = new List<Vector2i>();
-        foreach (var (mountTile, rotation) in GetJambMounts(tiles, reserved, siteTiles, axis, sides, preferredEnd))
+        // Only a lit site takes its turn: one with no spot would put the next two lit ones on the same jamb.
+        if (mounts.Count > 0)
+            hazardComponent.LightSites++;
+
+        var lightTiles = new List<Vector2i>(mounts.Count);
+        foreach (var (mountTile, rotation) in mounts)
         {
             Mount(raidMap, grid, prototype, mountTile, rotation);
             lightTiles.Add(mountTile);

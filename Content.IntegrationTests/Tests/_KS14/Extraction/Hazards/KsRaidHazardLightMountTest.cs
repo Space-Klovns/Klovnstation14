@@ -304,7 +304,7 @@ public sealed class KsRaidHazardLightMountTest : GameTest
 
     /// <summary>
     ///     Successive gates in one raid alternate which jamb carries the light, and a gate with no spot at its
-    ///         preferred jamb falls back to the other one.
+    ///         preferred jamb falls back to the other one. A site between them that gets no light takes no turn.
     /// </summary>
     [Test]
     public async Task SuccessiveGatesAlternateTheirJamb()
@@ -319,11 +319,13 @@ public sealed class KsRaidHazardLightMountTest : GameTest
             var raidMap = SEntMan.AddComponent<KsRaidMapComponent>(raidMapUid);
             var system = SEntMan.System<KsRaidHazardLightSystem>();
             var firstGate = system.TryPlaceAtSite((raidMapUid, raidMap), testMap.Grid, tiles, _light, [new Vector2i(-2, 0)], bothSides: false);
+            var unlitSite = system.TryPlaceAtSite((raidMapUid, raidMap), testMap.Grid, tiles, _light, [new Vector2i(0, 3)], bothSides: false);
             var secondGate = system.TryPlaceAtSite((raidMapUid, raidMap), testMap.Grid, tiles, _light, [new Vector2i(2, 0)], bothSides: false);
+            Assert.That(unlitSite, Is.Empty, "precondition: the site in open floor has no jamb to hang a light on");
             Assert.That(firstGate, Has.Count.EqualTo(1));
             Assert.That(secondGate, Has.Count.EqualTo(1));
             Assert.That(firstGate[0].X, Is.EqualTo(-3), "the first gate's light is at its first jamb");
-            Assert.That(secondGate[0].X, Is.EqualTo(3), "the second gate's light is at its last jamb");
+            Assert.That(secondGate[0].X, Is.EqualTo(3), "the second lit gate's light is at its last jamb, the unlit site between taking no turn");
         });
     }
 }

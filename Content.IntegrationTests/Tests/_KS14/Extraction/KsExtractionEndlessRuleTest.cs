@@ -176,6 +176,42 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
         await Server.WaitAssertion(() => Assert.That(SEntMan.HasComponent<ActiveGameRuleComponent>(thirdUid), Is.True));
     }
 
+    /// <summary>
+    ///     A refused rule leaves no ledger behind: none to be read once the running rule ends, and none to tally.
+    /// </summary>
+    [Test]
+    public async Task RefusedRuleLeavesNoLedger()
+    {
+        var firstUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
+        var secondUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(secondUid).Refused, Is.True, "precondition: the second rule should be refused");
+            Assert.That(SEntMan.HasComponent<KsRaidLedgerComponent>(firstUid), Is.True, "the running rule keeps its ledger");
+            Assert.That(SEntMan.HasComponent<KsRaidLedgerComponent>(secondUid), Is.False, "the refused rule should keep no ledger");
+        });
+    }
+
+    /// <summary>
+    ///     Two round-ending rules do not run side by side either: the lookups and the pads assume one rule.
+    /// </summary>
+    [Test]
+    public async Task SecondRoundEndingRuleIsRefused()
+    {
+        var firstUid = await KsRaidTestHelpers.StartRule(Pair, _roundEndingRule);
+        var secondUid = await KsRaidTestHelpers.StartRule(Pair, _roundEndingRule);
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<ActiveGameRuleComponent>(firstUid), Is.True, "the first rule should run on");
+            Assert.That(SEntMan.HasComponent<ActiveGameRuleComponent>(secondUid), Is.False, "the second rule should have ended itself");
+            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(secondUid).Refused, Is.True);
+        });
+    }
+
     [Test]
     public async Task FailedGenerationWaitsBeforeRetrying()
     {
