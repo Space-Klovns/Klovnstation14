@@ -18,7 +18,8 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 /// <summary>
 ///     The hub as a second station beside a normal round: the rule loads it, and only the spawns at it are claimed.
-///         The rule is a test prototype; the hub map and its job are the private module's, so it is skipped without it.
+///         The rule is a test prototype given the hub at runtime: the hub map and its job are the private module's, which
+///         a public prototype must not name, so the test is skipped without it.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsExtractionRuleSystem))]
@@ -28,21 +29,14 @@ public sealed class KsExtractionHubStationTest : GameTest
 
     private readonly ProtoId<GameMapPrototype> _hubMap = "KsExtractionHub";
     private readonly ProtoId<JobPrototype> _job = "KsContractor";
-    private readonly EntProtoId _hubRule = KsRaidTestPrototypes.Ids.EndlessHubRuleId;
+    private readonly EntProtoId _longRule = KsRaidTestPrototypes.Ids.EndlessLongRuleId;
     private readonly EntProtoId _mob = KsRaidTestPrototypes.Ids.MobId;
 
     [Test]
     public async Task HubLoadsAsAStationAndOnlyItsSpawnsAreClaimed()
     {
-        if (!SProtoMan.HasIndex(_hubMap))
-            Assert.Ignore("The extraction hub lives in the private module, and it is not there.");
-
-        var ticker = Server.System<GameTicker>();
-        await Server.WaitPost(() => ticker.StartRound());
-        await Pair.RunTicksSync(10);
-        Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound), "the round should have started");
-
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _hubRule);
+        var ticker = await StartRoundWithHub();
+        var ruleUid = await StartHubRule();
         var rule = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
 
         await Server.WaitAssertion(() =>
@@ -70,5 +64,68 @@ public sealed class KsExtractionHubStationTest : GameTest
             Assert.That(SEntMan.TryGetComponent(mob, out KsRaidBodyComponent? body), Is.True, "a spawn on the hub should be claimed");
             Assert.That(body!.UserId, Is.EqualTo(ServerSession.UserId));
         });
+    }
+
+    [Test]
+    public async Task ReAddedHubRuleTakesTheStandingHub()
+    {
+        var ticker = await StartRoundWithHub();
+        var stationSystem = Server.System<StationSystem>();
+
+        var firstRuleUid = await StartHubRule();
+        var firstRule = SEntMan.GetComponent<KsExtractionRuleComponent>(firstRuleUid);
+        var stationCount = 0;
+        await Server.WaitPost(() =>
+        {
+            stationCount = stationSystem.GetStations().Count;
+            ticker.EndGameRule(firstRuleUid);
+        });
+        await Pair.RunTicksSync(5);
+
+        var secondRuleUid = await StartHubRule();
+        var secondRule = SEntMan.GetComponent<KsExtractionRuleComponent>(secondRuleUid);
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(firstRule.HubStationUid, Is.Not.Null, "precondition: the first rule should load the hub as a station");
+            Assert.That(stationSystem.GetStations(), Has.Count.EqualTo(stationCount), "the re-added rule should load no second hub station");
+            Assert.That(secondRule.HubMapUid, Is.EqualTo(firstRule.HubMapUid), "the re-added rule should take the standing hub's map");
+            Assert.That(secondRule.HubStationUid, Is.EqualTo(firstRule.HubStationUid), "the re-added rule should take the standing hub's station");
+        });
+    }
+
+    /// <summary>
+    ///     Starts a round, after skipping the test when the private module (and with it the hub) is not there.
+    /// </summary>
+    private async Task<GameTicker> StartRoundWithHub()
+    {
+        if (!SProtoMan.HasIndex(_hubMap))
+            Assert.Ignore("The extraction hub lives in the private module, and it is not there.");
+
+        var ticker = Server.System<GameTicker>();
+        await Server.WaitPost(() => ticker.StartRound());
+        await Pair.RunTicksSync(10);
+        Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound), "the round should have started");
+        return ticker;
+    }
+
+    /// <summary>
+    ///     Adds the long endless rule, gives it the hub as its prototype would, and starts it.
+    /// </summary>
+    private async Task<EntityUid> StartHubRule()
+    {
+        EntityUid ruleUid = default;
+        await Server.WaitPost(() =>
+        {
+            var ticker = Server.System<GameTicker>();
+            ruleUid = ticker.AddGameRule(_longRule);
+#pragma warning disable RA0002 // set up as a prototype would; a public prototype must not name the module's hub
+            SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).HubMap = _hubMap;
+#pragma warning restore RA0002
+            Assert.That(ticker.StartGameRule(ruleUid), Is.True, "the extraction rule should start");
+        });
+
+        return ruleUid;
     }
 }

@@ -154,12 +154,14 @@ public sealed class KsExtractionStationModeTest : GameTest
         var firstLedger = SEntMan.GetComponent<KsRaidLedgerComponent>(firstRule);
         Assert.That(SEntMan.GetComponent<KsRaidSellPointComponent>(hatch).SellRate, Is.EqualTo(firstLedger.SellRate), "the hatch should open at the ledger's rate");
 
+        EntityUid body = default;
         await Server.WaitPost(() =>
         {
-            var body = SEntMan.SpawnEntity(_mob, map.GridCoords);
+            body = SEntMan.SpawnEntity(_mob, map.GridCoords);
             Server.System<KsRaidOwnershipSystem>().SetOwner(body, new NetUserId(Guid.NewGuid()));
             var scoring = Server.System<KsRaidScoringSystem>();
             scoring.AddScore((firstRule, firstLedger), (body, SEntMan.GetComponent<KsRaidBodyComponent>(body)), 40);
+            scoring.AddScrip((firstRule, firstLedger), (body, SEntMan.GetComponent<KsRaidBodyComponent>(body)), 100);
         });
 
         Assert.That(SEntMan.GetComponent<MapTextComponent>(board).Text, Is.Not.Null, "the board should show the standings");
@@ -171,6 +173,30 @@ public sealed class KsExtractionStationModeTest : GameTest
 
         Assert.That(SEntMan.GetComponent<KsRaidSellPointComponent>(hatch).SellRate, Is.EqualTo(secondLedger.SellRate), "the hatch should read the new rule's ledger");
         Assert.That(SEntMan.GetComponent<MapTextComponent>(board).Text, Is.Null, "the board should read the new rule's empty ledger");
+        Assert.That(BodyScrip(body, secondLedger), Is.EqualTo(secondLedger.StartingScrip),
+            "the body should carry the new ledger's scrip, which a toll charges, not what it had under the old one");
+
+        string? secondStandings = null;
+        await Server.WaitPost(() =>
+        {
+            var scoring = Server.System<KsRaidScoringSystem>();
+            scoring.AddScore((secondRule, secondLedger), (body, SEntMan.GetComponent<KsRaidBodyComponent>(body)), 5);
+            scoring.AddScrip((secondRule, secondLedger), (body, SEntMan.GetComponent<KsRaidBodyComponent>(body)), 3);
+            secondStandings = SEntMan.GetComponent<MapTextComponent>(board).Text;
+        });
+        Assert.That(secondStandings, Is.Not.Null, "precondition: the board shows the new rule's standings");
+
+        // The rule that ended last, not the oldest, is the one read once none runs.
+        await Server.WaitPost(() => Server.System<GameTicker>().EndGameRule(secondRule));
+        Assert.That(SEntMan.GetComponent<KsRaidSellPointComponent>(hatch).SellRate, Is.EqualTo(secondLedger.SellRate), "after the new rule ends the hatch should still read its ledger");
+        Assert.That(SEntMan.GetComponent<MapTextComponent>(board).Text, Is.EqualTo(secondStandings), "after the new rule ends the board should still show its standings");
+        Assert.That(BodyScrip(body, secondLedger), Is.EqualTo(secondLedger.StartingScrip + 3), "after the new rule ends the body should keep its scrip");
+    }
+
+    private int? BodyScrip(EntityUid body, KsRaidLedgerComponent ledger)
+    {
+        var extraPoints = SEntMan.GetComponent<CMVendorUserComponent>(body).ExtraPoints;
+        return extraPoints != null && extraPoints.TryGetValue(ledger.PointsType, out var scrip) ? scrip : null;
     }
 
     [Test]

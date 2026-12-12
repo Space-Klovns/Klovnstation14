@@ -5,7 +5,6 @@ using Content.Server._KS14.Extraction.Scoring;
 using Content.Shared._KS14.Extraction.Missions;
 using Content.Shared._KS14.Extraction.Ownership;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.GameTicking.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Random;
 
@@ -23,37 +22,14 @@ public sealed partial class KsRaidMissionSystem : SharedKsRaidMissionSystem
     [Dependency] private KsRaidScoringSystem _scoringSystem = default!;
     [Dependency] private EntityQuery<KsRaidMissionLedgerComponent> _ledgerQuery = default!;
     [Dependency] private EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
-    [Dependency] private EntityQuery<ActiveGameRuleComponent> _activeRuleQuery = default!;
 
     /// <summary>
-    ///     The mission ledger to use: a running rule's, else any (as <see cref="KsRaidScoringSystem.TryGetLedger"/>). One
-    ///         going out is skipped.
+    ///     The mission ledger to use, picked as the scrip ledger is
+    ///         (<see cref="KsRaidScoringSystem.TryGetRuleLedger{T}"/>). One going out is skipped.
     /// </summary>
     public bool TryGetLedger([NotNullWhen(true)] out Entity<KsRaidMissionLedgerComponent> ledger)
     {
-        ledger = default;
-        var found = false;
-
-        var query = EntityQueryEnumerator<KsRaidMissionLedgerComponent>();
-        while (query.MoveNext(out var ledgerUid, out var ledgerComponent))
-        {
-            if (ledgerComponent.LifeStage >= ComponentLifeStage.Stopping)
-                continue;
-
-            if (_activeRuleQuery.HasComp(ledgerUid))
-            {
-                ledger = (ledgerUid, ledgerComponent);
-                return true;
-            }
-
-            if (found)
-                continue;
-
-            ledger = (ledgerUid, ledgerComponent);
-            found = true;
-        }
-
-        return found;
+        return _scoringSystem.TryGetRuleLedger(out ledger);
     }
 
     /// <summary>

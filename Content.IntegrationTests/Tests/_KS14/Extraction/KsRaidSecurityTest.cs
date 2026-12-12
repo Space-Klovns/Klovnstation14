@@ -6,6 +6,7 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.Extraction.Security;
+using Content.Server.GameTicking;
 using Content.Server.Power.Components;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.FieldGenerator;
@@ -68,7 +69,8 @@ public sealed partial class KsRaidSecurityTest : GameTest
     }
 
     /// <summary>
-    ///     Runs <paramref name="check"/> on each raid map of the rule in turn, each opened and ended.
+    ///     Runs <paramref name="check"/> on each raid map of the rule in turn, each opened and ended, then ends the rule
+    ///         (a second extraction rule is refused while one runs).
     /// </summary>
     private async Task ForEachRaid(EntProtoId rule, Action<EntityUid, KsRaidMapComponent, KsRaidSecurityComponent> check)
     {
@@ -80,6 +82,8 @@ public sealed partial class KsRaidSecurityTest : GameTest
             await Server.WaitAssertion(() => check(raidMapUid, SComp<KsRaidMapComponent>(raidMapUid), SComp<KsRaidSecurityComponent>(raidMapUid)));
             await EndRaid(ruleUid);
         }
+
+        await Server.WaitPost(() => Server.System<GameTicker>().EndGameRule(ruleUid));
     }
 
     [Test]
