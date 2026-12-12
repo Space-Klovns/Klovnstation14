@@ -178,7 +178,7 @@ public sealed class KsRaidSellBountyPredictionTest : KsRaidSellBountyFixture
 
         double PredictBonus(EntityUid itemUid)
         {
-            var items = new List<KsRaidSoldItem> { new(itemUid, GemA, 1, _unitPrice, 0) };
+            var items = new List<KsRaidSoldItem> { new(itemUid, GemA, 1, _unitPrice, CEntMan.GetComponent<KsRaidLootComponent>(itemUid).RaidStamp) };
             var bonusEvent = new KsRaidGetSaleBonusEvent(contractorUid, items);
             CEntMan.EventBus.RaiseLocalEvent(hatchUid, ref bonusEvent);
             var soldEvent = new KsRaidSoldEvent(contractorUid, items, 0);
