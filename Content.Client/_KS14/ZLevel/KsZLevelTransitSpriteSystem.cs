@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.Sprite;
 using Content.Shared._KS14.ZLevel;
 using Content.Shared._KS14.ZLevel.Physics;
 using Robust.Client.GameObjects;
@@ -9,7 +10,8 @@ namespace Content.Client._KS14.ZLevel;
 
 /// <summary>
 ///     The pre-animation half of making a transiting entity look like it is still up where it fell from.
-///     <see cref="KsZLevelTransitSpriteLiftSystem"/> applies the result after the animation player has run.
+///     <see cref="KsZLevelTransitSpriteLiftSystem"/> applies the scale and fade after the animation player has run,
+///         and <see cref="KsSpriteFrameOffsetSystem"/> the displacement.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -32,6 +34,7 @@ public sealed partial class KsZLevelTransitSpriteSystem : EntitySystem
 {
     [Dependency] private IEyeManager _eyeManager = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
+    [Dependency] private KsSpriteFrameOffsetSystem _frameOffsetSystem = default!;
     [Dependency] private KsZLevelSystem _zLevelSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private TransformSystem _transformSystem = default!;
@@ -59,6 +62,7 @@ public sealed partial class KsZLevelTransitSpriteSystem : EntitySystem
         base.Initialize();
 
         UpdatesBefore.Add(typeof(AnimationPlayerSystem));
+        UpdatesBefore.Add(typeof(KsSpriteFrameOffsetApplySystem));
         UpdatesOutsidePrediction = true;
     }
 
@@ -66,7 +70,7 @@ public sealed partial class KsZLevelTransitSpriteSystem : EntitySystem
     ///     Seeds the bookkeeping for a starting transit.
     /// </summary>
     /// <remarks>
-    ///     Only the draw depth is a lasting snapshot. The other three are merely the starting values of a
+    ///     Only the draw depth is a lasting snapshot. The other two are merely the starting values of a
     ///         per-frame round trip, because all of them are animatable and a snapshot of one mid-animation
     ///         would be treated as the entity's real appearance for the rest of the fall.
     /// </remarks>
@@ -78,10 +82,8 @@ public sealed partial class KsZLevelTransitSpriteSystem : EntitySystem
 
         var transitSpriteComponent = EnsureComp<KsZLevelTransitSpriteComponent>(entity.Owner);
         transitSpriteComponent.BaseDrawDepth = spriteComponent.DrawDepth;
-        transitSpriteComponent.PreLiftOffset = spriteComponent.Offset;
         transitSpriteComponent.PreLiftScale = spriteComponent.Scale;
         transitSpriteComponent.PreLiftColor = spriteComponent.Color;
-        transitSpriteComponent.Lift = Vector2.Zero;
         transitSpriteComponent.ScaleMultiplier = 1f;
         transitSpriteComponent.AlphaMultiplier = 1f;
     }
@@ -95,12 +97,13 @@ public sealed partial class KsZLevelTransitSpriteSystem : EntitySystem
         if (_spriteQuery.TryGetComponent(entity.Owner, out var spriteComponent))
         {
             // Undoes our own contribution and nothing else, leaving whatever the animation player last left.
-            _spriteSystem.SetOffset((entity.Owner, spriteComponent), transitSpriteComponent.PreLiftOffset);
             _spriteSystem.SetScale((entity.Owner, spriteComponent), transitSpriteComponent.PreLiftScale);
             _spriteSystem.SetColor((entity.Owner, spriteComponent), transitSpriteComponent.PreLiftColor);
             _spriteSystem.SetDrawDepth((entity.Owner, spriteComponent), transitSpriteComponent.BaseDrawDepth);
         }
 
+        // The displacement is taken off before the next tick or frame, whichever comes first.
+        _frameOffsetSystem.SetContribution(entity.Owner, KsSpriteFrameOffset.ZLevelTransit, Vector2.Zero);
         RemComp(entity.Owner, transitSpriteComponent);
     }
 
@@ -121,8 +124,8 @@ public sealed partial class KsZLevelTransitSpriteSystem : EntitySystem
         {
             // Undo last frame's compensation, so whatever the animation player writes next composes with the
             //      value it left rather than with ours. Restoring the recorded pre-lift values rather than a
-            //      snapshot taken at the start of the transit is what lets an animation finish mid-fall.
-            _spriteSystem.SetOffset((uid, spriteComponent), transitSpriteComponent.PreLiftOffset);
+            //      snapshot taken at the start of the transit is what lets an animation finish mid-fall. The
+            //      displacement is KsSpriteFrameOffsetSystem's, already taken off.
             _spriteSystem.SetScale((uid, spriteComponent), transitSpriteComponent.PreLiftScale);
             _spriteSystem.SetColor((uid, spriteComponent), transitSpriteComponent.PreLiftColor);
 
@@ -133,7 +136,7 @@ public sealed partial class KsZLevelTransitSpriteSystem : EntitySystem
                     : transitSpriteComponent.BaseDrawDepth
             );
 
-            transitSpriteComponent.Lift = Vector2.Zero;
+            _frameOffsetSystem.SetContribution(uid, KsSpriteFrameOffset.ZLevelTransit, Vector2.Zero);
             transitSpriteComponent.ScaleMultiplier = 1f;
             transitSpriteComponent.AlphaMultiplier = 1f;
 
@@ -173,9 +176,12 @@ public sealed partial class KsZLevelTransitSpriteSystem : EntitySystem
 
             // Sprite offset is a translation in the entity's own frame, so counter-rotate to keep it world
             //      aligned. Skip that and a spinning entity's displacement orbits its own pivot.
-            transitSpriteComponent.Lift = spriteComponent.NoRotation
-                ? displacement
-                : (-_transformSystem.GetWorldRotation(transformComponent)).RotateVec(displacement);
+            _frameOffsetSystem.SetContribution(
+                uid,
+                KsSpriteFrameOffset.ZLevelTransit,
+                spriteComponent.NoRotation
+                    ? displacement
+                    : (-_transformSystem.GetWorldRotation(transformComponent)).RotateVec(displacement));
         }
     }
 

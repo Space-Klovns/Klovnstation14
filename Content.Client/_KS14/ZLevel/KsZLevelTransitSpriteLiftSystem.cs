@@ -28,11 +28,9 @@ public sealed partial class KsZLevelTransitSpriteLiftSystem : EntitySystem
             // Record what the animation left before layering anything on top of it, so the pre-animation pass
             //      can put exactly that back next frame. This is what keeps an animation that finishes mid-fall
             //      - a stun's colour flash, say - from being frozen at whatever it was showing.
-            transitSpriteComponent.PreLiftOffset = spriteComponent.Offset;
             transitSpriteComponent.PreLiftScale = spriteComponent.Scale;
             transitSpriteComponent.PreLiftColor = spriteComponent.Color;
 
-            _spriteSystem.SetOffset((uid, spriteComponent), spriteComponent.Offset + transitSpriteComponent.Lift);
             _spriteSystem.SetScale((uid, spriteComponent), spriteComponent.Scale * transitSpriteComponent.ScaleMultiplier);
 
             // Scale the alpha the animation left rather than assigning a colour, so a fade never tints anything.
