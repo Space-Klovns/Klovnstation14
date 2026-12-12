@@ -224,13 +224,15 @@ public sealed partial class KsRaidReinforcementSystem
     /// </summary>
     private int CountNpcs(Entity<KsRaidReinforcementStateComponent, KsRaidMapComponent> raid)
     {
+        // Every living mob on the raid's map, wherever it is (in a locker, a pod, off the grid), bar contractors. Mobs
+        // are far fewer than the grid's children, so this walks less than the grid would.
         var count = 0;
-        var children = Transform(raid.Comp2.GridUid).ChildEnumerator;
-        while (children.MoveNext(out var childUid))
+        var query = EntityQueryEnumerator<MobStateComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var mobStateComponent, out var transformComponent))
         {
-            if (_mobStateQuery.TryComp(childUid, out var mobStateComponent)
+            if (transformComponent.MapUid == raid.Owner
                 && mobStateComponent.CurrentState != MobState.Dead
-                && !_contractorSystem.IsOnRoster(raid.Owner, childUid))
+                && !_contractorSystem.IsOnRoster(raid.Owner, uid))
                 count++;
         }
 

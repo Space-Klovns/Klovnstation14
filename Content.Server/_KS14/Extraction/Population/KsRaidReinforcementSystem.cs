@@ -42,7 +42,6 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
     [Dependency] private KsExtractionRuleSystem _extractionRuleSystem = default!;
     [Dependency] private EntityQuery<KsRaidReinforcementStateComponent> _stateQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
-    [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
 
     private readonly List<KsRaidReinforcementGroupKey> _dueGroups = new();
     private readonly List<(EntityUid Uid, Vector2 Position)> _watchers = new();
