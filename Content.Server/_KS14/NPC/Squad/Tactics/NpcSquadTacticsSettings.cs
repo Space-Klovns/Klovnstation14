@@ -282,6 +282,22 @@ public sealed partial class NpcSquadTacticsSettings
     [DataField]
     public TimeSpan RegroupQuietTime = TimeSpan.FromSeconds(20);
 
+    /// <summary>
+    ///     How recently a member must have seen or heard of a hostile for the squad to leave it be, rather than regroup it
+    ///         on its leader once the fight is over. Shorter than <see cref="RegroupQuietTime"/>, which also holds back
+    ///         walking home, so a member out of the fight is not left standing for the whole of that.
+    /// </summary>
+    [DataField]
+    public TimeSpan RegroupContactHold = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    ///     Whether a member that is not in a fight others are in, and further than <see cref="RegroupDistance"/> from the
+    ///         nearest of those fighting, is ordered to regroup on them. Off, it stays wherever it was until the fight is over
+    ///         (unless it takes up a callout itself).
+    /// </summary>
+    [DataField]
+    public bool CloseUpInFight;
+
     #endregion
 
     #region Planning
