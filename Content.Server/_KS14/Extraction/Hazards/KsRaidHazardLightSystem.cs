@@ -87,11 +87,14 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
 
     /// <summary>
     ///     Marks a fixture that stands on <paramref name="siteTiles"/> (a single tile is a row of one) by the one standard
-    ///         (<see cref="TryFindJambMount"/>): a light at each jamb of the opening on the side the fixture is approached
-    ///         from, or with <paramref name="bothSides"/> on both sides, mirrored. The side of a one-sided hazard is the
+    ///         (<see cref="TryFindJambMount"/>): ONE light at a jamb of the opening on the side the fixture is approached
+    ///         from, or with <paramref name="bothSides"/> one on each side, each further side flipping the jamb (lit diagonally). Which jamb alternates from site to site in
+    ///         placement order (<see cref="KsRaidHazardComponent.LightSites"/>: the first site's light at the row's first
+    ///         end, the next at its last end, and so on, so a row of gates zig-zags); where the preferred jamb has no spot
+    ///         the other is used. The side of a one-sided hazard is the
     ///         one the raiders arrive from: the side of the row nearer the insertions on foot
-    ///         (<see cref="KsRaidMapComponent.Distance"/>, +<see cref="GetApproachAxis"/> if neither is known). A jamb
-    ///         with no spot gets none. Rooms that take no hazards are open to these lights. The tiles the lights took.
+    ///         (<see cref="KsRaidMapComponent.Distance"/>, +<see cref="GetApproachAxis"/> if neither is known). A side
+    ///         with no spot at either jamb gets none. Rooms that take no hazards are open to these lights. The tiles the lights took.
     /// </summary>
     public List<Vector2i> TryPlaceAtSite(
         Entity<KsRaidMapComponent> raidMap,
@@ -105,8 +108,12 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
         var sides = bothSides ? new[] { axis, -axis } : new[] { GetArrivalSide(raidMap.Comp, siteTiles, axis) };
         var reserved = CollectReserved(raidMap, closeRooms: false);
 
+        var hazardComponent = EnsureComp<KsRaidHazardComponent>(raidMap.Owner);
+        var preferredEnd = hazardComponent.LightSites % 2;
+        hazardComponent.LightSites++;
+
         var lightTiles = new List<Vector2i>();
-        foreach (var (mountTile, rotation) in GetJambMounts(tiles, reserved, siteTiles, axis, sides))
+        foreach (var (mountTile, rotation) in GetJambMounts(tiles, reserved, siteTiles, axis, sides, preferredEnd))
         {
             Mount(raidMap, grid, prototype, mountTile, rotation);
             lightTiles.Add(mountTile);
@@ -116,8 +123,9 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The standard for where a site's lights hang, for each of <paramref name="sides"/> (unit steps of the approach)
-    ///         and each end of the row <paramref name="siteTiles"/>. The jamb is the wall tile just past the row's end along
+    ///     The standard for where a site's lights hang: for each of <paramref name="sides"/> (unit steps of the approach)
+    ///         ONE light, at the end of the row <paramref name="siteTiles"/> given by <paramref name="preferredEnd"/> (0 the first
+    ///         tile's, 1 the last's), else at the other end. The jamb is the wall tile just past the row's end along
     ///         the row's line; per jamb and side, the first that fits:
     ///         1. a doorway in a wall face (the jamb is a wall, the tile beside it on the approach side is floor): a light
     ///         on that floor tile against the jamb, facing the approach;
@@ -133,7 +141,8 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
         HashSet<Vector2i> reserved,
         IReadOnlyList<Vector2i> siteTiles,
         Vector2i axis,
-        IEnumerable<Vector2i> sides)
+        IEnumerable<Vector2i> sides,
+        int preferredEnd = 0)
     {
         var first = siteTiles[0];
         var last = siteTiles[^1];
@@ -141,13 +150,21 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
         var lineStep = siteTiles.Count > 1 ? new Vector2i(Math.Sign(line.X), Math.Sign(line.Y)) : new Vector2i(axis.Y, axis.X);
 
         var mounts = new List<(Vector2i, Angle)>();
+        var sideIndex = 0;
         foreach (var side in sides)
         {
-            foreach (var (end, outward) in new[] { (first, -lineStep), (last, lineStep) })
+            var ends = new[] { (first, -lineStep), (last, lineStep) };
+            for (var attempt = 0; attempt < ends.Length; attempt++)
             {
-                if (TryFindJambMount(tiles, reserved, end, outward, side, out var mountTile, out var rotation))
-                    mounts.Add((mountTile, rotation));
+                var (end, outward) = ends[(preferredEnd + sideIndex + attempt) % ends.Length];
+                if (!TryFindJambMount(tiles, reserved, end, outward, side, out var mountTile, out var rotation))
+                    continue;
+
+                mounts.Add((mountTile, rotation));
+                break;
             }
+
+            sideIndex++;
         }
 
         return mounts;

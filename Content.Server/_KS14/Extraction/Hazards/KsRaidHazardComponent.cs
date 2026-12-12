@@ -41,6 +41,13 @@ public sealed partial class KsRaidHazardComponent : Component
     /// </summary>
     [ViewVariables]
     public HashSet<Vector2i> ReservedTiles = new();
+
+    /// <summary>
+    ///     How many gate or row sites have been given their hazard light so far; its parity picks the jamb of the next,
+    ///         so successive gates alternate.
+    /// </summary>
+    [ViewVariables]
+    public int LightSites;
 }
 
 public enum KsRaidBreachKind : byte

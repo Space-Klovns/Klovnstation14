@@ -174,10 +174,11 @@ public sealed class KsRaidHazardLightMountTest : GameTest
     private static List<(Vector2i Tile, Angle Rotation)> Mounts(
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         Vector2i[] site,
+        int preferredEnd,
         params Vector2i[] sides)
     {
         var axis = KsRaidHazardLightSystem.GetApproachAxis(tiles, site);
-        return KsRaidHazardLightSystem.GetJambMounts(tiles, new HashSet<Vector2i>(), site, axis, sides);
+        return KsRaidHazardLightSystem.GetJambMounts(tiles, new HashSet<Vector2i>(), site, axis, sides, preferredEnd);
     }
 
     private static Angle Facing(Direction direction)
@@ -186,26 +187,26 @@ public sealed class KsRaidHazardLightMountTest : GameTest
     }
 
     /// <summary>
-    ///     A row of two across a gap in a wall that runs along x (y = 0): each jamb gets a light on the approach side
-    ///         against the jamb, facing the approach; the other side mirrors it.
+    ///     A row of two across a gap in a wall that runs along x (y = 0): ONE light per approach side, at the jamb the
+    ///         preferred end names, on the approach side against the jamb, facing the approach; both sides mirror it.
     /// </summary>
     [Test]
-    public async Task DoorwayJambsGetALightFacingTheApproachAndBothSidesMirror()
+    public async Task DoorwayGetsOneLightPerSideAtThePreferredJamb()
     {
         var testMap = await Pair.CreateTestMap();
         var tiles = await BuildAsync(testMap, new Vector2i(-2, 0), new Vector2i(-1, 0), new Vector2i(2, 0), new Vector2i(3, 0));
         await Server.WaitAssertion(() =>
         {
             var site = new[] { new Vector2i(0, 0), new Vector2i(1, 0) };
-            var north = Mounts(tiles, site, new Vector2i(0, 1));
-            Assert.That(north.Select(m => m.Tile), Is.EquivalentTo(new[] { new Vector2i(-1, 1), new Vector2i(2, 1) }));
-            Assert.That(north.All(m => m.Rotation.EqualsApprox(Facing(Direction.North))), Is.True, "facing the approach");
+            var first = Mounts(tiles, site, 0, new Vector2i(0, 1));
+            Assert.That(first.Select(m => m.Tile), Is.EqualTo(new[] { new Vector2i(-1, 1) }), "one light, at the first jamb");
+            Assert.That(first.All(m => m.Rotation.EqualsApprox(Facing(Direction.North))), Is.True, "facing the approach");
 
-            var both = Mounts(tiles, site, new Vector2i(0, 1), new Vector2i(0, -1));
-            Assert.That(both.Select(m => m.Tile), Is.EquivalentTo(new[]
-            {
-                new Vector2i(-1, 1), new Vector2i(2, 1), new Vector2i(-1, -1), new Vector2i(2, -1),
-            }));
+            var last = Mounts(tiles, site, 1, new Vector2i(0, 1));
+            Assert.That(last.Select(m => m.Tile), Is.EqualTo(new[] { new Vector2i(2, 1) }), "one light, at the last jamb");
+
+            var both = Mounts(tiles, site, 0, new Vector2i(0, 1), new Vector2i(0, -1));
+            Assert.That(both.Select(m => m.Tile), Is.EquivalentTo(new[] { new Vector2i(-1, 1), new Vector2i(2, -1) }), "one per side, on opposite jambs");
             Assert.That(both.Where(m => m.Tile.Y < 0).All(m => m.Rotation.EqualsApprox(Facing(Direction.South))), Is.True, "the far side faces its own approach");
         });
     }
@@ -229,11 +230,14 @@ public sealed class KsRaidHazardLightMountTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var site = new[] { new Vector2i(0, 0) };
-            var mounts = Mounts(tiles, site, new Vector2i(0, 1));
-            Assert.That(mounts, Has.Count.EqualTo(2));
-            Assert.That(mounts.Select(m => m.Tile), Is.All.EqualTo(new Vector2i(0, 1)), "both on the one floor tile of the corridor, by each wall");
-            Assert.That(mounts[0].Rotation.EqualsApprox(Facing(Direction.East)), Is.True, "the west jamb's light faces east, into the opening");
-            Assert.That(mounts[1].Rotation.EqualsApprox(Facing(Direction.West)), Is.True, "the east jamb's light faces west");
+            var west = Mounts(tiles, site, 0, new Vector2i(0, 1));
+            Assert.That(west, Has.Count.EqualTo(1), "one light for the side");
+            Assert.That(west[0].Tile, Is.EqualTo(new Vector2i(0, 1)), "on the floor tile of the corridor, by the wall");
+            Assert.That(west[0].Rotation.EqualsApprox(Facing(Direction.East)), Is.True, "the west jamb's light faces east, into the opening");
+
+            var east = Mounts(tiles, site, 1, new Vector2i(0, 1));
+            Assert.That(east, Has.Count.EqualTo(1));
+            Assert.That(east[0].Rotation.EqualsApprox(Facing(Direction.West)), Is.True, "the east jamb's light faces west");
         });
     }
 
@@ -252,7 +256,7 @@ public sealed class KsRaidHazardLightMountTest : GameTest
         await Server.WaitPost(() => tiles = SEntMan.System<KsRaidTileSystem>().ClassifyTiles(testMap.Grid));
         await Server.WaitAssertion(() =>
         {
-            Assert.That(Mounts(tiles, [new Vector2i(0, 0)], new Vector2i(0, 1)), Is.Empty);
+            Assert.That(Mounts(tiles, [new Vector2i(0, 0)], 0, new Vector2i(0, 1)), Is.Empty);
         });
     }
 
@@ -272,7 +276,7 @@ public sealed class KsRaidHazardLightMountTest : GameTest
 
             var system = SEntMan.System<KsRaidHazardLightSystem>();
             var lights = system.TryPlaceAtSite((raidMapUid, raidMap), testMap.Grid, tiles, _light, [new Vector2i(0, 0)], bothSides: false);
-            Assert.That(lights, Has.Count.EqualTo(2), "both jambs of the site, though the room takes no hazards");
+            Assert.That(lights, Has.Count.EqualTo(1), "a light at the site, though the room takes no hazards");
         });
     }
 
@@ -293,8 +297,33 @@ public sealed class KsRaidHazardLightMountTest : GameTest
         {
             var site = new[] { new Vector2i(0, 0) };
             Assert.That(KsRaidHazardLightSystem.GetApproachAxis(tiles, site), Is.EqualTo(new Vector2i(0, 1)));
-            var mounts = Mounts(tiles, site, new Vector2i(0, -1));
-            Assert.That(mounts.Select(m => m.Tile), Is.EquivalentTo(new[] { new Vector2i(-1, -1), new Vector2i(1, -1) }));
+            Assert.That(Mounts(tiles, site, 0, new Vector2i(0, -1)).Select(m => m.Tile), Is.EqualTo(new[] { new Vector2i(-1, -1) }));
+            Assert.That(Mounts(tiles, site, 1, new Vector2i(0, -1)).Select(m => m.Tile), Is.EqualTo(new[] { new Vector2i(1, -1) }));
+        });
+    }
+
+    /// <summary>
+    ///     Successive gates in one raid alternate which jamb carries the light, and a gate with no spot at its
+    ///         preferred jamb falls back to the other one.
+    /// </summary>
+    [Test]
+    public async Task SuccessiveGatesAlternateTheirJamb()
+    {
+        var testMap = await Pair.CreateTestMap();
+        // Two single-tile gaps in a wall line along x: gaps at x = -2 and x = 2, walls everywhere else from -4 to 4.
+        var walls = Enumerable.Range(-4, 9).Where(x => x != -2 && x != 2).Select(x => new Vector2i(x, 0)).ToArray();
+        var tiles = await BuildAsync(testMap, walls);
+        await Server.WaitAssertion(() =>
+        {
+            var raidMapUid = SEntMan.Spawn();
+            var raidMap = SEntMan.AddComponent<KsRaidMapComponent>(raidMapUid);
+            var system = SEntMan.System<KsRaidHazardLightSystem>();
+            var firstGate = system.TryPlaceAtSite((raidMapUid, raidMap), testMap.Grid, tiles, _light, [new Vector2i(-2, 0)], bothSides: false);
+            var secondGate = system.TryPlaceAtSite((raidMapUid, raidMap), testMap.Grid, tiles, _light, [new Vector2i(2, 0)], bothSides: false);
+            Assert.That(firstGate, Has.Count.EqualTo(1));
+            Assert.That(secondGate, Has.Count.EqualTo(1));
+            Assert.That(firstGate[0].X, Is.EqualTo(-3), "the first gate's light is at its first jamb");
+            Assert.That(secondGate[0].X, Is.EqualTo(3), "the second gate's light is at its last jamb");
         });
     }
 }

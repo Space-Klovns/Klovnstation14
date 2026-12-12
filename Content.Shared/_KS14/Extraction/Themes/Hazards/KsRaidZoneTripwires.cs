@@ -27,14 +27,13 @@ public sealed partial class KsRaidZoneTripwires
     public int SafeDistance = 12;
 
     /// <summary>
-    ///     A hazard light by each tripwire's beam; null places none. Switched on
-    ///         and fed by the power bus.
+    ///     No longer used: tripwires get no hazard lights (the field stays so theme data that names one still loads).
     /// </summary>
     [DataField]
     public EntProtoId? HazardLight;
 
     /// <summary>
-    ///     Whether <see cref="HazardLight"/> is hung on both sides the beam is approached from, or only on one.
+    ///     No longer used (see <see cref="HazardLight"/>).
     /// </summary>
     [DataField]
     public bool HazardLightBothSides = true;
