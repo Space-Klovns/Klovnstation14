@@ -129,7 +129,7 @@ public sealed class TempKsModeCommand : IConsoleCommand
         var query = _entityManager.AllEntityQueryEnumerator<KsRaidTurretConsoleComponent>();
         while (query.MoveNext(out var uid, out var console))
         {
-            _entityManager.System<Content.Shared._KS14.Extraction.Hazards.SharedKsRaidTurretSystem>().SetMode((uid, console), Enum.Parse<KsRaidTurretMode>(args[0]));
+            _entityManager.System<Content.Shared._KS14.Extraction.Hazards.KsSharedRaidTurretSystem>().SetMode((uid, console), Enum.Parse<KsRaidTurretMode>(args[0]));
         }
     }
 }
