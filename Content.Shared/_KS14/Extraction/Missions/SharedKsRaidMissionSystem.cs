@@ -77,6 +77,7 @@ public abstract partial class SharedKsRaidMissionSystem : EntitySystem
             Loc.GetString(reward.Text, ("amount", reward.Amount)),
             display.Subject,
             entry.Claimed ? entry.ClaimedByName ?? string.Empty : null,
-            entry.Claimed);
+            entry.Claimed,
+            entry.Reward.Highlight);
     }
 }

@@ -1,4 +1,6 @@
+using Content.Client._KS14.Extraction.Scoring;
 using Content.Shared._KS14.Extraction.Missions;
+using Content.Shared._KS14.Extraction.Scoring;
 
 namespace Content.Client._KS14.Extraction.Missions;
 
@@ -15,5 +17,9 @@ public sealed partial class KsRaidMissionSystem : SharedKsRaidMissionSystem
     {
         if (_uiSystem.TryGetOpenUi<KsRaidMissionBoardBoundUserInterface>(board.Owner, KsRaidMissionBoardUiKey.Key, out var bui))
             bui.Update();
+
+        // The hatch mirrors the board: a bounty another contractor took stops showing on an open sell window.
+        if (_uiSystem.TryGetOpenUi<KsRaidSellPointBoundUserInterface>(board.Owner, KsRaidSellPointUiKey.Key, out var sellBui))
+            sellBui.Refresh();
     }
 }

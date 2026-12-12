@@ -16,6 +16,11 @@ public readonly record struct KsRaidSoldItem(EntityUid Uid, EntProtoId? Prototyp
 public record struct KsRaidGetSaleBonusEvent(EntityUid Seller, IReadOnlyList<KsRaidSoldItem> Items)
 {
     public double BonusValue;
+
+    /// <summary>
+    ///     The colour the bonus is shown in, from the first reward that has one; null: the usual.
+    /// </summary>
+    public Color? BonusColor;
 }
 
 /// <summary>

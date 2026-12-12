@@ -8,11 +8,14 @@ namespace Content.Client._KS14.Tgui.Windows.Fence;
 /// <param name="HiddenCount">Carried items that don't sell, counted under the list.</param>
 /// <param name="SellRate">Scrip per unit of price; null while the hatch is shut.</param>
 /// <param name="Balance">The player's scrip, or null where the client doesn't know it.</param>
+/// <param name="BonusValueFor">What a sale of these items earns beyond their prices, in price units before the rate,
+///     asked of the hatch as the sale itself is (so a wanted item counts once however many are picked); null: none.</param>
 public sealed record KsTguiSellHatchModel(
     IReadOnlyList<KsTguiSellHatchRowModel> Rows,
     int HiddenCount,
     float? SellRate,
-    int? Balance)
+    int? Balance,
+    Func<IReadOnlyCollection<EntityUid>, double>? BonusValueFor = null)
 {
     /// <summary>
     ///     What one sale of these rows pays: the loot they cover, each unit once (a row and the bag it is in), summed,
@@ -29,6 +32,7 @@ public sealed record KsTguiSellHatchModel(
         var covered = CoveredBy(picked);
         var value = 0d;
         itemCount = 0;
+        var sold = new List<EntityUid>();
         foreach (var row in Rows)
         {
             if (!picked.Contains(row.Uid) && !covered.Contains(row.Uid))
@@ -36,7 +40,11 @@ public sealed record KsTguiSellHatchModel(
 
             value += row.OwnValue;
             itemCount++;
+            sold.Add(row.Uid);
         }
+
+        if (BonusValueFor != null && itemCount > 0)
+            value += BonusValueFor(sold);
 
         return SellRate is { } sellRate ? (int) Math.Floor(value * sellRate) : 0;
     }
@@ -70,6 +78,9 @@ public sealed record KsTguiSellHatchModel(
 /// <param name="OwnValue">Its own loot's value before the rate, not counting what it holds.</param>
 /// <param name="Scrip">What selling this row alone pays, with all the loot inside it; null while the hatch is shut.</param>
 /// <param name="DropsContents">It holds things that don't sell, which a sale puts down beside the seller.</param>
+/// <param name="BountyScrip">What this row alone earns beyond <paramref name="Scrip"/> because the board wants
+///     something in it, already at the hatch's rate; null if nothing.</param>
+/// <param name="BountyColor">The colour its reward asks for; null: the usual.</param>
 public sealed record KsTguiSellHatchRowModel(
     EntityUid Uid,
     EntityUid? ParentRowUid,
@@ -79,4 +90,6 @@ public sealed record KsTguiSellHatchRowModel(
     string? ParentName,
     double OwnValue,
     int? Scrip,
-    bool DropsContents);
+    bool DropsContents,
+    int? BountyScrip = null,
+    Color? BountyColor = null);

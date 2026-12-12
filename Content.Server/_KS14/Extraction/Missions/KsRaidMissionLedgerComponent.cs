@@ -18,8 +18,11 @@ public sealed partial class KsRaidMissionLedgerComponent : Component
     [DataField]
     public LocId? PostedMessage;
 
+    /// <summary>
+    ///     The colour of that line; null: the chat's own.
+    /// </summary>
     [DataField]
-    public LocId PostedSender = "ks-extraction-announce-sender";
+    public Color? PostedColor;
 
     /// <summary>
     ///     Replaced whenever a raid starts, and kept through the intermission after it, so the raid's haul still sells

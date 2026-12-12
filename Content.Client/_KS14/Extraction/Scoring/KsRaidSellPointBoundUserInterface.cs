@@ -49,7 +49,7 @@ public sealed partial class KsRaidSellPointBoundUserInterface(EntityUid owner, E
             return;
 
         EntMan.TryGetComponent(Owner, out KsRaidSellPointComponent? sellPointComponent);
-        _window.Update(_modelBuilder.Build(PlayerManager.LocalEntity, sellPointComponent));
+        _window.Update(_modelBuilder.Build(Owner, PlayerManager.LocalEntity, sellPointComponent));
     }
 
     /// <summary>

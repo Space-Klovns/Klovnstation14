@@ -28,7 +28,7 @@ public sealed class KsRaidSellHatchModelBuilder
         _inventorySystem = entityManager.System<InventorySystem>();
     }
 
-    public KsTguiSellHatchModel Build(EntityUid? userUid, KsRaidSellPointComponent? sellPointComponent)
+    public KsTguiSellHatchModel Build(EntityUid hatchUid, EntityUid? userUid, KsRaidSellPointComponent? sellPointComponent)
     {
         var sellRate = sellPointComponent?.SellRate;
         if (userUid is not { } user)
@@ -78,13 +78,81 @@ public sealed class KsRaidSellHatchModelBuilder
                 subtreeValues[rowIndices[parentRowUid]] += subtreeValues[i];
         }
 
+        var subtrees = SubtreesOf(rows, rowIndices);
         for (var i = 0; i < rows.Count; i++)
         {
             int? scrip = sellRate is { } rate ? (int) Math.Floor(subtreeValues[i] * rate) : null;
-            rows[i] = rows[i] with { Scrip = scrip, DropsContents = dropsContents.Contains(rows[i].Uid) };
+            var (bountyScrip, bountyColor) = sellRate is { } bountyRate
+                ? BountyOf(hatchUid, user, subtreeValues[i], bountyRate, subtrees[i])
+                : ((int?) null, (Color?) null);
+            rows[i] = rows[i] with { Scrip = scrip, BountyScrip = bountyScrip, BountyColor = bountyColor, DropsContents = dropsContents.Contains(rows[i].Uid) };
         }
 
-        return new KsTguiSellHatchModel(rows, hiddenCount, sellRate, Balance(user, sellPointComponent?.PointsType));
+        return new KsTguiSellHatchModel(rows, hiddenCount, sellRate, Balance(user, sellPointComponent?.PointsType),
+            soldUids => BonusValueFor(hatchUid, user, soldUids));
+    }
+
+    /// <summary>
+    ///     Each row with what sells along with it: the items of the rows under it, itself first.
+    /// </summary>
+    private static List<EntityUid>[] SubtreesOf(List<KsTguiSellHatchRowModel> rows, Dictionary<EntityUid, int> rowIndices)
+    {
+        var subtrees = new List<EntityUid>[rows.Count];
+        for (var i = 0; i < rows.Count; i++)
+        {
+            subtrees[i] = [];
+        }
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            int? ancestor = i;
+            while (ancestor is { } ancestorIndex)
+            {
+                subtrees[ancestorIndex].Add(rows[i].Uid);
+                ancestor = rows[ancestorIndex].ParentRowUid is { } parentUid ? rowIndices[parentUid] : null;
+            }
+        }
+
+        return subtrees;
+    }
+
+    /// <summary>
+    ///     What a sale of the row alone earns beyond its price, in whole scrip; null if the board wants nothing in it.
+    /// </summary>
+    private (int? Scrip, Color? Color) BountyOf(EntityUid hatchUid, EntityUid userUid, double value, float rate, List<EntityUid> subtree)
+    {
+        var bonusEvent = RaiseBonus(hatchUid, userUid, subtree);
+        if (bonusEvent.BonusValue <= 0)
+            return (null, null);
+
+        var extra = (int) Math.Floor((value + bonusEvent.BonusValue) * rate) - (int) Math.Floor(value * rate);
+        return extra > 0 ? (extra, bonusEvent.BonusColor) : (null, null);
+    }
+
+    /// <summary>
+    ///     What the hatch would add to a sale of these items, asked as the sale asks it.
+    /// </summary>
+    private double BonusValueFor(EntityUid hatchUid, EntityUid userUid, IReadOnlyCollection<EntityUid> soldUids)
+    {
+        return RaiseBonus(hatchUid, userUid, soldUids).BonusValue;
+    }
+
+    private KsRaidGetSaleBonusEvent RaiseBonus(EntityUid hatchUid, EntityUid userUid, IReadOnlyCollection<EntityUid> soldUids)
+    {
+        var soldItems = new List<KsRaidSoldItem>(soldUids.Count);
+        foreach (var soldUid in soldUids)
+        {
+            var units = _lootSystem.GetLoot(soldUid);
+            if (units <= 0)
+                continue;
+
+            soldItems.Add(new KsRaidSoldItem(soldUid, _entityManager.GetComponent<MetaDataComponent>(soldUid).EntityPrototype?.ID,
+                units, _lootSystem.GetUnitPrice(soldUid), _lootSystem.GetRaidIndex(soldUid)));
+        }
+
+        var bonusEvent = new KsRaidGetSaleBonusEvent(userUid, soldItems);
+        _entityManager.EventBus.RaiseLocalEvent(hatchUid, ref bonusEvent);
+        return bonusEvent;
     }
 
     private int? Balance(EntityUid userUid, string? pointsType)

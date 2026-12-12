@@ -33,6 +33,16 @@ public sealed partial class KsRaidSellBountyGenerator : KsRaidMissionGenerator
     public KsRaidMissionReward Reward = default!;
 
     /// <summary>
+    ///     The chance that a posted bounty pays <see cref="PremiumReward"/> instead of <see cref="Reward"/>. Rolled
+    ///         once per bounty, which stays one of <see cref="Count"/>. Without a premium reward there is no roll.
+    /// </summary>
+    [DataField]
+    public float PremiumChance = 0.1f;
+
+    [DataField]
+    public KsRaidMissionReward? PremiumReward;
+
+    /// <summary>
     ///     Leave out last raid's items, when enough others remain to post <see cref="Count"/>.
     /// </summary>
     [DataField]
@@ -50,7 +60,7 @@ public sealed partial class KsRaidSellBountyGenerator : KsRaidMissionGenerator
             var item = args.Random.PickAndTake(candidates);
             output.Add(new KsRaidMissionEntry(
                 new KsRaidSellItemObjective { Item = item, RaidIndex = args.RaidIndex },
-                Reward));
+                PremiumReward != null && args.Random.Prob(PremiumChance) ? PremiumReward : Reward));
         }
     }
 

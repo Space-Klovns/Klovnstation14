@@ -90,4 +90,23 @@ public sealed class KsRaidSellBountyTest : KsRaidSellBountyFixture
             Assert.That(Posted().Single().Claimed);
         });
     }
+
+    /// <summary>
+    ///     A premium bounty pays its own multiple, once.
+    /// </summary>
+    [Test]
+    public async Task PremiumBountyPaysItsMultiple()
+    {
+        await SetUpWorld(AlwaysPremiumRuleProto);
+        await Server.WaitAssertion(() =>
+        {
+            var firstUid = SpawnLoot(GemA);
+            StartRaid(0);
+            var unitPrice = Price(firstUid);
+
+            var before = GetScrip();
+            Sell(firstUid);
+            Assert.That(GetScrip() - before, Is.EqualTo((int) Math.Floor(unitPrice * PremiumMultiple * SellRate)), "the premium multiple is paid");
+        });
+    }
 }

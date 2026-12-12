@@ -9,13 +9,20 @@ namespace Content.Shared._KS14.Extraction.Missions;
 public abstract partial class KsRaidMissionReward
 {
     /// <summary>
-    ///     Extra value, in price units before the sell rate, that completing the mission adds to a sale.
+    ///     The colour what this pays is shown in (a board's line, a sell window's suffix) in place of the usual one,
+    ///         for a reward that should stand out; null: the usual.
     /// </summary>
+    [DataField]
+    public Color? Highlight;
+
     /// <summary>
     ///     How a board says what this pays: a locale string that takes <c>$amount</c>.
     /// </summary>
     public abstract KsRaidMissionRewardDisplay Describe();
 
+    /// <summary>
+    ///     Extra value, in price units before the sell rate, that completing the mission adds to a sale.
+    /// </summary>
     public virtual double GetBonusValue(in KsRaidMissionContext context)
     {
         return 0d;

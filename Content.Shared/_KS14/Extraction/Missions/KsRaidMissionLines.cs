@@ -7,4 +7,4 @@ namespace Content.Shared._KS14.Extraction.Missions;
 ///         prototype whose sprite goes with it, and who took it if someone did. Built by
 ///         <see cref="SharedKsRaidMissionSystem.Describe"/> for both the board's window and its examine text.
 /// </summary>
-public readonly record struct KsRaidMissionLines(string Objective, string Reward, EntProtoId? Subject, string? TakenBy, bool Claimed);
+public readonly record struct KsRaidMissionLines(string Objective, string Reward, EntProtoId? Subject, string? TakenBy, bool Claimed, Color? RewardColor = null);

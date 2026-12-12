@@ -1,5 +1,7 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
+using Content.Shared._KS14.Extraction.Missions;
 using Content.Server._KS14.Extraction.Missions.Bounties;
 using Content.Shared._KS14.Extraction.Missions.Bounties;
 using Robust.Shared.GameObjects;
@@ -100,5 +102,41 @@ public sealed class KsRaidSellBountyGeneratorTest : KsRaidSellBountyFixture
     {
         var generator = (KsRaidSellBountyGenerator) Ledger().Comp.Generators.Single();
         generator.Count = count;
+    }
+
+    private async Task<List<KsRaidSalePriceMultipleReward>> PostWithThreeGems(EntProtoId ruleProto)
+    {
+        await SetUpWorld(ruleProto);
+        var rewards = new List<KsRaidSalePriceMultipleReward>();
+        await Server.WaitAssertion(() =>
+        {
+            SpawnLoot(GemA);
+            SpawnLoot(GemB);
+            SpawnLoot(GemC);
+            StartRaid(0);
+            Assert.That(Posted(), Has.Count.EqualTo(3), "a premium bounty is still one of the count");
+            rewards.AddRange(Posted().Select(entry => (KsRaidSalePriceMultipleReward) entry.Reward));
+        });
+        return rewards;
+    }
+
+    /// <summary>
+    ///     A chance of one makes every bounty the premium reward, in its own colour.
+    /// </summary>
+    [Test]
+    public async Task ChanceOfOnePostsOnlyPremium()
+    {
+        var rewards = await PostWithThreeGems(AlwaysPremiumRuleProto);
+        Assert.That(rewards, Is.All.Matches<KsRaidSalePriceMultipleReward>(reward => reward.Multiple == PremiumMultiple && reward.Highlight != null));
+    }
+
+    /// <summary>
+    ///     A chance of zero never does.
+    /// </summary>
+    [Test]
+    public async Task ChanceOfZeroPostsNoPremium()
+    {
+        var rewards = await PostWithThreeGems(NeverPremiumRuleProto);
+        Assert.That(rewards, Is.All.Matches<KsRaidSalePriceMultipleReward>(reward => reward.Multiple == BountyMultiple && reward.Highlight == null));
     }
 }

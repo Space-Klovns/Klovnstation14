@@ -96,7 +96,7 @@ public sealed partial class KsRaidMissionSystem : SharedKsRaidMissionSystem
         }
 
         if (ledgerComponent.PostedMessage is { } message)
-            _announcementSystem.Announce(Filter.Broadcast(), ledgerComponent.PostedSender, KsPopupMessage.Create(message), sound: null);
+            _announcementSystem.AnnounceLine(Filter.Broadcast(), KsPopupMessage.Create(message), sound: null, color: ledgerComponent.PostedColor);
     }
 
     [SubscribeLocalEvent]

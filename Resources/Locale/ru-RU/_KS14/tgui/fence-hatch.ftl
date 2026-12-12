@@ -30,5 +30,7 @@ ks-tgui-fence-hatch-where-hands = Руки
 ks-tgui-fence-hatch-where-in = в: { $container }
 ks-tgui-fence-hatch-partial-stack = { $name } ({ $loot } из { $count })
 ks-tgui-fence-hatch-price = { $scrip } { $currency }
+ks-tgui-fence-hatch-price-wanted = { $scrip } { $currency } (+{ $bonus } заказ)
+ks-tgui-fence-hatch-wanted-tooltip = Нужно на доске: платят бонус, один раз.
 ks-tgui-fence-hatch-goes-with = Уходит вместе с: { $container }.
 ks-tgui-fence-hatch-drops-contents = Продаётся вместе с добычей внутри. Остальное содержимое окажется рядом с вами.

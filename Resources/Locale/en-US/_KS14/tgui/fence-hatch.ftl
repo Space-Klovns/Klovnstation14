@@ -27,5 +27,7 @@ ks-tgui-fence-hatch-where-hands = Hands
 ks-tgui-fence-hatch-where-in = in { $container }
 ks-tgui-fence-hatch-partial-stack = { $name } ({ $loot } of { $count })
 ks-tgui-fence-hatch-price = { $scrip } { $currency }
+ks-tgui-fence-hatch-price-wanted = { $scrip } { $currency } (+{ $bonus } wanted)
+ks-tgui-fence-hatch-wanted-tooltip = Wanted on the board: pays a bonus, once.
 ks-tgui-fence-hatch-goes-with = Goes with { $container }.
 ks-tgui-fence-hatch-drops-contents = Sold with the loot inside it. Anything else in it is put down beside you.

@@ -29,9 +29,12 @@ public abstract class KsRaidSellBountyFixture : GameTest
 
     protected const float SellRate = 1f;
     protected const float BountyMultiple = 2f;
+    protected const float PremiumMultiple = 5f;
     protected const string BagContainer = "ks_test_bounty_bag";
 
     protected readonly EntProtoId RuleProto = "KsTestBountyRule";
+    protected readonly EntProtoId AlwaysPremiumRuleProto = "KsTestBountyAlwaysPremiumRule";
+    protected readonly EntProtoId NeverPremiumRuleProto = "KsTestBountyNeverPremiumRule";
     protected readonly EntProtoId HatchProto = "KsTestBountyHatch";
     protected readonly EntProtoId GemA = "KsTestBountyGemA";
     protected readonly EntProtoId GemB = "KsTestBountyGemB";
@@ -97,6 +100,12 @@ public abstract class KsRaidSellBountyFixture : GameTest
   id: KsTestBountyHatch
   components:
   - type: Appearance
+  - type: ActivatableUI
+    key: enum.KsRaidSellPointUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.KsRaidSellPointUiKey.Key:
+        type: KsRaidSellPointBoundUserInterface
   - type: KsRaidSellPoint
   - type: KsRaidMissionBoard
 
@@ -116,6 +125,39 @@ public abstract class KsRaidSellBountyFixture : GameTest
         tags: [ KsTestBountyBanned ]
       reward: !type:KsRaidSalePriceMultipleReward
         multiple: 2
+
+# The same rule where every bounty is a premium one, and where none is.
+- type: entity
+  parent: KsTestBountyRule
+  id: KsTestBountyAlwaysPremiumRule
+  components:
+  - type: KsRaidMissionLedger
+    generators:
+    - !type:KsRaidSellBountyGenerator
+      count: 3
+      minUnitPrice: 50
+      premiumChance: 1
+      premiumReward: !type:KsRaidSalePriceMultipleReward
+        multiple: 5
+        highlight: ""#B04DD8""
+      reward: !type:KsRaidSalePriceMultipleReward
+        multiple: 2
+
+- type: entity
+  parent: KsTestBountyRule
+  id: KsTestBountyNeverPremiumRule
+  components:
+  - type: KsRaidMissionLedger
+    generators:
+    - !type:KsRaidSellBountyGenerator
+      count: 3
+      minUnitPrice: 50
+      premiumChance: 0
+      premiumReward: !type:KsRaidSalePriceMultipleReward
+        multiple: 5
+        highlight: ""#B04DD8""
+      reward: !type:KsRaidSalePriceMultipleReward
+        multiple: 2
 ";
 
     protected TestMapData BountyMap = default!;
@@ -124,13 +166,13 @@ public abstract class KsRaidSellBountyFixture : GameTest
     protected EntityUid Contractor;
     protected readonly NetUserId UserU = new(Guid.NewGuid());
 
-    protected async Task SetUpWorld()
+    protected async Task SetUpWorld(EntProtoId? ruleProto = null)
     {
         BountyMap = await Pair.CreateTestMap();
         await Server.WaitPost(() =>
         {
             // The rule first: the hatch takes its rate from the ledger when it is made.
-            RuleUid = SSpawnAtPosition(RuleProto, BountyMap.GridCoords);
+            RuleUid = SSpawnAtPosition(ruleProto ?? RuleProto, BountyMap.GridCoords);
             HatchUid = SSpawnAtPosition(HatchProto, BountyMap.GridCoords);
             Contractor = SSpawnAtPosition(HumanPrototype, BountyMap.GridCoords);
             SEntMan.System<KsRaidOwnershipSystem>().SetOwner(Contractor, UserU);

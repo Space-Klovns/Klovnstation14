@@ -49,6 +49,7 @@ public abstract partial class SharedKsRaidSellBountySystem : EntitySystem
         foreach (var (_, entry, item) in completed)
         {
             args.BonusValue += entry.Reward.GetBonusValue(new KsRaidMissionContext(args.Seller, item.UnitPrice));
+            args.BonusColor ??= entry.Reward.Highlight;
         }
     }
 }

@@ -113,7 +113,7 @@ public sealed class KsTguiMissionBoardWindow : FancyWindow
         {
             Text = detail,
             ClipText = true,
-            FontColorOverride = lines.Claimed ? KsTguiPalettes.Bad : KsTguiPalettes.Good,
+            FontColorOverride = lines.Claimed ? KsTguiPalettes.Bad : lines.RewardColor ?? KsTguiPalettes.Good,
             MouseFilter = Control.MouseFilterMode.Ignore,
         });
         row.Content = text;

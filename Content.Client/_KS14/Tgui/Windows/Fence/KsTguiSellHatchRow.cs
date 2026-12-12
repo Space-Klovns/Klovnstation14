@@ -29,6 +29,7 @@ public sealed class KsTguiSellHatchRow : KsTguiImageButton
     private readonly KsTguiEllipsisLabel _whereLabel;
     private readonly KsTguiEllipsisLabel _priceLabel;
     private string? _tooltipNote;
+    private string? _bountyNote;
     private bool _checked;
     private bool _covered;
 
@@ -171,13 +172,36 @@ public sealed class KsTguiSellHatchRow : KsTguiImageButton
         Margin = new Thickness(rowModel.Indent * IndentStep, 0f, 0f, 0f);
         _nameLabel.FullText = rowModel.Name;
         _whereLabel.FullText = rowModel.Where;
-        _priceLabel.FullText = rowModel.Scrip is { } scrip
-            ? Loc.GetString("ks-tgui-fence-hatch-price", ("scrip", scrip), ("currency", Loc.GetString("ks-extraction-fence-currency", ("amount", scrip))))
-            : string.Empty;
+        SetPrice(rowModel);
 
         SellButton.Disabled = closedReason != null;
         SellButton.ToolTip = closedReason;
         _tooltipNote = rowModel.DropsContents ? Loc.GetString("ks-tgui-fence-hatch-drops-contents") : null;
+    }
+
+    /// <summary>
+    ///     The price, with the board's bonus as a highlighted suffix when something in the row is wanted.
+    /// </summary>
+    private void SetPrice(KsTguiSellHatchRowModel rowModel)
+    {
+        _priceLabel.FontColorOverride = null;
+        _bountyNote = null;
+        if (rowModel.Scrip is not { } scrip)
+        {
+            _priceLabel.FullText = string.Empty;
+            return;
+        }
+
+        var currency = Loc.GetString("ks-extraction-fence-currency", ("amount", scrip));
+        if (rowModel.BountyScrip is not { } bonus)
+        {
+            _priceLabel.FullText = Loc.GetString("ks-tgui-fence-hatch-price", ("scrip", scrip), ("currency", currency));
+            return;
+        }
+
+        _priceLabel.FullText = Loc.GetString("ks-tgui-fence-hatch-price-wanted", ("scrip", scrip), ("currency", currency), ("bonus", bonus));
+        _priceLabel.FontColorOverride = rowModel.BountyColor ?? KsTguiPalettes.Good;
+        _bountyNote = Loc.GetString("ks-tgui-fence-hatch-wanted-tooltip");
     }
 
     /// <summary>
@@ -218,6 +242,14 @@ public sealed class KsTguiSellHatchRow : KsTguiImageButton
         {
             message.PushNewline();
             message.AddText(_tooltipNote);
+        }
+
+        if (_bountyNote != null)
+        {
+            message.PushNewline();
+            message.PushColor(RowModel?.BountyColor ?? KsTguiPalettes.Good);
+            message.AddText(_bountyNote);
+            message.Pop();
         }
 
         var label = new RichTextLabel();
