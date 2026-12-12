@@ -114,7 +114,7 @@ public sealed partial class KsRaidPowerGridSystem
                 continue;
 
             var room = raidMap.Comp.Rooms[strip.Room];
-            foreach (var (door, intoRoom) in KsRaidHazardSystem.GetRoomDoors(raidMap.Comp, room, tiles))
+            foreach (var (door, intoRoom) in KsRaidTileSystem.GetRoomDoors(raidMap.Comp, room, tiles))
             {
                 _wallSignSystem.PlaceSign(grid, tiles, signed, roomSign, door, -intoRoom, arrowRotation: null);
             }

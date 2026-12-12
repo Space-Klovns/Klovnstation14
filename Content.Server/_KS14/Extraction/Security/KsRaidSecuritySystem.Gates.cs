@@ -14,7 +14,6 @@ namespace Content.Server._KS14.Extraction.Security;
 /// </summary>
 public sealed partial class KsRaidSecuritySystem
 {
-    [Dependency] private KsRaidHazardSystem _raidHazardSystem = default!;
     [Dependency] private KsRaidHazardLightSystem _hazardLightSystem = default!;
 
     private static readonly Vector2i[] PositiveAxes = [new(1, 0), new(0, 1)];
@@ -69,7 +68,7 @@ public sealed partial class KsRaidSecuritySystem
             return;
 
         var raidMapComponent = run.RaidMap.Comp;
-        var groups = _raidHazardSystem.GetGroups(raidMapComponent);
+        var groups = KsRaidTileSystem.GetGroups(raidMapComponent);
         var groupOfRoom = new Dictionary<int, int>();
         for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
         {
@@ -156,7 +155,7 @@ public sealed partial class KsRaidSecuritySystem
             return;
 
         var raidMapComponent = run.RaidMap.Comp;
-        var groups = _raidHazardSystem.GetGroups(raidMapComponent);
+        var groups = KsRaidTileSystem.GetGroups(raidMapComponent);
         var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMapComponent, run.Grid);
         var roomTiles = new HashSet<Vector2i>();
         foreach (var room in raidMapComponent.Rooms)
@@ -178,7 +177,7 @@ public sealed partial class KsRaidSecuritySystem
                 if (!KsRaidTileSystem.IsStraightSection(raidMapComponent, run.Tiles, roomTiles, run.Reserved, start, across, settings.RowWidth, settings.RowMargin))
                     continue;
 
-                var groupIndex = KsRaidHazardSystem.GetGroupIndexOfTile(raidMapComponent, groups, start, zone);
+                var groupIndex = KsRaidTileSystem.GetGroupIndexOfTile(raidMapComponent, groups, start, zone);
                 if (groupIndex < 0)
                     continue;
 

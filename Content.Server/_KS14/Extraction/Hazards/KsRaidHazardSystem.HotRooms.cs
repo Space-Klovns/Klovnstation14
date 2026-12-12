@@ -46,7 +46,7 @@ public sealed partial class KsRaidHazardSystem
             return;
 
         var tiles = _raidTileSystem.ClassifyTiles(grid);
-        var groups = GetGroups(raidMap.Comp);
+        var groups = KsRaidTileSystem.GetGroups(raidMap.Comp);
 
         var reserved = _raidReservations.Collect(
             raidMap,
@@ -120,43 +120,7 @@ public sealed partial class KsRaidHazardSystem
                 free++;
         }
 
-        return free >= settings.MinFreeTiles && GetRoomDoors(raidMap, room, tiles).Count > 0;
-    }
-
-    /// <summary>
-    ///     The doors of the room, each with the way from it into the room, sorted. A door opening on the room from two
-    ///         sides is listed for each.
-    /// </summary>
-    internal static List<(Vector2i Door, Vector2i IntoRoom)> GetRoomDoors(
-        KsRaidMapComponent raidMap,
-        KsRaidRoom room,
-        Dictionary<Vector2i, KsRaidTileFlags> tiles)
-    {
-        var inside = new HashSet<Vector2i>(room.Tiles);
-        var doors = new List<(Vector2i Door, Vector2i IntoRoom)>();
-        foreach (var tile in room.Tiles)
-        {
-            foreach (var offset in KsRaidTileSystem.Neighbours)
-            {
-                var door = tile + offset;
-                if (inside.Contains(door)
-                    || (KsRaidTileSystem.GetFlags(tiles, door) & KsRaidTileFlags.Door) == 0
-                    || !raidMap.Distance.ContainsKey(door))
-                {
-                    continue;
-                }
-
-                doors.Add((door, -offset));
-            }
-        }
-
-        doors.Sort((first, second) =>
-        {
-            var byTile = KsTileOrder.Compare(first.Door, second.Door);
-            return byTile != 0 ? byTile : KsTileOrder.Compare(first.IntoRoom, second.IntoRoom);
-        });
-
-        return doors;
+        return free >= settings.MinFreeTiles && KsRaidTileSystem.GetRoomDoors(raidMap, room, tiles).Count > 0;
     }
 
     /// <summary>
@@ -243,7 +207,7 @@ public sealed partial class KsRaidHazardSystem
         System.Random random)
     {
         var room = raidMap.Comp.Rooms[roomIndex];
-        var doors = GetRoomDoors(raidMap.Comp, room, tiles);
+        var doors = KsRaidTileSystem.GetRoomDoors(raidMap.Comp, room, tiles);
 
         // Free floor, the middle of the room first; a tile beside a door is the last the drum is stood on.
         var centre = new Vector2((room.Bounds.Left + room.Bounds.Right) / 2f, (room.Bounds.Bottom + room.Bounds.Top) / 2f);

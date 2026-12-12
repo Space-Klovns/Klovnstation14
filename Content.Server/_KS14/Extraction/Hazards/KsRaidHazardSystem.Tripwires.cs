@@ -66,7 +66,7 @@ public sealed partial class KsRaidHazardSystem
 
         var lengthOfPost = new Dictionary<string, int>();
         var candidates = GetTripwireCandidates(raidMap.Comp, theme, tiles, zoneOfTile, roomTiles, reserved, lengthOfPost);
-        var groups = GetGroups(raidMap.Comp);
+        var groups = KsRaidTileSystem.GetGroups(raidMap.Comp);
         var candidatesOfGroup = new List<TripwireCandidate>[groups.Count];
         for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
         {
@@ -75,7 +75,11 @@ public sealed partial class KsRaidHazardSystem
 
         foreach (var candidate in candidates)
         {
-            var groupIndex = GetGroupIndexOfTile(raidMap.Comp, groups, candidate.Start, zoneOfTile[candidate.Start]);
+            var groupIndex = KsRaidTileSystem.GetGroupIndexOfTile(
+                raidMap.Comp,
+                groups,
+                candidate.Start,
+                zoneOfTile[candidate.Start]);
             if (groupIndex >= 0)
                 candidatesOfGroup[groupIndex].Add(candidate);
         }
@@ -205,39 +209,6 @@ public sealed partial class KsRaidHazardSystem
         return !sites.Exists(site =>
             Math.Max(Math.Abs(site.X - candidate.Start.X), Math.Abs(site.Y - candidate.Start.Y)) < settings.MinSpacing
             || Math.Max(Math.Abs(site.X - end.X), Math.Abs(site.Y - end.Y)) < settings.MinSpacing);
-    }
-
-    /// <summary>
-    ///     The group, of those of the zone, whose nearest room is nearest the tile; -1 if the zone has none.
-    /// </summary>
-    internal static int GetGroupIndexOfTile(
-        KsRaidMapComponent raidMap,
-        List<(int Zone, List<int> Rooms)> groups,
-        Vector2i tile,
-        int zone)
-    {
-        var bestGroup = -1;
-        var bestDistance = int.MaxValue;
-        for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
-        {
-            if (groups[groupIndex].Zone != zone)
-                continue;
-
-            foreach (var roomIndex in groups[groupIndex].Rooms)
-            {
-                var bounds = raidMap.Rooms[roomIndex].Bounds;
-                var distance = Math.Max(
-                    Math.Max(bounds.Left - tile.X, tile.X - (bounds.Right - 1)),
-                    Math.Max(bounds.Bottom - tile.Y, tile.Y - (bounds.Top - 1)));
-                if (distance >= bestDistance)
-                    continue;
-
-                bestDistance = distance;
-                bestGroup = groupIndex;
-            }
-        }
-
-        return bestGroup;
     }
 
     private EntityUid SpawnTripwire(Entity<MapGridComponent> grid, KsRaidZoneTripwires settings, TripwireCandidate post)
