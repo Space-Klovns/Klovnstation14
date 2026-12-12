@@ -49,6 +49,8 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         component.RaidIndex = 0;
         SetPhase((uid, component), KsRaidPhase.Intermission, Timing.CurTime + component.FirstRaidDelay);
 
+        LoadHub((uid, component));
+
         // This rule's ledger is now the one to read.
         var ledgerChangedEv = new KsRaidLedgerChangedEvent();
         RaiseLocalEvent(ref ledgerChangedEv);

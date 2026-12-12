@@ -37,6 +37,7 @@ public sealed class KsRaidTestIds
     public readonly EntProtoId EndlessRuleId = "KsTestExtractionRuleEndless";
     public readonly EntProtoId EndlessLongRuleId = "KsTestExtractionRuleEndlessLong";
     public readonly EntProtoId EndlessLongAltRuleId = "KsTestExtractionRuleEndlessLongAlt";
+    public readonly EntProtoId EndlessHubRuleId = "KsTestExtractionRuleEndlessHub";
     public readonly EntProtoId NonEndingRuleId = "KsTestExtractionRuleNonEnding";
     public readonly EntProtoId EndlessFailingRuleId = "KsTestExtractionRuleEndlessFailing";
     public readonly EntProtoId RoofLitRuleId = "KsTestExtractionRuleRoofLit";
@@ -323,6 +324,14 @@ public static class KsRaidTestPrototypes
     - duration: 600
       themes:
       - KsTestRaidTheme
+
+# Like the long endless rule, with the live hub map loaded as a second station.
+- type: entity
+  parent: KsTestExtractionRuleEndlessLong
+  id: KsTestExtractionRuleEndlessHub
+  components:
+  - type: KsExtractionRule
+    hubMap: KsExtractionHub
 
 # The same with another sell rate, to tell the two ledgers apart.
 - type: entity

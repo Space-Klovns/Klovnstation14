@@ -7,7 +7,7 @@ using Robust.Shared.Player;
 namespace Content.Server._KS14.Extraction.Rule;
 
 /// <summary>
-///     When a body becomes a player's raid body: at once, for a rule that makes the whole round contractors, and
+///     When a body becomes a player's raid body: at once, for a rule that makes the whole round contractors (or, at the hub, its station), and
 ///         otherwise when it first goes into a raid. Either way the claim stays after the raid and the rule are gone.
 /// </summary>
 public sealed partial class KsExtractionRuleSystem
@@ -22,7 +22,7 @@ public sealed partial class KsExtractionRuleSystem
         var query = QueryActiveRules();
         while (query.MoveNext(out _, out _, out var component, out _))
         {
-            if (!component.ClaimAllSpawns)
+            if (!component.ClaimAllSpawns && (component.HubStationUid == null || component.HubStationUid != args.Station))
                 continue;
 
             // Every body a player is given in this round is theirs alone; see the ownership system.
