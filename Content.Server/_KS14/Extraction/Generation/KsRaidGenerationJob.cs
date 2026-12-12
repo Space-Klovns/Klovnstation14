@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using Content.Server._KS14.Atmos;
 using Content.Server._KS14.Extraction.Dressing;
 using Content.Server._KS14.Extraction.Doors;
+using Content.Server._KS14.Extraction.Exits;
+using Content.Server._KS14.Extraction.Generation.Exits;
 using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Power;
@@ -75,6 +77,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private readonly KsRaidGrimeSystem _grimeSystem;
     private readonly KsRaidDoorSystem _doorSystem;
     private readonly KsRaidWallMountSystem _wallMountSystem;
+    private readonly KsRaidExitCargoSystem _exitCargoSystem;
     private readonly Func<Task> _nextTick;
 
     public readonly EntityUid RuleUid;
@@ -109,6 +112,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         KsRaidGrimeSystem grimeSystem,
         KsRaidDoorSystem doorSystem,
         KsRaidWallMountSystem wallMountSystem,
+        KsRaidExitCargoSystem exitCargoSystem,
         Func<Task> nextTick,
         EntityUid ruleUid,
         ProtoId<KsRaidThemePrototype> themeId,
@@ -138,6 +142,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _grimeSystem = grimeSystem;
         _doorSystem = doorSystem;
         _wallMountSystem = wallMountSystem;
+        _exitCargoSystem = exitCargoSystem;
         _nextTick = nextTick;
         RuleUid = ruleUid;
         _themeId = themeId;
@@ -196,6 +201,8 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     private const int HazardsSalt = 59;
     private const int CorridorLightsSalt = 71;
     private const int GrimeSalt = 97;
+    private const int ExitSalt = 101;
+    private const int ExitCargoSalt = 103;
 
     private delegate void KsRaidPlacementStage(
         KsRaidGenerationJob job,
@@ -214,6 +221,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         new("corridor lights", CorridorLightsSalt, static (job, raidMap, grid, theme, random) => job._powerSystem.PlaceCorridorLights(raidMap, grid, theme, random)),
         new("security", SecuritySalt, static (job, raidMap, grid, theme, random) => job._securitySystem.Place(raidMap, grid, theme, random)),
         new("hazards", HazardsSalt, static (job, raidMap, grid, theme, random) => job._hazardSystem.Place(raidMap, grid, theme, random)),
+        new("exit cargo", ExitCargoSalt, static (job, raidMap, grid, theme, random) => job._exitCargoSystem.Place(raidMap, grid, random)),
         new("grime", GrimeSalt, static (job, raidMap, grid, theme, random) => job._grimeSystem.Scatter(raidMap, grid, theme, random)),
     ];
 
@@ -280,7 +288,8 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         // the airlocks take the look of their area, before the power sees the final doors; draws nothing
         _doorSystem.Restyle((mapUid, raidMapComponent), grid, theme);
 
-        SpawnExtractionPoints(raidMapComponent, grid);
+        // Which kind stands on each extraction tile: own stream, so a theme's mix moves nothing else.
+        SpawnExtractionPoints(raidMapComponent, grid, theme, StageRandom(seed, ExitSalt));
         await SuspendIfOutOfTime();
 
         // Before the population, which then keeps off the plant's tiles; own stream as well.
@@ -290,7 +299,8 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         // The stages that place something and nothing else, each on a stream of its own: dim wall lights along the
         // corridors (as bus loads of their own); the security fixtures, after the plant, which they keep clear of, and
         // before the population, which keeps clear of them; the hazards, after the fixtures and before the population;
-        // the grime, last, over the floor as everything before left it.
+        // the crate pads' cargo, clear of all of those and before the raid opens, so it is stamped as loot; the grime,
+        // last, over the floor as everything before left it.
         foreach (var stage in PlacementStages)
         {
             stage.Run(this, (mapUid, raidMapComponent), grid, theme, StageRandom(seed, stage.Salt));
@@ -396,15 +406,20 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         return (mapUid, raidMapComponent, grid);
     }
 
-    private void SpawnExtractionPoints(KsRaidMapComponent raidMapComponent, Entity<MapGridComponent> grid)
+    /// <summary>
+    ///     An extraction point on each extraction tile: the rule's plain one, or a conditional kind of the theme's mix.
+    /// </summary>
+    private void SpawnExtractionPoints(KsRaidMapComponent raidMapComponent, Entity<MapGridComponent> grid, KsRaidThemePrototype theme, System.Random random)
     {
         if (_extractionPoint is not { } extractionPoint)
             return;
 
-        foreach (var tile in raidMapComponent.ExtractionTiles)
+        var tiles = raidMapComponent.ExtractionTiles;
+        var prototypes = KsRaidExitMixer.Assign(theme.Exits, tiles.Count, extractionPoint, random);
+        for (var index = 0; index < tiles.Count; index++)
         {
-            var coordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile);
-            raidMapComponent.ExtractionPoints.Add(_entityManager.SpawnAtPosition(extractionPoint, coordinates));
+            var coordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[index]);
+            raidMapComponent.ExtractionPoints.Add(_entityManager.SpawnAtPosition(prototypes[index], coordinates));
         }
     }
 

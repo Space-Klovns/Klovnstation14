@@ -1,5 +1,6 @@
 using Content.Shared.Atmos;
 using Content.Shared.Procedural;
+using Content.Shared._KS14.Extraction.Themes.Exits;
 using Content.Shared._KS14.Extraction.Themes.Hazards;
 using Content.Shared._KS14.Extraction.Themes.Power;
 using Content.Shared._KS14.Extraction.Themes.Security;
@@ -81,6 +82,13 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
 
     [DataField]
     public int ExtractionCount = 2;
+
+    /// <summary>
+    ///     Which of the <see cref="ExtractionCount"/> extraction points are conditional kinds (an escape pod bay, a crate
+    ///         pad, a toll gate) instead of the rule's plain one. Null: all plain.
+    /// </summary>
+    [DataField]
+    public KsRaidExitMix? Exits;
 
     /// <summary>
     ///     Steps by foot from the nearest insertion that an extraction point must be at least.

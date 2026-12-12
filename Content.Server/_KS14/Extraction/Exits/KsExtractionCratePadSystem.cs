@@ -20,6 +20,22 @@ public sealed partial class KsExtractionCratePadSystem : SharedKsExtractionCrate
     [Dependency] private EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
 
     /// <summary>
+    ///     The pads on the raid map serve the raid that opens, from the moment its loot is stamped: a crate stamped in an
+    ///         earlier raid no longer opens them.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnRaidStarted(ref KsRaidStartedEvent args)
+    {
+        // All, as the loot pass: what lies on the raid map is stamped whether or not the map runs yet.
+        var query = AllEntityQuery<KsExtractionCratePadComponent, TransformComponent>();
+        while (query.MoveNext(out var padUid, out var padComponent, out var transformComponent))
+        {
+            if (transformComponent.MapUid == args.RaidMapUid)
+                SetRaidIndex((padUid, padComponent), args.RaidIndex);
+        }
+    }
+
+    /// <summary>
     ///     The crate leaves the cradle, onto the pad's tile, for the ride to take aboard.
     /// </summary>
     [SubscribeLocalEvent]

@@ -7,9 +7,10 @@ using Robust.Shared.Containers;
 namespace Content.Shared._KS14.Extraction.Exits;
 
 /// <summary>
-///     A crate pad turns away everyone until a stamped manifest crate sits in its cradle, on both sides: the slot and the
-///         loot stamp are networked, so the client predicts the refusal. Shows the cradle loaded or empty. The server
-///         alone hands the crate over and scores it, in its own system.
+///     A crate pad turns away everyone until a manifest crate stamped in the raid it serves sits in its cradle, on both
+///         sides: the slot, the loot stamp and the pad's raid are networked, so the client predicts the refusal. Shows
+///         the cradle loaded or empty. The server alone hands the crate over, scores it, and sets the pad's raid when
+///         it opens, in its own system.
 /// </summary>
 public abstract partial class SharedKsExtractionCratePadSystem : EntitySystem
 {
@@ -27,7 +28,25 @@ public abstract partial class SharedKsExtractionCratePadSystem : EntitySystem
         }
 
         if (_lootSystem.GetLoot(crateUid) <= 0)
+        {
             args.Refuse(KsPopupMessage.Create(entity.Comp.UnstampedMessage), entity.Comp.RefuseSound);
+            return;
+        }
+
+        if (entity.Comp.RaidIndex is { } raidIndex && _lootSystem.GetRaidIndex(crateUid) != raidIndex)
+            args.Refuse(KsPopupMessage.Create(entity.Comp.StaleMessage), entity.Comp.RefuseSound);
+    }
+
+    /// <summary>
+    ///     Sets the raid the pad serves; a crate stamped in another is turned away from then on.
+    /// </summary>
+    public void SetRaidIndex(Entity<KsExtractionCratePadComponent> entity, int? raidIndex)
+    {
+        if (entity.Comp.RaidIndex == raidIndex)
+            return;
+
+        entity.Comp.RaidIndex = raidIndex;
+        Dirty(entity);
     }
 
     [SubscribeLocalEvent]
