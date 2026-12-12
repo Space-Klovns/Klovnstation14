@@ -125,6 +125,17 @@ public abstract partial class KsSharedAccessorySystem : EntitySystem
         return container.ContainedEntities;
     }
 
+    /// <summary>
+    ///     The explicit worn layers for a species, falling back to the default ones, or null if there are none.
+    /// </summary>
+    public List<PrototypeLayerData>? GetWornVisuals(Entity<KsAccessoryComponent> accessory, string? speciesId)
+    {
+        if (speciesId != null && accessory.Comp.WornVisuals.TryGetValue(speciesId, out var speciesLayers))
+            return speciesLayers;
+
+        return accessory.Comp.WornVisuals.GetValueOrDefault(string.Empty);
+    }
+
     public bool CanAttach(
         Entity<KsAccessoryHolderComponent?> holder,
         Entity<KsAccessoryComponent?> accessory,
