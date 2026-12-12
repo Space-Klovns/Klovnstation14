@@ -137,8 +137,9 @@ public sealed partial class KsRaidScoringSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Takes scrip from a player's entry (made with the starting scrip if they have none), if it holds that much, and carries the total over to their body. The entry is
-    ///         the authority, not the body's copy. False, and nothing taken, when it holds less.
+    ///     Takes scrip from a player's entry (made with the starting scrip if they have none), if it holds that much,
+    ///         and carries the total over to their body. The entry is the authority, not the body's copy. False, and
+    ///         nothing taken, when it holds less.
     /// </summary>
     public bool TrySpendScrip(Entity<KsRaidLedgerComponent> ledger, Entity<KsRaidBodyComponent> body, int amount)
     {
