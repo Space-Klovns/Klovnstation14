@@ -218,6 +218,7 @@ public sealed class KsRaidSellHatchWindowTest : KsRaidSellHatchFixture
             FindRow(window, secondUid)!.Press();
             Assert.That(window.SelectedText, Is.EqualTo(Summary(2, expectedSale)));
             Press(window.SellSelectedButton);
+            Press(window.SellSelectedButton);
         });
         await Client.WaitRunTicks(ClientOnlyTicks);
         await Client.WaitAssertion(() =>
@@ -285,6 +286,8 @@ public sealed class KsRaidSellHatchWindowTest : KsRaidSellHatchFixture
             window.OnSell += uids => sent.Add(uids);
             FindRow(window, bagUid)!.Press();
             Press(window.SellSelectedButton);
+            Assert.That(sent, Is.Empty, "one press of Sell selected sold");
+            Press(window.SellSelectedButton);
         });
         Assert.That(sent, Has.Count.EqualTo(1), "one press should be one sale");
         Assert.That(sent[0], Is.EqualTo(new[] { Pair.ToClientUid(bagUid) }), "only the bag should be sent; what is in it goes with it");
@@ -299,32 +302,54 @@ public sealed class KsRaidSellHatchWindowTest : KsRaidSellHatchFixture
     }
 
     /// <summary>
-    ///     Sell all asks first: one press only arms it, the second sells everything listed.
+    ///     Sell selected asks first: one press only arms it, naming how many items go, and the second sells. Ticking
+    ///         another row while it is armed puts it back, so the press armed for one item doesn't sell the new list.
     /// </summary>
     [Test]
-    public async Task SellAllAsksFirst()
+    public async Task SellSelectedAsksFirst()
     {
         await SetUpWorld();
-        EntityUid lootUid = default;
+        EntityUid firstUid = default, secondUid = default;
         var expectedSale = 0;
         await Server.WaitAssertion(() =>
         {
-            lootUid = SpawnLoot();
+            firstUid = SpawnLoot();
+            secondUid = SpawnLoot();
             StartRaid();
-            expectedSale = ScripFor(lootUid);
-            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(A1, lootUid), "precondition: held");
+            expectedSale = ScripFor(firstUid, secondUid);
+            var handsSystem = SEntMan.System<SharedHandsSystem>();
+            Assert.That(handsSystem.TryPickupAnyHand(A1, firstUid), "precondition: held");
+            Assert.That(handsSystem.TryPickupAnyHand(A1, secondUid), "precondition: held");
         });
         await OpenSellUi();
 
-        await Client.WaitPost(() => FindWindow().SellAllButton.Press());
-        await Pair.RunTicksSync(5);
-        await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(lootUid), Is.False, "one press of Sell all sold"));
+        await Client.WaitPost(() =>
+        {
+            var window = FindWindow();
+            FindRow(window, firstUid)!.Press();
+            Press(window.SellSelectedButton);
+            Assert.That(window.SellSelectedButton.Armed, "one press should arm Sell selected");
+            Assert.That(window.SellSelectedButton.FullText, Is.EqualTo(Localised("ks-tgui-fence-hatch-sell-selected-confirm", ("count", 1))),
+                "the armed button should say how many items go");
 
-        await Client.WaitPost(() => FindWindow().SellAllButton.Press());
+            FindRow(window, secondUid)!.Press();
+            Assert.That(window.SellSelectedButton.Armed, Is.False, "a changed selection should put the armed button back");
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.Deleted(firstUid) || SEntMan.Deleted(secondUid), Is.False, "one press of Sell selected sold"));
+
+        await Client.WaitPost(() =>
+        {
+            var window = FindWindow();
+            Press(window.SellSelectedButton);
+            Assert.That(window.SellSelectedButton.FullText, Is.EqualTo(Localised("ks-tgui-fence-hatch-sell-selected-confirm", ("count", 2))));
+            Press(window.SellSelectedButton);
+        });
         await Pair.RunTicksSync(10);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.Deleted(lootUid), "the confirmed Sell all should sell");
+            Assert.That(SEntMan.Deleted(firstUid) && SEntMan.Deleted(secondUid), "the confirmed Sell selected should sell both");
             Assert.That(GetScrip(), Is.EqualTo(StartingScrip + expectedSale));
         });
     }

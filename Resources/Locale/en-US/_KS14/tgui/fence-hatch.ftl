@@ -13,8 +13,10 @@ ks-tgui-fence-hatch-select-all = All
 ks-tgui-fence-hatch-select-all-tooltip = Tick or untick every item.
 ks-tgui-fence-hatch-sell-selected = Sell selected
 ks-tgui-fence-hatch-nothing-selected = Tick the items to sell first.
-ks-tgui-fence-hatch-sell-all = Sell all
-ks-tgui-fence-hatch-sell-all-confirm = Sell everything?
+ks-tgui-fence-hatch-sell-selected-confirm = { $count ->
+    [one] Sell { $count } item?
+   *[other] Sell { $count } items?
+}
 ks-tgui-fence-hatch-sell-one = Sell
 ks-tgui-fence-hatch-empty = Nothing on you the fence wants.
 ks-tgui-fence-hatch-hidden = { $count ->

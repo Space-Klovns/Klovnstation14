@@ -154,7 +154,7 @@ public sealed class KsRaidSellHatchWindowLayoutTest : GameTest
         Assert.That(window.ListSection.TitleShortfall, Is.LessThanOrEqualTo(Slack),
             "the list's title and its buttons don't fit side by side");
 
-        KsTguiButton[] buttons = [window.SelectAllButton, window.SellSelectedButton, window.SellAllButton];
+        KsTguiButton[] buttons = [window.SelectAllButton, window.SellSelectedButton];
         for (var i = 0; i < buttons.Length; i++)
         {
             var button = buttons[i];

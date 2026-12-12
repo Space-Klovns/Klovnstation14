@@ -14,8 +14,11 @@ ks-tgui-fence-hatch-select-all = Все
 ks-tgui-fence-hatch-select-all-tooltip = Отметить или снять отметку со всех предметов.
 ks-tgui-fence-hatch-sell-selected = Продать выбранное
 ks-tgui-fence-hatch-nothing-selected = Сначала отметьте, что продать.
-ks-tgui-fence-hatch-sell-all = Продать всё
-ks-tgui-fence-hatch-sell-all-confirm = Продать всё?
+ks-tgui-fence-hatch-sell-selected-confirm = { $count ->
+    [one] Продать { $count } предмет?
+    [few] Продать { $count } предмета?
+   *[other] Продать { $count } предметов?
+}
 ks-tgui-fence-hatch-sell-one = Продать
 ks-tgui-fence-hatch-empty = У вас нет ничего, что нужно скупщику.
 ks-tgui-fence-hatch-hidden = { $count ->
