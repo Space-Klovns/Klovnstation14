@@ -197,6 +197,7 @@ public sealed class KsRaidHazardLightTest : GameTest
     private const int SettleTicks = 10;
     private const int MaxTicksPerDungeon = 20000;
     private static readonly int[] GateSeeds = [1, 2, 3];
+    private const int HazardSeed = 1;
 
     private List<(EntityUid Uid, Vector2i Tile)> GetLights(EntityUid mapUid, EntProtoId prototype)
     {
@@ -258,6 +259,9 @@ public sealed class KsRaidHazardLightTest : GameTest
     public async Task TestLightsStandAtTheirHazardsAndGoOutWithThePlant()
     {
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+        // A fixed seed: the theme breaches a room only for some seeds, and the test needs one that does.
+        await KsRaidTestHelpers.ReplaceRaids(Pair, ruleUid, KsRaidTestHelpers.GetRuleThemes(Pair, _rule).Select(theme => (theme, HazardSeed)).ToList());
+        await Server.WaitPost(() => Server.System<KsExtractionRuleSystem>().SkipIntermission((ruleUid, SComp<KsExtractionRuleComponent>(ruleUid))));
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
         var raidMapUid = SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
         await Server.WaitPost(() => KsRaidTestHelpers.SleepNpcs(Pair, raidMapUid));
