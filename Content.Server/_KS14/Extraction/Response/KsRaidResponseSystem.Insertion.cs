@@ -7,7 +7,7 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
-using Robust.Shared.Prototypes;
+using Content.Server._KS14.Extraction.Population;
 
 namespace Content.Server._KS14.Extraction.Response;
 
@@ -68,7 +68,7 @@ public sealed partial class KsRaidResponseSystem
         var firstBearing = new Angle(random.NextDouble() * Math.Tau);
 
         var contractors = new List<(EntityUid Uid, Vector2 Position)>();
-        foreach (var contractorUid in raid.Comp1.Contractors)
+        foreach (var contractorUid in _contractorSystem.GetContractors(raid.Owner))
         {
             if (_contractorSystem.IsPresent(contractorUid, raid.Owner))
                 contractors.Add((contractorUid, Vector2.Transform(_transformSystem.GetWorldPosition(contractorUid), _transformSystem.GetInvWorldMatrix(grid.Owner))));
@@ -81,7 +81,7 @@ public sealed partial class KsRaidResponseSystem
         // contractors see an anchor once for every pass.
         List<SiteOption>? options = null;
         var optionsClearance = float.NaN;
-        var seen = new Dictionary<Vector2i, bool>();
+        var seen = new KsRaidSightCache();
         for (var pass = 0; pass < 3 && best.Count < responseComponent.SquadCount; pass++)
         {
             var separation = pass == 0 ? responseComponent.MinSeparation : Angle.Zero;
@@ -166,7 +166,7 @@ public sealed partial class KsRaidResponseSystem
     {
         foreach (var extractionTile in raidMapComponent.ExtractionTiles)
         {
-            if (Math.Max(Math.Abs(tile.X - extractionTile.X), Math.Abs(tile.Y - extractionTile.Y)) < clearance)
+            if (KsTileMath.Chebyshev(tile, extractionTile) < clearance)
                 return true;
         }
 
@@ -258,7 +258,7 @@ public sealed partial class KsRaidResponseSystem
 
     private static bool IsWithinSpread(Vector2i first, Vector2i second, int spread)
     {
-        return Math.Max(Math.Abs(first.X - second.X), Math.Abs(first.Y - second.Y)) <= spread;
+        return KsTileMath.Chebyshev(first, second) <= spread;
     }
 
     /// <summary>
@@ -281,7 +281,7 @@ public sealed partial class KsRaidResponseSystem
         KsRaidResponseComponent responseComponent,
         List<SiteOption> options,
         List<(EntityUid Uid, Vector2 Position)> contractors,
-        Dictionary<Vector2i, bool> seen,
+        KsRaidSightCache seen,
         Angle firstBearing,
         Angle separation,
         float maxRadius)
@@ -301,7 +301,7 @@ public sealed partial class KsRaidResponseSystem
             {
                 if (picked.Exists(taken => taken.Room == option.Room
                                            || Math.Abs(Angle.ShortestDistance(taken.Bearing, option.Bearing).Theta) < separation.Theta)
-                    || IsSeenCached(grid, option.Anchor, contractors, responseComponent.ContractorSightRange, seen))
+                    || _raidSightSystem.IsSeen(grid, option.Anchor, contractors, responseComponent.ContractorSightRange, seen))
                     continue;
 
                 picked.Add(option);
@@ -315,22 +315,6 @@ public sealed partial class KsRaidResponseSystem
     private static double Score(SiteOption option, Angle bearing, float radialWeight, float maxRadius)
     {
         return Math.Cos(Angle.ShortestDistance(option.Bearing, bearing).Theta) + radialWeight * option.Radius / maxRadius;
-    }
-
-    private bool IsSeenCached(Entity<MapGridComponent> grid, Vector2i tile, List<(EntityUid Uid, Vector2 Position)> contractors, float sightRange, Dictionary<Vector2i, bool> seen)
-    {
-        if (!seen.TryGetValue(tile, out var isSeen))
-        {
-            isSeen = IsSeen(grid, tile, contractors, sightRange);
-            seen[tile] = isSeen;
-        }
-
-        return isSeen;
-    }
-
-    private bool IsSeen(Entity<MapGridComponent> grid, Vector2i tile, List<(EntityUid Uid, Vector2 Position)> contractors, float sightRange)
-    {
-        return _raidSightSystem.IsSeen(grid, tile, contractors, sightRange);
     }
 
     /// <summary>
@@ -368,7 +352,7 @@ public sealed partial class KsRaidResponseSystem
 
                 _arrivalTiles.Add(tile);
                 var coordinates = _mapSystem.GridTileToLocal(raid.Comp2.GridUid, gridComponent, tile);
-                if (SpawnMember(responseComponent.Squad[index], coordinates) is { } memberUid)
+                if (_raidPopulationSystem.SpawnMember(responseComponent.Squad[index], coordinates, out _) is { } memberUid)
                 {
                     _raidPopulationSystem.PrepareNpc(memberUid);
                     squad.Members.Add(memberUid);
@@ -425,34 +409,5 @@ public sealed partial class KsRaidResponseSystem
         }
 
         return best;
-    }
-
-    /// <summary>
-    ///     Spawns one member and returns the mob: the entity itself, or what its spawner made where it stood.
-    /// </summary>
-    private EntityUid? SpawnMember(EntProtoId prototype, EntityCoordinates coordinates)
-    {
-        _mobsOnTile.Clear();
-        _entityLookupSystem.GetEntitiesInRange(coordinates, OnTileRange, _mobsOnTile);
-        var before = new HashSet<EntityUid>();
-        foreach (var mob in _mobsOnTile)
-        {
-            before.Add(mob.Owner);
-        }
-
-        var spawnedUid = SpawnAtPosition(prototype, coordinates);
-        if (!TerminatingOrDeleted(spawnedUid) && _mobStateQuery.HasComp(spawnedUid))
-            return spawnedUid;
-
-        _mobsOnTile.Clear();
-        _entityLookupSystem.GetEntitiesInRange(coordinates, OnTileRange, _mobsOnTile);
-        foreach (var mob in _mobsOnTile)
-        {
-            if (!before.Contains(mob.Owner))
-                return mob.Owner;
-        }
-
-        Log.Warning($"Raid response member {prototype} made no mob at {coordinates}.");
-        return null;
     }
 }

@@ -46,9 +46,9 @@ public sealed class KsRaidPopulationRun
     public readonly Dictionary<EntProtoId, int> RoomsLeftFor = new();
 
     /// <summary>
-    ///     The reinforcement groups planned so far, by <see cref="KsRaidReinforcementGroup.KeyOf"/>.
+    ///     The reinforcement groups planned so far.
     /// </summary>
-    public readonly Dictionary<int, KsRaidReinforcementGroup> Groups = new();
+    public readonly Dictionary<KsRaidReinforcementGroupKey, KsRaidReinforcementGroup> Groups = new();
 
     /// <summary>
     ///     The tiles of the strays standing at the opening (<see cref="KsRaidZone.Strays"/>), which the zones' own NPCs
