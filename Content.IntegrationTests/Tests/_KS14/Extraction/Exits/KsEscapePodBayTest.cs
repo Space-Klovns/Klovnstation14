@@ -38,6 +38,7 @@ public sealed class KsEscapePodBayTest : GameTest
   components:
   - type: ApcPowerReceiver
   - type: KsEscapePodBay
+  - type: KsExtractionPod
     podPrototype: KsTestEscapePod
 
 - type: entity

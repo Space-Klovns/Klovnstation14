@@ -38,7 +38,18 @@ public sealed partial class KsExtractionPointSystem : SharedKsExtractionPointSys
         var departEvent = new KsExtractionPointDepartEvent(mobUid);
         RaiseLocalEvent(pointUid, ref departEvent);
 
-        return departEvent.Handled || TryCompleteExtraction(mobUid, pointUid);
+        return departEvent.Handled || TryCompleteExtraction(mobUid, pointUid, TakeCargo(pointUid, mobUid));
+    }
+
+    /// <summary>
+    ///     What the point sends along with the mob, taken out of the point's keeping (<see cref="KsExtractionPointLoadCargoEvent"/>);
+    ///         null for nothing.
+    /// </summary>
+    public EntityUid? TakeCargo(EntityUid pointUid, EntityUid mobUid)
+    {
+        var loadEvent = new KsExtractionPointLoadCargoEvent(mobUid);
+        RaiseLocalEvent(pointUid, ref loadEvent);
+        return loadEvent.CargoUid;
     }
 
     /// <summary>
@@ -49,7 +60,11 @@ public sealed partial class KsExtractionPointSystem : SharedKsExtractionPointSys
     /// <param name="pointUid">
     ///     The point the mob left by; told of the use (<see cref="KsExtractionPointUsedEvent"/>) if it still exists.
     /// </param>
-    public bool TryCompleteExtraction(EntityUid mobUid, EntityUid pointUid)
+    /// <param name="cargoUid">
+    ///     What the point sent along (<see cref="TakeCargo"/>): set down at the mob's feet at the return point. Left where
+    ///         it is if the mob stays.
+    /// </param>
+    public bool TryCompleteExtraction(EntityUid mobUid, EntityUid pointUid, EntityUid? cargoUid = null)
     {
         if (Transform(mobUid).MapUid is not { } mapUid
             || !_ruleSystem.TryGetRule(mapUid, out var rule)
@@ -57,10 +72,15 @@ public sealed partial class KsExtractionPointSystem : SharedKsExtractionPointSys
             || !_travelSystem.TryTravel(mobUid, destination))
             return false;
 
+        if (cargoUid is { } cargo && !TerminatingOrDeleted(cargo))
+            _travelSystem.TryTravel(cargo, destination);
+        else
+            cargoUid = null;
+
         // Before the run is counted: the point's kind takes what it asked for first.
         if (!TerminatingOrDeleted(pointUid))
         {
-            var usedEvent = new KsExtractionPointUsedEvent(mobUid);
+            var usedEvent = new KsExtractionPointUsedEvent(mobUid, cargoUid);
             RaiseLocalEvent(pointUid, ref usedEvent);
         }
 

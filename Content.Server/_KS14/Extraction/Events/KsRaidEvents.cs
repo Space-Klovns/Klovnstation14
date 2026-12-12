@@ -61,8 +61,22 @@ public readonly record struct KsRaidExtractedEvent(EntityUid RuleUid, EntityUid 
 ///     Raised at an extraction point once it has taken the mob back, before the run is counted
 ///         (<see cref="KsRaidExtractedEvent"/>): where a kind of point takes its price. Never raised for a refused use.
 /// </summary>
+/// <param name="CargoUid">
+///     What the point sent along with the mob (<see cref="KsExtractionPointLoadCargoEvent"/>), now at the mob's feet.
+/// </param>
 [ByRefEvent]
-public readonly record struct KsExtractionPointUsedEvent(EntityUid MobUid);
+public readonly record struct KsExtractionPointUsedEvent(EntityUid MobUid, EntityUid? CargoUid = null);
+
+/// <summary>
+///     Raised at an extraction point that is sending a mob out, for what goes along: a kind of point that holds cargo
+///         (a crate pad) hands it over in <see cref="CargoUid"/>, out of its own keeping. The cargo then travels with
+///         the mob, or is set down on the point's tile if the mob doesn't make it.
+/// </summary>
+[ByRefEvent]
+public record struct KsExtractionPointLoadCargoEvent(EntityUid MobUid)
+{
+    public EntityUid? CargoUid;
+}
 
 /// <summary>
 ///     Raised at an extraction point that accepted a mob, before it is taken back. A kind of point that carries the mob

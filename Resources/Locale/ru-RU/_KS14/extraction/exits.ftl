@@ -3,3 +3,14 @@ ks-extraction-toll-not-contractor = ПЛАТНЫЙ ШЛЮЗ: ТОЛЬКО СКР
 ks-extraction-toll-closed = ПЛАТНЫЙ ШЛЮЗ: КАССА ЗАКРЫТА. НЕТ УЧЁТА.
 ks-extraction-toll-accepted = Платный шлюз берёт { $price } скрипа.
 ks-extraction-toll-examine = На экране: ПЛАТА { $price } СКРИПА.
+
+ks-extraction-crate-pad-empty = ГРУЗОВАЯ ПЛОЩАДКА: ЛЮЛЬКА ПУСТА. ЗАГРУЗИТЕ ЯЩИК ПО МАНИФЕСТУ.
+ks-extraction-crate-pad-unstamped = ГРУЗОВАЯ ПЛОЩАДКА: ЯЩИКА НЕТ В МАНИФЕСТЕ ОБЪЕКТА.
+ks-extraction-crate-pad-delivered = Грузовая площадка записывает ящик на вас: { $score } очков.
+ks-extraction-crate-pad-dead = Грузовая площадка закрыта. Рейд, которому она служила, окончен.
+ks-extraction-crate-pad-charging = Грузовая площадка вызывает капсулу для { $user }.
+ks-extraction-crate-pad-examine = { $live ->
+    [true] Люлька площадки принимает один ящик по манифесту. Капсула поднимает его вместе с тем, кто его загрузил.
+   *[false] Грузовая площадка закрыта.
+}
+ks-extraction-crate-pad-slot = люлька
