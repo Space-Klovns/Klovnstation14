@@ -103,7 +103,7 @@ await server.WaitPost(() => consoleHost.ExecuteCommand($"vvwrite /entity/{uid.Id
 ```
 
 Commands take `NetEntity` or local-uid numbers according to their own parsing, so check which. `vvwrite` paths take the
-local uid number, as in CONTRIBUTING §4 ("ViewVariables").
+local uid number, as in the `component-state` skill (*`[Access]` and ViewVariables*).
 
 ### CVars
 

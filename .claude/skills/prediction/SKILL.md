@@ -130,7 +130,7 @@ player the answer about themselves instead, in a per-player state (`ComponentGet
 `NpcFactionMemberComponent.KsLocalPlayerShotsPass` for whose shots pass through whom (`KsFactionCollisionSystem`),
 `KsAmmoPickupComponent.LocalPlayerMayTake` for a pickup. What the answer depends on changing (the player's side or
 body) means sending it again. `KsFactionCollisionPredictionTest`. `SendOnlyToOwner`, `SessionSpecific` and
-per-player states are compared in CONTRIBUTING §4, *Component state that differs per player*.
+per-player states are compared in the `component-state` skill.
 
 ## Vapors and tile reactions
 

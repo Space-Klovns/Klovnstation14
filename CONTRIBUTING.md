@@ -10,6 +10,41 @@ Coding conventions for this repo. Written for coding agents first, humans second
 - Otherwise follow upstream SS14 conventions, plus the local rules in §4.
 - Before you ship: the traps in §6 that fail *silently* — no build error, no log, no failing test.
 - Popups, prototype names and anything else a player reads must follow *their* language, not the server's (see §7).
+- **Before starting work, check the Skills table below** and read every matching skill.
+- Work economically, but never at the cost of missing information (see §8).
+
+## Skills: read them, every time
+
+Much of this guide lives in skills under `.claude/skills/`. **Before working on anything in the table, call the Skill tool for each matching row**, even when the change looks small or you think you know the area. The stubs in this file are summaries; the rules and the traps that fail silently are in the skills. Reading one costs far less than a wrong guess. Read `events`, `component-state`, `engine-traps`, `partial-prototypes` and `localization` whole. For large area skills (`npc-htn`, `tgui`, ...), read the overview and every section your change touches. When several rows match, read them all; they cover different traps and don't override each other. A subagent prompt names the skills its task needs and, in case the agent has no Skill tool, their paths (`.claude/skills/<name>/SKILL.md`).
+
+| When the work touches | Read |
+| --- | --- |
+| **`[SubscribeLocalEvent]` subscriptions, or a new project** | **§4 *Subscriptions*** (not a skill): without the generator import, converted subscriptions silently stop firing |
+| Raising, handling, naming or relaying an event | `events` |
+| Adding or changing a component or its fields; networked state, `[Access]`, VV, map saves, `UninitializedSaveTest` | `component-state` |
+| Any cvar; `stackalloc`, `unsafe`, `Span` return types, `Unsafe`/`MemoryMarshal`/`CollectionsMarshal`, or any `System.*` API you can't find used elsewhere in `Content.*` | `engine-traps` |
+| Float or `Vector2`/coordinate fields in client-sent messages; randomness in shared code; timers and `TimeSpan` fields | `engine-traps` |
+| Work inside engine callbacks (reparenting, grids, maps); an overlay, `Control` or viewport that holds a system | `engine-traps` |
+| Changing an upstream prototype from a fork file (`Partials`) | `partial-prototypes` |
+| Any popup, examine text, verb label, prototype name, `.ftl` file | `localization` (a popup from shared code: also §4 *Popups*) |
+| Spawning from predicted shared code, predicted effects | `prediction` |
+| Writing or debugging integration tests | `integration-testing` (cvars or disconnected clients in tests: also `engine-traps`) |
+| XAML, `Control`s, windows, styles | `ui` |
+| Bound user interfaces: state, messages, opening and closing | `bui` |
+| Making a window look like /tg/station's tgui | `tgui` |
+| Overlays | `overlays` (also `engine-traps` if it holds a system) |
+| Draw order, render passes, lights and FOV | `rendering` |
+| Glow and emissive layers | `client-lighting` |
+| `.swsl` shaders | `shaders` |
+| Sprite layers and animation | `sprites` |
+| Displacement maps | `displacement-maps` |
+| Collisions, contacts, rays, tile air | `physics-queries` |
+| NPC behaviour (HTN) | `npc-htn` |
+| NPC shooting, turrets | `npc-ranged-combat` |
+| Guidebook pages | `guidebook` |
+| Porting SS13 code or sprites | `dreammaker`, `/dmi-to-rsi` |
+| Seeing UI in a running client | `game-screenshots` |
+| Bumping `RobustToolbox` | §4 *Engine version* |
 
 ## 1. Project lineage
 
@@ -62,60 +97,49 @@ A file at `Content.<project>/_KS14/<Feature>/<Sub>/File.cs` declares `namespace 
 
 ## 3. Upstream edits: the `// KS14:` marker
 
-Mark each logical change to an **existing upstream file outside** `_KS14/` (upstream SS14, other forks, `_Manifest`, `_sin`, etc.) inline, so the next upstream merge can find it:
+Mark each logical change to an **existing upstream file outside `_KS14/`** (upstream SS14, other forks, `_Manifest`, `_sin`, etc.) inline, so the next upstream merge can find it. Fork-owned files (§2, and `*.Klovn.*`/`*.Ks.*` in any case, or `Ks`/`KS14`-named files and types) need no markers or headers. New files outside `_KS14/` need no blanket header either, but prefer `_KS14/` unless extending an upstream class or tree is the right home. YAML and Fluent (`.ftl`) use the same forms with `#`.
 
-- **Adding members to an existing class**: make the class partial (comment why), and add them in a same-folder `*.Klovn.Feature.cs` file.
-- **Fork-owned files need no provenance headers**: files under `_KS14/`, files named `*.Klovn.*` or `*.Ks.*` (any case), and files whose names or namespaces/types use the `Ks`/`KS14` prefix. New files outside `_KS14/` need no blanket header either; prefer `_KS14/` unless extending an upstream class or tree is the right home.
-- **Always preserve the original upstream value in the comment**: swap `100 -> 50` today, and a later change becomes `100 -> 30`, not `50 -> 30`.
-- Use another fork's tag (e.g. `Goobstation`) instead of `KS14` when porting from that fork.
+- **Adding members to an upstream class**: make it `partial` (marked, saying why) and put them in a same-folder `*.Klovn.<Feature>.cs` file.
+- **Keep the original upstream value in the comment**: `100 -> 50`; a later change becomes `100 -> 30`, not `50 -> 30`.
+- **Porting from another fork**: use its tag (`Goobstation`) instead of `KS14`.
+- **Put the marker at the change.** On a single line, `/* KS14: ... */` right after the changed token is the default. A trailing `// KS14:` only says "something on this line changed", so use it only when the marker can't sit at the change.
 
-**Put the marker where the change is.** `/* KS14: ... */` is the default for anything on a single line, because it points at the exact token that moved. A trailing `// KS14:` only says "something on this line changed". Use it only when the marker can't sit at the change: a whole added line, or a value swap where the marker would land mid-expression.
+| Change | Form |
+| --- | --- |
+| Part of a line (a token, an argument, one element of a collection) | `/* KS14: concise statement */` right after it |
+| A value that is the whole tail of the line, bar the semicolon | `// KS14: OLD -> NEW, reason (optional)` |
+| An added or changed multi-line block | `// KS14 start: reason` … `// KS14 end` |
+| A removed multi-line block | `// KS14: reason` above the commented-out block |
+| Several changes on one line, or a whole added line | trailing `// KS14: short reason` |
+| A removed line | comment it out: `/* public bool Inverted; */ // KS14: removed, reason` |
+| An added `using` | trailing `// KS14` |
+
+When forms overlap, the later row wins. Lines inside a marked block need no markers of their own.
 
 ```csharp
-// do this - the marker is attached to what actually changed
-IgnoredCategories = ["Spawner", "Debug", "KsTrail" /* KS14: added */];
-handle.Draw(texture, bounds, alpha/* KS14: added arg */);
-
-// not this - which part of the line is ours?
-IgnoredCategories = ["Spawner", "Debug", "KsTrail"]; // KS14: added KsTrail
+internal /* KS14: public -> internal */ sealed partial /* KS14: made partial */ class OldClass
+{
+    public const int MaxPlayers = 50; // KS14: 100 -> 50, too high
+    public void Main(int nuParam /* KS14: added param */, int oldParam)
+    {
+        PredictedSpawn/* KS14: made predicted */(entityId);
+        IgnoredCategories = ["Spawner", "Debug", "KsTrail" /* KS14: added */];
+    }
+}
 ```
 
-Forms, each taking precedence over those before it:
-
-- **Specific change (the default for single-line edits)**: `/* KS14: concise statement */` right after the change:
-  ```csharp
-  internal /* KS14: public -> internal */ sealed partial /* KS14: made partial */ class OldClass
-  {
-      public void Main(int nuParam /* KS14: added param */, int oldParam)
-      {
-          PredictedSpawn/* KS14: made predicted */(entityId);
-      }
-  }
-  ```
-- **C# value swap**: `// KS14: OLD -> NEW, reason (optional)`, only when the value is the whole tail of the line (bar the semicolon). One element of a collection or one argument of several takes the specific form instead.
-  ```csharp
-  public const int MaxPlayers = 50; // KS14: 100 -> 50, too high
-  ```
-- **YAML value swap**: the same, with `#`: `myValue: 50 # KS14: 100 -> 50, too high`.
-- **Adding or changing a multi-line block**: `// KS14 start: reason` ... `// KS14 end`.
-- **Removing a multi-line block**: `// KS14: reason` before the commented-out block.
-- **Adding a line, or several changes on one line**: trailing `// KS14: short reason`.
-- **Removing a single line**: comment it out, reason after: `/* public bool Inverted; */ // KS14: removed, ...`.
-- **Added `using`**: trailing `// KS14`.
-- **A type from a new namespace used only once**: write it fully qualified at the use site, marked there, instead of adding a `using`; one edit at the point of use is one fewer line to conflict. Add the `using` (marked) once the namespace is used more than once in the file.
-  ```csharp
-  if (Content.Client._KS14.Portal.KsPortalRenderSystem.PassActive /* KS14: added */)
-      return false;
-  ```
-
-YAML and Fluent (`.ftl`) edits follow the same rules with `#` comments:
+Not a trailing `// KS14: added KsTrail` on that last line: it doesn't say which part of the line is ours.
 
 ```yaml
-- type: entity
-  id: SomeUpstreamEntity
-  components:
   - type: HealthAnalyzer
     scanDelay: 0.8 # KS14: 1.2 -> 0.8
+```
+
+**A type from a new namespace used once** is written fully qualified at the use site (marked) rather than adding a `using`: one edit, one fewer line to conflict. Add the marked `using` once it is used twice in the file.
+
+```csharp
+if (Content.Client._KS14.Portal.KsPortalRenderSystem.PassActive /* KS14: added */)
+    return false;
 ```
 
 ## 4. Code style and upstream SS14 standards
@@ -130,7 +154,7 @@ Klovnstation 14 follows upstream Space Wizards' Den coding standards. Read and a
 
 **One exception to upstream**: `codebase-organization` puts game code directly under `Content.Client/Shared/Server`. New fork code goes under `_KS14/` instead (§2). Upstream files edited in place keep their layout and carry markers (§3). Don't relocate or reformat **upstream** code unless you're already changing it: every move is a merge conflict paid for nothing. Fork code under `_KS14/` merges cleanly and is fair game to tidy whenever it has drifted from these rules.
 
-Area guides are agent skills under `.claude/skills/`. Read the matching one before working in that area. To port an SS13 sprite, run `/dmi-to-rsi`; to port SS13 code or read DM, use the `dreammaker` skill.
+Area guides are skills: see the table under *Skills* at the top.
 
 ### YAML prototypes
 
@@ -168,28 +192,13 @@ Attribution (an RSI's `copyright`, an audio `attributions.yml`) gives a source U
 - One file: point at its exact path, `Taken from tgstation at https://github.com/tgstation/tgstation/blob/<full commit hash>/icons/mob/telegraphing/telegraph.dmi`, the form `/dmi-to-rsi` writes.
 - Several files from the same repository and commit: one entry for all of them, pointing at their shared parent folder, or at the repository at that hash and nothing more. An `attributions.yml` entry already lists many files under one licence, copyright and source; don't split them into an entry each.
 
-### Partial prototypes: change an upstream prototype without editing its file
+### Engine version
 
-A partial prototype has the same kind and id as an existing one and is merged into it, instead of failing the load as `Duplicate ID`. Use it to add to or take from an upstream prototype from a fork-owned file, with nothing to conflict on the next merge.
+The `RobustToolbox` submodule is pinned (`git -C RobustToolbox describe --tags`). When bumping it, read [RELEASE-NOTES.md](https://github.com/space-wizards/RobustToolbox/blob/master/RELEASE-NOTES.md) for every version in between and check whether upstream SS14 already shipped the content-side fix (porting it is cheaper and keeps merges clean). Bumps bring new debug assertions, so run the tests in Debug as well as building Release (§5).
 
-**Put it in a folder named `Partials`**, anywhere below `Resources/Prototypes/`, subfolders included: `Prototypes/_KS14/Reagents/Partials/explosive.yml`. Nothing else to register; `KsEntryPoint` finds these folders before prototypes load on client, server and linter, and the packaged localisation cache uses the same rule (`KsEntryPoint.IsInPartialsFolder`). Keep each `Partials` folder next to the feature it changes, holding only partials: inside one, an id that *accidentally* matches an existing prototype silently merges into it. A file that can't move into one can be listed in `KsEntryPoint.PartialPrototypePaths`, as an exception.
+### Partial prototypes
 
-Write only the fields you change. Sequences are appended to, mappings combined key by key, plain values replaced:
-
-```yaml
-# adds a track to upstream's collection; every upstream track stays
-- type: !PartialOnly soundCollection
-  id: LobbyMusic
-  files:
-  - /Audio/_KsModule/LobbyMusic/melcom-cyberpunk.ogg
-```
-
-- **`!PartialOnly`** on the `type`: if the original doesn't exist (upstream renamed or removed it), do nothing rather than quietly create a prototype from the fragment. Use it whenever you're modifying something, which is almost always.
-- **`- !Remove X`** removes `X` from a sequence; **`key: !Remove`** removes a mapping key, **`key: !Remove 1`** only if its value is `1`; **`- !Remove type: SomeComponent`** removes a component.
-- **`field: !Clear`** empties a sequence or mapping before your entries go in.
-- **`- !Index:0 X`** inserts at a position (negative counts from the end, clamped); combine with `!Remove` to reorder. **`- !CombineIndex:0 key: value`** merges into the element *already at* that index.
-
-Every example is on `IPrototypeManager.PartialDirectory` (`RobustToolbox/Robust.Shared/Prototypes/IPrototypeManager.cs`). Partials apply after every non-partial file. Prefer one to a `_KsModule_ReplacedPrototypes` replacement, which restates the whole prototype and drifts from upstream. Cover a partial with a test that the merged prototype has your change *and* upstream's data (`KsLobbyMusicPartialTest`): one that stopped applying looks exactly like the unmodified prototype.
+Change an upstream prototype from a fork-owned file: same kind and id, in a folder named `Partials` anywhere below `Resources/Prototypes/` (`Prototypes/_KS14/Reagents/Partials/x.yml`). It merges into the original instead of failing as `Duplicate ID`. Prefer it to editing the upstream file or a `_KsModule_ReplacedPrototypes` copy. Write only the changed fields. Put `!PartialOnly` on `type` (`- type: !PartialOnly <kind>`), so it does nothing if upstream removed the original, unless the partial is meant to create the prototype. Cover it with a test that the merged prototype has your change *and* upstream's data. Syntax (`!Remove`, `!Clear`, `!Index`, `!CombineIndex`) and traps: skill `partial-prototypes`, read it before writing one.
 
 ### Types, numbers and naming (C#)
 
@@ -215,7 +224,7 @@ Every example is on `IPrototypeManager.PartialDirectory` (`RobustToolbox/Robust.
 
 ### Entities and components (C#)
 
-**An entity and its component travel together as `Entity<T>`**, never an `EntityUid` parameter beside a component parameter, so the pair can't drift apart (a component handed in with the wrong uid). Its source is `RobustToolbox/Robust.Shared/GameObjects/Entity.cs`:
+**An entity and its component travel together as `Entity<T>`** (`RobustToolbox/Robust.Shared/GameObjects/Entity.cs`), never as an `EntityUid` parameter beside a component parameter, so the pair can't drift apart.
 
 ```csharp
 [SubscribeLocalEvent]
@@ -229,76 +238,23 @@ public bool TryStartAttack(Entity<NpcHolderComponent?> entity, string attackId)
 }
 ```
 
-- A component the caller may not have is `Entity<T?>`, resolved inside; a bare `EntityUid` converts to it implicitly.
-- Several components are `Entity<T1, T2>`, not one in the entity and the rest as extra parameters.
-- A method that never touches a component takes a plain `EntityUid`.
-- Handlers for by-value `class` events (`DamageChangedEvent`) are the exception: the engine has `Entity<T>` handlers only for `ref` events (`RA0054`). Keep `(EntityUid uid, TComp component, TEvent args)`, say why in a comment, and pass the pair on as an `Entity<T>`.
+- A component the caller may not have: `Entity<T?>`, resolved inside (a bare `EntityUid` converts implicitly). Several components: `Entity<T1, T2>`. No component touched: plain `EntityUid`.
+- Members: `.Owner`, `.Comp` (or `.Comp1`, `.Comp2`…); deconstruct with `var (uid, component) = entity;`; build with `(uid, component)`; `.AsNullable()` makes every component nullable. Conversions to `EntityUid`, to each component, and between arities (`Entity<T1, T2>` → `Entity<T1>` → `Entity<T1, T2?>`) are implicit.
+- Resolve: `_query.Resolve(ref entity, logMissing: false)` on an `EntityQuery<T>`, or `Resolve(entity.Owner, ref entity.Comp1, ref entity.Comp2)` on `EntitySystem`. It's a mutable `record struct`: assigning `.Comp` on a copy doesn't reach the caller.
+- **Exception**: by-value `class` events (`DamageChangedEvent`) can't use `Entity<T>` handlers (`RA0054`). Keep `(EntityUid uid, TComp component, TEvent args)`, say why in a comment, and pass the pair on as an `Entity<T>`.
 - Upstream signatures stay as they are unless you're already changing them.
 
-| Member | `Entity<T>` | `Entity<T1, T2, …>` |
-| --- | --- | --- |
-| The uid | `.Owner` | `.Owner` |
-| A component | `.Comp` | `.Comp1`, `.Comp2`, … |
-| Deconstruct | `var (uid, component) = entity;` | `var (uid, component1, component2) = entity;` |
-| Build one | `(uid, component)` | `(uid, component1, component2)` |
-| As `T?` | `entity.AsNullable()` | `entity.AsNullable()` (every component nullable) |
+**Per-entity state is a component, not a system `Dictionary<EntityUid, T>`**, which leaks entries for deleted entities, is invisible to VV and needs clearing by hand. Put the data on the entity, `[Access]` it to the owning system, read it through an injected query. Transient per-tick work lists and collections *inside* a component are fine.
 
-Conversions are implicit: to `EntityUid` (write `.Owner` anyway where it reads ambiguously), to each component type, from `EntityUid` to the all-nullable form, and between arities (`Entity<T1, T2>` narrows to `Entity<T1>`; `Entity<T1>` widens to `Entity<T1, T2?>`). An `EntityQuery<T>` resolves the whole entity by `ref` (`_holderQuery.Resolve(ref entity, logMissing: false)`); `EntitySystem.Resolve` takes the fields: `Resolve(entity.Owner, ref entity.Comp1, ref entity.Comp2)`. It's a mutable `record struct`, so assigning `.Comp` on a copy changes nothing for the caller.
+**No `static` mutable state on systems**: integration tests run several pooled servers in one process, and a static is shared by all of them (`PuddleSystem`'s static `_nextTileEffectUpdate` stopped heated puddles igniting in tests, and the tests passed anyway). `static readonly` constants are fine.
 
-**Per-entity state is a component, not a system dictionary.** A `Dictionary<EntityUid, T>` on a system leaks entries for deleted entities, is invisible to VV, and needs clearing by hand. Put the data on the entity, `[Access]` it to the owning system, and read it through an injected query:
+**Act when a value changes, not every tick in case it did.** Whatever follows a value (a fixture, a cache, a sprite state) is updated by the code that changes it: a setter, an event handler, `AfterAutoHandleState`, a cvar subscription. That holds only while the setter is the only way in, so `[Access]` the field and close off VV (next section).
 
-```csharp
-[RegisterComponent, Access(typeof(NpcLightDetectionSystem))]
-public sealed partial class NpcLightLevelCacheComponent : Component
-{
-    [ViewVariables] public float Level;
-    [ViewVariables] public GameTick ComputedTick;
-}
-```
-
-Fine as they are: transient work lists (a set of uids queued this tick and drained in `Update`), and a collection *inside* a component (an NPC's sightings keyed by target), which belongs to the entity that owns it.
-
-**No `static` mutable state on systems.** Integration tests run several pooled servers in one process, each with its own clock, and a static field is shared by all of them: `PuddleSystem`'s static `_nextTileEffectUpdate` stopped a heated fuel puddle from ever igniting in tests, and the existing tests passed anyway because they only lit fuel spilled already hot, which skips the timer. `static readonly` constants and shapes are fine.
-
-**Act when a value changes, not every tick in case it did.** Whatever follows a value (a fixture sized to a width, a cache, a sprite state) is updated by the code that changes it: a setter, an event handler, `AfterAutoHandleState`, a cvar subscription. Polling in `Update` costs every tick for every entity and still reacts a tick late. This only holds while the setter is the only way in, so `[Access]` the field and close off VV (below).
-
-**Cheapest rejection first** in a filter loop: a field on a component you already have before a `HasComp`, a `HasComp` before a fixture or layer loop. Broad lookups return mostly things you skip.
+**Cheapest rejection first** in a filter loop: a field you already have before `HasComp`, `HasComp` before a fixture or layer loop.
 
 ### `[Access]` and ViewVariables (C#)
 
-**Enforce "only written through this system" with `[Access]`, not a doc comment.** A comment is advice; `[Access]` is an analyzer error (`RA0002`):
-
-```csharp
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-[Access(typeof(IvDripSystem))]
-public sealed partial class IvDripComponent : Component
-{
-    /// <seealso cref="IvDripSystem.SetInjectionEnabled"/>
-    [DataField, AutoNetworkedField]
-    public bool InjectionEnabled;
-}
-```
-
-Defaults are `Self`/`Friend` = `ReadWriteExecute` and `Other` = `Read`; tighten with `Other = AccessPermissions.None`, or put it on individual members. It guards the *member*, not what it points at: `Other = Read` on a `List<T>` still lets anyone `Add`. Reach for it whenever a system method exists to keep two things in step (a networked field and an action's state, a list and an index into it, a cache and its source).
-
-**VV (ViewVariables) writes past `[Access]`.** Every `[DataField]` and `[ViewVariables]` member is writable in the VV window and by `vvwrite`, by reflection, and the server hears only that the component was dirtied. When a field must change only through a setter:
-
-1. `[ViewVariables(VVAccess.ReadOnly)]`: the window writes by reflection and ignores custom paths, so read-only is the only way to keep it out.
-2. Register a VV path named after the field whose setter calls yours; `vvread`/`vvwrite` resolve a registered path first. Remove it in `Shutdown`: the VV manager outlives the system.
-
-```csharp
-[DataField, AutoNetworkedField, Access(typeof(KsPortalTravelSystem)), ViewVariables(VVAccess.ReadOnly)]
-public float Width = 1f;
-
-_viewVariablesManager.GetTypeHandler<KsPortalViewComponent>().AddPath(
-    nameof(KsPortalViewComponent.Width),
-    (_, component) => component.Width,                             // getter: (uid, component)
-    (uid, width, component) => SetWidth((uid, component), width)); // setter: (uid, value, component?)
-
-_viewVariablesManager.GetTypeHandler<KsPortalViewComponent>().RemovePath(nameof(KsPortalViewComponent.Width));
-```
-
-The command is `vvwrite /entity/<uid>/KsPortalView/Width 3`: the local `EntityUid` number, the component's name without `Component`, then the path. Upstream registers a path this way for `EventHorizonComponent.TargetConsumePeriod` but leaves the field writable in the window, which still bypasses it. Test it through `IConsoleHost` and assert on what it keeps in step (`KsPortalTravelTest.TestVvWriteOfWidthResizesTheSensor`).
+Enforce "only written through this system" with `[Access(typeof(TheSystem))]` (analyzer `RA0002`), not a comment. VV writes straight past `[Access]` to every `[DataField]`/`[ViewVariables]` member, so a field that must change only through a setter also needs `[ViewVariables(VVAccess.ReadOnly)]` plus a registered VV path (removed in `Shutdown`). Examples: skill `component-state`.
 
 ### Dependencies and queries (C#)
 
@@ -345,128 +301,30 @@ A broadcast `ref` handler (`void OnFoo(ref SomeByRefEvent args)`) is accepted, o
 
 ### Popups (C#)
 
-In shared code, call `PopupEntity`, `PopupCoordinates` or `PopupCursor` directly: they predict themselves, and the server's copy is matched to the client's rather than shown twice. `PopupPredicted*` and `PopupClient` are `[Obsolete]` wrappers. **`recipient` is a filter, not a prediction hint**: `PopupEntity(message, uid, recipientUid)` shows the popup to that player only. So `PopupPredicted(message, uid, recipient)` becomes `PopupEntity(message, uid)`, and `PopupClient(message, uid, recipient)` becomes `PopupEntity(message, uid, recipient)`. The message itself is a `KsPopupMessage` (§7).
+In shared code, call `PopupEntity`, `PopupCoordinates` or `PopupCursor` directly: they predict themselves, and the server's copy is matched to the client's rather than shown twice. `PopupPredicted*` and `PopupClient` are `[Obsolete]` wrappers. **`recipient` is a filter, not a prediction hint**: `PopupEntity(message, uid, recipientUid)` shows the popup to that player only. So `PopupPredicted(message, uid, recipient)` becomes `PopupEntity(message, uid)`, and `PopupClient(message, uid, recipient)` becomes `PopupEntity(message, uid, recipient)`. The message itself is a `KsPopupMessage` (§7; read skill `localization`).
 
-### Randomness in shared code (C#)
+### Randomness in shared code
 
-Shared code runs on the client too, predicted, and runs again on every re-prediction. `IRobustRandom` rolls differently on each side and each run, so a roll the client predicts shows one result, then snaps to the server's. Where a roll in shared code decides something predicted (a dodge, a disarm, which limb, where blood lands), seed a `System.Random` from what both sides agree on, with `KsSharedRandomExtensions` (`Content.Shared/_KS14/Random/Helpers/`):
+- **Shared code that rolls a predicted outcome** seeds a `System.Random` with `KsSharedRandomExtensions.RandomWithHashCodeCombinedSeed((int)_gameTiming.CurTick.Value, KsSharedRandomExtensions.GetNetId(uid, EntityManager), discriminator)` (`Content.Shared/_KS14/Random/Helpers/`), not `IRobustRandom`, which rolls differently on client and server and on every re-prediction. Two rolls in one tick for one entity need an input that differs (the `discriminator`). Seed once per action; gate side effects on `IsFirstTimePredicted`. Server-only code keeps `IRobustRandom`.
 
-```csharp
-var predictedRandom = KsSharedRandomExtensions.RandomWithHashCodeCombinedSeed(
-    (int) _gameTiming.CurTick.Value,
-    KsSharedRandomExtensions.GetNetId(bodyEntity.Owner, EntityManager),
-    (int) partType); // what tells this roll from another one this tick
-var dodged = predictedRandom.NextDouble() < (double) dodgeChance;
-```
+### Engine helpers
 
-- **Same inputs, same rolls**: two rolls in one tick for one entity need an input that differs (`partType` above, the other entity's net id in a disarm). Two systems meant to agree on one roll seed it alike (`GunDodgerSystem.RollDodge`, for both the dodge and whether a hitscan shot is let through, the same tick).
-- **Seed once per action** and pass the `Random` down to what rolls after, rather than seeding again in each helper.
-- **Side effects still once**: the roll is the same on every re-prediction, but a popup or a sound off it is gated on `IsFirstTimePredicted` as ever .
-- **Extensions on `System.Random`**: `NextVector2(maxMagnitude)`, `NextUnitVector2`, `NextVector2Box`, besides `Next`/`NextDouble` and Robust's `Pick`/`Prob`.
-- **Each seed allocates a `Random`**: fine for an action, not in a per-tick loop over many entities. Server-only code keeps `IRobustRandom`.
-
-### Engine helpers whose behaviour isn't in their name
-
-Everything under `Robust.{Shared,Client,Server}/GameObjects/`, subfolders included, is in the flat namespace `Robust.{Shared,Client,Server}.GameObjects` (`!NO_FOLDER_NAMESPACES`), so search engine types by name, not path.
-
-- **`Resolve` logs an error by default** (`logMissing` defaults to `true`, with a stack trace), and an integration test fails on an error log. Pass `logMissing: false` where the component is legitimately optional. `EntityQuery<T>.CompOrNull(uid)` returns null; `Comp(uid)` throws.
-- **`EntityQueryEnumerator` skips paused entities; `AllEntityQueryEnumerator` doesn't.** Anything on a paused or uninitialised map is invisible to the first.
-- **Read a prototype's component without spawning**: `ProtoMan.Index(id).TryComp<TComp>(out var component, Factory)`. The instance is shared by every reader: read-only.
-- **A `TimeSpan` `[DataField]`** reads a plain number as seconds (`2.5`), or one number with one unit suffix (`s`, `m`, `h`: `1.5m`). No `ms`, no `1h30m` (`TimeSpanExt.TryTimeSpan`).
-- **`[AutoPausedField]`** (with `[AutoGenerateComponentPause]`) shifts a `TimeSpan`, `TimeSpan?` or `Dictionary<TKey, TimeSpan>` forward by however long the entity was paused, and dirties it if it's also `[AutoNetworkedField]`. Use it on every absolute end time, or paused timers expire the moment they unpause.
-- **A sound played from a system starts on a tick**, so a clip queued for when the last one ends starts up to a tick late: queue it a tick early (`TickPeriod`) to loop without a gap (`KsSharedLawnmowerBladesSystem.PickDriveSound`).
-- **`ValueList<T>`** (`Robust.Shared.Collections`) is a `List<T>` in a struct, for method-local scratch lists. A copy shares the array but not the count, so pass it by `ref`; it doesn't throw if changed while enumerated.
-- **An enum's `Equals` boxes both sides** (it's `System.Enum`'s, taking `object`): two allocations where `==` is one integer compare. It matters in bulk: `PathfindingData.Equals` boxed `PathfindingBreadcrumbFlag`s under every `PathPoly` lookup, about 230 KB and 60% of an NPC tactical search's allocations. Use `==`, `!=` or `(flags & Flag) != 0`, above all in any `IEquatable<T>.Equals` or `GetHashCode` of a dictionary key, which runs on every lookup. `HasFlag` doesn't box on current .NET, but `&` doesn't rely on the JIT. To find allocations, `GC.GetTotalAllocatedBytes(precise: true)` says how much and an `EventListener` on `Microsoft-Windows-DotNETRuntime` (GC keyword `0x1`, `Verbose`) gets `GCAllocationTick` events naming the type; both work in integration tests.
-
-**Engine version**: the `RobustToolbox` submodule is pinned, currently v295.0.1. When bumping it, read [RELEASE-NOTES.md](https://github.com/space-wizards/RobustToolbox/blob/master/RELEASE-NOTES.md) for every version in between and check whether upstream SS14 already shipped the content-side fix (porting it is cheaper and keeps merges clean). Bumps bring new debug assertions, so run the tests in Debug as well as building Release (§5).
+- **`Resolve` logs an error when the component is missing** and tests fail on error logs: pass `logMissing: false` for optional components. `CompOrNull(uid)` returns null; `Comp(uid)` throws.
+- **`EntityQueryEnumerator` skips paused entities**; `AllEntityQueryEnumerator` doesn't.
+- **`[AutoPausedField]`** (with `[AutoGenerateComponentPause]`) on every absolute end-time `TimeSpan`, or paused timers expire on unpause.
+- **Enum `Equals` boxes**: use `==`, `!=` or `(flags & Flag) != 0`, above all in `Equals`/`GetHashCode` of dictionary keys.
+- Engine `GameObjects` namespaces are flat: search types by name, not path.
+- More (`TimeSpan` datafield format, `ValueList<T>`, reading prototype components without spawning, sound timing): skill `engine-traps`.
 
 ### Component state that differs per player
 
-A networked component's state goes to every player who can see the entity, and a modified client can read all of it. When that is wrong (private data, a hidden role, an answer that is different for each player), there are three tools. Pick the first that fits:
-
-| You want | Use | Cost |
-| --- | --- | --- |
-| Only the player controlling this entity gets it | `SendOnlyToOwner` | One comparison per send |
-| Some players get the component and others don't | `SessionSpecific` and a `ComponentGetStateAttemptEvent` handler | An event per player per send |
-| Everyone gets it, saying something different to each | A `ComponentGetState` handler that reads `args.Player` | Building a state per player |
-
-**`SendOnlyToOwner`**: an override on the component, nothing else. For what only the player in that body should know (`AlertsComponent`, `ChangelingIdentityComponent`).
-
-```csharp
-[RegisterComponent, NetworkedComponent]
-public sealed partial class AlertsComponent : Component
-{
-    public override bool SendOnlyToOwner => true;
-}
-```
-
-**`SessionSpecific`**: makes the engine ask, for each player, whether to send the component at all. The override only turns the question on; the handler answers it, and without one everybody is sent it as before. All or nothing: for hiding a whole component (`RevolutionaryComponent`, `FollowedComponent`).
-
-```csharp
-public override bool SessionSpecific => true; // on the component
-
-[SubscribeLocalEvent]
-private void OnGetStateAttempt(Entity<RevolutionaryComponent> entity, ref ComponentGetStateAttemptEvent args)
-{
-    args.Cancelled = !CanGetState(args.Player); // SharedRevolutionarySystem: revs, and whoever sees antag icons
-}
-```
-
-**A per-player state**: a hand-written `ComponentGetState` handler, with neither override. For one answer about the receiving player, where the data behind it must stay on the server: whether *their* shots pass through this mob, without sending anyone's factions (`KsFactionCollisionSystem`, `KsAmmoPickupSystem`).
-
-```csharp
-[SubscribeLocalEvent]
-private void OnGetState(Entity<NpcFactionMemberComponent> entity, ref ComponentGetState args)
-{
-    var shotsPass = args.Player?.AttachedEntity is { } playerUid && ShotsPass(playerUid, entity);
-    args.State = new KsNpcFactionMemberComponentState(shotsPass);
-}
-```
-
-`[AutoGenerateComponentState]` builds one state for everyone, so this needs its own `[Serializable, NetSerializable]` state class and a `ComponentHandleState` handler too.
-
-Traps, all silent:
-
-- **Stale answers.** A state is only sent again when the component is dirtied, and what the answer depends on is usually somewhere else: the receiving player's side, role or body. The engine re-sends a `SendOnlyToOwner` or `SessionSpecific` component only when a player attaches to *that* entity (`ServerMetaDataSystem.OnActorPlayerAttach`). Everything else is yours: `Dirty` every affected component when the thing it depends on changes (`SharedRevolutionarySystem.DirtyRevComps`; `KsFactionCollisionSystem` on a change of side or body). Forgotten, a client keeps an answer that was true once. Test the change, not just the first send (`KsFactionCollisionPredictionTest`).
-- **`args.Player` is null** when the state is for a replay. Treat it as nobody.
-- **Refusing is not removing.** A refused player is sent nothing; a copy their client already has, from an earlier send or from the entity's prototype, stays as it was. Don't read `HasComp` on a client as "I was allowed to see this" unless the component is only ever added at runtime.
-- **A client's own copy of unsent data is the prototype's.** Shared code that reads it on a client decides wrongly, the same way every time: NPC factions are the standing example (the `prediction` skill).
+A networked component goes to everyone who can see the entity, and a modified client reads all of it. Pick the first that fits: **`SendOnlyToOwner`** (only the controlling player), **`SessionSpecific`** + a `ComponentGetStateAttemptEvent` handler (some players get it, others don't), a hand-written **`ComponentGetState`** reading `args.Player` (everyone gets a different answer). Silent traps: stale answers (`Dirty` whenever what the answer depends on changes), null `args.Player` in replays, refusing is not removing, a client's copy of unsent data is the prototype's. Read skill `component-state` before using any of them (see the Skills table).
 
 ### Events
 
-A system that owns state raises; any system that cares subscribes. A new behaviour adds a subscription and changes nothing in the raiser.
+The system that owns state raises; others subscribe. Call directly when the callee is known; raise an event when unknown subscribers must observe or change the outcome. New events are `[ByRefEvent] record struct`s raised with `ref`, named `...Event`; handlers are `On<Name>` without the `Event` suffix (naming rules in §4).
 
-- **Event or call**: call a system when the callee is known. Raise an event when subscribers the raiser doesn't know must be able to observe or change the outcome. Dependencies point one way: lower-level systems raise, features subscribe (`NpcSquadSystem` raises `NpcSquadMemberDownedEvent`, `NpcMeterOnSquadLossSystem` subscribes). When callers need the result, wrap the raise in a public method (`SharedFlashSystem.CanFlash` wraps `KsCanFlashEvent`).
-- **Raising**: new events are `[ByRefEvent] record struct`s raised with `ref` (no allocation); `class` events are older and by-value. `RaiseLocalEvent(uid, ref ev)` reaches that entity's components; `RaiseLocalEvent(ref ev)` broadcasts, for events with no owning entity (`ChemicalFireTileChangedEvent`); `broadcast: true` does both. One subscription per component and event pair (§6), so unrelated systems that need the same moment get a re-broadcast from the component's owner.
-- **Combining results**: several handlers write to the event in no set order, so writes must commute (`args.CanMove |= ...`, `args.Duration *= 2`, `ModifySpeed`). `Cancelled` only ever goes to `true`. Where order is inherent, declare it with `before:`/`after:` (`DisposalSignallerSystem` on `GetDisposalsNextDirectionEvent`).
-- **Relays**: a directed event stops at the entity's own components, and a missing relay fails silently, so test it.
-
-| To reach | The event needs | Handlers subscribe to |
-| --- | --- | --- |
-| Worn items | `IInventoryRelayEvent` with `TargetSlots`, and a line in `InventorySystem.Relay.cs` | `InventoryRelayedEvent<T>` |
-| Held items | A line in `SharedHandsSystem.Relay.cs` | `HeldRelayedEvent<T>` |
-| Status effects | A line in `StatusEffectSystem.KlovnRelay.cs` | `StatusEffectRelayedEvent<T>` |
-| Organs | A subscription on `BodyComponent` to `BodySystem.RelayEvent` | `BodyRelayedEvent<T>` |
-
-Handlers read and write the original through `args.Args`. `Subs.SubscribeWithRelay` subscribes one handler to the plain, worn and held forms at once.
-
-**Event names are a contract** about when an event is raised and what its handlers may change. **Pure** means a handler changes only the event: no component writes, `Dirty`, popups, audio, damage or RNG rolls.
-
-| Pattern | Asks | Raised | Handlers |
-| --- | --- | --- | --- |
-| `Can...Event` | May this happen? | Any number of times: per tick, by a UI, while an NPC plans | Pure |
-| `Get...Event` | What is this value? | On demand; the raiser returns the result | Pure |
-| `Modify...Event` | What does this value become? | Mid-calculation, on a value about to be applied; the raiser reads it back | Pure |
-| `Refresh...Event` | What should the cached value be? | By a `Refresh...()` method when an input changes, which stores the result on a component | Pure |
-| `...AttemptEvent` | This is happening: stop it or respond | Once per real try, right before the act | May have side effects |
-
-- **Name a new event for how it is raised**: a pure question is a Can or a Get.
-- **To ask, raise a Can, never an Attempt**: Attempt handlers run side effects for a try that never happened (`ClumsySystem.OnCatchAttempt` rolls RNG and deals damage). A `Silent` or `ShowPopup` flag (`StorageOpenAttemptEvent`, `BasePickupAttemptEvent`) doesn't make an Attempt pure: it only quiets the handlers that read it.
-- **An action that needs both raises both**: `SharedFlashSystem.Flash` raises `KsCanFlashEvent`, then `FlashAttemptEvent` for a real flash; `CanDropTargetEvent` and `DragDropTargetEvent` split the same way.
-- **Modify isn't a notification**: it doesn't mean the value was applied. `DamageableSystem.ChangeDamage`: `BeforeDamageChangedEvent` can cancel, `DamageModifyEvent` transforms (skipped for `ignoreResistances`, and fired at full strength even if armour absorbs it all), `DamageDealtEvent` carries the final amount. React to `DamageDealtEvent` (`IvDripSpillageSystem`).
-- **Get or Modify**: a Get builds from a default and anything can ask (`GetPryTimeModifierEvent`); a Modify passes through a value the raiser computed and is about to use (`ModifyUncuffDurationEvent`). A handler of one may raise the other (`SlowOnDamageSystem` raises `ModifySlowOnDamageSpeedEvent` while handling `RefreshMovementSpeedModifiersEvent`).
-- **Refresh results are cached and can go stale**: everything reads the component the result is stored on, not the event, so a contributing system calls `Refresh...()` whenever its contribution changes, or the cached value stays wrong silently. `SlowOnDamageSystem` calls `RefreshMovementSpeedModifiers()` on equip, unequip, its component's startup and shutdown, and `DamageChangedEvent`.
-- **Existing code isn't proof**: `CanSeeAttemptEvent` and `NpcPushableAttemptEvent` are pure queries named as Attempts; `BlockingSystem.OnUserDamageModified` and `SharedFirelockSystem.OnDoorGetPryTimeModifier` have side effects on events that must be pure. Before raising an event more often than today, read every subscriber, relays included, and move side effects out.
+**Names are a contract.** `Can…`, `Get…`, `Modify…`, `Refresh…` are **pure**: handlers change only the event (no component writes, `Dirty`, popups, audio, damage or RNG). `…Attempt` is a real try and may have side effects. **To ask, raise a Can, never an Attempt.** Several handlers write in no set order, so writes must commute (`|=`, `*=`). `Refresh…` results are cached: call `Refresh…()` whenever a contribution changes. A directed event stops at the entity's own components, and a missing relay (worn, held, status effects, organs) fails silently: test it. Relay table, ordering, Modify vs notification: skill `events`.
 
 ## 5. Build configurations, and what each one catches
 
@@ -497,78 +355,18 @@ Integration-test compile errors CI catches:
 
 Each of these produced working, compiling, apparently-tested code that was wrong anyway, and none belongs to one feature. Area-specific traps live in the area's skill.
 
-### CVars: unsubscribe from anything that doesn't live as long as the process
+### CVars
 
-`IConfigurationManager`'s subscriber list lives for the whole process, so a handler closing over `this` keeps `this` alive forever, with everything it references. An `EntitySystem` may ignore this only because `Subs.CVar` unsubscribes at shutdown. Everything else (`Control`s, viewports, `Overlay`s, `BoundUserInterface`s, windows, anything made and dropped during a round) unsubscribes itself, holding the handler in a field, because a fresh lambda won't match:
-
-```csharp
-private Action<bool>? _drawGapLevelsHandler;
-
-private void Initialise()
-{
-    _drawGapLevelsHandler = value => _drawGapLevels = value;
-    _configurationManager.OnValueChanged(KsCCVars.ZLevelDrawGapLevels, _drawGapLevelsHandler, invokeImmediately: true);
-}
-
-protected override void Dispose(bool disposing)
-{
-    if (_drawGapLevelsHandler != null)
-    {
-        _configurationManager.UnsubValueChanged(KsCCVars.ZLevelDrawGapLevels, _drawGapLevelsHandler);
-        _drawGapLevelsHandler = null;
-    }
-
-    base.Dispose(disposing);
-}
-```
-
-The same applies to every other process-lifetime registry: `IPlayerManager` and `INetManager` events, `IOverlayManager`, `IUserInterfaceManager` handlers, any static or manager-held list. Ask what owns what you handed `this` to, and whether it outlives you.
-
-### CVars: `CLIENTONLY` is not "a client-side setting"
-
-`CLIENTONLY`/`SERVERONLY` mean "don't register this on the other side at all". Shared code touching one throws there (`KeyNotFoundException: The given key 'klovn.zlevel.parallax_strength' was not present`), and from `Initialize` that stops the server and fails every test at SetUp. Pick by **who reads it**:
-
-| Read from | Changed by | Flags |
-| --- | --- | --- |
-| Client code only | the player | `CLIENTONLY \| ARCHIVE` |
-| Server code only | the server | `SERVERONLY` |
-| **Shared code** | the player | `CLIENT \| ARCHIVE` (registered both sides, only the client sets it) |
-| Shared code, must agree | the server | `SERVER \| REPLICATED` |
-
-In tests, `OverrideCVar(Side.Server, ...)` on a `CLIENT` cvar is silently ignored, and a *disconnected* pooled client has never started its systems, so resolving one throws `UnregisteredTypeException`: such a test needs `Connected = true`.
+- **Unsubscribe anything shorter-lived than the process** (`Control`s, `Overlay`s, BUIs, windows) from process-lifetime registries (cvars, `IPlayerManager`/`INetManager` events, `IOverlayManager`, UI managers): keep the handler in a field and unsubscribe in `Dispose`; a fresh lambda won't match. `EntitySystem`s are exempt for `Subs.CVar`.
+- **`CLIENTONLY`/`SERVERONLY` mean "not registered on the other side"**: shared code reading one throws and stops the server at `Initialize`. Pick by who reads it: client only `CLIENTONLY | ARCHIVE`; server only `SERVERONLY`; shared, player-set `CLIENT | ARCHIVE`; shared, server-set `SERVER | REPLICATED`. `OverrideCVar(Side.Server, ...)` on a `CLIENT` cvar is silently ignored in tests, and a disconnected pooled client has no systems, so a test that resolves one needs `Connected = true`.
 
 ### The sandbox rejects APIs no build warns about
 
-Content assemblies are type-checked against a whitelist at load, not at compile time. Both configurations build clean, and a real client fails at connect with `Sandbox violation: Access to method not allowed: ...`. **Only `SandboxTest` checks it** (`Content.IntegrationTests/Tests/Utility/SandboxTest.cs`, about 20 s): it starts its own client and calls `CheckSandboxed` on `Content.Client` and `Content.Shared`, which applies the whitelist *and* ILVerify. Pooled pairs load content through `TestingModLoader`, whose `SetEnableSandboxing` does nothing, so a `stackalloc` planted in `Content.Shared` leaves every other test green. Run it whenever you use an API content hasn't used before:
+Content is checked against a whitelist only when a real client loads it; both builds pass. **Run `SandboxTest` whenever you use an API content hasn't used before** (`dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~SandboxTest"`, about 20 s). Known refusals: `stackalloc`, `unsafe`/pointers, methods *returning* `Span<T>`, `CollectionsMarshal`/`Unsafe`/`MemoryMarshal`, `System.Buffer`, `System.Tuple`, `System.Diagnostics.Debug`/`ConditionalAttribute`, `"..."u8`, non-empty collection expressions targeting `List<T>`, `new()` constraints. Full list and fixes: skill `engine-traps`. "Pool manager has not been initialized" across many tests is one pool-setup failure: find the single result that failed differently. When the sandbox forces a worse implementation, leave `// TODO SANDBOX: <what you'd use, and why>`.
 
-```sh
-dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~SandboxTest"
-```
+### Client-sent numbers
 
-It reports `Sandbox violation: Access to type not allowed: ...` for the whitelist (`RobustToolbox/Robust.Shared/ContentPack/Sandbox.yml`, worth a search first) and `ILVerify: Instruction cannot be verified., method: ...` for IL. When the sandbox forces a worse implementation, leave `// TODO SANDBOX: <what you'd use, and why>`.
-
-- **Refused by the whitelist**: `CollectionsMarshal`, `Unsafe`, `MemoryMarshal`, most of `System.Runtime.InteropServices`, reflection that writes, direct filesystem or process access. Also, from vendoring Concentus (`Content.Klovn.Concentus/README.md`): `System.Buffer` (use `Array.Copy`, which counts elements, not bytes); `System.Diagnostics.Debug` and `ConditionalAttribute` (use `DebugTools.Assert`, as `Solution.cs` notes); `System.Numerics.Vector<T>`; `System.Tuple` (value tuples are fine); `ArgumentNullException` (`ArgumentException` is fine); `string.Create(IFormatProvider, $"...")` (use `value.ToString(format, provider)`); a *field* of type `MethodImplOptions` (the attribute itself is fine, compiling to method flags).
-- **ILVerify refuses** `stackalloc` (even into a `Span<T>`), `unsafe` code and pointers (use `new T[n]`, as `AtmosphereSystem.Gases.cs` notes), and a method that *returns* a `Span<T>`/`ReadOnlySpan<T>` (taking or slicing one locally is fine; return a count and hand out the array, as `KsTguiHazardStyleBox.StripeTriangles` does).
-- **The compiler makes these, so the source never names them** (both hit in `KsTtsOpus.cs`): `"..."u8` literals, a pointer into static data (build the bytes once: `static readonly byte[] Magic = Encoding.ASCII.GetBytes("OggS")`); and a non-empty collection expression targeting `List<T>` (`Method([item])` compiles to `CollectionsMarshal.SetCount`; use `new List<T> { item }`; empty ones and array targets are fine). A `new()` generic constraint too, as `new T()` compiles to `Activator.CreateInstance<T>()`: have the subclass make the instance (an abstract `CreateOverlay()`).
-- **Fine**: plain `Dictionary`, `Span`, `MathF`, and `System.Numerics`' `Vector2`/`3`/`4`. A struct copy is almost always cheaper than finding this out.
-
-A run with a hundred-odd failures across unrelated features, all `SetUp : InvalidOperationException : Pool manager has not been initialized`, has **one** cause in pool setup, not in any test named: find the single result that failed with something else (`--logger "trx;LogFileName=..."` and group by message; `-v q` hides it).
-
-### Client-sent floats: the server flushes NaN, but not everywhere, and never Infinity
-
-`Content.Server/Entry/EntryPoint.cs` sets `SerializerFloatFlags.RemoveReadNan`, so every `float`, `double` and `Half` **field** of an incoming message reads NaN as `0` (`SafePrimitives.cs`). A NaN guard there is dead code, and a test sending NaN through the real path proves nothing.
-
-| Not covered | Why | Do |
-| --- | --- | --- |
-| `±Infinity`, huge finite values | Only NaN is flushed | `Math.Clamp`, deltas too (`ControlRodInsertion + args.Change`) |
-| `Vector2`/`3`/`4`, `Quaternion`, `Matrix3x2`, `Matrix4x4` | `NetMathSerializer.ReadFloatObject` reads them raw | NaN arrives intact |
-| …so `EntityCoordinates`, `MapCoordinates`, `NetCoordinates` | Their position is a `Vector2` | `SharedTransformSystem.IsValid(coordinates)` |
-| `UnsafeFloat`/`UnsafeHalf`/`UnsafeDouble` fields | Opt out by design | Validate them yourself |
-| NaN made on the server | `0 / 0` from a zero-length direction | Guard the arithmetic |
-| Integer conversions | `(int)1e30` and `(int)double.PositiveInfinity` are out of range | Bounds-check before casting to an index |
-| The client | The flag is server-only | A server-sent NaN reaches the client |
-
-`Vector2d` is two `double` fields, serialised one by one, so it *is* flushed. None of this checks meaning: an index can be past the end of a list, and a list can omit what it should count. Derive those, and enforce amounts, cooldowns and limits, where the server reads the message, never only in the UI that sends it.
+The server flushes NaN only in plain `float`/`double`/`Half` message fields. Not `±Infinity`, not `Vector2/3/4`, `EntityCoordinates` and other coordinates (check `SharedTransformSystem.IsValid`), not out-of-range integer casts, and not NaN the server makes itself (`0 / 0` from a zero-length direction). A NaN guard on a plain float field is dead code. Clamp, bounds-check, and enforce limits where the server reads the message, never only in the sending UI.
 
 ### Only one system may subscribe to a given component and event pair
 
@@ -591,27 +389,7 @@ The `integration-testing` skill has the detail and the mechanics behind these; r
 
 ### Map saves: only `[DataField]`s persist
 
-A map save writes a component's `[DataField]`s and nothing else, so a `[ViewVariables]`-only or plain field comes back at its default: fine for caches, a silent bug for an owner, a charge or a timer. Mobs are never written to map saves by default, so mob data gets leeway, but keep it as serialisable as is reasonable.
-
-| Parameter | Effect | Use for |
-| --- | --- | --- |
-| `readOnly: true` | Read from YAML, **never written**, so never saved | Setup-only input consumed at init (`AccessComponent.Groups`, merged into `Tags` at `MapInit`) |
-| `serverOnly: true` | The client neither reads nor writes it, and keeps the default | Server-only types inside shared prototypes or components (`ReactionPrototype.Impact`) |
-
-**`PrototypeSaveTest.UninitializedSaveTest`** spawns every map-savable prototype on an **uninitialised** map, saves each component and diffs it against the prototype; nothing else checks this. Run it after adding or changing a component or prototype:
-
-```sh
-dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~UninitializedSaveTest"
-```
-
-It fails with `modifies component on spawn: <Comp>. Modified yaml: ...`. Fixes:
-
-- A `[DataField]` written in `ComponentInit`/`ComponentStartup`/a constructor, or defaulting to something computed (`_random`, `CurTime`): set it in `MapInit`, or compute it lazily.
-- Runtime state as a `[DataField]` that needn't survive a save: make it `[ViewVariables]` only.
-- A non-nullable `EntityUid` written before `MapInit`: make it `EntityUid?`, null until then.
-- A component added, removed or changed on spawn (anchoring at spawn makes `Physics` static, for one): put it in the prototype as it ends up, or do it in `MapInit`.
-
-The test's own exclusions (`Metadata`/`Transform`/`Fixtures`, test prototypes, the `DEBUG` suffix) are not a fix.
+A save writes `[DataField]`s only; plain and `[ViewVariables]` fields come back at default (fine for caches, a silent bug for an owner, charge or timer). After adding or changing a component or prototype run `dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~UninitializedSaveTest"`. Fixes for `modifies component on spawn` and `readOnly`/`serverOnly`: skill `component-state`.
 
 ### Removing or deleting while enumerating: use the deferred forms
 
@@ -632,11 +410,11 @@ Use the immediate forms only when nothing up the call stack is iterating what yo
 
 ### Reparenting and map work inside engine callbacks
 
-Some engine events are raised mid-operation, with the engine's iteration, broadphase or chunk structures in flight. Reparenting, moving a grid or deleting a map from one is reentrant mutation of the caller, and it takes the server down rather than throwing something catchable. `GridFixtureSystem`'s split, reached by editing many tiles at once, is the known case. Queue the work into a set from the callback and drain it in `Update`, through a second list, because acting on an entry can raise the very events that queue into the set (`KsZLevelPhysicsSystem`'s deferred transit checks; `PuddleSystem`'s one-puddle-per-tile merge).
+Never reparent, move a grid or delete a map from inside an engine callback (a grid split is the known case): the engine is mid-iteration, and it takes the server down rather than throwing. Queue the work into a set and drain it in `Update` through a second list, since acting on an entry can queue more (`KsZLevelPhysicsSystem`, `PuddleSystem`).
 
-### Never leak the old entity world past a reconnect 
+### Never leak the old entity world past a reconnect
 
-**A client builds new entity systems on every connection, but the overlay manager, the UI and the viewports outlive them.** Something that lives longer than the systems (an overlay that is never removed, a `Control`, a `ScalingViewport`) and caches a system in a field (`_system ??= _entityManager.System<T>()`) keeps the old connection's whole entity world alive, and keeps drawing with it. Look the system up each time it is used (`_system = _entityManager.System<T>();`, one dictionary read), or resolve it in `BeforeDraw`. `KsReconnectReleasesOldWorldTest` checks that a reconnect releases the old world.
+**Overlays, `Control`s and viewports outlive the entity systems across a reconnect**: a cached `_system ??= _entityManager.System<T>()` keeps the old connection's whole entity world alive and draws with it. Look the system up on each use, or resolve it in `BeforeDraw` (`KsReconnectReleasesOldWorldTest`).
 
 ## 7. Localisation
 
@@ -646,3 +424,15 @@ The server runs in `en-US`; each client picks its own culture. **Text formatted 
 - Prototype names and descriptions come from **`ContentLocalizationManager`**, not `prototype.Name`.
 - Every new prototype gets an **`ent-` entry in both `en-US` and `ru-RU`**, under `Resources/Locale/<culture>/_KS14/`, with the prototype's path as a comment above it.
 - Keep fixes in content; never modify `RobustToolbox` to work around the engine's metadata cache.
+
+## 8. Working economically
+
+The cost of a session is roughly its context size times its turn count. Spend tokens on information that changes what you do, and skip the rest. **These are defaults, not limits: when you're missing something you need, read it.** Opening a file you haven't read, a skill, or running one more check is cheaper than circling on a guess. Never economise on verification: the §5 Release build and Debug tests, and proving each new test fails (§6), always run.
+
+- **Read what answers the question.** In a large file, grep and then read the relevant range rather than the whole file. Read whole files when you need the whole picture. Don't re-read a file only to confirm an edit you just made.
+- **Keep tool output small.** Build and test output goes to a file. Read the result line (`Passed!`/`Failed!`), the first `error CS` and the first failure block of each kind, and open more of the file when those don't explain it. Filter tests to the feature (`--filter "FullyQualifiedName~<Feature>"`) rather than running the whole suite, then widen the filter once the feature is green.
+- **Run long commands in the background** and wait for the notification rather than polling.
+- **Batch independent tool calls** in one message.
+- **Subagents only when they pay off.** Do lookups of a few tool calls yourself. Use `Explore` (or a cheaper model, where you can choose one) for a sweep across many files, or to keep a long build or test log out of your context. Parallel agents are fine for independent work, especially read-only (scouting, design, review). Agents that edit or build at the same time need disjoint files and separate output dirs. For many agents, or a large orchestrated task, suggest the `director` skill and let the user decide.
+- **Brief subagents with what they can't find themselves**: the goal, verified facts with `file:line`, what's already been ruled out, and the CLAUDE.md sections and skills to read. Give facts from the code with `file:line`; name docs and skills rather than pasting their text. Reuse an agent with `SendMessage` for a follow-up in the area it already knows.
+- **Two `dotnet` processes must not build the same output directory at once.** They lock each other's `bin/`/`obj/` files and fail with file-in-use errors that look like code errors. Parallel agents build into separate output dirs or take turns. The user's running client or debugger locks `bin/` too.
