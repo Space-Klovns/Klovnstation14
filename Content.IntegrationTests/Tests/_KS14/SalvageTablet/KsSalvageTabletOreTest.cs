@@ -66,7 +66,7 @@ public sealed class KsSalvageTabletOreTest : KsSalvageTabletTestBase
   - type: Clothing
     slots: [ belt ]
   - type: Item
-    size: Small
+    size: Normal # no smaller than what it holds, as StorageSizeArbitrageTest requires
   - type: Storage
     maxItemSize: Normal
     grid:
@@ -88,6 +88,8 @@ public sealed class KsSalvageTabletOreTest : KsSalvageTabletTestBase
   parent: BaseStorageItem
   id: KsTestSalvageTabletPack
   components:
+  - type: Item
+    size: Huge # bigger than what it holds, as StorageSizeArbitrageTest requires
   - type: Clothing
     slots: [ back ]
   - type: Storage
