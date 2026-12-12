@@ -85,8 +85,8 @@
     icon: { sprite: Interface/Actions/actions_borg.rsi, state: protection-module }
 
 - type: entity
-  id: KsBorgModuleSurgery
   parent: [ BaseBorgModuleMedical, BaseProviderBorgModule ]
+  id: KsBorgModuleSurgery
   name: surgery cyborg module
   components:
   - type: Sprite
