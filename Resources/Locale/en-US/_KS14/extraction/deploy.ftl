@@ -30,3 +30,6 @@ ks-extraction-beacon-examine = { $live ->
     [true] It pulses, ready to pull you home.
    *[false] It is dead.
 }
+ks-extraction-lift-no-power = LIFT OFFLINE - NO POWER IN THIS SECTOR
+ks-extraction-lift-power-restored = The lift's motor spins up. Power restored.
+ks-extraction-lift-power-lost = The lift's motor dies. No power.

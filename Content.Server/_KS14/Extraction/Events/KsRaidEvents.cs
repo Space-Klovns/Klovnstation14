@@ -58,6 +58,13 @@ public readonly record struct KsRaidDeployedEvent(EntityUid RuleUid, EntityUid M
 [ByRefEvent]
 public readonly record struct KsRaidExtractedEvent(EntityUid RuleUid, EntityUid MobUid);
 
+/// <summary>
+///     Raised at an extraction point once it has taken the mob back, before the run is counted
+///         (<see cref="KsRaidExtractedEvent"/>): where a kind of point takes its price. Never raised for a refused use.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsExtractionPointUsedEvent(EntityUid MobUid);
+
 [ByRefEvent]
 public readonly record struct KsRaidScoreChangedEvent(EntityUid RuleUid, NetUserId UserId, int Score);
 
