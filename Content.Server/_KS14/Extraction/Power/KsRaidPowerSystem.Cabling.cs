@@ -116,6 +116,8 @@ public sealed partial class KsRaidPowerSystem
         var cutEdges = GetTerminalCutEdges(grid);
         var scope = within == null ? tiles : tiles.Where(pair => within(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
 
+        var wallDistances = KsRaidCableRouter.GetWallDistances(scope);
+
         // Every pass lays cable on at least one tile without any, so this ends.
         while (true)
         {
@@ -127,7 +129,7 @@ public sealed partial class KsRaidPowerSystem
             // No run at all: what is left stands on floor nothing joins to the rest (an island a breach left in the
             // void), which no cable can reach.
             var routable = within == null ? scope : GetUnneighbouredTiles(scope, cableTiles, within);
-            if (!KsRaidCableRouter.TryFindRun(routable, apart, joined, cutEdges, out var path))
+            if (!KsRaidCableRouter.TryFindRun(routable, apart, joined, cutEdges, out var path, wallDistances))
             {
                 Log.Info($"Raid power left {apart.Count} low-voltage cable tiles on floor cut off from the plant's on {ToPrettyString(grid)}.");
                 return;
@@ -247,15 +249,16 @@ public sealed partial class KsRaidPowerSystem
             return;
 
         plantDoors.Sort((first, second) => KsTileOrder.Compare(first.Tile, second.Tile));
+        var wallDistances = KsRaidCableRouter.GetWallDistances(tiles);
         foreach (var (doorUid, tile) in plantDoors)
         {
             if (!_extensionReceiverQuery.TryComp(doorUid, out var receiverComponent) || receiverComponent.Provider != null)
                 continue;
 
             if (gridComponent == null)
-                LayDoorRun(grid, tiles, cableTiles, cableTiles, tile, power.Cable);
+                LayDoorRun(grid, tiles, cableTiles, cableTiles, tile, power.Cable, wallDistances);
             else
-                LayDistrictDoorRun(grid, tiles, cableTiles, gridComponent, tile, power.Cable);
+                LayDistrictDoorRun(grid, tiles, cableTiles, gridComponent, tile, power.Cable, wallDistances);
         }
     }
 
@@ -265,9 +268,10 @@ public sealed partial class KsRaidPowerSystem
         HashSet<Vector2i> cableTiles,
         HashSet<Vector2i> targets,
         Vector2i tile,
-        EntProtoId cable)
+        EntProtoId cable,
+        Dictionary<Vector2i, int> wallDistances)
     {
-        if (!KsRaidCableRouter.TryFindRun(tiles, targets, [tile], [], out var path))
+        if (!KsRaidCableRouter.TryFindRun(tiles, targets, [tile], [], out var path, wallDistances))
             return;
 
         LayCable(grid, cableTiles, tile, cable);
@@ -287,7 +291,8 @@ public sealed partial class KsRaidPowerSystem
         HashSet<Vector2i> cableTiles,
         KsRaidPowerGridComponent gridComponent,
         Vector2i tile,
-        EntProtoId cable)
+        EntProtoId cable,
+        Dictionary<Vector2i, int> wallDistances)
     {
         var district = _powerGridSystem.GetLowVoltageDistrict(gridComponent, tile);
         bool Within(Vector2i other) => _powerGridSystem.GetLowVoltageDistrict(gridComponent, other) == district;
@@ -298,7 +303,7 @@ public sealed partial class KsRaidPowerSystem
         }
 
         var scope = GetUnneighbouredTiles(tiles.Where(pair => Within(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value), cableTiles, Within);
-        LayDoorRun(grid, scope, cableTiles, [.. cableTiles.Where(Within)], tile, cable);
+        LayDoorRun(grid, scope, cableTiles, [.. cableTiles.Where(Within)], tile, cable, wallDistances);
     }
 
     /// <summary>

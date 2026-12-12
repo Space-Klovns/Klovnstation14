@@ -59,11 +59,12 @@ public sealed partial class KsRaidPowerGridSystem
             }
         }
 
+        var wallDistances = KsRaidCableRouter.GetWallDistances(tiles);
         var others = strips.Skip(1).OrderBy(strip => GetDistance(strip.Tiles[0], coreSpot[0])).ThenBy(strip => strip.District).ToList();
         foreach (var strip in others)
         {
             var target = strip.LeadTile ?? strip.Tiles[0];
-            if (!KsRaidCableRouter.TryFindRun(routable, [target], trunk, [], out var path))
+            if (!KsRaidCableRouter.TryFindRun(routable, [target], trunk, [], out var path, wallDistances))
             {
                 failure = $"the trunk cannot reach the {KsRaidDistricts.GetName(strip.District)} district's substation";
                 return false;
