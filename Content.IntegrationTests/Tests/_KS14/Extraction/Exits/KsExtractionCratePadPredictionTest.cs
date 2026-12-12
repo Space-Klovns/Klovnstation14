@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.Client.Popups;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Extraction.Exits;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction.Deployment;
@@ -29,7 +30,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction.Exits;
 ///         on a test pad and a crate stamped in its prototype.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsExtractionCratePadSystem))]
+[TestOf(typeof(KsSharedExtractionCratePadSystem))]
 public sealed class KsExtractionCratePadPredictionTest : GameTest
 {
     [TestPrototypes]
@@ -96,6 +97,8 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
             var beaconUid = SComp<KsRaidMapComponent>(raidMapUid).ExtractionPoints[0];
             var coordinates = SComp<TransformComponent>(beaconUid).Coordinates;
             padUid = SEntMan.SpawnAtPosition(_pad, coordinates);
+            // The test crate's stamp is its prototype's, not this raid's: the pad serves no raid in particular.
+            Server.System<KsExtractionCratePadSystem>().SetRaidStamp((padUid, SComp<KsExtractionCratePadComponent>(padUid)), null);
             Server.System<SharedTransformSystem>().SetCoordinates(mobUid, coordinates);
         });
         await Pair.RunTicksSync(10);
@@ -146,20 +149,24 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
     }
 
     /// <summary>
-    ///     A crate stamped in another raid than the one the pad serves: refused on the client before the server hears
-    ///         of the click, shown once.
+    ///     A crate stamped in another raid than the one the pad serves, or one delivered already: refused on the client
+    ///         before the server hears of the click, shown once.
     /// </summary>
-    [Test]
-    public async Task ClientPredictsTheStaleCrateRefusal()
+    [TestCase(false, TestName = "ClientPredictsTheStaleCrateRefusal")]
+    [TestCase(true, TestName = "ClientPredictsTheDeliveredCrateRefusal")]
+    public async Task ClientPredictsTheSpoiltCrateRefusal(bool delivered)
     {
         var (mobUid, padUid) = await SetUpPad();
         await Server.WaitPost(() =>
         {
+            var padSystem = Server.System<KsExtractionCratePadSystem>();
             var padComponent = SComp<KsExtractionCratePadComponent>(padUid);
-            var raidIndex = SComp<KsExtractionRuleComponent>(_ruleUid).RaidIndex;
-            Server.System<Content.Server._KS14.Extraction.Exits.KsExtractionCratePadSystem>().SetRaidIndex((padUid, padComponent), raidIndex + 1);
-
             var crateUid = SEntMan.SpawnAtPosition(_crate, SComp<TransformComponent>(padUid).Coordinates);
+            if (delivered)
+                padSystem.SetDelivered((crateUid, SComp<KsRaidManifestCrateComponent>(crateUid)));
+            else
+                padSystem.SetRaidStamp((padUid, padComponent), SComp<KsExtractionRuleComponent>(_ruleUid).RaidStamp + 1);
+
             Assert.That(Server.System<ItemSlotsSystem>().TryInsert(padUid, padComponent.SlotId, crateUid, user: null), Is.True);
         });
         await Pair.RunTicksSync(5);
@@ -168,16 +175,25 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
         await Client.WaitAssertion(() =>
         {
             var padComponent = CComp<KsExtractionCratePadComponent>(ToClientUid(padUid));
-            Assert.That(padComponent.RaidIndex, Is.Not.Null, "precondition: the client knows which raid the pad serves");
-            refusal = Client.ResolveDependency<ILocalizationManager>().GetString(padComponent.StaleMessage);
+            if (delivered)
+            {
+                var crateUid = CEntMan.System<ItemSlotsSystem>().GetItemOrNull(ToClientUid(padUid), padComponent.SlotId);
+                Assert.That(crateUid != null && CComp<KsRaidManifestCrateComponent>(crateUid.Value).Delivered, Is.True, "precondition: the client knows the crate was delivered");
+            }
+            else
+            {
+                Assert.That(padComponent.RaidStamp, Is.Not.Null, "precondition: the client knows which raid the pad serves");
+            }
+
+            refusal = Client.ResolveDependency<ILocalizationManager>().GetString(delivered ? padComponent.SpentMessage : padComponent.StaleMessage);
         });
 
         await ClientActivate(padUid);
         await Client.WaitRunTicks(ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
-            Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.False, "the client should start nothing for a stale crate");
-            Assert.That(PopupCount(refusal), Is.EqualTo(1), "the client should show the stale crate refusal at once");
+            Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.False, "the client should start nothing for a spoilt crate");
+            Assert.That(PopupCount(refusal), Is.EqualTo(1), "the client should show the refusal at once");
         });
 
         var seen = new HashSet<PopupSystem.WorldPopupLabel>();

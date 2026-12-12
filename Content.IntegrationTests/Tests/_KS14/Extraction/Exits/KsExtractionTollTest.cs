@@ -25,7 +25,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction.Exits;
 ///         gate (the test beacon with a price) and a rule with a ledger of its own; the live gate is checked as content.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsExtractionTollSystem))]
+[TestOf(typeof(KsSharedExtractionTollSystem))]
 public sealed class KsExtractionTollTest : GameTest
 {
     [TestPrototypes]

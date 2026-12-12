@@ -40,5 +40,5 @@ public sealed partial class KsRaidLootComponent : Component
     ///     The raid this was stamped in. Missions count only what came out of their own raid.
     /// </summary>
     [DataField, AutoNetworkedField]
-    public int RaidIndex;
+    public int RaidStamp;
 }

@@ -11,13 +11,14 @@ namespace Content.Shared._KS14.Extraction.Exits;
 ///         pays for a ride they did not get.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-[Access(typeof(SharedKsExtractionTollSystem))]
+[Access(typeof(KsSharedExtractionTollSystem))]
 public sealed partial class KsExtractionTollComponent : Component
 {
     /// <summary>
-    ///     Scrip a ride costs.
+    ///     Scrip a ride costs. Changed only through <see cref="KsSharedExtractionTollSystem.SetPrice"/> (VV too), which
+    ///         tells the gate's lamp.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public int Price = 150;
 
     /// <summary>
@@ -64,3 +65,9 @@ public sealed partial class KsExtractionTollComponent : Component
     [DataField]
     public LocId ExamineMessage = "ks-extraction-toll-examine";
 }
+
+/// <summary>
+///     Raised on a toll gate whose <see cref="KsExtractionTollComponent.Price"/> changed, for what shows it.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsExtractionTollPriceChangedEvent;

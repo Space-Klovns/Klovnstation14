@@ -33,6 +33,11 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     [Dependency] private IChatManager _chatManager = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
 
+    /// <summary>
+    ///     The last raid stamp handed out. The system lives as long as the server, rules come and go: stamps never repeat.
+    /// </summary>
+    private int _lastRaidStamp;
+
     protected override void Started(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, GameRuleStartedEvent args)
     {
         base.Started(uid, component, gameRule, args);
@@ -220,6 +225,8 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
 
         var raid = GetRaidEntry((ruleUid, component));
 
+        // Before the map is the rule's: whatever asks the rule about its map from here on reads this raid's stamp.
+        component.RaidStamp = ++_lastRaidStamp;
         component.RaidMapUid = raidMapUid;
         _mapSystem.SetPaused(raidMapUid, false);
 
@@ -234,7 +241,7 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
 
         SetPhase((ruleUid, component), KsRaidPhase.Active, now + raid.Duration);
 
-        var startedEv = new KsRaidStartedEvent(ruleUid, raidMapUid, component.RaidIndex, component.PhaseEnd, Warnings: component.SortedWarnings);
+        var startedEv = new KsRaidStartedEvent(ruleUid, raidMapUid, component.RaidIndex, component.RaidStamp, component.PhaseEnd, Warnings: component.SortedWarnings);
         RaiseLocalEvent(ref startedEv);
     }
 
@@ -292,6 +299,9 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     {
         if (rule.Comp.RaidMapUid is not { } mapUid)
             return;
+
+        var tearingDownEv = new KsRaidTearingDownEvent(rule.Owner, mapUid, rule.Comp.RaidIndex);
+        RaiseLocalEvent(ref tearingDownEv);
 
         Evacuate(mapUid);
 

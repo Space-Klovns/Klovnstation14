@@ -22,11 +22,17 @@ public readonly record struct KsRaidPhaseChangedEvent(EntityUid RuleUid, KsRaidP
 ///     A raid became active: populated, and the deploy pad is open. Raised after population and before the pad
 ///         accepts anyone. <paramref name="Warnings"/> are the raid's remaining-time marks, longest first.
 /// </summary>
+/// <param name="RaidIndex">The raid's place in its rule's run, for display; repeats across rules and re-rolls.</param>
+/// <param name="RaidStamp">
+///     The raid's identity, unique for the server's lifetime (<c>KsExtractionRuleComponent.RaidStamp</c>): what its loot
+///         is stamped with, and what pads and bounties compare.
+/// </param>
 [ByRefEvent]
 public readonly record struct KsRaidStartedEvent(
     EntityUid RuleUid,
     EntityUid RaidMapUid,
     int RaidIndex,
+    int RaidStamp,
     TimeSpan EndTime,
     IReadOnlyList<TimeSpan>? Warnings = null);
 
@@ -43,7 +49,14 @@ public readonly record struct KsRaidWarningEvent(EntityUid RuleUid, EntityUid Ra
 public readonly record struct KsRaidEndingEvent(EntityUid RuleUid, EntityUid RaidMapUid, int RaidIndex);
 
 /// <summary>
-///     Raised just before the raid map is queued for deletion.
+///     The raid map is about to be torn down, by the purge running out, an admin re-roll or its rule ending: raised
+///         before anyone is taken off it, so what is still under way on it (a pod climbing away) can finish first.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidTearingDownEvent(EntityUid RuleUid, EntityUid RaidMapUid, int RaidIndex);
+
+/// <summary>
+///     Raised just before the raid map is queued for deletion, after everyone was taken off it.
 /// </summary>
 [ByRefEvent]
 public readonly record struct KsRaidEndedEvent(EntityUid RuleUid, EntityUid RaidMapUid, int RaidIndex);
@@ -61,11 +74,19 @@ public readonly record struct KsRaidExtractedEvent(EntityUid RuleUid, EntityUid 
 ///     Raised at an extraction point once it has taken the mob back, before the run is counted
 ///         (<see cref="KsRaidExtractedEvent"/>): where a kind of point takes its price. Never raised for a refused use.
 /// </summary>
-/// <param name="CargoUid">
-///     What the point sent along with the mob (<see cref="KsExtractionPointLoadCargoEvent"/>), now at the mob's feet.
-/// </param>
+/// <param name="RuleUid">The rule of the raid the mob left, whose ledger the run is counted in.</param>
 [ByRefEvent]
-public readonly record struct KsExtractionPointUsedEvent(EntityUid MobUid, EntityUid? CargoUid = null);
+public readonly record struct KsExtractionPointUsedEvent(EntityUid RuleUid, EntityUid MobUid);
+
+/// <summary>
+///     Raised on what an extraction point sent along with a mob (<see cref="KsExtractionPointLoadCargoEvent"/>), now at
+///         the mob's feet at the return point, before the run is counted (<see cref="KsRaidExtractedEvent"/>). Raised
+///         whether or not the point still stands: the cargo is delivered either way.
+/// </summary>
+/// <param name="RuleUid">The rule of the raid the mob left, whose ledger the cargo is scored in.</param>
+/// <param name="PointUid">The point it left by; it may be gone.</param>
+[ByRefEvent]
+public readonly record struct KsExtractionCargoDeliveredEvent(EntityUid RuleUid, EntityUid MobUid, EntityUid PointUid);
 
 /// <summary>
 ///     Raised at an extraction point that is sending a mob out, for what goes along: a kind of point that holds cargo

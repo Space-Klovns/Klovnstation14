@@ -33,7 +33,7 @@ public sealed partial class KsRaidLootSystem : SharedKsRaidLootSystem
             {
                 LootUnits = count,
                 UnitPrice = _pricingSystem.GetPrice(itemUid, includeContents: false) / Math.Max(count, 1),
-                RaidIndex = args.RaidIndex,
+                RaidStamp = args.RaidStamp,
             });
         }
     }
@@ -59,7 +59,7 @@ public sealed partial class KsRaidLootSystem : SharedKsRaidLootSystem
             newLootComponent.LootUnits = newLoot;
             newLootComponent.ScoredUnits = newScored;
             newLootComponent.UnitPrice = original.Comp.UnitPrice;
-            newLootComponent.RaidIndex = original.Comp.RaidIndex;
+            newLootComponent.RaidStamp = original.Comp.RaidStamp;
             Dirty(args.NewId, newLootComponent);
         }
 
@@ -106,7 +106,7 @@ public sealed partial class KsRaidLootSystem : SharedKsRaidLootSystem
         if (recipientLootUnits <= 0)
         {
             recipientLoot.UnitPrice = donorLoot.UnitPrice;
-            recipientLoot.RaidIndex = donorLoot.RaidIndex;
+            recipientLoot.RaidStamp = donorLoot.RaidStamp;
         }
 
         recipientLoot.LootUnits = recipientLootUnits + movedLoot;

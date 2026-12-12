@@ -5,7 +5,10 @@ using Content.Server._KS14.Extraction.Exits;
 using Content.Server._KS14.Extraction.Scoring;
 using Content.Shared._KS14.Extraction.Exits;
 using Content.Shared._KS14.Extraction.Ownership;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using NUnit.Framework;
+using Robust.Shared.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
@@ -244,6 +247,45 @@ public sealed class KsExtractionTollLampTest : GameTest
         await Server.WaitPost(() => SEntMan.DeleteEntity(richUid));
         await Pair.RunTicksSync(5);
         await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
+    }
+
+    /// <summary>
+    ///     A broke contractor who dies near the gate no longer keeps it from green.
+    /// </summary>
+    [Test]
+    public async Task ADeadContractorIsNotCounted()
+    {
+        await SetUpGate();
+        await SpawnContractor(Price(), Near);
+        var brokeUid = await SpawnContractor(0, Near);
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
+
+        await Server.WaitPost(() => Server.System<MobStateSystem>().ChangeMobState(brokeUid, MobState.Dead));
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green)));
+    }
+
+    /// <summary>
+    ///     The price is read-only to VV, so <c>vvwrite</c> lands only through the path the toll registers, through the
+    ///         setter, and the lamp follows it.
+    /// </summary>
+    [Test]
+    public async Task AVvWriteOfThePriceUpdatesTheLamp()
+    {
+        await SetUpGate();
+        var price = Price();
+        await SpawnContractor(price, Near);
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green)));
+
+        var name = nameof(KsExtractionTollComponent).Replace("Component", string.Empty);
+        await Server.WaitPost(() => Server.ResolveDependency<IConsoleHost>()
+            .ExecuteCommand($"vvwrite /entity/{_gateUid.Id}/{name}/{nameof(KsExtractionTollComponent.Price)} {price + 1}"));
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Price(), Is.EqualTo(price + 1), "the write should land");
+            Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber), "the lamp should follow the new price");
+        });
     }
 
     /// <summary>

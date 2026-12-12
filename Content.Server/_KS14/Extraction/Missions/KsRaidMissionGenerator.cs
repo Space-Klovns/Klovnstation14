@@ -16,10 +16,13 @@ public abstract partial class KsRaidMissionGenerator
     public abstract void Generate(in KsRaidMissionGenerationArgs args, List<KsRaidMissionEntry> output);
 }
 
+/// <param name="RaidIndex">The raid's place in its rule's run; repeats across rules and re-rolls.</param>
+/// <param name="RaidStamp">The raid's identity, unique for the server's lifetime: what its loot is stamped with.</param>
 /// <param name="Previous">What was posted before, to avoid repeating it. Empty for the first raid.</param>
 public readonly record struct KsRaidMissionGenerationArgs(
     IEntityManager EntityManager,
     EntityUid RaidMapUid,
     int RaidIndex,
+    int RaidStamp,
     IReadOnlyList<KsRaidMissionEntry> Previous,
     IRobustRandom Random);

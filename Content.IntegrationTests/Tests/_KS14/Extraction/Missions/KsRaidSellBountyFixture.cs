@@ -190,7 +190,7 @@ public abstract class KsRaidSellBountyFixture : GameTest
 
     protected void StartRaid(int raidIndex)
     {
-        var ev = new KsRaidStartedEvent(RuleUid, BountyMap.MapUid, raidIndex, TimeSpan.FromMinutes(5));
+        var ev = new KsRaidStartedEvent(RuleUid, BountyMap.MapUid, raidIndex, raidIndex + 1, TimeSpan.FromMinutes(5));
         SEntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
     }
 

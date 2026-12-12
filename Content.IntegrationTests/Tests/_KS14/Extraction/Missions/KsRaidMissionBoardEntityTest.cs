@@ -212,7 +212,7 @@ public sealed partial class KsTestWantedItemGenerator : KsRaidMissionGenerator
 {
     public override void Generate(in KsRaidMissionGenerationArgs args, List<KsRaidMissionEntry> output)
     {
-        output.Add(new KsRaidMissionEntry(new KsRaidSellItemObjective { Item = KsRaidMissionBoardEntityTest.WantedItem, RaidIndex = args.RaidIndex }, new KsRaidSalePriceMultipleReward()));
-        output.Add(new KsRaidMissionEntry(new KsRaidSellItemObjective { Item = KsRaidMissionBoardEntityTest.WantedItem, RaidIndex = args.RaidIndex }, new KsRaidScripReward { Amount = 7 }));
+        output.Add(new KsRaidMissionEntry(new KsRaidSellItemObjective { Item = KsRaidMissionBoardEntityTest.WantedItem, RaidStamp = args.RaidStamp }, new KsRaidSalePriceMultipleReward()));
+        output.Add(new KsRaidMissionEntry(new KsRaidSellItemObjective { Item = KsRaidMissionBoardEntityTest.WantedItem, RaidStamp = args.RaidStamp }, new KsRaidScripReward { Amount = 7 }));
     }
 }

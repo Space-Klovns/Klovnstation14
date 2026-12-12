@@ -38,7 +38,8 @@ public sealed partial class KsExtractionPointSystem : SharedKsExtractionPointSys
         var departEvent = new KsExtractionPointDepartEvent(mobUid);
         RaiseLocalEvent(pointUid, ref departEvent);
 
-        return departEvent.Handled || TryCompleteExtraction(mobUid, pointUid, TakeCargo(pointUid, mobUid));
+        // The point's cargo is taken only once the mob is on its way: a mob that can't leave leaves it where it was.
+        return departEvent.Handled || TryCompleteExtraction(mobUid, pointUid, cargoUid: null, takeCargo: true);
     }
 
     /// <summary>
@@ -54,17 +55,26 @@ public sealed partial class KsExtractionPointSystem : SharedKsExtractionPointSys
 
     /// <summary>
     ///     Takes a mob still on its raid map back to a return point and counts the run, for the point it left by. The
-    ///         raid need not be open any more: a mob a point accepted while it was may be taken out during the purge.
-    ///         False, and the mob stays, when the raid is gone, there is no return point or the mob can't be moved.
+    ///         raid need not be open any more: a mob a point accepted while it was may be taken out during the purge, or
+    ///         as its rule ends. False, and the mob stays, when the raid is gone, there is no return point or the mob
+    ///         can't be moved.
     /// </summary>
     /// <param name="pointUid">
     ///     The point the mob left by; told of the use (<see cref="KsExtractionPointUsedEvent"/>) if it still exists.
     /// </param>
     /// <param name="cargoUid">
-    ///     What the point sent along (<see cref="TakeCargo"/>): set down at the mob's feet at the return point. Left where
-    ///         it is if the mob stays.
+    ///     What the point sent along (<see cref="TakeCargo"/>): set down at the mob's feet at the return point, and told
+    ///         it was delivered (<see cref="KsExtractionCargoDeliveredEvent"/>). Left where it is if the mob stays.
     /// </param>
     public bool TryCompleteExtraction(EntityUid mobUid, EntityUid pointUid, EntityUid? cargoUid = null)
+    {
+        return TryCompleteExtraction(mobUid, pointUid, cargoUid, takeCargo: false);
+    }
+
+    /// <param name="takeCargo">
+    ///     Take the point's cargo (<see cref="TakeCargo"/>) once the mob has gone, in place of <paramref name="cargoUid"/>.
+    /// </param>
+    private bool TryCompleteExtraction(EntityUid mobUid, EntityUid pointUid, EntityUid? cargoUid, bool takeCargo)
     {
         if (Transform(mobUid).MapUid is not { } mapUid
             || !_ruleSystem.TryGetRule(mapUid, out var rule)
@@ -72,15 +82,20 @@ public sealed partial class KsExtractionPointSystem : SharedKsExtractionPointSys
             || !_travelSystem.TryTravel(mobUid, destination))
             return false;
 
-        if (cargoUid is { } cargo && !TerminatingOrDeleted(cargo))
-            _travelSystem.TryTravel(cargo, destination);
-        else
-            cargoUid = null;
+        if (takeCargo && !TerminatingOrDeleted(pointUid))
+            cargoUid = TakeCargo(pointUid, mobUid);
+
+        if (cargoUid is { } cargo && !TerminatingOrDeleted(cargo) && _travelSystem.TryTravel(cargo, destination))
+        {
+            // Before the run is counted, and whether or not the point still stands.
+            var deliveredEvent = new KsExtractionCargoDeliveredEvent(rule.Owner, mobUid, pointUid);
+            RaiseLocalEvent(cargo, ref deliveredEvent);
+        }
 
         // Before the run is counted: the point's kind takes what it asked for first.
         if (!TerminatingOrDeleted(pointUid))
         {
-            var usedEvent = new KsExtractionPointUsedEvent(mobUid, cargoUid);
+            var usedEvent = new KsExtractionPointUsedEvent(rule.Owner, mobUid);
             RaiseLocalEvent(pointUid, ref usedEvent);
         }
 

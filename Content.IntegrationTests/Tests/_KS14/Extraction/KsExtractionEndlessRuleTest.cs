@@ -125,6 +125,35 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
     }
 
     [Test]
+    public async Task RaidStampsNeverRepeatAcrossLapsOrRules()
+    {
+        var stampOfRaidMap = new Dictionary<EntityUid, int>();
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
+        var rules = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
+        // Past the end of the list, so an entry is drawn a second time.
+        await RunUntilCompleted(ruleUid, rules.Raids.Count + 1, () =>
+        {
+            if (rules.RaidMapUid is { } raidMapUid)
+                stampOfRaidMap[raidMapUid] = rules.RaidStamp;
+        });
+
+        Assert.That(stampOfRaidMap.Count, Is.GreaterThanOrEqualTo(rules.Raids.Count), "every raid should have been seen");
+        Assert.That(stampOfRaidMap.Values, Is.All.GreaterThan(0), "a stamp is positive");
+        Assert.That(stampOfRaidMap.Values, Is.Unique, "no two raids of a rule share a stamp");
+
+        await Server.WaitPost(() => Assert.That(Server.System<GameTicker>().EndGameRule(ruleUid), Is.True));
+        await Pair.RunTicksSync(5);
+
+        var nextRuleUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
+        await KsRaidTestHelpers.WaitForPhase(Pair, nextRuleUid, KsRaidPhase.Active, CapSeconds);
+        await Server.WaitAssertion(() =>
+        {
+            var nextStamp = SEntMan.GetComponent<KsExtractionRuleComponent>(nextRuleUid).RaidStamp;
+            Assert.That(stampOfRaidMap.Values, Does.Not.Contain(nextStamp), "a new rule should not reuse a stamp of the old one");
+        });
+    }
+
+    [Test]
     public async Task NonEndingRuleEndsItselfNotTheRound()
     {
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _nonEndingRule);

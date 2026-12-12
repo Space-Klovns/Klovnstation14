@@ -69,7 +69,7 @@ public abstract class KsRaidSellHatchFixture : GameTest
     /// </summary>
     protected void StartRaid()
     {
-        var ev = new KsRaidStartedEvent(RuleUid, SellMap.MapUid, 0, TimeSpan.FromMinutes(5));
+        var ev = new KsRaidStartedEvent(RuleUid, SellMap.MapUid, 0, 1, TimeSpan.FromMinutes(5));
         SEntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
     }
 

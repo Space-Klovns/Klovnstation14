@@ -12,7 +12,7 @@ namespace Content.Server._KS14.Extraction.Exits;
 ///     The server's side of the toll gate: keeps each gate's scrip key on the round's ledger, so clients know whether and
 ///         what it takes, and takes the price from a contractor it has let through.
 /// </summary>
-public sealed partial class KsExtractionTollSystem : SharedKsExtractionTollSystem
+public sealed partial class KsExtractionTollSystem : KsSharedExtractionTollSystem
 {
     [Dependency] private KsRaidScoringSystem _scoringSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;

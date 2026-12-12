@@ -31,7 +31,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction.Exits;
 ///         test, on the test gate.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsExtractionTollSystem))]
+[TestOf(typeof(KsSharedExtractionTollSystem))]
 public sealed class KsExtractionTollPredictionTest : GameTest
 {
     [TestPrototypes]

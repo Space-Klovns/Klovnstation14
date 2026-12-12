@@ -150,7 +150,7 @@ public sealed class KsRaidSellHatchModelBuilder
                 continue;
 
             soldItems.Add(new KsRaidSoldItem(soldUid, soldMetaData.EntityPrototype?.ID,
-                units, _lootSystem.GetUnitPrice(soldUid), _lootSystem.GetRaidIndex(soldUid)));
+                units, _lootSystem.GetUnitPrice(soldUid), _lootSystem.GetRaidStamp(soldUid)));
         }
 
         var bonusEvent = new KsRaidGetSaleBonusEvent(userUid, soldItems);
