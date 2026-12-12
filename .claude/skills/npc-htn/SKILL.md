@@ -385,7 +385,7 @@ Consequences:
   that does to the record.
 - **Two branches of one compound can interrupt things they should not.** A running plan on branch 1 of compound X
   is beaten by any replan that took branch 0 at the same depth, even if that replan sits lower in the root. Squad
-  orders hit this: as branches of one `KsOperativeOrderCompound`, a Watch order (branch 1) lost to the room hold
+  orders hit this: as branches of one shared order compound (since split), a Watch order (branch 1) lost to the room hold
   (branch 0). The fix was one root branch per order kind, so the kind is decided at index 0, where root order means
   what it says. The search compounds split into two root branches for the same reason.
 - **A replan onto the same branch never replaces the running plan.** Its record is equal, not lower. If the running
@@ -847,7 +847,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/NPC/`, with shared grids and
   under the repo, where the content root is still found as `../../`:
   `dotnet test ... -c Debug -p:OutputPath="<repo>/bin/kstest/"`.
 - **Measure allocations** with `GC.GetAllocatedBytesForCurrentThread()` around a few hundred updates after a
-  warm-up, and assert a bound. To find *what* allocates, see the `EventListener` approach in CONTRIBUTING.md §4 (*Engine helpers whose behaviour isn't in their name*).
+  warm-up, and assert a bound. To find *what* allocates, see the `EventListener` approach in the `engine-traps` skill (*Engine helpers*).
 - **Build `Release` too.** A member named like an inherited one (`Paused` on an `EntitySystem`) is only a warning in
   Debug, and an error in Release.
 

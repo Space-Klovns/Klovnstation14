@@ -1,0 +1,26 @@
+# The Hristov takes a detachable 12.7x99mm magazine instead of BaseWeaponSniper's internal box.
+- type: !PartialOnly entity
+  id: WeaponSniperHristov
+  parent:
+  - !Remove BaseWeaponSniper
+  - KsBaseWeaponSniperMagazineFed
+  components:
+  - !Remove type: BallisticAmmoProvider
+  - type: ItemSlots
+    slots:
+      gun_magazine:
+        name: Magazine
+        startingItem: KsMagazineAntiMateriel
+        insertSound: /Audio/Weapons/Guns/MagIn/batrifle_magin.ogg
+        ejectSound: /Audio/Weapons/Guns/MagOut/batrifle_magout.ogg
+        priority: 2
+        whitelist:
+          tags:
+          - KsMagazineAntiMateriel
+        whitelistFailPopup: gun-magazine-whitelist-fail
+      gun_chamber:
+        name: Chamber
+        priority: 1
+        whitelist:
+          tags:
+          - CartridgeAntiMateriel

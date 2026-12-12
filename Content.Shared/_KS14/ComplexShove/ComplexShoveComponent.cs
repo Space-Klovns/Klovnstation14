@@ -73,6 +73,13 @@ public sealed partial class ComplexShoveComponent : Component
     public KsAudiencePopups BlockedPopups = new("ks-shove-wall-user", "ks-shove-wall-target", "ks-shove-wall-others");
 
     /// <summary>
+    ///     Popups when the shoved entity wears or holds something shove immune. Each gets <c>shover</c> and <c>target</c>.
+    /// </summary>
+    [DataField]
+    public KsAudiencePopups ImmunePopups =
+        new("ks-shove-immune-user", "ks-shove-immune-target", "ks-shove-immune-others");
+
+    /// <summary>
     ///     Popups when the shoved entity hits a wall but the knockdown doesn't take, such as while weightless.
     /// </summary>
     [DataField]

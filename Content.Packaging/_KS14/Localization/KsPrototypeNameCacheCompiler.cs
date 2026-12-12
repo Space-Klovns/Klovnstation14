@@ -1,58 +1,86 @@
 using System.Globalization;
 using System.Text;
-using Content.Shared._KS14.Entry;
 using Content.Shared._KS14.Localization;
 using Content.Shared.Localizations;
 using Linguini.Bundle;
 using Linguini.Bundle.Builder;
 using Linguini.Syntax.Parser;
 using Robust.Packaging.AssetProcessing;
-using Robust.Shared.Serialization.Markdown;
-using Robust.Shared.Serialization.Markdown.Mapping;
-using Robust.Shared.Serialization.Markdown.Sequence;
-using Robust.Shared.Serialization.Markdown.Value;
 
 namespace Content.Packaging._KS14.Localization;
 
+/// <summary>
+///     Compiles the prototype-name cache (<see cref="KsPrototypeNameCache"/>) from the YAML and Fluent resource files.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The compile is a pure function of its inputs: the same files in any order give byte-identical output, which
+///             is what lets the generator fingerprint inputs and skip work, and lets packaging and development builds agree.
+///     </para>
+///     <para>
+///         Problems in the content (see <see cref="KsLocalizationDiagnostics"/>) never throw. The only thing that does
+///             is a compile that can't produce a meaningful cache at all, which is an <see cref="InvalidDataException"/>:
+///             there are no English resources, the baseline every other culture falls back to.
+///     </para>
+/// </remarks>
 public static class KsPrototypeNameCacheCompiler
 {
-    public static bool IsSource(string path)
-    {
-        return path.StartsWith("Locale/", StringComparison.Ordinal) && path.EndsWith(".ftl", StringComparison.OrdinalIgnoreCase)
-            || (path.StartsWith("Prototypes/", StringComparison.Ordinal)
-                || path.StartsWith("_KsModule_ReplacedPrototypes/", StringComparison.Ordinal)
-                || path.StartsWith("IgnoredPrototypes/", StringComparison.Ordinal))
-            && path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase);
-    }
+    /// <inheritdoc cref="KsPrototypeNameCacheSources.IsSource"/>
+    public static bool IsSource(string path) => KsPrototypeNameCacheSources.IsSource(path);
 
-    public static byte[] Compile(IEnumerable<AssetFile> sources)
+    /// <param name="sources">Every file <see cref="IsSource"/> accepts, in any order.</param>
+    /// <param name="diagnostics">Receives what was wrong with the content. Pass null to discard it.</param>
+    /// <exception cref="InvalidDataException">There are no English localisation resources.</exception>
+    public static byte[] Compile(IEnumerable<AssetFile> sources, KsLocalizationDiagnostics? diagnostics = null)
     {
+        diagnostics ??= new KsLocalizationDiagnostics();
         var files = sources.OrderBy(file => file.Path, StringComparer.Ordinal).ToArray();
-        var prototypes = ReadPrototypes(files);
-        KsPrototypeLocalizationResolver.ResolveInheritedFields(prototypes);
 
-        var bundles = ReadCultures(files);
+        var prototypes = KsPrototypeYamlReader.Read(files, diagnostics);
+        KsPrototypeLocalizationResolver.ResolveInheritedFields(prototypes, diagnostics);
+
+        var bundles = ReadCultures(files, diagnostics);
         if (!bundles.TryGetValue(ContentLocalizationManager.DefaultCultureName, out var english))
             throw new InvalidDataException("The name-cache compiler requires English localization resources.");
 
-        var cultures = files.Where(file => file.Path.EndsWith("/_KS14/Localization/options.ftl", StringComparison.Ordinal))
-            .Select(file => CultureInfo.GetCultureInfo(file.Path.Split('/')[1]).Name)
-            .Append(ContentLocalizationManager.DefaultCultureName).Distinct(StringComparer.Ordinal);
         var tables = new Dictionary<string, Dictionary<string, KsPrototypeTranslation>>(StringComparer.Ordinal);
-        foreach (var culture in cultures)
+        foreach (var culture in AdvertisedCultures(files, bundles, diagnostics))
         {
             var native = bundles[culture];
-            var names = new Dictionary<string, KsPrototypeTranslation>(StringComparer.Ordinal);
+            var isDefault = culture == ContentLocalizationManager.DefaultCultureName;
+            var translations = new Dictionary<string, KsPrototypeTranslation>(StringComparer.Ordinal);
             foreach (var prototype in prototypes.Values.Where(prototype => !prototype.Abstract))
             {
-                var translation = KsPrototypeLocalizationResolver.Resolve(prototype, prototypes,
-                    culture == ContentLocalizationManager.DefaultCultureName,
-                    key => Format(native, key), key => Format(english, key));
-                names.Add(prototype.Id, translation);
+                translations.Add(prototype.Id, KsPrototypeLocalizationResolver.Resolve(prototype, prototypes, isDefault,
+                    key => Format(native, culture, key, diagnostics),
+                    key => Format(english, ContentLocalizationManager.DefaultCultureName, key, diagnostics)));
             }
-            tables.Add(culture, names);
+
+            tables.Add(culture, translations);
         }
+
         return Write(tables);
+    }
+
+    /// <summary>
+    ///     The cultures to compile a table for: English, and every culture whose directory carries the
+    ///         <c>_KS14/Localization/options.ftl</c> marker, i.e. the languages a client can pick. Other cultures that have
+    ///         Fluent files (an engine one a mod ships) are left to the runtime.
+    /// </summary>
+    private static IEnumerable<string> AdvertisedCultures(
+        AssetFile[] files, Dictionary<string, CulturePatterns> bundles, KsLocalizationDiagnostics diagnostics)
+    {
+        var cultures = new SortedSet<string>(StringComparer.Ordinal) { ContentLocalizationManager.DefaultCultureName };
+        foreach (var file in files)
+        {
+            if (KsPrototypeNameCacheSources.MarkedCulture(file.Path) is not { } directory)
+                continue;
+
+            if (TryGetCultureName(directory, file.Path, diagnostics) is { } culture && bundles.ContainsKey(culture))
+                cultures.Add(culture);
+        }
+
+        return cultures;
     }
 
     private static byte[] Write(Dictionary<string, Dictionary<string, KsPrototypeTranslation>> cultures)
@@ -62,159 +90,36 @@ public static class KsPrototypeNameCacheCompiler
         writer.Write(KsPrototypeNameCache.Magic);
         writer.Write(KsPrototypeNameCache.Version);
         writer.Write(cultures.Count);
-        foreach (var (culture, names) in cultures.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+        foreach (var (culture, translations) in cultures.OrderBy(entry => entry.Key, StringComparer.Ordinal))
         {
             writer.Write(culture);
-            writer.Write(names.Count);
-            foreach (var (prototypeId, name) in names.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+            writer.Write(translations.Count);
+            foreach (var (prototypeId, translation) in translations.OrderBy(entry => entry.Key, StringComparer.Ordinal))
             {
                 writer.Write(prototypeId);
-                writer.Write(name.Name);
-                writer.Write(name.Description);
+                writer.Write(translation.Name);
+                writer.Write(translation.Description);
             }
         }
+
         writer.Flush();
         return stream.ToArray();
     }
 
-    private static Dictionary<string, KsPrototypeLocalizationData> ReadPrototypes(AssetFile[] files)
-    {
-        var prototypes = new Dictionary<string, KsPrototypeLocalizationData>(StringComparer.Ordinal);
-        var ignoredPaths = new List<string>();
-        foreach (var file in files.Where(file => file.Path.StartsWith("IgnoredPrototypes/", StringComparison.Ordinal)))
-        {
-            using var stream = file.Open();
-            using var reader = new StreamReader(stream);
-            foreach (var document in DataNodeParser.ParseYamlStream(reader))
-            {
-                if (document.Root is SequenceDataNode sequence)
-                    ignoredPaths.AddRange(sequence.Sequence.OfType<ValueDataNode>().Select(node => node.Value.TrimStart('/')));
-            }
-        }
-
-        // Partials are merged in after everything else, as the prototype manager does.
-        var partials = new List<(MappingDataNode Mapping, bool PartialOnly, string Path)>();
-        var partialPaths = KsEntryPoint.PartialPrototypePaths.Select(path => path.ToString().TrimStart('/')).ToArray();
-
-        // Replacement modules overwrite existing prototypes after normal prototype loading.
-        foreach (var file in files.Where(file => file.Path.StartsWith("Prototypes/", StringComparison.Ordinal)
-                     || file.Path.StartsWith("_KsModule_ReplacedPrototypes/", StringComparison.Ordinal))
-                     .OrderBy(file => file.Path.StartsWith("_KsModule_ReplacedPrototypes/", StringComparison.Ordinal)))
-        {
-            using var stream = file.Open();
-            using var reader = new StreamReader(stream);
-            foreach (var document in DataNodeParser.ParseYamlStream(reader))
-            {
-                if (document.Root is not SequenceDataNode sequence)
-                    continue;
-                foreach (var mapping in sequence.Sequence.OfType<MappingDataNode>())
-                {
-                    if (!mapping.TryGet("type", out ValueDataNode? typeValueNode) ||
-                        typeValueNode.IsNull)
-                        continue;
-
-                    if (typeValueNode.Value != "entity")
-                        continue;
-
-                    var partialOnly = typeValueNode.Tag == PartialOnlyTag;
-                    if (partialOnly || IsInPartialPath(file.Path, partialPaths) ||
-                        file.Path.StartsWith("Prototypes/", StringComparison.Ordinal) && KsEntryPoint.IsInPartialsFolder(file.Path))
-                    {
-                        partials.Add((mapping, partialOnly, file.Path));
-                        continue;
-                    }
-
-                    var id = Scalar(mapping, "id") ?? throw new InvalidDataException($"Entity without id in {file.Path}.");
-                    var isReplacement = file.Path.StartsWith("_KsModule_ReplacedPrototypes/", StringComparison.Ordinal);
-                    if (isReplacement && (!prototypes.TryGetValue(id, out var original) || original.Abstract))
-                        throw new InvalidDataException($"Replacement entity {id} does not exist in the package inputs.");
-                    var prototype = new KsPrototypeLocalizationData(id, Parents(mapping) ?? [], Scalar(mapping, "name"), Scalar(mapping, "description"),
-                        Scalar(mapping, "localizationId"),
-                        string.Equals(Scalar(mapping, "abstract"), "true", StringComparison.OrdinalIgnoreCase)
-                        || ignoredPaths.Any(path => file.Path == path
-                            || file.Path.StartsWith(path.TrimEnd('/') + "/", StringComparison.Ordinal)));
-                    if (isReplacement)
-                        prototypes[id] = prototype;
-                    else if (!prototypes.TryAdd(id, prototype))
-                        throw new InvalidDataException($"Duplicate entity {id} in {file.Path}.");
-                }
-            }
-        }
-
-        foreach (var (mapping, partialOnly, path) in partials)
-            MergePartial(prototypes, mapping, partialOnly, path);
-
-        return prototypes;
-    }
-
-    private const string PartialOnlyTag = "!PartialOnly";
-
-    private static bool IsInPartialPath(string path, string[] partialPaths)
-    {
-        // A registered path with an extension is one file; one without is a whole directory.
-        return partialPaths.Any(partialPath => path == partialPath
-            || (Path.GetExtension(partialPath).Length == 0 && path.StartsWith(partialPath.TrimEnd('/') + "/", StringComparison.Ordinal)));
-    }
-
     /// <summary>
-    ///     Applies a partial entity to the prototype it modifies: the fields it states replace the original's, and the
-    ///         rest are kept. Without an original, a <c>!PartialOnly</c> one does nothing and any other is a new prototype,
-    ///         as the prototype manager has it.
+    ///     One Fluent bundle (plus the index of what it defines itself) per culture directory. Files are layered in path
+    ///         order, later ones overriding earlier ones, as the engine does.
     /// </summary>
-    private static void MergePartial(Dictionary<string, KsPrototypeLocalizationData> prototypes, MappingDataNode mapping, bool partialOnly, string path)
-    {
-        var id = Scalar(mapping, "id") ?? throw new InvalidDataException($"Entity without id in {path}.");
-        if (!prototypes.TryGetValue(id, out var original))
-        {
-            if (!partialOnly)
-            {
-                prototypes.Add(id, new KsPrototypeLocalizationData(id, Parents(mapping) ?? [], Scalar(mapping, "name"),
-                    Scalar(mapping, "description"), Scalar(mapping, "localizationId"),
-                    string.Equals(Scalar(mapping, "abstract"), "true", StringComparison.OrdinalIgnoreCase)));
-            }
-
-            return;
-        }
-
-        if (Scalar(mapping, "name") is { } name)
-            original.Name = name;
-
-        if (Scalar(mapping, "description") is { } description)
-            original.Description = description;
-
-        if (Scalar(mapping, "localizationId") is { } localizationId)
-            original.LocalizationId = localizationId;
-
-        // As the prototype manager merges them: a list is added to, a single value replaces
-        if (mapping.TryGet("parent", out var parentNode) && !parentNode.IsNull)
-        {
-            original.Parents = parentNode is SequenceDataNode
-                ? original.Parents.Concat(Parents(mapping)!).Distinct().ToArray()
-                : Parents(mapping)!;
-        }
-    }
-
-    private static string[]? Parents(MappingDataNode mapping)
-    {
-        if (!mapping.TryGet("parent", out var parentNode) || parentNode.IsNull)
-            return null;
-
-        return parentNode is ValueDataNode parent ? [parent.Value]
-            : ((SequenceDataNode)parentNode).Sequence.Cast<ValueDataNode>().Select(node => node.Value).ToArray();
-    }
-
-    private static string? Scalar(MappingDataNode mapping, string key)
-    {
-        return mapping.TryGet(key, out ValueDataNode? value) && !value.IsNull ? value.Value : null;
-    }
-
-    private static Dictionary<string, CulturePatterns> ReadCultures(AssetFile[] files)
+    private static Dictionary<string, CulturePatterns> ReadCultures(AssetFile[] files, KsLocalizationDiagnostics diagnostics)
     {
         var bundles = new Dictionary<string, CulturePatterns>(StringComparer.Ordinal);
-        foreach (var group in files.Where(file => file.Path.StartsWith("Locale/", StringComparison.Ordinal))
-                     .GroupBy(file => file.Path.Split('/')[1], StringComparer.Ordinal))
+        foreach (var group in files.Where(file => KsPrototypeNameCacheSources.IsLocale(file.Path))
+                     .GroupBy(file => KsPrototypeNameCacheSources.LocaleCulture(file.Path), StringComparer.Ordinal))
         {
-            var bundle = LinguiniBuilder.Builder().CultureInfo(CultureInfo.GetCultureInfo(group.Key))
+            if (group.Key == null || TryGetCultureName(group.Key, group.First().Path, diagnostics) is not { } culture)
+                continue;
+
+            var bundle = LinguiniBuilder.Builder().CultureInfo(CultureInfo.GetCultureInfo(culture))
                 .SkipResources().SetUseIsolating(false).UncheckedBuild();
             var index = new KsFluentMessageIndex();
             foreach (var file in group)
@@ -225,22 +130,56 @@ public static class KsPrototypeNameCacheCompiler
                 index.AddResource(source);
                 bundle.AddResourceOverriding(new LinguiniParser(source).Parse());
             }
-            bundles.Add(group.Key, new CulturePatterns(bundle, index));
+
+            // Two directories can name one culture (en-US and en-us); the second layers over the first.
+            if (bundles.TryGetValue(culture, out var existing))
+                diagnostics.Warn($"Locale directories {group.Key} and {existing.Directory} are the same culture, {culture}; only the first is used.");
+            else
+                bundles.Add(culture, new CulturePatterns(bundle, index, group.Key));
         }
+
         return bundles;
     }
 
-    private static string? Format(CulturePatterns culture, string key)
+    private static string? TryGetCultureName(string directory, string path, KsLocalizationDiagnostics diagnostics)
+    {
+        try
+        {
+            return CultureInfo.GetCultureInfo(directory).Name;
+        }
+        catch (CultureNotFoundException)
+        {
+            diagnostics.Warn($"{path}: {directory} is not a culture name; its resources are ignored.");
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     The text of a key in one culture, or null when that culture doesn't define it. A message Fluent can't format
+    ///         is reported and counts as undefined, so the resolver falls back to the next source.
+    /// </summary>
+    private static string? Format(CulturePatterns culture, string cultureName, string key, KsLocalizationDiagnostics diagnostics)
     {
         if (!culture.Index.HasPattern(key))
             return null;
+
         var dot = key.IndexOf('.');
         var id = dot < 0 ? key : key[..dot];
         var attribute = dot < 0 ? null : key[(dot + 1)..];
-        if (!culture.Bundle.TryGetMessage(id, attribute, null, out var errors, out var value))
-            throw new InvalidDataException($"Cannot compile prototype metadata {key}: {string.Join(", ", errors)}");
-        return value;
+        try
+        {
+            if (culture.Bundle.TryGetMessage(id, attribute, null, out var errors, out var value))
+                return value;
+
+            diagnostics.Warn($"{cultureName}: cannot format {key}: {string.Join(", ", errors)}");
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            diagnostics.Warn($"{cultureName}: cannot format {key}: {exception.Message.ReplaceLineEndings(" ")}");
+        }
+
+        return null;
     }
 
-    private sealed record CulturePatterns(FluentBundle Bundle, KsFluentMessageIndex Index);
+    private sealed record CulturePatterns(FluentBundle Bundle, KsFluentMessageIndex Index, string Directory);
 }

@@ -1,0 +1,36 @@
+name: Submodule pointer check
+
+# A _KsModule* pointer must name a commit that is on the module's main branch, or the PR breaks for everyone but its
+# author (typically because the module PR was squash-merged and its commit hash replaced, or isn't merged yet).
+# The modules are private, so the check needs SECREPO_PAT; PRs from forks don't get it and are skipped.
+# Run the same check locally: Tools/_KS14/ks-check-submodule-pointers.sh origin/master
+
+on:
+  pull_request:
+    paths:
+      - 'Resources/Prototypes/_KsModule'
+      - 'Resources/Audio/_KsModule'
+      - 'Resources/Maps/_KsModule'
+      - 'Resources/_KsModule_ReplacedPrototypes'
+
+permissions:
+  contents: read
+
+jobs:
+  pointers:
+    name: Module pointers are on main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the base commit is needed for the diff; submodules are deliberately not checked out
+
+      - name: Check pointers
+        env:
+          GH_TOKEN: ${{ secrets.SECREPO_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::No SECREPO_PAT (a PR from a fork?); the private module repositories can't be checked."
+            exit 0
+          fi
+          Tools/_KS14/ks-check-submodule-pointers.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"

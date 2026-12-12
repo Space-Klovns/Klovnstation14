@@ -1,3 +1,4 @@
+using System.IO;
 using System.Collections.Frozen;
 using System.Linq;
 using Content.Shared._KS14.Localization;
@@ -107,16 +108,28 @@ public sealed partial class ContentLocalizationManager
         return _packagedCultures ?? Array.Empty<string>();
     }
 
+    /// <summary>
+    ///     Loads the packaged cache if the resources have one and it can be read. A missing, outdated or corrupt cache
+    ///         isn't an error: the tables are then compiled from the prototypes and Fluent files as they are needed.
+    /// </summary>
     private void TryLoadPackagedPrototypeNameCache()
     {
+        _packagedCultures = [];
         if (!_localizationResourceManager.TryContentFileRead("/" + KsPrototypeNameCache.ResourcePath, out var stream))
-        {
-            _packagedCultures = [];
             return;
-        }
+
         using (stream)
         {
-            var cultures = KsPrototypeNameCache.Read(stream);
+            Dictionary<string, KsPrototypeLocalizationTable> cultures;
+            try
+            {
+                cultures = KsPrototypeNameCache.Read(stream);
+            }
+            catch (InvalidDataException)
+            {
+                return;
+            }
+
             _localizedPrototypeTables.Clear();
             foreach (var (culture, table) in cultures)
                 _localizedPrototypeTables.Add(culture, table);

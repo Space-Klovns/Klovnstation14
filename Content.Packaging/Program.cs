@@ -2,10 +2,13 @@
 using Robust.Packaging;
 using Content.Packaging._KS14.Localization; // KS14
 
-// KS14 start: build-time cache generation does not package, clear bin, or launch the game
-if (args is ["--prototype-name-cache", var resourceDirectory])
+// KS14 start: build-time cache generation does not package, clear bin, or launch the game.
+// "--strict" (CI) turns a failed generation or any content problem into a failing exit code.
+if (args is ["--prototype-name-cache", var resourceDirectory, ..var cacheFlags] && cacheFlags is [] or ["--strict"])
 {
-    KsPrototypeNameCacheGenerator.Generate(resourceDirectory);
+    var strict = cacheFlags.Length == 1;
+    var result = KsPrototypeNameCacheGenerator.Generate(resourceDirectory, Console.Out, force: strict);
+    Environment.ExitCode = result.ExitCode(strict);
     return;
 }
 // KS14 end

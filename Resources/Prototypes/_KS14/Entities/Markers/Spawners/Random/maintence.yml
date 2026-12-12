@@ -12,7 +12,7 @@
         weight: 30
       - id: ShellShotgunSlug
         weight: 20
-      - id: MagazinePistol #.35
+      - id: MagazinePistol #9x19mm
         weight: 15
       - id: ShellShotgun
         weight: 10
