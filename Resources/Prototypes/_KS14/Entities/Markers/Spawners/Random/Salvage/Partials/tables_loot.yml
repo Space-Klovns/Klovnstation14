@@ -1,0 +1,7 @@
+- type: !PartialOnly entityTable
+  id: SalvageTreasureRare
+  table: !type:GroupSelector
+    children:
+    - !type:NestedSelector
+      tableId: KsSalvageAlienSurgeryTools
+      weight: 0.25

@@ -390,7 +390,7 @@ public sealed partial class RespiratorSystem : EntitySystem
 
         // TODO KLOVNMED KS14: reduce efficiency of inhaling based on different factors
 
-        _lungSystem.KsInhaleUnlinkedVapor(ent, args.Args.Gas); // KS14: unlinked vapor is breathed in too
+        var ksInhaledVapor = _lungSystem.KsInhaleUnlinkedVapor(ent, args.Args.Gas); // KS14: unlinked vapor is breathed in too
         _atmosSys.Merge(ent.Comp.Air, args.Args.Gas);
         _lungSystem.GasToReagent(ent, ent);
 
@@ -402,7 +402,7 @@ public sealed partial class RespiratorSystem : EntitySystem
             _metabolizerSystem.TryMetabolize((ent.Owner, metabolizerComponent, organComponent));
         }
 
-        _lungSystem.KsPassUnlinkedVaporToBloodstream(ent); // KS14: vapor the lungs didn't pass on goes to the blood, not the bin
+        _lungSystem.KsPassInhaledVaporToBloodstream(ent, ksInhaledVapor); // KS14: vapor the lungs didn't pass on goes to the blood, not the bin
 
         args.Args = args.Args with
         {

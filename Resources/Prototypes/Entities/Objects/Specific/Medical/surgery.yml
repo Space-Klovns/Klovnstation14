@@ -32,11 +32,6 @@
   - type: Item
     sprite: Objects/Specific/Medical/Surgery/cautery.rsi
     storedRotation: 90
-  - type: Tool # KS14
-    qualities:
-    - Cauterisation
-    useSound:
-      collection: KsSurgeryCautery # KS14
   - type: MeleeWeapon
     damage:
        types:
@@ -137,8 +132,6 @@
     state: advanced
   - type: Item
     heldPrefix: advanced
-  - type: Tool # KS14
-    speedModifier: 1.5
   - type: MeleeWeapon
     damage:
       types:

@@ -23,7 +23,7 @@ namespace Content.IntegrationTests.Tests._KS14.Atmos;
 [TestOf(typeof(AmmoniaOxygenReaction))]
 public sealed class KsAmmoniaBurnPressureTest : GameTest
 {
-    // Not static: the YAML linter validates static ids, and doesn't know server-only gas reactions.
+    // An instance field: gas reactions are server-only, and the linter checks static ids on the client too.
     private readonly ProtoId<GasReactionPrototype> _reactionPrototype = "AmmoniaOxygenReaction";
 
     private static readonly EntProtoId WallPrototype = "WallSolid";

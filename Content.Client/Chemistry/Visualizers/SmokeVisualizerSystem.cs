@@ -17,6 +17,6 @@ public sealed partial class SmokeVisualizerSystem : VisualizerSystem<SmokeVisual
             return;
         if (!AppearanceSystem.TryGetData<Color>(uid, SmokeVisuals.Color, out var color))
             return;
-        SpriteSystem.SetColor((uid, args.Sprite), color);
+        SpriteSystem.SetColor((uid, args.Sprite), comp.KsAlpha is { } alpha ? color.WithAlpha(alpha) : color); // KS14: KsAlpha
     }
 }
