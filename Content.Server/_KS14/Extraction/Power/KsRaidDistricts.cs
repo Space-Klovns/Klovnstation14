@@ -27,4 +27,13 @@ public static class KsRaidDistricts
             _ => $"sector {district}",
         };
     }
+
+    /// <summary>
+    ///     The key a locale file selects <paramref name="district"/>'s player-facing name by: <c>belt</c>, or
+    ///         <c>sector-N</c> for sector N. The core has none, as its power has announcements of its own.
+    /// </summary>
+    public static string GetLocaleKey(int district)
+    {
+        return district == Belt ? "belt" : $"sector-{district}";
+    }
 }
