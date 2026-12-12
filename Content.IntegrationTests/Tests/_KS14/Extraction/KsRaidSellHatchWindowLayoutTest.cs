@@ -94,6 +94,43 @@ public sealed class KsRaidSellHatchWindowLayoutTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     Opening never shows a frame at the default height: the window stays unseen until it has been fitted, and
+    ///         from then on is drawn at the fitted size.
+    /// </summary>
+    [Test]
+    public async Task OpeningShowsNoFrameAtTheDefaultHeight()
+    {
+        KsTguiSellHatchWindow window = default!;
+        await Client.WaitPost(() =>
+        {
+            window = new KsTguiSellHatchWindow();
+            window.OpenCentered();
+            window.Update(BuildModel("en-US"));
+        });
+
+        var shownFrames = 0;
+        for (var i = 0; i < 10; i++)
+        {
+            await Client.WaitRunTicks(1);
+            await Client.WaitAssertion(() =>
+            {
+                if (window.Modulate.A <= 0f)
+                {
+                    Assert.That(window.Fitted, Is.False, "a fitted window is still unseen");
+                    return;
+                }
+
+                shownFrames++;
+                Assert.That(window.Size.Y, Is.LessThan(KsTguiSellHatchWindow.MaxDefaultHeight - Slack),
+                    $"the window was shown at {window.Size} before it fitted its few rows");
+            });
+        }
+
+        Assert.That(shownFrames, Is.GreaterThan(0), "the window never showed");
+        await Client.WaitPost(() => window.Close());
+    }
+
     private KsTguiSellHatchModel BuildModel(string culture)
     {
         var localization = Client.ResolveDependency<ILocalizationManager>();

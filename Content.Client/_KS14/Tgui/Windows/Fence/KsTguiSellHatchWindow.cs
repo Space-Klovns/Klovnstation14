@@ -57,6 +57,7 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
     private bool _fitPending = true;
     private bool _followContentHeight = true;
     private float? _fittedHeight;
+    private bool _fittedOnce;
 
     /// <summary>
     ///     What the armed Sell selected would sell, as uids sent; a selection that no longer matches puts it back.
@@ -96,6 +97,8 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
     {
         MinSize = BaseMinSize;
         SetSize = new Vector2(DefaultWidth, MaxDefaultHeight);
+        // Unseen until the first fit, or its first frame shows at the full default height. See FitToContents.
+        Modulate = Color.Transparent;
 
         var root = _root = new BoxContainer
         {
@@ -248,7 +251,20 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
             SetSize = size;
 
         _fittedHeight = height;
+
+        // Fitting runs in the frame update, before this frame's layout and drawing, so the first frame seen is the
+        //  fitted size.
+        if (!_fittedOnce)
+        {
+            _fittedOnce = true;
+            Modulate = Color.White;
+        }
     }
+
+    /// <summary>
+    ///     Whether the window has been fitted to its contents yet, and so is shown.
+    /// </summary>
+    public bool Fitted => _fittedOnce;
 
     /// <summary>
     ///     Shows the model: rows still listed keep their control and their tick, gone ones go with theirs.
