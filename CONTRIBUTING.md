@@ -26,6 +26,24 @@ The main repo is public. Every `_KsModule*` submodule (`_KsModule`, `_KsModule_R
 
 Public files must build and run without the submodules, so they never reference an id that only a `_KsModule*` defines. Private additions to public prototypes go through `Partials` (§4).
 
+### Changing a submodule
+
+The main repo pins each `_KsModule*` submodule to one commit. A PR that needs a module change is two PRs, and the order matters:
+
+1. **If the module's files depend on something public** (a parent prototype, a component), merge the public PR first. Module `main` must never reference an id the public `master` lacks, or every checkout of the two breaks (the Field Commander magazine and #573 did exactly this).
+2. **Open the module PR** in the module's own repo, and test with your branch checked out in the submodule.
+3. **Merge the module PR with a merge commit**, never a squash or rebase. Those replace your commit with a new hash, so a pointer to the one you tested names a commit that isn't on `main`.
+4. **Point the main PR at the commit that merge produced** (`git -C <module> checkout <hash> && git add <module>`), link the module PR in the description, then merge it.
+
+`Tools/_KS14/ks-check-submodule-pointers.sh origin/master` runs the check CI runs (`ks-submodule-pointer-check.yml`): every pointer your branch moves must be on the module's `main`. It needs `gh` logged in with module access. PRs from forks can't be checked and are skipped.
+
+Pitfalls:
+
+- Submodules update by plain checkout: a build (`BuildChecker`) or `git submodule update` puts each module back on the pinned commit, detached. Commits you made on a module branch stay on that branch, but the working tree moves off them, so **testing a module branch means creating `BuildChecker/DISABLE_SUBMODULE_AUTOUPDATE`** (an empty file, git-ignored) or the next build resets it. An `M` on a module in `git status` means it is not on the pin.
+- Older clones still carry `update = merge` in `.git/config` (copied from the old `.gitmodules`), which makes `git submodule update` leave an ahead module where it is ("Already up to date"). Clear it once: `for p in $(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' | cut -d' ' -f2); do git config --unset "submodule.$p.update"; done`.
+- Never commit a pointer to a commit that only exists on your machine or a module branch.
+- Don't bundle an unrelated pointer bump into a feature PR: it pulls in other people's module changes. Bump on its own, as `ksmodule bump` commits do.
+
 ## 2. The `_KS14/` rule
 
 **New Klovnstation 14 code lives under a `_KS14/` folder**, in every project tree that has one:
