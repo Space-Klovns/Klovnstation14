@@ -10,6 +10,11 @@ public sealed partial class AmmoniaOxygenReaction : IGasReactionEffect
 {
     public ReactionResult React(GasMixture mixture, IGasMixtureHolder? holder, AtmosphereSystem atmosphereSystem, float heatScale)
     {
+        // KS14 start: too thin an air does not burn
+        if (!KsHasMinimumPressure(mixture, holder))
+            return ReactionResult.NoReaction;
+        // KS14 end
+
         var nAmmonia = mixture.GetMoles(Gas.Ammonia);
         var nOxygen = mixture.GetMoles(Gas.Oxygen);
         var nTotal = mixture.TotalMoles;

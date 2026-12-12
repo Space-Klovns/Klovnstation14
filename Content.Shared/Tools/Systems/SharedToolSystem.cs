@@ -47,7 +47,7 @@ public abstract partial class SharedToolSystem : EntitySystem
 
     private void OnDoAfter(EntityUid uid, ToolComponent tool, ToolDoAfterEvent args)
     {
-        if (!args.Cancelled)
+        if (!args.Cancelled && !tool.KsSoundOnStart /* KS14: played when the work started */)
             PlayToolSound(uid, tool, args.User);
 
         var ev = args.WrappedEvent;
@@ -176,7 +176,8 @@ public abstract partial class SharedToolSystem : EntitySystem
             AttemptFrequency = fuel > 0 ? AttemptFrequency.EveryTick : AttemptFrequency.Never
         };
 
-        _doAfterSystem.TryStartDoAfter(doAfterArgs, out id);
+        if (_doAfterSystem.TryStartDoAfter(doAfterArgs, out id) /* KS14: added check */)
+            KsPlayStartSound(toolComponent, target ?? tool); // KS14
         return true;
     }
 

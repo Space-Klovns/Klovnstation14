@@ -21,6 +21,7 @@ ks-salvage-tablet-task-reward-long = Награда: шахтёрские очк
 ks-salvage-tablet-task-time-left = Осталось { $time }
 ks-salvage-tablet-task-duration = { $time }
 ks-salvage-tablet-task-duration-long = Время на выполнение: { $time }, отсчёт пойдёт, когда начнёте отслеживать
+ks-salvage-tablet-task-ore-hint = Руда засчитывается, когда впервые попадает в сумку для руды, которая у вас с собой вместе с этим S.P.A.M., или в сумку, к которой он прикреплён.
 ks-salvage-tablet-task-track = Отслеживать
 ks-salvage-tablet-task-tracked = Отслеживается
 ks-salvage-tablet-task-track-full = Больше отслеживать нельзя

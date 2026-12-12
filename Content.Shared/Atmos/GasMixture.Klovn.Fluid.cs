@@ -50,9 +50,16 @@ public sealed partial class GasMixture
             if (Fluid == null)
                 return TotalMoles;
 
-            return TotalMoles + Fluid.VaporMoles + Fluid.LiquidUnits * KsFluidmos.LiquidPseudoMolesPerUnit;
+            return KsGasAndVaporMoles + Fluid.LiquidUnits * KsFluidmos.LiquidPseudoMolesPerUnit;
         }
     }
+
+    /// <summary>
+    ///     Gas moles plus unlinked vapor moles: what <see cref="TransferMoles"/> is without the liquid's pseudo-moles, and
+    ///         what <see cref="Pressure"/> counts. What a draw that leaves the liquid behind divides by.
+    /// </summary>
+    [ViewVariables]
+    public float KsGasAndVaporMoles => TotalMoles + (Fluid?.VaporMoles ?? 0f);
 
     /// <summary>
     ///     Pressure with fluid present: gas and vapor over the free volume, plus a hydraulic term once liquid and solid
@@ -74,7 +81,7 @@ public sealed partial class GasMixture
 
         var condensedVolume = condensedUnits * KsFluidmos.LitersPerUnit;
         var freeVolume = MathF.Max(Volume - condensedVolume, Volume * KsFluidmos.MinFreeVolumeFraction);
-        var pressure = (TotalMoles + (Fluid?.VaporMoles ?? 0f)) * Atmospherics.R * Temperature / freeVolume;
+        var pressure = KsGasAndVaporMoles * Atmospherics.R * Temperature / freeVolume;
 
         var fullVolume = Volume * (1f - KsFluidmos.MinFreeVolumeFraction);
         if (condensedVolume > fullVolume)
@@ -101,7 +108,7 @@ public sealed partial class GasMixture
     }
 
     /// <summary>
-    ///     Gives this mixture's fluid back to <paramref name="origin"/>, for draws that must take gas only (internals, gas
+    ///     Gives this mixture's fluid back to <paramref name="origin"/>, for draws that must take gas only (gas
     ///         grenades), and leaves this mixture unable to hold fluid.
     /// </summary>
     public void ReturnFluidTo(GasMixture origin)
