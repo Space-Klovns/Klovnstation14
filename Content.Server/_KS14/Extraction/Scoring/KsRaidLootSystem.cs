@@ -33,6 +33,7 @@ public sealed partial class KsRaidLootSystem : SharedKsRaidLootSystem
             {
                 LootUnits = count,
                 UnitPrice = _pricingSystem.GetPrice(itemUid, includeContents: false) / Math.Max(count, 1),
+                RaidIndex = args.RaidIndex,
             });
         }
     }
@@ -58,6 +59,7 @@ public sealed partial class KsRaidLootSystem : SharedKsRaidLootSystem
             newLootComponent.LootUnits = newLoot;
             newLootComponent.ScoredUnits = newScored;
             newLootComponent.UnitPrice = original.Comp.UnitPrice;
+            newLootComponent.RaidIndex = original.Comp.RaidIndex;
             Dirty(args.NewId, newLootComponent);
         }
 
@@ -102,7 +104,10 @@ public sealed partial class KsRaidLootSystem : SharedKsRaidLootSystem
         recipientLoot ??= EnsureComp<KsRaidLootComponent>(recipient.Owner);
         // A stack of one kind has one price; a recipient with no loot left takes the donor's.
         if (recipientLootUnits <= 0)
+        {
             recipientLoot.UnitPrice = donorLoot.UnitPrice;
+            recipientLoot.RaidIndex = donorLoot.RaidIndex;
+        }
 
         recipientLoot.LootUnits = recipientLootUnits + movedLoot;
         recipientLoot.ScoredUnits = recipientScoredUnits + movedScored;

@@ -112,12 +112,51 @@ public sealed class KsAnnouncementTest : GameTest
             var record = Probe.Records[0];
             Assert.That(record.Message.Id, Is.EqualTo(MessageKey), "the server should send the key, not text");
             Assert.That(record.Message.Arguments!["minutes"], Is.EqualTo(Minutes));
-            Assert.That(record.Sender.Id, Is.EqualTo(SenderKey));
+            Assert.That(record.Sender!.Id, Is.EqualTo(SenderKey));
 
             var history = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<ChatUIController>().History;
             var line = history.Last().Msg;
             Assert.That(line.Message, Is.EqualTo(russian), "the client should format the line in its own language");
             Assert.That(line.WrappedMessage, Does.Contain(russianSender).And.Contain(russian));
+        });
+    }
+
+    /// <summary>
+    ///     The plain form: no sender and no header, only the line, in the client's language, in the colour sent.
+    /// </summary>
+    [Test]
+    public async Task PlainLineHasNoHeaderAndFollowsTheClientsLanguage()
+    {
+        EntityUid mapUid = default;
+        await Server.WaitPost(() => mapUid = MakeMap());
+        await PutPlayerOn(mapUid);
+
+        var color = Robust.Shared.Maths.Color.Gold;
+        string russian = "", russianSender = "";
+        await Client.WaitPost(() =>
+        {
+            Probe.Records.Clear();
+            Client.ResolveDependency<IConfigurationManager>().SetCVar(KsCCVars.ClientLocale, Russian);
+            var loc = Client.ResolveDependency<ILocalizationManager>();
+            russian = loc.GetString(MessageKey, ("minutes", Minutes));
+            russianSender = loc.GetString(SenderKey);
+        });
+
+        await Server.WaitPost(() => Server.System<ServerAnnouncementSystem>().AnnounceLine(
+            Robust.Shared.Player.Filter.Broadcast(), KsPopupMessage.Create(MessageKey, ("minutes", Minutes)), sound: null, color: color));
+        await Pair.RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Probe.Records, Has.Count.EqualTo(1));
+            Assert.That(Probe.Records[0].Sender, Is.Null, "a plain line names no sender");
+
+            var line = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<ChatUIController>().History.Last().Msg;
+            Assert.That(line.Message, Is.EqualTo(russian), "the client should format the line in its own language");
+            Assert.That(line.WrappedMessage, Is.EqualTo(russian), "only the line, with no header and no sender");
+            Assert.That(line.WrappedMessage, Does.Not.Contain(russianSender));
+            Assert.That(line.WrappedMessage, Does.Not.Contain("Announcement"));
+            Assert.That(line.MessageColorOverride, Is.EqualTo(color));
         });
     }
 }

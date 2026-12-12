@@ -124,9 +124,9 @@ public sealed class KsRaidScoringTest : GameTest
         });
     }
 
-    private void StartRaid()
+    private void StartRaid(int raidIndex = 0)
     {
-        var ev = new KsRaidStartedEvent(_ruleUid, _map.MapUid, 0, TimeSpan.FromMinutes(5));
+        var ev = new KsRaidStartedEvent(_ruleUid, _map.MapUid, raidIndex, TimeSpan.FromMinutes(5));
         SEntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
     }
 
@@ -338,6 +338,33 @@ public sealed class KsRaidScoringTest : GameTest
             Assert.That(moved, Is.EqualTo(3), "precondition: three units moved");
             Assert.That(_lootSystem.GetLoot(otherPlainUid), Is.EqualTo(3), "moved loot kept its stamp");
             Assert.That(_lootSystem.GetLoot(otherStampedUid), Is.EqualTo(2), "the donor lost what it gave");
+        });
+    }
+
+    /// <summary>
+    ///     A stack holds one stamp: loot of two raids does not merge, loot of one raid still does.
+    /// </summary>
+    [Test]
+    public async Task LootOfDifferentRaidsDoesNotMerge()
+    {
+        await SetUpMap();
+        await Server.WaitAssertion(() =>
+        {
+            var stackSystem = SEntMan.System<StackSystem>();
+            var firstUid = SSpawnAtPosition(_lootStackItem, _map.GridCoords);
+            var sameRaidUid = SSpawnAtPosition(_lootStackItem, _map.GridCoords);
+            StartRaid(raidIndex: 0);
+            var laterUid = SSpawnAtPosition(_lootStackItem, _map.GridCoords);
+            StartRaid(raidIndex: 1);
+
+            stackSystem.SetCount(firstUid, 2);
+            stackSystem.SetCount(sameRaidUid, 2);
+            stackSystem.SetCount(laterUid, 2);
+            Assert.That(_lootSystem.GetRaidIndex(laterUid), Is.Not.EqualTo(_lootSystem.GetRaidIndex(firstUid)), "precondition: two raids");
+
+            Assert.That(stackSystem.TryMergeStacks(laterUid, firstUid, out _), Is.False, "another raid's loot");
+            Assert.That(SEntMan.GetComponent<StackComponent>(firstUid).Count, Is.EqualTo(2), "nothing moved");
+            Assert.That(stackSystem.TryMergeStacks(sameRaidUid, firstUid, out _), "the same raid's loot");
         });
     }
 }

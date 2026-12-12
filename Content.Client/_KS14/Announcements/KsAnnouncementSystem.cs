@@ -19,10 +19,19 @@ public sealed partial class KsAnnouncementSystem : EntitySystem
     [SubscribeNetworkEvent]
     private void OnAnnouncement(KsAnnouncementEvent args)
     {
-        if (!args.Sender.TryFormat(EntityManager, out var sender) || !args.Message.TryFormat(EntityManager, out var message))
+        if (!args.Message.TryFormat(EntityManager, out var message))
             return;
 
-        var wrappedMessage = Loc.GetString(WrapMessage, ("sender", sender), ("message", FormattedMessage.EscapeText(message)));
+        // No sender: a plain line, with no header.
+        var wrappedMessage = FormattedMessage.EscapeText(message);
+        if (args.Sender is { } senderPayload)
+        {
+            if (!senderPayload.TryFormat(EntityManager, out var sender))
+                return;
+
+            wrappedMessage = Loc.GetString(WrapMessage, ("sender", sender), ("message", wrappedMessage));
+        }
+
         _userInterfaceManager.GetUIController<ChatUIController>().ProcessChatMessage(
             new ChatMessage(ChatChannel.Radio, message, wrappedMessage, NetEntity.Invalid, senderKey: null, colorOverride: args.Color),
             speechBubble: false);

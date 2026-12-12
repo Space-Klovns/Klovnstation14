@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Stacks;
 using Content.Shared.Stacks;
 
 namespace Content.Shared._KS14.Extraction.Scoring;
@@ -37,6 +38,25 @@ public abstract partial class SharedKsRaidLootSystem : EntitySystem
     public double GetUnitPrice(EntityUid uid)
     {
         return _lootQuery.TryComp(uid, out var lootComponent) ? lootComponent.UnitPrice : 0d;
+    }
+
+    /// <summary>
+    ///     The raid the entity was stamped in. Zero if it isn't loot.
+    /// </summary>
+    public int GetRaidIndex(EntityUid uid)
+    {
+        return _lootQuery.TryComp(uid, out var lootComponent) ? lootComponent.RaidIndex : 0;
+    }
+
+    /// <summary>
+    ///     A stack holds one stamp, so loot of different raids does not merge: it would put one raid's units under
+    ///         another's index, and a bounty of one raid would pay for the other's.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnCanMergeStacks(Entity<KsRaidLootComponent> recipient, ref KsCanMergeStacksEvent args)
+    {
+        if (GetLoot(recipient.Owner) > 0 && GetLoot(args.Donor) > 0 && GetRaidIndex(args.Donor) != recipient.Comp.RaidIndex)
+            args.Cancelled = true;
     }
 
     /// <summary>
