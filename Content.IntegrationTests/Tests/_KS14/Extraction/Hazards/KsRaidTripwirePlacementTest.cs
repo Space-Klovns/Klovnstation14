@@ -211,11 +211,10 @@ public sealed class KsRaidTripwirePlacementTest : GameTest
     }
 
     /// <summary>
-    ///     A tripwire theme that names a hazard light hangs one on each side of every beam, up and down the passage,
-    ///         each against a wall and off the beam.
+    ///     Tripwires get no hazard light, even where the theme names one.
     /// </summary>
     [Test]
-    public async Task EveryBeamHasALightOnBothSides()
+    public async Task TripwiresGetNoHazardLight()
     {
         var (raidMap, grid) = await Build();
         var theme = Server.ProtoMan.Index(_lightsTheme);
@@ -224,22 +223,16 @@ public sealed class KsRaidTripwirePlacementTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var hazard = SComp<KsRaidHazardComponent>(raidMap.Owner);
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var lightXs = new List<int>();
-            var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
-            while (query.MoveNext(out _, out var metaDataComponent, out var transformComponent))
+            var lights = 0;
+            var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+            while (query.MoveNext(out _, out var metaDataComponent))
             {
                 if (metaDataComponent.EntityPrototype?.ID == _lightPrototype.Id)
-                    lightXs.Add(mapSystem.TileIndicesFor(grid.Owner, grid.Comp, transformComponent.Coordinates).X);
+                    lights++;
             }
 
             Assert.That(hazard.Tripwires, Is.Not.Empty, "precondition: tripwires were placed");
-            foreach (var postUid in hazard.Tripwires)
-            {
-                var beamX = mapSystem.TileIndicesFor(grid.Owner, grid.Comp, SComp<TransformComponent>(postUid).Coordinates).X;
-                Assert.That(lightXs.Exists(x => x < beamX && beamX - x <= 2 * KsRaidHazardLightSystem.MountReach), Is.True, $"a light up the passage from the beam at x {beamX}");
-                Assert.That(lightXs.Exists(x => x > beamX && x - beamX <= 2 * KsRaidHazardLightSystem.MountReach), Is.True, $"a light down the passage from the beam at x {beamX}");
-            }
+            Assert.That(lights, Is.Zero, "a tripwire has a hazard light");
         });
     }
 }

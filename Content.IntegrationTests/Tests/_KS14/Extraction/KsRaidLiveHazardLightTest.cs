@@ -111,15 +111,9 @@ public sealed class KsRaidLiveHazardLightTest : GameTest
         Assert.That(lights, Has.Count.AtLeast(MinLights), $"{label}: lit hazard lights");
         TestContext.Out.WriteLine($"{label}: {lights.Count} lit hazard lights");
 
-        var hazard = SComp<KsRaidHazardComponent>(mapUid);
         var sites = new List<(string Kind, List<Vector2i> Tiles)>();
         if (SEntMan.TryGetComponent<KsRaidSecurityComponent>(mapUid, out var security))
             sites.AddRange(security.Fixtures.Select(fixture => (fixture.Kind.ToString(), fixture.Tiles)));
-
-        foreach (var postUid in hazard.Tripwires)
-        {
-            sites.Add(("Tripwire", [mapSystem.TileIndicesFor(gridUid, grid, SComp<TransformComponent>(postUid).Coordinates)]));
-        }
 
         foreach (var (kind, tiles) in sites)
         {

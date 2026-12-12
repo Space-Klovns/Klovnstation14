@@ -124,34 +124,10 @@ public sealed partial class KsRaidHazardSystem
 
                 sites.Add(post.Start);
                 sites.Add(post.Start + post.Direction * (post.Length - 1));
-                PlaceTripwireLight(raidMap, grid, tiles, settings, post);
             }
         }
 
         Log.Info($"Raid map for theme {raidMap.Comp.Theme} (seed {raidMap.Comp.Seed}) got {hazardComponent.Tripwires.Count} tripwires ({string.Join(", ", perZone.OrderBy(pair => pair.Key).Select(pair => $"zone {pair.Key}: {pair.Value}"))})");
-    }
-
-    /// <summary>
-    ///     The hazard light of a tripwire, on each side its beam is approached from, so nobody walks into the beam
-    ///         unwarned.
-    /// </summary>
-    private void PlaceTripwireLight(
-        Entity<KsRaidMapComponent> raidMap,
-        Entity<MapGridComponent> grid,
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
-        KsRaidZoneTripwires settings,
-        TripwireCandidate post)
-    {
-        if (settings.HazardLight is not { } hazardLight)
-            return;
-
-        var beamTiles = new List<Vector2i>();
-        for (var step = 0; step < post.Length; step++)
-        {
-            beamTiles.Add(post.Start + post.Direction * step);
-        }
-
-        _hazardLightSystem.TryPlaceAtSite(raidMap, grid, tiles, hazardLight, beamTiles, settings.HazardLightBothSides);
     }
 
     /// <summary>
