@@ -5,6 +5,6 @@ namespace Content.Shared._KS14.Extraction.Missions;
 /// <summary>
 ///     One posted mission as a player reads it, in the language of whoever asked: what to do, what it pays, the
 ///         prototype whose sprite goes with it, and who took it if someone did. Built by
-///         <see cref="SharedKsRaidMissionSystem.Describe"/> for both the board's window and its examine text.
+///         <see cref="KsSharedRaidMissionSystem.Describe"/> for both the board's window and its examine text.
 /// </summary>
 public readonly record struct KsRaidMissionLines(string Objective, string Reward, EntProtoId? Subject, string? TakenBy, bool Claimed, Color? RewardColor = null);

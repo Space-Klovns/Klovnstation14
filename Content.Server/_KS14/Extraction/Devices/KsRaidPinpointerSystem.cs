@@ -22,7 +22,7 @@ namespace Content.Server._KS14.Extraction.Devices;
 ///         a client turns the arrow itself (<c>Content.Client</c>'s <c>KsRaidPinpointerSystem</c>); the target and the
 ///         arrow here stay the server's, for whoever has no client of their own.
 /// </summary>
-public sealed partial class KsRaidPinpointerSystem : SharedKsRaidPinpointerSystem
+public sealed partial class KsRaidPinpointerSystem : KsSharedRaidPinpointerSystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private PinpointerSystem _pinpointerSystem = default!;

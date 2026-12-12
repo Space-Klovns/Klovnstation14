@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.Extraction.Scoring;
 ///     Reads and spends loot stamps, on both sides, so a sale is predicted. Stamping and keeping the stamp true as
 ///         stacks split and merge is the server's (<c>KsRaidLootSystem</c>).
 /// </summary>
-public abstract partial class SharedKsRaidLootSystem : EntitySystem
+public abstract partial class KsSharedRaidLootSystem : EntitySystem
 {
     [Dependency] protected EntityQuery<KsRaidLootComponent> _lootQuery = default!;
     [Dependency] protected EntityQuery<StackComponent> _stackQuery = default!;

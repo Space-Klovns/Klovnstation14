@@ -26,7 +26,7 @@ namespace Content.Server._KS14.Extraction.Devices;
 ///         only their popups, which the client matches to its own. The purge, the stutters and the ticking come from
 ///         what only the server knows, so the server sounds them.
 /// </summary>
-public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
+public sealed partial class KsRaidWatchSystem : KsSharedRaidWatchSystem
 {
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
@@ -34,7 +34,7 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
     [Dependency] private EntityQuery<KsRaidWatchHeldComponent> _heldQuery = default!;
     [Dependency] private EntityQuery<RadiationReceiverComponent> _receiverQuery = default!;
 
-    private static readonly LocId PurgeMessage = "ks-extraction-watch-purge";
+    private static readonly LocId PurgePopupMessage = "ks-extraction-watch-purge";
     private static readonly LocId ResponseMessage = "ks-extraction-watch-response";
     private static readonly LocId PowerMessage = "ks-extraction-watch-power";
 
@@ -114,7 +114,7 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
         while (query.MoveNext(out var watchUid, out var watchComponent))
         {
             if (TryGetHolder(watchUid, out var holderUid))
-                Notify((watchUid, watchComponent), holderUid, watchComponent.PurgeSound, KsPopupMessage.Create(PurgeMessage), PopupType.LargeCaution);
+                Notify((watchUid, watchComponent), holderUid, watchComponent.PurgeSound, KsPopupMessage.Create(PurgePopupMessage), PopupType.LargeCaution);
         }
     }
 

@@ -4,7 +4,7 @@ using Robust.Shared.Containers;
 
 namespace Content.Shared._KS14.Extraction.Scoring;
 
-public abstract partial class SharedKsRaidLootSystem
+public abstract partial class KsSharedRaidLootSystem
 {
     [Dependency] private SharedHandsSystem _handsSystem = default!;
     [Dependency] private InventorySystem _inventorySystem = default!;

@@ -9,7 +9,7 @@ namespace Content.Shared._KS14.Extraction.Missions;
 ///         write would be overwritten and not seen by the ledger.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
-[Access(typeof(SharedKsRaidMissionSystem))]
+[Access(typeof(KsSharedRaidMissionSystem))]
 public sealed partial class KsRaidMissionBoardComponent : Component
 {
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
@@ -20,7 +20,7 @@ public sealed partial class KsRaidMissionBoardComponent : Component
     ///         claimed. Client only, not networked: it keeps a second predicted sale from showing a bonus the server
     ///         will not pay.
     /// </summary>
-    [ViewVariables, Access(typeof(SharedKsRaidMissionSystem), typeof(Bounties.SharedKsRaidSellBountySystem))]
+    [ViewVariables, Access(typeof(KsSharedRaidMissionSystem), typeof(Bounties.KsSharedRaidSellBountySystem))]
     public HashSet<int> PendingClaims = new();
 
     /// <summary>

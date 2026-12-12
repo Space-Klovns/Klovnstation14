@@ -17,7 +17,7 @@ namespace Content.Shared._KS14.Extraction.Hazards;
 ///         screen, the spoken line and the turrets' lamps and laser sights. What the turrets do about their mode
 ///         (whom they shoot, whether they work) is the server's alone.
 /// </summary>
-public abstract partial class SharedKsRaidTurretSystem : EntitySystem
+public abstract partial class KsSharedRaidTurretSystem : EntitySystem
 {
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;

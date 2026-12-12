@@ -25,7 +25,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction.Hazards;
 ///         leaves the list. Mechanism tests on their own turret, console and factions.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsRaidTurretSystem))]
+[TestOf(typeof(KsSharedRaidTurretSystem))]
 public sealed class KsRaidTurretTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
@@ -80,7 +80,7 @@ public sealed class KsRaidTurretTest : GameTest
         EntityUid intruderUid = default;
         await Server.WaitPost(() =>
         {
-            SEntMan.System<SharedKsRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Off);
+            SEntMan.System<KsSharedRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Off);
             intruderUid = SpawnAt(SEntMan, _intruderMobPrototype, _gridUid, 5, 0);
         });
 
@@ -99,7 +99,7 @@ public sealed class KsRaidTurretTest : GameTest
         EntityUid garrisonUid = default;
         await Server.WaitPost(() =>
         {
-            SEntMan.System<SharedKsRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Rogue);
+            SEntMan.System<KsSharedRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Rogue);
             garrisonUid = SpawnAt(SEntMan, _garrisonMobPrototype, _gridUid, 5, 0);
         });
 
@@ -181,7 +181,7 @@ public sealed class KsRaidTurretTest : GameTest
         await RunSeconds(0.2f);
 
         await Server.WaitPost(() =>
-            SEntMan.System<SharedKsRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Off));
+            SEntMan.System<KsSharedRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Off));
 
         Assert.That(SComp<KsRaidTurretConsoleComponent>(consoleUid).Turrets, Does.Not.Contain(turretUids[0]), "a lost turret should leave the list");
         AssertTurrets(turretUids.Skip(1).ToList(), KsRaidTurretMode.Off, "the others should still change");
@@ -226,7 +226,7 @@ public sealed class KsRaidTurretTest : GameTest
             for (var i = 0; i < count; i++)
             {
                 var turretUid = SpawnAt(SEntMan, _turretPrototype, _gridUid, i == 0 ? 0 : -1 - i, 0);
-                SEntMan.System<SharedKsRaidTurretSystem>().Link(
+                SEntMan.System<KsSharedRaidTurretSystem>().Link(
                     (consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)),
                     (turretUid, SComp<KsRaidTurretComponent>(turretUid)));
                 turretUids.Add(turretUid);

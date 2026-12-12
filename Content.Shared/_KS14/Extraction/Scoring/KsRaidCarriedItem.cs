@@ -1,7 +1,7 @@
 namespace Content.Shared._KS14.Extraction.Scoring;
 
 /// <summary>
-///     One item a mob carries, as <see cref="SharedKsRaidLootSystem.CollectCarried"/> lists it.
+///     One item a mob carries, as <see cref="KsSharedRaidLootSystem.CollectCarried"/> lists it.
 /// </summary>
 /// <param name="Uid">The item.</param>
 /// <param name="ParentUid">The item whose container holds it; null for a held or worn item.</param>

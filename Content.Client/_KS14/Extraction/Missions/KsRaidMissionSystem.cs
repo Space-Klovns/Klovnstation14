@@ -8,7 +8,7 @@ namespace Content.Client._KS14.Extraction.Missions;
 ///     Reads the missions the server mirrors onto boards, so a client shows and predicts from them, and keeps an open
 ///         board window following the list.
 /// </summary>
-public sealed partial class KsRaidMissionSystem : SharedKsRaidMissionSystem
+public sealed partial class KsRaidMissionSystem : KsSharedRaidMissionSystem
 {
     [Dependency] private SharedUserInterfaceSystem _uiSystem = default!;
 

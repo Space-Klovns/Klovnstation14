@@ -16,7 +16,7 @@ namespace Content.Shared._KS14.Extraction.Scoring;
 ///         credits scrip, in <see cref="Credit"/>. Only units stamped as loot sell: what a contractor brought in with
 ///         them, and what is not worth anything, is pushed back.
 /// </summary>
-public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
+public abstract partial class KsSharedRaidSellPointSystem : EntitySystem
 {
     protected static readonly LocId ClosedMessage = "ks-extraction-fence-closed";
     protected static readonly LocId RefusedMessage = "ks-extraction-fence-refused";
@@ -33,7 +33,7 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
     /// </summary>
     public const int MaxSellItems = 512;
 
-    [Dependency] private SharedKsRaidLootSystem _lootSystem = default!;
+    [Dependency] private KsSharedRaidLootSystem _lootSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
@@ -73,7 +73,7 @@ public abstract partial class SharedKsRaidSellPointSystem : EntitySystem
 
     /// <summary>
     ///     The sender picked items to sell. Everything in the message is the client's say-so, so it is checked here:
-    ///         a contractor, a bounded list, and only what they carry (<see cref="SharedKsRaidLootSystem.CollectCarried"/>).
+    ///         a contractor, a bounded list, and only what they carry (<see cref="KsSharedRaidLootSystem.CollectCarried"/>).
     ///         What isn't carried (another's, off the floor, an implant) or was sold already this tick is dropped.
     /// </summary>
     [SubscribeLocalEvent]

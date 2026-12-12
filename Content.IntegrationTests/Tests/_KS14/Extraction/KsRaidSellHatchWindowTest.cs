@@ -85,7 +85,7 @@ public sealed class KsRaidSellHatchWindowTest : KsRaidSellHatchFixture
 
     private int RowScrip(params EntityUid[] serverUids)
     {
-        var lootSystem = SEntMan.System<SharedKsRaidLootSystem>();
+        var lootSystem = SEntMan.System<KsSharedRaidLootSystem>();
         return (int) Math.Floor(serverUids.Sum(lootSystem.GetSaleValue) * SellRate);
     }
 
@@ -132,7 +132,7 @@ public sealed class KsRaidSellHatchWindowTest : KsRaidSellHatchFixture
             Assert.That(handsSystem.TryPickupAnyHand(A1, heldUid), "precondition: held");
             Assert.That(handsSystem.TryPickupAnyHand(A1, stackUid), "precondition: held");
 
-            var lootSystem = SEntMan.System<SharedKsRaidLootSystem>();
+            var lootSystem = SEntMan.System<KsSharedRaidLootSystem>();
             Assert.That(lootSystem.GetLoot(stackUid), Is.LessThan(stackComponent.Count), "precondition: the stack is only partly loot");
             var carried = new List<KsRaidCarriedItem>();
             lootSystem.CollectCarried(A1, carried);

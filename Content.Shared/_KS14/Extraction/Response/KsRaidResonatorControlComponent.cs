@@ -34,7 +34,7 @@ public enum KsRaidResonatorControlVisualLayers : byte
 ///         the override winds up or runs, a contractor can use it to stop it, if none of the Redacted's crew stands near.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true), AutoGenerateComponentPause]
-[Access(typeof(SharedKsRaidResonatorControlSystem))]
+[Access(typeof(KsSharedRaidResonatorControlSystem))]
 public sealed partial class KsRaidResonatorControlComponent : Component
 {
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]

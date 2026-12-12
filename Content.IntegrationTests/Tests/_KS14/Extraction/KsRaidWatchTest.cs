@@ -30,7 +30,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 ///         for raw bluespace, which needs a real raid.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsRaidWatchSystem))]
+[TestOf(typeof(KsSharedRaidWatchSystem))]
 public sealed class KsRaidWatchTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };

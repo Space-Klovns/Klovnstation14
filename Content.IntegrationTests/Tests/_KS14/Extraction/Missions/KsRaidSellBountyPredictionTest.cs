@@ -159,7 +159,7 @@ public sealed class KsRaidSellBountyPredictionTest : KsRaidSellBountyFixture
             Assert.That(row.PriceLabel.FontColorOverride, Is.EqualTo(premiumColour));
 
             var clientHatch = CEntMan.GetComponent<KsRaidMissionBoardComponent>(Pair.ToClientUid(HatchUid));
-            Assert.That(CEntMan.System<SharedKsRaidMissionSystem>().Describe(clientHatch.Missions.Single()).RewardColor, Is.EqualTo(premiumColour));
+            Assert.That(CEntMan.System<KsSharedRaidMissionSystem>().Describe(clientHatch.Missions.Single()).RewardColor, Is.EqualTo(premiumColour));
         });
     }
 

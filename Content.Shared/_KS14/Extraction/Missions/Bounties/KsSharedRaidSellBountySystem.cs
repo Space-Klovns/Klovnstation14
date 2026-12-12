@@ -7,9 +7,9 @@ namespace Content.Shared._KS14.Extraction.Missions.Bounties;
 ///         predicts the bonus and the popup the server's sale pays. The server's override claims the missions the sale
 ///         completed.
 /// </summary>
-public abstract partial class SharedKsRaidSellBountySystem : EntitySystem
+public abstract partial class KsSharedRaidSellBountySystem : EntitySystem
 {
-    [Dependency] private SharedKsRaidMissionSystem _missionSystem = default!;
+    [Dependency] private KsSharedRaidMissionSystem _missionSystem = default!;
 
     /// <summary>
     ///     The open sell-item missions the items complete, with the item that completes each: at most one item per

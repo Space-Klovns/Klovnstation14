@@ -10,7 +10,7 @@ namespace Content.Shared._KS14.Extraction.Purge;
 ///         raid maps are never saved, so none of this is a <c>[DataField]</c>.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-[Access(typeof(SharedKsRaidPurgeSystem))]
+[Access(typeof(KsSharedRaidPurgeSystem))]
 public sealed partial class KsRaidPurgeClockComponent : Component
 {
     [ViewVariables, AutoNetworkedField]

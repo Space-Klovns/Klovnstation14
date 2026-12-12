@@ -10,7 +10,7 @@ namespace Content.Shared._KS14.Extraction.Hazards;
 ///         between armed and off after a short do-after; an alternative verb sends them rogue, for good. It does
 ///         nothing without power, and the turrets keep their mode when it goes dark.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(SharedKsRaidTurretSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(KsSharedRaidTurretSystem))]
 public sealed partial class KsRaidTurretConsoleComponent : Component
 {
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
@@ -18,7 +18,7 @@ public sealed partial class KsRaidTurretConsoleComponent : Component
 
     /// <summary>
     ///     The turrets linked to it, kept in step with their <see cref="KsRaidTurretComponent.Console"/> by
-    ///         <see cref="SharedKsRaidTurretSystem.Link"/> and <see cref="SharedKsRaidTurretSystem.Unlink"/>: read-only
+    ///         <see cref="KsSharedRaidTurretSystem.Link"/> and <see cref="KsSharedRaidTurretSystem.Unlink"/>: read-only
     ///         in VV, as a write there would leave the two ends disagreeing.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]

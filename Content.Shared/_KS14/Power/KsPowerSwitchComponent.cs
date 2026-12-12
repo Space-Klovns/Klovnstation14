@@ -7,11 +7,11 @@ namespace Content.Shared._KS14.Power;
 ///     A machine a player switches on and off by using it: a power receiver it is on is cut off while it is off, and
 ///         a power supplier on it supplies nothing. Networked, so the switching is predicted.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(SharedKsPowerSwitchSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(KsSharedPowerSwitchSystem))]
 public sealed partial class KsPowerSwitchComponent : Component
 {
     /// <summary>
-    ///     Write through <see cref="SharedKsPowerSwitchSystem.SetOn"/>, which keeps the machine's power in step.
+    ///     Write through <see cref="KsSharedPowerSwitchSystem.SetOn"/>, which keeps the machine's power in step.
     /// </summary>
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public bool On = true;

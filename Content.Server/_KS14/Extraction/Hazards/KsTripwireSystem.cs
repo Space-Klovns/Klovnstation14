@@ -20,7 +20,7 @@ namespace Content.Server._KS14.Extraction.Hazards;
 ///         post turned red until the alarm ends. A mob that lies down crosses under the beam; the garrison, whatever the
 ///         post says is exempt, crosses freely. Shooting or smashing the post sets it off too, as it dies.
 /// </summary>
-public sealed partial class KsTripwireSystem : SharedKsTripwireSystem
+public sealed partial class KsTripwireSystem : KsSharedTripwireSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;

@@ -12,7 +12,7 @@ namespace Content.Shared._KS14.Extraction.Hazards;
 ///     The tripwire's beam and its cutting, run by both sides so the client predicts the cut. What crossing the beam
 ///         does is the server's alone.
 /// </summary>
-public abstract partial class SharedKsTripwireSystem : EntitySystem
+public abstract partial class KsSharedTripwireSystem : EntitySystem
 {
     [Dependency] private SharedToolSystem _toolSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;

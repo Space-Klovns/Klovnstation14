@@ -20,7 +20,7 @@ namespace Content.Shared._KS14.Power;
 ///     A receiver is switched through its <c>PowerDisabled</c>, so a machine with a switch should have no other writer
 ///         of it (a power wire, the stock power verb).
 /// </remarks>
-public abstract partial class SharedKsPowerSwitchSystem : EntitySystem
+public abstract partial class KsSharedPowerSwitchSystem : EntitySystem
 {
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;

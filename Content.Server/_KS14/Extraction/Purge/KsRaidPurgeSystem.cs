@@ -22,7 +22,7 @@ namespace Content.Server._KS14.Extraction.Purge;
 ///         schedule follow. A stage already announced is never said again; one ahead of the new end is said once when
 ///         the time reaches it; one the new end has already passed is skipped.
 /// </remarks>
-public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
+public sealed partial class KsRaidPurgeSystem : KsSharedRaidPurgeSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
