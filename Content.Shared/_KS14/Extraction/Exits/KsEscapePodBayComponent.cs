@@ -9,7 +9,7 @@ namespace Content.Shared._KS14.Extraction.Exits;
 ///         load of its raid map's bus (<c>KsPowerBusLoad</c>), so on a map with the district grid it follows its own
 ///         district's strip and the district's strip-less neighbours follow the core, with no lookup of ours. Only
 ///         settings: the bay's lines and sounds, which the client reads from the prototype as the server does, and the
-///         pod it launches.
+///         pod its contractors board.
 /// </summary>
 [RegisterComponent]
 public sealed partial class KsEscapePodBayComponent : Component
@@ -42,9 +42,9 @@ public sealed partial class KsEscapePodBayComponent : Component
     public SoundSpecifier? PowerLostSound;
 
     /// <summary>
-    ///     The pod that lifts off from the bay, for everyone to see, as it extracts someone: spawned grounded on the bay's
-    ///         tile, launched, and gone at the top of its climb, the Pobeg having picked it up. The extraction itself does
-    ///         not wait for it. Null for none.
+    ///     The pod a contractor the bay accepts boards: spawned grounded on the bay's tile with them inside, launched,
+    ///         and gone at the top of its climb, the Pobeg having picked it up; their extraction finishes there. Null for
+    ///         none: the bay then extracts at once, as a beacon does.
     /// </summary>
     [DataField]
     public EntProtoId<SupplyPodComponent>? PodPrototype;

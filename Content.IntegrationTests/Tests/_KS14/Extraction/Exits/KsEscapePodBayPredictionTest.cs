@@ -118,8 +118,22 @@ public sealed class KsEscapePodBayPredictionTest : GameTest
         await Client.WaitRunTicks(ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
-            Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.True, "the client should predict a powered bay locking on");
+            // Seen failing about 1 run in 3 elsewhere, never here: says what the client saw, for the next failure.
+            if (!CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)))
+                Assert.Fail($"the client should predict a powered bay locking on; it saw {DescribeClientState(mobUid, podBayUid)}");
         });
+    }
+
+    private string DescribeClientState(EntityUid mobUid, EntityUid podBayUid)
+    {
+        var clientBayUid = ToClientUid(podBayUid);
+        var clientMobUid = ToClientUid(mobUid);
+        var transformSystem = CEntMan.System<SharedTransformSystem>();
+        var popups = string.Join(" | ", CEntMan.System<PopupSystem>().WorldLabels.Select(label => label.Text));
+        var doAfters = CComp<DoAfterComponent>(clientMobUid).DoAfters.Values.Select(doAfter => $"cancelled={doAfter.Cancelled} completed={doAfter.Completed}");
+        return $"powered={CEntMan.System<SharedPowerReceiverSystem>().IsPowered(clientBayUid)}, live={CComp<KsExtractionPointComponent>(clientBayUid).Live}, " +
+               $"mob at {transformSystem.GetMapCoordinates(clientMobUid)}, bay at {transformSystem.GetMapCoordinates(clientBayUid)}, " +
+               $"do-afters [{string.Join(", ", doAfters)}], popups [{popups}], tick {CGameTiming.CurTick}, last server tick {CGameTiming.LastRealTick}";
     }
 
     private int PopupCount(string text)

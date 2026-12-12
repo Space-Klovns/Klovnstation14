@@ -88,6 +88,9 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
                 if (activeSupplyPodComponent.Departing)
                 {
                     activeSupplyPodComponent.LaunchFinishTime = TimeSpan.MaxValue;
+
+                    var departedEv = new KsSupplyPodDepartedEvent();
+                    RaiseLocalEvent(uid, ref departedEv);
                     QueueDel(uid);
                     continue;
                 }
@@ -189,7 +192,8 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
     ///     Sends a grounded pod back up. It rises to <see cref="SupplyPodComponent.Height"/>, turns
     ///         around, and drops onto <paramref name="dropoffCoordinates"/> - or back onto the tile
     ///         it left from, when none is given. A pod that <paramref name="departs"/> never comes
-    ///         back: it is deleted at the top of its climb.
+    ///         back: it is deleted at the top of its climb, after
+    ///         <see cref="KsSupplyPodDepartedEvent"/>.
     /// </summary>
     public bool TryLaunchPod(Entity<SupplyPodComponent?> entity, EntityCoordinates? dropoffCoordinates = null, bool departs = false)
     {

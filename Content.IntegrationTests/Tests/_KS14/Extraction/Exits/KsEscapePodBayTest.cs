@@ -9,8 +9,11 @@ using Content.Shared._KS14.SupplyPod;
 using Content.Shared.DoAfter;
 using Content.Shared.Examine;
 using Content.Shared.Interaction;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Power.EntitySystems;
 using NUnit.Framework;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
@@ -56,6 +59,7 @@ public sealed class KsEscapePodBayTest : GameTest
 
     private const float GenerationCapSeconds = 120f;
 
+    private EntityUid _ruleUid;
     private EntityUid _raidMapUid;
     private EntityUid _homeMapUid;
     private EntityUid _podBayUid;
@@ -74,9 +78,9 @@ public sealed class KsEscapePodBayTest : GameTest
             _mobUid = SEntMan.SpawnEntity(_mob, testMap.GridCoords);
         });
 
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
-        await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
-        _raidMapUid = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
+        _ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+        await KsRaidTestHelpers.WaitForPhase(Pair, _ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
+        _raidMapUid = SEntMan.GetComponent<KsExtractionRuleComponent>(_ruleUid).RaidMapUid!.Value;
 
         await Server.WaitPost(() =>
         {
@@ -135,45 +139,140 @@ public sealed class KsEscapePodBayTest : GameTest
     }
 
     /// <summary>
-    ///     The extraction is done at launch: the mob is home the tick a pod stands on the bay climbing away, and that pod
-    ///         is gone at the top of its climb instead of coming back down. The bay stays for the next one.
+    ///     The contractor boards a pod on the bay's tile, still in the raid and not yet counted while it climbs, and is
+    ///         home and counted once at the top of the climb, where the pod is gone instead of coming back down. The bay
+    ///         stays for the next one.
     /// </summary>
     [Test]
-    public async Task ExtractionLaunchesAPodThatLeavesForGood()
+    public async Task PassengerBoardsAndIsExtractedAtTheTopOfTheClimb()
     {
         await SetUpPodBay();
         await SetPowered(true);
+        var podUid = await BoardPod();
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid), "a boarded contractor is still in the raid while the pod climbs");
+            Assert.That(Extractions(), Is.Zero, "the run should not count before the top of the climb");
+            Assert.That(SEntMan.GetComponent<TransformComponent>(podUid).Coordinates, Is.EqualTo(SEntMan.GetComponent<TransformComponent>(_podBayUid).Coordinates), "the pod should stand on the bay's tile");
+            Assert.That(SEntMan.GetComponent<ActiveSupplyPodComponent>(podUid).Ascending, Is.True, "the pod should be climbing away");
+        });
+
+        await RunClimb(podUid);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(MapOfMob(), Is.EqualTo(_homeMapUid), "the contractor should be home at the top of the climb");
+            Assert.That(Server.System<SharedContainerSystem>().IsEntityInContainer(_mobUid), Is.False, "the contractor should have left the pod");
+            Assert.That(Extractions(), Is.EqualTo(1), "the run should count once");
+            Assert.That(SEntMan.Deleted(podUid), Is.True, "the pod should be gone at the top of its climb, not come back down");
+            Assert.That(SEntMan.EntityExists(_podBayUid), Is.True, "the bay should stay for the next one");
+        });
+    }
+
+    [Test]
+    public async Task PassengerThatDiesAboardIsSetDownOnTheBay()
+    {
+        await SetUpPodBay();
+        await SetPowered(true);
+        var podUid = await BoardPod();
+
+        await Server.WaitPost(() => Server.System<MobStateSystem>().ChangeMobState(_mobUid, MobState.Dead));
+        await RunClimb(podUid);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid), "a body should stay in the raid");
+            Assert.That(Server.System<SharedContainerSystem>().IsEntityInContainer(_mobUid), Is.False, "the body should be set down, not leave with the pod");
+            Assert.That(OnBayTile(), Is.True, "the body should be set down on the bay");
+            Assert.That(Extractions(), Is.Zero, "a body's run should not count");
+        });
+    }
+
+    [Test]
+    public async Task PodDeletedMidClimbSetsThePassengerDown()
+    {
+        await SetUpPodBay();
+        await SetPowered(true);
+        var podUid = await BoardPod();
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(podUid));
+        await Pair.RunTicksSync(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(_mobUid), Is.True, "the passenger should not be deleted with its pod");
+            Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid), "the passenger should stay in the raid");
+            Assert.That(OnBayTile(), Is.True, "the passenger should be set down on the bay");
+            Assert.That(Extractions(), Is.Zero, "the run should not count");
+        });
+    }
+
+    /// <summary>
+    ///     A contractor aboard when the purge starts boarded while the raid was open: taken out at once, not left to the
+    ///         purge for the rest of the climb.
+    /// </summary>
+    [Test]
+    public async Task PurgeMidClimbExtractsThePassengerAtOnce()
+    {
+        await SetUpPodBay();
+        await SetPowered(true);
+        var podUid = await BoardPod();
+
+        await Server.WaitPost(() => Server.System<KsExtractionRuleSystem>().ForceEndRaid((_ruleUid, SEntMan.GetComponent<KsExtractionRuleComponent>(_ruleUid))));
+        await Pair.RunTicksSync(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(KsRaidTestHelpers.GetPhase(Pair, _ruleUid), Is.EqualTo(KsRaidPhase.Collapsing), "precondition: the purge started");
+            Assert.That(SEntMan.GetComponent<ActiveSupplyPodComponent>(podUid).Ascending, Is.True, "precondition: the pod is still climbing");
+            Assert.That(MapOfMob(), Is.EqualTo(_homeMapUid), "the passenger should be taken out as the purge starts");
+            Assert.That(Extractions(), Is.EqualTo(1), "the run should count once");
+        });
+
+        await RunClimb(podUid);
+        await Server.WaitAssertion(() => Assert.That(Extractions(), Is.EqualTo(1), "the pod reaching the top should not count the run again"));
+    }
+
+    /// <summary>
+    ///     Uses the powered bay and waits for the contractor to board: the pod it is in.
+    /// </summary>
+    private async Task<EntityUid> BoardPod()
+    {
         await Activate();
 
+        var containerSystem = Server.System<SharedContainerSystem>();
         var capTicks = KsRaidTestHelpers.SecondsToTicks(Pair, (float) SEntMan.GetComponent<KsExtractionPointComponent>(_podBayUid).ExtractDelay.TotalSeconds * 2f + 1f);
-        for (var tick = 0; tick < capTicks && MapOfMob() != _homeMapUid; tick++)
+        for (var tick = 0; tick < capTicks && !containerSystem.IsEntityInContainer(_mobUid) && MapOfMob() == _raidMapUid; tick++)
             await Pair.RunTicksSync(1);
 
         EntityUid podUid = default;
         await Server.WaitAssertion(() =>
         {
-            Assert.That(MapOfMob(), Is.EqualTo(_homeMapUid), "precondition: the powered bay took the mob home");
-
-            var bayCoordinates = SEntMan.GetComponent<TransformComponent>(_podBayUid).Coordinates;
-            var query = SEntMan.EntityQueryEnumerator<ActiveSupplyPodComponent, MetaDataComponent, TransformComponent>();
-            while (query.MoveNext(out var uid, out _, out var metaData, out var transform))
-            {
-                if (metaData.EntityPrototype?.ID == _pod.Id && transform.Coordinates.Equals(bayCoordinates))
-                    podUid = uid;
-            }
-
-            Assert.That(podUid, Is.Not.EqualTo(EntityUid.Invalid), "the extraction should launch a pod from the bay's tile");
-            var activeComponent = SEntMan.GetComponent<ActiveSupplyPodComponent>(podUid);
-            Assert.That(activeComponent.Ascending, Is.True, "the pod should be climbing away");
+            Assert.That(containerSystem.TryGetContainingContainer(_mobUid, out var container), Is.True, "the contractor should board a pod");
+            podUid = container!.Owner;
+            Assert.That(SEntMan.GetComponent<MetaDataComponent>(podUid).EntityPrototype?.ID, Is.EqualTo(_pod.Id), "the contractor should board the bay's pod");
         });
 
+        return podUid;
+    }
+
+    /// <summary>
+    ///     Runs the pod's climb, and a second past it.
+    /// </summary>
+    private async Task RunClimb(EntityUid podUid)
+    {
         var launchSeconds = (float) SEntMan.GetComponent<SupplyPodComponent>(podUid).LaunchDuration.TotalSeconds;
         await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, launchSeconds + 1f));
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.Deleted(podUid), Is.True, "the pod should be gone at the top of its climb, not come back down");
-            Assert.That(SEntMan.EntityExists(_podBayUid), Is.True, "the bay should stay for the next one");
-        });
+    }
+
+    private int Extractions()
+    {
+        return SEntMan.GetComponent<KsExtractionRuleComponent>(_ruleUid).Extractions;
+    }
+
+    private bool OnBayTile()
+    {
+        var transformSystem = Server.System<SharedTransformSystem>();
+        var mobPosition = transformSystem.GetMapCoordinates(_mobUid);
+        var bayPosition = transformSystem.GetMapCoordinates(_podBayUid);
+        return mobPosition.MapId == bayPosition.MapId && (mobPosition.Position - bayPosition.Position).Length() < 0.5f;
     }
 
     [Test]
