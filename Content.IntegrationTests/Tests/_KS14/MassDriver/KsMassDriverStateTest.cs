@@ -34,12 +34,10 @@ public sealed class KsMassDriverStateTest : GameTest
         var clientUid = ToClientUid(uid);
 
         await Server.WaitPost(() => SEntMan.System<SharedMassDriverSystem>().SetHacked((uid, SEntMan.GetComponent<MassDriverComponent>(uid)), true));
-        await RunTicksSync(5);
-        await Client.WaitAssertion(() => Assert.That(CEntMan.GetComponent<MassDriverComponent>(clientUid).Hacked, Is.True));
+        await AssertClientHacked(clientUid, true);
 
         await Server.WaitPost(() => SEntMan.System<SharedMassDriverSystem>().SetHacked((uid, SEntMan.GetComponent<MassDriverComponent>(uid)), false));
-        await RunTicksSync(5);
-        await Client.WaitAssertion(() => Assert.That(CEntMan.GetComponent<MassDriverComponent>(clientUid).Hacked, Is.False));
+        await AssertClientHacked(clientUid, false);
     }
 
     /// <summary>
@@ -63,11 +61,16 @@ public sealed class KsMassDriverStateTest : GameTest
         await RunTicksSync(5);
         var clientUid = ToClientUid(uid);
         await Server.WaitPost(() => action.Cut(uid, wire, SEntMan.GetComponent<MassDriverComponent>(uid)));
-        await RunTicksSync(5);
-        await Client.WaitAssertion(() => Assert.That(CEntMan.GetComponent<MassDriverComponent>(clientUid).Hacked, Is.True));
+        await AssertClientHacked(clientUid, true);
 
         await Server.WaitPost(() => action.Mend(uid, wire, SEntMan.GetComponent<MassDriverComponent>(uid)));
+        await AssertClientHacked(clientUid, false);
+    }
+
+    /// <summary>Lets five ticks pass for the server's change to replicate, then checks the client's copy.</summary>
+    private async Task AssertClientHacked(EntityUid clientUid, bool expected)
+    {
         await RunTicksSync(5);
-        await Client.WaitAssertion(() => Assert.That(CEntMan.GetComponent<MassDriverComponent>(clientUid).Hacked, Is.False));
+        await Client.WaitAssertion(() => Assert.That(CEntMan.GetComponent<MassDriverComponent>(clientUid).Hacked, Is.EqualTo(expected)));
     }
 }

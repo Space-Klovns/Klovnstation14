@@ -751,14 +751,7 @@ public abstract partial class SharedDoorSystem : EntitySystem
     {
         var time = GameTiming.CurTime;
 
-        // KS14 start: door transitions can mutate the active set while it is being processed.
-        if (_activeDoors.Count == 0)
-            return;
-
-        _doorsToUpdate.Clear();
-        _doorsToUpdate.AddRange(_activeDoors);
-        // KS14 end
-        foreach (var ent in _doorsToUpdate /* KS14: _activeDoors.ToList() -> reused snapshot */)
+        foreach (var ent in KsSnapshotActiveDoors() /* KS14: _activeDoors.ToList() -> reused snapshot */)
         {
             var door = ent.Comp;
             if (door.Deleted || door.NextStateChange == null)
@@ -781,7 +774,6 @@ public abstract partial class SharedDoorSystem : EntitySystem
                 CheckDoorBump((ent, door, doorBody));
             }
         }
-        _doorsToUpdate.Clear(); // KS14: release component references between ticks
     }
 
     /// <summary>

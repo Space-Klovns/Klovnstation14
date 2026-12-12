@@ -342,16 +342,16 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
     /// </summary>
     public bool IsHiddenHere(EntityUid uid)
     {
-        return (_emitterQuery.TryComp(uid, out var emitterComponent) && emitterComponent.SupersededByPrediction)
-            || IsPredictingUsersServerCopy(uid);
+        return _emitterQuery.TryComp(uid, out var emitterComponent) && IsHidden(uid, emitterComponent);
     }
 
-    private bool IsPredictingUsersServerCopy(EntityUid uid)
+    private bool IsHidden(EntityUid uid, KsParticleEmitterComponent emitterComponent)
     {
-        return _predictedSpawnQuery.TryComp(uid, out var predictedSpawnComponent) &&
-               predictedSpawnComponent.PredictingUser is { } predictingUser &&
-               predictingUser == _playerManager.LocalEntity &&
-               !IsClientSide(uid);
+        return emitterComponent.SupersededByPrediction ||
+               (_predictedSpawnQuery.TryComp(uid, out var predictedSpawnComponent) &&
+                predictedSpawnComponent.PredictingUser is { } predictingUser &&
+                predictingUser == _playerManager.LocalEntity &&
+                !IsClientSide(uid));
     }
 
     #endregion
@@ -391,7 +391,7 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
         var query = EntityQueryEnumerator<KsParticlesComponent, KsParticleEmitterComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var particlesComponent, out var emitterComponent, out var transformComponent))
         {
-            if (emitterComponent.Prototype is not { } prototype || emitterComponent.SupersededByPrediction || IsPredictingUsersServerCopy(uid))
+            if (emitterComponent.Prototype is not { } prototype || IsHidden(uid, emitterComponent))
                 continue;
 
             UpdateFrame(particlesComponent, emitterComponent, prototype, transformComponent);
@@ -454,13 +454,12 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
     {
         DebugTools.AssertNotNull(emitterComponent.Random);
         emitterComponent.BoundsDirty = true;
-        var maxCount = Math.Max(0, (int)MathF.Ceiling(prototype.Count * _density * particlesComponent.Amount));
 
         if (!emitterComponent.BurstDone)
         {
             emitterComponent.BurstDone = true;
             var burst = (int)MathF.Ceiling(prototype.Burst * _density * particlesComponent.Amount);
-            SpawnBatch(particlesComponent, emitterComponent, prototype, maxCount, burst, exact: true, emitterComponent.Origin, Vector3.Zero, particlesComponent.Speed, Color.White);
+            SpawnBatch(particlesComponent, emitterComponent, prototype, burst, exact: true);
         }
 
         var emitting = particlesComponent.Emitting && (prototype.EmitDuration is not { } emitDuration || emitterComponent.Age < (float)emitDuration.TotalSeconds);
@@ -471,7 +470,7 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
             emitterComponent.SpawnAccumulator += prototype.Spawning * _density * particlesComponent.Amount * dt;
             var owed = (int)emitterComponent.SpawnAccumulator;
             emitterComponent.SpawnAccumulator -= owed;
-            SpawnBatch(particlesComponent, emitterComponent, prototype, maxCount, owed, exact: false, emitterComponent.Origin, Vector3.Zero, particlesComponent.Speed, Color.White);
+            SpawnBatch(particlesComponent, emitterComponent, prototype, owed, exact: false);
         }
         else
         {
@@ -584,19 +583,14 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
         if (prototype.Space != KsParticleSpace.World)
             return 0;
 
-        var maxCount = Math.Max(0, (int)MathF.Ceiling(prototype.Count * _density * particlesComponent.Amount));
         var extraVelocity = new Vector3(inheritedVelocity, 0f);
         var speed = particlesComponent.Speed * speedScale;
-        var spawned = Reserve(emitterComponent, prototype, maxCount, count, exact: false);
+        var spawned = Reserve(particlesComponent, emitterComponent, prototype, count, exact: false);
         for (var i = 0; i < spawned; i++)
         {
             var origin = Vector2.Lerp(from, to, (i + 0.5f) / count);
             SpawnParticle(particlesComponent, emitterComponent, prototype, origin, extraVelocity, speed, tint);
         }
-
-        // Spawned outside Step, so the cached bounds would not otherwise know.
-        if (spawned > 0)
-            emitterComponent.BoundsDirty = true;
 
         return spawned;
     }
@@ -628,27 +622,29 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
         RecordedViews[RecordedViewCount++] = new KsParticleView(mapId, worldAABB);
     }
 
+    private int MaxCount(KsParticlesPrototype prototype, KsParticlesComponent particlesComponent)
+    {
+        return Math.Max(0, (int)MathF.Ceiling(prototype.Count * _density * particlesComponent.Amount));
+    }
+
     /// <summary>
     ///     Reserves room for up to <paramref name="requested"/> more particles, then spawns the ones that fit, all about
-    ///         <paramref name="origin"/>.
+    ///         the emitter's origin at its own speed.
     /// </summary>
     /// <param name="exact">Size the array to exactly what is needed: for the initial burst, whose size is known. Any other
     ///         growth doubles, so a trickle of spawns does not resize every frame.</param>
-    /// <param name="origin">What a <see cref="KsParticleSpace.World"/> particle spawns about, map frame.</param>
-    /// <param name="extraVelocity">Added to a world particle's velocity, map frame.</param>
-    /// <param name="speed">Multiplies the prototype's velocity.</param>
-    /// <param name="tint">Multiplied into the colour, unless the prototype has a gradient.</param>
-    private void SpawnBatch(KsParticlesComponent particlesComponent, KsParticleEmitterComponent emitterComponent, KsParticlesPrototype prototype, int maxCount, int requested, bool exact, Vector2 origin, Vector3 extraVelocity, float speed, Color tint)
+    private void SpawnBatch(KsParticlesComponent particlesComponent, KsParticleEmitterComponent emitterComponent, KsParticlesPrototype prototype, int requested, bool exact)
     {
-        var count = Reserve(emitterComponent, prototype, maxCount, requested, exact);
+        var count = Reserve(particlesComponent, emitterComponent, prototype, requested, exact);
         for (var i = 0; i < count; i++)
-            SpawnParticle(particlesComponent, emitterComponent, prototype, origin, extraVelocity, speed, tint);
+            SpawnParticle(particlesComponent, emitterComponent, prototype, emitterComponent.Origin, Vector3.Zero, particlesComponent.Speed, Color.White);
     }
 
     /// <returns>How many of <paramref name="requested"/> fit the emitter's count and the global budget; room for them is
-    ///         made and the budget spent.</returns>
-    private int Reserve(KsParticleEmitterComponent emitterComponent, KsParticlesPrototype prototype, int maxCount, int requested, bool exact)
+    ///         made, the budget spent and the emitter's cached bounds marked stale. Every spawn goes through here.</returns>
+    private int Reserve(KsParticlesComponent particlesComponent, KsParticleEmitterComponent emitterComponent, KsParticlesPrototype prototype, int requested, bool exact)
     {
+        var maxCount = MaxCount(prototype, particlesComponent);
         var count = Math.Min(requested, Math.Min(_aliveBudget, maxCount - emitterComponent.Alive));
         if (count <= 0)
             return 0;
@@ -664,6 +660,7 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
         }
 
         _aliveBudget -= count;
+        emitterComponent.BoundsDirty = true;
         return count;
     }
 

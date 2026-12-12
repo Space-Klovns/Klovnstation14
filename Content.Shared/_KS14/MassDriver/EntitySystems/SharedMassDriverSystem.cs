@@ -82,9 +82,7 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
 
             // Remove anchored entities since we can't throw them
             _targets.RemoveWhere(_isAnchored);
-            int entitiesCount = _targets.Count;
-
-            if (entitiesCount == 0)
+            if (_targets.Count == 0)
             {
                 // Disable mass driver if we throw all entities
                 if (activeMassDriver.NextThrowTime != TimeSpan.Zero)
@@ -111,7 +109,7 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
             ChangePowerLoad(uid, massDriver, massDriver.LaunchPowerLoad);
             _appearance.SetData(uid, MassDriverVisuals.Launching, true);
 
-            ThrowEntities(uid, massDriver, _targets, entitiesCount);
+            ThrowEntities(uid, massDriver, _targets);
 
             if (TryComp<AmbientSoundComponent>(uid, out var ambientSound))
                 _audioSystem.SetAmbience(uid, true, ambientSound);
@@ -124,13 +122,12 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
     /// <param name="massDriver">Mass Driver</param>
     /// <param name="massDriverComponent">Mass Driver Component</param>
     /// <param name="targets">Targets List</param>
-    /// <param name="targetCount">Count of target(added, because we can ignore some targets like anchored, etc.)</param>
-    private void ThrowEntities(EntityUid massDriver, MassDriverComponent massDriverComponent, HashSet<EntityUid> targets, int targetCount)
+    private void ThrowEntities(EntityUid massDriver, MassDriverComponent massDriverComponent, HashSet<EntityUid> targets)
     {
         var xform = Transform(massDriver);
         var throwing = xform.LocalRotation.ToWorldVec() * (massDriverComponent.CurrentThrowDistance - (massDriverComponent.ThrowCountDelta * (targets.Count - 1)));
         var direction = xform.Coordinates.Offset(throwing);
-        var speed = massDriverComponent.Hacked ? massDriverComponent.HackedSpeedRewrite : massDriverComponent.CurrentThrowSpeed - (massDriverComponent.ThrowCountDelta * (targetCount - 1));
+        var speed = massDriverComponent.Hacked ? massDriverComponent.HackedSpeedRewrite : massDriverComponent.CurrentThrowSpeed - (massDriverComponent.ThrowCountDelta * (targets.Count - 1));
 
         foreach (var entity in targets)
             _throwing.TryThrow(entity, direction, speed);

@@ -5,10 +5,8 @@ using Robust.Shared.Prototypes;
 namespace Content.Client._KS14.ZLevel.Light;
 
 /// <summary>
-///     Caches a light's search for gaps in the floor and owns the stand-in lights illuminating lower levels.
-///     An empty search result is cached until the next refresh.
-///         Every light that could shine down a z-level stack carries one, whether or not its floor has gaps: a lamp
-///         in a sealed room keeps one too, so that its empty search is not repeated every frame.
+///     Caches a light's search for gaps in the floor and owns the stand-in lights illuminating the z-levels below.
+///     Every light that could shine down a stack keeps one, holes or none, so an empty search is cached too.
 /// </summary>
 [RegisterComponent]
 [Access(typeof(KsZLevelLightLeakSystem))]
@@ -37,12 +35,6 @@ public sealed partial class KsZLevelLightLeakComponent : Component
     public ProtoId<LightMaskPrototype>? AppliedMask;
 
     #region Hole search
-
-    /*
-        Finding the gaps means scanning every tile within a light's radius, which is far too much to do for
-            every light on the station every frame. Almost every light is bolted to a wall and never moves, so
-            the answer is cached and only recomputed when something that could change it does.
-    */
 
     /// <summary>Whether <see cref="Holes"/> has been filled in at all yet.</summary>
     [ViewVariables]

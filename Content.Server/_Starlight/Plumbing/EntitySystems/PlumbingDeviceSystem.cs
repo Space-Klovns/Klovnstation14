@@ -90,7 +90,6 @@ public sealed partial class PlumbingDeviceSystem : EntitySystem
             var ev = new PlumbingDeviceUpdateEvent((float)device.UpdateInterval.TotalSeconds);
             RaiseLocalEvent(uid, ref ev);
         }
-        _devicesToUpdate.Clear(); // KS14: release component references between ticks
     }
 
     /// <summary>

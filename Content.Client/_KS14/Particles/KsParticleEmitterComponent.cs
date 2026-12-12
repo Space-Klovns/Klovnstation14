@@ -90,7 +90,7 @@ public sealed partial class KsParticleEmitterComponent : Component
     public float FrameScale = float.NaN;
 
     /// <summary>
-    ///     Whether <see cref="WorldBounds"/> must be recomputed: set by every step, spawn, clear and transform change.
+    ///     Whether <see cref="WorldBounds"/> must be recomputed: set by a step, by any spawn (<c>Reserve</c>), by a clear and by a transform change.
     /// </summary>
     public bool BoundsDirty = true;
 

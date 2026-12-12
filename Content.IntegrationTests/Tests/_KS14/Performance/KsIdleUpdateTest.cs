@@ -8,6 +8,9 @@ using Content.Server.Doors.Systems;
 using Content.Shared._KS14.MassDriver.Components;
 using Content.Shared.Doors;
 using Content.Shared.Doors.Components;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
+using Robust.Shared.Timing;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 
@@ -19,6 +22,8 @@ public sealed class KsIdleUpdateTest : GameTest
     public override PoolSettings PoolSettings => new() { Dirty = true };
 
     private readonly EntProtoId _door = "KsIdleUpdateTestDoor";
+    private readonly EntProtoId _bumpDoor = "KsIdleUpdateTestBumpDoor";
+    private readonly EntProtoId _bumper = "KsIdleUpdateTestBumper";
     private readonly EntProtoId _massDriver = "KsIdleUpdateTestMassDriver";
     private readonly EntProtoId _plumbingDevice = "KsIdleUpdateTestPlumbingDevice";
 
@@ -28,6 +33,42 @@ public sealed class KsIdleUpdateTest : GameTest
   id: KsIdleUpdateTestDoor
   components:
   - type: Door
+
+- type: entity
+  id: KsIdleUpdateTestBumpDoor
+  parent: KsIdleUpdateTestDoor
+  components:
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: ""-0.4,-0.4,0.4,0.4""
+        hard: true
+        mask:
+        - MobLayer
+        layer:
+        - MobLayer
+
+- type: entity
+  id: KsIdleUpdateTestBumper
+  components:
+  - type: Physics
+    bodyType: Dynamic
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeCircle
+          radius: 0.2
+        hard: true
+        mask:
+        - MobLayer
+        layer:
+        - MobLayer
+  - type: Tag
+    tags:
+    - DoorBumpOpener
 
 - type: entity
   id: KsIdleUpdateTestMassDriver
@@ -67,6 +108,8 @@ public sealed class KsIdleUpdateTest : GameTest
             // A door mid-transition stays in the active set, the clock being still while the systems are driven by hand.
             var door = SEntMan.SpawnEntity(_door, map.GridCoords);
             Assert.That(SEntMan.System<DoorSystem>().SetState(door, DoorState.Opening), Is.True);
+            Assert.That(SEntMan.GetComponent<DoorComponent>(door).NextStateChange, Is.GreaterThan(Server.ResolveDependency<IGameTiming>().CurTime),
+                "the door would finish its transition on the first update, leaving the active set");
 
             // An active driver with nothing on it, and no delay between updates, searches its tile on every update.
             var driver = SEntMan.SpawnEntity(_massDriver, map.GridCoords);
@@ -87,10 +130,52 @@ public sealed class KsIdleUpdateTest : GameTest
                 Measure(SEntMan.System<MassDriverSystem>(), allowance: AllocatedBy(() => lookup.GetEntitiesIntersecting(driver, searched)));
                 // Due on every update, as it would be once its interval had passed.
                 Measure(SEntMan.System<PlumbingDeviceSystem>(), () => plumbing.NextUpdateTime = TimeSpan.Zero);
-            });
 
-            Assert.That(SEntMan.HasComponent<ActiveMassDriverComponent>(driver), "the driver stayed active");
-            Assert.That(SEntMan.GetComponent<DoorComponent>(door).State, Is.EqualTo(DoorState.Opening), "the door stayed mid-transition");
+                // Inside the block, so that a failed measurement does not hide that the setup stopped holding.
+                Assert.That(SEntMan.HasComponent<ActiveMassDriverComponent>(driver), "the driver stayed active");
+                Assert.That(SEntMan.GetComponent<DoorComponent>(door).State, Is.EqualTo(DoorState.Opening), "the door stayed mid-transition");
+            });
+        });
+    }
+
+    /// <summary>
+    ///     A door's transition can add doors to the active set while <c>Update</c> walks it: a closed door bumped
+    ///         into while it closed opens again. Walking the set itself would throw.
+    /// </summary>
+    [Test]
+    public async Task DoorFinishingItsTransitionDuringUpdateIsSafe()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid closing = default;
+        EntityUid waiting = default;
+        await Server.WaitPost(() =>
+        {
+            closing = SEntMan.SpawnEntity(_bumpDoor, map.GridCoords);
+            SEntMan.SpawnEntity(_bumper, map.GridCoords);
+            waiting = SEntMan.SpawnEntity(_door, map.GridCoords);
+        });
+
+        // Long enough for the physics step to find the contact.
+        await RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            var doorSystem = SEntMan.System<DoorSystem>();
+            var physicsSystem = SEntMan.System<SharedPhysicsSystem>();
+            Assert.That(physicsSystem.GetContactingEntities(closing, SEntMan.GetComponent<PhysicsComponent>(closing)), Is.Not.Empty,
+                "the door was not touching what bumps it");
+
+            Assert.That(doorSystem.SetState(waiting, DoorState.Opening), Is.True);
+            Assert.That(doorSystem.SetState(closing, DoorState.Closing), Is.True);
+            var closingComponent = SEntMan.GetComponent<DoorComponent>(closing);
+            closingComponent.Partial = true;
+            closingComponent.NextStateChange = TimeSpan.Zero;
+
+            // The first door closes, finds the bumper against it, and opens again: that adds it back to the set.
+            Assert.DoesNotThrow(() => doorSystem.Update(1f / 60f));
+
+            Assert.That(closingComponent.State, Is.EqualTo(DoorState.Opening), "the bumped door did not open again");
+            Assert.That(SEntMan.GetComponent<DoorComponent>(waiting).State, Is.EqualTo(DoorState.Opening), "the other door was disturbed");
         });
     }
 

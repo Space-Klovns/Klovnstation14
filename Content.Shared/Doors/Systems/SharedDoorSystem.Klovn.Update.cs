@@ -9,4 +9,11 @@ public abstract partial class SharedDoorSystem
     ///         transitions can change the active set while it is being walked.
     /// </summary>
     private readonly List<Entity<DoorComponent>> _doorsToUpdate = new();
+
+    private List<Entity<DoorComponent>> KsSnapshotActiveDoors()
+    {
+        _doorsToUpdate.Clear();
+        _doorsToUpdate.AddRange(_activeDoors);
+        return _doorsToUpdate;
+    }
 }

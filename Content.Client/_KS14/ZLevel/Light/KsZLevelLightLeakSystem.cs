@@ -174,10 +174,7 @@ public sealed partial class KsZLevelLightLeakSystem : EntitySystem
 
     private void UpdateLight(Entity<PointLightComponent, TransformComponent> light)
     {
-        _levelsBelow.Clear();
-        if (_maximumLevels <= 0 || _maximumHoles <= 0 || !light.Comp1.Enabled || light.Comp1.ContainerOccluded ||
-            light.Comp2.MapUid is not { } mapUid || !_zLevelQuery.HasComponent(mapUid) ||
-            !_zLevelSystem.TryGetZLevelsBelow(mapUid, _levelsBelow) || _levelsBelow.Count == 0)
+        if (!TryFillLevelsBelow(light))
         {
             // Switched off, pocketed, carried off the stack or turned down too far to reach.
             // Taken now rather than deferred: deferred removals are flushed on the tick, and a light that has
@@ -187,7 +184,6 @@ public sealed partial class KsZLevelLightLeakSystem : EntitySystem
             return;
         }
 
-        // An empty tile search is valid until the same refresh conditions as a search that found gaps.
         var leakComponent = EnsureComp<KsZLevelLightLeakComponent>(light.Owner);
         GetWantedStandIns(light, leakComponent);
         var standIns = leakComponent.StandIns;
@@ -240,8 +236,20 @@ public sealed partial class KsZLevelLightLeakSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Fills <see cref="_levelsBelow"/> with the z-levels under the light. Returns false, leaving it unusable, if
+    ///         the light is off, occluded, not on a z-level stack, or has nothing below it.
+    /// </summary>
+    private bool TryFillLevelsBelow(Entity<PointLightComponent, TransformComponent> light)
+    {
+        _levelsBelow.Clear();
+        return _maximumLevels > 0 && _maximumHoles > 0 && light.Comp1.Enabled && !light.Comp1.ContainerOccluded &&
+               light.Comp2.MapUid is { } mapUid && _zLevelQuery.HasComponent(mapUid) &&
+               _zLevelSystem.TryGetZLevelsBelow(mapUid, _levelsBelow) && _levelsBelow.Count > 0;
+    }
+
+    /// <summary>
     ///     Fills <see cref="_wantedStandIns"/> with what this light should be casting through each gap under
-    ///         it onto each z-level below, and leaves it empty if it should be casting nothing at all.
+    ///         it onto each z-level below. Reads <see cref="_levelsBelow"/> as filled by <see cref="TryFillLevelsBelow"/>.
     /// </summary>
     private void GetWantedStandIns(
         Entity<PointLightComponent, TransformComponent> light,

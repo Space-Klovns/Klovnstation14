@@ -1,3 +1,4 @@
+using Content.Shared._KS14.MassDriver.EntitySystems;
 using Content.Shared.DeviceLinking;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
@@ -86,6 +87,7 @@ public sealed partial class MassDriverComponent : Component
     /// <summary>
     /// Determines whether it has been hacked.
     /// </summary>
+    [Access(typeof(SharedMassDriverSystem))]
     public bool Hacked = false;
 
     /// <summary>

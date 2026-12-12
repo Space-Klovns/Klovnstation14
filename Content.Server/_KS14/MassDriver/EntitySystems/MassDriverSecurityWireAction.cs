@@ -14,27 +14,36 @@ public sealed partial class MassDriverSecurityWireAction : ComponentWireAction<M
     [DataField("pulseTimeout")]
     private int _pulseTimeout = 30;
 
+    private SharedMassDriverSystem _massDriverSystem = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        _massDriverSystem = EntityManager.System<SharedMassDriverSystem>();
+    }
+
     public override StatusLightState? GetLightState(Wire wire, MassDriverComponent component) => component.Hacked ? StatusLightState.Off : StatusLightState.On;
     public override object StatusKey => SecurityWireActionKey.Status;
 
     public override bool Cut(EntityUid user, Wire wire, MassDriverComponent component)
     {
         WiresSystem.TryCancelWireAction(wire.Owner, PulseTimeoutKey.Key);
-        SetHacked(wire.Owner, component, true);
+        _massDriverSystem.SetHacked((wire.Owner, component), true);
 
         return true;
     }
 
     public override bool Mend(EntityUid user, Wire wire, MassDriverComponent component)
     {
-        SetHacked(wire.Owner, component, false);
+        _massDriverSystem.SetHacked((wire.Owner, component), false);
 
         return true;
     }
 
     public override void Pulse(EntityUid user, Wire wire, MassDriverComponent component)
     {
-        SetHacked(wire.Owner, component, true);
+        _massDriverSystem.SetHacked((wire.Owner, component), true);
         WiresSystem.StartWireAction(wire.Owner, _pulseTimeout, PulseTimeoutKey.Key, new TimedWireEvent(AwaitPulseCancel, wire));
     }
 
@@ -48,12 +57,7 @@ public sealed partial class MassDriverSecurityWireAction : ComponentWireAction<M
     {
         if (!wire.IsCut
             && EntityManager.TryGetComponent<MassDriverComponent>(wire.Owner, out var driver))
-            SetHacked(wire.Owner, driver, false);
-    }
-
-    private void SetHacked(EntityUid uid, MassDriverComponent component, bool hacked)
-    {
-        EntityManager.System<SharedMassDriverSystem>().SetHacked((uid, component), hacked);
+            _massDriverSystem.SetHacked((wire.Owner, driver), false);
     }
 
     private enum PulseTimeoutKey : byte
