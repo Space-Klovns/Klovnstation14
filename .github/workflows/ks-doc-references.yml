@@ -1,0 +1,46 @@
+name: Agent doc references
+
+# Fails when CONTRIBUTING.md or a skill under .claude/skills names a type, member, test or path that no longer exists,
+# so a rename in code is caught by the PR that makes it rather than by the next agent sent looking for it.
+# The private _KsModule* submodules need SECREPO_PAT; without it (PRs from forks) misses are reported as warnings only.
+# Run the same check locally: python3 Tools/_KS14/ks_check_doc_references.py
+
+on:
+  pull_request:
+    paths:
+      - 'CONTRIBUTING.md'
+      - '.claude/skills/**'
+      - 'Content.*/**'
+      - 'Resources/Prototypes/**'
+      - 'RobustToolbox'
+      - 'Tools/_KS14/ks_check_doc_references.py'
+      - '.github/workflows/ks-doc-references.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  references:
+    name: Doc references exist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # With the secret repo PAT, check out every submodule; without it (PRs from forks) only RobustToolbox.
+      - name: Init submodules (conditional)
+        shell: bash
+        env:
+          HAS_TOKEN: ${{ secrets.SECREPO_PAT != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = "true" ]; then
+            git config --global url."https://x-access-token:${{ secrets.SECREPO_PAT }}@github.com/".insteadOf "https://github.com/"
+            git submodule sync --recursive
+            git submodule update --init --recursive
+          else
+            echo "::notice::No SECREPO_PAT (a PR from a fork?); private modules aren't checked out, so misses only warn."
+            git submodule sync RobustToolbox
+            git submodule update --init RobustToolbox
+          fi
+
+      - name: Check references
+        run: python3 Tools/_KS14/ks_check_doc_references.py

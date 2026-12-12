@@ -1,0 +1,77 @@
+# 5.7x28mm, a small and fast armour-piercing PDW round. Fired by the Head of Security's WT550; the cargo and armory
+#     WT550s stay on 9x19mm. Trades a little raw damage against 9x19mm for much better penetration.
+
+# Projectiles
+
+- type: entity
+  parent: BaseBullet
+  id: KsBullet57x28
+  categories: [ HideSpawnMenu ]
+  name: bullet (5.7x28mm)
+  components:
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 14
+      percentilePenetration:
+        Piercing: 0.15
+  - type: KsProjectileFalloff
+
+# Cartridges
+
+- type: entity
+  parent: BaseCartridgePistol
+  id: KsCartridge57x28
+  name: cartridge (5.7x28mm)
+  description: A small bottlenecked round with a steel-cored spitzer bullet. Light, fast and made to defeat soft armour.
+  components:
+  - type: Tag
+    tags:
+    - KsCartridge57x28
+  - type: CartridgeAmmo
+    proto: KsBullet57x28
+
+# Boxes
+
+- type: entity
+  parent: [ BaseMagazineBoxPistol, BaseSecurityContraband ]
+  id: KsMagazineBox57x28
+  name: ammunition box (5.7x28mm)
+  description: A cardboard box of 5.7x28mm rounds.
+  components:
+  - type: BallisticAmmoProvider
+    whitelist:
+      tags:
+      - KsCartridge57x28
+    proto: KsCartridge57x28
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-1
+      map: ["enum.GunVisualLayers.Mag"]
+
+# Magazines
+
+- type: entity
+  parent: MagazinePistolSubMachineGunTopMounted
+  id: KsMagazineWt550
+  name: WT550 magazine (5.7x28mm top-mounted)
+  description: Unconventional top feeding magazine for the Head of Security's WT550, holding 5.7x28mm rounds. It doesn't fit the 9x19mm model.
+  components:
+  - type: Tag
+    tags:
+    - KsMagazineWt550
+  - type: BallisticAmmoProvider
+    proto: KsCartridge57x28
+    whitelist:
+      tags:
+      - KsCartridge57x28
+
+- type: entity
+  parent: KsMagazineWt550
+  id: KsMagazineWt550Empty
+  suffix: Empty
+  components:
+  - type: BallisticAmmoProvider
+    proto: null

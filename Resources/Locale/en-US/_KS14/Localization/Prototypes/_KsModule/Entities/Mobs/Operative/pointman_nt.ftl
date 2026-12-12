@@ -23,7 +23,7 @@ ent-KsRandomHumanoidSpawnerOperativeNtArmedXL8 = nanotrasen paramilitary
 
 # Resources\Prototypes\_KsModule\Entities\Mobs\Operative\pointman_nt.yml
 ent-KsWeaponMinigunEliteOperative = bluespace-tethered minigun
-    .desc = Vzzzzzt! Rahrahrahrah! Vrrrrr! Uses .10 rifle ammo.
+    .desc = Vzzzzzt! Rahrahrahrah! Vrrrrr! Uses .308 ammo.
     .suffix = KS14, NPC, Unremoveable
 
 # Resources\Prototypes\_KsModule\Entities\Mobs\Operative\pointman_nt.yml

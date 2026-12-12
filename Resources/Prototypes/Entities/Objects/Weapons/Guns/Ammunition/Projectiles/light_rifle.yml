@@ -2,7 +2,7 @@
   parent: BaseBullet
   id: BulletLightRifle
   categories: [ HideSpawnMenu ]
-  name: bullet (.30 rifle)
+  name: bullet (7.62x39mm) # KS14: .30 rifle -> real calibre
   components:
   - type: Projectile
     damage:
@@ -15,7 +15,7 @@
   parent: BaseBulletPractice
   id: BulletLightRiflePractice
   categories: [ HideSpawnMenu ]
-  name: bullet (.30 rifle practice)
+  name: bullet (7.62x39mm practice) # KS14: .30 rifle -> real calibre
   components:
   - type: Projectile
     damage:
@@ -26,7 +26,7 @@
   parent: BaseBulletIncendiary
   id: BulletLightRifleIncendiary
   categories: [ HideSpawnMenu ]
-  name: bullet (.30 rifle incendiary)
+  name: bullet (7.62x39mm incendiary) # KS14: .30 rifle -> real calibre
   components:
   - type: Projectile
     damage: # KS14 modified
@@ -40,7 +40,7 @@
   parent: BaseBulletUranium
   id: BulletLightRifleUranium
   categories: [ HideSpawnMenu ]
-  name: bullet (.30 rifle uranium)
+  name: bullet (7.62x39mm uranium) # KS14: .30 rifle -> real calibre
   components:
   - type: Projectile
     damage: #KS14 modified

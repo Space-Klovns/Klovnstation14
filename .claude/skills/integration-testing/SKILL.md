@@ -103,7 +103,7 @@ await server.WaitPost(() => consoleHost.ExecuteCommand($"vvwrite /entity/{uid.Id
 ```
 
 Commands take `NetEntity` or local-uid numbers according to their own parsing, so check which. `vvwrite` paths take the
-local uid number, as in CONTRIBUTING §4 ("ViewVariables").
+local uid number, as in the `component-state` skill (*`[Access]` and ViewVariables*).
 
 ### CVars
 
@@ -233,6 +233,10 @@ more often never *sent* than drawn wrong. Two traps make a PVS test pass with th
 
 Include a control entity that must *not* arrive: without one, "everything arrived" and "PVS isn't filtering" are the
 same green test.
+
+## Debug-only failures in test prototypes
+
+Debug assertions (CLAUDE.md §5) bite hardest in test prototypes, where a wrong component combination is legal C# and YAML and only a debug assert objects: `SharedMoverController.HandleMobMovement` asserts that anything with an `InputMover` is a `KinematicController`, so a test mob with `bodyType: Dynamic` passes every Release run and fails every Debug one. The same goes for stack invariants, `Resolve` with `logMissing`, and the engine's transform and physics checks.
 
 ## Mechanism tests and content tests
 

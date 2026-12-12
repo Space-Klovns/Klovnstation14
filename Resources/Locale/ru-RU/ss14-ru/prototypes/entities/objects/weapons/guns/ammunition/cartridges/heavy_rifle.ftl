@@ -1,5 +1,7 @@
-ent-BaseCartridgeHeavyRifle = патрон (.10 винтовочный)
+# KS14: .10 винтовочный -> .308
+ent-BaseCartridgeHeavyRifle = патрон (.308)
     .desc = { ent-BaseCartridge.desc }
 
-ent-CartridgeMinigun = патрон (.10 винтовочный)
+# KS14: .10 винтовочный -> .308
+ent-CartridgeMinigun = патрон (.308)
     .desc = { ent-BaseCartridgeHeavyRifle.desc }

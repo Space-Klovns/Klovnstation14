@@ -2,7 +2,7 @@
   abstract: true
   parent: [ BaseItem, BaseSecurityContraband ]
   id: BaseMagazinePistol
-  name: pistol magazine (.35 auto)
+  name: pistol magazine (9x19mm) # KS14: .35 auto -> real calibre
   components:
   - type: Tag
     tags:
@@ -41,7 +41,7 @@
   abstract: true
   parent: [ BaseItem, BaseSecurityContraband ]
   id: BaseMagazinePistolHighCapacity
-  name: machine pistol magazine (.35 auto)
+  name: machine pistol magazine (9x19mm) # KS14: .35 auto -> real calibre
   components:
   - type: Tag
     tags:
@@ -74,7 +74,7 @@
   abstract: true
   parent: [ BaseItem, BaseSecurityContraband ]
   id: BaseMagazinePistolSubMachineGun  # Yeah it's weird but it's pistol caliber
-  name: SMG magazine (.35 auto)
+  name: SMG magazine (9x19mm) # KS14: .35 auto -> real calibre
   components:
   - type: Tag
     tags:
@@ -106,7 +106,7 @@
 - type: entity
   parent: [ BaseItem, BaseSecurityContraband ]
   id: MagazinePistolSubMachineGunTopMounted
-  name: WT550 magazine (.35 auto top-mounted)
+  name: WT550 magazine (9x19mm top-mounted) # KS14: .35 auto -> real calibre
   description: Unconventional 40-round top feeding magazine for the WT550 SMG. Intended to hold general-purpose kinetic ammunition. #KS14 modified
   components:
   - type: Item
@@ -146,7 +146,7 @@
 - type: entity
   parent: MagazinePistolSubMachineGunTopMounted
   id: MagazinePistolSubMachineGunTopMountedEmpty
-  name: WT550 magazine (.35 auto top-mounted any)
+  name: WT550 magazine (9x19mm top-mounted any) # KS14: .35 auto -> real calibre
   suffix: empty
   description: Unconventional 40-round top feeding magazine for the WT550 SMG.
   components:
@@ -156,7 +156,7 @@
 - type: entity
   parent: BaseMagazinePistol
   id: MagazinePistol
-  name: pistol magazine (.35 auto)
+  name: pistol magazine (9x19mm) # KS14: .35 auto -> real calibre
   description: 14-round double-stack magazine for pistols. Intended to hold general-purpose kinetic ammunition. #KS14 modified
   components:
   - type: BallisticAmmoProvider
@@ -177,7 +177,7 @@
 - type: entity
   parent: MagazinePistol
   id: MagazinePistolEmpty
-  name: pistol magazine (.35 auto any)
+  name: pistol magazine (9x19mm any) # KS14: .35 auto -> real calibre
   suffix: empty
   description: 14-round double-stack magazine for pistols. # KS14 modified
   components:
@@ -199,7 +199,7 @@
 - type: entity
   parent: MagazinePistol
   id: MagazinePistolIncendiary
-  name: pistol magazine (.35 auto incendiary)
+  name: pistol magazine (9x19mm incendiary) # KS14: .35 auto -> real calibre
   description: 14-round double-stack magazine for pistols. Intended to hold self-igniting incendiary ammunition. #KS14 modified
   components:
   - type: BallisticAmmoProvider
@@ -226,7 +226,7 @@
 - type: entity
   parent: BaseMagazinePistol
   id: MagazinePistolPractice
-  name: pistol magazine (.35 auto practice)
+  name: pistol magazine (9x19mm practice) # KS14: .35 auto -> real calibre
   description: 14-round double-stack magazine for pistols. Intended to hold harmless practice ammunition. #KS14 modified
   components:
   - type: BallisticAmmoProvider
@@ -253,7 +253,7 @@
 - type: entity
   parent: BaseMagazinePistol
   id: MagazinePistolUranium
-  name: pistol magazine (.35 auto uranium)
+  name: pistol magazine (9x19mm uranium) # KS14: .35 auto -> real calibre
   description: 14-round double-stack magazine for pistols. Intended to hold exotic uranium-core ammunition. #KS14 modified
   components:
   - type: BallisticAmmoProvider
@@ -280,7 +280,7 @@
 - type: entity
   parent: BaseMagazinePistolSubMachineGun
   id: MagazinePistolSubMachineGun
-  name: SMG magazine (.35 auto)
+  name: SMG magazine (9x19mm) # KS14: .35 auto -> real calibre
   description: 30-round double-stack magazine for submachine guns. Intended to hold general-purpose kinetic ammunition. #KS14 modified
   components:
   - type: BallisticAmmoProvider
@@ -303,7 +303,7 @@
 - type: entity
   parent: BaseMagazinePistolSubMachineGun
   id: MagazinePistolSubMachineGunEmpty
-  name: SMG magazine (.35 auto any)
+  name: SMG magazine (9x19mm any) # KS14: .35 auto -> real calibre
   suffix: empty
   description: 30-round double-stack magazine for submachine guns. #KS14 modified
   components:
@@ -325,7 +325,7 @@
 - type: entity
   parent: BaseMagazinePistolSubMachineGun
   id: MagazinePistolSubMachineGunPractice
-  name: SMG magazine (.35 auto practice)
+  name: SMG magazine (9x19mm practice) # KS14: .35 auto -> real calibre
   description: 30-round double-stack magazine for submachine guns. Intended to hold harmless practice ammunition. #KS14 modified
   components:
   - type: BallisticAmmoProvider
@@ -352,7 +352,7 @@
 - type: entity
   parent: BaseMagazinePistolSubMachineGun
   id: MagazinePistolSubMachineGunUranium
-  name: SMG magazine (.35 auto uranium)
+  name: SMG magazine (9x19mm uranium) # KS14: .35 auto -> real calibre
   description: 30-round double-stack magazine for submachine guns. Intended to hold exotic uranium-core ammunition. #KS14 modified
   components:
   - type: BallisticAmmoProvider
@@ -379,7 +379,7 @@
 - type: entity
   parent: BaseMagazinePistolSubMachineGun
   id: MagazinePistolSubMachineGunIncendiary
-  name: SMG magazine (.35 auto incendiary)
+  name: SMG magazine (9x19mm incendiary) # KS14: .35 auto -> real calibre
   description: 30-round double-stack magazine for submachine guns. Intended to hold self-igniting incendiary ammunition. #KS14 modified
   components:
   - type: BallisticAmmoProvider
@@ -406,7 +406,7 @@
 - type: entity
   parent: BaseMagazinePistolHighCapacity
   id: MagazinePistolHighCapacityEmpty
-  name: machine pistol magazine (.35 auto any)
+  name: machine pistol magazine (9x19mm any) # KS14: .35 auto -> real calibre
   suffix: empty
   description: Custom 19-round double-stack magazine for the Viper pistol. #KS14 modified
   components:
@@ -428,7 +428,7 @@
 - type: entity
   parent: BaseMagazinePistolHighCapacity
   id: MagazinePistolHighCapacity
-  name: machine pistol magazine (.35 auto)
+  name: machine pistol magazine (9x19mm) # KS14: .35 auto -> real calibre
   description: Custom 19-round double-stack magazine for the Viper pistol. Intended to hold general-purpose kinetic ammunition. #KS14 modified
   components:
   - type: BallisticAmmoProvider
@@ -449,7 +449,7 @@
 - type: entity
   parent: BaseMagazinePistolHighCapacity
   id: MagazinePistolHighCapacityPractice
-  name: machine pistol magazine (.35 auto practice)
+  name: machine pistol magazine (9x19mm practice) # KS14: .35 auto -> real calibre
   description: Custom 19-round double-stack magazine for the Viper pistol. Intended to hold harmless practice ammunition. #KS14 modified
   components:
   - type: BallisticAmmoProvider

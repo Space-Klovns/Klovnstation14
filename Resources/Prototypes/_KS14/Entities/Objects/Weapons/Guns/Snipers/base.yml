@@ -1,0 +1,32 @@
+# A sniper rifle fed from a detachable magazine, with one round in the chamber, instead of BaseWeaponSniper's internal
+# box. It restates the parts of BaseWeaponSniper a magazine-fed gun still needs.
+- type: entity
+  abstract: true
+  parent: BaseItem
+  id: KsBaseWeaponSniperMagazineFed
+  components:
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+  - type: Clothing
+    quickEquip: false
+    slots:
+    - Back
+    - suitStorage
+  - type: KsGunFiringSmoke
+  - type: ChamberMagazineAmmoProvider
+    soundRack:
+      path: /Audio/Weapons/Guns/Cock/sf_rifle_cock.ogg
+  - type: ContainerContainer
+    containers:
+      gun_magazine: !type:ContainerSlot
+      gun_chamber: !type:ContainerSlot
+  - type: Appearance
+  - type: AmmoCounter
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_KS14/Handling/gun/ballistics/rifle/rifle_pickup1.ogg
+  - type: EmitSoundOnDrop
+    sound:
+      path: /Audio/_KS14/Handling/gun/ballistics/rifle/rifle_drop1.ogg

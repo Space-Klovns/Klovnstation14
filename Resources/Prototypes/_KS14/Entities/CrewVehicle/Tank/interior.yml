@@ -131,7 +131,7 @@
   id: KsCrewVehicleAmmoPortTankMachineGun
   categories: [ HideSpawnMenu ]
   name: machine gun loader
-  description: Feeds the machine gun beside the cannon. Hand it .30 rifle rounds, loose or boxed.
+  description: Feeds the machine gun beside the cannon. Hand it 7.62x39mm rounds, loose or boxed.
   placement:
     mode: PlaceFree
   components:
