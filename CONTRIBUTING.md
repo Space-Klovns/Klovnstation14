@@ -26,6 +26,10 @@ The main repo is public. Every `_KsModule*` submodule (`_KsModule`, `_KsModule_R
 
 Public files must build and run without the submodules, so they never reference an id that only a `_KsModule*` defines. Private additions to public prototypes go through `Partials` (§4).
 
+### Docs
+
+`Klovn/Docs/` holds public write-ups of fork features: how one works, why it was built that way, and plans for what is left. Each private module may have a `Docs/` folder of its own (`Resources/Prototypes/_KsModule/Docs/`) for what must stay private: a mode's design decisions, owner rulings, balance and story. Read the doc for an area before changing it.
+
 ## 2. The `_KS14/` rule
 
 **New Klovnstation 14 code lives under a `_KS14/` folder**, in every project tree that has one:
