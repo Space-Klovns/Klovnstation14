@@ -118,10 +118,35 @@ def main():
         if not ok:
             missing.append(f"{doc}:{number}: {kind} `{token}` not found")
 
+    absent = absent_submodules()
+    github = os.environ.get("GITHUB_ACTIONS") == "true"
     for entry in missing:
-        print(entry)
+        if github:
+            doc, number, message = entry.split(":", 2)
+            level = "warning" if absent else "error"
+            print(f"::{level} file={doc},line={number}::{message.strip()}")
+        else:
+            print(entry)
     print(f"{len(references)} references checked, {len(missing)} missing", file=sys.stderr)
+    if missing and absent:
+        # Names defined only in a module that isn't checked out look missing; a miss can't be told from that.
+        print("Not failing: these submodules aren't checked out, so names defined in them can't be found: "
+              + ", ".join(absent), file=sys.stderr)
+        return 0
     return 1 if missing else 0
+
+
+def absent_submodules():
+    """Submodules listed in .gitmodules whose folder is empty or missing (not checked out)."""
+    listing = subprocess.run(["git", "config", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$"],
+                             cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
+    absent = []
+    for line in listing:
+        path = line.split(" ", 1)[1]
+        folder = os.path.join(ROOT, path)
+        if not os.path.isdir(folder) or not os.listdir(folder):
+            absent.append(path)
+    return absent
 
 
 if __name__ == "__main__":

@@ -58,7 +58,7 @@ Shortening a section by rewriting it from scratch drops qualifiers that change h
 ## Check and review
 
 - Run `python3 Tools/_KS14/ks_check_doc_references.py`: it lists every backticked type, member, test or path in the docs
-  that no longer exists in the repository. Fix or remove each one. A placeholder it flags goes in its `IGNORED` set.
+  that no longer exists in the repository. Fix or remove each one. A placeholder it flags goes in its `IGNORED` set. CI runs it on every PR touching the docs, `Content.*`, prototypes or the engine pin (`ks-doc-references.yml`), so a rename in code fails until the docs follow; without the private modules checked out (fork PRs) misses only warn.
 - Have an agent with **no context of the change** review it strictly, reading as the agent that must follow the docs:
   lost or weakened rules (against `git diff`), contradictions between CLAUDE.md, stubs and skills, triggers missing from
   the Skills table, wrong section references, and examples that mislead. Ask for findings ranked with a concrete fix,
