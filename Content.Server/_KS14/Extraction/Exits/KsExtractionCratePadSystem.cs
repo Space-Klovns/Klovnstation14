@@ -59,7 +59,13 @@ public sealed partial class KsExtractionCratePadSystem : KsSharedExtractionCrate
     private void OnLoadCargo(Entity<KsExtractionCratePadComponent> entity, ref KsExtractionPointLoadCargoEvent args)
     {
         if (args.CargoUid == null && _itemSlotsSystem.TryEject(entity.Owner, entity.Comp.SlotId, user: null, out var crateUid))
+        {
             args.CargoUid = crateUid;
+
+            // Only once the pod is away (the ride loads cargo after launching), so a failed launch shows no beam.
+            if (entity.Comp.LaunchEffect is { } effectPrototype)
+                Spawn(effectPrototype, Transform(entity).Coordinates);
+        }
     }
 
     /// <summary>

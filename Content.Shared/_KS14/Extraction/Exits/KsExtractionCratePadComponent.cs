@@ -73,6 +73,12 @@ public sealed partial class KsExtractionCratePadComponent : Component
 
     [DataField]
     public SoundSpecifier? RefuseSound;
+
+    /// <summary>
+    ///     Spawned on the pad when the pod lifts off with its crate: the pad's beam.
+    /// </summary>
+    [DataField]
+    public EntProtoId? LaunchEffect;
 }
 
 [Serializable, NetSerializable]

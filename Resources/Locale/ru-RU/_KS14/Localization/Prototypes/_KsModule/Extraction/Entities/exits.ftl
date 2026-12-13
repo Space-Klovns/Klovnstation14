@@ -16,3 +16,6 @@ ent-KsRaidCargoPod = грузовая капсула
 # Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
 ent-KsRaidManifestCrate = ящик по манифесту
     .desc = Тяжёлый ящик со штампом грузового манифеста объекта. Нести его можно только двумя руками.
+
+# Resources/Prototypes/_KsModule/Extraction/Entities/exits.yml
+ent-KsRaidCargoPadBeam = луч грузовой площадки
