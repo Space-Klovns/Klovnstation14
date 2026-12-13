@@ -8,9 +8,9 @@ namespace Content.Server._KS14.Extraction.Deployment;
 public sealed partial class KsRaidChargeShimmerSystem : EntitySystem
 {
     [SubscribeLocalEvent]
-    private void OnChargeStarted(EntityUid uid, TransformComponent transformComponent, ref KsRaidChargeStartedEvent args)
+    private void OnChargeStarted(Entity<TransformComponent> entity, ref KsRaidChargeStartedEvent args)
     {
-        var shimmer = EnsureComp<KsRaidChargeShimmerComponent>(uid);
+        var shimmer = EnsureComp<KsRaidChargeShimmerComponent>(entity);
         shimmer.Users++;
 
         if (shimmer.Users > 1 || !ProtoMan.TryIndex(shimmer.Effects, out var effects))
@@ -18,14 +18,18 @@ public sealed partial class KsRaidChargeShimmerSystem : EntitySystem
 
         foreach (var effectId in effects.Charge)
         {
-            shimmer.Shimmers.Add(SpawnAttachedTo(effectId, transformComponent.Coordinates));
+            shimmer.Shimmers.Add(SpawnAttachedTo(effectId, entity.Comp.Coordinates));
         }
     }
 
     [SubscribeLocalEvent]
     private void OnChargeEnded(Entity<KsRaidChargeShimmerComponent> entity, ref KsRaidChargeEndedEvent args)
     {
-        entity.Comp.Users--;
+        // Removal is deferred: a stray second end finds it still stored.
+        if (entity.Comp.LifeStage > ComponentLifeStage.Running)
+            return;
+
+        entity.Comp.Users = Math.Max(0, entity.Comp.Users - 1);
         if (entity.Comp.Users > 0)
             return;
 
