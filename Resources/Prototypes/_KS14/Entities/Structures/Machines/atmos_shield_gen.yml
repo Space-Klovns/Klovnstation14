@@ -20,6 +20,9 @@
         density: 190
         layer:
         - Impassable
+  # Its own field fills its tile: without this the field stands between the generator and any hand reaching for it, and
+  # nobody could switch it off while it is up. Ignores only what is anchored in its tile, only to interact with it.
+  - type: ESInteractionIgnoreAnchoredInTile
 
   - type: Machine
     board: KsAtmosShieldGenCircuitboard

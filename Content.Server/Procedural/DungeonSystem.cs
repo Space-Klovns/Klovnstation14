@@ -69,6 +69,7 @@ public sealed partial class DungeonSystem : SharedDungeonSystem
     {
         base.Update(frameTime);
         _dungeonJobQueue.Process();
+        KsPruneFinishedJobs(); // KS14: finished jobs were never removed from _dungeonJobs
     }
 
     private void OnRoundCleanup(RoundRestartCleanupEvent ev)
@@ -252,7 +253,18 @@ public sealed partial class DungeonSystem : SharedDungeonSystem
 
         _dungeonJobs.Add(job, cancelToken);
         _dungeonJobQueue.EnqueueJob(job);
-        await job.AsTask;
+
+        // KS14 start: prune the finished job instead of leaking it (and its CancellationTokenSource)
+        try
+        {
+            await job.AsTask;
+        }
+        finally
+        {
+            _dungeonJobs.Remove(job);
+            cancelToken.Dispose();
+        }
+        // KS14 end
 
         if (job.Exception != null)
         {

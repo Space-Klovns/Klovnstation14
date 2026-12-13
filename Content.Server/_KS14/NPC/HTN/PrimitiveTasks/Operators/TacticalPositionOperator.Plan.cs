@@ -140,7 +140,35 @@ public sealed partial class TacticalPositionOperator
         if (LineOfFire)
             _plan.ShotMask = _npcLineOfFireSystem.GetShotMask(owner);
 
+        SetUpRangeBand(blackboard, owner);
         GatherCrossfire(blackboard, owner);
+    }
+
+    /// <summary>
+    ///     Turns <see cref="RangeBandReferenceCoordinatesKey"/>'s band on for this plan if the owner keeps one, and the
+    ///         hostile it keeps it from can be noticed from the band's far edge.
+    /// </summary>
+    private void SetUpRangeBand(NPCBlackboard blackboard, EntityUid owner)
+    {
+        _plan.ScoreRangeBand = false;
+
+        if (RangeBandReferenceCoordinatesKey is null ||
+            !blackboard.TryGetValue<EntityCoordinates>(RangeBandReferenceCoordinatesKey, out var rangeBandReference, _entityManager) ||
+            !blackboard.TryGetValue<float>(RangeBandMinKey, out var rangeBandMin, _entityManager) ||
+            !blackboard.TryGetValue<float>(RangeBandMaxKey, out var rangeBandMax, _entityManager) ||
+            rangeBandMin > rangeBandMax)
+            return;
+
+        // Seen only up close (unlit, in the dark): a spot in the band loses it, and the hunt for it starts over.
+        if (blackboard.TryGetEntity(RangeBandTargetKey, _entityManager, out var rangeBandTargetUid) &&
+            _npcPerceptionSystem.GetNoticeRange(owner, rangeBandTargetUid) < rangeBandMax + NoticeMargin)
+            return;
+
+        _plan.ScoreRangeBand = true;
+        _plan.RangeBandReference = _transformSystem.ToMapCoordinates(rangeBandReference);
+        _plan.RangeBandMin = rangeBandMin;
+        _plan.RangeBandMax = rangeBandMax;
+        _plan.RangeBandHardMin = MathF.Min(blackboard.GetValueOrDefault<float>(RangeBandHardMinKey, _entityManager), rangeBandMin);
     }
 
     /// <summary>

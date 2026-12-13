@@ -323,6 +323,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     ///         <paramref name="aim"/> if that is clear; else the nearest clear direction to it whose round still lands, or
     ///         passes, within <paramref name="tolerance"/> tiles of it: a target's body, or where a hostile out of sight
     ///         could be. A round into the wall beside the aim counts, if that is within it. False if there is none: hold fire.
+    ///         Unless the shooter fires through its friend anyway (<see cref="FiresThroughFriend"/>): then true, at the aim.
     ///     <para>
     ///         Friends that are down do not count: a round goes over them. Nor do those it passes through
     ///             (<see cref="PassesThrough"/>), or those behind a wall. Always clear when disabled. A lookup round the
@@ -340,7 +341,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
         GatherFriends(shooterUid, from);
 
         if (_friendAtMuzzle)
-            return false;
+            return FiresThroughFriend(shooterUid);
 
         var direction = aim.Position - from.Position;
         var distance = direction.Length();
@@ -355,7 +356,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
             return true;
 
         if (tolerance <= 0f)
-            return false;
+            return FiresThroughFriend(shooterUid);
 
         // Just clear of each friend in the way, within as far off the aim as still does the job, nearest the aim first.
         var window = MathF.Asin(MathF.Min(1f, tolerance / distance));
@@ -386,7 +387,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
             return true;
         }
 
-        return false;
+        return FiresThroughFriend(shooterUid);
     }
 
     /// <summary>
@@ -402,10 +403,23 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
         GatherFriends(shooterUid, from);
 
         if (_friendAtMuzzle)
-            return false;
+            return FiresThroughFriend(shooterUid);
 
         var direction = aim.Position - from.Position;
-        return direction.LengthSquared() < 0.0001f || !IsBlocked(MathF.Atan2(direction.Y, direction.X));
+        return direction.LengthSquared() < 0.0001f ||
+            !IsBlocked(MathF.Atan2(direction.Y, direction.X)) ||
+            FiresThroughFriend(shooterUid);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="shooterUid"/>, with a friend in the way, fires anyway, straight at its aim
+    ///         (<see cref="KsCanFireThroughFriendEvent"/>). Never, unless something says so: an untrained raid NPC, some of the time.
+    /// </summary>
+    private bool FiresThroughFriend(EntityUid shooterUid)
+    {
+        var ev = new KsCanFireThroughFriendEvent();
+        RaiseLocalEvent(shooterUid, ref ev);
+        return ev.CanFire;
     }
 
     /// <summary>

@@ -1,0 +1,27 @@
+# Where the site's response force comes through, for the few seconds before it does. The response system deletes it
+#   as the squad arrives.
+- type: entity
+  id: KsRaidResponseRift
+  name: rift
+  description: A seam in the air, getting wider.
+  components:
+  - type: Transform
+    anchored: true
+  - type: Clickable
+  - type: Sprite
+    sprite: /Textures/Effects/portal.rsi
+    layers:
+    - state: portal-blue
+      shader: unshaded
+  - type: PointLight
+    color: "#18abf5"
+    radius: 4
+    energy: 2
+  - type: AmbientSound
+    range: 8
+    volume: -4
+    sound:
+      path: /Audio/Ambience/Objects/anomaly_generator.ogg
+  - type: EmitSoundOnSpawn
+    sound:
+      path: /Audio/Effects/teleport_departure.ogg

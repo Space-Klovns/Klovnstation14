@@ -210,6 +210,30 @@ public sealed partial class NpcSquadTacticsSettings
     [DataField]
     public float SearchCohesionRange = 12f;
 
+    /// <summary>
+    ///     How far from the spot, in tiles, a member holding an area may pick somewhere to stand.
+    /// </summary>
+    [DataField]
+    public float HoldAreaRange = 6f;
+
+    /// <summary>
+    ///     The same, shut out of the room. The spot is as close as they can get, and a member should end up there and not just near it.
+    /// </summary>
+    [DataField]
+    public float ShutOutHoldRange = 3f;
+
+    /// <summary>
+    ///     How fast members get to a spot outside a room, in tiles a second: at a walk, and not as a plan reckons a sprint.
+    /// </summary>
+    [DataField]
+    public float ShutOutWalkSpeed = 2.5f;
+
+    /// <summary>
+    ///     How many members the squad needs for them to stack up outside the room and go in together. Only used with <see cref="CanStackUp"/>.
+    /// </summary>
+    [DataField]
+    public int StackUpMinMembers = 2;
+
     #endregion
 
     #region Caution
@@ -496,6 +520,146 @@ public sealed partial class NpcSquadTacticsSettings
     [DataField]
     public TimeSpan PlanChargeTimeout = TimeSpan.FromSeconds(20);
 
+    /// <summary>
+    ///     How fast a member walks, in tiles a second, to turn a walk into a plan cost.
+    /// </summary>
+    [DataField]
+    public float PlanWalkSpeed = 4.5f;
+
+    /// <summary>
+    ///     What forcing a door costs a plan, in about the seconds other steps cost.
+    /// </summary>
+    [DataField]
+    public float PlanForceDoorCost = 6f;
+
+    /// <summary>
+    ///     What going into the room costs a plan, before the risk of walking in on a gun.
+    /// </summary>
+    [DataField]
+    public float PlanEnterCost = 2f;
+
+    /// <summary>
+    ///     What breaking glass costs a plan before the time it takes to get through it, which <see cref="PlanBreakGlassDamagePerSecond"/> turns into seconds.
+    /// </summary>
+    [DataField]
+    public float PlanBreakGlassCost = 4f;
+
+    /// <summary>
+    ///     How much damage a second the squad deals to glass, to turn the damage it has to take into a plan cost.
+    /// </summary>
+    [DataField]
+    public float PlanBreakGlassDamagePerSecond = 10f;
+
+    /// <summary>
+    ///     What throwing a flashbang costs a plan.
+    /// </summary>
+    [DataField]
+    public float PlanFlashbangCost = 2f;
+
+    /// <summary>
+    ///     What throwing a grenade into the room costs a plan.
+    /// </summary>
+    [DataField]
+    public float PlanFragCost = 3f;
+
+    /// <summary>
+    ///     What getting out of sight costs a plan.
+    /// </summary>
+    [DataField]
+    public float PlanTakeCoverCost = 4f;
+
+    /// <summary>
+    ///     What patching up a wounded member costs a plan.
+    /// </summary>
+    [DataField]
+    public float PlanPatchUpCost = 3f;
+
+    /// <summary>
+    ///     What reloading or topping up ammunition costs a plan.
+    /// </summary>
+    [DataField]
+    public float PlanTopUpCost = 1.5f;
+
+    /// <summary>
+    ///     What blowing a door costs a plan, before the wait for the charge (<see cref="PlanChargeFuseCost"/>).
+    /// </summary>
+    [DataField]
+    public float PlanBlowDoorCost = 8f;
+
+    /// <summary>
+    ///     What blowing a wall costs a plan, before the wait for the charge. It is also what a detour is measured against: see <see cref="MaxDetour"/>.
+    /// </summary>
+    [DataField]
+    public float PlanBlowWallCost = 14f;
+
+    /// <summary>
+    ///     How much waiting out a charge's timer costs a plan, per second of it. Less than a second per second: nobody is exposed.
+    /// </summary>
+    [DataField]
+    public float PlanChargeFuseCost = 0.5f;
+
+    /// <summary>
+    ///     What smoke costs a plan, with the settle on top: over a grenade and under waiting at an open way, so a squad that can
+    ///         soften a room with it does, and uses a flashbang first. Whether a grenade also comes first is down to chance: see
+    ///         <see cref="PlanSmokeOverFragChance"/>.
+    /// </summary>
+    [DataField]
+    public float PlanSmokeCost = 2.5f;
+
+    /// <summary>
+    ///     How long something to throw has to leave a hand, once ordered, before something is taken to be wrong.
+    /// </summary>
+    [DataField]
+    public TimeSpan ThrowTimeout = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    ///     The longest to wait on a grenade that was thrown, should it never go off.
+    /// </summary>
+    [DataField]
+    public TimeSpan FragWaitLimit = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    ///     How often a plan under way is looked over again, to see whether the facts it was made on have changed.
+    /// </summary>
+    [DataField]
+    public TimeSpan PlanReviewInterval = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    ///     How far off the spot it was sent to a member getting out of sight may stop.
+    /// </summary>
+    [DataField]
+    public float CoverOrderRange = 12f;
+
+    /// <summary>
+    ///     How long the rest get to clear before a wired charge is set off regardless.
+    /// </summary>
+    [DataField]
+    public TimeSpan ClearingTime = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    ///     How long past when it should have gone off before a charge is given up on.
+    /// </summary>
+    [DataField]
+    public TimeSpan ChargeOverdue = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    ///     How long after a charge goes off to look at what it did.
+    /// </summary>
+    [DataField]
+    public TimeSpan BlastTime = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    ///     Anyone nearer a charge than this, in tiles, gets out of sight of it.
+    /// </summary>
+    [DataField]
+    public float ChargeDangerRange = 7f;
+
+    /// <summary>
+    ///     How long after finding nobody who could put a charge on a locker to look again.
+    /// </summary>
+    [DataField]
+    public TimeSpan LockerChargeRetry = TimeSpan.FromSeconds(2);
+
     #endregion
 
     #region Fighting
@@ -617,6 +781,89 @@ public sealed partial class NpcSquadTacticsSettings
     /// </summary>
     [DataField]
     public TimeSpan FlankCooldown = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    ///     How many members the squad needs to gather a fight at all. Not tied to <see cref="PushMinFighters"/> or <see cref="FlankMinFighters"/>.
+    /// </summary>
+    [DataField]
+    public int FightMinMembers = 2;
+
+    /// <summary>
+    ///     How many members have to be fighting the hostile for the squad to push on a reload.
+    /// </summary>
+    [DataField]
+    public int PushMinFighters = 2;
+
+    /// <summary>
+    ///     How many members have to be fighting the hostile for a second flanker to go by another route.
+    /// </summary>
+    [DataField]
+    public int FlankSecondRouteMinFighters = 5;
+
+    /// <summary>
+    ///     How long a flank goes on with nobody in the squad in sight of the hostile: the front ducking back into cover for a
+    ///         moment, while the flankers are on their way round.
+    /// </summary>
+    [DataField]
+    public TimeSpan FlankSightGrace = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    ///     How long the ways round may take to find before the flank is given up on.
+    /// </summary>
+    [DataField]
+    public TimeSpan FlankProbeTimeout = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    ///     How long a squad too spread out to flank is left before it is looked at again.
+    /// </summary>
+    [DataField]
+    public TimeSpan FlankRecheckDelay = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    ///     The least angle between two pushers' ways in, seen from the hostile: so they come at it from around it, and not all
+    ///         to one tile. In degrees in YAML.
+    /// </summary>
+    [DataField]
+    public Angle PushSpread = Angle.FromDegrees(25);
+
+    /// <summary>
+    ///     How near a live grenade, in tiles, has to be to anyone fighting, or to where one is going, for nobody to go forward or round: about the reach of a frag, and a step.
+    /// </summary>
+    [DataField]
+    public float GrenadeKeepOff = 4f;
+
+    /// <summary>
+    ///     How far round the hostile, in tiles, live grenades are looked for.
+    /// </summary>
+    [DataField]
+    public float GrenadeSearchRange = 16f;
+
+    /// <summary>
+    ///     How near the hostile, in tiles, a way round may not go; and how near the line from a fighter to it, which is the
+    ///         squad's own front.
+    /// </summary>
+    [DataField]
+    public float FlankHostileKeepOff = 3f;
+
+    /// <summary>
+    ///     How much dearer a way round is for the share of it the hostile can see: one wholly in its sight costs as much as one
+    ///         four times as long out of it at the default. In the open every way is seen, and the shortest goes; on a station, a
+    ///         way through maintenance beats one across its front. The last few tiles, where it comes out to shoot, do not count.
+    /// </summary>
+    [DataField]
+    public float FlankExposureCost = 3f;
+
+    /// <summary>
+    ///     The least time between a member calling out a push and calling it out again.
+    /// </summary>
+    [DataField]
+    public TimeSpan PushCalloutCooldown = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    ///     The least time between a member calling out a flank and calling it out again.
+    /// </summary>
+    [DataField]
+    public TimeSpan FlankCalloutCooldown = TimeSpan.FromSeconds(10);
 
     #endregion
 }

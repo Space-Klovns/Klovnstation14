@@ -1,0 +1,11 @@
+- type: shader
+  id: KsBluespaceTear
+  kind: source
+  path: "/Textures/_KS14/Shaders/bluespace_tear.swsl"
+  params:
+    progress: 0.0
+    seed: 0.0
+    strength: 0.06
+    tearWidth: 0.09
+    aspect: 0.6
+    tearColor: '#b26bff'

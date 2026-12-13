@@ -1,0 +1,8 @@
+# What a raid map's window flanks are: a grille with a reinforced window in front of it. Upstream's BaseWindow picks one
+# of its two (a GroupSelector), so a flank got either a bare grille or a window nothing held up.
+- type: entityTable
+  id: KsRaidFlankWindow
+  table: !type:AllSelector
+    children:
+    - id: Grille
+    - id: ReinforcedWindow

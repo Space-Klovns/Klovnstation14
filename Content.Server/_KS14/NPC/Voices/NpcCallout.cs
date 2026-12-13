@@ -36,4 +36,14 @@ public enum NpcCallout : byte
     ///     It sends squadmates round the hostile's side.
     /// </summary>
     Flank,
+
+    /// <summary>
+    ///     It has just seen a hostile and raises its weapon (<c>KsNpcDrawSystem</c>).
+    /// </summary>
+    Contact,
+
+    /// <summary>
+    ///     It has just seen a comrade drop, and holds fire a moment (<c>KsNpcHesitationSystem</c>).
+    /// </summary>
+    Shaken,
 }

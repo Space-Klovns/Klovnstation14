@@ -1,0 +1,10 @@
+- type: entity
+  parent: ClothingOuterVestHazard
+  id: KsClothingOuterVestHivisNt
+  name: NT hi-viz vest
+  description: A high-visibility vest in Nanotrasen blue, worn by the technicians who keep the facility's power running.
+  components:
+  - type: Sprite
+    sprite: _KS14/Clothing/OuterClothing/Vests/ntblue_hivis.rsi
+  - type: Clothing
+    sprite: _KS14/Clothing/OuterClothing/Vests/ntblue_hivis.rsi

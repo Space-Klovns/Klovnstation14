@@ -1,6 +1,7 @@
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Database;
+using Content.Shared.DoAfter;
 using Content.Shared.Examine;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
@@ -16,6 +17,7 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private ISharedAdminLogManager _adminLogManager = default!;
+    [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
 
     [Dependency] private EntityQuery<KsGeneratedFieldComponent> _fieldQuery = default!;
 
@@ -42,15 +44,46 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
             !args.Complex)
             return;
 
+        args.Handled = true;
+
+        // Switching on is always instant; switching off may take a do-after.
+        if (entity.Comp.Enabled && entity.Comp.SwitchOffDelay > TimeSpan.Zero)
+        {
+            _doAfterSystem.TryStartDoAfter(new DoAfterArgs(EntityManager, args.User, entity.Comp.SwitchOffDelay, new KsFieldGeneratorSwitchOffDoAfterEvent(), entity.Owner, target: entity.Owner)
+            {
+                BreakOnMove = true,
+                BreakOnDamage = true,
+                CancelDuplicate = false,
+            });
+            return;
+        }
+
+        Toggle(entity, args.User);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSwitchOffDoAfter(Entity<KsFieldGeneratorComponent> entity, ref KsFieldGeneratorSwitchOffDoAfterEvent args)
+    {
+        if (args.Cancelled ||
+            args.Handled ||
+            !entity.Comp.Enabled)
+            return;
+
+        args.Handled = true;
+        Toggle(entity, args.User);
+    }
+
+    private void Toggle(Entity<KsFieldGeneratorComponent> entity, EntityUid user)
+    {
         SetEnabled(entity!, !entity.Comp.Enabled);
-        _adminLogManager.Add(LogType.FieldGeneration, LogImpact.Medium, $"{ToPrettyString(args.User):user} turned {(entity.Comp.Enabled ? "on" : "off")} {ToPrettyString(entity.Owner):generator}");
+        _adminLogManager.Add(LogType.FieldGeneration, LogImpact.Medium, $"{ToPrettyString(user):user} turned {(entity.Comp.Enabled ? "on" : "off")} {ToPrettyString(entity.Owner):generator}");
 
         if (entity.Comp.Enabled)
         {
             if (TryUpdateAnchoredPosition(entity, Transform(entity)))
                 GenerateFields(entity);
         }
-        else if (entity.Comp.LinkedGeneratorUid is { } linkedUid)
+        else if (entity.Comp.LinkedGeneratorUid is { })
         {
             UnlinkAndClearFields(entity);
         }
@@ -58,12 +91,10 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
         _popupSystem.PopupPredicted(
             KsPopupMessage.Create(entity.Comp.Enabled ? "ks-field-generator-enabled" : "ks-field-generator-disabled"),
             entity.Owner,
-            args.User,
+            user,
             Filter.Empty(),
             true
         );
-
-        args.Handled = true;
     }
 
     private void SetEnabled(Entity<KsFieldGeneratorComponent?> entity, bool value)

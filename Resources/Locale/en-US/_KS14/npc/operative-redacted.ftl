@@ -87,6 +87,11 @@ ks-operative-redacted-line-flank-6 = Go around now!
 ks-operative-redacted-line-flank-7 = Take the flank.
 ks-operative-redacted-line-flank-8 = Pin them from the side.
 
+ks-operative-redacted-line-contact-1 = Contact.
+ks-operative-redacted-line-contact-2 = Hostile. Engaging.
+ks-operative-redacted-line-contact-3 = Eyes on.
+ks-operative-redacted-line-contact-4 = Target.
+
 
 ks-operative-redacted-callsign-viper-1 = Viper 1
 ks-operative-redacted-callsign-titan-1 = Titan 1

@@ -98,6 +98,17 @@ public sealed class KsTguiSection : KsSectionPanel
     }
 
     /// <summary>
+    ///     The least room between the title and its <see cref="Buttons"/> that <see cref="TitleShortfall"/> counts on.
+    /// </summary>
+    public const float TitleGap = 12f;
+
+    /// <summary>
+    ///     How much wider the title row must be to show the whole title, <see cref="TitleGap"/> and every button side by
+    ///         side; zero or less when they fit. A window that won't wrap its title buttons grows its minimum width by this.
+    /// </summary>
+    public float TitleShortfall => _titlePanel.Visible ? _titleRow.NeededWidth - _titleRow.Size.X : 0f;
+
+    /// <summary>
     ///     The title; no title and no <see cref="Buttons"/> means no title row.
     /// </summary>
     public string? Title
@@ -377,8 +388,18 @@ public sealed class KsTguiSection : KsSectionPanel
             AddChild(buttons);
         }
 
+        /// <summary>
+        ///     How wide the row must be for the whole title, <see cref="TitleGap"/> and the buttons, as of the last measure.
+        /// </summary>
+        public float NeededWidth { get; private set; }
+
         protected override Vector2 MeasureOverride(Vector2 availableSize)
         {
+            _buttons.Measure(new Vector2(float.PositiveInfinity, float.PositiveInfinity));
+            var buttonsWidth = _buttons.DesiredSize.X;
+            _label.Measure(new Vector2(float.PositiveInfinity, availableSize.Y));
+            NeededWidth = _label.DesiredSize.X + (buttonsWidth > 0f ? TitleGap + buttonsWidth : 0f);
+
             _buttons.Measure(new Vector2(availableSize.X, float.PositiveInfinity));
             _label.Measure(new Vector2(MathF.Max(0f, availableSize.X - _buttons.DesiredSize.X), availableSize.Y));
             return new Vector2(_label.DesiredSize.X + _buttons.DesiredSize.X, _label.DesiredSize.Y);

@@ -27,7 +27,8 @@ public sealed partial class NpcPerceptionSystem
     ///     A target the NPC is already watching (<paramref name="watched"/>) stays seen in the dark for a while,
     ///         and for as long as it keeps moving: the NPC follows a silhouette it already has its eyes on. Without
     ///         that, someone walking through patchy light pops in and out of existence for it. Standing still in the
-    ///         dark for <see cref="NpcPerceptionComponent.DarkTrackTime"/> loses it, and spotting a target in the
+    ///         dark for <see cref="NpcPerceptionComponent.DarkTrackTime"/> loses it (and, where it is set, so does moving
+    ///         in it for <see cref="NpcPerceptionComponent.MaxDarkTrackTime"/>), and spotting a target in the
     ///         dark in the first place needs it to be conspicuous. A cloaked target is not seen at all.
     /// </remarks>
     private bool CanSee(Entity<NpcPerceptionComponent> entity,
@@ -80,8 +81,15 @@ public sealed partial class NpcPerceptionSystem
         if (conspicuous)
             return true;
 
-        return watched is { } watchedContact &&
-            (now - watchedContact.LastConspicuous <= entity.Comp.DarkTrackTime || speed >= entity.Comp.TrackSpeed);
+        if (watched is not { } watchedContact)
+            return false;
+
+        var sinceConspicuous = now - watchedContact.LastConspicuous;
+        if (sinceConspicuous <= entity.Comp.DarkTrackTime)
+            return true;
+
+        return speed >= entity.Comp.TrackSpeed &&
+            (entity.Comp.MaxDarkTrackTime is not { } maxDarkTrackTime || sinceConspicuous <= maxDarkTrackTime);
     }
 
     /// <summary>

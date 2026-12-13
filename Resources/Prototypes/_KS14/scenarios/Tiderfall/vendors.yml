@@ -7,12 +7,12 @@
     sprite: _Crescent/Structures/syndicatearmory.rsi
   - type: CMAutomatedVendor
     sections:
-    - name: Base Gear
+    - name: ks-cm-vendor-section-base-gear
       choices: { BaseGear: 1 }
       entries:
       - id: ScenarioVendorBundleTiderfallNtBase
         recommended: true
-    - name: Loadout
+    - name: ks-cm-vendor-section-loadout
       choices: { CMClass: 1 }
       entries:
       - id: ScenarioVendorBundleTiderfallNtSecurity
@@ -36,7 +36,7 @@
         replaceSlot: *replaceSlots
       - id: ScenarioVendorBundleTiderfallNtDroneOperator
         replaceSlot: *replaceSlots
-    - name: Utilities
+    - name: ks-cm-vendor-section-utilities
       entries:
       - id: DefibrillatorCompact
         amount: 2
@@ -52,12 +52,12 @@
     sprite: _Crescent/Structures/syndicatearmory.rsi
   - type: CMAutomatedVendor
     sections:
-    - name: Base Gear
+    - name: ks-cm-vendor-section-base-gear
       choices: { BaseGear: 1 }
       entries:
       - id: ScenarioVendorBundleTiderfallSyndieBase
         recommended: true
-    - name: Loadout
+    - name: ks-cm-vendor-section-loadout
       choices: { CMClass: 1 }
       entries:
       - id: ScenarioVendorBundleTiderfallSyndieSoldier
@@ -77,7 +77,7 @@
         replaceSlot: *replaceSlots
       - id: ScenarioVendorBundleTiderfallSyndieDroneOperator
         replaceSlot: *replaceSlots
-    - name: Utilities
+    - name: ks-cm-vendor-section-utilities
       entries:
       - id: EmpGrenade
         amount: 2

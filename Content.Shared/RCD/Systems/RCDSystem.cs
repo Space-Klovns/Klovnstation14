@@ -559,7 +559,7 @@ public sealed partial class RCDSystem : EntitySystem
     {
         var prototype = ProtoMan.Index(component.ProtoId);
 
-        if (KsIsInNoBuildZone(uid, gridUid, mapGrid, position, user, popMsgs)) // KS14: no-build zones, such as spawn areas
+        if (KsIsInNoBuildZone(uid, gridUid, mapGrid, position, target, user, popMsgs)) // KS14: no-build zones, such as spawn areas, and grids whose tiles are locked
             return false;
 
         // Check that the RCD has enough ammo to get the job done
