@@ -56,11 +56,8 @@ public sealed class KsExtractionTollPredictionTest : GameTest
     private readonly EntProtoId _rule = "KsTestExtractionRuleTollPredicted";
     private readonly EntProtoId _gate = "KsTestRaidTollGatePredicted";
 
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
-    private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
 
     private const float GenerationCapSeconds = 120f;
-    private const int ClientOnlyTicks = 3;
     private const int WatchTicks = 20;
 
     [Test]
@@ -70,8 +67,8 @@ public sealed class KsExtractionTollPredictionTest : GameTest
         EntityUid mobUid = default, gateUid = default;
         await Server.WaitPost(() =>
         {
-            SEntMan.SpawnEntity(ReturnPointPrototype, testMap.GridCoords);
-            mobUid = SEntMan.SpawnAtPosition(HumanPrototype, testMap.GridCoords);
+            SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords);
+            mobUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, testMap.GridCoords);
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, mobUid);
         });
 
@@ -105,8 +102,8 @@ public sealed class KsExtractionTollPredictionTest : GameTest
         });
 
         // Short of scrip: refused on the client before the server ticks, and shown once in all.
-        await ClientActivate(gateUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await KsRaidTestHelpers.ClientActivate(Pair, gateUid);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
             // Says what the client saw, for the next failure.
@@ -132,8 +129,8 @@ public sealed class KsExtractionTollPredictionTest : GameTest
             scoring.AddScrip(ledger, (mobUid, SComp<KsRaidBodyComponent>(mobUid)), price);
         });
         await Pair.RunTicksSync(5);
-        await ClientActivate(gateUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await KsRaidTestHelpers.ClientActivate(Pair, gateUid);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() => Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.True, "the client should predict a gate it can pay locking on"));
     }
 
@@ -151,29 +148,5 @@ public sealed class KsExtractionTollPredictionTest : GameTest
     private int PopupCount(string text)
     {
         return CEntMan.System<PopupSystem>().WorldLabels.Count(label => label.Text == text);
-    }
-
-    private async Task ClientActivate(EntityUid targetUid)
-    {
-        var netCoordinates = SEntMan.GetNetCoordinates(SComp<TransformComponent>(targetUid).Coordinates);
-        // Pressed and let go: a key still down takes no second press.
-        foreach (var state in new[] { BoundKeyState.Down, BoundKeyState.Up })
-        {
-            await Client.WaitPost(() =>
-            {
-                var inputManager = Client.ResolveDependency<IInputManager>();
-                var function = ContentKeyFunctions.ActivateItemInWorld;
-                var message = new ClientFullInputCmdMessage(CGameTiming.CurTick, CGameTiming.TickFraction,
-                    inputManager.NetworkBindMap.KeyFunctionID(function))
-                {
-                    State = state,
-                    Coordinates = CEntMan.GetCoordinates(netCoordinates),
-                    Uid = ToClientUid(targetUid),
-                };
-
-                CEntMan.System<InputSystem>().HandleInputCommand(Client.ResolveDependency<IPlayerManager>().LocalSession,
-                    function, message);
-            });
-        }
     }
 }

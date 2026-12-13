@@ -45,7 +45,6 @@ public abstract class KsRaidSellBountyFixture : GameTest
     protected readonly EntProtoId Junk = "KsTestBountyJunk";
     protected readonly EntProtoId Banned = "KsTestBountyBanned";
     protected readonly EntProtoId Bag = "KsTestBountyBag";
-    protected static readonly EntProtoId HumanPrototype = "MobHuman";
 
     private KsRaidSellBountyGenerator Generator(EntProtoId ruleProto)
     {
@@ -184,7 +183,7 @@ public abstract class KsRaidSellBountyFixture : GameTest
             // The rule first: the hatch takes its rate from the ledger when it is made.
             RuleUid = SSpawnAtPosition(ruleProto ?? RuleProto, BountyMap.GridCoords);
             HatchUid = SSpawnAtPosition(HatchProto, BountyMap.GridCoords);
-            Contractor = SSpawnAtPosition(HumanPrototype, BountyMap.GridCoords);
+            Contractor = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, BountyMap.GridCoords);
             SEntMan.System<KsRaidOwnershipSystem>().SetOwner(Contractor, UserU);
         });
     }

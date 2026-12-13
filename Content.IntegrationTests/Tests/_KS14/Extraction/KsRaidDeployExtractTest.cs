@@ -30,7 +30,6 @@ public sealed class KsRaidDeployExtractTest : GameTest
     private readonly EntProtoId _pad = KsRaidTestPrototypes.Ids.PadId;
     private readonly EntProtoId _mob = KsRaidTestPrototypes.Ids.MobId;
 
-    private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
 
     /// <summary>
     ///     Game time generation may take, every attempt included; generous rather than tuned.
@@ -47,7 +46,7 @@ public sealed class KsRaidDeployExtractTest : GameTest
         EntityUid returnPointUid = default, padUid = default, mobUid = default;
         await Server.WaitPost(() =>
         {
-            returnPointUid = SEntMan.SpawnEntity(ReturnPointPrototype, testMap.GridCoords);
+            returnPointUid = SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords);
             padUid = SEntMan.SpawnEntity(_pad, testMap.GridCoords);
             mobUid = SEntMan.SpawnEntity(_mob, testMap.GridCoords);
         });
@@ -60,12 +59,12 @@ public sealed class KsRaidDeployExtractTest : GameTest
         // In through the pad.
         await Activate(mobUid, padUid);
         var deploySeconds = (float) SEntMan.GetComponent<KsRaidDeployPadComponent>(padUid).DeployDelay.TotalSeconds;
-        await RunUntil(() => MapOf(mobUid) == raidMapUid, deploySeconds * 2f + 2f);
+        await KsRaidTestHelpers.RunUntil(Pair, () => KsRaidTestHelpers.MapOf(SEntMan, mobUid) == raidMapUid, deploySeconds * 2f + 2f);
 
         await Server.WaitAssertion(() =>
         {
             var raidMap = SEntMan.GetComponent<KsRaidMapComponent>(raidMapUid);
-            Assert.That(MapOf(mobUid), Is.EqualTo(raidMapUid), "the pad should send the mob into the raid");
+            Assert.That(KsRaidTestHelpers.MapOf(SEntMan, mobUid), Is.EqualTo(raidMapUid), "the pad should send the mob into the raid");
             Assert.That(raidMap.InsertionTiles, Does.Contain(TileOf(raidMap.GridUid, mobUid)), "the mob should land on an insertion tile");
 
             var deployed = probe.Records.Where(record => record.Kind == KsRaidEventKind.Deployed).ToList();
@@ -86,11 +85,11 @@ public sealed class KsRaidDeployExtractTest : GameTest
         await Pair.RunTicksSync(1);
         await Activate(mobUid, beaconUid);
         var extractSeconds = (float) SEntMan.GetComponent<KsExtractionPointComponent>(beaconUid).ExtractDelay.TotalSeconds;
-        await RunUntil(() => MapOf(mobUid) != raidMapUid, extractSeconds * 2f + 2f);
+        await KsRaidTestHelpers.RunUntil(Pair, () => KsRaidTestHelpers.MapOf(SEntMan, mobUid) != raidMapUid, extractSeconds * 2f + 2f);
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(MapOf(mobUid), Is.EqualTo(testMap.MapUid), "the beacon should take the mob to the return point's map");
+            Assert.That(KsRaidTestHelpers.MapOf(SEntMan, mobUid), Is.EqualTo(testMap.MapUid), "the beacon should take the mob to the return point's map");
 
             var transformSystem = Server.System<SharedTransformSystem>();
             var mobPosition = transformSystem.GetWorldPosition(mobUid);
@@ -119,7 +118,7 @@ public sealed class KsRaidDeployExtractTest : GameTest
         EntityUid padUid = default, mobUid = default;
         await Server.WaitPost(() =>
         {
-            SEntMan.SpawnEntity(ReturnPointPrototype, testMap.GridCoords);
+            SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords);
             padUid = SEntMan.SpawnEntity(_pad, testMap.GridCoords);
             mobUid = SEntMan.SpawnEntity(_mob, testMap.GridCoords);
         });
@@ -142,7 +141,7 @@ public sealed class KsRaidDeployExtractTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(MapOf(mobUid), Is.EqualTo(testMap.MapUid), "the mob should never have left");
+            Assert.That(KsRaidTestHelpers.MapOf(SEntMan, mobUid), Is.EqualTo(testMap.MapUid), "the mob should never have left");
             Assert.That(probe.Records.Any(record => record.Kind == KsRaidEventKind.Deployed), Is.False, "nobody should have been deployed");
         });
     }
@@ -154,7 +153,7 @@ public sealed class KsRaidDeployExtractTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.GetComponent<DoAfterComponent>(mobUid).DoAfters, Is.Empty, $"the pad should start nothing {when}");
-            Assert.That(MapOf(mobUid), Is.EqualTo(homeMapUid), $"the mob should stay {when}");
+            Assert.That(KsRaidTestHelpers.MapOf(SEntMan, mobUid), Is.EqualTo(homeMapUid), $"the mob should stay {when}");
         });
     }
 
@@ -165,28 +164,6 @@ public sealed class KsRaidDeployExtractTest : GameTest
             Assert.That(Server.System<SharedInteractionSystem>().InteractionActivate(userUid, targetUid), Is.True,
                 $"activating {SEntMan.ToPrettyString(targetUid)} should be handled");
         });
-    }
-
-    /// <summary>
-    ///     Runs ticks until <paramref name="condition"/> holds, for at most <paramref name="capSeconds"/> of game time.
-    /// </summary>
-    private async Task RunUntil(Func<bool> condition, float capSeconds)
-    {
-        var capTicks = KsRaidTestHelpers.SecondsToTicks(Pair, capSeconds);
-        for (var tick = 0; tick < capTicks; tick++)
-        {
-            var done = false;
-            await Server.WaitPost(() => done = condition());
-            if (done)
-                return;
-
-            await Pair.RunTicksSync(1);
-        }
-    }
-
-    private EntityUid? MapOf(EntityUid uid)
-    {
-        return SEntMan.GetComponent<TransformComponent>(uid).MapUid;
     }
 
     private Vector2i TileOf(EntityUid gridUid, EntityUid uid)

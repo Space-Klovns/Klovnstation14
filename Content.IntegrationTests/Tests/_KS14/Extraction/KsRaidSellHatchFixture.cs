@@ -31,14 +31,12 @@ public abstract class KsRaidSellHatchFixture : GameTest
 
     protected const int StartingScrip = 7;
     protected const float SellRate = 0.5f;
-    protected const int ClientOnlyTicks = 3;
     protected const string LootBagContainer = "ks_test_loot_bag";
 
     protected readonly EntProtoId HatchProto = "KsTestSellHatch";
     protected readonly EntProtoId RuleProto = "KsTestTraderRule";
     protected readonly EntProtoId LootItem = "KsTestLootItem";
     protected readonly EntProtoId LootBag = "KsTestLootBag";
-    protected static readonly EntProtoId HumanPrototype = "MobHuman";
 
     protected TestMapData SellMap = default!;
     protected EntityUid RuleUid;
@@ -53,8 +51,8 @@ public abstract class KsRaidSellHatchFixture : GameTest
         await Server.WaitPost(() =>
         {
             RuleUid = SSpawnAtPosition(RuleProto, SellMap.GridCoords);
-            A1 = SSpawnAtPosition(HumanPrototype, SellMap.GridCoords);
-            A2 = SSpawnAtPosition(HumanPrototype, SellMap.GridCoords);
+            A1 = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, SellMap.GridCoords);
+            A2 = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, SellMap.GridCoords);
             HatchUid = SSpawnAtPosition(HatchProto, SellMap.GridCoords);
 
             var godmodeSystem = SEntMan.System<Content.Shared.Damage.Systems.SharedGodmodeSystem>();

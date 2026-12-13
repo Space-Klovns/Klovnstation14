@@ -37,7 +37,6 @@ public sealed class KsRaidScoringTest : GameTest
     private readonly EntProtoId _lootStackItem = "KsTestLootStackItem";
     private readonly EntProtoId _lootBag = "KsTestLootBag";
     private readonly EntProtoId _ruleProto = "KsTestLootRule";
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
     private readonly EntProtoId _filledMob = "KsTestLootFilledMob";
     private readonly EntProtoId _filledBackpack = "KsTestLootFilledBackpack";
 
@@ -143,7 +142,7 @@ public sealed class KsRaidScoringTest : GameTest
 
     private EntityUid SpawnOwnedHuman(NetUserId userId)
     {
-        var mobUid = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
+        var mobUid = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, _map.GridCoords);
         SEntMan.System<KsRaidOwnershipSystem>().SetOwner(mobUid, userId);
         return mobUid;
     }
@@ -199,7 +198,7 @@ public sealed class KsRaidScoringTest : GameTest
             var container = SEntMan.System<SharedContainerSystem>().EnsureContainer<Container>(bagUid, LootBagContainer);
             Assert.That(SEntMan.System<SharedContainerSystem>().Insert(inBagUid, container), "precondition: the item went into the bag");
 
-            var npcUid = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
+            var npcUid = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, _map.GridCoords);
             wornUid = SSpawnAtPosition(_lootClothing, _map.GridCoords);
             Assert.That(SEntMan.System<Content.Shared.Inventory.InventorySystem>().TryEquip(npcUid, wornUid, "jumpsuit", silent: true, force: true),
                 "precondition: the clothing was worn");

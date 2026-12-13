@@ -32,7 +32,6 @@ public abstract class KsRaidMissionFixture : GameTest
     protected virtual EntProtoId RuleProto => DefaultRuleProto;
 
     protected readonly EntProtoId BoardProto = "KsTestMissionBoard";
-    protected static readonly EntProtoId HumanPrototype = "MobHuman";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -69,7 +68,7 @@ public abstract class KsRaidMissionFixture : GameTest
         {
             RuleUid = SSpawnAtPosition(RuleProto, MissionMap.GridCoords);
             BoardUid = SSpawnAtPosition(BoardProto, MissionMap.GridCoords);
-            Contractor = SSpawnAtPosition(HumanPrototype, MissionMap.GridCoords);
+            Contractor = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, MissionMap.GridCoords);
             SEntMan.System<KsRaidOwnershipSystem>().SetOwner(Contractor, UserU);
         });
     }

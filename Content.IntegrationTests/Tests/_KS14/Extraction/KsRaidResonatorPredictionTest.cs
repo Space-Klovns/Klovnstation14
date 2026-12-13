@@ -42,12 +42,7 @@ public sealed class KsRaidResonatorPredictionTest : GameTest
 
     private readonly EntProtoId _console = "KsTestRaidResonatorPredictionConsole";
 
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
 
-    /// <summary>
-    ///     Client ticks run after a click while the server stands still: what the client shows by then is its own.
-    /// </summary>
-    private const int ClientOnlyTicks = 3;
 
     /// <summary>
     ///     Enough for the server to hear the click and its popup to come back.
@@ -64,7 +59,7 @@ public sealed class KsRaidResonatorPredictionTest : GameTest
         await Server.WaitPost(() =>
         {
             _consoleUid = SEntMan.SpawnAtPosition(_console, testMap.GridCoords);
-            _userUid = SEntMan.SpawnAtPosition(HumanPrototype, testMap.GridCoords.Offset(new System.Numerics.Vector2(1f, 0f)));
+            _userUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, testMap.GridCoords.Offset(new System.Numerics.Vector2(1f, 0f)));
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, _userUid);
         });
 
@@ -73,7 +68,7 @@ public sealed class KsRaidResonatorPredictionTest : GameTest
         Assert.That(component.Defended, Is.True, "precondition: the client knows the console is defended");
 
         await KsRaidTestHelpers.ClientActivate(Pair, _consoleUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(_userUid)), Is.False, "the client should predict the refusal and start no work");
@@ -94,7 +89,7 @@ public sealed class KsRaidResonatorPredictionTest : GameTest
         // Control: the same click at an undefended console starts the work there before the server hears of it.
         await SetConsole(defended: false);
         await KsRaidTestHelpers.ClientActivate(Pair, _consoleUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(_userUid)), Is.True, "the client should predict the work starting at an undefended console");

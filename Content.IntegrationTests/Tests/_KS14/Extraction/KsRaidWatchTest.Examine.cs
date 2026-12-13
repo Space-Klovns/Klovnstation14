@@ -80,7 +80,7 @@ public sealed partial class KsRaidWatchTest
             outside = new MapCoordinates(new Vector2(bounds.Right + 5f, bounds.Center.Y), SEntMan.GetComponent<TransformComponent>(_raidMapUid).MapID);
             Assert.That(Server.System<KsRaidLayoutSystem>().TryPickInsertionTile(_raidMapUid, out inside), Is.True, "precondition: the raid has an insertion tile");
 
-            _wearerUid = SEntMan.SpawnEntity(HumanPrototype, inside);
+            _wearerUid = SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.HumanPrototype, inside);
             _watchUid = SEntMan.SpawnEntity(_watch, inside);
             Assert.That(SEntMan.System<InventorySystem>().TryEquip(_wearerUid, _watchUid, GlovesSlot, force: true), Is.True, "precondition: the wearer wears it");
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, _wearerUid);

@@ -161,7 +161,7 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
             Assert.That(SEntMan.GetComponent<KsRaidSellPointComponent>(HatchUid).SellRate, Is.Null, "precondition: the hatch is shut"));
 
         await ClientSell(bui, lootUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
             Assert.That(CEntMan.IsQueuedForDeletion(Pair.ToClientUid(lootUid)), Is.False, "the client sold to a shut hatch"));
         await Pair.RunTicksSync(10);
@@ -255,7 +255,7 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
         var bui = await OpenSellUi(A2);
 
         await ClientSell(bui, lootUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
             Assert.That(CEntMan.IsQueuedForDeletion(Pair.ToClientUid(lootUid)), Is.False, "the client sold for a non-contractor"));
         await Pair.RunTicksSync(10);

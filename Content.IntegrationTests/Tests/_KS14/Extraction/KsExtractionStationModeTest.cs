@@ -41,7 +41,6 @@ public sealed class KsExtractionStationModeTest : GameTest
     private readonly EntProtoId _hatch = "KsTestSellHatch";
     private readonly EntProtoId _board = "KsTestTallyBoard";
 
-    private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
     private const float CapSeconds = 120f;
 
     private async Task<EntityUid> SpawnPlayerMob(TestMapData map, bool attach)
@@ -221,7 +220,7 @@ public sealed class KsExtractionStationModeTest : GameTest
         // A return point placed mid-raid is used from then on.
         Assert.That(await Deploy(mob), Is.True);
         EntityUid returnPoint = default;
-        await Server.WaitPost(() => returnPoint = SEntMan.SpawnEntity(ReturnPointPrototype, pointCoordinates));
+        await Server.WaitPost(() => returnPoint = SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.ReturnPointPrototype, pointCoordinates));
         await AssertExtractLandsAt(mob, rule, map, returnPoint, "a return point should win over a pad");
     }
 

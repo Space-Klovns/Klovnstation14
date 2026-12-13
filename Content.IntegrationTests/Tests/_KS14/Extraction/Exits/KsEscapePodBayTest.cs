@@ -55,7 +55,6 @@ public sealed class KsEscapePodBayTest : GameTest
     private readonly EntProtoId _podBay = "KsTestRaidPodBay";
     private readonly EntProtoId _pod = "KsTestEscapePod";
 
-    private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
     private readonly EntProtoId LivePodBayPrototype = "KsRaidEscapePodBay";
 
     private const float GenerationCapSeconds = 120f;
@@ -75,7 +74,7 @@ public sealed class KsEscapePodBayTest : GameTest
         _homeMapUid = testMap.MapUid;
         await Server.WaitPost(() =>
         {
-            SEntMan.SpawnEntity(ReturnPointPrototype, testMap.GridCoords);
+            SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords);
             _mobUid = SEntMan.SpawnEntity(_mob, testMap.GridCoords);
         });
 

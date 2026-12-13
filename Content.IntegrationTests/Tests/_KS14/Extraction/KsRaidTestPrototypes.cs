@@ -12,6 +12,11 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// </summary>
 public sealed class KsRaidTestIds
 {
+    /// <summary>
+    ///     Live ids the tests spawn, kept beside the test-only ones.
+    /// </summary>
+    public readonly EntProtoId HumanPrototype = "MobHuman";
+    public readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
     public readonly EntProtoId RuleId = "KsTestExtractionRule";
     public readonly ProtoId<KsRaidThemePrototype> ThemeId = "KsTestRaidTheme";
     public readonly EntProtoId IsolatedRuleId = "KsTestExtractionRuleIsolated";

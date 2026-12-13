@@ -45,7 +45,6 @@ public sealed class KsRaidPinpointerPredictionTest : GameTest
     private readonly EntProtoId _bag = "KsTestRaidLocatorBag";
     private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.LongRuleId;
 
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
 
     private const float GenerationCapSeconds = 120f;
 
@@ -66,7 +65,7 @@ public sealed class KsRaidPinpointerPredictionTest : GameTest
             KsRaidTestHelpers.SleepNpcs(Pair, raidMapUid);
 
             var firstBeaconCoordinates = SComp<TransformComponent>(beacons[0]).Coordinates;
-            carrierUid = SEntMan.SpawnAtPosition(HumanPrototype, firstBeaconCoordinates);
+            carrierUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, firstBeaconCoordinates);
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, carrierUid);
             locatorUid = SEntMan.SpawnAtPosition(_locator, firstBeaconCoordinates);
             Assert.That(Server.System<PinpointerSystem>().TogglePinpointer(locatorUid), Is.True, "precondition: it switches on");
@@ -143,9 +142,9 @@ public sealed class KsRaidPinpointerPredictionTest : GameTest
             KsRaidTestHelpers.SleepNpcs(Pair, raidMapUid);
 
             var beaconCoordinates = SComp<TransformComponent>(beacons[0]).Coordinates;
-            carrierUid = SEntMan.SpawnAtPosition(HumanPrototype, beaconCoordinates);
+            carrierUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, beaconCoordinates);
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, carrierUid);
-            previousCarrierUid = SEntMan.SpawnAtPosition(HumanPrototype, beaconCoordinates);
+            previousCarrierUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, beaconCoordinates);
 
             bagUid = SEntMan.SpawnAtPosition(_bag, beaconCoordinates);
             locatorUid = SEntMan.SpawnAtPosition(_locator, beaconCoordinates);
