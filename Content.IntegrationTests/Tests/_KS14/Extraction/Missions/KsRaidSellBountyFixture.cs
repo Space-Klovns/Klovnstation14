@@ -117,6 +117,7 @@ public abstract class KsRaidSellBountyFixture : GameTest
         type: KsRaidSellPointBoundUserInterface
   - type: KsRaidSellPoint
   - type: KsRaidMissionBoard
+    showInExamine: false
 
 - type: entity
   id: KsTestBountyRule

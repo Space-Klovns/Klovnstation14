@@ -12,9 +12,15 @@ public sealed partial class KsRaidSalePriceMultipleReward : KsRaidMissionReward
     [DataField]
     public float Multiple = 2f;
 
+    /// <summary>
+    ///     How the board says it: takes <c>$amount</c>.
+    /// </summary>
+    [DataField]
+    public LocId Text = "ks-extraction-reward-sale-multiple";
+
     public override KsRaidMissionRewardDisplay Describe()
     {
-        return new KsRaidMissionRewardDisplay("ks-extraction-reward-sale-multiple", Multiple);
+        return new KsRaidMissionRewardDisplay(Text, Multiple);
     }
 
     public override double GetBonusValue(in KsRaidMissionContext context)

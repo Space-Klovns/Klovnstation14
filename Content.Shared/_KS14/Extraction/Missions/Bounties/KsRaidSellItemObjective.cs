@@ -19,8 +19,14 @@ public sealed partial class KsRaidSellItemObjective : KsRaidMissionObjective
     [DataField]
     public int RaidStamp;
 
+    /// <summary>
+    ///     How the board says it: takes <c>$subject</c>.
+    /// </summary>
+    [DataField]
+    public LocId Text = "ks-extraction-mission-sell-item";
+
     public override KsRaidMissionDisplay Describe()
     {
-        return new KsRaidMissionDisplay("ks-extraction-mission-sell-item", Item);
+        return new KsRaidMissionDisplay(Text, Item);
     }
 }

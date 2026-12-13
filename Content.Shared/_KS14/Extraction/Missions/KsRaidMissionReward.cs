@@ -38,7 +38,8 @@ public abstract partial class KsRaidMissionReward
 }
 
 /// <summary>
-///     What a reward may depend on: who completes the mission, and the value of the thing handed in (a sold unit's
+///     What a reward may depend on: who completes the mission (a framework seam, §C.162: no reward reads
+///         <paramref name="Seller"/> yet), and the value of the thing handed in (a sold unit's
 ///         unit price; zero where there is none).
 /// </summary>
 public readonly record struct KsRaidMissionContext(EntityUid Seller, double SubjectValue = 0d);

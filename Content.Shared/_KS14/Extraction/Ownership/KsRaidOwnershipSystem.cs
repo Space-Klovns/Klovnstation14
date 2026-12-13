@@ -19,9 +19,6 @@ namespace Content.Shared._KS14.Extraction.Ownership;
 /// </summary>
 public sealed partial class KsRaidOwnershipSystem : EntitySystem
 {
-    public static readonly LocId RefuseStripKey = "ks-extraction-ownership-refuse-strip";
-    public static readonly LocId RefusePickupKey = "ks-extraction-ownership-refuse-pickup";
-
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
@@ -214,7 +211,7 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
             return;
 
         args.Cancel();
-        _popupSystem.PopupCursor(KsPopupMessage.Create(RefuseStripKey), args.Actor);
+        _popupSystem.PopupCursor(KsPopupMessage.Create(body.Comp.RefuseStripText), args.Actor);
     }
 
     // Class event: the engine has Entity<T> handlers only for ref events (RA0054), so this keeps the (uid, component, args) shape.
@@ -225,7 +222,7 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
             return;
 
         args.Cancel();
-        args.Reason = RefuseStripKey;
+        args.Reason = component.RefuseStripText;
     }
 
     // Class event, see above.
@@ -239,7 +236,7 @@ public sealed partial class KsRaidOwnershipSystem : EntitySystem
 
         // Building the pickup verb asks with showPopup false.
         if (args.ShowPopup)
-            _popupSystem.PopupEntity(KsPopupMessage.Create(RefusePickupKey, ("item", args.Item)), uid, uid);
+            _popupSystem.PopupEntity(KsPopupMessage.Create(component.RefusePickupText, ("item", args.Item)), uid, uid);
     }
 
     // Class event, see above. Backstop for every route into this body's hands and slots.

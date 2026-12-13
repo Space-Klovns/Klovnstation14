@@ -28,4 +28,27 @@ public sealed partial class KsRaidMissionBoardComponent : Component
     /// </summary>
     [DataField]
     public SoundSpecifier? PostedSound;
+
+    /// <summary>
+    ///     Whether examining the board lists the missions. Off on a board whose own window says it better (the sell
+    ///         hatch).
+    /// </summary>
+    [DataField]
+    public bool ShowInExamine = true;
+
+    /// <summary>
+    ///     The examine list's lines. Header: none. Open: <c>$objective</c>, <c>$reward</c>. Taken: <c>$objective</c>,
+    ///         <c>$name</c>. Empty: none.
+    /// </summary>
+    [DataField]
+    public LocId ExamineHeader = "ks-extraction-mission-examine-header";
+
+    [DataField]
+    public LocId ExamineEmpty = "ks-extraction-mission-board-empty";
+
+    [DataField]
+    public LocId ExamineOpen = "ks-extraction-mission-examine-open";
+
+    [DataField]
+    public LocId ExamineTaken = "ks-extraction-mission-examine-taken";
 }

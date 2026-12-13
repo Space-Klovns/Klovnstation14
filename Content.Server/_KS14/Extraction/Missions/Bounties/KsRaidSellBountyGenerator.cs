@@ -60,7 +60,8 @@ public sealed partial class KsRaidSellBountyGenerator : KsRaidMissionGenerator
             var item = args.Random.PickAndTake(candidates);
             output.Add(new KsRaidMissionEntry(
                 new KsRaidSellItemObjective { Item = item, RaidStamp = args.RaidStamp },
-                PremiumReward != null && args.Random.Prob(PremiumChance) ? PremiumReward : Reward));
+                PremiumReward != null && args.Random.Prob(PremiumChance) ? PremiumReward : Reward,
+                Policy));
         }
     }
 
