@@ -19,8 +19,8 @@ public sealed partial class KsExtractionTollLampComponent : Component
     public float Radius = 4f;
 
     /// <summary>
-    ///     The colour of the gate's light for each lamp state. A state without one leaves the light as it is. Keep it the
-    ///         same as the lamp layer's colours in the sprite's visualizer.
+    ///     The colour of the gate's light and of its lamp layer for each lamp state: the one place the three colours are
+    ///         written. A state without one leaves both as they are.
     /// </summary>
     [DataField]
     public Dictionary<KsExtractionTollLampState, Color> Colors = new();

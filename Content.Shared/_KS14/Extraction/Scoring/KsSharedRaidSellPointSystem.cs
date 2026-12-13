@@ -112,16 +112,16 @@ public abstract partial class KsSharedRaidSellPointSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Sets the rate the hatch pays and the key of the scrip it pays into, or closes it with a null rate. Server:
-    ///         they follow the ledger.
+    ///     Sets the rate the hatch pays and the key of the scrip it pays into from the ledger's terms, or closes it when
+    ///         there are none. Server: they follow the ledger.
     /// </summary>
-    protected void SetLedgerTerms(Entity<KsRaidSellPointComponent> sellPoint, float? sellRate, string? pointsType)
+    protected void SetLedgerTerms(Entity<KsRaidSellPointComponent> sellPoint, KsRaidLedgerTerms terms)
     {
-        if (sellPoint.Comp.SellRate == sellRate && sellPoint.Comp.PointsType == pointsType)
+        if (sellPoint.Comp.SellRate == terms.SellRate && sellPoint.Comp.PointsType == terms.PointsType)
             return;
 
-        sellPoint.Comp.SellRate = sellRate;
-        sellPoint.Comp.PointsType = pointsType;
+        sellPoint.Comp.SellRate = terms.SellRate;
+        sellPoint.Comp.PointsType = terms.PointsType;
         Dirty(sellPoint);
     }
 

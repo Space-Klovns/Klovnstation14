@@ -1,10 +1,14 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Shared.GameTicking.Components;
 
 namespace Content.Server._KS14.Extraction.Rule;
 
 public sealed partial class KsExtractionRuleSystem
 {
+    [Dependency] private EntityQuery<ActiveGameRuleComponent> _activeRuleQuery = default!;
+    [Dependency] private EntityQuery<GameRuleComponent> _gameRuleQuery = default!;
+
     /// <summary>
     ///     The raid map the entity is standing on.
     /// </summary>
@@ -109,5 +113,45 @@ public sealed partial class KsExtractionRuleSystem
             return null;
 
         return component.PhaseEnd - Timing.CurTime;
+    }
+
+    /// <summary>
+    ///     The ledger of kind <typeparamref name="T"/> to use, on a rule's entity: the running rule's, else the one of
+    ///         the rule that started last (only one runs at a time, so that is the one that ended last; an ended rule
+    ///         keeps its ledger), of two started in one tick the one spawned later. A rule added but never started
+    ///         counts as started first. One going out is skipped.
+    /// </summary>
+    public bool TryGetRuleLedger<T>(out Entity<T> ledger) where T : IComponent
+    {
+        ledger = default;
+        var found = false;
+        var latestActivatedAt = TimeSpan.Zero;
+        var latestUid = EntityUid.Invalid;
+
+        var query = EntityQueryEnumerator<T>();
+        while (query.MoveNext(out var ledgerUid, out var ledgerComponent))
+        {
+            if (ledgerComponent.LifeStage >= ComponentLifeStage.Stopping)
+                continue;
+
+            if (_activeRuleQuery.HasComp(ledgerUid))
+            {
+                ledger = (ledgerUid, ledgerComponent);
+                return true;
+            }
+
+            var activatedAt = _gameRuleQuery.CompOrNull(ledgerUid)?.ActivatedAt ?? TimeSpan.Zero;
+
+            // Entity ids only grow, so the greater was spawned later.
+            if (found && (activatedAt < latestActivatedAt || activatedAt == latestActivatedAt && ledgerUid.Id < latestUid.Id))
+                continue;
+
+            ledger = (ledgerUid, ledgerComponent);
+            latestActivatedAt = activatedAt;
+            latestUid = ledgerUid;
+            found = true;
+        }
+
+        return found;
     }
 }

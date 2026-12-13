@@ -1,8 +1,6 @@
 using Content.Server._KS14.Extraction.Events;
-using Content.Server._KS14.Extraction.Scoring;
 using Content.Shared._KS14.Extraction.Exits;
 using Content.Shared._KS14.Extraction.Ownership;
-using Content.Shared._RMC14.Vendors;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Physics;
@@ -21,14 +19,13 @@ namespace Content.Server._KS14.Extraction.Exits;
 /// </summary>
 public sealed partial class KsExtractionTollLampSystem : EntitySystem
 {
-    [Dependency] private KsRaidScoringSystem _scoringSystem = default!;
+    [Dependency] private KsExtractionTollSystem _tollSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private SharedPointLightSystem _pointLightSystem = default!;
     [Dependency] private FixtureSystem _fixtureSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
-    [Dependency] private EntityQuery<CMVendorUserComponent> _vendorUserQuery = default!;
     [Dependency] private EntityQuery<KsExtractionTollComponent> _tollQuery = default!;
 
     [SubscribeLocalEvent]
@@ -112,9 +109,9 @@ public sealed partial class KsExtractionTollLampSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The ledger, and so the key of the scrip, may have changed.
+    ///     The ledger, and so the key of the scrip, may have changed: after the gates took it, as the lamp reads it from them.
     /// </summary>
-    [SubscribeLocalEvent]
+    [SubscribeLocalEvent(after: [typeof(KsExtractionTollSystem)])]
     private void OnLedgerChanged(ref KsRaidLedgerChangedEvent args)
     {
         var query = EntityQueryEnumerator<KsExtractionTollLampComponent>();
@@ -129,13 +126,17 @@ public sealed partial class KsExtractionTollLampSystem : EntitySystem
         var state = GetState(lamp);
         _appearanceSystem.SetData(lamp, KsExtractionTollLampVisuals.State, state);
 
-        if (lamp.Comp.Colors.TryGetValue(state, out var color))
-            _pointLightSystem.SetColor(lamp, color);
+        if (!lamp.Comp.Colors.TryGetValue(state, out var color))
+            return;
+
+        // One colour for the light and the lamp layer (the client paints it), so the two never disagree.
+        _pointLightSystem.SetColor(lamp, color);
+        _appearanceSystem.SetData(lamp, KsExtractionTollLampVisuals.Color, color);
     }
 
     private KsExtractionTollLampState GetState(Entity<KsExtractionTollLampComponent> lamp)
     {
-        if (!_tollQuery.TryComp(lamp, out var tollComponent) || !_scoringSystem.TryGetLedger(out var ledger))
+        if (!_tollQuery.TryComp(lamp, out var tollComponent))
             return KsExtractionTollLampState.Amber;
 
         var able = 0;
@@ -147,7 +148,7 @@ public sealed partial class KsExtractionTollLampSystem : EntitySystem
                 continue;
 
             total++;
-            if (GetBalance(bodyUid, ledger.Comp.PointsType) >= tollComponent.Price)
+            if (_tollSystem.CanPay((lamp, tollComponent), bodyUid))
                 able++;
         }
 
@@ -155,12 +156,5 @@ public sealed partial class KsExtractionTollLampSystem : EntitySystem
             return KsExtractionTollLampState.Amber;
 
         return able == total ? KsExtractionTollLampState.Green : KsExtractionTollLampState.Blue;
-    }
-
-    private int GetBalance(EntityUid bodyUid, string pointsType)
-    {
-        return _vendorUserQuery.TryComp(bodyUid, out var vendorUserComponent)
-            ? vendorUserComponent.ExtraPoints?.GetValueOrDefault(pointsType) ?? 0
-            : 0;
     }
 }

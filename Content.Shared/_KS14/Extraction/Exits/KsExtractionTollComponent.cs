@@ -19,7 +19,7 @@ public sealed partial class KsExtractionTollComponent : Component
     ///         tells the gate's lamp.
     /// </summary>
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
-    public int Price = 150;
+    public int Price = 250;
 
     /// <summary>
     ///     The key of the scrip balance on a contractor's body (<c>CMVendorUserComponent.ExtraPoints</c>): the ledger's

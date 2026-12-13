@@ -21,7 +21,7 @@ public sealed partial class KsExtractionTollSystem : KsSharedExtractionTollSyste
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsExtractionTollComponent> toll, ref MapInitEvent args)
     {
-        SetLedgerTerms(toll, _scoringSystem.TryGetLedger(out var ledger) ? ledger.Comp.PointsType : null);
+        SetLedgerTerms(toll, _scoringSystem.GetLedgerTerms());
     }
 
     /// <summary>
@@ -30,12 +30,10 @@ public sealed partial class KsExtractionTollSystem : KsSharedExtractionTollSyste
     [SubscribeLocalEvent]
     private void OnLedgerChanged(ref KsRaidLedgerChangedEvent args)
     {
-        var pointsType = _scoringSystem.TryGetLedger(out var ledger) ? ledger.Comp.PointsType : null;
-
         var query = EntityQueryEnumerator<KsExtractionTollComponent>();
         while (query.MoveNext(out var tollUid, out var tollComponent))
         {
-            SetLedgerTerms((tollUid, tollComponent), pointsType);
+            SetLedgerTerms((tollUid, tollComponent), args.Terms);
         }
     }
 
