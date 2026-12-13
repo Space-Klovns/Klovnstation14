@@ -6,7 +6,7 @@ using Content.Shared.NodeContainer;
 namespace Content.Server._KS14.Piping.Shaping;
 
 /// <summary>
-/// Decides which neighbouring pipes a pipe being shaped joins. Shaping code (<see cref="KsPipeShapeSpawnerSystem"/>
+/// Decides which neighbouring entities with pipe nodes (pipes and devices alike) a pipe being shaped joins. Shaping code (<see cref="KsPipeShapeSpawnerSystem"/>
 /// today, pipes that reshape themselves later) asks here rather than deciding for itself, so every shaper agrees.
 /// </summary>
 public sealed partial class KsPipeJoinSystem : EntitySystem
@@ -40,6 +40,7 @@ public sealed partial class KsPipeJoinSystem : EntitySystem
     /// same node group and layer, a compatible colour, and pointing <paramref name="towards"/> it.
     /// </summary>
     /// <remarks>
+    /// Any node counts, so a device joins through whichever of its nodes points back (a pump's outlet, say).
     /// The node must already point back, because nothing reshapes an existing pipe yet. Once pipes can, a node that
     /// could be reshaped to point back joins too, and this is where that goes.
     /// </remarks>

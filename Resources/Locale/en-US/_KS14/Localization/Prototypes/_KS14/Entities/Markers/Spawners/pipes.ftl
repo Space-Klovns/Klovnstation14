@@ -1,20 +1,20 @@
 # Resources\Prototypes\_KS14\Entities\Markers\Spawners\pipes.yml
 ent-KsPipeShapeSpawnerBase = self-shaping pipe spawner
-    .desc = On map init, becomes the pipe piece that connects it to neighbouring spawners of its network and to pipes pointing at it.
+    .desc = On map init, becomes the pipe piece that connects it to neighbouring spawners of its network and to pipes and devices pointing at it.
 
 # Resources\Prototypes\_KS14\Entities\Markers\Spawners\pipes.yml
 ent-KsPipeShapeSpawnerGasPipeBase = self-shaping pipe spawner
-    .desc = On map init, becomes the pipe piece that connects it to neighbouring spawners of its network and to pipes pointing at it.
+    .desc = On map init, becomes the pipe piece that connects it to neighbouring spawners of its network and to pipes and devices pointing at it.
 
 # Resources\Prototypes\_KS14\Entities\Markers\Spawners\pipes.yml
 ent-KsPipeShapeSpawnerWaste = self-shaping pipe spawner
     .suffix = Waste
-    .desc = On map init, becomes the pipe piece that connects it to neighbouring spawners of its network and to pipes pointing at it.
+    .desc = On map init, becomes the pipe piece that connects it to neighbouring spawners of its network and to pipes and devices pointing at it.
 
 # Resources\Prototypes\_KS14\Entities\Markers\Spawners\pipes.yml
 ent-KsPipeShapeSpawnerDistro = self-shaping pipe spawner
     .suffix = Distro
-    .desc = On map init, becomes the pipe piece that connects it to neighbouring spawners of its network and to pipes pointing at it.
+    .desc = On map init, becomes the pipe piece that connects it to neighbouring spawners of its network and to pipes and devices pointing at it.
 
 # Resources\Prototypes\_KS14\Entities\Markers\Spawners\pipes.yml
 ent-KsPipeShapeSpawnerVent = self-shaping vent spawner

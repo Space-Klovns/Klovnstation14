@@ -10,8 +10,9 @@ namespace Content.Server._KS14.Piping.Shaping;
 /// </summary>
 /// <remarks>
 /// <para>
-/// It connects to neighbouring spawners and to existing pipes pointing at it that share its node group (from its
-/// shape prototypes) and <see cref="Layer"/>, with a colour <see cref="KsPipeJoinSystem.ColorsCompatible"/> accepts.
+/// It connects to neighbouring spawners, and to existing pipes and devices with a pipe node pointing at it, that
+/// share its node group (from its shape prototypes) and <see cref="Layer"/>, with a colour
+/// <see cref="KsPipeJoinSystem.ColorsCompatible"/> accepts.
 /// So differently layered networks never cross, and two parallel runs on one layer stay apart if their colours differ.
 /// </para>
 /// <para>
@@ -58,7 +59,7 @@ public sealed partial class KsPipeShapeSpawnerComponent : Component
     public PipeDirection ForcedDirections = PipeDirection.None;
 
     /// <summary>
-    /// Whether to also connect to existing pipes, as <see cref="KsPipeJoinSystem.CanJoin"/> decides.
+    /// Whether to also connect to existing pipes and devices, as <see cref="KsPipeJoinSystem.CanJoin"/> decides.
     /// </summary>
     [DataField]
     public bool ConnectToPipes = true;

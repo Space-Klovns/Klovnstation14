@@ -95,6 +95,7 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
     private readonly EntProtoId _blueVent = "KsTestPipeShapeSpawnerVentBlue";
 
     private static readonly EntProtoId StraightPipe = "GasPipeStraight";
+    private static readonly EntProtoId PressurePump = "GasPressurePump";
     private static readonly EntProtoId HalfPipeAlt1 = "GasPipeHalfAlt1";
 
     private static readonly Color Red = Color.FromHex("#ff0000");
@@ -305,8 +306,8 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
     }
 
     /// <summary>
-    ///     Existing pipes pointing at a marker are joined when their colour is compatible; ones passing by, or of
-    ///     another colour, are not.
+    ///     Existing pipes and devices pointing at a marker are joined when their colour is compatible; ones passing
+    ///     by, or of another colour, are not.
     /// </summary>
     [Test]
     public async Task JoinsPipesPointingAtIt()
@@ -317,7 +318,10 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
         // Every straight runs north-south. Around (0, 0): a neutral one above points at it, a green one below points
         // at it, and the one beside it passes by. Above (3, 0), a red one points at it.
         await Place(StraightPipe, (0, 1), (0, -1), (1, 0), (3, 1));
-        await Place(_red, (0, 0), (3, 0));
+        await Place(_red, (0, 0), (3, 0), (5, 0));
+
+        // An unrotated pump's outlet faces south, at the marker below it.
+        await Place(PressurePump, (5, 1));
         await server.WaitPost(() =>
         {
             ColorPipe(0, -1, Color.FromHex("#00ff00"));
@@ -330,6 +334,7 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
             Assert.That(DirectionAt(0, 0), Is.EqualTo(N), "Only the neutral pipe pointing at the marker should be joined.");
             Assert.That(PipeAt(0, 1)!.Value.Node.NodeGroup, Is.SameAs(PipeAt(0, 0)!.Value.Node.NodeGroup));
             Assert.That(DirectionAt(3, 0), Is.EqualTo(N), "A pipe of the marker's own colour pointing at it wasn't joined.");
+            Assert.That(DirectionAt(5, 0), Is.EqualTo(N), "A device whose node points at the marker wasn't joined.");
         });
     }
 

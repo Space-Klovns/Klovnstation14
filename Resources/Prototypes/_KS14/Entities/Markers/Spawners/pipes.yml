@@ -6,7 +6,7 @@
   parent: MarkerBase
   id: KsPipeShapeSpawnerBase
   name: self-shaping pipe spawner
-  description: On map init, becomes the pipe piece that connects it to neighbouring spawners of its network and to pipes pointing at it.
+  description: On map init, becomes the pipe piece that connects it to neighbouring spawners of its network and to pipes and devices pointing at it.
   components:
   - type: Transform
     noRot: true
