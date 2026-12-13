@@ -1,4 +1,9 @@
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
+ent-KsRaidHaulerBackpack = рюкзак носильщика
+    .desc = Латаный рюкзак со вмятиной в форме бочки на спине.
+    .gender = male
+
+# Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
 ent-KsMobRaidFootsoldier = пехотинец Синдиката
     .desc = Падальщик Синдиката.
 
@@ -21,8 +26,3 @@ ent-KsMobRaidFootsoldierC20r = пехотинец Синдиката
 ent-KsMobRaidFootsoldierHauler = пехотинец Синдиката
     .suffix = Рейд, носильщик
     .desc = { ent-KsMobRaidFootsoldier.desc }
-
-# Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
-ent-KsRaidHaulerBackpack = рюкзак носильщика
-    .desc = Латаный рюкзак со вмятиной в форме бочки на спине.
-    .gender = male

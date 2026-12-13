@@ -70,22 +70,22 @@ public sealed partial class KsRaidResonatorControlComponent : Component
     public SoundSpecifier? DeniedSound = new SoundPathSpecifier("/Audio/Machines/custom_deny.ogg");
 
     [DataField]
-    public LocId StartAbortLine = "ks-raid-resonator-control-start-abort";
+    public LocId StartAbortLine = "ks-extraction-resonator-control-start-abort";
 
     [DataField]
-    public LocId DefendedLine = "ks-raid-resonator-control-defended";
+    public LocId DefendedLine = "ks-extraction-resonator-control-defended";
 
     [DataField]
-    public LocId NothingToAbortLine = "ks-raid-resonator-control-idle-use";
+    public LocId NothingToAbortLine = "ks-extraction-resonator-control-idle-use";
 
     [DataField]
-    public LocId ExamineIdle = "ks-raid-resonator-control-examine-idle";
+    public LocId ExamineIdle = "ks-extraction-resonator-control-examine-idle";
 
     [DataField]
-    public LocId ExamineWindingUp = "ks-raid-resonator-control-examine-winding-up";
+    public LocId ExamineWindingUp = "ks-extraction-resonator-control-examine-winding-up";
 
     [DataField]
-    public LocId ExamineRunning = "ks-raid-resonator-control-examine-running";
+    public LocId ExamineRunning = "ks-extraction-resonator-control-examine-running";
 }
 
 /// <summary>
