@@ -43,6 +43,41 @@ public sealed class KsRaidReachTest
     }
 
     [Test]
+    public void TestFirstReachedStopsAtTheNearestTarget()
+    {
+        var walkable = Draw(
+            [
+                "S.#..",
+                "..#.F",
+                ".....",
+                "##.##",
+                "U.#.V",
+            ],
+            out var named);
+
+        var visited = new HashSet<Vector2i>();
+        var reached = KsRaidReach.FirstReached(new[] { named['S'] }, walkable.Contains, tile => tile == named['F'] || tile == named['U'], visited, walkable.Count);
+        var none = KsRaidReach.FirstReached(new[] { named['S'] }, walkable.Contains, _ => false, new HashSet<Vector2i>(), walkable.Count);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(reached, Is.EqualTo(named['F']), "F is nearer on foot than the walled-off U");
+            Assert.That(visited, Does.Not.Contain(named['V']), "the walk stopped at F, short of the far tile V");
+            Assert.That(none, Is.Null);
+        });
+    }
+
+    [Test]
+    public void TestFirstReachedCountsASourceAsReached()
+    {
+        var walkable = new HashSet<Vector2i> { Vector2i.Zero };
+
+        var reached = KsRaidReach.FirstReached(new[] { Vector2i.Zero }, walkable.Contains, tile => tile == Vector2i.Zero, new HashSet<Vector2i>(), walkable.Count);
+
+        Assert.That(reached, Is.EqualTo(Vector2i.Zero));
+    }
+
+    [Test]
     public void TestWalkingDistanceGoesRoundWalls()
     {
         var walkable = Draw(

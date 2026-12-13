@@ -36,6 +36,23 @@ public sealed partial class DungeonJob
         };
 
         var gateRooms = KsConnectorRoomPool(gen.GateRooms, straightOnly: true);
+        var (beltSlots, bulkheadSlots) = KsSortGateSlots(preset, sectors, presetTransform);
+
+        if (!await KsPlaceBulkheadGates(gen, dungeon, sectors, gateRooms, bulkheadSlots, reservedTiles, random))
+            return;
+
+        if (!await KsPlaceBeltGates(gen, dungeon, sectors, core, gateRooms, beltSlots, reservedTiles, random))
+            return;
+
+        dungeon.KsSectors = sectors;
+        dungeon.Rebuild();
+    }
+
+    /// <summary>
+    ///     The preset's gate slots turned into grid tiles: the belt's, and each bulkhead's by number.
+    /// </summary>
+    private (List<Box2i> Belt, List<Box2i>[] Bulkheads) KsSortGateSlots(DungeonPresetPrototype preset, KsDungeonSectors sectors, Matrix3x2 presetTransform)
+    {
         var beltSlots = new List<Box2i>();
         var bulkheadSlots = new List<Box2i>[4];
 
@@ -71,7 +88,21 @@ public sealed partial class DungeonJob
             bulkheadSlots[bulkhead].Add(slot);
         }
 
-        // Bulkheads: as many gates as drawn for each, in its slots in a random order.
+        return (beltSlots, bulkheadSlots);
+    }
+
+    /// <summary>
+    ///     Bulkheads: as many gates as drawn for each, in its slots in a random order. False if the job was cancelled.
+    /// </summary>
+    private async Task<bool> KsPlaceBulkheadGates(
+        KsSectorDunGen gen,
+        Dungeon dungeon,
+        KsDungeonSectors sectors,
+        List<KsDungeonConnectorRoomPrototype> gateRooms,
+        List<Box2i>[] bulkheadSlots,
+        HashSet<Vector2i> reservedTiles,
+        Random random)
+    {
         if (sectors.Quartered)
         {
             for (var bulkhead = 0; bulkhead < 4; bulkhead++)
@@ -94,12 +125,27 @@ public sealed partial class DungeonJob
                     await SuspendDungeon();
 
                     if (!ValidateResume())
-                        return;
+                        return false;
                 }
             }
         }
 
-        // Belt: away round the core from every connector's outer door and from each other.
+        return true;
+    }
+
+    /// <summary>
+    ///     Belt: away round the core from every connector's outer door and from each other. False if the job was cancelled.
+    /// </summary>
+    private async Task<bool> KsPlaceBeltGates(
+        KsSectorDunGen gen,
+        Dungeon dungeon,
+        KsDungeonSectors sectors,
+        KsDungeonCore core,
+        List<KsDungeonConnectorRoomPrototype> gateRooms,
+        List<Box2i> beltSlots,
+        HashSet<Vector2i> reservedTiles,
+        Random random)
+    {
         sectors.PlannedBeltGates = random.Next(gen.MinBeltGates, gen.MaxBeltGates + 1);
         var connectorBearings = new List<Angle>();
 
@@ -135,11 +181,10 @@ public sealed partial class DungeonJob
             await SuspendDungeon();
 
             if (!ValidateResume())
-                return;
+                return false;
         }
 
-        dungeon.KsSectors = sectors;
-        dungeon.Rebuild();
+        return true;
     }
 
     /// <summary>
