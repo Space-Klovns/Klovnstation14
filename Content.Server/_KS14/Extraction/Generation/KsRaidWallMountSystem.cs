@@ -11,8 +11,9 @@ namespace Content.Server._KS14.Extraction.Generation;
 ///     Turns the wall mounts the dungeon left facing something nobody can use them from. A mount is used from the
 ///         side it faces, so one that faces a wall, a window or the void is dead weight. Whatever put them there, a
 ///         generator layer or a room template that was mapped that way, it is turned towards a walkable tile beside its
-///         wall; one whose wall has no such side (a corner of the facility) is removed, as nobody could ever use it. Run once on the finished dungeon, before the raid places
-///         fixtures of its own, which face the right way already.
+///         wall; one whose wall has no such side (a corner of the facility) is removed, as nobody could ever use it.
+///         Run once on the finished dungeon, before the raid places fixtures of its own, which face the right way
+///         already.
 /// </summary>
 public sealed partial class KsRaidWallMountSystem : EntitySystem
 {
@@ -20,6 +21,33 @@ public sealed partial class KsRaidWallMountSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
     [Dependency] private EntityQuery<AirtightComponent> _airtightQuery = default!;
+    [Dependency] private EntityQuery<WallMountComponent> _wallMountQuery = default!;
+
+    /// <summary>
+    ///     Every wall mount standing straight on <paramref name="grid"/>, with its tile, sorted by tile
+    ///         (<see cref="KsTileOrder"/>), then by uid: the grid's own children, not every mount of every map.
+    /// </summary>
+    public List<(EntityUid Uid, Vector2i Tile)> GetMounts(Entity<MapGridComponent> grid)
+    {
+        var mounts = new List<(EntityUid Uid, Vector2i Tile)>();
+        var children = Transform(grid.Owner).ChildEnumerator;
+        while (children.MoveNext(out var childUid))
+        {
+            if (!_wallMountQuery.HasComp(childUid))
+                continue;
+
+            var coordinates = Transform(childUid).Coordinates;
+            mounts.Add((childUid, _mapSystem.TileIndicesFor(grid.Owner, grid.Comp, coordinates)));
+        }
+
+        mounts.Sort((first, second) =>
+        {
+            var byTile = KsTileOrder.Compare(first.Tile, second.Tile);
+            return byTile != 0 ? byTile : first.Uid.CompareTo(second.Uid);
+        });
+
+        return mounts;
+    }
 
     /// <summary>
     ///     Turns every wall mount on <paramref name="grid"/> that faces no usable side towards one, and removes those
@@ -31,13 +59,10 @@ public sealed partial class KsRaidWallMountSystem : EntitySystem
         var turned = 0;
         var useless = new List<EntityUid>();
 
-        var mounts = AllEntityQuery<WallMountComponent, TransformComponent>();
-        while (mounts.MoveNext(out var uid, out var wallMountComponent, out var transformComponent))
+        foreach (var (uid, tile) in GetMounts(grid))
         {
-            if (transformComponent.GridUid != grid.Owner)
-                continue;
-
-            var tile = _mapSystem.TileIndicesFor(grid.Owner, grid.Comp, transformComponent.Coordinates);
+            var wallMountComponent = _wallMountQuery.Comp(uid);
+            var transformComponent = Transform(uid);
             if ((KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Blocked) == 0)
                 continue;
 

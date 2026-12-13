@@ -46,6 +46,13 @@ public sealed partial class KsRaidConnectorSecurity
     public int ShieldRowDepth = 2;
 
     /// <summary>
+    ///     The fewest tiles, the generators' two included, a row of the room may have to take the forcefield pair; a
+    ///         narrower row is passed over for one further in.
+    /// </summary>
+    [DataField]
+    public int ShieldRowMinLength = 3;
+
+    /// <summary>
     ///     A hazard light on each side of a connector's gate, or of its forcefield pair's row (so one by each approach);
     ///         null places none. Switched on and fed by the power bus.
     /// </summary>
