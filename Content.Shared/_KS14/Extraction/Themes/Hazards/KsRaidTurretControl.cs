@@ -31,8 +31,8 @@ public sealed partial class KsRaidTurretControl
     public EntProtoId? RoomSign;
 
     /// <summary>
-    ///     A hazard light mounted on the nearest free wall tile within two of each warning sign at the doors into the turrets' sector; null places none. It is
-    ///         switched on and fed by the power bus, so it goes out with the plant. Drawn from no random stream.
+    ///     A hazard light on each side of each signed door into the turrets' sector, the two on opposite jambs, by the
+    ///         gate standard; null places none. It is switched on and fed by the power bus, so it goes out with the plant. Drawn from no random stream.
     /// </summary>
     [DataField]
     public EntProtoId? HazardLight;

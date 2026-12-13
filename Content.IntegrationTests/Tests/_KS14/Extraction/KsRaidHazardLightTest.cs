@@ -26,8 +26,8 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// <summary>
 ///     The hazard lights a theme hangs at its hazards (<c>hazardLight</c> on the hot rooms, breaches, gates, turret
 ///         control and plant). Mechanism, on test lights standing in for the stock one, one prototype per anchor kind so each
-///         is counted on its own: each stands against a wall within <see cref="KsRaidHazardLightSystem.MountReach"/>
-///         of its anchor, is a bus load, and goes dark with the plant. Content: the stock yellow hazard light, given
+///         is counted on its own: each stands against a wall within <see cref="KsRaidHazardLightSystem.JambReach"/>
+///         of its door or site, is a bus load, and goes dark with the plant. Content: the stock yellow hazard light, given
 ///         through data as it is, shines when the plant is on and is dark when it is off.
 /// </summary>
 [TestFixture]
@@ -199,6 +199,11 @@ public sealed class KsRaidHazardLightTest : GameTest
     private static readonly int[] GateSeeds = [1, 2, 3];
     private const int HazardSeed = 1;
 
+    /// <summary>
+    ///     How far, in tiles on either axis, from a checkpoint's first tile its lights are looked for.
+    /// </summary>
+    private const int CheckpointReach = 4;
+
     private List<(EntityUid Uid, Vector2i Tile)> GetLights(EntityUid mapUid, EntProtoId prototype)
     {
         var gridUid = GetGridUid(mapUid);
@@ -251,8 +256,8 @@ public sealed class KsRaidHazardLightTest : GameTest
     }
 
     /// <summary>
-    ///     A generated powered raid: the plant's light stands within reach of the generator and the hot-room and breach
-    ///         lights by a door of their rooms, each against a wall and on the bus; the stock hazard light is lit with
+    ///     A generated powered raid: the plant's lights stand at the jambs of its room's doors and the hot-room and
+    ///         breach lights at a door's jamb, each against a wall and on the bus; the stock hazard light is lit with
     ///         the plant on and dark with it off; the test lights likewise.
     /// </summary>
     [Test]
@@ -278,9 +283,19 @@ public sealed class KsRaidHazardLightTest : GameTest
             var grid = SComp<MapGridComponent>(raidMap.GridUid);
 
             var plantLights = GetLights(raidMapUid, _stockLight);
-            Assert.That(plantLights, Has.Count.EqualTo(1), "the plant has one hazard light");
-            var generatorTile = raidPower.PlantTiles[0];
-            Assert.That(Reach(plantLights[0].Tile, generatorTile), Is.LessThanOrEqualTo(KsRaidHazardLightSystem.MountReach), "beside the plant");
+            Assert.That(plantLights, Is.Not.Empty, "the plant's room has hazard lights");
+            var tiles = SEntMan.System<KsRaidTileSystem>().ClassifyTiles((raidMap.GridUid, grid));
+            var plantDoors = KsRaidTileSystem.GetRoomDoors(raidMap, raidMap.Rooms[raidPower.PlantRoom], tiles).ConvertAll(door => door.Door);
+            Assert.That(plantDoors, Has.Count.GreaterThan(0), "precondition: the plant's room has a door");
+            Assert.That(plantLights, Has.Count.LessThanOrEqualTo(2 * plantDoors.Count), "at most one light per side of each door of the plant's room");
+            foreach (var (_, tile) in plantLights)
+            {
+                Assert.That(
+                    plantDoors.Exists(door => Reach(door, tile) <= KsRaidHazardLightSystem.JambReach),
+                    Is.True,
+                    $"the plant light at {tile} should be at a jamb of a door of the plant's room");
+            }
+
             AssertAgainstWall(raidMapUid, plantLights, "the plant light");
             stock.AddRange(plantLights.Select(light => light.Uid));
 
@@ -300,8 +315,13 @@ public sealed class KsRaidHazardLightTest : GameTest
             Assert.That(breachLights.Count > 0, Is.EqualTo(hazard.Breaches.Count > 0), "and of the breaches");
             foreach (var (_, tile) in hotLights.Concat(breachLights))
             {
-                Assert.That(doors.Exists(door => Reach(door, tile) <= KsRaidHazardLightSystem.MountReach + 1), Is.True, $"the light at {tile} should be by a door");
+                Assert.That(doors.Exists(door => Reach(door, tile) <= KsRaidHazardLightSystem.JambReach), Is.True, $"the light at {tile} should be at a door's jamb");
             }
+
+            // Both sides of a door are lit, so some light hangs on a hot room's own floor, which is reserved only
+            // after its doors are marked.
+            var hotRoomTiles = hazard.HotRooms.SelectMany(roomIndex => raidMap.Rooms[roomIndex].Tiles).ToHashSet();
+            Assert.That(hotLights.Exists(light => hotRoomTiles.Contains(light.Tile)), Is.True, "a hot room's doors are lit from inside too");
 
             AssertAgainstWall(raidMapUid, hotLights, "a hot-room light");
             AssertAgainstWall(raidMapUid, breachLights, "a breach light");
@@ -374,7 +394,7 @@ public sealed class KsRaidHazardLightTest : GameTest
                     var axis = KsRaidHazardLightSystem.GetApproachAxis(tiles, fixture.Tiles);
                     var offsets = checkpointLights
                         .Select(light => (light.Tile - fixture.Tiles[0]))
-                        .Where(offset => Math.Max(Math.Abs(offset.X), Math.Abs(offset.Y)) <= 2 * KsRaidHazardLightSystem.MountReach)
+                        .Where(offset => Math.Max(Math.Abs(offset.X), Math.Abs(offset.Y)) <= CheckpointReach)
                         .Select(offset => offset.X * axis.X + offset.Y * axis.Y)
                         .ToList();
                     Assert.That(offsets, Is.Not.Empty, $"seed {seed}: a light by the checkpoint at {fixture.Tiles[0]}");
