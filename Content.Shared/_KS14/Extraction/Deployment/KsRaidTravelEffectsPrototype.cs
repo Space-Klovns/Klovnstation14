@@ -19,6 +19,12 @@ public sealed partial class KsRaidTravelEffectsPrototype : IPrototype
     public List<EntProtoId> Departure = new();
 
     /// <summary>
+    ///     Kept on a fixture for as long as someone holds on to it (<see cref="KsRaidChargeStartedEvent"/>).
+    /// </summary>
+    [DataField]
+    public List<EntProtoId> Charge = new();
+
+    /// <summary>
     ///     Spawned where the traveller now is.
     /// </summary>
     [DataField]

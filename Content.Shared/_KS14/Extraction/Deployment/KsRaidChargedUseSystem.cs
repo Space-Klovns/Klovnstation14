@@ -86,12 +86,18 @@ public abstract partial class KsRaidChargedUseSystem<TComp, TDoAfterEvent> : Ent
         if (!_doAfterSystem.TryStartDoAfter(doAfter))
             return;
 
+        var startedEvent = new KsRaidChargeStartedEvent(args.User);
+        RaiseLocalEvent(entity, ref startedEvent);
+
         _popupSystem.PopupEntity(KsPopupMessage.Create(use.ChargingMessage, ("user", args.User)), entity, type: PopupType.Medium);
         _audioSystem.PlayPredicted(use.ChargeSound, entity, args.User);
     }
 
     private void OnDoAfter(Entity<TComp> entity, ref TDoAfterEvent args)
     {
+        var endedEvent = new KsRaidChargeEndedEvent(args.User);
+        RaiseLocalEvent(entity, ref endedEvent);
+
         if (args.Handled || args.Cancelled)
             return;
 

@@ -1,4 +1,6 @@
+using Content.Shared._KS14.Extraction.Deployment;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Extraction.Deployment;
 
@@ -8,4 +10,4 @@ namespace Content.Server._KS14.Extraction.Deployment;
 ///         that sends a mob.
 /// </summary>
 [ByRefEvent]
-public readonly record struct KsRaidTraveledEvent(EntityUid TravelerUid, EntityCoordinates Origin, EntityCoordinates Destination);
+public readonly record struct KsRaidTraveledEvent(EntityUid TravelerUid, EntityCoordinates Origin, EntityCoordinates Destination, ProtoId<KsRaidTravelEffectsPrototype> Effects);

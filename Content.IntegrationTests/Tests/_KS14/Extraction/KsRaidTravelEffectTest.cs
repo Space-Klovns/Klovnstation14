@@ -1,6 +1,7 @@
 #nullable enable
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Deployment;
+using Content.Shared._KS14.Extraction.Deployment;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -22,6 +23,8 @@ public sealed class KsRaidTravelEffectTest : GameTest
   id: KsTestTravelDeparture
 - type: entity
   id: KsTestTravelArrival
+- type: entity
+  id: KsTestTravelCrate
 - type: ksRaidTravelEffects
   id: KsTestTravelEffects
   departure:
@@ -33,6 +36,8 @@ public sealed class KsRaidTravelEffectTest : GameTest
     // Not static: these only exist in the test YAML above.
     private readonly EntProtoId _departure = "KsTestTravelDeparture";
     private readonly EntProtoId _arrival = "KsTestTravelArrival";
+    private readonly ProtoId<KsRaidTravelEffectsPrototype> _effects = "KsTestTravelEffects";
+    private readonly EntProtoId _crate = "KsTestTravelCrate";
     private static readonly EntProtoId MobPrototype = "MobHuman";
 
     [Test]
@@ -48,7 +53,7 @@ public sealed class KsRaidTravelEffectTest : GameTest
             originCoords = origin.GridCoords;
             destinationCoords = destination.GridCoords;
             mobUid = SEntMan.SpawnEntity(MobPrototype, originCoords);
-            Assert.That(Server.System<KsRaidTravelSystem>().TryTravel(mobUid, destinationCoords), Is.True);
+            Assert.That(Server.System<KsRaidTravelSystem>().TryTravel(mobUid, destinationCoords, _effects), Is.True);
         });
 
         await Server.WaitAssertion(() =>
@@ -58,6 +63,25 @@ public sealed class KsRaidTravelEffectTest : GameTest
             Assert.That(CountAt(_arrival, destination.MapUid), Is.EqualTo(1), "arrival effect where it landed");
             Assert.That(CountAt(_arrival, origin.MapUid), Is.EqualTo(0), "no arrival effect at the origin");
             Assert.That(SEntMan.GetComponent<TransformComponent>(mobUid).MapUid, Is.EqualTo(destination.MapUid));
+        });
+    }
+
+    [Test]
+    public async Task CratesTravelWithoutEffects()
+    {
+        var origin = await Pair.CreateTestMap();
+        var destination = await Pair.CreateTestMap();
+
+        await Server.WaitPost(() =>
+        {
+            var crateUid = SEntMan.SpawnEntity(_crate, origin.GridCoords);
+            Assert.That(Server.System<KsRaidTravelSystem>().TryTravel(crateUid, destination.GridCoords, _effects), Is.True);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountAt(_departure, origin.MapUid), Is.Zero, "a crate should leave no flash");
+            Assert.That(CountAt(_arrival, destination.MapUid), Is.Zero, "and arrive in none");
         });
     }
 
