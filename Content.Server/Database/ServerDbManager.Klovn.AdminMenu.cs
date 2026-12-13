@@ -19,6 +19,11 @@ public partial interface IServerDbManager
         IReadOnlyCollection<Guid> userIds,
         bool includeNotes,
         bool includeBans);
+
+    /// <summary>
+    ///     The accounts that ever shared an address or hardware id with this one, from its whole connection history.
+    /// </summary>
+    Task<KsAdminPlayerConnections> KsGetAdminMenuPlayerConnectionsAsync(Guid userId);
 }
 
 public sealed partial class ServerDbManager
@@ -36,5 +41,11 @@ public sealed partial class ServerDbManager
     {
         DbReadOpsMetric.Inc();
         return RunDbCommand(() => _db.KsGetAdminMenuPlayerRecordsAsync(userIds, includeNotes, includeBans));
+    }
+
+    public Task<KsAdminPlayerConnections> KsGetAdminMenuPlayerConnectionsAsync(Guid userId)
+    {
+        DbReadOpsMetric.Inc();
+        return RunDbCommand(() => _db.KsGetAdminMenuPlayerConnectionsAsync(userId));
     }
 }

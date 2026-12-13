@@ -7,12 +7,12 @@
     xmlns:atmosTab="clr-namespace:Content.Client.Administration.UI.Tabs.AtmosTab"
     xmlns:tabs="clr-namespace:Content.Client.Administration.UI.Tabs"
     xmlns:round="clr-namespace:Content.Client._KS14.Administration.AdminMenu.Round"
-    xmlns:playerTab="clr-namespace:Content.Client.Administration.UI.Tabs.PlayerTab"
+    xmlns:players="clr-namespace:Content.Client._KS14.Administration.AdminMenu.Players"
     xmlns:objectsTab="clr-namespace:Content.Client.Administration.UI.Tabs.ObjectsTab"
     xmlns:panic="clr-namespace:Content.Client.Administration.UI.Tabs.PanicBunkerTab"
     Title="{Loc 'admin-menu-title'}"
     SetSize="1100 640"
-    MinSize="820 420">
+    MinSize="900 420">
     <BoxContainer Orientation="Vertical" Margin="6" SeparationOverride="6">
         <!-- tgui's top tabs sit inside a Section, never loose on the window -->
         <ksTgui:KsTguiSection Fitted="True">
@@ -21,14 +21,14 @@
 
         <!-- Exactly one page is visible; each page takes the room the window has -->
         <ksTgui:KsSectionPanel VerticalExpand="True" HorizontalExpand="True" BaronColor="#1B1B1E">
-            <Control Name="PageHost" Margin="2">
+            <Control Name="PageHost" Access="Public" Margin="2">
                 <adminTab:AdminTab Name="AdminPage" Visible="False"/>
                 <adminbusTab:AdminbusTab Name="AdminbusPage" Visible="False"/>
                 <atmosTab:AtmosTab Name="AtmosPage" Visible="False"/>
                 <round:KsAdminRoundTab Name="RoundPage" Visible="False"/>
                 <tabs:ServerTab Name="ServerPage" Visible="False"/>
                 <panic:PanicBunkerTab Name="PanicBunkerControl" Access="Public" Visible="False"/>
-                <playerTab:PlayerTab Name="PlayerTabControl" Access="Public" Visible="False"/>
+                <players:KsAdminPlayersTab Name="PlayerTabControl" Access="Public" Visible="False"/>
                 <objectsTab:ObjectsTab Name="ObjectsTabControl" Access="Public" Visible="False"/>
             </Control>
         </ksTgui:KsSectionPanel>

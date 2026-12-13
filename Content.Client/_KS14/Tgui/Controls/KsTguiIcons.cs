@@ -108,4 +108,9 @@ public static class KsTguiIcons
     public const string Users = "\uf0c0";
     public const string Gavel = "\uf0e3";
     public const string Cubes = "\uf1b3";
+    public const string Ghost = "\uf6e2";
+    public const string LocationArrow = "\uf124";
+    public const string FileLines = "\uf15c";
+    public const string NoteSticky = "\uf249";
+    public const string Link = "\uf0c1";
 }

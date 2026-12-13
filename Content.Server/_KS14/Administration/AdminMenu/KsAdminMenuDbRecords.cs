@@ -49,6 +49,8 @@ public sealed record KsAdminUnbanRecord(Guid? UnbanningAdmin, string? UnbanningA
 /// </summary>
 /// <param name="ServerBanCount">Bans placed on the account itself.</param>
 /// <param name="HasActiveBan">Whether any server ban on the account is neither pardoned nor expired. An open role ban is not a ban from the server.</param>
+/// <param name="SharedByAddress">Other accounts whose last connection came from the address this account last connected from, online or not.</param>
+/// <param name="SharedByHwid">Other accounts whose last connection came from this account's hardware id.</param>
 public sealed record KsAdminPlayerRecord(
     Guid UserId,
     DateTime? FirstSeen,
@@ -62,4 +64,11 @@ public sealed record KsAdminPlayerRecord(
     int? LastBanId,
     string? LastBanReason,
     DateTime? LastBanTime,
-    bool? HasActiveBan);
+    bool? HasActiveBan,
+    List<KsAdminBanAccount> SharedByAddress,
+    List<KsAdminBanAccount> SharedByHwid);
+
+/// <summary>
+///     The accounts that share an address or a hardware id with one account at any point in its connection history.
+/// </summary>
+public sealed record KsAdminPlayerConnections(List<KsAdminBanAccount> ByAddress, List<KsAdminBanAccount> ByHwid);

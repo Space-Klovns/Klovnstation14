@@ -21,10 +21,10 @@ public sealed class KsAdminMenuPlayerRecordsTest : GameTest
 
     private IServerDbManager _db = default!;
 
-    private async Task<Guid> AddAccount(string name)
+    private async Task<Guid> AddAccount(string name, IPAddress? address = null, ImmutableTypedHwid? hwid = null)
     {
         var id = Guid.NewGuid();
-        await _db.UpdatePlayerRecordAsync(new NetUserId(id), $"{name}{id.ToString("N")[..8]}", IPAddress.Loopback, null);
+        await _db.UpdatePlayerRecordAsync(new NetUserId(id), $"{name}{id.ToString("N")[..8]}", address ?? IPAddress.Loopback, hwid);
         return id;
     }
 
@@ -139,5 +139,82 @@ public sealed class KsAdminMenuPlayerRecordsTest : GameTest
             Assert.That(records[player].LastSeenAddress, Is.EqualTo(IPAddress.Loopback));
             Assert.That(records[unknown].FirstSeen, Is.Null, "an account the database has never seen has no first-seen");
         });
+    }
+
+    [Test]
+    public async Task SharedConnectionsAreOtherAccountsOnTheSameAddressOrHardware()
+    {
+        _db = Server.ResolveDependency<IServerDbManager>();
+        var sharedAddress = IPAddress.Parse("203.0.113.21");
+        var sharedHwid = new ImmutableTypedHwid(ImmutableArray.Create<byte>(9, 8, 7, 6, 5), HwidType.Modern);
+        var otherKindHwid = new ImmutableTypedHwid(ImmutableArray.Create<byte>(9, 8, 7, 6, 5), HwidType.Legacy);
+
+        var subject = await AddAccount("subject", sharedAddress, sharedHwid);
+        var sameAddress = await AddAccount("sameaddr", sharedAddress, new ImmutableTypedHwid(ImmutableArray.Create<byte>(1), HwidType.Modern));
+        var sameHardware = await AddAccount("samehw", IPAddress.Parse("203.0.113.22"), sharedHwid);
+        var sameBytesOtherKind = await AddAccount("otherkind", IPAddress.Parse("203.0.113.24"), otherKindHwid);
+        var stranger = await AddAccount("stranger", IPAddress.Parse("203.0.113.23"), null);
+
+        var records = await _db.KsGetAdminMenuPlayerRecordsAsync([subject, stranger], includeNotes: false, includeBans: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(records[subject].SharedByAddress.Select(account => account.UserId), Is.EquivalentTo(new[] { sameAddress }),
+                "an account that is not even online counts, and the account itself does not");
+            Assert.That(records[subject].SharedByHwid.Select(account => account.UserId), Is.EquivalentTo(new[] { sameHardware }),
+                "the same bytes of another kind of hardware id are not the same hardware");
+            Assert.That(records[subject].SharedByAddress.Single().Name, Does.StartWith("sameaddr"), "names come with the ids");
+            Assert.That(records[stranger].SharedByAddress, Is.Empty);
+            Assert.That(records[stranger].SharedByHwid, Is.Empty);
+            Assert.That(sameBytesOtherKind, Is.Not.EqualTo(Guid.Empty));
+        });
+    }
+
+    [Test]
+    public async Task ConnectionHistoryFindsAccountsThatSharedAnythingEver()
+    {
+        _db = Server.ResolveDependency<IServerDbManager>();
+        var oldAddress = IPAddress.Parse("203.0.113.31");
+        var newAddress = IPAddress.Parse("203.0.113.32");
+        var oldHwid = new ImmutableTypedHwid(ImmutableArray.Create<byte>(4, 4, 4), HwidType.Modern);
+        var newHwid = new ImmutableTypedHwid(ImmutableArray.Create<byte>(5, 5, 5), HwidType.Modern);
+        var otherKindHwid = new ImmutableTypedHwid(ImmutableArray.Create<byte>(4, 4, 4), HwidType.Legacy);
+
+        async Task Connect(Guid id, string name, IPAddress address, ImmutableTypedHwid? hwid, ConnectionDenyReason? denied = null)
+        {
+            await _db.AddConnectionLogAsync(new NetUserId(id), name, address, hwid, 0f, denied, 0);
+        }
+
+        var subject = Guid.NewGuid();
+        var oldNeighbour = Guid.NewGuid();
+        var oldHardware = Guid.NewGuid();
+        var denied = Guid.NewGuid();
+        var stranger = Guid.NewGuid();
+        var otherKind = Guid.NewGuid();
+
+        // The subject moved on from the old address and hardware, so a last-seen comparison would never find these.
+        await Connect(subject, "subject", oldAddress, oldHwid);
+        await Connect(subject, "subject", newAddress, newHwid);
+        await Connect(oldNeighbour, "oldneighbour", oldAddress, null);
+        await Connect(oldHardware, "oldhardware", IPAddress.Parse("203.0.113.40"), oldHwid);
+        await Connect(denied, "denied", newAddress, null, ConnectionDenyReason.Ban);
+        await Connect(stranger, "stranger", IPAddress.Parse("203.0.113.41"), null);
+        await Connect(otherKind, "otherkind", IPAddress.Parse("203.0.113.42"), otherKindHwid);
+
+        var connections = await _db.KsGetAdminMenuPlayerConnectionsAsync(subject);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(connections.ByAddress.Select(account => account.UserId), Is.EquivalentTo(new[] { oldNeighbour, denied }),
+                "an address used once long ago counts, and a refused connection is still a connection");
+            Assert.That(connections.ByHwid.Select(account => account.UserId), Is.EquivalentTo(new[] { oldHardware }),
+                "hardware used once long ago counts, other kinds of hardware id do not");
+            Assert.That(connections.ByAddress.Single(account => account.UserId == oldNeighbour).Name, Is.EqualTo("oldneighbour"));
+            Assert.That(connections.ByAddress.Concat(connections.ByHwid).Select(account => account.UserId), Does.Not.Contain(subject));
+            Assert.That(connections.ByAddress.Concat(connections.ByHwid).Select(account => account.UserId), Does.Not.Contain(stranger));
+        });
+
+        var none = await _db.KsGetAdminMenuPlayerConnectionsAsync(Guid.NewGuid());
+        Assert.That(none.ByAddress.Concat(none.ByHwid), Is.Empty, "an account with no history has no connections to share");
     }
 }

@@ -161,6 +161,17 @@ public abstract partial class ServerDbBase
                 .Select(message => message.PlayerUserId!.Value));
         }
 
+        // Every account that last connected from the same address or hardware id, whether or not it is online now.
+        var addresses = players.Values.Select(player => player.LastSeenAddress).OfType<IPAddress>().Distinct().ToList();
+        var hwids = players.Values.Select(player => player.LastSeenHWId?.Hwid).OfType<byte[]>().ToList();
+        var neighbours = addresses.Count == 0 && hwids.Count == 0
+            ? new List<Player>()
+            : await context.Player
+                .AsNoTracking()
+                .Where(other => (other.LastSeenAddress != null && addresses.Contains(other.LastSeenAddress))
+                                || (other.LastSeenHWId != null && hwids.Contains(other.LastSeenHWId.Hwid)))
+                .ToListAsync();
+
         var bansByUser = new Dictionary<Guid, List<PlayerBan>>();
         if (includeBans)
         {
@@ -226,10 +237,65 @@ public abstract partial class ServerDbBase
                 lastBanId,
                 lastBanReason,
                 lastBanTime,
-                hasActiveBan);
+                hasActiveBan,
+                player?.LastSeenAddress == null
+                    ? new List<KsAdminBanAccount>()
+                    : neighbours
+                        .Where(other => other.UserId != id && player.LastSeenAddress.Equals(other.LastSeenAddress))
+                        .Select(other => new KsAdminBanAccount(other.UserId, other.LastSeenUserName))
+                        .ToList(),
+                player?.LastSeenHWId == null
+                    ? new List<KsAdminBanAccount>()
+                    : neighbours
+                        .Where(other => other.UserId != id && other.LastSeenHWId != null
+                                        && other.LastSeenHWId.Type == player.LastSeenHWId.Type
+                                        && other.LastSeenHWId.Hwid.AsSpan().SequenceEqual(player.LastSeenHWId.Hwid))
+                        .Select(other => new KsAdminBanAccount(other.UserId, other.LastSeenUserName))
+                        .ToList());
         }
 
         return records;
+    }
+
+    /// <summary>
+    ///     Every other account that ever connected, successfully or not, from an address or with a hardware id that this one
+    ///         connected with. Reads the whole connection log for the account and so is for one player at a time, on demand.
+    /// </summary>
+    public async Task<KsAdminPlayerConnections> KsGetAdminMenuPlayerConnectionsAsync(Guid userId)
+    {
+        await using var db = await GetDb();
+        var context = db.DbContext;
+
+        var own = await context.ConnectionLog
+            .AsNoTracking()
+            .Where(log => log.UserId == userId)
+            .Select(log => new { log.Address, log.HWId })
+            .Distinct()
+            .ToListAsync();
+
+        var addresses = own.Select(log => log.Address).Distinct().ToList();
+        var hwids = own.Where(log => log.HWId != null).Select(log => log.HWId!.Hwid).ToList();
+        if (addresses.Count == 0 && hwids.Count == 0)
+            return new KsAdminPlayerConnections(new List<KsAdminBanAccount>(), new List<KsAdminBanAccount>());
+
+        var neighbours = await context.ConnectionLog
+            .AsNoTracking()
+            .Where(log => log.UserId != userId
+                          && (addresses.Contains(log.Address) || (log.HWId != null && hwids.Contains(log.HWId.Hwid))))
+            .OrderByDescending(log => log.Time)
+            .ToListAsync();
+
+        // Newest first, so the first name seen for an account is the last it connected as.
+        List<KsAdminBanAccount> Accounts(IEnumerable<ConnectionLog> logs) => logs
+            .GroupBy(log => log.UserId)
+            .Select(group => new KsAdminBanAccount(group.Key, group.First().UserName))
+            .ToList();
+
+        var ownHwids = own.Where(log => log.HWId != null).Select(log => log.HWId!).ToList();
+        return new KsAdminPlayerConnections(
+            Accounts(neighbours.Where(log => addresses.Contains(log.Address))),
+            Accounts(neighbours.Where(log => log.HWId != null
+                                             && ownHwids.Any(own => own.Type == log.HWId.Type && own.Hwid.AsSpan().SequenceEqual(log.HWId.Hwid)))));
     }
 
     private static async Task<Dictionary<Guid, int>> CountRemarks(IQueryable<Guid> owners)

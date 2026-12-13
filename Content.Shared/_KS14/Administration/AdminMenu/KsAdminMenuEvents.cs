@@ -1,3 +1,4 @@
+using Robust.Shared.Network;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Administration.AdminMenu;
@@ -18,11 +19,98 @@ public sealed class KsAdminMenuPlayersRequestEvent(int requestId) : EntityEventA
 ///         plurals follow its own culture and not the server's.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class KsAdminMenuPlayersEvent(int requestId, KsAdminMenuRoundInfo round) : EntityEventArgs
+public sealed class KsAdminMenuPlayersEvent(int requestId, KsAdminMenuRoundInfo round, List<KsAdminMenuPlayerExtras> players) : EntityEventArgs
 {
     public readonly int RequestId = requestId;
     public readonly KsAdminMenuRoundInfo Round = round;
+
+    /// <summary>
+    ///     What the Players page shows beyond the player list every admin already receives, one entry per player.
+    /// </summary>
+    public readonly List<KsAdminMenuPlayerExtras> Players = players;
 }
+
+/// <summary>
+///     Asks the server to open the admin logs window on one player, as the player panel's logs button does. Needs the
+///         Logs flag; the server checks it.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class KsAdminMenuOpenPlayerLogsEvent(NetUserId userId) : EntityEventArgs
+{
+    public readonly NetUserId UserId = userId;
+}
+
+/// <summary>
+///     Asks the server for the full connection history of one player, to list every other account that ever connected from
+///         the same address or hardware id. Costs the server a query over the connection log, so it is sent on demand, for one
+///         player at a time, and never for the whole list.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class KsAdminMenuPlayerDetailsRequestEvent(NetUserId userId) : EntityEventArgs
+{
+    public readonly NetUserId UserId = userId;
+}
+
+/// <summary>
+///     The answer to <see cref="KsAdminMenuPlayerDetailsRequestEvent"/>.
+/// </summary>
+/// <param name="userId">The player asked about.</param>
+/// <param name="addressCount">Other accounts that ever connected from an address this account connected from.</param>
+/// <param name="hwidCount">Other accounts that ever connected with a hardware id this account connected with.</param>
+/// <param name="addressNames">Names of the first, null without the Pii flag, as is <paramref name="hwidNames"/>.</param>
+[Serializable, NetSerializable]
+public sealed class KsAdminMenuPlayerDetailsEvent(
+    NetUserId userId,
+    int addressCount,
+    int hwidCount,
+    List<string>? addressNames,
+    List<string>? hwidNames) : EntityEventArgs
+{
+    public readonly NetUserId UserId = userId;
+    public readonly int AddressCount = addressCount;
+    public readonly int HwidCount = hwidCount;
+    public readonly List<string>? AddressNames = addressNames;
+    public readonly List<string>? HwidNames = hwidNames;
+}
+
+/// <summary>
+///     What the Players page knows about one player beyond the stock player list. A field the receiving admin's flags do not
+///         cover is null (or empty), never a placeholder, and the server leaves it out rather than the client hiding it.
+/// </summary>
+/// <param name="FirstSeen">When the account was first recorded (UTC), null for an account the database has never seen.</param>
+/// <param name="ConnectedFor">How long the player has been connected as of sending, null when offline. A span and not a time, so the client's clock does not matter.</param>
+/// <param name="SharedAddressCount">Other accounts whose last connection came from the same address, online or not.</param>
+/// <param name="SharedHwidCount">Other accounts whose last connection came from the same hardware id.</param>
+/// <param name="SharedWith">Names of the accounts behind both counts. Only sent to an admin with the Pii flag.</param>
+/// <param name="NotesCount">Admin notes. Null without the flag to view notes, as are the next two.</param>
+/// <param name="WatchlistCount">Watchlist entries.</param>
+/// <param name="MessageCount">Admin messages.</param>
+/// <param name="ServerBanCount">Server bans that name the account or match its address or hardware id. Null without the Ban flag, as are the fields down to <paramref name="HasActiveBan"/>.</param>
+/// <param name="RoleBanCount">Role bans placed on the account.</param>
+/// <param name="LastBanId">The newest server ban.</param>
+/// <param name="LastBanReason">Its reason, which is player data and not UI text.</param>
+/// <param name="LastBanTime">When it was placed (UTC).</param>
+/// <param name="HasActiveBan">Whether any of those server bans is neither pardoned nor expired.</param>
+/// <param name="Address">The player's address, or the last the database saw. Only sent to an admin with the Pii flag, as is <paramref name="Hwid"/>.</param>
+[Serializable, NetSerializable]
+public sealed record KsAdminMenuPlayerExtras(
+    NetUserId UserId,
+    DateTime? FirstSeen,
+    TimeSpan? ConnectedFor,
+    int SharedAddressCount,
+    int SharedHwidCount,
+    List<string>? SharedWith,
+    int? NotesCount,
+    int? WatchlistCount,
+    int? MessageCount,
+    int? ServerBanCount,
+    int? RoleBanCount,
+    int? LastBanId,
+    string? LastBanReason,
+    DateTime? LastBanTime,
+    bool? HasActiveBan,
+    string? Address,
+    string? Hwid);
 
 /// <summary>
 ///     What the server knows about the round that the client does not: its id, and the preset it runs.

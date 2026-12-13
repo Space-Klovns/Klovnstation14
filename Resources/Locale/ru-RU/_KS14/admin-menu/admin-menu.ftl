@@ -17,3 +17,68 @@ ks-admin-menu-round-level = { $level ->
    *[postround] Раунд окончен
 }
 ks-admin-menu-round-players-value = В сети: { $online }, за раунд: { $total }
+
+# The Players page (Content.Client/_KS14/Administration/AdminMenu/Players)
+ks-admin-menu-players-first-seen = Впервые
+ks-admin-menu-players-connected = В игре
+ks-admin-menu-players-notes = Заметки
+ks-admin-menu-players-bans = Баны
+ks-admin-menu-players-address = IP
+ks-admin-menu-players-links = Ссылки
+ks-admin-menu-players-pending = …
+ks-admin-menu-players-offline = Не в сети
+ks-admin-menu-players-refresh = Снова запросить у сервера даты первого входа, заметки, баны и общие подключения.
+ks-admin-menu-players-first-seen-tooltip = Впервые замечен { $time } UTC
+ks-admin-menu-players-shared-header-tooltip = Делит подключение с другим аккаунтом.
+ks-admin-menu-players-shared-tooltip = Другой аккаунт последний раз подключался с того же адреса ({ $address }) или оборудования ({ $hwid }).
+ks-admin-menu-players-shared-with = Общее с: { $names }
+ks-admin-menu-players-notes-tooltip = { $notes ->
+    [one] { $notes } заметка
+    [few] { $notes } заметки
+   *[many] { $notes } заметок
+}, { $watchlists ->
+    [one] { $watchlists } запись в списке наблюдения
+    [few] { $watchlists } записи в списке наблюдения
+   *[many] { $watchlists } записей в списке наблюдения
+}, { $messages ->
+    [one] { $messages } сообщение
+    [few] { $messages } сообщения
+   *[many] { $messages } сообщений
+}
+ks-admin-menu-players-bans-tooltip = { $servers ->
+    [one] { $servers } бан на сервере
+    [few] { $servers } бана на сервере
+   *[many] { $servers } банов на сервере
+}, { $roles ->
+    [one] { $roles } бан роли
+    [few] { $roles } бана роли
+   *[many] { $roles } банов роли
+}
+ks-admin-menu-players-bans-tooltip-last = { ks-admin-menu-players-bans-tooltip }. Последний, №{ $id }: { $reason }
+
+ks-admin-menu-duration-days = { $days }д { $hours }ч
+ks-admin-menu-duration-hours = { $hours }ч { $minutes }м
+ks-admin-menu-duration-minutes = { $minutes }м
+
+ks-admin-menu-link-orbit = Облететь этого игрока.
+ks-admin-menu-link-jump = Телепортироваться к этому игроку.
+ks-admin-menu-link-panel = Открыть панель игрока.
+ks-admin-menu-link-logs = Открыть админские логи по этому игроку.
+ks-admin-menu-link-notes = Открыть заметки об этом игроке.
+ks-admin-menu-link-bans = Открыть список банов этого игрока.
+ks-admin-menu-link-no-entity = у него нет тела в игре
+ks-admin-menu-link-orbit-needs-ghost = вы не призрак
+ks-admin-menu-link-unavailable = { $link } Недоступно: { $reason }.
+ks-admin-menu-players-shared-click = Нажмите, чтобы просмотреть все прошлые подключения.
+ks-admin-menu-players-details-title = Общие подключения: { $player }
+ks-admin-menu-players-details-address = { $count ->
+    [one] Ещё 1 аккаунт подключался с того же адреса.
+    [few] Ещё { $count } аккаунта подключались с того же адреса.
+   *[other] Ещё { $count } аккаунтов подключались с того же адреса.
+}
+ks-admin-menu-players-details-hwid = { $count ->
+    [one] Ещё 1 аккаунт подключался с того же оборудования.
+    [few] Ещё { $count } аккаунта подключались с того же оборудования.
+   *[other] Ещё { $count } аккаунтов подключались с того же оборудования.
+}
+ks-admin-menu-players-details-more = ...и ещё { $count }.
