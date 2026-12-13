@@ -112,10 +112,11 @@ public sealed partial class KsRaidTileSystem
 
             foreach (var roomIndex in groups[groupIndex].Rooms)
             {
+                // A room's bounds hold its last row and column (the dungeon grows them tile by tile).
                 var bounds = raidMap.Rooms[roomIndex].Bounds;
                 var distance = Math.Max(
-                    Math.Max(bounds.Left - tile.X, tile.X - (bounds.Right - 1)),
-                    Math.Max(bounds.Bottom - tile.Y, tile.Y - (bounds.Top - 1)));
+                    Math.Max(bounds.Left - tile.X, tile.X - bounds.Right),
+                    Math.Max(bounds.Bottom - tile.Y, tile.Y - bounds.Top));
                 if (distance >= bestDistance)
                     continue;
 

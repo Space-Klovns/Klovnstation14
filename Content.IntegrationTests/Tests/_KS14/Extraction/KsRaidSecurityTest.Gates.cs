@@ -28,6 +28,7 @@ public sealed partial class KsRaidSecurityTest
     private readonly ProtoId<KsRaidThemePrototype> _doorwaysTheme = "KsTestRaidThemeGateDoorways";
     private readonly ProtoId<KsRaidThemePrototype> _everywhereTheme = "KsTestRaidThemeGateEverywhere";
     private readonly ProtoId<KsRaidThemePrototype> _countsTheme = "KsTestRaidThemeGateCounts";
+    private readonly ProtoId<KsRaidThemePrototype> _throatsTheme = "KsTestRaidThemeGateThroats";
 
     // Fixed, so a failure is the same failure on every run; layouts that are discarded are skipped.
     private static readonly int[] GateSeeds = [1, 2, 3, 4];
@@ -35,8 +36,8 @@ public sealed partial class KsRaidSecurityTest
     // Generation is time-sliced across ticks; a generous cap, not a tuned wait.
     private const int MaxTicksPerDungeon = 20000;
 
-    // Spacing and safe distance 0, so only the rule under test holds a gate back. Throats chance 0: they are not
-    // the kinds under test.
+    // Spacing and safe distance 0, so only the rule under test holds a gate back. Throats chance 0 but in the
+    // throats theme: elsewhere they are not the kinds under test.
     [TestPrototypes]
     private const string GatePrototypes = @"
 - type: ksRaidTheme
@@ -154,6 +155,31 @@ public sealed partial class KsRaidSecurityTest
       minSpacing: 0
       safeDistance: 0
       rows: { min: 1, max: 2 }
+  - ring: Core
+
+- type: ksRaidTheme
+  id: KsTestRaidThemeGateThroats
+  dungeon: KsTestDungeonSectored
+  requireCore: true
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 2
+  minReachableRooms: 3
+  zones:
+  - ring: Outer
+    passageSecurity:
+      gate: KsTeslaGateBusFed
+      chance: 1
+      maxPerZone: 1000
+      minSpacing: 0
+      safeDistance: 0
+  - ring: Belt
+    passageSecurity:
+      gate: KsTeslaGateBusFed
+      chance: 1
+      maxPerZone: 1000
+      minSpacing: 0
+      safeDistance: 0
   - ring: Core
 ";
 
@@ -370,6 +396,45 @@ public sealed partial class KsRaidSecurityTest
         });
 
         Assert.That(gates, Is.GreaterThan(0), "precondition: no gate was placed on any layout");
+    }
+
+    /// <summary>
+    ///     A gate in every narrow passage the data allows, so some would close off the only walk out: those are left
+    ///         open.
+    /// </summary>
+    [Test]
+    public async Task ThroatGatesLeaveAWayOut()
+    {
+        var throats = 0;
+        await ForEachGatedLayout(_throatsTheme, (_, raidMap, security, label) =>
+        {
+            throats += security.Fixtures.Count(fixture => fixture.Kind == KsRaidSecurityKind.PassageGate);
+            var before = InsertionsWithAWayOut(raidMap.Comp, new HashSet<Vector2i>());
+            Assert.That(before, Is.Not.Empty, $"precondition: {label}: no insertion can walk to an extraction even with no gates");
+            Assert.That(InsertionsWithAWayOut(raidMap.Comp, security.ReservedTiles), Is.EquivalentTo(before),
+                $"{label}: a throat gate should never close off an insertion's last gate-free way to an extraction");
+        });
+
+        Assert.That(throats, Is.GreaterThan(0), "precondition: no throat gate was placed on any layout");
+    }
+
+    /// <summary>
+    ///     A room's bounds hold its last column and row, so a tile two steps right of (or above) a room is two from
+    ///         it, nearer than a room three away. The far room's group comes first, so a tie would pick it.
+    /// </summary>
+    [Test]
+    public void TilesBesideARoomCountItsLastColumnAndRow()
+    {
+        var raidMap = new KsRaidMapComponent();
+        raidMap.Rooms.Add(new KsRaidRoom { Bounds = new Box2i(0, 0, 2, 2) });
+        raidMap.Rooms.Add(new KsRaidRoom { Bounds = new Box2i(7, 0, 9, 2) });
+        raidMap.Rooms.Add(new KsRaidRoom { Bounds = new Box2i(0, 7, 2, 9) });
+        var groups = new List<(int Zone, List<int> Rooms)> { (0, [1, 2]), (0, [0]) };
+
+        Assert.That(KsRaidTileSystem.GetGroupIndexOfTile(raidMap, groups, new Vector2i(4, 1), zone: 0), Is.EqualTo(1),
+            "a tile two right of a room should go to that room's group, not to one three away");
+        Assert.That(KsRaidTileSystem.GetGroupIndexOfTile(raidMap, groups, new Vector2i(1, 4), zone: 0), Is.EqualTo(1),
+            "a tile two above a room should go to that room's group, not to one three away");
     }
 
     [Test]

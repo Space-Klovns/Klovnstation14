@@ -1,12 +1,13 @@
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Extraction;
-using Content.Shared.Wall;
 using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Extraction.Hazards;
 
 public sealed partial class KsRaidBreachSystem
 {
+    [Dependency] private KsRaidWallMountSystem _wallMountSystem = default!;
+
     /// <summary>
     ///     The wall tiles a fissure bites at its ends (<see cref="Content.Shared._KS14.Extraction.Themes.Hazards.KsRaidZoneBreaches.WallBites"/>):
     ///         past each end tile of the room, the tile in line with it, where it is wall and nothing but void lies
@@ -82,13 +83,8 @@ public sealed partial class KsRaidBreachSystem
     private HashSet<Vector2i> GetMountedWalls(Entity<MapGridComponent> grid)
     {
         var mounted = new HashSet<Vector2i>();
-        var query = AllEntityQuery<WallMountComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out _, out var transformComponent))
+        foreach (var (uid, tile) in _wallMountSystem.GetMounts(grid))
         {
-            if (transformComponent.GridUid != grid.Owner)
-                continue;
-
-            var tile = _mapSystem.TileIndicesFor(grid.Owner, grid.Comp, transformComponent.Coordinates);
             if (!_raidTileSystem.TryGetMountTile(uid, tile, out _))
                 mounted.Add(tile);
         }
