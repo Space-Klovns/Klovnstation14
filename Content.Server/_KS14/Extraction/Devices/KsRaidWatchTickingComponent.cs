@@ -10,6 +10,6 @@ public sealed partial class KsRaidWatchTickingComponent : Component
     [ViewVariables, AutoPausedField]
     public TimeSpan NextTick;
 
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public TimeSpan Interval;
 }

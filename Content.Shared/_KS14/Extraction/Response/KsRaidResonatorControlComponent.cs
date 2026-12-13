@@ -53,6 +53,14 @@ public sealed partial class KsRaidResonatorControlComponent : Component
     public TimeSpan PurgeEnd;
 
     /// <summary>
+    ///     One of the Redacted's crew stands near enough to keep a contractor from stopping the override. Only the server
+    ///         knows where the crew are, so it sets this and networks it, and both sides refuse a contractor by it: the
+    ///         client predicts the refusal instead of a do-after the server would cancel.
+    /// </summary>
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
+    public bool Defended;
+
+    /// <summary>
     ///     How long a contractor works at the console to stop the override.
     /// </summary>
     [DataField]
@@ -87,14 +95,7 @@ public sealed partial class KsRaidResonatorControlComponent : Component
 public sealed partial class KsRaidResonatorAbortDoAfterEvent : SimpleDoAfterEvent;
 
 /// <summary>
-///     Asked before a contractor starts, and again as they finish, stopping the override: may they? Answered by whatever knows
-///         who defends the console. Pure.
-/// </summary>
-[ByRefEvent]
-public record struct KsRaidResonatorCanAbortEvent(EntityUid User, bool Cancelled = false);
-
-/// <summary>
-///     A contractor has worked at the console until the override should stop, and may. Raised on the console, on both
+///     A contractor has worked at the console until the override should stop, and the console was not defended. Raised on the console, on both
 ///         sides: only the server's override system answers it.
 /// </summary>
 [ByRefEvent]

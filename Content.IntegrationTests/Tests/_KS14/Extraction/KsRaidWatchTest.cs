@@ -7,6 +7,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Devices;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Devices;
@@ -451,6 +452,31 @@ public sealed class KsRaidWatchTest : GameTest
         });
         await Pair.RunTicksSync(5);
         Assert.That(await CountAllLabels(), Is.Zero, "a response or a power change on another raid is not this wearer's");
+    }
+
+    /// <summary>
+    ///     The override starting buzzes every watch on its raid; winding up, or an override on another raid, does not.
+    /// </summary>
+    [Test]
+    public async Task OverrideStartBuzzesTheWearerOnTheRaidMap()
+    {
+        await SetUp();
+        var buzz = Message("ks-extraction-watch-override");
+        var end = await ServerTime() + TimeSpan.FromMinutes(1);
+        var otherMapUid = EntityUid.Invalid;
+
+        await Server.WaitPost(() =>
+        {
+            otherMapUid = SEntMan.System<SharedMapSystem>().CreateMap();
+            Raise(new KsRaidOverrideChangedEvent(_ruleUid, _raidMapUid, KsRaidOverrideStage.WindingUp, end));
+            Raise(new KsRaidOverrideChangedEvent(_ruleUid, otherMapUid, KsRaidOverrideStage.Running, end));
+        });
+        await Pair.RunTicksSync(5);
+        Assert.That(await CountLabels(buzz), Is.Zero, "winding up, or another raid's override, is not this wearer's");
+
+        await Server.WaitPost(() => Raise(new KsRaidOverrideChangedEvent(_ruleUid, _raidMapUid, KsRaidOverrideStage.Running, end)));
+        await Pair.RunTicksSync(5);
+        Assert.That(await CountLabels(buzz), Is.EqualTo(1), "the override starting on the wearer's raid buzzes their watch once");
     }
 
     [Test]

@@ -100,46 +100,46 @@ public sealed partial class KsRaidWatchComponent : Component
     ///         (its receiver is not networked), so the ticks themselves cannot be predicted; this is for the examine
     ///         text.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public bool Racing;
 
     /// <summary>
     ///     What the rule's raids are doing, as the server last saw it.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public KsRaidWatchPhase Phase;
 
     /// <summary>
     ///     When the open raid is purged. Not an <c>AutoPausedField</c>: it is the rule's time, not this entity's, and
     ///         the rule does not wait for a paused watch.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public TimeSpan EndTime;
 
     /// <summary>
     ///     The open raid's remaining-time marks, longest first: a warning is due as the time left reaches one. Empty
     ///         while no raid is open.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public List<TimeSpan> Warnings = new();
 
     /// <summary>
     ///     When the routine buzz is next due, as the server schedules it: an interval after the raid starts, after the
     ///         last buzz, or after a due time that found the holder off the raid map.
     /// </summary>
-    [ViewVariables, AutoNetworkedField, AutoPausedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField, AutoPausedField]
     public TimeSpan NextBuzz;
 
     /// <summary>
     ///     The open raid's map, where the routine buzz is heard; null while no raid is open.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public EntityUid? RaidMapUid;
 
     /// <summary>
     ///     The holder is out in raw bluespace: the dial reads nonsense.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public bool Garbled;
 }
 

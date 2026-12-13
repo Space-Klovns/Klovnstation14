@@ -61,7 +61,7 @@ public abstract partial class KsSharedRaidWatchSystem : EntitySystem
         switch (entity.Comp.Phase)
         {
             case KsRaidWatchPhase.Active:
-                var (minutes, seconds) = SplitTime(entity.Comp.EndTime - _timing.CurTime);
+                var (minutes, seconds) = KsRaidTime.SplitTime(entity.Comp.EndTime - _timing.CurTime);
                 args.PushMarkup(Loc.GetString(TimeMessage, ("minutes", minutes), ("seconds", seconds)));
                 break;
             case KsRaidWatchPhase.Purging:
@@ -71,15 +71,6 @@ public abstract partial class KsSharedRaidWatchSystem : EntitySystem
                 args.PushMarkup(Loc.GetString(IdleMessage));
                 break;
         }
-    }
-
-    /// <summary>
-    ///     Whole minutes and the seconds past them, the time rounded up to the second and floored at nothing.
-    /// </summary>
-    protected static (int Minutes, int Seconds) SplitTime(TimeSpan time)
-    {
-        var totalSeconds = Math.Max(0, (int) Math.Ceiling(time.TotalSeconds));
-        return (totalSeconds / 60, totalSeconds % 60);
     }
 
     /// <summary>
@@ -130,7 +121,7 @@ public abstract partial class KsSharedRaidWatchSystem : EntitySystem
             return;
         }
 
-        var (minutes, seconds) = SplitTime(remaining);
+        var (minutes, seconds) = KsRaidTime.SplitTime(remaining);
         _popupSystem.PopupEntity(
             KsPopupMessage.Create(BuzzMessage, ("minutes", minutes), ("seconds", seconds)),
             holderUid,
