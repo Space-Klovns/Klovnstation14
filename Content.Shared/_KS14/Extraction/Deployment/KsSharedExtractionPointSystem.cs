@@ -10,6 +10,8 @@ namespace Content.Shared._KS14.Extraction.Deployment;
 /// </summary>
 public abstract partial class KsSharedExtractionPointSystem : KsRaidChargedUseSystem<KsExtractionPointComponent, KsRaidExtractDoAfterEvent>
 {
+    [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
+
     protected override KsRaidChargedUse GetChargedUse(KsExtractionPointComponent component)
     {
         return new KsRaidChargedUse(component.ExtractDelay, component.DistanceThreshold, component.ChargeSound,
@@ -83,6 +85,7 @@ public abstract partial class KsSharedExtractionPointSystem : KsRaidChargedUseSy
 
         point.Comp.Live = live;
         Dirty(point);
+        _appearanceSystem.SetData(point, KsExtractionPointVisuals.Live, live);
 
         var ev = new KsExtractionPointLiveChangedEvent(point.Owner, live);
         RaiseLocalEvent(ref ev);
