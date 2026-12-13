@@ -143,19 +143,13 @@ public abstract partial class KsSharedRaidSellPointSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Buys the roots and everything loot inside them, in one sale: one sum, one credit, one popup, one sound. A
-    ///         root inside another root, or named twice, is bought once. What the sale is worth beyond the prices is
-    ///         asked of whoever listens (<see cref="KsRaidGetSaleBonusEvent"/>), and they are told it was paid
-    ///         (<see cref="KsRaidSoldEvent"/>) before the items go.
+    ///     What a sale of the roots and everything inside them would be, worked out as the sale works it out, without
+    ///         changing anything: the sale itself and the hatch's window both read it, so what the window shows is what
+    ///         is paid. A root inside another root, or named twice, counts once. The bonus is asked of whoever listens
+    ///         (<see cref="KsRaidGetSaleBonusEvent"/>) only for an open hatch and a sale worth something.
     /// </summary>
-    private void TrySell(Entity<KsRaidSellPointComponent> sellPoint, EntityUid userUid, IReadOnlyList<EntityUid> roots)
+    public KsRaidSaleQuote QuoteSale(Entity<KsRaidSellPointComponent> sellPoint, EntityUid userUid, IReadOnlyCollection<EntityUid> roots)
     {
-        if (sellPoint.Comp.SellRate is not { } sellRate)
-        {
-            Refuse(sellPoint, userUid, ClosedMessage);
-            return;
-        }
-
         // Contents first, so a container is emptied before it is itself disposed of.
         var sellable = new List<EntityUid>();
         var visited = new HashSet<EntityUid>();
@@ -174,7 +168,35 @@ public abstract partial class KsSharedRaidSellPointSystem : EntitySystem
                 itemCount++;
         }
 
+        var soldItems = CollectSoldItems(sellable);
+        if (sellPoint.Comp.SellRate is not { } sellRate)
+            return new KsRaidSaleQuote(sellable, soldItems, itemCount, value, 0d, null, null, null);
+
         if (value <= 0)
+            return new KsRaidSaleQuote(sellable, soldItems, itemCount, value, 0d, null, 0, 0);
+
+        var bonusEv = new KsRaidGetSaleBonusEvent(userUid, soldItems);
+        RaiseLocalEvent(sellPoint.Owner, ref bonusEv);
+
+        var scrip = (int) Math.Floor((value + bonusEv.BonusValue) * sellRate);
+        var bonusScrip = scrip - (int) Math.Floor(value * sellRate);
+        return new KsRaidSaleQuote(sellable, soldItems, itemCount, value, bonusEv.BonusValue, bonusEv.BonusColor, scrip, bonusScrip);
+    }
+
+    /// <summary>
+    ///     Buys what <see cref="QuoteSale"/> says, in one sale: one sum, one credit, one popup, one sound. Whoever
+    ///         listens is told it was paid (<see cref="KsRaidSoldEvent"/>) before the items go.
+    /// </summary>
+    private void TrySell(Entity<KsRaidSellPointComponent> sellPoint, EntityUid userUid, IReadOnlyList<EntityUid> roots)
+    {
+        var quote = QuoteSale(sellPoint, userUid, roots);
+        if (quote.Scrip is not { } scrip)
+        {
+            Refuse(sellPoint, userUid, ClosedMessage);
+            return;
+        }
+
+        if (quote.Value <= 0)
         {
             if (roots.Count == 1)
                 Refuse(sellPoint, userUid, RefusedMessage, itemUid: roots[0]);
@@ -184,21 +206,15 @@ public abstract partial class KsSharedRaidSellPointSystem : EntitySystem
             return;
         }
 
-        var soldItems = CollectSoldItems(sellable);
-        var bonusEv = new KsRaidGetSaleBonusEvent(userUid, soldItems);
-        RaiseLocalEvent(sellPoint.Owner, ref bonusEv);
-
-        var scrip = (int) Math.Floor((value + bonusEv.BonusValue) * sellRate);
         Credit(sellPoint, userUid, scrip);
 
         // Named before the item is gone.
-        var bonusScrip = scrip - (int) Math.Floor(value * sellRate);
-        ShowSale(sellPoint, userUid, roots, itemCount, scrip, bonusScrip);
+        ShowSale(sellPoint, userUid, roots, quote.ItemCount, scrip, quote.BonusScrip ?? 0);
 
-        var soldEv = new KsRaidSoldEvent(userUid, soldItems, scrip);
+        var soldEv = new KsRaidSoldEvent(userUid, quote.SoldItems, scrip);
         RaiseLocalEvent(sellPoint.Owner, ref soldEv);
 
-        foreach (var sellableUid in sellable)
+        foreach (var sellableUid in quote.Sellable)
         {
             Dispose(sellableUid, userUid);
         }
