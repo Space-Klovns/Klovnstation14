@@ -1,12 +1,10 @@
 using Content.Server._KS14.Procedural;
+using Content.Shared._KS14.Procedural;
 
 namespace Content.Server.Procedural.DungeonJob;
 
 public sealed partial class DungeonJob
 {
-    /// <summary>The wall distance from which a tile costs nothing extra to lay cable on.</summary>
-    private const int KsCentredWallDistance = 3;
-
     private const float KsCentringCostPerStep = 0.1f;
 
     /// <summary>
@@ -23,6 +21,6 @@ public sealed partial class DungeonJob
         if (wallDistances == null || !wallDistances.TryGetValue(tile, out var distance))
             return 0f;
 
-        return Math.Max(0, KsCentredWallDistance - distance) * KsCentringCostPerStep;
+        return Math.Max(0, KsCorridorCentring.WallDistance - distance) * KsCentringCostPerStep;
     }
 }

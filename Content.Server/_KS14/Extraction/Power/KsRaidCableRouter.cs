@@ -22,7 +22,7 @@ public static class KsRaidCableRouter
     private const int StepCost = 8;
 
     /// <summary>The wall distance from which a tile counts as clear of the walls and costs nothing extra.</summary>
-    private const int CentredDistance = 3;
+    private const int CentredDistance = KsCorridorCentring.WallDistance;
 
     private const int MaxCentringCost = CentredDistance - 1;
 

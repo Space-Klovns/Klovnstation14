@@ -47,13 +47,6 @@ public sealed partial class KsRaidPowerGridComponent : Component
     public HashSet<Vector2i> IsolatedLowVoltageTiles = new();
 
     /// <summary>
-    ///     How long a district's bus coming round after a remote switch counts as the switch's doing
-    ///         (<c>KsRaidPowerGridSettings.RemoteSwitchWindow</c>).
-    /// </summary>
-    [ViewVariables]
-    public TimeSpan RemoteSwitchWindow = TimeSpan.FromSeconds(1);
-
-    /// <summary>
     ///     The districts whose bus has been live: a change of theirs from now on is not the raid opening.
     /// </summary>
     [ViewVariables]
@@ -66,7 +59,8 @@ public sealed partial class KsRaidPowerGridComponent : Component
     public Dictionary<int, bool> RemoteSwitch = new();
 
     /// <summary>
-    ///     By district, when its <see cref="RemoteSwitch"/> stops counting.
+    ///     By district, when its <see cref="RemoteSwitch"/> stops counting (the window is
+    ///         <see cref="Content.Shared._KS14.Extraction.Themes.Power.KsRaidPowerSettings.RemoteSwitchWindow"/>).
     /// </summary>
     [ViewVariables, AutoPausedField]
     public Dictionary<int, TimeSpan> RemoteSwitchEnd = new();
@@ -91,6 +85,18 @@ public sealed class KsRaidStrip
     public int Room;
 
     public Vector2i[] Tiles = [];
+
+    public Vector2i SubstationTile => Tiles[0];
+
+    public Vector2i ApcTile => Tiles[1];
+
+    public Vector2i RelayTile => Tiles[2];
+
+    /// <summary>
+    ///     Where the district's low-voltage network meets the strip's: the core's area power receiver tile (the core's
+    ///         network is the plant's), any other strip's <see cref="JoinTile"/>. Null for a strip whose cable stays apart.
+    /// </summary>
+    public Vector2i? NetworkRoot => District == KsRaidDistricts.Core ? ApcTile : JoinTile;
 
     /// <summary>
     ///     The wall the area power receiver hangs on.

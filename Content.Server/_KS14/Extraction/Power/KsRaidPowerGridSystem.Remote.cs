@@ -18,20 +18,13 @@ public sealed partial class KsRaidPowerGridSystem
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
 
     /// <summary>
-    ///     How long the plant's own remote switch of <paramref name="raidMapUid"/> counts, or null for a map without a grid.
-    /// </summary>
-    public TimeSpan? GetRemoteSwitchWindow(EntityUid raidMapUid)
-    {
-        return _gridQuery.TryComp(raidMapUid, out var gridComponent) ? gridComponent.RemoteSwitchWindow : null;
-    }
-
-    /// <summary>
     ///     Called by <see cref="KsRaidPowerSystem.TrySwitchPower"/> before it works the generator. Marks every district
     ///         the switch will bring to <paramref name="on"/> (<paramref name="generatorMoves"/>: the generator's switch
     ///         is the one moving) so the change reads as remote. On, it also closes every strip's relay and APC breaker,
-    ///         whoever opened them; a cut cable or a destroyed machine stays as it is.
+    ///         whoever opened them; a cut cable or a destroyed machine stays as it is. The change counts as remote for
+    ///         <paramref name="window"/> (<see cref="KsRaidRemoteSwitch"/>).
     /// </summary>
-    public void SwitchStrips(Entity<KsRaidPowerGridComponent?> raidMap, bool on, bool generatorMoves)
+    public void SwitchStrips(Entity<KsRaidPowerGridComponent?> raidMap, bool on, bool generatorMoves, TimeSpan window)
     {
         if (!_gridQuery.Resolve(raidMap.Owner, ref raidMap.Comp, logMissing: false))
             return;
@@ -43,7 +36,7 @@ public sealed partial class KsRaidPowerGridSystem
                 continue;
 
             raidMap.Comp.RemoteSwitch[strip.District] = on;
-            raidMap.Comp.RemoteSwitchEnd[strip.District] = _gameTiming.CurTime + raidMap.Comp.RemoteSwitchWindow;
+            raidMap.Comp.RemoteSwitchEnd[strip.District] = _gameTiming.CurTime + window;
         }
     }
 
@@ -65,6 +58,13 @@ public sealed partial class KsRaidPowerGridSystem
         return moved;
     }
 
+    private bool IsRemoteSwitch(KsRaidPowerGridComponent gridComponent, int district, bool live)
+    {
+        return gridComponent.RemoteSwitch.TryGetValue(district, out var switchedTo)
+            && gridComponent.RemoteSwitchEnd.TryGetValue(district, out var end)
+            && KsRaidRemoteSwitch.Counts(switchedTo, end, live, _gameTiming.CurTime);
+    }
+
     [SubscribeLocalEvent]
     private void OnPowerBusChanged(ref KsPowerBusChangedEvent args)
     {
@@ -79,8 +79,7 @@ public sealed partial class KsRaidPowerGridSystem
             var cause = KsRaidPowerChangeCause.Plant;
             if (!gridComponent.LiveBefore.Contains(strip.District))
                 cause = KsRaidPowerChangeCause.Opening;
-            else if (gridComponent.RemoteSwitch.TryGetValue(strip.District, out var switchedTo) && switchedTo == args.Live
-                && gridComponent.RemoteSwitchEnd.TryGetValue(strip.District, out var end) && _gameTiming.CurTime <= end)
+            else if (IsRemoteSwitch(gridComponent, strip.District, args.Live))
                 cause = KsRaidPowerChangeCause.Remote;
 
             if (args.Live)

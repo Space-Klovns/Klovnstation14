@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Procedural;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Climbing.Components;
@@ -135,20 +136,22 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The area of a tile of a sectored map: -2 the core's square, -1 the belt, else the sector (0 north-east, 1
-    ///         north-west, 2 south-west, 3 south-east; 4 outside the belt of an unquartered map).
+    ///     The area of a tile of a sectored map: <see cref="KsRaidDistricts.Core"/> the core's square,
+    ///         <see cref="KsRaidDistricts.Belt"/> the belt, else the sector (0 north-east, 1 north-west, 2 south-west,
+    ///         3 south-east; <see cref="KsRaidDistricts.Outside"/> outside the belt of an unquartered map). The areas
+    ///         that are districts carry the district's number.
     /// </summary>
     public static int GetArea(KsRaidMapComponent raidMapComponent, Vector2i tile)
     {
         var core = raidMapComponent.CoreBounds!.Value;
         if (core.ContainsTile(tile))
-            return -2;
+            return KsRaidDistricts.Core;
 
         if (raidMapComponent.BeltBounds!.Value.ContainsTile(tile))
-            return -1;
+            return KsRaidDistricts.Belt;
 
         if (raidMapComponent.Sectors.Count == 0)
-            return 4;
+            return KsRaidDistricts.Outside;
 
         // The axes through the core's centre, as the dungeon's sectors (KsDungeonSectors.Centre).
         var east = tile.X >= (core.Left + core.Right) / 2;

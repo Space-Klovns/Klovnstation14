@@ -57,4 +57,15 @@ public sealed partial class KsRaidPowerSettings
     /// </summary>
     [DataField]
     public KsRaidPowerGridSettings? Grid;
+
+    /// <summary>
+    ///     How long after a remote switch (<c>KsRaidPowerSystem.TrySwitchPower</c>) the bus coming round, the plant's or a
+    ///         district's, still counts as the switch's doing. With a grid the chain's two batteries drain and fill before
+    ///         a district's bus follows the generator (4.5 s down at the live battery sizes in the slowest district,
+    ///         measured; 3 ticks up), so the default is that with a margin. A low draw drains slowest: the relay alone
+    ///         asks 2 kW of its 10 kJ. A theme without a grid settles faster, but has no reason to keep a window of its
+    ///         own.
+    /// </summary>
+    [DataField]
+    public TimeSpan RemoteSwitchWindow = TimeSpan.FromSeconds(6);
 }
