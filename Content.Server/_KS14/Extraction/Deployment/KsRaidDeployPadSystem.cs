@@ -1,5 +1,4 @@
 using Content.Server._KS14.Extraction.Events;
-using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.PopupLocalization;
@@ -9,14 +8,14 @@ namespace Content.Server._KS14.Extraction.Deployment;
 
 /// <summary>
 ///     The server's side of the deploy pad: keeps each pad's networked raid state up to date as the rule changes phase,
-///         sends whoever stands on a pad long enough into the open raid at one of its insertion tiles, and has every
+///         sends whoever stands on a pad long enough into the open raid at one of its deploy points, and has every
 ///         pad say when a raid opens, closes and is cleared away. The pad speaks through popups rather than chat, so
 ///         what it says follows each player's language.
 /// </summary>
 public sealed partial class KsRaidDeployPadSystem : KsSharedRaidDeployPadSystem
 {
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
-    [Dependency] private KsRaidLayoutSystem _layoutSystem = default!;
+    [Dependency] private KsRaidDeployPointSystem _deployPointSystem = default!;
     [Dependency] private KsRaidTravelSystem _travelSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
 
@@ -26,13 +25,14 @@ public sealed partial class KsRaidDeployPadSystem : KsSharedRaidDeployPadSystem
     }
 
     /// <summary>
-    ///     Sends the mob into the open raid, at one of its insertion tiles. False, and the mob stays, if no raid is
-    ///         open or the mob can't be moved.
+    ///     Sends the mob into the open raid, at one of its deploy points, unseen where one is
+    ///         (<see cref="KsRaidDeployPointSystem"/>). False, and the mob stays, if no raid is open or the mob can't be
+    ///         moved.
     /// </summary>
     public bool TryDeploy(EntityUid mobUid)
     {
         if (!_ruleSystem.TryGetActiveRaid(out var rule, out var raidMap)
-            || !_layoutSystem.TryPickInsertionTile(raidMap.AsNullable(), out var destination)
+            || !_deployPointSystem.TryPickDeployTile(raidMap.AsNullable(), out var destination)
             || !_travelSystem.TryTravel(mobUid, destination))
             return false;
 

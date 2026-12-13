@@ -203,6 +203,7 @@ public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
     private const int GrimeSalt = 97;
     private const int ExitSalt = 101;
     private const int ExitCargoSalt = 103;
+    private const int ExtraInsertionSalt = 107;
 
     private delegate void KsRaidPlacementStage(
         KsRaidGenerationJob job,
@@ -287,7 +288,8 @@ public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
                 core: core,
                 sectors: sectors,
                 roomRecords: roomRecords,
-                specialRoomPlan: specialRoomPlan))
+                specialRoomPlan: specialRoomPlan,
+                extraInsertionRandom: StageRandom(seed, ExtraInsertionSalt)))
         {
             return failure;
         }
