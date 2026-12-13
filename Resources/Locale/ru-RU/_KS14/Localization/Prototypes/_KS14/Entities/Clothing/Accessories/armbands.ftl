@@ -1,4 +1,4 @@
-# Resources\Prototypes\_KS14\Entities\Clothing\Neck\armbands.yml
+# Resources\Prototypes\_KS14\Entities\Clothing\Accessories\armbands.yml
 ent-KsClothingNeckArmbandRed = красная повязка
     .desc = Красная повязка, обычно обозначающая службу безопасности.
 

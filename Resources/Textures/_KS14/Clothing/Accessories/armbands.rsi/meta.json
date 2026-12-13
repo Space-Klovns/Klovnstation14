@@ -35,39 +35,39 @@
             "name": "cargo"
         },
         {
-            "name": "red-equipped-NECK",
+            "name": "red-accessory",
             "directions": 4
         },
         {
-            "name": "redwhite-equipped-NECK",
+            "name": "redwhite-accessory",
             "directions": 4
         },
         {
-            "name": "hydro-equipped-NECK",
+            "name": "hydro-accessory",
             "directions": 4
         },
         {
-            "name": "med-equipped-NECK",
+            "name": "med-accessory",
             "directions": 4
         },
         {
-            "name": "medgreen-equipped-NECK",
+            "name": "medgreen-accessory",
             "directions": 4
         },
         {
-            "name": "medblue-equipped-NECK",
+            "name": "medblue-accessory",
             "directions": 4
         },
         {
-            "name": "rnd-equipped-NECK",
+            "name": "rnd-accessory",
             "directions": 4
         },
         {
-            "name": "engie-equipped-NECK",
+            "name": "engie-accessory",
             "directions": 4
         },
         {
-            "name": "cargo-equipped-NECK",
+            "name": "cargo-accessory",
             "directions": 4
         }
     ]

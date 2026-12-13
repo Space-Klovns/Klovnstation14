@@ -21,7 +21,7 @@ public sealed class KsAccessoryVisualsTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private const string Slot = "jumpsuit";
-    private const string ArmbandRsi = "_KS14/Clothing/Neck/armbands.rsi";
+    private const string ArmbandRsi = "_KS14/Clothing/Accessories/armbands.rsi";
 
     private readonly EntProtoId _mob = "MobHuman";
     private readonly EntProtoId _uniform = "ClothingUniformJumpsuitColorGrey";
@@ -34,13 +34,13 @@ public sealed class KsAccessoryVisualsTest : GameTest
   components:
   - type: Item
   - type: Sprite
-    sprite: _KS14/Clothing/Neck/armbands.rsi
+    sprite: _KS14/Clothing/Accessories/armbands.rsi
     state: red
   - type: KsAccessory
     category: Armband
     wornVisuals:
       '':
-      - state: red-equipped-NECK
+      - state: red-accessory
 ";
 
     [Test]

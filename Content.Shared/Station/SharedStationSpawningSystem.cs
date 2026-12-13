@@ -123,6 +123,8 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
             }
         }
 
+        EntityManager.System<Content.Shared._KS14.Accessories.KsSharedAccessorySystem>().SpawnStartingAccessories(entity, startingGear); // KS14: accessories on the jumpsuit
+
         if (_handsQuery.TryComp(entity, out var handsComponent))
         {
             var inhand = startingGear.Inhand;

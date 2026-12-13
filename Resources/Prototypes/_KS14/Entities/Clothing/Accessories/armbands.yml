@@ -1,16 +1,14 @@
 - type: entity
-  parent: ClothingNeckBase
-  id: KsClothingNeckArmbandBase
   abstract: true
+  parent: BaseItem
+  id: KsClothingNeckArmbandBase
   components:
   - type: Item
     size: Small
   - type: Sprite
-    sprite: _KS14/Clothing/Neck/armbands.rsi
-  - type: Clothing
-    sprite: _KS14/Clothing/Neck/armbands.rsi
-
-# TODO KS14 LOCALE: all this
+    sprite: _KS14/Clothing/Accessories/armbands.rsi
+  - type: KsAccessory
+    category: Armband
 
 - type: entity
   parent: KsClothingNeckArmbandBase
@@ -20,8 +18,8 @@
   components:
   - type: Sprite
     state: red
-  - type: Clothing
-    equippedPrefix: red
+  - type: KsAccessory
+    wornPrefix: red
 
 - type: entity
   parent: KsClothingNeckArmbandBase
@@ -31,8 +29,8 @@
   components:
   - type: Sprite
     state: redwhite
-  - type: Clothing
-    equippedPrefix: redwhite
+  - type: KsAccessory
+    wornPrefix: redwhite
 
 - type: entity
   parent: KsClothingNeckArmbandBase
@@ -42,8 +40,8 @@
   components:
   - type: Sprite
     state: hydro
-  - type: Clothing
-    equippedPrefix: hydro
+  - type: KsAccessory
+    wornPrefix: hydro
 
 - type: entity
   parent: KsClothingNeckArmbandBase
@@ -53,8 +51,8 @@
   components:
   - type: Sprite
     state: med
-  - type: Clothing
-    equippedPrefix: med
+  - type: KsAccessory
+    wornPrefix: med
 
 - type: entity
   parent: KsClothingNeckArmbandBase
@@ -64,8 +62,8 @@
   components:
   - type: Sprite
     state: medgreen
-  - type: Clothing
-    equippedPrefix: medgreen
+  - type: KsAccessory
+    wornPrefix: medgreen
 
 - type: entity
   parent: KsClothingNeckArmbandBase
@@ -75,8 +73,8 @@
   components:
   - type: Sprite
     state: medblue
-  - type: Clothing
-    equippedPrefix: medblue
+  - type: KsAccessory
+    wornPrefix: medblue
 
 - type: entity
   parent: KsClothingNeckArmbandBase
@@ -86,8 +84,8 @@
   components:
   - type: Sprite
     state: rnd
-  - type: Clothing
-    equippedPrefix: rnd
+  - type: KsAccessory
+    wornPrefix: rnd
 
 - type: entity
   parent: KsClothingNeckArmbandBase
@@ -97,8 +95,8 @@
   components:
   - type: Sprite
     state: engie
-  - type: Clothing
-    equippedPrefix: engie
+  - type: KsAccessory
+    wornPrefix: engie
 
 - type: entity
   parent: KsClothingNeckArmbandBase
@@ -108,5 +106,5 @@
   components:
   - type: Sprite
     state: cargo
-  - type: Clothing
-    equippedPrefix: cargo
+  - type: KsAccessory
+    wornPrefix: cargo

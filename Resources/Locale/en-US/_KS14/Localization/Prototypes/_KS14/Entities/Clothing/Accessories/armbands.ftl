@@ -1,4 +1,4 @@
-# Resources\Prototypes\_KS14\Entities\Clothing\Neck\armbands.yml
+# Resources\Prototypes\_KS14\Entities\Clothing\Accessories\armbands.yml
 ent-KsClothingNeckArmbandRed = red armband
     .desc = A red armband, typically denoting the security department.
 
