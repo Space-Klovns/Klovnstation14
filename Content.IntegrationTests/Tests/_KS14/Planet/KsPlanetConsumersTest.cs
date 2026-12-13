@@ -26,6 +26,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
 
@@ -49,6 +50,8 @@ public sealed class KsPlanetConsumersTest : GameTest
   size: 128,128
   baseTile: FloorSnow
 ";
+
+    private static readonly ProtoId<SalvageDifficultyPrototype> Moderate = "Moderate";
 
     /// <summary>
     ///     Tiles in a box whose planet layout has something standing on them: rock, a tree, a river.
@@ -86,7 +89,7 @@ public sealed class KsPlanetConsumersTest : GameTest
         var entMan = server.EntMan;
         var planets = server.System<KsPlanetSystem>();
         var salvage = server.System<SharedSalvageSystem>();
-        var difficulty = server.ProtoMan.Index<SalvageDifficultyPrototype>("Moderate");
+        var difficulty = server.ProtoMan.Index(Moderate);
 
         // A seed for each biome that has a planet.
         var seeds = new Dictionary<string, int>();
@@ -106,7 +109,7 @@ public sealed class KsPlanetConsumersTest : GameTest
 
         foreach (var (biomeId, seed) in seeds)
         {
-            var missionParams = new SalvageMissionParams { Seed = seed, Difficulty = "Moderate" };
+            var missionParams = new SalvageMissionParams { Seed = seed, Difficulty = Moderate };
             var queue = new JobQueue(100);
             SpawnSalvageMissionJob job = default!;
 
