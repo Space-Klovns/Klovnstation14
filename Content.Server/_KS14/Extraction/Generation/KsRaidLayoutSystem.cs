@@ -599,7 +599,6 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
         // One fill from each room tile not yet walked, with the gates and connectors shut: it meets one area only.
         var visited = new HashSet<Vector2i>();
-        var queue = new Queue<Vector2i>();
         for (var index = 0; index < rooms.Count; index++)
         {
             var room = rooms[index];
@@ -609,25 +608,20 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             var area = areaOfRoom[index];
             foreach (var start in room.Tiles)
             {
-                if (blocked.Contains(start) || !visited.Add(start))
+                if (blocked.Contains(start) || visited.Contains(start))
                     continue;
 
-                queue.Enqueue(start);
-                while (queue.TryDequeue(out var tile))
-                {
-                    if (raidRoomOfTile.TryGetValue(tile, out var reachedRoom) && areaOfRoom[reachedRoom] != area)
-                    {
-                        failure = $"{area} reaches {areaOfRoom[reachedRoom]} other than through a gate, at {tile}";
-                        return false;
-                    }
+                var reached = KsRaidReach.FirstReached(
+                    [start],
+                    next => !blocked.Contains(next) && IsPassable(tiles, next),
+                    tile => raidRoomOfTile.TryGetValue(tile, out var reachedRoom) && areaOfRoom[reachedRoom] != area,
+                    visited,
+                    tiles.Count);
+                if (reached is not { } leak)
+                    continue;
 
-                    foreach (var offset in Neighbours)
-                    {
-                        var next = tile + offset;
-                        if (!blocked.Contains(next) && IsPassable(tiles, next) && visited.Add(next))
-                            queue.Enqueue(next);
-                    }
-                }
+                failure = $"{area} reaches {areaOfRoom[raidRoomOfTile[leak]]} other than through a gate, at {leak}";
+                return false;
             }
         }
 
@@ -821,8 +815,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         }
 
         // Walk from every outer room with the connectors shut.
-        var queue = new Queue<Vector2i>();
-        var visited = new HashSet<Vector2i>();
+        var outerTiles = new List<Vector2i>();
         foreach (var room in rooms)
         {
             if (room.Role != KsRaidRoomRole.Outer)
@@ -830,25 +823,21 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
             foreach (var tile in room.Tiles)
             {
-                if (!blocked.Contains(tile) && visited.Add(tile))
-                    queue.Enqueue(tile);
+                if (!blocked.Contains(tile))
+                    outerTiles.Add(tile);
             }
         }
 
-        while (queue.TryDequeue(out var tile))
+        var leaked = KsRaidReach.FirstReached(
+            outerTiles,
+            next => !blocked.Contains(next) && IsPassable(tiles, next),
+            coreTiles.Contains,
+            new HashSet<Vector2i>(),
+            tiles.Count);
+        if (leaked is { } leakTile)
         {
-            if (coreTiles.Contains(tile))
-            {
-                failure = $"the core can be reached around the connectors, at {tile}";
-                return false;
-            }
-
-            foreach (var offset in Neighbours)
-            {
-                var next = tile + offset;
-                if (!blocked.Contains(next) && IsPassable(tiles, next) && visited.Add(next))
-                    queue.Enqueue(next);
-            }
+            failure = $"the core can be reached around the connectors, at {leakTile}";
+            return false;
         }
 
         failure = null;
@@ -1053,6 +1042,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///     Splits the passable tiles into walkable networks and returns the one that touches the most rooms, with
     ///         the indices of those rooms in ascending order.
     /// </summary>
+    // Not KsRaidReach: this fill runs to the end of every component, collecting its tiles and rooms, with no early exit.
     private static HashSet<Vector2i> FindLargestComponent(
         Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
         IReadOnlyList<DungeonRoom> dungeonRooms,

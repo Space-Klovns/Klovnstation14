@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Server.Atmos.Components;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.Atmos;
 using Content.Shared.Wall;
 using Robust.Shared.Map.Components;
@@ -50,7 +51,7 @@ public sealed partial class KsRaidWallMountSystem : EntitySystem
                 continue;
             }
 
-            var worldFacing = new Vector2(openSide.X, openSide.Y).ToAngle() + Angle.FromDegrees(90);
+            var worldFacing = KsTileMath.FacingAngle(openSide);
             _transformSystem.SetLocalRotation(uid, worldFacing - wallMountComponent.Direction, transformComponent);
             turned++;
         }

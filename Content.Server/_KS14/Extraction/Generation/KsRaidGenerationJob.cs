@@ -247,6 +247,28 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         if (!_layoutSystem.TryPlanSpecialRooms(theme, layoutRandom, lastAttempt, out var specialRoomPlan, out var failure))
             return failure;
 
+        if (await TryBuildLayout(theme, mapUid, raidMapComponent, grid, seed, layoutRandom, specialRoomPlan) is { } layoutFailure)
+            return layoutFailure;
+
+        if (await TryPlaceFacility(theme, mapUid, raidMapComponent, grid, seed) is { } placeFailure)
+            return placeFailure;
+
+        await PopulateRaid(theme, mapUid, raidMapComponent, grid, seed);
+        return null;
+    }
+
+    /// <summary>
+    ///     The dungeon and the layout read from it, with the doors the dungeon made recorded. Null on success.
+    /// </summary>
+    private async Task<string?> TryBuildLayout(
+        KsRaidThemePrototype theme,
+        EntityUid mapUid,
+        KsRaidMapComponent raidMapComponent,
+        Entity<MapGridComponent> grid,
+        int seed,
+        System.Random layoutRandom,
+        KsRaidSpecialRoomPlan specialRoomPlan)
+    {
         var dungeonConfig = _dungeonConfig(specialRoomPlan.Requests);
         var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed));
         var rooms = dungeons.SelectMany(dungeon => dungeon.Rooms).ToList();
@@ -260,7 +282,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
                 rooms,
                 theme,
                 layoutRandom,
-                out failure,
+                out var failure,
                 core: core,
                 sectors: sectors,
                 roomRecords: roomRecords,
@@ -276,6 +298,20 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
             raidMapComponent.DoorTiles.UnionWith(dungeon.KsDoorTiles);
         }
 
+        return null;
+    }
+
+    /// <summary>
+    ///     Everything placed on the built layout, up to the tile lock: breaches, wall mounts, doors, exits, power and the
+    ///         placement stages. Null on success, else why the map was discarded.
+    /// </summary>
+    private async Task<string?> TryPlaceFacility(
+        KsRaidThemePrototype theme,
+        EntityUid mapUid,
+        KsRaidMapComponent raidMapComponent,
+        Entity<MapGridComponent> grid,
+        int seed)
+    {
         // Carving a breach must never split the grid either, so this is no longer after the lock; own stream.
         grid.Comp.CanSplit = false;
         _breachSystem.Carve((mapUid, raidMapComponent), grid, theme, StageRandom(seed, BreachSalt));
@@ -293,7 +329,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         await SuspendIfOutOfTime();
 
         // Before the population, which then keeps off the plant's tiles; own stream as well.
-        if (!_powerSystem.TryPower((mapUid, raidMapComponent), grid, theme, StageRandom(seed, PowerSalt), out failure))
+        if (!_powerSystem.TryPower((mapUid, raidMapComponent), grid, theme, StageRandom(seed, PowerSalt), out var failure))
             return failure;
 
         // The stages that place something and nothing else, each on a stream of its own: dim wall lights along the
@@ -316,6 +352,19 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         // and here changes one otherwise.
         _protectedGridSystem.SetTilesLocked(grid.Owner, true);
 
+        return null;
+    }
+
+    /// <summary>
+    ///     Fills the locked raid with its NPCs and items, a few spawns a tick.
+    /// </summary>
+    private async Task PopulateRaid(
+        KsRaidThemePrototype theme,
+        EntityUid mapUid,
+        KsRaidMapComponent raidMapComponent,
+        Entity<MapGridComponent> grid,
+        int seed)
+    {
         // Own stream: the layout's draws do not shift what the population gets. A few spawns a tick: the map is
         // paused and stays so until the job is done, so nothing sees it half filled.
         var npcs = 0;
@@ -342,7 +391,6 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         }
 
         _sawmill.Info($"Raid map for theme {_themeId} (seed {seed}) populated with {npcs} NPCs and {items} items in {raidMapComponent.Rooms.Count} rooms");
-        return null;
     }
 
     private (EntityUid MapUid, KsRaidMapComponent RaidMapComponent, Entity<MapGridComponent> Grid) CreateRaidMap(KsRaidThemePrototype theme, int seed, int attempt)

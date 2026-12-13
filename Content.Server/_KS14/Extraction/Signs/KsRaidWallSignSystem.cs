@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Hazards;
 using Content.Shared._KS14.Extraction;
+using Content.Shared._KS14.Procedural;
 using Content.Shared.Tag;
 using Content.Shared.Wall;
 using Robust.Shared.Map.Components;
@@ -56,17 +57,53 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
         Vector2i outward,
         Angle? arrowRotation)
     {
-        var along = new Vector2i(outward.Y, outward.X);
+        var candidates = FindSignCandidates(tiles, door, outward);
 
-        // (wall tile, the way it faces, steps from the door), nearest first; ties in the order found.
+        // Stable: equal costs keep the order above. A wall anywhere in reach before a window.
+        var ordered = candidates.OrderBy(candidate => candidate.Cost).ToList();
+        var turnToFloor = arrowRotation == null;
+        if (!TryPickMount(grid, tiles, signed, ordered, IsWall, turnToFloor, out var mount)
+            && !TryPickMount(grid, tiles, signed, ordered, IsFullWindow, turnToFloor, out mount))
+        {
+            return false;
+        }
+
+        signed.Add(mount.Tile);
+        var rotation = arrowRotation ?? KsTileMath.FacingAngle(mount.Facing);
+        SpawnAttachedTo(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, mount.Tile), rotation: rotation);
+        return true;
+    }
+
+    /// <summary>
+    ///     The walls a sign for <paramref name="door"/> may hang on, as (wall tile, the way it faces, steps from the
+    ///         door), in the order they are found: the two flanks, then along the wall, then across.
+    /// </summary>
+    private static List<(Vector2i Tile, Vector2i Facing, int Cost)> FindSignCandidates(
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        Vector2i door,
+        Vector2i outward)
+    {
+        var along = new Vector2i(outward.Y, outward.X);
         var candidates = new List<(Vector2i Tile, Vector2i Facing, int Cost)>
         {
             (door + along, outward, 1),
             (door - along, outward, 1),
         };
 
-        // Further along the door's own wall, or along a wall the approach passes through (an airlock's outer door), where
-        //   the flanks are windows or doors: a wall facing the way the door does, seen from the approach.
+        AddSignCandidatesAlongWall(tiles, door, outward, along, candidates);
+        AddSignCandidatesAcross(tiles, door, outward, along, candidates);
+        return candidates;
+    }
+
+    // Further along the door's own wall, or along a wall the approach passes through (an airlock's outer door), where
+    //   the flanks are windows or doors: a wall facing the way the door does, seen from the approach.
+    private static void AddSignCandidatesAlongWall(
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        Vector2i door,
+        Vector2i outward,
+        Vector2i along,
+        List<(Vector2i Tile, Vector2i Facing, int Cost)> candidates)
+    {
         for (var step = 0; step < SignReach; step++)
         {
             foreach (var side in new[] { along, -along })
@@ -79,8 +116,16 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
                 }
             }
         }
+    }
 
-        // The wall across may be beyond the side walls' reach, past a wide corridor or a small hall.
+    // The wall across may be beyond the side walls' reach, past a wide corridor or a small hall.
+    private static void AddSignCandidatesAcross(
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        Vector2i door,
+        Vector2i outward,
+        Vector2i along,
+        List<(Vector2i Tile, Vector2i Facing, int Cost)> candidates)
+    {
         for (var step = 1; step <= 2 * SignReach; step++)
         {
             var approach = door + outward * step;
@@ -106,20 +151,6 @@ public sealed partial class KsRaidWallSignSystem : EntitySystem
                 }
             }
         }
-
-        // Stable: equal costs keep the order above. A wall anywhere in reach before a window.
-        var ordered = candidates.OrderBy(candidate => candidate.Cost).ToList();
-        var turnToFloor = arrowRotation == null;
-        if (!TryPickMount(grid, tiles, signed, ordered, IsWall, turnToFloor, out var mount)
-            && !TryPickMount(grid, tiles, signed, ordered, IsFullWindow, turnToFloor, out mount))
-        {
-            return false;
-        }
-
-        signed.Add(mount.Tile);
-        var rotation = arrowRotation ?? new Vector2(mount.Facing.X, mount.Facing.Y).ToAngle() + KsRaidHazardSystem.WorldVecOffset;
-        SpawnAttachedTo(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, mount.Tile), rotation: rotation);
-        return true;
     }
 
     /// <summary>

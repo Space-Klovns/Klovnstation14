@@ -62,6 +62,55 @@ public static class KsRaidReach
     }
 
     /// <summary>
+    ///     Walks from <paramref name="sources"/> and stops at the first tile for which <paramref name="isTarget"/> holds
+    ///         (a source counts), breadth first like <see cref="WalkingDistance"/>.
+    /// </summary>
+    /// <param name="visited">
+    ///     The tiles already walked, added to as the walk goes: a caller running several walks that must not repeat one
+    ///         another's tiles passes the same set to each.
+    /// </param>
+    /// <param name="maxSteppedTiles">As for <see cref="WalkingDistance"/>: a walk past it asserts in Debug and gives up.</param>
+    /// <returns>The first tile reached that is a target, or null if the walk ended without one.</returns>
+    public static Vector2i? FirstReached(
+        IEnumerable<Vector2i> sources,
+        Func<Vector2i, bool> isWalkable,
+        Func<Vector2i, bool> isTarget,
+        HashSet<Vector2i> visited,
+        int maxSteppedTiles)
+    {
+        var queue = new Queue<Vector2i>();
+        foreach (var source in sources)
+        {
+            if (visited.Add(source))
+                queue.Enqueue(source);
+        }
+
+        var stepped = 0;
+        while (queue.TryDequeue(out var tile))
+        {
+            if (isTarget(tile))
+                return tile;
+
+            foreach (var offset in KsRaidTileSystem.Neighbours)
+            {
+                var next = tile + offset;
+                if (!isWalkable(next) || !visited.Add(next))
+                    continue;
+
+                if (++stepped > maxSteppedTiles)
+                {
+                    DebugTools.Assert($"A raid walk stepped onto more than {maxSteppedTiles} tiles: its walkability never says no");
+                    return null;
+                }
+
+                queue.Enqueue(next);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     ///     Whether some tile of <paramref name="reachable"/> that is not <paramref name="taken"/> is missing from
     ///         <paramref name="walk"/>: taking those tiles cut it off.
     /// </summary>

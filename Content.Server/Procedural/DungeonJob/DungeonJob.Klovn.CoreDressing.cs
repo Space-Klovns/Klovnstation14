@@ -19,8 +19,51 @@ public sealed partial class DungeonJob
         if (dungeon.KsCore is not { } core)
             return;
 
-        // Walls: the free ring around every core and connector room, and around the core's corridors. Listed in a
-        // fixed order, so what is spawned never depends on how a set enumerates.
+        var (walls, listed, coreCorridor) = KsListCoreWalls(dungeon, core, reservedTiles);
+        var tileDef = (ContentTileDefinition) _tileDefManager[gen.Tile];
+        var setTiles = new List<(Vector2i, Tile)>(walls.Count);
+
+        foreach (var (tile, _) in walls)
+        {
+            setTiles.Add((tile, _tile.GetVariantTile(tileDef, random)));
+        }
+
+        _maps.SetTiles(_gridUid, _grid, setTiles);
+
+        for (var i = 0; i < walls.Count; i++)
+        {
+            var (tile, isConnector) = walls[i];
+            var wall = isConnector ? gen.ConnectorWall ?? gen.Wall : gen.Wall;
+
+            // As BoundaryWallDunGen: a wall with no floor beside it on any side is a corner.
+            if (gen.CornerWall is { } cornerWall && !isConnector && !KsBesideFloor(dungeon, tile))
+                wall = cornerWall;
+
+            _entManager.SpawnEntity(wall, _maps.GridTileToLocal(_gridUid, _grid, tile));
+
+            if (i % 20 == 0)
+            {
+                await SuspendDungeon();
+
+                if (!ValidateResume())
+                    return;
+            }
+        }
+
+        if (gen.Lights is { } lightsId)
+            await KsPlaceCoreLights(gen, lightsId, coreCorridor, listed, random);
+    }
+
+    /// <summary>
+    ///     Walls: the free ring around every core and connector room, and around the core's corridors. Listed in a
+    ///         fixed order, so what is spawned never depends on how a set enumerates. Returns the walls, the set of
+    ///         their tiles and the core's corridor tiles in order.
+    /// </summary>
+    private (List<(Vector2i Tile, bool IsConnector)> Walls, HashSet<Vector2i> Listed, List<Vector2i> CoreCorridor) KsListCoreWalls(
+        Dungeon dungeon,
+        KsDungeonCore core,
+        HashSet<Vector2i> reservedTiles)
+    {
         var walls = new List<(Vector2i Tile, bool IsConnector)>();
         var listed = new HashSet<Vector2i>();
 
@@ -62,38 +105,7 @@ public sealed partial class DungeonJob
             }
         }
 
-        var tileDef = (ContentTileDefinition) _tileDefManager[gen.Tile];
-        var setTiles = new List<(Vector2i, Tile)>(walls.Count);
-
-        foreach (var (tile, _) in walls)
-        {
-            setTiles.Add((tile, _tile.GetVariantTile(tileDef, random)));
-        }
-
-        _maps.SetTiles(_gridUid, _grid, setTiles);
-
-        for (var i = 0; i < walls.Count; i++)
-        {
-            var (tile, isConnector) = walls[i];
-            var wall = isConnector ? gen.ConnectorWall ?? gen.Wall : gen.Wall;
-
-            // As BoundaryWallDunGen: a wall with no floor beside it on any side is a corner.
-            if (gen.CornerWall is { } cornerWall && !isConnector && !KsBesideFloor(dungeon, tile))
-                wall = cornerWall;
-
-            _entManager.SpawnEntity(wall, _maps.GridTileToLocal(_gridUid, _grid, tile));
-
-            if (i % 20 == 0)
-            {
-                await SuspendDungeon();
-
-                if (!ValidateResume())
-                    return;
-            }
-        }
-
-        if (gen.Lights is { } lightsId)
-            await KsPlaceCoreLights(gen, lightsId, coreCorridor, listed, random);
+        return (walls, listed, coreCorridor);
     }
 
     /// <summary>
@@ -129,7 +141,7 @@ public sealed partial class DungeonJob
             var tooClose = false;
             foreach (var other in lit)
             {
-                if (KsChebyshev(other, tile) < gen.LightSpacing)
+                if (KsTileMath.Chebyshev(other, tile) < gen.LightSpacing)
                 {
                     tooClose = true;
                     break;

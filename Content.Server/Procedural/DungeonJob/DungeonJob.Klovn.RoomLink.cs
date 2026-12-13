@@ -43,27 +43,7 @@ public sealed partial class DungeonJob
         }
 
         // Shortest first, then those that land on the partner's own midpoint, then a fixed order.
-        candidates.Sort((x, y) =>
-        {
-            var comparison = x.Gap.CompareTo(y.Gap);
-            if (comparison != 0)
-                return comparison;
-
-            comparison = x.Aligned.CompareTo(y.Aligned);
-            if (comparison != 0)
-                return -comparison;
-
-            comparison = Math.Min(x.RoomA, x.RoomB).CompareTo(Math.Min(y.RoomA, y.RoomB));
-            if (comparison != 0)
-                return comparison;
-
-            comparison = Math.Max(x.RoomA, x.RoomB).CompareTo(Math.Max(y.RoomA, y.RoomB));
-            if (comparison != 0)
-                return comparison;
-
-            comparison = x.SideIndex.CompareTo(y.SideIndex);
-            return comparison != 0 ? comparison : x.RoomA.CompareTo(y.RoomA);
-        });
+        candidates.Sort(KsCompareLinks);
 
         var linkedPairs = new HashSet<(int, int)>();
         var doors = new HashSet<Vector2i>(dungeon.Entrances);
@@ -91,45 +71,7 @@ public sealed partial class DungeonJob
 
             linkedPairs.Add(pair);
 
-            if (candidate.Gap == 1)
-            {
-                // One tile in both walls: listed on one room only, so it gets one door.
-                if (!doors.Contains(candidate.DoorA))
-                    rooms[pair.Item1].Entrances.Add(candidate.DoorA);
-            }
-            else
-            {
-                if (!doors.Contains(candidate.DoorA))
-                    rooms[candidate.RoomA].Entrances.Add(candidate.DoorA);
-
-                if (!doors.Contains(candidate.DoorB))
-                    rooms[candidate.RoomB].Entrances.Add(candidate.DoorB);
-            }
-
-            doors.Add(candidate.DoorA);
-            doors.Add(candidate.DoorB);
-            dungeon.KsDoorTiles.Add(candidate.DoorA);
-            dungeon.KsDoorTiles.Add(candidate.DoorB);
-
-            var step = KsSides[candidate.SideIndex].ToIntVec();
-            var inCore = dungeon.KsRegionOf(candidate.RoomA) == KsDungeonRegion.Core;
-
-            for (var k = 1; k < candidate.Gap - 1; k++)
-            {
-                var passageTile = candidate.DoorA + step * k;
-                setTiles.Add((passageTile, _tile.GetVariantTile(inCore ? coreTileDef : tileDef, random)));
-                dungeon.CorridorTiles.Add(passageTile);
-
-                if (inCore)
-                    dungeon.KsCore!.CoreCorridorTiles.Add(passageTile);
-            }
-
-            dungeon.KsConnections.Add(new KsDungeonConnection(
-                KsDungeonConnectionKind.Link,
-                candidate.RoomA,
-                candidate.RoomB,
-                candidate.DoorA,
-                candidate.DoorB));
+            KsCommitLink(gen, dungeon, candidate, pair, doors, setTiles, tileDef, coreTileDef, random);
 
             await SuspendDungeon();
 
@@ -139,6 +81,84 @@ public sealed partial class DungeonJob
 
         _maps.SetTiles(_gridUid, _grid, setTiles);
         dungeon.Rebuild();
+    }
+
+    private static int KsCompareLinks(KsLinkCandidate x, KsLinkCandidate y)
+    {
+        var comparison = x.Gap.CompareTo(y.Gap);
+        if (comparison != 0)
+            return comparison;
+
+        comparison = x.Aligned.CompareTo(y.Aligned);
+        if (comparison != 0)
+            return -comparison;
+
+        comparison = Math.Min(x.RoomA, x.RoomB).CompareTo(Math.Min(y.RoomA, y.RoomB));
+        if (comparison != 0)
+            return comparison;
+
+        comparison = Math.Max(x.RoomA, x.RoomB).CompareTo(Math.Max(y.RoomA, y.RoomB));
+        if (comparison != 0)
+            return comparison;
+
+        comparison = x.SideIndex.CompareTo(y.SideIndex);
+        return comparison != 0 ? comparison : x.RoomA.CompareTo(y.RoomA);
+    }
+
+    /// <summary>
+    ///     Records a link's doors, passage tiles (queued in <paramref name="setTiles"/>) and connection.
+    /// </summary>
+    private void KsCommitLink(
+        KsRoomLinkDunGen gen,
+        Dungeon dungeon,
+        KsLinkCandidate candidate,
+        (int, int) pair,
+        HashSet<Vector2i> doors,
+        List<(Vector2i, Tile)> setTiles,
+        ContentTileDefinition tileDef,
+        ContentTileDefinition coreTileDef,
+        Random random)
+    {
+        var rooms = dungeon.Rooms;
+        if (candidate.Gap == 1)
+        {
+            // One tile in both walls: listed on one room only, so it gets one door.
+            if (!doors.Contains(candidate.DoorA))
+                rooms[pair.Item1].Entrances.Add(candidate.DoorA);
+        }
+        else
+        {
+            if (!doors.Contains(candidate.DoorA))
+                rooms[candidate.RoomA].Entrances.Add(candidate.DoorA);
+
+            if (!doors.Contains(candidate.DoorB))
+                rooms[candidate.RoomB].Entrances.Add(candidate.DoorB);
+        }
+
+        doors.Add(candidate.DoorA);
+        doors.Add(candidate.DoorB);
+        dungeon.KsDoorTiles.Add(candidate.DoorA);
+        dungeon.KsDoorTiles.Add(candidate.DoorB);
+
+        var step = KsSides[candidate.SideIndex].ToIntVec();
+        var inCore = dungeon.KsRegionOf(candidate.RoomA) == KsDungeonRegion.Core;
+
+        for (var k = 1; k < candidate.Gap - 1; k++)
+        {
+            var passageTile = candidate.DoorA + step * k;
+            setTiles.Add((passageTile, _tile.GetVariantTile(inCore ? coreTileDef : tileDef, random)));
+            dungeon.CorridorTiles.Add(passageTile);
+
+            if (inCore)
+                dungeon.KsCore!.CoreCorridorTiles.Add(passageTile);
+        }
+
+        dungeon.KsConnections.Add(new KsDungeonConnection(
+            KsDungeonConnectionKind.Link,
+            candidate.RoomA,
+            candidate.RoomB,
+            candidate.DoorA,
+            candidate.DoorB));
     }
 
     /// <summary>
@@ -160,18 +180,7 @@ public sealed partial class DungeonJob
         var step = side.ToIntVec();
         var room = dungeon.Rooms[roomA];
         var doorA = KsSideDoor(room, side);
-        var gap = -1;
-        var roomB = -1;
-
-        for (var k = 0; k <= gen.MaxGap; k++)
-        {
-            if (!roomByTile.TryGetValue(doorA + step * k, out var met))
-                continue;
-
-            gap = k;
-            roomB = met;
-            break;
-        }
+        var (gap, roomB) = KsWalkToMetRoom(gen, roomByTile, doorA, step);
 
         // Nothing in reach, or rooms with no wall between them.
         if (gap < 1 || roomB == roomA)
@@ -186,6 +195,42 @@ public sealed partial class DungeonJob
         if (!room.Exterior.Contains(doorA) || !dungeon.Rooms[roomB].Exterior.Contains(doorB))
             return false;
 
+        if (!KsLinkBordersOnlyItsRooms(doorA, step, gap, roomA, roomB, reservedTiles, exteriorRoomsByTile))
+            return false;
+
+        // Atlas rooms keep their side midpoints open; checked, not trusted. B is entered wherever the line meets it.
+        if (!KsTileFree(doorA - step) || !KsTileFree(doorA + step * gap))
+            return false;
+
+        var aligned = doorB == KsSideDoor(dungeon.Rooms[roomB], side.GetOpposite());
+        candidate = new KsLinkCandidate(gap, aligned, roomA, roomB, sideIndex, doorA, doorB);
+        return true;
+    }
+
+    /// <summary>
+    ///     Walks out from <paramref name="doorA"/> along <paramref name="step"/> to the first tile of a room: its gap and
+    ///         index, or (-1, -1) if none lies within the generator's reach.
+    /// </summary>
+    private static (int Gap, int Room) KsWalkToMetRoom(KsRoomLinkDunGen gen, Dictionary<Vector2i, int> roomByTile, Vector2i doorA, Vector2i step)
+    {
+        for (var k = 0; k <= gen.MaxGap; k++)
+        {
+            if (roomByTile.TryGetValue(doorA + step * k, out var met))
+                return (k, met);
+        }
+
+        return (-1, -1);
+    }
+
+    private static bool KsLinkBordersOnlyItsRooms(
+        Vector2i doorA,
+        Vector2i step,
+        int gap,
+        int roomA,
+        int roomB,
+        HashSet<Vector2i> reservedTiles,
+        Dictionary<Vector2i, List<int>> exteriorRoomsByTile)
+    {
         // Doors may only border the two rooms they join; the passage between them may border none.
         for (var k = 0; k < gap; k++)
         {
@@ -209,12 +254,6 @@ public sealed partial class DungeonJob
             }
         }
 
-        // Atlas rooms keep their side midpoints open; checked, not trusted. B is entered wherever the line meets it.
-        if (!KsTileFree(doorA - step) || !KsTileFree(doorA + step * gap))
-            return false;
-
-        var aligned = doorB == KsSideDoor(dungeon.Rooms[roomB], side.GetOpposite());
-        candidate = new KsLinkCandidate(gap, aligned, roomA, roomB, sideIndex, doorA, doorB);
         return true;
     }
 
@@ -249,7 +288,7 @@ public sealed partial class DungeonJob
 
         foreach (var other in doors)
         {
-            if (other != partnerDoor && KsChebyshev(other, door) <= 1)
+            if (other != partnerDoor && KsTileMath.Chebyshev(other, door) <= 1)
                 return false;
         }
 

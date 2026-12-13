@@ -180,7 +180,7 @@ public sealed partial class DungeonJob
 
         foreach (var other in state.Doors)
         {
-            if (KsChebyshev(other, tile) <= 1)
+            if (Content.Shared._KS14.Procedural.KsTileMath.Chebyshev(other, tile) <= 1)
                 return false;
         }
 

@@ -190,9 +190,4 @@ public sealed partial class DungeonJob
     {
         return _anchorable.TileFree((_gridUid, _grid), tile, DungeonSystem.CollisionLayer, DungeonSystem.CollisionMask);
     }
-
-    private static int KsChebyshev(Vector2i a, Vector2i b)
-    {
-        return Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
-    }
 }
