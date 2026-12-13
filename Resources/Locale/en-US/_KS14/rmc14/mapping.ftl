@@ -1,0 +1,13 @@
+rmc14-mapping-assets = RMC14
+rmc14-mapping-walls = Walls
+rmc14-mapping-airlocks = Airlocks
+rmc14-mapping-decor = Decor
+rmc14-mapping-furniture = Furniture and plants
+rmc14-mapping-decorbanners = Banners
+rmc14-mapping-decorsigns = Signs
+rmc14-mapping-decorposters = Posters
+rmc14-mapping-decorwallprops = Wall props
+rmc14-mapping-furnitureplants = Plants
+rmc14-mapping-furniturebeds = Beds
+rmc14-mapping-furniturecouches = Couches
+rmc14-mapping-furniturechairs = Chairs

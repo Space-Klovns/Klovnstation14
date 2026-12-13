@@ -343,6 +343,10 @@ public sealed partial class MappingState : GameplayStateBase
                     ? nameNode.Value
                     : id;
 
+                // KS14: abstract tile parents also need their localized names in the mapping tree.
+                if (typeof(T) == typeof(ContentTileDefinition) && _localization.TryGetString(name, out var tileName))
+                    name = tileName;
+
                 if (node.TryGet("suffix", out ValueDataNode? suffix))
                     name = $"{name} [{suffix.Value}]";
 

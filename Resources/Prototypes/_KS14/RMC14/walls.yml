@@ -1,0 +1,944 @@
+# Wall sprites ported from RMC-14; source RSI metadata carries attribution.
+- type: entity
+  id: RMC14BaseWall
+  parent: BaseWall
+  abstract: true
+  name: RMC14 wall
+
+- type: entity
+  id: RMC14WallAlmayerAicore
+  parent: RMC14BaseWall
+  name: RMC14 almayer aicore wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/almayer_aicore.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/almayer_aicore.rsi
+    state: aiwall0
+  - type: IconSmooth
+    key: walls
+    base: aiwall
+
+- type: entity
+  id: RMC14WallAlmayerAicoreNolights
+  parent: RMC14BaseWall
+  name: RMC14 almayer aicore nolights wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/almayer_aicore_nolights.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/almayer_aicore_nolights.rsi
+    state: aiwall0
+  - type: IconSmooth
+    key: walls
+    base: aiwall
+
+- type: entity
+  id: RMC14WallAlmayerBlack
+  parent: RMC14BaseWall
+  name: RMC14 almayer black wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/almayer_black.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/almayer_black.rsi
+    state: wall
+  - type: IconSmooth
+    key: walls
+    base: wall
+
+- type: entity
+  id: RMC14WallAlmayerWhite
+  parent: RMC14BaseWall
+  name: RMC14 almayer white wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/almayer_white.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/almayer_white.rsi
+    state: wall
+  - type: IconSmooth
+    key: walls
+    base: wall
+
+- type: entity
+  id: RMC14WallBoneResin
+  parent: RMC14BaseWall
+  name: RMC14 bone resin wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/bone_resin.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/bone_resin.rsi
+    state: bone_resin
+  - type: IconSmooth
+    key: walls
+    base: bone_resin
+
+- type: entity
+  id: RMC14WallBunker
+  parent: RMC14BaseWall
+  name: RMC14 bunker wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/bunker.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/bunker.rsi
+    state: bunker
+  - type: IconSmooth
+    key: walls
+    base: bunker
+
+- type: entity
+  id: RMC14WallCave
+  parent: RMC14BaseWall
+  name: RMC14 cave wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/cave.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/cave.rsi
+    state: cavewall
+  - type: IconSmooth
+    key: walls
+    base: cavewall
+
+- type: entity
+  id: RMC14WallChigusa
+  parent: RMC14BaseWall
+  name: RMC14 chigusa wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/chigusa.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/chigusa.rsi
+    state: chigusa
+  - type: IconSmooth
+    key: walls
+    base: chigusa
+
+- type: entity
+  id: RMC14WallCorsatRwall
+  parent: RMC14BaseWall
+  name: RMC14 corsat rwall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/corsat_rwall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/corsat_rwall.rsi
+    state: r_dome
+  - type: IconSmooth
+    key: walls
+    base: r_dome
+
+- type: entity
+  id: RMC14WallCorsatWall
+  parent: RMC14BaseWall
+  name: RMC14 corsat wall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/corsat_wall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/corsat_wall.rsi
+    state: dome
+  - type: IconSmooth
+    key: walls
+    base: dome
+
+- type: entity
+  id: RMC14WallCult
+  parent: RMC14BaseWall
+  name: RMC14 cult wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/cult.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/cult.rsi
+    state: cult
+  - type: IconSmooth
+    key: walls
+    base: cult
+
+- type: entity
+  id: RMC14WallElevator
+  parent: RMC14BaseWall
+  name: RMC14 elevator wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/elevator.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/elevator.rsi
+    state: wall
+  - type: IconSmooth
+    key: walls
+    base: wall
+
+- type: entity
+  id: RMC14WallEscapePod
+  parent: RMC14BaseWall
+  name: RMC14 escape pod wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/escape_pod.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/escape_pod.rsi
+    state: wall0
+  - type: IconSmooth
+    key: walls
+    base: wall
+
+- type: entity
+  id: RMC14WallForest
+  parent: RMC14BaseWall
+  name: RMC14 forest wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/forest.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/forest.rsi
+    state: forest_veg
+  - type: IconSmooth
+    key: walls
+    base: forest_veg
+
+- type: entity
+  id: RMC14WallHangar
+  parent: RMC14BaseWall
+  name: RMC14 hangar wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hangar.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hangar.rsi
+    state: hangar
+  - type: IconSmooth
+    key: walls
+    base: hangar
+
+- type: entity
+  id: RMC14WallHunter
+  parent: RMC14BaseWall
+  name: RMC14 hunter wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hunter.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hunter.rsi
+    state: metal
+  - type: IconSmooth
+    key: walls
+    base: metal
+
+- type: entity
+  id: RMC14WallHunterDegraded
+  parent: RMC14BaseWall
+  name: RMC14 hunter degraded wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hunter_degraded.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hunter_degraded.rsi
+    state: metal
+  - type: IconSmooth
+    key: walls
+    base: metal
+
+- type: entity
+  id: RMC14WallHybrisaEngineership
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa engineership wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_engineership.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_engineership.rsi
+    state: metal
+  - type: IconSmooth
+    key: walls
+    base: metal
+
+- type: entity
+  id: RMC14WallHybrisaRockRock
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa rock wall rock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rock.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rock.rsi
+    state: rock
+  - type: IconSmooth
+    key: walls
+    base: rock
+
+- type: entity
+  id: RMC14WallHybrisaRockRockBorder
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa rock wall rock border
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rock.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rock.rsi
+    state: rock_border
+  - type: IconSmooth
+    key: walls
+    base: rock_border
+
+- type: entity
+  id: RMC14WallHybrisaRwall
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa rwall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rwall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rwall.rsi
+    state: strata_ribbed_outpost_
+  - type: IconSmooth
+    key: walls
+    base: strata_ribbed_outpost_
+
+- type: entity
+  id: RMC14WallHybrisaRwallEngineering
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa rwall engineering wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rwall_engineering.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rwall_engineering.rsi
+    state: strata_ribbed_outpost_
+  - type: IconSmooth
+    key: walls
+    base: strata_ribbed_outpost_
+
+- type: entity
+  id: RMC14WallHybrisaRwallMedical
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa rwall medical wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rwall_medical.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rwall_medical.rsi
+    state: strata_ribbed_outpost_
+  - type: IconSmooth
+    key: walls
+    base: strata_ribbed_outpost_
+
+- type: entity
+  id: RMC14WallHybrisaRwallResearch
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa rwall research wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rwall_research.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_rwall_research.rsi
+    state: strata_ribbed_outpost_
+  - type: IconSmooth
+    key: walls
+    base: strata_ribbed_outpost_
+
+- type: entity
+  id: RMC14WallHybrisaSpaceport
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa spaceport wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_spaceport.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_spaceport.rsi
+    state: metal
+  - type: IconSmooth
+    key: walls
+    base: metal
+
+- type: entity
+  id: RMC14WallHybrisaSpaceportReinforced
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa spaceport reinforced wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_spaceport_reinforced.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_spaceport_reinforced.rsi
+    state: rwall
+  - type: IconSmooth
+    key: walls
+    base: rwall
+
+- type: entity
+  id: RMC14WallHybrisaWall
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa wall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_wall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_wall.rsi
+    state: strata_bare_outpost_
+  - type: IconSmooth
+    key: walls
+    base: strata_bare_outpost_
+
+- type: entity
+  id: RMC14WallHybrisaWallEngineering
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa wall engineering wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_wall_engineering.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_wall_engineering.rsi
+    state: strata_bare_outpost_
+  - type: IconSmooth
+    key: walls
+    base: strata_bare_outpost_
+
+- type: entity
+  id: RMC14WallHybrisaWallMedical
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa wall medical wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_wall_medical.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_wall_medical.rsi
+    state: strata_bare_outpost_
+  - type: IconSmooth
+    key: walls
+    base: strata_bare_outpost_
+
+- type: entity
+  id: RMC14WallHybrisaWallOffice
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa wall office wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_wall_office.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_wall_office.rsi
+    state: strata_bare_outpost_
+  - type: IconSmooth
+    key: walls
+    base: strata_bare_outpost_
+
+- type: entity
+  id: RMC14WallHybrisaWallResearch
+  parent: RMC14BaseWall
+  name: RMC14 hybrisa wall research wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_wall_research.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/hybrisa_wall_research.rsi
+    state: strata_bare_outpost_
+  - type: IconSmooth
+    key: walls
+    base: strata_bare_outpost_
+
+- type: entity
+  id: RMC14WallJungle
+  parent: RMC14BaseWall
+  name: RMC14 jungle wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/jungle.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/jungle.rsi
+    state: jungle_veg
+  - type: IconSmooth
+    key: walls
+    base: jungle_veg
+
+- type: entity
+  id: RMC14WallKutjevoRockRock
+  parent: RMC14BaseWall
+  name: RMC14 kutjevo rock wall rock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/kutjevo_rock.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/kutjevo_rock.rsi
+    state: rock
+  - type: IconSmooth
+    key: walls
+    base: rock
+
+- type: entity
+  id: RMC14WallKutjevoRockRockBorder
+  parent: RMC14BaseWall
+  name: RMC14 kutjevo rock wall rock border
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/kutjevo_rock.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/kutjevo_rock.rsi
+    state: rock_border
+  - type: IconSmooth
+    key: walls
+    base: rock_border
+
+- type: entity
+  id: RMC14WallKutjevoRwall
+  parent: RMC14BaseWall
+  name: RMC14 kutjevo rwall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/kutjevo_rwall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/kutjevo_rwall.rsi
+    state: colonyr
+  - type: IconSmooth
+    key: walls
+    base: colonyr
+
+- type: entity
+  id: RMC14WallKutjevoWall
+  parent: RMC14BaseWall
+  name: RMC14 kutjevo wall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/kutjevo_wall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/kutjevo_wall.rsi
+    state: colony
+  - type: IconSmooth
+    key: walls
+    base: colony
+
+- type: entity
+  id: RMC14WallMetal
+  parent: RMC14BaseWall
+  name: RMC14 metal wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/metal.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/metal.rsi
+    state: full
+  - type: IconSmooth
+    key: walls
+    base: metal
+
+- type: entity
+  id: RMC14WallPrisonRwall
+  parent: RMC14BaseWall
+  name: RMC14 prison rwall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/prison_rwall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/prison_rwall.rsi
+    state: rwall
+  - type: IconSmooth
+    key: walls
+    base: rwall
+
+- type: entity
+  id: RMC14WallPrisonWall
+  parent: RMC14BaseWall
+  name: RMC14 prison wall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/prison_wall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/prison_wall.rsi
+    state: metal
+  - type: IconSmooth
+    key: walls
+    base: metal
+
+- type: entity
+  id: RMC14WallRockForest
+  parent: RMC14BaseWall
+  name: RMC14 rock forest wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/rock_forest.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/rock_forest.rsi
+    state: rock_forest
+  - type: IconSmooth
+    key: walls
+    base: rock_forest
+
+- type: entity
+  id: RMC14WallRockForestDirty
+  parent: RMC14BaseWall
+  name: RMC14 rock forest dirty wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/rock_forest_dirty.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/rock_forest_dirty.rsi
+    state: rock_forest_dirty
+  - type: IconSmooth
+    key: walls
+    base: rock_forest_dirty
+
+- type: entity
+  id: RMC14WallRunedstone
+  parent: RMC14BaseWall
+  name: RMC14 runedstone wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/runedstone.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/runedstone.rsi
+    state: runedstone
+  - type: IconSmooth
+    key: walls
+    base: runedstone
+
+- type: entity
+  id: RMC14WallRwall
+  parent: RMC14BaseWall
+  name: RMC14 rwall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/rwall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/rwall.rsi
+    state: full
+  - type: IconSmooth
+    key: walls
+    base: rwall
+
+- type: entity
+  id: RMC14WallShivaFab
+  parent: RMC14BaseWall
+  name: RMC14 shiva fab wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab.rsi
+    state: shiva_fab
+  - type: IconSmooth
+    key: walls
+    base: shiva_fab
+
+- type: entity
+  id: RMC14WallShivaFabBlu
+  parent: RMC14BaseWall
+  name: RMC14 shiva fab blu wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_blu.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_blu.rsi
+    state: shiva_fab_blu
+  - type: IconSmooth
+    key: walls
+    base: shiva_fab_blu
+
+- type: entity
+  id: RMC14WallShivaFabOj
+  parent: RMC14BaseWall
+  name: RMC14 shiva fab oj wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_oj.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_oj.rsi
+    state: shiva_fab_oj
+  - type: IconSmooth
+    key: walls
+    base: shiva_fab_oj
+
+- type: entity
+  id: RMC14WallShivaFabPnk
+  parent: RMC14BaseWall
+  name: RMC14 shiva fab pnk wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_pnk.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_pnk.rsi
+    state: shiva_fab_pnk
+  - type: IconSmooth
+    key: walls
+    base: shiva_fab_pnk
+
+- type: entity
+  id: RMC14WallShivaFabR
+  parent: RMC14BaseWall
+  name: RMC14 shiva fab r wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_r.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_r.rsi
+    state: shiva_fab_r
+  - type: IconSmooth
+    key: walls
+    base: shiva_fab_r
+
+- type: entity
+  id: RMC14WallShivaFabRed
+  parent: RMC14BaseWall
+  name: RMC14 shiva fab red wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_red.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_red.rsi
+    state: shiva_fab_red
+  - type: IconSmooth
+    key: walls
+    base: shiva_fab_red
+
+- type: entity
+  id: RMC14WallShivaFabWht
+  parent: RMC14BaseWall
+  name: RMC14 shiva fab wht wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_wht.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/shiva_fab_wht.rsi
+    state: shiva_fab_wht
+  - type: IconSmooth
+    key: walls
+    base: shiva_fab_wht
+
+- type: entity
+  id: RMC14WallShivaIce
+  parent: RMC14BaseWall
+  name: RMC14 shiva ice wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/shiva_ice.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/shiva_ice.rsi
+    state: shiva_ice
+  - type: IconSmooth
+    key: walls
+    base: shiva_ice
+
+- type: entity
+  id: RMC14WallShuttle
+  parent: RMC14BaseWall
+  name: RMC14 shuttle wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/shuttle.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/shuttle.rsi
+    state: dwall1
+  - type: IconSmooth
+    key: walls
+    base: dwall1
+
+- type: entity
+  id: RMC14WallSolarisRock
+  parent: RMC14BaseWall
+  name: RMC14 solaris rock wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/solaris_rock.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/solaris_rock.rsi
+    state: solaris_rock
+  - type: IconSmooth
+    key: walls
+    base: solaris_rock
+
+- type: entity
+  id: RMC14WallSolarisRwall
+  parent: RMC14BaseWall
+  name: RMC14 solaris rwall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/solaris_rwall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/solaris_rwall.rsi
+    state: solaris_interior_r
+  - type: IconSmooth
+    key: walls
+    base: solaris_interior_r
+
+- type: entity
+  id: RMC14WallSolarisWall
+  parent: RMC14BaseWall
+  name: RMC14 solaris wall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/solaris_wall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/solaris_wall.rsi
+    state: solaris_interior
+  - type: IconSmooth
+    key: walls
+    base: solaris_interior
+
+- type: entity
+  id: RMC14WallSppGreyWall
+  parent: RMC14BaseWall
+  name: RMC14 spp grey wall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/spp_grey_wall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/spp_grey_wall.rsi
+    state: uppwall_interior
+  - type: IconSmooth
+    key: walls
+    base: uppwall_interior
+
+- type: entity
+  id: RMC14WallSppWall
+  parent: RMC14BaseWall
+  name: RMC14 spp wall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/spp_wall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/spp_wall.rsi
+    state: uppwall_interior
+  - type: IconSmooth
+    key: walls
+    base: uppwall_interior
+
+- type: entity
+  id: RMC14WallSppWhiteWall
+  parent: RMC14BaseWall
+  name: RMC14 spp white wall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/spp_white_wall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/spp_white_wall.rsi
+    state: uppwall_interior
+  - type: IconSmooth
+    key: walls
+    base: uppwall_interior
+
+- type: entity
+  id: RMC14WallStone
+  parent: RMC14BaseWall
+  name: RMC14 stone wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/stone.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/stone.rsi
+    state: stone
+  - type: IconSmooth
+    key: walls
+    base: stone
+
+- type: entity
+  id: RMC14WallStrataIce
+  parent: RMC14BaseWall
+  name: RMC14 strata ice wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/strata_ice.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/strata_ice.rsi
+    state: strata_ice
+  - type: IconSmooth
+    key: walls
+    base: strata_ice
+
+- type: entity
+  id: RMC14WallStrataIceDirty
+  parent: RMC14BaseWall
+  name: RMC14 strata ice dirty wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/strata_ice_dirty.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/strata_ice_dirty.rsi
+    state: strata_ice_dirty
+  - type: IconSmooth
+    key: walls
+    base: strata_ice_dirty
+
+- type: entity
+  id: RMC14WallStrataJungle
+  parent: RMC14BaseWall
+  name: RMC14 strata jungle wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/strata_jungle.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/strata_jungle.rsi
+    state: strata_jungle
+  - type: IconSmooth
+    key: walls
+    base: strata_jungle
+
+- type: entity
+  id: RMC14WallStrataRock
+  parent: RMC14BaseWall
+  name: RMC14 strata rock wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/strata_rock.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/strata_rock.rsi
+    state: strata_rock
+  - type: IconSmooth
+    key: walls
+    base: strata_rock
+
+- type: entity
+  id: RMC14WallStrataRwall
+  parent: RMC14BaseWall
+  name: RMC14 strata rwall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/strata_rwall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/strata_rwall.rsi
+    state: strata_ribbed_outpost_
+  - type: IconSmooth
+    key: walls
+    base: strata_ribbed_outpost_
+
+- type: entity
+  id: RMC14WallStrataWall
+  parent: RMC14BaseWall
+  name: RMC14 strata wall wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/strata_wall.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/strata_wall.rsi
+    state: strata_bare_outpost_
+  - type: IconSmooth
+    key: walls
+    base: strata_bare_outpost_
+
+- type: entity
+  id: RMC14WallStructures
+  parent: RMC14BaseWall
+  name: RMC14 structures wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/structures.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/structures.rsi
+    state: girder
+  - type: IconSmooth
+    key: walls
+    base: girder
+
+- type: entity
+  id: RMC14WallWood
+  parent: RMC14BaseWall
+  name: RMC14 wood wall
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Walls/wood.rsi
+  - type: Icon
+    sprite: _KS14/RMC14/Structures/Walls/wood.rsi
+    state: wood
+  - type: IconSmooth
+    key: walls
+    base: wood

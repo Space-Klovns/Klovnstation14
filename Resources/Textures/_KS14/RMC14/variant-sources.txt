@@ -1,0 +1,1693 @@
+# RMC-14 floor variant sheets
+# Source revision d1ab2836d2eec345586b53bdd292398558818420
+# Each indented file is a source image in left-to-right variant order.
+# The sheet is assembled with FFmpeg; source images were not otherwise modified.
+
+Tiles/_variants/almayer/black_separated_variants.png:
+  - Tiles/almayer/black_0.png  sha256=cf2cc7c18f56dc1820440f30aa39a9aa59d92b16a884a7f7058962d9a4e6099b
+  - Tiles/almayer/black_1.png  sha256=608436f50a1c7de6624489ec325e4b693d0c4af6ebca6402a392b7e3e4928579
+  - Tiles/almayer/black_2.png  sha256=2ce48112a89b31a9524fe96c2a3f2295aca33f024b1f8869df69467e739506c7
+  - Tiles/almayer/black_3.png  sha256=8fedcee3cf2c6ac0d12e28723eff6afe3bc105bb1eeda5eb88a5fe2ff4ddb8a9
+  - Tiles/almayer/black_4.png  sha256=561a5973ce7a789c0d168eeba1fe730d51b961f00180cfa8f7a335851f63c1fe
+  - Tiles/almayer/black_5.png  sha256=35fc613ae447beb6fa3ed6097887616ab646f5c4749d15af0565672ea0746474
+  - Tiles/almayer/black_6.png  sha256=eabfc29060847f242ca79e6f12df424be2bee5ddc70ac8efd960051279c650b5
+  - Tiles/almayer/black_7.png  sha256=87d980719e6ae049134579878102695250306a99a1ab3254aa13fdbe08bd1b97
+Tiles/_variants/almayer/blackcorner_separated_variants.png:
+  - Tiles/almayer/blackcorner_1.png  sha256=77c651b41ff42f2322ac5730c611fb8d6df7da41393e1302ebcbcc172518373b
+  - Tiles/almayer/blackcorner_2.png  sha256=26038170af0012dc9932f2f34b0137eb7f1785dce6f4bf2ba644cda7f80399d4
+  - Tiles/almayer/blackcorner_3.png  sha256=3a58f273a13c46b258243340d7eade2065c4d7793cdb0d287739bc31fa6abfdb
+  - Tiles/almayer/blackcorner_4.png  sha256=72a338d7d1bb0f8f972f588c425b149ccba666a27b89764f1fb2b534f6583628
+Tiles/_variants/almayer/blue_separated_variants.png:
+  - Tiles/almayer/blue_0.png  sha256=74f6aac23254cf9794241efc86c02b1a97dae0771929e22d70078090c417b289
+  - Tiles/almayer/blue_1.png  sha256=fea8c62ee2a3b60d45b4f2fdf492d4d56bf50b3279ed2822d02cc1e22b4ef7f2
+  - Tiles/almayer/blue_2.png  sha256=cab646b9ebf3883fa0d92a8350f96c9dcc64bff8983acbda64c611de66a49567
+  - Tiles/almayer/blue_3.png  sha256=8dc690fcf1be44d578db9e12734ebb522a5841a7332d18a5154b048f4c4fd68b
+  - Tiles/almayer/blue_4.png  sha256=cb80882a84281995c3d2642bc24f8f1b5dee1a6d56974beb8beab61033f47f5c
+  - Tiles/almayer/blue_5.png  sha256=c2432cf80ea3a85db63e18e50cd296971a506e3179d858e16b222db3bba07c40
+  - Tiles/almayer/blue_6.png  sha256=23c24801c78d99e0f7a7bb146e86173f1a75fd098e76a6545bf6196c47aebf9f
+  - Tiles/almayer/blue_7.png  sha256=c1d66c5740271b10211825f61a27f4610322b6d622cccacc3c690af8ee702ca7
+Tiles/_variants/almayer/bluecorner_separated_variants.png:
+  - Tiles/almayer/bluecorner_0.png  sha256=62182b82b9e9f6c9f12945154b093e861f836de86c2a751dad5bea80c7fe5bbd
+  - Tiles/almayer/bluecorner_1.png  sha256=ec991419bebe87960ea03cd1662b5dbbef0bd36a2b6d34a4c9023f192179e9e1
+  - Tiles/almayer/bluecorner_2.png  sha256=8e2b25d79fde19faf5d22f3902bff844b1a3ecd7b3316d115172af2651bd8d44
+  - Tiles/almayer/bluecorner_3.png  sha256=a8a7299ba7c9db0dfc5b8af8da560ece2021decf975c4d8bcfae812b5ecf86bc
+Tiles/_variants/almayer/containment_floor_2_separated_variants.png:
+  - Tiles/almayer/containment_floor_2_1.png  sha256=550ebc87a551078d2a036d091da4156a64aa9d998da1b0e4755c01831921b256
+  - Tiles/almayer/containment_floor_2_3.png  sha256=564bffee2cfa2405301b6bc133756745c22c3fd94d559d7931e05f0d3e89f3ec
+Tiles/_variants/almayer/emerald_separated_variants.png:
+  - Tiles/almayer/emerald_0.png  sha256=20294d1e08617a05925407832d827865aea79fdbaa8ddcccf24e7dea0fa8392e
+  - Tiles/almayer/emerald_1.png  sha256=fc602fa3e9cbfda224cb53879d5da4310478aa5e3caf3cf8ac93819b7a281312
+  - Tiles/almayer/emerald_2.png  sha256=bb9e46ab03e126e7d08455b7f3ea6ca93e992c2291906ca68e81d846e32f5912
+  - Tiles/almayer/emerald_3.png  sha256=ee448ee3cd8725e233ce7e3b2c36e29c024d28cb95cf2228f669211f85151e57
+  - Tiles/almayer/emerald_4.png  sha256=d79ad29adc6380f17ec4b0a30c34452d5e959ea826950fad85757e0231eef224
+  - Tiles/almayer/emerald_5.png  sha256=13811f2892364ad10f7876baa9ef95ef4a80d16aecaed5cc41a272b35f61a034
+  - Tiles/almayer/emerald_6.png  sha256=8a725604236e3cba35e69a6c1749294891770f029def9ff1977d99142c3003a0
+  - Tiles/almayer/emerald_7.png  sha256=2f914879403e5c8288aef89fbf57cf1ce9c39018cebc82e9a1b4520d5d6d1015
+Tiles/_variants/almayer/emeraldcorner_separated_variants.png:
+  - Tiles/almayer/emeraldcorner_0.png  sha256=d5eaff57a21dc9bf57bf2f043b1fee043baf396e1d0fc08d9c9b17bd14d3aca5
+  - Tiles/almayer/emeraldcorner_1.png  sha256=80bd487b7bbe49ae8d6ff7d0ab1e57b2f687a0630a2e54e6c3628396b0a46f6f
+  - Tiles/almayer/emeraldcorner_2.png  sha256=c709f89abb6548410bcb5adaeb804fd95586773bd151403d541528382b8cda10
+  - Tiles/almayer/emeraldcorner_3.png  sha256=a4411de4bca186433fe965cfa147287f3381684619118afaad00e575a6ac15a6
+Tiles/_variants/almayer/green_separated_variants.png:
+  - Tiles/almayer/green_0.png  sha256=a187434d72d3e3365736ff51852f32096200b6c7f13ab96aa41b1cc2d9415b02
+  - Tiles/almayer/green_1.png  sha256=858a04d4868ab27bd042c06e69b404d7d9952471dfaf1aec8d0c67937190c241
+  - Tiles/almayer/green_2.png  sha256=6a9b61814c24dc993e2e47d4492a92f33a4d9aeb5626ef93eb4251c231192bcf
+  - Tiles/almayer/green_3.png  sha256=034c6b88089e4b74e94ec1a6b6b2cb77cf6d11ae7d50690377184c0c223e90c1
+  - Tiles/almayer/green_4.png  sha256=5f41159bcdea7c4023706a789daea0ca144a391a88a79c36fc21d51a843de855
+  - Tiles/almayer/green_5.png  sha256=d21b393b8a3c0f5d65a178e963877dfb0e1b88272352c4ede3e9b21d248c4123
+  - Tiles/almayer/green_6.png  sha256=ee5cdf5494390dd3f9cf473d719a5fec4ad01bd69b831561cfa206fce338652e
+  - Tiles/almayer/green_7.png  sha256=08dd5311eb24bd49dc38a96582d931f8922c2e2d5c727a6e21147ac805e54bfd
+Tiles/_variants/almayer/greencorner_separated_variants.png:
+  - Tiles/almayer/greencorner_0.png  sha256=4aba7dfa3668bc1c973a54d99eb0732b86fecfcc4ac6617ee0397133f8e5910b
+  - Tiles/almayer/greencorner_1.png  sha256=5d6ad6c2c2f59b03fad006533a95bfde295eaf9f68f4d43be04f6d7d49290feb
+  - Tiles/almayer/greencorner_2.png  sha256=652dd8550eb8b3f2904d2d7382c4b38fe1b28210a001391c4a636f18757d6c67
+  - Tiles/almayer/greencorner_3.png  sha256=1289f152755328e7c8931a0c70d92ab088f7c16e0bd60f5fbb2c8a378bba0f3b
+Tiles/_variants/almayer/orange_separated_variants.png:
+  - Tiles/almayer/orange_0.png  sha256=d3f8b67f8ae382bd3e5b59723f89b8f7d6527e941777a00aba9159979d111eb4
+  - Tiles/almayer/orange_1.png  sha256=d8c84aa179c90c942a0e124660eecdd2265dce57edbbf5e924e13ccb60e9ebec
+  - Tiles/almayer/orange_2.png  sha256=91f28a4b85798e10eba39a23555f6f61023a84017b2ab7cb626324aee9f7ef86
+  - Tiles/almayer/orange_3.png  sha256=24b196cc3e2510fa202c54bdefb10a0e515a39c4475b31783ac2ca1e6d63e4a8
+  - Tiles/almayer/orange_4.png  sha256=4f913b73c761941ede875a235ebafd0879334ca19725380d971cbb35eaff9d4b
+  - Tiles/almayer/orange_5.png  sha256=1ea63c605a8eaed60d4fef89e667a95f444f44a0a4ec76ce39c2cf08de2bd2f7
+  - Tiles/almayer/orange_6.png  sha256=f9951bcca26ec6def41c3d6ff6837a8256e4c243cde123d150c5a0cebdbd6c34
+  - Tiles/almayer/orange_7.png  sha256=b7605b9ea7514d785c5b1642372be7a35de1819e72f1a874c2ac519415364e7f
+Tiles/_variants/almayer/orangecorner_separated_variants.png:
+  - Tiles/almayer/orangecorner_0.png  sha256=6f15b3799a212354f402ca5ffe00e6fc6095bcf8352723e7b22b255b801bccac
+  - Tiles/almayer/orangecorner_1.png  sha256=e01966ac3453065bf434eaaad144b6d6da850b428b242ca0d62f7f6bb26b8067
+  - Tiles/almayer/orangecorner_2.png  sha256=9ff6451594cd2f548a59f61b014a314f1bacf454b2b7731bce37c7a562473dc6
+  - Tiles/almayer/orangecorner_3.png  sha256=bab99aafc188446823bb047739b19d32e93803d49888865b3584480b54ff8f8f
+Tiles/_variants/almayer/red_separated_variants.png:
+  - Tiles/almayer/red_0.png  sha256=e284fd76881949a2e0fd4564720a1006a6c8e0eb0577d40a442936bc8c440bd8
+  - Tiles/almayer/red_1.png  sha256=d95d6d257af233a9d39e9261fd7e26f51663c8ed5715ac7caf5e58e6db643c0d
+  - Tiles/almayer/red_2.png  sha256=c75a4b3093889abce6771eb4993653f33e45b6cb5da34d79a6b9c22b28cdef21
+  - Tiles/almayer/red_3.png  sha256=9c2726399444b862babd13b51bbc0efadfcb744108ffedd561c13f22d6d8294f
+  - Tiles/almayer/red_4.png  sha256=ee74410aa7fc43086637ef3d9958213be987260fccaeda8fc754e0eb0920af9d
+  - Tiles/almayer/red_5.png  sha256=99bdc55f655ecc24de2fbe9839f533f6fac0906a89a08d3e8c0ea030ef836010
+  - Tiles/almayer/red_6.png  sha256=ed6316e9f8fe833c636dbd131a1b0eb2300f838d5a358c243f285a8188438b1c
+  - Tiles/almayer/red_7.png  sha256=ea0bec1327f478befd9053e80942edcfa99c513d18cd2bb75569b058aeebaea1
+Tiles/_variants/almayer/redcorner_separated_variants.png:
+  - Tiles/almayer/redcorner_0.png  sha256=b749f2fc76ab3c9551d20ff8c44db1f8ab98132ce770c9267bc40ceb5d422b09
+  - Tiles/almayer/redcorner_1.png  sha256=e15ca59f8f5e8e57a8bf2bce6e910176b64b0bd070b3040680c13e9e595fc3a8
+  - Tiles/almayer/redcorner_2.png  sha256=e1fd166427f7c333cfdd594e44b6c2c4a87ce222683f7d1d207f37fbe2a9af65
+  - Tiles/almayer/redcorner_3.png  sha256=205b7f951de1ff078d85106993cf8d4dbb62c9be2acffedfdad5bf8198481456
+Tiles/_variants/almayer/silver_separated_variants.png:
+  - Tiles/almayer/silver_0.png  sha256=87423a624fc355f22a3086ce2f5ea061626942c287a6320b75aae692e0b17e98
+  - Tiles/almayer/silver_1.png  sha256=7071f2dc36e03a81a45eec85ecabd55e9ccf8928398f2ded0961ff7c9d79b25f
+  - Tiles/almayer/silver_2.png  sha256=ddeddd2292aa29f7163bd7c72d5dd57432eed7ca54d13e00807ce13a7d49a803
+  - Tiles/almayer/silver_3.png  sha256=becb2936c7e8602c9c4bcc9f1f4d5738573a7a3bd89dcbcaac59701452a7ed34
+  - Tiles/almayer/silver_4.png  sha256=f9df4478450f9f7ff169e9aa899c34787349d4a1140d17100ee3638e0241fa0f
+  - Tiles/almayer/silver_5.png  sha256=e53ef86fce5e7853bbbba1bfbecd257acef9815e6797a515103d56bb35dab4cc
+  - Tiles/almayer/silver_6.png  sha256=8f035b354955c6bc94e65e7c6419f915f540b1b952dc5b0ce04e48f352924384
+  - Tiles/almayer/silver_7.png  sha256=bad21f39fc129152e153bf3bed207682105918178eb297cfae78b189c0a34099
+Tiles/_variants/almayer/silvercorner_separated_variants.png:
+  - Tiles/almayer/silvercorner_0.png  sha256=96369f38b0d7f6e7ba25625b578c8fcb9183871c37f1c368f23641ffc49e7070
+  - Tiles/almayer/silvercorner_1.png  sha256=1c849e80b12aa654b6e0833d6f3f6075e14cf29ec23adcad86f2a0161362485a
+  - Tiles/almayer/silvercorner_2.png  sha256=714b068b4c1e0db35fce2d7f5dff3090bf896e6e7fb461cfc827d5caa5d9d5b2
+  - Tiles/almayer/silvercorner_3.png  sha256=7fdb5bebc00479ca48e5f33661211b1d10550bb795bd223ccc7e64cc72864da1
+Tiles/_variants/almayer/sterile_green_side_separated_variants.png:
+  - Tiles/almayer/sterile_green_side_0.png  sha256=bb52bdf3060e4eaf1a3e5751366631e27f9b5198aadbc4e2388a01537d935e1d
+  - Tiles/almayer/sterile_green_side_1.png  sha256=02c8b80724674e8a73414bdbd96f303e6a3e87f8a172aa62ddf26d9052f310e4
+  - Tiles/almayer/sterile_green_side_2.png  sha256=786e6730c7c764976deb9dc7ecf819f750df161680476c2683fd1d9ab51a0225
+  - Tiles/almayer/sterile_green_side_3.png  sha256=73bdba58287676089f4587af2f170f68a3f798597a8f5766edb59216b0560404
+  - Tiles/almayer/sterile_green_side_4.png  sha256=ec9c3c5d2c6ff05ea23567a759dafc2550d7d4a7b999ba4db9edeb46f98d43ad
+  - Tiles/almayer/sterile_green_side_5.png  sha256=dd5ac26eb5520d472d911733df2b90e91e5cbe11085b021926d6d69a57bea901
+  - Tiles/almayer/sterile_green_side_6.png  sha256=6dca9d23a802c711a158d9096727d490bf66e24434abecb132dc94bbeaa55bf3
+  - Tiles/almayer/sterile_green_side_7.png  sha256=cb14843da8a3578222c1d89df11d8a73f2ced61b23fdfd24033952532e0d44f7
+Tiles/_variants/almayer/tcomms_separated_variants.png:
+  - Tiles/almayer/tcomms_0.png  sha256=74eefa5b89bd59d6af88bb802c890e087ad1511af3ebc687546da1a119fdf79c
+  - Tiles/almayer/tcomms_1.png  sha256=2970ff9c6cb074f31102e4e9f86abedf455d1520ca374f60c74328da0c4241ed
+Tiles/_variants/almayer/test_floor_variants.png:
+  - Tiles/almayer/test_floor4.png  sha256=c1a2139d7d97d4cf83158c82c5ba07e25cb90738fa15f163c2b3bd2eee3a5d60
+  - Tiles/almayer/test_floor5.png  sha256=4e1b38dbe0d35408b9ef35671557e0d3e3c9e3454cf78a10e26372df969cc70f
+Tiles/_variants/almayer/white_separated_variants.png:
+  - Tiles/almayer/white_0.png  sha256=f4b534acf92fd0ab2a144ac05fd09f41f79acd251d54192f9b107015206026ab
+  - Tiles/almayer/white_1.png  sha256=5c379e3e9dae04f2cae76d3ffec6770d104ec5a63503fce3cf53c8983e555d7f
+  - Tiles/almayer/white_2.png  sha256=3ccdf7aa7b11ad541f4387486c009101a7d07b1de0dd48f346831a799b6cf5be
+  - Tiles/almayer/white_3.png  sha256=49b11b84fcef65e642d8bed0ab4686418128a682a82c3b0510dfc48992780b5d
+  - Tiles/almayer/white_4.png  sha256=3301530fedecd37703342f4040f74d7785f38f830aa7159237c4fa0632633592
+  - Tiles/almayer/white_5.png  sha256=51dbfcf586ab43db8a4b25a49723efd90cf7a7a2195efd16a18c46f3e2719277
+  - Tiles/almayer/white_6.png  sha256=0ccf711c0c390baffb78dced80b48c676873f39ea50dd5013d845ceddcd5ba8b
+  - Tiles/almayer/white_7.png  sha256=d9a9b9932a7a389d762ab68b228dbf216c452240d8ce132afc52e18961b7f3bf
+Tiles/_variants/almayer/whitecorner_separated_variants.png:
+  - Tiles/almayer/whitecorner_0.png  sha256=f1af6cb9cb33415aea3a5e28f4edb61ecc79f53a837c07cc58d6b7f504ac189e
+  - Tiles/almayer/whitecorner_1.png  sha256=fbf0ff50d21ea000bedff7c85c8e6c7c31198423a18169c9aa829fcd720efac0
+  - Tiles/almayer/whitecorner_2.png  sha256=a202ec1c36c5447896b3379db0fd72c89d9e75558813f502b3eb3adfb8d7ca02
+  - Tiles/almayer/whitecorner_3.png  sha256=4ff230e26a5d11047f63b84a54b347fa5fd276bb321efdef09b30c0bdbe93bce
+Tiles/_variants/almayer/wood-broken_variants.png:
+  - Tiles/almayer/wood-broken2.png  sha256=4e7dcaf2165448bd6790882187893ffdfd2aa5a8e02c4cc8d8005982239edd43
+  - Tiles/almayer/wood-broken3.png  sha256=b047dc3504ffc3f67288052cedc373e78678c9b7361102da243f75bac66f1427
+  - Tiles/almayer/wood-broken4.png  sha256=d13dd28161743e36f2eb67a41b7dcb70ca7bc150e6df42c8427268b9f7d32a07
+  - Tiles/almayer/wood-broken5.png  sha256=35f3c14e2e0221092146afc626a21e6c554f59cf9687859265a8b5d1d660717c
+  - Tiles/almayer/wood-broken6.png  sha256=5fcb7a76756a17c0bc9216e6cf5ccdd0a0c1a07b38d4796185ce1f939b8b3287
+  - Tiles/almayer/wood-broken7.png  sha256=9b5ffd5e766ecacba0459f646b8ff720c20e80356b686f62cc5ae9f936256da9
+Tiles/_variants/almayer/ai/ai_silver_separated_variants.png:
+  - Tiles/almayer/ai/ai_silver_0.png  sha256=1925208dc559a5c9366cf596e13bb79c0186b274e9476a5f3acea70b3ba2af4a
+  - Tiles/almayer/ai/ai_silver_2.png  sha256=26a7ed7008c92236df8c44fd6d8d8f66a37aa22deb6686b39180bd452e0c47cc
+  - Tiles/almayer/ai/ai_silver_3.png  sha256=351cb3f07e3948789cc6aaf6f352c5d3d686dbdd1b794429064f8f50a96195af
+Tiles/_variants/almayer/echo/echo_separated_variants.png:
+  - Tiles/almayer/echo/echo_0.png  sha256=c9dac4efe388878ab9f4c5bd63747473448b40622961d20b3f4b0d5321e5d91d
+  - Tiles/almayer/echo/echo_1.png  sha256=4d0b8ec214c48292daf493ce55def91b43c0ebe3f0fc971686b92283dc2f3ed8
+  - Tiles/almayer/echo/echo_2.png  sha256=aa04a832bd35dddbef25387eede38fb4f5f870d89be00a6016ecf604c9f6e9d0
+  - Tiles/almayer/echo/echo_3.png  sha256=29285dbc4272fb42728cb1fe0b7d970944cddb2f91b10bd84d417abdb8e0dbfb
+  - Tiles/almayer/echo/echo_4.png  sha256=56a780acc44a2bf4925e25f3f84292a0e4a6414ffa9185ed1f625c5fa1500427
+  - Tiles/almayer/echo/echo_5.png  sha256=0f5ab395eb4b9b5b2280a2b449f3b61ee615b173ed8d1d5fea46f190d7e165ce
+  - Tiles/almayer/echo/echo_6.png  sha256=30a8c10ca8c7c82078a1cec84576b361119258408d5877674a20003fc3b63100
+  - Tiles/almayer/echo/echo_7.png  sha256=8409419d0c61fc7ecd851e07bc2d979b545cebfe7aa15cc3a6dc885de005a540
+Tiles/_variants/almayer/echo/echocorner_separated_variants.png:
+  - Tiles/almayer/echo/echocorner_0.png  sha256=a29009f879cda299d6794b1e01c342a0acf10c306677e373e292fbc11d244dc0
+  - Tiles/almayer/echo/echocorner_1.png  sha256=66fc4024e6a4995040f7df327f67a0cbb6509d4b213cce7674dbc9a31c705ea0
+  - Tiles/almayer/echo/echocorner_2.png  sha256=8a85dc60402dfa89e6b8f8049a8bec91b1656c77f3eadff436c0e80cb877856e
+  - Tiles/almayer/echo/echocorner_3.png  sha256=7ae7d56b7af2ee43ec6afa50ae0ea4d20078614785f8128afe3bc72cfcbbc8c2
+Tiles/_variants/almayer/foxtrot/foxtrot_separated_variants.png:
+  - Tiles/almayer/foxtrot/foxtrot_0.png  sha256=f08f9d1223cfe16086ed5f02e7148acfd9d7ec2bc1b733f44d82c8b31acf6ca8
+  - Tiles/almayer/foxtrot/foxtrot_1.png  sha256=16efc56e49f5aa4b9d66312ef1f754e850deb199612aca2673ad28707048138c
+  - Tiles/almayer/foxtrot/foxtrot_2.png  sha256=e9bc9d16e3ab87961a49bbceba91b747db1d9cf1e25d9079dedf486e7a90b5d1
+  - Tiles/almayer/foxtrot/foxtrot_3.png  sha256=c060b374c9879c0b2f978a48318f4f83ff7c100e0977058bb7060608bfe661df
+  - Tiles/almayer/foxtrot/foxtrot_4.png  sha256=e40708ed9a88631f5dafcf52099fc052cfaa19706f06bfd525160ce7797b9f9a
+  - Tiles/almayer/foxtrot/foxtrot_5.png  sha256=5c44e4e063eb56abd738e50ae129d191851011fe26b69297adc87fc73fefd6fa
+  - Tiles/almayer/foxtrot/foxtrot_6.png  sha256=43b66508f2104bd401f47bbd8974bb6bb2380b852c5f49fa0748ff4411d3a328
+  - Tiles/almayer/foxtrot/foxtrot_7.png  sha256=e47feaa1711ea3e3acf8efd9d43d12e402876a73fdf0307500a456c65faa8755
+Tiles/_variants/almayer/foxtrot/foxtrotcorner_separated_variants.png:
+  - Tiles/almayer/foxtrot/foxtrotcorner_0.png  sha256=5cedebde339441344034374e5c8944ec7e77692a6775593a7ec007ab04920fdf
+  - Tiles/almayer/foxtrot/foxtrotcorner_1.png  sha256=33f65a18284d0869574cdbd0ced391c5b8db2864b8bf5f135f5b48623ea8a514
+  - Tiles/almayer/foxtrot/foxtrotcorner_2.png  sha256=ceafa755b1efcb327594a3717cb1b10761444a280eed324d726843a0c794b25c
+  - Tiles/almayer/foxtrot/foxtrotcorner_3.png  sha256=aebd4bd8b8fde9d521edf17bf0fb70d88ddd95ba03a93951b11879ec879d7cc2
+Tiles/_variants/asphalt/asphalt_variants.png:
+  - Tiles/asphalt/asphalt1.png  sha256=44a04043f914cfc359b548d1fd32824e1644eb3e594096d1a7d8448242728ec2
+  - Tiles/asphalt/asphalt2.png  sha256=2b68e67ef171c2687f1405ae94eb743e2f0f1f2f474f90b7740eb94dad39c4a2
+  - Tiles/asphalt/asphalt3.png  sha256=7775a556d70e40bc150d5d7ef9daf16f67650675244f64b0e52f591cf5ddba85
+  - Tiles/asphalt/asphalt4.png  sha256=3cf9a59175fe5d0afb59dbcd907d6708c87acbcd367a634e2c949d6e8a48d648
+  - Tiles/asphalt/asphalt5.png  sha256=c7aeef573e9a9795d17e9886a04e49d5794b048378a2073effedbdca8275a97f
+  - Tiles/asphalt/asphalt6.png  sha256=393933f1c473c629b44f6e703e098b28a9b2c227f546b997ae76d2f2e6dcd376
+  - Tiles/asphalt/asphalt7.png  sha256=f3d197d33bc702c79e2d0cf7694750d6b53f54b450e6d23f9ff1112e29019298
+  - Tiles/asphalt/asphalt8.png  sha256=96ec3081364dcddee94dfac34173839da5b37ea642453d7c4db1117ed45aae49
+  - Tiles/asphalt/asphalt9.png  sha256=6ba9bc2aa4f7f544e4de9956bbbaf5e550620abc73bfc222c0ad3059b0d7a0e6
+  - Tiles/asphalt/asphalt10.png  sha256=a7c80ce6ce130e06cc680a6dfafba726f231e002ee7d537e6675f39b90353e5e
+  - Tiles/asphalt/asphalt11.png  sha256=6335facc8ecb2acf48317baa97911a5dbe34618e86ee9b922446a48151d899a0
+  - Tiles/asphalt/asphalt12.png  sha256=81803e09f9aa841d3da65c8cd60c1fa546832f3360045b6ede25213fd2488948
+  - Tiles/asphalt/asphalt13.png  sha256=5a7ef41bfe537d4afa4d843db4857580dd7975cf993d5583a087e4025ee87dac
+  - Tiles/asphalt/asphalt14.png  sha256=caeaf8a181853404c28491fe07a626f5b798c3630656ce40c8c9623afb3cb3f1
+  - Tiles/asphalt/asphalt15.png  sha256=5f1a3c7e15a9edada20467c1aea5813fe7d0a8ebe875a2529a597d531e4faaec
+  - Tiles/asphalt/asphalt16.png  sha256=a0437e41c1305a05991ad0de9eb81d64668d4a720653bcfc9439d4075a1ea181
+  - Tiles/asphalt/asphalt17.png  sha256=2d282d0f445cdf30e91f2f0ee0ab97b15f1a388312497d065c2cbd01a286d127
+  - Tiles/asphalt/asphalt.png  sha256=a3fe0ae1455824834776d383a8846823f7f37f4933f019b5f3693e4c95361e3a
+Tiles/_variants/asphalt/cement_variants.png:
+  - Tiles/asphalt/cement1.png  sha256=f45e156932c2b3d16a82cc33cecebba919ae4b6b1d09170d7ed70358566334ad
+  - Tiles/asphalt/cement2.png  sha256=fddd4384d24fdba3015c3d4ce28388e0794af97fd10979f3a5de2b46e5a71d2d
+  - Tiles/asphalt/cement3.png  sha256=ddcd4d7769feb758e858f707dbd9ebb47d7d7ff899e029d9977cf7980a75ec1c
+  - Tiles/asphalt/cement4.png  sha256=6c71f3f7db285f0454a22460504b3ec85122166fc711c0ef50e6d2c4794a60a9
+  - Tiles/asphalt/cement5.png  sha256=503f6a890d49b74995513737944769d9244b8b9c6419f8379dd8dccb190ff0c1
+  - Tiles/asphalt/cement6.png  sha256=503f6a890d49b74995513737944769d9244b8b9c6419f8379dd8dccb190ff0c1
+  - Tiles/asphalt/cement7.png  sha256=d3dee938322d214e425c4f254d9294587dce378c33c9457ff9aa457b63eb7f07
+  - Tiles/asphalt/cement8.png  sha256=ba17726392b66538c536bc0ca8e57c1413b3a973a4d4004d606f94d8ae2916c8
+  - Tiles/asphalt/cement9.png  sha256=a9fbf34f5f9ba39b966a562f706f644021b33cb45ce958b87650456b27d5bae9
+  - Tiles/asphalt/cement10.png  sha256=ca18b1330ea400ab58025737549b7214bc31c4364b912640da4a4bec403eaf15
+  - Tiles/asphalt/cement11.png  sha256=ea24f597a3e300de0107dcf72ed8f4da79da07ee3a16ea5eb541ae729051b93f
+  - Tiles/asphalt/cement12.png  sha256=1c5ea2417cd603eca1fa064dfe399a64b820f9387501fc4c63257bec58ba8647
+  - Tiles/asphalt/cement13.png  sha256=302fb1aba3a7e5e95383fea1fdddce62a1bba78bb70bc9be0b3536ebbfea8602
+  - Tiles/asphalt/cement14.png  sha256=4724bee3e5daf1cfd0824908e6590f7829852a0756ae877852402c0b8e1195e3
+  - Tiles/asphalt/cement15.png  sha256=6bfa5e0ea2c7c91180f3cc848df047e74e99d0034c0a3bda5387b916f69cc492
+  - Tiles/asphalt/cement16.png  sha256=c692679a23f738adf59cba5bf2a66cec78cb0d8bf593053dc724584d10bb4cff
+  - Tiles/asphalt/cement17.png  sha256=e00111400fbb476c823864fb82162471bb90a6c776e09e2a23322e9650605036
+  - Tiles/asphalt/cement18.png  sha256=cf1b9afccb577ddd35cc940690e3044ccb6f03283e5d84e2e57759d7a76c8d9a
+  - Tiles/asphalt/cement19.png  sha256=3c093500dcbc275c43d7c8c742a48b3d83a6730ec7adcfff31f13d5753721d62
+  - Tiles/asphalt/cement20.png  sha256=eef1ca22975548545b67e2bf3c04dd54a155f7854980bdb409bb6350c9c797d5
+Tiles/_variants/asphalt/cement_sunbleached_variants.png:
+  - Tiles/asphalt/cement_sunbleached1.png  sha256=8db0e077cfe336a1df0e4e1a2b64cfd4c7ba104918fc73d55fc0bd490e45d0f2
+  - Tiles/asphalt/cement_sunbleached2.png  sha256=677bae08445e58d2d9f34eba24d06170789e20355e258948fe97364a9f3edb81
+  - Tiles/asphalt/cement_sunbleached3.png  sha256=787fb9a8360089608ab3176880367de7e16bc27c9541b30ef4819e8976aecbfa
+  - Tiles/asphalt/cement_sunbleached4.png  sha256=abbd5dfeb7b7226100927605a0560816c240c157fdeae2d4e216d6d3d1a35442
+  - Tiles/asphalt/cement_sunbleached5.png  sha256=52f58a5b846bc33e031c4010bf0e8f3719507a65e67174221b22f3b47b706af5
+  - Tiles/asphalt/cement_sunbleached6.png  sha256=1915511ee488e957b0909612fd48ab8d326c64882739d0cf82bcb0c33b6ee585
+  - Tiles/asphalt/cement_sunbleached7.png  sha256=99cd7fc5577cde0c8e2a9cd30dc3005ce0677754dec48c7a3113beb2ba26b281
+  - Tiles/asphalt/cement_sunbleached8.png  sha256=4c6ccc79970e6decc1ce5626bf5195bac786960b151f02b9529492504862e20f
+  - Tiles/asphalt/cement_sunbleached9.png  sha256=472b97b27385ebae545aada2279d16b864301d1ca56686c87654dbe5e9aeb6e4
+  - Tiles/asphalt/cement_sunbleached10.png  sha256=87dd54ea0f2aad3795190cf9b3bb447ce6d92c481988eef2fd237d64a9592460
+  - Tiles/asphalt/cement_sunbleached11.png  sha256=c35644bcf4cf58a9a1c3d174c193d23f7459bdaad088c0377d320d172a083340
+  - Tiles/asphalt/cement_sunbleached12.png  sha256=03deda223929b0dd8294a8aa4cfb27a8ea14f4752f7dbe5869fb12d68f15d662
+  - Tiles/asphalt/cement_sunbleached13.png  sha256=c3862fd8314cbd4477bec8980e46d1c300559efd810865b487db66fc2ce7a976
+  - Tiles/asphalt/cement_sunbleached14.png  sha256=6ed42ad31584dd9c6afda5f6be2566c723046117b251cc8c85c67fd45a1ff89e
+  - Tiles/asphalt/cement_sunbleached15.png  sha256=5e9ce3b4e46890469575e38666e11ca3f94601b9a459b0e64393614baf05c929
+  - Tiles/asphalt/cement_sunbleached16.png  sha256=f4828b38c1f4a153904181d36facbbf8ff5e9e1b4a8e022d9d00cfe3f8e382b8
+  - Tiles/asphalt/cement_sunbleached17.png  sha256=1a451b639b2fd2e82dabd4483c57a5bf2bfdbf698e5366a3f9aa0380021053bb
+  - Tiles/asphalt/cement_sunbleached18.png  sha256=e8dd3c0567c208f64d1dfa8e7fd111fc3573a6e85704fad721ea55f4da50be36
+  - Tiles/asphalt/cement_sunbleached19.png  sha256=c5dfaf6d399ec6a9cb186c2f26fe5007b9b5580534cf22dbcb0e803e672bf6c0
+  - Tiles/asphalt/cement_sunbleached20.png  sha256=d4cf3623d552e3efa902db7f56fd645471cc0cbeaf4ec2beb4d7a7d204a03fd2
+Tiles/_variants/corsat/blue_separated_variants.png:
+  - Tiles/corsat/blue_0.png  sha256=894eb8ef9cd8dc7f1dcf3d4d3a915eea44d12c14b34c731774711d6bf18c6369
+  - Tiles/corsat/blue_1.png  sha256=d98144e58938c8a8d946afbee8317a086bce628fc8d4e8fdccdd10043e20a8c7
+  - Tiles/corsat/blue_2.png  sha256=8b5377245f685530c5937bf215d4372197998bde3b4a2f94e0450f83f7b2bde7
+  - Tiles/corsat/blue_3.png  sha256=119c397b4c7b54af5a61b52deb85c17a85c250446b9c77d172c2e57ba15b7b08
+  - Tiles/corsat/blue_4.png  sha256=053e11f813715b01e69370c30c8f61ccb31a53cb31df792a3ad2fb5429cd7e06
+  - Tiles/corsat/blue_5.png  sha256=c02b06333b3b1dc57082d4c49e3579180069d09e77d76df073f51b47171df34a
+  - Tiles/corsat/blue_6.png  sha256=e8834f14ef840e0c52d21232f2c0ae3af32a01a78b9fccf609620cf55ec8c388
+  - Tiles/corsat/blue_7.png  sha256=c54faea1a5c41f23671294e74e54813d392693b3f81a36455bedead6d5cf7a3c
+Tiles/_variants/corsat/bluecorner_separated_variants.png:
+  - Tiles/corsat/bluecorner_0.png  sha256=b280f631c395faccaab670677b2cda965103666b9e57adb3c22ab17d3dcfcdf7
+  - Tiles/corsat/bluecorner_1.png  sha256=d084b402c09b5a2d992c32041151467c6953f631395e67daa76a8630875b8a5c
+  - Tiles/corsat/bluecorner_2.png  sha256=b518c86ddadbf4eacad6d326d59e5027dea87ccc1b65a5816dd5559ff5de8880
+  - Tiles/corsat/bluecorner_3.png  sha256=630336740ddda775a8e094ba794cccf52e762d628571614b8c939a197e90a643
+Tiles/_variants/corsat/bluegrey_separated_variants.png:
+  - Tiles/corsat/bluegrey_0.png  sha256=a13dcccd8a696c339a37dad760b7d95e32b770897348580cd28f16870218ce0e
+  - Tiles/corsat/bluegrey_1.png  sha256=eae2939f80aadd8a57b1878a5acca483eb343450f7b3731881a4b23ec5ef0554
+  - Tiles/corsat/bluegrey_2.png  sha256=e581a3a704e655d96b4b585fce51d12acfc92c40b0ebb6003b546c91eb09e1e9
+  - Tiles/corsat/bluegrey_3.png  sha256=79d1dfa9d678ad42ad8c5d26ca587c4b5bddb48059531272b5a105683da554d9
+  - Tiles/corsat/bluegrey_4.png  sha256=9802fb48ed45be7abf235d4982402b8f269058d4ba19d4b8368c907d6c61f02c
+  - Tiles/corsat/bluegrey_5.png  sha256=dd1d2e3cf8407cecd9415ac1e078a921f23970276a0c8ee19c489f95df865e3c
+  - Tiles/corsat/bluegrey_6.png  sha256=57740af129a328c88cdd65e358120184906235e82d1b378ebbf22a1e4441bc93
+  - Tiles/corsat/bluegrey_7.png  sha256=ae56fb452193df3ca8a3a8675cf429f537868d373ec7548a3ed33ea30bfe4052
+Tiles/_variants/corsat/bluegreycorner_separated_variants.png:
+  - Tiles/corsat/bluegreycorner_0.png  sha256=f00da17e3acdc33035fca609da9f27a6e6ce7c58ef7095dcf41792f230fb8280
+  - Tiles/corsat/bluegreycorner_1.png  sha256=98e8768011fe6697023b4dd71fe030cc6bc80099a511c934372d8e118dcd3162
+  - Tiles/corsat/bluegreycorner_2.png  sha256=ec3033bc5897c2f838ea62dd0269b2391cb09b8ee43198a67b10c1e475f93023
+  - Tiles/corsat/bluegreycorner_3.png  sha256=80b497bd9598471dcc2c02c1e7ad22597549ad2386c123275c710ca30b7300ba
+Tiles/_variants/corsat/brown_separated_variants.png:
+  - Tiles/corsat/brown_0.png  sha256=11b48fee5043008126e26d5db3c489c572c07f41bf5c676715d5f6f15048e3dc
+  - Tiles/corsat/brown_1.png  sha256=f93fd4e682024149dbe05fe28dcf3d280f29ab36405b5c20e3c8bf4b464a6319
+  - Tiles/corsat/brown_2.png  sha256=58859ac599de59b222ee68441c0fb045e1080e080893653d52b5c8d3aba77b4b
+  - Tiles/corsat/brown_3.png  sha256=57627e49dfc33212a258928a76c87149bbf3a42cb0c865be676188a2ea6d7c2a
+  - Tiles/corsat/brown_4.png  sha256=ce2f4728329b77afa9cbfef9c67b63ab18790660bec8aef78dcfcba3df97becb
+  - Tiles/corsat/brown_5.png  sha256=16e3e62e25026e82523915eca0cd423211434297a9fa55066d70d25059e31315
+  - Tiles/corsat/brown_6.png  sha256=f1cd6c91ef68539746c6c84aa648694dcfb51946806695b592b400c163f74073
+  - Tiles/corsat/brown_7.png  sha256=341523b2b466f9b23a6d527a5aaab4c227df6a5902131b9b174dc059b553306a
+Tiles/_variants/corsat/browncorner_separated_variants.png:
+  - Tiles/corsat/browncorner_0.png  sha256=1fc3daf41d7fd218ffae8f4c36240faf664ccfd239e95c3101522254f6dcafa4
+  - Tiles/corsat/browncorner_1.png  sha256=f98a5472a5672b604b1a18b18a7eac0e3b39e0d1eb353b49c69614c3b087c0de
+  - Tiles/corsat/browncorner_2.png  sha256=145040a4a4ab1c7e3a9339ec1d7e4aac43a5db2d1e192554af192ad57ac98580
+  - Tiles/corsat/browncorner_3.png  sha256=3e997969a4bdea20eacc361b47e52b31c3e419c7aad2df1cf7eee3e1c2545292
+Tiles/_variants/corsat/darkgreen_separated_variants.png:
+  - Tiles/corsat/darkgreen_0.png  sha256=8cdb5c13840833739cd6238d155084363545ce0e062629ae809e3b6a21488829
+  - Tiles/corsat/darkgreen_1.png  sha256=1a90bac691a6cd723aebd492331f43f64cc22e72d364744a698ac30f0875d5ba
+  - Tiles/corsat/darkgreen_2.png  sha256=5e2ccf90c01fb730e95d747c79b1726b827aef7716a447bcae5c0423954b9ec6
+  - Tiles/corsat/darkgreen_3.png  sha256=6c82a034799f0894b7fa4e36a2a1fbdce161c236d25eaeb81d7a68879d7e4225
+  - Tiles/corsat/darkgreen_4.png  sha256=0e4e42e14c6c0a6e6affb6727cf3cbc351ca19e60210068e156ef879b5c1e371
+  - Tiles/corsat/darkgreen_5.png  sha256=273daa731522a22844a55d797d9ffef504136ee7ba0bb6c9acb4bb2c7462feb6
+  - Tiles/corsat/darkgreen_6.png  sha256=5826807058f47015182e05d4d794c254a3b719f51a9f63041e582b3e0ebc175e
+  - Tiles/corsat/darkgreen_7.png  sha256=6561a26f15a3130b5fd8ac403898e7abb1a3193440c601e74aa1bf99a33472ae
+Tiles/_variants/corsat/darkgreencorner_separated_variants.png:
+  - Tiles/corsat/darkgreencorner_0.png  sha256=957506e0cba50e2637d5ef000fcd68559ec39ca2dd2911a68ec3b26291a7a81f
+  - Tiles/corsat/darkgreencorner_1.png  sha256=3ea4134a305287b8eed30a095d7e1b9ba4d6d7cda60ce81895ee301532c2df07
+  - Tiles/corsat/darkgreencorner_2.png  sha256=83656078224951c1f418d43a686559079ce36b0b716b13c7eee439e52a91b357
+  - Tiles/corsat/darkgreencorner_3.png  sha256=97b620fe9d661e6c2f46b201802bec9dd4b318a21732a2b2b231aa4069c26ead
+Tiles/_variants/corsat/green_separated_variants.png:
+  - Tiles/corsat/green_0.png  sha256=b7554c1875ff623a88184547f751b8f8604779e85bdc9e0eee245fa04e4ea716
+  - Tiles/corsat/green_1.png  sha256=e9230cc3d1ac3e1de9e1539b2e94fb1aab3783f5d5b41efc083587a3172f1138
+  - Tiles/corsat/green_2.png  sha256=3ba42bfb0baaf372c9a382beef565d1a53073fe798e6e330901f3a0ffa07adb2
+  - Tiles/corsat/green_3.png  sha256=d2c578d74ac8233bd037bf59e5404cc9b309b60a0d7d20ed909562f781131d08
+  - Tiles/corsat/green_4.png  sha256=7c4d3f8e778f5485b202394524bf72d536bc7176975f07aac6a0e5ea6603a3aa
+  - Tiles/corsat/green_5.png  sha256=a4cfe926771f41cffd8e1367ef5f59783baa744c44b0dd8dadd8376509024d95
+  - Tiles/corsat/green_6.png  sha256=036094746475b9bc94bae0964d9669b4731b8d62920d70b42b6f7f08c236e032
+  - Tiles/corsat/green_7.png  sha256=11e215f04e1b4f247f43da6227faccc8b91b3c694429c85f622ca4abc5e989c6
+Tiles/_variants/corsat/greencorner_separated_variants.png:
+  - Tiles/corsat/greencorner_0.png  sha256=62c9a3781647c50d90851a13c623466d8bc47a8f6affbed20a55208bae864d32
+  - Tiles/corsat/greencorner_1.png  sha256=e7772bfa111def6247e7f99e9a95fc4f2475b87d05924d57205905d9b7536ee6
+  - Tiles/corsat/greencorner_2.png  sha256=ea937bc6dacfe35ffb3951d042dff33650dc0d296cb5b4645efb86f4da6ec33e
+  - Tiles/corsat/greencorner_3.png  sha256=df73eb0dc223af33f88d05338bc8877b44ae61cc5c1635c27cc3efa84fd902d1
+Tiles/_variants/corsat/greenwhite_separated_variants.png:
+  - Tiles/corsat/greenwhite_0.png  sha256=2f8d1f7a16acbcb9ebcd3367c20afe7f036c13a5b34cdc317999a7a3deb994ee
+  - Tiles/corsat/greenwhite_1.png  sha256=328126e9c25aa300f8b390567881d246c04177c48e8692bf6e7f3c68ebad9b50
+  - Tiles/corsat/greenwhite_2.png  sha256=e3e0e6b233d9d1f158b8d67cac89b164a99cd5d7d5236c6a6901481d27d39470
+  - Tiles/corsat/greenwhite_3.png  sha256=91294f32e4c1092a5f33cfba83d08e5e9852f25ff8711ba56e693762ad1418bd
+  - Tiles/corsat/greenwhite_4.png  sha256=a6a942f8a5a330d401aacb61db4bfa96318b12b35e086e0328c4af2b00fec431
+  - Tiles/corsat/greenwhite_5.png  sha256=da9ad5ddc8cde262ef8f6d10bbb71f9fcac097a55477495ec22402ed61475ff7
+  - Tiles/corsat/greenwhite_6.png  sha256=2ff393d82d88c5a802e78a8dae2ceef4619a1ab9673abbd1684d9e3690b3d2f8
+  - Tiles/corsat/greenwhite_7.png  sha256=ea4d19aebdb3376e04e7852ead99f079aa4769d6eec184a7678510094871f028
+Tiles/_variants/corsat/greenwhitecorner_separated_variants.png:
+  - Tiles/corsat/greenwhitecorner_0.png  sha256=10ef949e2a694830e355f177fc5a51fd51fc528aa914095a24e09f67f80ba7d0
+  - Tiles/corsat/greenwhitecorner_1.png  sha256=f3dac7dfa9a178dbad9c14beb6dde0945c718ee9dcb0d6acb46f7ee3ee0c49d3
+  - Tiles/corsat/greenwhitecorner_2.png  sha256=21de1356df4159ecb26d7ab079aaecd23942e9dfd5d89100094656e6b74874f1
+  - Tiles/corsat/greenwhitecorner_3.png  sha256=4c0ad1dbcb62d4f7370f07e7bec1bbada5e01e5b9c5cd65a0443f3773d76d020
+Tiles/_variants/corsat/purple_separated_variants.png:
+  - Tiles/corsat/purple_0.png  sha256=822688d0dbf7a65a62c79c80d9615ba1eb289954213bc7d32447b1236b41a438
+  - Tiles/corsat/purple_1.png  sha256=5f011390f4f586a261bf850d9b6f62c66749193fd6d640d9037c73e10e659228
+  - Tiles/corsat/purple_2.png  sha256=9dae4e0548ce30453c452cd49bccb9564f5af6ae068317599058fa483e78414a
+  - Tiles/corsat/purple_3.png  sha256=69eae137414147ee0fb43e96856c474fcaa41baa51e470bbc06720756b53e96d
+  - Tiles/corsat/purple_4.png  sha256=51cf674425544ad8c5d09b23e78ecf7dfd46eeaaa426a22798533c5ee545fc40
+  - Tiles/corsat/purple_5.png  sha256=c36350939e60c60514b9b8ca6ebbdc870a72e10799aff94843d6ee7f7d4b7685
+  - Tiles/corsat/purple_6.png  sha256=d9962decd3944932bfd350352c96de04c9a8ce3b7116b0ffeedd7f2626c0e03d
+  - Tiles/corsat/purple_7.png  sha256=5f0a977ebae54f864273adf26a72f81c773a1fcca0d7b05bd612a784db5b662b
+Tiles/_variants/corsat/purplecorner_separated_variants.png:
+  - Tiles/corsat/purplecorner_0.png  sha256=33f58ca9785cf4743fc49541cb42b6c62b1c1d8b044beddcc4d4453a6c2938ff
+  - Tiles/corsat/purplecorner_1.png  sha256=a187d725ceec6cd7c765ae36af192eb5bec16e8c55dcaad072d48394c7a06618
+  - Tiles/corsat/purplecorner_2.png  sha256=49d2235100d4a8fe4b5020da190af883baf3f80ea482025a48f7fc6cceaba7ec
+  - Tiles/corsat/purplecorner_3.png  sha256=cea084456f98599e8c643e63f7468d819688a524393e7b76819171701ef45b1d
+Tiles/_variants/corsat/purplewhite_separated_variants.png:
+  - Tiles/corsat/purplewhite_0.png  sha256=4a19d064d65266d6e83934cbe21972d39b2f08a7213cd977fc0c7dbd4d443a62
+  - Tiles/corsat/purplewhite_1.png  sha256=86f14644be7c7467e3bab40bfda72c537e27b41f04e3e0d3b76b0ade25c51654
+  - Tiles/corsat/purplewhite_2.png  sha256=0e3fc4603d2d6fbf27f16d92466d61dfec5adb09e8944e55c83609af6ceaa909
+  - Tiles/corsat/purplewhite_3.png  sha256=ba810bb31bdf482f524547444c59274c29e7b3df6bbf6121436bb4a6aa2556f8
+  - Tiles/corsat/purplewhite_4.png  sha256=62ade16f1e183749c9cbd25c495f5828f45208000f8ee5e4887a943a154b3a7a
+  - Tiles/corsat/purplewhite_5.png  sha256=b626d7079f6923b886a1b5af33f289e78eaac8034b30f9e1cb7c4529fcc02eed
+  - Tiles/corsat/purplewhite_6.png  sha256=128d19c04466b12b0b900e028ac053160365e518bee350b19c323812eb39c64a
+  - Tiles/corsat/purplewhite_7.png  sha256=e7045a854d7e83ee423f7769fdc0e901a8997487f490d7671d5f1d545afacc76
+Tiles/_variants/corsat/purplewhitecorner_separated_variants.png:
+  - Tiles/corsat/purplewhitecorner_0.png  sha256=cebb2e75aac1c5337b0285264c54071424249e35d8992028be134d9e52134354
+  - Tiles/corsat/purplewhitecorner_1.png  sha256=1e48e228aca7b59a470af4c0d0942b3e9c57b61b26da2814312b31aff78478bc
+  - Tiles/corsat/purplewhitecorner_2.png  sha256=6e06872bfdd3803ebd553317d5ba6059d088e682e694d4a168e3c022a59c73a7
+  - Tiles/corsat/purplewhitecorner_3.png  sha256=8c8cde1f7df656dde5e3721e6869125ccdbd4d1ba46f96b0fd9a4230df731675
+Tiles/_variants/corsat/red_separated_variants.png:
+  - Tiles/corsat/red_0.png  sha256=5fd0a1c89e8a60e34e74ed14c8a4f1650130bd4749e56fbfec56fef3ca8d304e
+  - Tiles/corsat/red_1.png  sha256=53cf82c0f3b8281807e9f70677a810ce9ed241b8d9297ade83511108dc8e17c1
+  - Tiles/corsat/red_2.png  sha256=972cd373202066749eab9276caa5e0b83d22dc993b6bf9edf0f2bce9b93e66a8
+  - Tiles/corsat/red_3.png  sha256=76de3ccef67e41605f0a926c5839eca3b2194927c6ff8564c21e7b354aa04e9c
+  - Tiles/corsat/red_4.png  sha256=1f0688b544b81a20b5110804c421eb0f77d7f60e2730986a6ddaa3263013a53a
+  - Tiles/corsat/red_5.png  sha256=a8cd2d8d5c26566f863899fd5282bfb2d018f551ffc2e59fc91dcdd9e67bea0f
+  - Tiles/corsat/red_6.png  sha256=92c9b28abecee71953fd7421867942117e8f23170f61f04a44d7be9a4d3b6bcb
+  - Tiles/corsat/red_7.png  sha256=503c66b8d789921d92e0383bdbe4f93280b2f00e98eb13c40d84e240cb79f6c4
+Tiles/_variants/corsat/redcorner_separated_variants.png:
+  - Tiles/corsat/redcorner_0.png  sha256=d8ddf5ebad7b41e9f3b9d4c94febc5cbbc2cf1575f8f2db68734f45e0a1efa1d
+  - Tiles/corsat/redcorner_1.png  sha256=4d16f8e34a7b56c349f5cbe8301e38bfd5191942dd37fcbf3db7d2689f674069
+  - Tiles/corsat/redcorner_2.png  sha256=2b65c46a836b447e4162237fb0d56160096b975a40dc85628d36ada8f15816dd
+  - Tiles/corsat/redcorner_3.png  sha256=7a7d8deb3052b13c0148fe12503f1055f8e3c61910a9cebcef23f22284e22b43
+Tiles/_variants/corsat/white_separated_variants.png:
+  - Tiles/corsat/white_0.png  sha256=5d42436ffb1e0d8aed235c90de32267588c9b59a8ead9fc9b53d4af33e3b60dc
+  - Tiles/corsat/white_1.png  sha256=778b85bf623d87afea8c9961445ad07b25be2b79b56037f273e62404e1f4f81d
+  - Tiles/corsat/white_2.png  sha256=9d6f2e3f32bae3b34351817520048473eeec488d92295371a7a0cec6beebaf35
+  - Tiles/corsat/white_3.png  sha256=756dedd5ed9187ee6ad728eb0f4994669efc790701452b62ae1e955d8389fcf2
+  - Tiles/corsat/white_4.png  sha256=729a50a5dc2c97b961b55b47653e30c89dccd4a0fc85ea052a0f36bd11df98cb
+  - Tiles/corsat/white_5.png  sha256=825c173c972a4c31767503c4fe1e5d92fcc9de10dbeb5546f7de2567a1811491
+  - Tiles/corsat/white_6.png  sha256=ac2b6a08fc9f24b96f49803427fbb7eeb7af8238cf5fd60e9239675fc2a5fddb
+  - Tiles/corsat/white_7.png  sha256=cc0946b4477f28a2b22fc6d55fc819e1e3161f1cea06e7f040e2f1bf9dbdf5b5
+Tiles/_variants/corsat/whitecorner_separated_variants.png:
+  - Tiles/corsat/whitecorner_0.png  sha256=993e429494a83b208c425cea0113d13b7ef1d8e428313fa604378a69f0fb486f
+  - Tiles/corsat/whitecorner_1.png  sha256=07068a733a133b71bb67c156533577d375f744969a8ff38134612d30251dabc6
+  - Tiles/corsat/whitecorner_2.png  sha256=ebeab77320b7b1ff43a07e41b93384cd5f0c9ad26b6b2336ee29fc09b3d86d5e
+  - Tiles/corsat/whitecorner_3.png  sha256=5714efa891422bb2e1ff676f7fb137841f0eeb8dca2e632a11bfa0c542b65c15
+Tiles/_variants/corsat/whitetan_separated_variants.png:
+  - Tiles/corsat/whitetan_0.png  sha256=6d219de99738aa67759001c87f843646dda3b3e7c65b927b99a600a9052502df
+  - Tiles/corsat/whitetan_1.png  sha256=8405219b90f4edbe0e527f4902da206c8589c7dccbf98390d2c9de69332edf74
+  - Tiles/corsat/whitetan_2.png  sha256=3d81572ee6fde0e4f149ec9a46fca5cd084d21b81a705398ba3b372cc6aad514
+  - Tiles/corsat/whitetan_3.png  sha256=8afa06ff1fd1b3aa4447fe9b5ec680b28384dee0a987dbc95ed0fea0195ca54a
+  - Tiles/corsat/whitetan_4.png  sha256=d8c4867f0f4713314e685a4c79d1f6146e2f6a319858f6f9767b394545611f47
+  - Tiles/corsat/whitetan_5.png  sha256=072d189bda88a987581a21692ccbfb497aaab261a3b1c2e8387c7d8af88d0249
+  - Tiles/corsat/whitetan_6.png  sha256=2f04ac7d5b9122ad189099d86725e0c0cb3e6d5e1aa62bf773a0b3177440d5a7
+  - Tiles/corsat/whitetan_7.png  sha256=5f163a67f4630e7f12eacb4882f0f88a0552d0596a87e7fdc2acfde1ee82c0e5
+Tiles/_variants/corsat/whitetancorner_separated_variants.png:
+  - Tiles/corsat/whitetancorner_0.png  sha256=7970f3eabc49075637fa4f5995df7c06ff4e3e094f4daaa4497fd0bee13d9bbf
+  - Tiles/corsat/whitetancorner_1.png  sha256=97443152c7c5202b8e533b5597c0c215fa24ecf38ba891c90de119b5782efa70
+  - Tiles/corsat/whitetancorner_2.png  sha256=d501d4f1a3fc27ced1bd3508ca248ea988a84b1ae7d1897d1147ed00978f3d25
+  - Tiles/corsat/whitetancorner_3.png  sha256=18cd129f36c551b07671a66027d2c8d6f5151ff356673838650c30df65a6c8eb
+Tiles/_variants/corsat/yellow_separated_variants.png:
+  - Tiles/corsat/yellow_0.png  sha256=85a30ca3da4ac05aa465938e7fefd59732e41d803a6f16f83915fd5cef0121df
+  - Tiles/corsat/yellow_1.png  sha256=427f4dc5ecadc5e25d533ed0c1adc7edec41c49af63916c4939eed6777174e31
+  - Tiles/corsat/yellow_2.png  sha256=c5c221c663f332e988132f59d74410da29d0bce5395e324a425a106d40c1c050
+  - Tiles/corsat/yellow_3.png  sha256=c33156ba4c736b3bb99da437998593d48cbae909e1f2d04d1a8a69b20e57fddb
+  - Tiles/corsat/yellow_4.png  sha256=cb5d81e01d4a712372a29b98a65451ff0f111532d0c6635e74ca98f8f1fbf5dd
+  - Tiles/corsat/yellow_5.png  sha256=c82979de3527661409f1a29fbd70d7dcd85f3bc9c957953597e09d8d0d827e48
+  - Tiles/corsat/yellow_6.png  sha256=8efbdf41347196c7fef7d778e33d3250676ab8fed1b625439d02b54b7a9ba6c3
+  - Tiles/corsat/yellow_7.png  sha256=e412cff4aa074b0078ad01aead8798a29628653571bc74edd7a2c11f05810694
+Tiles/_variants/corsat/yellowcorner_separated_variants.png:
+  - Tiles/corsat/yellowcorner_0.png  sha256=a65492f5e9fd49a7eaacd718604e8973371fc178a4b564bb5d9d97b5ad382ad2
+  - Tiles/corsat/yellowcorner_1.png  sha256=5aee66c0d8c1a718ce48d87211a424f90caab3b20b8e238ba05e54500cd6a564
+  - Tiles/corsat/yellowcorner_2.png  sha256=fbfbdeab68ab9f3ac1b20059081c2d697fc83ead8f32d64c538ae4162974ed53
+  - Tiles/corsat/yellowcorner_3.png  sha256=2ba6a56ceb8940c953166c030eafec3603e75e3222452f8c73f88380dea6fc90
+Tiles/_variants/escape_pods/floor0_separated_variants.png:
+  - Tiles/escape_pods/floor0_0.png  sha256=ddeaeac9e1d7f2c43140730f51fca678e1c7d37fdb34beb2949220447bc33757
+  - Tiles/escape_pods/floor0_1.png  sha256=ca1b4255bdab6f6a4c371eb2814226ac0d29626e3d10bbf636148e996d617cd7
+  - Tiles/escape_pods/floor0_2.png  sha256=3e84bfc3ce2056781c75a0e0054d59ca351c12bcceebe60603d067746b7a7cc8
+  - Tiles/escape_pods/floor0_3.png  sha256=8afef41600a92cafdc119398157345e141368c82f1adef9eaaf6eef434cf09d7
+Tiles/_variants/escape_pods/floor1_separated_variants.png:
+  - Tiles/escape_pods/floor1_0.png  sha256=b4e4002e9bf4758725aaebd41064d073a41bc9785a2a0841d5525b42a31d224c
+  - Tiles/escape_pods/floor1_1.png  sha256=8cf1b13afcdc67641ccf4e9942ed9e5eec7bbeb5d971988bd3705f9019c95994
+  - Tiles/escape_pods/floor1_2.png  sha256=9547b507272c9c0c3e1bbf4d9f07563aa302f332a64a9c01560decd209d155ed
+  - Tiles/escape_pods/floor1_3.png  sha256=39447fcdf8c55f7573cd0d74170269d3bb6d59960b289b5261a13bfedd3c4b5e
+Tiles/_variants/escape_pods/floor2_separated_variants.png:
+  - Tiles/escape_pods/floor2_0.png  sha256=b48523d9f8877f21343ce07ed07fa731798582a13fe38c3c4f603c799a314c3f
+  - Tiles/escape_pods/floor2_1.png  sha256=c40ee6c2b26821b4b53f264b962d36d173b3001f14d39dc112f5fe4526d95983
+  - Tiles/escape_pods/floor2_2.png  sha256=7acdda138754a08cfd4c82ba66558d42772acdcb17b8fa50346d623e9b0e8b69
+  - Tiles/escape_pods/floor2_3.png  sha256=86d970c3740c557b4c02b586f5a6786657e9b72ca44072d7f12a7b49bc1359cb
+Tiles/_variants/escape_pods/floor3_separated_variants.png:
+  - Tiles/escape_pods/floor3_0.png  sha256=b1b556614fe2c082b54b134cc038661d568feb4631ee5a455f484e01bf4e6b90
+  - Tiles/escape_pods/floor3_1.png  sha256=410aa2a2f707c16cd6d128d113adaaa9e4392a4500602994d6350af4a1c22249
+  - Tiles/escape_pods/floor3_2.png  sha256=ca2317ff4d5810999119bf1c0c730488e72cb7e4423115554fe26ae79a50725a
+  - Tiles/escape_pods/floor3_3.png  sha256=0a9b9473c8164d8726966368fa0b10b70b8ed6ef044c707e52f55b21b549e40d
+Tiles/_variants/floors/blue_separated_variants.png:
+  - Tiles/floors/blue_0.png  sha256=7adf08842c92003171bb1288d6f14288a36e840bf85b581de58492972c018c14
+  - Tiles/floors/blue_1.png  sha256=e452de37d4ee5f8bbc63b7d908f1740c4421e7f9cbfe3b8621e480a731c63840
+  - Tiles/floors/blue_2.png  sha256=90015911f439376a8a5f46f588f447daca86d6b9a7a90a41e2802dfcabf99652
+  - Tiles/floors/blue_3.png  sha256=1a0cc705782eb96dfb4ce8450a9e9a472d61864c4c4ac8a897f479455e93f03d
+  - Tiles/floors/blue_4.png  sha256=5abf09525afb17961afb51b35030553c86be813a63bb301f49c6ab0542056983
+  - Tiles/floors/blue_5.png  sha256=cf87216490bf54977fe7771961991aa03296b7deef00165f989f631c17584a63
+  - Tiles/floors/blue_6.png  sha256=3040f7b67292bb225aac3ac390e3c3551de1e30af83f02a92377ee9d543ded3c
+  - Tiles/floors/blue_7.png  sha256=6dedf7dff95bb98d5dfa645954774326d4860aa812430163261d7b26a1f978ab
+Tiles/_variants/floors/bluecorner_separated_variants.png:
+  - Tiles/floors/bluecorner_0.png  sha256=19574dfd23a394370c7d9fc8c9039a93133af787ac652ec0cd5df6c77eb5971f
+  - Tiles/floors/bluecorner_1.png  sha256=4de53a735e42df2742be77ad24b3f748324d1e0c8b8c8b1389c02f71800f9d45
+  - Tiles/floors/bluecorner_2.png  sha256=384c66b991b9f28aea310d2fbf46789ae42126421cf65377c06a9f1caef0c1ac
+  - Tiles/floors/bluecorner_3.png  sha256=13fe6a90dcd570229aabacfae817b75d78e7318432f6952a4eefce4b74940a3e
+Tiles/_variants/floors/damaged_variants.png:
+  - Tiles/floors/damaged1.png  sha256=d0ec4920b00c989e2ff76af07e6da44a617f1277ff0fa8200077f6f4c990edfa
+  - Tiles/floors/damaged2.png  sha256=ab0c6c79a2b445e638dba8685f590bf384cee37b4f1c4b8e65e9e11947e63eda
+  - Tiles/floors/damaged3.png  sha256=0265bf7e3ee5e14d302b7033b271eb88ef2a9f90bc56e34d3f8c4aa66344a4a3
+  - Tiles/floors/damaged4.png  sha256=b1dc1ca018b60e24222dc9f903d1ba7d10efdb192007c7d1fb7402a1b285688a
+  - Tiles/floors/damaged5.png  sha256=b8426022fa17e0e657cebbe11af9d8db769e570d340605af5ca704a24c461938
+Tiles/_variants/floors/darkblue_separated_variants.png:
+  - Tiles/floors/darkblue_0.png  sha256=b7b113ba61b4aa7557d494b9977f52cb387ba542c0b3685ba4fe07009f24c8ef
+  - Tiles/floors/darkblue_1.png  sha256=6232ca0902d197d113a30ca1417bdcf0685f4f1c91f04001f00bf9f1d458730f
+  - Tiles/floors/darkblue_2.png  sha256=df1726c5cfcc0775c58183169b32120aa14001ebf287a57db83b7150e3d8cb53
+  - Tiles/floors/darkblue_3.png  sha256=6305b1f789f0e5f33fce5c29eaf2e9dc967660098df5e96e652dcaa266593d2e
+  - Tiles/floors/darkblue_4.png  sha256=88ba3a4ffb5472d90427d533e2ffe5ba80fd5d5aafb7bac5fc8f4c022acc78c9
+  - Tiles/floors/darkblue_5.png  sha256=696c53752e6fbabe639212d3617960341858484677dfa4e36ac7182f2d7e6f61
+  - Tiles/floors/darkblue_6.png  sha256=6c6a466f19f969ed0fcdbb091b23f3f6938c2659136f8ce2b536e7ad3225cf34
+  - Tiles/floors/darkblue_7.png  sha256=395713bbd113ad0dc8ef88e112b9deb8f660e4243e96259774edf83ae357a671
+Tiles/_variants/floors/darkbluecorner_separated_variants.png:
+  - Tiles/floors/darkbluecorner_0.png  sha256=800f750ee5641619d910065f3ad37c85f6a5add370a59dc08a3c608e1b464df9
+  - Tiles/floors/darkbluecorner_1.png  sha256=ebf14a16e5597add104de93b95f9ddd4b5a09f99aa4b7757fcd5da3acafa09aa
+  - Tiles/floors/darkbluecorner_2.png  sha256=21a3cc89ddcf52d370bcaf1d23e50d8dda9b16dfcaada55c2cb29616f439044e
+  - Tiles/floors/darkbluecorner_3.png  sha256=491cb437ae3b3b7b3df04769f695ef9cc8f99aa9a3ba899b38da54c1d0f0e811
+Tiles/_variants/floors/darkbrown_separated_variants.png:
+  - Tiles/floors/darkbrown_0.png  sha256=9515179fed222185c61037568b11ca2327f61c68d7e366c532a75d27d2dd6afb
+  - Tiles/floors/darkbrown_1.png  sha256=89b12025f539a33ae8dc19ee343f9ac9a48a291d39e9e15af003b838c2b5d9b3
+  - Tiles/floors/darkbrown_2.png  sha256=e035dbf2cc21decba5bd44d082768d4a47ffd1fc6d8c0752d7f47bff384c7357
+  - Tiles/floors/darkbrown_3.png  sha256=3d8702c27a4a9153c44de5dcb3ab398a5f0db167ae8bbfd45e622af7dc4991b0
+  - Tiles/floors/darkbrown_4.png  sha256=e27163ea7882a031394eda3897a03729adb3cfaa4567b6550d2f9f77e5554f32
+  - Tiles/floors/darkbrown_5.png  sha256=e61f239e41ae127073f9ca433e60dcb7404e31f45b852d6d2b3338e3531f5a1e
+  - Tiles/floors/darkbrown_6.png  sha256=69dfdd5c9b551ee95ecdf6f7f3ab29176319b81b46f66db8eb4c8b47aa201ae4
+  - Tiles/floors/darkbrown_7.png  sha256=a92fd0a20eb2d9c3ef108e8e1c4cd495033e3507cd0bd5c778714c1a102aa7a0
+Tiles/_variants/floors/darkbrowncorner_separated_variants.png:
+  - Tiles/floors/darkbrowncorner_0.png  sha256=c0e2e21cca4e6a859ac24ec37845f70aaa5fe5ee9648e4ea3ba9d155ad17d54a
+  - Tiles/floors/darkbrowncorner_1.png  sha256=e3c521c454b61b27613a518ea53158f62dc702f2a6b6e5cf05240ae276950fac
+  - Tiles/floors/darkbrowncorner_2.png  sha256=02c38702c454a9145a77276b724c239af4e03a9e98272df5d1ef4ed1b96c45fe
+  - Tiles/floors/darkbrowncorner_3.png  sha256=68585af83edbc9776343968bafaae4185b060e41c1d451e5a6db4e588945cec3
+Tiles/_variants/floors/darkgreen_separated_variants.png:
+  - Tiles/floors/darkgreen_0.png  sha256=f98cc939995bd10051987ff4fa8214090c605adb7cf75fb218fc26be1180f7a6
+  - Tiles/floors/darkgreen_1.png  sha256=cf331f6944e6e1ad8b6d3748db059c0c6e940ac19e47e0e63708ab595631ca04
+  - Tiles/floors/darkgreen_2.png  sha256=b239d47f837fa93276196327d5d96fc50b69a639403db3500cb0c8a1d3d5d7a5
+  - Tiles/floors/darkgreen_3.png  sha256=cedf00f191a8638af523b00630a422a0fa336f2462bc1df55b388d8ce0661e78
+  - Tiles/floors/darkgreen_4.png  sha256=ab6e92dbdc334641478642e3b7ca418afdd699148a550ac3c6838aa61359635c
+  - Tiles/floors/darkgreen_5.png  sha256=735aa113e18622ba64b90593a55a511bee9ecb2e9f760bdf229f2bc2ed1244bd
+  - Tiles/floors/darkgreen_6.png  sha256=158bc74726f285fa1198c2386c9568baeccd84a9c8611cab8b26509eb63ce830
+  - Tiles/floors/darkgreen_7.png  sha256=6ae9d2a44523cc8a50da9feb61891d026e745c93c2462fefa4bfde996dcdc944
+Tiles/_variants/floors/darkgreencorner_separated_variants.png:
+  - Tiles/floors/darkgreencorner_0.png  sha256=d23114946a4de0516f8f96653c86183be4d02c363072d61cc9dd0c1f7eb547bf
+  - Tiles/floors/darkgreencorner_1.png  sha256=984c3ebe630400da39c8328d43be9c25099fe4f5f26994418eb86b77c9791a73
+  - Tiles/floors/darkgreencorner_2.png  sha256=032e79aa80323c54bb0746c52ca23c0ecade6cc8235fc42ca63d55ec4b4b3cea
+  - Tiles/floors/darkgreencorner_3.png  sha256=4f19a2a7b53e62b7c52acc0bb979a6b034db7819899da69102567a1f0eb5cc18
+Tiles/_variants/floors/darkpurple_separated_variants.png:
+  - Tiles/floors/darkpurple_0.png  sha256=2f7c2cd5d38652e19096a776796e9e7362d6a37587e3bdea3310af98234127f3
+  - Tiles/floors/darkpurple_1.png  sha256=82017cf85e6df7be17ddd24cc712465826972204d630e8debfb871e06fd34462
+  - Tiles/floors/darkpurple_2.png  sha256=f5f8ee89c047f9d2bd46dcbe6b59dbdd65cc2e4b974a705a58fe84117da96429
+  - Tiles/floors/darkpurple_3.png  sha256=f18685dd1e1f5b2cf08e1a235dfd920c22f0ba6ae36c1300cedde886becf1345
+  - Tiles/floors/darkpurple_4.png  sha256=792af3f203b21427d8bd748efd2a7c8dac565b9d993ba6e725cefb20fd29b403
+  - Tiles/floors/darkpurple_5.png  sha256=675601336a04afdcfd06ac6c5ea9d257e610af1fa235216c31bcd867f8f0828a
+  - Tiles/floors/darkpurple_6.png  sha256=6b94e021a0d4e932d848ef6efae98956e52b1481824550b7cec9d6600b00958b
+  - Tiles/floors/darkpurple_7.png  sha256=121eeff157d6be3d6bcb3ac8d8f519316cbc7807dde4471ec65c84f225d252e4
+Tiles/_variants/floors/darkpurplecorner_separated_variants.png:
+  - Tiles/floors/darkpurplecorner_0.png  sha256=76cb915109402c78073b9090e0fcde252bc218d735fca176efd512b2144c26e6
+  - Tiles/floors/darkpurplecorner_1.png  sha256=fa140319c0e56e6ca7ea208f7038e84a463ea7c42f390a2a2c9244bea5e4a71f
+  - Tiles/floors/darkpurplecorner_2.png  sha256=34664fb34c808d2a8fca219ebbb11195796285a6397462ce13cce8bc856e3a8d
+  - Tiles/floors/darkpurplecorner_3.png  sha256=da96fa268c0fb5c82137251eb5abe5673fc7a05264e898a102eec31df1eb101d
+Tiles/_variants/floors/darkred_separated_variants.png:
+  - Tiles/floors/darkred_0.png  sha256=7d0e2ad092cdb99cfe63f894755811c45bcbce2e9d61fd484121ea08bae40b34
+  - Tiles/floors/darkred_1.png  sha256=7663730a17e82b1c3f71bee46340aa12eb0df662b18c22b05d6e30d7f52bc241
+  - Tiles/floors/darkred_2.png  sha256=626520ad0a2f670723fc4397d6597bd7395fbfde6a1f4f85705df81e9524bb22
+  - Tiles/floors/darkred_3.png  sha256=055eb5dc5d7dadb7d2910bf8a49058646fe549f738e2da50f569559e4c4f2419
+  - Tiles/floors/darkred_4.png  sha256=b7c60e8de73a463f6b6180f4de18d33c6d2f8e4d292481b752c8cbc486069372
+  - Tiles/floors/darkred_5.png  sha256=ca67658866b3f9e39778f5639ae9e4091787c5e0266c0791c78b8e358949f5e5
+  - Tiles/floors/darkred_6.png  sha256=88a2b9d14ad2957229739db0210feded5906a1224c41fdacb836d3619b2372bf
+  - Tiles/floors/darkred_7.png  sha256=bef7aded3b1f0896d54e15a1d71c7e45a7ca0c5a1cc42d7eef3815ebbd05345e
+Tiles/_variants/floors/darkredcorner_separated_variants.png:
+  - Tiles/floors/darkredcorner_0.png  sha256=c8d720ca026d7f7123d1fa59e3e1561ece01fb974d22147c59cb412a00e425ef
+  - Tiles/floors/darkredcorner_1.png  sha256=219f87e785e4f72cf7d568e60930c39cd5c08e6e4c8283343c7e45ea33617809
+  - Tiles/floors/darkredcorner_2.png  sha256=df198b6ec33e878f2df064d33793b29e53f7701a557ba5c406672ac8bf3892c9
+  - Tiles/floors/darkredcorner_3.png  sha256=4dcde0fbb2519b61cc6db1d55310613a3647d308f90e8809e8aa2b0484c881a5
+Tiles/_variants/floors/darkyellow_separated_variants.png:
+  - Tiles/floors/darkyellow_0.png  sha256=10200d18845dc29a0313342ef088d3d59cafa647b502ca7fbb79a46a0fa28c87
+  - Tiles/floors/darkyellow_1.png  sha256=01232399586c2a9a36225d56fd6dcf705c3f9d026cd27df3361aba87a7c93957
+  - Tiles/floors/darkyellow_2.png  sha256=c51d41d093a3a9639d13c8aad521fbca9c42f36a960596fa214eaa2af0a6a058
+  - Tiles/floors/darkyellow_3.png  sha256=3a7b05ba183b8989ecc3f1d3a32c604d07b4606b798141d3f19f2162162e447b
+  - Tiles/floors/darkyellow_4.png  sha256=20d67eaa004276189bb208a1fcee04cb67b8a61c6c5495bf4262c0ae52e7b575
+  - Tiles/floors/darkyellow_5.png  sha256=d550a3607e1e4b694dd5fdc9d35a68e56a35647a1b3fbcd3ffb0001f6d3d786b
+  - Tiles/floors/darkyellow_6.png  sha256=58ddf030d3a91ebba3ea7e3c27d99ad4bf02598246bc68fd04457f5dbadbb1f5
+  - Tiles/floors/darkyellow_7.png  sha256=84bcfdfcfcf79071f372810b58f72dc0ae800485866ce05c3e83646ecefdbfc8
+Tiles/_variants/floors/darkyellowcorner_separated_variants.png:
+  - Tiles/floors/darkyellowcorner_0.png  sha256=ff4aa681f328186f565ab2ed9b671649a5eefd4d77725fbe5a8802215ca73df5
+  - Tiles/floors/darkyellowcorner_1.png  sha256=f7b876d99f29b5cd0d754f46f674a2c6bde9866ed0d2242d2cc938d254cf7143
+  - Tiles/floors/darkyellowcorner_2.png  sha256=7729bd2cf8487adea3c6d9a1b07caa1e28832d4ceb3979bf549b4524e0193b2b
+  - Tiles/floors/darkyellowcorner_3.png  sha256=d9d2b40b00e5a1e42b5ae22fd3e05341283e75327c09d1668f19e62bc104e219
+Tiles/_variants/floors/green_separated_variants.png:
+  - Tiles/floors/green_0.png  sha256=2fddbabdb3ed3e3d4743a4d18a391ca7627285477b3424e86f28193cc9101460
+  - Tiles/floors/green_1.png  sha256=b8fd99e9361aef9f3c1376d2165c9ccab4e370f729e82e5bfe61e30d0db4409b
+  - Tiles/floors/green_2.png  sha256=6aa4d0696484fb98e19e90d32b61baa41bd1b86256e9569d2e8c4808e775d2ed
+  - Tiles/floors/green_3.png  sha256=24d9365685c47a328b094b1728c445c67b3c71d28f5cd8a198dfe9c9ce0cd072
+  - Tiles/floors/green_4.png  sha256=81bd8d438d7a0c2ad953e02b36ba7e39c0ed49e8a8f0d3e2d7295d10855d30e0
+  - Tiles/floors/green_5.png  sha256=9b55e02e6e1a788bdfe863ae0766cdd4573a2724aaba58838c0367d3a6783d99
+  - Tiles/floors/green_6.png  sha256=0ba24dee28ae04170f380898eb716f12a96d8f56c9226ca94504b4663a17d773
+  - Tiles/floors/green_7.png  sha256=0e479f77148bdb39f83c82fbe759333d9421b55eb8956c91680b2f52acda067e
+Tiles/_variants/floors/greencorner_separated_variants.png:
+  - Tiles/floors/greencorner_0.png  sha256=533ed15b9941c8e28c491776d53003028e29c83d77d5bfb110c0145e0ae0e851
+  - Tiles/floors/greencorner_1.png  sha256=a9447d795474f9b81c3254d15a11d7d402fc3c26bd9b836af476b14b4df97b28
+  - Tiles/floors/greencorner_2.png  sha256=f5ad73218331a976ebd584c4b20b2ec39020a6a957504fe75d73bdf4abb871fd
+  - Tiles/floors/greencorner_3.png  sha256=d604d096c71d1cfc4a31a7f0051eb84331f3d046ad4d4f3454ad28c8c7696145
+Tiles/_variants/floors/loadingarea_separated_variants.png:
+  - Tiles/floors/loadingarea_0.png  sha256=365deec6df7ca545fc38796ff68219676e157b27bea72810dd347f0f6289717d
+  - Tiles/floors/loadingarea_1.png  sha256=186522c4e741b78175378cad8775dcfa8c34d6033985cd16f968ee5f8642bd6c
+  - Tiles/floors/loadingarea_2.png  sha256=e69786b09f9c5a57bfe793dd1b001fe1afec9e65ab8b051dde8d5b828f012d4c
+  - Tiles/floors/loadingarea_3.png  sha256=7298e49969c8fee8457dde703a7d17951c62fe282ab2602c3d848d2a1c8794cc
+Tiles/_variants/floors/platingdmg_variants.png:
+  - Tiles/floors/platingdmg1.png  sha256=d350b270cb02021d6bc8e0fc8326f666a3a13b2068b8342d676957f1b0dd9f1a
+  - Tiles/floors/platingdmg2.png  sha256=e3efa05abffe69c6c57d55dec1e434a0b6346a8dba285c4fef19e0c8f5e3d302
+  - Tiles/floors/platingdmg3.png  sha256=7d76c873f24d098034a691a264deb7bd1dc92c2a8126b07e44e4abbb951ff392
+Tiles/_variants/floors/purple_separated_variants.png:
+  - Tiles/floors/purple_0.png  sha256=9ed8c67df1a8d45f996d7c813f8429e3df45e709c017b684d483a141b747abb9
+  - Tiles/floors/purple_1.png  sha256=c7445bffbf13f11cac533e617d9e374107b105ab617d403ad4884170e167e448
+  - Tiles/floors/purple_2.png  sha256=db4e634897c2fa48ce1908bbe21d466293648fb010f75412547c329c98c57618
+  - Tiles/floors/purple_3.png  sha256=aeb63a29b1f58dbeb5af43bc734f763350d31cbedbe264c6ff749b3d77c551bb
+  - Tiles/floors/purple_4.png  sha256=945bf9263f0b79ee3fa2571d734c6bc477d0adddf7c7aa5eb3f92414b35e79a0
+  - Tiles/floors/purple_5.png  sha256=aa0b3172edd6169eb403d4507bdcaa84f189dead22b830ad6d3add5ce75561f5
+  - Tiles/floors/purple_6.png  sha256=5389af163c3f9a3d6242c8a0d8132bb3b9ee5bf31f94305a7c466e88bcc905b3
+  - Tiles/floors/purple_7.png  sha256=4207a38eacdfed3f0c90215c2f3d394af16bfa81c0dd5c633f43d4411b9f20ed
+Tiles/_variants/floors/purplecorner_separated_variants.png:
+  - Tiles/floors/purplecorner_0.png  sha256=8d3b61eb67bc0f708c1365a89e4e083e294ef0c0cdc65930c2a062714bf45b61
+  - Tiles/floors/purplecorner_1.png  sha256=cf78257c029b57e2888b77812e5aaf77598276915be62adb401840d4804af78b
+  - Tiles/floors/purplecorner_2.png  sha256=cf595e61db7450518bde011136bb5c302a5bf36507835d592af5d3e4510342a4
+  - Tiles/floors/purplecorner_3.png  sha256=ec4322014685cdbd641bfa1d43f2a2bc9019d3df9479ecd24d3490080f56f278
+Tiles/_variants/floors/red_separated_variants.png:
+  - Tiles/floors/red_0.png  sha256=ded2670f63f34e9a0368a3197c73735cfd20cf979d9da7a248818166bf441879
+  - Tiles/floors/red_1.png  sha256=bbf79bd0643fa5342a4732fa2584295a1c1b0ff882f65e2d95990381334e2193
+  - Tiles/floors/red_2.png  sha256=650793b812b9a8df33ccd96085a52f3dfc9a5e741ee8ecde8fe8935977473a06
+  - Tiles/floors/red_3.png  sha256=95490f7e259b417180cb36ac8e5d2d3d717f0046771ad636baedc2eb0b6a9cc6
+  - Tiles/floors/red_4.png  sha256=5f6003d8a541c4fca5c0d6691050a1b31be1b0720fe9c5f86720214404457a24
+  - Tiles/floors/red_5.png  sha256=630d5a53582914271e82a134b10ffaf34933ced75a8f2fc32993b89181e48eeb
+  - Tiles/floors/red_6.png  sha256=be4614fd4f22621a047934e4ac763c169c320a7a22d8f3eb5f0cc5204f5b9bf0
+  - Tiles/floors/red_7.png  sha256=15efb44852cc80e196af7eb99416862f59172dec1eee8f73348dc04bd7391099
+Tiles/_variants/floors/redcorner_separated_variants.png:
+  - Tiles/floors/redcorner_0.png  sha256=a93ddaf45d4bf1974acbbecfc6d429d7fca7512317fb61814dd8984b412fd599
+  - Tiles/floors/redcorner_1.png  sha256=59d2be4b8e52398b2f0cd2cc99b41d9aa578d23e9526be68beb17100aafa4691
+  - Tiles/floors/redcorner_2.png  sha256=5c0f14eef3e97b9734b644f5b8b9ab1c6598c2d3222170b0a82527c243059962
+  - Tiles/floors/redcorner_3.png  sha256=9e4e0a2af5d14f1196ff901d05e62ac3bff091a0bf99e2a4386d7ad3f5cbffb5
+Tiles/_variants/floors/vault_separated_variants.png:
+  - Tiles/floors/vault_0.png  sha256=1297af4a761d3806386e388c53e44b858a3744c71e219b48de7212ae01fdc40e
+  - Tiles/floors/vault_1.png  sha256=3893073303627c60332472e7cf85240769d28497e02fd03fdbb819a72d4214cb
+  - Tiles/floors/vault_2.png  sha256=e7605f279d2e02459f1950b1968bb391f3824dc18f14e901a3a7ca0c82799c4b
+  - Tiles/floors/vault_3.png  sha256=893910a6c32ec3bede6f71472eeb73432ad83161584492ee82c9e25045313f62
+  - Tiles/floors/vault_4.png  sha256=a442b0f04d0570fa09c4c4f74b70c63a42b32945268b3d91f5f48e0a5a82689c
+  - Tiles/floors/vault_5.png  sha256=7b47703cc21837fa43feb5cb45d40b8c1d9d0af5aa81bc2b0f3baf7531ad4113
+  - Tiles/floors/vault_6.png  sha256=f91643538688713cdee906c65824d65b53283b5351eb02fc6853deacd64357a1
+  - Tiles/floors/vault_7.png  sha256=19c06a29c2eaca411e7d7a4a04151ecd3998e906ebcf7da8eec9682021e56beb
+Tiles/_variants/floors/warnwhite_separated_variants.png:
+  - Tiles/floors/warnwhite_0.png  sha256=2058756dcf66268fa6da2351819d69bdd6a2871d697b85df09efc17ff67213e0
+  - Tiles/floors/warnwhite_1.png  sha256=293eec2a7cc21bc7afaf7bcb3cd6578563a4389b996eef3233314ab5057748ac
+  - Tiles/floors/warnwhite_2.png  sha256=fe4c01b5539da13d91bb39c5a16f6b7296d6a8635bbbd4d71f98179f1c3f5553
+  - Tiles/floors/warnwhite_3.png  sha256=11b868cba6fb45eaeacf1eb3f2314487bff9acb78e08eaa4dfe6e56df0591591
+  - Tiles/floors/warnwhite_4.png  sha256=de7508938ae3810dad370d94c4c71c5b5375c95226d5cbc71238c889c4700e1f
+  - Tiles/floors/warnwhite_5.png  sha256=3bffd6a1f7abed742a500d38ab5a0287718c3ec97a15cfd857fbd09ec7bb5db4
+  - Tiles/floors/warnwhite_6.png  sha256=0ae1fded2df45a01dffadddda2d9f16046ef4d236ec264f61819a80b37b1fde8
+  - Tiles/floors/warnwhite_7.png  sha256=cf1b8df7b0b86535aa3e319584efa477d8068a3903670acaf9fbd29598b42786
+Tiles/_variants/floors/warnwhitecorner_separated_variants.png:
+  - Tiles/floors/warnwhitecorner_0.png  sha256=24ae6ebbe63722f0e165165afa49985ff409267dc0ff139fa468bea979ba153a
+  - Tiles/floors/warnwhitecorner_1.png  sha256=b6e89b262f5df15dad7afc837bd62b42430a506f167f3e326aa6f72e02eae7d2
+  - Tiles/floors/warnwhitecorner_2.png  sha256=6ff181cc3d5a7b3b9f247371cea164ccca605bc17183320056ef08ec98961d5e
+  - Tiles/floors/warnwhitecorner_3.png  sha256=27dc3def5d055bb4450e3457ba8ce6b65470eb2bc61918503bf9de437bde51d8
+Tiles/_variants/floors/whiteblue_separated_variants.png:
+  - Tiles/floors/whiteblue_0.png  sha256=9131af6d59e8cdb428bd876c206ac528da5a2ac94c60f6184a26312fe63ed53c
+  - Tiles/floors/whiteblue_1.png  sha256=ca09413ee24b6371fb558f40ed94054fe199aaea8644bac476be9c79593e90cf
+  - Tiles/floors/whiteblue_2.png  sha256=1f2eccf7caefade824db0efcb390193b0804661e6dcc2968894f3f3b22c3dcaa
+  - Tiles/floors/whiteblue_3.png  sha256=1746529c30d8274d056e4c9a9b4e43a952fc7883cd7e839c47f210e354074402
+  - Tiles/floors/whiteblue_4.png  sha256=9959c5c1a73b651d237c8e21618311665ec96f7d88ca66c9aebd4d0badedd8cf
+  - Tiles/floors/whiteblue_5.png  sha256=581fa6e7aa4f48da7bd4fd38f114779212491a5cd0ab6bc724ba2eb65a6db343
+  - Tiles/floors/whiteblue_6.png  sha256=8a4f5a810b77b6277177b8818191197c61ce8a382181ef4d039d68fde7311807
+  - Tiles/floors/whiteblue_7.png  sha256=22b69a370a53befeb30df10b499252a952bd21785177acc02b5c809bae2f5962
+Tiles/_variants/floors/whitebluecorner_separated_variants.png:
+  - Tiles/floors/whitebluecorner_0.png  sha256=c2f3a5aea5b7529ad8871b087e3aeba36140ddd024bb1872874eefa8c18fc16e
+  - Tiles/floors/whitebluecorner_1.png  sha256=75e3ae8dc9a99e4bc35c2ab7cb68b6e332c5f9089fd3db19ae50f7cf55abda6a
+  - Tiles/floors/whitebluecorner_2.png  sha256=e4dc018120926b1acb9ac5ea35a692a20856ff66bb4fbbc5a4070bdada581d53
+  - Tiles/floors/whitebluecorner_3.png  sha256=0a6f477cef35ef17060a194ba686453bb0d298210ac3ce3da2414c0e2d36c74a
+Tiles/_variants/floors/whitegreen_separated_variants.png:
+  - Tiles/floors/whitegreen_0.png  sha256=797fe4fd08da1254ea175a3cef80e92d2443430ccb4a1879f34de43cfade7e8d
+  - Tiles/floors/whitegreen_1.png  sha256=e4c7f4bcafe2894d6bf6e5dfec51285e4c051421c8144fc8442650adfd9f8762
+  - Tiles/floors/whitegreen_2.png  sha256=c1e8c58e341ef0dfd76372fbfa06068636618341d23cd1ac28c12f816076c658
+  - Tiles/floors/whitegreen_3.png  sha256=1acaad2b30f0f0e10ac3e019da388cddb27bd669cbcbbc6656464ee7c6c28f4e
+  - Tiles/floors/whitegreen_4.png  sha256=3c204eff02572b0d98b4da81e6895952591ee178b0a0547a3dd7762f0ec8ba72
+  - Tiles/floors/whitegreen_5.png  sha256=d04711ee31c054abad379090a6f4ca8c46732ff63ce7609ccc01fe015eaa3fde
+  - Tiles/floors/whitegreen_6.png  sha256=d11ceb4cc40f5a5c7aafa36b389ce019cc22564eea32c85ab5b870ce9c1ed7cb
+  - Tiles/floors/whitegreen_7.png  sha256=d20bbba751597179ec1bff6666ac92a13e26bc61374db0152fd99751e1f51a5c
+Tiles/_variants/floors/whitegreencorner_separated_variants.png:
+  - Tiles/floors/whitegreencorner_0.png  sha256=b33b4f118ab300efcbb4ba4dacb73bfc6048a76e1b52ead585c13862859bf5f4
+  - Tiles/floors/whitegreencorner_1.png  sha256=ad3afc163705ccdb4cda75ca6a64e7c52937945cb73c514af9a3a5abda194cb8
+  - Tiles/floors/whitegreencorner_2.png  sha256=25425283d8db4e4b53d1b405735288f056d09e94a3515f9c37e5b7b2e34bd837
+  - Tiles/floors/whitegreencorner_3.png  sha256=c374387c9e3289d092975e971c5c994af663a2ffde00d43e21a809f5f056b3a1
+Tiles/_variants/floors/whitegreenv_separated_variants.png:
+  - Tiles/floors/whitegreenv_1.png  sha256=13be850e87bd740fe32706214a21938f14afe8497a5da6347a7dfb22517f3db7
+  - Tiles/floors/whitegreenv_2.png  sha256=d6dc71c6742d313d51f8ad2ad639f34d2be548ddf3ba19b3e1f326522125080c
+  - Tiles/floors/whitegreenv_3.png  sha256=01423541ffb5fbbfa8b5c2dd59e2936bca422f1f8587a63171fbfce87c40fca8
+  - Tiles/floors/whitegreenv_4.png  sha256=5d829bf22ebb32fcf80dc8ae4d9d985f0688a4282a3c6430c52cb962ca979f41
+  - Tiles/floors/whitegreenv_5.png  sha256=0acc8fc4f0225ef1d0bd222f406238c7f8dbbdf7fe566b38e76ff92e4d6735d6
+  - Tiles/floors/whitegreenv_6.png  sha256=8640cd30c86d7a71a28b9045b1e3f1826508d9c1cbb73829c7680a2bad2e1f0e
+  - Tiles/floors/whitegreenv_7.png  sha256=cbb03fefd28e4be764fa29d51699f9bb9dbeb678bdee29dfb9cc527908567aaa
+  - Tiles/floors/whitegreenv_8.png  sha256=786daf6116f909eb9293ac820276eb6c963850471033766ba1cabc2a7125993d
+Tiles/_variants/floors/whitepurple_separated_variants.png:
+  - Tiles/floors/whitepurple_1.png  sha256=d9713cd4185feab665564d345e07f6fb5730115a768c181a93c2b5a50c074b07
+  - Tiles/floors/whitepurple_2.png  sha256=64da25a418f1735901ab189ddcb1631d899f231d57d3103e96753898bd91c5a1
+  - Tiles/floors/whitepurple_3.png  sha256=7f6aaf50aad89c87bdd313aa3da82a5156c305fc096cfba3476005ace0b24da7
+  - Tiles/floors/whitepurple_4.png  sha256=0e1036dc53b5ac70242a0ff80d14ab2d28b104bc60d9ff9ced9111fd70dbf3ba
+  - Tiles/floors/whitepurple_5.png  sha256=54d66fc4bb2c37886bb6d2203a2f8f28d63b6c7fd252268ad8bee4fee99af0b6
+  - Tiles/floors/whitepurple_6.png  sha256=f1be68ad66c7c1e22675cc79d39af5d227c588de7e9592448981ae336d8a269e
+  - Tiles/floors/whitepurple_7.png  sha256=dd56bb51593f582be8d4c6c002f92fe96cfd651c1231584ee645e26793c85bd0
+  - Tiles/floors/whitepurple_8.png  sha256=576723611b47ba09eb7d4a7a6e591368463e818b509b60d30d1938b44208808f
+Tiles/_variants/floors/whitepurplecorner_separated_variants.png:
+  - Tiles/floors/whitepurplecorner_1.png  sha256=a0b4823a551f32450ad830009191cd781cefc75ec7a62b5a86bb27d7506571fc
+  - Tiles/floors/whitepurplecorner_2.png  sha256=937ab351a03a02337fe25e712dc26a57f19e3725a75af75b611217784bd1ae39
+  - Tiles/floors/whitepurplecorner_3.png  sha256=161a730b40595ac05eacf0704fb1a51290c4d3e1fd3199baf83edfcfe9d4b8df
+  - Tiles/floors/whitepurplecorner_4.png  sha256=34b8e755d84c164f8dcfe39d37fc1db8476f49580b65d9475d7815f4fd71fa73
+Tiles/_variants/floors/whitered_separated_variants.png:
+  - Tiles/floors/whitered_0.png  sha256=dec5246c2c6012575efb439b875acc22fb90e0ad902e0fa43f3b618f7d6394b4
+  - Tiles/floors/whitered_1.png  sha256=f6b5665272f01bcceeba3f725f5831a4ffb796030363dd87f451ee02f347b2ac
+  - Tiles/floors/whitered_2.png  sha256=b90582e67ce0e7a0c4904a181a0b10aa9a0d584ceac5c0dc3072ddf337a1e98c
+  - Tiles/floors/whitered_3.png  sha256=51f0e903d335b1bcbba738e450ca57d6d7ac05fb2853bed14bf946cae95e5381
+  - Tiles/floors/whitered_4.png  sha256=289297a1b99d93be41a017549747a1000dfa5bd76848ca5534eddeb1fc03d38a
+  - Tiles/floors/whitered_5.png  sha256=168bd34b8f121130f7cf36b007ea7e26604e4d914a93d22b04d9f70750a8a306
+  - Tiles/floors/whitered_6.png  sha256=acc887efcb5f0d718c80b15c0627205da76d829ceebca22b8f166a82e845acec
+  - Tiles/floors/whitered_7.png  sha256=4d444b2577ca479eb4b011305e1cdfd8725109832c03757423621b96ea5148c6
+Tiles/_variants/floors/whiteredcorner_separated_variants.png:
+  - Tiles/floors/whiteredcorner_0.png  sha256=5acc2633b702446c65ede379caf1cb8471b96181d266d72db3190cc347f83e85
+  - Tiles/floors/whiteredcorner_1.png  sha256=430d2f95d0fad1abf13111a7d7e453b8ce710b635811b6ba255fce76ecf95c16
+  - Tiles/floors/whiteredcorner_2.png  sha256=5d3933dac4d752f04e7c49f0c2a32dea1a0b7d7add918fec49e9b12c7cd1a8d7
+  - Tiles/floors/whiteredcorner_3.png  sha256=df1af5d0866fbd2de61bcc0b91724486bd489649a1be07d93eca555e0b33d4d3
+Tiles/_variants/floors/whiteyellow_separated_variants.png:
+  - Tiles/floors/whiteyellow_0.png  sha256=6b2375f8cde1080aa4d4033808ae426629963973ab40404ae5887be5b2469199
+  - Tiles/floors/whiteyellow_1.png  sha256=92d08ef632ccfe5add04ff4d8d51015fe05160722962036655733999d4459687
+  - Tiles/floors/whiteyellow_2.png  sha256=dfe9b79ef71720c10f6c9c99c3d69c7d1922e3f5bd29e8f8a0679af2e6dfcb86
+  - Tiles/floors/whiteyellow_3.png  sha256=f8e0120ef99c3ec30f68e25861b3c999e93e06452e6c312f649754f96401f5b1
+  - Tiles/floors/whiteyellow_4.png  sha256=0c893e935377482c3312edf85b9731fccd36e029d812fd03a8f368753a0c40a6
+  - Tiles/floors/whiteyellow_5.png  sha256=aa599ba5f341627b6fe3e318c8de23fb8f35c135a7d95f4f7713912b2c1190ac
+  - Tiles/floors/whiteyellow_6.png  sha256=48e1e3b1d9a862c7d7f92aa782e40f6a864bdf874bfe93a1c26e03395c9c3102
+  - Tiles/floors/whiteyellow_7.png  sha256=4daea8f8d3adaf39a9a72ec98c6adb01825c9f7bf1a5cc0428f391c3982d5367
+Tiles/_variants/floors/whiteyellowcorner_separated_variants.png:
+  - Tiles/floors/whiteyellowcorner_0.png  sha256=f35435587320caf5af0a229cd3c7537725443fbc02db699047d453e5421cb030
+  - Tiles/floors/whiteyellowcorner_1.png  sha256=07089c367015d7779c3e0495220ba5e56c8a69c9d3def66d8d1bd15b5839dcdf
+  - Tiles/floors/whiteyellowcorner_2.png  sha256=73c81a4c8606ea65a9c3cb22e3d51f013a3c0da9411239e32f31e69373f30344
+  - Tiles/floors/whiteyellowcorner_3.png  sha256=84af9617b9b16590de0c4b305f4fc9b824c735e97151f0140b89c246d47dcb5a
+Tiles/_variants/floors/yellow_separated_variants.png:
+  - Tiles/floors/yellow_0.png  sha256=ff0d18ca2e5b568e0fc9caac0f5350b2524461f29d5378a53e37ceaba26f37e2
+  - Tiles/floors/yellow_1.png  sha256=76637eb229f6922e8994ac147f8eb82db591f7afdd8de632077523558d065ff1
+  - Tiles/floors/yellow_2.png  sha256=2601500e398c00e32e9e98352e76df9b95ad2316eef2d6db54edb528a8d6c5db
+  - Tiles/floors/yellow_3.png  sha256=e8e62dffa7ad6a03011e9dff6c7c07d540e158e808fa5face82b3f78e0609894
+  - Tiles/floors/yellow_4.png  sha256=2f95b51d22e0495a92d6679b985d2183b89b4c860f57dfd626ce0703ab0e8222
+  - Tiles/floors/yellow_5.png  sha256=095d0ec8d29d9c65a1666b6f9466565ec1223f4bf734b09f8a1dd6f9c0a880ec
+  - Tiles/floors/yellow_6.png  sha256=f649caa7cdb6a2475a7bbe48de4c714b8ae47d19df1c6d7e333c75344674a327
+  - Tiles/floors/yellow_7.png  sha256=431d966d1f6fd329b522c60d8fb98f58c74558c38eeca2f96a37c4122905752c
+Tiles/_variants/hybrisa/asphalt_old_roadlines_variants.png:
+  - Tiles/hybrisa/asphalt_old_roadlines3.png  sha256=0f532973c2f1a23748f61b7fe59d2bf9eb68dc4e174696430b3d495855539b0f
+  - Tiles/hybrisa/asphalt_old_roadlines4.png  sha256=da56437c2ef8ca821ab38285971c9aa53b5523332f32dfb099da27253214d8e2
+Tiles/_variants/hybrisa/bluemetal_separated_variants.png:
+  - Tiles/hybrisa/bluemetal_1.png  sha256=945b49da09faa263881b9ab5331c1753e8414ac1d8281821dbb4d33b56b1ebb3
+  - Tiles/hybrisa/bluemetal_2.png  sha256=8fc45c057fae1968fa2f624fbc4a4ec056ab76815d3b4c356fd678081cd5bfb1
+  - Tiles/hybrisa/bluemetal_3.png  sha256=22e31d8445dde19ceb01d0d342210218192701e9dd6b530f2f6d0641baf282ad
+  - Tiles/hybrisa/bluemetal_4.png  sha256=d8372e373584947d47a4632336d2d3097c9de5321f7f84202ee5d41719a420dc
+  - Tiles/hybrisa/bluemetal_5.png  sha256=f9e17b036e071fb774cbfb40b2818d77ff9bde17518286de1ae33314b59ed232
+  - Tiles/hybrisa/bluemetal_6.png  sha256=e17e8949835b2596b9d933cc4eb018e36384d84514665f1b4c3951d4579ec9e7
+  - Tiles/hybrisa/bluemetal_7.png  sha256=429b52768f28ff70dfafa735327586a52be6f0fcd7e6e452468d732da57a162e
+  - Tiles/hybrisa/bluemetal_8.png  sha256=f627f143b655c311e5a9446fae1d9a5f8c4285b77644c2363ca6746f09f97970
+Tiles/_variants/hybrisa/bluemetalcorner_separated_variants.png:
+  - Tiles/hybrisa/bluemetalcorner_1.png  sha256=542cef46479d41f7e95c54f980a577e0cfb6eadaab6265a240258a610ec51f85
+  - Tiles/hybrisa/bluemetalcorner_2.png  sha256=52e1305fbfa311f5ed2fc246ef35d039b55d19a903ab27ced6d97a961c6212a5
+  - Tiles/hybrisa/bluemetalcorner_3.png  sha256=be7cf0caa04a96fd33fd7de2d5e7a0361462ca76623093c2e8ae41bd49c37c2f
+  - Tiles/hybrisa/bluemetalcorner_4.png  sha256=8757b02ab1219ff0dfbcf12bbecdbcbff07815e58f3b276e0a68e7d8485d4636
+Tiles/_variants/hybrisa/cement_variants.png:
+  - Tiles/hybrisa/cement1.png  sha256=db1ad025a4b64d0e6493f3849e91a0269b2f01b476a61edb78ae70b4c31fbc1f
+  - Tiles/hybrisa/cement2.png  sha256=ca3bf8d6029e66d25306f1199670f9715ef16050a628a2047f9b3847533598bc
+  - Tiles/hybrisa/cement3.png  sha256=c6a5362e43d507dee431ced2199298e3e228fd2f11ca9901bb817e456c313d11
+Tiles/_variants/hybrisa/dropshipfloor_variants.png:
+  - Tiles/hybrisa/dropshipfloor1.png  sha256=c435e24950e253c2e1ca0f8c4373afc2089577ce3d649bbea5f38b815622bba5
+  - Tiles/hybrisa/dropshipfloor2.png  sha256=f12147d7a630efa7047effacf0a01df66ed6fabf493524a6c5626b82c4c44f8a
+  - Tiles/hybrisa/dropshipfloor3.png  sha256=3864ef16c1f6406d0a7a9b559acad8d9d6d2b149f66db7fc6ccb02dfa53805fa
+  - Tiles/hybrisa/dropshipfloor4.png  sha256=56f812202bb61a97a1ce027991bf2dc17eb42a383de887fbb81e06937e0de130
+Tiles/_variants/hybrisa/dropshipfloorcorner_variants.png:
+  - Tiles/hybrisa/dropshipfloorcorner1.png  sha256=3edf87dec03d4b673ace1303b47d39a5abd4701ae0d0a1c45b3819112c709d5c
+  - Tiles/hybrisa/dropshipfloorcorner2.png  sha256=09f893ac2286d37109bcaf7c91aea29ce6054a188da319e499aa1a2688cd3e82
+Tiles/_variants/hybrisa/eng_pillar_variants.png:
+  - Tiles/hybrisa/eng_pillar1.png  sha256=bfed499188fc6d52b256b4af1af58de1048f13c26981dd927855621ad10723a9
+  - Tiles/hybrisa/eng_pillar2.png  sha256=f67007c6e19e8f0115d95c0d8f764e88b47a9742f23c94af5dfaa9b3c32880bb
+  - Tiles/hybrisa/eng_pillar3.png  sha256=81f5d38d532c94bad634099f348585d7896b761a36a1182d3ca436f941208bf8
+  - Tiles/hybrisa/eng_pillar4.png  sha256=4a828500650509792b4b5d728a884d48e853b3cf5e00f0e1ca94fbe0a24b0c54
+Tiles/_variants/hybrisa/eng_pillareast_variants.png:
+  - Tiles/hybrisa/eng_pillareast1.png  sha256=6d7070b12c94c6d042016f4ea78438dd767096aa5e9ba19a44077518afde8471
+  - Tiles/hybrisa/eng_pillareast2.png  sha256=a8f744db09c51a2912f22de8ea0e54cc48eca29b7a3ca098c5695afb9c9522f6
+  - Tiles/hybrisa/eng_pillareast3.png  sha256=947408a9e7ef97d160aff850b507df81019374da0728a693e920c53c87406672
+  - Tiles/hybrisa/eng_pillareast4.png  sha256=047e109343526880a460ec188b4bb9b5cbefc37168fd75d0ed0572be432418d0
+Tiles/_variants/hybrisa/eng_pillarsouth_variants.png:
+  - Tiles/hybrisa/eng_pillarsouth1.png  sha256=8d9a0a4ce6755aff8e60bc83eb52e114ace8964a8757c6086b917ec067a13bc4
+  - Tiles/hybrisa/eng_pillarsouth2.png  sha256=3e07c08fec7add1d49a4a4d891cbaaa56cf41491c165749a970159c0a5dbb00c
+  - Tiles/hybrisa/eng_pillarsouth3.png  sha256=c91b5bb4accd127a9d7d7c2177679f0deb7bdd24b0c3326a4f3b243b33d67a71
+  - Tiles/hybrisa/eng_pillarsouth4.png  sha256=7f77c0137416c0f87501ad9180ebc64452a05d69f98efb9a09f76b24e6593c08
+Tiles/_variants/hybrisa/eng_pillarwest_variants.png:
+  - Tiles/hybrisa/eng_pillarwest1.png  sha256=962690bfb9eb0e4caf4842042a2614d72826b3caf5091f8f8a9f96880379bec6
+  - Tiles/hybrisa/eng_pillarwest2.png  sha256=622c557a25bee51bc160423567ba1475f83ee7fdf9cff7c2673e771f44cf9daf
+  - Tiles/hybrisa/eng_pillarwest3.png  sha256=e8d8aeedcd4bb4efb0c3b44eeb0b9f1641c16cd9ee326f4079d19f238688bb79
+  - Tiles/hybrisa/eng_pillarwest4.png  sha256=39532bcaf1ef2b69ff84c50af6b66c7479af3d65788318ef1edce631129909b9
+Tiles/_variants/hybrisa/greenmetal_variants.png:
+  - Tiles/hybrisa/greenmetal1.png  sha256=cb3938bd0df23cb1895af30160b34d8d599008d18c0ad81e0d71c35f7e16c9fa
+  - Tiles/hybrisa/greenmetal2.png  sha256=3aee8506073dc7c83bd2340babbb100ce91a1a4f0259cbabaa122b1aa4237dca
+  - Tiles/hybrisa/greenmetal3.png  sha256=b64f036fe3a188c3edcdc5883151564d5b9cb6f5063b4788285ee9802998c420
+  - Tiles/hybrisa/greenmetal4.png  sha256=91fab4b487472e61432e48ac0786266a3d76880a5c336beeeca42282b43e2604
+  - Tiles/hybrisa/greenmetal5.png  sha256=50af0441df959f2445912f38ab75ae5d4cdf0f9a356944a51748313ffb7a5493
+  - Tiles/hybrisa/greenmetal6.png  sha256=8cd3098c3b3f00b3cc6a3299382e149ad725e97dd13b3eae504edd8059411f9d
+  - Tiles/hybrisa/greenmetal7.png  sha256=b1d1fdae0931d6031bc1963c36607a8bb8160c14d3e38560030208dfd5804411
+  - Tiles/hybrisa/greenmetal8.png  sha256=f81913ed941401b3d3edea50b50b0bab58613dda396f2e96094fc3b34baa7591
+Tiles/_variants/hybrisa/orangeline_separated_variants.png:
+  - Tiles/hybrisa/orangeline_1.png  sha256=2274e614a280b3bdb16d8ac89dfbfb88287c5945c60bb4081dfee9336b0bd343
+  - Tiles/hybrisa/orangeline_2.png  sha256=c69399571033870cf013bd62cb53240bea98e64eb36327643ee3137854885730
+  - Tiles/hybrisa/orangeline_3.png  sha256=2ea1b9875492fd9a5bc689ef7f6dd1a7581ec1310a9cd87bd8a496cbab982a58
+  - Tiles/hybrisa/orangeline_4.png  sha256=a4cc851906ca59d465b4af580339b4a1346e23e2a2d6675e5de8947a3c8822cc
+  - Tiles/hybrisa/orangeline_5.png  sha256=deaae430cf6ecc501c1afd96a0bd399f4e2566ebe388e30f7047de946805c0a8
+  - Tiles/hybrisa/orangeline_6.png  sha256=26e8f054762e6900f27ce19b53a1c4eaee98ce49e81328339d12365cf3371085
+  - Tiles/hybrisa/orangeline_7.png  sha256=c70f482ce2de847c6aca16be982fc0335ff879ab2344149aec0f4a4b83d93b99
+  - Tiles/hybrisa/orangeline_8.png  sha256=014b86bf0af1eae20a66781c031c3b3a014e7b7bf71bfc36e2e1c14330eed206
+Tiles/_variants/hybrisa/orangelinecorner_separated_variants.png:
+  - Tiles/hybrisa/orangelinecorner_1.png  sha256=51c0644cbfeb4406df772a6401a0b32600195e2ea3d99b262e2e5a20217da422
+  - Tiles/hybrisa/orangelinecorner_2.png  sha256=22fb33e7d2ff28932bc083c35a81170738f4e9f398169e637a417a26fb78db51
+  - Tiles/hybrisa/orangelinecorner_3.png  sha256=b402475df21bcea1145a333f9a00a241366dd02a554df0f87995bed6954a7945
+  - Tiles/hybrisa/orangelinecorner_4.png  sha256=500cf02ac326bddbd22a637d77157e874911da45cadef50324f0eca0ca7f039a
+Tiles/_variants/hybrisa/outerhull_separated_variants.png:
+  - Tiles/hybrisa/outerhull_1.png  sha256=ab1fb1914e285777c9e579f8b189db74706e69ce54a31cdcc7b52d7326e32912
+  - Tiles/hybrisa/outerhull_2.png  sha256=ef1a7746b6f03f500d7357f524c5ec5abf3dd36b17fa91341f3000dacd653e96
+  - Tiles/hybrisa/outerhull_3.png  sha256=dce3908365f65f10c0c6ab65fe9b416e66f78a9373b758741138972d8ec87332
+  - Tiles/hybrisa/outerhull_4.png  sha256=25a90c30b2a0432a24b3c631b95d5f091dae5e10aaf53b492d05a35425203c8d
+  - Tiles/hybrisa/outerhull_5.png  sha256=3bf2c4e6b9d74f008ca2e665973cede38c8c8ede246a2fff221f047a97c56e75
+  - Tiles/hybrisa/outerhull_6.png  sha256=3d430928b5c89603889d0da3b3b14df64be365777cc9b19172f865db10d2c519
+  - Tiles/hybrisa/outerhull_7.png  sha256=af8f7d6806db965bbde7fefae0fead5f29e0f3d421043e5ebde942a2aa013206
+  - Tiles/hybrisa/outerhull_8.png  sha256=9e8258df72646ea882e4b4f41381fdd8a969eaf08a44848979c8ccb79c0535dd
+Tiles/_variants/hybrisa/sidewalk_separated_variants.png:
+  - Tiles/hybrisa/sidewalk_1.png  sha256=653ad2f13b10f7538a5c1fc2bdba7bbb05f5def875572dcd73b24a45c271ed6f
+  - Tiles/hybrisa/sidewalk_2.png  sha256=000b91bbdfe062970fd6502f5270c25591e27b2bf12a880b98f9fb9e8c57fbfa
+  - Tiles/hybrisa/sidewalk_3.png  sha256=4bc9e10dd92456d1e8fc40e4165cc89f4037ae2484b31b9e17ab91468f915f82
+  - Tiles/hybrisa/sidewalk_4.png  sha256=727666117f6586ebc30c9dd4a083990347d9048ce9a099bd07b6581e661bc0d8
+  - Tiles/hybrisa/sidewalk_5.png  sha256=6b82185a489fda15b772dd556802ecd25e315f27e57e33e9fc7c9d0b0732f8e9
+  - Tiles/hybrisa/sidewalk_6.png  sha256=9ac6a178b3ab4597e2c8117f1d0deca83a0d0edf09faf13ba79738caf9ef8554
+  - Tiles/hybrisa/sidewalk_7.png  sha256=4713ee32cab1aaa16272e8550796a571322c1e460ccc51cd34d65e9b796d9ae7
+  - Tiles/hybrisa/sidewalk_8.png  sha256=a0c94de9519928adff5e955f1dbbf3f368693da5ddb665ba3eb63915d9def558
+Tiles/_variants/hybrisa/sidewalkcenter_separated_variants.png:
+  - Tiles/hybrisa/sidewalkcenter_1.png  sha256=aebc1c422db39275cb30e9198051d498cb1f1ede393d15509409c2e932a8ecaa
+  - Tiles/hybrisa/sidewalkcenter_2.png  sha256=e610f10f842f44671a059730b1cbdab0407793a4dfd401610c331ef1b9a79dc9
+  - Tiles/hybrisa/sidewalkcenter_3.png  sha256=7e8db17ea12ec7584f9f97ac5caca71cbee34c7dfaf4d2c3f429270427df65e5
+  - Tiles/hybrisa/sidewalkcenter_4.png  sha256=e3a27f1c97807345d1d36818e5c97edac78d116bff25ec93820a8818ef67b422
+Tiles/_variants/hybrisa/sidewalkcorner_separated_variants.png:
+  - Tiles/hybrisa/sidewalkcorner_1.png  sha256=b91b28ff706cc0e2831f141ffab4f244320a31772cc0f24f95262c66be7f0f71
+  - Tiles/hybrisa/sidewalkcorner_2.png  sha256=fff240a350282be1771047487541849db854429b595fe9c561cbedfbfa878057
+  - Tiles/hybrisa/sidewalkcorner_3.png  sha256=a1b1dfdb1d297c3325431566832e249c3e10845d5930f41856bb95ee12424a5e
+  - Tiles/hybrisa/sidewalkcorner_4.png  sha256=5c94933442348d6e4be131c6e62103033658a8b9eb1b16ffb1900a6dbbcd02d1
+Tiles/_variants/hybrisa/spaceport_variants.png:
+  - Tiles/hybrisa/spaceport1.png  sha256=772dba7215e0a420f8eaf7eb4dd5160a415bf4eb6407f184a3cbd1972d8b4b8a
+  - Tiles/hybrisa/spaceport2.png  sha256=5fe8de459e09a4e5a8884d33a87538af219f1b3b977b828ef3da5ac99b613bf1
+Tiles/_variants/hybrisa/zbrownfloor_separated_variants.png:
+  - Tiles/hybrisa/zbrownfloor_1.png  sha256=afda9b2b04ef22e04c0602f84b14297e1f710a8b4d3793905f2d3e4633ec0d80
+  - Tiles/hybrisa/zbrownfloor_2.png  sha256=6ab1ed3decfa0cd43c41f0fb84201c891a5d8f48602b30896091b18aeb56d503
+  - Tiles/hybrisa/zbrownfloor_3.png  sha256=d357877c5db726291a75097bcb853563e6af034dc893e7b79d81315d52eb5736
+  - Tiles/hybrisa/zbrownfloor_4.png  sha256=93808a6525f07e5feeab28b8797e8d5f0e044e91e53f83fe5a8fecf24a474438
+  - Tiles/hybrisa/zbrownfloor_5.png  sha256=f93d4e721ca3123d0c74f6b083cf78a1726b0392765ba74b9d083cc6c0a004fe
+  - Tiles/hybrisa/zbrownfloor_6.png  sha256=77641ef07a7c1e62456876fabfc513eb9b6016aa310c3f01b723c339d527de7d
+  - Tiles/hybrisa/zbrownfloor_7.png  sha256=1e046c764e4f6b00fd6202234c1c32479c380d88845c6bb3e6488cc724074b70
+  - Tiles/hybrisa/zbrownfloor_8.png  sha256=209f75dc129dfda8a7c02198aef79c23d17f72502364fd1e9067481064433618
+Tiles/_variants/hybrisa/zbrownfloorcorner_separated_variants.png:
+  - Tiles/hybrisa/zbrownfloorcorner_1.png  sha256=4a99df0fe433fbc098c2222128711c22bbb10f5efeca13e9b7818683365d5130
+  - Tiles/hybrisa/zbrownfloorcorner_2.png  sha256=b84ec585621c65c655074c2cf35dfaabf9d93d84c8ddadc302259382f51242b6
+  - Tiles/hybrisa/zbrownfloorcorner_3.png  sha256=bf2ec10f745c827648e96c316718837a8b0878eec7be09d8edcaeaf7cab53ae3
+  - Tiles/hybrisa/zbrownfloorcorner_4.png  sha256=34d0f408e465d63555ef69f48eade75522407383933398bce53fe4d088f077f4
+Tiles/_variants/kutjevo/blue_variants.png:
+  - Tiles/kutjevo/blue1.png  sha256=c6d86e8ad48aca0e6834216d755fef9c4cf3fab4aeb53200a3300beec2024ee1
+  - Tiles/kutjevo/blue2.png  sha256=14c60d6d9788613cdda3672b3b301ed640503628b32c9176b74bedcaa75a89ce
+Tiles/_variants/kutjevo/blue3_separated_variants.png:
+  - Tiles/kutjevo/blue3_0.png  sha256=2ea15c09107d17f523a5d247d177ca783f09e16b2917d91f8f68d185d210b68e
+  - Tiles/kutjevo/blue3_1.png  sha256=67187e857bc0657262d22bdfa8ba2634f03137e03bbbc8ec5aec89cf74f758e8
+  - Tiles/kutjevo/blue3_2.png  sha256=2f9df92e76e9d063fb0f55a1b8c5b036bb1e44ec5949bf3b136964f4e06b285c
+  - Tiles/kutjevo/blue3_3.png  sha256=cb63610282a26785da828d5344ce302b08c4c22c715c25c40fd26db4ea36f5d6
+  - Tiles/kutjevo/blue3_4.png  sha256=efb5712822a46e94c2b8c7b71fd9ee0b7d72c2409a4cf91c08a428f7ec397930
+  - Tiles/kutjevo/blue3_5.png  sha256=849a1f7ca200329a3d6e59b96cdfd8cc32a116b8b026905a952fef247be106dd
+  - Tiles/kutjevo/blue3_6.png  sha256=23da84c9684da19355c8f8a673fadc9ee184c2ec2cd00317a6171531e30960e7
+  - Tiles/kutjevo/blue3_7.png  sha256=a7ec3b9c29a26141c9b8704ab1908ae623dbb5dc44fe00c35086656e3096705b
+Tiles/_variants/kutjevo/blue4_separated_variants.png:
+  - Tiles/kutjevo/blue4_0.png  sha256=998b767353d485b1d9257c3bc23f68f39b85f73d9e34f172c0513306c13dcb98
+  - Tiles/kutjevo/blue4_1.png  sha256=e860a72220f60020a1aad1c3ce0a2d78ce27ef9dfb95ac7df0cb1bd917db3dae
+  - Tiles/kutjevo/blue4_2.png  sha256=5b02e9eb8f1af5c896f0bf7a7123c9c0d844b4533772df3a132f6b445ce4d172
+  - Tiles/kutjevo/blue4_3.png  sha256=252f763a997135e2ae80de55f2f7aa832edfa566099345ff251bd64a5c302829
+Tiles/_variants/kutjevo/cyan_variants.png:
+  - Tiles/kutjevo/cyan1.png  sha256=8868d17f4b5e9c847b58ca8cad91f37f85278e4fc387e93ccfbf8268c31d07fc
+  - Tiles/kutjevo/cyan2.png  sha256=d7c638469f173cba76385aaa77cd2e55af6c94e272774241c7e668713547a576
+Tiles/_variants/kutjevo/cyan3_separated_variants.png:
+  - Tiles/kutjevo/cyan3_0.png  sha256=f11b8036c762498156bca95a87206473c2e13a6d6c84b8b4ee3c6a45fbf5f34a
+  - Tiles/kutjevo/cyan3_1.png  sha256=0f799989abea24e0d089509d781d1e16a610baac5b2b6686aa91d4c970193c89
+  - Tiles/kutjevo/cyan3_2.png  sha256=a0749146bb58ac22ea406f1785729f4151838a133eb7ea3fcbbe1aaca925f9cc
+  - Tiles/kutjevo/cyan3_3.png  sha256=ac99a9194f35eabce4ff624c36e05dc0b01c7a5173cb0509371153ae8c3d3adf
+  - Tiles/kutjevo/cyan3_4.png  sha256=4abc7b23fd663ded2394a9cfb7258585fd2e542e18b91688aad295376a07349b
+  - Tiles/kutjevo/cyan3_5.png  sha256=deb39e2e68d3d7a71cefe7f13897f26acb2bea3f53f70a571f97353ffea9c346
+  - Tiles/kutjevo/cyan3_6.png  sha256=7949778e8544ddaaa6a18d7d14ee6719817cbb144b1493154dd79044f99d9551
+  - Tiles/kutjevo/cyan3_7.png  sha256=12f22fc4088061b4c9b8183d2ce43fd9eddb78dca9accbab27bc01a91ad9d39b
+Tiles/_variants/kutjevo/cyan4_separated_variants.png:
+  - Tiles/kutjevo/cyan4_0.png  sha256=3176369d14b0c9bcc6b301a5bc753e5af1701f5a998c9854e94aa4fe02b7a73c
+  - Tiles/kutjevo/cyan4_1.png  sha256=5220dc3dac400ff518f2597a35fba8694523c16cdea33e8a934d5dd73a9652a6
+  - Tiles/kutjevo/cyan4_2.png  sha256=00528c5962704e80e5ae9210badd92b8b51aa50140c4013d7c53ece4b34d822e
+  - Tiles/kutjevo/cyan4_3.png  sha256=75c7f00d5ba1c17ef402fbd93b174fa4de693e21269348400e0c1361c0cd9ecb
+Tiles/_variants/kutjevo/damaged_variants.png:
+  - Tiles/kutjevo/damaged1.png  sha256=2d804106b1677f27a2dc3c3b55f439194e91f92403c5e4511efffee0b158245a
+  - Tiles/kutjevo/damaged2.png  sha256=437a46c8fd312f12f7b60b4144a6413e7efebb0c9d7afb3d6220eb2b29d57e1d
+  - Tiles/kutjevo/damaged3.png  sha256=75ca42e67bb2f53ba1bf604216448445aacf90f065bc5bc22271fd027fdc6671
+  - Tiles/kutjevo/damaged4.png  sha256=3539e3614095ca01cb1f5cea801cd1817123cb26c3a402f49cac46ef02a66dce
+  - Tiles/kutjevo/damaged5.png  sha256=da16f7d47d05c979b40369e9e32cf780e2216ecd97bbf2be9f737763ffdd8d6b
+Tiles/_variants/kutjevo/fake_wood_separated_variants.png:
+  - Tiles/kutjevo/fake_wood_0.png  sha256=a63729dba68c796eec8b6111c6352e5a46080e12578e4f8a550d5c3e430ca9c5
+  - Tiles/kutjevo/fake_wood_1.png  sha256=2749f6a803dc7fb1eaba0e70d3c302268519123bafb5ef1c621631bf5c46aa6d
+Tiles/_variants/kutjevo/floor_variants.png:
+  - Tiles/kutjevo/floor2.png  sha256=cc89ff6c6a4d55c5518b8794486a188a8767037cd9f5747e88490f6c5f229422
+  - Tiles/kutjevo/floor3.png  sha256=935e8d8eb5dbd4f4cae33bfb058cede2f6616b08f54ddd1923b8139dd2822217
+  - Tiles/kutjevo/floor.png  sha256=194846d69f579c00c4dcf99e4fa2b199c369cef7a657b46b669348f0652e8a2c
+Tiles/_variants/kutjevo/floor_grey_variants.png:
+  - Tiles/kutjevo/floor_grey1.png  sha256=f3d4d786921788c4807d769ee7e11150d98d5bd687e5542aeb6c53674d308e3e
+  - Tiles/kutjevo/floor_grey2.png  sha256=2fdb94afdcfd1d83969938de80d80b56241fa26d3e92590ff3889f224034e4df
+Tiles/_variants/kutjevo/floor_tan_alt3_separated_variants.png:
+  - Tiles/kutjevo/floor_tan_alt3_0.png  sha256=057ea53eb9708cbe445c04057e4a9c84842c61ce6b4119c9bc8db9e1ba0b43af
+  - Tiles/kutjevo/floor_tan_alt3_1.png  sha256=f00f814d392319a7796699b7a82957aa37116c4d7089db15bd3c6baf21c990d8
+  - Tiles/kutjevo/floor_tan_alt3_2.png  sha256=651329e0e3bb0c094a83bdbb9b92fe73295ba0bf0a71d0ed3077403a14949876
+  - Tiles/kutjevo/floor_tan_alt3_3.png  sha256=d399504e093b1d3853a02b0e33070f92a57d0d2c90d51fcf960b277a33d90cac
+  - Tiles/kutjevo/floor_tan_alt3_4.png  sha256=dc1abac795248e2e47719496c9e9a8a74abb307b80e9bc8110602be0e87e5fd0
+  - Tiles/kutjevo/floor_tan_alt3_5.png  sha256=f73e74bf06dff2aa75120d2ef627e46388b0ea0f7f663134082a777e8102eaf8
+  - Tiles/kutjevo/floor_tan_alt3_6.png  sha256=b6d1f7c34bc526d3ffcef85f82dd44b1291062bb504248f8d160051f011a93dc
+  - Tiles/kutjevo/floor_tan_alt3_7.png  sha256=1a5fb484f9ff4eb3a2948205dd91bdfa78ff037ae163699d1831fa34e6e1ecf9
+Tiles/_variants/kutjevo/floor_tan_alt4_separated_variants.png:
+  - Tiles/kutjevo/floor_tan_alt4_0.png  sha256=bbab6f7c8a487871053acbfd9575afcd2950b155464c37cdd6e6cbbcd5a1d05e
+  - Tiles/kutjevo/floor_tan_alt4_1.png  sha256=21d20dbc4bf8172a42b914ad047a89b922aca3ad19e2d311c23739133632d34b
+  - Tiles/kutjevo/floor_tan_alt4_2.png  sha256=07322fb33f274e64e0ccfef2fb4fcf413d28328a31618b338e051b3ffbe05593
+  - Tiles/kutjevo/floor_tan_alt4_3.png  sha256=07ed3b53910aabefcf6962dd2e5d930726d6ebeb96dd9a39a6e9114ae06ba3c7
+Tiles/_variants/kutjevo/floor_tan_grey3_separated_variants.png:
+  - Tiles/kutjevo/floor_tan_grey3_0.png  sha256=cf0d654a683a78d426da2c44f27f2be573b46ec00848095b45dfb17c58f85606
+  - Tiles/kutjevo/floor_tan_grey3_1.png  sha256=bb7cac5dc6b4b1555355287afc3c0b9399154db36caff60d84f35988e2250ab1
+  - Tiles/kutjevo/floor_tan_grey3_2.png  sha256=e863e7695e65a3b09268d75d53d6eae1aa6af28cc835037536caa67da9f48c55
+  - Tiles/kutjevo/floor_tan_grey3_3.png  sha256=a1d67fba105ef5145b606ab31283f60838171f83a92c187abb21f4d42dc31650
+  - Tiles/kutjevo/floor_tan_grey3_4.png  sha256=cb4517baa7b2480578abfcefbfad0b2e69cde1f46d01087a88c7ba865b9f1e42
+  - Tiles/kutjevo/floor_tan_grey3_5.png  sha256=122c6c9d7b3fd9ab0e0cb2b058423792a04161e57b5c3f4a605b04659434e2f7
+  - Tiles/kutjevo/floor_tan_grey3_6.png  sha256=bb89d11ccda3fc115afbad951e31ad5be702f010ee084e0a64a9b7a4822a7990
+  - Tiles/kutjevo/floor_tan_grey3_7.png  sha256=c562d749b2612fd7bdcdb174a064873d6ec213d5e2c27d5b2b0288f61251acbd
+Tiles/_variants/kutjevo/floor_tan_grey4_separated_variants.png:
+  - Tiles/kutjevo/floor_tan_grey4_0.png  sha256=95a719f7b7db64f7a64269a74634be83a5edb932c2f2aa643b8a77948c68b021
+  - Tiles/kutjevo/floor_tan_grey4_1.png  sha256=58909cb295044cb18ac2a7a80f5228779a5164eaf38db9b1c7c2778239ea539c
+  - Tiles/kutjevo/floor_tan_grey4_2.png  sha256=8b847e99fffb80c1f263a17f2d994fee3effbb8a705d949aaf8caf248279075d
+  - Tiles/kutjevo/floor_tan_grey4_3.png  sha256=bf41eb9bce936e22b6e78276f6de901c8d810d43952e58691749ed89e5379e0e
+Tiles/_variants/kutjevo/floor_tan_multi_separated_variants.png:
+  - Tiles/kutjevo/floor_tan_multi_0.png  sha256=db43f6412759dad4247b9cd656d822d8cbf107755e620a2e243e67a8fbabe9e1
+  - Tiles/kutjevo/floor_tan_multi_1.png  sha256=d514dbf2087f2b89f6944d87fd0e69596a05ea5452d2982d788b21abf72d9bc8
+  - Tiles/kutjevo/floor_tan_multi_2.png  sha256=d30f7fcdf36ab21acafbdca44eb378d14e02b955773f9190767c2094429211bc
+  - Tiles/kutjevo/floor_tan_multi_3.png  sha256=b266d91b813e8010bf8940a841d69e32f90f7f0a95f07091263a48239ab9e431
+  - Tiles/kutjevo/floor_tan_multi_4.png  sha256=cc1471c4ae29fe7a2dabcd492b365ff226ae5aa7384fc9c7e37d196ff12b7eaf
+Tiles/_variants/kutjevo/floorscorched_variants.png:
+  - Tiles/kutjevo/floorscorched1.png  sha256=5718e04a3bee02599900455ea2e985e8a07d48cf44009af802586fb3e6761c69
+  - Tiles/kutjevo/floorscorched2.png  sha256=e9584895de4e40df5753eb8e8d3a9513815cf19a41c9d20a7f35c3a486fbf654
+Tiles/_variants/kutjevo/green_variants.png:
+  - Tiles/kutjevo/green1.png  sha256=cc502ed9e804d8267caed994861cb85d845c459c1ea5e364ed52a0ee66b9cae4
+  - Tiles/kutjevo/green2.png  sha256=a4b9d278124cc8c82289bd4ded4bf3d6ba47c55bac9a410ce31f7a831a4e46aa
+Tiles/_variants/kutjevo/green3_separated_variants.png:
+  - Tiles/kutjevo/green3_0.png  sha256=0679106ccf91c121d5069856943a62a587b196867cc928535d5cb17ed15ded7a
+  - Tiles/kutjevo/green3_1.png  sha256=2eaae5e6c645f3272de63fe05bbf743e3989ab753687d9a712fff0ac003cab2d
+  - Tiles/kutjevo/green3_2.png  sha256=12a07799583529b037b0add29eca995927834376601b7b356b6adaab78802d4a
+  - Tiles/kutjevo/green3_3.png  sha256=506c22cfaf84bf36a10b5215320b3b79ce5f329e1e460fe1a7239d1f65f8d807
+  - Tiles/kutjevo/green3_4.png  sha256=1b070c065fd2a4670f8b0366fdc6b109692168974847aff554f5e6e98686775c
+  - Tiles/kutjevo/green3_5.png  sha256=2de689325ce52d5399f66e3d186f55dc7b73138015f90d5977e6fa43baf0e8e0
+  - Tiles/kutjevo/green3_6.png  sha256=6ebe00da37ded4a99019119a5be5c61c0b494c5a35adc055528bf7af45c7e354
+  - Tiles/kutjevo/green3_7.png  sha256=b16f55ff7a92d4d874ad90ec7519a6a857b3bfce3b6bb49166632465195c9351
+Tiles/_variants/kutjevo/green4_separated_variants.png:
+  - Tiles/kutjevo/green4_0.png  sha256=523e4b3951f64beaaa75543eaa66fd6e092994474d15be11f533ec0c9307ff8f
+  - Tiles/kutjevo/green4_1.png  sha256=d0b6a7907ced2dc7f7485cf1703d522b25ea435b1ca5fb6e4052cb38bcd25640
+  - Tiles/kutjevo/green4_2.png  sha256=c0096edb82dc0234563ee33545e7508339413725f606e45347c9b7b07aba1b52
+  - Tiles/kutjevo/green4_3.png  sha256=51572787f3938b952c5f9328c1615583553840f65b790fcf297462b1678d2fef
+Tiles/_variants/kutjevo/multi_tiles_separated_variants.png:
+  - Tiles/kutjevo/multi_tiles_0.png  sha256=9161f8632f143f7fb3f211e97c1932ddbebe87a3a1a5c60f990f8e806100b0ac
+  - Tiles/kutjevo/multi_tiles_1.png  sha256=dbd3c52ebab44f593a3441f2c71a2c81ae43fdb28b7727604864e12060394985
+  - Tiles/kutjevo/multi_tiles_2.png  sha256=da7fb2cb01771f9cf8b19b5e55004952618641b0db1c6a6e7f346face906f20e
+  - Tiles/kutjevo/multi_tiles_3.png  sha256=6b94afd0ace42a69783bf2555be7f33757cb1911e664b4e97a0dc1b06b7f3235
+  - Tiles/kutjevo/multi_tiles_4.png  sha256=a775c41a0549ea756f85dc9ac9e11dba08b8d585ed0d88e9d9744585ba058da2
+  - Tiles/kutjevo/multi_tiles_5.png  sha256=8e385e9e84bc595da9bf9fbbf069930a914436aa8e81dd433dd3f37ca051d160
+Tiles/_variants/kutjevo/orange_variants.png:
+  - Tiles/kutjevo/orange1.png  sha256=629b0180ffa808393d8a525f52736b550b1dd20085cc516bde5b5246bf0147d3
+  - Tiles/kutjevo/orange2.png  sha256=8e7b58bcd8650d113d202b607a5387992b29ac62884aebe379b0ca5f32374a73
+Tiles/_variants/kutjevo/orange3_separated_variants.png:
+  - Tiles/kutjevo/orange3_0.png  sha256=f2bf69fb2cddff234a918a492a0e6a730e9c07122c474101e144d2e04118de10
+  - Tiles/kutjevo/orange3_1.png  sha256=a48b54e230cc34880b470ab11d96787a42c7bd7ddc3118ddd8d3fce243c68b47
+  - Tiles/kutjevo/orange3_2.png  sha256=e2662dbb67d063b84f92632d6586363078660253715e969032ebb59319ebf1ec
+  - Tiles/kutjevo/orange3_3.png  sha256=bf27ad4efc11d857f8a45d5deab46e59edbdde416fdcc35cdaa5ec5b10f4046a
+  - Tiles/kutjevo/orange3_4.png  sha256=9e6190006d2006477ce0daca132a86390ed49c33c4dac1a5b4963fb109e95f9d
+  - Tiles/kutjevo/orange3_5.png  sha256=b79542d66780a6290fa872dc351a483c14b8c159edd065b7ad2fcadb4eb04b02
+  - Tiles/kutjevo/orange3_6.png  sha256=5fa7ab8ec689dc9722b142ea235ba101405e0921ca49494fd4e2d148f6586470
+  - Tiles/kutjevo/orange3_7.png  sha256=5d17de81ee35b6bc2a10454dc53837227617fa44fffcea4bc165e0f2edd260f3
+Tiles/_variants/kutjevo/orange4_separated_variants.png:
+  - Tiles/kutjevo/orange4_0.png  sha256=84151814185a1e8fcbcb9f288bab094f42237a3f9374f3f39b1d05b8af852bce
+  - Tiles/kutjevo/orange4_1.png  sha256=505d7e0d4bc2559b985c9201ba815c70444a39ae0f0f849e06c4dece67095ba1
+  - Tiles/kutjevo/orange4_2.png  sha256=26e598285caa166db5c1693487006d573aef60b74495c86b2f366cfbc6ee323b
+  - Tiles/kutjevo/orange4_3.png  sha256=1686b58aa4e05981637257b135728bbbfb158d14768794af6f1cab67e3938906
+Tiles/_variants/kutjevo/platingdmg_variants.png:
+  - Tiles/kutjevo/platingdmg1.png  sha256=aa8274718da88c064280379a5ab262a1d8fbbb398dba18ce492d39e1079f2094
+  - Tiles/kutjevo/platingdmg2.png  sha256=1c9d2a5deb0ef8152bb862e0fdb36a194d667b7f83d1fe8244d4e446a9cf3123
+  - Tiles/kutjevo/platingdmg3.png  sha256=7f08ac0c3ada0b91a1a30f1f467d60faad124ae98947dd2e826b506965e4302e
+Tiles/_variants/kutjevo/purp_variants.png:
+  - Tiles/kutjevo/purp1.png  sha256=d420d0d08a4307bad6e872e0e83920947927588d3ef5efc377d8b4b92819725f
+  - Tiles/kutjevo/purp2.png  sha256=986ef42fd7ca0fa6d00201ae8d7dc4aeb9d86d4892d235baf48d4c5e85403d5b
+Tiles/_variants/kutjevo/purp3_separated_variants.png:
+  - Tiles/kutjevo/purp3_0.png  sha256=e573ff35bd4f49ec85e6e2a336c99cabd95056011fa636c40d0ce0fbfcef6ac1
+  - Tiles/kutjevo/purp3_1.png  sha256=c4812a3791be5262564d64d656cac192ea8c816aab431c385610e1603ed2c4ac
+  - Tiles/kutjevo/purp3_2.png  sha256=58af97b60c16724ba6e12c8cc13644bb76db85c16f0c550bb61d640f9055c5e0
+  - Tiles/kutjevo/purp3_3.png  sha256=fa4b031c7bf72cc3c76052691525de8c6ab99f194d031d06d498c74851c5e338
+  - Tiles/kutjevo/purp3_4.png  sha256=39b397ea3cc116e49098332cc90524b86f0e0b398791953fa806cbf13c70cee9
+  - Tiles/kutjevo/purp3_5.png  sha256=317028417a3f45e798ef82ac6c1810f60afc3d0a512a126a8e96501b2c667dd0
+  - Tiles/kutjevo/purp3_6.png  sha256=420e9d02987db9a8d335af22e438140e490cf83129a765912195241d1e2b54eb
+  - Tiles/kutjevo/purp3_7.png  sha256=36af6f4411a2dcfb634c3371968bc55426ff63510d2aa302e3b7490de2e42b19
+Tiles/_variants/kutjevo/purp4_separated_variants.png:
+  - Tiles/kutjevo/purp4_0.png  sha256=516e5714942a6ee9a4aaa8cb9b170e352d53f0fffff52f6640653605bbb39cd3
+  - Tiles/kutjevo/purp4_1.png  sha256=a08ae8cdb918d9a1c453a280ab44c9f0b9d1bddfb7b11955b1b88f87f15cf404
+  - Tiles/kutjevo/purp4_2.png  sha256=10d67b2621f42852a02c841e5b5ab2b04e637a6998690e8a5ce40279994ed267
+  - Tiles/kutjevo/purp4_3.png  sha256=224bf23a0da4df6d5c557d89204290d3e6013dba0b8d7129a210b369663a6a9a
+Tiles/_variants/kutjevo/red_variants.png:
+  - Tiles/kutjevo/red1.png  sha256=da84a6462a068c77e285a6c1c16351acf6dd5454e80dccc11d75aff4d1507e5c
+  - Tiles/kutjevo/red2.png  sha256=e91ef2da3a3da0a0a6f333c9c8d75ee2fc81bba9f585fe7cdd595fbadad9a702
+Tiles/_variants/kutjevo/red3_separated_variants.png:
+  - Tiles/kutjevo/red3_0.png  sha256=eb4f654d43a7dee79d24f9354e91e94852e50926bdfe6bcf7b35aff6c943ccca
+  - Tiles/kutjevo/red3_1.png  sha256=5afa597de5a1c959aae315ee7ead7e1c964820aee1004ed51b5d1757d01fe2c1
+  - Tiles/kutjevo/red3_2.png  sha256=59afd6581c53f646f0435a8e632e8cb6354c0562ce7314354473b20e67992f65
+  - Tiles/kutjevo/red3_3.png  sha256=51d3f2bad55f1a237e15d4e5c86b8643538fe429471f331c495f10b737770699
+  - Tiles/kutjevo/red3_4.png  sha256=ac797d8af85a684ffc2134b4dcb86750371ee3a470c547adf4bdfa7365624334
+  - Tiles/kutjevo/red3_5.png  sha256=9d06e0a78fd990d8a2b963d63427419b8e6a41a0228df1898767c10f401d654a
+  - Tiles/kutjevo/red3_6.png  sha256=5dff0c488b71a87c846c46b16cc0ae7b4173fd08f837002e710310d2aae72e8d
+  - Tiles/kutjevo/red3_7.png  sha256=18ae8346189cce249fbdcd2092da288d7d29839fa0ef633cdffa77b1a0084f84
+Tiles/_variants/kutjevo/red4_separated_variants.png:
+  - Tiles/kutjevo/red4_0.png  sha256=e005a0497c243fa4513559318f20b0722029116eb9740e7d57992aecfc09476a
+  - Tiles/kutjevo/red4_1.png  sha256=105a57754034de9bff16a02ac3ba68b5183777f1b72ab6670a998e9404ecb0d2
+  - Tiles/kutjevo/red4_2.png  sha256=6d9ef81d501dda6997629907746dde98e71514f37877d7cf61569be8b146f411
+  - Tiles/kutjevo/red4_3.png  sha256=e6b9bafe0641bdffa395108a96673984bd46d44a58fc5857c8c42c3c4e4f546f
+Tiles/_variants/kutjevo/yellow_variants.png:
+  - Tiles/kutjevo/yellow1.png  sha256=faf6d344d6cb243b5d409aa5eba3d45bf6a9cd68f184e507e68041cd76779a4f
+  - Tiles/kutjevo/yellow2.png  sha256=9d340bd7746a38b3bb6df6b6a1bbc3463977631f9fbcc9d11ccf28f8d7556683
+Tiles/_variants/kutjevo/yellow3_separated_variants.png:
+  - Tiles/kutjevo/yellow3_0.png  sha256=6020b10053377df7780e5107d86684647c0904b7bb6303da6aa4cd9f6495e851
+  - Tiles/kutjevo/yellow3_1.png  sha256=b19e5f1cffe3562c2b608053622415a69e3ea71f3727ac11bb83ba8a6f0eb09e
+  - Tiles/kutjevo/yellow3_2.png  sha256=8caa01d6d108e8b3721d9b374d91f6e5ec40f4ea26870a116dcb3355aa87b481
+  - Tiles/kutjevo/yellow3_3.png  sha256=3aac29481cedef9518877628bba1584c875108e07b52e79f23de38c06a84b3fb
+  - Tiles/kutjevo/yellow3_4.png  sha256=c9ffaa4d06a0c836164c2122870a4bbf14c0a95599e4b243f12f8ca9305e28bd
+  - Tiles/kutjevo/yellow3_5.png  sha256=b144fe2ab07493b65dc6a414b615624e5973d0ee7b608937c28d9dec82cbf706
+  - Tiles/kutjevo/yellow3_6.png  sha256=013ede959c987c1c78bb022adaee9e82e1f59b01c1392e6d9f30726f61078f59
+  - Tiles/kutjevo/yellow3_7.png  sha256=50ee89f9ae80f864bef4ce4ebf6a351f0f338ca538eccc762e53135affcf50cb
+Tiles/_variants/kutjevo/yellow4_separated_variants.png:
+  - Tiles/kutjevo/yellow4_0.png  sha256=843b508fbb5a68a439aad16d62c8e1bf4941b5d98501f395d136553205933421
+  - Tiles/kutjevo/yellow4_1.png  sha256=21bf56c05e5342845aa5d6e94b2ded18f93ca71a853696a5604d1bf192c9759a
+  - Tiles/kutjevo/yellow4_2.png  sha256=610256d27433a7ca90c6c96f1a72fe547c2a51413fda6f18d46a0c273eed1ee0
+  - Tiles/kutjevo/yellow4_3.png  sha256=ad47da2bdfaed6599bd65f96402da6c6f4d3305e10fcd3e2ff43b429b004f749
+Tiles/_variants/planet/asteroid/warning_separated_variants.png:
+  - Tiles/planet/asteroid/warning_0.png  sha256=6d054ab72ac9e3892f7fc48938479f85f9ab9ee2733e0b1b293ef5f679b1039d
+  - Tiles/planet/asteroid/warning_1.png  sha256=64f4e19fb1e8d3178fd21e7bca89708a2fcd70db7f5d7e7480af478ba9ebbdc8
+  - Tiles/planet/asteroid/warning_2.png  sha256=c20d5055c2572bc382c0567dbddce3fb76618c98f874441d40eff67367f05e70
+  - Tiles/planet/asteroid/warning_3.png  sha256=b5d213f4a268a96a11b0c4dcb7d9c832172a9c6e66dab64cd7b59e44a2fdeaff
+  - Tiles/planet/asteroid/warning_4.png  sha256=8e5928cf5270279531647b0628cc09550017eacfa471b6acb8251ec83d276d5a
+  - Tiles/planet/asteroid/warning_5.png  sha256=c0addcbab7f63b2970a5226c02cbed662031c476bebba70c866060eb1046077e
+  - Tiles/planet/asteroid/warning_6.png  sha256=15c099604b6649676617f3504c45779bcde19e7dc706c04cd714ec3d3dc2a048
+  - Tiles/planet/asteroid/warning_7.png  sha256=071c5526b2525fd13f7382ddcb1f4b44e4629af5fdb918a1eef57bb7b138d1e5
+Tiles/_variants/planet/bigred/mars_cave_separated_variants.png:
+  - Tiles/planet/bigred/mars_cave_1.png  sha256=a54e0ac6528ec834d1e1442284953b5260e6a8fb19643b53091e67e7acdd4034
+  - Tiles/planet/bigred/mars_cave_2.png  sha256=d867f0ae3b101900eef8d30b75be2acb5b2055014975b241d393ab13bf5edaed
+  - Tiles/planet/bigred/mars_cave_3.png  sha256=bfbd98d623953d24ed0a7d6c8248a5dcaead29259d4da78db50b156f50993051
+  - Tiles/planet/bigred/mars_cave_4.png  sha256=c1dd8ebeff0737e757b7f4f677d6432281b2dfaf61e3a63009f48423bccf3670
+  - Tiles/planet/bigred/mars_cave_5.png  sha256=fc26d57aaeda6bac26edb40434ca0bf758213866dbed1b8b0e7d6d44bcf5f136
+  - Tiles/planet/bigred/mars_cave_6.png  sha256=1e71ae4bf06d10d9574a6267ac52ee6e00bf87d6d7c404d44d34a5d3cf271691
+  - Tiles/planet/bigred/mars_cave_7.png  sha256=fdae00c0c80f367d041b6d1dc6e95aff3937a62f3f13715c031555ff5f37c516
+  - Tiles/planet/bigred/mars_cave_8.png  sha256=143b5a8d623489e32aa0ebe6540f36ebabf9c188a868df5d976adb5245385a86
+  - Tiles/planet/bigred/mars_cave_9.png  sha256=2bdfce0f73da46fb15869a88f734a2742a7ef8e27281bec9d0ea6c6d11d934ac
+  - Tiles/planet/bigred/mars_cave_10.png  sha256=49915030be70d6e2f8319d7d08046ff09d177f348aa000839801932870b71d50
+  - Tiles/planet/bigred/mars_cave_11.png  sha256=8518312eff5537f822a8c14fdc38e242e7c4e39c4747c5deba62864181f56912
+  - Tiles/planet/bigred/mars_cave_12.png  sha256=34c9113bf38004ccac125285942a6515243d835bdf22e55f77d16d85925552ab
+  - Tiles/planet/bigred/mars_cave_13.png  sha256=a7a02ce9bd8b514adb4e9b40ae180f5573a7845da38059e1a3ab5ef040a9a553
+  - Tiles/planet/bigred/mars_cave_14.png  sha256=663e896694a95ce65b7a22ce36df07459884a90c4135b863eb92903f970173c8
+  - Tiles/planet/bigred/mars_cave_15.png  sha256=dc78d4682b0c792005d6cd443fbe53b8891f1a2b2cbea4e5a21a7e68a16929cc
+  - Tiles/planet/bigred/mars_cave_16.png  sha256=a1929ad3ab89da5f0df863e266a0711166ec73994f50dc3a4eba06373813195f
+  - Tiles/planet/bigred/mars_cave_17.png  sha256=d3b24dadfc8b2efdff83768e43a55e77fab1c6c63c5da256badb2df401604eaa
+  - Tiles/planet/bigred/mars_cave_18.png  sha256=f5d889a231de4da545d08fdb2a86e52151dc819d83a4fb679a04544fb0969300
+  - Tiles/planet/bigred/mars_cave_19.png  sha256=9996cb9cf92006dd93be0bda14df756af231bf7801d123ecbcdb36b3dabe87a6
+  - Tiles/planet/bigred/mars_cave_20.png  sha256=70c0ccfaf93806d39a0c040e07575952f49cbc5b30df5e7324e35d849dc2c46e
+  - Tiles/planet/bigred/mars_cave_21.png  sha256=39268461c93368bdbcb82db125b56735b49d4ef7e99fb94f01ce1d558eca493b
+  - Tiles/planet/bigred/mars_cave_22.png  sha256=9288c0df0413bb221609dd1ea9bf2258604e13f7495e02caf18d5cac399ae926
+  - Tiles/planet/bigred/mars_cave_23.png  sha256=0ba92fdc5ed286d6bbabdbae57026f6591e8f3c23141fb9ee100c362be3a03d0
+Tiles/_variants/planet/bigred/mars_dirt_separated_variants.png:
+  - Tiles/planet/bigred/mars_dirt_1.png  sha256=19fea765940e60d7fb55b22f361fa7ce6106ad7301c224474e0d4f247e545dfc
+  - Tiles/planet/bigred/mars_dirt_2.png  sha256=71211a77ac42ee9dad42d719589acdec96d2980023846d3992ed0c01f947e08b
+  - Tiles/planet/bigred/mars_dirt_3.png  sha256=de91c094ee91f89ba1cc479525970d53af37c12a3ac4ced8c69cf153c5326447
+  - Tiles/planet/bigred/mars_dirt_4.png  sha256=556cd82072fad60d20eb28731922f9ff1bf450d0615d9f82d2fe3747ba4b507f
+  - Tiles/planet/bigred/mars_dirt_5.png  sha256=8ebbed135d656dc2f01a33e5fcfb0fc8afae5f3a85685e30b655e07589535d59
+  - Tiles/planet/bigred/mars_dirt_6.png  sha256=4936843add90b73895a33f6e10fe0544a5f26db675b029b664888a5365f64589
+  - Tiles/planet/bigred/mars_dirt_7.png  sha256=0823c7894e3d90c71b71a13421fef5967a1e4994b2e0c541e2adb45c037a4b42
+  - Tiles/planet/bigred/mars_dirt_8.png  sha256=22a8222d8a4f35429ce751702957b841a4bc1f04e1f316838f4bbde4908ef3e8
+  - Tiles/planet/bigred/mars_dirt_9.png  sha256=4a09d7c0c9d3f8c48999fa63a8fc2d6ac0bda7868ee8c8a29fe07904d870017c
+  - Tiles/planet/bigred/mars_dirt_10.png  sha256=abdb9e5c22cec19895384c5b2ea0bbb4baee526fa2d8d1da360968bf61d8256a
+  - Tiles/planet/bigred/mars_dirt_11.png  sha256=adaff8820bbe3cdca3e0402eed38925cda48374e7184057702f4269d2e3234bd
+  - Tiles/planet/bigred/mars_dirt_12.png  sha256=70c9081a7720fb9952597fa02b0c768f3cc6663e452d97dfa784673620741fd2
+  - Tiles/planet/bigred/mars_dirt_13.png  sha256=f8629d903e264b7230626eb578e1dd88c941058d9f3e04ad9c29969b615a13bc
+  - Tiles/planet/bigred/mars_dirt_14.png  sha256=7c9cddd2a83e18566cdadece8a024135a15edd2e3440e23bec28254540dbe9fe
+Tiles/_variants/planet/bigred/mars_sand_separated_variants.png:
+  - Tiles/planet/bigred/mars_sand_1.png  sha256=64960a89e63b61499430f626006f725a9804aaef623e873364e929d5fcd3c277
+  - Tiles/planet/bigred/mars_sand_2.png  sha256=dd1f3dda9e384184ea0ea35f9ab32ec60489e0b0aefe09254e148c91611d5a8a
+  - Tiles/planet/bigred/mars_sand_3.png  sha256=6154216f9d12c1de4bc066d81b62365bfd5e162aaa606f5bf8faafd32f286d02
+  - Tiles/planet/bigred/mars_sand_4.png  sha256=17f64e8d7d8f40c5b68665e9488fd8939f69b6fc870d714547f0ae34b59ce8f0
+  - Tiles/planet/bigred/mars_sand_5.png  sha256=c04692fa44043bc0bef20ab451a7a94cbf72f0ad1bcd07627a5e44a3475d4196
+  - Tiles/planet/bigred/mars_sand_6.png  sha256=3c5a32140b2ebe003b99ad316cb5ffbb1903ccb94e416c701ad99839bb9c8a74
+  - Tiles/planet/bigred/mars_sand_7.png  sha256=9138339fb4c802c21ccaf4c4a92af7805ae8b5ef23798df914b512639e715677
+  - Tiles/planet/bigred/mars_sand_8.png  sha256=5d7fea4ce4821ae056c0177b8bf01d66860fc9117810aaef35a7ac0edf27e421
+  - Tiles/planet/bigred/mars_sand_9.png  sha256=1ac95dc1b0696a8c4e81336333400aa8f89a509acebd3eb54eb2728ec438edf7
+  - Tiles/planet/bigred/mars_sand_10.png  sha256=17f64e8d7d8f40c5b68665e9488fd8939f69b6fc870d714547f0ae34b59ce8f0
+  - Tiles/planet/bigred/mars_sand_11.png  sha256=65ef103c1f5e9b1520703cf6cc559b8b77da3f226c43ca8aad2258f60af1dd2d
+  - Tiles/planet/bigred/mars_sand_12.png  sha256=121ac2ba54780beeb665aa1816da704e8d18726116b8c4b0b47815270a2e7b8a
+  - Tiles/planet/bigred/mars_sand_13.png  sha256=bf10207e8979a0a55bf2939a36ca480e4127b08d5c48d809a9bb807a970c759e
+Tiles/_variants/planet/coagulation/0_separated_variants.png:
+  - Tiles/planet/coagulation/0_0.png  sha256=0ab8b8c08533098d9afefa2343846f6299f0f0fd2d9143ac39cf667b7b504d75
+  - Tiles/planet/coagulation/0_1.png  sha256=71b30883429a9b2d9d743e2c859cffd3cf7f60a353bb6ff7d637c0d985fe2260
+  - Tiles/planet/coagulation/0_2.png  sha256=fb5abc69cbe0d806eccf8e8405e20ab47b919e559487deb6eb4bb2e1231b9117
+  - Tiles/planet/coagulation/0_4.png  sha256=6f9920a510bd7dc523d57c27f16d7ad6f472f533702994e7519e728131659d49
+  - Tiles/planet/coagulation/0_5.png  sha256=efb6f2fac91fbc26d25e7e15db753b9b0c2f5a0dfe2a6272b47241449133579c
+  - Tiles/planet/coagulation/0_6.png  sha256=625bcf887fadeb78c058a6d4cb21a05ce1efbf0ca2f0b056165be921e5305a9d
+  - Tiles/planet/coagulation/0_7.png  sha256=90de9098c4ed350ba071f7ff95ec0a0eb62d6331ab0aabe5e82380e3e9cd4602
+  - Tiles/planet/coagulation/0_8.png  sha256=bcc6ef44de8639244ee535b7267b0dc80265c9ecaf3f6303bcb5503fb042e40d
+Tiles/_variants/planet/coagulation/1_separated_variants.png:
+  - Tiles/planet/coagulation/1_0.png  sha256=ee74ffb75145c78c77415372f4d4772a20357a1b18f489fdabf043c09d2b0fee
+  - Tiles/planet/coagulation/1_1.png  sha256=c5ade63d80f7bb9e246ab1fe848dba5923afc40114dc97fb75adfb8bf5ad9b35
+  - Tiles/planet/coagulation/1_7.png  sha256=bd97631906fe7b45caf007c1ab9353e0d5f064ba6702e4224bf4be278e5e82ca
+  - Tiles/planet/coagulation/1_8.png  sha256=449540d4f185867bdbde56bc458fb2a79d1827b7de60420ed642b49042209827
+Tiles/_variants/planet/coagulation/2_separated_variants.png:
+  - Tiles/planet/coagulation/2_0.png  sha256=9363c4a97712a9f8bff163042a65e36b15a2251f8d8722ceba9917469659ebfe
+  - Tiles/planet/coagulation/2_8.png  sha256=985655e2b249dae9a4e0bd96b4eea18ed12197a93f17d4b921c0356fb21a9c9d
+Tiles/_variants/planet/coagulation/3_separated_variants.png:
+  - Tiles/planet/coagulation/3_0.png  sha256=816a2e44a59dde04dc03f5f1f6d01d253e1b1844e1c5116828403100fe7bd8bf
+  - Tiles/planet/coagulation/3_8.png  sha256=67be987c4c1322e7d9a4753575d902ee8ed2fff91cd9bf6f7084917c253b1cf6
+Tiles/_variants/planet/coagulation/4_separated_variants.png:
+  - Tiles/planet/coagulation/4_0.png  sha256=323d51b603bab52d69ea265377b529738d794c232b51ac7df55ab05485512734
+  - Tiles/planet/coagulation/4_8.png  sha256=a309336d1c0a87983849377b0125db85dfae32bbb7decbeb1cb4d739278bf4f1
+Tiles/_variants/planet/coagulation/5_separated_variants.png:
+  - Tiles/planet/coagulation/5_0.png  sha256=47e22ac9133724a0017b7b72ad2cf4ee2e7778fdc676b00990cfff8d81026d95
+  - Tiles/planet/coagulation/5_8.png  sha256=61d056036bcc44d6d97cae40706a54b3d49cdc739cfc096f9f61ad69dc0181eb
+Tiles/_variants/planet/coagulation/6_separated_variants.png:
+  - Tiles/planet/coagulation/6_0.png  sha256=7037c0715ab968adcd7f03100f2f319b62fdb5ac3337e1ed12c45043af3036b6
+  - Tiles/planet/coagulation/6_8.png  sha256=31c6d7b6d33f23e2b045c62b6d01312846c7c487ab9c7685834cc929dcc8599f
+Tiles/_variants/planet/coagulation/7_separated_variants.png:
+  - Tiles/planet/coagulation/7_0.png  sha256=d1946daf8c83dc8880e0ebfd3cf0a53c8d14f495b788fa61acdb7c6fb45f3fb7
+  - Tiles/planet/coagulation/7_1.png  sha256=59077e60098303641920b58c9d830782e75b66a7629aad419ab00529659f9f3f
+  - Tiles/planet/coagulation/7_7.png  sha256=1ea0d0ce24d079a2e3f9a765509e91d1e29cf16be518491b0b911d033ca7abe5
+  - Tiles/planet/coagulation/7_8.png  sha256=4a42c09b11bbc881f01bd6f4a7f686e02b1970a78f9c0d760fbeb61a7e06e663
+Tiles/_variants/planet/coagulation/8_separated_variants.png:
+  - Tiles/planet/coagulation/8_0.png  sha256=6afeabce80766fe6747f3358fddd4f6b981ce8c14550ef11c861f0315e151533
+  - Tiles/planet/coagulation/8_1.png  sha256=e1f769079f120b8b8428e3b2cbb30554ea794c36ea4c82d4dc24941f58f36a7b
+  - Tiles/planet/coagulation/8_3.png  sha256=80aa181215ec583dc581019ff92664cc4062fbe2672f477c3288258de64ed985
+  - Tiles/planet/coagulation/8_4.png  sha256=b6e10515bbe5dc3911b09455b6237e0227cf0575654c984b076e7393f39b7cdc
+  - Tiles/planet/coagulation/8_5.png  sha256=b60732fd73377e238e33520456510dcaacb16905adcfb7fd68dbc2261743a6ad
+  - Tiles/planet/coagulation/8_6.png  sha256=db311322aa72c02c57ac9e5926f18c368ae932186c9c67b984fac68ebe1a6882
+  - Tiles/planet/coagulation/8_7.png  sha256=3c9759e47c87f448487116f42c192d7b09133e19a191a3b41370f32aa2786db2
+  - Tiles/planet/coagulation/8_8.png  sha256=c10894bf5ca7a17cf4cf5d85e822919f858124d105aa56833a1dcfd3a1463c26
+Tiles/_variants/planet/desert/desert_separated_variants.png:
+  - Tiles/planet/desert/desert_0.png  sha256=b2fff80a2564e29e5e9f0cd9b9e00f470ca8169e5e9e88a42c191eaf98a062be
+  - Tiles/planet/desert/desert_1.png  sha256=4ef8e0d6bfa7250c4ca2b1208d6f7deb18193eff493c70bf7cb0909950a6a3fc
+  - Tiles/planet/desert/desert_2.png  sha256=5c93ba09f87950fdedf430cab7cc9d2ee2f92d8037c5e27808d2ede5e56c40af
+  - Tiles/planet/desert/desert_3.png  sha256=f481bd05b65af77f03c3a501df9e34fb696f109b916fafe5259cdf9a5a411a4b
+  - Tiles/planet/desert/desert_4.png  sha256=4e60eda055e6471e78113a2fc8522b1612d0f0961f1bbb9143ab0379e5b76300
+  - Tiles/planet/desert/desert_5.png  sha256=606b433b43bf77e9e0711ccddd295cb587e910fa183b6380caede8b8b14d1ea0
+Tiles/_variants/planet/desert_excavation/desert_excavation_variants.png:
+  - Tiles/planet/desert_excavation/0.png  sha256=d31a3fc07a19110f13185cebde20a235f819b4c3507f1768852763405d117854
+  - Tiles/planet/desert_excavation/1.png  sha256=41928afa66df38b413d42360767a36b83981629bfa95712da338681db6a700c7
+  - Tiles/planet/desert_excavation/2.png  sha256=e4cd543aaf360be6a3dd5b6d4d4135ed7ba7b82f111aff50cb5fe1cedafa2fc6
+  - Tiles/planet/desert_excavation/3.png  sha256=a8dfdb2b049ea22e90f9ee6dc955d01635374dca176d15cab7be8b69a6531d94
+  - Tiles/planet/desert_excavation/4.png  sha256=a3e4298694a41c408a40a15254c5bd6e7b0a09f9a2192e2bd968ab1a42a3712a
+  - Tiles/planet/desert_excavation/5.png  sha256=6f09728c102e77a20c32c43eda6dbbdbf8c58707df766aa1643d6fd4fc39fc2a
+  - Tiles/planet/desert_excavation/6.png  sha256=e585a19094a4fcf8c058b6f37d0f20ef4437284a4bca545b82e991f1eb5230d6
+  - Tiles/planet/desert_excavation/8.png  sha256=b61e6b0846ca366618dd4e5f8c615b55fe3983c22a307c4931ca8b08dfbdf41b
+  - Tiles/planet/desert_excavation/9.png  sha256=4311165f8e7a26a292b93107d051f3f271b9a0f264bd90aedcac9a9b51a79a9a
+  - Tiles/planet/desert_excavation/10.png  sha256=d4fe30f1e3c58bb5cee2a1c5f3ab260eaf9ad842a055b58a9fb3cc412222fd7e
+  - Tiles/planet/desert_excavation/11.png  sha256=765bb7088a327a822e94d2b2e4fe7aeb2e275f0365b3042adf97bcb0ee61de0b
+  - Tiles/planet/desert_excavation/12.png  sha256=5ef7e612931c6fbbe6c62b3ff5a298196fe8d308577a16b86fe0bfb08a6aeb74
+  - Tiles/planet/desert_excavation/16.png  sha256=5e8680e016596b73e56bc860589cc392aa12ac3f832b8c263e8ec69ec50ae072
+  - Tiles/planet/desert_excavation/17.png  sha256=a0bf00899ffb6011fc27907e2ca029f5bce1bb8f6e478ef3500ce8ba1cfd07d9
+  - Tiles/planet/desert_excavation/18.png  sha256=daa66824d07454337b91e7e0db8c3eb789255e74b12112ced5c4249f58cf0a12
+  - Tiles/planet/desert_excavation/19.png  sha256=b3463feb0036c2f9b96a815240c2e29b61e4d5026fc02b6d22046b80afa8fd0b
+  - Tiles/planet/desert_excavation/20.png  sha256=62e17b80ef939afc96f330a940ccab63825caec51af8d1903f956becd0ad414d
+  - Tiles/planet/desert_excavation/21.png  sha256=997b9557204eaffc62d8b6862addce0e6a0e4b0271b0a0859d62e234000cfb40
+  - Tiles/planet/desert_excavation/22.png  sha256=84c3cb18d8d501322bebf5a7c37b409d4982706d44210afeb216bb0f2a79117d
+  - Tiles/planet/desert_excavation/24.png  sha256=5eb35383233af3bdbef51e150a45bf516b00ee40fb24639c5c7f3f63b454ea9e
+  - Tiles/planet/desert_excavation/25.png  sha256=7a6c2e69241605cc4ade152def8d7932aee8a41aee110257795114ff30bb42b3
+  - Tiles/planet/desert_excavation/26.png  sha256=dc3f78e04d06c104db7b07671009571fa39659f7a15a2a954c1799816eb57f7b
+  - Tiles/planet/desert_excavation/27.png  sha256=75607d60b77c74cc7c71f59d691b4210878abf9f34ae617acffa7e08bf0720e1
+  - Tiles/planet/desert_excavation/28.png  sha256=1f27e8d4c011b0285c969826516d3e7d7069f25c20847f4a92b98183b1e7813e
+  - Tiles/planet/desert_excavation/29.png  sha256=95921137d33c1ad72c0bfb2b897b82583cf1ff28483438742a0fc7ad918c2ffe
+  - Tiles/planet/desert_excavation/32.png  sha256=370d4a471d1e10c5430cdba017e41a25c728da3111f29cf2ab1488e2d061770a
+  - Tiles/planet/desert_excavation/33.png  sha256=9b2faed051deebec9271ae86c15b66706f5515f0746c2f072f0961ae3d930e77
+  - Tiles/planet/desert_excavation/34.png  sha256=a12798ee16127c0e091afd524efc1d49976772f4d5f25a06bc1b66bde81a4c5c
+  - Tiles/planet/desert_excavation/35.png  sha256=490af11d28cd690d88eced0aa5826c659f6b81892d40808d614c70b7c6c6fd48
+  - Tiles/planet/desert_excavation/36.png  sha256=c47b945012d23400c9a54c8764377847ee980886d385180b9aedde428245870f
+  - Tiles/planet/desert_excavation/37.png  sha256=4668abbf365450dcf2d11e33e484fe82d819161b38ebe14677a74179de799926
+  - Tiles/planet/desert_excavation/38.png  sha256=6d00a63bc9a0cc7defb314568cfaf122058c7e698dc70b879e912e71b9abc8a7
+  - Tiles/planet/desert_excavation/40.png  sha256=b1a4908816363be4e5220a0e5b28b82ce5568875e34b8b48175830a3faca7cbf
+  - Tiles/planet/desert_excavation/41.png  sha256=b803bc7291c094cbc90332a6a9445e8ec3e4916d3a6d8375855426f964b295c5
+  - Tiles/planet/desert_excavation/42.png  sha256=4501d9e72d026f635fbadcdd4e8d5bf92979e75de0ad51c1ef08d88bbd943c21
+  - Tiles/planet/desert_excavation/43.png  sha256=1b0ef02b2fe40efd063f7d725a0c16fab4a1671f3ac56d62a61d666755cd9a5e
+  - Tiles/planet/desert_excavation/44.png  sha256=09fa78411b147001cbd100c927fd04d7b1763db3a78317311ef7b497fbea68b8
+  - Tiles/planet/desert_excavation/45.png  sha256=d5786eedbe0eab228d3863f59c2857e0ff1695300aa62010d8d56ff441d72d69
+  - Tiles/planet/desert_excavation/46.png  sha256=66db757856bab329f1baef2b9ae4edaf2a45b97aa62c25188693f9a12cfc5bf0
+  - Tiles/planet/desert_excavation/48.png  sha256=92138a085547d560e28226b2944cad1762bcbb056459209965bafba2f8724370
+  - Tiles/planet/desert_excavation/49.png  sha256=4726f43434557d4bc0ed2458d0fe6f55f1e8f62934d9ba4339ef1044c8417a57
+  - Tiles/planet/desert_excavation/50.png  sha256=bd3b1048d1b010125d4668c84aa49430a6ab9e8bdf406fff1c5be01161f3b5bc
+  - Tiles/planet/desert_excavation/51.png  sha256=d7e9d8f9f8ab8275bc7331b1bada9893e67fd19d75aae19debb8517ebe7a1fb4
+  - Tiles/planet/desert_excavation/52.png  sha256=584bd0561766b55d513438d2aee00853925244a2fb2d8fc84109603aeb0a3d81
+  - Tiles/planet/desert_excavation/53.png  sha256=0f22ed6b00988d6631858c394b80e3fa39509208da8e78d30d40699e94a697d5
+  - Tiles/planet/desert_excavation/54.png  sha256=90ed4eb8c78d244ef03f2019d075b62c3270b6807da7a22644f7936ff3846ca4
+  - Tiles/planet/desert_excavation/56.png  sha256=e17a4f03aa80575b38f0a78cafb0c8097bc31c9ee151b583764b1b90a53094ba
+  - Tiles/planet/desert_excavation/57.png  sha256=4c4e5ca95d50b29ca095b1d154b04fea51d1f2736a8964ea4e76dce6d2c02fd8
+  - Tiles/planet/desert_excavation/58.png  sha256=ecc2ca246ef6289c049930ae86ae58566b944603fd9b6d8612d9c4dfefa2606d
+  - Tiles/planet/desert_excavation/59.png  sha256=85504bff1c536873104b6ea56b4fc017c04c8c50ef2aaa7459a44997119d6468
+  - Tiles/planet/desert_excavation/60.png  sha256=e1538f81b58757492b1d9a3bbe902439020c02291fe81eccc4880a5f18b13962
+  - Tiles/planet/desert_excavation/61.png  sha256=5de9fc5b428e4630ef429b9997bc896b0781a4ce11a4e34ec9339d71a2f71ee6
+  - Tiles/planet/desert_excavation/62.png  sha256=d6fe6786e1e0b8e8e366794f83cecaf7c10fc4836d700fe223442bd2a8031d20
+  - Tiles/planet/desert_excavation/63.png  sha256=3c552acd417ac0148134b6a5ba3f8abaeae7bc0098fce60bbb8073267b8a7f7d
+  - Tiles/planet/desert_excavation/64.png  sha256=dcfd06a5305f0d994d29f783eb39d40278e0903f7364c176d7e92afa871358c5
+  - Tiles/planet/desert_excavation/65.png  sha256=80edb86e5887fb444112f22306fcbbe9764ed477ef3902dce2e07c61d39a3ade
+  - Tiles/planet/desert_excavation/66.png  sha256=2d7bab93fb4d370c2e0d43421d12b421c083ee2686fb7305bdb9f3c047957c3d
+  - Tiles/planet/desert_excavation/67.png  sha256=0d245e346374794e23147b1d7ac3d75fdd09fc439a808e9aa7e72cce2beb7d0e
+  - Tiles/planet/desert_excavation/68.png  sha256=747e2929b4b7bbb8ffa01fcfa5502879e7267556f8aa27f7b68aa40afa5e1dfb
+  - Tiles/planet/desert_excavation/69.png  sha256=dbb672c1f942766e6048a4acaf8af54916ad21b1ef8e95a24c6f4c6484c1792e
+Tiles/_variants/planet/desert_water_shore/shore1_separated_variants.png:
+  - Tiles/planet/desert_water_shore/shore1_0.png  sha256=83dd0b27445c9a70c2e34fb47e61b21e1674e41dadb6c5b138e8575b8e1c0733
+  - Tiles/planet/desert_water_shore/shore1_1.png  sha256=918d392aa78d45662fdd37a1ce6a07e016e29d5de60b082c8e6be982fe72ec82
+  - Tiles/planet/desert_water_shore/shore1_2.png  sha256=53af4041575953032df830bf92802e2fb82a4baa032c579442f11f0b4cdab1b0
+  - Tiles/planet/desert_water_shore/shore1_3.png  sha256=895471fa7b0370f7519a76c456f9fd22542c0e325b1bd1e15aae3450ef42e9b7
+  - Tiles/planet/desert_water_shore/shore1_4.png  sha256=fb9c0de44dd1f471c05e39d32428866cf9827d7d1ea12abf4133041c387067b5
+  - Tiles/planet/desert_water_shore/shore1_5.png  sha256=a3a0e65fa17a1fdfdd8a20ceba49166d0b22f6d55b6ffb85eed76d5a69cea2b7
+  - Tiles/planet/desert_water_shore/shore1_6.png  sha256=12dc55bea3f9eb7cd60aadde372babf23f01e4f1181230df27ca40f3a13ddbcc
+  - Tiles/planet/desert_water_shore/shore1_7.png  sha256=15c8c35addac3b1ce9973e87876dc7b34829088d338c9a7781bf0caa1dfd209d
+  - Tiles/planet/desert_water_shore/shore1_8.png  sha256=d3c22237469dc653239631bbe0d23fbe1d28d2a9169762cb945e9d9266bf3bfe
+  - Tiles/planet/desert_water_shore/shore1_9.png  sha256=858e46d454792ee96eee21811653d16b18935e973f42306c4382d35f380653c5
+  - Tiles/planet/desert_water_shore/shore1_10.png  sha256=198eee7d6e05de729580570abafa6223cbe9ddeaa44d3173c2930893a134dde7
+  - Tiles/planet/desert_water_shore/shore1_11.png  sha256=ec7a1b9af175eb67ccdbe1f8c74918017c0594ae671be71cf915a1f2ce529a74
+Tiles/_variants/planet/desert_water_shore/shore_corner2_separated_variants.png:
+  - Tiles/planet/desert_water_shore/shore_corner2_0.png  sha256=74a46c99f328b1e4b05005398655244a33377fb5115818063f1b4a15a68106e5
+  - Tiles/planet/desert_water_shore/shore_corner2_1.png  sha256=98981660bab35f68d0fd6cb9dbf535f5ad5caa39a3c387ae2c83ad5715050cfa
+  - Tiles/planet/desert_water_shore/shore_corner2_2.png  sha256=de1272bbab221dc3b3836129dec92e522846e842d0f7f762f74d3bb4ffc243f8
+  - Tiles/planet/desert_water_shore/shore_corner2_3.png  sha256=35f62cb4bdd8b6594cc8c38877519804c5fd029433ef88603807e2acd397935d
+  - Tiles/planet/desert_water_shore/shore_corner2_4.png  sha256=15f7660d31f44bfc38c5b60a5bdb87a5a3e977f656246d49b8ecaffb2b2ea1d9
+  - Tiles/planet/desert_water_shore/shore_corner2_5.png  sha256=8a247b713ad45ed502da7d096e70b0bf208ad2615167b020b568dc1f049ab1c9
+  - Tiles/planet/desert_water_shore/shore_corner2_6.png  sha256=bba20fa22ee044648b643e0501e48cdcb339679cd3625498a4328b4f6a9b7754
+  - Tiles/planet/desert_water_shore/shore_corner2_7.png  sha256=5af857dd66038cc093df28afe9d53cb3dab4875b00d18fa4a98b2599bcc60eee
+  - Tiles/planet/desert_water_shore/shore_corner2_8.png  sha256=1d133bbcbdea8c9b6b6dc22e9455f54fed3631e2ea8f2cb3a82dcb1f30330ba7
+  - Tiles/planet/desert_water_shore/shore_corner2_9.png  sha256=4c0f3f8166aca5fb08ef0a1ac9ab9005134f37fa68df5b7bc42676f5a8faaf3c
+  - Tiles/planet/desert_water_shore/shore_corner2_10.png  sha256=90135aee916d7a64233771dc8e4ec227cc78a3f2923b825f755a6088493953c0
+  - Tiles/planet/desert_water_shore/shore_corner2_11.png  sha256=58ca590c614bcb709407cb02b19e620d6fd7e2c0da626d94a5f7e6a4ff54afe2
+Tiles/_variants/planet/desert_water_shore/shore_edge1_separated_variants.png:
+  - Tiles/planet/desert_water_shore/shore_edge1_0.png  sha256=fc722b4e4adefeeb46ee6770000159e262478c16a911405f823eba3653167ba4
+  - Tiles/planet/desert_water_shore/shore_edge1_1.png  sha256=5738a311a93a5904e9915ba786a487db69ceb10f4b4d3b1b12a0f33d514c4ece
+  - Tiles/planet/desert_water_shore/shore_edge1_2.png  sha256=a194314d30f8cb1c61a83685e6fd1fd49d56c5653b34d38fbc1e554bbfd1516b
+  - Tiles/planet/desert_water_shore/shore_edge1_3.png  sha256=4cc4ee1a8788a2dd5b3385be98240d768852d79e57a12b443b4f322db9d6034f
+  - Tiles/planet/desert_water_shore/shore_edge1_4.png  sha256=4734765684d59509296c5bc9c5eae570e4899934c873f49d4e0cbec31c0edb1d
+  - Tiles/planet/desert_water_shore/shore_edge1_5.png  sha256=649d7d66b38ac77d2c9ba8f993b4fc93f8034030c7664c38544774a71f0a09db
+  - Tiles/planet/desert_water_shore/shore_edge1_6.png  sha256=15070208a2aaf478339c8189a9ec150656f73362a753efb34e476421db81a22c
+  - Tiles/planet/desert_water_shore/shore_edge1_7.png  sha256=48184d1498d83242fe98fddfb51db4863f6d7d7e391c67373760cc58c949d9b3
+  - Tiles/planet/desert_water_shore/shore_edge1_8.png  sha256=1a2a3e6ab045f103cca8f941243a6c1133c23e10709a746b9e5ee0093bc8402b
+  - Tiles/planet/desert_water_shore/shore_edge1_9.png  sha256=0be9035e536749c7a1f11e1e617b4d46c153d6a126af5cc3e79a3647a80e2661
+  - Tiles/planet/desert_water_shore/shore_edge1_10.png  sha256=b2961403f767004fca3781aa19e49048f6beb64a232dc56efd3e25aea86cfcf3
+  - Tiles/planet/desert_water_shore/shore_edge1_11.png  sha256=6dec314f181f6224026ca93765a68f976338933bdb7650d2ac80332794a24593
+Tiles/_variants/planet/desert_water_toxic/shore1_separated_variants.png:
+  - Tiles/planet/desert_water_toxic/shore1_0.png  sha256=c5cd60330760d2bf528ed56be51ec2e3a03314120c597d59e56997a56dce1a6b
+  - Tiles/planet/desert_water_toxic/shore1_1.png  sha256=e72b49eec60d461718938b67d03efd535c438af84f2b2cc38d29aaf08758e563
+  - Tiles/planet/desert_water_toxic/shore1_2.png  sha256=62ff831f10ba200c42bd8fb6610095b80b1ff48467da13f597c8c8e825770de4
+  - Tiles/planet/desert_water_toxic/shore1_3.png  sha256=43eaedc6a4b7c88bae3fa2b89528f0a7d2d7d7eb30fd2bb434077f73ff5b9c90
+  - Tiles/planet/desert_water_toxic/shore1_4.png  sha256=69bd2841b8fbc37ab12547024f1bc9f6959a28a6fbc13a49d5ac9e6fb7702c1b
+  - Tiles/planet/desert_water_toxic/shore1_5.png  sha256=a9e0d517c54081ba232b9c7df0d07f300c3a94086339e03e3a886ec22a1fedc3
+  - Tiles/planet/desert_water_toxic/shore1_6.png  sha256=a8edd9f1d79aa21e09c3b549c354c0025f50a49281554e3481448e7765f3c1ab
+  - Tiles/planet/desert_water_toxic/shore1_7.png  sha256=fa38aab3f3cc492054cb8f556d25524ce402029ac16bed1c79de017720c83c23
+  - Tiles/planet/desert_water_toxic/shore1_8.png  sha256=97db433731853ad0a212d6cb71f4962e723449cf71a3d5ccc3f2f5aa0a4e37ba
+  - Tiles/planet/desert_water_toxic/shore1_9.png  sha256=f1d629c46723f5d0fcc19fa63a6ffa97bb126e1e3b355ca338401ac8c57ec01b
+  - Tiles/planet/desert_water_toxic/shore1_10.png  sha256=c795da98fde9cd4bceea68dd52c088a613b195d683504ee36ccdc70ee88a4d20
+  - Tiles/planet/desert_water_toxic/shore1_11.png  sha256=27a3d603db82ba49ae16008ea60278e50319ba18a0819a0e541cac8766deef89
+Tiles/_variants/planet/desert_water_toxic/shore_corner2_separated_variants.png:
+  - Tiles/planet/desert_water_toxic/shore_corner2_0.png  sha256=f48f29b08237fe0c35bb416604efd37967d6053856eae38380ef7b9f0cf687d7
+  - Tiles/planet/desert_water_toxic/shore_corner2_1.png  sha256=76667df41b62563493d380cddde5b7cfee32c155b9bf1d2cbd47b7d8cc757611
+  - Tiles/planet/desert_water_toxic/shore_corner2_2.png  sha256=31489061493fe95a23f7a5561de4c594950629ad8ff0722b210f1140a8d36875
+  - Tiles/planet/desert_water_toxic/shore_corner2_3.png  sha256=426e89d0c25fa9040260b8915cf17e69e41e170a65da5f54177cd6a46aed34d4
+  - Tiles/planet/desert_water_toxic/shore_corner2_4.png  sha256=5042158e4dac5680e56a57e276842bba6aa3bd7173583bd163fcf04495f26db0
+  - Tiles/planet/desert_water_toxic/shore_corner2_5.png  sha256=7d606f9cedbf20dc8ffde2cad2d10d2d7a55b711c34972e7af6761cdf6c4b2a3
+  - Tiles/planet/desert_water_toxic/shore_corner2_6.png  sha256=694683a776dd0c32a2cab80ff482642cbbdfb09a9d6cc4438994bcb6708df2bd
+  - Tiles/planet/desert_water_toxic/shore_corner2_7.png  sha256=3f346b765ffb0377d0ac165115676c44fc34a371a3293ea19734cf624b3b8c1f
+  - Tiles/planet/desert_water_toxic/shore_corner2_8.png  sha256=36fd5c6e65cfa3112855a689f44785595ecfd419b299868879a9885138072f61
+  - Tiles/planet/desert_water_toxic/shore_corner2_9.png  sha256=c28946b83397336d0fd4dfc64fa40438ab800c1ea63fe893248178bd43b46c6d
+  - Tiles/planet/desert_water_toxic/shore_corner2_10.png  sha256=cde50b700931417f13bdd7a6773769de89362ad1173fd75b2da6052aeb373cf5
+  - Tiles/planet/desert_water_toxic/shore_corner2_11.png  sha256=bcf138772409ea77c209147b06f8ff1b1d97cca81ddb2752bb6e34681bdc86f7
+Tiles/_variants/planet/desert_water_toxic/shore_edge1_separated_variants.png:
+  - Tiles/planet/desert_water_toxic/shore_edge1_0.png  sha256=f77693f32abd2fd9579f13dff041b52a3274d6abd7e59b96f24a03382d012ac8
+  - Tiles/planet/desert_water_toxic/shore_edge1_1.png  sha256=f832e4742faad69e8b7f01b7b29ea11dca833a55a6ebb127030e2d8843ea1307
+  - Tiles/planet/desert_water_toxic/shore_edge1_2.png  sha256=0768cd79571e2cb4ad05ebf6d20fe6d1893c7c3f485a540b7cffdc12924d1f3b
+  - Tiles/planet/desert_water_toxic/shore_edge1_3.png  sha256=750c74e64c9ff222a4fbbc2fecfc806ddeca9739e6d4e5960a579c44993b0a90
+  - Tiles/planet/desert_water_toxic/shore_edge1_4.png  sha256=ed3c661c4e9002949cc833831c01aadec9b21cc59612679e22389834165e7939
+  - Tiles/planet/desert_water_toxic/shore_edge1_5.png  sha256=daa0721bcc8e7fb127b9d3f247c3adb2d5cd589ed437cef7df0ab8c3e679ae2d
+  - Tiles/planet/desert_water_toxic/shore_edge1_6.png  sha256=415bda76334e52333553c253dbaee626966f2e9beb9bdc8d073b0cbf075da0f3
+  - Tiles/planet/desert_water_toxic/shore_edge1_7.png  sha256=05d3459dc2ef47cdeb1a04d7e539e63d5e3800cba5f1e888d91a3e4b83009ab9
+  - Tiles/planet/desert_water_toxic/shore_edge1_8.png  sha256=9dd93d4949dda996205bd79f85763d466d3b30ba573b278e88379003277ca8d4
+  - Tiles/planet/desert_water_toxic/shore_edge1_9.png  sha256=dcbd9b7eae6b3c3ecffe39a1d344bf881f094e5ad83ff0d99b5ddc714294de70
+  - Tiles/planet/desert_water_toxic/shore_edge1_10.png  sha256=7a77de4e483bfa2d80bdb6d56e54458a72bb415a0b70fa85db73d7d81a6136bd
+  - Tiles/planet/desert_water_toxic/shore_edge1_11.png  sha256=2cd530a592ab3c60275ed7da9ca8f8d8386cc9c235007c1ad86ee14647a9c128
+Tiles/_variants/planet/red_desert/rock_variants.png:
+  - Tiles/planet/red_desert/rock1.png  sha256=bd51ff87d6b8f94d37fba2aa796e735c38fbe898ab95d9cfd0fa1e0ba46ce46c
+  - Tiles/planet/red_desert/rock2.png  sha256=09876385b21a0c9792c675872581736ff5dfa83057ecc25d8d0b32883857d6c3
+  - Tiles/planet/red_desert/rock3.png  sha256=ab0ca254cc8bbfeae286a3c4b5edfce5008c891c899111a1f6b0e1a487fb6aa8
+Tiles/_variants/prison/blue_separated_variants.png:
+  - Tiles/prison/blue_0.png  sha256=da76e60ffd3cf0f9c97c4ae4384152d7a178f62ded3f6da803e1c31bd78ccd05
+  - Tiles/prison/blue_1.png  sha256=d7a89db796edafb56c341c1e8f9c3a9cf623595f9ae7b23f1ffa8cee1af28eae
+  - Tiles/prison/blue_2.png  sha256=6ce2a59a52c0cb7f7ff2060aadb5b94f35f01ca959c6937a95b794075b41704b
+  - Tiles/prison/blue_3.png  sha256=08322f42453765947de152e35e6d40f249088cdda954bf54c114bf9be04e9e94
+  - Tiles/prison/blue_4.png  sha256=0d7f7725ddb174b4f3c17300c83a0f9154dbb211bb9d62f25c313d8fb7f3c775
+  - Tiles/prison/blue_5.png  sha256=179e1d4967a9c8b3ed712001f797b4464c9e1d6170967ccf1c82d6bca6371be1
+  - Tiles/prison/blue_6.png  sha256=d54fd2699d57d0562e52cf1479037fc7c8239b701e855f7578cf60ffa3727c04
+  - Tiles/prison/blue_7.png  sha256=d071d9c0838765b224d750694fb22a6d04219df4a02dd66bf90d961ff4cfbd0d
+Tiles/_variants/prison/blue_plate_separated_variants.png:
+  - Tiles/prison/blue_plate_0.png  sha256=8286752f3ab42f2d8e95c169eecf0e106bccb0a2ce3db1876d3efb7db2d72f36
+  - Tiles/prison/blue_plate_1.png  sha256=a008559b49e86718a6c158e941b6f3772fd41e5437be1ce7f41ee49fe2540ed6
+  - Tiles/prison/blue_plate_2.png  sha256=e7f7e7e501bf52e8a09723d9b2629b64668874ebaecc7073be9a75875045a5bf
+  - Tiles/prison/blue_plate_3.png  sha256=7f512232abf3460b3d031bbe693e5a7c36e29f92be2e62914f7457a0a3d2d0ae
+Tiles/_variants/prison/bluecorner_separated_variants.png:
+  - Tiles/prison/bluecorner_0.png  sha256=32730f5eca85a12020a6573122d67be154a06a5eec7128b472014ac1b1b06c78
+  - Tiles/prison/bluecorner_1.png  sha256=d270d022f593b1bef7413bf38ac3b13dd249a9c328c9aad1cf7e02ab595ad4c4
+  - Tiles/prison/bluecorner_2.png  sha256=b20aa7afb883417b2d83d20d0162991d61975082ba424d447c422733710c70d6
+  - Tiles/prison/bluecorner_3.png  sha256=34764927056e96d42f6c612157b9a7d9d01b94f7bc13b4fb885c2f7ff2721b0a
+Tiles/_variants/prison/bluefull_separated_variants.png:
+  - Tiles/prison/bluefull_0.png  sha256=b25ef40064f9e315c2a3529b57c66dec7a2ef8179c1ab1f55ef5912b709ba5d4
+  - Tiles/prison/bluefull_1.png  sha256=9da4061cf2993b3ae037542f3c40b833618f17a9d12ebef2909524e8db4a49ff
+  - Tiles/prison/bluefull_2.png  sha256=b25ef40064f9e315c2a3529b57c66dec7a2ef8179c1ab1f55ef5912b709ba5d4
+Tiles/_variants/prison/darkbrown2_separated_variants.png:
+  - Tiles/prison/darkbrown2_0.png  sha256=b20df2bd3e1c6d4effa743937707f33ae5a8514f78530f47bedc87ba63ac9dc0
+  - Tiles/prison/darkbrown2_1.png  sha256=ee53eeacfa1ad4716cf70d601eaf2efc557e3d3c40d1ec010c32b3d269e32b55
+  - Tiles/prison/darkbrown2_2.png  sha256=077d71f7410189644ea54db5b47e5c1bc9d4e1cfc6dd7e39a9ca50328c7ba004
+  - Tiles/prison/darkbrown2_3.png  sha256=f64f8bed56db06826cd6c17006cbd62412ed4621cbed5be7bfbcf2c79b805f90
+  - Tiles/prison/darkbrown2_4.png  sha256=3ee7269b89660ab07ce32d0761a1694c7f442038e77945732c40a2fe521eb600
+  - Tiles/prison/darkbrown2_5.png  sha256=cbbb77631b1fd1bbf0f29951d5c1a7efaf709d643f42f4b578ad1657a4da171e
+  - Tiles/prison/darkbrown2_6.png  sha256=a50c634bec1f72997bf51d1a9129165694fbbcf787eb80fce1240045ef687430
+  - Tiles/prison/darkbrown2_7.png  sha256=3b065c91f2c830b3c6f9a90c17637ffa2580e24869f5c879001524435146f5d6
+Tiles/_variants/prison/darkbrown3_separated_variants.png:
+  - Tiles/prison/darkbrown3_0.png  sha256=ded4d9ac5221b01d5a80095dcf7b728298ab63214af8e348794a5bcc39b5355b
+  - Tiles/prison/darkbrown3_1.png  sha256=48a50458242e872d8315706a94bc4c83f9b69707d3d8556806b10dc2fb68d5b8
+  - Tiles/prison/darkbrown3_2.png  sha256=8eb9c3afad040a05f7d8f151e7895cbc19f38fd4d622fc6b23fad77161104596
+  - Tiles/prison/darkbrown3_3.png  sha256=4a2790a77956e3525b1dfd48a962c31c95213a0aff5e9e0d5817d71f2e7973f7
+  - Tiles/prison/darkbrown3_4.png  sha256=94d976b3851d715eb9cebe7f54dfff324b6ad2f012873925356bcb764958a4e2
+  - Tiles/prison/darkbrown3_5.png  sha256=241cdd7a005b7835a994023517c916ae081dc13af329157f54581340ff6289b7
+  - Tiles/prison/darkbrown3_6.png  sha256=70bf361b006c1069ef16653a3f0d1bd0825c202a42eea5aff1c03d89a41eb670
+  - Tiles/prison/darkbrown3_7.png  sha256=32d05aa0ce4d251be907d5266f005f0d6094f5937926ab74f5991ba0daf4e4d1
+Tiles/_variants/prison/darkbrowncorners2_separated_variants.png:
+  - Tiles/prison/darkbrowncorners2_0.png  sha256=64c10da8bd0e6c520b3a728fcb770f4cc57b42ae7749fff1255667063b3b0e8f
+  - Tiles/prison/darkbrowncorners2_1.png  sha256=263b66e4303d447f0b6c05c6ae6148a8475f327b32ba9d383721c82f3c466e55
+  - Tiles/prison/darkbrowncorners2_2.png  sha256=f2941d947997c88bdcd4c8a752571ff73c44f382ae6e29e6d94888a9283f5a2a
+  - Tiles/prison/darkbrowncorners2_3.png  sha256=d4b676d0a98c7ee79959f0280ba4a1edcf96d3d4b4778ecd3a3ea6a52bfcb3fe
+Tiles/_variants/prison/darkbrowncorners3_separated_variants.png:
+  - Tiles/prison/darkbrowncorners3_0.png  sha256=7cca5f6a65e7442b34bf0dfecba00fd1d1ff8d16fb268f78ace0267f11cab486
+  - Tiles/prison/darkbrowncorners3_1.png  sha256=bb1691904e4f1c7af88402936bd9d200a711affbb2ebb52d73967fb65a8f3212
+  - Tiles/prison/darkbrowncorners3_2.png  sha256=8874a4a212805bb385c7d946c2ca3de2e4781951d73d0a7d260cb2e396fc1ca1
+  - Tiles/prison/darkbrowncorners3_3.png  sha256=49a0daf9cdd69d2e1f7bbbbce64a18c5c4ada2980571b05b149179988b180285
+Tiles/_variants/prison/darkpurple2_separated_variants.png:
+  - Tiles/prison/darkpurple2_0.png  sha256=a9f6d3642f53b68280f0c2c68fa78866c051eaadeaf7d62197721e2cb8bd89fb
+  - Tiles/prison/darkpurple2_1.png  sha256=e5853480915d250f9ab920c3577c6ccb3ecd01f7138dec7651fc683265c205ee
+  - Tiles/prison/darkpurple2_2.png  sha256=8653bfe3137077a73532868cab416db8de7c8feb03655c288a3389d0686cb7e1
+  - Tiles/prison/darkpurple2_3.png  sha256=d318450be9c6384795eed30d422fef8719422d24ea1431df0f960886e140b30d
+  - Tiles/prison/darkpurple2_4.png  sha256=3a1a9d681cdd251a9ae8fdc36bf137fe41af515d4c6f11f5a2419a49f27237a8
+  - Tiles/prison/darkpurple2_5.png  sha256=4ca864f94b38bf174c57a325d658815aa3c213ba70a0aea7237bf6cf93843e8a
+  - Tiles/prison/darkpurple2_6.png  sha256=6e3e36c5b0c8bde325fb753bbe96eed45565cec39021e07ae68aec3b5659d2d9
+  - Tiles/prison/darkpurple2_7.png  sha256=94b92463b7a8c47735048b4376fdcffb8e82f2e31c7c0e1d4c72efcbcf3c883a
+Tiles/_variants/prison/darkpurplecorners2_separated_variants.png:
+  - Tiles/prison/darkpurplecorners2_0.png  sha256=b553d3f26a6d4ceed058cf4a953a1926bc2f04c52ddfbdadc00b43c1aced47f7
+  - Tiles/prison/darkpurplecorners2_1.png  sha256=a50e7cf613b12247bc14d46adc0d696e5b3d4aa2cecd1fa1aa8f614767d5647b
+  - Tiles/prison/darkpurplecorners2_2.png  sha256=49ab446da59c8c359f4b3577a81fdcb4c4d5d5e4fa21bb87bfbc0722d04cc932
+  - Tiles/prison/darkpurplecorners2_3.png  sha256=6c38c7927db2b818a320bf833b54c2da47638dcedb84ebd2457ffa35c89ba4a7
+Tiles/_variants/prison/darkred2_separated_variants.png:
+  - Tiles/prison/darkred2_0.png  sha256=a606f82c53608561ac0a1e806f6654271154a7b696b083bb515dd7a7c8e70b6d
+  - Tiles/prison/darkred2_1.png  sha256=9b5783f3c500ca253d8e19862c3c79b3a57340479b926d3808bb56ab67af2ca9
+  - Tiles/prison/darkred2_2.png  sha256=395ef5e2fd33ca1873ad7fe482a7d7858e6fa5013038765b9f5fc4ed3484df73
+  - Tiles/prison/darkred2_3.png  sha256=a3391a006370da114ebac54d205f493df31d78beb086cfcc6878eaaf75628c73
+  - Tiles/prison/darkred2_4.png  sha256=f509ef9f998b877143c2660133dff02d5338ea283fefd98a13f8dfae2166993e
+  - Tiles/prison/darkred2_5.png  sha256=1b6c3c81a4666538312a4e9f9ceb37cfef69b1f928d4b5cb3a0e9b002c7764d4
+  - Tiles/prison/darkred2_6.png  sha256=081ede3ecf30b5a9ddd5eb964c4effa7ea1820caacb33406fed3d01fc03fdf8b
+  - Tiles/prison/darkred2_7.png  sha256=93b5f14a2fcfc46381abb1df001e77bb0912f3031afc88698f51744bc9676729
+Tiles/_variants/prison/darkredcorners2_separated_variants.png:
+  - Tiles/prison/darkredcorners2_0.png  sha256=aaddc9a80fbd50edae69300a685a696d34099acadc882786ad0f224683306d04
+  - Tiles/prison/darkredcorners2_1.png  sha256=a6939a6acc751b19081d30cd83dd8a6aa56f791bf488d71c6ec4b9598cc22906
+  - Tiles/prison/darkredcorners2_2.png  sha256=fe304eca93c54766ebd240eab902f980b17bb340f4aec1b6616f563d429c70a2
+  - Tiles/prison/darkredcorners2_3.png  sha256=e673187c3de033b721ccf66ed2f1f1e49647903205b330a8c90f82e24f9d8493
+Tiles/_variants/prison/darkyellow2_separated_variants.png:
+  - Tiles/prison/darkyellow2_0.png  sha256=df34f04baaeb2a96625ca497f73b8421c3ca57f217f96bad0cf18a1f0033490f
+  - Tiles/prison/darkyellow2_1.png  sha256=e2e0178450f2cd1f83104912ce00b65052bcdb2b7f48ba1d4d51b3b68cb68738
+  - Tiles/prison/darkyellow2_2.png  sha256=7635b1d17b56f15c51dcf1a241342ec9c59d98190f6fd8a4a3d87d22b2591371
+  - Tiles/prison/darkyellow2_3.png  sha256=73c039eecf8b882dd912d2e1e73691fc1900f9d44fbdae947834c1972c24a972
+  - Tiles/prison/darkyellow2_4.png  sha256=9918bc1ce88b070edf489871b9d2173c84f12290b54b256a2d94b03bb76d2aee
+  - Tiles/prison/darkyellow2_5.png  sha256=ef7f1563535afff7228040872eec6a593deb08c48cde9557e6534ed54e382f54
+  - Tiles/prison/darkyellow2_6.png  sha256=f58d523aa3bbbf1d7130d9c08382758ecb3708b037fc40375edfad218798f406
+  - Tiles/prison/darkyellow2_7.png  sha256=673a4959f6128c82b99e2299b98fb2abcca3962d42c12d0deb67c7c90597ac09
+Tiles/_variants/prison/darkyellowcorners2_separated_variants.png:
+  - Tiles/prison/darkyellowcorners2_0.png  sha256=469a9c56526844ef321f803823699511152b2370253df653a87beb997b8c9efe
+  - Tiles/prison/darkyellowcorners2_1.png  sha256=0e8e844b0a4565d660312f61fb5f99dd5aa3651485840fe889f627b7c6ca9fa8
+  - Tiles/prison/darkyellowcorners2_2.png  sha256=4247e699b78bd8f66bfe7fe00a69a188bd38cb5ac8b7da9bc1dd21d090218e00
+  - Tiles/prison/darkyellowcorners2_3.png  sha256=23f83a0e7cab72144020f17f5448d681ea92a4b89deb6159ff71e31134a63d17
+Tiles/_variants/prison/green_separated_variants.png:
+  - Tiles/prison/green_0.png  sha256=046d02bfddbdeeacecb010f763729dfae59ef88564c7cd3227651906dc626b16
+  - Tiles/prison/green_1.png  sha256=fbd70366ca978ec1829260f8f5805593e2a2def7303fe4cd8d951073d319e074
+  - Tiles/prison/green_2.png  sha256=70b6c6c62a4febdd61f91d78d38b91c433d174aa53d1279b200f701871122116
+  - Tiles/prison/green_3.png  sha256=1f603efecd45410b414c8ec9a38af37b0bf08dd19ae45aeb5d33a2dd5ad7aea0
+  - Tiles/prison/green_4.png  sha256=a7a13bca285552acf21dfbe63c64cb9841c7e56f544adae1b0591997924dd609
+  - Tiles/prison/green_5.png  sha256=6107e9e3e547b11afe63baf2c6c8180cc3b550138d8f7668d4215686350ec718
+  - Tiles/prison/green_6.png  sha256=27bff075503d4d269232df20a71ba52f7bf032069561c9ca9fdac56a74cf79e6
+  - Tiles/prison/green_7.png  sha256=5ba8e5230b797b90cf5d1e7c0643c7dbd4061c40be9e98b41cbe93a08434c652
+Tiles/_variants/prison/greenblue_separated_variants.png:
+  - Tiles/prison/greenblue_0.png  sha256=131b64d7684e586dab28b65e111a39891937939f538ffd79c155e2bae3632d98
+  - Tiles/prison/greenblue_1.png  sha256=c0be88406c7e3b0e1d0e41e8b21aee7ee176c5a1c97bb14b62449a8feb13bdff
+  - Tiles/prison/greenblue_2.png  sha256=99211155130ae02e36c721c4fe1cdc407bc5db99cd52dd79a0ba107362c5dd22
+  - Tiles/prison/greenblue_3.png  sha256=916bd94cc1dc7a08019038033eda4f6b4c4d0540eadc8ccb5860ce4814d74e84
+  - Tiles/prison/greenblue_4.png  sha256=295649cd8f0ae4fefb3f16dd82ee046b77b2306c0076d378e5f5962079cd46e2
+  - Tiles/prison/greenblue_5.png  sha256=8e6f1abd79e6abfd27205340df73ec10df5cea8b97280af589181eede8f080e8
+  - Tiles/prison/greenblue_6.png  sha256=749512ba58c925fd92fc0fd505c3512d8751926c1be79fa622fa8c79b5f4beb6
+  - Tiles/prison/greenblue_7.png  sha256=95babe67fb9784e3efb61ebba846d60ff2d3df67791fa586bcb07bc8e7438337
+Tiles/_variants/prison/greenbluecorner_separated_variants.png:
+  - Tiles/prison/greenbluecorner_0.png  sha256=eed219f2ae7e89af5057320bbb04378a45cc73d076c66b31a48156d5f36b9017
+  - Tiles/prison/greenbluecorner_1.png  sha256=480f582506b7643be740a12a35de8a68dc20e2a3c248b7de6a1d65f9978fff13
+  - Tiles/prison/greenbluecorner_2.png  sha256=96155ed452cad91e905027c32a7b1cef6485d22238c9b18b8db41cd17ce17a83
+  - Tiles/prison/greenbluecorner_3.png  sha256=69e5e0af627d653c077a56975cd9555ab627321e525a1ff42c0f8767da74b046
+Tiles/_variants/prison/greencorner_separated_variants.png:
+  - Tiles/prison/greencorner_0.png  sha256=3f4ddecc7f8deed2b1e25df3c9d7d84a0d5f518462c330df4c2a379aea3ce381
+  - Tiles/prison/greencorner_1.png  sha256=263697c5a7041b1268f978e4ad9595efccd8c9a37470dbe378bbfe32bacc938e
+  - Tiles/prison/greencorner_2.png  sha256=18fe91f7519473bedeff743803f15d4719550dea593f078fe66d84613e1f930f
+  - Tiles/prison/greencorner_3.png  sha256=23b988cfcf9ef388b438aca9316c2bede44451d50e5fff121b483b38644482c3
+Tiles/_variants/prison/greenfull_separated_variants.png:
+  - Tiles/prison/greenfull_0.png  sha256=0274ad1693a8dba7d45365cddda0d71dd6e06ec725ee1d026552c7f836f137d1
+  - Tiles/prison/greenfull_1.png  sha256=45f014a1f73466d937a4dc82eac52c462286f88c19ec9da5c7f402694968a355
+Tiles/_variants/prison/red_separated_variants.png:
+  - Tiles/prison/red_0.png  sha256=b2618f9b2d9ceeaa3a962a01116e05f0713732f934cc58dfe2b329d118f44d8e
+  - Tiles/prison/red_1.png  sha256=548d93068de734955c3d635a3e86bc2cadfc89440d9c7a5bbb88ffca95cd9e5f
+  - Tiles/prison/red_2.png  sha256=259b720ce13d0442be1773b09b983f0378f72706f8786ec2dbd6c07e8947b273
+  - Tiles/prison/red_3.png  sha256=ef1c5a23a5ce949320a42926c14354fd7e0aecb6934055110f6f4004d9d142db
+  - Tiles/prison/red_4.png  sha256=be0946e462e3a5df9d1c5ddb29d7b5dda2d626bba9510907cabf4a4d1e71468a
+  - Tiles/prison/red_5.png  sha256=1242cf8dd0e2bf380939bd6bf39aea26453eb3144e865267727a1654d58e1af8
+  - Tiles/prison/red_6.png  sha256=ec2540fba068a96d4675792c479bc90dcac275e131a8acff3d04965f997ab2f1
+  - Tiles/prison/red_7.png  sha256=7662fb689b5beef88d23aff2a064b15278fc3bbef3b08b3dba539909a22a53e6
+Tiles/_variants/prison/redcorner_separated_variants.png:
+  - Tiles/prison/redcorner_0.png  sha256=51638793c120e793c29d93092159d68ba2be785c0f9e186a5af6280b8e1081cd
+  - Tiles/prison/redcorner_1.png  sha256=de719ba0aae12698a4593da03fdbe3d7471d41d6249f1b127e7df9ae88ce7210
+  - Tiles/prison/redcorner_2.png  sha256=8140e934dc49f138e534b5a57a1bff085c6ca844113bbb2085a060512eff1a6f
+  - Tiles/prison/redcorner_3.png  sha256=5063a1cbacc98a46d4f0f3914b2ba1f92b9c1a3bd2bff91f4871b4e2c99407f3
+Tiles/_variants/prison/whitegreen_separated_variants.png:
+  - Tiles/prison/whitegreen_0.png  sha256=73c23f1013c6ca86a4437c4559b43caa487b60b95edeb0bd77840831fa075a9b
+  - Tiles/prison/whitegreen_1.png  sha256=f15e7694ae9412881caeaff77e5b0689227989416340ebe48693ce4caa20d34b
+  - Tiles/prison/whitegreen_2.png  sha256=82b2c939d7ba252ddd79b7d82be809efd277f6f7d8509d0e966e22e0da1c1684
+  - Tiles/prison/whitegreen_3.png  sha256=2a7405cc0eb98422d2c71329705329d2af084ba26da98a9df0e08bf759ac9a54
+  - Tiles/prison/whitegreen_4.png  sha256=a64418fe2c3539f8eae9703a2a45ce6db7dec500a35160da55371de59159fdef
+  - Tiles/prison/whitegreen_5.png  sha256=7814e77a9e301d88d2eee7e40938a7541adab41be86b0676f1f48792da7bac0c
+  - Tiles/prison/whitegreen_6.png  sha256=9877008298c5c699c4278e273429c7b2b5a5b3ffe1167d904103dfeeabf914af
+  - Tiles/prison/whitegreen_7.png  sha256=8099d6e2dd69765f3ef0d4dd7004c93b739347d7aead8a6d76b11e94f383549e
+Tiles/_variants/prison/whitegreencorner_separated_variants.png:
+  - Tiles/prison/whitegreencorner_0.png  sha256=078c47bf1c3b474da962fb28d3445585ffecb8bfacf19b86a56917678825c84f
+  - Tiles/prison/whitegreencorner_1.png  sha256=356827a6c8eaf9e2d75fe2247ad083f1840041469400de160b87b33659dd9f08
+  - Tiles/prison/whitegreencorner_2.png  sha256=62788046d9f895303ed343cc04773fc23c63b67e5eeffcf59d2dffc2173a9a4d
+  - Tiles/prison/whitegreencorner_3.png  sha256=420a600fa1034e2d2275debc2f89a81ddf89994e908a4db86e9dbb0e07b9e925
+Tiles/_variants/prison/whitepurple_separated_variants.png:
+  - Tiles/prison/whitepurple_0.png  sha256=985ad0e3e8a430dd3fda8f4ae1869dd1d8797bd661a847cf5bff94e6f5a0bd6e
+  - Tiles/prison/whitepurple_1.png  sha256=c17de8c659907c0ba898dc7bdea683f48ebdd67c3be2a68da206db213e045d22
+  - Tiles/prison/whitepurple_2.png  sha256=c4b08be93d889cb4c18279717b2023285d33ec4905679c3d0d451a5f3d338014
+  - Tiles/prison/whitepurple_3.png  sha256=5017c953ec8fb01b0c8ec54d873716e6b2bfb3bf39e35ca4860ebedc23918098
+  - Tiles/prison/whitepurple_4.png  sha256=b9791cbecec674bf86111b1f5467a255912a01e29d8cfbbacc15cae967531965
+  - Tiles/prison/whitepurple_5.png  sha256=9826ce4be3e2333a6ed262208357bff8c19b4e9b5746e371c351aa510b9a48e3
+  - Tiles/prison/whitepurple_6.png  sha256=65a9fbf66f9b91c4c76b87b21006247690cca59ba513fa00e5ef340cd62c566b
+  - Tiles/prison/whitepurple_7.png  sha256=29ed224186dabac4b33fa10358c0e4cf67c70964176b015949c1a5661fa28dc9
+Tiles/_variants/prison/whitepurplecorner_separated_variants.png:
+  - Tiles/prison/whitepurplecorner_0.png  sha256=b541bbdd6e6aea21f800959026acfd09c04f4e064c7dc7b0d9b145510a7c55f4
+  - Tiles/prison/whitepurplecorner_1.png  sha256=a3084662d4fe066649599557f531e73abe99425df239049475aa22ab2b50af89
+  - Tiles/prison/whitepurplecorner_2.png  sha256=067a2baf3703defbce3c58b6f99cb30be4ef7f9c5685601127eb05cafb547e41
+  - Tiles/prison/whitepurplecorner_3.png  sha256=3ea3a35d4a6804453ba85975a5bc7abc5d9fa9b4a66a74faa075b5585a506b8c
+Tiles/_variants/prison/whitered_separated_variants.png:
+  - Tiles/prison/whitered_0.png  sha256=4f3369c173422f336f02e2f3493f6d5a5bfffd19ef87a50386ec68e990b0d44f
+  - Tiles/prison/whitered_1.png  sha256=4b2c490719131e03ada7d4bec86acd503db7f07261ab15d55ef2b4769d154340
+  - Tiles/prison/whitered_2.png  sha256=f395de8f080ae42975aeaf6cfa0549048ec23a84c743e3330b2a1ebf5383c680
+  - Tiles/prison/whitered_3.png  sha256=37d2eded4bd284e5db4c5e12dedae18919a0c100e5eb17f1142f5fe5c3fdf48a
+  - Tiles/prison/whitered_4.png  sha256=f12a905c7215256cee4709dc05ad7098901fd96cee8139a9724f5d2ebfb45bfc
+  - Tiles/prison/whitered_5.png  sha256=23a39cf81b151c1c048bfa1d6954e2b9e5e17f602cf896e87891103b5781ef5a
+  - Tiles/prison/whitered_6.png  sha256=f2fdb1fbd33ee5be0bb3f226ea93278528ba399278dc27cb195a1ac7c4853545
+  - Tiles/prison/whitered_7.png  sha256=868cb169c71599bbc02edcdd45521562d5c58b006b14577220cc3e46ca0e4ca0
+Tiles/_variants/prison/whiteredcorner_separated_variants.png:
+  - Tiles/prison/whiteredcorner_0.png  sha256=8f6492705823adf8f1db79f47a81a58eba2f24337df789f9dfa283dc80c1f3a8
+  - Tiles/prison/whiteredcorner_1.png  sha256=527b93822e8cf7a3231611bbb3d522a03040bd09420fdb902b237d4f1e72ad56
+  - Tiles/prison/whiteredcorner_2.png  sha256=aedae2d7282728d672556d22c6fc6acbf56182982e360195af70242498b4fe4b
+  - Tiles/prison/whiteredcorner_3.png  sha256=0cbddc93fdc7323027f9cf3555cec7cc4c8543bd9e672a4c3feb33cb0ed59fde
+Tiles/_variants/prison/yellow_separated_variants.png:
+  - Tiles/prison/yellow_0.png  sha256=f42adb179f2f28623b085f1fd2ad60fc3d969a9a8cf2de7246696c2dd4e7ec7c
+  - Tiles/prison/yellow_1.png  sha256=f1d14d3e61aeb298b73878085075d0ab07f18e22a10203a30561d15b54d9a90b
+  - Tiles/prison/yellow_2.png  sha256=52f4e8638cd8b80f252e06f7595fffb4a03bb04a5fcb2ccbb06c8ac2a29b092b
+  - Tiles/prison/yellow_3.png  sha256=a0020303574abbd24ee0c6d30bd954f5c846abf04143b0171f85415740c763ac
+  - Tiles/prison/yellow_4.png  sha256=e1504eadc796f1f172873edf79163ef1481f7f9dc5cff3c6e49e9e1e65be3f35
+  - Tiles/prison/yellow_5.png  sha256=f3a34c28f6ec47a45e1ca191c1d7a3b7c19ee935c278c2a8c6206c8b142c7a5f
+  - Tiles/prison/yellow_6.png  sha256=e424456c05bf55b3b6361892e1c92dc976fdd562d88d20af2a0826ac5a9d5826
+  - Tiles/prison/yellow_7.png  sha256=76a2d042bb547868168abad51344a537fb4d801ff6d971b111bf8a4328591c6a
+Tiles/_variants/prison/yellowcorner_separated_variants.png:
+  - Tiles/prison/yellowcorner_0.png  sha256=dc629ba2c21458cea4a144c495c1d535dafdd035a019c607d6ce17ded5f7d04e
+  - Tiles/prison/yellowcorner_1.png  sha256=7e80e54d4ed27a87ded651ce9fa921d791c8d2d0ab57dc2f0cc5acfd995b9d8e
+  - Tiles/prison/yellowcorner_2.png  sha256=6245a1dc8ec16d7b0dcf3eb82b854a25e22fa6b7f17b5fa581660c855d5eaa86
+  - Tiles/prison/yellowcorner_3.png  sha256=3aee296b96f29f8343087fd698727898b4abd6257058cff9c655114c036b628d
+Tiles/_variants/shiva/blue_separated_variants.png:
+  - Tiles/shiva/blue_0.png  sha256=4e87a66d0f3707abecc268c47759654c33993db3726dcc1e37ba85809e658b9b
+  - Tiles/shiva/blue_1.png  sha256=97d2eb23e7903861557b240af3cd5a2df1f40548a5ea14bcc873f309cf6248fd
+  - Tiles/shiva/blue_2.png  sha256=e3b8b97fe4338ba597fab391a2493b2ed48042a505f4e66670bd938137bd5621
+  - Tiles/shiva/blue_3.png  sha256=666c263657cc5ef17acc6aca152afb0fee6d79612b2dc12ab4f582fc97e087b8
+  - Tiles/shiva/blue_4.png  sha256=79d697c01c900debd40ca8ca855fbddb01a26a2a0b453145f07a7f6a18e949ce
+  - Tiles/shiva/blue_5.png  sha256=49afc71ba2b33a5dc9cc02577fdc042fd8ec3f804e8744125d63f11356f0d836
+  - Tiles/shiva/blue_6.png  sha256=f7d50685be554dc9d6b4af2f04abe140d4015782d05be1aa7ca628d11e0cb40d
+  - Tiles/shiva/blue_7.png  sha256=ad1ae31582e85317c21d387b1b498b1ebf34a42b7f095e5565cf822c2b92e6d2
+Tiles/_variants/shiva/bluecorners_separated_variants.png:
+  - Tiles/shiva/bluecorners_0.png  sha256=1625c4c2528802f564bb4c2bf5a44e61ca0ff7a82d0ae63c9f765a75373dd15f
+  - Tiles/shiva/bluecorners_1.png  sha256=6887aba3c2771e9904f718234ab58bbb843f8f2de246845400ea508d2f992192
+  - Tiles/shiva/bluecorners_2.png  sha256=60c637b55655bdcd1efdd245d2586f6881a6efca39a73b4c9bf782eb420202c3
+  - Tiles/shiva/bluecorners_3.png  sha256=659e1d9f6972226c8d6dbbc0e538c79d442db5f489142336b67b4e08d2258006
+Tiles/_variants/shiva/bluefull_separated_variants.png:
+  - Tiles/shiva/bluefull_0.png  sha256=0516b6adb665fead58660b4ed9150eb2f84c5811634e4f51b36326aa7c7767b1
+  - Tiles/shiva/bluefull_1.png  sha256=626301626c41607f8ed5fd0ef2f30a19ebfaf4b34432beb4eb00e95b3c263914
+  - Tiles/shiva/bluefull_2.png  sha256=45ec3a5f2d8f4827c6720297026bde120987863f0aa2924c8681da464f79aba0
+  - Tiles/shiva/bluefull_3.png  sha256=7e99865c7cbb22dd92af7ea27c95a28292174b9e80ca8d63a50d98ad562209be
+Tiles/_variants/shiva/green_separated_variants.png:
+  - Tiles/shiva/green_0.png  sha256=d4b59ebe495474a66fe99a14fb61944ff93b782a1f91f0d29a539b27302213e0
+  - Tiles/shiva/green_1.png  sha256=a81ff74302fb0915c017b0a7496a72b3ae432c94d9a13cb24a4dc57510cec9e5
+  - Tiles/shiva/green_2.png  sha256=9aabdb6db6ca7498c21868bf2c5aced36fd3bd6ea0f6bf8ad341a33193aaa3c9
+  - Tiles/shiva/green_3.png  sha256=08fa4b5d139a7b7a92920c98c6ab45486ae65f04785968368598690e282b519c
+  - Tiles/shiva/green_4.png  sha256=cd7b8fc55589b49f1f78f14219a5430a371622e25b54f0f0ef129ba72e922e8b
+  - Tiles/shiva/green_5.png  sha256=b62aabdbb1c2699d3fad866a52d0e74b3ac6a12b901fd7470949068470148742
+  - Tiles/shiva/green_6.png  sha256=20c48e776a75999e73c2e1e7c7439542d28da22155ce6d8c6ccfafc86fe95651
+  - Tiles/shiva/green_7.png  sha256=cda485be90559dddfe6656769cc5cb4628668d59d81e35f7f94a1bc2199b1035
+Tiles/_variants/shiva/greencorners_separated_variants.png:
+  - Tiles/shiva/greencorners_0.png  sha256=4557dc017bd4046364ff61c976b32425effd3eb528a9da68fd3ad051dcbeb371
+  - Tiles/shiva/greencorners_1.png  sha256=6af4627185e50a30aa82c59ee6be91a372fd6c0d0a8e588b4352e26f877d3fcb
+  - Tiles/shiva/greencorners_2.png  sha256=d1ebbf38f191df0e7242e142974bfd76a89a63dc17e429f8b83a3a2ed5c2c184
+  - Tiles/shiva/greencorners_3.png  sha256=ff9f5cdf0b80bb6aa6e925cabc2426d7d3cd28e345221a3f0a3703ee58292e4a
+Tiles/_variants/shiva/greenfull_separated_variants.png:
+  - Tiles/shiva/greenfull_0.png  sha256=551076fb9bf998a589390100fc95ce12c595784563e4ca86d9e1207a1b5c60be
+  - Tiles/shiva/greenfull_1.png  sha256=3dbb2b5dfab493b31a6ed6873722944f5c0afd17793d68f96d2ea728c7af7edf
+  - Tiles/shiva/greenfull_2.png  sha256=8f247c731edbdf521585a09be5108227d13fd0c542f7a21ad4b49f91de7b3f32
+  - Tiles/shiva/greenfull_3.png  sha256=b326718d22f2b4a0b4b95287cd5f037a273d8f3f6a48ca04bc12c6bf80a9d37d
+Tiles/_variants/shiva/multi_tiles_separated_variants.png:
+  - Tiles/shiva/multi_tiles_0.png  sha256=ea1d3e3917bec623cfd0f91bf6983076ceb4d894ff0037b6624d84a344097e2c
+  - Tiles/shiva/multi_tiles_1.png  sha256=b8a6d59b7ad00870316ec267b859f406fa08a91a9d254cd2d6b918e8bc35db27
+  - Tiles/shiva/multi_tiles_2.png  sha256=9309cf5e9e8ff89657e8e4bedc693d2fca8f7ae2ae910ac82afdf4a9d445115f
+  - Tiles/shiva/multi_tiles_3.png  sha256=fe15d31526f58921d92c45e10ffe58d431f80b95139ef44c0c0ee900e119db66
+  - Tiles/shiva/multi_tiles_4.png  sha256=6ff5b0a7ab47e09eef28a52ad967901954fb5fc006e1921d03052a7b96af352b
+Tiles/_variants/shiva/purple_separated_variants.png:
+  - Tiles/shiva/purple_0.png  sha256=56f55eb1d3985e62783c0b9a6081e6b31d32300eb7b70279743840c679714400
+  - Tiles/shiva/purple_1.png  sha256=e2e6ca311506ef3c9ee18013141055227b72d35e469678252a76149859d39b8a
+  - Tiles/shiva/purple_2.png  sha256=42f5d009f1f594767832d37808edd2641957e590094d64102abcc860f594b3f6
+  - Tiles/shiva/purple_3.png  sha256=661ab283a38f8eff2cd2d88330430f40f655be585145c001422db70d4b56ee6e
+  - Tiles/shiva/purple_4.png  sha256=3838204089ea0b14b891e01f36d6c896ec42a75b6a95340ce7675b2f92a8e7dc
+  - Tiles/shiva/purple_5.png  sha256=e3b09d2b5da6ce687601b65c4dd9720dba3ed76b4d62483c68cc87e727b9d316
+  - Tiles/shiva/purple_6.png  sha256=0d0b27a48ab3d175c8d679695278105b1a22f053963de52f088973809ae52065
+  - Tiles/shiva/purple_7.png  sha256=34b9e1785d08fc3135e169f3a5b70edec6e5a259de66ae4481fba8535fca27dd
+Tiles/_variants/shiva/purplecorners_separated_variants.png:
+  - Tiles/shiva/purplecorners_0.png  sha256=7cbbde3c7f2796c824875203b293d552a698c800a8721d7778247f7fc4fa8fbe
+  - Tiles/shiva/purplecorners_1.png  sha256=8728134c4cd14212fa194e5a400c8dcbcfc7febd952da577c0a10a8921662c72
+  - Tiles/shiva/purplecorners_2.png  sha256=1a28aff8c9dcfa25577516366b13be03d63f05a52b5602bc82fba0d4625053d6
+  - Tiles/shiva/purplecorners_3.png  sha256=b11dc61bfa8ba6ab1987278e2bf9c147defd299191d062354218c0eeaefba3b3
+Tiles/_variants/shiva/purplefull_separated_variants.png:
+  - Tiles/shiva/purplefull_0.png  sha256=d4d5aa69a3e8dc2acc02ae1e86a7bd960817d4da0c8255c79f943f9ada70a090
+  - Tiles/shiva/purplefull_1.png  sha256=b0d714ce56bbb01ebea6bd05ae5eac24cb12bb3457c64974b1e99719d4de225a
+  - Tiles/shiva/purplefull_2.png  sha256=5533f5614127473f86f8923213e4d2d6be1f7bc061089253f7d69c12c38bfad9
+  - Tiles/shiva/purplefull_3.png  sha256=b0bba9aeebffe7e34e4760847fcb0c40df10aaf3bfc2c95fff3aec609f1f02ac
+Tiles/_variants/shiva/red_separated_variants.png:
+  - Tiles/shiva/red_0.png  sha256=13fe31e7a7396a161cf9d1d2be74bcb8bbbbc2ebc9a6839ae7474aaec3ea3be0
+  - Tiles/shiva/red_1.png  sha256=89733af7bb49a59212921d10be42a0c169d4ecf3bfdd57fbcd0d10a310f034aa
+  - Tiles/shiva/red_2.png  sha256=72b5a96e8c34436aaaaf2bdc5d5a492001cce07ec62622840f1b6f0cfd48bbb9
+  - Tiles/shiva/red_3.png  sha256=4c30d1f80f2c6cd90998383d6bf7cc62e36b4d7f9bd32c321efd3281795cfcd5
+  - Tiles/shiva/red_4.png  sha256=fff9a7cc0efc863529465e3301c0646bcd3ab2383a3eb36c2bb9fb6a719cc541
+  - Tiles/shiva/red_5.png  sha256=38cbe6697b9466f6efc8ea15f6d12e673c1e78cff958da9cb8cfb8e2a12c0f25
+  - Tiles/shiva/red_6.png  sha256=0a5f6bee62c5ec80eebe0383081e865784f2a949f7d2ce0d7e60d2ce603c086e
+  - Tiles/shiva/red_7.png  sha256=427a6aa7adcd07118488255f44b05be742477b63ffba25aa11adf108b622b084
+Tiles/_variants/shiva/redcorners_separated_variants.png:
+  - Tiles/shiva/redcorners_0.png  sha256=42871d5844373fb7a2baf5343acd5d439bcd91b22f7369ad743097790d90d84a
+  - Tiles/shiva/redcorners_1.png  sha256=e480f1fe9f98ada18d783907d70fd722e77b9a8c1c3d6844ca36510365ab55aa
+  - Tiles/shiva/redcorners_2.png  sha256=a77830cd13f9049aa6936ddfc42fd927630cf469ec4c426442ee1c978746b936
+  - Tiles/shiva/redcorners_3.png  sha256=5280dc8dab5f7270eef20fa0f1d3c97dfdaa4f78ec64ad7bec41e156b4a17be2
+Tiles/_variants/shiva/redfull_separated_variants.png:
+  - Tiles/shiva/redfull_0.png  sha256=c264506ecfe160c1a5d685435138dbd4a05b1a1f71caafe81c4aeb2c2e1a52ea
+  - Tiles/shiva/redfull_1.png  sha256=bffc40a84fa5d48e7ba0c3538f7b9d8724d1a52ebac4d0ca28c6509ef2b1e67a
+  - Tiles/shiva/redfull_2.png  sha256=7c7663d36f588dc115443ad9656f5cdf7772d4e8d6ba901cc9ed4aa73ae4219b
+  - Tiles/shiva/redfull_3.png  sha256=985a1044fc3b6fffe3932cb49619a9a61546e512e37b2fc9fddd022954c91fd5
+Tiles/_variants/shiva/wred_separated_variants.png:
+  - Tiles/shiva/wred_0.png  sha256=5c6231accbddac0e9ae2932a95a50dce42337daf03ab061e077862203fb83ded
+  - Tiles/shiva/wred_1.png  sha256=468bb437afc09dacc41bd7fd5e7dd549886df5f8c6b26dae2cc38ff5379084de
+  - Tiles/shiva/wred_2.png  sha256=8988f0b5880b6cba19c9668ad497e6ecd089eb26c9a833168077aef8883a533e
+  - Tiles/shiva/wred_3.png  sha256=b9c86d98c77b8ac1a975df45de99a9c1f2b96c1186b301b81f2894fb3f12bac7
+  - Tiles/shiva/wred_4.png  sha256=ba8045bdf94bea7ec971c96759b47dbd9464ad56441a525c93468b6fce72cf40
+  - Tiles/shiva/wred_5.png  sha256=4c8c88334f6a07ca6c3b79631681968ebf465eb2711733aa3e3489e7609f43ff
+  - Tiles/shiva/wred_6.png  sha256=396fe474e4c93dae8c0cb7073d6bcb63b7db14960cdb72a76ef9b9ff65dfcfa2
+  - Tiles/shiva/wred_7.png  sha256=1dc355a322cd3cfe1f725763193061a912b91ad89cca5aee517619e85a0872ba
+Tiles/_variants/shiva/wredcorners_separated_variants.png:
+  - Tiles/shiva/wredcorners_0.png  sha256=917f8d17f31bf8fb2e74c0499891b0d43dbb59a2afbaf0265617796eaf49d1b6
+  - Tiles/shiva/wredcorners_1.png  sha256=5560bc4b82934f3a3e089b5db56021ff4fd0a71d884c39c0b94996ac2273e6bf
+  - Tiles/shiva/wredcorners_2.png  sha256=ba7151a7ab1d635d660a3e4c97278036a759d87a53ca2e1dd3c41205938039db
+  - Tiles/shiva/wredcorners_3.png  sha256=56d57a0685dfa573b48a02d7df4d636f5636344af7116353e67bb5d0f0450d5a
+Tiles/_variants/shiva/wredfull_separated_variants.png:
+  - Tiles/shiva/wredfull_0.png  sha256=9a96742799dff78a2755aa885e0557041cca139a786abd7bcd43e8bdaa297d96
+  - Tiles/shiva/wredfull_1.png  sha256=1b505d97423d92f608e141d70ed0ed96a1d3e5354b15824540aa8ef18c79d172
+  - Tiles/shiva/wredfull_2.png  sha256=37d73ffeefb34b5ec73ec981a1ac2a1419ddd3d68d9db9a352e3d82cb98f6959
+  - Tiles/shiva/wredfull_3.png  sha256=b3ae6c97e7ef5182913dafef7c0608e88d0e336f7c4785e975e5205e57a18a2c
+Tiles/_variants/shiva/yellow_separated_variants.png:
+  - Tiles/shiva/yellow_0.png  sha256=bf41900edb723b8af5438dceb0a3f5f101dacac127cca14114baf5822ef144d6
+  - Tiles/shiva/yellow_1.png  sha256=b572c12e167970bc9ddcbb1357313d8411297733ab7c3d12de65461c4fae7563
+  - Tiles/shiva/yellow_2.png  sha256=086ef2d04824a830625f18787aaafc83ee9aa691656d0ec679bf4331f10bf8bc
+  - Tiles/shiva/yellow_3.png  sha256=db3bef250cdeb08809acb093c591b3a8c5f62b30bb1f6ac64b02f325850f6818
+  - Tiles/shiva/yellow_4.png  sha256=062a22ac0f5620929796f3512d5c7542ef0a422647d36c08e5e1402b0a8fda9d
+  - Tiles/shiva/yellow_5.png  sha256=dda92183dbbf0238e53491949ca1dc6c45bc1d0f7fa5bc32005d1f9a9367e778
+  - Tiles/shiva/yellow_6.png  sha256=9035e095384a01084d73270b59df940e9dc61e6c2dce4c73c8e20f67456fc28c
+  - Tiles/shiva/yellow_7.png  sha256=91d3b1bc154825e808ee1402e598f0a3de866e41513086e7c32121f026506edb
+Tiles/_variants/shiva/yellowcorners_separated_variants.png:
+  - Tiles/shiva/yellowcorners_0.png  sha256=740b35bd6cb0b5607bf428e5340158cafdd692a434c46c62596f00a7ce039829
+  - Tiles/shiva/yellowcorners_1.png  sha256=1d366fa320625f040b4ee94597bdeb5bf2bb179d35a848daeece1918e654588f
+  - Tiles/shiva/yellowcorners_2.png  sha256=d4c00dfbaa90b0434b073dadce5ad1fba9b34056532fb1e59a288ae30b270f38
+  - Tiles/shiva/yellowcorners_3.png  sha256=1895301c23c90ccaab86b8a123a8b0cc7d6997b4d1c9d9bf9db4cee2ed185832
+Tiles/_variants/shiva/yellowfull_separated_variants.png:
+  - Tiles/shiva/yellowfull_0.png  sha256=c0e6e1b98e544eb15ac702d28fa3f25d25c0549058ae5448b7b760ce5b79e097
+  - Tiles/shiva/yellowfull_1.png  sha256=6d8df29cafbe84330fab62d3fea137f626cd4bbb77b7df1f3c4b0ed5f1bd1c0b
+  - Tiles/shiva/yellowfull_2.png  sha256=dbf2fd622eaadd0299a367fc0908fac1e27a98ce8b4b190e6813747fce734ffc
+  - Tiles/shiva/yellowfull_3.png  sha256=60e9f72e579cd6a76b1ea4a8bfbe7c4502d21865290201ac47a2e23bae3f60ec
+Tiles/_variants/shuttle/rasputin_variants.png:
+  - Tiles/shuttle/rasputin1.png  sha256=87d0740234738e224baad831fdd543f53c564e1f1e0ff6167f247605bc86b271
+  - Tiles/shuttle/rasputin2.png  sha256=26ed508dc1aa9fa5022406cff492d0fe7244a8401348268eb30f47ce252529f9
+  - Tiles/shuttle/rasputin3.png  sha256=924411dc17846db3ae45c585ce9e3e9fb37b62e98c842dd67b2c1a139a7431a6
+  - Tiles/shuttle/rasputin4.png  sha256=74407bbf38f6005712c683606a9ffd8ce45dec57e1551f006f7405e6117b5cc1
+  - Tiles/shuttle/rasputin5.png  sha256=43bf67df56ec4e0adbb6da500e1a374de3f3c3166cadfc4671be96d5e2c076fc
+  - Tiles/shuttle/rasputin6.png  sha256=54f21d1f9e8d56fbba9fd52192211cb91c51bcc99189d15935403e6cbdd42e56
+  - Tiles/shuttle/rasputin7.png  sha256=a95692b6a4e6c39daef3c15beb81aeebec3564d3265f7a05bd6caa5c6cbfed84
+  - Tiles/shuttle/rasputin8.png  sha256=94f5802dcc116b3fa0ffc9fc78a9d21de6454e1c590bf692657294d980118c27
+  - Tiles/shuttle/rasputin9.png  sha256=fab3ef350906300ebf9b6572ad5d91c5dedd1b6578863eea24eed044f151b10f
+  - Tiles/shuttle/rasputin10.png  sha256=a8575a626a671af163bff8f8be9af385d6e85e2ff6a6a86c163f9d2d70526982
+  - Tiles/shuttle/rasputin11.png  sha256=1f096323d0ab0035fff4c7ffe7584afe869c80f03d4392611295bb87517e4d21
+  - Tiles/shuttle/rasputin12.png  sha256=b949b98ca074063c43acc7f600d7a9d138d300431ea2a4bfaad24e6f6da5ba1b
+  - Tiles/shuttle/rasputin13.png  sha256=33dc1417217ab8742e60ae682ee597788e915ec9ff8a2943082eb363bb518b66
+  - Tiles/shuttle/rasputin14.png  sha256=33c2496b2df6816473691e05f2965cb58947ae358b1d15b5b6748738d98dfb79
+  - Tiles/shuttle/rasputin15.png  sha256=11cdc8bbf1d92bebb0fa6c3dc22eb5ae00f8ec4b5b5a351d16408d6c51ffe9f5
+Tiles/_variants/strata/blue_variants.png:
+  - Tiles/strata/blue1.png  sha256=c6d86e8ad48aca0e6834216d755fef9c4cf3fab4aeb53200a3300beec2024ee1
+  - Tiles/strata/blue2.png  sha256=14c60d6d9788613cdda3672b3b301ed640503628b32c9176b74bedcaa75a89ce
+Tiles/_variants/strata/blue_separated_variants.png:
+  - Tiles/strata/blue_1.png  sha256=8529374e51309b8061a9b0aa7a71235eb01222e6bea58111c064c0160a8706bc
+  - Tiles/strata/blue_2.png  sha256=b5924998f1f0e00dd45c60e67c1d91c8a8ff854b9f662bf7227d01f648724c3c
+  - Tiles/strata/blue_3.png  sha256=cec95241e02a25ef26910e639f58f4f450826b65e784295405196922b08af5eb
+  - Tiles/strata/blue_4.png  sha256=d20715f848b022960a80a4775af1474c8450a251b08fb91b3675569b0dc77eb7
+  - Tiles/strata/blue_5.png  sha256=811cc135386f574be58ae6f491608cf64b92d587701dc437781e791546a2c84a
+  - Tiles/strata/blue_6.png  sha256=0cea99cee9d74f89e91856a71d6142ca7d44b1a9860ace58011787c0e921148f
+  - Tiles/strata/blue_7.png  sha256=2dd2f07835c6a90e93d6787173a8395786fe087644448de782684b707469cbba
+  - Tiles/strata/blue_8.png  sha256=bc372f64efa5873fa62e9d9a20cd71b22392d9db823b5d66feb5360a745a3f7a
+Tiles/_variants/strata/cyan_variants.png:
+  - Tiles/strata/cyan1.png  sha256=8868d17f4b5e9c847b58ca8cad91f37f85278e4fc387e93ccfbf8268c31d07fc
+  - Tiles/strata/cyan2.png  sha256=d7c638469f173cba76385aaa77cd2e55af6c94e272774241c7e668713547a576
+Tiles/_variants/strata/cyan_separated_variants.png:
+  - Tiles/strata/cyan_1.png  sha256=017414ff893e25edaf0f4913cabcf1e581e2bfb584efcac32b41e52c64158fda
+  - Tiles/strata/cyan_2.png  sha256=43988a1386102d68511cf5da79ca428674cc6de60862e6cfa4a1fd6af607d11b
+  - Tiles/strata/cyan_3.png  sha256=d74b3232bdfb5b1a4fdaea2b5ae170bfe65aee8f4cf53de84eb9aa067baed44e
+  - Tiles/strata/cyan_4.png  sha256=06fca7f39fbf3ec8a74a661a64e75b99aacacde51e7647a863ad2831ca89006d
+  - Tiles/strata/cyan_5.png  sha256=2dbe775f1974aa5ff920ee0863fcadb986c919f4d63c5e08015084d038132432
+  - Tiles/strata/cyan_6.png  sha256=27de7722fd1aebe97f981f185e4b62d1c2be03c294e1b1d13460e1f3ae9dc718
+  - Tiles/strata/cyan_7.png  sha256=ef8834eed90be4244177b09772d1a46757fbeff3f5193dee2d19389e96fed651
+  - Tiles/strata/cyan_8.png  sha256=ce82b523e279112022ea2d827db4dc67185c614a738ef04d4329c18e93790267
+Tiles/_variants/strata/floor_variants.png:
+  - Tiles/strata/floor2.png  sha256=e7659edf71afb08f80a6690792803d2ddb2e5c85ab1fda04b7a387caa4f47b6a
+  - Tiles/strata/floor3.png  sha256=f3d4d786921788c4807d769ee7e11150d98d5bd687e5542aeb6c53674d308e3e
+  - Tiles/strata/floor.png  sha256=2fdb94afdcfd1d83969938de80d80b56241fa26d3e92590ff3889f224034e4df
+Tiles/_variants/strata/green_variants.png:
+  - Tiles/strata/green1.png  sha256=cc502ed9e804d8267caed994861cb85d845c459c1ea5e364ed52a0ee66b9cae4
+  - Tiles/strata/green2.png  sha256=a4b9d278124cc8c82289bd4ded4bf3d6ba47c55bac9a410ce31f7a831a4e46aa
+Tiles/_variants/strata/green_separated_variants.png:
+  - Tiles/strata/green_1.png  sha256=5203f3fe96921ed2b69bb8e8a2509544afbe4f627058ea7cf394fb1ccdbfa19d
+  - Tiles/strata/green_2.png  sha256=a799fa9259c657a40e8275368213acbe35333ea4bc669fcf91eb01706cc33253
+  - Tiles/strata/green_3.png  sha256=4af5f989f9b441f77b311aedf73abb5e56b4280bd18b4d9bcea8989cd20e0208
+  - Tiles/strata/green_4.png  sha256=5463bbc820dde993dd2c06a4e27e86248d085d2eb4ee11763c5dec1febf6f730
+  - Tiles/strata/green_5.png  sha256=3667b3a8bbaa81685e7305f898eece5afe0628c7b3714a526619c3173ec32ba6
+  - Tiles/strata/green_6.png  sha256=c133e8e1a87ad15905211191bd60d647b4ae34c052cf17001f33d6685d140ac8
+  - Tiles/strata/green_7.png  sha256=d803ceb3f781d97b9ba6f5c07226abd6a291d6bd442cec3d9bbae94987090ad0
+  - Tiles/strata/green_8.png  sha256=e0de6a85dd52cd25c8d8278e260e7e5f1afd41d196cf9581f9db6d73f1e2dd02
+Tiles/_variants/strata/grey_multi_tiles_variants.png:
+  - Tiles/strata/grey_multi_tiles1.png  sha256=9499b786e70b8492961c2772c29c8df31c826da76978173982dd3a782b0ac47b
+  - Tiles/strata/grey_multi_tiles2.png  sha256=fdf4de8d61e14220e59234419cf277a8c438ec55edc4807bde4def8d04b4ecee
+  - Tiles/strata/grey_multi_tiles3.png  sha256=40dbced90f6e3801f6bca86d688d3044fcceea1c020cc30e7f078ced12f17384
+  - Tiles/strata/grey_multi_tiles4.png  sha256=9d9eb6f2998231b987c239d9c321e82b7491f84bfc84dde9900754c09c1baaaf
+  - Tiles/strata/grey_multi_tiles5.png  sha256=cbcf6aafd4bedc728dc81d3e7b19e611e913dac10d8823b496759b4cc5cf59e6
+  - Tiles/strata/grey_multi_tiles6.png  sha256=649fd146a7496dffc58059687c41501ee2a3da502545e2a5550b09dfabcbfb06
+Tiles/_variants/strata/multi_tiles_variants.png:
+  - Tiles/strata/multi_tiles1.png  sha256=eb2f00b391316ea3353126ee280220c4bf3a350386f3730e1ccfd3894ed0e68a
+  - Tiles/strata/multi_tiles2.png  sha256=1a67f9bcec8f059951e10eea1b14bd07009ea3dc8665f6e080375535793e4799
+  - Tiles/strata/multi_tiles3.png  sha256=e42fd470f2f3bdc87b68b5ed0113b446330dc7c10521beefa31a63578b8b4c09
+  - Tiles/strata/multi_tiles4.png  sha256=56a2199b01871edf3c65e83e9e09831ab78c4fe9dd38676fe31ea021061fcc7a
+  - Tiles/strata/multi_tiles5.png  sha256=36b344f034812acb23cf81b7a3053c022a1630a35b12ec3f60f37f62c0a0da73
+  - Tiles/strata/multi_tiles6.png  sha256=e917f6d0332a0ad95c027b941adc342581108fc0a6f4a13dec745528cfeb8188
+Tiles/_variants/strata/orange_icorner_variants.png:
+  - Tiles/strata/orange_icorner1.png  sha256=2d4c962ddf08523767ab68bf93c27ff43c4e3b0accb40fbe75fd33d7093487e5
+  - Tiles/strata/orange_icorner2.png  sha256=4df5168c2115cc16d645babf579cd50590c1fa39c29d9576cd3eb02d39c3a7f7
+  - Tiles/strata/orange_icorner3.png  sha256=8e9dddb669e06f014fddf6e23e115e908fbe0279f92ed19ea9dfff8d56a2f051
+  - Tiles/strata/orange_icorner4.png  sha256=72fb643a5e0efe7a1e7e82024ca614fad1d429fd3aff9627cf5915b2f1f62170
+Tiles/_variants/strata/purple_variants.png:
+  - Tiles/strata/purple1.png  sha256=d420d0d08a4307bad6e872e0e83920947927588d3ef5efc377d8b4b92819725f
+  - Tiles/strata/purple2.png  sha256=986ef42fd7ca0fa6d00201ae8d7dc4aeb9d86d4892d235baf48d4c5e85403d5b
+Tiles/_variants/strata/purple_separated_variants.png:
+  - Tiles/strata/purple_1.png  sha256=4485b3aa0ccc5398ebf7c4eb6376c3f2ff5cede8e3ef9cf4ce3ec87e8a2c6f18
+  - Tiles/strata/purple_2.png  sha256=a70afb22dca7a2558d57fcde5461565af24f7ffb9b42ac55c449cb90f6fa6dfc
+  - Tiles/strata/purple_3.png  sha256=683279dad256c4dbe97556087d152a5cc9998111a88fad78d3fa397424cfe143
+  - Tiles/strata/purple_4.png  sha256=645118ab9a6aaf8aa5c0cbf3513f25af16aea9edeb1d6d6fe1fe24ee8a7eadc0
+  - Tiles/strata/purple_5.png  sha256=04c2eca7227983f71e8f50e9053af4cb8239fb3ef4712a2b0e0490106085ae18
+  - Tiles/strata/purple_6.png  sha256=cda2d92241b723b5f776de2beeedfe27a98b282458f6d220746cac89041e1018
+  - Tiles/strata/purple_7.png  sha256=779b7e1fad25c472032c85f87319a240287af163952e5cb6ef4d6df764a297da
+  - Tiles/strata/purple_8.png  sha256=e5e3dd317e719528a1d681e4d51089944a742aafcca3e967032beda2ee267d52
+Tiles/_variants/strata/red_variants.png:
+  - Tiles/strata/red1.png  sha256=da84a6462a068c77e285a6c1c16351acf6dd5454e80dccc11d75aff4d1507e5c
+  - Tiles/strata/red2.png  sha256=e91ef2da3a3da0a0a6f333c9c8d75ee2fc81bba9f585fe7cdd595fbadad9a702
+Tiles/_variants/strata/red_separated_variants.png:
+  - Tiles/strata/red_1.png  sha256=f1c7d01b9c59c69302cc18a9300bc8ce90ba92cf26c8c484400f3bdb15866f14
+  - Tiles/strata/red_2.png  sha256=beb7b25cb549971533189dd4093eff6a7af34def761931e2ba5f84c2bc09190d
+  - Tiles/strata/red_3.png  sha256=397c464129081e90b66c58454450bc9fbdc86590be5f2df0ea95d04a4f46f101
+  - Tiles/strata/red_4.png  sha256=ae8f181c48175f433077b9be6c1533ce4a51e56a38177f7254b8aa196eb1ad5c
+  - Tiles/strata/red_5.png  sha256=7617225c5d7d5f7af7ce645df59a9170b138d59968cf1d2ccc904ae0e3c9aaa7
+  - Tiles/strata/red_6.png  sha256=64930a2333e28847d0431a9c170c79e15c6c6edb82d9e9be7f161da70c038e74
+  - Tiles/strata/red_7.png  sha256=9f5f37f7570d4d299496c3cb35f07e02debc06d10f4e69d1906b806f4213247f
+  - Tiles/strata/red_8.png  sha256=ec928faa84021173f380f33a29f9241b6f370be282f9eb6fa44f1b65afcb71e6
+Tiles/_variants/strata/white_cyan1_separated_variants.png:
+  - Tiles/strata/white_cyan1_0.png  sha256=e631c107daf1d44aed4c47106693e388ecaf94177e92d53107475823eabac977
+  - Tiles/strata/white_cyan1_1.png  sha256=49715cf44228b260b7bde21f682e192ba2d5bd1b11de1505086bd002cad33ed1
+  - Tiles/strata/white_cyan1_2.png  sha256=e70548b97ee9b0109e2b5048c52ef1399de32ee83d25ce71cf8249c25d9dc45a
+  - Tiles/strata/white_cyan1_3.png  sha256=e6f68fdc5a2f3ebe47a3590bfb74bc590f53928e51b1d860f7f63534f80f73f0
+Tiles/_variants/strata/white_cyan2_separated_variants.png:
+  - Tiles/strata/white_cyan2_0.png  sha256=b79f6e0bef8dadb53150dfcbb0e89d785fb9cc40c9e99cec9e1c83174576fd3b
+  - Tiles/strata/white_cyan2_1.png  sha256=9173acb496746ced791fd57bedd543600275b88bf5829a61b65ed44839572ca0
+  - Tiles/strata/white_cyan2_2.png  sha256=77cda1ee4c8db5e58323e3515c63e491c443894edd970b627fb513aa5f6435f2
+  - Tiles/strata/white_cyan2_3.png  sha256=4b30cf25c372afdd3cb0dd2503844e10d1b0cc5e517729ded7db810a9b73d6ed
+Tiles/_variants/strata/white_cyan3_separated_variants.png:
+  - Tiles/strata/white_cyan3_0.png  sha256=eb8010475661541911360dbacf093e09f0ca1315d7c626693afd52a18bbb62c2
+  - Tiles/strata/white_cyan3_1.png  sha256=fae52c13556981817fb216de9047fe2106b34c868d746e8edff7c245730eb5b5
+  - Tiles/strata/white_cyan3_2.png  sha256=427f20f29abd849eb2129133f77370e968288bf23eaedca7a7bb70e9e1abe4a4
+  - Tiles/strata/white_cyan3_3.png  sha256=534ea34a831a65180803b014635ece09a050d71476949e94b89da0ad93e800f2
+  - Tiles/strata/white_cyan3_4.png  sha256=396b1c3f5ac99f0bff61140abfec5f13eea70a9c1361eac276c3675e0ab72a66
+  - Tiles/strata/white_cyan3_5.png  sha256=0d4746dead597831855b7f34dd3ca4ffee586cf6ff5c06eb07683c78bcc346a4
+  - Tiles/strata/white_cyan3_6.png  sha256=aa5527070945c65cdab22abd385e18df1dddabe348d96d6b258403da8bd9d659
+  - Tiles/strata/white_cyan3_7.png  sha256=661f63c6e632979b36fb6b29669f32d6de7dd7d84bef02bf2d9c1b4a38ba2c41
+Tiles/_variants/strata/white_cyan4_separated_variants.png:
+  - Tiles/strata/white_cyan4_0.png  sha256=94b32c129c4d349d6795c8fbaa1385a18441a16bb1521cc33fbac6662fe02d1d
+  - Tiles/strata/white_cyan4_1.png  sha256=89969c0a2bc304ad4e777bb0927099b6a751493b1a5b96bbca3b4e02372fc0d6
+  - Tiles/strata/white_cyan4_2.png  sha256=0cb08e97c6f3de5dc6e12d7ac3b0c39f89aceb861eeda697858c770e1d008aa7
+  - Tiles/strata/white_cyan4_3.png  sha256=fe786110718476ca0890f7aac27c094942d074c131f6ff740b4027379e3c6cb3
+Tiles/_variants/strata/yellow_variants.png:
+  - Tiles/strata/yellow1.png  sha256=faf6d344d6cb243b5d409aa5eba3d45bf6a9cd68f184e507e68041cd76779a4f
+  - Tiles/strata/yellow2.png  sha256=9d340bd7746a38b3bb6df6b6a1bbc3463977631f9fbcc9d11ccf28f8d7556683
+Tiles/_variants/strata/yellow_separated_variants.png:
+  - Tiles/strata/yellow_1.png  sha256=5fbac0111eadf1a388d160adc19950c029aab9dad5755e33ebfe57a1bc1f0f17
+  - Tiles/strata/yellow_2.png  sha256=47294b6daecd1886b905a4aec6fc122b8a348bd939fa07356c0eeba6bc5d8517
+  - Tiles/strata/yellow_3.png  sha256=5d9abb29c491a24157706f8c9c117a17d03622d93f61ba25a156523409d46d81
+  - Tiles/strata/yellow_4.png  sha256=3473fbab19a6b059cae1e268fee2342734d65caa2cd5b18b135653ce336e1e30
+  - Tiles/strata/yellow_5.png  sha256=219e2ca547dc238522f79a0e06528aad81efb207a3db37a21b08cd32e512847b
+  - Tiles/strata/yellow_6.png  sha256=fb7f070a2ddb7d879fc3c798f360c9f3793815a37fe685e04a6e4de667c34826
+  - Tiles/strata/yellow_7.png  sha256=2035f1b5818ad5a3234f2113b7be99b3781e561404dc3c8f3b694d8dfab813ab
+  - Tiles/strata/yellow_8.png  sha256=f6a6ac1333b7f444e3b15b66a8935ef6ced24ceaf0f8561c8bdd9f4fca19e332

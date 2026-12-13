@@ -1,0 +1,291 @@
+# RMC sprites adapted to the local airlock systems.
+- type: entity
+  id: RMC14BaseAirlock
+  parent: Airlock
+  abstract: true
+  name: RMC14 airlock
+  components:
+  - type: Sprite
+    snapCardinals: false
+    layers:
+    - state: closed
+      map: [ "enum.DoorVisualLayers.Base" ]
+    - state: unlit
+      map: [ "enum.DoorVisualLayers.BaseUnlit" ]
+      visible: false
+    - state: welded
+      map: [ "enum.WeldableLayers.BaseWelded" ]
+      visible: false
+    - state: locked
+      shader: unshaded
+      map: [ "enum.DoorVisualLayers.BaseBolted" ]
+      visible: false
+    - state: spark
+      shader: unshaded
+      map: [ "enum.DoorVisualLayers.BaseEmergencyAccess" ]
+      visible: false
+    - state: panel_open
+      map: [ "enum.WiresVisualLayers.MaintenancePanel" ]
+      visible: false
+    - state: electrified_ai
+      sprite: Interface/Misc/ai_hud.rsi
+      shader: unshaded
+      map: [ "enum.ElectrifiedLayers.HUD" ]
+      visible: false
+    - state: electrified
+      sprite: Effects/electricity.rsi
+      shader: unshaded
+      map: [ "enum.ElectrifiedLayers.Sparks" ]
+      visible: false
+    - state: sparks
+      sprite: Structures/Doors/Airlocks/Standard/basic.rsi
+      shader: unshaded
+      map: [ "enum.DoorVisualLayers.BaseEmagging" ]
+      visible: false
+  - type: Airlock
+    animatePanel: false
+    openingSpriteState: unlit
+    closingSpriteState: unlit
+    openSpriteState: unlit
+    closedSpriteState: unlit
+    denySpriteState: deny
+
+- type: entity
+  id: RMC14AirlockAlmayerDoorBlack
+  parent: RMC14BaseAirlock
+  name: RMC14 almayer door black airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/almayer_door_black.rsi
+
+- type: entity
+  id: RMC14AirlockAlmayerDoorBlackGlass
+  parent: RMC14BaseAirlock
+  name: RMC14 almayer door black glass airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/almayer_door_black_glass.rsi
+
+- type: entity
+  id: RMC14AirlockCellDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 cell door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/cell_door.rsi
+
+- type: entity
+  id: RMC14AirlockComDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 com door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/com_door.rsi
+
+- type: entity
+  id: RMC14AirlockEngiDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 engi door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/engi_door.rsi
+
+- type: entity
+  id: RMC14AirlockEngiDoorGlass
+  parent: RMC14BaseAirlock
+  name: RMC14 engi door glass airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/engi_door_glass.rsi
+
+- type: entity
+  id: RMC14AirlockEscapePodDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 escape pod door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/escape_pod_door.rsi
+
+- type: entity
+  id: RMC14AirlockEscapePodDoorBlack
+  parent: RMC14BaseAirlock
+  name: RMC14 escape pod door black airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/escape_pod_door_black.rsi
+
+- type: entity
+  id: RMC14AirlockEscapePodDoorWhite
+  parent: RMC14BaseAirlock
+  name: RMC14 escape pod door white airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/escape_pod_door_white.rsi
+
+- type: entity
+  id: RMC14AirlockHybrisaDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 hybrisa door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/hybrisa_door.rsi
+
+- type: entity
+  id: RMC14AirlockHybrisaDoorGlass
+  parent: RMC14BaseAirlock
+  name: RMC14 hybrisa door glass airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/hybrisa_door_glass.rsi
+
+- type: entity
+  id: RMC14AirlockHybrisaPersonalDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 hybrisa personal door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/hybrisa_personal_door.rsi
+
+- type: entity
+  id: RMC14AirlockHybrisaPersonalDoorGlass
+  parent: RMC14BaseAirlock
+  name: RMC14 hybrisa personal door glass airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/hybrisa_personal_door_glass.rsi
+
+- type: entity
+  id: RMC14AirlockMaintDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 maint door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/maint_door.rsi
+
+- type: entity
+  id: RMC14AirlockMediDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 medi door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/medi_door.rsi
+
+- type: entity
+  id: RMC14AirlockMediDoorGlass
+  parent: RMC14BaseAirlock
+  name: RMC14 medi door glass airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/medi_door_glass.rsi
+
+- type: entity
+  id: RMC14AirlockPersonalDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 personal door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/personal_door.rsi
+
+- type: entity
+  id: RMC14AirlockPersonalDoorGlass
+  parent: RMC14BaseAirlock
+  name: RMC14 personal door glass airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/personal_door_glass.rsi
+
+- type: entity
+  id: RMC14AirlockPrepDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 prep door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/prep_door.rsi
+
+- type: entity
+  id: RMC14AirlockPrepDoorAlpha
+  parent: RMC14BaseAirlock
+  name: RMC14 prep door alpha airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/prep_door_alpha.rsi
+
+- type: entity
+  id: RMC14AirlockPrepDoorBravo
+  parent: RMC14BaseAirlock
+  name: RMC14 prep door bravo airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/prep_door_bravo.rsi
+
+- type: entity
+  id: RMC14AirlockPrepDoorCharlie
+  parent: RMC14BaseAirlock
+  name: RMC14 prep door charlie airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/prep_door_charlie.rsi
+
+- type: entity
+  id: RMC14AirlockPrepDoorDelta
+  parent: RMC14BaseAirlock
+  name: RMC14 prep door delta airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/prep_door_delta.rsi
+
+- type: entity
+  id: RMC14AirlockPrisonDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 prison door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/prison_door.rsi
+
+- type: entity
+  id: RMC14AirlockRustedDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 rusted door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/rusted_door.rsi
+
+- type: entity
+  id: RMC14AirlockRustedWhiteDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 rusted white door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/rusted_white_door.rsi
+
+- type: entity
+  id: RMC14AirlockSecDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 sec door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/sec_door.rsi
+
+- type: entity
+  id: RMC14AirlockSecDoorGlass
+  parent: RMC14BaseAirlock
+  name: RMC14 sec door glass airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/sec_door_glass.rsi
+
+- type: entity
+  id: RMC14AirlockSecureDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 secure door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/secure_door.rsi
+
+- type: entity
+  id: RMC14AirlockStrataDoor
+  parent: RMC14BaseAirlock
+  name: RMC14 strata door airlock
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Doors/Airlocks/strata_door.rsi

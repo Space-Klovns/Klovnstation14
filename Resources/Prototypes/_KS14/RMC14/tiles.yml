@@ -1,0 +1,4668 @@
+# RMC14 floors share one base; numbered artwork is assembled into variant sheets.
+- type: tile
+  id: RMC14BaseFloor
+  parent: BaseStationTile
+  abstract: true
+  name: rmc14-tile-base
+
+- type: tile
+  id: RMC14TileAlmayerAiAiArrow0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-ai-ai-arrow-0
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/ai/ai_arrow_0.png
+
+- type: tile
+  id: RMC14TileAlmayerAiAiArrow1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-ai-ai-arrow-1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/ai/ai_arrow_1.png
+
+- type: tile
+  id: RMC14TileAlmayerAiAiArrow2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-ai-ai-arrow-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/ai/ai_arrow_2.png
+
+- type: tile
+  id: RMC14TileAlmayerAiAiArrow3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-ai-ai-arrow-3
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/ai/ai_arrow_3.png
+
+- type: tile
+  id: RMC14TileAlmayerAiAiCargo
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-ai-ai-cargo
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/ai/ai_cargo.png
+
+- type: tile
+  id: RMC14TileAlmayerAiAiFloor1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-ai-ai-floor1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/ai/ai_floor1.png
+
+- type: tile
+  id: RMC14TileAlmayerAiAiFloor20
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-ai-ai-floor2-0
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/ai/ai_floor2_0.png
+
+- type: tile
+  id: RMC14TileAlmayerAiAiFloor30
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-ai-ai-floor3-0
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/ai/ai_floor3_0.png
+
+- type: tile
+  id: RMC14TileAlmayerAiAiPlates
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-ai-ai-plates
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/ai/ai_plates.png
+
+- type: tile
+  id: RMC14TileAlmayerAiAiSilverSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-ai-ai-silver-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/ai/ai_silver_separated_variants.png
+  variants: 3
+  placementVariants: [1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerBlackSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-black-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/black_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerBlackcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-blackcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/blackcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerBlackfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-blackfull
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/blackfull.png
+
+- type: tile
+  id: RMC14TileAlmayerBlueSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-blue-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/blue_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerBluecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-bluecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/bluecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerBluefull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-bluefull
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/bluefull.png
+
+- type: tile
+  id: RMC14TileAlmayerCargo
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-cargo
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/cargo.png
+
+- type: tile
+  id: RMC14TileAlmayerCargoArrow0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-cargo-arrow-0
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/cargo_arrow_0.png
+
+- type: tile
+  id: RMC14TileAlmayerCargoArrow1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-cargo-arrow-1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/cargo_arrow_1.png
+
+- type: tile
+  id: RMC14TileAlmayerCargoArrow2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-cargo-arrow-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/cargo_arrow_2.png
+
+- type: tile
+  id: RMC14TileAlmayerCargoArrow3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-cargo-arrow-3
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/cargo_arrow_3.png
+
+- type: tile
+  id: RMC14TileAlmayerContainmentCorner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-containment-corner-1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/containment_corner_1.png
+
+- type: tile
+  id: RMC14TileAlmayerContainmentCorner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-containment-corner-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/containment_corner_2.png
+
+- type: tile
+  id: RMC14TileAlmayerContainmentCornerVariant10
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-containment-corner-variant-1-0
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/containment_corner_variant_1_0.png
+
+- type: tile
+  id: RMC14TileAlmayerContainmentCornerVariant12
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-containment-corner-variant-1-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/containment_corner_variant_1_2.png
+
+- type: tile
+  id: RMC14TileAlmayerContainmentCornerVariant20
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-containment-corner-variant-2-0
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/containment_corner_variant_2_0.png
+
+- type: tile
+  id: RMC14TileAlmayerContainmentEntrance3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-containment-entrance-3
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/containment_entrance_3.png
+
+- type: tile
+  id: RMC14TileAlmayerContainmentFloor2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-containment-floor-2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/containment_floor_2_separated_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerDarkSterile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-dark-sterile
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/dark_sterile.png
+
+- type: tile
+  id: RMC14TileAlmayerDefault
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-default
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/default.png
+
+- type: tile
+  id: RMC14TileAlmayerEchoEchoSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-echo-echo-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/echo/echo_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerEchoEchocornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-echo-echocorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/echo/echocorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerEchoEchofull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-echo-echofull
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/echo/echofull.png
+
+- type: tile
+  id: RMC14TileAlmayerEmeraldSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-emerald-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/emerald_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerEmeraldcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-emeraldcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/emeraldcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerEmeraldfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-emeraldfull
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/emeraldfull.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdge1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_1.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdge2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_2.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdge3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-3
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_3.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdge4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-4
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_4.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdge5
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-5
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_5.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdge6
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-6
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_6.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdge7
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-7
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_7.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdge8
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-8
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_8.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS21
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s2-1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s2_1.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS22
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s2-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s2_2.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS23
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s2-3
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s2_3.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS24
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s2-4
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s2_4.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS31
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s3-1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s3_1.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS32
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s3-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s3_2.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS33
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s3-3
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s3_3.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS34
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s3-4
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s3_4.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s-1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s_1.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s_2.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s-3
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s_3.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s-4
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s_4.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS5
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s-5
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s_5.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS6
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s-6
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s_6.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS7
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s-7
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s_7.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeS8
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-s-8
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_s_8.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeSc1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-sc-1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_sc_1.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeSc2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-sc-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_sc_2.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeSc3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-sc-3
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_sc_3.png
+
+- type: tile
+  id: RMC14TileAlmayerFloorEdgeSc4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-floor-edge-sc-4
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/floor_edge_sc_4.png
+
+- type: tile
+  id: RMC14TileAlmayerFoxtrotFoxtrotSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-foxtrot-foxtrot-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/foxtrot/foxtrot_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerFoxtrotFoxtrotcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-foxtrot-foxtrotcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/foxtrot/foxtrotcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerFoxtrotFoxtrotfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-foxtrot-foxtrotfull
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/foxtrot/foxtrotfull.png
+
+- type: tile
+  id: RMC14TileAlmayerGreenSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-green-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/green_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerGreencornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-greencorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/greencorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerGreenfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-greenfull
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/greenfull.png
+
+- type: tile
+  id: RMC14TileAlmayerMono
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-mono
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/mono.png
+
+- type: tile
+  id: RMC14TileAlmayerOfficeTile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-office-tile
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/office_tile.png
+
+- type: tile
+  id: RMC14TileAlmayerOrangeSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-orange-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/orange_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerOrangecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-orangecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/orangecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerOrangefull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-orangefull
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/orangefull.png
+
+- type: tile
+  id: RMC14TileAlmayerOuterhull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-outerhull
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/outerhull.png
+
+- type: tile
+  id: RMC14TileAlmayerOuterhullDir0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-outerhull-dir-0
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/outerhull_dir_0.png
+
+- type: tile
+  id: RMC14TileAlmayerOuterhullDir1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-outerhull-dir-1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/outerhull_dir_1.png
+
+- type: tile
+  id: RMC14TileAlmayerOuterhullDir2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-outerhull-dir-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/outerhull_dir_2.png
+
+- type: tile
+  id: RMC14TileAlmayerOuterhullDir3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-outerhull-dir-3
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/outerhull_dir_3.png
+
+- type: tile
+  id: RMC14TileAlmayerOuterhullDir4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-outerhull-dir-4
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/outerhull_dir_4.png
+
+- type: tile
+  id: RMC14TileAlmayerOuterhullDir5
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-outerhull-dir-5
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/outerhull_dir_5.png
+
+- type: tile
+  id: RMC14TileAlmayerOuterhullDir6
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-outerhull-dir-6
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/outerhull_dir_6.png
+
+- type: tile
+  id: RMC14TileAlmayerOuterhullDir7
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-outerhull-dir-7
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/outerhull_dir_7.png
+
+- type: tile
+  id: RMC14TileAlmayerPlate
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-plate
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/plate.png
+
+- type: tile
+  id: RMC14TileAlmayerPlating
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-plating
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/plating.png
+
+- type: tile
+  id: RMC14TileAlmayerPlatingAlt
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-plating-alt
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/plating_alt.png
+
+- type: tile
+  id: RMC14TileAlmayerPlatingStriped0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-plating-striped-0
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/plating_striped_0.png
+
+- type: tile
+  id: RMC14TileAlmayerPlatingStriped1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-plating-striped-1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/plating_striped_1.png
+
+- type: tile
+  id: RMC14TileAlmayerPlatingStriped2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-plating-striped-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/plating_striped_2.png
+
+- type: tile
+  id: RMC14TileAlmayerPlatingStriped3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-plating-striped-3
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/plating_striped_3.png
+
+- type: tile
+  id: RMC14TileAlmayerPlatingStriped4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-plating-striped-4
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/plating_striped_4.png
+
+- type: tile
+  id: RMC14TileAlmayerPlatingStriped5
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-plating-striped-5
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/plating_striped_5.png
+
+- type: tile
+  id: RMC14TileAlmayerPlatingStriped6
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-plating-striped-6
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/plating_striped_6.png
+
+- type: tile
+  id: RMC14TileAlmayerPlatingStriped7
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-plating-striped-7
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/plating_striped_7.png
+
+- type: tile
+  id: RMC14TileAlmayerRedSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-red-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/red_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerRedcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-redcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/redcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerRedfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-redfull
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/redfull.png
+
+- type: tile
+  id: RMC14TileAlmayerSilverSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-silver-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/silver_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerSilvercornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-silvercorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/silvercorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerSilverfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-silverfull
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/silverfull.png
+
+- type: tile
+  id: RMC14TileAlmayerSterile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-sterile
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/sterile.png
+
+- type: tile
+  id: RMC14TileAlmayerSterileGreen
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-sterile-green
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/sterile_green.png
+
+- type: tile
+  id: RMC14TileAlmayerSterileGreenCorner0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-sterile-green-corner-0
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/sterile_green_corner_0.png
+
+- type: tile
+  id: RMC14TileAlmayerSterileGreenCorner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-sterile-green-corner-1
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/sterile_green_corner_1.png
+
+- type: tile
+  id: RMC14TileAlmayerSterileGreenCorner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-sterile-green-corner-2
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/sterile_green_corner_2.png
+
+- type: tile
+  id: RMC14TileAlmayerSterileGreenCorner3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-sterile-green-corner-3
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/sterile_green_corner_3.png
+
+- type: tile
+  id: RMC14TileAlmayerSterileGreenSideSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-sterile-green-side-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/sterile_green_side_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerTcommsSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-tcomms-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/tcomms_separated_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerTestFloorVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-test-floor-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/test_floor_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerWhiteSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-white-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/white_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerWhiteSterile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-white-sterile
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/white_sterile.png
+
+- type: tile
+  id: RMC14TileAlmayerWhitecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-whitecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/whitecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerWhitefull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-whitefull
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/whitefull.png
+
+- type: tile
+  id: RMC14TileAlmayerWoodBrokenVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-wood-broken-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/almayer/wood-broken_variants.png
+  variants: 6
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAlmayerWood
+  parent: RMC14BaseFloor
+  name: rmc14-tile-almayer-wood
+  sprite: /Textures/_KS14/RMC14/Tiles/almayer/wood.png
+
+- type: tile
+  id: RMC14TileAsphaltAsphaltVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-asphalt-asphalt-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/asphalt/asphalt_variants.png
+  variants: 18
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAsphaltCementVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-asphalt-cement-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/asphalt/cement_variants.png
+  variants: 20
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAsphaltCementSunbleachedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-asphalt-cement-sunbleached-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/asphalt/cement_sunbleached_variants.png
+  variants: 20
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileAsphaltSunbleachedAsphalt
+  parent: RMC14BaseFloor
+  name: rmc14-tile-asphalt-sunbleached-asphalt
+  sprite: /Textures/_KS14/RMC14/Tiles/asphalt/sunbleached_asphalt.png
+
+- type: tile
+  id: RMC14TileAsphaltTile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-asphalt-tile
+  sprite: /Textures/_KS14/RMC14/Tiles/asphalt/tile.png
+
+- type: tile
+  id: RMC14TileCorsatArrowEast
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-arrow-east
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/arrow_east.png
+
+- type: tile
+  id: RMC14TileCorsatArrowNorth
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-arrow-north
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/arrow_north.png
+
+- type: tile
+  id: RMC14TileCorsatArrowSouth
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-arrow-south
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/arrow_south.png
+
+- type: tile
+  id: RMC14TileCorsatArrowWest
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-arrow-west
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/arrow_west.png
+
+- type: tile
+  id: RMC14TileCorsatBlueSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-blue-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/blue_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatBluecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-bluecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/bluecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatBluegreySeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-bluegrey-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/bluegrey_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatBluegreycornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-bluegreycorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/bluegreycorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatBox
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-box
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/box.png
+
+- type: tile
+  id: RMC14TileCorsatBrownSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-brown-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/brown_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatBrowncornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-browncorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/browncorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatCargo
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-cargo
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/cargo.png
+
+- type: tile
+  id: RMC14TileCorsatCorsatTeleporterStatic
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-corsat-teleporter-static
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/corsat_teleporter_static.png
+
+- type: tile
+  id: RMC14TileCorsatDarkgreenSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-darkgreen-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/darkgreen_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatDarkgreencornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-darkgreencorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/darkgreencorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatGamma
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-gamma
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/gamma.png
+
+- type: tile
+  id: RMC14TileCorsatGreenSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-green-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/green_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatGreencornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-greencorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/greencorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatGreenwhiteSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-greenwhite-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/greenwhite_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatGreenwhitecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-greenwhitecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/greenwhitecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatLightplate
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-lightplate
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/lightplate.png
+
+- type: tile
+  id: RMC14TileCorsatLightspiral
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-lightspiral
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/lightspiral.png
+
+- type: tile
+  id: RMC14TileCorsatMarked
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-marked
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/marked.png
+
+- type: tile
+  id: RMC14TileCorsatOfficesquares
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-officesquares
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/officesquares.png
+
+- type: tile
+  id: RMC14TileCorsatOfficetiles
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-officetiles
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/officetiles.png
+
+- type: tile
+  id: RMC14TileCorsatOmega
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-omega
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/omega.png
+
+- type: tile
+  id: RMC14TileCorsatPlating
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-plating
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/plating.png
+
+- type: tile
+  id: RMC14TileCorsatPurpleSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-purple-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/purple_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatPurplecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-purplecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/purplecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatPurplewhiteSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-purplewhite-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/purplewhite_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatPurplewhitecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-purplewhitecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/purplewhitecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatRedSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-red-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/red_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatRedcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-redcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/redcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatRetrosquares
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-retrosquares
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/retrosquares.png
+
+- type: tile
+  id: RMC14TileCorsatRetrosquareslight
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-retrosquareslight
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/retrosquareslight.png
+
+- type: tile
+  id: RMC14TileCorsatRetrosquareslightrough
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-retrosquareslightrough
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/retrosquareslightrough.png
+
+- type: tile
+  id: RMC14TileCorsatSigma
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-sigma
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/sigma.png
+
+- type: tile
+  id: RMC14TileCorsatSpiralblueoffice
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-spiralblueoffice
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/spiralblueoffice.png
+
+- type: tile
+  id: RMC14TileCorsatSpiraloffice
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-spiraloffice
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/spiraloffice.png
+
+- type: tile
+  id: RMC14TileCorsatSpiralplate
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-spiralplate
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/spiralplate.png
+
+- type: tile
+  id: RMC14TileCorsatSpiralwoodalt
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-spiralwoodalt
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/spiralwoodalt.png
+
+- type: tile
+  id: RMC14TileCorsatSterileplate
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-sterileplate
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/sterileplate.png
+
+- type: tile
+  id: RMC14TileCorsatTcomms
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-tcomms
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/tcomms.png
+
+- type: tile
+  id: RMC14TileCorsatTheta
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-theta
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/theta.png
+
+- type: tile
+  id: RMC14TileCorsatWhiteSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-white-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/white_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatWhitebluefull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-whitebluefull
+  sprite: /Textures/_KS14/RMC14/Tiles/corsat/whitebluefull.png
+
+- type: tile
+  id: RMC14TileCorsatWhitecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-whitecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/whitecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatWhitetanSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-whitetan-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/whitetan_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatWhitetancornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-whitetancorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/whitetancorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatYellowSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-yellow-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/yellow_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileCorsatYellowcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-corsat-yellowcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/corsat/yellowcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileEscapePodsFloor0SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-escape-pods-floor0-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/escape_pods/floor0_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileEscapePodsFloor1SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-escape-pods-floor1-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/escape_pods/floor1_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileEscapePodsFloor2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-escape-pods-floor2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/escape_pods/floor2_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileEscapePodsFloor3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-escape-pods-floor3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/escape_pods/floor3_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileEscapePodsFloor4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-escape-pods-floor4
+  sprite: /Textures/_KS14/RMC14/Tiles/escape_pods/floor4.png
+
+- type: tile
+  id: RMC14TileFloorsBarber
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-barber
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/barber.png
+
+- type: tile
+  id: RMC14TileFloorsBlank
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-blank
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/blank.png
+
+- type: tile
+  id: RMC14TileFloorsBlueSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-blue-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/blue_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsBluecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-bluecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/bluecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsBluefull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-bluefull
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/bluefull.png
+
+- type: tile
+  id: RMC14TileFloorsBot
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-bot
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/bot.png
+
+- type: tile
+  id: RMC14TileFloorsCarpetSingular
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-carpet-singular
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/carpet_singular.png
+
+- type: tile
+  id: RMC14TileFloorsCult
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-cult
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/cult.png
+
+- type: tile
+  id: RMC14TileFloorsDamagedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-damaged-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/damaged_variants.png
+  variants: 5
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDark
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-dark
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/dark.png
+
+- type: tile
+  id: RMC14TileFloorsDark2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-dark2
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/dark2.png
+
+- type: tile
+  id: RMC14TileFloorsDarkblueSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkblue-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkblue_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDarkbluecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkbluecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkbluecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDarkbrownSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkbrown-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkbrown_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDarkbrowncornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkbrowncorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkbrowncorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDarkgreenSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkgreen-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkgreen_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDarkgreencornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkgreencorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkgreencorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDarkish
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkish
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/darkish.png
+
+- type: tile
+  id: RMC14TileFloorsDarkpurpleSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkpurple-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkpurple_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDarkpurplecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkpurplecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkpurplecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDarkredSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkred-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkred_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDarkredcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkredcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkredcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDarkyellowSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkyellow-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkyellow_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDarkyellowcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-darkyellowcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/darkyellowcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsDelivery
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-delivery
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/delivery.png
+
+- type: tile
+  id: RMC14TileFloorsEngine
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-engine
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/engine.png
+
+- type: tile
+  id: RMC14TileFloorsFloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-floor
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/floor.png
+
+- type: tile
+  id: RMC14TileFloorsFreezerfloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-freezerfloor
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/freezerfloor.png
+
+- type: tile
+  id: RMC14TileFloorsGrass1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-grass1
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/grass1.png
+
+- type: tile
+  id: RMC14TileFloorsGreenSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-green-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/green_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsGreencornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-greencorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/greencorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsGreenfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-greenfull
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/greenfull.png
+
+- type: tile
+  id: RMC14TileFloorsGrey
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-grey
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/grey.png
+
+- type: tile
+  id: RMC14TileFloorsLoadingareaSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-loadingarea-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/loadingarea_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsOrangefull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-orangefull
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/orangefull.png
+
+- type: tile
+  id: RMC14TileFloorsPanelscorched
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-panelscorched
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/panelscorched.png
+
+- type: tile
+  id: RMC14TileFloorsPlatebot
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-platebot
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/platebot.png
+
+- type: tile
+  id: RMC14TileFloorsPlatebotc
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-platebotc
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/platebotc.png
+
+- type: tile
+  id: RMC14TileFloorsPlating
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-plating
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/plating.png
+
+- type: tile
+  id: RMC14TileFloorsPlatingdmgVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-platingdmg-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/platingdmg_variants.png
+  variants: 3
+  placementVariants: [1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsPurpleSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-purple-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/purple_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsPurplecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-purplecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/purplecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsPurplefull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-purplefull
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/purplefull.png
+
+- type: tile
+  id: RMC14TileFloorsRechargeFloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-recharge-floor
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/recharge_floor.png
+
+- type: tile
+  id: RMC14TileFloorsRedSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-red-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/red_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsRedcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-redcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/redcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsRedfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-redfull
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/redfull.png
+
+- type: tile
+  id: RMC14TileFloorsRockvault
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-rockvault
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/rockvault.png
+
+- type: tile
+  id: RMC14TileFloorsSolarpanel
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-solarpanel
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/solarpanel.png
+
+- type: tile
+  id: RMC14TileFloorsVaultSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-vault-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/vault_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsVoid
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-void
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/void.png
+
+- type: tile
+  id: RMC14TileFloorsWallThermite
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-wall-thermite
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/wall_thermite.png
+
+- type: tile
+  id: RMC14TileFloorsWarnplateSingular
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-warnplate-singular
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/warnplate_singular.png
+
+- type: tile
+  id: RMC14TileFloorsWarnwhiteSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-warnwhite-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/warnwhite_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWarnwhitecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-warnwhitecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/warnwhitecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWhite
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-white
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/white.png
+
+- type: tile
+  id: RMC14TileFloorsWhiteblueSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-whiteblue-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/whiteblue_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWhitebluecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-whitebluecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/whitebluecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWhitegreenSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-whitegreen-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/whitegreen_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWhitegreencornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-whitegreencorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/whitegreencorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWhitegreenvSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-whitegreenv-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/whitegreenv_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWhitepurpleSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-whitepurple-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/whitepurple_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWhitepurplecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-whitepurplecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/whitepurplecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWhiteredSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-whitered-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/whitered_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWhiteredcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-whiteredcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/whiteredcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWhiteyellowSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-whiteyellow-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/whiteyellow_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsWhiteyellowcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-whiteyellowcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/whiteyellowcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsYellowSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-yellow-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/floors/yellow_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileFloorsYellowfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-floors-yellowfull
+  sprite: /Textures/_KS14/RMC14/Tiles/floors/yellowfull.png
+
+- type: tile
+  id: RMC14TileHybrisaNSPAEmblemConcrete2x2A
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-nspa-emblem-concrete-2x2-a
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/NSPA_emblem_concrete_2x2_a.png
+
+- type: tile
+  id: RMC14TileHybrisaNSPAEmblemConcrete2x2B
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-nspa-emblem-concrete-2x2-b
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/NSPA_emblem_concrete_2x2_b.png
+
+- type: tile
+  id: RMC14TileHybrisaNSPAEmblemConcrete2x2C
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-nspa-emblem-concrete-2x2-c
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/NSPA_emblem_concrete_2x2_c.png
+
+- type: tile
+  id: RMC14TileHybrisaNSPAEmblemConcrete2x2D
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-nspa-emblem-concrete-2x2-d
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/NSPA_emblem_concrete_2x2_d.png
+
+- type: tile
+  id: RMC14TileHybrisaNSPAemblem
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-nspaemblem
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/NSPAemblem.png
+
+- type: tile
+  id: RMC14TileHybrisaAsphaltOld
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-asphalt-old
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/asphalt_old.png
+
+- type: tile
+  id: RMC14TileHybrisaAsphaltOldRoadlinesVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-asphalt-old-roadlines-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/asphalt_old_roadlines_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaBeigeBigtile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-beige-bigtile
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/beige_bigtile.png
+
+- type: tile
+  id: RMC14TileHybrisaBeigeFancytileAlt
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-beige-fancytile-alt
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/beige_fancytile_alt.png
+
+- type: tile
+  id: RMC14TileHybrisaBlacktileshiny
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-blacktileshiny
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/blacktileshiny.png
+
+- type: tile
+  id: RMC14TileHybrisaBlackwood
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-blackwood
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/blackwood.png
+
+- type: tile
+  id: RMC14TileHybrisaBluemetalSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-bluemetal-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/bluemetal_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaBluemetalcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-bluemetalcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/bluemetalcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaBluemetalfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-bluemetalfull
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/bluemetalfull.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetDecoPink
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpet-deco-pink
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpet_deco_pink.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetbeige
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetbeige
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetbeige.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetbeigeDeco
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetbeige-deco
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetbeige_deco.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetblack
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetblack
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetblack.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetblackDeco
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetblack-deco
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetblack_deco.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetblue
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetblue
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetblue.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetblueDeco
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetblue-deco
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetblue_deco.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetdarkerblue
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetdarkerblue
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetdarkerblue.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetfadedred
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetfadedred
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetfadedred.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetgreen
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetgreen
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetgreen.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetgreenDeco
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetgreen-deco
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetgreen_deco.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetorangered
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetorangered
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetorangered.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetpatternblue
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetpatternblue
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetpatternblue.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetpatternbrown
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetpatternbrown
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetpatternbrown.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetred
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetred
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetred.png
+
+- type: tile
+  id: RMC14TileHybrisaCarpetredDeco
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-carpetred-deco
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/carpetred_deco.png
+
+- type: tile
+  id: RMC14TileHybrisaCementVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-cement-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/cement_variants.png
+  variants: 3
+  placementVariants: [1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaCementflat
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-cementflat
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/cementflat.png
+
+- type: tile
+  id: RMC14TileHybrisaCuppafloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-cuppafloor
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/cuppafloor.png
+
+- type: tile
+  id: RMC14TileHybrisaDarkerwood
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-darkerwood
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/darkerwood.png
+
+- type: tile
+  id: RMC14TileHybrisaDarkgreyBigtile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-darkgrey-bigtile
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/darkgrey_bigtile.png
+
+- type: tile
+  id: RMC14TileHybrisaDropshipfloorVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-dropshipfloor-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/dropshipfloor_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaDropshipfloorcornerVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-dropshipfloorcorner-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/dropshipfloorcorner_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaDropshipfloorfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-dropshipfloorfull
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/dropshipfloorfull.png
+
+- type: tile
+  id: RMC14TileHybrisaEngPillarVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-eng-pillar-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/eng_pillar_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaEngPillareastVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-eng-pillareast-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/eng_pillareast_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaEngPillarsouthVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-eng-pillarsouth-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/eng_pillarsouth_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaEngPillarwestVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-eng-pillarwest-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/eng_pillarwest_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaEngineerFloor5
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-engineer-floor-5
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/engineer_floor_5.png
+
+- type: tile
+  id: RMC14TileHybrisaEngineerMetalfloor1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-engineer-metalfloor-1
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/engineer_metalfloor_1.png
+
+- type: tile
+  id: RMC14TileHybrisaEngineerMetalfloor4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-engineer-metalfloor-4
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/engineer_metalfloor_4.png
+
+- type: tile
+  id: RMC14TileHybrisaEngineerlight
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-engineerlight
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/engineerlight.png
+
+- type: tile
+  id: RMC14TileHybrisaFloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-floor
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/floor.png
+
+- type: tile
+  id: RMC14TileHybrisaGreenmetalVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-greenmetal-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/greenmetal_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaGreenmetalfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-greenmetalfull
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/greenmetalfull.png
+
+- type: tile
+  id: RMC14TileHybrisaGreyTile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-grey-tile
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/grey_tile.png
+
+- type: tile
+  id: RMC14TileHybrisaGreywood
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-greywood
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/greywood.png
+
+- type: tile
+  id: RMC14TileHybrisaGrimy
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-grimy
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/grimy.png
+
+- type: tile
+  id: RMC14TileHybrisaLightbeigeBigtile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-lightbeige-bigtile
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/lightbeige_bigtile.png
+
+- type: tile
+  id: RMC14TileHybrisaMarshallsemblem
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-marshallsemblem
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/marshallsemblem.png
+
+- type: tile
+  id: RMC14TileHybrisaMarshallsemblemConcrete2x2A
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-marshallsemblem-concrete-2x2-a
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/marshallsemblem_concrete_2x2_a.png
+
+- type: tile
+  id: RMC14TileHybrisaMarshallsemblemConcrete2x2B
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-marshallsemblem-concrete-2x2-b
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/marshallsemblem_concrete_2x2_b.png
+
+- type: tile
+  id: RMC14TileHybrisaMarshallsemblemConcrete2x2C
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-marshallsemblem-concrete-2x2-c
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/marshallsemblem_concrete_2x2_c.png
+
+- type: tile
+  id: RMC14TileHybrisaMarshallsemblemConcrete2x2D
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-marshallsemblem-concrete-2x2-d
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/marshallsemblem_concrete_2x2_d.png
+
+- type: tile
+  id: RMC14TileHybrisaMetalwhitefull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-metalwhitefull
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/metalwhitefull.png
+
+- type: tile
+  id: RMC14TileHybrisaOrangelineSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-orangeline-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/orangeline_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaOrangelinecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-orangelinecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/orangelinecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaOuterhullSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-outerhull-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/outerhull_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaPlating
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-plating
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/plating.png
+
+- type: tile
+  id: RMC14TileHybrisaRampsmallerEast
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-rampsmaller-east
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/rampsmaller_east.png
+
+- type: tile
+  id: RMC14TileHybrisaRampsmallerNorth
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-rampsmaller-north
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/rampsmaller_north.png
+
+- type: tile
+  id: RMC14TileHybrisaRampsmallerSouth
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-rampsmaller-south
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/rampsmaller_south.png
+
+- type: tile
+  id: RMC14TileHybrisaRampsmallerWest
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-rampsmaller-west
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/rampsmaller_west.png
+
+- type: tile
+  id: RMC14TileHybrisaRedwood
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-redwood
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/redwood.png
+
+- type: tile
+  id: RMC14TileHybrisaSidewalkSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-sidewalk-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/sidewalk_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaSidewalkcenterSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-sidewalkcenter-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/sidewalkcenter_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaSidewalkcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-sidewalkcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/sidewalkcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaSidewalkfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-sidewalkfull
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/sidewalkfull.png
+
+- type: tile
+  id: RMC14TileHybrisaSpaceportVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-spaceport-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/spaceport_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaStripeRedEast
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-stripe-red-east
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/stripe_red_east.png
+
+- type: tile
+  id: RMC14TileHybrisaStripeRedNorth
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-stripe-red-north
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/stripe_red_north.png
+
+- type: tile
+  id: RMC14TileHybrisaStripeRedSouth
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-stripe-red-south
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/stripe_red_south.png
+
+- type: tile
+  id: RMC14TileHybrisaStripeRedWest
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-stripe-red-west
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/stripe_red_west.png
+
+- type: tile
+  id: RMC14TileHybrisaSupermartfloor1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-supermartfloor1
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/supermartfloor1.png
+
+- type: tile
+  id: RMC14TileHybrisaSupermartfloor2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-supermartfloor2
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/supermartfloor2.png
+
+- type: tile
+  id: RMC14TileHybrisaTilebeige
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tilebeige
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tilebeige.png
+
+- type: tile
+  id: RMC14TileHybrisaTilebeigecheck
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tilebeigecheck
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tilebeigecheck.png
+
+- type: tile
+  id: RMC14TileHybrisaTilebeigecheckalt
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tilebeigecheckalt
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tilebeigecheckalt.png
+
+- type: tile
+  id: RMC14TileHybrisaTileblack
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tileblack
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tileblack.png
+
+- type: tile
+  id: RMC14TileHybrisaTileblack2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tileblack2
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tileblack2.png
+
+- type: tile
+  id: RMC14TileHybrisaTileblue
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tileblue
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tileblue.png
+
+- type: tile
+  id: RMC14TileHybrisaTilebluecheck
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tilebluecheck
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tilebluecheck.png
+
+- type: tile
+  id: RMC14TileHybrisaTilegreen
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tilegreen
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tilegreen.png
+
+- type: tile
+  id: RMC14TileHybrisaTilegrey
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tilegrey
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tilegrey.png
+
+- type: tile
+  id: RMC14TileHybrisaTilelightbeige
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tilelightbeige
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tilelightbeige.png
+
+- type: tile
+  id: RMC14TileHybrisaTilered
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tilered
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tilered.png
+
+- type: tile
+  id: RMC14TileHybrisaTilewhite
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tilewhite
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tilewhite.png
+
+- type: tile
+  id: RMC14TileHybrisaTilewhitecheck
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-tilewhitecheck
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/tilewhitecheck.png
+
+- type: tile
+  id: RMC14TileHybrisaUnderground
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-underground
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/underground.png
+
+- type: tile
+  id: RMC14TileHybrisaWarningRedFloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-warning-red-floor
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/warning_red_floor.png
+
+- type: tile
+  id: RMC14TileHybrisaWarningYellowFloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-warning-yellow-floor
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/warning_yellow_floor.png
+
+- type: tile
+  id: RMC14TileHybrisaWhitewood
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-whitewood
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/whitewood.png
+
+- type: tile
+  id: RMC14TileHybrisaYellowBigtile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-yellow-bigtile
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/yellow_bigtile.png
+
+- type: tile
+  id: RMC14TileHybrisaZbrownfloorSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-zbrownfloor-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/zbrownfloor_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaZbrownfloorcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-zbrownfloorcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/hybrisa/zbrownfloorcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaZbrownfloorfull1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-zbrownfloorfull1
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/zbrownfloorfull1.png
+
+- type: tile
+  id: RMC14TileKutjevoBlueVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-blue-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/blue_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoBlue3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-blue3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/blue3_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoBlue4SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-blue4-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/blue4_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoCyanVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-cyan-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/cyan_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoCyan3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-cyan3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/cyan3_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoCyan4SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-cyan4-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/cyan4_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoDamagedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-damaged-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/damaged_variants.png
+  variants: 5
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoFakeWoodSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-fake-wood-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/fake_wood_separated_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoFloorVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-floor-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/floor_variants.png
+  variants: 3
+  placementVariants: [1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoFloorGreyVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-floor-grey-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/floor_grey_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoFloorTan
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-floor-tan
+  sprite: /Textures/_KS14/RMC14/Tiles/kutjevo/floor_tan.png
+
+- type: tile
+  id: RMC14TileKutjevoFloorTan2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-floor-tan2
+  sprite: /Textures/_KS14/RMC14/Tiles/kutjevo/floor_tan2.png
+
+- type: tile
+  id: RMC14TileKutjevoFloorTanAlt3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-floor-tan-alt3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/floor_tan_alt3_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoFloorTanAlt4SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-floor-tan-alt4-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/floor_tan_alt4_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoFloorTanGrey3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-floor-tan-grey3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/floor_tan_grey3_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoFloorTanGrey4SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-floor-tan-grey4-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/floor_tan_grey4_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoFloorTanMultiSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-floor-tan-multi-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/floor_tan_multi_separated_variants.png
+  variants: 5
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoFloorscorchedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-floorscorched-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/floorscorched_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoGreenVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-green-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/green_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoGreen3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-green3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/green3_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoGreen4SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-green4-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/green4_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoMultiTilesSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-multi-tiles-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/multi_tiles_separated_variants.png
+  variants: 6
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoOrangeVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-orange-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/orange_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoOrange3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-orange3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/orange3_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoOrange4SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-orange4-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/orange4_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoPanelscorched
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-panelscorched
+  sprite: /Textures/_KS14/RMC14/Tiles/kutjevo/panelscorched.png
+
+- type: tile
+  id: RMC14TileKutjevoPlating
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-plating
+  sprite: /Textures/_KS14/RMC14/Tiles/kutjevo/plating.png
+
+- type: tile
+  id: RMC14TileKutjevoPlatingdmgVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-platingdmg-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/platingdmg_variants.png
+  variants: 3
+  placementVariants: [1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoPurpVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-purp-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/purp_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoPurp3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-purp3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/purp3_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoPurp4SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-purp4-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/purp4_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoRedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-red-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/red_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoRed3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-red3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/red3_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoRed4SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-red4-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/red4_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoYellowVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-yellow-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/yellow_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoYellow3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-yellow3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/yellow3_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileKutjevoYellow4SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-kutjevo-yellow4-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/kutjevo/yellow4_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAsteroidFloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-asteroid-floor
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/asteroid/floor.png
+
+- type: tile
+  id: RMC14TilePlanetAsteroidPlating
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-asteroid-plating
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/asteroid/plating.png
+
+- type: tile
+  id: RMC14TilePlanetAsteroidWarningSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-asteroid-warning-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/asteroid/warning_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetBeachBeach0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beach-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beach_0.png
+
+- type: tile
+  id: RMC14TilePlanetBeachBeach16
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beach-16
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beach_16.png
+
+- type: tile
+  id: RMC14TilePlanetBeachBeach24
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beach-24
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beach_24.png
+
+- type: tile
+  id: RMC14TilePlanetBeachBeach8
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beach-8
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beach_8.png
+
+- type: tile
+  id: RMC14TilePlanetBeachBeachcorner20
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beachcorner2-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beachcorner2_0.png
+
+- type: tile
+  id: RMC14TilePlanetBeachBeachcorner216
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beachcorner2-16
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beachcorner2_16.png
+
+- type: tile
+  id: RMC14TilePlanetBeachBeachcorner224
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beachcorner2-24
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beachcorner2_24.png
+
+- type: tile
+  id: RMC14TilePlanetBeachBeachcorner28
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beachcorner2-8
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beachcorner2_8.png
+
+- type: tile
+  id: RMC14TilePlanetBeachBeachcorner0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beachcorner-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beachcorner_0.png
+
+- type: tile
+  id: RMC14TilePlanetBeachBeachcorner16
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beachcorner-16
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beachcorner_16.png
+
+- type: tile
+  id: RMC14TilePlanetBeachBeachcorner24
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beachcorner-24
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beachcorner_24.png
+
+- type: tile
+  id: RMC14TilePlanetBeachBeachcorner8
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-beachcorner-8
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/beachcorner_8.png
+
+- type: tile
+  id: RMC14TilePlanetBeachGbcorner0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-gbcorner-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/gbcorner_0.png
+
+- type: tile
+  id: RMC14TilePlanetBeachGbcorner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-gbcorner-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/gbcorner_1.png
+
+- type: tile
+  id: RMC14TilePlanetBeachGbcorner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-gbcorner-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/gbcorner_2.png
+
+- type: tile
+  id: RMC14TilePlanetBeachGbcorner3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-gbcorner-3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/gbcorner_3.png
+
+- type: tile
+  id: RMC14TilePlanetBeachGrassbeach0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-grassbeach-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/grassbeach_0.png
+
+- type: tile
+  id: RMC14TilePlanetBeachGrassbeach1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-grassbeach-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/grassbeach_1.png
+
+- type: tile
+  id: RMC14TilePlanetBeachGrassbeach2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-grassbeach-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/grassbeach_2.png
+
+- type: tile
+  id: RMC14TilePlanetBeachGrassbeach3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-beach-grassbeach-3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/beach/grassbeach_3.png
+
+- type: tile
+  id: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-bigred-mars-cave-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/bigred/mars_cave_separated_variants.png
+  variants: 23
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-bigred-mars-dirt-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/bigred/mars_dirt_separated_variants.png
+  variants: 14
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetBigredMarsSandSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-bigred-mars-sand-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/bigred/mars_sand_separated_variants.png
+  variants: 13
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetBrowndirtRoadBrowndirtRoad
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-browndirt-road-browndirt-road
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/browndirt_road/browndirt_road.png
+
+- type: tile
+  id: RMC14TilePlanetCoagulation0SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-0-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/coagulation/0_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetCoagulation1SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-1-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/coagulation/1_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetCoagulation2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/coagulation/2_separated_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetCoagulation3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/coagulation/3_separated_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetCoagulation4SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-4-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/coagulation/4_separated_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetCoagulation5SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-5-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/coagulation/5_separated_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetCoagulation6SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-6-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/coagulation/6_separated_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetCoagulation7SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-7-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/coagulation/7_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetCoagulation772
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-7-7-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/coagulation/7_7-2.png
+
+- type: tile
+  id: RMC14TilePlanetCoagulation782
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-7-8-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/coagulation/7_8-2.png
+
+- type: tile
+  id: RMC14TilePlanetCoagulation8SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-8-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/coagulation/8_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetCoagulationPlating
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-coagulation-plating
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/coagulation/plating.png
+
+- type: tile
+  id: RMC14TilePlanetCorsatPlate
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-corsat-plate
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/corsat/plate.png
+
+- type: tile
+  id: RMC14TilePlanetCorsatSquares
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-corsat-squares
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/corsat/squares.png
+
+- type: tile
+  id: RMC14TilePlanetCorsatSquareswood
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-corsat-squareswood
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/corsat/squareswood.png
+
+- type: tile
+  id: RMC14TilePlanetDesertDesertSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-desert-desert-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/desert/desert_separated_variants.png
+  variants: 6
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-desert-excavation-desert-excavation-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/desert_excavation/desert_excavation_variants.png
+  variants: 60
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-desert-water-shore-shore1-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/desert_water_shore/shore1_separated_variants.png
+  variants: 12
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-desert-water-shore-shore-corner2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/desert_water_shore/shore_corner2_separated_variants.png
+  variants: 12
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-desert-water-shore-shore-edge1-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/desert_water_shore/shore_edge1_separated_variants.png
+  variants: 12
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-desert-water-toxic-shore1-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/desert_water_toxic/shore1_separated_variants.png
+  variants: 12
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-desert-water-toxic-shore-corner2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/desert_water_toxic/shore_corner2_separated_variants.png
+  variants: 12
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-desert-water-toxic-shore-edge1-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/desert_water_toxic/shore_edge1_separated_variants.png
+  variants: 12
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetDirt
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-dirt
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/dirt.png
+
+- type: tile
+  id: RMC14TilePlanetForestForest1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-forest-forest-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/forest/forest_1.png
+
+- type: tile
+  id: RMC14TilePlanetGcircuitGcircuita
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-gcircuit-gcircuita
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/gcircuit/gcircuita.png
+
+- type: tile
+  id: RMC14TilePlanetGrass1Grass
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass1-grass
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass1/grass.png
+
+- type: tile
+  id: RMC14TilePlanetGrass2Grass
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass2-grass
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass2/grass.png
+
+- type: tile
+  id: RMC14TilePlanetGrass3Grass
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass3-grass
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass3/grass.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Corner20
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-corner2-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_corner2_0.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Corner21
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-corner2-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_corner2_1.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Corner22
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-corner2-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_corner2_2.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Corner23
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-corner2-3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_corner2_3.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Corner0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-corner-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_corner_0.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Corner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-corner-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_corner_1.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Corner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-corner-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_corner_2.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Corner3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-corner-3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_corner_3.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Edge0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-edge-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_edge_0.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Edge1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-edge-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_edge_1.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Edge2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-edge-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_edge_2.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirt2Edge3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt2-edge-3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt2_edge_3.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtCorner20
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-corner2-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_corner2_0.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtCorner21
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-corner2-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_corner2_1.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtCorner22
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-corner2-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_corner2_2.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtCorner23
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-corner2-3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_corner2_3.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtCorner0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-corner-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_corner_0.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtCorner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-corner-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_corner_1.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtCorner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-corner-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_corner_2.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtCorner3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-corner-3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_corner_3.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtEdge0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-edge-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_edge_0.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtEdge1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-edge-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_edge_1.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtEdge2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-edge-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_edge_2.png
+
+- type: tile
+  id: RMC14TilePlanetGrassDirtGrassdirtEdge3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass-dirt-grassdirt-edge-3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass_dirt/grassdirt_edge_3.png
+
+- type: tile
+  id: RMC14TilePlanetInteriorPlasticfloor1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-interior-plasticfloor1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/interior/plasticfloor1.png
+
+- type: tile
+  id: RMC14TilePlanetInteriorTatami
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-interior-tatami
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/interior/tatami.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesert1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert1.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionCorner0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-corner0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_corner0.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionCorner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-corner1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_corner1.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionCorner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-corner2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_corner2.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionCorner3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-corner3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_corner3.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionEdge0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-edge0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_edge0.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionEdge1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-edge1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_edge1.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionEdge2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-edge2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_edge2.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionEdge3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-edge3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_edge3.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionEdge4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-edge4
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_edge4.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionEdge5
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-edge5
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_edge5.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionEdge6
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-edge6
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_edge6.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDesertTransitionEdge7
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-desert-transition-edge7
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/desert_transition_edge7.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertDirt2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-dirt2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/dirt2.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertRockVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-rock-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/planet/red_desert/rock_variants.png
+  variants: 3
+  placementVariants: [1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetRedDesertRock2Transition0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-rock2-transition-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/rock2_transition_0.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertRock2Transition1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-rock2-transition-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/rock2_transition_1.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertRock2Transition2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-rock2-transition-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/rock2_transition_2.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertRock2Transition3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-rock2-transition-3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/rock2_transition_3.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertRock2Transition4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-rock2-transition-4
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/rock2_transition_4.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertRock2Transition5
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-rock2-transition-5
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/rock2_transition_5.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertRock2Transition6
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-rock2-transition-6
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/rock2_transition_6.png
+
+- type: tile
+  id: RMC14TilePlanetRedDesertRock2Transition7
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-red-desert-rock2-transition-7
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/red_desert/rock2_transition_7.png
+
+- type: tile
+  id: RMC14TilePlanetRunedSandstoneRunedsandstone
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-runed-sandstone-runedsandstone
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/runed_sandstone/runedsandstone.png
+
+- type: tile
+  id: RMC14TilePlanetSand
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sand
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sand.png
+
+- type: tile
+  id: RMC14TilePlanetShuttleFloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-shuttle-floor
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/shuttle/floor.png
+
+- type: tile
+  id: RMC14TilePlanetShuttleFloor4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-shuttle-floor4
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/shuttle/floor4.png
+
+- type: tile
+  id: RMC14TilePlanetShuttleFloor6
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-shuttle-floor6
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/shuttle/floor6.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeach0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beach-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beach_0.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeach16
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beach-16
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beach_16.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeach24
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beach-24
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beach_24.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeach8
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beach-8
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beach_8.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeachcorner20
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beachcorner2-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beachcorner2_0.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeachcorner216
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beachcorner2-16
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beachcorner2_16.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeachcorner224
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beachcorner2-24
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beachcorner2_24.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeachcorner28
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beachcorner2-8
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beachcorner2_8.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeachcorner0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beachcorner-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beachcorner_0.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeachcorner16
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beachcorner-16
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beachcorner_16.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeachcorner24
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beachcorner-24
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beachcorner_24.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneBeachBeachcorner8
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-beach-beachcorner-8
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_beach/beachcorner_8.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneDesertDesert
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-desert-desert
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_desert/desert.png
+
+- type: tile
+  id: RMC14TilePlanetSorokyneSorokyneDesertDesertDug
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-sorokyne-sorokyne-desert-desert-dug
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/sorokyne/sorokyne_desert/desert_dug.png
+
+- type: tile
+  id: RMC14TilePlanetStrataFloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-strata-floor
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/strata/floor.png
+
+- type: tile
+  id: RMC14TilePlanetWoodWood
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-wood-wood
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/wood/wood.png
+
+- type: tile
+  id: RMC14TilePrisonBlueSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-blue-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/blue_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonBluePlateSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-blue-plate-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/blue_plate_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonBluecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-bluecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/bluecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonBluefullSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-bluefull-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/bluefull_separated_variants.png
+  variants: 3
+  placementVariants: [1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonBrightClean
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-bright-clean
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/bright_clean.png
+
+- type: tile
+  id: RMC14TilePrisonCellStripe0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-cell-stripe-0
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/cell_stripe_0.png
+
+- type: tile
+  id: RMC14TilePrisonCellStripe1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-cell-stripe-1
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/cell_stripe_1.png
+
+- type: tile
+  id: RMC14TilePrisonCellStripe2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-cell-stripe-2
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/cell_stripe_2.png
+
+- type: tile
+  id: RMC14TilePrisonCellStripe3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-cell-stripe-3
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/cell_stripe_3.png
+
+- type: tile
+  id: RMC14TilePrisonDarkbrown2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkbrown2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/darkbrown2_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonDarkbrown3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkbrown3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/darkbrown3_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonDarkbrowncorners2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkbrowncorners2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/darkbrowncorners2_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonDarkbrowncorners3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkbrowncorners3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/darkbrowncorners3_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonDarkbrownfull2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkbrownfull2
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/darkbrownfull2.png
+
+- type: tile
+  id: RMC14TilePrisonDarkpurple2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkpurple2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/darkpurple2_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonDarkpurplecorners2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkpurplecorners2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/darkpurplecorners2_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonDarkpurplefull2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkpurplefull2
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/darkpurplefull2.png
+
+- type: tile
+  id: RMC14TilePrisonDarkred2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkred2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/darkred2_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonDarkredcorners2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkredcorners2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/darkredcorners2_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonDarkredfull2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkredfull2
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/darkredfull2.png
+
+- type: tile
+  id: RMC14TilePrisonDarkyellow2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkyellow2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/darkyellow2_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonDarkyellowcorners2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkyellowcorners2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/darkyellowcorners2_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonDarkyellowfull2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-darkyellowfull2
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/darkyellowfull2.png
+
+- type: tile
+  id: RMC14TilePrisonFloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-floor
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/floor.png
+
+- type: tile
+  id: RMC14TilePrisonFloorMarked
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-floor-marked
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/floor_marked.png
+
+- type: tile
+  id: RMC14TilePrisonFloorPlate
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-floor-plate
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/floor_plate.png
+
+- type: tile
+  id: RMC14TilePrisonGreenSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-green-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/green_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonGreenblueSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-greenblue-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/greenblue_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonGreenbluecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-greenbluecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/greenbluecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonGreencornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-greencorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/greencorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonGreenfullSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-greenfull-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/greenfull_separated_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonKitchen
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-kitchen
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/kitchen.png
+
+- type: tile
+  id: RMC14TilePrisonPanelscorched
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-panelscorched
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/panelscorched.png
+
+- type: tile
+  id: RMC14TilePrisonPlating
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-plating
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/plating.png
+
+- type: tile
+  id: RMC14TilePrisonRamptopEast
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-ramptop-east
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/ramptop_east.png
+
+- type: tile
+  id: RMC14TilePrisonRamptopNorth
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-ramptop-north
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/ramptop_north.png
+
+- type: tile
+  id: RMC14TilePrisonRamptopSouth
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-ramptop-south
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/ramptop_south.png
+
+- type: tile
+  id: RMC14TilePrisonRamptopWest
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-ramptop-west
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/ramptop_west.png
+
+- type: tile
+  id: RMC14TilePrisonRedSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-red-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/red_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonRedcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-redcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/redcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonRedfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-redfull
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/redfull.png
+
+- type: tile
+  id: RMC14TilePrisonSterileWhite
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-sterile-white
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/sterile_white.png
+
+- type: tile
+  id: RMC14TilePrisonWhitegreenSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-whitegreen-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/whitegreen_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonWhitegreencornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-whitegreencorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/whitegreencorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonWhitegreenfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-whitegreenfull
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/whitegreenfull.png
+
+- type: tile
+  id: RMC14TilePrisonWhitepurpleSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-whitepurple-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/whitepurple_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonWhitepurplecornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-whitepurplecorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/whitepurplecorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonWhiteredSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-whitered-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/whitered_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonWhiteredcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-whiteredcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/whiteredcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonYellowSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-yellow-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/yellow_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonYellowcornerSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-yellowcorner-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/prison/yellowcorner_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonYellowfull
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-yellowfull
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/yellowfull.png
+
+- type: tile
+  id: RMC14TileShivaBlueSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-blue-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/blue_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaBluecornersSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-bluecorners-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/bluecorners_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaBluefullSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-bluefull-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/bluefull_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaFloor
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-floor
+  sprite: /Textures/_KS14/RMC14/Tiles/shiva/floor.png
+
+- type: tile
+  id: RMC14TileShivaFloor3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-floor3
+  sprite: /Textures/_KS14/RMC14/Tiles/shiva/floor3.png
+
+- type: tile
+  id: RMC14TileShivaGreenSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-green-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/green_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaGreencornersSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-greencorners-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/greencorners_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaGreenfullSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-greenfull-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/greenfull_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaMetalfoam
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-metalfoam
+  sprite: /Textures/_KS14/RMC14/Tiles/shiva/metalfoam.png
+
+- type: tile
+  id: RMC14TileShivaMultiTilesSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-multi-tiles-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/multi_tiles_separated_variants.png
+  variants: 5
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaPlating
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-plating
+  sprite: /Textures/_KS14/RMC14/Tiles/shiva/plating.png
+
+- type: tile
+  id: RMC14TileShivaPurpleSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-purple-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/purple_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaPurplecornersSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-purplecorners-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/purplecorners_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaPurplefullSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-purplefull-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/purplefull_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaRadiatorTile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-radiator-tile
+  sprite: /Textures/_KS14/RMC14/Tiles/shiva/radiator_tile.png
+
+- type: tile
+  id: RMC14TileShivaRedSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-red-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/red_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaRedcornersSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-redcorners-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/redcorners_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaRedfullSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-redfull-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/redfull_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaWredSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-wred-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/wred_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaWredcornersSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-wredcorners-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/wredcorners_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaWredfullSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-wredfull-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/wredfull_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaYellowSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-yellow-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/yellow_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaYellowcornersSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-yellowcorners-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/yellowcorners_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShivaYellowfullSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shiva-yellowfull-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shiva/yellowfull_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileShuttleInvisible
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shuttle-invisible
+  sprite: /Textures/_KS14/RMC14/Tiles/shuttle/invisible.png
+
+- type: tile
+  id: RMC14TileShuttleRasputinVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-shuttle-rasputin-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/shuttle/rasputin_variants.png
+  variants: 15
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataBlueVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-blue-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/blue_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataBlueSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-blue-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/blue_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataBlueCorner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-blue-corner-1
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/blue_corner_1.png
+
+- type: tile
+  id: RMC14TileStrataBlueCorner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-blue-corner-2
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/blue_corner_2.png
+
+- type: tile
+  id: RMC14TileStrataBlueCorner3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-blue-corner-3
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/blue_corner_3.png
+
+- type: tile
+  id: RMC14TileStrataBlueCorner4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-blue-corner-4
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/blue_corner_4.png
+
+- type: tile
+  id: RMC14TileStrataCyanVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-cyan-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/cyan_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataCyanSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-cyan-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/cyan_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataCyanCorner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-cyan-corner-1
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/cyan_corner_1.png
+
+- type: tile
+  id: RMC14TileStrataCyanCorner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-cyan-corner-2
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/cyan_corner_2.png
+
+- type: tile
+  id: RMC14TileStrataCyanCorner3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-cyan-corner-3
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/cyan_corner_3.png
+
+- type: tile
+  id: RMC14TileStrataCyanCorner4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-cyan-corner-4
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/cyan_corner_4.png
+
+- type: tile
+  id: RMC14TileStrataFakeWood
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-fake-wood
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/fake_wood.png
+
+- type: tile
+  id: RMC14TileStrataFloorVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-floor-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/floor_variants.png
+  variants: 3
+  placementVariants: [1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataGreenVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-green-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/green_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataGreenSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-green-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/green_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataGreenCorner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-green-corner-1
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/green_corner_1.png
+
+- type: tile
+  id: RMC14TileStrataGreenCorner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-green-corner-2
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/green_corner_2.png
+
+- type: tile
+  id: RMC14TileStrataGreenCorner3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-green-corner-3
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/green_corner_3.png
+
+- type: tile
+  id: RMC14TileStrataGreenCorner4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-green-corner-4
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/green_corner_4.png
+
+- type: tile
+  id: RMC14TileStrataGreyMultiTilesVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-grey-multi-tiles-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/grey_multi_tiles_variants.png
+  variants: 6
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataMultiTilesVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-multi-tiles-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/multi_tiles_variants.png
+  variants: 6
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataOrangeCover
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-orange-cover
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/orange_cover.png
+
+- type: tile
+  id: RMC14TileStrataOrangeEdge1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-orange-edge1
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/orange_edge1.png
+
+- type: tile
+  id: RMC14TileStrataOrangeEdge2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-orange-edge2
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/orange_edge2.png
+
+- type: tile
+  id: RMC14TileStrataOrangeEdge3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-orange-edge3
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/orange_edge3.png
+
+- type: tile
+  id: RMC14TileStrataOrangeEdge4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-orange-edge4
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/orange_edge4.png
+
+- type: tile
+  id: RMC14TileStrataOrangeEdge5
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-orange-edge5
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/orange_edge5.png
+
+- type: tile
+  id: RMC14TileStrataOrangeEdge6
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-orange-edge6
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/orange_edge6.png
+
+- type: tile
+  id: RMC14TileStrataOrangeEdge7
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-orange-edge7
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/orange_edge7.png
+
+- type: tile
+  id: RMC14TileStrataOrangeEdge8
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-orange-edge8
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/orange_edge8.png
+
+- type: tile
+  id: RMC14TileStrataOrangeIcornerVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-orange-icorner-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/orange_icorner_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataOrangeTile
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-orange-tile
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/orange_tile.png
+
+- type: tile
+  id: RMC14TileStrataPurpleVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-purple-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/purple_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataPurpleSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-purple-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/purple_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataPurpleCorner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-purple-corner-1
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/purple_corner_1.png
+
+- type: tile
+  id: RMC14TileStrataPurpleCorner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-purple-corner-2
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/purple_corner_2.png
+
+- type: tile
+  id: RMC14TileStrataPurpleCorner3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-purple-corner-3
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/purple_corner_3.png
+
+- type: tile
+  id: RMC14TileStrataPurpleCorner4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-purple-corner-4
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/purple_corner_4.png
+
+- type: tile
+  id: RMC14TileStrataRedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-red-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/red_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataRedSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-red-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/red_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataRedCorner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-red-corner-1
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/red_corner_1.png
+
+- type: tile
+  id: RMC14TileStrataRedCorner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-red-corner-2
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/red_corner_2.png
+
+- type: tile
+  id: RMC14TileStrataRedCorner3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-red-corner-3
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/red_corner_3.png
+
+- type: tile
+  id: RMC14TileStrataRedCorner4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-red-corner-4
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/red_corner_4.png
+
+- type: tile
+  id: RMC14TileStrataWhiteCyan1SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-white-cyan1-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/white_cyan1_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataWhiteCyan2SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-white-cyan2-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/white_cyan2_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataWhiteCyan3SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-white-cyan3-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/white_cyan3_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataWhiteCyan4SeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-white-cyan4-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/white_cyan4_separated_variants.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataYellowVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-yellow-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/yellow_variants.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataYellowSeparatedVariants
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-yellow-separated-variants
+  sprite: /Textures/_KS14/RMC14/Tiles/_variants/strata/yellow_separated_variants.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileStrataYellowCorner1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-yellow-corner-1
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/yellow_corner_1.png
+
+- type: tile
+  id: RMC14TileStrataYellowCorner2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-yellow-corner-2
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/yellow_corner_2.png
+
+- type: tile
+  id: RMC14TileStrataYellowCorner3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-yellow-corner-3
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/yellow_corner_3.png
+
+- type: tile
+  id: RMC14TileStrataYellowCorner4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-strata-yellow-corner-4
+  sprite: /Textures/_KS14/RMC14/Tiles/strata/yellow_corner_4.png
+
+- type: tile
+  id: RMC14TileSupplyDropAlphadrop
+  parent: RMC14BaseFloor
+  name: rmc14-tile-supply-drop-alphadrop
+  sprite: /Textures/_KS14/RMC14/Tiles/supply_drop/alphadrop.png
+
+- type: tile
+  id: RMC14TileSupplyDropBravodrop
+  parent: RMC14BaseFloor
+  name: rmc14-tile-supply-drop-bravodrop
+  sprite: /Textures/_KS14/RMC14/Tiles/supply_drop/bravodrop.png
+
+- type: tile
+  id: RMC14TileSupplyDropCharliedrop
+  parent: RMC14BaseFloor
+  name: rmc14-tile-supply-drop-charliedrop
+  sprite: /Textures/_KS14/RMC14/Tiles/supply_drop/charliedrop.png
+
+- type: tile
+  id: RMC14TileSupplyDropDeltadrop
+  parent: RMC14BaseFloor
+  name: rmc14-tile-supply-drop-deltadrop
+  sprite: /Textures/_KS14/RMC14/Tiles/supply_drop/deltadrop.png
+
+- type: tile
+  id: RMC14TileSupplyDropEchodrop
+  parent: RMC14BaseFloor
+  name: rmc14-tile-supply-drop-echodrop
+  sprite: /Textures/_KS14/RMC14/Tiles/supply_drop/echodrop.png
+
+- type: tile
+  id: RMC14TileVaraderoGreyMultiTiles
+  parent: RMC14BaseFloor
+  name: rmc14-tile-varadero-grey-multi-tiles
+  sprite: /Textures/_KS14/RMC14/Tiles/varadero/grey_multi_tiles.png
+
+- type: tile
+  id: RMC14TileHybrisaEngineerMetalfloor2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-engineer-metalfloor-2
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/engineer_metalfloor_2.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaEngineerMetalfloor3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-engineer-metalfloor-3
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/engineer_metalfloor_3.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaHybrisa0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-hybrisa-0
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/hybrisa_0.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaHybrisa1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-hybrisa-1
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/hybrisa_1.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaHybrisa2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-hybrisa-2
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/hybrisa_2.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileHybrisaHybrisa3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-hybrisa-hybrisa-3
+  sprite: /Textures/_KS14/RMC14/Tiles/hybrisa/hybrisa_3.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoIceIce0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-ice-ice-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_ice/ice_0.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoIceIce0Composite1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-ice-ice-0-composite1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_ice/ice_0_composite1.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoIceIce1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-ice-ice-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_ice/ice_1.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoIceIce2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-ice-ice-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_ice/ice_2.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoSandSand0Var
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-sand-sand-0-var
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_sand/sand_0_var.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoSandSand1RockVar
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-sand-sand-1-rock-var
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_sand/sand_1_rock_var.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoSandSand1Var
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-sand-sand-1-var
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_sand/sand_1_var.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoSandVaradero0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-sand-varadero-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_sand/varadero_0.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoShaleShale1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-shale-shale-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_shale/shale_1.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoShaleShale2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-shale-shale-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_shale/shale_2.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoStrataGrassGrass
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-strata-grass-grass
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_strata_grass/grass.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoStrataGrassGrass1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-strata-grass-grass-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_strata_grass/grass_1.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoStrataGrassGrassMud
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-strata-grass-grass-mud
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_strata_grass/grass_mud.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoStrataGrassGrassMudAlt
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-strata-grass-grass-mud-alt
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_strata_grass/grass_mud_alt.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoTyrargoGrassGrass
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-tyrargo-grass-grass
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_tyrargo_grass/grass.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoTyrargoGrassGrassMud
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-tyrargo-grass-grass-mud
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_tyrargo_grass/grass_mud.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetAutoTyrargoGrassGrassMudAlt
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-auto-tyrargo-grass-grass-mud-alt
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/auto_tyrargo_grass/grass_mud_alt.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetDesertDesert
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-desert-desert
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/desert/desert.png
+  variants: 6
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetGrass
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-grass
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/grass.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetSnow2Snow1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-snow2-snow-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/snow2/snow_1.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetSnow2Snow2
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-snow2-snow-2
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/snow2/snow_2.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetSnow2Snow3
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-snow2-snow-3
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/snow2/snow_3.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetSnow2Snow4
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-snow2-snow-4
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/snow2/snow_4.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetSnow2SnowB0
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-snow2-snow-b-0
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/snow2/snow_b_0.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetSnow2bSnow1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-snow2b-snow-1
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/snow2b/snow_1.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetStrataMultiTiles
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-strata-multi-tiles
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/strata/multi_tiles.png
+  variants: 6
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePlanetWoodWoodBroken
+  parent: RMC14BaseFloor
+  name: rmc14-tile-planet-wood-wood-broken
+  sprite: /Textures/_KS14/RMC14/Tiles/planet/wood/wood-broken.png
+  variants: 7
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonDamaged
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-damaged
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/damaged.png
+  variants: 4
+  placementVariants: [1.0, 1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonFloorscorched
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-floorscorched
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/floorscorched.png
+  variants: 2
+  placementVariants: [1.0, 1.0]
+
+- type: tile
+  id: RMC14TilePrisonPlatingdmg
+  parent: RMC14BaseFloor
+  name: rmc14-tile-prison-platingdmg
+  sprite: /Textures/_KS14/RMC14/Tiles/prison/platingdmg.png
+  variants: 3
+  placementVariants: [1.0, 1.0, 1.0]
+
+- type: tile
+  id: RMC14TileVaraderoLayer1
+  parent: RMC14BaseFloor
+  name: rmc14-tile-varadero-layer1
+  sprite: /Textures/_KS14/RMC14/Tiles/varadero/layer1.png
+  variants: 8
+  placementVariants: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]

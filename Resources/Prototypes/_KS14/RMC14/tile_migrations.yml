@@ -1,0 +1,5798 @@
+# Old per-image tile IDs remain readable in saved maps.
+# Mapped tiles use the combined prototype; variantize the grid to randomize its variants.
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlack0
+  target: RMC14TileAlmayerBlackSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlack1
+  target: RMC14TileAlmayerBlackSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlack2
+  target: RMC14TileAlmayerBlackSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlack3
+  target: RMC14TileAlmayerBlackSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlack4
+  target: RMC14TileAlmayerBlackSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlack5
+  target: RMC14TileAlmayerBlackSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlack6
+  target: RMC14TileAlmayerBlackSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlack7
+  target: RMC14TileAlmayerBlackSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlackcorner1
+  target: RMC14TileAlmayerBlackcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlackcorner2
+  target: RMC14TileAlmayerBlackcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlackcorner3
+  target: RMC14TileAlmayerBlackcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlackcorner4
+  target: RMC14TileAlmayerBlackcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlue0
+  target: RMC14TileAlmayerBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlue1
+  target: RMC14TileAlmayerBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlue2
+  target: RMC14TileAlmayerBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlue3
+  target: RMC14TileAlmayerBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlue4
+  target: RMC14TileAlmayerBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlue5
+  target: RMC14TileAlmayerBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlue6
+  target: RMC14TileAlmayerBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBlue7
+  target: RMC14TileAlmayerBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBluecorner0
+  target: RMC14TileAlmayerBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBluecorner1
+  target: RMC14TileAlmayerBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBluecorner2
+  target: RMC14TileAlmayerBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerBluecorner3
+  target: RMC14TileAlmayerBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerContainmentFloor21
+  target: RMC14TileAlmayerContainmentFloor2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerContainmentFloor23
+  target: RMC14TileAlmayerContainmentFloor2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmerald0
+  target: RMC14TileAlmayerEmeraldSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmerald1
+  target: RMC14TileAlmayerEmeraldSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmerald2
+  target: RMC14TileAlmayerEmeraldSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmerald3
+  target: RMC14TileAlmayerEmeraldSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmerald4
+  target: RMC14TileAlmayerEmeraldSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmerald5
+  target: RMC14TileAlmayerEmeraldSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmerald6
+  target: RMC14TileAlmayerEmeraldSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmerald7
+  target: RMC14TileAlmayerEmeraldSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmeraldcorner0
+  target: RMC14TileAlmayerEmeraldcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmeraldcorner1
+  target: RMC14TileAlmayerEmeraldcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmeraldcorner2
+  target: RMC14TileAlmayerEmeraldcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEmeraldcorner3
+  target: RMC14TileAlmayerEmeraldcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreen0
+  target: RMC14TileAlmayerGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreen1
+  target: RMC14TileAlmayerGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreen2
+  target: RMC14TileAlmayerGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreen3
+  target: RMC14TileAlmayerGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreen4
+  target: RMC14TileAlmayerGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreen5
+  target: RMC14TileAlmayerGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreen6
+  target: RMC14TileAlmayerGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreen7
+  target: RMC14TileAlmayerGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreencorner0
+  target: RMC14TileAlmayerGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreencorner1
+  target: RMC14TileAlmayerGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreencorner2
+  target: RMC14TileAlmayerGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerGreencorner3
+  target: RMC14TileAlmayerGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrange0
+  target: RMC14TileAlmayerOrangeSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrange1
+  target: RMC14TileAlmayerOrangeSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrange2
+  target: RMC14TileAlmayerOrangeSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrange3
+  target: RMC14TileAlmayerOrangeSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrange4
+  target: RMC14TileAlmayerOrangeSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrange5
+  target: RMC14TileAlmayerOrangeSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrange6
+  target: RMC14TileAlmayerOrangeSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrange7
+  target: RMC14TileAlmayerOrangeSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrangecorner0
+  target: RMC14TileAlmayerOrangecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrangecorner1
+  target: RMC14TileAlmayerOrangecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrangecorner2
+  target: RMC14TileAlmayerOrangecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerOrangecorner3
+  target: RMC14TileAlmayerOrangecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRed0
+  target: RMC14TileAlmayerRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRed1
+  target: RMC14TileAlmayerRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRed2
+  target: RMC14TileAlmayerRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRed3
+  target: RMC14TileAlmayerRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRed4
+  target: RMC14TileAlmayerRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRed5
+  target: RMC14TileAlmayerRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRed6
+  target: RMC14TileAlmayerRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRed7
+  target: RMC14TileAlmayerRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRedcorner0
+  target: RMC14TileAlmayerRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRedcorner1
+  target: RMC14TileAlmayerRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRedcorner2
+  target: RMC14TileAlmayerRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerRedcorner3
+  target: RMC14TileAlmayerRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilver0
+  target: RMC14TileAlmayerSilverSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilver1
+  target: RMC14TileAlmayerSilverSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilver2
+  target: RMC14TileAlmayerSilverSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilver3
+  target: RMC14TileAlmayerSilverSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilver4
+  target: RMC14TileAlmayerSilverSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilver5
+  target: RMC14TileAlmayerSilverSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilver6
+  target: RMC14TileAlmayerSilverSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilver7
+  target: RMC14TileAlmayerSilverSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilvercorner0
+  target: RMC14TileAlmayerSilvercornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilvercorner1
+  target: RMC14TileAlmayerSilvercornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilvercorner2
+  target: RMC14TileAlmayerSilvercornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSilvercorner3
+  target: RMC14TileAlmayerSilvercornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSterileGreenSide0
+  target: RMC14TileAlmayerSterileGreenSideSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSterileGreenSide1
+  target: RMC14TileAlmayerSterileGreenSideSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSterileGreenSide2
+  target: RMC14TileAlmayerSterileGreenSideSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSterileGreenSide3
+  target: RMC14TileAlmayerSterileGreenSideSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSterileGreenSide4
+  target: RMC14TileAlmayerSterileGreenSideSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSterileGreenSide5
+  target: RMC14TileAlmayerSterileGreenSideSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSterileGreenSide6
+  target: RMC14TileAlmayerSterileGreenSideSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerSterileGreenSide7
+  target: RMC14TileAlmayerSterileGreenSideSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerTcomms0
+  target: RMC14TileAlmayerTcommsSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerTcomms1
+  target: RMC14TileAlmayerTcommsSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerTestFloor4
+  target: RMC14TileAlmayerTestFloorVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerTestFloor5
+  target: RMC14TileAlmayerTestFloorVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhite0
+  target: RMC14TileAlmayerWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhite1
+  target: RMC14TileAlmayerWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhite2
+  target: RMC14TileAlmayerWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhite3
+  target: RMC14TileAlmayerWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhite4
+  target: RMC14TileAlmayerWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhite5
+  target: RMC14TileAlmayerWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhite6
+  target: RMC14TileAlmayerWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhite7
+  target: RMC14TileAlmayerWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhitecorner0
+  target: RMC14TileAlmayerWhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhitecorner1
+  target: RMC14TileAlmayerWhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhitecorner2
+  target: RMC14TileAlmayerWhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWhitecorner3
+  target: RMC14TileAlmayerWhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWoodBroken2
+  target: RMC14TileAlmayerWoodBrokenVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWoodBroken3
+  target: RMC14TileAlmayerWoodBrokenVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWoodBroken4
+  target: RMC14TileAlmayerWoodBrokenVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWoodBroken5
+  target: RMC14TileAlmayerWoodBrokenVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWoodBroken6
+  target: RMC14TileAlmayerWoodBrokenVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerWoodBroken7
+  target: RMC14TileAlmayerWoodBrokenVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerAiAiSilver0
+  target: RMC14TileAlmayerAiAiSilverSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerAiAiSilver2
+  target: RMC14TileAlmayerAiAiSilverSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerAiAiSilver3
+  target: RMC14TileAlmayerAiAiSilverSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEcho0
+  target: RMC14TileAlmayerEchoEchoSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEcho1
+  target: RMC14TileAlmayerEchoEchoSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEcho2
+  target: RMC14TileAlmayerEchoEchoSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEcho3
+  target: RMC14TileAlmayerEchoEchoSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEcho4
+  target: RMC14TileAlmayerEchoEchoSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEcho5
+  target: RMC14TileAlmayerEchoEchoSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEcho6
+  target: RMC14TileAlmayerEchoEchoSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEcho7
+  target: RMC14TileAlmayerEchoEchoSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEchocorner0
+  target: RMC14TileAlmayerEchoEchocornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEchocorner1
+  target: RMC14TileAlmayerEchoEchocornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEchocorner2
+  target: RMC14TileAlmayerEchoEchocornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerEchoEchocorner3
+  target: RMC14TileAlmayerEchoEchocornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrot0
+  target: RMC14TileAlmayerFoxtrotFoxtrotSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrot1
+  target: RMC14TileAlmayerFoxtrotFoxtrotSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrot2
+  target: RMC14TileAlmayerFoxtrotFoxtrotSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrot3
+  target: RMC14TileAlmayerFoxtrotFoxtrotSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrot4
+  target: RMC14TileAlmayerFoxtrotFoxtrotSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrot5
+  target: RMC14TileAlmayerFoxtrotFoxtrotSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrot6
+  target: RMC14TileAlmayerFoxtrotFoxtrotSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrot7
+  target: RMC14TileAlmayerFoxtrotFoxtrotSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrotcorner0
+  target: RMC14TileAlmayerFoxtrotFoxtrotcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrotcorner1
+  target: RMC14TileAlmayerFoxtrotFoxtrotcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrotcorner2
+  target: RMC14TileAlmayerFoxtrotFoxtrotcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAlmayerFoxtrotFoxtrotcorner3
+  target: RMC14TileAlmayerFoxtrotFoxtrotcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt1
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt2
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt3
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt4
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt5
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt6
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt7
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt8
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt9
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt10
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt11
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt12
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt13
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt14
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt15
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt16
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt17
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement1
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement2
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement3
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement4
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement5
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement6
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement7
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement8
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement9
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement10
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement11
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement12
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement13
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement14
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement15
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement16
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement17
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement18
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement19
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCement20
+  target: RMC14TileAsphaltCementVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached1
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached2
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached3
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached4
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached5
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached6
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached7
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached8
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached9
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached10
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached11
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached12
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached13
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached14
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached15
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached16
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached17
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached18
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached19
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltCementSunbleached20
+  target: RMC14TileAsphaltCementSunbleachedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBlue0
+  target: RMC14TileCorsatBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBlue1
+  target: RMC14TileCorsatBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBlue2
+  target: RMC14TileCorsatBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBlue3
+  target: RMC14TileCorsatBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBlue4
+  target: RMC14TileCorsatBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBlue5
+  target: RMC14TileCorsatBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBlue6
+  target: RMC14TileCorsatBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBlue7
+  target: RMC14TileCorsatBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluecorner0
+  target: RMC14TileCorsatBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluecorner1
+  target: RMC14TileCorsatBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluecorner2
+  target: RMC14TileCorsatBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluecorner3
+  target: RMC14TileCorsatBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegrey0
+  target: RMC14TileCorsatBluegreySeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegrey1
+  target: RMC14TileCorsatBluegreySeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegrey2
+  target: RMC14TileCorsatBluegreySeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegrey3
+  target: RMC14TileCorsatBluegreySeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegrey4
+  target: RMC14TileCorsatBluegreySeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegrey5
+  target: RMC14TileCorsatBluegreySeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegrey6
+  target: RMC14TileCorsatBluegreySeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegrey7
+  target: RMC14TileCorsatBluegreySeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegreycorner0
+  target: RMC14TileCorsatBluegreycornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegreycorner1
+  target: RMC14TileCorsatBluegreycornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegreycorner2
+  target: RMC14TileCorsatBluegreycornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBluegreycorner3
+  target: RMC14TileCorsatBluegreycornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrown0
+  target: RMC14TileCorsatBrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrown1
+  target: RMC14TileCorsatBrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrown2
+  target: RMC14TileCorsatBrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrown3
+  target: RMC14TileCorsatBrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrown4
+  target: RMC14TileCorsatBrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrown5
+  target: RMC14TileCorsatBrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrown6
+  target: RMC14TileCorsatBrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrown7
+  target: RMC14TileCorsatBrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrowncorner0
+  target: RMC14TileCorsatBrowncornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrowncorner1
+  target: RMC14TileCorsatBrowncornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrowncorner2
+  target: RMC14TileCorsatBrowncornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatBrowncorner3
+  target: RMC14TileCorsatBrowncornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreen0
+  target: RMC14TileCorsatDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreen1
+  target: RMC14TileCorsatDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreen2
+  target: RMC14TileCorsatDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreen3
+  target: RMC14TileCorsatDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreen4
+  target: RMC14TileCorsatDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreen5
+  target: RMC14TileCorsatDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreen6
+  target: RMC14TileCorsatDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreen7
+  target: RMC14TileCorsatDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreencorner0
+  target: RMC14TileCorsatDarkgreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreencorner1
+  target: RMC14TileCorsatDarkgreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreencorner2
+  target: RMC14TileCorsatDarkgreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatDarkgreencorner3
+  target: RMC14TileCorsatDarkgreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreen0
+  target: RMC14TileCorsatGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreen1
+  target: RMC14TileCorsatGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreen2
+  target: RMC14TileCorsatGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreen3
+  target: RMC14TileCorsatGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreen4
+  target: RMC14TileCorsatGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreen5
+  target: RMC14TileCorsatGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreen6
+  target: RMC14TileCorsatGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreen7
+  target: RMC14TileCorsatGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreencorner0
+  target: RMC14TileCorsatGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreencorner1
+  target: RMC14TileCorsatGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreencorner2
+  target: RMC14TileCorsatGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreencorner3
+  target: RMC14TileCorsatGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhite0
+  target: RMC14TileCorsatGreenwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhite1
+  target: RMC14TileCorsatGreenwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhite2
+  target: RMC14TileCorsatGreenwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhite3
+  target: RMC14TileCorsatGreenwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhite4
+  target: RMC14TileCorsatGreenwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhite5
+  target: RMC14TileCorsatGreenwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhite6
+  target: RMC14TileCorsatGreenwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhite7
+  target: RMC14TileCorsatGreenwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhitecorner0
+  target: RMC14TileCorsatGreenwhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhitecorner1
+  target: RMC14TileCorsatGreenwhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhitecorner2
+  target: RMC14TileCorsatGreenwhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatGreenwhitecorner3
+  target: RMC14TileCorsatGreenwhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurple0
+  target: RMC14TileCorsatPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurple1
+  target: RMC14TileCorsatPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurple2
+  target: RMC14TileCorsatPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurple3
+  target: RMC14TileCorsatPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurple4
+  target: RMC14TileCorsatPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurple5
+  target: RMC14TileCorsatPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurple6
+  target: RMC14TileCorsatPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurple7
+  target: RMC14TileCorsatPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplecorner0
+  target: RMC14TileCorsatPurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplecorner1
+  target: RMC14TileCorsatPurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplecorner2
+  target: RMC14TileCorsatPurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplecorner3
+  target: RMC14TileCorsatPurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhite0
+  target: RMC14TileCorsatPurplewhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhite1
+  target: RMC14TileCorsatPurplewhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhite2
+  target: RMC14TileCorsatPurplewhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhite3
+  target: RMC14TileCorsatPurplewhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhite4
+  target: RMC14TileCorsatPurplewhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhite5
+  target: RMC14TileCorsatPurplewhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhite6
+  target: RMC14TileCorsatPurplewhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhite7
+  target: RMC14TileCorsatPurplewhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhitecorner0
+  target: RMC14TileCorsatPurplewhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhitecorner1
+  target: RMC14TileCorsatPurplewhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhitecorner2
+  target: RMC14TileCorsatPurplewhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatPurplewhitecorner3
+  target: RMC14TileCorsatPurplewhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRed0
+  target: RMC14TileCorsatRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRed1
+  target: RMC14TileCorsatRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRed2
+  target: RMC14TileCorsatRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRed3
+  target: RMC14TileCorsatRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRed4
+  target: RMC14TileCorsatRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRed5
+  target: RMC14TileCorsatRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRed6
+  target: RMC14TileCorsatRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRed7
+  target: RMC14TileCorsatRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRedcorner0
+  target: RMC14TileCorsatRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRedcorner1
+  target: RMC14TileCorsatRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRedcorner2
+  target: RMC14TileCorsatRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatRedcorner3
+  target: RMC14TileCorsatRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhite0
+  target: RMC14TileCorsatWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhite1
+  target: RMC14TileCorsatWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhite2
+  target: RMC14TileCorsatWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhite3
+  target: RMC14TileCorsatWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhite4
+  target: RMC14TileCorsatWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhite5
+  target: RMC14TileCorsatWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhite6
+  target: RMC14TileCorsatWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhite7
+  target: RMC14TileCorsatWhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitecorner0
+  target: RMC14TileCorsatWhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitecorner1
+  target: RMC14TileCorsatWhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitecorner2
+  target: RMC14TileCorsatWhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitecorner3
+  target: RMC14TileCorsatWhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetan0
+  target: RMC14TileCorsatWhitetanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetan1
+  target: RMC14TileCorsatWhitetanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetan2
+  target: RMC14TileCorsatWhitetanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetan3
+  target: RMC14TileCorsatWhitetanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetan4
+  target: RMC14TileCorsatWhitetanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetan5
+  target: RMC14TileCorsatWhitetanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetan6
+  target: RMC14TileCorsatWhitetanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetan7
+  target: RMC14TileCorsatWhitetanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetancorner0
+  target: RMC14TileCorsatWhitetancornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetancorner1
+  target: RMC14TileCorsatWhitetancornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetancorner2
+  target: RMC14TileCorsatWhitetancornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatWhitetancorner3
+  target: RMC14TileCorsatWhitetancornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellow0
+  target: RMC14TileCorsatYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellow1
+  target: RMC14TileCorsatYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellow2
+  target: RMC14TileCorsatYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellow3
+  target: RMC14TileCorsatYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellow4
+  target: RMC14TileCorsatYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellow5
+  target: RMC14TileCorsatYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellow6
+  target: RMC14TileCorsatYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellow7
+  target: RMC14TileCorsatYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellowcorner0
+  target: RMC14TileCorsatYellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellowcorner1
+  target: RMC14TileCorsatYellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellowcorner2
+  target: RMC14TileCorsatYellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileCorsatYellowcorner3
+  target: RMC14TileCorsatYellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor00
+  target: RMC14TileEscapePodsFloor0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor01
+  target: RMC14TileEscapePodsFloor0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor02
+  target: RMC14TileEscapePodsFloor0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor03
+  target: RMC14TileEscapePodsFloor0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor10
+  target: RMC14TileEscapePodsFloor1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor11
+  target: RMC14TileEscapePodsFloor1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor12
+  target: RMC14TileEscapePodsFloor1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor13
+  target: RMC14TileEscapePodsFloor1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor20
+  target: RMC14TileEscapePodsFloor2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor21
+  target: RMC14TileEscapePodsFloor2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor22
+  target: RMC14TileEscapePodsFloor2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor23
+  target: RMC14TileEscapePodsFloor2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor30
+  target: RMC14TileEscapePodsFloor3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor31
+  target: RMC14TileEscapePodsFloor3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor32
+  target: RMC14TileEscapePodsFloor3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileEscapePodsFloor33
+  target: RMC14TileEscapePodsFloor3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBlue0
+  target: RMC14TileFloorsBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBlue1
+  target: RMC14TileFloorsBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBlue2
+  target: RMC14TileFloorsBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBlue3
+  target: RMC14TileFloorsBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBlue4
+  target: RMC14TileFloorsBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBlue5
+  target: RMC14TileFloorsBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBlue6
+  target: RMC14TileFloorsBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBlue7
+  target: RMC14TileFloorsBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBluecorner0
+  target: RMC14TileFloorsBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBluecorner1
+  target: RMC14TileFloorsBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBluecorner2
+  target: RMC14TileFloorsBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsBluecorner3
+  target: RMC14TileFloorsBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDamaged1
+  target: RMC14TileFloorsDamagedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDamaged2
+  target: RMC14TileFloorsDamagedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDamaged3
+  target: RMC14TileFloorsDamagedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDamaged4
+  target: RMC14TileFloorsDamagedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDamaged5
+  target: RMC14TileFloorsDamagedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkblue0
+  target: RMC14TileFloorsDarkblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkblue1
+  target: RMC14TileFloorsDarkblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkblue2
+  target: RMC14TileFloorsDarkblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkblue3
+  target: RMC14TileFloorsDarkblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkblue4
+  target: RMC14TileFloorsDarkblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkblue5
+  target: RMC14TileFloorsDarkblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkblue6
+  target: RMC14TileFloorsDarkblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkblue7
+  target: RMC14TileFloorsDarkblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbluecorner0
+  target: RMC14TileFloorsDarkbluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbluecorner1
+  target: RMC14TileFloorsDarkbluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbluecorner2
+  target: RMC14TileFloorsDarkbluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbluecorner3
+  target: RMC14TileFloorsDarkbluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrown0
+  target: RMC14TileFloorsDarkbrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrown1
+  target: RMC14TileFloorsDarkbrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrown2
+  target: RMC14TileFloorsDarkbrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrown3
+  target: RMC14TileFloorsDarkbrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrown4
+  target: RMC14TileFloorsDarkbrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrown5
+  target: RMC14TileFloorsDarkbrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrown6
+  target: RMC14TileFloorsDarkbrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrown7
+  target: RMC14TileFloorsDarkbrownSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrowncorner0
+  target: RMC14TileFloorsDarkbrowncornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrowncorner1
+  target: RMC14TileFloorsDarkbrowncornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrowncorner2
+  target: RMC14TileFloorsDarkbrowncornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkbrowncorner3
+  target: RMC14TileFloorsDarkbrowncornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreen0
+  target: RMC14TileFloorsDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreen1
+  target: RMC14TileFloorsDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreen2
+  target: RMC14TileFloorsDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreen3
+  target: RMC14TileFloorsDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreen4
+  target: RMC14TileFloorsDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreen5
+  target: RMC14TileFloorsDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreen6
+  target: RMC14TileFloorsDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreen7
+  target: RMC14TileFloorsDarkgreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreencorner0
+  target: RMC14TileFloorsDarkgreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreencorner1
+  target: RMC14TileFloorsDarkgreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreencorner2
+  target: RMC14TileFloorsDarkgreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkgreencorner3
+  target: RMC14TileFloorsDarkgreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurple0
+  target: RMC14TileFloorsDarkpurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurple1
+  target: RMC14TileFloorsDarkpurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurple2
+  target: RMC14TileFloorsDarkpurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurple3
+  target: RMC14TileFloorsDarkpurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurple4
+  target: RMC14TileFloorsDarkpurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurple5
+  target: RMC14TileFloorsDarkpurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurple6
+  target: RMC14TileFloorsDarkpurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurple7
+  target: RMC14TileFloorsDarkpurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurplecorner0
+  target: RMC14TileFloorsDarkpurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurplecorner1
+  target: RMC14TileFloorsDarkpurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurplecorner2
+  target: RMC14TileFloorsDarkpurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkpurplecorner3
+  target: RMC14TileFloorsDarkpurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkred0
+  target: RMC14TileFloorsDarkredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkred1
+  target: RMC14TileFloorsDarkredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkred2
+  target: RMC14TileFloorsDarkredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkred3
+  target: RMC14TileFloorsDarkredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkred4
+  target: RMC14TileFloorsDarkredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkred5
+  target: RMC14TileFloorsDarkredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkred6
+  target: RMC14TileFloorsDarkredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkred7
+  target: RMC14TileFloorsDarkredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkredcorner0
+  target: RMC14TileFloorsDarkredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkredcorner1
+  target: RMC14TileFloorsDarkredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkredcorner2
+  target: RMC14TileFloorsDarkredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkredcorner3
+  target: RMC14TileFloorsDarkredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellow0
+  target: RMC14TileFloorsDarkyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellow1
+  target: RMC14TileFloorsDarkyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellow2
+  target: RMC14TileFloorsDarkyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellow3
+  target: RMC14TileFloorsDarkyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellow4
+  target: RMC14TileFloorsDarkyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellow5
+  target: RMC14TileFloorsDarkyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellow6
+  target: RMC14TileFloorsDarkyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellow7
+  target: RMC14TileFloorsDarkyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellowcorner0
+  target: RMC14TileFloorsDarkyellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellowcorner1
+  target: RMC14TileFloorsDarkyellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellowcorner2
+  target: RMC14TileFloorsDarkyellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsDarkyellowcorner3
+  target: RMC14TileFloorsDarkyellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreen0
+  target: RMC14TileFloorsGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreen1
+  target: RMC14TileFloorsGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreen2
+  target: RMC14TileFloorsGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreen3
+  target: RMC14TileFloorsGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreen4
+  target: RMC14TileFloorsGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreen5
+  target: RMC14TileFloorsGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreen6
+  target: RMC14TileFloorsGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreen7
+  target: RMC14TileFloorsGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreencorner0
+  target: RMC14TileFloorsGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreencorner1
+  target: RMC14TileFloorsGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreencorner2
+  target: RMC14TileFloorsGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsGreencorner3
+  target: RMC14TileFloorsGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsLoadingarea0
+  target: RMC14TileFloorsLoadingareaSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsLoadingarea1
+  target: RMC14TileFloorsLoadingareaSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsLoadingarea2
+  target: RMC14TileFloorsLoadingareaSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsLoadingarea3
+  target: RMC14TileFloorsLoadingareaSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPlatingdmg1
+  target: RMC14TileFloorsPlatingdmgVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPlatingdmg2
+  target: RMC14TileFloorsPlatingdmgVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPlatingdmg3
+  target: RMC14TileFloorsPlatingdmgVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurple0
+  target: RMC14TileFloorsPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurple1
+  target: RMC14TileFloorsPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurple2
+  target: RMC14TileFloorsPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurple3
+  target: RMC14TileFloorsPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurple4
+  target: RMC14TileFloorsPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurple5
+  target: RMC14TileFloorsPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurple6
+  target: RMC14TileFloorsPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurple7
+  target: RMC14TileFloorsPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurplecorner0
+  target: RMC14TileFloorsPurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurplecorner1
+  target: RMC14TileFloorsPurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurplecorner2
+  target: RMC14TileFloorsPurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsPurplecorner3
+  target: RMC14TileFloorsPurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRed0
+  target: RMC14TileFloorsRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRed1
+  target: RMC14TileFloorsRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRed2
+  target: RMC14TileFloorsRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRed3
+  target: RMC14TileFloorsRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRed4
+  target: RMC14TileFloorsRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRed5
+  target: RMC14TileFloorsRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRed6
+  target: RMC14TileFloorsRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRed7
+  target: RMC14TileFloorsRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRedcorner0
+  target: RMC14TileFloorsRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRedcorner1
+  target: RMC14TileFloorsRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRedcorner2
+  target: RMC14TileFloorsRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsRedcorner3
+  target: RMC14TileFloorsRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsVault0
+  target: RMC14TileFloorsVaultSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsVault1
+  target: RMC14TileFloorsVaultSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsVault2
+  target: RMC14TileFloorsVaultSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsVault3
+  target: RMC14TileFloorsVaultSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsVault4
+  target: RMC14TileFloorsVaultSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsVault5
+  target: RMC14TileFloorsVaultSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsVault6
+  target: RMC14TileFloorsVaultSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsVault7
+  target: RMC14TileFloorsVaultSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhite0
+  target: RMC14TileFloorsWarnwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhite1
+  target: RMC14TileFloorsWarnwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhite2
+  target: RMC14TileFloorsWarnwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhite3
+  target: RMC14TileFloorsWarnwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhite4
+  target: RMC14TileFloorsWarnwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhite5
+  target: RMC14TileFloorsWarnwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhite6
+  target: RMC14TileFloorsWarnwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhite7
+  target: RMC14TileFloorsWarnwhiteSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhitecorner0
+  target: RMC14TileFloorsWarnwhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhitecorner1
+  target: RMC14TileFloorsWarnwhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhitecorner2
+  target: RMC14TileFloorsWarnwhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWarnwhitecorner3
+  target: RMC14TileFloorsWarnwhitecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteblue0
+  target: RMC14TileFloorsWhiteblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteblue1
+  target: RMC14TileFloorsWhiteblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteblue2
+  target: RMC14TileFloorsWhiteblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteblue3
+  target: RMC14TileFloorsWhiteblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteblue4
+  target: RMC14TileFloorsWhiteblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteblue5
+  target: RMC14TileFloorsWhiteblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteblue6
+  target: RMC14TileFloorsWhiteblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteblue7
+  target: RMC14TileFloorsWhiteblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitebluecorner0
+  target: RMC14TileFloorsWhitebluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitebluecorner1
+  target: RMC14TileFloorsWhitebluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitebluecorner2
+  target: RMC14TileFloorsWhitebluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitebluecorner3
+  target: RMC14TileFloorsWhitebluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreen0
+  target: RMC14TileFloorsWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreen1
+  target: RMC14TileFloorsWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreen2
+  target: RMC14TileFloorsWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreen3
+  target: RMC14TileFloorsWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreen4
+  target: RMC14TileFloorsWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreen5
+  target: RMC14TileFloorsWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreen6
+  target: RMC14TileFloorsWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreen7
+  target: RMC14TileFloorsWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreencorner0
+  target: RMC14TileFloorsWhitegreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreencorner1
+  target: RMC14TileFloorsWhitegreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreencorner2
+  target: RMC14TileFloorsWhitegreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreencorner3
+  target: RMC14TileFloorsWhitegreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreenv1
+  target: RMC14TileFloorsWhitegreenvSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreenv2
+  target: RMC14TileFloorsWhitegreenvSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreenv3
+  target: RMC14TileFloorsWhitegreenvSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreenv4
+  target: RMC14TileFloorsWhitegreenvSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreenv5
+  target: RMC14TileFloorsWhitegreenvSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreenv6
+  target: RMC14TileFloorsWhitegreenvSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreenv7
+  target: RMC14TileFloorsWhitegreenvSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitegreenv8
+  target: RMC14TileFloorsWhitegreenvSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurple1
+  target: RMC14TileFloorsWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurple2
+  target: RMC14TileFloorsWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurple3
+  target: RMC14TileFloorsWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurple4
+  target: RMC14TileFloorsWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurple5
+  target: RMC14TileFloorsWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurple6
+  target: RMC14TileFloorsWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurple7
+  target: RMC14TileFloorsWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurple8
+  target: RMC14TileFloorsWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurplecorner1
+  target: RMC14TileFloorsWhitepurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurplecorner2
+  target: RMC14TileFloorsWhitepurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurplecorner3
+  target: RMC14TileFloorsWhitepurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitepurplecorner4
+  target: RMC14TileFloorsWhitepurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitered0
+  target: RMC14TileFloorsWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitered1
+  target: RMC14TileFloorsWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitered2
+  target: RMC14TileFloorsWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitered3
+  target: RMC14TileFloorsWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitered4
+  target: RMC14TileFloorsWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitered5
+  target: RMC14TileFloorsWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitered6
+  target: RMC14TileFloorsWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhitered7
+  target: RMC14TileFloorsWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteredcorner0
+  target: RMC14TileFloorsWhiteredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteredcorner1
+  target: RMC14TileFloorsWhiteredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteredcorner2
+  target: RMC14TileFloorsWhiteredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteredcorner3
+  target: RMC14TileFloorsWhiteredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellow0
+  target: RMC14TileFloorsWhiteyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellow1
+  target: RMC14TileFloorsWhiteyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellow2
+  target: RMC14TileFloorsWhiteyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellow3
+  target: RMC14TileFloorsWhiteyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellow4
+  target: RMC14TileFloorsWhiteyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellow5
+  target: RMC14TileFloorsWhiteyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellow6
+  target: RMC14TileFloorsWhiteyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellow7
+  target: RMC14TileFloorsWhiteyellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellowcorner0
+  target: RMC14TileFloorsWhiteyellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellowcorner1
+  target: RMC14TileFloorsWhiteyellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellowcorner2
+  target: RMC14TileFloorsWhiteyellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsWhiteyellowcorner3
+  target: RMC14TileFloorsWhiteyellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsYellow0
+  target: RMC14TileFloorsYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsYellow1
+  target: RMC14TileFloorsYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsYellow2
+  target: RMC14TileFloorsYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsYellow3
+  target: RMC14TileFloorsYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsYellow4
+  target: RMC14TileFloorsYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsYellow5
+  target: RMC14TileFloorsYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsYellow6
+  target: RMC14TileFloorsYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileFloorsYellow7
+  target: RMC14TileFloorsYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaAsphaltOldRoadlines3
+  target: RMC14TileHybrisaAsphaltOldRoadlinesVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaAsphaltOldRoadlines4
+  target: RMC14TileHybrisaAsphaltOldRoadlinesVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetal1
+  target: RMC14TileHybrisaBluemetalSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetal2
+  target: RMC14TileHybrisaBluemetalSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetal3
+  target: RMC14TileHybrisaBluemetalSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetal4
+  target: RMC14TileHybrisaBluemetalSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetal5
+  target: RMC14TileHybrisaBluemetalSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetal6
+  target: RMC14TileHybrisaBluemetalSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetal7
+  target: RMC14TileHybrisaBluemetalSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetal8
+  target: RMC14TileHybrisaBluemetalSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetalcorner1
+  target: RMC14TileHybrisaBluemetalcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetalcorner2
+  target: RMC14TileHybrisaBluemetalcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetalcorner3
+  target: RMC14TileHybrisaBluemetalcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaBluemetalcorner4
+  target: RMC14TileHybrisaBluemetalcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaCement1
+  target: RMC14TileHybrisaCementVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaCement2
+  target: RMC14TileHybrisaCementVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaCement3
+  target: RMC14TileHybrisaCementVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaDropshipfloor1
+  target: RMC14TileHybrisaDropshipfloorVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaDropshipfloor2
+  target: RMC14TileHybrisaDropshipfloorVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaDropshipfloor3
+  target: RMC14TileHybrisaDropshipfloorVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaDropshipfloor4
+  target: RMC14TileHybrisaDropshipfloorVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaDropshipfloorcorner1
+  target: RMC14TileHybrisaDropshipfloorcornerVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaDropshipfloorcorner2
+  target: RMC14TileHybrisaDropshipfloorcornerVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillar1
+  target: RMC14TileHybrisaEngPillarVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillar2
+  target: RMC14TileHybrisaEngPillarVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillar3
+  target: RMC14TileHybrisaEngPillarVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillar4
+  target: RMC14TileHybrisaEngPillarVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillareast1
+  target: RMC14TileHybrisaEngPillareastVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillareast2
+  target: RMC14TileHybrisaEngPillareastVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillareast3
+  target: RMC14TileHybrisaEngPillareastVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillareast4
+  target: RMC14TileHybrisaEngPillareastVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillarsouth1
+  target: RMC14TileHybrisaEngPillarsouthVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillarsouth2
+  target: RMC14TileHybrisaEngPillarsouthVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillarsouth3
+  target: RMC14TileHybrisaEngPillarsouthVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillarsouth4
+  target: RMC14TileHybrisaEngPillarsouthVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillarwest1
+  target: RMC14TileHybrisaEngPillarwestVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillarwest2
+  target: RMC14TileHybrisaEngPillarwestVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillarwest3
+  target: RMC14TileHybrisaEngPillarwestVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaEngPillarwest4
+  target: RMC14TileHybrisaEngPillarwestVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaGreenmetal1
+  target: RMC14TileHybrisaGreenmetalVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaGreenmetal2
+  target: RMC14TileHybrisaGreenmetalVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaGreenmetal3
+  target: RMC14TileHybrisaGreenmetalVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaGreenmetal4
+  target: RMC14TileHybrisaGreenmetalVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaGreenmetal5
+  target: RMC14TileHybrisaGreenmetalVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaGreenmetal6
+  target: RMC14TileHybrisaGreenmetalVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaGreenmetal7
+  target: RMC14TileHybrisaGreenmetalVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaGreenmetal8
+  target: RMC14TileHybrisaGreenmetalVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangeline1
+  target: RMC14TileHybrisaOrangelineSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangeline2
+  target: RMC14TileHybrisaOrangelineSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangeline3
+  target: RMC14TileHybrisaOrangelineSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangeline4
+  target: RMC14TileHybrisaOrangelineSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangeline5
+  target: RMC14TileHybrisaOrangelineSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangeline6
+  target: RMC14TileHybrisaOrangelineSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangeline7
+  target: RMC14TileHybrisaOrangelineSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangeline8
+  target: RMC14TileHybrisaOrangelineSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangelinecorner1
+  target: RMC14TileHybrisaOrangelinecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangelinecorner2
+  target: RMC14TileHybrisaOrangelinecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangelinecorner3
+  target: RMC14TileHybrisaOrangelinecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOrangelinecorner4
+  target: RMC14TileHybrisaOrangelinecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOuterhull1
+  target: RMC14TileHybrisaOuterhullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOuterhull2
+  target: RMC14TileHybrisaOuterhullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOuterhull3
+  target: RMC14TileHybrisaOuterhullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOuterhull4
+  target: RMC14TileHybrisaOuterhullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOuterhull5
+  target: RMC14TileHybrisaOuterhullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOuterhull6
+  target: RMC14TileHybrisaOuterhullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOuterhull7
+  target: RMC14TileHybrisaOuterhullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaOuterhull8
+  target: RMC14TileHybrisaOuterhullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalk1
+  target: RMC14TileHybrisaSidewalkSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalk2
+  target: RMC14TileHybrisaSidewalkSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalk3
+  target: RMC14TileHybrisaSidewalkSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalk4
+  target: RMC14TileHybrisaSidewalkSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalk5
+  target: RMC14TileHybrisaSidewalkSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalk6
+  target: RMC14TileHybrisaSidewalkSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalk7
+  target: RMC14TileHybrisaSidewalkSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalk8
+  target: RMC14TileHybrisaSidewalkSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalkcenter1
+  target: RMC14TileHybrisaSidewalkcenterSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalkcenter2
+  target: RMC14TileHybrisaSidewalkcenterSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalkcenter3
+  target: RMC14TileHybrisaSidewalkcenterSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalkcenter4
+  target: RMC14TileHybrisaSidewalkcenterSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalkcorner1
+  target: RMC14TileHybrisaSidewalkcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalkcorner2
+  target: RMC14TileHybrisaSidewalkcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalkcorner3
+  target: RMC14TileHybrisaSidewalkcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSidewalkcorner4
+  target: RMC14TileHybrisaSidewalkcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSpaceport1
+  target: RMC14TileHybrisaSpaceportVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaSpaceport2
+  target: RMC14TileHybrisaSpaceportVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloor1
+  target: RMC14TileHybrisaZbrownfloorSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloor2
+  target: RMC14TileHybrisaZbrownfloorSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloor3
+  target: RMC14TileHybrisaZbrownfloorSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloor4
+  target: RMC14TileHybrisaZbrownfloorSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloor5
+  target: RMC14TileHybrisaZbrownfloorSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloor6
+  target: RMC14TileHybrisaZbrownfloorSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloor7
+  target: RMC14TileHybrisaZbrownfloorSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloor8
+  target: RMC14TileHybrisaZbrownfloorSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloorcorner1
+  target: RMC14TileHybrisaZbrownfloorcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloorcorner2
+  target: RMC14TileHybrisaZbrownfloorcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloorcorner3
+  target: RMC14TileHybrisaZbrownfloorcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileHybrisaZbrownfloorcorner4
+  target: RMC14TileHybrisaZbrownfloorcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue1
+  target: RMC14TileKutjevoBlueVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue2
+  target: RMC14TileKutjevoBlueVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue30
+  target: RMC14TileKutjevoBlue3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue31
+  target: RMC14TileKutjevoBlue3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue32
+  target: RMC14TileKutjevoBlue3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue33
+  target: RMC14TileKutjevoBlue3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue34
+  target: RMC14TileKutjevoBlue3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue35
+  target: RMC14TileKutjevoBlue3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue36
+  target: RMC14TileKutjevoBlue3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue37
+  target: RMC14TileKutjevoBlue3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue40
+  target: RMC14TileKutjevoBlue4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue41
+  target: RMC14TileKutjevoBlue4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue42
+  target: RMC14TileKutjevoBlue4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoBlue43
+  target: RMC14TileKutjevoBlue4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan1
+  target: RMC14TileKutjevoCyanVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan2
+  target: RMC14TileKutjevoCyanVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan30
+  target: RMC14TileKutjevoCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan31
+  target: RMC14TileKutjevoCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan32
+  target: RMC14TileKutjevoCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan33
+  target: RMC14TileKutjevoCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan34
+  target: RMC14TileKutjevoCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan35
+  target: RMC14TileKutjevoCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan36
+  target: RMC14TileKutjevoCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan37
+  target: RMC14TileKutjevoCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan40
+  target: RMC14TileKutjevoCyan4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan41
+  target: RMC14TileKutjevoCyan4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan42
+  target: RMC14TileKutjevoCyan4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoCyan43
+  target: RMC14TileKutjevoCyan4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoDamaged1
+  target: RMC14TileKutjevoDamagedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoDamaged2
+  target: RMC14TileKutjevoDamagedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoDamaged3
+  target: RMC14TileKutjevoDamagedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoDamaged4
+  target: RMC14TileKutjevoDamagedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoDamaged5
+  target: RMC14TileKutjevoDamagedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFakeWood0
+  target: RMC14TileKutjevoFakeWoodSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFakeWood1
+  target: RMC14TileKutjevoFakeWoodSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloor2
+  target: RMC14TileKutjevoFloorVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloor3
+  target: RMC14TileKutjevoFloorVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorGrey1
+  target: RMC14TileKutjevoFloorGreyVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorGrey2
+  target: RMC14TileKutjevoFloorGreyVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt30
+  target: RMC14TileKutjevoFloorTanAlt3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt31
+  target: RMC14TileKutjevoFloorTanAlt3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt32
+  target: RMC14TileKutjevoFloorTanAlt3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt33
+  target: RMC14TileKutjevoFloorTanAlt3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt34
+  target: RMC14TileKutjevoFloorTanAlt3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt35
+  target: RMC14TileKutjevoFloorTanAlt3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt36
+  target: RMC14TileKutjevoFloorTanAlt3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt37
+  target: RMC14TileKutjevoFloorTanAlt3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt40
+  target: RMC14TileKutjevoFloorTanAlt4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt41
+  target: RMC14TileKutjevoFloorTanAlt4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt42
+  target: RMC14TileKutjevoFloorTanAlt4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanAlt43
+  target: RMC14TileKutjevoFloorTanAlt4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey30
+  target: RMC14TileKutjevoFloorTanGrey3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey31
+  target: RMC14TileKutjevoFloorTanGrey3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey32
+  target: RMC14TileKutjevoFloorTanGrey3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey33
+  target: RMC14TileKutjevoFloorTanGrey3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey34
+  target: RMC14TileKutjevoFloorTanGrey3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey35
+  target: RMC14TileKutjevoFloorTanGrey3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey36
+  target: RMC14TileKutjevoFloorTanGrey3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey37
+  target: RMC14TileKutjevoFloorTanGrey3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey40
+  target: RMC14TileKutjevoFloorTanGrey4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey41
+  target: RMC14TileKutjevoFloorTanGrey4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey42
+  target: RMC14TileKutjevoFloorTanGrey4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanGrey43
+  target: RMC14TileKutjevoFloorTanGrey4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanMulti0
+  target: RMC14TileKutjevoFloorTanMultiSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanMulti1
+  target: RMC14TileKutjevoFloorTanMultiSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanMulti2
+  target: RMC14TileKutjevoFloorTanMultiSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanMulti3
+  target: RMC14TileKutjevoFloorTanMultiSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorTanMulti4
+  target: RMC14TileKutjevoFloorTanMultiSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorscorched1
+  target: RMC14TileKutjevoFloorscorchedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloorscorched2
+  target: RMC14TileKutjevoFloorscorchedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen1
+  target: RMC14TileKutjevoGreenVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen2
+  target: RMC14TileKutjevoGreenVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen30
+  target: RMC14TileKutjevoGreen3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen31
+  target: RMC14TileKutjevoGreen3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen32
+  target: RMC14TileKutjevoGreen3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen33
+  target: RMC14TileKutjevoGreen3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen34
+  target: RMC14TileKutjevoGreen3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen35
+  target: RMC14TileKutjevoGreen3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen36
+  target: RMC14TileKutjevoGreen3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen37
+  target: RMC14TileKutjevoGreen3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen40
+  target: RMC14TileKutjevoGreen4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen41
+  target: RMC14TileKutjevoGreen4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen42
+  target: RMC14TileKutjevoGreen4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoGreen43
+  target: RMC14TileKutjevoGreen4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoMultiTiles0
+  target: RMC14TileKutjevoMultiTilesSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoMultiTiles1
+  target: RMC14TileKutjevoMultiTilesSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoMultiTiles2
+  target: RMC14TileKutjevoMultiTilesSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoMultiTiles3
+  target: RMC14TileKutjevoMultiTilesSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoMultiTiles4
+  target: RMC14TileKutjevoMultiTilesSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoMultiTiles5
+  target: RMC14TileKutjevoMultiTilesSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange1
+  target: RMC14TileKutjevoOrangeVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange2
+  target: RMC14TileKutjevoOrangeVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange30
+  target: RMC14TileKutjevoOrange3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange31
+  target: RMC14TileKutjevoOrange3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange32
+  target: RMC14TileKutjevoOrange3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange33
+  target: RMC14TileKutjevoOrange3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange34
+  target: RMC14TileKutjevoOrange3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange35
+  target: RMC14TileKutjevoOrange3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange36
+  target: RMC14TileKutjevoOrange3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange37
+  target: RMC14TileKutjevoOrange3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange40
+  target: RMC14TileKutjevoOrange4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange41
+  target: RMC14TileKutjevoOrange4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange42
+  target: RMC14TileKutjevoOrange4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoOrange43
+  target: RMC14TileKutjevoOrange4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPlatingdmg1
+  target: RMC14TileKutjevoPlatingdmgVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPlatingdmg2
+  target: RMC14TileKutjevoPlatingdmgVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPlatingdmg3
+  target: RMC14TileKutjevoPlatingdmgVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp1
+  target: RMC14TileKutjevoPurpVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp2
+  target: RMC14TileKutjevoPurpVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp30
+  target: RMC14TileKutjevoPurp3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp31
+  target: RMC14TileKutjevoPurp3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp32
+  target: RMC14TileKutjevoPurp3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp33
+  target: RMC14TileKutjevoPurp3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp34
+  target: RMC14TileKutjevoPurp3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp35
+  target: RMC14TileKutjevoPurp3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp36
+  target: RMC14TileKutjevoPurp3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp37
+  target: RMC14TileKutjevoPurp3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp40
+  target: RMC14TileKutjevoPurp4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp41
+  target: RMC14TileKutjevoPurp4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp42
+  target: RMC14TileKutjevoPurp4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoPurp43
+  target: RMC14TileKutjevoPurp4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed1
+  target: RMC14TileKutjevoRedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed2
+  target: RMC14TileKutjevoRedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed30
+  target: RMC14TileKutjevoRed3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed31
+  target: RMC14TileKutjevoRed3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed32
+  target: RMC14TileKutjevoRed3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed33
+  target: RMC14TileKutjevoRed3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed34
+  target: RMC14TileKutjevoRed3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed35
+  target: RMC14TileKutjevoRed3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed36
+  target: RMC14TileKutjevoRed3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed37
+  target: RMC14TileKutjevoRed3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed40
+  target: RMC14TileKutjevoRed4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed41
+  target: RMC14TileKutjevoRed4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed42
+  target: RMC14TileKutjevoRed4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoRed43
+  target: RMC14TileKutjevoRed4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow1
+  target: RMC14TileKutjevoYellowVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow2
+  target: RMC14TileKutjevoYellowVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow30
+  target: RMC14TileKutjevoYellow3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow31
+  target: RMC14TileKutjevoYellow3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow32
+  target: RMC14TileKutjevoYellow3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow33
+  target: RMC14TileKutjevoYellow3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow34
+  target: RMC14TileKutjevoYellow3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow35
+  target: RMC14TileKutjevoYellow3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow36
+  target: RMC14TileKutjevoYellow3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow37
+  target: RMC14TileKutjevoYellow3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow40
+  target: RMC14TileKutjevoYellow4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow41
+  target: RMC14TileKutjevoYellow4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow42
+  target: RMC14TileKutjevoYellow4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoYellow43
+  target: RMC14TileKutjevoYellow4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetAsteroidWarning0
+  target: RMC14TilePlanetAsteroidWarningSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetAsteroidWarning1
+  target: RMC14TilePlanetAsteroidWarningSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetAsteroidWarning2
+  target: RMC14TilePlanetAsteroidWarningSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetAsteroidWarning3
+  target: RMC14TilePlanetAsteroidWarningSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetAsteroidWarning4
+  target: RMC14TilePlanetAsteroidWarningSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetAsteroidWarning5
+  target: RMC14TilePlanetAsteroidWarningSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetAsteroidWarning6
+  target: RMC14TilePlanetAsteroidWarningSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetAsteroidWarning7
+  target: RMC14TilePlanetAsteroidWarningSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave1
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave2
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave3
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave4
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave5
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave6
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave7
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave8
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave9
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave10
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave11
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave12
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave13
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave14
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave15
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave16
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave17
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave18
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave19
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave20
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave21
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave22
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsCave23
+  target: RMC14TilePlanetBigredMarsCaveSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt1
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt2
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt3
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt4
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt5
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt6
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt7
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt8
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt9
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt10
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt11
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt12
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt13
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsDirt14
+  target: RMC14TilePlanetBigredMarsDirtSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand1
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand2
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand3
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand4
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand5
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand6
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand7
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand8
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand9
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand10
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand11
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand12
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetBigredMarsSand13
+  target: RMC14TilePlanetBigredMarsSandSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation00
+  target: RMC14TilePlanetCoagulation0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation01
+  target: RMC14TilePlanetCoagulation0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation02
+  target: RMC14TilePlanetCoagulation0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation04
+  target: RMC14TilePlanetCoagulation0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation05
+  target: RMC14TilePlanetCoagulation0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation06
+  target: RMC14TilePlanetCoagulation0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation07
+  target: RMC14TilePlanetCoagulation0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation08
+  target: RMC14TilePlanetCoagulation0SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation10
+  target: RMC14TilePlanetCoagulation1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation11
+  target: RMC14TilePlanetCoagulation1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation17
+  target: RMC14TilePlanetCoagulation1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation18
+  target: RMC14TilePlanetCoagulation1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation20
+  target: RMC14TilePlanetCoagulation2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation28
+  target: RMC14TilePlanetCoagulation2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation30
+  target: RMC14TilePlanetCoagulation3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation38
+  target: RMC14TilePlanetCoagulation3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation40
+  target: RMC14TilePlanetCoagulation4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation48
+  target: RMC14TilePlanetCoagulation4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation50
+  target: RMC14TilePlanetCoagulation5SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation58
+  target: RMC14TilePlanetCoagulation5SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation60
+  target: RMC14TilePlanetCoagulation6SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation68
+  target: RMC14TilePlanetCoagulation6SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation70
+  target: RMC14TilePlanetCoagulation7SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation71
+  target: RMC14TilePlanetCoagulation7SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation77
+  target: RMC14TilePlanetCoagulation7SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation78
+  target: RMC14TilePlanetCoagulation7SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation80
+  target: RMC14TilePlanetCoagulation8SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation81
+  target: RMC14TilePlanetCoagulation8SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation83
+  target: RMC14TilePlanetCoagulation8SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation84
+  target: RMC14TilePlanetCoagulation8SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation85
+  target: RMC14TilePlanetCoagulation8SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation86
+  target: RMC14TilePlanetCoagulation8SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation87
+  target: RMC14TilePlanetCoagulation8SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetCoagulation88
+  target: RMC14TilePlanetCoagulation8SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertDesert0
+  target: RMC14TilePlanetDesertDesertSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertDesert1
+  target: RMC14TilePlanetDesertDesertSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertDesert2
+  target: RMC14TilePlanetDesertDesertSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertDesert3
+  target: RMC14TilePlanetDesertDesertSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertDesert4
+  target: RMC14TilePlanetDesertDesertSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertDesert5
+  target: RMC14TilePlanetDesertDesertSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation0
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation1
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation2
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation3
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation4
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation5
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation6
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation8
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation9
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation10
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation11
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation12
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation16
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation17
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation18
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation19
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation20
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation21
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation22
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation24
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation25
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation26
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation27
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation28
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation29
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation32
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation33
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation34
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation35
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation36
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation37
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation38
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation40
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation41
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation42
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation43
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation44
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation45
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation46
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation48
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation49
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation50
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation51
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation52
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation53
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation54
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation56
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation57
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation58
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation59
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation60
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation61
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation62
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation63
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation64
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation65
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation66
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation67
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation68
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertExcavation69
+  target: RMC14TilePlanetDesertExcavationDesertExcavationVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore10
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore11
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore12
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore13
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore14
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore15
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore16
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore17
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore18
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore19
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore110
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShore111
+  target: RMC14TilePlanetDesertWaterShoreShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner20
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner21
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner22
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner23
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner24
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner25
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner26
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner27
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner28
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner29
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner210
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreCorner211
+  target: RMC14TilePlanetDesertWaterShoreShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge10
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge11
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge12
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge13
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge14
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge15
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge16
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge17
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge18
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge19
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge110
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterShoreShoreEdge111
+  target: RMC14TilePlanetDesertWaterShoreShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore10
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore11
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore12
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore13
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore14
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore15
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore16
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore17
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore18
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore19
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore110
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShore111
+  target: RMC14TilePlanetDesertWaterToxicShore1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner20
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner21
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner22
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner23
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner24
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner25
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner26
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner27
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner28
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner29
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner210
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreCorner211
+  target: RMC14TilePlanetDesertWaterToxicShoreCorner2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge10
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge11
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge12
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge13
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge14
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge15
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge16
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge17
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge18
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge19
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge110
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetDesertWaterToxicShoreEdge111
+  target: RMC14TilePlanetDesertWaterToxicShoreEdge1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetRedDesertRock1
+  target: RMC14TilePlanetRedDesertRockVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetRedDesertRock2
+  target: RMC14TilePlanetRedDesertRockVariants
+
+- type: tileAlias
+  id: RMC14TilePlanetRedDesertRock3
+  target: RMC14TilePlanetRedDesertRockVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBlue0
+  target: RMC14TilePrisonBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBlue1
+  target: RMC14TilePrisonBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBlue2
+  target: RMC14TilePrisonBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBlue3
+  target: RMC14TilePrisonBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBlue4
+  target: RMC14TilePrisonBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBlue5
+  target: RMC14TilePrisonBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBlue6
+  target: RMC14TilePrisonBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBlue7
+  target: RMC14TilePrisonBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBluePlate0
+  target: RMC14TilePrisonBluePlateSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBluePlate1
+  target: RMC14TilePrisonBluePlateSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBluePlate2
+  target: RMC14TilePrisonBluePlateSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBluePlate3
+  target: RMC14TilePrisonBluePlateSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBluecorner0
+  target: RMC14TilePrisonBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBluecorner1
+  target: RMC14TilePrisonBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBluecorner2
+  target: RMC14TilePrisonBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBluecorner3
+  target: RMC14TilePrisonBluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBluefull0
+  target: RMC14TilePrisonBluefullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBluefull1
+  target: RMC14TilePrisonBluefullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonBluefull2
+  target: RMC14TilePrisonBluefullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown20
+  target: RMC14TilePrisonDarkbrown2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown21
+  target: RMC14TilePrisonDarkbrown2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown22
+  target: RMC14TilePrisonDarkbrown2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown23
+  target: RMC14TilePrisonDarkbrown2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown24
+  target: RMC14TilePrisonDarkbrown2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown25
+  target: RMC14TilePrisonDarkbrown2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown26
+  target: RMC14TilePrisonDarkbrown2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown27
+  target: RMC14TilePrisonDarkbrown2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown30
+  target: RMC14TilePrisonDarkbrown3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown31
+  target: RMC14TilePrisonDarkbrown3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown32
+  target: RMC14TilePrisonDarkbrown3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown33
+  target: RMC14TilePrisonDarkbrown3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown34
+  target: RMC14TilePrisonDarkbrown3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown35
+  target: RMC14TilePrisonDarkbrown3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown36
+  target: RMC14TilePrisonDarkbrown3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrown37
+  target: RMC14TilePrisonDarkbrown3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrowncorners20
+  target: RMC14TilePrisonDarkbrowncorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrowncorners21
+  target: RMC14TilePrisonDarkbrowncorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrowncorners22
+  target: RMC14TilePrisonDarkbrowncorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrowncorners23
+  target: RMC14TilePrisonDarkbrowncorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrowncorners30
+  target: RMC14TilePrisonDarkbrowncorners3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrowncorners31
+  target: RMC14TilePrisonDarkbrowncorners3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrowncorners32
+  target: RMC14TilePrisonDarkbrowncorners3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkbrowncorners33
+  target: RMC14TilePrisonDarkbrowncorners3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurple20
+  target: RMC14TilePrisonDarkpurple2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurple21
+  target: RMC14TilePrisonDarkpurple2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurple22
+  target: RMC14TilePrisonDarkpurple2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurple23
+  target: RMC14TilePrisonDarkpurple2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurple24
+  target: RMC14TilePrisonDarkpurple2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurple25
+  target: RMC14TilePrisonDarkpurple2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurple26
+  target: RMC14TilePrisonDarkpurple2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurple27
+  target: RMC14TilePrisonDarkpurple2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurplecorners20
+  target: RMC14TilePrisonDarkpurplecorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurplecorners21
+  target: RMC14TilePrisonDarkpurplecorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurplecorners22
+  target: RMC14TilePrisonDarkpurplecorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkpurplecorners23
+  target: RMC14TilePrisonDarkpurplecorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkred20
+  target: RMC14TilePrisonDarkred2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkred21
+  target: RMC14TilePrisonDarkred2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkred22
+  target: RMC14TilePrisonDarkred2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkred23
+  target: RMC14TilePrisonDarkred2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkred24
+  target: RMC14TilePrisonDarkred2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkred25
+  target: RMC14TilePrisonDarkred2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkred26
+  target: RMC14TilePrisonDarkred2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkred27
+  target: RMC14TilePrisonDarkred2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkredcorners20
+  target: RMC14TilePrisonDarkredcorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkredcorners21
+  target: RMC14TilePrisonDarkredcorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkredcorners22
+  target: RMC14TilePrisonDarkredcorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkredcorners23
+  target: RMC14TilePrisonDarkredcorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellow20
+  target: RMC14TilePrisonDarkyellow2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellow21
+  target: RMC14TilePrisonDarkyellow2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellow22
+  target: RMC14TilePrisonDarkyellow2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellow23
+  target: RMC14TilePrisonDarkyellow2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellow24
+  target: RMC14TilePrisonDarkyellow2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellow25
+  target: RMC14TilePrisonDarkyellow2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellow26
+  target: RMC14TilePrisonDarkyellow2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellow27
+  target: RMC14TilePrisonDarkyellow2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellowcorners20
+  target: RMC14TilePrisonDarkyellowcorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellowcorners21
+  target: RMC14TilePrisonDarkyellowcorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellowcorners22
+  target: RMC14TilePrisonDarkyellowcorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonDarkyellowcorners23
+  target: RMC14TilePrisonDarkyellowcorners2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreen0
+  target: RMC14TilePrisonGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreen1
+  target: RMC14TilePrisonGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreen2
+  target: RMC14TilePrisonGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreen3
+  target: RMC14TilePrisonGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreen4
+  target: RMC14TilePrisonGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreen5
+  target: RMC14TilePrisonGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreen6
+  target: RMC14TilePrisonGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreen7
+  target: RMC14TilePrisonGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenblue0
+  target: RMC14TilePrisonGreenblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenblue1
+  target: RMC14TilePrisonGreenblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenblue2
+  target: RMC14TilePrisonGreenblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenblue3
+  target: RMC14TilePrisonGreenblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenblue4
+  target: RMC14TilePrisonGreenblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenblue5
+  target: RMC14TilePrisonGreenblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenblue6
+  target: RMC14TilePrisonGreenblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenblue7
+  target: RMC14TilePrisonGreenblueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenbluecorner0
+  target: RMC14TilePrisonGreenbluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenbluecorner1
+  target: RMC14TilePrisonGreenbluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenbluecorner2
+  target: RMC14TilePrisonGreenbluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenbluecorner3
+  target: RMC14TilePrisonGreenbluecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreencorner0
+  target: RMC14TilePrisonGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreencorner1
+  target: RMC14TilePrisonGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreencorner2
+  target: RMC14TilePrisonGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreencorner3
+  target: RMC14TilePrisonGreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenfull0
+  target: RMC14TilePrisonGreenfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonGreenfull1
+  target: RMC14TilePrisonGreenfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRed0
+  target: RMC14TilePrisonRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRed1
+  target: RMC14TilePrisonRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRed2
+  target: RMC14TilePrisonRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRed3
+  target: RMC14TilePrisonRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRed4
+  target: RMC14TilePrisonRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRed5
+  target: RMC14TilePrisonRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRed6
+  target: RMC14TilePrisonRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRed7
+  target: RMC14TilePrisonRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRedcorner0
+  target: RMC14TilePrisonRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRedcorner1
+  target: RMC14TilePrisonRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRedcorner2
+  target: RMC14TilePrisonRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonRedcorner3
+  target: RMC14TilePrisonRedcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreen0
+  target: RMC14TilePrisonWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreen1
+  target: RMC14TilePrisonWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreen2
+  target: RMC14TilePrisonWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreen3
+  target: RMC14TilePrisonWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreen4
+  target: RMC14TilePrisonWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreen5
+  target: RMC14TilePrisonWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreen6
+  target: RMC14TilePrisonWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreen7
+  target: RMC14TilePrisonWhitegreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreencorner0
+  target: RMC14TilePrisonWhitegreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreencorner1
+  target: RMC14TilePrisonWhitegreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreencorner2
+  target: RMC14TilePrisonWhitegreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitegreencorner3
+  target: RMC14TilePrisonWhitegreencornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurple0
+  target: RMC14TilePrisonWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurple1
+  target: RMC14TilePrisonWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurple2
+  target: RMC14TilePrisonWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurple3
+  target: RMC14TilePrisonWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurple4
+  target: RMC14TilePrisonWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurple5
+  target: RMC14TilePrisonWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurple6
+  target: RMC14TilePrisonWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurple7
+  target: RMC14TilePrisonWhitepurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurplecorner0
+  target: RMC14TilePrisonWhitepurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurplecorner1
+  target: RMC14TilePrisonWhitepurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurplecorner2
+  target: RMC14TilePrisonWhitepurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitepurplecorner3
+  target: RMC14TilePrisonWhitepurplecornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitered0
+  target: RMC14TilePrisonWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitered1
+  target: RMC14TilePrisonWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitered2
+  target: RMC14TilePrisonWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitered3
+  target: RMC14TilePrisonWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitered4
+  target: RMC14TilePrisonWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitered5
+  target: RMC14TilePrisonWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitered6
+  target: RMC14TilePrisonWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhitered7
+  target: RMC14TilePrisonWhiteredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhiteredcorner0
+  target: RMC14TilePrisonWhiteredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhiteredcorner1
+  target: RMC14TilePrisonWhiteredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhiteredcorner2
+  target: RMC14TilePrisonWhiteredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonWhiteredcorner3
+  target: RMC14TilePrisonWhiteredcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellow0
+  target: RMC14TilePrisonYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellow1
+  target: RMC14TilePrisonYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellow2
+  target: RMC14TilePrisonYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellow3
+  target: RMC14TilePrisonYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellow4
+  target: RMC14TilePrisonYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellow5
+  target: RMC14TilePrisonYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellow6
+  target: RMC14TilePrisonYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellow7
+  target: RMC14TilePrisonYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellowcorner0
+  target: RMC14TilePrisonYellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellowcorner1
+  target: RMC14TilePrisonYellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellowcorner2
+  target: RMC14TilePrisonYellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TilePrisonYellowcorner3
+  target: RMC14TilePrisonYellowcornerSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBlue0
+  target: RMC14TileShivaBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBlue1
+  target: RMC14TileShivaBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBlue2
+  target: RMC14TileShivaBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBlue3
+  target: RMC14TileShivaBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBlue4
+  target: RMC14TileShivaBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBlue5
+  target: RMC14TileShivaBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBlue6
+  target: RMC14TileShivaBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBlue7
+  target: RMC14TileShivaBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBluecorners0
+  target: RMC14TileShivaBluecornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBluecorners1
+  target: RMC14TileShivaBluecornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBluecorners2
+  target: RMC14TileShivaBluecornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBluecorners3
+  target: RMC14TileShivaBluecornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBluefull0
+  target: RMC14TileShivaBluefullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBluefull1
+  target: RMC14TileShivaBluefullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBluefull2
+  target: RMC14TileShivaBluefullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaBluefull3
+  target: RMC14TileShivaBluefullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreen0
+  target: RMC14TileShivaGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreen1
+  target: RMC14TileShivaGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreen2
+  target: RMC14TileShivaGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreen3
+  target: RMC14TileShivaGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreen4
+  target: RMC14TileShivaGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreen5
+  target: RMC14TileShivaGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreen6
+  target: RMC14TileShivaGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreen7
+  target: RMC14TileShivaGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreencorners0
+  target: RMC14TileShivaGreencornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreencorners1
+  target: RMC14TileShivaGreencornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreencorners2
+  target: RMC14TileShivaGreencornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreencorners3
+  target: RMC14TileShivaGreencornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreenfull0
+  target: RMC14TileShivaGreenfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreenfull1
+  target: RMC14TileShivaGreenfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreenfull2
+  target: RMC14TileShivaGreenfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaGreenfull3
+  target: RMC14TileShivaGreenfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaMultiTiles0
+  target: RMC14TileShivaMultiTilesSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaMultiTiles1
+  target: RMC14TileShivaMultiTilesSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaMultiTiles2
+  target: RMC14TileShivaMultiTilesSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaMultiTiles3
+  target: RMC14TileShivaMultiTilesSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaMultiTiles4
+  target: RMC14TileShivaMultiTilesSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurple0
+  target: RMC14TileShivaPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurple1
+  target: RMC14TileShivaPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurple2
+  target: RMC14TileShivaPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurple3
+  target: RMC14TileShivaPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurple4
+  target: RMC14TileShivaPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurple5
+  target: RMC14TileShivaPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurple6
+  target: RMC14TileShivaPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurple7
+  target: RMC14TileShivaPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurplecorners0
+  target: RMC14TileShivaPurplecornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurplecorners1
+  target: RMC14TileShivaPurplecornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurplecorners2
+  target: RMC14TileShivaPurplecornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurplecorners3
+  target: RMC14TileShivaPurplecornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurplefull0
+  target: RMC14TileShivaPurplefullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurplefull1
+  target: RMC14TileShivaPurplefullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurplefull2
+  target: RMC14TileShivaPurplefullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaPurplefull3
+  target: RMC14TileShivaPurplefullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRed0
+  target: RMC14TileShivaRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRed1
+  target: RMC14TileShivaRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRed2
+  target: RMC14TileShivaRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRed3
+  target: RMC14TileShivaRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRed4
+  target: RMC14TileShivaRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRed5
+  target: RMC14TileShivaRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRed6
+  target: RMC14TileShivaRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRed7
+  target: RMC14TileShivaRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRedcorners0
+  target: RMC14TileShivaRedcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRedcorners1
+  target: RMC14TileShivaRedcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRedcorners2
+  target: RMC14TileShivaRedcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRedcorners3
+  target: RMC14TileShivaRedcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRedfull0
+  target: RMC14TileShivaRedfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRedfull1
+  target: RMC14TileShivaRedfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRedfull2
+  target: RMC14TileShivaRedfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaRedfull3
+  target: RMC14TileShivaRedfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWred0
+  target: RMC14TileShivaWredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWred1
+  target: RMC14TileShivaWredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWred2
+  target: RMC14TileShivaWredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWred3
+  target: RMC14TileShivaWredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWred4
+  target: RMC14TileShivaWredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWred5
+  target: RMC14TileShivaWredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWred6
+  target: RMC14TileShivaWredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWred7
+  target: RMC14TileShivaWredSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWredcorners0
+  target: RMC14TileShivaWredcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWredcorners1
+  target: RMC14TileShivaWredcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWredcorners2
+  target: RMC14TileShivaWredcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWredcorners3
+  target: RMC14TileShivaWredcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWredfull0
+  target: RMC14TileShivaWredfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWredfull1
+  target: RMC14TileShivaWredfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWredfull2
+  target: RMC14TileShivaWredfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaWredfull3
+  target: RMC14TileShivaWredfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellow0
+  target: RMC14TileShivaYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellow1
+  target: RMC14TileShivaYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellow2
+  target: RMC14TileShivaYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellow3
+  target: RMC14TileShivaYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellow4
+  target: RMC14TileShivaYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellow5
+  target: RMC14TileShivaYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellow6
+  target: RMC14TileShivaYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellow7
+  target: RMC14TileShivaYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellowcorners0
+  target: RMC14TileShivaYellowcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellowcorners1
+  target: RMC14TileShivaYellowcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellowcorners2
+  target: RMC14TileShivaYellowcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellowcorners3
+  target: RMC14TileShivaYellowcornersSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellowfull0
+  target: RMC14TileShivaYellowfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellowfull1
+  target: RMC14TileShivaYellowfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellowfull2
+  target: RMC14TileShivaYellowfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShivaYellowfull3
+  target: RMC14TileShivaYellowfullSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin1
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin2
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin3
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin4
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin5
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin6
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin7
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin8
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin9
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin10
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin11
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin12
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin13
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin14
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileShuttleRasputin15
+  target: RMC14TileShuttleRasputinVariants
+
+- type: tileAlias
+  id: RMC14TileStrataBlue1
+  target: RMC14TileStrataBlueVariants
+
+- type: tileAlias
+  id: RMC14TileStrataBlue2
+  target: RMC14TileStrataBlueVariants
+
+- type: tileAlias
+  id: RMC14TileStrataBlue1X8c72f410
+  target: RMC14TileStrataBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataBlue2Xb3588f35
+  target: RMC14TileStrataBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataBlue3
+  target: RMC14TileStrataBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataBlue4
+  target: RMC14TileStrataBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataBlue5
+  target: RMC14TileStrataBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataBlue6
+  target: RMC14TileStrataBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataBlue7
+  target: RMC14TileStrataBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataBlue8
+  target: RMC14TileStrataBlueSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataCyan1
+  target: RMC14TileStrataCyanVariants
+
+- type: tileAlias
+  id: RMC14TileStrataCyan2
+  target: RMC14TileStrataCyanVariants
+
+- type: tileAlias
+  id: RMC14TileStrataCyan1X39dda8ef
+  target: RMC14TileStrataCyanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataCyan2X1bba9ad6
+  target: RMC14TileStrataCyanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataCyan3
+  target: RMC14TileStrataCyanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataCyan4
+  target: RMC14TileStrataCyanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataCyan5
+  target: RMC14TileStrataCyanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataCyan6
+  target: RMC14TileStrataCyanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataCyan7
+  target: RMC14TileStrataCyanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataCyan8
+  target: RMC14TileStrataCyanSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataFloor2
+  target: RMC14TileStrataFloorVariants
+
+- type: tileAlias
+  id: RMC14TileStrataFloor3
+  target: RMC14TileStrataFloorVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreen1
+  target: RMC14TileStrataGreenVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreen2
+  target: RMC14TileStrataGreenVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreen1X5d9f1949
+  target: RMC14TileStrataGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreen2X58942524
+  target: RMC14TileStrataGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreen3
+  target: RMC14TileStrataGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreen4
+  target: RMC14TileStrataGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreen5
+  target: RMC14TileStrataGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreen6
+  target: RMC14TileStrataGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreen7
+  target: RMC14TileStrataGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreen8
+  target: RMC14TileStrataGreenSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreyMultiTiles1
+  target: RMC14TileStrataGreyMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreyMultiTiles2
+  target: RMC14TileStrataGreyMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreyMultiTiles3
+  target: RMC14TileStrataGreyMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreyMultiTiles4
+  target: RMC14TileStrataGreyMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreyMultiTiles5
+  target: RMC14TileStrataGreyMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataGreyMultiTiles6
+  target: RMC14TileStrataGreyMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataMultiTiles1
+  target: RMC14TileStrataMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataMultiTiles2
+  target: RMC14TileStrataMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataMultiTiles3
+  target: RMC14TileStrataMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataMultiTiles4
+  target: RMC14TileStrataMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataMultiTiles5
+  target: RMC14TileStrataMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataMultiTiles6
+  target: RMC14TileStrataMultiTilesVariants
+
+- type: tileAlias
+  id: RMC14TileStrataOrangeIcorner1
+  target: RMC14TileStrataOrangeIcornerVariants
+
+- type: tileAlias
+  id: RMC14TileStrataOrangeIcorner2
+  target: RMC14TileStrataOrangeIcornerVariants
+
+- type: tileAlias
+  id: RMC14TileStrataOrangeIcorner3
+  target: RMC14TileStrataOrangeIcornerVariants
+
+- type: tileAlias
+  id: RMC14TileStrataOrangeIcorner4
+  target: RMC14TileStrataOrangeIcornerVariants
+
+- type: tileAlias
+  id: RMC14TileStrataPurple1
+  target: RMC14TileStrataPurpleVariants
+
+- type: tileAlias
+  id: RMC14TileStrataPurple2
+  target: RMC14TileStrataPurpleVariants
+
+- type: tileAlias
+  id: RMC14TileStrataPurple1Xa09e715d
+  target: RMC14TileStrataPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataPurple2Xa429143d
+  target: RMC14TileStrataPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataPurple3
+  target: RMC14TileStrataPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataPurple4
+  target: RMC14TileStrataPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataPurple5
+  target: RMC14TileStrataPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataPurple6
+  target: RMC14TileStrataPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataPurple7
+  target: RMC14TileStrataPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataPurple8
+  target: RMC14TileStrataPurpleSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataRed1
+  target: RMC14TileStrataRedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataRed2
+  target: RMC14TileStrataRedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataRed1X745d0124
+  target: RMC14TileStrataRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataRed2X45b95efe
+  target: RMC14TileStrataRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataRed3
+  target: RMC14TileStrataRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataRed4
+  target: RMC14TileStrataRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataRed5
+  target: RMC14TileStrataRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataRed6
+  target: RMC14TileStrataRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataRed7
+  target: RMC14TileStrataRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataRed8
+  target: RMC14TileStrataRedSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan10
+  target: RMC14TileStrataWhiteCyan1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan11
+  target: RMC14TileStrataWhiteCyan1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan12
+  target: RMC14TileStrataWhiteCyan1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan13
+  target: RMC14TileStrataWhiteCyan1SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan20
+  target: RMC14TileStrataWhiteCyan2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan21
+  target: RMC14TileStrataWhiteCyan2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan22
+  target: RMC14TileStrataWhiteCyan2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan23
+  target: RMC14TileStrataWhiteCyan2SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan30
+  target: RMC14TileStrataWhiteCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan31
+  target: RMC14TileStrataWhiteCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan32
+  target: RMC14TileStrataWhiteCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan33
+  target: RMC14TileStrataWhiteCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan34
+  target: RMC14TileStrataWhiteCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan35
+  target: RMC14TileStrataWhiteCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan36
+  target: RMC14TileStrataWhiteCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan37
+  target: RMC14TileStrataWhiteCyan3SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan40
+  target: RMC14TileStrataWhiteCyan4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan41
+  target: RMC14TileStrataWhiteCyan4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan42
+  target: RMC14TileStrataWhiteCyan4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataWhiteCyan43
+  target: RMC14TileStrataWhiteCyan4SeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataYellow1
+  target: RMC14TileStrataYellowVariants
+
+- type: tileAlias
+  id: RMC14TileStrataYellow2
+  target: RMC14TileStrataYellowVariants
+
+- type: tileAlias
+  id: RMC14TileStrataYellow1Xd126b9ea
+  target: RMC14TileStrataYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataYellow2X0206a98e
+  target: RMC14TileStrataYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataYellow3
+  target: RMC14TileStrataYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataYellow4
+  target: RMC14TileStrataYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataYellow5
+  target: RMC14TileStrataYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataYellow6
+  target: RMC14TileStrataYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataYellow7
+  target: RMC14TileStrataYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileStrataYellow8
+  target: RMC14TileStrataYellowSeparatedVariants
+
+- type: tileAlias
+  id: RMC14TileAsphaltAsphalt
+  target: RMC14TileAsphaltAsphaltVariants
+
+- type: tileAlias
+  id: RMC14TileKutjevoFloor
+  target: RMC14TileKutjevoFloorVariants
+
+- type: tileAlias
+  id: RMC14TileStrataFloor
+  target: RMC14TileStrataFloorVariants
