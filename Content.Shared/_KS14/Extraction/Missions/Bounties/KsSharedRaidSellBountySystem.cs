@@ -57,12 +57,24 @@ public abstract partial class KsSharedRaidSellBountySystem : EntitySystem
     }
 
     /// <summary>
-    ///     The client's prediction of a claim: remembered until the board's state says what the server did, so a second
-    ///         predicted sale does not show a bonus the server will not pay. The server claims for real.
+    ///     The client's prediction of a claim: remembered so a second predicted sale does not show a bonus the server
+    ///         will not pay, and forgotten on every state the client applies (<see cref="ForgetPendingClaims"/>). The
+    ///         server claims for real.
     /// </summary>
     protected virtual void ClaimCompleted(Entity<KsRaidMissionBoardComponent> board, int index, EntityUid sellerUid)
     {
         board.Comp.PendingClaims.Add(index);
+    }
+
+    /// <summary>
+    ///     Drops the claims this client's predicted sales made. A predicted sale is run again on every state the client
+    ///         applies until the server has handled it (the engine re-raises its message for each re-predicted tick), so
+    ///         its claim is made again then; one the server handled is in the board's state. A claim kept across a
+    ///         state would make the re-run find its own first run's claim and predict no bonus.
+    /// </summary>
+    protected void ForgetPendingClaims(Entity<KsRaidMissionBoardComponent> board)
+    {
+        board.Comp.PendingClaims.Clear();
     }
 
     [SubscribeLocalEvent]

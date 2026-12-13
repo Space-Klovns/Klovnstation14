@@ -8,6 +8,22 @@ namespace Content.Shared._KS14.Extraction.Scoring;
 public readonly record struct KsRaidSoldItem(EntityUid Uid, EntProtoId? Prototype, int Units, double UnitPrice, int RaidStamp);
 
 /// <summary>
+///     What a sale would be (<see cref="KsSharedRaidSellPointSystem.QuoteSale"/>): every entity it takes, contents
+///         before their container, what of them sells, and the sum. <paramref name="Value"/> and
+///         <paramref name="BonusValue"/> are in price units before the hatch's rate; <paramref name="Scrip"/>, the whole
+///         payment, and <paramref name="BonusScrip"/>, the share of it the bonus adds, are null for a closed hatch.
+/// </summary>
+public readonly record struct KsRaidSaleQuote(
+    IReadOnlyList<EntityUid> Sellable,
+    IReadOnlyList<KsRaidSoldItem> SoldItems,
+    int ItemCount,
+    double Value,
+    double BonusValue,
+    Color? BonusColor,
+    int? Scrip,
+    int? BonusScrip);
+
+/// <summary>
 ///     Raised on the sell hatch to ask what a sale is worth beyond its items' prices. A pure Get, raised on both
 ///         sides and by the window, so the client shows what the server pays: handlers change only
 ///         <see cref="BonusValue"/>, in price units before the hatch's rate.
