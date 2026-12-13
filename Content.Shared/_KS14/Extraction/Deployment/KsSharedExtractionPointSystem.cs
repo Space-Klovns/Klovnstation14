@@ -78,6 +78,7 @@ public abstract partial class KsSharedExtractionPointSystem : KsRaidChargedUseSy
     /// </summary>
     protected void SetLive(Entity<KsExtractionPointComponent> point, bool live)
     {
+        live &= !point.Comp.Retired;
         if (point.Comp.Live == live)
             return;
 

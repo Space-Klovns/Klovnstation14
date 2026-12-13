@@ -107,6 +107,7 @@ public sealed partial class KsExtractionPointSystem : KsSharedExtractionPointSys
     /// </summary>
     public void Retire(Entity<KsExtractionPointComponent> entity)
     {
+        entity.Comp.Retired = true;
         SetLive(entity, false);
     }
 

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Tests._KS14.Extraction.Golden;
+using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction.Exits;
@@ -338,6 +339,24 @@ public sealed class KsRaidExitRoomTest : GameTest
                     Assert.That(bays.TrueForAll(bay => bay.Bay.Spent), Is.True, $"seed {seed}: every pod of it is spent");
                     Assert.That(bays.TrueForAll(bay => !SComp<KsExtractionPointComponent>(bay.Uid).Live), Is.True, $"seed {seed}: and no live extraction point");
                     Assert.That(raidMap.ExtractionTiles.Exists(tile => raidMap.Rooms[roomIndex].Tiles.Contains(tile)), Is.False, $"seed {seed}: no exit stands in it");
+                }
+            });
+
+            // The raid opening makes every point on its map live, but a spent pod stays out of it.
+            await Server.WaitPost(() =>
+            {
+                // As the rule does: the map unpauses, then the raid is announced open.
+                Server.System<SharedMapSystem>().SetPaused(mapUid, false);
+                var started = new KsRaidStartedEvent(EntityUid.Invalid, mapUid, 0, 0, TimeSpan.Zero);
+                SEntMan.EventBus.RaiseEvent(EventSource.Local, ref started);
+            });
+            await Server.WaitAssertion(() =>
+            {
+                var raidMap = SComp<KsRaidMapComponent>(mapUid);
+                foreach (var roomIndex in raidMap.RetiredExitRooms)
+                {
+                    Assert.That(GetBays(raidMap, raidMap.Rooms[roomIndex]).TrueForAll(bay => !SComp<KsExtractionPointComponent>(bay.Uid).Live),
+                        Is.True, $"seed {seed}: a spent pod stays dead when the raid opens");
                 }
             });
             await Server.WaitPost(() => SEntMan.DeleteEntity(mapUid));
