@@ -1,4 +1,5 @@
 using Content.Client.Items.Systems;
+using Content.Client.Strip;
 using Content.Shared._KS14.Accessories;
 using Content.Shared.Clothing;
 using Content.Shared.Inventory;
@@ -17,6 +18,7 @@ public sealed partial class KsAccessoryVisualsSystem : EntitySystem
     [Dependency] private KsSharedAccessorySystem _accessorySystem = default!;
     [Dependency] private InventorySystem _inventorySystem = default!;
     [Dependency] private ItemSystem _itemSystem = default!;
+    [Dependency] private StrippableSystem _strippableSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private EntityQuery<KsAccessoryComponent> _accessoryQuery = default!;
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
@@ -91,7 +93,13 @@ public sealed partial class KsAccessoryVisualsSystem : EntitySystem
 
     private void RedrawIfAccessoryContainer(Entity<KsAccessoryHolderComponent> holder, BaseContainer container)
     {
-        if (container.ID == holder.Comp.ContainerId)
-            _itemSystem.VisualsChanged(holder);
+        if (container.ID != holder.Comp.ContainerId)
+            return;
+
+        _itemSystem.VisualsChanged(holder);
+
+        // An open strip window lists the accessories.
+        if (_containerSystem.TryGetContainingContainer((holder, null, null), out var worn))
+            _strippableSystem.UpdateUi(worn.Owner);
     }
 }

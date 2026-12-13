@@ -7,6 +7,7 @@ using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory;
+using Content.Shared.Strip.Components;
 using Content.Shared.Verbs;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
@@ -50,6 +51,8 @@ public sealed class KsAccessoryTest : GameTest
   components:
   - type: Hands
   - type: ComplexInteraction
+  - type: DoAfter
+  - type: Strippable
   - type: Inventory
     templateId: human
   - type: ContainerContainer
@@ -199,6 +202,91 @@ public sealed class KsAccessoryTest : GameTest
                                              || v.Priority == 1);
         Assert.That(verb, Is.Not.Null, "detach verb present");
         verb!.Act!();
+    }
+
+    private EntityUid SpawnStripper(MapCoordinates coordinates)
+    {
+        var stripper = SEntMan.SpawnEntity(_mob, coordinates);
+        SEntMan.System<SharedHandsSystem>().AddHand(stripper, "right", HandLocation.Right);
+        return stripper;
+    }
+
+    private void RunStripVerb(EntityUid stripper, EntityUid uniform, EntityUid accessory)
+    {
+        var name = SEntMan.GetComponent<MetaDataComponent>(accessory).EntityName;
+        var verbs = SEntMan.System<SharedVerbSystem>().GetLocalVerbs(uniform, stripper, typeof(EquipmentVerb), force: true);
+        var verb = verbs.FirstOrDefault(v => v.Text.Contains(name));
+        Assert.That(verb, Is.Not.Null, "equipment verb present");
+        verb!.Act!();
+    }
+
+    [Test]
+    public async Task StrippingAccessoryOffAnotherPersonWaitsForDoAfter()
+    {
+        var (mob, uniform, coordinates) = await Setup();
+        EntityUid stripper = default, armband = default;
+        await Server.WaitPost(() =>
+        {
+            stripper = SpawnStripper(coordinates);
+            armband = Spawn(_armband, coordinates);
+            Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryAttach(mob, uniform, armband));
+            RunStripVerb(stripper, uniform, armband);
+            Assert.That(Attached(uniform), Is.EquivalentTo(new[] { armband }), "not instant");
+        });
+        await Pair.RunSeconds(10);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Attached(uniform), Is.Empty, "detached");
+            Assert.That(SEntMan.System<SharedHandsSystem>().GetActiveItem(stripper), Is.EqualTo(armband), "in the stripper's hand");
+        });
+    }
+
+    [Test]
+    public async Task AttachingAccessoryOnAnotherPersonWaitsForDoAfter()
+    {
+        var (_, uniform, coordinates) = await Setup();
+        EntityUid stripper = default, armband = default;
+        await Server.WaitPost(() =>
+        {
+            stripper = SpawnStripper(coordinates);
+            armband = Spawn(_armband, coordinates);
+            SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(stripper, armband);
+            RunStripVerb(stripper, uniform, armband);
+            Assert.That(Attached(uniform), Is.Empty, "not instant");
+        });
+        await Pair.RunSeconds(10);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Attached(uniform), Is.EquivalentTo(new[] { armband }), "attached");
+        });
+    }
+
+    [Test]
+    public async Task StripWindowMessageDetachesAndAttaches()
+    {
+        var (mob, uniform, coordinates) = await Setup();
+        EntityUid stripper = default, armband = default, pin = default;
+        await Server.WaitPost(() =>
+        {
+            stripper = SpawnStripper(coordinates);
+            armband = Spawn(_armband, coordinates);
+            pin = Spawn(_pin, coordinates);
+            Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryAttach(mob, uniform, armband));
+            SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(stripper, pin);
+            SendStripMessage(mob, stripper, armband, attach: false);
+            SendStripMessage(mob, stripper, pin, attach: true);
+        });
+        await Pair.RunSeconds(10);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Attached(uniform), Is.EquivalentTo(new[] { pin }), "armband off, pin on");
+        });
+    }
+
+    private void SendStripMessage(EntityUid target, EntityUid actor, EntityUid accessory, bool attach)
+    {
+        var message = new KsStripAccessoryButtonPressed(SEntMan.GetNetEntity(accessory), attach) { Actor = actor };
+        SEntMan.EventBus.RaiseLocalEvent(target, (object) message, broadcast: false);
     }
 
     [Test]

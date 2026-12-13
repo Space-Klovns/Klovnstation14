@@ -189,6 +189,8 @@ namespace Content.Client.Inventory
                 _strippingMenu.ButtonContainer.AddChild(button);
             }
 
+            KsAddAccessoryButtons(); // KS14: accessories on the worn jumpsuit
+
             if (_admin.IsAdmin())
             {
                 var adminButton = new Button()

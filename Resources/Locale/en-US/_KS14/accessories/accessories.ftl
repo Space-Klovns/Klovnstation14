@@ -7,7 +7,5 @@ ks-accessory-category-full = { CAPITALIZE(THE($holder)) } already has { INDEFINI
 ks-accessory-too-many = { CAPITALIZE(THE($holder)) } can't carry any more accessories.
 ks-accessory-cannot-attach = You can't attach { THE($accessory) } to { THE($holder) }.
 ks-accessory-detach-verb = Remove { $accessory }
-ks-accessory-examine-list = { $count ->
-    [one] It has { $list } attached.
-   *[other] It has { $list } attached.
-}
+ks-accessory-attach-verb = Attach { $accessory }
+ks-accessory-examine-list = It has { $list } attached.

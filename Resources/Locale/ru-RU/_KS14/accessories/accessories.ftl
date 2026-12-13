@@ -7,7 +7,5 @@ ks-accessory-category-full = На { THE($holder) } уже прикреплена
 ks-accessory-too-many = На { THE($holder) } нельзя прикрепить больше аксессуаров.
 ks-accessory-cannot-attach = Вы не можете прикрепить { THE($accessory) } к { THE($holder) }.
 ks-accessory-detach-verb = Снять { $accessory }
-ks-accessory-examine-list = { $count ->
-    [one] Прикреплено: { $list }.
-   *[other] Прикреплено: { $list }.
-}
+ks-accessory-attach-verb = Прикрепить { $accessory }
+ks-accessory-examine-list = Прикреплено: { $list }.

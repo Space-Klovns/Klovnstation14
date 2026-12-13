@@ -109,7 +109,6 @@ public abstract partial class KsSharedAccessorySystem : EntitySystem
             return;
 
         args.PushMarkup(Loc.GetString("ks-accessory-examine-list",
-            ("count", names.Count),
             ("list", string.Join(", ", names))));
     }
 
