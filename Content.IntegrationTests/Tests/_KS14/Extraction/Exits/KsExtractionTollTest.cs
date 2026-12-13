@@ -51,7 +51,6 @@ public sealed class KsExtractionTollTest : GameTest
     private readonly EntProtoId _mob = KsRaidTestPrototypes.Ids.MobId;
     private readonly EntProtoId _gate = "KsTestRaidTollGate";
 
-    private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
     private readonly EntProtoId LiveGatePrototype = "KsRaidExtractionTollGate";
 
     private const float GenerationCapSeconds = 120f;
@@ -76,7 +75,7 @@ public sealed class KsExtractionTollTest : GameTest
         _homeMapUid = testMap.MapUid;
         await Server.WaitPost(() =>
         {
-            SEntMan.SpawnEntity(ReturnPointPrototype, testMap.GridCoords);
+            SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords);
             _mobUid = SEntMan.SpawnEntity(_mob, testMap.GridCoords);
         });
 

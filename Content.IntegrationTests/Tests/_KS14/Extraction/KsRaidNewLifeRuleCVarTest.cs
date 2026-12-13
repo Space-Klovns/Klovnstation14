@@ -27,7 +27,6 @@ public sealed class KsRaidNewLifeRuleCVarTest : GameTest
     private const string JumpsuitSlot = "jumpsuit";
 
     private readonly EntProtoId _itemPrototype = "KsTestOwnershipItem";
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
 
     [Test]
     public async Task OnlyRefusesWhileTheCVarIsOn([Values] bool ruleOn)
@@ -37,8 +36,8 @@ public sealed class KsRaidNewLifeRuleCVarTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            var firstBody = SSpawnAtPosition(HumanPrototype, map.GridCoords);
-            var secondBody = SSpawnAtPosition(HumanPrototype, map.GridCoords);
+            var firstBody = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, map.GridCoords);
+            var secondBody = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, map.GridCoords);
             SEntMan.System<SharedGodmodeSystem>().EnableGodmode(secondBody);
 
             var ownership = SEntMan.System<KsRaidOwnershipSystem>();

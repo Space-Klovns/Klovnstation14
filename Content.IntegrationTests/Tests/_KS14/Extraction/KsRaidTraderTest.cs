@@ -28,7 +28,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsRaidSellPointSystem))]
-public sealed class KsRaidTraderTest : GameTest
+public sealed partial class KsRaidTraderTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
@@ -43,7 +43,6 @@ public sealed class KsRaidTraderTest : GameTest
     private readonly EntProtoId _ruleProto = "KsTestTraderRule";
     private readonly EntProtoId _lootItem = "KsTestLootItem";
     private readonly EntProtoId _lootBag = "KsTestLootBag";
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -100,8 +99,8 @@ public sealed class KsRaidTraderTest : GameTest
         await Server.WaitPost(() =>
         {
             _ruleUid = SSpawnAtPosition(_ruleProto, _map.GridCoords);
-            _a1 = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
-            _a2 = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
+            _a1 = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, _map.GridCoords);
+            _a2 = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, _map.GridCoords);
 
             // The test map has no air, and the waits are long: the bodies must outlast them.
             SEntMan.System<Content.Shared.Damage.Systems.SharedGodmodeSystem>().EnableGodmode(_a1);
@@ -260,244 +259,4 @@ public sealed class KsRaidTraderTest : GameTest
         });
     }
 
-    /// <summary>
-    ///     Client ticks run after a click while the server stands still: what the client shows by then is its own
-    ///         prediction.
-    /// </summary>
-    private const int ClientOnlyTicks = 3;
-
-    /// <summary>
-    ///     A sale through the player's own client: the item leaves their hand there before the server hears of the
-    ///         click, from the networked stamp and rate; the server then pays once, by the same numbers.
-    /// </summary>
-    [Test]
-    public async Task ClientPredictsTheSale()
-    {
-        await SetUpWorld();
-        EntityUid hatchUid = default;
-        EntityUid lootUid = default;
-        var expectedSale = 0;
-
-        await Server.WaitAssertion(() =>
-        {
-            hatchUid = SSpawnAtPosition(_hatchProto, _map.GridCoords);
-            lootUid = SSpawnAtPosition(_lootItem, _map.GridCoords);
-            StartRaid();
-            expectedSale = (int) Math.Floor(Price(lootUid) * SellRate);
-            Assert.That(expectedSale, Is.GreaterThan(0), "precondition: the loot is worth scrip");
-            Server.PlayerMan.SetAttachedEntity(Pair.Player!, _a1);
-            Assert.That(Server.System<SharedHandsSystem>().TryPickupAnyHand(_a1, lootUid), "precondition: held");
-        });
-        await Pair.RunTicksSync(10);
-
-        var clientLootUid = Pair.ToClientUid(lootUid);
-        var clientHatchUid = Pair.ToClientUid(hatchUid);
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(CEntMan.GetComponent<KsRaidSellPointComponent>(clientHatchUid).SellRate, Is.EqualTo(SellRate),
-                "the client's hatch should pay the ledger's rate");
-            Assert.That(CEntMan.HasComponent<KsRaidLootComponent>(clientLootUid), "the client should know the item is loot");
-            Assert.That(Client.System<SharedHandsSystem>().IsHolding(Pair.ToClientUid(_a1), clientLootUid), "precondition: the client sees it held");
-        });
-
-        await ClientUse(hatchUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(Client.System<SharedHandsSystem>().IsHolding(Pair.ToClientUid(_a1), clientLootUid), Is.False,
-                "the client should predict the sold item leaving the hand");
-            Assert.That(CEntMan.IsQueuedForDeletion(clientLootUid), "the client should predict the sold item going");
-        });
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.Deleted(lootUid), Is.False, "precondition: the server has not ticked since the click, so what the client shows is its own");
-            Assert.That(GetScrip(), Is.EqualTo(StartingScrip), "precondition: nothing paid yet");
-        });
-
-        await Pair.RunTicksSync(10);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.Deleted(lootUid), "the server should take the sold item");
-            Assert.That(GetScrip(), Is.EqualTo(StartingScrip + expectedSale), "the server should pay once, by the stamp");
-        });
-    }
-
-    /// <summary>
-    ///     A use of <paramref name="targetUid"/> with what the player holds, through the client's input system as a
-    ///         click goes.
-    /// </summary>
-    private async Task ClientUse(EntityUid targetUid)
-    {
-        var netCoordinates = SEntMan.GetNetCoordinates(SEntMan.GetComponent<TransformComponent>(targetUid).Coordinates);
-        // Pressed and let go: a key still down takes no second press.
-        foreach (var state in new[] { BoundKeyState.Down, BoundKeyState.Up })
-        {
-            await Client.WaitPost(() =>
-            {
-                var inputManager = Client.ResolveDependency<Robust.Client.Input.IInputManager>();
-                var function = EngineKeyFunctions.Use;
-                var message = new ClientFullInputCmdMessage(CGameTiming.CurTick, CGameTiming.TickFraction,
-                    inputManager.NetworkBindMap.KeyFunctionID(function))
-                {
-                    State = state,
-                    Coordinates = CEntMan.GetCoordinates(netCoordinates),
-                    Uid = Pair.ToClientUid(targetUid),
-                };
-
-                CEntMan.System<InputSystem>().HandleInputCommand(Client.ResolveDependency<IPlayerManager>().LocalSession,
-                    function, message);
-            });
-        }
-    }
-
-    [Test]
-    public async Task ScripMirroredAndSurvivesNewBody()
-    {
-        await SetUpWorld();
-        EntityUid hatchUid = default;
-        EntityUid lootUid = default;
-        var expectedSale = 0;
-
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(GetMirroredScrip(_a1), Is.EqualTo(StartingScrip), "a new body starts with the starting scrip");
-
-            hatchUid = SSpawnAtPosition(_hatchProto, _map.GridCoords);
-            lootUid = SSpawnAtPosition(_lootItem, _map.GridCoords);
-            StartRaid();
-            expectedSale = (int) Math.Floor(Price(lootUid) * SellRate);
-            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(_a1, lootUid), "precondition: held");
-            Sell(hatchUid, _a1, lootUid);
-        });
-        await Pair.RunTicksSync(5);
-
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(GetMirroredScrip(_a1), Is.EqualTo(StartingScrip + expectedSale), "the body's scrip didn't follow the sale");
-
-            // The same player, in a new body.
-            SEntMan.System<KsRaidOwnershipSystem>().SetOwner(_a2, _userU);
-            Assert.That(GetMirroredScrip(_a2), Is.EqualTo(StartingScrip + expectedSale), "the new body started over");
-        });
-    }
-
-    [Test]
-    public async Task BuyingFollowsLedger()
-    {
-        await SetUpWorld();
-        EntityUid traderUid = default;
-        await Server.WaitPost(() =>
-        {
-            traderUid = SSpawnAtPosition(_traderProto, _map.GridCoords);
-        });
-        await Pair.RunTicksSync(2);
-
-        await Server.WaitPost(() =>
-        {
-            SEntMan.EventBus.RaiseLocalEvent(traderUid, new CMVendorVendBuiMsg(0, 0, new List<int>())
-            {
-                Actor = _a1,
-                UiKey = CMAutomatedVendorUI.Key,
-            });
-        });
-        await Pair.RunTicksSync(2);
-
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(GetScrip(), Is.EqualTo(StartingScrip - GoodPrice), "the ledger did not follow the purchase");
-            Assert.That(GetMirroredScrip(_a1), Is.EqualTo(StartingScrip - GoodPrice), "the body's points did not follow the purchase");
-
-            var vended = 0;
-            var query = SEntMan.AllEntityQueryEnumerator<RMCRecentlyVendedComponent>();
-            while (query.MoveNext(out _, out _))
-            {
-                vended++;
-            }
-
-            Assert.That(vended, Is.EqualTo(1), "the vendor sold nothing");
-        });
-
-        // A second purchase would take the scrip below zero: refused, nothing changes.
-        await Server.WaitPost(() =>
-        {
-            SEntMan.EventBus.RaiseLocalEvent(traderUid, new CMVendorVendBuiMsg(0, 0, new List<int>())
-            {
-                Actor = _a1,
-                UiKey = CMAutomatedVendorUI.Key,
-            });
-        });
-        await Pair.RunTicksSync(2);
-        await Server.WaitAssertion(() => Assert.That(GetScrip(), Is.EqualTo(StartingScrip - GoodPrice), "a purchase went through without scrip"));
-    }
-
-    [Test]
-    public async Task BoardMatchesLedger()
-    {
-        await SetUpWorld();
-        EntityUid boardUid = default;
-        await Server.WaitPost(() =>
-        {
-            boardUid = SSpawnAtPosition(_boardProto, _map.GridCoords);
-        });
-        await Pair.RunTicksSync(5);
-
-        var clientBoardUid = Pair.ToClientUid(boardUid);
-        await Client.WaitAssertion(() =>
-        {
-            var emptyText = Client.ResolveDependency<ILocalizationManager>().GetString("ks-extraction-board-empty");
-            Assert.That(CEntMan.GetComponent<Content.Client.MapText.MapTextComponent>(clientBoardUid).CachedText,
-                Is.EqualTo(emptyText), "an empty ledger shows its own text");
-        });
-
-        await Server.WaitPost(() =>
-        {
-            var scoring = SEntMan.System<KsRaidScoringSystem>();
-            Assert.That(scoring.TryGetLedger(out var ledger));
-            var ownership = SEntMan.System<KsRaidOwnershipSystem>();
-
-            // Two tie, so the name decides; the fourth does not fit the board.
-            foreach (var (name, score) in new[] { ("Zed", 80), ("Amy", 80), ("Bob", 50), ("Cy", 20) })
-            {
-                var bodyUid = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
-                SEntMan.System<MetaDataSystem>().SetEntityName(bodyUid, name);
-                ownership.SetOwner(bodyUid, new NetUserId(Guid.NewGuid()));
-                scoring.AddScore(ledger, (bodyUid, SEntMan.GetComponent<KsRaidBodyComponent>(bodyUid)), score);
-            }
-        });
-        await Pair.RunTicksSync(5);
-
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(CEntMan.GetComponent<Content.Client.MapText.MapTextComponent>(clientBoardUid).CachedText,
-                Is.EqualTo("1. Amy  80\n2. Zed  80\n3. Bob  50"), "the board does not match the ledger");
-        });
-    }
-
-    [Test]
-    public async Task RoundEndListsTally()
-    {
-        await SetUpWorld();
-        await Server.WaitAssertion(() =>
-        {
-            var scoring = SEntMan.System<KsRaidScoringSystem>();
-            Assert.That(scoring.TryGetLedger(out var ledger));
-            var ownership = SEntMan.System<KsRaidOwnershipSystem>();
-
-            foreach (var (name, score) in new[] { ("Quillon", 1234), ("Mabeth", 567) })
-            {
-                var bodyUid = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
-                SEntMan.System<MetaDataSystem>().SetEntityName(bodyUid, name);
-                ownership.SetOwner(bodyUid, new NetUserId(Guid.NewGuid()));
-                scoring.AddScore(ledger, (bodyUid, SEntMan.GetComponent<KsRaidBodyComponent>(bodyUid)), score);
-            }
-
-            var ev = new RoundEndTextAppendEvent();
-            SEntMan.EventBus.RaiseEvent(EventSource.Local, ev);
-
-            Assert.That(ev.Text, Does.Contain("Quillon").And.Contain("1234"));
-            Assert.That(ev.Text, Does.Contain("Mabeth").And.Contain("567"));
-            Assert.That(ev.Text.IndexOf("Quillon", StringComparison.Ordinal), Is.LessThan(ev.Text.IndexOf("Mabeth", StringComparison.Ordinal)),
-                "the higher score is listed first");
-        });
-    }
 }

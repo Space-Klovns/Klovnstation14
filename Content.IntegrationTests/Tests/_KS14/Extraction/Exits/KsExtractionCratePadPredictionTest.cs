@@ -65,11 +65,8 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
     private readonly EntProtoId _pad = "KsTestRaidCratePadPredicted";
     private readonly EntProtoId _crate = "KsTestManifestCratePredicted";
 
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
-    private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
 
     private const float GenerationCapSeconds = 120f;
-    private const int ClientOnlyTicks = 3;
     private const int WatchTicks = 20;
 
     private EntityUid _ruleUid;
@@ -83,8 +80,8 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
         EntityUid mobUid = default, padUid = default;
         await Server.WaitPost(() =>
         {
-            SEntMan.SpawnEntity(ReturnPointPrototype, testMap.GridCoords);
-            mobUid = SEntMan.SpawnAtPosition(HumanPrototype, testMap.GridCoords);
+            SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords);
+            mobUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, testMap.GridCoords);
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, mobUid);
         });
 
@@ -118,8 +115,8 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
         });
 
         // An empty cradle: refused on the client before the server ticks, and shown once in all.
-        await ClientActivate(padUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await KsRaidTestHelpers.ClientActivate(Pair, padUid);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.False, "the client should start nothing at an empty pad");
@@ -143,8 +140,8 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
             Assert.That(Server.System<ItemSlotsSystem>().TryInsert(padUid, slotId, crateUid, user: null), Is.True);
         });
         await Pair.RunTicksSync(5);
-        await ClientActivate(padUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await KsRaidTestHelpers.ClientActivate(Pair, padUid);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() => Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.True, "the client should predict a loaded pad locking on"));
     }
 
@@ -188,8 +185,8 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
             refusal = Client.ResolveDependency<ILocalizationManager>().GetString(delivered ? padComponent.SpentMessage : padComponent.StaleMessage);
         });
 
-        await ClientActivate(padUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await KsRaidTestHelpers.ClientActivate(Pair, padUid);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.False, "the client should start nothing for a spoilt crate");
@@ -209,29 +206,5 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
     private int PopupCount(string text)
     {
         return CEntMan.System<PopupSystem>().WorldLabels.Count(label => label.Text == text);
-    }
-
-    private async Task ClientActivate(EntityUid targetUid)
-    {
-        var netCoordinates = SEntMan.GetNetCoordinates(SComp<TransformComponent>(targetUid).Coordinates);
-        // Pressed and let go: a key still down takes no second press.
-        foreach (var state in new[] { BoundKeyState.Down, BoundKeyState.Up })
-        {
-            await Client.WaitPost(() =>
-            {
-                var inputManager = Client.ResolveDependency<IInputManager>();
-                var function = ContentKeyFunctions.ActivateItemInWorld;
-                var message = new ClientFullInputCmdMessage(CGameTiming.CurTick, CGameTiming.TickFraction,
-                    inputManager.NetworkBindMap.KeyFunctionID(function))
-                {
-                    State = state,
-                    Coordinates = CEntMan.GetCoordinates(netCoordinates),
-                    Uid = ToClientUid(targetUid),
-                };
-
-                CEntMan.System<InputSystem>().HandleInputCommand(Client.ResolveDependency<IPlayerManager>().LocalSession,
-                    function, message);
-            });
-        }
     }
 }

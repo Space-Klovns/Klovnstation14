@@ -77,7 +77,6 @@ public sealed partial class KsRaidWatchTest : GameTest
     private readonly EntProtoId _radiation = "KsTestRaidWatchRadiation";
     private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.LongRuleId;
 
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
 
     private const string GlovesSlot = "gloves";
     private const float GenerationCapSeconds = 120f;
@@ -100,8 +99,8 @@ public sealed partial class KsRaidWatchTest : GameTest
         {
             _ruleUid = SSpawnAtPosition(null, _map.GridCoords);
             _raidMapUid = _map.MapUid;
-            _wearerUid = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
-            _bystanderUid = SSpawnAtPosition(HumanPrototype, _map.GridCoords);
+            _wearerUid = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, _map.GridCoords);
+            _bystanderUid = SSpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, _map.GridCoords);
             _watchUid = SSpawnAtPosition(_watch, _map.GridCoords);
             Assert.That(SEntMan.System<InventorySystem>().TryEquip(_wearerUid, _watchUid, GlovesSlot, force: true), Is.True, "precondition: the wearer wears it");
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, _wearerUid);

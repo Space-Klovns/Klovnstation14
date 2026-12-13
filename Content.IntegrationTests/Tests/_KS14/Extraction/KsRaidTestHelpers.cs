@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -37,6 +38,35 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 public static class KsRaidTestHelpers
 {
+    /// <summary>
+    ///     Client ticks run after a click while the server stands still: a client predicts only a few ticks past the
+    ///         last state it has, so what it shows by then is its own prediction.
+    /// </summary>
+    public const int ClientOnlyTicks = 3;
+
+    /// <summary>
+    ///     Runs ticks until <paramref name="condition"/> holds on the server, for at most <paramref name="capSeconds"/>
+    ///         of game time.
+    /// </summary>
+    public static async Task RunUntil(TestPair pair, Func<bool> condition, float capSeconds)
+    {
+        var capTicks = SecondsToTicks(pair, capSeconds);
+        for (var tick = 0; tick < capTicks; tick++)
+        {
+            var done = false;
+            await pair.Server.WaitPost(() => done = condition());
+            if (done)
+                return;
+
+            await pair.RunTicksSync(1);
+        }
+    }
+
+    public static EntityUid? MapOf(IEntityManager entityManager, EntityUid uid)
+    {
+        return entityManager.GetComponent<TransformComponent>(uid).MapUid;
+    }
+
     /// <summary>
     ///     What one raid attempt does before it places anything: generates the theme's dungeon from
     ///         <paramref name="seed"/> on a new map and lays it out with the same seed. <paramref name="check"/> runs on

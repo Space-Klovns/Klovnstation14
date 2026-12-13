@@ -49,7 +49,6 @@ public sealed class KsTripwireTest : GameTest
     private readonly EntProtoId _injectorPrototype = "KsTestBusInjector";
 
     private static readonly EntProtoId CablePrototype = "CableApcExtension";
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
     private static readonly ProtoId<DamageTypePrototype> Blunt = "Blunt";
 
     /// <summary>
@@ -526,7 +525,7 @@ public sealed class KsTripwireTest : GameTest
         EntityUid userUid = EntityUid.Invalid, cutterUid = EntityUid.Invalid;
         await Server.WaitPost(() =>
         {
-            userUid = SEntMan.SpawnAtPosition(HumanPrototype, At(new Vector2(4.5f, 2.5f)));
+            userUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, At(new Vector2(4.5f, 2.5f)));
             cutterUid = SEntMan.SpawnAtPosition(_cutterPrototype, At(new Vector2(4.5f, 2.5f)));
         });
 

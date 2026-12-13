@@ -39,16 +39,9 @@ public sealed class KsRaidDeployPredictionTest : GameTest
     private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.LongRuleId;
     private readonly EntProtoId _pad = KsRaidTestPrototypes.Ids.PadId;
 
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
-    private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
 
     private const float GenerationCapSeconds = 120f;
 
-    /// <summary>
-    ///     Client ticks run after a click while the server stands still: the client handles its input on a tick, and
-    ///         what it shows by then is its own prediction.
-    /// </summary>
-    private const int ClientOnlyTicks = 3;
 
     [Test]
     public async Task ClientKnowsWhatThePadAndBeaconKnow()
@@ -60,9 +53,9 @@ public sealed class KsRaidDeployPredictionTest : GameTest
         EntityUid padUid = default, mobUid = default;
         await Server.WaitPost(() =>
         {
-            SEntMan.SpawnAtPosition(ReturnPointPrototype, testMap.GridCoords);
+            SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords);
             padUid = SEntMan.SpawnAtPosition(_pad, testMap.GridCoords);
-            mobUid = SEntMan.SpawnAtPosition(HumanPrototype, testMap.GridCoords);
+            mobUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, testMap.GridCoords);
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, mobUid);
         });
 
@@ -76,7 +69,7 @@ public sealed class KsRaidDeployPredictionTest : GameTest
 
         // Refused through the client: it starts nothing there, and the server moves nobody.
         await KsRaidTestHelpers.ClientActivate(Pair, padUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.False, "the client should predict the refusal and start nothing");
@@ -100,7 +93,7 @@ public sealed class KsRaidDeployPredictionTest : GameTest
 
         // Accepted through the client: the do-after starts there before the server hears of it.
         await KsRaidTestHelpers.ClientActivate(Pair, padUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.True, "the client should predict the pad starting");
@@ -133,7 +126,7 @@ public sealed class KsRaidDeployPredictionTest : GameTest
         EntityUid mobUid = default;
         await Server.WaitPost(() =>
         {
-            mobUid = SEntMan.SpawnAtPosition(HumanPrototype, testMap.GridCoords);
+            mobUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, testMap.GridCoords);
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, mobUid);
         });
 

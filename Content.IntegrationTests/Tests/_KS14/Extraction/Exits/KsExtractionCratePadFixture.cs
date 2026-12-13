@@ -95,7 +95,6 @@ public abstract class KsExtractionCratePadFixture : GameTest
     protected readonly EntProtoId UnstampedCratePrototype = "KsTestManifestCrateUnstamped";
     protected readonly EntProtoId StaleCratePrototype = "KsTestManifestCrateStale";
 
-    protected static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
     protected readonly EntProtoId LivePadPrototype = "KsRaidExtractionCratePad";
     protected readonly EntProtoId LiveCratePrototype = "KsRaidManifestCrate";
 
@@ -119,7 +118,7 @@ public abstract class KsExtractionCratePadFixture : GameTest
         HomeMapUid = testMap.MapUid;
         await Server.WaitPost(() =>
         {
-            SEntMan.SpawnEntity(ReturnPointPrototype, testMap.GridCoords);
+            SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords);
             MobUid = SEntMan.SpawnEntity(mobPrototype ?? MobPrototype, testMap.GridCoords);
         });
 

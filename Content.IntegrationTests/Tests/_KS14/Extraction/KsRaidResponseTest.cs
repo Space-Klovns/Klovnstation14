@@ -80,7 +80,6 @@ public sealed class KsRaidResponseTest : GameTest
     private readonly EntProtoId _bystander = KsRaidTestPrototypes.Ids.ResponseBystanderId;
     private readonly EntProtoId _loot = KsRaidTestPrototypes.Ids.ResponseLootId;
     private readonly EntProtoId _mob = KsRaidTestPrototypes.Ids.MobId;
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
 
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
 
@@ -326,7 +325,7 @@ public sealed class KsRaidResponseTest : GameTest
         var (ruleUid, mapUid) = await StartRaid(_rule);
         var response = SComp<KsRaidResponseComponent>(ruleUid);
         var itemIndex = IndexOf<KsRaidResponseItemTaken>(response);
-        var contractorUid = await DeployContractor(HumanPrototype);
+        var contractorUid = await DeployContractor(KsRaidTestPrototypes.Ids.HumanPrototype);
         var handsSystem = Server.System<SharedHandsSystem>();
 
         EntityUid shallowLootUid = default;
@@ -374,7 +373,7 @@ public sealed class KsRaidResponseTest : GameTest
         var (ruleUid, mapUid) = await StartRaid(_rule);
         var response = SComp<KsRaidResponseComponent>(ruleUid);
         var itemIndex = IndexOf<KsRaidResponseItemTaken>(response);
-        var contractorUid = await DeployContractor(HumanPrototype);
+        var contractorUid = await DeployContractor(KsRaidTestPrototypes.Ids.HumanPrototype);
 
         EntityUid shallowLootUid = default;
         EntityUid deepLootUid = default;

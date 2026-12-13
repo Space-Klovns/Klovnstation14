@@ -470,14 +470,14 @@ public sealed class KsRaidAdminCommandsTest : GameTest
         foreach (var (command, near) in cases)
         {
             await Server.WaitPost(() => Server.System<SharedTransformSystem>().SetCoordinates(mobUid, testMap.GridCoords));
-            Assert.That(MapOf(mobUid), Is.Not.EqualTo(raidMapUid), "precondition: the caller starts away from the raid");
+            Assert.That(KsRaidTestHelpers.MapOf(SEntMan, mobUid), Is.Not.EqualTo(raidMapUid), "precondition: the caller starts away from the raid");
 
             var lines = await Run(command);
             Assert.That(lines.Where(line => line.Error), Is.Empty, $"{command} should not refuse");
 
             await Server.WaitAssertion(() =>
             {
-                Assert.That(MapOf(mobUid), Is.EqualTo(raidMapUid), $"{command} should put the body in the raid");
+                Assert.That(KsRaidTestHelpers.MapOf(SEntMan, mobUid), Is.EqualTo(raidMapUid), $"{command} should put the body in the raid");
                 var tile = Server.System<SharedMapSystem>().TileIndicesFor(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid), SComp<TransformComponent>(mobUid).Coordinates);
                 Assert.That(near(tile), Is.True, $"{command} put the body at {tile}, away from where it was meant to");
             });
@@ -486,7 +486,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
         // A place the map has none of leaves the body where it is.
         await Server.WaitPost(() => Server.System<SharedTransformSystem>().SetCoordinates(mobUid, testMap.GridCoords));
         AssertRefusedWith(await RunDirect("ks_raid_tp insertion 999"), Localize("ks-raid-tp-command-no-destination", ("target", "insertion"), ("index", 999)));
-        Assert.That(MapOf(mobUid), Is.Not.EqualTo(raidMapUid), "a refused teleport should not move the body");
+        Assert.That(KsRaidTestHelpers.MapOf(SEntMan, mobUid), Is.Not.EqualTo(raidMapUid), "a refused teleport should not move the body");
     }
 
     [Test]
@@ -512,12 +512,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
         await Run("ks_raid_time 0");
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Finished, GenerationCapSeconds);
         AssertRefusedWith(await RunDirect("ks_raid_tp insertion"), Localize("ks-raid-admin-no-raid"));
-        Assert.That(MapOf(mobUid), Is.EqualTo(testMap.MapUid), "the body should not have moved");
-    }
-
-    private EntityUid? MapOf(EntityUid uid)
-    {
-        return SComp<TransformComponent>(uid).MapUid;
+        Assert.That(KsRaidTestHelpers.MapOf(SEntMan, mobUid), Is.EqualTo(testMap.MapUid), "the body should not have moved");
     }
 
     private static bool IsNear(Vector2i tile, Vector2i wanted)

@@ -31,7 +31,6 @@ public sealed class KsRaidCollapseTest : GameTest
     private readonly EntProtoId _respawnRule = KsRaidTestPrototypes.Ids.RespawnRuleId;
     private readonly EntProtoId _mob = KsRaidTestPrototypes.Ids.MobId;
 
-    private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
 
     /// <summary>
     ///     Game time generation may take, every attempt included; generous rather than tuned.
@@ -45,7 +44,7 @@ public sealed class KsRaidCollapseTest : GameTest
         var testMap = await Pair.CreateTestMap();
 
         EntityUid returnPointUid = default;
-        await Server.WaitPost(() => returnPointUid = SEntMan.SpawnEntity(ReturnPointPrototype, testMap.GridCoords));
+        await Server.WaitPost(() => returnPointUid = SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords));
 
         await KsRaidTestHelpers.StartRule(Pair, _respawnRule);
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
@@ -140,7 +139,7 @@ public sealed class KsRaidCollapseTest : GameTest
         var session = ServerSession!;
         var testMap = await Pair.CreateTestMap();
 
-        await Server.WaitPost(() => SEntMan.SpawnEntity(ReturnPointPrototype, testMap.GridCoords));
+        await Server.WaitPost(() => SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords));
 
         await KsRaidTestHelpers.StartRule(Pair, _respawnRule);
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);

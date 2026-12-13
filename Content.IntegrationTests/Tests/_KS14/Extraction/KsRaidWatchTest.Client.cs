@@ -49,11 +49,6 @@ public sealed partial class KsRaidWatchTest
         return buzzed;
     }
 
-    /// <summary>
-    ///     Client ticks run while the server stands still: a client predicts only a few ticks past the last state it
-    ///         has, so what it shows by then, short of the server's time, is its own.
-    /// </summary>
-    private const int ClientOnlyTicks = 3;
 
     private async Task<TimeSpan> ServerTime()
     {
@@ -95,7 +90,7 @@ public sealed partial class KsRaidWatchTest
         await RunUntilWithin(end - warning, lead);
         Assert.That(await CountLabels(BuzzMessage(1, 0)), Is.Zero, "precondition: the warning is not due yet");
 
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         Assert.That(await ServerTime(), Is.LessThan(end - warning), "precondition: the server has not reached the warning");
         Assert.That(await CountLabels(BuzzMessage(1, 0)), Is.EqualTo(1), "the wearer's client should give the warning on its own clock");
     }
@@ -117,7 +112,7 @@ public sealed partial class KsRaidWatchTest
         await RunUntilWithin(nextBuzz, lead);
         Assert.That(await CountBuzzes(), Is.Zero, "precondition: the buzz is not due yet");
 
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         Assert.That(await ServerTime(), Is.LessThan(nextBuzz), "precondition: the server has not reached the buzz");
         Assert.That(await CountBuzzes(), Is.EqualTo(1), "the wearer's client should buzz on its own clock");
 

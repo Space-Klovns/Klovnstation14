@@ -57,7 +57,7 @@ public sealed class KsRaidTurretPredictionTest : GameTest
         var toggleSeconds = (float) SComp<KsRaidTurretConsoleComponent>(consoleUid).ToggleDelay.TotalSeconds;
         var clientTicks = (int) Math.Ceiling(toggleSeconds * Client.ResolveDependency<IGameTiming>().TickRate) + 3;
 
-        await ClientActivate(consoleUid);
+        await KsRaidTestHelpers.ClientActivate(Pair, consoleUid);
         await Client.WaitRunTicks(3);
         await Client.WaitAssertion(() =>
         {
@@ -177,29 +177,5 @@ public sealed class KsRaidTurretPredictionTest : GameTest
             count = CEntMan.System<PopupSystem>().WorldLabels.Count(label => label.Text == text);
         });
         return count;
-    }
-
-    private async Task ClientActivate(EntityUid targetUid)
-    {
-        var netCoordinates = SEntMan.GetNetCoordinates(SComp<TransformComponent>(targetUid).Coordinates);
-        // Pressed and let go: a key still down takes no second press.
-        foreach (var state in new[] { BoundKeyState.Down, BoundKeyState.Up })
-        {
-            await Client.WaitPost(() =>
-            {
-                var inputManager = Client.ResolveDependency<IInputManager>();
-                var function = ContentKeyFunctions.ActivateItemInWorld;
-                var message = new ClientFullInputCmdMessage(CGameTiming.CurTick, CGameTiming.TickFraction,
-                    inputManager.NetworkBindMap.KeyFunctionID(function))
-                {
-                    State = state,
-                    Coordinates = CEntMan.GetCoordinates(netCoordinates),
-                    Uid = ToClientUid(targetUid),
-                };
-
-                CEntMan.System<InputSystem>().HandleInputCommand(Client.ResolveDependency<IPlayerManager>().LocalSession,
-                    function, message);
-            });
-        }
     }
 }
