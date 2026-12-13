@@ -7,9 +7,7 @@
   - type: Projectile
     damage: # KS14 modified
       types:
-        Piercing: 20
-      percentilePenetration:
-        Piercing: 0.15
+        Piercing: 18
 
 - type: entity
   parent: BaseBulletPractice
@@ -49,6 +47,4 @@
         Piercing: 13
       percentilePenetration:
         Piercing: 0.15
-      flatPenetration:
-        Piercing: 7
 
