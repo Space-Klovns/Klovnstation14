@@ -47,6 +47,14 @@ public sealed partial class KsRaidMapComponent : Component
     public List<Vector2i> InsertionTiles = new();
 
     /// <summary>
+    ///     Deploy points beyond <see cref="InsertionTiles"/> (<see cref="KsRaidThemePrototype.ExtraInsertionCount"/>):
+    ///         only deploying reads them. Kept apart because everything else that reads the insertions (walking
+    ///         distance, zones, extraction and NPC placement, reservations, hazard reach) must not move with them.
+    /// </summary>
+    [ViewVariables]
+    public List<Vector2i> ExtraInsertionTiles = new();
+
+    /// <summary>
     ///     Where the extraction points stand, one tile each, as many as the theme asks for.
     /// </summary>
     [ViewVariables]
