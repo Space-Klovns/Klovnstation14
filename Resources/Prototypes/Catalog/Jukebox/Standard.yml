@@ -46,11 +46,12 @@
   path:
     path: /Audio/Lobby/dawsonschristian.ogg
 
-- type: jukebox
-  id: ddosking
-  name: DDOS KING
-  path:
-    path: /Audio/Lobby/ddosking.ogg
+# KS14-TEMPDISABLE: ddosking.ogg removed from gameplay
+# - type: jukebox
+#   id: ddosking
+#   name: DDOS KING
+#   path:
+#     path: /Audio/Lobby/ddosking.ogg
 
 - type: jukebox
   id: endless_space
