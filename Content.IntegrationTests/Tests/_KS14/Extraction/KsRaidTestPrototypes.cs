@@ -77,6 +77,15 @@ public static class KsRaidTestPrototypes
 
     [TestPrototypes]
     private const string All = @"
+- type: entity
+  id: KsTestRelocationMark
+- type: ksRaidTravelEffects
+  id: KsTestRelocationEffects
+  departure:
+  - KsTestRelocationMark
+  arrival:
+  - KsTestRelocationMark
+
 - type: dungeonConfig
   id: KsTestRaidConfig
   layers:
@@ -137,6 +146,7 @@ public static class KsRaidTestPrototypes
       types:
         Blunt: 1
     relocationStun: 2
+    relocationEffects: KsTestRelocationEffects
     itemLossDelay: 2
   zones:
   - maxDistanceFraction: 0.2

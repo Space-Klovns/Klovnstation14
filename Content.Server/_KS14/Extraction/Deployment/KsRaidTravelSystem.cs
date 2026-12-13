@@ -1,9 +1,11 @@
+using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared.Buckle;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Extraction.Deployment;
 
@@ -21,20 +23,26 @@ public sealed partial class KsRaidTravelSystem : EntitySystem
     [Dependency] private EntityQuery<PullerComponent> _pullerQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
 
+    private static readonly ProtoId<KsRaidTravelEffectsPrototype> DefaultEffects = "KsRaidTravelEffectsDefault";
+
     /// <summary>
     ///     False, and the mob stays where it is, if it can't be let go (<see cref="TryLetGo"/>).
     /// </summary>
-    public bool TryTravel(EntityUid mobUid, EntityCoordinates destination)
+    /// <param name="effects">What shows at both ends; the default set if null.</param>
+    public bool TryTravel(EntityUid mobUid, EntityCoordinates destination, ProtoId<KsRaidTravelEffectsPrototype>? effects = null)
     {
         if (!TryLetGo(mobUid))
             return false;
 
+        var origin = Transform(mobUid).Coordinates;
         _transformSystem.SetCoordinates(mobUid, destination);
 
         // A sleeping body keeps the contacts of where it was.
         if (_physicsQuery.TryComp(mobUid, out var physicsComponent))
             _physicsSystem.WakeBody(mobUid, body: physicsComponent);
 
+        var ev = new KsRaidTraveledEvent(mobUid, origin, destination, effects ?? DefaultEffects);
+        RaiseLocalEvent(ref ev);
         return true;
     }
 
