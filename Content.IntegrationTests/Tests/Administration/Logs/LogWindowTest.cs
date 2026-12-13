@@ -25,7 +25,7 @@ public sealed class LogWindowTest : InteractionTest
 
         // Click the admin button in the menu bar
         await ClickWidgetControl<GameTopMenuBar, MenuButton>(nameof(GameTopMenuBar.AdminButton));
-        var adminWindow = GetWindow<AdminMenuWindow>();
+        var adminWindow = GetWindow<Content.Client._KS14.Administration.AdminMenu.KsAdminMenuWindow /* KS14: AdminMenuWindow -> KsAdminMenuWindow */>();
 
         // Find and click the "open logs" button.
         Assert.That(TryGetControlFromChildren<CommandButton>(x => x.Command == OpenAdminLogsCommand.Cmd, adminWindow, out var btn));

@@ -1,7 +1,7 @@
 #nullable enable
 using System.Linq;
 using System.Threading.Tasks;
-using Content.Client.Administration.UI;
+using Content.Client._KS14.Administration.AdminMenu;
 using Content.Client.UserInterface.Controls;
 using Content.Client.UserInterface.Systems.Admin;
 using Content.IntegrationTests.Fixtures;
@@ -23,7 +23,7 @@ public sealed class KsAdminPlayerTabTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
-    private const int Dummies = 30;
+    private const int Dummies = 60;
 
     [TestCase(false, 1f)]
     [TestCase(false, 1.25f)]
@@ -37,11 +37,11 @@ public sealed class KsAdminPlayerTabTest : GameTest
 
         // The admin UI controller's own window, made closed when the game state was entered, before the theme and scale
         //     above: the player list fills it while it is closed, as in a round.
-        AdminMenuWindow menu = default!;
+        KsAdminMenuWindow menu = default!;
         await Client.WaitPost(() =>
         {
             var controller = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<AdminUIController>();
-            menu = (AdminMenuWindow) typeof(AdminUIController)
+            menu = (KsAdminMenuWindow) typeof(AdminUIController)
                 .GetField("_window", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .GetValue(controller)!;
             Assert.That(menu, Is.Not.Null, "the controller made its window on entering the game");
@@ -54,14 +54,14 @@ public sealed class KsAdminPlayerTabTest : GameTest
         await Client.WaitPost(() =>
         {
             menu.OpenCentered();
-            ((TabContainer) tab.Parent!).CurrentTab = tab.GetPositionInParent();
+            menu.ShowPage(KsAdminMenuPage.Players);
         });
         await Pair.RunTicksSync(10);
 
         await Client.WaitPost(() =>
         {
             var scrollBar = tab.SearchList.Children.OfType<VScrollBar>().Single();
-            Assert.That(scrollBar.Visible, "thirty players overflow the list");
+            Assert.That(scrollBar.Visible, "sixty players overflow the list");
             scrollBar.Value = scrollBar.MaxValue;
         });
         await Pair.RunTicksSync(10);
@@ -96,11 +96,11 @@ public sealed class KsAdminPlayerTabTest : GameTest
         await OverrideCVar(Side.Client, CVars.ResAutoScaleEnabled, false);
         await OverrideCVar(Side.Client, CVars.DisplayUIScale, uiScale);
 
-        AdminMenuWindow menu = default!;
+        KsAdminMenuWindow menu = default!;
         await Client.WaitPost(() =>
         {
             var controller = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<AdminUIController>();
-            menu = (AdminMenuWindow) typeof(AdminUIController)
+            menu = (KsAdminMenuWindow) typeof(AdminUIController)
                 .GetField("_window", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .GetValue(controller)!;
         });
@@ -112,7 +112,7 @@ public sealed class KsAdminPlayerTabTest : GameTest
         await Client.WaitPost(() =>
         {
             menu.OpenCentered();
-            ((TabContainer) tab.Parent!).CurrentTab = tab.GetPositionInParent();
+            menu.ShowPage(KsAdminMenuPage.Players);
         });
         await Pair.RunTicksSync(10);
 
@@ -120,7 +120,7 @@ public sealed class KsAdminPlayerTabTest : GameTest
         await Client.WaitPost(() => players = tab.SearchList.Data.Count);
         Assert.That(players, Is.EqualTo(few + 1), "every player, the host included, is in the list's data");
 
-        for (var height = (int) menu.MinSize.Y; height <= 420; height += 10)
+        for (var height = (int) menu.MinSize.Y; height <= 520; height += 10)
         {
             var windowHeight = height;
             await Client.WaitPost(() => menu.SetSize = new System.Numerics.Vector2(menu.MinSize.X, windowHeight));

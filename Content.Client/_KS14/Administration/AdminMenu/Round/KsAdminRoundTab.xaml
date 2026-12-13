@@ -1,0 +1,15 @@
+<BoxContainer
+    xmlns="https://spacestation14.io"
+    xmlns:ksTgui="clr-namespace:Content.Client._KS14.Tgui.Controls"
+    xmlns:tabs="clr-namespace:Content.Client.Administration.UI.Tabs"
+    Orientation="Vertical" Margin="6" SeparationOverride="6">
+    <ksTgui:KsTguiSection Title="{Loc 'ks-admin-menu-round-section'}">
+        <ksTgui:KsTguiLabeledList Name="InfoList"/>
+    </ksTgui:KsTguiSection>
+    <ksTgui:KsTguiSection Title="{Loc 'ks-admin-menu-round-controls'}">
+        <BoxContainer Orientation="Vertical" SeparationOverride="6">
+            <ksTgui:KsTguiButton Name="LogsButton" Text="{Loc 'ks-admin-menu-round-logs'}" HorizontalAlignment="Left"/>
+            <tabs:RoundTab/>
+        </BoxContainer>
+    </ksTgui:KsTguiSection>
+</BoxContainer>

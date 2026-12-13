@@ -1,3 +1,4 @@
+using Content.Client._KS14.Administration.AdminMenu; // KS14
 using Content.Client.Administration.Managers; // KS14
 using Content.Client.Administration.Systems;
 using Content.Client.Administration.UI;
@@ -36,7 +37,7 @@ public sealed partial class AdminUIController : UIController,
     [Dependency] private IInputManager _input = default!;
     [Dependency] private VerbMenuUIController _verb = default!;
 
-    private AdminMenuWindow? _window;
+    private KsAdminMenuWindow /* KS14: AdminMenuWindow -> KsAdminMenuWindow */? _window;
     private MenuButton? AdminButton => UIManager.GetActiveUIWidgetOrNull<MenuBar.Widgets.GameTopMenuBar>()?.AdminButton;
     private PanicBunkerStatus? _panicBunker;
 
@@ -105,7 +106,7 @@ public sealed partial class AdminUIController : UIController,
         if (_window?.Disposed ?? false)
             OnWindowDisposed();
 
-        _window = UIManager.CreateWindow<AdminMenuWindow>();
+        _window = UIManager.CreateWindow<KsAdminMenuWindow /* KS14: AdminMenuWindow -> KsAdminMenuWindow */>();
         LayoutContainer.SetAnchorPreset(_window, LayoutContainer.LayoutPreset.Center);
 
         if (_panicBunker != null)
