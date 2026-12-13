@@ -1,15 +1,14 @@
-# a pump plays the idle loop while running and moving nothing, the active loop while it moves gas (KsPumpSoundsSystem).
-# Its ambient sound only flags that gas moved, so range 0 keeps it from playing and doubling the active loop.
+# pumps play the fuel pump loop; upstream already enables the ambient sound while gas moves.
 - type: !PartialOnly entity
   id: GasPressurePump
   components:
   - type: AmbientSound
-    range: 0
-  - type: KsPumpSounds
+    sound:
+      path: /Audio/_KS14/Machines/FuelPump/fuel_pump_active.ogg
 
 - type: !PartialOnly entity
   id: GasVolumePump
   components:
   - type: AmbientSound
-    range: 0
-  - type: KsPumpSounds
+    sound:
+      path: /Audio/_KS14/Machines/FuelPump/fuel_pump_active.ogg
