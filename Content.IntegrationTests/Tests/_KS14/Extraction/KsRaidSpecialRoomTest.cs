@@ -215,11 +215,14 @@ public sealed class KsRaidSpecialRoomTest : GameTest
     private readonly EntProtoId _fallbackConsole = "KsTestSpecialRoomFallbackConsole";
     private readonly EntProtoId _extractionPoint = "KsTestGoldenBeacon";
 
-    // What the dungeon itself puts in or at a room, which the raid did not add.
-    private static readonly HashSet<string> DungeonPrototypes = ["KsTestDungeonDoor", "KsTestDungeonWindow"];
-
-    // What the raid adds that is not a test prototype.
-    private static readonly HashSet<string> RaidPrototypes = ["KsRaidHotSource"];
+    // Everything the raid can place that this test's own prototypes name, spelled out: a prefix would also match whatever
+    // the dungeon puts in or at a room (its doors and windows), which the raid did not add.
+    private static readonly HashSet<string> RaidPrototypes =
+    [
+        "KsRaidHotSource", "KsTestRaidNpcA", "KsTestRaidLoot", "KsTestRaidWorkLight", "KsTestGoldenBeacon",
+        "KsTestSpecialRoomTurret", "KsTestSpecialRoomFallbackConsole", "KsTestSpecialRoomSign", "KsTestSpecialRoomHazardLight",
+        "KsTestSpecialRoomTripwire", "KsTestSpecialRoomGate", "KsTestSpecialRoomEdge",
+    ];
 
     // What the busy belt is sure to get somewhere on every seed.
     private static readonly string[] PlacedSomewhere =
@@ -362,7 +365,7 @@ public sealed class KsRaidSpecialRoomTest : GameTest
             if (!byTile.TryGetValue(tile, out var prototypes))
                 continue;
 
-            var placed = prototypes.Where(id => RaidPrototypes.Contains(id) || id.StartsWith("KsTest", StringComparison.Ordinal) && !DungeonPrototypes.Contains(id)).ToList();
+            var placed = prototypes.Where(id => RaidPrototypes.Contains(id)).ToList();
             Assert.That(placed, Is.Empty, $"seed {seed}: the raid placed {string.Join(", ", placed)} at {tile} in the control room");
         }
 

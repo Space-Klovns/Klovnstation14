@@ -52,7 +52,7 @@ public sealed class KsExtractionTollTest : GameTest
     private readonly EntProtoId _gate = "KsTestRaidTollGate";
 
     private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
-    private static readonly EntProtoId LiveGatePrototype = "KsRaidExtractionTollGate";
+    private readonly EntProtoId LiveGatePrototype = "KsRaidExtractionTollGate";
 
     private const float GenerationCapSeconds = 120f;
 
@@ -222,7 +222,7 @@ public sealed class KsExtractionTollTest : GameTest
             Assert.That(SEntMan.GetComponent<DoAfterComponent>(_mobUid).DoAfters, Is.Empty, "a gate should lock on to no one with no scrip");
             Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid), "a gate should take no one who is not a contractor");
             Assert.That(Server.System<KsExtractionPointSystem>().CanExtract(_gateUid, _mobUid, out var answer), Is.False);
-            Assert.That(answer.Refusal!.Value.Id, Is.EqualTo("ks-extraction-toll-not-contractor"));
+            Assert.That(answer.Refusal!.Value.Id, Is.EqualTo(SEntMan.GetComponent<KsExtractionTollComponent>(_gateUid).NotContractorMessage.Id));
         });
     }
 
@@ -258,6 +258,9 @@ public sealed class KsExtractionTollTest : GameTest
     [Test]
     public async Task TheLiveGateTakesTheLedgersKeyAndIsShutWithoutOne()
     {
+        if (!SProtoMan.HasIndex(LiveGatePrototype))
+            Assert.Ignore($"{LiveGatePrototype} is module data and the module is not here.");
+
         var testMap = await Pair.CreateTestMap();
         EntityUid gateUid = default;
         await Server.WaitPost(() => gateUid = SEntMan.SpawnAtPosition(LiveGatePrototype, testMap.GridCoords));

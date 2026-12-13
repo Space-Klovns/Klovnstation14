@@ -38,24 +38,6 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
     private static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
 
-    [Flags]
-    internal enum KsRaidLayoutTileFlags : byte
-    {
-        None = 0,
-
-        /// <summary>
-        ///     A person can get onto it: <see cref="KsTileWalkability.IsPassable"/> (doors open, tables are vaulted).
-        /// </summary>
-        Passable = 1 << 0,
-
-        Door = 1 << 1,
-
-        /// <summary>
-        ///     <see cref="KsTileWalkFlags.Free"/>: nothing anchored on it that a standing mob would collide with.
-        /// </summary>
-        MobFree = 1 << 2,
-    }
-
     /// <summary>
     ///     Builds the layout of a generated raid map from the dungeon rooms on its facility grid and writes it to the
     ///         map's component. False, with the reason, when the map is not good enough to play on; the component is
@@ -155,7 +137,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             {
                 if (component.Contains(tile)
                     && roomOfTile[tile] == roomIndex
-                    && (tiles[tile] & KsRaidLayoutTileFlags.Door) == 0)
+                    && (tiles[tile] & KsTileWalkFlags.Door) == 0)
                 {
                     room.Tiles.Add(tile);
                 }
@@ -227,7 +209,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
             foreach (var tile in room.Tiles)
             {
-                if ((tiles[tile] & KsRaidLayoutTileFlags.MobFree) == 0)
+                if ((tiles[tile] & KsTileWalkFlags.Free) == 0)
                     continue;
 
                 extractionPool.Add(tile);
@@ -471,7 +453,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         KsDungeonSectors sectors,
         KsDungeonCore core,
         IReadOnlyList<DungeonRoom> dungeonRooms,
-        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
+        Dictionary<Vector2i, KsTileWalkFlags> tiles,
         List<KsRaidRoom> rooms,
         Dictionary<int, int> raidRoomOf,
         HashSet<Vector2i> component,
@@ -768,7 +750,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     private static bool CheckCore(
         KsDungeonCore core,
         IReadOnlyList<DungeonRoom> dungeonRooms,
-        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
+        Dictionary<Vector2i, KsTileWalkFlags> tiles,
         HashSet<Vector2i> component,
         List<KsRaidRoom> rooms,
         Dictionary<int, int> raidRoomOf,
@@ -1009,33 +991,18 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     /// <summary>
     ///     Every non-empty tile of the grid, with what stands on it (<see cref="KsTileWalkability.Classify"/>).
     /// </summary>
-    internal Dictionary<Vector2i, KsRaidLayoutTileFlags> ClassifyTiles(Entity<MapGridComponent> grid)
+    internal Dictionary<Vector2i, KsTileWalkFlags> ClassifyTiles(Entity<MapGridComponent> grid)
     {
         var queries = new KsTileWalkabilityQueries(_physicsQuery, _doorQuery, _climbableQuery);
-        var tiles = new Dictionary<Vector2i, KsRaidLayoutTileFlags>();
+        var tiles = new Dictionary<Vector2i, KsTileWalkFlags>();
         var tileEnumerator = _mapSystem.GetAllTiles(grid.Owner, grid.Comp);
         while (tileEnumerator.MoveNext(out var tileRef))
         {
             var anchored = _mapSystem.GetAnchoredEntities(grid.Owner, grid.Comp, tileRef.Value.GridIndices);
-            tiles[tileRef.Value.GridIndices] = ToLayoutFlags(KsTileWalkability.Classify(anchored, queries));
+            tiles[tileRef.Value.GridIndices] = KsTileWalkability.Classify(anchored, queries);
         }
 
         return tiles;
-    }
-
-    internal static KsRaidLayoutTileFlags ToLayoutFlags(KsTileWalkFlags walkFlags)
-    {
-        var flags = KsRaidLayoutTileFlags.None;
-        if (KsTileWalkability.IsPassable(walkFlags))
-            flags |= KsRaidLayoutTileFlags.Passable;
-
-        if ((walkFlags & KsTileWalkFlags.Door) != 0)
-            flags |= KsRaidLayoutTileFlags.Door;
-
-        if ((walkFlags & KsTileWalkFlags.Free) != 0)
-            flags |= KsRaidLayoutTileFlags.MobFree;
-
-        return flags;
     }
 
     /// <summary>
@@ -1044,7 +1011,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     /// </summary>
     // Not KsRaidReach: this fill runs to the end of every component, collecting its tiles and rooms, with no early exit.
     private static HashSet<Vector2i> FindLargestComponent(
-        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
+        Dictionary<Vector2i, KsTileWalkFlags> tiles,
         IReadOnlyList<DungeonRoom> dungeonRooms,
         Dictionary<Vector2i, int> roomOfTile,
         out List<int> roomIndices)
@@ -1100,7 +1067,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///         where <paramref name="farEnough"/> allows. Null if both together are too few for <paramref name="count"/>.
     /// </summary>
     internal static List<Vector2i>? PickInsertions(
-        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
+        Dictionary<Vector2i, KsTileWalkFlags> tiles,
         List<Vector2i> preferred,
         List<Vector2i> avoided,
         Predicate<Vector2i>? farEnough,
@@ -1128,7 +1095,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///         (kept, first in the list) up to <paramref name="count"/> in all.
     /// </summary>
     private static List<Vector2i> PickSpreadOut(
-        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
+        Dictionary<Vector2i, KsTileWalkFlags> tiles,
         List<Vector2i> candidates,
         int count,
         System.Random random,
@@ -1173,13 +1140,13 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     /// <summary>
     ///     Steps by foot from the nearest source, for every passable tile that can be walked to from one.
     /// </summary>
-    private static Dictionary<Vector2i, int> WalkingDistance(Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles, List<Vector2i> sources)
+    private static Dictionary<Vector2i, int> WalkingDistance(Dictionary<Vector2i, KsTileWalkFlags> tiles, List<Vector2i> sources)
     {
         return KsRaidReach.WalkingDistance(sources, tile => IsPassable(tiles, tile), tiles.Count);
     }
 
-    private static bool IsPassable(Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles, Vector2i tile)
+    private static bool IsPassable(Dictionary<Vector2i, KsTileWalkFlags> tiles, Vector2i tile)
     {
-        return tiles.TryGetValue(tile, out var flags) && (flags & KsRaidLayoutTileFlags.Passable) != 0;
+        return tiles.TryGetValue(tile, out var flags) && KsTileWalkability.IsPassable(flags);
     }
 }

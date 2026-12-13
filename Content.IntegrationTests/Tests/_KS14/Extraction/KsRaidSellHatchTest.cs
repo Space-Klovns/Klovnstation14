@@ -30,6 +30,8 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 [TestOf(typeof(KsSharedRaidSellPointSystem))]
 public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
 {
+    private readonly EntProtoId _backpack = "ClothingBackpack";
+
     /// <summary>
     ///     A message naming what the sender doesn't carry (another's loot, the floor's), the same item twice, and a bag
     ///         with its own contents: only what they carry sells, each unit once, in one popup.
@@ -182,7 +184,7 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
             inBagUid = SpawnLoot();
             StartRaid();
             bagUid = SpawnBagOf(inBagUid);
-            backpackUid = SSpawnAtPosition("ClothingBackpack", SellMap.GridCoords);
+            backpackUid = SSpawnAtPosition(_backpack, SellMap.GridCoords);
             Assert.That(SEntMan.System<InventorySystem>().TryEquip(A1, backpackUid, "back", silent: true, force: true), "precondition: worn");
             var containerSystem = SEntMan.System<SharedContainerSystem>();
             Assert.That(containerSystem.Insert(bagUid, containerSystem.EnsureContainer<Container>(backpackUid, "storagebase")),

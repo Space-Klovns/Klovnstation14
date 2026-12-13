@@ -230,6 +230,12 @@ public sealed class KsExtractionCratePadTest : KsExtractionCratePadFixture
     [Test]
     public async Task TheLiveCrateFitsTheLivePad()
     {
+        if (!SProtoMan.HasIndex(LivePadPrototype))
+            Assert.Ignore($"{LivePadPrototype} is module data and the module is not here.");
+
+        if (!SProtoMan.HasIndex(LiveCratePrototype))
+            Assert.Ignore($"{LiveCratePrototype} is module data and the module is not here.");
+
         var testMap = await Pair.CreateTestMap();
         await Server.WaitAssertion(() =>
         {
