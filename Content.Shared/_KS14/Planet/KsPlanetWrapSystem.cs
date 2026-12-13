@@ -78,6 +78,11 @@ public sealed partial class KsPlanetWrapSystem : EntitySystem
     public bool TryDistance(EntityCoordinates a, EntityCoordinates b, out float distance)
     {
         distance = 0f;
+
+        // As the engine's, coordinates on nothing, as an NPC's with no target yet, are no distance at all, not an error.
+        if (!a.IsValid(EntityManager) || !b.IsValid(EntityManager))
+            return false;
+
         var mapA = _transform.ToMapCoordinates(a);
         var mapB = _transform.ToMapCoordinates(b);
 
