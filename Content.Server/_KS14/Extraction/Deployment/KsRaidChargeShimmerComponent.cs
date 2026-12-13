@@ -14,10 +14,10 @@ public sealed partial class KsRaidChargeShimmerComponent : Component
     public ProtoId<KsRaidTravelEffectsPrototype> Effects = "KsRaidTravelEffectsDefault";
 
     /// <summary>
-    ///     How many are holding on.
+    ///     Who is holding on, by uid: one who is deleted mid-hold is let go of by <see cref="KsRaidChargeHolderComponent"/>.
     /// </summary>
     [ViewVariables]
-    public int Users;
+    public HashSet<EntityUid> Users = new();
 
     [ViewVariables]
     public List<EntityUid> Shimmers = new();

@@ -56,6 +56,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///         and connector rooms. Each sector is given an outer zone at random, and insertions go only into the
     ///         outer ring, far enough by foot from the core (<see cref="KsRaidThemePrototype.MinCoreWalkRatio"/>).
     /// </param>
+    /// <param name="extraInsertionRandom">The extra deploy points' own stream; null: none are picked.</param>
     public bool TryBuildLayout(
         Entity<KsRaidMapComponent> raidMap,
         Entity<MapGridComponent> grid,
@@ -66,7 +67,8 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         KsDungeonCore? core = null,
         KsDungeonSectors? sectors = null,
         KsRaidDungeonRoomRecords? roomRecords = null,
-        KsRaidSpecialRoomPlan? specialRoomPlan = null)
+        KsRaidSpecialRoomPlan? specialRoomPlan = null,
+        System.Random? extraInsertionRandom = null)
     {
         if (theme.RequireCore && core == null)
         {
@@ -302,6 +304,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
         var raidMapComponent = raidMap.Comp;
         raidMapComponent.InsertionTiles = insertions;
+        raidMapComponent.ExtraInsertionTiles = PickExtraInsertions(tiles, insertionCandidates, avoidedInsertionCandidates, farEnough, insertions, connectors, rooms, theme.ExtraInsertionCount, extraInsertionRandom);
         raidMapComponent.ExtractionTiles = extractions;
         raidMapComponent.RoomExitCount = roomExits.Count;
         raidMapComponent.RetiredExitRooms = retiredExitRooms;
@@ -1075,6 +1078,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///     The insertions, spread out: from the <paramref name="preferred"/> tiles while they last, then from the
     ///         <paramref name="avoided"/> ones (sectors that avoid insertions while another will take them), both only
     ///         where <paramref name="farEnough"/> allows. Null if both together are too few for <paramref name="count"/>.
+    ///         With <paramref name="alreadyPicked"/>, <paramref name="count"/> more spread out from those, which lead the list.
     /// </summary>
     internal static List<Vector2i>? PickInsertions(
         Dictionary<Vector2i, KsTileWalkFlags> tiles,
@@ -1082,7 +1086,8 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         List<Vector2i> avoided,
         Predicate<Vector2i>? farEnough,
         int count,
-        System.Random random)
+        System.Random random,
+        List<Vector2i>? alreadyPicked = null)
     {
         if (farEnough != null)
         {
@@ -1095,8 +1100,9 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         if (preferred.Count + avoided.Count < count)
             return null;
 
-        var picked = PickSpreadOut(tiles, preferred, Math.Min(count, preferred.Count), random);
-        return picked.Count < count ? PickSpreadOut(tiles, avoided, count, random, alreadyPicked: picked) : picked;
+        var total = count + (alreadyPicked?.Count ?? 0);
+        var picked = PickSpreadOut(tiles, preferred, total - count + Math.Min(count, preferred.Count), random, alreadyPicked);
+        return picked.Count < total ? PickSpreadOut(tiles, avoided, total, random, alreadyPicked: picked) : picked;
     }
 
     /// <summary>
