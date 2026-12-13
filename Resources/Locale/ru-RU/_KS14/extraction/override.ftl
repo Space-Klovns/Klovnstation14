@@ -1,4 +1,4 @@
-# Пульт демпфирования резонатора в ядре, на котором Закрашенные приближают очистку.
+# Пульт демпфирования резонатора в ядре, на котором Засекреченные приближают очистку.
 ks-extraction-resonator-control-examine-idle = Цикл демпфирования в норме.
 ks-extraction-resonator-control-examine-winding-up = Идёт перехват: [color=yellow]{ $seconds } с[/color] до авторизации.
 ks-extraction-resonator-control-examine-running = [color=red]ПЕРЕХВАТ[/color]. Импульс через { $minutes } мин { $seconds } с.
