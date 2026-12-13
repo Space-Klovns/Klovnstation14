@@ -53,7 +53,7 @@ public static class KsRaidCableRouter
         HashSet<Vector2i> sources,
         HashSet<(Vector2i, Vector2i)> cutEdges,
         out List<Vector2i> path,
-        Dictionary<Vector2i, int>? wallDistances = null)
+        Dictionary<Vector2i, int>? wallDistances)
     {
         path = new List<Vector2i>();
         var costs = new Dictionary<Vector2i, int>();

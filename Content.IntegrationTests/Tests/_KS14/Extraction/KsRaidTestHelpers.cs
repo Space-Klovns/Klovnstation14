@@ -15,17 +15,23 @@ using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Power.Bus;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
+using Content.Shared.Input;
 using Content.Shared.Light.Components;
 using Content.Shared.Physics;
 using Content.Shared.Procedural;
 using NUnit.Framework;
+using Robust.Client.GameObjects;
+using Robust.Client.Input;
+using Robust.Client.Player;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Input;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
@@ -422,5 +428,36 @@ public static class KsRaidTestHelpers
         }
 
         return unlit;
+    }
+
+    /// <summary>
+    ///     A use of <paramref name="targetUid"/> (a server uid) by the player, through the client's input system as a
+    ///         click goes.
+    /// </summary>
+    public static async Task ClientActivate(TestPair pair, EntityUid targetUid)
+    {
+        var serverEntMan = pair.Server.ResolveDependency<IEntityManager>();
+        var clientEntMan = pair.Client.ResolveDependency<IEntityManager>();
+        var clientTiming = pair.Client.ResolveDependency<IGameTiming>();
+        var netCoordinates = serverEntMan.GetNetCoordinates(serverEntMan.GetComponent<TransformComponent>(targetUid).Coordinates);
+        // Pressed and let go: a key still down takes no second press.
+        foreach (var state in new[] { BoundKeyState.Down, BoundKeyState.Up })
+        {
+            await pair.Client.WaitPost(() =>
+            {
+                var inputManager = pair.Client.ResolveDependency<IInputManager>();
+                var function = ContentKeyFunctions.ActivateItemInWorld;
+                var message = new ClientFullInputCmdMessage(clientTiming.CurTick, clientTiming.TickFraction,
+                    inputManager.NetworkBindMap.KeyFunctionID(function))
+                {
+                    State = state,
+                    Coordinates = clientEntMan.GetCoordinates(netCoordinates),
+                    Uid = pair.ToClientUid(targetUid),
+                };
+
+                clientEntMan.System<InputSystem>().HandleInputCommand(pair.Client.ResolveDependency<IPlayerManager>().LocalSession,
+                    function, message);
+            });
+        }
     }
 }

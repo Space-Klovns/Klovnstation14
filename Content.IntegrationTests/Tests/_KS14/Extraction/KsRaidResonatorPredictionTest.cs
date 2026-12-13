@@ -72,7 +72,7 @@ public sealed class KsRaidResonatorPredictionTest : GameTest
         var component = CComp<KsRaidResonatorControlComponent>(ToClientUid(_consoleUid));
         Assert.That(component.Defended, Is.True, "precondition: the client knows the console is defended");
 
-        await ClientActivate(_consoleUid);
+        await KsRaidTestHelpers.ClientActivate(Pair, _consoleUid);
         await Client.WaitRunTicks(ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
@@ -93,7 +93,7 @@ public sealed class KsRaidResonatorPredictionTest : GameTest
 
         // Control: the same click at an undefended console starts the work there before the server hears of it.
         await SetConsole(defended: false);
-        await ClientActivate(_consoleUid);
+        await KsRaidTestHelpers.ClientActivate(Pair, _consoleUid);
         await Client.WaitRunTicks(ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
@@ -122,32 +122,5 @@ public sealed class KsRaidResonatorPredictionTest : GameTest
     {
         var text = Client.ResolveDependency<ILocalizationManager>().GetString(id);
         return CEntMan.System<PopupSystem>().WorldLabels.Count(label => label.Text == text);
-    }
-
-    /// <summary>
-    ///     A use of <paramref name="targetUid"/> by the player, through the client's input system as a click goes.
-    /// </summary>
-    private async Task ClientActivate(EntityUid targetUid)
-    {
-        var netCoordinates = SEntMan.GetNetCoordinates(SComp<TransformComponent>(targetUid).Coordinates);
-        // Pressed and let go: a key still down takes no second press.
-        foreach (var state in new[] { BoundKeyState.Down, BoundKeyState.Up })
-        {
-            await Client.WaitPost(() =>
-            {
-                var inputManager = Client.ResolveDependency<IInputManager>();
-                var function = ContentKeyFunctions.ActivateItemInWorld;
-                var message = new ClientFullInputCmdMessage(CGameTiming.CurTick, CGameTiming.TickFraction,
-                    inputManager.NetworkBindMap.KeyFunctionID(function))
-                {
-                    State = state,
-                    Coordinates = CEntMan.GetCoordinates(netCoordinates),
-                    Uid = ToClientUid(targetUid),
-                };
-
-                CEntMan.System<InputSystem>().HandleInputCommand(Client.ResolveDependency<IPlayerManager>().LocalSession,
-                    function, message);
-            });
-        }
     }
 }
