@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Content.Shared._KS14.Extraction.Themes;
 
@@ -9,23 +8,23 @@ public sealed partial class KsRaidLayoutSystem
     /// <summary>
     ///     Where the exits that are rooms stand: the middle tile of each such room the dungeon placed, in the plan's
     ///         order. A room the plan asked for and the dungeon did not place (the last attempt goes on without it) has
-    ///         none. False, with the reason, if a placed room is nearer to the insertions than the theme lets an exit be:
-    ///         a room is an exit like any other.
+    ///         none. A placed room nearer to the insertions than the theme lets an exit be is no exit (an exit keeps the
+    ///         distance rule like any other), and is returned in <paramref name="retired"/> as a raid room index instead
+    ///         of failing the raid: its exit goes to a plain tile.
     /// </summary>
-    private static bool TryPickExitRoomTiles(
+    private static List<Vector2i> PickExitRoomTiles(
         KsRaidThemePrototype theme,
         KsRaidSpecialRoomPlan? plan,
         KsRaidDungeonRoomRecords? records,
         Dictionary<int, int> raidRoomOf,
         List<KsRaidRoom> rooms,
         Dictionary<Vector2i, int> distance,
-        out List<Vector2i> tiles,
-        [NotNullWhen(false)] out string? failure)
+        out List<int> retired)
     {
-        tiles = new List<Vector2i>();
-        failure = null;
+        var tiles = new List<Vector2i>();
+        retired = new List<int>();
         if (plan == null || records == null)
-            return true;
+            return tiles;
 
         foreach (var slot in plan.ExitRooms)
         {
@@ -38,22 +37,32 @@ public sealed partial class KsRaidLayoutSystem
             var steps = distance.GetValueOrDefault(tile, -1);
             if (steps < theme.MinExtractionDistance)
             {
-                failure = $"exit room {slot.Room} is {steps} steps from an insertion, the exit needs {theme.MinExtractionDistance}";
-                return false;
+                retired.Add(raidRoom);
+                continue;
             }
 
             tiles.Add(tile);
         }
 
-        return true;
+        return tiles;
     }
 
     /// <summary>
-    ///     The walkable tile of the room nearest the middle of its bounds, the first in tile order of a tie.
+    ///     The walkable tile of the room nearest the middle of its walkable tiles' extent (not the room's bounds: a room
+    ///         with wall inside its rect, like the pod room's two north rows, has its middle in the floor), the first in
+    ///         tile order of a tie.
     /// </summary>
     private static Vector2i GetMiddleTile(KsRaidRoom room)
     {
-        var middle = room.Bounds.Center;
+        var minimum = room.Tiles[0];
+        var maximum = room.Tiles[0];
+        foreach (var tile in room.Tiles)
+        {
+            minimum = Vector2i.ComponentMin(minimum, tile);
+            maximum = Vector2i.ComponentMax(maximum, tile);
+        }
+
+        var middle = new Vector2(minimum.X + maximum.X + 1, minimum.Y + maximum.Y + 1) / 2f;
         var best = room.Tiles[0];
         var bestDistance = float.MaxValue;
         foreach (var tile in room.Tiles)

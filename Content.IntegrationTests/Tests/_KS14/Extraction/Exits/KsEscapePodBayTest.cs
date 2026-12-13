@@ -36,6 +36,7 @@ public sealed class KsEscapePodBayTest : GameTest
   parent: KsTestRaidBeacon
   id: KsTestRaidPodBay
   components:
+  - type: Appearance
   - type: ApcPowerReceiver
   - type: KsEscapePodBay
   - type: KsExtractionPod

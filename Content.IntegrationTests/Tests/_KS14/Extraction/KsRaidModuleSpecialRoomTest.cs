@@ -128,9 +128,10 @@ public sealed class KsRaidModuleSpecialRoomTest : GameTest
     private void AssertControlRoom(KsRaidThemePrototype theme, int seed, KsRaidMapComponent raidMap, KsRaidHazardComponent hazard)
     {
         var label = $"{theme.ID} seed {seed}";
-        // The theme's own, and a power room for the belt and each sector if its grid asks for them.
+        // The theme's own, a power room for the belt and each sector if its grid asks for them, and the exits that are rooms.
         var powerRooms = theme.Power?.Grid?.PowerRoom != null ? raidMap.Sectors.Count + 1 : 0;
-        Assert.That(raidMap.SpecialRooms, Has.Count.EqualTo(theme.SpecialRooms.Count + powerRooms), $"{label}: every special room is there");
+        var exitRooms = raidMap.RoomExitCount + raidMap.RetiredExitRooms.Count;
+        Assert.That(raidMap.SpecialRooms, Has.Count.EqualTo(theme.SpecialRooms.Count + powerRooms + exitRooms), $"{label}: every special room is there");
 
         foreach (var specialRoom in theme.SpecialRooms)
         {

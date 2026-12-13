@@ -285,8 +285,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         }
 
         // The exits that are rooms stand on their rooms; the rest are picked spread out from those.
-        if (!TryPickExitRoomTiles(theme, specialRoomPlan, roomRecords, raidRoomOf, rooms, distance, out var roomExits, out failure))
-            return false;
+        var roomExits = PickExitRoomTiles(theme, specialRoomPlan, roomRecords, raidRoomOf, rooms, distance, out var retiredExitRooms);
 
         if (extractionCandidates.Count < theme.ExtractionCount - roomExits.Count)
         {
@@ -305,6 +304,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         raidMapComponent.InsertionTiles = insertions;
         raidMapComponent.ExtractionTiles = extractions;
         raidMapComponent.RoomExitCount = roomExits.Count;
+        raidMapComponent.RetiredExitRooms = retiredExitRooms;
         raidMapComponent.Distance = distance;
         raidMapComponent.Rooms = rooms;
         raidMapComponent.DeepestZone = deepestZone;

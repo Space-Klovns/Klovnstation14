@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
@@ -31,13 +32,16 @@ public sealed class KsRaidExitRoomTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
 
     private static readonly int[] Seeds = [1, 2, 3, 4];
+    private const int RetireSeeds = 12;
+
+    private const string NearDistance = "  minExtractionDistance: 10\n";
+    private const string FarDistance = "  minExtractionDistance: 60\n";
 
     private const string ThemeHead = @"
-  dungeon: KsTestDungeonSectored
+  dungeon: KsTestDungeonSectoredPodBay
   requireCore: true
   minCoreWalkRatio: 1.5
   insertionCount: 2
-  minExtractionDistance: 30
   npcSafeDistance: 0
   maxNpcs: 400
   zones:
@@ -68,17 +72,93 @@ public sealed class KsRaidExitRoomTest : GameTest
 
     [TestPrototypes]
     private const string Prototypes = @"
+# The test packs have no rect a 5x5 room with its door on the south fits (its door must open outside the pack, so
+# the rect sits on the pack's south edge): this pack has them, and the config is the sectored test dungeon with it.
+- type: dungeonRoomPack
+  id: KsTestDungeonPackPodBay
+  ksOptIn: true
+  size: 17,17
+  rooms:
+  - 0,0,5,5
+  - 6,0,11,5
+  - 12,0,17,5
+  - 0,6,5,17
+  - 6,6,11,11
+  - 12,6,17,11
+
+- type: dungeonConfig
+  id: KsTestDungeonSectoredPodBay
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - KsTestDungeonSectorPreset
+    ksPacks:
+    - KsTestDungeonPackTight
+    - KsTestDungeonPackWide
+    - KsTestDungeonPackBelt
+    - KsTestDungeonPackPodBay
+  - !type:KsCoreDunGen
+    cores:
+    - KsTestDungeonCore
+    coreRooms:
+      tags:
+      - KsDungeonCoreGeneric
+    fallbackCoreRooms:
+      tags:
+      - SalvageExperiment
+    connectorRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+  - !type:KsSectorDunGen
+    gateRooms:
+      tags:
+      - KsDungeonConnectorGeneric
+    minBeltGates: 2
+    maxBeltGates: 3
+    minBulkheadGates: 1
+    maxBulkheadGates: 2
+  - !type:KsRoomLinkDunGen
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+    maxGap: 5
+    linkChance: 1
+  - !type:KsCorridorNetworkDunGen
+    width: 3
+    tile: FloorSteel
+    coreTile: FloorBlueCircuit
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonDoor
+  - !type:EntranceFlankDunGen
+    tile: FloorSteel
+    contents: KsTestDungeonWindow
+  - !type:KsCoreDressingDunGen
+    wall: WallPlastitanium
+    tile: FloorSteel
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    tile: FloorSteel
+
 - type: ksRaidTheme
   id: KsTestRaidThemeExitRoom
-  extractionCount: 2" + OneExitRoom + ThemeHead + @"
+  extractionCount: 2" + OneExitRoom + ThemeHead + NearDistance + @"
 
 - type: ksRaidTheme
   id: KsTestRaidThemeExitRoomTwice
-  extractionCount: 3" + TwoExitRooms + ThemeHead + @"
+  extractionCount: 3" + TwoExitRooms + ThemeHead + NearDistance + @"
+
+# The exit distance is more than the pod room can often keep from the insertions.
+- type: ksRaidTheme
+  id: KsTestRaidThemeExitRoomFar
+  extractionCount: 3" + TwoExitRooms + ThemeHead + FarDistance + @"
 ";
 
     private readonly ProtoId<KsRaidThemePrototype> _theme = "KsTestRaidThemeExitRoom";
     private readonly ProtoId<KsRaidThemePrototype> _twiceTheme = "KsTestRaidThemeExitRoomTwice";
+    private readonly ProtoId<KsRaidThemePrototype> _farTheme = "KsTestRaidThemeExitRoomFar";
     private readonly ProtoId<DungeonRoomPrototype> _podRoom = "KsRaidEscapePodRoom";
     private readonly EntProtoId _extractionPoint = "KsTestGoldenBeacon";
 
@@ -97,6 +177,13 @@ public sealed class KsRaidExitRoomTest : GameTest
         return raidMap.Rooms.FindAll(room => room.Template == _podRoom);
     }
 
+    private KsRaidRoom GetPodRoom(KsRaidMapComponent raidMap, int seed)
+    {
+        var podRooms = GetPodRooms(raidMap);
+        Assert.That(podRooms, Has.Count.EqualTo(1), $"seed {seed}: the pod room is placed");
+        return podRooms[0];
+    }
+
     /// <summary>
     ///     The bays standing on the room's tiles.
     /// </summary>
@@ -108,8 +195,11 @@ public sealed class KsRaidExitRoomTest : GameTest
         var query = SEntMan.AllEntityQueryEnumerator<KsEscapePodBayComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var bay, out var transformComponent))
         {
+            if (transformComponent.ParentUid != grid.Owner)
+                continue;
+
             var tile = mapSystem.TileIndicesFor(grid.Owner, grid.Comp, transformComponent.Coordinates);
-            if (transformComponent.ParentUid == grid.Owner && room.Tiles.Contains(tile))
+            if (room.Tiles.Contains(tile))
                 bays.Add((uid, bay, tile));
         }
 
@@ -129,17 +219,15 @@ public sealed class KsRaidExitRoomTest : GameTest
             await Server.WaitAssertion(() =>
             {
                 var raidMap = SComp<KsRaidMapComponent>(mapUid);
-                var podRooms = GetPodRooms(raidMap);
-                Assert.That(podRooms, Has.Count.EqualTo(1), $"seed {seed}: one room for the one exit that is a room");
-                var room = podRooms[0];
-                Assert.That(room.Tiles, Has.Count.EqualTo(15), $"seed {seed}: 5 by 3 inside its walls");
+                var room = GetPodRoom(raidMap, seed);
+                Assert.That(room.Tiles, Has.Count.EqualTo(15), $"seed {seed}: 5 by 3 of floor inside its walls");
                 Assert.That(raidMap.RoomExitCount, Is.EqualTo(1), $"seed {seed}: the room is one exit");
                 Assert.That(raidMap.ExtractionTiles, Has.Count.EqualTo(2), $"seed {seed}: the theme's extraction count, the room counted once");
                 Assert.That(room.Tiles, Does.Contain(raidMap.ExtractionTiles[0]), $"seed {seed}: the exit stands in the room");
 
                 var bays = GetBays(raidMap, room);
                 Assert.That(bays, Has.Count.EqualTo(3), $"seed {seed}: three pods in the room");
-                Assert.That(bays.Select(bay => bay.Tile.Y).Distinct().Count(), Is.EqualTo(1), $"seed {seed}: in a row");
+                Assert.That(Math.Min(bays.Select(bay => bay.Tile.X).Distinct().Count(), bays.Select(bay => bay.Tile.Y).Distinct().Count()), Is.EqualTo(1), $"seed {seed}: in a line");
                 Assert.That(bays.Count(bay => bay.Bay.Announces), Is.EqualTo(1), $"seed {seed}: the room speaks once, not once a pod");
                 var exitBay = bays.Find(bay => bay.Tile == raidMap.ExtractionTiles[0]);
                 Assert.That(exitBay.Uid, Is.Not.EqualTo(default(EntityUid)), $"seed {seed}: a pod on the exit's tile");
@@ -159,10 +247,11 @@ public sealed class KsRaidExitRoomTest : GameTest
     }
 
     /// <summary>
-    ///     The room has exactly one way in, on its south side, in the middle.
+    ///     The room has exactly one way in, in the middle of a long side of its floor. The raid turns its whole
+    ///         preset, so the room's south is not the map's: the room's own frame is what the layout keeps.
     /// </summary>
     [Test]
-    public async Task PodRoomHasOneDoorOnTheSouth()
+    public async Task PodRoomHasOneDoorInTheMiddleOfALongSide()
     {
         foreach (var seed in Seeds)
         {
@@ -170,7 +259,7 @@ public sealed class KsRaidExitRoomTest : GameTest
             await Server.WaitAssertion(() =>
             {
                 var raidMap = SComp<KsRaidMapComponent>(mapUid);
-                var room = GetPodRooms(raidMap)[0];
+                var room = GetPodRoom(raidMap, seed);
                 var roomTiles = new HashSet<Vector2i>(room.Tiles);
                 var doors = new HashSet<Vector2i>();
                 foreach (var tile in room.Tiles)
@@ -184,9 +273,16 @@ public sealed class KsRaidExitRoomTest : GameTest
 
                 Assert.That(doors, Has.Count.EqualTo(1), $"seed {seed}: one door");
                 var door = doors.First();
-                var southRow = room.Tiles.Min(tile => tile.Y);
-                var middleColumn = (room.Tiles.Min(tile => tile.X) + room.Tiles.Max(tile => tile.X)) / 2;
-                Assert.That(door, Is.EqualTo(new Vector2i(middleColumn, southRow - 1)), $"seed {seed}: on the south side, in the middle");
+                var (minimum, maximum) = (new Vector2i(room.Tiles.Min(tile => tile.X), room.Tiles.Min(tile => tile.Y)), new Vector2i(room.Tiles.Max(tile => tile.X), room.Tiles.Max(tile => tile.Y)));
+                var wide = maximum.X - minimum.X + 1;
+                var tall = maximum.Y - minimum.Y + 1;
+                Assert.That(Math.Max(wide, tall) - Math.Min(wide, tall), Is.EqualTo(2), $"seed {seed}: the floor is 5 by 3, either way round");
+
+                // The door is outside the floor on a long side (the side of length 5), in line with its middle.
+                var onLongSide = wide > tall
+                    ? door.X == (minimum.X + maximum.X) / 2 && (door.Y == minimum.Y - 1 || door.Y == maximum.Y + 1)
+                    : door.Y == (minimum.Y + maximum.Y) / 2 && (door.X == minimum.X - 1 || door.X == maximum.X + 1);
+                Assert.That(onLongSide, Is.True, $"seed {seed}: the door {door} is in the middle of a long side of {minimum}..{maximum}");
             });
             await Server.WaitPost(() => SEntMan.DeleteEntity(mapUid));
         }
@@ -218,6 +314,39 @@ public sealed class KsRaidExitRoomTest : GameTest
     }
 
     /// <summary>
+    ///     A pod room nearer to the insertions than an exit may be is no exit and fails nothing: its pods are spent
+    ///         (empty bays, no live extraction point), and the exit goes to a plain tile, so the raid has as many exits
+    ///         as the theme asks for.
+    /// </summary>
+    [Test]
+    public async Task PodRoomTooNearTheInsertionsIsSpentAndTheExitGoesElsewhere()
+    {
+        var retiredSeeds = 0;
+        for (var seed = 1; seed <= RetireSeeds; seed++)
+        {
+            var mapUid = await Generate(_farTheme, seed);
+            await Server.WaitAssertion(() =>
+            {
+                var raidMap = SComp<KsRaidMapComponent>(mapUid);
+                Assert.That(raidMap.ExtractionTiles, Has.Count.EqualTo(3), $"seed {seed}: the theme's extraction count, whatever the rooms");
+                Assert.That(raidMap.ExtractionPoints, Has.Count.EqualTo(3), $"seed {seed}: a point on each");
+                foreach (var roomIndex in raidMap.RetiredExitRooms)
+                {
+                    retiredSeeds++;
+                    var bays = GetBays(raidMap, raidMap.Rooms[roomIndex]);
+                    Assert.That(bays, Has.Count.EqualTo(3), $"seed {seed}: the retired room still holds its pods");
+                    Assert.That(bays.TrueForAll(bay => bay.Bay.Spent), Is.True, $"seed {seed}: every pod of it is spent");
+                    Assert.That(bays.TrueForAll(bay => !SComp<KsExtractionPointComponent>(bay.Uid).Live), Is.True, $"seed {seed}: and no live extraction point");
+                    Assert.That(raidMap.ExtractionTiles.Exists(tile => raidMap.Rooms[roomIndex].Tiles.Contains(tile)), Is.False, $"seed {seed}: no exit stands in it");
+                }
+            });
+            await Server.WaitPost(() => SEntMan.DeleteEntity(mapUid));
+        }
+
+        Assert.That(retiredSeeds, Is.GreaterThan(0), "the far theme retires a pod room on some seed, or this test proves nothing");
+    }
+
+    /// <summary>
     ///     The room's power shows in its own wall lights, which are bus loads and so follow the district.
     /// </summary>
     [Test]
@@ -227,7 +356,7 @@ public sealed class KsRaidExitRoomTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var raidMap = SComp<KsRaidMapComponent>(mapUid);
-            var room = GetPodRooms(raidMap)[0];
+            var room = GetPodRoom(raidMap, Seeds[0]);
             var mapSystem = SEntMan.System<SharedMapSystem>();
             var lights = 0;
             var query = SEntMan.AllEntityQueryEnumerator<KsPowerBusLoadComponent, Content.Shared.Light.Components.PoweredLightComponent, TransformComponent>();

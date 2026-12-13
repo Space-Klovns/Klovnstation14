@@ -60,6 +60,13 @@ public sealed partial class KsRaidMapComponent : Component
     public int RoomExitCount;
 
     /// <summary>
+    ///     The placed exit rooms (indices into <see cref="Rooms"/>) that are no exit because they stand nearer the
+    ///         insertions than the theme lets an exit be: the job spends their pods, and the exit goes to a plain tile.
+    /// </summary>
+    [ViewVariables]
+    public List<int> RetiredExitRooms = new();
+
+    /// <summary>
     ///     The extraction point entities spawned on <see cref="ExtractionTiles"/>; empty when the rule names none.
     /// </summary>
     [ViewVariables]

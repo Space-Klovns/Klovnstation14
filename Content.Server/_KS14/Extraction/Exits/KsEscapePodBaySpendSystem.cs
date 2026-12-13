@@ -24,6 +24,14 @@ public sealed partial class KsEscapePodBaySpendSystem : EntitySystem
         if (!args.Handled || !entity.Comp.SingleUse)
             return;
 
+        SpendBay(entity);
+    }
+
+    /// <summary>
+    ///     The bay is spent at once: its cradle shows empty, it refuses everyone and is no live extraction point.
+    /// </summary>
+    public void SpendBay(Entity<KsEscapePodBayComponent> entity)
+    {
         _escapePodBaySystem.Spend(entity);
         if (TryComp<KsExtractionPointComponent>(entity, out var pointComponent))
             _extractionPointSystem.Retire((entity.Owner, pointComponent));
