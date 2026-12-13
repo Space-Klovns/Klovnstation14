@@ -29,6 +29,12 @@ public sealed partial class KsRaidPurgeSystem : KsSharedRaidPurgeSystem
     [Dependency] private CameraRecoilSystem _cameraRecoilSystem = default!;
     [Dependency] private EntityQuery<KsRaidPurgeClockComponent> _clockQuery = default!;
 
+    /// <summary>
+    ///     The front bends the world first and the screen static covers it, never a tie.
+    /// </summary>
+    private const int WaveOverlayZIndex = 0;
+    private const int ScreenOverlayZIndex = 1;
+
     private static readonly ProtoId<ShaderPrototype> StaticShader = "KsColorStatic";
     private static readonly ProtoId<ShaderPrototype> BorderShader = "KsRaidPurgeBorder";
     private static readonly ProtoId<ShaderPrototype> WaveShader = "KsRaidPurgeWave";
@@ -186,7 +192,10 @@ public sealed partial class KsRaidPurgeSystem : KsSharedRaidPurgeSystem
             _screenOverlay = new KsRaidPurgeScreenOverlay(
                 _eyeManager,
                 ProtoMan.Index(StaticShader).InstanceUnique(),
-                ProtoMan.Index(BorderShader).InstanceUnique());
+                ProtoMan.Index(BorderShader).InstanceUnique())
+            {
+                ZIndex = ScreenOverlayZIndex,
+            };
             _overlayManager.AddOverlay(_screenOverlay);
         }
 
@@ -208,7 +217,10 @@ public sealed partial class KsRaidPurgeSystem : KsSharedRaidPurgeSystem
 
         if (_waveOverlay == null)
         {
-            _waveOverlay = new KsRaidPurgeWaveOverlay(ProtoMan.Index(WaveShader).InstanceUnique());
+            _waveOverlay = new KsRaidPurgeWaveOverlay(ProtoMan.Index(WaveShader).InstanceUnique())
+            {
+                ZIndex = WaveOverlayZIndex,
+            };
             _overlayManager.AddOverlay(_waveOverlay);
         }
 
