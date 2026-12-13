@@ -17,8 +17,8 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///             is farther, set up watching the way in and wait (<see cref="KsNpcSoloAction.Ambush"/>), the hold being
 ///             <see cref="NpcRecoverySystem"/>'s as for any other hold.</item>
 ///     </list>
-///     HTN asks <see cref="IsSolo"/>, <see cref="IsDue"/> and <see cref="IsLostContactFar"/>, records an attempt at planning
-///         (<see cref="RecordAttempt"/>: a search that finds no spot is not repeated at once), and starts the watch's hold
+///     HTN asks <see cref="IsSolo"/>, <see cref="IsDue"/> and <see cref="IsLostContactFar"/>, records an attempt when the search's
+///         plan starts (<see cref="RecordAttempt"/>: a search that finds no spot is not repeated at once), and starts the watch's hold
 ///         (<see cref="StartAmbush"/>). Closing in and pushing are barred through <see cref="KsNpcLoneSurvivorSystem"/>.
 /// </summary>
 public sealed partial class KsNpcSoloSystem : EntitySystem

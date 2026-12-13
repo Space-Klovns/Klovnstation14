@@ -4,17 +4,17 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Shared.Interaction;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Fairness;
+namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Movement;
 
 /// <summary>
 ///     Turns the owner to face the coordinates in <see cref="TargetKey"/>, as <c>RotateToTargetOperator</c> does for an angle.
 ///         Finishes at once when the key is missing, the owner has no rotation speed, or it is on the spot.
 /// </summary>
-public sealed partial class FaceCoordinatesOperator : HTNOperator
+public sealed partial class KsFaceCoordinatesOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entityManager = default!;
-    private RotateToFaceSystem _rotateToFaceSystem = default!;
-    private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private RotateToFaceSystem _rotateToFaceSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [DataField(required: true)]
     public string TargetKey = default!;
@@ -24,13 +24,6 @@ public sealed partial class FaceCoordinatesOperator : HTNOperator
 
     [DataField]
     public Angle Tolerance = Angle.FromDegrees(5);
-
-    public override void Initialize(IEntitySystemManager sysManager)
-    {
-        base.Initialize(sysManager);
-        _rotateToFaceSystem = sysManager.GetEntitySystem<RotateToFaceSystem>();
-        _transformSystem = sysManager.GetEntitySystem<SharedTransformSystem>();
-    }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
