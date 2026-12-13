@@ -284,17 +284,27 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
                 extractionCandidates.Add(tile);
         }
 
-        if (extractionCandidates.Count < theme.ExtractionCount)
+        // The exits that are rooms stand on their rooms; the rest are picked spread out from those.
+        if (!TryPickExitRoomTiles(theme, specialRoomPlan, roomRecords, raidRoomOf, rooms, distance, out var roomExits, out failure))
+            return false;
+
+        if (extractionCandidates.Count < theme.ExtractionCount - roomExits.Count)
         {
-            failure = $"{extractionCandidates.Count} free room tiles at least {theme.MinExtractionDistance} steps from an insertion, for {theme.ExtractionCount} extractions";
+            failure = $"{extractionCandidates.Count} free room tiles at least {theme.MinExtractionDistance} steps from an insertion, for {theme.ExtractionCount - roomExits.Count} extractions";
             return false;
         }
 
-        var extractions = PickSpreadOut(tiles, extractionCandidates, theme.ExtractionCount, random);
+        var extractions = PickSpreadOut(
+            tiles,
+            extractionCandidates,
+            theme.ExtractionCount,
+            random,
+            alreadyPicked: roomExits.Count > 0 ? roomExits : null);
 
         var raidMapComponent = raidMap.Comp;
         raidMapComponent.InsertionTiles = insertions;
         raidMapComponent.ExtractionTiles = extractions;
+        raidMapComponent.RoomExitCount = roomExits.Count;
         raidMapComponent.Distance = distance;
         raidMapComponent.Rooms = rooms;
         raidMapComponent.DeepestZone = deepestZone;

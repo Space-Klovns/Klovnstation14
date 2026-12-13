@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Server._KS14.Extraction.Generation.Exits;
 using Content.Shared.Procedural;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Procedural;
@@ -27,7 +28,23 @@ public sealed class KsRaidSpecialRoomPlan
     ///         rather than failing the raid.
     /// </summary>
     public bool GoOnWithout;
+
+    /// <summary>
+    ///     The raid's exits, one prototype per extraction tile, those whose kind is a room first
+    ///         (<see cref="Exits.KsRaidExitMixer.RoomKindsFirst"/>); drawn before the dungeon because the rooms are
+    ///         asked of it. Empty if the rule names no extraction point.
+    /// </summary>
+    public List<EntProtoId> ExitPrototypes = new();
+
+    /// <summary>
+    ///     The special room each room-kind exit asked for, in <see cref="ExitPrototypes"/> order.
+    /// </summary>
+    public readonly List<KsExitRoomSlot> ExitRooms = new();
 }
+
+/// <param name="Room">The room the exit asked for.</param>
+/// <param name="Occurrence">Which of the requests for <paramref name="Room"/> this is, from 0.</param>
+public readonly record struct KsExitRoomSlot(ProtoId<DungeonRoomPrototype> Room, int Occurrence);
 
 /// <summary>
 ///     What the dungeons recorded of their rooms, their room indices shifted to index every dungeon's rooms one after
@@ -52,12 +69,14 @@ public sealed partial class KsRaidLayoutSystem
         KsRaidThemePrototype theme,
         System.Random random,
         bool lastAttempt,
+        List<EntProtoId> exitPrototypes,
         [NotNullWhen(true)] out KsRaidSpecialRoomPlan? plan,
         [NotNullWhen(false)] out string? failure)
     {
-        plan = new KsRaidSpecialRoomPlan { GoOnWithout = lastAttempt };
+        plan = new KsRaidSpecialRoomPlan { GoOnWithout = lastAttempt, ExitPrototypes = exitPrototypes };
         failure = null;
-        if (theme.SpecialRooms.Count == 0 && theme.Power?.Grid?.PowerRoom == null)
+        var exitRoomKinds = exitPrototypes.FindAll(prototype => KsRaidExitMixer.GetRoom(theme.Exits, prototype) != null);
+        if (theme.SpecialRooms.Count == 0 && theme.Power?.Grid?.PowerRoom == null && exitRoomKinds.Count == 0)
             return true;
 
         // A theme whose rings are broken is failed by the layout, with the reason, before it would draw.
@@ -78,16 +97,36 @@ public sealed partial class KsRaidLayoutSystem
             if (!Holds(theme, specialRoom.When, plan.ZoneOfSector))
                 continue;
 
-            var region = !ringZones
-                ? KsSpecialRoomRegion.Any
-                : specialRoom.Ring == KsRaidRing.Belt ? KsSpecialRoomRegion.Belt : KsSpecialRoomRegion.Outer;
-            plan.Requests.Add(new KsSpecialRoomRequest { Room = specialRoom.Room, Region = region });
+            plan.Requests.Add(new KsSpecialRoomRequest { Room = specialRoom.Room, Region = GetRegion(specialRoom, ringZones) });
         }
 
         if (ringZones && theme.Power?.Grid?.PowerRoom is { } powerRoom)
             AddPowerRoomRequests(plan, theme, powerRoom);
 
+        AddExitRoomRequests(plan, theme, exitRoomKinds, ringZones);
         return true;
+    }
+
+    private static KsSpecialRoomRegion GetRegion(KsRaidSpecialRoom specialRoom, bool ringZones)
+    {
+        return !ringZones
+            ? KsSpecialRoomRegion.Any
+            : specialRoom.Ring == KsRaidRing.Belt ? KsSpecialRoomRegion.Belt : KsSpecialRoomRegion.Outer;
+    }
+
+    /// <summary>
+    ///     A room for each exit whose kind is one, after every other request: asked in the exits' order, each of the
+    ///         same room after the one before.
+    /// </summary>
+    private static void AddExitRoomRequests(KsRaidSpecialRoomPlan plan, KsRaidThemePrototype theme, List<EntProtoId> exitRoomKinds, bool ringZones)
+    {
+        foreach (var prototype in exitRoomKinds)
+        {
+            var specialRoom = KsRaidExitMixer.GetRoom(theme.Exits, prototype)!;
+            var occurrence = plan.Requests.FindAll(request => request.Room == specialRoom.Room).Count;
+            plan.Requests.Add(new KsSpecialRoomRequest { Room = specialRoom.Room, Region = GetRegion(specialRoom, ringZones) });
+            plan.ExitRooms.Add(new KsExitRoomSlot(specialRoom.Room, occurrence));
+        }
     }
 
     /// <summary>
@@ -238,15 +277,22 @@ public sealed partial class KsRaidLayoutSystem
         if (records == null)
             return $"special room {room} was not placed";
 
-        // The room asked for a second time is the second one placed, and so on.
-        var placedRooms = records.SpecialRooms.FindAll(specialRoom => specialRoom.Prototype == room);
-        if (occurrence >= placedRooms.Count)
+        if (FindPlacedRoom(room, records, occurrence) is not { } roomIndex)
             return $"special room {room} was not placed";
 
-        var roomIndex = placedRooms[occurrence].Room;
         if (records.Unreachable.Contains(roomIndex))
             return $"special room {room}'s door was joined to no corridor";
 
         return raidRoomOf.ContainsKey(roomIndex) ? null : $"special room {room} cannot be walked to";
+    }
+
+    /// <summary>
+    ///     The dungeon room index of the <paramref name="occurrence"/>th placed special room of this prototype, from 0:
+    ///         the room asked for a second time is the second one placed, and so on. Null if there are not so many.
+    /// </summary>
+    internal static int? FindPlacedRoom(ProtoId<DungeonRoomPrototype> room, KsRaidDungeonRoomRecords records, int occurrence)
+    {
+        var placedRooms = records.SpecialRooms.FindAll(specialRoom => specialRoom.Prototype == room);
+        return occurrence < placedRooms.Count ? placedRooms[occurrence].Room : null;
     }
 }

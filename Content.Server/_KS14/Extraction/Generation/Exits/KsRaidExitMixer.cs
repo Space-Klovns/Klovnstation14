@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Extraction.Themes.Exits;
 using Robust.Shared.Prototypes;
 
@@ -63,6 +64,25 @@ public static class KsRaidExitMixer
 
         var keptPlain = Math.Max(mix.MinUnconditional, 1);
         return Math.Clamp(mix.Conditional, 0, Math.Max(tileCount - keptPlain, 0));
+    }
+
+    /// <summary>
+    ///     The room of the mix's kind that stands for <paramref name="prototype"/>; null if it has none, or is no kind.
+    /// </summary>
+    public static KsRaidSpecialRoom? GetRoom(KsRaidExitMix? mix, EntProtoId prototype)
+    {
+        return mix?.Kinds.Find(kind => kind.Prototype == prototype)?.Room;
+    }
+
+    /// <summary>
+    ///     <paramref name="assigned"/> with the kinds that have a room first, each group in the order it came: the
+    ///         layout puts those exits on their rooms' tiles, ahead of the others.
+    /// </summary>
+    public static List<EntProtoId> RoomKindsFirst(KsRaidExitMix? mix, List<EntProtoId> assigned)
+    {
+        var ordered = assigned.FindAll(prototype => GetRoom(mix, prototype) != null);
+        ordered.AddRange(assigned.FindAll(prototype => GetRoom(mix, prototype) == null));
+        return ordered;
     }
 
     private static EntProtoId PickKind(KsRaidExitMix mix, float totalWeight, System.Random random)

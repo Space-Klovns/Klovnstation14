@@ -53,6 +53,13 @@ public sealed partial class KsRaidMapComponent : Component
     public List<Vector2i> ExtractionTiles = new();
 
     /// <summary>
+    ///     How many of the first <see cref="ExtractionTiles"/> are the middle tiles of exit rooms, whose own entities
+    ///         are the exit's points (<see cref="ExtractionPoints"/> holds the one on the tile).
+    /// </summary>
+    [ViewVariables]
+    public int RoomExitCount;
+
+    /// <summary>
     ///     The extraction point entities spawned on <see cref="ExtractionTiles"/>; empty when the rule names none.
     /// </summary>
     [ViewVariables]

@@ -9,7 +9,8 @@ namespace Content.Server._KS14.Extraction.Exits;
 
 /// <summary>
 ///     The escape pod bay's own voice when its power goes or returns: a line and a sound for everyone near. Silent
-///         while its raid is not open, as a bay powers up and down as the raid is made and closed.
+///         while its raid is not open, as a bay powers up and down as the raid is made and closed. A room of several
+///         bays has one that speaks (<see cref="KsEscapePodBayComponent.Announces"/>), so it speaks once.
 /// </summary>
 public sealed partial class KsEscapePodBayAnnouncementSystem : EntitySystem
 {
@@ -19,7 +20,7 @@ public sealed partial class KsEscapePodBayAnnouncementSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnPowerChanged(Entity<KsEscapePodBayComponent> entity, ref PowerChangedEvent args)
     {
-        if (!TryComp<KsExtractionPointComponent>(entity, out var pointComponent) || !pointComponent.Live)
+        if (!entity.Comp.Announces || !TryComp<KsExtractionPointComponent>(entity, out var pointComponent) || !pointComponent.Live)
             return;
 
         var message = args.Powered ? entity.Comp.PowerRestoredMessage : entity.Comp.PowerLostMessage;

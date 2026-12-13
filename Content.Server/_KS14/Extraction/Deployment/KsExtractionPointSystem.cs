@@ -103,6 +103,14 @@ public sealed partial class KsExtractionPointSystem : KsSharedExtractionPointSys
     }
 
     /// <summary>
+    ///     The point is done for good (an escape pod bay whose pod has gone): not live, whatever its raid does.
+    /// </summary>
+    public void Retire(Entity<KsExtractionPointComponent> entity)
+    {
+        SetLive(entity, false);
+    }
+
+    /// <summary>
     ///     A point placed while its raid is open is live from the start; one placed as the raid map is made waits for
     ///         <see cref="KsRaidStartedEvent"/>.
     /// </summary>

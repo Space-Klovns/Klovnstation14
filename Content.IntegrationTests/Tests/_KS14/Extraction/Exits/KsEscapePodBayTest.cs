@@ -169,6 +169,36 @@ public sealed class KsEscapePodBayTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A bay sends one pod: once it has launched the bay is spent, no longer a live extraction point, refuses
+    ///         everyone in its own words (powered or not) and shows its cradle empty.
+    /// </summary>
+    [Test]
+    public async Task PodLaunchesOnceAndTheBayIsSpentAndRefuses()
+    {
+        await SetUpPodBay();
+        await SetPowered(true);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid).Spent, Is.False, "precondition: a new bay is not spent"));
+
+        var podUid = await BoardPod();
+        await Server.WaitAssertion(() =>
+        {
+            var bayComponent = SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid);
+            Assert.That(bayComponent.Spent, Is.True, "the bay is spent once its pod has launched");
+            Assert.That(SEntMan.GetComponent<KsExtractionPointComponent>(_podBayUid).Live, Is.False, "a spent bay is no live extraction point");
+            Assert.That(Server.System<SharedAppearanceSystem>().TryGetData<bool>(_podBayUid, KsEscapePodBayVisuals.Spent, out var spentLook), Is.True);
+            Assert.That(spentLook, Is.True, "a spent bay should look empty");
+
+            var anotherUid = SEntMan.SpawnAtPosition(_mob, SEntMan.GetComponent<TransformComponent>(_podBayUid).Coordinates);
+            Assert.That(Server.System<KsExtractionPointSystem>().CanExtract(_podBayUid, anotherUid, out var answer), Is.False, "a spent bay refuses anyone");
+            Assert.That(answer.Refusal!.Value.Id, Is.EqualTo(bayComponent.SpentMessage.Id), "and says it is spent");
+            Assert.That(Server.System<KsExtractionPointSystem>().TryExtract(anotherUid, _podBayUid), Is.False, "a spent bay takes no one even when asked directly");
+        });
+
+        await RunClimb(podUid);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid).Spent, Is.True, "the bay stays spent after the climb"));
+    }
+
     [Test]
     public async Task PassengerThatDiesAboardIsSetDownOnTheBay()
     {
