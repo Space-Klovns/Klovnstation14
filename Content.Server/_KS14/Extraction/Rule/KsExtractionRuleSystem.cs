@@ -56,8 +56,8 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         LoadHub((uid, component));
 
         // This rule's ledger is now the one to read.
-        var ledgerChangedEv = new KsRaidLedgerChangedEvent();
-        RaiseLocalEvent(ref ledgerChangedEv);
+        var ledgerOrderEv = new KsRaidLedgerOrderChangedEvent();
+        RaiseLocalEvent(ref ledgerOrderEv);
     }
 
     protected override void Ended(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, GameRuleEndedEvent args)
@@ -76,8 +76,8 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         SetPhase((uid, component), KsRaidPhase.Finished, component.PhaseEnd);
 
         // An ended rule's ledger stays, but no longer comes first.
-        var ledgerChangedEv = new KsRaidLedgerChangedEvent();
-        RaiseLocalEvent(ref ledgerChangedEv);
+        var ledgerOrderEv = new KsRaidLedgerOrderChangedEvent();
+        RaiseLocalEvent(ref ledgerOrderEv);
     }
 
     protected override void ActiveTick(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, float frameTime)

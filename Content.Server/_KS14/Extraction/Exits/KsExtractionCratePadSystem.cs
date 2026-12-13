@@ -28,7 +28,7 @@ public sealed partial class KsExtractionCratePadSystem : KsSharedExtractionCrate
     [SubscribeLocalEvent]
     private void OnRaidStarted(ref KsRaidStartedEvent args)
     {
-        // All, as the loot pass: what lies on the raid map is stamped whether or not the map runs yet.
+        // All, as the loot stamping (KsRaidLootSystem): what lies on the raid map is stamped whether or not the map runs yet.
         var query = AllEntityQuery<KsExtractionCratePadComponent, TransformComponent>();
         while (query.MoveNext(out var padUid, out var padComponent, out var transformComponent))
         {

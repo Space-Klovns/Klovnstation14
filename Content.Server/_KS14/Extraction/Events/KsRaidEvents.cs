@@ -1,4 +1,5 @@
 using Content.Server._KS14.Extraction.Rule;
+using Content.Shared._KS14.Extraction.Scoring;
 using Robust.Shared.Network;
 
 namespace Content.Server._KS14.Extraction.Events;
@@ -206,11 +207,19 @@ public record struct KsRaidGetPurgeReachEvent(EntityUid RaidMapUid, bool Limited
 
 /// <summary>
 ///     Which ledger counts may have changed: one started or shut down, or a rule started or ended (an ended rule's ledger
-///         stays, but a running rule's comes first). Whatever shows the ledger (hatches, boards) reads it again.
-///         Broadcast.
+///         stays, but a running rule's comes first). Whatever shows the ledger (hatches, boards) reads it again. Raised
+///         by Scoring, which owns the ledgers. Broadcast.
+/// </summary>
+/// <param name="Terms">What the ledger now in use charges and pays; none while there is no ledger.</param>
+[ByRefEvent]
+public readonly record struct KsRaidLedgerChangedEvent(KsRaidLedgerTerms Terms);
+
+/// <summary>
+///     A rule started or ended: which ledger comes first may have changed, which Scoring works out and announces as
+///         <see cref="KsRaidLedgerChangedEvent"/>. Broadcast.
 /// </summary>
 [ByRefEvent]
-public readonly record struct KsRaidLedgerChangedEvent;
+public readonly record struct KsRaidLedgerOrderChangedEvent;
 
 /// <summary>
 ///     A contractor's scrip was set on their body (spent, earned, or copied over when they got the body): whatever

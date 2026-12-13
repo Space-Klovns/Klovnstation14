@@ -1,5 +1,6 @@
 using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction.Ownership;
+using Content.Shared._KS14.Extraction.Scoring;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared._RMC14.Vendors;
 using Content.Shared.Examine;
@@ -85,6 +86,14 @@ public abstract partial class KsSharedExtractionTollSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Whether the contractor's scrip covers the gate's price: never while the gate is shut.
+    /// </summary>
+    public bool CanPay(Entity<KsExtractionTollComponent> toll, EntityUid bodyUid)
+    {
+        return toll.Comp.PointsType is { } pointsType && GetBalance(bodyUid, pointsType) >= toll.Comp.Price;
+    }
+
+    /// <summary>
     ///     The scrip on the contractor's body under the key; none if it has not been mirrored there.
     /// </summary>
     private int GetBalance(EntityUid bodyUid, string pointsType)
@@ -95,14 +104,15 @@ public abstract partial class KsSharedExtractionTollSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Sets the key of the scrip the gate takes, or shuts it with null. Server: it follows the ledger.
+    ///     Sets the key of the scrip the gate takes from the ledger's terms, or shuts it when there are none. Server: it
+    ///         follows the ledger.
     /// </summary>
-    protected void SetLedgerTerms(Entity<KsExtractionTollComponent> toll, string? pointsType)
+    protected void SetLedgerTerms(Entity<KsExtractionTollComponent> toll, KsRaidLedgerTerms terms)
     {
-        if (toll.Comp.PointsType == pointsType)
+        if (toll.Comp.PointsType == terms.PointsType)
             return;
 
-        toll.Comp.PointsType = pointsType;
+        toll.Comp.PointsType = terms.PointsType;
         Dirty(toll);
     }
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Announcements;
 using Content.Server._KS14.Extraction.Events;
+using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.Extraction.Scoring;
 using Content.Shared._KS14.Extraction.Missions;
 using Content.Shared._KS14.Extraction.Ownership;
@@ -20,16 +21,17 @@ public sealed partial class KsRaidMissionSystem : KsSharedRaidMissionSystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private KsAnnouncementSystem _announcementSystem = default!;
     [Dependency] private KsRaidScoringSystem _scoringSystem = default!;
+    [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
     [Dependency] private EntityQuery<KsRaidMissionLedgerComponent> _ledgerQuery = default!;
     [Dependency] private EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
 
     /// <summary>
     ///     The mission ledger to use, picked as the scrip ledger is
-    ///         (<see cref="KsRaidScoringSystem.TryGetRuleLedger{T}"/>). One going out is skipped.
+    ///         (<see cref="KsExtractionRuleSystem.TryGetRuleLedger{T}"/>). One going out is skipped.
     /// </summary>
     public bool TryGetLedger([NotNullWhen(true)] out Entity<KsRaidMissionLedgerComponent> ledger)
     {
-        return _scoringSystem.TryGetRuleLedger(out ledger);
+        return _ruleSystem.TryGetRuleLedger(out ledger);
     }
 
     /// <summary>

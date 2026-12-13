@@ -5,7 +5,7 @@ namespace Content.Server._KS14.Extraction.Exits;
 ///         extraction finishes at the top of the climb. Removed the moment the ride is finished, by whichever way comes
 ///         first.
 /// </summary>
-[RegisterComponent, Access(typeof(KsExtractionPodRideSystem))]
+[RegisterComponent, UnsavedComponent, Access(typeof(KsExtractionPodRideSystem))]
 public sealed partial class KsExtractionPodRideComponent : Component
 {
     /// <summary>

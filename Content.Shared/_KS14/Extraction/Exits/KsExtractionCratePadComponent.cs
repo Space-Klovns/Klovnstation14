@@ -39,7 +39,7 @@ public sealed partial class KsExtractionCratePadComponent : Component
     ///         far is free.
     /// </summary>
     [DataField]
-    public int MinCargoDistance = 30;
+    public int MinCargoDistance = 40;
 
     /// <summary>
     ///     The pad's item slot for the crate.
