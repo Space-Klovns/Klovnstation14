@@ -29,10 +29,8 @@
   - type: Projectile
     damage: # KS14 modified
       types:
-        Piercing: 13
+        Piercing: 11
         Heat: 7
-      percentilePenetration:
-        Piercing: 0.15
 
 - type: entity
   parent: BaseBulletUranium
@@ -44,7 +42,5 @@
     damage: #KS14 modified
       types:
         Radiation: 7
-        Piercing: 13
-      percentilePenetration:
-        Piercing: 0.15
+        Piercing: 11
 
