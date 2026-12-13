@@ -71,6 +71,35 @@ public sealed class KsRaidChargeShimmerTest : GameTest
         await Server.WaitAssertion(() => Assert.That(Count(), Is.Zero, "gone when the hold completes"));
     }
 
+    [Test]
+    public async Task ShimmerGoesWhenTheHolderIsDeleted()
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid padUid = default, mobUid = default, otherUid = default;
+        await Server.WaitPost(() =>
+        {
+            padUid = SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.PadId, testMap.GridCoords);
+            mobUid = SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.MobId, testMap.GridCoords);
+            otherUid = SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.MobId, testMap.GridCoords);
+            SEntMan.EnsureComponent<KsRaidChargeShimmerComponent>(padUid).Effects = _effects;
+        });
+
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, KsRaidTestPrototypes.Ids.LongRuleId);
+        await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, 120f);
+
+        await Activate(mobUid, padUid);
+        await Activate(otherUid, padUid);
+        await Server.WaitAssertion(() => Assert.That(Count(), Is.EqualTo(1), "one shimmer for two holders"));
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(mobUid));
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() => Assert.That(Count(), Is.EqualTo(1), "kept while another still holds on"));
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(otherUid));
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() => Assert.That(Count(), Is.Zero, "gone when the last holder is deleted"));
+    }
+
     private async Task Activate(EntityUid userUid, EntityUid targetUid)
     {
         await Server.WaitPost(() =>
