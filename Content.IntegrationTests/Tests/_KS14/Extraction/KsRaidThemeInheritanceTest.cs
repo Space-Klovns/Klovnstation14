@@ -20,6 +20,9 @@ public sealed class KsRaidThemeInheritanceTest : GameTest
     private readonly ProtoId<KsRaidThemePrototype> _plainChild = "KsTestRaidThemeInheritPlain";
     private readonly ProtoId<KsRaidThemePrototype> _overridingChild = "KsTestRaidThemeInheritOverride";
 
+    // No parent, nothing set: what a field neither sets is.
+    private readonly ProtoId<KsRaidThemePrototype> _bare = "KsTestRaidThemeInheritBare";
+
     [TestPrototypes]
     private const string Prototypes = @"
 - type: ksRaidTheme
@@ -30,6 +33,12 @@ public sealed class KsRaidThemeInheritanceTest : GameTest
   zones:
   - npcBudgetPerRoom: 1
   - npcBudgetPerRoom: 2
+
+- type: ksRaidTheme
+  id: KsTestRaidThemeInheritBare
+  dungeon: KsTestRaidConfig
+  zones:
+  - npcBudgetPerRoom: 1
 
 - type: ksRaidTheme
   parent: KsTestRaidThemeInheritBase
@@ -55,7 +64,7 @@ public sealed class KsRaidThemeInheritanceTest : GameTest
             Assert.That(plain.InsertionCount, Is.EqualTo(3), "the child did not inherit insertionCount");
             Assert.That(plain.Zones.Select(zone => zone.NpcBudgetPerRoom), Is.EqualTo(new[] { 1f, 2f }),
                 "the child did not inherit the parent's zones");
-            Assert.That(plain.ExtractionCount, Is.EqualTo(2), "a field neither sets is not at its default");
+            Assert.That(plain.ExtractionCount, Is.EqualTo(SProtoMan.Index(_bare).ExtractionCount), "a field neither sets is not at its default");
 
             var overriding = SProtoMan.Index(_overridingChild);
             Assert.That(overriding.MaxNpcs, Is.EqualTo(9), "the child's own maxNpcs lost to the parent's");

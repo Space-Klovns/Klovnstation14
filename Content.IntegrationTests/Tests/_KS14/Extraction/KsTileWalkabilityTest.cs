@@ -123,12 +123,11 @@ public sealed class KsTileWalkabilityTest : GameTest
                 {
                     var flags = Classify(tile);
                     Assert.That((byte) raidTiles[tile], Is.EqualTo((byte) flags), $"the raid tile system reads {tile} as the classifier does");
-                    Assert.That(layoutTiles[tile], Is.EqualTo(KsRaidLayoutSystem.ToLayoutFlags(flags)), $"the layout reads {tile} as the classifier does");
-                    Assert.That((layoutTiles[tile] & KsRaidLayoutSystem.KsRaidLayoutTileFlags.Passable) != 0,
-                        Is.EqualTo(KsTileWalkability.IsPassable(flags)), $"the layout's passable is the classifier's at {tile}");
+                    // The layout asks for no wall tags, so it never sees the Wall bit.
+                    Assert.That(layoutTiles[tile], Is.EqualTo(flags & ~KsTileWalkFlags.Wall), $"the layout reads {tile} as the classifier does");
                 }
 
-                Assert.That((layoutTiles[RailingTile] & KsRaidLayoutSystem.KsRaidLayoutTileFlags.Passable) != 0, Is.True,
+                Assert.That(KsTileWalkability.IsPassable(layoutTiles[RailingTile]), Is.True,
                     "the layout walks over the railing");
                 Assert.That(KsRaidTileSystem.IsWalkable(raidTiles, RailingTile), Is.False,
                     "the tile system still reads a climbable tile as solid ground to place on");

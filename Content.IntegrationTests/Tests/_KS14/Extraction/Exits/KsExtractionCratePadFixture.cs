@@ -96,8 +96,8 @@ public abstract class KsExtractionCratePadFixture : GameTest
     protected readonly EntProtoId StaleCratePrototype = "KsTestManifestCrateStale";
 
     protected static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
-    protected static readonly EntProtoId LivePadPrototype = "KsRaidExtractionCratePad";
-    protected static readonly EntProtoId LiveCratePrototype = "KsRaidManifestCrate";
+    protected readonly EntProtoId LivePadPrototype = "KsRaidExtractionCratePad";
+    protected readonly EntProtoId LiveCratePrototype = "KsRaidManifestCrate";
 
     protected const float GenerationCapSeconds = 120f;
 
