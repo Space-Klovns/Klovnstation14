@@ -8,8 +8,8 @@ using Robust.Shared.Localization;
 
 namespace Content.Client._RMC14.Vendors;
 
-// The tgui layout of every automated vendor, picked when the window opens. What may be taken is worked out here exactly as
-//      the stock window's Refresh and GetSectionName do; keep the two in step when either changes.
+// The tgui layout of every automated vendor, picked when the window opens. What may be taken, and what a section still
+//      asks, come from the rule both windows share (SharedCMAutomatedVendorSystem.Klovn.VendBlock.cs); this maps it to text.
 public sealed partial class CMAutomatedVendorBui
 {
     [Dependency] private ContentLocalizationManager _ksContentLocalizationManager = default!;
@@ -118,26 +118,14 @@ public sealed partial class CMAutomatedVendorBui
             currency = currencyComponent.Name;
         var anyEntryWithPoints = false;
         var vendorUserComponent = EntMan.GetComponentOrNull<CMVendorUserComponent>(_player.LocalEntity);
-        var userPoints = vendorComponent.PointsType == null
-            ? vendorUserComponent?.Points ?? 0
-            : vendorUserComponent?.ExtraPoints?.GetValueOrDefault(vendorComponent.PointsType) ?? 0;
+        var userPoints = vendorSystem.KsGetUserPoints(vendorComponent, vendorUserComponent);
 
         var sectionCount = Math.Min(vendorComponent.Sections.Count, _ksTguiWindow.Sections.Count);
         for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++)
         {
             var section = vendorComponent.Sections[sectionIndex];
             var uiSection = _ksTguiWindow.Sections[sectionIndex];
-            KsRefreshTguiSectionStatus(vendorComponent, uiSection, vendorUserComponent, section);
-
-            var choicesUsedUp = false;
-            if (section.Choices is { } choices)
-            {
-                if (vendorUserComponent?.Choices.GetValueOrDefault(choices.Id) >= choices.Amount ||
-                    vendorUserComponent == null && choices.Amount <= 0)
-                {
-                    choicesUsedUp = true;
-                }
-            }
+            KsRefreshTguiSectionStatus(vendorSystem, vendorComponent, uiSection, vendorUserComponent, section);
 
             var entryCount = Math.Min(section.Entries.Count, uiSection.Entries.Count);
             for (var entryIndex = 0; entryIndex < entryCount; entryIndex++)
@@ -149,20 +137,10 @@ public sealed partial class CMAutomatedVendorBui
                 if (uiSection.Entries[entryIndex] is not { } uiEntry)
                     continue;
 
-                // Why it can't be taken, the first that applies; null when it can. Disabled exactly when the stock window is.
-                string? reason = null;
-                if (!vendorSystem.KsMeetsEntryRequirements(_player.LocalEntity, entry))
-                    reason = KsRequiredPerkReason(entry);
-                else if (choicesUsedUp)
-                    reason = Loc.GetString("ks-tgui-cm-vendor-reason-choices");
-                else if (entry.Amount <= 0)
-                    reason = Loc.GetString("ks-tgui-cm-vendor-reason-out-of-stock");
-                else if (section.TakeAll is { } takeAllId && vendorUserComponent?.TakeAll is { } takeAll && takeAll.Contains((takeAllId, entry.Id)))
-                    reason = Loc.GetString("ks-tgui-cm-vendor-reason-taken");
-                else if (section.TakeOne is { } takeOneId && vendorUserComponent?.TakeOne is { } takeOne && takeOne.Contains(takeOneId))
-                    reason = Loc.GetString("ks-tgui-cm-vendor-reason-taken");
-                else if (entry.Points is { } price && (vendorUserComponent == null || userPoints < price))
-                    reason = Loc.GetString(currency == null ? "ks-tgui-cm-vendor-reason-points" : "ks-tgui-cm-vendor-reason-cannot-afford");
+                var reason = KsBlockReasonText(
+                    vendorSystem.KsGetEntryBlockReason(vendorComponent, section, entry, _player.LocalEntity),
+                    entry,
+                    currency);
 
                 string? priceText = null;
                 var priceColor = KsTguiPalettes.TextDim;
@@ -191,6 +169,23 @@ public sealed partial class CMAutomatedVendorBui
         return true;
     }
 
+    /// <summary>
+    ///     Why the entry can't be taken, as the row says it; null when it can.
+    /// </summary>
+    private string? KsBlockReasonText(KsVendorEntryBlockReason reason, CMVendorEntry entry, LocId? currency)
+    {
+        return reason switch
+        {
+            KsVendorEntryBlockReason.None => null,
+            KsVendorEntryBlockReason.MissingPerk => KsRequiredPerkReason(entry),
+            KsVendorEntryBlockReason.ChoicesUsedUp => Loc.GetString("ks-tgui-cm-vendor-reason-choices"),
+            KsVendorEntryBlockReason.OutOfStock => Loc.GetString("ks-tgui-cm-vendor-reason-out-of-stock"),
+            KsVendorEntryBlockReason.Taken => Loc.GetString("ks-tgui-cm-vendor-reason-taken"),
+            KsVendorEntryBlockReason.CannotAfford => Loc.GetString(currency == null ? "ks-tgui-cm-vendor-reason-points" : "ks-tgui-cm-vendor-reason-cannot-afford"),
+            _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
+        };
+    }
+
     private string KsRequiredPerkReason(CMVendorEntry entry)
     {
         var perkName = entry.KsRequiredPerk is { } perkId && _prototype.TryIndex(perkId, out var perkPrototype)
@@ -200,46 +195,24 @@ public sealed partial class CMAutomatedVendorBui
     }
 
     /// <summary>
-    ///     What the section still asks of the player, as the stock window's <c>GetSectionName</c> appends it to the title.
+    ///     What the section still asks of the player, after its title.
     /// </summary>
     private void KsRefreshTguiSectionStatus(
+        SharedCMAutomatedVendorSystem vendorSystem,
         CMAutomatedVendorComponent vendorComponent,
         KsTguiCMVendorSection uiSection,
         CMVendorUserComponent? vendorUserComponent,
         CMVendorSection section)
     {
-        string? status = null;
-        var color = KsTguiPalettes.Label;
-        if (section.TakeAll != null)
+        var (status, color) = vendorSystem.KsGetSectionStatus(section, vendorUserComponent, out var choicesLeft) switch
         {
-            var takeAll = vendorUserComponent?.TakeAll;
-            foreach (var entry in section.Entries)
-            {
-                if (takeAll == null || !takeAll.Contains((section.TakeAll, entry.Id)))
-                {
-                    status = Loc.GetString("ks-tgui-cm-vendor-take-all");
-                    color = KsTguiPalettes.Average;
-                    break;
-                }
-            }
-        }
-        else if (section.TakeOne != null)
-        {
-            var takeOne = vendorUserComponent?.TakeOne;
-            if (takeOne == null || !takeOne.Contains(section.TakeOne))
-            {
-                status = Loc.GetString("ks-tgui-cm-vendor-take-one");
-                color = KsTguiPalettes.Average;
-            }
-        }
-        else if (section.Choices is { } choices)
-        {
-            var left = vendorUserComponent == null ? choices.Amount : choices.Amount - vendorUserComponent.Choices.GetValueOrDefault(choices.Id);
-            if (vendorUserComponent == null || left > 0)
-                status = Loc.GetString("ks-tgui-cm-vendor-choose", ("amount", left));
-        }
+            KsVendorSectionStatus.TakeAll => (Loc.GetString("ks-tgui-cm-vendor-take-all"), KsTguiPalettes.Average),
+            KsVendorSectionStatus.TakeOne => (Loc.GetString("ks-tgui-cm-vendor-take-one"), KsTguiPalettes.Average),
+            KsVendorSectionStatus.Choose => (Loc.GetString("ks-tgui-cm-vendor-choose", ("amount", choicesLeft)), KsTguiPalettes.Label),
+            _ => ((string?) null, KsTguiPalettes.Label),
+        };
 
-        var alsoVendPending = EntMan.System<SharedCMAutomatedVendorSystem>().KsAlsoVendPending(vendorComponent, section, vendorUserComponent);
+        var alsoVendPending = vendorSystem.KsAlsoVendPending(vendorComponent, section, vendorUserComponent);
         uiSection.SetStatus(status, color, alsoVendPending);
     }
 }
