@@ -1,9 +1,11 @@
 #nullable enable
 using Content.Client._KS14.Accessories;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.Accessories;
 using Content.Shared.Inventory;
 using Robust.Client.GameObjects;
+using Robust.Shared;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -109,5 +111,106 @@ public sealed class KsAccessoryVisualsTest : GameTest
         await Server.WaitAssertion(() => Assert.That(SEntMan.System<InventorySystem>().TryUnequip(mob, Slot, force: true)));
         await Pair.RunTicksSync(5);
         await Client.WaitAssertion(() => AssertLayer(false, "after the uniform came off"));
+    }
+
+    [Test]
+    public async Task AccessoryIsShownOnTheUniformsOwnIcon()
+    {
+        var testMap = await Pair.CreateTestMap();
+        var coordinates = new MapCoordinates(0.5f, 0.5f, testMap.MapId);
+        EntityUid uniform = default, accessory = default;
+        var key = "";
+        await Server.WaitPost(() =>
+        {
+            uniform = SEntMan.SpawnEntity(_uniform, coordinates);
+            accessory = SEntMan.SpawnEntity(_accessory, coordinates);
+            key = $"ks-accessory-icon-{SEntMan.GetNetEntity(accessory)}";
+        });
+        await Pair.RunTicksSync(5);
+        var clientUniform = Pair.ToClientUid(uniform);
+
+        void AssertIcon(bool present, string message)
+        {
+            var sprite = CEntMan.GetComponent<SpriteComponent>(clientUniform);
+            var found = CEntMan.System<SpriteSystem>().LayerMapTryGet((clientUniform, sprite), key, out var index, false);
+            Assert.That(found, Is.EqualTo(present), message);
+            if (!present)
+                return;
+
+            var layer = (SpriteComponent.Layer)sprite[index];
+            Assert.That(layer.RSI?.Path.ToString(), Does.EndWith(ArmbandRsi));
+            Assert.That(layer.Scale.X, Is.LessThan(1f), "drawn small");
+        }
+
+        await Client.WaitAssertion(() => AssertIcon(false, "nothing before attaching"));
+
+        // Not worn: the icon is on the uniform however it is carried.
+        await Server.WaitAssertion(() => Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryAttach(null, uniform, accessory)));
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() => AssertIcon(true, "after attaching"));
+
+        await Server.WaitAssertion(() => Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryDetach(null, uniform, accessory)));
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() => AssertIcon(false, "after detaching"));
+    }
+
+    /// <summary>
+    ///     A jumpsuit that comes into view already carrying its accessories (spawned and attached out of PVS range)
+    ///         draws them, on its own icon and on its wearer.
+    /// </summary>
+    [Test]
+    public async Task AccessoriesAttachedOutOfViewAreDrawnWhenTheyComeIntoView()
+    {
+        await OverrideCVar(Side.Server, CVars.NetPVS, true);
+        var testMap = await Pair.CreateTestMap();
+        var far = new MapCoordinates(500f, 0.5f, testMap.MapId);
+        var near = new MapCoordinates(0.5f, 0.5f, testMap.MapId);
+        EntityUid viewer = default, uniform = default, wornUniform = default, mob = default;
+        EntityUid accessory = default, wornAccessory = default;
+        await Server.WaitPost(() =>
+        {
+            viewer = SEntMan.SpawnEntity(null, near);
+            SEntMan.EnsureComponent<EyeComponent>(viewer);
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, viewer);
+
+            uniform = SEntMan.SpawnEntity(_uniform, far);
+            accessory = SEntMan.SpawnEntity(_accessory, far);
+            Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryAttach(null, uniform, accessory));
+
+            mob = SEntMan.SpawnEntity(_mob, far);
+            wornUniform = SEntMan.SpawnEntity(_uniform, far);
+            wornAccessory = SEntMan.SpawnEntity(_accessory, far);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, wornUniform, Slot, silent: true, force: true));
+            Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryAttach(null, wornUniform, wornAccessory));
+        });
+        await Pair.RunTicksSync(30);
+
+        var uniformNet = SEntMan.GetNetEntity(uniform);
+        var mobNet = SEntMan.GetNetEntity(mob);
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.TryGetEntity(uniformNet, out var known) && (CEntMan.GetComponent<MetaDataComponent>(known.Value).Flags & MetaDataFlags.Detached) == 0,
+                Is.False, "control: out of range, so the client has not been sent it"));
+
+        await Server.WaitPost(() =>
+        {
+            var transformSystem = SEntMan.System<Robust.Server.GameObjects.TransformSystem>();
+            transformSystem.SetMapCoordinates(uniform, near);
+            transformSystem.SetMapCoordinates(mob, near);
+        });
+        await Pair.RunTicksSync(30);
+
+        await Client.WaitAssertion(() =>
+        {
+            var spriteSystem = CEntMan.System<SpriteSystem>();
+            var iconKey = $"ks-accessory-icon-{SEntMan.GetNetEntity(accessory)}";
+            var clientUniform = Pair.ToClientUid(uniform);
+            Assert.That(spriteSystem.LayerMapTryGet((clientUniform, CEntMan.GetComponent<SpriteComponent>(clientUniform)), iconKey, out _, false),
+                "icon layer on the uniform that came into view");
+
+            var clientMob = CEntMan.GetEntity(mobNet);
+            var wornKey = $"ks-accessory-{Slot}-{SEntMan.GetNetEntity(wornAccessory)}-0";
+            Assert.That(spriteSystem.LayerMapTryGet((clientMob, CEntMan.GetComponent<SpriteComponent>(clientMob)), wornKey, out _, false),
+                "worn layer on the wearer that came into view");
+        });
     }
 }

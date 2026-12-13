@@ -1,7 +1,7 @@
 {
     "version": 1,
     "license": "CC-BY-SA-3.0",
-    "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/27cd91c6b6f1c8b60b20de6c798420f7369661e7/icons/obj/clothing/accessories.dmi and https://github.com/tgstation/tgstation/blob/27cd91c6b6f1c8b60b20de6c798420f7369661e7/icons/mob/clothing/accessories.dmi (redband, hydroband, medband, medblueband, rndband, engieband and cargoband); redwhite and medgreen taken from bay12",
+    "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/27cd91c6b6f1c8b60b20de6c798420f7369661e7/icons/obj/clothing/accessories.dmi and https://github.com/tgstation/tgstation/blob/27cd91c6b6f1c8b60b20de6c798420f7369661e7/icons/mob/clothing/accessories.dmi (redband, hydroband, medband, medblueband, rndband, engieband and cargoband); redwhite (redband with a white stripe) and medgreen (medband recoloured green) are modified from the redband and medband sprites in those files at the same commit",
     "size": {
         "x": 32,
         "y": 32

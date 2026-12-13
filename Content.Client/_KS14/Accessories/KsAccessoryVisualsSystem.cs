@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Client.Items.Systems;
 using Content.Client.Strip;
 using Content.Shared._KS14.Accessories;
@@ -23,6 +24,11 @@ public sealed partial class KsAccessoryVisualsSystem : EntitySystem
     [Dependency] private EntityQuery<KsAccessoryComponent> _accessoryQuery = default!;
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
     [Dependency] private EntityQuery<InventoryComponent> _inventoryQuery = default!;
+    [Dependency] private SpriteSystem _spriteSystem = default!;
+
+    private const string IconLayerPrefix = "ks-accessory-icon-";
+    private const float IconLayerScale = 0.5f;
+    private static readonly Vector2 IconLayerOffset = new(0.1f, 0.05f);
 
     // GetEquipmentVisualsEvent is a by-value class event, so the handler can't take an Entity<T> (RA0054).
     [SubscribeLocalEvent(after: [typeof(Content.Client.Clothing.ClientClothingSystem)])]
@@ -97,9 +103,51 @@ public sealed partial class KsAccessoryVisualsSystem : EntitySystem
             return;
 
         _itemSystem.VisualsChanged(holder);
+        UpdateIconLayers(holder);
 
         // An open strip window lists the accessories.
         if (_containerSystem.TryGetContainingContainer((holder, null, null), out var worn))
             _strippableSystem.UpdateUi(worn.Owner);
+    }
+
+    /// <summary>
+    ///     Shows the attached accessories, small, on the uniform's own sprite: its inventory icon, in hand and on the floor.
+    /// </summary>
+    private void UpdateIconLayers(Entity<KsAccessoryHolderComponent> holder)
+    {
+        if (!_spriteQuery.TryComp(holder, out var holderSprite))
+            return;
+
+        var iconLayers = EnsureComp<KsAccessoryIconLayersComponent>(holder);
+        foreach (var key in iconLayers.LayerKeys)
+        {
+            _spriteSystem.RemoveLayer((holder, holderSprite), key, logMissing: false);
+        }
+
+        iconLayers.LayerKeys.Clear();
+
+        if (!_containerSystem.TryGetContainer(holder, holder.Comp.ContainerId, out var container))
+            return;
+
+        foreach (var accessoryUid in container.ContainedEntities)
+        {
+            if (!_spriteQuery.TryComp(accessoryUid, out var accessorySprite)
+                || accessorySprite.BaseRSI is not { } rsi
+                || _spriteSystem.LayerGetRsiState((accessoryUid, accessorySprite), 0).Name is not { } stateName)
+                continue;
+
+            var layerKey = $"{IconLayerPrefix}{GetNetEntity(accessoryUid)}";
+
+            var layer = new PrototypeLayerData
+            {
+                RsiPath = rsi.Path.ToString(),
+                State = stateName,
+                Scale = new Vector2(IconLayerScale, IconLayerScale),
+                Offset = IconLayerOffset,
+                MapKeys = new HashSet<string> { layerKey },
+            };
+            _spriteSystem.AddLayer((holder, holderSprite), layer, index: null);
+            iconLayers.LayerKeys.Add(layerKey);
+        }
     }
 }
