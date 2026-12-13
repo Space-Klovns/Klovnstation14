@@ -104,6 +104,8 @@ public sealed partial class MappingScreen : InGameScreen
 
         Pick.Texture.TexturePath = "/Textures/Interface/eyedropper.svg.png";
         Flip.Texture.TexturePath = "/Textures/Interface/VerbIcons/rotate_cw.svg.192dpi.png";
+        Visibility.Texture.TexturePath = "/Textures/Interface/VerbIcons/human-head-eyes.svg.192dpi.png"; // Eclipsion: mapping visibility
+        Visibility.OnPressed += _ => UserInterfaceManager.GetUIController<MappingVisibilityUIController>().ToggleWindow(); // Eclipsion
         HideLeftSide.Texture.TexturePath = "/Textures/_KS14/Mapping/VerbIcons/caret-left-solid.svg.192dpi.png";
         HideRightSide.Texture.TexturePath = "/Textures/_KS14/Mapping/VerbIcons/caret-right-solid.svg.192dpi.png";
         FixGridAtmos.Texture.TexturePath = "/Textures/Interface/VerbIcons/light.svg.192dpi.png";

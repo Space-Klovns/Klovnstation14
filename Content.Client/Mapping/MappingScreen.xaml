@@ -63,6 +63,8 @@
                         <mapping:MappingActionsButton Name="Pick" Access="Public" />
                         <mapping:MappingActionsButton Name="Flip" Access="Public" ToggleMode="False"
                                                       ToolTip="{Loc 'mapping-flip-tooltip'}" />
+                        <mapping:MappingActionsButton Name="Visibility" Access="Public" ToggleMode="False"
+                                                      ToolTip="{Loc 'ks-mapping-visibility-tooltip'}" /> <!-- Eclipsion: mapping visibility -->
                         <mapping:MappingActionsButton Name="FixGridAtmos" Access="Public"
                                                       ToolTip="{Loc 'mapping-fixgridatmos-tooltip'}" />
                         <mapping:MappingActionsButton Name="RemoveGrid" Access="Public"

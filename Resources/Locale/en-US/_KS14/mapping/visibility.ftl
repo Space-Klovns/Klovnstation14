@@ -1,0 +1,14 @@
+﻿ks-mapping-visibility-tooltip = Visibility
+mapping-visibility-window-title = Visibility
+mapping-visibility-light = Lighting
+mapping-visibility-fov = Field of view
+mapping-visibility-shadows = Shadows
+mapping-visibility-entities = Entities
+mapping-visibility-markers = Markers
+mapping-visibility-walls = Walls
+mapping-visibility-airlocks = Airlocks
+mapping-visibility-decals = Decals
+mapping-visibility-subfloor = Underfloor
+mapping-visibility-cables = Cables
+mapping-visibility-disposal = Disposal pipes
+mapping-visibility-atmos = Atmos pipes

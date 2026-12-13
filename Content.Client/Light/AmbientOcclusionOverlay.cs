@@ -110,6 +110,8 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
 
                 foreach (var entry in _cachedOccluders)
                 {
+                    if (_entManager.HasComponent<Content.Client._KS14.Mapping.KsMappingHiddenComponent>(entry.Owner)) // KS14: hide mapping occluders with their sprites
+                        continue;
                     DebugTools.Assert(entry.Comp1.Enabled);
                     var matrix = xformSystem.GetWorldMatrix(entry.Comp2);
                     var localToTargetMatrix = Matrix3x2.Multiply(matrix, worldToTargetMatrix);
