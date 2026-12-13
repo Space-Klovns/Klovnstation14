@@ -103,6 +103,10 @@ public sealed partial class KsRaidHazardLightSystem : EntitySystem
     ///     Marks a door as a gate of one tile (<see cref="TryPlaceAtSite"/>): one light on each side, the two on
     ///         opposite jambs, taking the next turn of the jamb. The tiles the lights took.
     /// </summary>
+    /// <remarks>
+    ///     Owner ruling (door hazard lights): a hot room's, breach's, turret warning's and plant's doors are lit like
+    ///         the gates, not by a lamp of their own, so every hazard door reads the same to a player: a light each side.
+    /// </remarks>
     public List<Vector2i> TryPlaceAtDoor(
         Entity<KsRaidMapComponent> raidMap,
         Entity<MapGridComponent> grid,

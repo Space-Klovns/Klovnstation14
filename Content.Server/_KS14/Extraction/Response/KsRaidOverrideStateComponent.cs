@@ -13,6 +13,10 @@ public sealed partial class KsRaidOverrideStateComponent : Component
     [ViewVariables]
     public EntityUid RuleUid;
 
+    /// <remarks>
+    ///     <see cref="KsRaidOverrideStage.Aborted"/> is not final (owner ruling): <c>OnRaidPowerChanged</c> and
+    ///         <c>OnArrived</c> start the crew again from the beginning.
+    /// </remarks>
     [ViewVariables]
     public KsRaidOverrideStage Stage;
 

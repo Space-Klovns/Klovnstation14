@@ -144,7 +144,8 @@ public sealed partial class KsRaidWatchSystem : KsSharedRaidWatchSystem
 
     /// <summary>
     ///     The Redacted have brought the purge forward: every watch held on that raid's map buzzes. Its popup says only
-    ///         what the watch does, never why; the new time is on the dial.
+    ///         what the watch does, never why (owner ruling: the watch cannot know what the Redacted did); the new time is
+    ///         on the dial.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnRaidOverrideChanged(ref KsRaidOverrideChangedEvent args)

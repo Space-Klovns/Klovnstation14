@@ -24,6 +24,8 @@ public sealed partial class KsRaidHazardSystem
     ///     Puts tripwire posts across the passages of every zone that asks for them, per group: a section of corridor
     ///         exactly as wide as the beam, wall to wall, straight for a tile either way, outside rooms and doors, away
     ///         from the insertions and from every other fixture. Posts and their beams are reserved.
+    ///         Tripwires carry no hazard light (decided: they are no door or gate; the theme fields were dropped), so
+    ///         nothing marks them but the posts.
     /// </summary>
     private void PlaceTripwires(
         Entity<KsRaidMapComponent> raidMap,
