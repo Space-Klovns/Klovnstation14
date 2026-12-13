@@ -17,6 +17,7 @@ public abstract partial class KsSharedExtractionCratePadSystem : EntitySystem
     [Dependency] protected ItemSlotsSystem _itemSlotsSystem = default!;
     [Dependency] private KsSharedRaidLootSystem _lootSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
+    [Dependency] private SharedPointLightSystem _pointLightSystem = default!;
     [Dependency] private EntityQuery<KsRaidManifestCrateComponent> _crateQuery = default!;
 
     [SubscribeLocalEvent]
@@ -72,13 +73,22 @@ public abstract partial class KsSharedExtractionCratePadSystem : EntitySystem
     private void OnInserted(Entity<KsExtractionCratePadComponent> entity, ref EntInsertedIntoContainerMessage args)
     {
         if (args.Container.ID == entity.Comp.SlotId)
-            _appearanceSystem.SetData(entity.Owner, KsExtractionCratePadVisuals.Loaded, true);
+            SetLoaded(entity.Owner, true);
     }
 
     [SubscribeLocalEvent]
     private void OnRemoved(Entity<KsExtractionCratePadComponent> entity, ref EntRemovedFromContainerMessage args)
     {
         if (args.Container.ID == entity.Comp.SlotId)
-            _appearanceSystem.SetData(entity.Owner, KsExtractionCratePadVisuals.Loaded, false);
+            SetLoaded(entity.Owner, false);
+    }
+
+    /// <summary>
+    ///     The pad's look follows its cradle: its sprite through the appearance, its light on while loaded.
+    /// </summary>
+    private void SetLoaded(EntityUid padUid, bool loaded)
+    {
+        _appearanceSystem.SetData(padUid, KsExtractionCratePadVisuals.Loaded, loaded);
+        _pointLightSystem.SetEnabled(padUid, loaded);
     }
 }

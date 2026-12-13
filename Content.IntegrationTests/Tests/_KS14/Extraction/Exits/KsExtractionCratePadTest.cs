@@ -41,6 +41,7 @@ public sealed class KsExtractionCratePadTest : KsExtractionCratePadFixture
         {
             Assert.That(Server.System<KsExtractionPointSystem>().CanExtract(PadUid, MobUid, out var answer), Is.False, "an empty cradle should refuse");
             Assert.That(answer.Refusal!.Value.Id, Is.EqualTo(padComponent.EmptyMessage.Id));
+            Assert.That(Server.System<SharedAppearanceSystem>().TryGetData<bool>(PadUid, KsExtractionPointVisuals.Live, out var live) && live, Is.True, "a point in an open raid should show itself live");
         });
 
         await Activate();

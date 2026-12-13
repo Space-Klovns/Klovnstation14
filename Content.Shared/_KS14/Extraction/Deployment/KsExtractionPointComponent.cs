@@ -1,5 +1,6 @@
 using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
+using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Extraction.Deployment;
 
@@ -54,4 +55,16 @@ public sealed partial class KsExtractionPointComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public bool Live;
+}
+
+/// <summary>
+///     What an extraction point's sprite follows.
+/// </summary>
+[Serializable, NetSerializable]
+public enum KsExtractionPointVisuals : byte
+{
+    /// <summary>
+    ///     Whether the raid the point stands in is open (<see cref="KsExtractionPointComponent.Live"/>).
+    /// </summary>
+    Live,
 }

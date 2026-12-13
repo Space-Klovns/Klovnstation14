@@ -16,3 +16,6 @@ ent-KsRaidCargoPod = cargo pod
 # Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
 ent-KsRaidManifestCrate = manifest crate
     .desc = A heavy crate stamped with the facility's cargo manifest. It takes both hands to carry.
+
+# Resources/Prototypes/_KsModule/Extraction/Entities/exits.yml
+ent-KsRaidCargoPadBeam = cargo pad beam
