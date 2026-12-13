@@ -38,12 +38,13 @@ namespace Content.Benchmarks._KS14.Planet;
 /// </summary>
 /// <remarks>
 ///     <code>dotnet run -c Release --project Content.Benchmarks -p:OutputPath=&lt;repo&gt;/bin/kstest-bench/ -- ks-planet-soak
-///         &lt;walkers|idle|crowd|baseline&gt; [--planets N] [--players N] [--minutes M] [--planet SnowPlanet]</code>
+///         &lt;walkers|idle|crowd|baseline|rockspawn&gt; [--planets N] [--players N] [--minutes M] [--planet SnowPlanet]</code>
 ///     <list type="bullet">
 ///         <item><b>walkers</b>: a planet per player, each walking one way and breaking whatever solid is in front.</item>
 ///         <item><b>idle</b>: planets with nobody on them.</item>
 ///         <item><b>crowd</b>: players on one planet, each heading out along its own angle, through the rock.</item>
 ///         <item><b>baseline</b>: the same tick loop on an empty map, for the harness's own cost.</item>
+///         <item><b>rockspawn</b>: what spawning one rock costs, and each of its components' share of it.</item>
 ///     </list>
 ///     Tick time is each server tick's wall time, as the harness runs them back to back. A report goes to
 ///         <c>planet-soak/</c> beside the build, as Markdown and a CSV row per game minute.
@@ -268,9 +269,6 @@ public static class KsPlanetSoak
     }
 
     /// <summary>
-    ///     Breaks anything solid on the tile in front of each walker, through damage, as a pickaxe would.
-    /// </summary>
-    /// <summary>
     ///     What spawning one rock costs, and how much of it each of its components accounts for: a block of rock spawned
     ///         whole, then again with one component left out at a time, each the median of a few rounds.
     /// </summary>
@@ -431,6 +429,9 @@ public static class KsPlanetSoak
         Console.WriteLine($"Report: {path}");
     }
 
+    /// <summary>
+    ///     Breaks anything solid on the tile in front of each walker, through damage, as a pickaxe would.
+    /// </summary>
     private static int BreakAhead(
         IEntityManager entities,
         SharedMapSystem map,

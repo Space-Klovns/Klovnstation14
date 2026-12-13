@@ -64,12 +64,6 @@ public sealed partial class KsPlanetSystem
     private readonly List<Vector2> _unwantedShifts = new();
     private readonly List<ICommonSession> _goneSessions = new();
 
-    private void InitializeWrap()
-    {
-        SubscribeLocalEvent<AnchorStateChangedEvent>(OnAnchorStateChanged);
-        SubscribeLocalEvent<ActorComponent, KsPortalTravelledEvent>(OnActorTravelled);
-    }
-
     #region Seams
 
     /// <summary>
@@ -207,6 +201,7 @@ public sealed partial class KsPlanetSystem
             yield return new Vector2(x, y);
     }
 
+    [SubscribeLocalEvent]
     private void OnAnchorStateChanged(ref AnchorStateChangedEvent args)
     {
         if (_proxyQuery.HasComp(args.Entity) ||
@@ -235,7 +230,7 @@ public sealed partial class KsPlanetSystem
     {
         RemoveProxies(planet.Comp1, source);
 
-        if (!_xformQuery.TryComp(source, out var xform) ||
+        if (!EntityManager.TransformQuery.TryComp(source, out var xform) ||
             !xform.Anchored ||
             !_fixturesQuery.TryComp(source, out var fixtures))
         {
@@ -330,7 +325,7 @@ public sealed partial class KsPlanetSystem
             {
                 if (_proxyQuery.HasComp(uid) ||
                     _mirrorQuery.HasComp(uid) ||
-                    !_xformQuery.TryComp(uid, out var xform) ||
+                    !EntityManager.TransformQuery.TryComp(uid, out var xform) ||
                     xform.Anchored ||
                     xform.ParentUid != planet)
                 {
@@ -400,6 +395,7 @@ public sealed partial class KsPlanetSystem
     ///         may come before the crossing in a tick, the side they came from would be out of view for a tick, and
     ///         everything over there, decals included, would be sent again and pop back in late.
     /// </summary>
+    [SubscribeLocalEvent]
     private void OnActorTravelled(Entity<ActorComponent> ent, ref KsPortalTravelledEvent args)
     {
         UpdateMirrorEyes(ent.Comp.PlayerSession);
@@ -411,7 +407,7 @@ public sealed partial class KsPlanetSystem
         _keptShifts.Clear();
 
         if (session.AttachedEntity is { } attached &&
-            _xformQuery.TryComp(attached, out var xform) &&
+            EntityManager.TransformQuery.TryComp(attached, out var xform) &&
             _dataQuery.TryComp(xform.MapUid, out var data) &&
             data.Terrain is { Wrap: true } layout)
         {

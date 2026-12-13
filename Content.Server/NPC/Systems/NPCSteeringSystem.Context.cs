@@ -427,7 +427,7 @@ public sealed partial class NPCSteeringSystem
             // If the target has sufficiently moved.
             var lastNode = GetCoordinates(steering.CurrentPath.Last());
 
-            if (lastNode.TryDistance(EntityManager, steering.Coordinates, out var lastDistance) &&
+            if (_ksPlanetWrap.TryDistance(lastNode, steering.Coordinates, out var lastDistance) /* KS14: lastNode.TryDistance(EntityManager, steering.Coordinates, out var lastDistance); a path that arrives within range across a wrapping planet's seam ends on the other side of it */ &&
                 lastDistance > steering.RepathRange)
             {
                 needsPath = true;

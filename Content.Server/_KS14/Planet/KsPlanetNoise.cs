@@ -8,7 +8,7 @@ namespace Content.Server._KS14.Planet;
 ///         blends in the noise from past the opposite edge, so that the value carries on smoothly across the seam.
 /// </summary>
 /// <remarks>
-///     Not thread-safe: each layout job, and the streaming system, keeps its own copies.
+///     Sampling only reads the noise, so once made it can be shared by any number of region workers at once.
 /// </remarks>
 public sealed class KsPlanetNoise
 {

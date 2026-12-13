@@ -1,5 +1,5 @@
-using System.Linq;
 using System.Numerics;
+using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.Planet;
 using Content.Shared.Light.Components;
 using Robust.Client.GameObjects;
@@ -85,9 +85,19 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
     /// </summary>
     public readonly List<(EntityUid Uid, Vector2 Shift)> Overhanging = new();
 
+    /// <summary>
+    ///     Orders <see cref="_pending"/> for <see cref="SpawnPending"/>: copies that exist already, then the rest by
+    ///         distance from <see cref="_sortEye"/>.
+    /// </summary>
+    private Comparison<(EntityUid Source, CopyKind Kind, Vector2 Position, Angle Rotation, Vector2 Shift)> _spawnOrder = default!;
+
+    private Vector2 _sortEye;
+
     public override void Initialize()
     {
         base.Initialize();
+
+        _spawnOrder = (a, b) => SpawnPriority(a).CompareTo(SpawnPriority(b));
 
         _overlayManager.AddOverlay(new KsPlanetWrapSpriteOverlay());
     }
@@ -96,7 +106,7 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
     {
         base.Shutdown();
 
-        _overlayManager.RemoveOverlay<KsPlanetWrapSpriteOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<KsPlanetWrapSpriteOverlay>();
 
         foreach (var copy in _copies.Values)
         {
@@ -148,10 +158,12 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
 
         while (query.MoveNext(out var uid, out var light, out var xform))
         {
-            if (!light.Enabled || xform.MapID != mapId || _copyQuery.HasComp(uid))
+            if (!light.Enabled || light.ContainerOccluded || xform.MapID != mapId || _copyQuery.HasComp(uid))
                 continue;
 
-            var position = _transform.GetWorldPosition(xform) + light.Offset;
+            // Where the engine draws it: the offset turns with the entity.
+            var (worldPosition, worldRotation) = _transform.GetWorldPositionRotation(xform);
+            var position = worldPosition + worldRotation.RotateVec(light.Offset);
             var reach = light.Radius;
 
             // Near an edge: its light runs over it.
@@ -162,7 +174,7 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
                 continue;
 
             // And near enough to the eye, across the planet, to be seen.
-            if (WrappedDistance(position, eye, size) > RelevantRange + reach)
+            if ((KsPlanetWrap.NearestImage(eye, position, size) - eye).Length() > RelevantRange + reach)
                 continue;
 
             if (shiftX != 0f)
@@ -279,10 +291,13 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
 
     private void SpawnPending(MapId mapId, Vector2 eye)
     {
-        // Those not yet copied, nearest the eye first, are the ones the spawn limit falls on.
+        // Those not yet copied, nearest the eye first, are the ones the spawn limit falls on. Sorted in place, with
+        //      the eye in a field, so that nothing is allocated for it each frame.
+        _sortEye = eye;
+        _pending.Sort(_spawnOrder);
         var spawns = 0;
 
-        foreach (var entry in _pending.OrderBy(p => _copies.ContainsKey((p.Source, p.Shift)) ? -1f : (p.Position + p.Shift - eye).LengthSquared()))
+        foreach (var entry in _pending)
         {
             var key = (entry.Source, entry.Shift);
 
@@ -315,6 +330,11 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
         }
     }
 
+    private float SpawnPriority((EntityUid Source, CopyKind Kind, Vector2 Position, Angle Rotation, Vector2 Shift) entry)
+    {
+        return _copies.ContainsKey((entry.Source, entry.Shift)) ? -1f : (entry.Position + entry.Shift - _sortEye).LengthSquared();
+    }
+
     private void Place(EntityUid copy, Vector2 target, Angle rotation, MapId mapId)
     {
         var xform = Transform(copy);
@@ -341,14 +361,5 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
         _pointLights.SetCastShadows(copy, light.CastShadows, copyLight);
         _pointLights.SetOffset(copy, Vector2.Zero, copyLight);
         _pointLights.SetEnabled(copy, true, copyLight);
-    }
-
-    private static float WrappedDistance(Vector2 a, Vector2 b, Vector2 size)
-    {
-        var dx = MathF.Abs(a.X - b.X) % size.X;
-        var dy = MathF.Abs(a.Y - b.Y) % size.Y;
-        dx = MathF.Min(dx, size.X - dx);
-        dy = MathF.Min(dy, size.Y - dy);
-        return MathF.Sqrt(dx * dx + dy * dy);
     }
 }

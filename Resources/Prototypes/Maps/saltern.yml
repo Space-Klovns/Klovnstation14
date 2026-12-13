@@ -2,6 +2,7 @@
   id: Saltern
   mapName: 'Saltern'
   # KS14 Start: the station grid, on a planet generated around it
+  # mapPath: /Maps/saltern.yml
   mapPath: /Maps/_KS14/saltern_station.yml
   isGrid: true
   maxRandomOffset: 0
@@ -13,7 +14,7 @@
   # KS14: bring saltern back; no longer fallback
   stations:
     Saltern:
-      stationProto: KsPlanetNanotrasenStation # KS14: no space debris around a planet station
+      stationProto: KsPlanetNanotrasenStation # KS14: StandardNanotrasenStation -> KsPlanetNanotrasenStation, no space debris around a planet station
       components:
         - type: StationNameSetup
           mapNameTemplate: '{0} Saltern {1}'

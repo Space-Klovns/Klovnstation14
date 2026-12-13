@@ -510,12 +510,19 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         var keepPulls = _viewQuery.TryComp(portalUid, out var sourceView)
                         && sourceView.KeepPulls
                         && destinationTransform.MapID == travellerTransform.MapID;
+
+        // Only one partner is brought along: a traveller both pulled and pulling keeps the pull on itself and lets go
+        //      of what it pulls, which would otherwise be left behind with the joint stretched across the map.
         EntityUid? pullPartner = null;
+        Entity<PullableComponent>? keptPullable = null;
 
         if (_pullableQuery.TryComp(traveller.Owner, out var pullableComponent) && pullableComponent.BeingPulled)
         {
-            if (keepPulls)
-                pullPartner = pullableComponent.Puller;
+            if (keepPulls && pullableComponent.Puller is { } pullerUid)
+            {
+                pullPartner = pullerUid;
+                keptPullable = (traveller.Owner, pullableComponent);
+            }
             else
                 _pullingSystem.TryStopPull(traveller.Owner, pullableComponent);
         }
@@ -524,8 +531,11 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
             && pullerComponent.Pulling is { } pulledUid
             && _pullableQuery.TryComp(pulledUid, out var pulledComponent))
         {
-            if (keepPulls)
+            if (keepPulls && pullPartner == null)
+            {
                 pullPartner = pulledUid;
+                keptPullable = (pulledUid, pulledComponent);
+            }
             else
                 _pullingSystem.TryStopPull(pulledUid, pulledComponent);
         }
@@ -576,8 +586,13 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         traveller.Comp1.Sides[destinationUid.Value] = GetSide(destinationUid.Value, traveller.Owner, destinationDoorwayRotation);
         Dirty(traveller.Owner, traveller.Comp1);
 
-        if (pullPartner is { } partner)
-            BringPullPartner(partner, traveller.Owner, destinationUid.Value, portalPosition, doorwayRotation, destinationPosition, relativeRotation);
+        // A partner that can't be brought (buckled, carried) lets go instead of being dragged across the map.
+        if (pullPartner is { } partner
+            && keptPullable is { } kept
+            && !BringPullPartner(partner, traveller.Owner, destinationUid.Value, destinationView, portalPosition, doorwayRotation, destinationPosition, relativeRotation))
+        {
+            _pullingSystem.TryStopPull(kept.Owner, kept.Comp);
+        }
 
         var travelledEvent = new KsPortalTravelledEvent(relativeRotation);
         RaiseLocalEvent(traveller.Owner, ref travelledEvent);
@@ -589,10 +604,12 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
     ///     Brings the other end of a kept pull through after the traveller: as far along the doorway as it was, and as
     ///         far past the destination as the traveller now is, so that it is through too and won't cross straight back.
     /// </summary>
-    private void BringPullPartner(
+    /// <returns>False if the partner is not the map's or a grid's to move, and stayed where it was.</returns>
+    private bool BringPullPartner(
         EntityUid partnerUid,
         EntityUid travellerUid,
         EntityUid destinationUid,
+        KsPortalViewComponent destinationView,
         Vector2 portalPosition,
         Angle doorwayRotation,
         Vector2 destinationPosition,
@@ -601,7 +618,7 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         if (!_transformQuery.TryComp(partnerUid, out var partnerTransform)
             || partnerTransform.ParentUid != partnerTransform.MapUid && partnerTransform.ParentUid != partnerTransform.GridUid
             || !_transformQuery.TryComp(travellerUid, out var travellerTransform))
-            return;
+            return false;
 
         var (partnerPosition, partnerRotation) = _transformSystem.GetWorldPositionRotation(partnerTransform);
         var partnerLocal = KsPortalTransform.ToPortalFrame(partnerPosition, portalPosition, doorwayRotation);
@@ -615,16 +632,25 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         if (TryComp<PhysicsComponent>(partnerUid, out var partnerBody))
             _physicsSystem.SetLinearVelocity(partnerUid, relativeRotation.RotateVec(partnerBody.LinearVelocity), body: partnerBody);
 
+        // As for the traveller: restart any lerp from here, rather than from across the map.
         partnerTransform.ActivelyLerping = false;
+        _transformSystem.SetLocalPositionRotation(partnerUid, partnerTransform.LocalPosition, partnerTransform.LocalRotation, partnerTransform);
 
-        // Whatever portals it was near are behind it; it is past the destination, as the traveller is.
+        // Whatever portals it was near are behind it; it is past the destination, as the traveller is. A facing
+        //      destination keeps the doorway it was carried through, as the traveller's does.
         if (TryComp<KsPortalTravellerComponent>(partnerUid, out var partnerTraveller))
         {
             partnerTraveller.Sides.Clear();
             partnerTraveller.DoorwayRotations.Clear();
+
+            if (destinationView.FacesViewer)
+                partnerTraveller.DoorwayRotations[destinationUid] = destinationDoorway;
+
             partnerTraveller.Sides[destinationUid] = Math.Sign(travellerLocal.Y);
             Dirty(partnerUid, partnerTraveller);
         }
+
+        return true;
     }
 
     /// <summary>

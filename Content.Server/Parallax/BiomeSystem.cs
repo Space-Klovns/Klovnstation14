@@ -502,6 +502,14 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
                 if (forced && existing.Count > 0)
                 {
                     // KS14 Start: entities can't be deleted off the main thread; they are after the loop
+                    // // Lock something so we can delete these safely.
+                    // lock (component.PendingMarkers)
+                    // {
+                    //     foreach (var ent in existing)
+                    //     {
+                    //         Del(ent);
+                    //     }
+                    // }
                     lock (inTheWay)
                     {
                         inTheWay.AddRange(existing);
@@ -682,6 +690,10 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
                     groupSize--;
 
                     // KS14 Start: handed back for the caller to delete, as this runs off the main thread
+                    // if (nodeEntities.TryGetValue(node, out var existing))
+                    // {
+                    //     Del(existing);
+                    // }
                     if (nodeEntities.TryGetValue(node, out var existing) && existing != null)
                     {
                         existingEnts.Add(existing.Value);
@@ -946,8 +958,9 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
                 continue;
             }
 
-            // KS14: IsDefault is false for any prototype listing its own Transform, every rock included, so rocks are
-            //      never unloaded here. Generated planets (KsPlanetSystem) check for being untouched themselves.
+            // KS14 Start: IsDefault is false for any prototype listing its own Transform, every rock included, so rocks
+            //      are never unloaded here. Generated planets (KsPlanetSystem) check for being untouched themselves.
+            // KS14 End
             if (!EntityManager.IsDefault(ent))
             {
                 modified.Add(tile);

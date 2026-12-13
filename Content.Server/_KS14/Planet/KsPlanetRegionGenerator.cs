@@ -499,9 +499,18 @@ public sealed class KsPlanetRegionGenerator
     /// </summary>
     private float Hash01(int salt, int x, int y)
     {
+        return (Hash(_seed, salt, x, y) >> 8) * (1f / 16777216f);
+    }
+
+    /// <summary>
+    ///     A hash of a seed, a salt and two coordinates that is the same in every run, unlike
+    ///         <see cref="HashCode.Combine{T1,T2}"/>, so whatever it picks comes back the same after a restart.
+    /// </summary>
+    public static uint Hash(int seed, int salt, int x, int y)
+    {
         unchecked
         {
-            var hash = (uint) _seed * 0x9E3779B1u
+            var hash = (uint) seed * 0x9E3779B1u
                        ^ (uint) salt * 0x85EBCA77u
                        ^ (uint) x * 0xC2B2AE3Du
                        ^ (uint) y * 0x27D4EB2Fu;
@@ -510,7 +519,7 @@ public sealed class KsPlanetRegionGenerator
             hash ^= hash >> 12;
             hash *= 0x297A2D39u;
             hash ^= hash >> 15;
-            return (hash >> 8) * (1f / 16777216f);
+            return hash;
         }
     }
 

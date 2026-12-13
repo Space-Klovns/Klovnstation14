@@ -24,6 +24,11 @@ public sealed partial class KsPlanetWrapSystem : EntitySystem
     private const int MaxCrossings = 3;
 
     /// <summary>
+    ///     How close to an edge, in tiles, a point counts as on it when it is wrapped across.
+    /// </summary>
+    private const float EdgeTolerance = 1e-4f;
+
+    /// <summary>
     ///     The size of the planet on <paramref name="mapId"/>, if it wraps.
     /// </summary>
     public bool TryGetWrapSize(MapId mapId, out Vector2 size)
@@ -216,7 +221,9 @@ public sealed partial class KsPlanetWrapSystem : EntitySystem
             // Past the edge, only stand-ins for what the next stretch reaches for real; a stand-in's near face lies
             //      on the edge itself, so it is no further than the way out.
             results.RemoveAll(hit => hit.Distance > exit || _proxyQuery.HasComp(hit.HitEntity));
-            start = WrapOnto(origin + direction * exit, size, half);
+            // From where this stretch started, on the planet: origin plus the whole way travelled has left it by a
+            //      planet's width for every edge already crossed, which one wrap can't bring back.
+            start = WrapOnto(start + direction * (exit - travelled), size, half);
             travelled = exit;
             var ray = new CollisionRay(start, direction, collisionMask);
 
@@ -228,18 +235,20 @@ public sealed partial class KsPlanetWrapSystem : EntitySystem
     }
 
     /// <summary>
-    ///     A point reached on an edge, brought back onto the planet across whichever edge it is on.
+    ///     A point reached on an edge, brought back onto the planet across whichever edge it is on. Within
+    ///         <see cref="EdgeTolerance"/> counts as on it, since a point worked out to lie on an edge can fall just short
+    ///         of it, and would otherwise stay put and leave the next stretch no way out.
     /// </summary>
     private static Vector2 WrapOnto(Vector2 point, Vector2 size, Vector2 half)
     {
-        if (point.X >= half.X)
+        if (point.X >= half.X - EdgeTolerance)
             point.X -= size.X;
-        else if (point.X <= -half.X)
+        else if (point.X <= -half.X + EdgeTolerance)
             point.X += size.X;
 
-        if (point.Y >= half.Y)
+        if (point.Y >= half.Y - EdgeTolerance)
             point.Y -= size.Y;
-        else if (point.Y <= -half.Y)
+        else if (point.Y <= -half.Y + EdgeTolerance)
             point.Y += size.Y;
 
         return point;

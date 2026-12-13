@@ -23,6 +23,10 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsGridSpawnerComponent> entity, ref MapInitEvent args)
     {
+        // Paused when it started, so the grid comes once the map unpauses, which is after map init.
+        if (entity.Comp.SpawnedGridUid == null)
+            return;
+
         Smimsh(entity);
     }
 

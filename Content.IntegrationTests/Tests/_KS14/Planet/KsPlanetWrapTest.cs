@@ -439,7 +439,9 @@ public sealed class KsPlanetWrapTest : GameTest
     }
     /// <summary>
     ///     Reaching across an edge measures to what stands just across it, so something one tile across the seam is
-    ///         within reach, and something solid across the seam still blocks the way to what lies behind it.
+    ///         within reach, and something solid across the seam still blocks the way to what lies behind it, however far
+    ///         in it stands: a rock or a wall a few tiles across, deeper than the stand-ins past the edge go, blocks a
+    ///         longer reach or look as it would on this side.
     /// </summary>
     [TestCase("KsTestWrapPlanet", true)]
     [TestCase("KsTestFlatPlanet", false)]
@@ -447,6 +449,7 @@ public sealed class KsPlanetWrapTest : GameTest
     {
         var server = Pair.Server;
         var interaction = server.System<Content.Shared.Interaction.SharedInteractionSystem>();
+        var examine = server.System<Content.Shared.Examine.ExamineSystemShared>();
         var (planet, mapId, _) = await PlanetWithViewerAsync(proto, new Vector2(0.5f, Edge - 4f));
         EntityUid user = default, near = default, rock = default, behind = default;
 
@@ -456,6 +459,10 @@ public sealed class KsPlanetWrapTest : GameTest
             near = server.EntMan.SpawnEntity("KsTestWrapMover", new EntityCoordinates(planet, new Vector2(-1f, -Edge + 0.4f)));
             rock = server.EntMan.SpawnEntity("KsTestWrapRock", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 0.5f)));
             behind = server.EntMan.SpawnEntity("KsTestWrapMover", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 1.3f)));
+
+            // Further in than any stand-in reaches: blocking from across the seam depends on the ray going on there.
+            server.EntMan.SpawnEntity("KsTestWrapRock", new EntityCoordinates(planet, new Vector2(8.5f, -Edge + 4.5f)));
+            server.EntMan.SpawnEntity("KsTestWrapWall", new EntityCoordinates(planet, new Vector2(12.5f, -Edge + 4.5f)));
         });
         await Pair.RunTicksSync(1);
 
@@ -468,6 +475,18 @@ public sealed class KsPlanetWrapTest : GameTest
             Assert.That(interaction.InRangeUnobstructed(
                 new MapCoordinates(new Vector2(4.5f, Edge - 0.4f), mapId),
                 new MapCoordinates(new Vector2(4.5f, -Edge + 0.4f), mapId)), Is.EqualTo(wraps), "a point just across the edge");
+
+            // Six tiles across the seam, within range only where it wraps; past the rock and the wall, out of reach
+            //      and out of sight, beside them, in both.
+            MapCoordinates At(float x, float y) => new(new Vector2(x, y), mapId);
+            Assert.That(interaction.InRangeUnobstructed(At(16.5f, Edge - 0.4f), At(16.5f, -Edge + 6f), 10f), Is.EqualTo(wraps),
+                "a point a few tiles across the edge, with nothing between");
+            Assert.That(interaction.InRangeUnobstructed(At(8.5f, Edge - 0.4f), At(8.5f, -Edge + 6f), 10f), Is.False,
+                "a point behind a rock a few tiles across the edge");
+            Assert.That(examine.InRangeUnOccluded(At(16.5f, Edge - 0.4f), At(16.5f, -Edge + 6f), 10f, null), Is.EqualTo(wraps),
+                "seen a few tiles across the edge, with nothing between");
+            Assert.That(examine.InRangeUnOccluded(At(12.5f, Edge - 0.4f), At(12.5f, -Edge + 6f), 10f, null), Is.False,
+                "not seen behind a wall a few tiles across the edge");
         });
     }
     /// <summary>

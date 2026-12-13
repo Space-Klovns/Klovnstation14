@@ -44,8 +44,8 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.planet.max_concurrent_jobs", 2, CVar.SERVERONLY);
 
     /// <summary>
-    ///     A planet to put every game map on, whatever its own prototype says: for trying maps on a planet, and for dev
-    ///         starts straight onto one. Empty does nothing.
+    ///     A planet to put every game map on that names none of its own (<c>ksPlanet</c>): for trying maps on a planet,
+    ///         and for dev starts straight onto one. Empty does nothing.
     /// </summary>
     [CVarControl(AdminFlags.Mapping)]
     public static readonly CVarDef<string> PlanetForce =

@@ -28,15 +28,9 @@ public static class KsPlanetWrapClick
         if (position.X >= -half.X && position.X < half.X && position.Y >= -half.Y && position.Y < half.Y)
             return false;
 
-        var x = Mod(position.X + half.X, planet.Size.X) - half.X;
-        var y = Mod(position.Y + half.Y, planet.Size.Y) - half.Y;
+        var x = KsPlanetWrap.Mod(position.X + half.X, (float) planet.Size.X) - half.X;
+        var y = KsPlanetWrap.Mod(position.Y + half.Y, (float) planet.Size.Y) - half.Y;
         wrapped = new MapCoordinates(new System.Numerics.Vector2(x, y), coordinates.MapId);
         return true;
-    }
-
-    private static float Mod(float value, float size)
-    {
-        var mod = value % size;
-        return mod < 0f ? mod + size : mod;
     }
 }

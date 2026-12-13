@@ -29,24 +29,15 @@ public sealed partial class KsPlanetRuleOverrideSystem : EntitySystem
     [Dependency] private SharedStorageSystem _storage = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        SubscribeLocalEvent<KsPlanetRuleOverrideComponent, ComponentStartup>(OnStartup);
-        SubscribeLocalEvent<KsPlanetRuleOverrideComponent, AntagSelectLocationEvent>(OnSelectLocation);
-        SubscribeLocalEvent<KsPlanetRuleOverrideComponent, AfterAntagEntitySelectedEvent>(OnAntagSelected);
-    }
-
+    [SubscribeLocalEvent]
     private void OnStartup(Entity<KsPlanetRuleOverrideComponent> rule, ref ComponentStartup args)
     {
         if (!TryFindPlanetStation(out var station, out var planet, out var stationBounds))
             return;
 
-        var tile = default(Vector2i);
         var random = new System.Random(_random.Next());
 
-        if (!_planets.TryFindOpenTile(planet, stationBounds, rule.Comp.MinDistance, rule.Comp.MaxDistance, random, out tile))
+        if (!_planets.TryFindOpenTile(planet, stationBounds, rule.Comp.MinDistance, rule.Comp.MaxDistance, random, out var tile))
         {
             Log.Warning($"{ToPrettyString(rule)} found no open ground near the station; it keeps its shuttle");
             return;
@@ -86,12 +77,14 @@ public sealed partial class KsPlanetRuleOverrideSystem : EntitySystem
         return false;
     }
 
+    [SubscribeLocalEvent]
     private void OnSelectLocation(Entity<KsPlanetRuleOverrideComponent> rule, ref AntagSelectLocationEvent args)
     {
         if (rule.Comp.Spot is { } spot)
             args.Coordinates.Add(spot);
     }
 
+    [SubscribeLocalEvent]
     private void OnAntagSelected(Entity<KsPlanetRuleOverrideComponent> rule, ref AfterAntagEntitySelectedEvent args)
     {
         if (rule.Comp.Spot == null)

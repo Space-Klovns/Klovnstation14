@@ -1,9 +1,9 @@
 # The edge of a planet that wraps around: a doorway onto the opposite edge, streamed in with the chunks along it.
 - type: entity
   id: KsPlanetSeam
+  categories: [ HideSpawnMenu ]
   name: planet seam
   description: Where the world folds back on itself.
-  categories: [ HideSpawnMenu ]
   components:
   - type: Physics
     bodyType: Static
@@ -34,9 +34,9 @@
 # Something solid just inside one edge, stood in for just past the opposite one. Its fixtures are copied in code, which then turns its collision on.
 - type: entity
   id: KsPlanetSeamProxy
+  categories: [ HideSpawnMenu ]
   name: planet seam stand-in
   description: The far side of something solid across the planet's seam.
-  categories: [ HideSpawnMenu ]
   components:
   - type: Physics
     bodyType: Static

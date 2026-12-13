@@ -11,11 +11,6 @@ public sealed partial class KsPlanetSystem
 {
     [Dependency] private EntityQuery<StationMemberComponent> _stationMemberQuery = default!;
 
-    private void InitializePausing()
-    {
-        SubscribeLocalEvent<FTLStartedEvent>(OnFTLStarted);
-    }
-
     /// <summary>
     ///     Pauses a planet if nothing needs it: it is past round start, has nothing streamed in or being built, and holds
     ///         no station, which must keep running even with only ghosts watching.
@@ -68,6 +63,7 @@ public sealed partial class KsPlanetSystem
     /// <summary>
     ///     A shuttle on its way to a paused planet, crewed or not, wakes it to land.
     /// </summary>
+    [SubscribeLocalEvent]
     private void OnFTLStarted(ref FTLStartedEvent args)
     {
         if (_transform.GetMap(args.TargetCoordinates) is { } map && _dataQuery.TryComp(map, out var data))

@@ -1,9 +1,9 @@
 # Copies of things near a wrapping planet's edge, past the opposite edge, spawned on the client only.
 - type: entity
   id: KsPlanetWrapLight
+  categories: [ HideSpawnMenu ]
   name: planet edge light
   description: A light from across the planet's edge. You should not be able to see this.
-  categories: [ HideSpawnMenu ]
   components:
   - type: Transform
   - type: PointLight
@@ -13,9 +13,9 @@
 
 - type: entity
   id: KsPlanetWrapOccluder
+  categories: [ HideSpawnMenu ]
   name: planet edge occluder
   description: A wall's shadow from across the planet's edge. You should not be able to see this.
-  categories: [ HideSpawnMenu ]
   components:
   - type: Transform
   - type: Occluder

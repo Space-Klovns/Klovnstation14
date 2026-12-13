@@ -78,6 +78,20 @@ public sealed partial class TileEmissionOverlay : Overlay
             var invMatrix = target.GetWorldToLocalMatrix(viewport.Eye, scale);
 
             // KS14 Start: one list of emitters, each drawn at its shift, in place of a lookup per grid
+            // foreach (var grid in _grids)
+            // {
+            //     var gridInvMatrix = _xformSystem.GetInvWorldMatrix(grid);
+            //     var localBounds = gridInvMatrix.TransformBox(bounds);
+            //     _entities.Clear();
+            //     _lookup.GetLocalEntitiesIntersecting(grid.Owner, localBounds, _entities);
+            //
+            //     if (_entities.Count == 0)
+            //         continue;
+            //
+            //     var gridMatrix = _xformSystem.GetWorldMatrix(grid.Owner);
+            //
+            //     foreach (var ent in _entities)
+            //     {
             foreach (var (ent, grid, shift) in _ksEmitters)
             {
                 var gridMatrix = _xformSystem.GetWorldMatrix(grid.Owner) * Matrix3x2.CreateTranslation(-shift);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Content.Client._KS14.Planet;
 using Content.Client._KS14.Portal;
+using Content.Shared._KS14.Planet;
 using Content.Shared._KS14.Portal;
 using Content.Shared.Examine;
 using Content.Shared.Teleportation.Components;
@@ -496,7 +497,7 @@ namespace Content.Client.Viewport
             ParkUnusedViewports(_wrapViewports, _wrapReleaseScratch, now);
 
             // Up to three views across a planet's edges, besides the portals.
-            var maximumIdle = Math.Max(0, (_portalSystem?.MaxRendered ?? 0) + 3 - _portalViewports.Count - _wrapViewports.Count);
+            var maximumIdle = Math.Max(0, (_portalSystem?.MaxRendered ?? 0) + KsPlanetWrap.MaxViewsAcross - _portalViewports.Count - _wrapViewports.Count);
 
             for (var index = _portalFreeViewports.Count - 1; index >= 0; index--)
             {

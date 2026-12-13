@@ -31,15 +31,8 @@ public sealed partial class KsPlanetSystem : EntitySystem
     {
         base.Initialize();
 
-        SubscribeLocalEvent<PreGameMapLoad>(OnPreGameMapLoad);
-        SubscribeLocalEvent<PostGameMapLoad>(OnPostGameMapLoad);
-        SubscribeLocalEvent<KsPlanetDataComponent, MapInitEvent>(OnMapInit);
-        SubscribeLocalEvent<KsPlanetDataComponent, ComponentShutdown>(OnShutdown);
-
         InitializeStreaming();
         InitializeRegions();
-        InitializePausing();
-        InitializeWrap();
     }
 
     public override void Update(float frameTime)
@@ -352,6 +345,7 @@ public sealed partial class KsPlanetSystem : EntitySystem
     ///     Grids going onto a planet keep the rotation they were saved with, and aren't thrown somewhere at random: they
     ///         are centred on the origin once loaded.
     /// </summary>
+    [SubscribeLocalEvent]
     private void OnPreGameMapLoad(PreGameMapLoad ev)
     {
         if (PlanetFor(ev.GameMap) == null)
@@ -365,6 +359,7 @@ public sealed partial class KsPlanetSystem : EntitySystem
     ///     A game map with a planet: centre its grids on the origin and lay the planet out around them. The map may be a
     ///         grid file or a whole map, whose map entity then becomes the planet's surface.
     /// </summary>
+    [SubscribeLocalEvent]
     private void OnPostGameMapLoad(PostGameMapLoad ev)
     {
         if (PlanetFor(ev.GameMap) is not { } planet)
@@ -407,12 +402,14 @@ public sealed partial class KsPlanetSystem : EntitySystem
     ///     The round is starting: make sure the area around the station is in. Only the regions under it are waited
     ///         for, never the planet.
     /// </summary>
+    [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsPlanetDataComponent> planet, ref MapInitEvent args)
     {
         FlushPins(planet);
         planet.Comp.Pins.Clear();
     }
 
+    [SubscribeLocalEvent]
     private void OnShutdown(Entity<KsPlanetDataComponent> planet, ref ComponentShutdown args)
     {
         foreach (var (_, cancel) in planet.Comp.Building.Values)
@@ -424,6 +421,8 @@ public sealed partial class KsPlanetSystem : EntitySystem
         planet.Comp.Generator = null;
         planet.Comp.Terrain = null;
         _active.Remove(planet);
+        _wanted.Remove(planet);
+        _kept.Remove(planet);
     }
 }
 

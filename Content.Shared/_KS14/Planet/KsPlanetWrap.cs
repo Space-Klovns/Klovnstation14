@@ -8,12 +8,24 @@ namespace Content.Shared._KS14.Planet;
 public static class KsPlanetWrap
 {
     /// <summary>
+    ///     Most parts <see cref="ViewsAcross"/> gives: two edges and the corner between them.
+    /// </summary>
+    public const int MaxViewsAcross = 3;
+
+    /// <summary>
     ///     <paramref name="value"/> modulo <paramref name="size"/>, always from 0 up to <paramref name="size"/>.
     /// </summary>
     public static int Mod(int value, int size)
     {
         var mod = value % size;
         return mod < 0 ? mod + size : mod;
+    }
+
+    /// <inheritdoc cref="Mod(int, int)"/>
+    public static float Mod(float value, float size)
+    {
+        var mod = value % size;
+        return mod < 0f ? mod + size : mod;
     }
 
     /// <summary>

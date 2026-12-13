@@ -32,7 +32,7 @@ namespace Content.Client.Examine
         [Dependency] private IEyeManager _eyeManager = default!;
         [Dependency] private VerbSystem _verbSystem = default!;
         [Dependency] private SpriteSystem _sprite = default!;
-        [Dependency] private Content.Shared.Interaction.SharedInteractionSystem _ksInteraction = default!; // KS14
+        [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
         [Dependency] private SharedTransformSystem _ksTransform = default!; // KS14
 
         private List<Verb> _verbList = new();
@@ -116,7 +116,7 @@ namespace Content.Client.Examine
         /// </summary>
         public bool KsIsInView(Box2Rotated bounds, MapCoordinates examiner, MapCoordinates target)
         {
-            return bounds.Contains(_ksInteraction.KsNearestImage(examiner, target).Position);
+            return bounds.Contains(_ksPlanetWrap.NearestImage(examiner, target).Position);
         }
         // KS14 End
 

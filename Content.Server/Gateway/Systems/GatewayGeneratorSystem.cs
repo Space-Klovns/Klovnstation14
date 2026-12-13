@@ -27,7 +27,8 @@ public sealed partial class GatewayGeneratorSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private ITileDefinitionManager _tileDefManager = default!;
-    [Dependency] private Content.Server._KS14.Planet.KsPlanetSystem _ksPlanet = default!; // KS14: BiomeSystem _biome
+    /* [Dependency] private BiomeSystem _biome = default!; */ // KS14: replaced by the generated planet below
+    [Dependency] private Content.Server._KS14.Planet.KsPlanetSystem _ksPlanet = default!; // KS14: added
     [Dependency] private DungeonSystem _dungeon = default!;
     [Dependency] private GatewaySystem _gateway = default!;
     [Dependency] private MetaDataSystem _metadata = default!;

@@ -72,6 +72,7 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     [Dependency] private EntityQuery<BatteryAmmoProviderComponent> _batteryAmmoProviderQuery = default!;
     [Dependency] private EntityQuery<BroadphaseComponent> _broadphaseQuery = default!;
     [Dependency] private EntityQuery<CartridgeAmmoComponent> _cartridgeAmmoQuery = default!;
+    [Dependency] private EntityQuery<Content.Shared._KS14.Planet.KsPlanetSeamProxyComponent> _seamProxyQuery = default!;
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
     [Dependency] private EntityQuery<RevolverAmmoProviderComponent> _revolverAmmoProviderQuery = default!;
     [Dependency] private EntityQuery<StandingStateComponent> _standingStateQuery = default!;
@@ -169,13 +170,19 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     /// </summary>
     private RayResult _roundRayResult = new();
 
+    /// <summary>
+    ///     The stretches of a ray on the planet, when it crosses the edge of one that wraps. Main thread only.
+    /// </summary>
+    private readonly List<(Vector2 Start, Vector2 End)> _wrapPieces = new();
+
     public override void Initialize()
     {
         base.Initialize();
 
-        // A friendly welded whole (a tank of its side) lets its rounds through: KsWeldedPartsSystem
+        // A friendly welded whole (a tank of its side) lets its rounds through: KsWeldedPartsSystem. A wrapping planet's
+        //      seam stand-ins lie past its edges, which the ray's stretches only touch at their ends.
         _isIgnoredByRound = uid => uid == _roundShooterUid || uid == _roundTargetUid || _mobStateQuery.HasComp(uid) ||
-            _weldedPartsSystem.IsFriendlyWhole(_roundShooterUid, uid);
+            _weldedPartsSystem.IsFriendlyWhole(_roundShooterUid, uid) || _seamProxyQuery.HasComp(uid);
 
         // A welded vehicle hides no more than a mob does: it is Opaque, to be hit by lasers, as mobs are
         _isMob = uid => _mobStateQuery.HasComp(uid) || _weldedPartsSystem.TryGetWhole(uid, out _);
@@ -457,34 +464,45 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
         _roundTargetUid = targetUid;
         _roundRayResult.Results.Clear();
 
-        var state = new RoundRayState(this,
-            from.Position,
-            translation,
-            new QueryFilter
-            {
-                MaskBits = (int) GetShotMask(shooterUid),
-                IsIgnored = _isIgnoredByRound,
-            });
-
-        if (_broadphaseQuery.TryComp(mapUid.Value, out var mapBroadphaseComponent))
-            CastRoundRay((mapUid.Value, mapBroadphaseComponent), ref state);
-
-        if (!_roundRayResult.Hit)
+        var filter = new QueryFilter
         {
-            var bounds = new Box2(Vector2.Min(from.Position, to.Position), Vector2.Max(from.Position, to.Position));
-            _mapSystem.FindGridsIntersecting(mapUid.Value,
-                bounds,
-                ref state,
-                static (EntityUid gridUid, MapGridComponent _, ref RoundRayState rayState) =>
-                {
-                    var system = rayState.System;
-                    if (system._broadphaseQuery.TryComp(gridUid, out var broadphaseComponent))
-                        system.CastRoundRay((gridUid, broadphaseComponent), ref rayState);
+            MaskBits = (int) GetShotMask(shooterUid),
+            IsIgnored = _isIgnoredByRound,
+        };
 
-                    return !system._roundRayResult.Hit;
-                },
-                approx: true,
-                includeMap: false);
+        // Each stretch on the planet where it really lies, when the ray crosses the edge of one that wraps.
+        _planetWrapSystem.SplitAcross(from.MapId, from.Position, to.Position, _wrapPieces);
+
+        foreach (var (start, end) in _wrapPieces)
+        {
+            if ((end - start).LengthSquared() <= 0f)
+                continue;
+
+            var state = new RoundRayState(this, start, end - start, filter);
+
+            if (_broadphaseQuery.TryComp(mapUid.Value, out var mapBroadphaseComponent))
+                CastRoundRay((mapUid.Value, mapBroadphaseComponent), ref state);
+
+            if (!_roundRayResult.Hit)
+            {
+                var bounds = new Box2(Vector2.Min(start, end), Vector2.Max(start, end));
+                _mapSystem.FindGridsIntersecting(mapUid.Value,
+                    bounds,
+                    ref state,
+                    static (EntityUid gridUid, MapGridComponent _, ref RoundRayState rayState) =>
+                    {
+                        var system = rayState.System;
+                        if (system._broadphaseQuery.TryComp(gridUid, out var broadphaseComponent))
+                            system.CastRoundRay((gridUid, broadphaseComponent), ref rayState);
+
+                        return !system._roundRayResult.Hit;
+                    },
+                    approx: true,
+                    includeMap: false);
+            }
+
+            if (_roundRayResult.Hit)
+                break;
         }
 
         _roundShooterUid = EntityUid.Invalid;
@@ -535,6 +553,9 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     /// </summary>
     public bool IsThrowClear(MapCoordinates from, MapCoordinates to, float radius = GrenadeRadius)
     {
+        // Across a wrapping planet's seam, if that is the short way, so that the sides run along that way.
+        to = _planetWrapSystem.NearestImage(from, to);
+
         if (!IsClear(from, to, CollisionGroup.ItemMask))
             return false;
 
@@ -567,29 +588,44 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     {
         hit = default;
 
-        // Across a wrapping planet's seam, if that is the short way. Past the edge the ray meets only the stand-ins for
-        //      what is solid just across it.
+        // Across a wrapping planet's seam, if that is the short way, each stretch on the planet where it really lies:
+        //      past the edge stand only the stand-ins for what is solid just across it, which no stretch reaches.
         to = _planetWrapSystem.NearestImage(from, to);
         var direction = to.Position - from.Position;
         if (from.MapId != to.MapId || direction.LengthSquared() < 0.0001f)
             return false;
 
-        var distance = direction.Length();
-        var ray = new CollisionRay(from.Position, direction / distance, (int) shotMask);
-        var nearest = float.MaxValue;
+        _planetWrapSystem.SplitAcross(from.MapId, from.Position, to.Position, _wrapPieces);
+        var travelled = 0f;
 
-        // Every hit, not the first: the first is the first the broadphase came across, not the nearest.
-        foreach (var result in _physicsSystem.IntersectRayWithPredicate(from.MapId, ray, distance, _isMobPredicate, returnOnFirstHit: false))
+        foreach (var (start, end) in _wrapPieces)
         {
-            if (result.Distance >= nearest ||
-                Vector2.DistanceSquared(_transformSystem.GetWorldPosition(result.HitEntity), from.Position) < ShooterMiddleDistanceSquared)
+            var distance = (end - start).Length();
+            if (distance <= 0f)
                 continue;
 
-            nearest = result.Distance;
-            hit = result;
+            var ray = new CollisionRay(start, (end - start) / distance, (int) shotMask);
+            var nearest = float.MaxValue;
+
+            // Every hit, not the first: the first is the first the broadphase came across, not the nearest.
+            foreach (var result in _physicsSystem.IntersectRayWithPredicate(from.MapId, ray, distance, _isMobPredicate, returnOnFirstHit: false))
+            {
+                if (result.Distance >= nearest ||
+                    _seamProxyQuery.HasComp(result.HitEntity) ||
+                    Vector2.DistanceSquared(_transformSystem.GetWorldPosition(result.HitEntity), from.Position) < ShooterMiddleDistanceSquared)
+                    continue;
+
+                nearest = result.Distance;
+                hit = new RayCastResults(travelled + result.Distance, result.HitPos, result.HitEntity);
+            }
+
+            if (nearest < float.MaxValue)
+                return true;
+
+            travelled += distance;
         }
 
-        return nearest < float.MaxValue;
+        return false;
     }
 
     /// <summary>

@@ -78,6 +78,12 @@ public sealed partial class KsPlanetSystem
         Stats.RegionsHeld = held;
         Stats.RegionsHeldPeak = Math.Max(Stats.RegionsHeldPeak, held);
         Stats.PlanetsActive = _active.Count;
+
+        // Only the latest are kept, or a long round would hold one for every region it ever built.
+        while (Stats.RegionMilliseconds.Count > KsPlanetStats.MaxRegionSamples)
+        {
+            Stats.RegionMilliseconds.TryDequeue(out _);
+        }
     }
 }
 
@@ -88,8 +94,11 @@ public sealed class KsPlanetStats
 {
     public int RegionsGenerated;
 
+    public const int MaxRegionSamples = 4096;
+
     /// <summary>
-    ///     Milliseconds each generated region took on its worker, in the order they finished.
+    ///     Milliseconds each generated region took on its worker, in the order they finished: the latest
+    ///         <see cref="MaxRegionSamples"/> of them.
     /// </summary>
     public readonly ConcurrentQueue<double> RegionMilliseconds = new();
 

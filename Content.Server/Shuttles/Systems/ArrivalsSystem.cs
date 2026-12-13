@@ -83,6 +83,12 @@ public sealed partial class ArrivalsSystem : EntitySystem
     private const float RoundStartFTLDuration = 10f;
 
     // KS14 Start: planets instead of biomes
+    // private readonly List<ProtoId<BiomeTemplatePrototype>> _arrivalsBiomeOptions = new()
+    // {
+    //     "Grasslands",
+    //     "LowDesert",
+    //     "Snow",
+    // };
     private readonly List<ProtoId<Content.Shared._KS14.Planet.KsPlanetPrototype>> _arrivalsPlanetOptions = new()
     {
         "PlainsPlanet",

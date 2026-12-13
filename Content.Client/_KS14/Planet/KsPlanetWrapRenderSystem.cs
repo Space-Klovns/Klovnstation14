@@ -1,3 +1,4 @@
+using Content.Client._KS14.Graphics;
 using Content.Client._KS14.Portal;
 using Robust.Client.Graphics;
 
@@ -31,7 +32,7 @@ public sealed partial class KsPlanetWrapRenderSystem : EntitySystem
         base.Shutdown();
 
         ClearActive();
-        _overlayManager.RemoveOverlay<KsPlanetWrapOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<KsPlanetWrapOverlay>();
     }
 
     /// <summary>
