@@ -1185,27 +1185,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     /// </summary>
     private static Dictionary<Vector2i, int> WalkingDistance(Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles, List<Vector2i> sources)
     {
-        var distance = new Dictionary<Vector2i, int>();
-        var queue = new Queue<Vector2i>();
-
-        foreach (var source in sources)
-        {
-            if (distance.TryAdd(source, 0))
-                queue.Enqueue(source);
-        }
-
-        while (queue.TryDequeue(out var tile))
-        {
-            var nextDistance = distance[tile] + 1;
-            foreach (var offset in Neighbours)
-            {
-                var next = tile + offset;
-                if (IsPassable(tiles, next) && distance.TryAdd(next, nextDistance))
-                    queue.Enqueue(next);
-            }
-        }
-
-        return distance;
+        return KsRaidReach.WalkingDistance(sources, tile => IsPassable(tiles, tile), tiles.Count);
     }
 
     private static bool IsPassable(Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles, Vector2i tile)

@@ -20,6 +20,8 @@ public sealed partial class KsRaidExitCargoSystem : EntitySystem
     public void Place(Entity<KsRaidMapComponent> raidMap, Entity<MapGridComponent> grid, System.Random random)
     {
         List<Vector2i>? freeRoomTiles = null;
+        // The tiles crates already took: skipped rather than removed, so the list keeps its order without an O(n) removal per crate.
+        var takenTiles = new HashSet<Vector2i>();
         var points = raidMap.Comp.ExtractionPoints;
         for (var index = 0; index < points.Count && index < raidMap.Comp.ExtractionTiles.Count; index++)
         {
@@ -28,13 +30,15 @@ public sealed partial class KsRaidExitCargoSystem : EntitySystem
                 || padComponent.CargoCount <= 0)
                 continue;
 
-            // Read once, after the first pad that needs it, and kept up to date as crates take tiles.
+            // Read once, after the first pad that needs it.
             freeRoomTiles ??= GetFreeRoomTiles(raidMap, grid);
 
-            var walk = WalkingDistance(raidMap.Comp.Distance, raidMap.Comp.ExtractionTiles[index]);
-            foreach (var tile in PickTiles(freeRoomTiles, walk, padComponent.CargoCount, padComponent.MinCargoDistance, random))
+            // Over the tiles the layout found could be walked to; the pad's own tile counts as the start either way.
+            var walkable = raidMap.Comp.Distance;
+            var walk = KsRaidReach.WalkingDistance(new[] { raidMap.Comp.ExtractionTiles[index] }, walkable.ContainsKey, walkable.Count);
+            foreach (var tile in PickTiles(freeRoomTiles, takenTiles, walk, padComponent.CargoCount, padComponent.MinCargoDistance, random))
             {
-                freeRoomTiles.Remove(tile);
+                takenTiles.Add(tile);
                 Spawn(cargo, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile));
             }
         }
@@ -81,10 +85,12 @@ public sealed partial class KsRaidExitCargoSystem : EntitySystem
 
     /// <summary>
     ///     <paramref name="count"/> tiles that can be walked to: drawn among those at least
-    ///         <paramref name="minDistance"/> steps away, or, short of enough of those, the farthest there are.
+    ///         <paramref name="minDistance"/> steps away, or, short of enough of those, the farthest there are. Never one
+    ///         of <paramref name="takenTiles"/>.
     /// </summary>
     private static List<Vector2i> PickTiles(
         List<Vector2i> freeRoomTiles,
+        HashSet<Vector2i> takenTiles,
         Dictionary<Vector2i, int> walk,
         int count,
         int minDistance,
@@ -94,7 +100,7 @@ public sealed partial class KsRaidExitCargoSystem : EntitySystem
         var near = new List<Vector2i>();
         foreach (var tile in freeRoomTiles)
         {
-            if (!walk.TryGetValue(tile, out var distance))
+            if (takenTiles.Contains(tile) || !walk.TryGetValue(tile, out var distance))
                 continue;
 
             (distance >= minDistance ? far : near).Add(tile);
@@ -119,27 +125,5 @@ public sealed partial class KsRaidExitCargoSystem : EntitySystem
         }
 
         return picked;
-    }
-
-    /// <summary>
-    ///     Steps by foot from <paramref name="source"/> over the tiles the layout found could be walked to.
-    /// </summary>
-    private static Dictionary<Vector2i, int> WalkingDistance(Dictionary<Vector2i, int> walkable, Vector2i source)
-    {
-        var distance = new Dictionary<Vector2i, int> { [source] = 0 };
-        var queue = new Queue<Vector2i>();
-        queue.Enqueue(source);
-        while (queue.TryDequeue(out var tile))
-        {
-            var nextDistance = distance[tile] + 1;
-            foreach (var offset in KsRaidTileSystem.Neighbours)
-            {
-                var next = tile + offset;
-                if (walkable.ContainsKey(next) && distance.TryAdd(next, nextDistance))
-                    queue.Enqueue(next);
-            }
-        }
-
-        return distance;
     }
 }
