@@ -1,4 +1,6 @@
 using Robust.Shared.Audio;
+using Robust.Shared.GameStates;
+using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Extraction.Exits;
 
@@ -9,7 +11,7 @@ namespace Content.Shared._KS14.Extraction.Exits;
 ///         settings: the bay's lines and sounds, which the client reads from the prototype as the server does. The pod
 ///         its contractors board is the point's <see cref="KsExtractionPodComponent"/>.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(KsEscapePodBaySystem))]
 public sealed partial class KsEscapePodBayComponent : Component
 {
     /// <summary>
@@ -38,4 +40,38 @@ public sealed partial class KsEscapePodBayComponent : Component
 
     [DataField]
     public SoundSpecifier? PowerLostSound;
+
+    /// <summary>
+    ///     Whether the bay says the sector's power going and returning. One bay of a room of several keeps it, so the
+    ///         room speaks once.
+    /// </summary>
+    [DataField]
+    public bool Announces = true;
+
+    /// <summary>
+    ///     Whether the bay is spent by sending a pod off: it then refuses everyone, and its cradle is empty.
+    /// </summary>
+    [DataField]
+    public bool SingleUse = true;
+
+    /// <summary>
+    ///     What the bay says to someone who uses it once its pod is gone.
+    /// </summary>
+    [DataField]
+    public LocId SpentMessage = "ks-escape-pod-bay-spent";
+
+    /// <summary>
+    ///     The bay has sent its pod off. Not saved: a map is never saved mid-raid with a launched pod.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
+    public bool Spent;
+}
+
+/// <summary>
+///     What an escape pod bay's look follows: <see cref="KsEscapePodBayComponent.Spent"/>.
+/// </summary>
+[Serializable, NetSerializable]
+public enum KsEscapePodBayVisuals : byte
+{
+    Spent,
 }

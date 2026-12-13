@@ -1,0 +1,34 @@
+; Special raid rooms of the module (private): rooms a raid theme asks for by id whose maps hold entities only the module
+; defines, so they cannot sit in special_rooms.ascii (public). Same rules as there: the tag is no dungeon config's, and
+; the raid places nobody and nothing in a room (fill=none), so everything a room holds is mapped here.
+; KsRaidEscapePodRoom is a PLACEHOLDER: the layout below is a stand-in the owner remaps by hand in the mapping editor.
+; It is a 5x5 rect (a size every pack has; none has a 5x3) kept unturned (turns=0) so its door stays on the south side
+; (D marks the edge tile behind it): the floor is 5x3 along the south, the two north rows are wall inside the rect (W),
+; and three pods stand in the middle floor row. A pod is a 2x2-tile sprite standing on its tile and reaching up a
+; row, so the pods stand two columns apart.
+; The middle bay (P) is the room's one exit: the layout stands the room's exit on its middle tile, and it is the only
+; bay that speaks when the power goes or returns (the others, S, are silent). The two wall lights are loads of the raid's
+; power bus, so they go dark with the district; they hang on the side walls, as the control room's do (1 north,
+; 2 west, 3 south, 4 east on the wall they hang on).
+; Once hand-mapped, delete this file (or mark it superseded) so a tool run cannot overwrite the map.
+@map atlas
+@output Resources/Maps/_KsModule/Extraction/Dungeon/special_rooms.yml
+@atlas /Maps/_KsModule/Extraction/Dungeon/special_rooms.yml
+@rooms Resources/Prototypes/_KsModule/Extraction/Dungeon/special_rooms.yml
+@roomtag KsRaidModuleSpecialRoom
+@gap 2
+@legend
+; char tile entities ('*' = the room's own floor)
+. *
+P * KsRaidEscapePodBay
+S * KsRaidEscapePodBaySilent
+W * WallReinforced
+2 * KsBusLightSodium@90
+4 * KsBusLightSodium@270
+
+@special KsRaidEscapePodRoom FloorDark fill=none turns=0
+WWWWW
+WWWWW
+2...4
+S.P.S
+..D..

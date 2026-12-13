@@ -46,7 +46,7 @@ namespace Content.Server._KS14.Extraction.Generation;
 ///     Spread over ticks: the dungeon is a job of its own, the stages after it suspend between them when out of time,
 ///         and the population spawns at most <see cref="PopulationSpawnsPerTick"/> things a tick.
 /// </remarks>
-public sealed class KsRaidGenerationJob : Job<EntityUid?>
+public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
 {
     /// <summary>
     ///     The most NPCs, loot and lights the population spawns in one tick: an NPC with its gear is many entities,
@@ -244,13 +244,14 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
     {
         // The layout's stream starts before the dungeon: which special rooms to ask for may hang on its first draws.
         var layoutRandom = new System.Random(seed);
-        if (!_layoutSystem.TryPlanSpecialRooms(theme, layoutRandom, lastAttempt, out var specialRoomPlan, out var failure))
+        var exits = DrawExits(theme, seed);
+        if (!_layoutSystem.TryPlanSpecialRooms(theme, layoutRandom, lastAttempt, exits, out var specialRoomPlan, out var failure))
             return failure;
 
         if (await TryBuildLayout(theme, mapUid, raidMapComponent, grid, seed, layoutRandom, specialRoomPlan) is { } layoutFailure)
             return layoutFailure;
 
-        if (await TryPlaceFacility(theme, mapUid, raidMapComponent, grid, seed) is { } placeFailure)
+        if (await TryPlaceFacility(theme, mapUid, raidMapComponent, grid, seed, specialRoomPlan.ExitPrototypes) is { } placeFailure)
             return placeFailure;
 
         await PopulateRaid(theme, mapUid, raidMapComponent, grid, seed);
@@ -310,7 +311,8 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         EntityUid mapUid,
         KsRaidMapComponent raidMapComponent,
         Entity<MapGridComponent> grid,
-        int seed)
+        int seed,
+        List<EntProtoId> exits)
     {
         // Carving a breach must never split the grid either, so this is no longer after the lock; own stream.
         grid.Comp.CanSplit = false;
@@ -325,7 +327,7 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _doorSystem.Restyle((mapUid, raidMapComponent), grid, theme);
 
         // Which kind stands on each extraction tile: own stream, so a theme's mix moves nothing else.
-        SpawnExtractionPoints(raidMapComponent, grid, theme, StageRandom(seed, ExitSalt));
+        SpawnExtractionPoints(raidMapComponent, grid, exits, theme);
         await SuspendIfOutOfTime();
 
         // Before the population, which then keeps off the plant's tiles; own stream as well.
@@ -452,23 +454,6 @@ public sealed class KsRaidGenerationJob : Job<EntityUid?>
         _mapSystem.SetPaused(mapUid, true);
 
         return (mapUid, raidMapComponent, grid);
-    }
-
-    /// <summary>
-    ///     An extraction point on each extraction tile: the rule's plain one, or a conditional kind of the theme's mix.
-    /// </summary>
-    private void SpawnExtractionPoints(KsRaidMapComponent raidMapComponent, Entity<MapGridComponent> grid, KsRaidThemePrototype theme, System.Random random)
-    {
-        if (_extractionPoint is not { } extractionPoint)
-            return;
-
-        var tiles = raidMapComponent.ExtractionTiles;
-        var prototypes = KsRaidExitMixer.Assign(theme.Exits, tiles.Count, extractionPoint, random);
-        for (var index = 0; index < tiles.Count; index++)
-        {
-            var coordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[index]);
-            raidMapComponent.ExtractionPoints.Add(_entityManager.SpawnAtPosition(prototypes[index], coordinates));
-        }
     }
 
     private void DeleteMap(EntityUid mapUid)

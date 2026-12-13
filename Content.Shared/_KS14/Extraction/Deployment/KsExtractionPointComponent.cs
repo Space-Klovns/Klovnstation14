@@ -55,6 +55,12 @@ public sealed partial class KsExtractionPointComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public bool Live;
+
+    /// <summary>
+    ///     Done for good (an escape pod bay whose pod has gone): never live again, whatever its raid does.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool Retired;
 }
 
 /// <summary>

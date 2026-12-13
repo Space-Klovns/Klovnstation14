@@ -33,6 +33,7 @@ ks-extraction-beacon-examine = { $live ->
 ks-escape-pod-bay-no-power = POD BAY OFFLINE - NO POWER IN THIS SECTOR
 ks-escape-pod-bay-power-restored = The pod bay's launch cradle hums back to life. Power restored.
 ks-escape-pod-bay-power-lost = The pod bay's launch cradle goes dark. No power.
+ks-escape-pod-bay-spent = The pod bay is spent. Its pod is gone.
 ks-escape-pod-bay-dead = The pod bay is shut. The raid it served is over.
 ks-escape-pod-bay-charging = The pod bay starts its launch countdown for { THE($user) }.
 ks-escape-pod-bay-examine = { $live ->
