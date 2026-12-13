@@ -8,14 +8,35 @@ have to repeat the review. Tracked in a GitHub issue (see
 
 ## Status
 
-The review proposed steps 0-13, each one move, each building and passing tests alone.
+The review proposed steps 0-13, each one move, each building and passing tests alone. A conventions pass in
+December 2026 then split most methods over the 60-line bar and shared the helpers this plan asked for; what it did is
+folded in below. Line counts are as of commit `1d5b226000`.
 
-- **Done:** 0 (golden layout test), 1 (one `CompareTiles`/`Shuffle`; the nested tile-flags enum renamed
-  `KsRaidLayoutTileFlags`), 2 (theme types split one per file under `Content.Shared/_KS14/Extraction/Themes/`, ring-zone
-  validation moved onto the theme), 3 (zones shape note), 4 (`KsRaidReservations`), 5 (`KsRaidWallSignSystem` out of
-  Turrets), 6-8 (CorridorNetwork split into `.Doors`, `.Tree`, `.Spurs` and friends, with the data knobs), 9
-  (population run state and split), 13 (named seed salts in `KsRaidGenerationJob`).
-- **Not done, described here:** 10 (turrets), 11 (layout), 12 (theme data knobs for turrets and role zones).
+- **Done:** 0 (golden layout test), 1 (one `CompareTiles`/`Shuffle`; the layout's own tile-flags enum is gone: every
+  stage reads tiles through `KsTileWalkFlags` and `KsTileWalkability` in `Content.Server/_KS14/Procedural/`), 2 (theme
+  types split one per file under `Content.Shared/_KS14/Extraction/Themes/`, ring-zone validation moved onto the theme),
+  3 (zones shape note), 4 (`KsRaidReservations`), 5 (`KsRaidWallSignSystem` out of Turrets), 6-8 (CorridorNetwork
+  split into `.Doors`, `.Tree`, `.Spurs` and friends, with the data knobs), 9 (population run state and split), 13
+  (named seed salts in `KsRaidGenerationJob`).
+- **Mostly done:** 10 (turrets). The code is split over four files, all under the bar, and `KsRaidRandom.PickWeighted`
+  exists; what is left is below.
+- **Not done, described here:** 11 (layout), 12 (theme data knobs for turrets and role zones). Both stay deferred until
+  someone has a reason to touch the code (golden first, then refactors; no refactor for its own sake).
+
+### Split by the conventions pass (no golden change)
+
+These were over the 60-line bar and are now split into named steps, each with the same draws in the same order:
+
+- `KsRaidGenerationJob.TryMakeRaid`; `KsRaidWallSignSystem.PlaceSign`; the sector, room-link (two methods),
+  corridor-path, core and core-dressing methods of `DungeonJob.Klovn.*`.
+- `KsRaidPowerSystem.PlaceCorridorLights` (`.CorridorLights.cs`, lights ordered by `KsTileOrder`).
+- `KsRaidPowerSystem.TryPower` and `KsRaidPowerGridSystem.TryLayTrunk` (power plant and trunk cabling).
+- The hot-room and breach placers (on the shared per-group settings and placement helpers).
+- `PlaceTurrets` and `PlaceTurretSigns` (see step 10).
+
+The layout's early-exit flood fills (the "flood with doors shut" checks in `CheckSectors` and `CheckCore`) now go
+through `KsRaidReach.FirstReached`, which stops at the first tile a predicate accepts and keeps a step bound.
+`WalkingDistance` and `IsPassable` in the layout are thin wrappers over `KsRaidReach` and `KsTileWalkability`.
 
 Line numbers below are today's. Find things by method name.
 
@@ -31,33 +52,36 @@ Line numbers below are today's. Find things by method name.
   a draw must stay before it. Places that draw are named per step below.
 - One move per commit. Each step builds in Release and passes the golden test and the step's tests in Debug.
 - A subscription that moves is deleted from the old file in the same commit (one system per component and event pair).
+- Every flood fill keeps a bound (`KsRaidReach`'s step cap): an unbounded fill over a bad layout runs the machine out
+  of memory.
 
-## Step 10: turrets (`KsRaidHazardSystem.Turrets.cs`, 698 lines)
+## Step 10: turrets (what is left)
 
-Already done from the review's list: the wall-sign placer lives in `Signs/KsRaidWallSignSystem.cs`, and the reserved
-tiles come from `KsRaidReservations`.
+Done: the wall-sign placer lives in `Signs/KsRaidWallSignSystem.cs`; the reserved tiles come from `KsRaidReservations`;
+the turret code is split over four files of `KsRaidHazardSystem` (`Content.Server/_KS14/Extraction/Hazards/`):
 
-**Problem.** The file is over the 500-line bar and holds three things: where turrets go, where their console goes, and
-their signs. Two methods are past the 60-line bar: `PlaceTurrets` (141 lines, lines 60-200: room and group indices, site
-collection, the per-group weighted draw and spawn) and `PlaceTurretSigns` (110 lines, 535-644: three independent sign
-rules). Control-room code (`PlaceControlRoom`, `GetControlRoomOrder`, `LeadsToTurrets`, `GetConsoleSpots`, about 354-533)
-sits in the same file. The weighted pick is written out three times: Turrets.cs 162, `KsRaidLayoutSystem.cs` 682 (zone
-draw), `Population/KsRaidPopulationSystem.Npcs.cs` 115. `KsRaidRandom.cs` (19 lines) holds only `Shuffle`.
+| File | Lines | Holds |
+| --- | --- | --- |
+| `KsRaidHazardSystem.Turrets.cs` | 434 | `PlaceTurrets` (about 50 lines), `PlaceTurretSigns` (about 60: calls `PlaceTurretWarnings`, keeps the control-room and direction sign rules inline), `LeadsToTurrets`, `GetConsoleSpots`, the constants |
+| `KsRaidHazardSystem.TurretSites.cs` | 137 | `GetTurretSitesOfGroups`, `PlaceTurretsInGroup` (the per-group count draw and the weighted placement) |
+| `KsRaidHazardSystem.ControlRoom.cs` | 193 | `PlaceControlRoom`, `GetControlRoomOrder`, `TryUseMappedControlRoom`, `FindConsoles`, `LinkAllTurrets` |
+| `KsRaidHazardSystem.TurretWarnings.cs` | 102 | `PlaceTurretWarnings` |
 
-**Reshaping.**
+`KsRaidRandom.PickWeighted(entries, weightOf, totalWeight, roll)` exists (the roll is passed in, float math). The
+opening population (`KsRaidPopulationSystem.Npcs.cs`, passing `random.NextDouble()`) and reinforcements
+(`KsRaidReinforcementSystem.Arrivals.cs`, passing `(double) _random.NextFloat()`) use it.
 
-- `PlaceTurrets` into `CollectTurretSites` (the `starts` loop), `PlaceGroupTurrets(group, settings, sites, ...)` (the
-  count draw and the placement loop) and the log. The count draw stays unconditional, at the top of the group.
-- `PlaceTurretSigns` into `PlaceWarningSigns`, `PlaceControlRoomSigns`, `PlaceDirectionSigns`, sharing `doors` and
-  `signed`. `signed` is first come first served: keep the order warning, room, direction.
-- Control room into `KsRaidHazardSystem.TurretControl.cs` (partial: the same system, split for reading), so
-  `.Turrets.cs` is "where turrets go" and `.TurretControl.cs` is "where the console goes and what points to it". Signs
-  go with the control file or a third `.TurretSigns.cs`.
-- A `KsRaidRandom.PickWeighted(System.Random, int count, Func<int, float> weight, ...)` for the three copies. It must
-  keep: one `NextDouble()` per pick, the `(float)` cast, the sum in index order as a float, the subtraction in index
-  order, the break on `< 0f`. The fallback differs (turrets: the last site whatever its weight; layout: the last
-  eligible zone), so the helper takes a flag. Compare the third copy (Npcs.cs) line by line before using it there; if it
-  differs in more than the fallback, leave it.
+**Left.**
+
+- `PlaceTurretWarnings` is 63 lines, just over the bar.
+- The turret site draw (`PlaceTurretsInGroup`, `TurretSites.cs` about 104) and the layout zone draw
+  (`TryDrawSectorZones`, `KsRaidLayoutSystem.cs` about 671) still write the weighted pick out. Their fallbacks differ
+  from `PickWeighted`'s (turrets: the last site whatever its weight; layout: the last eligible zone), so adopting it
+  needs a fallback option. It must keep: one `NextDouble()` per pick, the `(float)` cast, the sum in index order as a
+  float, the subtraction in index order, the break on `< 0f`.
+- Optionally move the control-room and direction sign rules out of `PlaceTurretSigns` next to `PlaceTurretWarnings`,
+  and `LeadsToTurrets`/`GetConsoleSpots` beside the control room. `signed` is first come first served: keep the order
+  warning, room, direction.
 
 **Must stay byte-identical.** Draws, in order: per turret group in group order `Next(min, max + 1)` (always), then per
 attempt `NextDouble`, then `Next(4)` for the facing only when a site is accepted; then the two `Shuffle`s in
@@ -66,20 +90,21 @@ and the console front tile after; later stages read that set, so the hazard step
 stays. Proof: `KsRaidGoldenLayoutTest`, plus `KsRaidTurretPlacementTest`, `KsRaidTurretTest`, `KsRaidTripwirePlacementTest`,
 `KsRaidHotRoomTest` (they share the reserved set), `KsRaidBreachTest` (uses the sign placer).
 
-**Size.** M. Three commits: the sign split, the control-room file move, the `PlaceTurrets` split with the pick helper.
+**Size.** S. One or two commits.
 
-## Step 11: layout (`KsRaidLayoutSystem.cs`, 1209 lines)
+## Step 11: layout (`KsRaidLayoutSystem.cs`, 1152 lines)
 
-Already done: the tile-flags enum rename (`KsRaidLayoutTileFlags`) and the theme validation (`GetRingZonesProblem` is now
-called on the theme).
+Already done: the theme validation (`GetRingZonesProblem` is called on the theme); tile classification through
+`KsTileWalkability` (`ClassifyTiles` returns `KsTileWalkFlags`); the early-exit floods through `KsRaidReach.FirstReached`.
 
-**Problem.** The file is 1209 lines. `TryBuildLayout` is 242 lines (77-318) and does everything from checking that the
-theme agrees with the map to writing `KsRaidMapComponent`. `CheckSectors` is 167 lines (457-623) with four separate
-guarantees. `CheckCore` is 83 lines (761-843). The flood-with-doors-shut loop is written twice with small differences
-(`CheckSectors` about 589-615, `CheckCore` about 811-837), and both build their `blocked` set from the same rooms and two
-doors. `TryPickInsertionTile` and `TryPickRelocationTile` (about 848-908) are runtime queries on the built map, used
-after generation with `IRobustRandom`; they are not layout, yet the system carries `IRobustRandom`, `TurfSystem` and a
-grid query for them. Callers: `KsRaidDeployPadSystem`, `KsRaidDecoherenceSystem`, `KsRaidGenerationJob`, and tests.
+**Problem.** The file is 1152 lines. `TryBuildLayout` is 255 lines (from line 59) and does everything from checking
+that the theme agrees with the map to writing `KsRaidMapComponent`. `CheckSectors` is 161 lines (from 452) with four
+separate guarantees. `CheckCore` is 78 lines (from 750). Both flood checks still build their `blocked` set from the
+same rooms and two doors. `TryPickInsertionTile` and `TryPickRelocationTile` (about 832-890) are runtime queries on
+the built map, used after generation with `IRobustRandom`; they are not layout, yet the system carries
+`IRobustRandom`, `TurfSystem` and a grid query for them. Callers: `KsRaidDeployPadSystem`, `KsRaidDecoherenceSystem`,
+`KsRaidGenerationJob`, and tests. `FindLargestComponent` keeps its own flood: it visits everything, so `FirstReached`
+does not fit it.
 
 **Reshaping.**
 
@@ -91,13 +116,12 @@ grid query for them. Callers: `KsRaidDeployPadSystem`, `KsRaidDecoherenceSystem`
   `AssignDistanceZones`, `PickExtractions`, `WriteLayout`. Each failure stays a `return false` with the same message.
 - `CheckSectors` into `TryCollectGates`, `CheckAreasWalked`, `CheckPlannedGatesWalkable`,
   `CheckAreasMeetOnlyThroughGates`, in that order (the order decides which failure message shows).
-- One flood helper (for example `KsFloodHits(tiles, blocked, visited, queue, isForbidden, out hit)`) and one
-  `AddRoomAndDoors(blocked, ...)`. `CheckCore` seeds every start and then drains; `CheckSectors` drains per start: each
-  caller keeps its own seeding, the helper only drains.
-- To get under the file bar, as the review also proposed: `FlattenCore`/`FlattenSectors` (324-395) onto `KsDungeonCore` /
-  `KsDungeonSectors` (check first which project they live in), and the grid analysis (`FindLargestComponent`,
-  `WalkingDistance`, `IsPassable`, plus the layout `ClassifyTiles`) into `KsRaidTileSystem` or a static `KsRaidTileGraph`;
-  the pickers (`PickInsertions`, `PickSpreadOut`) and `AssignZones` into their own files.
+- One `AddRoomAndDoors(blocked, ...)` for the two flood checks. `CheckCore` seeds every start and then drains;
+  `CheckSectors` drains per start: each caller keeps its own seeding.
+- To get under the file bar, as the review also proposed: `FlattenCore`/`FlattenSectors` (from about 319) onto
+  `KsDungeonCore` / `KsDungeonSectors` (check first which project they live in), and the grid analysis
+  (`FindLargestComponent`, `WalkingDistance`, `IsPassable`, `ClassifyTiles`) into `KsRaidTileSystem` or a static
+  `KsRaidTileGraph`; the pickers (`PickInsertions`, `PickSpreadOut`) and `AssignZones` into their own files.
 
 **Must stay byte-identical.** Three draws, in this order, all on the one passed `System.Random`: `TryDrawSectorZones`
 (`Next` per minimum sector, then `NextDouble` per free sector), `PickInsertions`, `PickSpreadOut`. A failure before a draw
@@ -107,8 +131,8 @@ the seed contract: move them, do not rewrite them. Proof: `KsRaidGoldenLayoutTes
 `KsRaidCoreLayoutTest`, `KsRaidSectorLayoutTest`, `KsRaidGenerationJobTest`, `KsRaidModuleThemesTest`,
 `KsRaidDecoherenceTest`, `KsRaidDeployExtractTest`, `KsRaidResponseTest`, `KsRaidReinforcementTest`.
 
-**Size.** M for the review's step 11 (pickers out, pipeline, guards, flood helper): about five commits. The file-bar
-extras (flatten, grid analysis, pickers) are another S/M, three commits.
+**Size.** M for the review's step 11 (pickers out, pipeline, guards): about four commits. The file-bar extras (flatten,
+grid analysis, pickers) are another S/M, three commits.
 
 ## Step 12: theme data knobs for turrets and role zones
 
@@ -116,11 +140,11 @@ Nothing done yet. Both items default to today's behaviour, so no existing YAML c
 
 **Problem.** Numbers and a rule a designer would tune are written in code:
 
-- `DefaultTurretRange = 10f`, `ClearanceBeyondRange = 4f`, `SightTiles = 4` (Turrets.cs 27-37) and
-  `KsRaidWallSignSystem.SignReach = 3`.
+- `DefaultTurretRange = 10f`, `ClearanceBeyondRange = 4f`, `SightTiles = 4` (`KsRaidHazardSystem.Turrets.cs` 26-36) and
+  `KsRaidWallSignSystem.SignReach = 3` (`KsRaidWallSignSystem.cs` 38).
 - Turret site weights are two fields (`EntranceWeight`, `CornerWeight` on `KsRaidZoneTurrets`) tied to the two site kinds.
-- The role-to-zone table in `TryBuildLayout` (about 265-277): core takes the last zone, connectors and gates the second
-  to last, outer rooms go by distance, and `outerZoneCount = Zones.Count - 1` when there is a core.
+- The role-to-zone table in `TryBuildLayout`: core takes the last zone, connectors and gates the second to last, outer
+  rooms go by distance, and `outerZoneCount = Zones.Count - 1` when there is a core.
 
 **Reshaping.**
 
@@ -140,31 +164,35 @@ field that sets it and sees the change.
 
 **Size.** S. Two commits: turret knobs, then `roleZones`.
 
-## Files over 500 lines that these steps cover
+## Files over 500 lines
 
 | File | Lines today | Step |
 | --- | --- | --- |
-| `Content.Server/_KS14/Extraction/Generation/KsRaidLayoutSystem.cs` | 1209 | 11 |
-| `Content.Server/_KS14/Extraction/Hazards/KsRaidHazardSystem.Turrets.cs` | 698 | 10 |
+| `Content.Server/_KS14/Extraction/Generation/KsRaidLayoutSystem.cs` | 1152 | 11 |
+| `Content.Server/Procedural/DungeonJob/DungeonJob.Klovn.Core.cs` | 521 | none yet |
+
+`DungeonJob.Klovn.Core.cs` grew past the bar after the review. Its one method over 60 lines is
+`KsTryPlaceFixedDoorRoom` (64); the fixed-door room placement would make a natural partial file of its own. The same
+draw rules apply: move it, do not reorder its draws.
 
 No other file in `Extraction/Generation`, `Extraction/Hazards`, `Extraction/Population`, `Extraction/Signs` or the
-`DungeonJob.Klovn.*` files is over 500 lines now (the next largest are `DungeonJob.Klovn.Core.cs` at 475 and
-`KsRaidGenerationJob.cs` at 371). Methods still over the 60-line bar: `TryBuildLayout` 242, `CheckSectors` 167,
-`PlaceTurrets` 141, `PlaceTurretSigns` 110, `CheckCore` 83, `TryDrawSectorZones` 71 (the last is an algorithm: leave it).
+`DungeonJob.Klovn.*` files is over 500 lines (the next largest are `KsRaidGenerationJob.cs` at 479, whose constructor is
+61 lines of mostly parameters, and `KsRaidHazardSystem.Turrets.cs` at 434). Methods still over the 60-line bar:
+`TryBuildLayout` 255, `CheckSectors` 161, `CheckCore` 78, `TryDrawSectorZones` 71 (an algorithm: leave it),
+`KsTryPlaceFixedDoorRoom` 64, `PlaceTurretWarnings` 63, the `KsRaidGenerationJob` constructor 61.
 
 ## Step order
 
-1. Step 10, sign split, then control-room file, then `PlaceTurrets` with the weighted-pick helper.
-2. Step 11, pickers out; guards; flood helper; pipeline; then the file-bar extras.
-3. Step 12, turret knobs, then `roleZones` (after step 11).
-
-Steps 10 and 11 are independent; do 10 first only if more tesla gates will reuse turret placement.
+1. Step 11, pickers out; guards; `AddRoomAndDoors`; pipeline; then the file-bar extras.
+2. Step 12, turret knobs, then `roleZones` (after step 11).
+3. The rest of step 10 and the `DungeonJob.Klovn.Core.cs` split whenever that code is next touched.
 
 ## Leave alone
 
 - The algorithms: Kruskal, spurs and loops in the corridor network, `AssignZones`, `TryDrawSectorZones`, `PickSpreadOut`,
   `TryTakeTiles` anchor clustering, `PlaceSign`'s candidate order.
-- `KsRaidZone*` `MinPerGroup`/`MaxPerGroup` duplication across hazard types (different defaults; YAML churn).
+- `KsRaidZone*` `MinPerGroup`/`MaxPerGroup` duplication across hazard types: the settings share a base,
+  `KsRaidPerGroupSettings`, but each class keeps its own defaults (changing them is YAML churn).
 - `KsWalkIsShorterThan`, `GetNextStepsToRoom`, `LeadsToTurrets`: short BFS each with different stop rules; one generic BFS
   would hide that.
 - `SectorCount = 4`: a property of the quartered preset; keep the constant until a non-4 preset exists.
@@ -172,7 +200,7 @@ Steps 10 and 11 are independent; do 10 first only if more tesla gates will reuse
 ## Not reviewed
 
 The bodies of `KsRaidLayoutSystem.cs` after about line 1000 and the turret site predicates were reviewed by outline
-only. The line numbers above were taken from the code as it is now, but read a method before moving it.
+only. Read a method before moving it.
 
 ## Tracking
 
