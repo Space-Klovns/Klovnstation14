@@ -1,35 +1,7 @@
+using Content.Server._KS14.Extraction.Events;
 using Robust.Shared.Map;
 
 namespace Content.Server._KS14.Extraction.Response;
-
-public enum KsRaidOverrideStage : byte
-{
-    /// <summary>
-    ///     Nothing under way: no crew has arrived, or the crew were wiped out, or the power is down.
-    /// </summary>
-    Idle,
-
-    /// <summary>
-    ///     The crew are at the console, until <see cref="KsRaidOverrideStateComponent.WindUpEnd"/>.
-    /// </summary>
-    WindingUp,
-
-    /// <summary>
-    ///     The purge is brought forward.
-    /// </summary>
-    Running,
-
-    /// <summary>
-    ///     Stopped by contractors or an admin, or the power cut. Starts again, from the beginning, when the power is back
-    ///         while there are crew.
-    /// </summary>
-    Aborted,
-
-    /// <summary>
-    ///     Nothing more to gain: too little time left, no console, or the purge begun.
-    /// </summary>
-    Done,
-}
 
 /// <summary>
 ///     On a raid map whose rule has a <see cref="KsRaidOverrideComponent"/>: how far the override has got. Raid maps are

@@ -15,6 +15,7 @@ public sealed partial class KsRaidAnnouncementSystem : EntitySystem
     [Dependency] private KsAnnouncementSystem _announcementSystem = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
     [Dependency] private EntityQuery<KsRaidAnnouncerComponent> _announcerQuery = default!;
+    [Dependency] private EntityQuery<KsRaidAnnouncerRaidStateComponent> _raidStateQuery = default!;
 
     private static readonly LocId PowerLostMessage = "ks-extraction-announce-power-lost";
     private static readonly LocId PowerRestoredMessage = "ks-extraction-announce-power-restored";
@@ -40,6 +41,13 @@ public sealed partial class KsRaidAnnouncementSystem : EntitySystem
         return true;
     }
 
+    [SubscribeLocalEvent]
+    private void OnRaidStarted(ref KsRaidStartedEvent args)
+    {
+        if (_announcerQuery.HasComp(args.RuleUid))
+            EnsureComp<KsRaidAnnouncerRaidStateComponent>(args.RaidMapUid);
+    }
+
     /// <summary>
     ///     The power going down or coming back by someone's hand at the plant. The raid opening says nothing, and a remote
     ///         switch is announced by whoever made it (the response).
@@ -47,7 +55,8 @@ public sealed partial class KsRaidAnnouncementSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRaidPowerChanged(ref KsRaidPowerChangedEvent args)
     {
-        NotePlantDown(ref args); // KS14: districts that follow the plant down are not announced one by one
+        // Districts that follow the plant down are not announced one by one.
+        NotePlantDown(ref args);
         if (args.Cause != KsRaidPowerChangeCause.Plant)
             return;
 

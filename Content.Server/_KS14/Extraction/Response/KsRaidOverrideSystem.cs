@@ -1,4 +1,3 @@
-using System.Numerics;
 using Content.Server._KS14.Extraction.Announcements;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
@@ -9,9 +8,7 @@ using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Response;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Mobs;
-using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
-using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Timing;
 

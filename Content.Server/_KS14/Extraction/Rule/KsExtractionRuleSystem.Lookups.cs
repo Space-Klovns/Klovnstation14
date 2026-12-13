@@ -110,22 +110,4 @@ public sealed partial class KsExtractionRuleSystem
 
         return component.PhaseEnd - Timing.CurTime;
     }
-
-    /// <summary>
-    ///     Active: ends the raid now. For tests and admins.
-    /// </summary>
-    public void ForceEndRaid(Entity<KsExtractionRuleComponent> rule)
-    {
-        if (rule.Comp.Phase == KsRaidPhase.Active)
-            SetPhase(rule, KsRaidPhase.Active, Timing.CurTime);
-    }
-
-    /// <summary>
-    ///     Intermission: starts the next raid now. For tests and admins.
-    /// </summary>
-    public void SkipIntermission(Entity<KsExtractionRuleComponent> rule)
-    {
-        if (rule.Comp.Phase == KsRaidPhase.Intermission)
-            SetPhase(rule, KsRaidPhase.Intermission, Timing.CurTime);
-    }
 }

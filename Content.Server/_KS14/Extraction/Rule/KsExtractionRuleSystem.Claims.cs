@@ -1,7 +1,6 @@
 using Content.Server._KS14.Extraction.Events;
 using Content.Shared._KS14.Extraction.Ownership;
 using Content.Shared.GameTicking;
-using Content.Shared.Players;
 using Robust.Shared.Player;
 
 namespace Content.Server._KS14.Extraction.Rule;
