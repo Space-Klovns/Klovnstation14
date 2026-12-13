@@ -1,0 +1,10 @@
+# every vending machine mixes the soda vend sound in with the usual one; machines that set their own sound keep it
+- type: !PartialOnly entity
+  id: VendingMachine
+  components:
+  - type: VendingMachine
+    soundVend:
+      collection: KsVendingDispense
+      params:
+        volume: -4
+        variation: 0.15

@@ -1,0 +1,5 @@
+- type: soundCollection
+  id: KsVendingDispense
+  files:
+  - /Audio/Machines/machine_vend.ogg
+  - /Audio/_KS14/Machines/Vending/soda_vend.ogg
