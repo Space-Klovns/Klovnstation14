@@ -135,7 +135,8 @@ public sealed class KsExtractionRuleCycleTest : GameTest
         await Server.WaitPost(() =>
         {
             lateMapUid = Server.System<SharedMapSystem>().CreateMap();
-            Server.System<KsExtractionRuleSystem>().OnGenerationFinished(ruleUid, lateMapUid);
+            var finishedEv = new KsRaidGenerationFinishedEvent(lateMapUid);
+            SEntMan.EventBus.RaiseLocalEvent(ruleUid, ref finishedEv);
         });
 
         await Pair.RunTicksSync(5);

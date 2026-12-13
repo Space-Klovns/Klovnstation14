@@ -1,10 +1,8 @@
 using Content.Server._KS14.Extraction.Events;
-using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.Extraction.Void;
 using Content.Server.Radiation.Components;
 using Content.Server.Radiation.Events;
-using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Devices;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Popups;

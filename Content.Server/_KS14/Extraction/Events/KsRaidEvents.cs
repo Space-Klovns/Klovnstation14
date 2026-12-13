@@ -1,10 +1,10 @@
-using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
 using Robust.Shared.Network;
 
 namespace Content.Server._KS14.Extraction.Events;
 
-// The extraction mode's contract between its areas. All are broadcast, raised with RaiseLocalEvent(ref ev).
+// The extraction mode's contract between its areas. All are broadcast, raised with RaiseLocalEvent(ref ev), unless
+// their own docs say they are directed.
 
 /// <summary>
 ///     The rule entered a phase, or the end of its current one moved (an admin ending a raid or an intermission early).
@@ -219,3 +219,17 @@ public readonly record struct KsRaidLedgerChangedEvent;
 /// <param name="BodyUid">The body whose balance is now <paramref name="Scrip"/>.</param>
 [ByRefEvent]
 public readonly record struct KsRaidScripChangedEvent(EntityUid BodyUid, int Scrip);
+
+/// <summary>
+///     A rule that was refused (another extraction rule is running) never ran: whatever keeps a ledger on the rule drops
+///         it. Broadcast.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsRaidRuleRefusedEvent(EntityUid RuleUid);
+
+/// <summary>
+///     Directed at the rule: the raid map it asked for is made, or could not be. Raised for a rule that still exists.
+/// </summary>
+/// <param name="MapUid">The new raid map, or null when generation failed or was cancelled.</param>
+[ByRefEvent]
+public readonly record struct KsRaidGenerationFinishedEvent(EntityUid? MapUid);

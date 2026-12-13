@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._KS14.Extraction.Doors;
 using Content.Server._KS14.Extraction.Dressing;
+using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Exits;
 using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Population;
@@ -11,7 +12,6 @@ using Content.Server._KS14.Extraction.Security;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Procedural;
 using Content.Server.Shuttles.Systems;
-using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.GameTicking;
 using Content.Shared.Procedural;
@@ -21,7 +21,6 @@ using Content.Shared._KS14.Extraction.Themes;
 using Robust.Server.GameObjects;
 using Robust.Shared.CPUJob.JobQueues;
 using Robust.Shared.CPUJob.JobQueues.Queues;
-using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager;
 
@@ -35,7 +34,6 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
 {
     private const double JobTime = 0.002;
 
-    [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private MetaDataSystem _metaDataSystem = default!;
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
@@ -92,12 +90,29 @@ public sealed partial class KsRaidGenerationSystem : EntitySystem
             if (job.Exception != null)
                 Log.Warning($"Raid generation for rule {ToPrettyString(job.RuleUid)} failed: {job.Exception.Message}");
 
-            _ruleSystem.OnGenerationFinished(job.RuleUid, job.Exception == null ? job.Result : null);
+            ReportResult(job.RuleUid, job.Exception == null ? job.Result : null);
         }
     }
 
     /// <summary>
-    ///     Starts making a raid map. The rule is told through <see cref="KsExtractionRuleSystem.OnGenerationFinished"/>.
+    ///     Tells the rule its map is made, or null when it could not be; a rule gone meanwhile has no use for it.
+    /// </summary>
+    private void ReportResult(EntityUid ruleUid, EntityUid? mapUid)
+    {
+        if (!HasComp<KsExtractionRuleComponent>(ruleUid))
+        {
+            if (mapUid != null)
+                QueueDel(mapUid);
+
+            return;
+        }
+
+        var finishedEv = new KsRaidGenerationFinishedEvent(mapUid);
+        RaiseLocalEvent(ruleUid, ref finishedEv);
+    }
+
+    /// <summary>
+    ///     Starts making a raid map. The rule is told through <see cref="KsRaidGenerationFinishedEvent"/>.
     /// </summary>
     public void Start(Entity<KsExtractionRuleComponent> rule, ProtoId<KsRaidThemePrototype> theme, int seed, int raidIndex)
     {

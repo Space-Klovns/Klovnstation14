@@ -26,7 +26,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsRaidAnnouncementSystem))]
-public sealed class KsRaidDistrictAnnouncementTest : GameTest
+public sealed partial class KsRaidDistrictAnnouncementTest : GameTest
 {
     private readonly EntProtoId _rule = "KsTestExtractionRuleDistrictAnnounce";
     private readonly EntProtoId _observer = "MobObserver";
@@ -94,9 +94,13 @@ public sealed class KsRaidDistrictAnnouncementTest : GameTest
       types:
         Blunt: 50
     purgeDamageInterval: 0.25
+    intermission: 1
     roundEndCountdown: 600
     extractionPoint: KsTestRaidBeacon
     raids:
+    - duration: 600
+      themes:
+      - KsTestRaidThemeDistrictAnnounce
     - duration: 600
       themes:
       - KsTestRaidThemeDistrictAnnounce
@@ -133,6 +137,14 @@ public sealed class KsRaidDistrictAnnouncementTest : GameTest
     private async Task<(EntityUid RaidMapUid, KsRaidStrip Strip)> EnterRaid()
     {
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+        return await EnterActiveRaid(ruleUid);
+    }
+
+    /// <summary>
+    ///     As <see cref="EnterRaid"/>, for the rule's raid that is open or about to be.
+    /// </summary>
+    private async Task<(EntityUid RaidMapUid, KsRaidStrip Strip)> EnterActiveRaid(EntityUid ruleUid)
+    {
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
         var raidMapUid = SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
         var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);

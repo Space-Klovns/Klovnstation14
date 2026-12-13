@@ -23,24 +23,25 @@ public sealed partial class KsRaidAnnouncementSystem
     /// <summary>
     ///     Only by someone's hand in the district. The core has its own announcements, the raid opening says nothing, and
     ///         a switch from afar is announced by whoever made it. A district that goes down with the plant, or comes
-    ///         back from that, is the plant's announcements' to cover (<see cref="KsRaidAnnouncerComponent.DistrictsFollowingPlant"/>).
+    ///         back from that, is the plant's announcements' to cover (<see cref="KsRaidAnnouncerRaidStateComponent.DistrictsFollowingPlant"/>).
     /// </summary>
     [SubscribeLocalEvent]
     private void OnDistrictPowerChanged(ref KsRaidDistrictPowerChangedEvent args)
     {
         if (args.Cause != KsRaidPowerChangeCause.Plant
             || args.District == KsRaidDistricts.Core
-            || !_announcerQuery.TryComp(args.RuleUid, out var announcerComponent))
+            || !_announcerQuery.TryComp(args.RuleUid, out var announcerComponent)
+            || !_raidStateQuery.TryComp(args.RaidMapUid, out var raidStateComponent))
             return;
 
-        if (FollowsPlant(announcerComponent, args))
+        if (FollowsPlant(raidStateComponent, args))
             return;
 
         var key = (args.District, args.Powered);
-        if (announcerComponent.DistrictNextAnnounce.TryGetValue(key, out var nextAnnounce) && _gameTiming.CurTime < nextAnnounce)
+        if (raidStateComponent.DistrictNextAnnounce.TryGetValue(key, out var nextAnnounce) && _gameTiming.CurTime < nextAnnounce)
             return;
 
-        announcerComponent.DistrictNextAnnounce[key] = _gameTiming.CurTime + announcerComponent.DistrictCooldown;
+        raidStateComponent.DistrictNextAnnounce[key] = _gameTiming.CurTime + announcerComponent.DistrictCooldown;
         Announce(
             args.RaidMapUid,
             KsPopupMessage.Create(
@@ -55,22 +56,22 @@ public sealed partial class KsRaidAnnouncementSystem
     private void NotePlantDown(ref KsRaidPowerChangedEvent args)
     {
         if (args.Powered
-            || !_announcerQuery.TryComp(args.RuleUid, out var announcerComponent)
+            || !_raidStateQuery.TryComp(args.RaidMapUid, out var raidStateComponent)
             || !_gridQuery.TryComp(args.RaidMapUid, out var gridComponent))
             return;
 
         foreach (var strip in gridComponent.Strips.Values)
         {
             if (strip.District != KsRaidDistricts.Core && _powerBusSystem.IsLive(args.RaidMapUid, strip.Channel))
-                announcerComponent.DistrictsFollowingPlant.Add(strip.District);
+                raidStateComponent.DistrictsFollowingPlant.Add(strip.District);
         }
     }
 
-    private bool FollowsPlant(KsRaidAnnouncerComponent announcerComponent, KsRaidDistrictPowerChangedEvent args)
+    private bool FollowsPlant(KsRaidAnnouncerRaidStateComponent raidStateComponent, KsRaidDistrictPowerChangedEvent args)
     {
         if (!args.Powered)
             return !_powerBusSystem.IsLive(args.RaidMapUid, KsRaidDistricts.GetChannel(KsRaidDistricts.Core));
 
-        return announcerComponent.DistrictsFollowingPlant.Remove(args.District);
+        return raidStateComponent.DistrictsFollowingPlant.Remove(args.District);
     }
 }
