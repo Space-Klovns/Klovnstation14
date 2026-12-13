@@ -38,6 +38,7 @@ Much of this guide lives in skills under `.claude/skills/`. **Before working on 
 | `.swsl` shaders | `shaders` |
 | Sprite layers and animation | `sprites` |
 | Displacement maps | `displacement-maps` |
+| A sound that runs while something is on (hum, engine, machine loop, start/loop/end); replacing `ItemToggleActiveSound`, a looping `PlayPvs` or an `AmbientSound` that follows toggled or powered state | `continuous-sound` |
 | Collisions, contacts, rays, tile air | `physics-queries` |
 | NPC behaviour (HTN) | `npc-htn` |
 | NPC shooting, turrets | `npc-ranged-combat` |
