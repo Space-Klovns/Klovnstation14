@@ -177,7 +177,9 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether something can walk the tile: free floor or a door. A climbable tile counts as solid here.
+    ///     Whether something can walk the tile: free floor or a door. A climbable tile counts as solid here, because this
+    ///         is the question of placement (standable floor): nothing is stood or hung facing a railing. Reach questions
+    ///         ask <see cref="IsReachable"/>.
     /// </summary>
     public static bool IsWalkable(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
     {

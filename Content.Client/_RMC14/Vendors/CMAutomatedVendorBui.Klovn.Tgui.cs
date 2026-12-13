@@ -19,7 +19,8 @@ public sealed partial class CMAutomatedVendorBui
     private KsTguiCMVendorWindow? _ksTguiWindow;
 
     /// <summary>
-    ///     A section or entry name from YAML: a locale id where it is one, else the text as written.
+    ///     A section or entry name from YAML: a locale id where it is one, else the text as written. Owner ruling: this
+    ///         is the intended rule, not a defect to unify; vendor YAML mixes both and either is correct.
     /// </summary>
     private string KsResolveName(string name)
     {

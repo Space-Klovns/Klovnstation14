@@ -20,7 +20,8 @@ public enum KsRaidOverrideStage : byte
 
     /// <summary>
     ///     Stopped by contractors or an admin, or the power cut. Not for good: it starts again, from the beginning,
-    ///         when the power comes back or a new squad arrives at the core, while there are crew.
+    ///         when the power comes back or a new squad arrives at the core, while there are crew. Owner ruling: a stop is
+    ///         never final, so contractors cannot end the override for good by stopping it once.
     /// </summary>
     Aborted,
 

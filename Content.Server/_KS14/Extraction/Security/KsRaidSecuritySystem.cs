@@ -293,6 +293,7 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
     ///     Every gate kind asks <see cref="SecurityRun.WayOut"/> before it gets here. The connector fixtures do not: the
     ///         core guards its connectors whatever that costs, and a core can be the only way between an insertion and
     ///         every extraction (the cored test dungeons are made so), where asking would leave the core unguarded.
+    ///         Owner ruling: the core's connector guards are always placed, even where the core is the only route.
     ///         From here on the fixture's tiles are in the way of the walks the kinds after it are checked against.
     /// </remarks>
     private static void AddFixture(SecurityRun run, KsRaidSecurityFixture fixture)
@@ -367,6 +368,7 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
         foreach (var (tile, zone, security) in candidates)
         {
             // Drawn for every candidate, so the stream does not depend on what the others came to.
+            // Throat gates keep a way out like every other kind after the connector fixtures (the old-gate rule).
             var chanceRoll = random.NextDouble();
             if (chanceRoll >= security.Chance
                 || perZone.GetValueOrDefault(zone) >= security.MaxPerZone
