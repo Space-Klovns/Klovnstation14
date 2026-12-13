@@ -30,6 +30,7 @@ public sealed partial class KsRaidSellPointBoundUserInterface(EntityUid owner, E
 
         _window.OnSell += Sell;
         _window.OnRebuildRequested += Update;
+        _window.OnSelectionChanged += ShowQuotedTotals;
         Update();
     }
 
@@ -50,6 +51,23 @@ public sealed partial class KsRaidSellPointBoundUserInterface(EntityUid owner, E
 
         EntMan.TryGetComponent(Owner, out KsRaidSellPointComponent? sellPointComponent);
         _window.Update(_modelBuilder.Build(Owner, PlayerManager.LocalEntity, sellPointComponent));
+    }
+
+    /// <summary>
+    ///     The window's totals as the hatch would pay them, bonus included, so a wanted item counts once however many are
+    ///         picked.
+    /// </summary>
+    private void ShowQuotedTotals()
+    {
+        if (_window == null || _modelBuilder == null || PlayerManager.LocalEntity is not { } user)
+            return;
+
+        EntMan.TryGetComponent(Owner, out KsRaidSellPointComponent? sellPointComponent);
+        if (_modelBuilder.QuoteScrip(Owner, user, sellPointComponent, _window.SelectedSaleUids) is { } selectedScrip)
+            _window.SetSelectedTotal(selectedScrip);
+
+        if (_modelBuilder.QuoteScrip(Owner, user, sellPointComponent, _window.EverythingSaleUids) is { } everythingScrip)
+            _window.SetEverythingTotal(everythingScrip);
     }
 
     /// <summary>
