@@ -18,6 +18,12 @@ public sealed partial class KsShoveObstacleComponent : Component
     public TimeSpan KnockdownTime = TimeSpan.FromSeconds(3);
 
     /// <summary>
+    ///     How long that knockdown also paralyzes them for, as slamming onto a table does. Null only knocks them down.
+    /// </summary>
+    [DataField]
+    public TimeSpan? ParalyzeTime;
+
+    /// <summary>
     ///     How long this obstacle is knocked down for when someone is shoved into it. Null leaves it standing.
     /// </summary>
     [DataField]

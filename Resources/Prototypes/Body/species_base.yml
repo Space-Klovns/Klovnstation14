@@ -104,7 +104,7 @@
     soundHit:
       collection: Punch
     angle: 30
-    animation: WeaponArcFist
+    animation: WeaponArcPunch # KS14: WeaponArcFist; a punch shows as one
     attackRate: 1
     damage:
       types:

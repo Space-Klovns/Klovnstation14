@@ -9,6 +9,7 @@
     target: ks-thrown-slam-into-target
     others: ks-thrown-slam-into-others
   wallKnockdownTime: 3
+  wallParalyzeTime: 0.5
   wallSound:
     collection: MetalThud
   wallPopups:
@@ -29,3 +30,5 @@
   collateralDamage:
     types:
       Blunt: 10
+  collateralParalyzeTime: 0.5
+  collateralDrops: true

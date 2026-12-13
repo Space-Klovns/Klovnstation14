@@ -103,6 +103,10 @@ public sealed partial class KsThrownSlamSystem : EntitySystem
             {
                 collateralDamageDealt = DealDamage(args.Target, slam.CollateralDamage, thrown.Comp.Source);
 
+                // Bowled over, they lose their grip as well as their footing.
+                if (slam.CollateralParalyzeTime is { } collateralParalyzeTime)
+                    _complexShoveSystem.ParalyzeBriefly(args.Target, collateralParalyzeTime, slam.CollateralDrops);
+
                 // And is carried on by what hit them.
                 if (slam.MomentumTransfer > 0f)
                     _physicsSystem.ApplyLinearImpulse(args.Target, momentum * slam.MomentumTransfer);
@@ -112,7 +116,8 @@ public sealed partial class KsThrownSlamSystem : EntitySystem
         {
             _complexShoveSystem.KnockIntoWall(source, thrown, slam.WallKnockdownTime, slam.WallSound,
                 ForAudience(slam.WallPopups, sourceless), ForAudience(slam.WallResistedPopups, sourceless),
-                downedPopups: ForAudience(slam.WallDownedPopups, sourceless), announce: announce);
+                downedPopups: ForAudience(slam.WallDownedPopups, sourceless), announce: announce,
+                paralyzeTime: slam.WallParalyzeTime);
         }
         else
         {

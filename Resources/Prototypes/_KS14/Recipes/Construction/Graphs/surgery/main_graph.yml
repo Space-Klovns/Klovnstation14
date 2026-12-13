@@ -10,10 +10,14 @@
       category: Ears
     edges:
     - to: OpenIncision # Start surgery -> Incision
+      conditions:
+      - !type:KsLyingDown # nobody is cut open standing up
       steps:
       - tool: Slicing
         doAfter: 12 # use the proper tool smh
     - to: OpenIncision # Start surgery -> Incision
+      conditions:
+      - !type:KsLyingDown # nobody is cut open standing up
       steps:
       - tool: Incision
         doAfter: 3
