@@ -1,9 +1,5 @@
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.DoAfter;
 using Content.Shared.Examine;
-using Content.Shared.Interaction;
-using Content.Shared.Popups;
-using Robust.Shared.Audio.Systems;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Extraction.Deployment;
@@ -11,71 +7,41 @@ namespace Content.Shared._KS14.Extraction.Deployment;
 /// <summary>
 ///     The deploy pad's side of using it, run by both: the client predicts the pad starting (popup, sound, do-after) or
 ///         refusing, and what it says on examine, from the raid state the server networks on the pad. Sending anyone
-///         into the raid is the server's alone (<see cref="Deploy"/>).
+///         into the raid is the server's alone (<see cref="KsRaidChargedUseSystem{TComp,TDoAfterEvent}.TryComplete"/>).
 /// </summary>
-public abstract partial class KsSharedRaidDeployPadSystem : EntitySystem
+public abstract partial class KsSharedRaidDeployPadSystem : KsRaidChargedUseSystem<KsRaidDeployPadComponent, KsRaidDeployDoAfterEvent>
 {
-    [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
-    [Dependency] protected SharedPopupSystem _popupSystem = default!;
-    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private IGameTiming _timing = default!;
 
-    private static readonly LocId ClosedMessage = "ks-extraction-pad-closed";
-    private static readonly LocId ChargingMessage = "ks-extraction-pad-charging";
-    private static readonly LocId ExamineMessage = "ks-extraction-pad-examine";
-
-    [SubscribeLocalEvent]
-    private void OnActivate(Entity<KsRaidDeployPadComponent> entity, ref ActivateInWorldEvent args)
+    protected override KsRaidChargedUse GetChargedUse(KsRaidDeployPadComponent component)
     {
-        if (args.Handled || !args.Complex)
-            return;
-
-        args.Handled = true;
-
-        if (entity.Comp.State != KsRaidPadState.Open)
-        {
-            Refuse(entity, args.User);
-            return;
-        }
-
-        var doAfter = new DoAfterArgs(EntityManager, args.User, entity.Comp.DeployDelay, new KsRaidDeployDoAfterEvent(), entity, target: entity)
-        {
-            BreakOnMove = true,
-            BreakOnDamage = true,
-            NeedHand = false,
-        };
-
-        if (!_doAfterSystem.TryStartDoAfter(doAfter))
-            return;
-
-        _popupSystem.PopupEntity(KsPopupMessage.Create(ChargingMessage, ("user", args.User)), entity, type: PopupType.Medium);
-        _audioSystem.PlayPredicted(entity.Comp.ChargeSound, entity, args.User);
+        return new KsRaidChargedUse(component.DeployDelay, component.DistanceThreshold, component.ChargeSound,
+            component.RefuseSound, component.ChargingMessage);
     }
 
-    [SubscribeLocalEvent]
-    private void OnDeployDoAfter(Entity<KsRaidDeployPadComponent> entity, ref KsRaidDeployDoAfterEvent args)
+    protected override KsRaidDeployDoAfterEvent CreateDoAfterEvent()
     {
-        if (args.Handled || args.Cancelled)
-            return;
-
-        args.Handled = true;
-
-        // The raid may have closed while the pad charged.
-        if (entity.Comp.State != KsRaidPadState.Open)
-        {
-            Refuse(entity, args.User);
-            return;
-        }
-
-        Deploy(entity, args.User);
+        return new KsRaidDeployDoAfterEvent();
     }
 
     /// <summary>
-    ///     Sends the user into the open raid, or refuses them if that can't be done after all. Server only: the client
-    ///         does not know the raid map's insertions, and the move between maps is not predicted.
+    ///     The pad sends anyone in only while a raid is open.
     /// </summary>
-    protected virtual void Deploy(Entity<KsRaidDeployPadComponent> pad, EntityUid userUid)
+    protected override bool TryUse(Entity<KsRaidDeployPadComponent> entity, EntityUid userUid)
     {
+        if (entity.Comp.State == KsRaidPadState.Open)
+            return true;
+
+        Refuse(entity, userUid);
+        return false;
+    }
+
+    /// <summary>
+    ///     The pad stays dark, saying why.
+    /// </summary>
+    protected override KsPopupMessage GetRefusal(Entity<KsRaidDeployPadComponent> entity)
+    {
+        return KsPopupMessage.Create(entity.Comp.ClosedMessage, ("state", entity.Comp.State), ("minutes", GetMinutes(entity.Comp)));
     }
 
     [SubscribeLocalEvent]
@@ -84,28 +50,7 @@ public abstract partial class KsSharedRaidDeployPadSystem : EntitySystem
         if (!args.IsInDetailsRange)
             return;
 
-        args.PushMarkup(Loc.GetString(ExamineMessage, ("state", entity.Comp.State), ("minutes", GetMinutes(entity.Comp))));
-    }
-
-    /// <summary>
-    ///     The pad stays dark, saying why.
-    /// </summary>
-    /// <param name="predicted">
-    ///     Whether the user's client runs this too, and has shown it at once: the server's copy is then matched to it.
-    ///         False for a refusal only the server can know, whose sound the server plays to the user as well.
-    /// </param>
-    protected void Refuse(Entity<KsRaidDeployPadComponent> pad, EntityUid userUid, bool predicted = true)
-    {
-        _popupSystem.PopupEntity(
-            KsPopupMessage.Create(ClosedMessage, ("state", pad.Comp.State), ("minutes", GetMinutes(pad.Comp))),
-            pad,
-            userUid,
-            type: PopupType.SmallCaution);
-
-        if (predicted)
-            _audioSystem.PlayPredicted(pad.Comp.RefuseSound, pad, userUid);
-        else
-            _audioSystem.PlayPvs(pad.Comp.RefuseSound, pad);
+        args.PushMarkup(Loc.GetString(entity.Comp.ExamineMessage, ("state", entity.Comp.State), ("minutes", GetMinutes(entity.Comp))));
     }
 
     /// <summary>

@@ -18,16 +18,11 @@ public sealed partial class KsRaidDeployPadSystem : KsSharedRaidDeployPadSystem
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
     [Dependency] private KsRaidLayoutSystem _layoutSystem = default!;
     [Dependency] private KsRaidTravelSystem _travelSystem = default!;
+    [Dependency] private SharedPopupSystem _popupSystem = default!;
 
-    private static readonly LocId OpenMessage = "ks-extraction-pad-open";
-    private static readonly LocId ClosingMessage = "ks-extraction-pad-closing";
-    private static readonly LocId CyclingMessage = "ks-extraction-pad-cycling";
-
-    protected override void Deploy(Entity<KsRaidDeployPadComponent> pad, EntityUid userUid)
+    protected override bool TryComplete(Entity<KsRaidDeployPadComponent> entity, EntityUid userUid)
     {
-        // The client does not run this, so the refusal is the server's alone.
-        if (!TryDeploy(userUid))
-            Refuse(pad, userUid, predicted: false);
+        return TryDeploy(userUid);
     }
 
     /// <summary>
@@ -74,27 +69,30 @@ public sealed partial class KsRaidDeployPadSystem : KsSharedRaidDeployPadSystem
     [SubscribeLocalEvent]
     private void OnRaidStarted(ref KsRaidStartedEvent args)
     {
-        PopupOnEveryPad(OpenMessage);
+        PopupOnEveryPad(static pad => pad.OpenMessage);
     }
 
     [SubscribeLocalEvent]
     private void OnRaidEnding(ref KsRaidEndingEvent args)
     {
-        PopupOnEveryPad(ClosingMessage);
+        PopupOnEveryPad(static pad => pad.ClosingMessage);
     }
 
     [SubscribeLocalEvent]
     private void OnRaidEnded(ref KsRaidEndedEvent args)
     {
-        PopupOnEveryPad(CyclingMessage);
+        PopupOnEveryPad(static pad => pad.CyclingMessage);
     }
 
-    private void PopupOnEveryPad(LocId message)
+    /// <summary>
+    ///     Each pad says it in its own words.
+    /// </summary>
+    private void PopupOnEveryPad(Func<KsRaidDeployPadComponent, LocId> getMessage)
     {
         var query = EntityQueryEnumerator<KsRaidDeployPadComponent>();
-        while (query.MoveNext(out var padUid, out _))
+        while (query.MoveNext(out var padUid, out var padComponent))
         {
-            _popupSystem.PopupEntity(KsPopupMessage.Create(message), padUid, type: PopupType.Medium);
+            _popupSystem.PopupEntity(KsPopupMessage.Create(getMessage(padComponent)), padUid, type: PopupType.Medium);
         }
     }
 

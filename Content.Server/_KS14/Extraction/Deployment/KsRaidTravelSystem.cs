@@ -22,7 +22,7 @@ public sealed partial class KsRaidTravelSystem : EntitySystem
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
 
     /// <summary>
-    ///     False, and the mob stays where it is, if it can't be got off what it is buckled to.
+    ///     False, and the mob stays where it is, if it can't be let go (<see cref="TryLetGo"/>).
     /// </summary>
     public bool TryTravel(EntityUid mobUid, EntityCoordinates destination)
     {
@@ -32,30 +32,32 @@ public sealed partial class KsRaidTravelSystem : EntitySystem
         _transformSystem.SetCoordinates(mobUid, destination);
 
         // A sleeping body keeps the contacts of where it was.
-        if (_physicsQuery.TryComp(mobUid, out var physics))
-            _physicsSystem.WakeBody(mobUid, body: physics);
+        if (_physicsQuery.TryComp(mobUid, out var physicsComponent))
+            _physicsSystem.WakeBody(mobUid, body: physicsComponent);
 
         return true;
     }
 
     /// <summary>
-    ///     Gets the mob off whatever it is buckled to, and out of every pull, so that it can leave alone. False, and
-    ///         nothing is let go of, if it can't be unbuckled.
+    ///     Gets the mob off whatever it is buckled to, and out of every pull, so that it can leave alone. False if it
+    ///         can't be unbuckled, and then nothing is let go of; false too if a pull refuses to end, as then something
+    ///         would come along, and whatever was let go of before stays let go of.
     /// </summary>
     public bool TryLetGo(EntityUid mobUid)
     {
         if (_buckleSystem.IsBuckled(mobUid) && !_buckleSystem.TryUnbuckle(mobUid, mobUid, popup: false))
             return false;
 
-        if (_pullableQuery.TryComp(mobUid, out var pullable) && pullable.BeingPulled)
-            _pullingSystem.TryStopPull(mobUid, pullable);
+        if (_pullableQuery.TryComp(mobUid, out var pullableComponent)
+            && pullableComponent.BeingPulled
+            && !_pullingSystem.TryStopPull(mobUid, pullableComponent))
+            return false;
 
-        if (_pullerQuery.TryComp(mobUid, out var puller)
-            && puller.Pulling is { } pulledUid
-            && _pullableQuery.TryComp(pulledUid, out var pulledPullable))
-        {
-            _pullingSystem.TryStopPull(pulledUid, pulledPullable);
-        }
+        if (_pullerQuery.TryComp(mobUid, out var pullerComponent)
+            && pullerComponent.Pulling is { } pulledUid
+            && _pullableQuery.TryComp(pulledUid, out var pulledPullableComponent)
+            && !_pullingSystem.TryStopPull(pulledUid, pulledPullableComponent))
+            return false;
 
         return true;
     }
