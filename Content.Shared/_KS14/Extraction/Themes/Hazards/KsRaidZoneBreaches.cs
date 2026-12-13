@@ -7,13 +7,13 @@ namespace Content.Shared._KS14.Extraction.Themes.Hazards;
 ///     Compartments breached to the void in each group of a zone.
 /// </summary>
 [DataDefinition]
-public sealed partial class KsRaidZoneBreaches
+public sealed partial class KsRaidZoneBreaches : KsRaidPerGroupSettings
 {
-    [DataField]
-    public int MinPerGroup = 2;
-
-    [DataField]
-    public int MaxPerGroup = 3;
+    public KsRaidZoneBreaches()
+    {
+        MinPerGroup = 2;
+        MaxPerGroup = 3;
+    }
 
     [DataField]
     public float IslandWeight = 1f;
@@ -37,16 +37,41 @@ public sealed partial class KsRaidZoneBreaches
     public EntProtoId? DoorSign;
 
     /// <summary>
-    ///     Invisible entity carrying the void area of a breach.
+    ///     Invisible entity carrying the void area of a breach. It must carry the server-only
+    ///         <c>NpcTileDangerComponent</c>, which is why this is not an <c>EntProtoId&lt;T&gt;</c>.
     /// </summary>
-    [DataField]
-    public EntProtoId? EdgeMarker;
+    [DataField(required: true)]
+    public EntProtoId EdgeMarker;
 
     /// <summary>
     ///     A cut is worth carving only if walking round from one half to the other is at least this many steps.
     /// </summary>
     [DataField]
     public int MinDetour = 12;
+
+    /// <summary>
+    ///     Islands only: the least rows an island reaches back from the band, so it is a strip rather than a nook.
+    /// </summary>
+    [DataField]
+    public int MinIslandRows = 2;
+
+    /// <summary>
+    ///     Islands only: the most rows an island reaches back from the band.
+    /// </summary>
+    [DataField]
+    public int MaxIslandRows = 6;
+
+    /// <summary>
+    ///     Islands only: the least tiles of an island, so the loot has somewhere to lie.
+    /// </summary>
+    [DataField]
+    public int MinIslandTiles = 6;
+
+    /// <summary>
+    ///     The least a band spans along its rows.
+    /// </summary>
+    [DataField]
+    public int MinBandLength = 3;
 
     /// <summary>
     ///     What is taken out: a straight band of <see cref="Width"/> rows, or a fissure that wanders across the room.
@@ -112,8 +137,9 @@ public sealed partial class KsRaidZoneBreaches
     public float EdgeChance;
 
     /// <summary>
-    ///     A hazard light mounted on the nearest free wall tile within two of the outside of each breached compartment's door; null places none. It is
-    ///         switched on and fed by the power bus, so it goes out with the plant. Drawn from no random stream.
+    ///     A hazard light mounted on the nearest free wall tile within two of the outside of each breached compartment's door; null
+    ///         places none. It is switched on and fed by the power bus, so it goes out with the plant. Drawn from no random
+    ///         stream.
     /// </summary>
     [DataField]
     public EntProtoId? HazardLight;

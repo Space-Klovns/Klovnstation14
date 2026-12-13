@@ -7,13 +7,13 @@ namespace Content.Shared._KS14.Extraction.Themes.Hazards;
 ///     Rooms soaked in radiation in each group of a zone.
 /// </summary>
 [DataDefinition]
-public sealed partial class KsRaidZoneHotRooms
+public sealed partial class KsRaidZoneHotRooms : KsRaidPerGroupSettings
 {
-    [DataField]
-    public int MinPerGroup = 1;
-
-    [DataField]
-    public int MaxPerGroup = 2;
+    public KsRaidZoneHotRooms()
+    {
+        MinPerGroup = 1;
+        MaxPerGroup = 2;
+    }
 
     [DataField(required: true)]
     public EntProtoId Source;
@@ -34,8 +34,21 @@ public sealed partial class KsRaidZoneHotRooms
     public int MinFreeTiles = 12;
 
     /// <summary>
-    ///     A hazard light mounted on the nearest free wall tile within two of the outside of each hot room door; null places none. It is
-    ///         switched on and fed by the power bus, so it goes out with the plant. Drawn from no random stream.
+    ///     A room with at least this many free tiles has room for more than one source (<see cref="SourcesPerRoom"/>).
+    /// </summary>
+    [DataField]
+    public int FreeTilesForSecondSource = 40;
+
+    /// <summary>
+    ///     The least Chebyshev distance, in tiles, between two sources in one room, so it is not one hot spot.
+    /// </summary>
+    [DataField]
+    public int MinSourceSpacing = 3;
+
+    /// <summary>
+    ///     A hazard light mounted on the nearest free wall tile within two of the outside of each hot room door; null
+    ///         places none. It is switched on and fed by the power bus, so it goes out with the plant. Drawn from no random
+    ///         stream.
     /// </summary>
     [DataField]
     public EntProtoId? HazardLight;
