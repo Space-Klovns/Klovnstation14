@@ -2,7 +2,7 @@
 
 # Resources\Prototypes\_KS14\Scenarios\Tiderfall\objects.yml
 ent-ClothingBeltQuiverTiderfall = колчан
-    .desc = Вмещает до 16 стрел и плотно облегает талию.
+    .desc = Колчан для стрел, плотно облегающий талию.
     .suffix = заполнено
 # Resources\Prototypes\_KS14\Scenarios\Tiderfall\objects.yml
 ent-TiderfallNtCard = Идентификационная карточка Tiderfall

@@ -45,7 +45,7 @@
   parent: ChemicalMedipen
   id: KsLuxuryMedipen
   name: luxury medipen
-  description: Bluespace lets this medipen hold twice what a survival one does, of rarer and stronger chemicals, penthrite among them, for the very worst places a salvager goes. Like a survival medipen, it works properly only where the air is thin. Do not mix with epinephrine.
+  description: Bluespace lets this medipen hold twice what a survival one does, of rarer and stronger chemicals, penthrite among them. Like a survival medipen, it works properly only where the air is thin. Do not mix with epinephrine.
   components:
   - type: Item
     inhandVisuals:

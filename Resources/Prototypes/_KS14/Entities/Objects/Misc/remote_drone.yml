@@ -55,7 +55,7 @@
   parent: [ BaseMob, BaseStructureDynamic ]
   id: RemoteDroneFpv
   name: fpv drone
-  description: A relic of a historic war. Must be linked to a drone controller to work. Uses about 8 joules of energy per second when active.
+  description: A relic of a historic war. Must be linked to a drone controller to work.
   components:
   # Misc
   - type: Sprite

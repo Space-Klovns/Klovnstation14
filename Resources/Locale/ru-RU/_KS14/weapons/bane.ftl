@@ -1,1 +1,4 @@
-ks-bane-examine-mining-fauna = Оно [color=orange]особенно эффективно против шахтёрской фауны[/color] и наносит ей огромный урон за удар.
+ks-bane-target-mining-fauna = шахтёрская фауна
+
+ks-bane-examine = [color=orange]Губитель[/color]: { $target }.
+ks-bane-damage-examine = Губитель ({ $target }), каждый удар дополнительно наносит:

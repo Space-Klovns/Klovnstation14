@@ -7,7 +7,7 @@ ent-KsBaseSensorMachine =
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
 ent-KsMachineElint = ELINT array
-    .desc = An electronic-intelligence mast. It emits nothing; it only listens for active radars and jammers and reads back the direction their emissions come from. Cross its bearings with a datalinked ally's to fix an emitter. It runs deaf while your own ship is emitting.
+    .desc = An electronic-intelligence mast. It emits nothing; it only listens for active radars and jammers and reads back the direction their emissions come from.
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
 ent-KsMachineElintCircuitboard = ELINT array machine board
@@ -23,7 +23,7 @@ ent-KsMachineIrstCircuitboard = IRST array machine board
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
 ent-KsMachineJammer = jammer array
-    .desc = A radar jammer. It floods a wedge ahead of the mount with noise, blinding every radar-emitting ship caught in it, friend or foe, until they close to burn-through range. It emits nothing a sensor reads as a contact, but ELINT hears it plainly as a jammer.
+    .desc = A radar jammer. It floods a wedge ahead of the mount with noise, blinding every radar-emitting ship caught in it, friend or foe.
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
 ent-KsMachineJammerCircuitboard = jammer array machine board
@@ -39,7 +39,7 @@ ent-KsMachineRadarCircuitboard = radar array machine board
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
 ent-KsMachineRwr = radar warning receiver
-    .desc = A cheap warning antenna. It hears only emissions that actually illuminate the ship - a radar beam painting the hull, a jam wedge washing over it - and reads back the direction they come from. Unlike an ELINT mast it keeps warning even while your own ship is emitting.
+    .desc = A cheap warning antenna. It hears only emissions that actually illuminate the ship and reads back the direction they come from.
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
 ent-KsMachineRwrCircuitboard = radar warning receiver machine board
