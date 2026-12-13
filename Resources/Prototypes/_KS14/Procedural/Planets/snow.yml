@@ -216,6 +216,7 @@
       direction: 3,-0.1
       ratio: 0.75
     duration: 7200
+  # About 40 kPa: thin air, under the 50 kPa a pressure-gated injector needs to inject at once.
   - type: MapAtmosphere
     space: False
     mixture:
@@ -223,9 +224,9 @@
       immutable: True
       temperature: 200
       moles:
-        Oxygen: 12
-        Nitrogen: 78
-        CarbonDioxide: 21
+        Oxygen: 6.5
+        Nitrogen: 42.25
+        CarbonDioxide: 11.38
   - type: ExplosionAirtightGrid
   - type: RadiationGridResistance
 
