@@ -14,3 +14,4 @@ ks-cm-vendor-section-ammunition = Ammunition
 ks-cm-vendor-section-armour = Armour
 ks-cm-vendor-section-sabotage = Sabotage
 ks-cm-vendor-section-grenades = Grenades
+ks-cm-vendor-section-packs = Packs

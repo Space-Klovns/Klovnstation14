@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Light;
 using Robust.Server.GameObjects;
 
 namespace Content.Server._KS14.Extraction.Hazards;
@@ -5,11 +6,12 @@ namespace Content.Server._KS14.Extraction.Hazards;
 /// <summary>
 ///     Alarms taking over lights: a tripwire turning the lights around it red, the purge turning the whole facility red.
 ///         Each holder sets the look it wants; the light shows the last one set, and goes back to its own colour and
-///         energy when the last holder lets go. Only colour and energy change: a light that is out stays out.
+///         energy when the last holder lets go. Only colour (of the light and its lamp sprite, by appearance) and energy change: a light that is out stays out.
 /// </summary>
 public sealed partial class KsAlarmLightSystem : EntitySystem
 {
     [Dependency] private SharedPointLightSystem _pointLightSystem = default!;
+    [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private EntityQuery<KsAlarmLitComponent> _alarmLitQuery = default!;
     [Dependency] private EntityQuery<PointLightComponent> _pointLightQuery = default!;
 
@@ -61,6 +63,7 @@ public sealed partial class KsAlarmLightSystem : EntitySystem
         {
             _pointLightSystem.SetColor(lightUid, alarmLitComponent.OriginalColor, pointLightComponent);
             _pointLightSystem.SetEnergy(lightUid, alarmLitComponent.OriginalEnergy, pointLightComponent);
+            _appearanceSystem.SetData(lightUid, KsAlarmLightVisuals.LampColor, alarmLitComponent.OriginalColor);
         }
 
         RemComp<KsAlarmLitComponent>(lightUid);
@@ -69,6 +72,7 @@ public sealed partial class KsAlarmLightSystem : EntitySystem
     private void Apply(Entity<KsAlarmLitComponent, PointLightComponent> light, KsAlarmLightLook look)
     {
         _pointLightSystem.SetColor(light.Owner, look.Color, light.Comp2);
+        _appearanceSystem.SetData(light.Owner, KsAlarmLightVisuals.LampColor, look.Color);
         _pointLightSystem.SetEnergy(light.Owner, light.Comp1.OriginalEnergy * look.EnergyFactor, light.Comp2);
     }
 }

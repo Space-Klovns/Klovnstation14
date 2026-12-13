@@ -1,6 +1,7 @@
 #nullable enable
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Hazards;
+using Content.Shared._KS14.Light;
 using NUnit.Framework;
 using Robust.Server.GameObjects;
 using Robust.Shared.GameObjects;
@@ -35,6 +36,9 @@ public sealed class KsAlarmLightTest : GameTest
             var lightUid = SEntMan.Spawn(null, testMap.MapCoords);
             SEntMan.System<SharedPointLightSystem>().SetColor(lightUid, OwnColor, SEntMan.EnsureComponent<PointLightComponent>(lightUid));
 
+            SEntMan.EnsureComponent<AppearanceComponent>(lightUid);
+            var appearanceSystem = SEntMan.System<SharedAppearanceSystem>();
+
             var firstHolder = SEntMan.Spawn(null, testMap.MapCoords);
             var secondHolder = SEntMan.Spawn(null, testMap.MapCoords);
             var thirdHolder = SEntMan.Spawn(null, testMap.MapCoords);
@@ -42,6 +46,8 @@ public sealed class KsAlarmLightTest : GameTest
             Assert.That(alarmLightSystem.Hold(lightUid, secondHolder, SecondLook), Is.True);
             Assert.That(alarmLightSystem.Hold(lightUid, thirdHolder, ThirdLook), Is.True);
             Assert.That(SComp<PointLightComponent>(lightUid).Color, Is.EqualTo(ThirdLook.Color), "the last holder's look shows");
+            Assert.That(appearanceSystem.TryGetData<Color>(lightUid, KsAlarmLightVisuals.LampColor, out var lampColor), Is.True);
+            Assert.That(lampColor, Is.EqualTo(ThirdLook.Color), "the lamp sprite is told the look's colour");
 
             alarmLightSystem.Release(lightUid, thirdHolder);
             Assert.That(SComp<PointLightComponent>(lightUid).Color, Is.EqualTo(SecondLook.Color),
@@ -55,6 +61,8 @@ public sealed class KsAlarmLightTest : GameTest
             alarmLightSystem.Release(lightUid, secondHolder);
             Assert.That(SComp<PointLightComponent>(lightUid).Color, Is.EqualTo(OwnColor), "the light goes back to its own colour");
             Assert.That(SEntMan.HasComponent<KsAlarmLitComponent>(lightUid), Is.False, "and carries no mark of the alarms");
+            Assert.That(appearanceSystem.TryGetData(lightUid, KsAlarmLightVisuals.LampColor, out lampColor), Is.True);
+            Assert.That(lampColor, Is.EqualTo(OwnColor), "the lamp sprite is told its own colour back");
         });
     }
 }
