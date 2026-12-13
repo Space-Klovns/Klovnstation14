@@ -35,7 +35,8 @@ public sealed partial class KsRaidHazardSystem
 
             var (wall, front, outwardOfWall) = spots[random.Next(spots.Count)];
             var facing = KsTileMath.FacingAngle(outwardOfWall);
-            var consoleUid = SpawnAnchored(grid, control.Console, wall, facing);
+            var consoleUid = KsRaidHazardPlacement.SpawnAnchored(
+                EntityManager, _mapSystem, _transformSystem, grid, control.Console, wall, facing);
             hazardComponent.ReservedTiles.Add(front);
             reserved.Add(front);
             MakeControlRoom(hazardComponent, room, roomIndex, consoleUid);

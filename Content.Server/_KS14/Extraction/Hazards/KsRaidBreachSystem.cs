@@ -59,32 +59,45 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
 
         var signed = new HashSet<Vector2i>();
         var voidTiles = new HashSet<Vector2i>();
-        var perZone = new Dictionary<int, int>();
-        foreach (var (zone, groupRooms) in groups)
+        var perZone = KsRaidHazardSystem.PlacePerGroup(
+            groups,
+            zone => theme.Zones[zone].Breaches,
+            random,
+            (groupIndex, settings, count) =>
+                BreachGroup(raidMap, grid, settings, hazardComponent, tiles, signed, voidTiles, groups[groupIndex].Rooms, count, random));
+
+        Log.Info($"Raid map for theme {raidMap.Comp.Theme} (seed {raidMap.Comp.Seed}) got {hazardComponent.Breaches.Count} breaches ({KsRaidHazardSystem.DescribePerZone(perZone)})");
+    }
+
+    /// <summary>
+    ///     Breaches up to <paramref name="count"/> of the group's rooms, in a shuffled order; returns how many.
+    /// </summary>
+    private int BreachGroup(
+        Entity<KsRaidMapComponent> raidMap,
+        Entity<MapGridComponent> grid,
+        KsRaidZoneBreaches settings,
+        KsRaidHazardComponent hazardComponent,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        HashSet<Vector2i> signed,
+        HashSet<Vector2i> voidTiles,
+        List<int> groupRooms,
+        int count,
+        System.Random random)
+    {
+        var roomIndices = groupRooms.FindAll(roomIndex => IsBreachableRoom(raidMap.Comp, raidMap.Comp.Rooms[roomIndex]));
+        KsRaidRandom.Shuffle(roomIndices, random);
+
+        var placed = 0;
+        foreach (var roomIndex in roomIndices)
         {
-            if (theme.Zones[zone].Breaches is not { } settings)
-                continue;
+            if (placed >= count)
+                break;
 
-            // Drawn for every group, so the stream does not depend on what the others came to.
-            var countRoll = random.Next(settings.MinPerGroup, Math.Max(settings.MinPerGroup, settings.MaxPerGroup) + 1);
-            var roomIndices = groupRooms.FindAll(roomIndex => IsBreachableRoom(raidMap.Comp, raidMap.Comp.Rooms[roomIndex]));
-            KsRaidRandom.Shuffle(roomIndices, random);
-
-            var placed = 0;
-            foreach (var roomIndex in roomIndices)
-            {
-                if (placed >= countRoll)
-                    break;
-
-                if (!TryBreachRoom(raidMap, grid, settings, hazardComponent, tiles, signed, voidTiles, roomIndex, random))
-                    continue;
-
-                perZone[zone] = perZone.GetValueOrDefault(zone) + 1;
+            if (TryBreachRoom(raidMap, grid, settings, hazardComponent, tiles, signed, voidTiles, roomIndex, random))
                 placed++;
-            }
         }
 
-        Log.Info($"Raid map for theme {raidMap.Comp.Theme} (seed {raidMap.Comp.Seed}) got {hazardComponent.Breaches.Count} breaches ({string.Join(", ", perZone.OrderBy(pair => pair.Key).Select(pair => $"zone {pair.Key}: {pair.Value}"))})");
+        return placed;
     }
 
     /// <summary>
@@ -170,34 +183,8 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         BreachPlan plan,
         System.Random random)
     {
-        // Nothing stays over a hole: not what is anchored, not what lies there. Only what stands on the band, by the
-        // tile its position is on: a wide thing that merely reaches over it from beside stays.
         var band = new HashSet<Vector2i>(plan.Band);
-        var onBand = new HashSet<EntityUid>();
-        foreach (var uid in _lookupSystem.GetLocalEntitiesIntersecting(grid.Owner, plan.Band))
-        {
-            var transformComponent = Transform(uid);
-            if (transformComponent.ParentUid == grid.Owner
-                && band.Contains(_mapSystem.TileIndicesFor(grid.Owner, grid.Comp, transformComponent.Coordinates)))
-            {
-                onBand.Add(uid);
-            }
-        }
-
-        foreach (var tile in plan.Band)
-        {
-            var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
-            while (anchored.MoveNext(out var anchoredUid))
-            {
-                onBand.Add(anchoredUid.Value);
-            }
-        }
-
-        foreach (var uid in onBand)
-        {
-            if (uid != grid.Owner && uid != raidMap.Owner && !TerminatingOrDeleted(uid))
-                Del(uid);
-        }
+        ClearBand(raidMap, grid, plan.Band, band);
 
         var changes = new List<(Vector2i GridIndices, Tile Tile)>();
         foreach (var tile in plan.Band)
@@ -228,20 +215,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             }
         }
 
-        // The layout, to match the map: the room is smaller, every walk can only have got longer.
-        room.Tiles.RemoveAll(removed.Contains);
-        raidMap.Comp.Distance = plan.NewDistance;
-        foreach (var other in raidMap.Comp.Rooms)
-        {
-            var nearest = int.MaxValue;
-            foreach (var tile in other.Tiles)
-            {
-                nearest = Math.Min(nearest, raidMap.Comp.Distance[tile]);
-            }
-
-            other.Distance = nearest;
-        }
-
+        FitLayout(raidMap.Comp, room, removed, plan.NewDistance);
         room.Hazard |= KsRaidRoomHazard.Breached;
         hazardComponent.Breaches.Add(new KsRaidBreach(roomIndex, plan.Kind, plan.Band, plan.Island));
         hazardComponent.ReservedTiles.UnionWith(plan.Island);
@@ -254,6 +228,62 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             {
                 _hazardLightSystem.TryPlace(raidMap, grid, tiles, hazardLight, door - intoRoom);
             }
+        }
+    }
+
+    /// <summary>
+    ///     Nothing stays over a hole: not what is anchored, not what lies there. Only what stands on the band, by the
+    ///         tile its position is on: a wide thing that merely reaches over it from beside stays.
+    /// </summary>
+    private void ClearBand(Entity<KsRaidMapComponent> raidMap, Entity<MapGridComponent> grid, List<Vector2i> bandList, HashSet<Vector2i> band)
+    {
+        var onBand = new HashSet<EntityUid>();
+        foreach (var uid in _lookupSystem.GetLocalEntitiesIntersecting(grid.Owner, bandList))
+        {
+            var transformComponent = Transform(uid);
+            if (transformComponent.ParentUid == grid.Owner
+                && band.Contains(_mapSystem.TileIndicesFor(grid.Owner, grid.Comp, transformComponent.Coordinates)))
+            {
+                onBand.Add(uid);
+            }
+        }
+
+        foreach (var tile in bandList)
+        {
+            var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
+            while (anchored.MoveNext(out var anchoredUid))
+            {
+                onBand.Add(anchoredUid.Value);
+            }
+        }
+
+        foreach (var uid in onBand)
+        {
+            if (uid != grid.Owner && uid != raidMap.Owner && !TerminatingOrDeleted(uid))
+                Del(uid);
+        }
+    }
+
+    /// <summary>
+    ///     The layout, to match the map: the room is smaller, every walk can only have got longer.
+    /// </summary>
+    private static void FitLayout(
+        KsRaidMapComponent raidMap,
+        KsRaidRoom room,
+        HashSet<Vector2i> removed,
+        Dictionary<Vector2i, int> newDistance)
+    {
+        room.Tiles.RemoveAll(removed.Contains);
+        raidMap.Distance = newDistance;
+        foreach (var other in raidMap.Rooms)
+        {
+            var nearest = int.MaxValue;
+            foreach (var tile in other.Tiles)
+            {
+                nearest = Math.Min(nearest, raidMap.Distance[tile]);
+            }
+
+            other.Distance = nearest;
         }
     }
 
@@ -291,22 +321,9 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
     /// </summary>
     private void PlaceEdgeMarker(Entity<MapGridComponent> grid, KsRaidZoneBreaches settings, List<Vector2i> edge)
     {
-        if (settings.EdgeMarker is not { } marker)
-        {
-            Log.Error("A breach theme has no edge marker: NPCs will walk into the void");
-            return;
-        }
-
-        var coordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, edge[0]);
-        var markerUid = SpawnAttachedTo(marker, coordinates);
-
-        var transformComponent = Transform(markerUid);
-        if (!transformComponent.Anchored)
-            _transformSystem.AnchorEntity((markerUid, transformComponent));
-
-        if (_tileDangerQuery.TryComp(markerUid, out var dangerComponent))
-            _pathfindingSystem.SetTileDangerArea((markerUid, dangerComponent), edge);
-        else
-            Log.Error($"The breach edge marker {marker} has no {nameof(NpcTileDangerComponent)}: NPCs will walk into the void");
+        var markerUid = KsRaidHazardPlacement.SpawnAnchored(
+            EntityManager, _mapSystem, _transformSystem, grid, settings.EdgeMarker, edge[0], Angle.Zero);
+        KsRaidHazardPlacement.MarkDangerArea(
+            _tileDangerQuery, _pathfindingSystem, Log, markerUid, settings.EdgeMarker, edge, "breach edge marker", "the void");
     }
 }

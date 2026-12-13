@@ -38,20 +38,7 @@ public sealed partial class KsRaidBreachSystem
             Island = new List<Vector2i>(candidate.Island),
         };
 
-        // The edge: every tile of the layout against the band, the island's included.
-        var bandTiles = new HashSet<Vector2i>(plan.Band);
-        var edge = new HashSet<Vector2i>();
-        foreach (var tile in plan.Band)
-        {
-            foreach (var offset in KsRaidTileSystem.Neighbours)
-            {
-                var next = tile + offset;
-                if (!bandTiles.Contains(next) && raidMap.Distance.ContainsKey(next))
-                    edge.Add(next);
-            }
-        }
-
-        plan.Edge = edge.ToList();
+        plan.Edge = GetEdge(raidMap, plan.Band);
         if (plan.Edge.Count == 0)
             return false;
 
@@ -87,31 +74,61 @@ public sealed partial class KsRaidBreachSystem
         if (!ReachesEverything(raidMap, npcReach, keepOff))
             return false;
 
-        if (candidate.Kind == KsRaidBreachKind.Cut)
-        {
-            var lowEdge = plan.Edge.FindAll(tile => SideOf(candidate, tile) < 0);
-            var highEdge = plan.Edge.FindAll(tile => SideOf(candidate, tile) > 0);
-            if (lowEdge.Count == 0 || highEdge.Count == 0)
-                return false;
-
-            // Walking round from one half to the other is a trip, or the shortcut is no shortcut.
-            var round = Walk(raidMap, lowEdge, removed);
-            var shortest = int.MaxValue;
-            foreach (var tile in highEdge)
-            {
-                if (round.TryGetValue(tile, out var steps))
-                    shortest = Math.Min(shortest, steps);
-            }
-
-            if (shortest < settings.MinDetour)
-                return false;
-        }
+        if (candidate.Kind == KsRaidBreachKind.Cut && !IsDetour(raidMap, settings, candidate, plan, removed))
+            return false;
 
         plan.NewDistance = Walk(raidMap, raidMap.InsertionTiles, removed);
         plan.Band.Sort(KsTileOrder.Compare);
         plan.Island.Sort(KsTileOrder.Compare);
         plan.Edge.Sort(KsTileOrder.Compare);
         return true;
+    }
+
+    /// <summary>
+    ///     Every tile of the layout against the band, the island's included.
+    /// </summary>
+    private static List<Vector2i> GetEdge(KsRaidMapComponent raidMap, List<Vector2i> band)
+    {
+        var bandTiles = new HashSet<Vector2i>(band);
+        var edge = new HashSet<Vector2i>();
+        foreach (var tile in band)
+        {
+            foreach (var offset in KsRaidTileSystem.Neighbours)
+            {
+                var next = tile + offset;
+                if (!bandTiles.Contains(next) && raidMap.Distance.ContainsKey(next))
+                    edge.Add(next);
+            }
+        }
+
+        return edge.ToList();
+    }
+
+    /// <summary>
+    ///     Whether walking round from one half of a cut to the other is a trip of at least
+    ///         <see cref="KsRaidZoneBreaches.MinDetour"/> steps, or the shortcut is no shortcut.
+    /// </summary>
+    private static bool IsDetour(
+        KsRaidMapComponent raidMap,
+        KsRaidZoneBreaches settings,
+        BandCandidate candidate,
+        BreachPlan plan,
+        HashSet<Vector2i> removed)
+    {
+        var lowEdge = plan.Edge.FindAll(tile => SideOf(candidate, tile) < 0);
+        var highEdge = plan.Edge.FindAll(tile => SideOf(candidate, tile) > 0);
+        if (lowEdge.Count == 0 || highEdge.Count == 0)
+            return false;
+
+        var round = Walk(raidMap, lowEdge, removed);
+        var shortest = int.MaxValue;
+        foreach (var tile in highEdge)
+        {
+            if (round.TryGetValue(tile, out var steps))
+                shortest = Math.Min(shortest, steps);
+        }
+
+        return shortest >= settings.MinDetour;
     }
 
     /// <summary>

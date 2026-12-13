@@ -48,7 +48,7 @@ public sealed partial class KsRaidHazardSystem : EntitySystem
     /// </summary>
     /// <param name="settingsOfZone">The zone's settings, or null if the zone has none: its groups draw nothing.</param>
     /// <param name="placeGroup">Places up to the count in the group; returns how many it placed.</param>
-    private static Dictionary<int, int> PlacePerGroup<TSettings>(
+    internal static Dictionary<int, int> PlacePerGroup<TSettings>(
         List<(int Zone, List<int> Rooms)> groups,
         Func<int, TSettings?> settingsOfZone,
         System.Random random,
@@ -70,22 +70,8 @@ public sealed partial class KsRaidHazardSystem : EntitySystem
         return perZone;
     }
 
-    private static string DescribePerZone(Dictionary<int, int> perZone)
+    internal static string DescribePerZone(Dictionary<int, int> perZone)
     {
         return string.Join(", ", perZone.OrderBy(pair => pair.Key).Select(pair => $"zone {pair.Key}: {pair.Value}"));
-    }
-
-    private static int GetChebyshev(Vector2i first, Vector2i second)
-    {
-        return KsTileMath.Chebyshev(first, second);
-    }
-
-    /// <summary>
-    ///     Spawns <paramref name="prototype"/> on <paramref name="tile"/> and anchors it; for the hazards of this system
-    ///         that place a fixture (see <see cref="KsRaidHazardPlacement"/>).
-    /// </summary>
-    private EntityUid SpawnAnchored(Entity<MapGridComponent> grid, EntProtoId prototype, Vector2i tile, Angle rotation)
-    {
-        return KsRaidHazardPlacement.SpawnAnchored(EntityManager, _mapSystem, _transformSystem, grid, prototype, tile, rotation);
     }
 }

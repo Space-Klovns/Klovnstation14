@@ -237,6 +237,13 @@ public sealed partial class KsRaidHazardSystem
 
     private EntityUid SpawnTripwire(Entity<MapGridComponent> grid, KsRaidZoneTripwires settings, TripwireCandidate post)
     {
-        return SpawnAnchored(grid, settings.Tripwire, post.Start, KsTileMath.FacingAngle(post.Direction));
+        return KsRaidHazardPlacement.SpawnAnchored(
+            EntityManager,
+            _mapSystem,
+            _transformSystem,
+            grid,
+            settings.Tripwire,
+            post.Start,
+            KsTileMath.FacingAngle(post.Direction));
     }
 }

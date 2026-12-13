@@ -123,7 +123,8 @@ public sealed partial class KsRaidHazardSystem
             }
 
             var facing = Angle.FromDegrees(90 * random.Next(4));
-            hazardComponent.Turrets.Add(SpawnAnchored(grid, settings.Turret, chosen.Tile, facing));
+            hazardComponent.Turrets.Add(KsRaidHazardPlacement.SpawnAnchored(
+                EntityManager, _mapSystem, _transformSystem, grid, settings.Turret, chosen.Tile, facing));
             hazardComponent.ReservedTiles.Add(chosen.Tile);
             reserved.Add(chosen.Tile);
             turretTiles.Add(chosen.Tile);
