@@ -35,7 +35,7 @@ public sealed class KsPlanetRegionGenerator
         None = 0,
 
         /// <summary>
-        ///     Can't be walked through: rock, a river with something in it.
+        ///     Can't be walked through, or shouldn't be: rock, lava. Connectivity cuts paths through it.
         /// </summary>
         Blocking = 1 << 0,
 
@@ -49,7 +49,10 @@ public sealed class KsPlanetRegionGenerator
         /// </summary>
         Reserved = 1 << 2,
 
-        RiverCore = 1 << 3,
+        /// <summary>
+        ///     Holds a liquid entity (a river's core). A path cut through it leaves the tile that was under it.
+        /// </summary>
+        Liquid = 1 << 3,
 
         /// <summary>
         ///     A marker already went here.
@@ -66,6 +69,8 @@ public sealed class KsPlanetRegionGenerator
 
     private sealed record TileLayer(KsPlanetNoise Noise, float Threshold, bool Invert, byte Tile, HashSet<byte> Allowed);
 
+    /// <param name="Allowed">Tiles the river may run over; empty means any.</param>
+    /// <param name="ClearTiles">Tiles turned back to the base tile within <paramref name="ClearRadius"/> of the core.</param>
     private sealed record River(
         KsPlanetNoise Noise,
         float CoreThreshold,
@@ -73,11 +78,18 @@ public sealed class KsPlanetRegionGenerator
         byte? BankTile,
         byte? CoreTile,
         byte CoreEntity,
+        bool Walkable,
         KsPlanetNoise? Crossing,
         float CrossingThreshold,
         HashSet<byte> Allowed,
         HashSet<byte> ClearTiles,
-        int ClearRadius);
+        int ClearRadius)
+    {
+        /// <summary>
+        ///     Whether the river proper breaks here, leaving bank to walk across.
+        /// </summary>
+        public bool IsCrossing(int px, int py) => Crossing != null && Crossing.Sample(px, py) >= CrossingThreshold;
+    }
 
     private sealed record EntityLayer(
         int Salt,
@@ -87,6 +99,7 @@ public sealed class KsPlanetRegionGenerator
         float Density,
         float EdgeFalloff,
         bool Barrier,
+        bool Walkable,
         int MinBarrierDistance,
         int BarrierFalloff,
         byte[] Entities,
@@ -208,6 +221,7 @@ public sealed class KsPlanetRegionGenerator
                 river.BankTile is { } bank ? Tile(bank) : null,
                 river.CoreTile is { } core ? Tile(core) : null,
                 river.CoreEntity is { } coreEntity ? Entity(coreEntity) : NoEntity,
+                river.Walkable,
                 river.CrossingNoise is { } crossing ? Noise(crossing) : null,
                 river.CrossingThreshold,
                 Tiles(river.AllowedTiles),
@@ -231,6 +245,7 @@ public sealed class KsPlanetRegionGenerator
                 layer.Density,
                 layer.EdgeFalloff,
                 layer.Barrier,
+                layer.Walkable,
                 layer.MinBarrierDistance,
                 layer.BarrierFalloff,
                 layer.Entities.Select(Entity).ToArray(),
@@ -529,9 +544,9 @@ public sealed class KsPlanetRegionGenerator
         private readonly byte[] _barrierDistance;
 
         /// <summary>
-        ///     What a river's core reverts to when a crossing is cut through it.
+        ///     The tile under each <see cref="TileFlags.Liquid"/> tile, which a path cut through the liquid leaves.
         /// </summary>
-        private readonly Dictionary<int, byte> _coreBank = new();
+        private readonly Dictionary<int, byte> _underLiquid = new();
 
         private readonly Dictionary<Vector2i, List<KsPlanetPlacement>> _placements = new();
 
@@ -601,31 +616,24 @@ public sealed class KsPlanetRegionGenerator
                         return;
 
                     var value = river.Noise.Sample(px, py);
+                    var onBank = value >= river.BankThreshold;
+                    var onCore = value >= river.CoreThreshold && !river.IsCrossing(px, py);
 
-                    if (value < river.BankThreshold && value < river.CoreThreshold)
+                    if (!onBank && !onCore)
                         return;
 
                     var bank = river.BankTile ?? _tiles[index];
 
-                    if (value >= river.BankThreshold)
+                    if (onBank)
                         SetTile(index, bank);
 
-                    if (value < river.CoreThreshold ||
-                        river.Crossing != null && river.Crossing.Sample(px, py) >= river.CrossingThreshold)
-                    {
-                        return;
-                    }
-
-                    if (river.CoreTile is { } core)
-                        SetTile(index, core);
-
-                    if (river.CoreEntity == NoEntity)
+                    if (!onCore)
                         return;
 
-                    _entities[index] = river.CoreEntity;
-                    _flags[index] |= TileFlags.Blocking | TileFlags.Barrier | TileFlags.RiverCore;
-                    _coreBank[index] = bank;
-                    cores.Add(index);
+                    Flood(index, river.CoreTile, river.CoreEntity, bank, blocking: !river.Walkable);
+
+                    if (river.CoreEntity != NoEntity)
+                        cores.Add(index);
                 });
 
                 if (river.ClearRadius > 0 && river.ClearTiles.Count > 0)
@@ -634,17 +642,18 @@ public sealed class KsPlanetRegionGenerator
         }
 
         /// <summary>
-        ///     Turns the river's clear tiles back to the base tile within its clear radius of its core, under the core
-        ///         included, so that a crossing cut through it later isn't one of them either.
+        ///     Turns the river's clear tiles back to the base tile within its clear radius of its core, the tile under the
+        ///         core included, so that a crossing cut through it later isn't one of them either.
         /// </summary>
         private void ClearAroundRiver(River river, List<int> cores)
         {
-            var distance = new Dictionary<int, int>();
+            // Walking steps from the nearest core, for every tile reached so far.
+            var steps = new Dictionary<int, int>();
             var frontier = new List<int>();
 
             foreach (var core in cores)
             {
-                distance[core] = 0;
+                steps[core] = 0;
                 frontier.Add(core);
             }
 
@@ -653,25 +662,24 @@ public sealed class KsPlanetRegionGenerator
             for (var i = 0; i < frontier.Count; i++)
             {
                 var index = frontier[i];
-                var steps = distance[index];
 
                 if (river.ClearTiles.Contains(_tiles[index]))
                     SetTile(index, _gen._baseTile);
 
-                if (_coreBank.TryGetValue(index, out var bank) && river.ClearTiles.Contains(bank))
-                    _coreBank[index] = _gen._baseTile;
+                if (_underLiquid.TryGetValue(index, out var under) && river.ClearTiles.Contains(under))
+                    _underLiquid[index] = _gen._baseTile;
 
-                if (steps == river.ClearRadius)
+                if (steps[index] == river.ClearRadius)
                     continue;
 
                 Neighbours(index, neighbours, 0, _side);
 
                 foreach (var neighbour in neighbours)
                 {
-                    if (neighbour < 0 || distance.ContainsKey(neighbour))
+                    if (neighbour < 0 || steps.ContainsKey(neighbour))
                         continue;
 
-                    distance[neighbour] = steps + 1;
+                    steps[neighbour] = steps[index] + 1;
                     frontier.Add(neighbour);
                 }
             }
@@ -732,7 +740,7 @@ public sealed class KsPlanetRegionGenerator
                         : layer.Entities[(int) (_gen.Hash01(layer.Salt + 1000, px, py) * layer.Entities.Length)];
 
                     if (barrier)
-                        _flags[index] |= TileFlags.Blocking | TileFlags.Barrier;
+                        _flags[index] |= layer.Walkable ? TileFlags.Barrier : TileFlags.Blocking | TileFlags.Barrier;
                 });
             }
         }
@@ -1234,16 +1242,36 @@ public sealed class KsPlanetRegionGenerator
         }
 
         /// <summary>
-        ///     Takes whatever is on a tile off it, and leaves a river's core as its bank.
+        ///     Puts a liquid entity on a tile, over <paramref name="tile"/> if one is given. Flora and mobs keep back from
+        ///         it; if it is <paramref name="blocking"/> a path may be cut through it, which leaves <paramref name="under"/>.
+        /// </summary>
+        private void Flood(int index, byte? tile, byte entity, byte under, bool blocking)
+        {
+            if (tile is { } liquidTile)
+                SetTile(index, liquidTile);
+
+            if (entity == NoEntity)
+                return;
+
+            _entities[index] = entity;
+            _flags[index] |= TileFlags.Barrier | TileFlags.Liquid;
+            _underLiquid[index] = under;
+
+            if (blocking)
+                _flags[index] |= TileFlags.Blocking;
+        }
+
+        /// <summary>
+        ///     Takes whatever is on a tile off it, and leaves a liquid as the tile under it.
         /// </summary>
         private void Clear(int index, bool reserve)
         {
             _entities[index] = NoEntity;
 
-            if ((_flags[index] & TileFlags.RiverCore) != 0 && _coreBank.TryGetValue(index, out var bank))
-                _tiles[index] = bank;
+            if ((_flags[index] & TileFlags.Liquid) != 0 && _underLiquid.TryGetValue(index, out var under))
+                _tiles[index] = under;
 
-            _flags[index] &= ~(TileFlags.Blocking | TileFlags.RiverCore | TileFlags.Barrier);
+            _flags[index] &= ~(TileFlags.Blocking | TileFlags.Liquid | TileFlags.Barrier);
 
             if (_gen._barrierTiles.Contains(_tiles[index]))
                 _flags[index] |= TileFlags.Barrier;

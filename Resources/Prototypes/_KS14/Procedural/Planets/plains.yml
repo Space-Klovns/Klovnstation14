@@ -1,4 +1,4 @@
-# Temperate world, -512 to 512: grassland over dirt, rock outcrops, woods, and rivers of water
+# Temperate world, -512 to 512: grassland over dirt, rock outcrops, woods, ponds, and rivers of water
 # that break in places so they can be crossed.
 - type: ksPlanet
   id: PlainsPlanet
@@ -15,6 +15,8 @@
       fractalType: None
   rivers:
   - coreEntity: FloorWaterEntity
+    # Water can be waded through, so no path is cut across it
+    walkable: true
     coreThreshold: 0.95
     bankTile: FloorPlanetDirt
     bankThreshold: 0.9
@@ -50,6 +52,22 @@
       octaves: 5
       cellularDistanceFunction: Euclidean
       cellularReturnType: Distance2
+  # Ponds and small lakes
+  - barrier: true
+    walkable: true
+    entities:
+    - FloorWaterEntity
+    allowedTiles:
+    - FloorPlanetGrass
+    - FloorPlanetDirt
+    threshold: 0.5
+    noise:
+      seed: 5
+      frequency: 0.02
+      fractalType: FBm
+      octaves: 5
+      lacunarity: 2
+      gain: 0.4
   # Woods, thinning out towards their edges and standing back from water and rock
   - entities:
     - FloraTree

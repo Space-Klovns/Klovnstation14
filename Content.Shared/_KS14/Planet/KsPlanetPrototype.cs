@@ -194,10 +194,18 @@ public sealed partial class KsPlanetRiver
     public ProtoId<ContentTileDefinition>? CoreTile;
 
     /// <summary>
-    ///     Spawned along the river proper. A river with one is a barrier that crossings and connectivity cut through.
+    ///     Spawned along the river proper. A river with one is a barrier that crossings and, unless it is
+    ///         <see cref="Walkable"/>, connectivity cut through.
     /// </summary>
     [DataField]
     public EntProtoId? CoreEntity;
+
+    /// <summary>
+    ///     Whether <see cref="CoreEntity"/> can be walked through, as water can. It still keeps flora and mobs back, but
+    ///         no path is cut through it.
+    /// </summary>
+    [DataField]
+    public bool Walkable;
 
     /// <summary>
     ///     Where this passes <see cref="CrossingThreshold"/>, the river proper is left out. Lower frequency gives longer
@@ -273,6 +281,13 @@ public sealed partial class KsPlanetEntityLayer
     /// </summary>
     [DataField]
     public bool Barrier;
+
+    /// <summary>
+    ///     For a <see cref="Barrier"/> layer that can be walked through, such as ponds: flora and mobs still keep their
+    ///         distance from it, but no path is cut through it.
+    /// </summary>
+    [DataField]
+    public bool Walkable;
 
     /// <summary>
     ///     Tiles from the nearest barrier (entity or <see cref="KsPlanetPrototype.BarrierTiles"/>) inside which nothing of
