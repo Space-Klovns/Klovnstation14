@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Server._KS14.Extraction.Generation;
 
 namespace Content.Server._KS14.Extraction.Security;
@@ -53,28 +54,16 @@ public sealed class KsRaidWayOutGuard
     /// </summary>
     private int CountInsertionsOut(List<Vector2i>? extraTiles)
     {
-        var reached = new HashSet<Vector2i>();
-        var queue = new Queue<Vector2i>();
-        foreach (var extraction in _raidMapComponent.ExtractionTiles)
-        {
-            if (IsWalkable(extraction, extraTiles) && reached.Add(extraction))
-                queue.Enqueue(extraction);
-        }
-
-        while (queue.TryDequeue(out var tile))
-        {
-            foreach (var offset in KsRaidTileSystem.Neighbours)
-            {
-                var next = tile + offset;
-                if (IsWalkable(next, extraTiles) && reached.Add(next))
-                    queue.Enqueue(next);
-            }
-        }
+        bool IsWalkableHere(Vector2i tile) => IsWalkable(tile, extraTiles);
+        var reached = KsRaidReach.WalkingDistance(
+            _raidMapComponent.ExtractionTiles.Where(IsWalkableHere),
+            IsWalkableHere,
+            _raidMapComponent.Distance.Count);
 
         var count = 0;
         foreach (var insertion in _raidMapComponent.InsertionTiles)
         {
-            if (reached.Contains(insertion))
+            if (reached.ContainsKey(insertion))
                 count++;
         }
 

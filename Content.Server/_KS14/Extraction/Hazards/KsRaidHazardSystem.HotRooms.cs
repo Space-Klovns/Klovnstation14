@@ -58,6 +58,8 @@ public sealed partial class KsRaidHazardSystem
             KsRaidReserve.Security);
 
         var taken = new HashSet<Vector2i>();
+        // The reach with only `taken` away: the same for every candidate until a room is soaked.
+        Dictionary<Vector2i, int>? reachBefore = null;
         var signed = new HashSet<Vector2i>();
         var perZone = new Dictionary<int, int>();
         foreach (var (zone, groupRooms) in groups)
@@ -83,11 +85,13 @@ public sealed partial class KsRaidHazardSystem
                     break;
 
                 var room = raidMap.Comp.Rooms[roomIndex];
-                if (IsCutRoom(raidMap.Comp, tiles, taken, room))
+                reachBefore ??= GetReach(raidMap.Comp, tiles, taken);
+                if (IsCutRoom(raidMap.Comp, tiles, taken, reachBefore, room))
                     continue;
 
                 SoakRoom(raidMap, grid, settings, theme.Zones[zone].LootContainers, hazardComponent, roomIndex, tiles, signed, random);
                 taken.UnionWith(room.Tiles);
+                reachBefore = null;
                 perZone[zone] = perZone.GetValueOrDefault(zone) + 1;
                 placed++;
             }
@@ -124,58 +128,35 @@ public sealed partial class KsRaidHazardSystem
     }
 
     /// <summary>
-    ///     Whether taking the room's tiles away (and those of the hot rooms already chosen) leaves some tile that can be
-    ///         walked to from an insertion unreachable.
+    ///     Whether taking the room's tiles away as well as <paramref name="taken"/> (those of the hot rooms already chosen)
+    ///         leaves some tile of <paramref name="before"/> unreachable.
     /// </summary>
+    /// <param name="before">The reach with only <paramref name="taken"/> away (<see cref="GetReach"/>).</param>
     private static bool IsCutRoom(
         KsRaidMapComponent raidMap,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> taken,
+        Dictionary<Vector2i, int> before,
         KsRaidRoom room)
     {
-        var before = GetReach(raidMap, tiles, taken);
         var removed = new HashSet<Vector2i>(taken);
         removed.UnionWith(room.Tiles);
-        var after = GetReach(raidMap, tiles, removed);
-
-        foreach (var tile in before)
-        {
-            if (!removed.Contains(tile) && !after.Contains(tile))
-                return true;
-        }
-
-        return false;
+        return KsRaidReach.CutsOff(before.Keys, removed, GetReach(raidMap, tiles, removed));
     }
 
     /// <summary>
-    ///     Every tile walked to from the insertions without stepping on a removed one.
+    ///     Every tile walked to from the insertions over standable floor (<see cref="KsRaidTileSystem.IsWalkable"/>)
+    ///         without stepping on a removed one.
     /// </summary>
-    private static HashSet<Vector2i> GetReach(
+    private static Dictionary<Vector2i, int> GetReach(
         KsRaidMapComponent raidMap,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> removed)
     {
-        var reach = new HashSet<Vector2i>();
-        var frontier = new Queue<Vector2i>();
-        foreach (var start in raidMap.InsertionTiles)
-        {
-            if (!removed.Contains(start) && reach.Add(start))
-                frontier.Enqueue(start);
-        }
-
-        while (frontier.TryDequeue(out var tile))
-        {
-            foreach (var offset in KsRaidTileSystem.Neighbours)
-            {
-                var next = tile + offset;
-                if (removed.Contains(next) || !KsRaidTileSystem.IsWalkable(tiles, next) || !reach.Add(next))
-                    continue;
-
-                frontier.Enqueue(next);
-            }
-        }
-
-        return reach;
+        return KsRaidReach.WalkingDistance(
+            raidMap.InsertionTiles.Where(start => !removed.Contains(start)),
+            tile => !removed.Contains(tile) && KsRaidTileSystem.IsWalkable(tiles, tile),
+            tiles.Count);
     }
 
     /// <summary>

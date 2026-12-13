@@ -123,36 +123,15 @@ public sealed partial class KsRaidBreachSystem
         IEnumerable<Vector2i> sources,
         HashSet<Vector2i> removed)
     {
-        var walk = new Dictionary<Vector2i, int>();
-        var queue = new Queue<Vector2i>();
-        foreach (var source in sources)
-        {
-            if (!removed.Contains(source) && walk.TryAdd(source, 0))
-                queue.Enqueue(source);
-        }
-
-        while (queue.TryDequeue(out var tile))
-        {
-            foreach (var offset in KsRaidTileSystem.Neighbours)
-            {
-                var next = tile + offset;
-                if (raidMap.Distance.ContainsKey(next) && !removed.Contains(next) && walk.TryAdd(next, walk[tile] + 1))
-                    queue.Enqueue(next);
-            }
-        }
-
-        return walk;
+        return KsRaidReach.WalkingDistance(
+            sources.Where(source => !removed.Contains(source)),
+            tile => raidMap.Distance.ContainsKey(tile) && !removed.Contains(tile),
+            raidMap.Distance.Count);
     }
 
     private static bool ReachesEverything(KsRaidMapComponent raidMap, Dictionary<Vector2i, int> reach, HashSet<Vector2i> removed)
     {
-        foreach (var tile in raidMap.Distance.Keys)
-        {
-            if (!removed.Contains(tile) && !reach.ContainsKey(tile))
-                return false;
-        }
-
-        return true;
+        return !KsRaidReach.CutsOff(raidMap.Distance.Keys, removed, reach);
     }
 
     private static bool ReachesAll(Dictionary<Vector2i, int> reach, List<Vector2i> tiles)
