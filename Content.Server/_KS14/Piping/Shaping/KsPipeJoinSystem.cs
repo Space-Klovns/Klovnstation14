@@ -1,13 +1,14 @@
 using Content.Server.Atmos.Piping.Components;
-using Content.Server.NodeContainer.Nodes;
+using Content.Shared._Starlight.Atmos;
 using Content.Shared.Atmos;
 using Content.Shared.NodeContainer;
 
 namespace Content.Server._KS14.Piping.Shaping;
 
 /// <summary>
-/// Decides which neighbouring entities with pipe nodes (pipes and devices alike) a pipe being shaped joins. Shaping code (<see cref="KsPipeShapeSpawnerSystem"/>
-/// today, pipes that reshape themselves later) asks here rather than deciding for itself, so every shaper agrees.
+/// Decides which neighbours a pipe being shaped joins: other shapers' networks, and existing entities with pipe nodes
+/// (pipes and devices alike, gas or plumbing). Shaping code asks here rather than deciding for itself, so every shaper
+/// applies the same rule.
 /// </summary>
 public sealed partial class KsPipeJoinSystem : EntitySystem
 {
@@ -28,37 +29,46 @@ public sealed partial class KsPipeJoinSystem : EntitySystem
     }
 
     /// <summary>
-    /// The colour of an existing entity, for <see cref="ColorsCompatible"/>; null if it has none.
+    /// Whether two networks may join: same node group and layer, and compatible colours.
     /// </summary>
-    public Color? GetColor(EntityUid uid)
+    public static bool NetworksCompatible(KsPipeNetwork first, KsPipeNetwork second)
     {
-        return _pipeColorQuery.TryComp(uid, out var pipeColorComponent) ? pipeColorComponent.Color : null;
+        return first.NodeGroup == second.NodeGroup
+               && first.Layer == second.Layer
+               && ColorsCompatible(first.Color, second.Color);
     }
 
     /// <summary>
-    /// Whether an existing entity has a pipe node that joins <paramref name="network"/> from the neighbouring tile:
-    /// same node group and layer, a compatible colour, and pointing <paramref name="towards"/> it.
+    /// Whether an existing anchored entity joins <paramref name="network"/> from the neighbouring tile: it has a pipe
+    /// node of the same node group and layer pointing <paramref name="towards"/> it, and a compatible colour. Any node
+    /// counts, so a device joins through whichever of its nodes points back (a pump's outlet, say), closed valves
+    /// included, since they link once opened.
     /// </summary>
     /// <remarks>
-    /// Any node counts, so a device joins through whichever of its nodes points back (a pump's outlet, say).
-    /// The node must already point back, because nothing reshapes an existing pipe yet. Once pipes can, a node that
-    /// could be reshaped to point back joins too, and this is where that goes.
+    /// TODO: the node must already point back because nothing reshapes an existing pipe yet. Once pipes reshape
+    /// themselves, a pipe that could turn to point back joins too, and that belongs here.
     /// </remarks>
     public bool CanJoin(EntityUid uid, KsPipeNetwork network, PipeDirection towards)
     {
         if (!_nodeContainerQuery.TryComp(uid, out var nodeContainerComponent))
             return false;
 
+        // Rotated as PipeRestrictOverlapSystem does, since IPipeNode only exposes the unrotated direction.
+        var rotation = EntityManager.TransformQuery.GetComponent(uid).LocalRotation;
         foreach (var node in nodeContainerComponent.Nodes.Values)
         {
-            // The same test PipeNode uses to link, plus colour.
-            if (node is PipeNode pipeNode
-                && pipeNode.NodeGroupID == network.NodeGroup
-                && pipeNode.CurrentPipeLayer == network.Layer
-                && pipeNode.CurrentPipeDirection.HasDirection(towards))
+            if (node is IPipeNode pipeNode
+                && node.NodeGroupID == network.NodeGroup
+                && pipeNode.Layer == network.Layer
+                && pipeNode.Direction.RotatePipeDirection(rotation).HasDirection(towards))
                 return ColorsCompatible(network.Color, GetColor(uid));
         }
 
         return false;
+    }
+
+    private Color? GetColor(EntityUid uid)
+    {
+        return _pipeColorQuery.TryComp(uid, out var pipeColorComponent) ? pipeColorComponent.Color : null;
     }
 }
