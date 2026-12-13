@@ -1,13 +1,11 @@
-using System.Threading;
-
 namespace Content.Server._KS14.Extraction.Purge;
 
 /// <summary>
 ///     On a raid map with a purge clock: which of its sequence's stages have been announced, and which comes next.
-///         Raid maps are never saved, so none of this is a <c>[DataField]</c>. Marks, not absolute times: nothing here
-///         shifts when the clock's end moves or the map is paused.
+///         Raid maps are never saved, so none of this is a <c>[DataField]</c>. The next stage's time is absolute and
+///         <c>AutoPausedField</c>, so a paused map delays it by as long as it was paused.
 /// </summary>
-[RegisterComponent, Access(typeof(KsRaidPurgeSystem))]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsRaidPurgeSystem))]
 public sealed partial class KsRaidPurgeScheduleComponent : Component
 {
     /// <summary>
@@ -24,7 +22,8 @@ public sealed partial class KsRaidPurgeScheduleComponent : Component
     public TimeSpan? Next;
 
     /// <summary>
-    ///     Cancels the timer that announces <see cref="Next"/>.
+    ///     When <see cref="Next"/> is announced; compared with the time in <c>Update</c>. Null if there is none.
     /// </summary>
-    public CancellationTokenSource? Timer;
+    [ViewVariables, AutoPausedField]
+    public TimeSpan? NextTime;
 }

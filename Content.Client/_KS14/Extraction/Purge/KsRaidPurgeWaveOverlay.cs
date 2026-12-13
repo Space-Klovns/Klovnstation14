@@ -1,5 +1,4 @@
 using System.Numerics;
-using Content.Client._KS14.Portal;
 using Content.Shared._KS14.Extraction.Purge;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
@@ -24,8 +23,7 @@ public sealed class KsRaidPurgeWaveOverlay(ShaderInstance waveShader) : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        if (KsPortalRenderSystem.PassActive
-            || args.Viewport.Eye == null
+        if (args.Viewport.Eye == null
             || Pulse == null
             || args.MapId != Origin.MapId
             || Radius <= 0f)
