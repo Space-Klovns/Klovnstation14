@@ -40,6 +40,7 @@
       path: /Audio/Effects/teleport_arrival.ogg
 
 # A violent tear in the void, in place of the quiet flash: where a decohered mob is wrenched out and where it lands.
+# The crack itself is a post-shader over the blank canvas layer, which KsBluespaceTear scales to its size.
 - type: entity
   parent: KsBaseEffectTravel
   id: KsEffectDecoherenceCrackle
@@ -48,6 +49,16 @@
   components:
   - type: TimedDespawn
     lifetime: 1
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _KS14/Effects/BluespaceTear/tear.rsi
+      state: canvas
+      map: [ enum.KsBluespaceTearLayers.Canvas ]
+    - shader: unshaded
+      sprite: Effects/sparks.rsi
+      state: sparks
   - type: PointLight
     radius: 6
     energy: 14
@@ -55,6 +66,7 @@
   - type: EmitSoundOnSpawn
     sound:
       path: /Audio/Effects/Lightning/lightningbolt.ogg
+  - type: KsBluespaceTear
 
 # Held on a pad or beacon while someone charges it.
 - type: entity
