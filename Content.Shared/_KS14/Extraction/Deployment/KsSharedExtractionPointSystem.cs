@@ -1,82 +1,50 @@
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.DoAfter;
 using Content.Shared.Examine;
-using Content.Shared.Interaction;
-using Content.Shared.Popups;
-using Robust.Shared.Audio;
-using Robust.Shared.Audio.Systems;
 
 namespace Content.Shared._KS14.Extraction.Deployment;
 
 /// <summary>
 ///     The extraction point's side of using it, run by both: the client predicts the point locking on (popup, sound,
 ///         do-after) or refusing, and its examine text, from whether the server networks it as live. Taking anyone
-///         out of the raid is the server's alone (<see cref="Extract"/>).
+///         out of the raid is the server's alone (<see cref="KsRaidChargedUseSystem{TComp,TDoAfterEvent}.TryComplete"/>).
 /// </summary>
-public abstract partial class KsSharedExtractionPointSystem : EntitySystem
+public abstract partial class KsSharedExtractionPointSystem : KsRaidChargedUseSystem<KsExtractionPointComponent, KsRaidExtractDoAfterEvent>
 {
-    [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
-    [Dependency] private SharedPopupSystem _popupSystem = default!;
-    [Dependency] private SharedAudioSystem _audioSystem = default!;
-
-    [SubscribeLocalEvent]
-    private void OnActivate(Entity<KsExtractionPointComponent> entity, ref ActivateInWorldEvent args)
+    protected override KsRaidChargedUse GetChargedUse(KsExtractionPointComponent component)
     {
-        if (args.Handled || !args.Complex)
-            return;
-
-        args.Handled = true;
-
-        if (!CanUse(entity, args.User))
-            return;
-
-        var doAfter = new DoAfterArgs(EntityManager, args.User, entity.Comp.ExtractDelay, new KsRaidExtractDoAfterEvent(), entity, target: entity)
-        {
-            BreakOnMove = true,
-            BreakOnDamage = true,
-            NeedHand = false,
-            DistanceThreshold = 1.5f,
-        };
-
-        if (!_doAfterSystem.TryStartDoAfter(doAfter))
-            return;
-
-        _popupSystem.PopupEntity(KsPopupMessage.Create(entity.Comp.ChargingMessage, ("user", args.User)), entity, type: PopupType.Medium);
-        _audioSystem.PlayPredicted(entity.Comp.ChargeSound, entity, args.User);
+        return new KsRaidChargedUse(component.ExtractDelay, component.DistanceThreshold, component.ChargeSound,
+            component.RefuseSound, component.ChargingMessage);
     }
 
-    [SubscribeLocalEvent]
-    private void OnExtractDoAfter(Entity<KsExtractionPointComponent> entity, ref KsRaidExtractDoAfterEvent args)
+    protected override KsRaidExtractDoAfterEvent CreateDoAfterEvent()
     {
-        if (args.Handled || args.Cancelled)
-            return;
-
-        args.Handled = true;
-
-        // The raid may have ended, or the point's condition failed, while it locked on.
-        if (!CanUse(entity, args.User))
-            return;
-
-        Extract(entity, args.User);
+        return new KsRaidExtractDoAfterEvent();
     }
 
     /// <summary>
-    ///     Whether the user may use the point now: the raid is open and no condition of the point's kind refuses. A refusal
-    ///         is shown to the user, in the kind's own words.
+    ///     The raid is open and no condition of the point's kind refuses; a refusal is in the kind's own words.
     /// </summary>
-    private bool CanUse(Entity<KsExtractionPointComponent> point, EntityUid userUid)
+    protected override bool TryUse(Entity<KsExtractionPointComponent> entity, EntityUid userUid)
     {
-        if (!point.Comp.Live)
+        if (!entity.Comp.Live)
         {
-            Refuse(point, userUid);
+            Refuse(entity, userUid);
             return false;
         }
 
-        if (CanExtract(point, userUid, out var refusal))
+        if (CanExtract(entity, userUid, out var refusal))
             return true;
 
-        Refuse(point, userUid, refusal.Refusal, refusal.RefuseSound);
+        Refuse(entity, userUid, refusal.Refusal, refusal.RefuseSound);
         return false;
+    }
+
+    /// <summary>
+    ///     The point is dead.
+    /// </summary>
+    protected override KsPopupMessage GetRefusal(Entity<KsExtractionPointComponent> entity)
+    {
+        return KsPopupMessage.Create(entity.Comp.DeadMessage);
     }
 
     /// <summary>
@@ -92,14 +60,6 @@ public abstract partial class KsSharedExtractionPointSystem : EntitySystem
         return !answer.Refused;
     }
 
-    /// <summary>
-    ///     Takes the user to a return point, or refuses them if that can't be done after all. Server only: return points
-    ///         are server knowledge, and the move between maps is not predicted.
-    /// </summary>
-    protected virtual void Extract(Entity<KsExtractionPointComponent> point, EntityUid userUid)
-    {
-    }
-
     [SubscribeLocalEvent]
     private void OnExamined(Entity<KsExtractionPointComponent> entity, ref ExaminedEvent args)
     {
@@ -111,30 +71,6 @@ public abstract partial class KsSharedExtractionPointSystem : EntitySystem
         // What a live point is waiting for.
         if (entity.Comp.Live && !CanExtract(entity, args.Examiner, out var refusal) && refusal.Refusal is { } reason)
             args.PushMarkup(reason.Format(EntityManager));
-    }
-
-    /// <summary>
-    ///     The point turns the user away: dead, or with the reason its kind gave.
-    /// </summary>
-    /// <param name="message">
-    ///     The reason; the point being dead if null.
-    /// </param>
-    /// <param name="sound">
-    ///     The sound of the refusal; the point's own if null.
-    /// </param>
-    /// <param name="predicted">
-    ///     Whether the user's client runs this too, and has shown it at once: the server's copy is then matched to it.
-    ///         False for a refusal only the server can know, whose sound the server plays to the user as well.
-    /// </param>
-    protected void Refuse(Entity<KsExtractionPointComponent> point, EntityUid userUid, KsPopupMessage? message = null, SoundSpecifier? sound = null, bool predicted = true)
-    {
-        _popupSystem.PopupEntity(message ?? KsPopupMessage.Create(point.Comp.DeadMessage), point, userUid, type: PopupType.SmallCaution);
-
-        sound ??= point.Comp.RefuseSound;
-        if (predicted)
-            _audioSystem.PlayPredicted(sound, point, userUid);
-        else
-            _audioSystem.PlayPvs(sound, point);
     }
 
     /// <summary>

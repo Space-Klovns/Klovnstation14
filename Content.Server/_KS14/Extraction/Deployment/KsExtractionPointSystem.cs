@@ -14,11 +14,9 @@ public sealed partial class KsExtractionPointSystem : KsSharedExtractionPointSys
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
     [Dependency] private KsRaidTravelSystem _travelSystem = default!;
 
-    protected override void Extract(Entity<KsExtractionPointComponent> point, EntityUid userUid)
+    protected override bool TryComplete(Entity<KsExtractionPointComponent> entity, EntityUid userUid)
     {
-        // The client does not run this, so the refusal is the server's alone.
-        if (!TryExtract(userUid, point))
-            Refuse(point, userUid, predicted: false);
+        return TryExtract(userUid, entity);
     }
 
     /// <summary>

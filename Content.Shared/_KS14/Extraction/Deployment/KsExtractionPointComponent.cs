@@ -14,13 +14,19 @@ public sealed partial class KsExtractionPointComponent : Component
     public TimeSpan ExtractDelay = TimeSpan.FromSeconds(8);
 
     /// <summary>
+    ///     How far the user may step from the point while it locks on; null for any distance.
+    /// </summary>
+    [DataField]
+    public float? DistanceThreshold = 1.5f;
+
+    /// <summary>
     ///     Played to everyone near when someone takes hold and the point locks on.
     /// </summary>
     [DataField]
     public SoundSpecifier? ChargeSound;
 
     /// <summary>
-    ///     Played when the point is dead and refuses someone.
+    ///     Played to the user when the point refuses them, unless its kind gives a sound of its own.
     /// </summary>
     [DataField]
     public SoundSpecifier? RefuseSound;
@@ -46,6 +52,6 @@ public sealed partial class KsExtractionPointComponent : Component
     /// <summary>
     ///     The raid it stands in is open, as the server last saw it.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public bool Live;
 }
