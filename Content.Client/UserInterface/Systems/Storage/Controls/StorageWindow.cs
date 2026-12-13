@@ -142,20 +142,31 @@ public sealed partial class StorageWindow : BaseWindow
                     Children =
                     {
                         _sidebar,
-                        new Control
+                        // KS14 start: the slot row (StorageWindow.Klovn.Slots.cs) sits above the grid
+                        new BoxContainer
                         {
+                            Orientation = BoxContainer.LayoutOrientation.Vertical,
                             Children =
                             {
-                                _backgroundGrid,
-                                _pieceGrid
+                                _ksSlotRow,
+                                new Control
+                                {
+                                    Children =
+                                    {
+                                        _backgroundGrid,
+                                        _pieceGrid
+                                    }
+                                }
                             }
                         }
+                        // KS14 end
                     }
                 }
             }
         };
 
         AddChild(container);
+        KsInitializeSlotRow(); // KS14
     }
 
     protected override void OnThemeUpdated()
@@ -178,6 +189,7 @@ public sealed partial class StorageWindow : BaseWindow
     {
         Visible = entity != null;
         StorageEntity = entity;
+        _ksSlotRowStale = true; // KS14
         if (entity == null)
             return;
 
@@ -388,6 +400,7 @@ public sealed partial class StorageWindow : BaseWindow
     public void FlagDirty()
     {
         _isDirty = true;
+        _ksSlotRowStale = true; // KS14
     }
 
     public void RemoveGrid(ItemGridPiece control)
@@ -518,6 +531,8 @@ public sealed partial class StorageWindow : BaseWindow
             _isDirty = false;
             BuildItemPieces();
         }
+
+        KsUpdateSlotRow(); // KS14
 
         var containerSystem = _entity.System<SharedContainerSystem>();
 

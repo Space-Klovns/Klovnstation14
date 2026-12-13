@@ -14,6 +14,7 @@ using Content.Shared.FixedPoint;
 using Robust.Client.Graphics;
 using static Robust.Client.UserInterface.Controls.BoxContainer;
 using Robust.Client.GameObjects;
+using Content.Client._KS14.Chemistry.ChemMaster; // KS14
 
 namespace Content.Client.Chemistry.UI
 {
@@ -98,6 +99,8 @@ namespace Content.Client.Chemistry.UI
             // Starlight-start: Plumbing valve
             ValveButton.OnPressed += _ => OnToggleValveButtonPressed?.Invoke();
             // Starlight-end
+
+            KsInitializeRemember(); // KS14
         }
 
         private ReagentButton MakeReagentButton(string text, ChemMasterReagentAmount amount, ReagentId id, bool isBuffer, string styleClass)
@@ -149,8 +152,8 @@ namespace Content.Client.Chemistry.UI
         {
             var castState = (ChemMasterBoundUserInterfaceState)state;
 
-            if (castState.UpdateLabel)
-                LabelLine = GenerateLabel(castState);
+            if (_ksLabel.TryGetLabel(castState, LabelLineEdit.HasKeyboardFocus(), () => GenerateLabel(castState), out var ksLabel)) // KS14: was castState.UpdateLabel -> GenerateLabel
+                LabelLine = ksLabel;
 
             // Ensure the Panel Info is updated, including UI elements for Buffer Volume, Output Container and so on
             UpdatePanelInfo(castState);
@@ -168,6 +171,7 @@ namespace Content.Client.Chemistry.UI
             }
 
             InputEjectButton.Disabled = castState.InputContainerInfo is null;
+            KsUpdateRelabel(castState); // KS14
             OutputEjectButton.Disabled = castState.OutputContainerInfo is null;
             CreateBottleButton.Disabled = castState.OutputContainerInfo?.Reagents == null;
 
@@ -195,30 +199,20 @@ namespace Content.Client.Chemistry.UI
                 _ => 0,
             };
 
-            PillDosage.Value = (int)Math.Min(outputVolume, castState.PillDosageLimit);
-
-            PillTypeButtons[castState.SelectedPillType].Pressed = true;
-
+            // KS14 start: remembered values beat the computed ones, and a box being typed in is left alone.
+            // Limits are set before the values, since OverrideValue refuses what they don't allow.
+            // Previously set through Value, which raised ValueChanged, limits after.
             PillNumber.IsValid = x => x >= 0 && x <= pillNumberMax;
             PillDosage.IsValid = x => x > 0 && x <= castState.PillDosageLimit;
             BottleDosage.IsValid = x => x >= 0 && x <= bottleAmountMax;
 
-            if (PillNumber.Value > pillNumberMax)
-                PillNumber.Value = pillNumberMax;
-            if (BottleDosage.Value > bottleAmountMax)
-                BottleDosage.Value = bottleAmountMax;
+            KsShowSpin(PillDosage, KsChemMasterOutputFields.PillDosage(castState, outputVolume));
 
-            // Avoid division by zero
-            if (PillDosage.Value > 0)
-            {
-                PillNumber.Value = Math.Min(outputVolume / PillDosage.Value, pillNumberMax);
-            }
-            else
-            {
-                PillNumber.Value = 0;
-            }
+            PillTypeButtons[castState.SelectedPillType].Pressed = true;
 
-            BottleDosage.Value = Math.Min(bottleAmountMax, outputVolume);
+            KsShowSpin(PillNumber, KsChemMasterOutputFields.PillNumber(castState, outputVolume, pillNumberMax, PillDosage.Value));
+            KsShowSpin(BottleDosage, KsChemMasterOutputFields.BottleDosage(castState, outputVolume, bottleAmountMax));
+            // KS14 end
         }
         /// <summary>
         /// Generate a product label based on reagents in the buffer or beaker.

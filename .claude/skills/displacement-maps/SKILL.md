@@ -13,7 +13,7 @@ Nothing headless draws, so a displacement is only verified once someone has seen
 
 ## 1. Encoding
 
-The shader (`Resources/Textures/Shaders/displacement.swsl:11-15`; `displacement_unshaded.swsl` is identical plus
+The shader (`Resources/Textures/Shaders/displacement.swsl`; `displacement_unshaded.swsl` is identical plus
 `light_mode unshaded;` on line 1):
 
 ```glsl
@@ -30,13 +30,13 @@ COLOR.a *= displacementSample.a;
 | B | Ignored. Handy for marking edited pixels in an editor. |
 | A | **Multiplicative mask** on the layer's own alpha. 0 removes the pixel, 255 leaves it, in between fades. |
 
-- `displacementSize` is 127 in all three shader prototypes (`Resources/Prototypes/Shaders/displacement.yml:10,17,24`),
+- `displacementSize` is 127 in all three shader prototypes (`Resources/Prototypes/Shaders/displacement.yml`),
   so **one step from 128 is one sprite pixel**: R = 128+n reads from n px to the right of the output pixel, which
   makes the content appear to move **left** by n. Per upstream docs, G above 128 reads from below (content moves up).
   *Not verified by rendering here; confirm the sign of G with a tiny test map before authoring a big one.*
 - It is a read position, not a move: pixel X reads from Y. Reads that land outside the sprite are the
   [atlas bleed](#5-pitfalls-that-fail-silently) trap.
-- The map is sampled over the **target layer's quad** (`tCoord2` mixed between `displacementUV` corners, `.swsl:8`),
+- The map is sampled over the **target layer's quad** (`tCoord2` mixed between `displacementUV` corners, in `displacement.swsl`),
   so a map of any size stretches to cover the layer. Match sizes anyway (1 map px per sprite px), or offsets blur.
 - RGB is read even where alpha is 0. Keep RGB at 128 under transparent pixels so a masked edge doesn't
   pick up a stray offset if the map is ever filtered (filtering behaviour of the map texture: not checked).
@@ -44,8 +44,8 @@ COLOR.a *= displacementSample.a;
 ## 2. The RSI must not be sRGB
 
 The map's `meta.json` needs `"load": { "srgb": false }`. `TextureLoadParameters` defaults `Srgb = true`
-(`RobustToolbox/Robust.Shared/Graphics/TextureLoadParameters.cs:53`, and `RsiLoading.cs:306` `RsiJsonLoad(bool Srgb = true)`).
-The shader reads the map with raw `texture2D` (`displacement.swsl:12`), so an sRGB-loaded map is gamma-decoded
+(`RobustToolbox/Robust.Shared/Graphics/TextureLoadParameters.cs`, and `RsiLoading.cs` `RsiJsonLoad(bool Srgb = true)`).
+The shader reads the map with raw `texture2D` (`displacement.swsl`), so an sRGB-loaded map is gamma-decoded
 by the GPU: 128 no longer reads as 0.5, the whole sprite shifts and smears, and alpha mask edges shift too. No
 error, and `Tools/_KS14/validate_rsis.py` doesn't check it (no `srgb` in it). *The decode being done by the GPU on sample is inferred, not read.*
 
@@ -63,7 +63,7 @@ list copies its current frame into that shader's `displacementMap`/`displacement
 
 ### 3a. The helper: `DisplacementData` + `TryAddDisplacement`
 
-Used for anything the code builds layers for. YAML shape (`Content.Shared/DisplacementMap/DisplacementData.cs:5-19`):
+Used for anything the code builds layers for. YAML shape (`Content.Shared/DisplacementMap/DisplacementData.cs`):
 
 ```yaml
 displacement:                 # the field name depends on the owner, see below
@@ -74,10 +74,10 @@ displacement:                 # the field name depends on the owner, see below
   # shaderOverride: DisplacedDraw                  (default)
   # shaderOverrideUnshaded: DisplacedDrawUnshaded  (default)
 ```
-Real use: `Resources/Prototypes/Body/Species/human.yml:58-63` (`femaleDisplacements: { jumpsuit: { sizeMaps ... } }`).
+Real use: `Resources/Prototypes/Body/Species/human.yml` (`femaleDisplacements: { jumpsuit: { sizeMaps ... } }`).
 
 `DisplacementMapSystem.TryAddDisplacement(data, sprite, index, key, out displacementKey)`
-(`Content.Client/DisplacementMap/DisplacementMapSystem.cs:32`):
+(`Content.Client/DisplacementMap/DisplacementMapSystem.cs`):
 1. Removes any old `"<key>-displacement"` layer (`:44`, `:111-118`).
 2. Sets the shader on layer `index` (`:46-56`): `ShaderOverride`, or the unshaded variant if the layer is
    currently `unshaded`. Set `shaderOverride: null` to leave the shader alone.
@@ -86,16 +86,16 @@ Real use: `Resources/Prototypes/Body/Species/human.yml:58-63` (`femaleDisplaceme
 5. Picks the map whose key equals the layer RSI's width, else 32 (`:75-90`); warns on non-square RSIs.
 6. Inserts the copy layer **at `index`** and maps it as `"<key>-displacement"` (`:99-100`). It sits before the
    target, as required, and the target moves to `index + 1`. Callers that keep iterating must bump their index
-   (`ClientClothingSystem.cs:335-339` does `index++`; `VisualBodySystem.cs:210` passes `index + i + 1`).
+   (`ClientClothingSystem.cs` does `index++`; `VisualBodySystem.cs` passes `index + i + 1`).
 
 Who calls it, and where the data comes from:
 
 | Caller | `DisplacementData` comes from |
 | --- | --- |
-| `ClientClothingSystem.cs:335` | `InventoryComponent.Displacements` / `FemaleDisplacements` / `MaleDisplacements`, keyed by slot (`Content.Shared/Inventory/InventoryComponent.cs:41-53`) |
-| `HandsSystem.cs:329` | `HandsComponent.HandDisplacement` / `LeftHandDisplacement` / `RightHandDisplacement` (`HandsComponent.cs:86-98`) |
-| `VisualBodySystem.cs:210` | `VisualOrganMarkingsComponent.MarkingsDisplacement` (per body part, only for markings with `CanBeDisplaced`) |
-| `KsAlwaysDisplacedSystem.cs:33` | `KsAlwaysDisplaced.displacement` (fork, below) |
+| `ClientClothingSystem.cs` | `InventoryComponent.Displacements` / `FemaleDisplacements` / `MaleDisplacements`, keyed by slot (`Content.Shared/Inventory/InventoryComponent.cs`) |
+| `HandsSystem.cs` | `HandsComponent.HandDisplacement` / `LeftHandDisplacement` / `RightHandDisplacement` (`HandsComponent.cs`) |
+| `VisualBodySystem.cs` | `VisualOrganMarkingsComponent.MarkingsDisplacement` (per body part, only for markings with `CanBeDisplaced`) |
+| `KsAlwaysDisplacedSystem.cs` | `KsAlwaysDisplaced.displacement` (fork, below) |
 
 **`KsAlwaysDisplaced`** (`Content.Client/_KS14/DisplacementMap/`): client-only component, `displacement:` is a
 `DisplacementData`; at `ComponentStartup` it displaces **every layer the sprite has at that moment**, using the layer
@@ -103,14 +103,14 @@ index as the key (`"0"`, `"1"`...), and removes them on shutdown. Layers added l
 No prototype in `Resources/Prototypes` uses it today.
 
 `CloneLocalVisualsComponent.Displacement` (`Content.Shared/_KS14/CloneLocalVisuals/`, used by
-`_KsModule/.../nightmare.yml:78-83`) is a third consumer, but it doesn't use sprite layers: the overlay composites
+`_KsModule/.../nightmare.yml`) is a third consumer, but it doesn't use sprite layers: the overlay composites
 the clone to a render target and applies the unshaded displacement shader itself, scaling `displacementSize` by the viewport zoom
-(`CloneLocalVisualsOverlay.cs:216-220, 398-420`). Not a place to copy from for ordinary entities.
+(`CloneLocalVisualsOverlay.cs`). Not a place to copy from for ordinary entities.
 
 ### 3b. The manual layer form
 
 For a fixed entity (pods, effects) there is no helper to call. Write both layers in the prototype. The map layer is an ordinary RSI
-layer with `copyToShaderParameters`; the engine never draws it (`SpriteSystem.Render.cs:159-163`):
+layer with `copyToShaderParameters`; the engine never draws it (`SpriteSystem.Render.cs`):
 
 ```yaml
 - type: Sprite
@@ -121,7 +121,7 @@ layer with `copyToShaderParameters`; the engine never draws it (`SpriteSystem.Re
     shader: DisplacedDraw               # the target layer: needs a displacement shader, else nothing happens
     map: [ "paint" ]
 ```
-(`Resources/Prototypes/_KS14/Entities/Objects/SupplyPod/cargopods.yml:18-21`)
+(`Resources/Prototypes/_KS14/Entities/Objects/SupplyPod/cargopods.yml`)
 
 A static map is just the map layer carrying its data directly:
 
@@ -134,14 +134,14 @@ A static map is just the map layer carrying its data directly:
       parameterUV: displacementUV
 ```
 
-How it renders (`SpriteSystem.Render.cs:200-222`): look up the target by `layerKey`; **return silently if the target has
+How it renders (`SpriteSystem.Render.cs`): look up the target by `layerKey`; **return silently if the target has
 no shader** (`:205-206`); duplicate the shader if it is shared/immutable (`:208-209`); set `displacementMap` to the map layer's
 *current animation frame* and `displacementUV` to that frame's atlas rectangle. The engine's own remark: layers run in
-order, so the copying layer must come **before** the target or you get a one-frame delay (`SpriteLayerData.cs:45-47`).
+order, so the copying layer must come **before** the target or you get a one-frame delay (`SpriteLayerData.cs`).
 
-**Swapping maps at runtime** with `GenericVisualizer` (`cargopods.yml:44-58`): the visualizer sets the map layer's sprite/state, and
+**Swapping maps at runtime** with `GenericVisualizer` (`cargopods.yml`): the visualizer sets the map layer's sprite/state, and
 **must restate `copyToShaderParameters` every time**, because applying layer data without it sets the layer's
-`CopyToShaderParameters` back to null (`SpriteComponent.cs:634-645`). Forgetting it turns the map layer into a normal
+`CopyToShaderParameters` back to null (`SpriteComponent.cs`). Forgetting it turns the map layer into a normal
 visible layer and the target loses its map. (`supplypod.yml`'s `paint_displacement` visuals restate it for this reason.)
 
 ```yaml
@@ -156,12 +156,12 @@ Until the first visualizer write the map layer is blank, which `RenderLayer` ski
 shader sees in that case (an unset `displacementMap`) is not verified here; set an initial state if it matters.
 
 **Animated maps.** The map layer has its own animation timeline, advanced like any visible layer in
-`SpriteSystem.FrameUpdate` (`SpriteSystem.cs:204-229`), and only while the sprite is being drawn (`Render.cs:62-63`; a hidden,
+`SpriteSystem.FrameUpdate` (`SpriteSystem.cs`), and only while the sprite is being drawn (`SpriteSystem.Render.cs`; a hidden,
 off-screen or overlay-drawn sprite freezes). Consequences:
 - The target's own animation and the map's are independent. Sync them yourself by giving both the same delays.
-- **Setting a state restarts the animation** (`SpriteSystem.LayerSetters.cs:601-603`, `SpriteComponent.cs:548-550`), so a visualizer or
+- **Setting a state restarts the animation** (`SpriteSystem.LayerSetters.cs`, `SpriteComponent.cs`), so a visualizer or
   `LayerSetState` that sets the map's state starts a one-shot from frame 0. Re-setting the *same* state through a visualizer: not verified whether it restarts.
-- One-shot: `loop: false` on the map layer (`SpriteLayerData.cs:52`, honored at `SpriteComponent.cs:622` and
+- One-shot: `loop: false` on the map layer (`SpriteLayerData.cs`, honored at `SpriteComponent.cs` and
   `AdvanceFrameAnimation`, `:1694+`). It then **freezes on the last frame** (`:1737`), so make the last frame the resting
   look (a dissolve ends fully transparent; a "close" ends neutral). Looping maps need nothing.
 - The map layer must be `visible` (default true); hidden layers neither render nor animate (`FrameUpdate` skips `!layer.Visible`).
@@ -217,20 +217,20 @@ scratchpad, not the repo.
 
 | Symptom | Cause |
 | --- | --- |
-| Nothing happens at all | The target layer has no displacement shader (`HandleShaderLayer` returns, `Render.cs:205-206`). Manual form: add `shader: DisplacedDraw`. Also check `layerKey` names the *target*, and that the target has a `map:` key (`LayerMap[...]` lookup, `:203`). |
+| Nothing happens at all | The target layer has no displacement shader (`HandleShaderLayer` returns, `SpriteSystem.Render.cs`). Manual form: add `shader: DisplacedDraw`. Also check `layerKey` names the *target*, and that the target has a `map:` key (`LayerMap[...]` lookup, `:203`). |
 | Shader added but nothing displaced | Shader without a map layer: the uniform is unset. Always add both halves. |
 | Whole sprite shifted, smeared or washed | `load.srgb: false` missing on the map RSI (section 2). |
 | One-frame lag or never applies | The map layer is *after* its target in the layer list. Map layer index must be lower. |
-| Displacement vanishes after a state/visualizer change | The layer data lacked `copyToShaderParameters`, which nulls it (`SpriteComponent.cs:634-645`). |
+| Displacement vanishes after a state/visualizer change | The layer data lacked `copyToShaderParameters`, which nulls it (`SpriteComponent.cs`). |
 | Edge pixels show bits of neighbouring sprites | Offsets read outside the frame. The shader samples the **atlas** (`UV` covers the sub-rectangle of a shared atlas; `TEXTURE` is the whole atlas, the `shaders` skill, Built-ins), so a read past the edge hits the adjacent frame, not transparent. Keep offsets pointing inside the content, or leave a transparent margin in the target art. |
 | Sprite fades unexpectedly | `COLOR.a *= map.a`: the map's alpha multiplies the layer's own alpha, and layer `color` alpha on top. Opaque maps want alpha 255. |
-| Wrong map picked / looks stretched | `sizeMaps` keyed by the layer RSI **width**, falling back to 32 (`DisplacementMapSystem.cs:75-90`); non-square RSIs warn. Map size is not checked against the layer, it is stretched over it. |
+| Wrong map picked / looks stretched | `sizeMaps` keyed by the layer RSI **width**, falling back to 32 (`DisplacementMapSystem.cs`); non-square RSIs warn. Map size is not checked against the layer, it is stretched over it. |
 | "no 32x32 default" error, displacement skipped | `sizeMaps` lacks key 32 (`:69-73`). |
 | Displacement lands on the wrong layer, or on the map layer | Layer `index` shifts when layers are inserted before it. The helper's `index` must be the target's index at call time, and the target is `index + 1` afterwards. `KsAlwaysDisplaced` walks back-to-front for this reason. |
 | Unshaded layer still lit, or lit layer gone dark | The helper picks `DisplacedDrawUnshaded` only if the layer is `unshaded` *at that moment*; set `unshaded` before adding the displacement, not after. |
 | Animated map frozen | The sprite is not being drawn, or the map layer is `visible: false`. |
 | Displacement ignored for late-added layers | `KsAlwaysDisplaced` handles only layers present at startup. |
-| Layer with `DisplacedDraw` also needs a second shader | Not supported: one shader per layer (the helper's own TODO, `DisplacementMapSystem.cs:48-51`). `DisplacedStencilDraw` exists (`displacement.yml:1-10`) but nothing in this tree uses it. |
+| Layer with `DisplacedDraw` also needs a second shader | Not supported: one shader per layer (the helper's own TODO, `DisplacementMapSystem.cs`). `DisplacedStencilDraw` exists (`displacement.yml`) but nothing in this tree uses it. |
 
 ## 6. Testing
 

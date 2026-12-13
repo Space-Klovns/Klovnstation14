@@ -47,7 +47,7 @@ public sealed partial class PlumbingPillPressWindow : DefaultWindow
         DosageInput.Text = "10";
         SetDosageButton.OnPressed += _ =>
         {
-            if (!uint.TryParse(DosageInput.Text, out var val) || val < 1 || val > 20)
+            if (!uint.TryParse(DosageInput.Text, out var val) || val < 1 || val > PlumbingPillPressSetDosageMessage.KsMaxDosage /* KS14: was 20 */)
                 return;
             OnSetDosage?.Invoke(val);
         };

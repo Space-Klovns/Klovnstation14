@@ -34,6 +34,7 @@
     damage:
       types:
         Heat: 1
+  - type: KsPassesTransparent # through glass like a hitscan laser, unless aimed at it
 
 - type: entity
   name: laser bolt
@@ -83,4 +84,5 @@
         - Opaque
         - Impassable
   - type: Ammo
+  - type: KsPassesTransparent # through glass like a hitscan laser, unless aimed at it
 

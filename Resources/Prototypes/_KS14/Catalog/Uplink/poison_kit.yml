@@ -1,0 +1,13 @@
+# Replaces the nocturine bottle listing.
+- type: listing
+  id: UplinkKsPoisonKit
+  name: uplink-ks-poison-kit-name
+  description: uplink-ks-poison-kit-desc
+  productEntity: KsBoxPoisonKit
+  discountCategory: usualDiscounts
+  discountDownTo:
+    Telecrystal: 14
+  cost:
+    Telecrystal: 26
+  categories:
+  - UplinkChemicals

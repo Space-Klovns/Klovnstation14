@@ -26,3 +26,8 @@ ks-shove-paralyze-target = You're kicked onto your side by {THE($shover)}!
 ks-shove-disarm-others = {CAPITALIZE(THE($shover))} kicks everything out of {THE($target)}'s hands!
 ks-shove-disarm-user = You kick everything out of {THE($target)}'s hands!
 ks-shove-disarm-target = {CAPITALIZE(THE($shover))} kicks everything out of your hands!
+
+# Shoved while wearing or holding something that stops it (riot armour, a shield).
+ks-shove-immune-others = {CAPITALIZE(THE($shover))} shoves {THE($target)}, but {THE($target)} doesn't budge!
+ks-shove-immune-user = You shove {THE($target)}, but {THE($target)} doesn't budge!
+ks-shove-immune-target = {CAPITALIZE(THE($shover))} shoves you, but you don't budge!

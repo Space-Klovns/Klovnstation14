@@ -1,0 +1,7 @@
+# Loose rounds, one at a time, on the autolathe once it's emagged.
+- type: !PartialOnly entity
+  id: Autolathe
+  components:
+  - type: EmagLatheRecipes
+    emagStaticPacks:
+    - KsAutolatheAmmoStatic

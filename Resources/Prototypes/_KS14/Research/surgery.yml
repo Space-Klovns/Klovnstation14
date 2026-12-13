@@ -1,0 +1,17 @@
+- type: technology
+  id: KsAdvancedSurgery
+  name: ks-research-technology-advanced-surgery
+  icon:
+    sprite: _KS14/Objects/Specific/Medical/Surgery/laser_scalpel.rsi
+    state: scalpel
+  discipline: CivilianServices
+  tier: 2
+  cost: 7500
+  recipeUnlocks:
+  - KsScalpelLaserAdvanced
+  - KsHemostatAdvanced
+  - KsCauteryAdvanced
+  - KsSurgicalOmnitool
+  position: 3,6
+  technologyPrerequisites:
+  - BiochemicalStasis

@@ -17,7 +17,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Client.Administration;
 
-internal sealed class AdminNameOverlay : Overlay
+internal sealed partial /* KS14: made partial, for AdminNameOverlay.Klovn.CVars.cs */ class AdminNameOverlay : Overlay
 {
     private readonly AdminSystem _system;
     private readonly IEntityManager _entityManager;
@@ -67,14 +67,14 @@ internal sealed class AdminNameOverlay : Overlay
         _font = resourceCache.NotoStack();
         _fontBold = resourceCache.NotoStack(variation: "Bold");
 
-        config.OnValueChanged(CCVars.AdminOverlayAntagFormat, (show) => { _overlayFormat = UpdateOverlayFormat(show); }, true);
-        config.OnValueChanged(CCVars.AdminOverlaySymbolStyle, (show) => { _overlaySymbolStyle = UpdateOverlaySymbolStyle(show); }, true);
-        config.OnValueChanged(CCVars.AdminOverlayPlaytime, (show) => { _overlayPlaytime = show; }, true);
-        config.OnValueChanged(CCVars.AdminOverlayStartingJob, (show) => { _overlayStartingJob = show; }, true);
-        config.OnValueChanged(CCVars.AdminOverlayGhostHideDistance, (f) => { _ghostHideDistance = f; }, true);
-        config.OnValueChanged(CCVars.AdminOverlayGhostFadeDistance, (f) => { _ghostFadeDistance = f; }, true);
-        config.OnValueChanged(CCVars.AdminOverlayStackMax, (i) => { _overlayStackMax = i; }, true);
-        config.OnValueChanged(CCVars.AdminOverlayMergeDistance, (f) => { _overlayMergeDistance = f; }, true);
+        KsSubscribeCVar/* KS14: unsubscribed on shutdown */(config, CCVars.AdminOverlayAntagFormat, (show) => { _overlayFormat = UpdateOverlayFormat(show); }, true);
+        KsSubscribeCVar/* KS14: unsubscribed on shutdown */(config, CCVars.AdminOverlaySymbolStyle, (show) => { _overlaySymbolStyle = UpdateOverlaySymbolStyle(show); }, true);
+        KsSubscribeCVar/* KS14: unsubscribed on shutdown */(config, CCVars.AdminOverlayPlaytime, (show) => { _overlayPlaytime = show; }, true);
+        KsSubscribeCVar/* KS14: unsubscribed on shutdown */(config, CCVars.AdminOverlayStartingJob, (show) => { _overlayStartingJob = show; }, true);
+        KsSubscribeCVar/* KS14: unsubscribed on shutdown */(config, CCVars.AdminOverlayGhostHideDistance, (f) => { _ghostHideDistance = f; }, true);
+        KsSubscribeCVar/* KS14: unsubscribed on shutdown */(config, CCVars.AdminOverlayGhostFadeDistance, (f) => { _ghostFadeDistance = f; }, true);
+        KsSubscribeCVar/* KS14: unsubscribed on shutdown */(config, CCVars.AdminOverlayStackMax, (i) => { _overlayStackMax = i; }, true);
+        KsSubscribeCVar/* KS14: unsubscribed on shutdown */(config, CCVars.AdminOverlayMergeDistance, (f) => { _overlayMergeDistance = f; }, true);
     }
 
     private AdminOverlayAntagFormat UpdateOverlayFormat(string formatString)

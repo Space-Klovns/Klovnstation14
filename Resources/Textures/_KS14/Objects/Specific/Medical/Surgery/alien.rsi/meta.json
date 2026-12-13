@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/56281fc52251a2db221f25a70bf87d1e6ce3dd9b/icons/obj/antags/abductor.dmi, inhands taken from tgstation at https://github.com/tgstation/tgstation/blob/56281fc52251a2db221f25a70bf87d1e6ce3dd9b/icons/mob/inhands/equipment/medical_lefthand.dmi and https://github.com/tgstation/tgstation/blob/56281fc52251a2db221f25a70bf87d1e6ce3dd9b/icons/mob/inhands/equipment/medical_righthand.dmi",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "scalpel",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "hemostat"
+    },
+    {
+      "name": "cautery",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "saw"
+    },
+    {
+      "name": "scalpel-inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "scalpel-inhand-right",
+      "directions": 4
+    },
+    {
+      "name": "hemostat-inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "hemostat-inhand-right",
+      "directions": 4
+    },
+    {
+      "name": "cautery-inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "cautery-inhand-right",
+      "directions": 4
+    },
+    {
+      "name": "saw-inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "saw-inhand-right",
+      "directions": 4
+    }
+  ]
+}

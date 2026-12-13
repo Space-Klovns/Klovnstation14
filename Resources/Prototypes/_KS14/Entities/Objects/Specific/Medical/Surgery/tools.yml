@@ -1,0 +1,231 @@
+# Surgical tools beyond the basic set. Speeds: basic 1, advanced and syndicate 2, alien 4.
+
+# Advanced: researchable
+
+- type: entity
+  parent: Scalpel
+  id: KsScalpelLaserAdvanced
+  name: advanced laser scalpel
+  description: An advanced scalpel which uses laser technology to cut. It can be switched to a saw mode.
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Specific/Medical/Surgery/laser_scalpel.rsi
+    state: scalpel
+  - type: Item
+    sprite: _KS14/Objects/Specific/Medical/Surgery/laser_scalpel.rsi
+  - type: Tool
+    qualities:
+    - Incision
+    speedModifier: 2
+    useSound:
+      collection: KsSurgeryScalpel
+  - type: MultipleTool
+    entries:
+    - behavior: [ Incision ]
+      sprite:
+        sprite: _KS14/Objects/Specific/Medical/Surgery/laser_scalpel.rsi
+        state: scalpel
+      useSound:
+        collection: KsSurgeryScalpel
+      changeSound:
+        path: /Audio/Weapons/ebladeoff.ogg
+    - behavior: [ Sawing ]
+      sprite:
+        sprite: _KS14/Objects/Specific/Medical/Surgery/laser_scalpel.rsi
+        state: saw
+      useSound:
+        collection: KsSurgerySaw
+      changeSound:
+        path: /Audio/Weapons/ebladeon.ogg
+  - type: StaticPrice
+    price: 60
+
+- type: entity
+  parent: Hemostat
+  id: KsHemostatAdvanced
+  name: mechanical pinches
+  description: An agglomerate of rods and gears that clamps faster than any hemostat, and is fine enough to work toxins out of tissue.
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Specific/Medical/Surgery/mechanical_pinches.rsi
+    state: icon
+  - type: Item
+    sprite: _KS14/Objects/Specific/Medical/Surgery/mechanical_pinches.rsi
+  - type: Tool
+    qualities:
+    - Clamping
+    - Detoxification
+    speedModifier: 2
+  - type: StaticPrice
+    price: 60
+
+- type: entity
+  parent: Cautery
+  id: KsCauteryAdvanced
+  name: searing tool
+  description: It projects a high power laser used for medical applications.
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Specific/Medical/Surgery/searing_tool.rsi
+    state: icon
+  - type: Item
+    sprite: _KS14/Objects/Specific/Medical/Surgery/searing_tool.rsi
+  - type: Tool
+    speedModifier: 2
+  - type: StaticPrice
+    price: 60
+
+# Omnitools: every surgical tool in one
+
+- type: entity
+  parent: BaseToolSurgery
+  id: KsSurgicalOmnitool
+  name: surgical omnitool
+  description: A compact kit of every surgical tool, switched between with a twist. No faster than the tools it replaces.
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Specific/Medical/Surgery/omnimed.rsi
+    state: omnimed
+  - type: Item
+    sprite: _KS14/Objects/Specific/Medical/Surgery/omnimed.rsi
+  - type: Tool
+    qualities:
+    - Incision
+    useSound:
+      collection: KsSurgeryScalpel
+    ksSoundOnStart: true
+  - type: MultipleTool
+    entries:
+    - behavior: [ Incision ]
+      useSound:
+        collection: KsSurgeryScalpel
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+    - behavior: [ Clamping ]
+      useSound:
+        path: /Audio/_KS14/Handling/surgery/hemostat1.ogg
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+    - behavior: [ Sawing ]
+      useSound:
+        collection: KsSurgerySaw
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+    - behavior: [ Cauterisation ]
+      useSound:
+        path: /Audio/_KS14/Handling/surgery/cautery2.ogg
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+  - type: StaticPrice
+    price: 100
+
+- type: entity
+  parent: [ KsSurgicalOmnitool, BaseSyndicateContraband ]
+  id: KsSurgicalOmnitoolSyndicate
+  name: syndicate surgical omnitool
+  description: Every surgical tool in one, built to Syndicate standards. Twice as fast as the station's, and fine enough to work toxins out of tissue.
+  components:
+  - type: Sprite
+    state: evil
+  - type: Item
+    heldPrefix: evil
+  - type: Tool
+    speedModifier: 2
+  - type: MultipleTool
+    entries:
+    - behavior: [ Incision ]
+      useSound:
+        collection: KsSurgeryScalpel
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+    - behavior: [ Clamping, Detoxification ]
+      useSound:
+        path: /Audio/_KS14/Handling/surgery/hemostat1.ogg
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+    - behavior: [ Sawing ]
+      useSound:
+        collection: KsSurgerySaw
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+    - behavior: [ Cauterisation ]
+      useSound:
+        path: /Audio/_KS14/Handling/surgery/cautery2.ogg
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+  - type: StaticPrice
+    price: 250
+
+# Alien: salvage loot
+
+- type: entity
+  parent: Scalpel
+  id: KsScalpelAlien
+  name: alien scalpel
+  description: It's a gleaming sharp knife made out of silvery-green metal.
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
+    state: scalpel
+  - type: Item
+    sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
+    heldPrefix: scalpel
+  - type: Tool
+    speedModifier: 4
+  - type: StaticPrice
+    price: 250
+
+- type: entity
+  parent: Hemostat
+  id: KsHemostatAlien
+  name: alien hemostat
+  description: You've never seen this before.
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
+    state: hemostat
+  - type: Item
+    sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
+  - type: Tool
+    qualities:
+    - Clamping
+    - Detoxification
+    speedModifier: 4
+  - type: StaticPrice
+    price: 250
+
+- type: entity
+  parent: Cautery
+  id: KsCauteryAlien
+  name: alien cautery
+  description: Why would bloodless aliens have a tool to stop bleeding? Unless...
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
+    state: cautery
+  - type: Item
+    sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
+    heldPrefix: cautery
+  - type: Tool
+    speedModifier: 4
+  - type: StaticPrice
+    price: 250
+
+- type: entity
+  parent: Saw
+  id: KsSawAlien
+  name: alien saw
+  description: Do the aliens also lose this, and need to find an alien hatchet?
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
+    state: saw
+  - type: Item
+    sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
+    heldPrefix: saw
+  - type: Tool
+    speedModifier: 4
+    useSound:
+      collection: KsSurgerySaw
+  - type: StaticPrice
+    price: 250

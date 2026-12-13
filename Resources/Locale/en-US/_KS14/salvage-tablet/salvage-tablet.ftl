@@ -21,6 +21,7 @@ ks-salvage-tablet-task-reward-long = Reward: { $points } mining points, { $reput
 ks-salvage-tablet-task-time-left = { $time } left
 ks-salvage-tablet-task-duration = { $time }
 ks-salvage-tablet-task-duration-long = Time allowed: { $time }, counted from when you track it
+ks-salvage-tablet-task-ore-hint = Ore counts the first time it goes into an ore bag you carry along with this S.P.A.M., or one it is clipped to.
 ks-salvage-tablet-task-track = Track
 ks-salvage-tablet-task-tracked = Tracking
 ks-salvage-tablet-task-track-full = Tracking as many as you can

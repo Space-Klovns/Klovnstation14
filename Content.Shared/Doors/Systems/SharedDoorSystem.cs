@@ -751,7 +751,7 @@ public abstract partial class SharedDoorSystem : EntitySystem
     {
         var time = GameTiming.CurTime;
 
-        foreach (var ent in _activeDoors.ToList())
+        foreach (var ent in KsSnapshotActiveDoors() /* KS14: _activeDoors.ToList() -> reused snapshot */)
         {
             var door = ent.Comp;
             if (door.Deleted || door.NextStateChange == null)

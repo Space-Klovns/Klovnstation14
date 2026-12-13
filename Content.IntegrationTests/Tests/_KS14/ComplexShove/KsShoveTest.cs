@@ -16,6 +16,7 @@ using Content.Shared.Damage.Systems;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Jittering;
 using Content.Shared.Movement.Components;
@@ -54,10 +55,14 @@ public sealed class KsShoveTest : GameTest
     private static readonly EntProtoId Chair = "Chair";
     private static readonly EntProtoId Item = "Wrench";
     private static readonly EntProtoId Stagger = "KsStatusEffectStaggered";
+    private static readonly EntProtoId RiotArmor = "ClothingOuterArmorRiot";
 
     private readonly EntProtoId _human = "KsShoveTestHuman";
     private readonly EntProtoId _fumbler = "KsShoveTestFumbler";
     private readonly EntProtoId _wall = "KsShoveTestWall";
+    private readonly EntProtoId _immuneVest = "KsShoveTestImmuneVest";
+    private readonly EntProtoId _immuneShield = "KsShoveTestImmuneShield";
+    private readonly EntProtoId _toggledShield = "KsShoveTestToggledShield";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -76,6 +81,29 @@ public sealed class KsShoveTest : GameTest
   - type: CombatMode
     canDisarm: true
     disarmFailChance: 1
+
+- type: entity
+  parent: ClothingOuterBase
+  id: KsShoveTestImmuneVest
+  components:
+  - type: KsShoveImmune
+
+- type: entity
+  parent: BaseItem
+  id: KsShoveTestImmuneShield
+  components:
+  - type: KsShoveImmune
+    source: Held
+
+- type: entity
+  parent: BaseItem
+  id: KsShoveTestToggledShield
+  components:
+  - type: ItemToggle
+    activated: false
+  - type: KsShoveImmune
+    source: Held
+    requiresActivated: true
 
 - type: entity
   id: KsShoveTestWall
@@ -164,9 +192,10 @@ public sealed class KsShoveTest : GameTest
     }
 
     /// <summary>
-    ///     Puts an item in the active hand, then waits out the attack cooldown that selecting a weapon starts.
+    ///     Puts an item in the active hand, then waits out the attack cooldown that selecting a weapon starts (not for an
+    ///         item that isn't a weapon).
     /// </summary>
-    private async Task<EntityUid> PickUp(EntityUid holderUid, EntProtoId itemPrototype)
+    private async Task<EntityUid> PickUp(EntityUid holderUid, EntProtoId itemPrototype, bool waitForShove = true)
     {
         EntityUid itemUid = default;
         await Server.WaitAssertion(() =>
@@ -175,8 +204,19 @@ public sealed class KsShoveTest : GameTest
             Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(holderUid, itemUid), $"Could not pick up {itemPrototype}.");
         });
 
-        await WaitForNextShove(holderUid);
+        if (waitForShove)
+            await WaitForNextShove(holderUid);
+
         return itemUid;
+    }
+
+    /// <summary>
+    ///     Spawns <paramref name="clothingPrototype"/> and wears it as outer clothing.
+    /// </summary>
+    private void EquipOuter(EntityUid wearerUid, EntProtoId clothingPrototype)
+    {
+        var clothingUid = SEntMan.SpawnEntity(clothingPrototype, SEntMan.GetComponent<TransformComponent>(wearerUid).Coordinates);
+        Assert.That(SEntMan.System<InventorySystem>().TryEquip(wearerUid, clothingUid, "outerClothing", silent: true, force: true));
     }
 
     /// <summary>
@@ -730,5 +770,112 @@ public sealed class KsShoveTest : GameTest
             Assert.That(time.EndEffectTime!.Value - timing.CurTime, Is.LessThanOrEqualTo(shoveWeapon.StaggerDuration),
                 $"{shoves} shoves must not stagger for longer than one.");
         });
+    }
+
+    /// <summary>
+    ///     Someone wearing riot armour, or holding a riot shield, isn't moved by a shove, even into a wall.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ShoveImmuneTargetDoesNotBudge(bool wearsArmor)
+    {
+        var (shoverUid, targetUid, _) = await SetUp(_human, behind: _wall);
+
+        if (wearsArmor)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                EquipOuter(targetUid, RiotArmor);
+            });
+        }
+        else
+        {
+            await PickUp(targetUid, Shield);
+        }
+
+        for (var shove = 0; shove < 2; shove++)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                PutBackInReach(shoverUid, targetUid);
+                Shove(shoverUid, targetUid);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(SEntMan.GetComponent<PhysicsComponent>(targetUid).LinearVelocity, Is.EqualTo(Vector2.Zero), "pushed");
+                    Assert.That(IsStaggered(targetUid), Is.False, "staggered");
+                    Assert.That(IsKnockedDown(targetUid), Is.False, "knocked down against the wall");
+                });
+            });
+            await WaitForNextShove(shoverUid);
+        }
+    }
+
+    /// <summary>
+    ///     Immunity is for staying on your feet: someone down in shove immune clothing is kicked over like anyone else.
+    /// </summary>
+    [Test]
+    public async Task DownedShoveImmuneTargetIsStillKicked()
+    {
+        var (shoverUid, targetUid, _) = await SetUp(_human);
+
+        await Server.WaitAssertion(() =>
+        {
+            EquipOuter(targetUid, _immuneVest);
+            Assert.That(SEntMan.System<SharedStunSystem>().TryKnockdown(targetUid, TimeSpan.FromSeconds(30), drop: false));
+
+            Shove(shoverUid, targetUid);
+            Assert.That(SEntMan.HasComponent<StunnedComponent>(targetUid), "A shove must kick over someone down, immune or not.");
+        });
+    }
+
+    /// <summary>
+    ///     An energy shield in hand stops shoves only while it's on.
+    /// </summary>
+    [Test]
+    public async Task HeldEnergyShieldStopsShovesOnlyWhileOn()
+    {
+        var (shoverUid, targetUid, _) = await SetUp(_human);
+        var energyShieldUid = await PickUp(targetUid, _toggledShield, waitForShove: false);
+
+        await Server.WaitAssertion(() =>
+        {
+            var immune = SEntMan.System<KsShoveImmuneSystem>();
+            Assert.That(immune.IsShoveImmune(targetUid), Is.False, "A switched-off energy shield stopped a shove.");
+            Assert.That(SEntMan.System<ItemToggleSystem>().TryActivate(energyShieldUid, targetUid));
+            Assert.That(immune.IsShoveImmune(targetUid), Is.True, "A switched-on energy shield didn't stop a shove.");
+        });
+    }
+
+    /// <summary>
+    ///     Clothing protects worn, not carried: held in a hand, it does nothing.
+    /// </summary>
+    [Test]
+    public async Task WornOnlyItemHeldInHandDoesNotProtect()
+    {
+        var (_, targetUid, _) = await SetUp(_human);
+
+        await Server.WaitAssertion(() =>
+        {
+            var armor = SEntMan.SpawnEntity(_immuneVest, SEntMan.GetComponent<TransformComponent>(targetUid).Coordinates);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(targetUid, armor), "Could not pick up the armour.");
+            Assert.That(SEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(targetUid), Is.False,
+                "A worn-only item carried in a hand stopped a shove.");
+        });
+    }
+
+    /// <summary>
+    ///     A shield in hand protects someone with no inventory at all.
+    /// </summary>
+    [Test]
+    public async Task ShieldHeldByAMobWithoutAnInventoryProtects()
+    {
+        var (_, targetUid, _) = await SetUp(_human);
+        await Server.WaitPost(() => SEntMan.RemoveComponent<InventoryComponent>(targetUid));
+        await PickUp(targetUid, _immuneShield, waitForShove: false);
+
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(targetUid),
+                "A shield held by someone with hands but no inventory didn't stop a shove."));
     }
 }

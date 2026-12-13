@@ -64,6 +64,17 @@ public sealed partial class KsFluidmosPropertiesSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Moles of vapor per unit of the reagent, falling back to <see cref="KsFluidmos.DefaultMolarMass"/> for one with no
+    ///         properties.
+    /// </summary>
+    public float GetMolesPerUnit(ProtoId<ReagentPrototype> reagent)
+    {
+        return TryGetProperties(reagent, out var properties)
+            ? properties.MolesPerUnit
+            : KsPhaseMath.MolesPerUnit(KsFluidmos.DefaultMolarMass);
+    }
+
+    /// <summary>
     ///     The Margules <c>A</c> at 298 K between two reagents: their named pair's, else their families', else zero.
     /// </summary>
     public float Interaction(KsFluidReagentProperties first, KsFluidReagentProperties second)

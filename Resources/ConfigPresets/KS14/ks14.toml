@@ -38,6 +38,12 @@ server_url = "ss14://game.klovnstation.org"
 #disable deltap
 delta_pressure_damage = false
 
+[klovn.atmos]
+# pumps won't drop heat into the room, at all, ever.
+# TODO KS14 ATMOS: give atmos techs a real solution to this, and actually communicate it to players (currently the only communication is them dying when the room gets superheated, when setting up the TEG or any burn chamber ever)
+pump_heat_recovery = 1
+unpowered_heat_recovery = 1
+
 [audio]
 # afaict this is the maximum number of the same sound that can be playing at once
 default_concurrent = 48

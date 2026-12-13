@@ -1,0 +1,96 @@
+
+# Not all gun attachments are guns by themselves
+- type: entity
+  parent: BaseItem
+  id: KsWeaponAttachmentBase
+  name: gun attachment
+  abstract: true
+  components:
+  - type: Item
+    size: Small
+    shape:
+    - 0,0,1,0
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_KS14/Handling/gun/ballistics/rifle/rifle_pickup1.ogg
+      params:
+        pitch: 1.12
+  - type: EmitSoundOnDrop
+    sound:
+      path: /Audio/_KS14/Handling/gun/ballistics/rifle/rifle_drop1.ogg
+      params:
+        pitch: 1.12
+  - type: StaticPrice
+    price: 200
+  - type: GunSwitchingTargetGun # if this is a gun then you can't shoot this attachment by itself
+
+# TODO KS14 LOC: russian locale for this
+- type: entity
+  parent: KsWeaponAttachmentBase
+  id: KsWeaponAttachmentGrenadeLauncher
+  name: underbarrel grenade launcher
+  description: A device for priming and propelling bombs downrange. This one was used to support the defense of the Terminal in Norvinsk, sometime after 2028.
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi
+    state: launcher
+  - type: Gun
+    minAngle: 2
+    maxAngle: 5
+    selectedMode: SemiAuto
+    fireRate: 0.6
+    projectileSpeed: 25
+    availableModes:
+    - SemiAuto
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/grenade_launcher.ogg
+      params:
+        pitch: 1.12
+  - type: BallisticAmmoProvider
+    whitelist:
+      tags:
+      - Grenade
+    capacity: 1
+    proto: GrenadeFrag
+    soundInsert:
+      path: /Audio/Weapons/Guns/MagIn/batrifle_magin.ogg
+      params:
+        pitch: 0.95
+  - type: Tag
+    tags:
+    - KsAttachmentGrenadeLauncher
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+        ents: []
+  - type: StaticPrice
+    price: 700
+
+# admin abuse
+- type: entity
+  parent: KsWeaponAttachmentBase
+  id: KsWeaponAttachmentRocketLauncher
+  name: underbarrel rocket launcher
+  description: This was never a good idea!
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi
+    state: launcher
+  - type: Gun
+    fireRate: 0.5
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/rpgfire.ogg
+  - type: BasicEntityAmmoProvider
+    proto: CartridgeRocket
+    capacity: 1
+  - type: GunBackblast
+    directionOffset: 180
+    radius: 1.5
+    effectField: 100
+    damage:
+      types:
+        Heat: 40
+        Blunt: 35
+    pushForce: 1000
+    knockdownTime: 3s
+    tilebreakChance: 0.8

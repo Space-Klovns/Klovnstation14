@@ -190,8 +190,8 @@ Without the component it is `HoldForFriendlies`. Read it with `NpcSquadFireLaneS
   mode: HoldForFriendliesAndNeutrals
 ```
 
-There is no "fire through friends but hold for bystanders": it replaced `KsNpcAimTracking.ignoreFriendlyBlocking` and
-the blackboard bool `KsHoldFireForNeutrals`, which allowed it.
+There is no "fire through friends but hold for bystanders": it replaced an older aim-tracking option and
+blackboard flag that allowed it.
 
 ## 3. The KS14 components
 

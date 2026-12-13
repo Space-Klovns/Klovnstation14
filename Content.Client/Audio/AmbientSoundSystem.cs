@@ -98,7 +98,7 @@ public sealed partial class AmbientSoundSystem : SharedAmbientSoundSystem
         UpdatesOutsidePrediction = true;
         UpdatesAfter.Add(typeof(AmbientSoundTreeSystem));
 
-        _cfg.OnValueChanged(Shared._KS14.CCVar.KsCCVars.MinAmbientEffectsVolume, x => _minAmbFxVolume = x * ContentAudioSystem.AmbienceMultiplier, invokeImmediately: true); // KS14
+        Subs.CVar(_cfg, Shared._KS14.CCVar.KsCCVars.MinAmbientEffectsVolume, x => _minAmbFxVolume = x * ContentAudioSystem.AmbienceMultiplier, invokeImmediately: true); // KS14
 
         Subs.CVar(_cfg, CCVars.AmbientCooldown, SetCooldown, true);
         Subs.CVar(_cfg, CCVars.MaxAmbientSources, SetAmbientCount, true);

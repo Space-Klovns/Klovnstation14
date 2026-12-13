@@ -1,0 +1,28 @@
+# Loose rounds, one at a time, on the autolathe. Dear on purpose: a box from the secfab is far cheaper per round.
+- type: latheRecipe
+  abstract: true
+  parent: BaseAmmoRecipe
+  id: KsBaseLooseRoundRecipe
+  completetime: 1
+
+- type: latheRecipe
+  parent: KsBaseLooseRoundRecipe
+  id: KsCartridgePistol
+  result: CartridgePistol
+  materials:
+    Steel: 110
+
+- type: latheRecipe
+  parent: KsBaseLooseRoundRecipe
+  id: KsShellShotgunImprovised
+  result: ShellShotgunImprovised
+  materials:
+    Steel: 400
+    Glass: 300
+
+- type: latheRecipe
+  parent: KsBaseLooseRoundRecipe
+  id: KsCartridgeMagnum
+  result: CartridgeMagnum
+  materials:
+    Steel: 340

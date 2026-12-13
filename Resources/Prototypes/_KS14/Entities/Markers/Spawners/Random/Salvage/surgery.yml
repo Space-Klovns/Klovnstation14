@@ -1,0 +1,8 @@
+- type: entityTable
+  id: KsSalvageAlienSurgeryTools
+  table: !type:GroupSelector
+    children:
+    - id: KsScalpelAlien
+    - id: KsHemostatAlien
+    - id: KsCauteryAlien
+    - id: KsSawAlien

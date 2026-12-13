@@ -106,6 +106,7 @@
 - type: latheRecipePack
   id: MedicalBoards
   recipes:
+  - KsSmokeMachineMachineCircuitboard # KS14
   - StasisBedMachineCircuitboard
   - CryoPodMachineCircuitboard
   - BiomassReclaimerMachineCircuitboard

@@ -50,6 +50,7 @@ public sealed class KsGrabTest : GameTest
 
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Crate = "CrateGenericSteel";
+    private static readonly EntProtoId RiotArmor = "ClothingOuterArmorRiot";
     private static readonly ProtoId<KsGrabStagePrototype> AggressiveStage = "KsGrabAggressive";
     private static readonly ProtoId<KsGrabStagePrototype> NeckStage = "KsGrabNeck";
     private static readonly ProtoId<KsGrabStagePrototype> StrangleStage = "KsGrabStrangle";
@@ -545,6 +546,27 @@ public sealed class KsGrabTest : GameTest
 
         await Server.WaitAssertion(() =>
             Assert.That(IsDown(victimUid), Is.False, "Once let go, a pinned victim must be able to get up."));
+    }
+
+    /// <summary>
+    ///     Riot armour stops a shove, not a pin: someone held tight in it is still pinned to the floor.
+    /// </summary>
+    [Test]
+    public async Task ShovePinsAVictimInShoveImmuneArmor()
+    {
+        var (grabberUid, victimUid) = await SetUp();
+        await GrabAggressively(grabberUid, victimUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            var armorUid = SEntMan.SpawnEntity(RiotArmor, SEntMan.GetComponent<TransformComponent>(victimUid).Coordinates);
+            Assert.That(SEntMan.System<Content.Shared.Inventory.InventorySystem>()
+                .TryEquip(victimUid, armorUid, "outerClothing", silent: true, force: true));
+            Assert.That(SEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(victimUid), "The armour must make them shove immune.");
+
+            Shove(grabberUid, victimUid);
+            Assert.That(IsDown(victimUid), "Armour stopped the pin: a shove must still pin someone held tight.");
+        });
     }
 
     /// <summary>

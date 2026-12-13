@@ -53,6 +53,7 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
             || !_entityManager.TryGetComponent<DamageableComponent>(target, out var damageable))
         {
             NoPatientDataText.Visible = true;
+            KsHideChemicals(); // KS14
             return;
         }
 
@@ -142,6 +143,8 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
         var damagePerType = _damageable.GetAllDamage(target.Value).DamageDict;
 
         DrawDiagnosticGroups(damageSortedGroups, damagePerType);
+
+        KsDrawChemicals(state); // KS14
     }
 
     private static string GetStatus(MobState mobState)

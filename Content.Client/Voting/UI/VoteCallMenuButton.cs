@@ -51,7 +51,7 @@ namespace Content.Client.Voting.UI
             if (_voteCallMenu is { IsOpen: true })
                 _voteCallMenu.Close();
 
-            _voteManager.CanCallVoteChanged += UpdateCanCall;
+            _voteManager.CanCallVoteChanged -= /* KS14: += -> -=, it subscribed again instead of unsubscribing */ UpdateCanCall;
         }
 
         private void UpdateCanCall(bool canCall)
