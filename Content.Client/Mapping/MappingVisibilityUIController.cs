@@ -15,12 +15,12 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Client.Mapping;
 
-public sealed class MappingVisibilityUIController : UIController
+public sealed partial /* KS14: dependency injection */ class MappingVisibilityUIController : UIController
 {
-    [Dependency] private readonly IEntitySystemManager _entitySystemManager = default!;
-    [Dependency] private readonly IEntityManager _entityManager = default!;
-    [Dependency] private readonly IEyeManager _eyeManager = default!;
-    [Dependency] private readonly ILightManager _lightManager = default!;
+    [Dependency] private /* KS14: removed readonly */ IEntitySystemManager _entitySystemManager = default!;
+    [Dependency] private /* KS14: removed readonly */ IEntityManager _entityManager = default!;
+    [Dependency] private /* KS14: removed readonly */ IEyeManager _eyeManager = default!;
+    [Dependency] private /* KS14: removed readonly */ ILightManager _lightManager = default!;
 
     private MappingVisibilityWindow? _window;
     private readonly Dictionary<SpriteComponent, bool> _originalVisibility = new();
