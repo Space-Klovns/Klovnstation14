@@ -8,11 +8,20 @@
   </Box>
 
   ## The loop
-  - [bold]Deploy.[/bold] The deploy pad on the Pobeg is dark until a raid is open. Use it while a raid is open and hold still for a few seconds: if you move or get hurt, the jump fails. You arrive in one of the facility's outer rooms.
-  - [bold]Raid.[/bold] Every raid is a freshly generated facility, so no two runs have the same layout. The window is fixed and known to the second: your [textlink="chronometer" link="KsExtractionDevices"] counts it for you.
-  - [bold]Extract.[/bold] Extraction beacons stand in the outer rooms. Use one and hold still next to it for several seconds, and it pulls you back to the Pobeg. The beacons only work while the raid is open.
-  - [bold]Purge.[/bold] When the window closes, the facility is flooded with hard radiation and the beacons go dead. Anyone still inside is lost.
+  - [bold]Deploy.[/bold] The deploy pad on the Pobeg is dark until a raid is open. Use it while a raid is open and hold still for a few seconds: if you move or get hurt, the jump fails. You arrive in one of the facility's outer sectors, most often one the scavengers hold.
+  - [bold]Raid.[/bold] Every raid is a freshly generated facility, so no two runs have the same layout. The window is known to the second, and your [textlink="chronometer" link="KsExtractionDevices"] counts it for you. Only the Redacted can shorten it: see [textlink="the facility" link="KsExtractionFacility"].
+  - [bold]Extract.[/bold] Find a way out (below) and use it, and it takes you back to the Pobeg. The ways out only work while the raid is open.
+  - [bold]Purge.[/bold] When the window closes, the facility is flooded with hard radiation and every way out goes dead. Anyone still inside is lost.
   - [bold]Again.[/bold] A short pause, then the next raid opens on a new facility. The round is a fixed run of raids, and ends after the last one.
+
+  ## Ways out
+  Every raid has a few ways out, spread over the outer sectors and the belt round the core. None is ever in the core or its connector rooms, and none is close to where you arrive. At least one is a plain extraction beacon. The others are drawn from the conditional kinds, which are often nearer but ask something of you:
+  - [bold]Extraction beacon.[/bold] Use it and hold still next to it for several seconds, and it pulls you back to the Pobeg. It asks nothing else.
+  - [bold]Escape pod bay.[/bold] It only launches while its sector has power: when the lights there are out, so is the bay. Use it and you board a pod, which climbs away from the facility and is picked up by the Pobeg. If you die aboard, the pod sets you back down on the bay with whatever you carried.
+  - [bold]Cargo pad.[/bold] It only flies a manifest crate. One lies somewhere in the facility: heavy, worth a good deal, and carried in both hands, slowly. Put it on the pad's cradle and a pod takes you and the crate out together. The crate is scored to you, and you can still sell it. The pad refuses a crate from an earlier raid, or one that has already flown.
+  - [bold]Toll gate.[/bold] It lets you out for scrip; its screen shows the price. You pay only once it has taken you, not for a try that failed. Its lamp tells everyone near it at a glance: green when every contractor beside it can pay, blue when only some can, amber when nobody near it can.
+
+  Your [textlink="beacon locator" link="KsExtractionDevices"] points at the nearest of them, whatever its kind.
 
   ## Dying
   Dying in the facility costs you that body and everything on it. After a short wait you can come back as a new contractor on the Pobeg, and the next raid is waiting.
@@ -21,8 +30,8 @@
 
   ## What to read next
   - [textlink="Your devices" link="KsExtractionDevices"]: the chronometer and the beacon locator.
-  - [textlink="Loot and score" link="KsExtractionLoot"]: what counts, the tally board and the fence.
-  - [textlink="The facility" link="KsExtractionFacility"]: who holds which rooms, security, power, the raw bluespace outside, and the Redacted.
+  - [textlink="Loot and score" link="KsExtractionLoot"]: what counts, the tally board, the fence and its bounties.
+  - [textlink="The facility" link="KsExtractionFacility"]: who holds which sectors, hazards, security, power, the raw bluespace outside, and the Redacted.
   - [textlink="Staying unseen" link="KsExtractionStealth"]: how the garrison notices you in the dark.
   - [textlink="SS-X04" link="KsExtractionLore"]: what this place is.
 </Document>

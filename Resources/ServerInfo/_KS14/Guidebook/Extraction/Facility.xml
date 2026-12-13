@@ -1,25 +1,52 @@
 <Document>
   # The facility
-  The facility is laid out in rings, and the deeper you go, the harder it is held.
+  The facility is laid out in rings: four outer sectors, a belt round the core, and the core itself. The deeper you go, the harder it is held. You pass between a sector and the belt only through a gate room.
 
-  ## Rooms
-  - [bold]The outer rooms[/bold] are held by [bold]scavengers[/bold]: Syndicate squatters, poorly armed and territorial, and there are a lot of them. This is where you arrive, and where the extraction beacons are. There is no facility power out here, only what people carry: lanterns, flares, the odd emergency light.
-  - [bold]The inner ring[/bold] is held by [bold]NT Asset Recovery[/bold], Nanotrasen paramilitary. They are tougher and fewer, and the rooms are powered and lit. Now and then one of them is an elite, and an elite is dangerous.
+  ## Sectors
+  Each outer sector is one of four kinds, drawn anew every raid. A kind can be missing from a raid, and only the scavengers' kind can fill more than one sector.
+  - [bold]Scavenger squat.[/bold] Held by [bold]scavengers[/bold]: Syndicate squatters, poorly armed and territorial, and there are a lot of them. Not all of them are there when you arrive: more turn up as the raid goes on, out of sight. The rooms have no facility power. The corridors have dim red lights, and the rest is what people carry: lanterns, flares, the odd work light. Every raid has at least one squat, and it is where you most often arrive.
+  - [bold]NT-held.[/bold] Still kept by [bold]NT Asset Recovery[/bold], Nanotrasen paramilitary: tougher and fewer, in powered and lit rooms. Its passages have tripwires, and gates stand in rows across its hallways and just inside some of its room doors. A few scavengers have slipped in, keeping apart from the garrison.
+  - [bold]Automated.[/bold] Left to laser turrets, with a few technicians among them. The rooms are powered. The turrets are worked from a panel in a room on the belt: see Hazards, below.
+  - [bold]Damaged.[/bold] Torn floors and radiation, and nobody holding it, though scavengers wander in. What lies in its hot rooms, and on the islands of floor the breaches leave, is better than anything else in the outer ring.
+
+  ## The belt and the core
+  - [bold]The belt[/bold] is held by NT Asset Recovery, with no scavengers. It is powered and lit, and guarded with gates and tripwires. Now and then one of the garrison is an elite, and an elite is dangerous.
   - [bold]The core[/bold] lies behind its connector rooms, the only way in. It has the best loot in the facility, and it is the most heavily held.
-  - [bold]There is no extraction inside the core[/bold], or in its connector rooms. Anything you take from the core has to be carried all the way back out.
+  - [bold]There is no way out inside the core[/bold], or in its connector rooms. Anything you take from the core has to be carried all the way back out. See [textlink="the ways out" link="KsExtraction"].
 
   ## Security
-  The connector rooms are guarded by fixtures that only the garrison can walk past:
+  Every connector room into the core is guarded, by fixtures that only the garrison can walk past:
   - [bold]Tesla gates[/bold] shock whoever goes through them, in pulses. They stand down while the paramilitary are close, and arm again a few seconds after they have gone. A gate has wiring like any other machine.
   - [bold]Forcefields[/bold] hang between a pair of personnel forcefield generators, and are solid. Switch off a generator and the field between the two drops after a short delay.
 
-  Gates are also set in some of the narrow passages between the inner rooms.
+  Gates are also set in some of the belt's narrow passages, in rows across straight hallways on the belt and in the NT-held sector, just inside some of the NT-held sector's room doors, and as checkpoints in some of the belt's gate rooms. Yellow hazard lights hang beside them.
+
+  However the gates fall, wherever you arrive there is always a way to an exit that passes no gate or forcefield. It may still pass tripwires, turrets and the garrison.
+
+  ## Hazards
+  <Box>
+    <GuideEntityEmbed Entity="KsRaidTripwire"/>
+    <GuideEntityEmbed Entity="KsRaidTurretLaser"/>
+    <GuideEntityEmbed Entity="KsRaidTurretConsole"/>
+    <GuideEntityEmbed Entity="KsRaidHotSource"/>
+  </Box>
+  - [bold]Tripwires[/bold] stand in the passages of the NT-held sector and the belt: a small post with a red lens, shining a beam across the passage. The beam can only be seen through night vision. Cross it and a klaxon sounds, the garrison hears it, and the lights around turn red for a while. The garrison walks through freely. You can crawl under it lying down, or cut the post quietly with wirecutters. Shooting or smashing the post sets it off as it dies. Without power it is dead.
+  - [bold]Laser turrets[/bold] fill the automated sector and shoot intruders, never the garrison. Laser warning signs mark the doors into their sector, and signs at the belt's gates point the way to the [bold]turret control panel[/bold], in a room of its own on the belt. Work the panel for a few seconds to arm or disarm the turrets. It can also purge the turrets' friend-or-foe tables: that takes longer, the panel says so aloud for anyone near to hear, and afterwards the turrets shoot everyone, for good. Without power the panel is dead, and the turrets stay as it left them.
+  - [bold]Hot rooms[/bold] in the damaged sector hold leaking drums, and the air round them is radioactive. Radiation signs mark their doors. Your chronometer ticks while you take radiation. Nobody else goes in. The loot inside is worth the dose, if you are quick. Shoot a drum apart and its room cools, but what it held spills out.
+  - [bold]Breaches[/bold] in the damaged sector are cracks torn through a room's floor, down to the raw bluespace outside (below). Some open a shortcut; some cut off an island of floor with loot on it, reachable only across the void. A space sign marks the door of a breached room.
+
+  A yellow hazard light hangs on each side of the doors into hot rooms, breached rooms, the turrets' sector and the generator plant's room. The hazard lights are on the plant's power, and go out with it.
 
   ## Power
-  A generator plant in the core feeds the powered rooms' lights, the gates and the forcefields through the containment bus. It is a machine in a room of its own, and it has a switch.
-  - [bold]Cutting power[/bold] blacks out the powered rooms and drops every gate and forcefield. It also dims the garrison's view of the rooms: see [textlink="staying unseen" link="KsExtractionStealth"].
-  - Anybody who throws the switch back brings it all back. Your chronometer stutters when power goes or returns.
-  - Cutting the power is not a quiet move: see the Redacted, below.
+  <Box>
+    <GuideEntityEmbed Entity="KsRaidPlantGeneratorHv"/>
+    <GuideEntityEmbed Entity="KsRaidBusRelay"/>
+  </Box>
+  A generator plant in the core feeds the facility over the containment bus: the powered rooms' lights, the corridor lights, the gates, forcefields and tripwires, the escape pod bays, and the doors of the garrison's areas. It stands in a room of its own: a containment trunk generator, and beside it the core's own substation, area power receiver and sector bus relay. The generator and the relay each have a switch.
+  - [bold]Cutting the power[/bold] at the generator (switching it off, unanchoring it, cutting its cable, or destroying it) blacks out the whole facility and drops every gate, forcefield and tripwire. The doors in the NT-held sector, the belt and the core lose power and have to be pried open. It also dims the garrison's view of the rooms: see [textlink="staying unseen" link="KsExtractionStealth"]. Switching the relay beside it off blacks out only the core, but the facility counts either as its power going down. Your chronometer stutters when power goes or returns.
+  - [bold]Switching back on[/bold] only undoes a switch. A cut cable or an unanchored machine keeps the power down until someone mends it, and a destroyed machine keeps it down for good.
+  - [bold]Districts.[/bold] Each sector and the belt also has a small power room of its own, with an electrical sign by its door: a sector substation, an area power receiver and a sector bus relay. Switch the relay or the receiver off, or cut the bare cable beside the substation, and only that district goes dark, with a short announcement naming it. A garrison technician, if one is still alive, walks over to switch it back on and splice the cable. A wrecked machine stays wrecked.
+  - Cutting the plant's power is not a quiet move: see the Redacted, below.
 
   ## Raw bluespace
   Outside the facility's hull is raw bluespace, and it is not safe. The longer you float in it, the less definite you become: you take damage that rises with time, and your chronometer crackles. Past a point, you re-localise all at once, hard, somewhere deep in the core, stunned and hurt.
@@ -32,4 +59,17 @@
   The Redacted are the site's own garrison, erased along with it, still following their last order. They are well armed and wear night vision, so the dark does not hide you from them. They shoot out the lights around you, so you fight blind while they do not. If you hear that stutter, get out, or be ready.
 
   NT Asset Recovery answer to the same people and do not fight the Redacted. The scavengers fight both.
+
+  ## The override
+  <Box>
+    <GuideEntityEmbed Entity="KsRaidResonatorControl"/>
+  </Box>
+  The Redacted come for the [bold]resonator damping control[/bold] in the core. Once they reach it they switch the plant back on and set to work, and the facility announces the override. After about a minute of work the raid's remaining time is cut to a few minutes: every chronometer buzzes, and the countdown drops.
+
+  It can be stopped, before it lands or after, and then the time goes back as it was:
+  - [bold]Kill them.[/bold] Once every one of them who reached the core is dead, the override is off.
+  - [bold]Cut the power.[/bold] While they hold the console they switch it back on after a while, so a switch only buys you time. A cut cable or a wrecked machine holds longer: until someone mends it, or for good.
+  - [bold]Work the console yourself.[/bold] It takes a few seconds, and it refuses you while any of them stands close to it.
+
+  Stopping it is not the end of it. The Redacted start over, from the beginning, when the power comes back or more of them reach the core. They do not bother once the raid is nearly over anyway.
 </Document>

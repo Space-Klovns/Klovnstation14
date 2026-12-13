@@ -16,9 +16,21 @@
   The tally board on the Pobeg lists who has brought back what, best first. Only contractors with at least one successful extraction are on it. The same list is read out when the round ends.
 
   ## The fence
-  The fence buys what you bring back, through the [bold]fence's hatch[/bold] on the Pobeg. Use an item on the hatch to push it through, and the fence pays in scrip. A bag works too: the hatch takes what counts out of it.
+  The fence buys what you bring back, through the [bold]fence's hatch[/bold] on the Pobeg, and pays in scrip.
+  - Use an item on the hatch to push it through at once. A bag works too: the hatch takes what counts out of it.
+  - Use the hatch with an empty hand and it shows you everything on you it would buy, from your hands, your clothes and every bag at any depth. Tick what to sell and confirm.
   - The hatch pays for worth, and takes only what counts. Anything you did not find inside, and anything your earlier bodies carried, is pushed back.
   - Selling pays scrip, not score. Extract first, then sell: the extraction scores the haul while the item is still in your hands, the hatch turns it into scrip afterwards.
-  - Scrip is spent at the [bold]fence's counter[/bold], where every new body gets one free basic kit (a light, a crowbar and something for the first scrape), and the rest of the stock is sold for scrip: basic medical supplies, flares, and a sidearm with ammunition.
+  - Scrip is spent at the [bold]fence's counter[/bold]. Every new body gets one free basic kit there (a light, a crowbar and something for the first scrape). The rest is sold for scrip: medical supplies, lights and power cells, guns and their ammunition, grenades, armour, and tools for sabotage. The better the gear, the steeper the price.
   - Your scrip is yours, and it survives your death.
+
+  ## Bounties
+  <Box>
+    <GuideEntityEmbed Entity="KsRaidMissionBoard"/>
+  </Box>
+  When a raid opens, the fence posts a few wanted items on the [bold]bounty board[/bold] on the Pobeg, and a line in chat says there is new work. Use the board to see what is wanted, and who has already taken what.
+  - The first contractor to sell a wanted item through the hatch takes the bounty: that sale pays several times the usual price. Then the bounty is crossed off for everyone.
+  - Only an item found in the raid the bounty was posted for claims it. Something from an earlier raid sells at the usual price.
+  - Now and then a bounty pays far more than the rest. It is marked in a colour of its own.
+  - The hatch's window marks which of your items are wanted, and what the bounty would add.
 </Document>
