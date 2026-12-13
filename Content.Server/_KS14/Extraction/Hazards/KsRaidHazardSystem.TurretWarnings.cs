@@ -8,7 +8,6 @@ namespace Content.Server._KS14.Extraction.Hazards;
 
 public sealed partial class KsRaidHazardSystem
 {
-
     /// <summary>
     ///     Hangs the turret control's warning signs (and the hazard light beside each) at the doors into the turrets'
     ///         sectors: the outer door of each belt gate that opens on one, and any other door with a turret zone on one

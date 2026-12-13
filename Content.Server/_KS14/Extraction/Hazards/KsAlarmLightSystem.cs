@@ -29,7 +29,9 @@ public sealed partial class KsAlarmLightSystem : EntitySystem
             alarmLitComponent.OriginalEnergy = pointLightComponent.Energy;
         }
 
-        alarmLitComponent.Holders[holderUid] = look;
+        // A holder that sets its look again becomes the last.
+        alarmLitComponent.Holders.RemoveAll(held => held.Holder == holderUid);
+        alarmLitComponent.Holders.Add((holderUid, look));
         Apply((lightUid, alarmLitComponent, pointLightComponent), look);
         return true;
     }
@@ -42,14 +44,15 @@ public sealed partial class KsAlarmLightSystem : EntitySystem
     {
         if (TerminatingOrDeleted(lightUid)
             || !_alarmLitQuery.TryComp(lightUid, out var alarmLitComponent)
-            || !alarmLitComponent.Holders.Remove(holderUid))
+            || alarmLitComponent.Holders.RemoveAll(held => held.Holder == holderUid) == 0)
             return;
 
         _pointLightQuery.TryComp(lightUid, out var pointLightComponent);
-        foreach (var (_, look) in alarmLitComponent.Holders)
+        if (alarmLitComponent.Holders.Count > 0)
         {
+            // The last holder left is the one that set its look last.
             if (pointLightComponent != null)
-                Apply((lightUid, alarmLitComponent, pointLightComponent), look);
+                Apply((lightUid, alarmLitComponent, pointLightComponent), alarmLitComponent.Holders[^1].Look);
 
             return;
         }
