@@ -74,8 +74,19 @@ public sealed class KsRaidSellHatchModelBuilder
 
         var sellPoint = new Entity<KsRaidSellPointComponent>(hatchUid, sellPointComponent);
         PriceRows(sellPoint, user, rows, dropsContents);
-        return new KsTguiSellHatchModel(rows, hiddenCount, sellRate, Balance(user, sellPointComponent.PointsType),
-            soldUids => _sellPointSystem.QuoteSale(sellPoint, user, soldUids).BonusValue);
+        return new KsTguiSellHatchModel(rows, hiddenCount, sellRate, Balance(user, sellPointComponent.PointsType));
+    }
+
+    /// <summary>
+    ///     What the hatch pays for a sale of these items, by the sale's own sums
+    ///         (<see cref="KsSharedRaidSellPointSystem.QuoteSale"/>), bonus included; null for a hatch without a sell point.
+    /// </summary>
+    public int? QuoteScrip(EntityUid hatchUid, EntityUid userUid, KsRaidSellPointComponent? sellPointComponent, IReadOnlyCollection<EntityUid> roots)
+    {
+        if (sellPointComponent == null)
+            return null;
+
+        return _sellPointSystem.QuoteSale(new Entity<KsRaidSellPointComponent>(hatchUid, sellPointComponent), userUid, roots).Scrip;
     }
 
     /// <summary>

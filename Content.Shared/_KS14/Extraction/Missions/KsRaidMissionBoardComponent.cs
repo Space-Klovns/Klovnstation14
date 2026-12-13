@@ -16,8 +16,8 @@ public sealed partial class KsRaidMissionBoardComponent : Component
     public List<KsRaidMissionEntry> Missions = new();
 
     /// <summary>
-    ///     Missions this client's predicted sales already used, until the server's board says whether they were
-    ///         claimed. Client only, not networked: it keeps a second predicted sale from showing a bonus the server
+    ///     Missions this client's predicted sales already used, until the next game state the client applies (the
+    ///         server's board then says whether they were claimed; <see cref="Bounties.KsSharedRaidSellBountySystem.ForgetPendingClaims"/>). Client only, not networked: it keeps a second predicted sale from showing a bonus the server
     ///         will not pay.
     /// </summary>
     [ViewVariables, Access(typeof(KsSharedRaidMissionSystem), typeof(Bounties.KsSharedRaidSellBountySystem))]
