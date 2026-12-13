@@ -25,3 +25,4 @@
       path: /Audio/Effects/Cargo/ping.ogg
   # Mirrors the posted missions, so a sale can see which bounties it completes.
   - type: KsRaidMissionBoard
+    showInExamine: false # the hatch says it in its own window

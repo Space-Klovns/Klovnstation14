@@ -119,12 +119,14 @@ public sealed class KsRaidMissionBoardEntityTest : KsRaidMissionFixture
         await Server.WaitPost(() => Server.System<SharedUserInterfaceSystem>().OpenUi(_liveBoard, KsRaidMissionBoardUiKey.Key, Contractor));
         await Pair.RunTicksSync(10);
 
+        var rowsBefore = new List<Robust.Client.UserInterface.Control>();
         await Client.WaitAssertion(() =>
         {
             var window = FindWindow();
             Assert.That(window.Rows, Has.Count.EqualTo(PostedCount));
             Assert.That(window.Rows.Any(row => row.Disabled), Is.False, "nothing is taken yet");
             Assert.That(window.EmptyNoticeShown, Is.False);
+            rowsBefore.AddRange(window.Rows);
         });
 
         await Server.WaitPost(() => SEntMan.System<KsRaidMissionSystem>().TryClaim(Ledger(), 1, Contractor));
@@ -136,6 +138,7 @@ public sealed class KsRaidMissionBoardEntityTest : KsRaidMissionFixture
             var clientClaims = CEntMan.GetComponent<KsRaidMissionBoardComponent>(Pair.ToClientUid(_liveBoard)).Missions.Count(entry => entry.Claimed);
             Assert.That(window.Rows, Has.Count.EqualTo(PostedCount));
             Assert.That(window.Rows.Count(row => row.Disabled), Is.EqualTo(1), $"the claimed mission is crossed off in the open window (client holds {clientClaims} claims)");
+            Assert.That(window.Rows, Is.EqualTo(rowsBefore), "a claim updates the rows in place and doesn't rebuild them");
         });
     }
 

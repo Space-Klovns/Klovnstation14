@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client._KS14.Tgui.Controls;
+using Content.Client._KS14.Tgui.Tooltips;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._KS14.Extraction.Missions;
 using Robust.Client.UserInterface;
@@ -20,8 +21,9 @@ public sealed class KsTguiMissionBoardWindow : FancyWindow
     private readonly BoxContainer _rowsBox;
     private readonly KsTguiNoticeBox _emptyNotice;
 
-    public IReadOnlyList<KsTguiImageButton> Rows => _rows;
-    private readonly List<KsTguiImageButton> _rows = new();
+    public IReadOnlyList<KsTguiImageButton> Rows => _buttons;
+    private readonly List<MissionRow> _rows = new();
+    private readonly List<KsTguiImageButton> _buttons = new();
 
     public bool EmptyNoticeShown => _emptyNotice.Visible;
 
@@ -64,59 +66,84 @@ public sealed class KsTguiMissionBoardWindow : FancyWindow
     }
 
     /// <summary>
-    ///     Shows these missions in place of the last ones.
+    ///     Shows these missions in place of the last ones. Rows are kept by mission index and updated in place, so a
+    ///         claim by someone else doesn't reset the scroll position or a tooltip being read; only a changed count
+    ///         adds or drops rows at the end.
     /// </summary>
     public void Update(IReadOnlyList<KsRaidMissionLines> missions)
     {
-        _rowsBox.RemoveAllChildren();
-        _rows.Clear();
         _emptyNotice.Visible = missions.Count == 0;
 
-        foreach (var lines in missions)
+        for (var index = 0; index < missions.Count; index++)
         {
-            var row = BuildRow(lines);
-            _rows.Add(row);
-            _rowsBox.AddChild(row);
+            if (index == _rows.Count)
+            {
+                var row = new MissionRow();
+                _rows.Add(row);
+                _buttons.Add(row.Button);
+                _rowsBox.AddChild(row.Button);
+            }
+
+            var lines = missions[index];
+            var detail = lines.Claimed ? Loc.GetString("ks-tgui-mission-board-taken", ("name", lines.TakenBy)) : lines.Reward;
+            _rows[index].SetLines(lines, detail);
+        }
+
+        while (_rows.Count > missions.Count)
+        {
+            var last = _rows[^1];
+            _rowsBox.RemoveChild(last.Button);
+            _rows.RemoveAt(_rows.Count - 1);
+            _buttons.RemoveAt(_buttons.Count - 1);
         }
     }
 
-    private static KsTguiImageButton BuildRow(KsRaidMissionLines lines)
+    /// <summary>
+    ///     One mission's button and the two lines in it.
+    /// </summary>
+    private sealed class MissionRow
     {
-        var row = new KsTguiImageButton
-        {
-            Fluid = true,
-            ImageSize = 32f,
-            ImagePrototype = lines.Subject,
-            Color = KsTguiColor.Transparent,
-            MouseFilter = Control.MouseFilterMode.Ignore,
-            Disabled = lines.Claimed,
-        };
+        private readonly KsTguiEllipsisLabel _objectiveLabel;
+        private readonly KsTguiEllipsisLabel _detailLabel;
+        private string _tooltipText = string.Empty;
 
-        var text = new BoxContainer
-        {
-            Orientation = BoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            VerticalAlignment = Control.VAlignment.Center,
-            MouseFilter = Control.MouseFilterMode.Ignore,
-        };
-        text.AddChild(new Label
-        {
-            Text = lines.Objective,
-            ClipText = true,
-            MouseFilter = Control.MouseFilterMode.Ignore,
-        });
+        public readonly KsTguiImageButton Button;
 
-        var detail = lines.Claimed
-            ? Loc.GetString("ks-tgui-mission-board-taken", ("name", lines.TakenBy ?? string.Empty))
-            : lines.Reward;
-        text.AddChild(new Label
+        public MissionRow()
         {
-            Text = detail,
-            ClipText = true,
-            FontColorOverride = lines.Claimed ? KsTguiPalettes.Bad : lines.RewardColor ?? KsTguiPalettes.Good,
-            MouseFilter = Control.MouseFilterMode.Ignore,
-        });
-        row.Content = text;
-        return row;
+            Button = new KsTguiImageButton
+            {
+                Fluid = true,
+                ImageSize = 32f,
+                Color = KsTguiColor.Transparent,
+            };
+
+            var text = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Vertical,
+                HorizontalExpand = true,
+                VerticalAlignment = Control.VAlignment.Center,
+                MouseFilter = Control.MouseFilterMode.Ignore,
+            };
+            _objectiveLabel = new KsTguiEllipsisLabel { HorizontalExpand = true, MouseFilter = Control.MouseFilterMode.Ignore };
+            _detailLabel = new KsTguiEllipsisLabel { HorizontalExpand = true, MouseFilter = Control.MouseFilterMode.Ignore };
+            text.AddChild(_objectiveLabel);
+            text.AddChild(_detailLabel);
+            Button.Content = text;
+
+            // A text cut short by a narrow window or a long translation is read in full here.
+            Button.TooltipSupplier = _ => KsTguiTooltip.Create(_tooltipText);
+        }
+
+        public void SetLines(KsRaidMissionLines lines, string detail)
+        {
+            Button.ImagePrototype = lines.Subject;
+            Button.Disabled = lines.Claimed;
+
+            _objectiveLabel.FullText = lines.Objective;
+            _detailLabel.FullText = detail;
+            _detailLabel.FontColorOverride = lines.Claimed ? KsTguiPalettes.Bad : lines.RewardColor ?? KsTguiPalettes.Good;
+            _tooltipText = lines.Objective + "\n" + detail;
+        }
     }
 }
