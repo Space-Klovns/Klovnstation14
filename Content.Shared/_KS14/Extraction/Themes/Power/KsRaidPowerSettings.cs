@@ -45,8 +45,8 @@ public sealed partial class KsRaidPowerSettings
     public bool JoinNetwork;
 
     /// <summary>
-    ///     A hazard light mounted on the nearest free wall tile within two of the plant's generator; null places none. It is
-    ///         switched on and fed by the power bus, so it goes out with the plant. Drawn from no random stream.
+    ///     A hazard light on each side of each door of the plant's room, the two on opposite jambs, by the gate
+    ///         standard; null places none. It is switched on and fed by the power bus, so it goes out with the plant. Drawn from no random stream.
     /// </summary>
     [DataField]
     public EntProtoId? HazardLight;

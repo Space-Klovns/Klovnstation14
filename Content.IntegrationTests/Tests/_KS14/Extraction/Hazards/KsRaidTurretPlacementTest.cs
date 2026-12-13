@@ -657,7 +657,8 @@ public sealed class KsRaidTurretPlacementTest : GameTest
     }
 
     /// <summary>
-    ///     Each warning sign has a hazard light beside it, on a free tile against a wall, and nothing else gets one.
+    ///     Each door with a warning sign has its hazard lights at its jambs, on free tiles against a wall, and nothing
+    ///         else gets one.
     /// </summary>
     [Test]
     public async Task WarningSignsGetHazardLights()
@@ -680,13 +681,16 @@ public sealed class KsRaidTurretPlacementTest : GameTest
 
             var tiles = SEntMan.System<KsRaidTileSystem>().ClassifyTiles(facility.Grid);
             Assert.That(warnings, Is.Not.Empty, "precondition: the doors into the turret sector are signed");
-            Assert.That(lights, Has.Count.EqualTo(warnings.Count), "a light for each warning sign");
+            // A warning sign hangs beside its door; the door's lights hang at its jambs, at most one on each side.
+            var warnedDoors = facility.Doors.Where(door => warnings.Exists(warning => KsTileMath.Chebyshev(warning, door) <= 1)).ToList();
+            Assert.That(lights, Is.Not.Empty, "the warned doors get lights");
+            Assert.That(lights, Has.Count.LessThanOrEqualTo(2 * warnedDoors.Count), "at most one light per side of each warned door");
             foreach (var light in lights)
             {
                 Assert.That(
-                    warnings.Exists(warning => Math.Max(Math.Abs(warning.X - light.X), Math.Abs(warning.Y - light.Y)) <= KsRaidHazardLightSystem.MountReach + 2),
+                    warnedDoors.Exists(door => KsTileMath.Chebyshev(door, light) <= KsRaidHazardLightSystem.JambReach),
                     Is.True,
-                    $"the light at {light} should be by a warning sign");
+                    $"the light at {light} should be at a jamb of a warned door");
                 Assert.That(KsRaidTileSystem.TryGetWallSide(tiles, light, out _, KsRaidTileFlags.Wall), Is.True, $"the light at {light} should hang against a wall");
             }
         });

@@ -78,8 +78,8 @@ public sealed partial class KsRaidHazardSystem
     }
 
     /// <summary>
-    ///     One warning sign at a door, seen from <paramref name="outward"/>, and if it found a wall, a hazard light
-    ///         near where it is seen from.
+    ///     One warning sign at a door, seen from <paramref name="outward"/>, and if it found a wall, the door's hazard
+    ///         lights by the gate standard (<see cref="KsRaidHazardLightSystem.TryPlaceAtDoor"/>).
     /// </summary>
     private void PlaceWarning(
         Entity<KsRaidMapComponent> raidMap,
@@ -97,6 +97,6 @@ public sealed partial class KsRaidHazardSystem
         }
 
         if (control.HazardLight is { } hazardLight)
-            _hazardLightSystem.TryPlace(raidMap, grid, tiles, hazardLight, door + outward);
+            _hazardLightSystem.TryPlaceAtDoor(raidMap, grid, tiles, hazardLight, door);
     }
 }

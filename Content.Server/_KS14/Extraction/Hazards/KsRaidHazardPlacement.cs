@@ -1,5 +1,7 @@
+using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.NPC.Dangers;
 using Content.Server.NPC.Pathfinding;
+using Content.Shared.EntityTable;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
@@ -53,5 +55,38 @@ public static class KsRaidHazardPlacement
             pathfindingSystem.SetTileDangerArea((sourceUid, dangerComponent), area);
         else
             log.Error($"The {sourceKind} {sourcePrototype} has no {nameof(NpcTileDangerComponent)}: NPCs will walk into {consequence}");
+    }
+
+    /// <summary>
+    ///     Lays the spawns of <paramref name="rolls"/> draws of <paramref name="table"/> on <paramref name="lootTiles"/>,
+    ///         shuffled with <paramref name="random"/> first, one to a tile. A spawn <paramref name="placeElsewhere"/>
+    ///         takes (into a container, say) is not laid. At the first spawn with no tile left it stops, drawing no more.
+    /// </summary>
+    public static void LayLoot(
+        IEntityManager entityManager,
+        SharedMapSystem mapSystem,
+        EntityTableSystem entityTableSystem,
+        Entity<MapGridComponent> grid,
+        EntityTablePrototype table,
+        int rolls,
+        List<Vector2i> lootTiles,
+        System.Random random,
+        Func<EntProtoId, bool>? placeElsewhere = null)
+    {
+        KsRaidRandom.Shuffle(lootTiles, random);
+        var next = 0;
+        for (var roll = 0; roll < rolls; roll++)
+        {
+            foreach (var prototype in entityTableSystem.GetSpawns(table, random))
+            {
+                if (placeElsewhere != null && placeElsewhere(prototype))
+                    continue;
+
+                if (next >= lootTiles.Count)
+                    return;
+
+                entityManager.SpawnAtPosition(prototype, mapSystem.GridTileToLocal(grid.Owner, grid.Comp, lootTiles[next++]));
+            }
+        }
     }
 }

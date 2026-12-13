@@ -185,6 +185,16 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Whether a mob can get across the tile, for questions of reach (what can still be walked to): free floor, a
+    ///         door, or something it climbs over (<see cref="KsTileWalkability.IsPassable"/>, the layout's own rule).
+    ///         Placement asks <see cref="IsWalkable"/> instead, so nothing is stood or hung facing a railing.
+    /// </summary>
+    public static bool IsReachable(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
+    {
+        return KsTileWalkability.IsPassable((KsTileWalkFlags) GetFlags(tiles, tile));
+    }
+
+    /// <summary>
     ///     The four sides a wall mount is looked for on, in the order they are tried.
     /// </summary>
     private static readonly Direction[] WallSides = [Direction.North, Direction.East, Direction.South, Direction.West];
@@ -223,51 +233,6 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     public static Angle GetWallMountRotation(Direction wallSide)
     {
         return wallSide.GetOpposite().ToAngle();
-    }
-
-    /// <summary>
-    ///     The free tile nearest <paramref name="anchor"/> (within <paramref name="radius"/> tiles on both axes, ties in
-    ///         <see cref="KsTileOrder"/>) that has a wall beside it and is not in <paramref name="reserved"/>, and the
-    ///         rotation a mount on its wall takes. Draws nothing. False if there is none.
-    /// </summary>
-    public static bool TryFindWallMount(
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
-        Vector2i anchor,
-        int radius,
-        HashSet<Vector2i> reserved,
-        out Vector2i mountTile,
-        out Angle rotation,
-        KsRaidTileFlags wallFlag = KsRaidTileFlags.Blocked)
-    {
-        mountTile = default;
-        rotation = Angle.Zero;
-        var found = false;
-        var foundDistance = int.MaxValue;
-        var foundSide = Direction.Invalid;
-        for (var x = -radius; x <= radius; x++)
-        {
-            for (var y = -radius; y <= radius; y++)
-            {
-                var tile = anchor + new Vector2i(x, y);
-                var distance = Math.Abs(x) + Math.Abs(y);
-                if (reserved.Contains(tile)
-                    || found && (distance > foundDistance || distance == foundDistance && KsTileOrder.Compare(tile, mountTile) > 0)
-                    || !TryGetWallSide(tiles, tile, out var side, wallFlag))
-                {
-                    continue;
-                }
-
-                found = true;
-                foundDistance = distance;
-                foundSide = side;
-                mountTile = tile;
-            }
-        }
-
-        if (found)
-            rotation = GetWallMountRotation(foundSide);
-
-        return found;
     }
 
     /// <summary>

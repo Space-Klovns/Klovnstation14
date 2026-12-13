@@ -1,7 +1,6 @@
 using System.Linq;
 using System.Numerics;
 using Content.Server._KS14.Extraction.Generation;
-using Content.Server._KS14.Extraction.Signs;
 using Content.Server._KS14.NPC.Dangers;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared._KS14.Extraction;
@@ -30,7 +29,6 @@ namespace Content.Server._KS14.Extraction.Hazards;
 /// </remarks>
 public sealed partial class KsRaidBreachSystem : EntitySystem
 {
-    [Dependency] private KsRaidWallSignSystem _wallSignSystem = default!;
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -206,15 +204,6 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         RetileEdge(grid, settings, plan.Edge, random);
         RemoveStrandedFittings(grid, band, plan.Edge);
 
-        if (settings.DoorSign is { } doorSign)
-        {
-            foreach (var (door, intoRoom) in doors)
-            {
-                var outward = -intoRoom;
-                _wallSignSystem.PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
-            }
-        }
-
         FitLayout(raidMap.Comp, room, removed, plan.NewDistance);
         room.Hazard |= KsRaidRoomHazard.Breached;
         hazardComponent.Breaches.Add(new KsRaidBreach(roomIndex, plan.Kind, plan.Band, plan.Island));
@@ -222,13 +211,7 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
         hazardComponent.ReservedTiles.UnionWith(plan.Edge);
         voidTiles.UnionWith(plan.Edge);
 
-        if (settings.HazardLight is { } hazardLight)
-        {
-            foreach (var (door, intoRoom) in doors)
-            {
-                _hazardLightSystem.TryPlace(raidMap, grid, tiles, hazardLight, door - intoRoom);
-            }
-        }
+        _hazardLightSystem.MarkRoomDoors(raidMap, grid, tiles, signed, doors, settings.DoorSign, settings.HazardLight);
     }
 
     /// <summary>
@@ -301,19 +284,15 @@ public sealed partial class KsRaidBreachSystem : EntitySystem
             return;
 
         var lootTiles = island.FindAll(tile => (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Free) != 0);
-        KsRaidRandom.Shuffle(lootTiles, random);
-
-        var next = 0;
-        for (var roll = 0; roll < settings.IslandLootRolls; roll++)
-        {
-            foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(lootTable), random))
-            {
-                if (next >= lootTiles.Count)
-                    return;
-
-                SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, lootTiles[next++]));
-            }
-        }
+        KsRaidHazardPlacement.LayLoot(
+            EntityManager,
+            _mapSystem,
+            _entityTableSystem,
+            grid,
+            ProtoMan.Index(lootTable),
+            settings.IslandLootRolls,
+            lootTiles,
+            random);
     }
 
     /// <summary>

@@ -135,8 +135,8 @@ public sealed partial class KsRaidHazardSystem
     }
 
     /// <summary>
-    ///     Every tile walked to from the insertions over standable floor (<see cref="KsRaidTileSystem.IsWalkable"/>)
-    ///         without stepping on a removed one.
+    ///     Every tile walked to from the insertions (<see cref="KsRaidTileSystem.IsReachable"/>: over railings too, as
+    ///         the layout walks) without stepping on a removed one.
     /// </summary>
     private static Dictionary<Vector2i, int> GetReach(
         KsRaidMapComponent raidMap,
@@ -145,7 +145,7 @@ public sealed partial class KsRaidHazardSystem
     {
         return KsRaidReach.WalkingDistance(
             raidMap.InsertionTiles.Where(start => !removed.Contains(start)),
-            tile => !removed.Contains(tile) && KsRaidTileSystem.IsWalkable(tiles, tile),
+            tile => !removed.Contains(tile) && KsRaidTileSystem.IsReachable(tiles, tile),
             tiles.Count);
     }
 
@@ -184,26 +184,14 @@ public sealed partial class KsRaidHazardSystem
         var sourceTiles = PlaceSources(grid, settings, room, free);
         ScatterLoot(grid, settings, lootContainers, room, free.FindAll(tile => !sourceTiles.Contains(tile)), random);
 
-        if (settings.DoorSign is { } doorSign)
-        {
-            foreach (var (door, intoRoom) in doors)
-            {
-                var outward = -intoRoom;
-                _wallSignSystem.PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
-            }
-        }
+        // The sources are no spot for a light; the rest of the room is reserved only once its doors are lit, so the
+        // light inside each door may hang on the room's own floor.
+        hazardComponent.ReservedTiles.UnionWith(sourceTiles);
+        _hazardLightSystem.MarkRoomDoors(raidMap, grid, tiles, signed, doors, settings.DoorSign, settings.HazardLight);
 
         room.Hazard |= KsRaidRoomHazard.Hot;
         hazardComponent.HotRooms.Add(roomIndex);
         hazardComponent.ReservedTiles.UnionWith(room.Tiles);
-
-        if (settings.HazardLight is { } hazardLight)
-        {
-            foreach (var (door, intoRoom) in doors)
-            {
-                _hazardLightSystem.TryPlace(raidMap, grid, tiles, hazardLight, door - intoRoom);
-            }
-        }
     }
 
     /// <summary>
@@ -214,7 +202,10 @@ public sealed partial class KsRaidHazardSystem
         List<(Vector2i Door, Vector2i IntoRoom)> doors,
         Dictionary<Vector2i, KsRaidTileFlags> tiles)
     {
-        var centre = new Vector2((room.Bounds.Left + room.Bounds.Right) / 2f, (room.Bounds.Bottom + room.Bounds.Top) / 2f);
+        // Bounds are inclusive tile indices, so the middle tile's centre is half a tile past their mean.
+        var centre = new Vector2(
+            (room.Bounds.Left + room.Bounds.Right) / 2f + 0.5f,
+            (room.Bounds.Bottom + room.Bounds.Top) / 2f + 0.5f);
         var free = new List<Vector2i>();
         foreach (var tile in room.Tiles)
         {
@@ -234,8 +225,8 @@ public sealed partial class KsRaidHazardSystem
             if (byDoor != 0)
                 return byDoor;
 
-            var byCentre = Vector2.DistanceSquared(new Vector2(first.X + 0.5f, first.Y + 0.5f), centre)
-                .CompareTo(Vector2.DistanceSquared(new Vector2(second.X + 0.5f, second.Y + 0.5f), centre));
+            var byCentre = Vector2.DistanceSquared(KsRaidTileSystem.TileCentre(first), centre)
+                .CompareTo(Vector2.DistanceSquared(KsRaidTileSystem.TileCentre(second), centre));
             return byCentre != 0 ? byCentre : KsTileOrder.Compare(first, second);
         });
 
@@ -288,21 +279,16 @@ public sealed partial class KsRaidHazardSystem
         List<Vector2i> lootTiles,
         System.Random random)
     {
-        KsRaidRandom.Shuffle(lootTiles, random);
-        var next = 0;
         var containerPool = lootContainers is { Share: > 0f } ? _lootContainerSystem.GatherPool(grid, room.Tiles, lootContainers) : null;
-        for (var roll = 0; roll < settings.LootRolls; roll++)
-        {
-            foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(settings.Loot), random))
-            {
-                if (containerPool != null && TryPlaceInContainer(prototype, containerPool, random))
-                    continue;
-
-                if (next >= lootTiles.Count)
-                    break;
-
-                SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, lootTiles[next++]));
-            }
-        }
+        KsRaidHazardPlacement.LayLoot(
+            EntityManager,
+            _mapSystem,
+            _entityTableSystem,
+            grid,
+            ProtoMan.Index(settings.Loot),
+            settings.LootRolls,
+            lootTiles,
+            random,
+            containerPool == null ? null : prototype => TryPlaceInContainer(prototype, containerPool, random));
     }
 }

@@ -46,7 +46,7 @@ public sealed partial class KsRaidZoneHotRooms : KsRaidPerGroupSettings
     public int MinSourceSpacing = 3;
 
     /// <summary>
-    ///     A hazard light mounted on the nearest free wall tile within two of the outside of each hot room door; null
+    ///     A hazard light on each side of each hot room door, the two on opposite jambs, by the gate standard; null
     ///         places none. It is switched on and fed by the power bus, so it goes out with the plant. Drawn from no random
     ///         stream.
     /// </summary>

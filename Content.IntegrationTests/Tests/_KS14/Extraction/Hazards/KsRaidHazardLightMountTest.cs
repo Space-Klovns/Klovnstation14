@@ -16,9 +16,9 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.Extraction.Hazards;
 
 /// <summary>
-///     What a hazard light may hang on (mechanism test, on test prototypes): a tile with a table, a machine or any
-///         other solid thing beside it is no place for one, a real wall or window (<see cref="KsRaidTileSystem.WallTags"/>)
-///         is, and the light goes to the nearest of those within reach.
+///     Where a hazard light hangs (mechanism test, on test prototypes): at a jamb of its site by the gate standard, and
+///         only where the jamb is a real wall or window (<see cref="KsRaidTileSystem.WallTags"/>), never a table, a
+///         machine or any other solid thing.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsRaidHazardLightSystem))]
@@ -73,10 +73,9 @@ public sealed class KsRaidHazardLightMountTest : GameTest
     private readonly EntProtoId _light = "KsTestMountLight";
     private readonly EntProtoId _window = "KsTestMountWindow";
 
-    private static readonly Vector2i Anchor = new(0, 0);
-    private static readonly Vector2i Table = new(1, 0);
-    private static readonly Vector2i FarWall = new(-3, 0);
-    private static readonly Vector2i WallSideTile = new(-2, 0);
+    private static readonly Vector2i Site = new(0, 0);
+    private static readonly Vector2i WestJamb = new(-1, 0);
+    private static readonly Vector2i EastJamb = new(1, 0);
 
     private EntityUid Spawn(TestMapData testMap, EntProtoId prototype, Vector2i tile)
     {
@@ -84,58 +83,43 @@ public sealed class KsRaidHazardLightMountTest : GameTest
         return SEntMan.SpawnAtPosition(prototype, mapSystem.GridTileToLocal(testMap.Grid.Owner, testMap.Grid.Comp, tile));
     }
 
-    private bool TryFind(TestMapData testMap, KsRaidTileFlags wallFlag, out Vector2i mountTile, out Angle rotation)
-    {
-        var tiles = SEntMan.System<KsRaidTileSystem>().ClassifyTiles(testMap.Grid);
-        return KsRaidTileSystem.TryFindWallMount(
-            tiles,
-            Anchor,
-            KsRaidHazardLightSystem.MountReach,
-            new HashSet<Vector2i>(),
-            out mountTile,
-            out rotation,
-            wallFlag);
-    }
-
+    /// <summary>
+    ///     A doorway of one tile whose jambs are tables gets no light; a real wall or window at a jamb takes one, on the
+    ///         floor in front of it, facing the approach.
+    /// </summary>
     [Test]
     public async Task OnlyARealWallOrWindowIsHungOn()
     {
         var testMap = await Pair.CreateTestMap();
+        var tiles = await BuildAsync(testMap);
+        EntityUid westTableUid = default;
         await Server.WaitPost(() =>
         {
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            for (var x = -3; x <= 3; x++)
-            {
-                for (var y = -3; y <= 3; y++)
-                {
-                    mapSystem.SetTile(testMap.Grid, new Vector2i(x, y), testMap.Tile.Tile);
-                }
-            }
+            westTableUid = Spawn(testMap, _solid, WestJamb);
+            Spawn(testMap, _solid, EastJamb);
         });
-
-        await Server.WaitPost(() => Spawn(testMap, _solid, Table));
         await Pair.RunTicksSync(2);
+        await Server.WaitPost(() => tiles = SEntMan.System<KsRaidTileSystem>().ClassifyTiles(testMap.Grid));
 
         await Server.WaitAssertion(() =>
         {
-            var tiles = SEntMan.System<KsRaidTileSystem>().ClassifyTiles(testMap.Grid);
-            Assert.That(KsRaidTileSystem.GetFlags(tiles, Table) & KsRaidTileFlags.Blocked, Is.EqualTo(KsRaidTileFlags.Blocked), "the table stops a mob");
-            Assert.That(KsRaidTileSystem.GetFlags(tiles, Table) & KsRaidTileFlags.Wall, Is.EqualTo(KsRaidTileFlags.None), "the table is no wall");
-            Assert.That(TryFind(testMap, KsRaidTileFlags.Blocked, out _, out _), Is.True, "control: anything solid counts without the wall flag");
-            Assert.That(TryFind(testMap, KsRaidTileFlags.Wall, out _, out _), Is.False, "a table is no place for a hazard light");
+            Assert.That(KsRaidTileSystem.GetFlags(tiles, WestJamb) & KsRaidTileFlags.Blocked, Is.EqualTo(KsRaidTileFlags.Blocked), "the table stops a mob");
+            Assert.That(KsRaidTileSystem.GetFlags(tiles, WestJamb) & KsRaidTileFlags.Wall, Is.EqualTo(KsRaidTileFlags.None), "the table is no wall");
+            Assert.That(Mounts(tiles, [Site], 0, new Vector2i(0, 1)), Is.Empty, "a table is no place for a hazard light");
         });
 
-        // The next real wall within reach takes it, whichever it is.
+        await Server.WaitPost(() => SEntMan.DeleteEntity(westTableUid));
         foreach (var wallPrototype in new[] { _wall, _window })
         {
             EntityUid wallUid = default;
-            await Server.WaitPost(() => wallUid = Spawn(testMap, wallPrototype, FarWall));
+            await Server.WaitPost(() => wallUid = Spawn(testMap, wallPrototype, WestJamb));
             await Pair.RunTicksSync(2);
+            await Server.WaitPost(() => tiles = SEntMan.System<KsRaidTileSystem>().ClassifyTiles(testMap.Grid));
             await Server.WaitAssertion(() =>
             {
-                Assert.That(TryFind(testMap, KsRaidTileFlags.Wall, out var mountTile, out var rotation), Is.True, $"{wallPrototype} should take a light");
-                Assert.That(mountTile, Is.EqualTo(WallSideTile));
-                Assert.That(rotation, Is.EqualTo(KsRaidTileSystem.GetWallMountRotation(Direction.West)));
+                var mounts = Mounts(tiles, [Site], 0, new Vector2i(0, 1));
+                Assert.That(mounts.Select(mount => mount.Tile), Is.EqualTo(new[] { WestJamb + new Vector2i(0, 1) }), $"{wallPrototype} should take a light");
+                Assert.That(mounts[0].Rotation.EqualsApprox(Facing(Direction.North)), Is.True, "facing the approach");
             });
 
             await Server.WaitPost(() => SEntMan.DeleteEntity(wallUid));

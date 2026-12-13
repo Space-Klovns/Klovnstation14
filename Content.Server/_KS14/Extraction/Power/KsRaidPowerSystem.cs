@@ -14,6 +14,7 @@ using Content.Shared.Power;
 using Content.Shared.Power.Components;
 using Content.Shared.Whitelist;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Extraction.Power;
@@ -200,7 +201,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
 
     /// <summary>
     ///     With the plant stood: the feed, each district's cable, the airlocks' power, the cable that joins it all to the
-    ///         plant's network, and the plant's hazard light.
+    ///         plant's network, and the plant's hazard lights.
     /// </summary>
     private void WireFacility(
         Entity<KsRaidMapComponent> raidMap,
@@ -242,9 +243,28 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         else if (power.JoinNetwork)
             ConnectNetwork(grid, routable, cableTiles, plant.GeneratorTile, power.Cable, isolated);
 
-        // After the feed, which would cut it off: the light is a bus load of its own.
+        // After the feed, which would cut it off: the lights are bus loads of their own.
         if (power.HazardLight is { } hazardLight)
-            _hazardLightSystem.TryPlace(raidMap, grid, tiles, hazardLight, plant.GeneratorTile);
+            MarkPlantDoors(raidMap, grid, tiles, hazardLight, plant.Component.PlantRoom);
+    }
+
+    /// <summary>
+    ///     The plant's hazard lights: its room's doors marked by the gate standard, each a site of one tile
+    ///         (<see cref="KsRaidHazardLightSystem.TryPlaceAtDoor"/>), a door the room opens on twice lit once.
+    /// </summary>
+    private void MarkPlantDoors(
+        Entity<KsRaidMapComponent> raidMap,
+        Entity<MapGridComponent> grid,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        EntProtoId hazardLight,
+        int plantRoom)
+    {
+        var lit = new HashSet<Vector2i>();
+        foreach (var (door, _) in KsRaidTileSystem.GetRoomDoors(raidMap.Comp, raidMap.Comp.Rooms[plantRoom], tiles))
+        {
+            if (lit.Add(door))
+                _hazardLightSystem.TryPlaceAtDoor(raidMap, grid, tiles, hazardLight, door);
+        }
     }
 
     /// <summary>
