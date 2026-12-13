@@ -26,7 +26,7 @@ public sealed partial class KsRaidPopulationSystem
         if (settings.Share <= 0f)
             return null;
 
-        var pool = _lootContainerSystem.GatherPool(run.Grid, room.Tiles, settings, run.Reserved);
+        var pool = _lootContainerSystem.GatherPool(run.Grid, room.Tiles, settings, kept: run.Reserved);
         foreach (var entry in settings.Generated)
         {
             if (run.Random.NextDouble() >= entry.ChancePerRoom)

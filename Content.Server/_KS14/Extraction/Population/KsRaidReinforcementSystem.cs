@@ -6,6 +6,7 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction;
 using Content.Shared.Maps;
 using Content.Shared.Mobs;
+using Content.Shared.Mobs.Components;
 using Content.Shared._KS14.Extraction.Themes;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -23,9 +24,10 @@ namespace Content.Server._KS14.Extraction.Population;
 ///         purge, and with the raid.
 /// </summary>
 /// <remarks>
-///     Nothing is scanned between arrivals: <see cref="Update"/> compares one time per raid map. The count is held
-///         as each group's set of live members, kept by deaths and deletions, never recounted from the map. The raid's
-///         <see cref="KsRaidThemePrototype.MaxNpcs"/> is only looked at when a group arrives.
+///     Nothing is scanned between arrivals: <see cref="Update"/> compares one time per raid map. A group's count is
+///         held as its set of live members, kept by deaths and deletions, never recounted from the map. The raid's
+///         <see cref="KsRaidThemePrototype.MaxNpcs"/> counts every living NPC, whoever put it there, so it is counted
+///         from the facility grid's children, only when a group arrives.
 /// </remarks>
 public sealed partial class KsRaidReinforcementSystem : EntitySystem
 {
@@ -41,9 +43,9 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
     [Dependency] private EntityQuery<KsRaidReinforcementStateComponent> _stateQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
-    private readonly List<int> _dueGroups = new();
+    private readonly List<KsRaidReinforcementGroupKey> _dueGroups = new();
     private readonly List<(EntityUid Uid, Vector2 Position)> _watchers = new();
-    private readonly Dictionary<Vector2i, bool> _tileAcceptable = new();
+    private readonly KsRaidSightCache _sightCache = new();
     private readonly HashSet<Vector2i> _usedTiles = new();
 
     [SubscribeLocalEvent]
@@ -69,24 +71,6 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
     private void OnRaidEnding(ref KsRaidEndingEvent args)
     {
         RemComp<KsRaidReinforcementStateComponent>(args.RaidMapUid);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnDeployed(ref KsRaidDeployedEvent args)
-    {
-        if (_stateQuery.TryComp(args.RaidMapUid, out var stateComponent))
-            stateComponent.Contractors.Add(args.MobUid);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnExtracted(ref KsRaidExtractedEvent args)
-    {
-        var query = EntityQueryEnumerator<KsRaidReinforcementStateComponent>();
-        while (query.MoveNext(out var stateComponent))
-        {
-            if (stateComponent.RuleUid == args.RuleUid)
-                stateComponent.Contractors.Remove(args.MobUid);
-        }
     }
 
     // MobStateChangedEvent is a by-value class event, which the engine's Entity<T> handlers do not take (RA0054).
@@ -174,7 +158,7 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
         }
 
         UpdateNextArrival(stateComponent);
-        _tileAcceptable.Clear();
+        _sightCache.Clear();
     }
 
     private void UpdateNextArrival(KsRaidReinforcementStateComponent stateComponent)
@@ -193,7 +177,7 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
     {
         _watchers.Clear();
         var inverseMatrix = _transformSystem.GetInvWorldMatrix(raid.Comp2.GridUid);
-        foreach (var contractorUid in raid.Comp1.Contractors)
+        foreach (var contractorUid in _contractorSystem.GetContractors(raid.Owner))
         {
             if (!_contractorSystem.IsPresent(contractorUid, raid.Owner))
                 continue;

@@ -350,7 +350,7 @@ public sealed class KsRaidStraysTest : GameTest
     public async Task StrayGroupsAreTheirOwn()
     {
         var mapUid = await StartRaid(_rule);
-        var garrisonCounts = new Dictionary<int, int>();
+        var garrisonCounts = new Dictionary<KsRaidReinforcementGroupKey, int>();
         var known = new HashSet<EntityUid>();
 
         await Server.WaitPost(() =>

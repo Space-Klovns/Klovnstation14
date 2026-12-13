@@ -287,6 +287,45 @@ public sealed class KsRaidReinforcementTest : GameTest
     }
 
     /// <summary>
+    ///     Groups with their own sight range share one pass's sight cache but not each other's answers: a tile out of
+    ///         sight of a short-sighted group's range is in view of a far-sighted group's, and the cache says so for both.
+    /// </summary>
+    [Test]
+    public async Task SightCacheKeepsAnswersPerSightRange()
+    {
+        var (_, mapUid) = await StartRaid();
+        var nearRange = 0.5f;
+        var farRange = Settings.SightRange;
+
+        await Server.WaitPost(() =>
+        {
+            var raidMap = SComp<KsRaidMapComponent>(mapUid);
+            var grid = new Entity<MapGridComponent>(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid));
+            var tiles = SComp<KsRaidReinforcementStateComponent>(mapUid).Groups.Values.SelectMany(group => group.Rooms).SelectMany(room => room.Tiles).ToList();
+            var coordinates = Server.System<SharedMapSystem>().GridTileToLocal(grid.Owner, grid.Comp, tiles[0]);
+            var contractorUid = SEntMan.SpawnEntity(_contractor, coordinates);
+            var watchers = new List<(EntityUid Uid, System.Numerics.Vector2 Position)> { (contractorUid, coordinates.Position) };
+            var sightSystem = Server.System<KsRaidSightSystem>();
+
+            Vector2i? probe = null;
+            foreach (var tile in tiles)
+            {
+                if (!sightSystem.IsSeen(grid, tile, watchers, nearRange) && sightSystem.IsSeen(grid, tile, watchers, farRange))
+                {
+                    probe = tile;
+                    break;
+                }
+            }
+
+            Assert.That(probe, Is.Not.Null, "no tile is out of sight at the near range and in sight at the far one, so nothing was checked");
+
+            var cache = new KsRaidSightCache();
+            Assert.That(sightSystem.IsSeen(grid, probe!.Value, watchers, nearRange, cache), Is.False);
+            Assert.That(sightSystem.IsSeen(grid, probe.Value, watchers, farRange, cache), Is.True, "the far range was answered with the near range's cached answer");
+        });
+    }
+
+    /// <summary>
     ///     Arrivals judge sight and clearance by the contractors who are mobs with a player in them. On a theme whose
     ///         clearance no tile satisfies, a living controlled contractor stops every arrival, and a ghost that used
     ///         the pad stops none.
