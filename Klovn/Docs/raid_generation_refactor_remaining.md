@@ -10,7 +10,7 @@ have to repeat the review. Tracked in a GitHub issue (see
 
 The review proposed steps 0-13, each one move, each building and passing tests alone. A conventions pass in
 December 2026 then split most methods over the 60-line bar and shared the helpers this plan asked for; what it did is
-folded in below. Line counts are as of commit `1d5b226000`.
+folded in below. Line counts are as of commit `0aab387f62` (after the escape pod room added `KsRaidLayoutSystem.ExitRooms.cs`).
 
 - **Done:** 0 (golden layout test), 1 (one `CompareTiles`/`Shuffle`; the layout's own tile-flags enum is gone: every
   stage reads tiles through `KsTileWalkFlags` and `KsTileWalkability` in `Content.Server/_KS14/Procedural/`), 2 (theme
@@ -92,12 +92,12 @@ stays. Proof: `KsRaidGoldenLayoutTest`, plus `KsRaidTurretPlacementTest`, `KsRai
 
 **Size.** S. One or two commits.
 
-## Step 11: layout (`KsRaidLayoutSystem.cs`, 1152 lines)
+## Step 11: layout (`KsRaidLayoutSystem.cs`, 1162 lines)
 
 Already done: the theme validation (`GetRingZonesProblem` is called on the theme); tile classification through
 `KsTileWalkability` (`ClassifyTiles` returns `KsTileWalkFlags`); the early-exit floods through `KsRaidReach.FirstReached`.
 
-**Problem.** The file is 1152 lines. `TryBuildLayout` is 255 lines (from line 59) and does everything from checking
+**Problem.** The file is 1162 lines. `TryBuildLayout` is 265 lines (from line 59) and does everything from checking
 that the theme agrees with the map to writing `KsRaidMapComponent`. `CheckSectors` is 161 lines (from 452) with four
 separate guarantees. `CheckCore` is 78 lines (from 750). Both flood checks still build their `blocked` set from the
 same rooms and two doors. `TryPickInsertionTile` and `TryPickRelocationTile` (about 832-890) are runtime queries on
@@ -168,7 +168,7 @@ field that sets it and sees the change.
 
 | File | Lines today | Step |
 | --- | --- | --- |
-| `Content.Server/_KS14/Extraction/Generation/KsRaidLayoutSystem.cs` | 1152 | 11 |
+| `Content.Server/_KS14/Extraction/Generation/KsRaidLayoutSystem.cs` | 1162 | 11 |
 | `Content.Server/Procedural/DungeonJob/DungeonJob.Klovn.Core.cs` | 521 | none yet |
 
 `DungeonJob.Klovn.Core.cs` grew past the bar after the review. Its one method over 60 lines is
@@ -176,9 +176,9 @@ field that sets it and sees the change.
 draw rules apply: move it, do not reorder its draws.
 
 No other file in `Extraction/Generation`, `Extraction/Hazards`, `Extraction/Population`, `Extraction/Signs` or the
-`DungeonJob.Klovn.*` files is over 500 lines (the next largest are `KsRaidGenerationJob.cs` at 479, whose constructor is
+`DungeonJob.Klovn.*` files is over 500 lines (the next largest are `KsRaidGenerationJob.cs` at 464, whose constructor is
 61 lines of mostly parameters, and `KsRaidHazardSystem.Turrets.cs` at 434). Methods still over the 60-line bar:
-`TryBuildLayout` 255, `CheckSectors` 161, `CheckCore` 78, `TryDrawSectorZones` 71 (an algorithm: leave it),
+`TryBuildLayout` 265, `CheckSectors` 161, `CheckCore` 78, `TryDrawSectorZones` 71 (an algorithm: leave it),
 `KsTryPlaceFixedDoorRoom` 64, `PlaceTurretWarnings` 63, the `KsRaidGenerationJob` constructor 61.
 
 ## Step order
