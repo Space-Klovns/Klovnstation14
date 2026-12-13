@@ -13,8 +13,9 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Repair;
 /// </summary>
 public sealed partial class KsPickRepairStepOperator : HTNOperator
 {
-    [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private KsNpcRepairCrewSystem _repairCrewSystem = default!;
+
+    [Dependency] private EntityQuery<KsNpcRepairCrewComponent> _crewQuery = default!;
 
     /// <summary>
     ///     Key the coordinates to walk to are written to.
@@ -31,7 +32,7 @@ public sealed partial class KsPickRepairStepOperator : HTNOperator
     public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard, CancellationToken cancelToken)
     {
         var owner = blackboard.GetOwner();
-        if (!_entityManager.TryGetComponent<KsNpcRepairCrewComponent>(owner, out var crewComponent) ||
+        if (!_crewQuery.TryComp(owner, out var crewComponent) ||
             !_repairCrewSystem.TryGetNextStep((owner, crewComponent), out var step))
             return (false, null);
 

@@ -41,13 +41,13 @@ public sealed partial class KsRaidPowerGridTest
     private readonly EntProtoId _hostileMob = "KsTestRepairHostileMob";
 
     /// <summary>
-    ///     Live delays are seconds each, the walk is across a room, and a fight comes first: the cap is generous.
-    /// </summary>
-    /// <summary>
     ///     Metres: how far from the strip a technician is set down, so that it has to walk.
     /// </summary>
     private const float MinWalk = 6f;
 
+    /// <summary>
+    ///     Live delays are seconds each, the walk is across a room, and a fight comes first: the cap is generous.
+    /// </summary>
     private const int TechnicianCapTicks = 7200;
 
     private async Task<EntityUid> SpawnTechnician(EntityUid raidMapUid, Vector2i tile)
@@ -59,20 +59,45 @@ public sealed partial class KsRaidPowerGridTest
             var coordinates = SEntMan.System<SharedMapSystem>().GridTileToLocal(raidMap.GridUid, gridComponent, tile);
             SEntMan.SpawnAtPosition(_technicianSpawner, coordinates);
         });
-        await Pair.RunTicksSync(5);
 
+        // The spawner makes its mob a tick or so after it is placed.
         var technician = EntityUid.Invalid;
-        await Server.WaitPost(() =>
-        {
-            var query = SEntMan.AllEntityQueryEnumerator<KsNpcRepairCrewComponent, TransformComponent>();
-            while (query.MoveNext(out var uid, out _, out var transformComponent))
-            {
-                if (transformComponent.MapUid == raidMapUid)
-                    technician = uid;
-            }
-        });
+        await WaitUntil(() => (technician = FindRepairCrew(raidMapUid)) != EntityUid.Invalid);
         Assert.That(technician, Is.Not.EqualTo(EntityUid.Invalid), "the technician spawner should make a repair crew member");
         return technician;
+    }
+
+    /// <summary>
+    ///     A repair crew member on the raid map, or <see cref="EntityUid.Invalid"/> if there is none yet.
+    /// </summary>
+    private EntityUid FindRepairCrew(EntityUid raidMapUid)
+    {
+        var query = SEntMan.AllEntityQueryEnumerator<KsNpcRepairCrewComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var transformComponent))
+        {
+            if (transformComponent.MapUid == raidMapUid)
+                return uid;
+        }
+
+        return EntityUid.Invalid;
+    }
+
+    /// <summary>
+    ///     Whether the pathfinder has a poly on each of <paramref name="tiles"/> yet.
+    /// </summary>
+    private bool HasPolys(EntityUid raidMapUid, params Vector2i[] tiles)
+    {
+        var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
+        var gridComponent = SComp<MapGridComponent>(raidMap.GridUid);
+        var mapSystem = SEntMan.System<SharedMapSystem>();
+        var pathfindingSystem = SEntMan.System<Content.Server.NPC.Pathfinding.PathfindingSystem>();
+        foreach (var tile in tiles)
+        {
+            if (pathfindingSystem.GetPoly(mapSystem.GridTileToLocal(raidMap.GridUid, gridComponent, tile)) == null)
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -182,7 +207,10 @@ public sealed partial class KsRaidPowerGridTest
         var tiles = FreeTilesNear(raidMapUid, strip);
 
         // The pathfinder builds its polys a little after the map is made, and the technician is to set out from one.
-        await Pair.RunTicksSync(120);
+        await WaitUntil(() => HasPolys(raidMapUid, tiles[^1], tiles[0]));
+        var polysBuilt = false;
+        await Server.WaitPost(() => polysBuilt = HasPolys(raidMapUid, tiles[^1], tiles[0]));
+        Assert.That(polysBuilt, Is.True, "the pathfinder should have built its polys");
         var technician = await SpawnTechnician(raidMapUid, tiles[^1]);
         var hostile = EntityUid.Invalid;
         await Server.WaitPost(() =>

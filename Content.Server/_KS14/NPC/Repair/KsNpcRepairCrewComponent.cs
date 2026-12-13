@@ -7,9 +7,10 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.NPC.Repair;
 
 /// <summary>
-///     An NPC that puts a raid district's power back when it goes dark (<see cref="KsNpcRepairCrewSystem"/>): the nearest
-///         one on the raid map is sent to the district's strip, where it throws the relay switch, closes the APC breaker and
-///         mends a cut high-voltage lead with cable it carries, each act a do-after. Opt-in: nothing without it repairs.
+///     An NPC that can be sent on a repair job (<see cref="KsNpcRepairCrewSystem"/>): it walks to each act the job asks
+///         for in turn (throwing a relay switch back on, closing an APC breaker, mending a cut high-voltage lead with cable
+///         it carries) and does it as a do-after. What the job is, and which act comes next, is for whoever sent it to
+///         answer (<see cref="KsNpcRepairGetNextStepEvent"/>). Opt-in: nothing without it repairs.
 /// </summary>
 [RegisterComponent, Access(typeof(KsNpcRepairCrewSystem), Other = AccessPermissions.Read)]
 public sealed partial class KsNpcRepairCrewComponent : Component
@@ -63,25 +64,22 @@ public sealed partial class KsNpcRepairCrewComponent : Component
     public SoundSpecifier? MendSound = new SoundPathSpecifier("/Audio/Items/deconstruct.ogg");
 
     /// <summary>
-    ///     The raid map and district the NPC was sent to; null without a job.
-    /// </summary>
-    [ViewVariables]
-    public EntityUid? JobRaidMap;
-
-    [ViewVariables]
-    public int? JobDistrict;
-
-    /// <summary>
     ///     The act in progress, and how it is going; read by <c>KsRepairStepOperator</c>.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public KsRepairStepKind? ActiveKind;
 
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public DoAfterId? StepDoAfter;
 
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public KsRepairStepState StepState;
+
+    /// <summary>
+    ///     How many containers deep the cable is looked for in what the NPC carries: a coil in a pouch in a vest is two.
+    /// </summary>
+    [DataField]
+    public int CableSearchDepth = 3;
 }
 
 /// <summary>

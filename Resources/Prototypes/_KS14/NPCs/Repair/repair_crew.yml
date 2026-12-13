@@ -1,4 +1,4 @@
-# Puts a dark raid district's power back, for an NPC with KsNpcRepairCrew that was sent to it (KsNpcRepairCrewSystem): walk
+# Puts a dark raid district's power back, for an NPC with KsNpcRepairCrew that was sent to it (KsRaidRepairDispatchSystem): walk
 #   to the next thing to mend (the strip's relay switch, its APC breaker, the cut lead), then do it, and again until nothing
 #   is left. Fails to plan without a job or with nothing left to do, so whatever is below it in a root takes over.
 - type: htnCompound
