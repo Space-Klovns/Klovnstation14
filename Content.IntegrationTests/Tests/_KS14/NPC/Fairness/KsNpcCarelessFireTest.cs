@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Fairness;
+using Content.Server._KS14.NPC.Squad;
 using Content.Server.NPC.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Hands.Components;
@@ -198,7 +199,14 @@ public sealed class KsNpcCarelessFireTest : GameTest
             spellTime = (float) fairnessComponent.FriendlyFire.SpellTime.TotalSeconds;
         });
 
-        var friendlyFireSystem = entManager.System<KsNpcFriendlyFireSystem>();
+        // Asked as the fire lane check asks it.
+        bool FiresAnyway(EntityUid shooterUid)
+        {
+            var ev = new KsCanFireThroughFriendEvent();
+            entManager.EventBus.RaiseLocalEvent(shooterUid, ref ev);
+            return ev.CanFire;
+        }
+
         var samples = 0;
         var firing = 0;
 
@@ -208,8 +216,8 @@ public sealed class KsNpcCarelessFireTest : GameTest
             {
                 foreach (var shooterUid in shooters)
                 {
-                    var firesAnyway = friendlyFireSystem.FiresAnyway(shooterUid);
-                    Assert.That(friendlyFireSystem.FiresAnyway(shooterUid), Is.EqualTo(firesAnyway), "one answer within a spell");
+                    var firesAnyway = FiresAnyway(shooterUid);
+                    Assert.That(FiresAnyway(shooterUid), Is.EqualTo(firesAnyway), "one answer within a spell");
                     samples++;
                     if (firesAnyway)
                         firing++;

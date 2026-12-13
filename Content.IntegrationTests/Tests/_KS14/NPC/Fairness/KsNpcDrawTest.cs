@@ -46,7 +46,7 @@ public sealed class KsNpcDrawTest : GameTest
 - type: npcVoiceSet
   id: KsDrawTestVoice
   callouts:
-    Contact: KsRaidScavengerContact # what is said doesn't matter, only that something is
+    Contact: KsOperativeContact # what is said doesn't matter, only that something is
 
 - type: entity
   parent: KsSquadTestMobSyndicate
