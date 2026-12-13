@@ -9,8 +9,8 @@
     table: !type:AllSelector
       children:
       - id: KsWeaponSubMachineGunWt550
-      - id: KsMagazineWT550
-      - id: KsMagazineWT550
+      - id: KsMagazineWt550
+      - id: KsMagazineWt550
   - type: Sprite
     sprite: Markers/jobs.rsi
     layers:
