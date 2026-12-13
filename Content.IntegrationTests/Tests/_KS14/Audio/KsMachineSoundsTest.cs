@@ -1,7 +1,12 @@
 #nullable enable
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Atmos;
 using Content.Server.Power.EntitySystems;
+using Content.Shared._KS14.Audio.ContinuousSound;
+using Content.Shared.Atmos.Components;
+using Content.Shared.Atmos.Piping.Binary.Components;
+using Content.Shared.Audio;
 using Robust.Shared.Timing;
 using Content.Shared.Materials;
 using Content.Shared.VendingMachines;
@@ -24,6 +29,10 @@ public sealed class KsMachineSoundsTest : GameTest
     private const string GrindMaterials = "/Audio/_KS14/Machines/Recycler/grind_materials.ogg";
     private const string GrindPerson = "/Audio/_KS14/Machines/Recycler/grind_person.ogg";
 
+    private static readonly EntProtoId[] Pumps = ["GasPressurePump", "GasVolumePump", "GasPressurePumpAlt1"];
+    private readonly ProtoId<KsContinuousSoundPrototype> _pumpIdle = "KsPumpIdle";
+    private readonly ProtoId<KsContinuousSoundPrototype> _pumpActive = "KsPumpActive";
+    private readonly EntProtoId _pump = "KsTestSoundPump";
     private static readonly EntProtoId Recycler = "Recycler";
     private static readonly EntProtoId Condiments = "VendingMachineCondiments";
     private static readonly EntProtoId Coffee = "VendingMachineCoffee";
@@ -58,6 +67,19 @@ public sealed class KsMachineSoundsTest : GameTest
   id: KsTestSoundCrate
   components:
   - type: PhysicalComposition
+
+- type: entity
+  id: KsTestSoundPump
+  components:
+  - type: ApcPowerReceiver
+  - type: GasPressurePump
+    enabled: false
+  - type: AmbientSound
+    enabled: false
+    range: 0
+    sound:
+      path: /Audio/Effects/saw.ogg
+  - type: KsPumpSounds
 ";
 
     private EntityUid SpawnUnpowered(EntProtoId id)
@@ -95,6 +117,43 @@ public sealed class KsMachineSoundsTest : GameTest
     }
 
     [Test]
+    public async Task PumpSoundsFollowState()
+    {
+        var uid = SpawnUnpowered(_pump);
+        await Server.WaitAssertion(() =>
+        {
+            var system = SEntMan.System<KsPumpSoundsSystem>();
+            var sounds = SEntMan.System<KsSharedContinuousSoundSystem>();
+            var pump = SEntMan.GetComponent<GasPressurePumpComponent>(uid);
+            var ambientSystem = SEntMan.System<SharedAmbientSoundSystem>();
+
+            void Check(bool idle, bool active, string why)
+            {
+                system.UpdateState((uid, SEntMan.GetComponent<KsPumpSoundsComponent>(uid)));
+                Assert.That(sounds.IsActive(uid, _pumpIdle), Is.EqualTo(idle), $"{why}: idle");
+                Assert.That(sounds.IsActive(uid, _pumpActive), Is.EqualTo(active), $"{why}: active");
+            }
+
+            Check(false, false, "off");
+
+            pump.Enabled = true;
+            Check(true, false, "running, moving nothing");
+
+            // the pump systems switch the pump's own ambience on when gas moves
+            ambientSystem.SetAmbience(uid, true);
+            Check(false, true, "moving gas");
+
+            ambientSystem.SetAmbience(uid, false);
+            pump.Enabled = false;
+            Check(false, false, "off again");
+
+            pump.Enabled = true;
+            SEntMan.GetComponent<Content.Server.Power.Components.ApcPowerReceiverComponent>(uid).Powered = false;
+            Check(false, false, "unpowered");
+        });
+    }
+
+    [Test]
     public async Task PartialsMergeWithUpstreamData()
     {
         await Server.WaitAssertion(() =>
@@ -119,6 +178,17 @@ public sealed class KsMachineSoundsTest : GameTest
             Assert.That(condiments.PackPrototypeId.ToString(), Is.EqualTo("CondimentInventory"), "upstream's pack kept");
             var coffee = (VendingMachineComponent)protoMan.Index(Coffee).Components["VendingMachine"].Component;
             Assert.That(coffee.SoundVend, Is.InstanceOf<SoundPathSpecifier>(), "own sound kept");
+
+            // pumps, and their layered variants through the parent
+            foreach (var id in Pumps)
+            {
+                var prototype = protoMan.Index(id);
+                var ambient = (AmbientSoundComponent)prototype.Components["AmbientSound"].Component;
+                Assert.That(ambient.Range, Is.EqualTo(0f), $"{id}: ambient sound kept silent");
+                Assert.That(ambient.Volume, Is.EqualTo(-9f), $"{id}: upstream's volume kept");
+                Assert.That(((SoundPathSpecifier)ambient.Sound).Path.ToString(), Is.EqualTo("/Audio/Ambience/Objects/gas_pump.ogg"), $"{id}: upstream's sound kept");
+                Assert.That(prototype.Components.ContainsKey("KsPumpSounds"), $"{id}: sounds component");
+            }
         });
     }
 }
