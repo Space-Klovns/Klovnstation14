@@ -133,8 +133,8 @@ public sealed partial class KsRaidOverrideTest
         Assert.That(Stage(mapUid), Is.EqualTo(KsRaidOverrideStage.Idle), "the override does not start");
         Assert.That(await Heard(), Is.Empty, "and nothing is announced as restored");
 
-        // Past the window in which a remote switch's change would count as the switch's.
-        await RunSeconds(3f);
+        // Past the window in which a remote switch's change would count as the switch's (the theme's, set on the plant).
+        await RunSeconds(Seconds(power.RemoteSwitchWindow) + SlackSeconds);
         await Server.WaitPost(() => probe.Records.Clear());
         await mend();
         Assert.That(IsPowered(mapUid), Is.True, "mending it brings the plant up");
