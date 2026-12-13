@@ -1,25 +1,21 @@
-using System.Threading;
-using System.Threading.Tasks;
 using Content.Server._KS14.NPC.Fairness;
 using Content.Server.NPC;
-using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Fairness;
 
 /// <summary>
-///     Goes after a search for cover to break off to that found none (an optional search, then this one when its key is
-///         missing): records the failure (<see cref="KsNpcSurviveSystem.StartCoverSearchBackoff"/>) and fails the branch, so
-///         the NPC fights on and does not search again until <see cref="KsNpcSurviveSettings.CoverSearchRetryTime"/> has
-///         passed. A failed plan has no effects, so the record is made here, while planning.
+///     The "none found" end of a search for cover to break off to (an optional search, then this one, gated on its key being
+///         missing, with the move and the hold after it gated on the key being there): records the failure when the plan starts
+///         (<see cref="KsNpcSurviveSystem.StartCoverSearchBackoff"/>), and the plan ends with it. The NPC then fights on and does
+///         not search again until <see cref="KsNpcSurviveSettings.CoverSearchRetryTime"/> has passed. A plan that loses to the
+///         running one records nothing.
 /// </summary>
-public sealed partial class BackOffCoverSearchOperator : HTNOperator
+public sealed partial class BackOffCoverSearchOperator : KsInstantOperator
 {
     [Dependency] private KsNpcSurviveSystem _ksNpcSurviveSystem = default!;
 
-    public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
-        CancellationToken cancelToken)
+    protected override void OnStartup(EntityUid ownerUid, NPCBlackboard blackboard)
     {
-        _ksNpcSurviveSystem.StartCoverSearchBackoff(blackboard.GetOwner());
-        return (false, null);
+        _ksNpcSurviveSystem.StartCoverSearchBackoff(ownerUid);
     }
 }
