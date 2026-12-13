@@ -1,0 +1,58 @@
+- type: entity
+  id: KsEffectTravelDeparture
+  categories: [ HideSpawnMenu ]
+  name: bluespace flash
+  description: The air where someone just was, still crackling.
+  components:
+  - type: TimedDespawn
+    lifetime: 0.6
+  - type: PointLight
+    radius: 4
+    energy: 8
+    color: '#18abf5'
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - shader: unshaded
+      sprite: Effects/sparks.rsi
+      state: sparks
+  - type: EmitSoundOnSpawn
+    sound:
+      path: /Audio/Effects/teleport_departure.ogg
+  - type: Tag
+    tags:
+    - HideContextMenu
+
+- type: entity
+  id: KsEffectTravelArrival
+  categories: [ HideSpawnMenu ]
+  name: bluespace flash
+  description: The air where someone just appeared, still crackling.
+  components:
+  - type: TimedDespawn
+    lifetime: 0.6
+  - type: PointLight
+    radius: 4
+    energy: 8
+    color: '#18abf5'
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - shader: unshaded
+      sprite: Effects/sparks.rsi
+      state: sparks
+  - type: EmitSoundOnSpawn
+    sound:
+      path: /Audio/Effects/teleport_arrival.ogg
+  - type: Tag
+    tags:
+    - HideContextMenu
+
+- type: ksRaidTravelEffects
+  id: KsRaidTravelEffectsDefault
+  departure:
+  - KsEffectTravelDeparture
+  arrival:
+  - KsEffectTravelArrival

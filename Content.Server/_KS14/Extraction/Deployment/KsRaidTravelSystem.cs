@@ -29,12 +29,15 @@ public sealed partial class KsRaidTravelSystem : EntitySystem
         if (!TryLetGo(mobUid))
             return false;
 
+        var origin = Transform(mobUid).Coordinates;
         _transformSystem.SetCoordinates(mobUid, destination);
 
         // A sleeping body keeps the contacts of where it was.
         if (_physicsQuery.TryComp(mobUid, out var physicsComponent))
             _physicsSystem.WakeBody(mobUid, body: physicsComponent);
 
+        var ev = new KsRaidTraveledEvent(mobUid, origin, destination);
+        RaiseLocalEvent(ref ev);
         return true;
     }
 
