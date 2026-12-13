@@ -86,7 +86,7 @@ public sealed class KsEscapePodBayPredictionTest : GameTest
         });
         await Pair.RunTicksSync(10);
 
-        var refusal = Client.ResolveDependency<ILocalizationManager>().GetString("ks-escape-pod-bay-no-power");
+        var refusal = Client.ResolveDependency<ILocalizationManager>().GetString(SComp<KsEscapePodBayComponent>(podBayUid).NoPowerMessage);
         await Client.WaitAssertion(() =>
         {
             Assert.That(CComp<KsExtractionPointComponent>(ToClientUid(podBayUid)).Live, Is.True, "precondition: the client knows the raid is open");

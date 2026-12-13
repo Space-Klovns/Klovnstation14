@@ -306,7 +306,7 @@ public sealed class KsEscapePodBayTest : GameTest
     public async Task ExamineSaysWhatTheBayWaitsFor()
     {
         await SetUpPodBay();
-        var reason = Server.ResolveDependency<ILocalizationManager>().GetString("ks-escape-pod-bay-no-power");
+        var reason = Server.ResolveDependency<ILocalizationManager>().GetString(SComp<KsEscapePodBayComponent>(_podBayUid).NoPowerMessage);
 
         await Server.WaitAssertion(() =>
         {
