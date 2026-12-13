@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Generated for Klovnstation 14: a blank one-tile canvas that gives the bluespace tear's post-shader its area to draw in",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "canvas"
+    }
+  ]
+}

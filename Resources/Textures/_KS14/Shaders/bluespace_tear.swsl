@@ -1,0 +1,96 @@
+light_mode unshaded;
+
+// A bluespace tear: a jagged crack that rips along its length, gapes onto a churning violet void with a white-hot lip,
+//      and knits shut from its ends in, splitting the scene behind it and shoving it aside as it goes.
+//
+// A post-shader on the tear entity's sprite, which is a blank canvas the size of the tear (plus any art layered on
+//      it, drawn on top). It reads SCREEN_TEXTURE, so everything here is the world behind it, moved: outside the
+//      crack's reach it is the screen as it was, so the quad has no seam.
+//
+// Its own shader, with every uniform set on every instance every frame (see sinking_cut.swsl).
+uniform sampler2D SCREEN_TEXTURE;
+uniform highp float progress;     // 0 as it cracks, 1 as it is shut
+uniform highp float seed;         // per tear, so no two crack alike
+uniform highp float strength;     // how far the scene is shoved past the gap, in half-heights
+uniform highp float tearWidth;    // how far it gapes on each side at its widest, in half-heights
+uniform highp float aspect;       // the tear's width over its height
+uniform highp vec4 tearColor;     // the lips' glow; alpha how bright
+
+// How much of the screen one unit of UV2 covers, for turning an offset in the quad into one on the screen.
+varying highp vec2 screenUvPerQuad;
+
+// The post-shader quad is the sprite times 1.25, so the sprite fills 0.5 +- 0.4 of it.
+const highp float spriteHalf = 0.4;
+
+// White noise, for the void's specks.
+highp float hash(highp vec2 p)
+{
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// Where the crack runs at height y: a long wander plus a short zigzag, its own for each seed.
+highp float crackX(highp float y)
+{
+    highp float wander = zNoise(vec2(y * 2.5, seed * 7.0)) - 0.5;
+    highp float zigzag = zNoise(vec2(y * 12.0, seed * 13.0 + 5.0)) - 0.5;
+    return wander * 0.3 + zigzag * 0.12;
+}
+
+void vertex()
+{
+    screenUvPerQuad = SCREEN_UV_RECT.zw - SCREEN_UV_RECT.xy;
+}
+
+void fragment()
+{
+    highp vec4 sprite = zTexture(UV);
+
+    // This pixel across the tear: -1 to 1 on each axis over the sprite, then measured in half-heights.
+    highp vec2 area = (UV2 - 0.5) / spriteHalf;
+    highp vec2 q = vec2(area.x * aspect, area.y);
+
+    // Timing: it rips along its length in the first fifth, gapes until past halfway, then seals from its ends in.
+    highp float rip = smoothstep(0.0, 0.18, progress);
+    highp float seal = 1.0 - smoothstep(0.55, 1.0, progress);
+    highp float gape = smoothstep(0.08, 0.35, progress) * seal;
+    highp float halfLength = 0.85 * rip * (0.3 + 0.7 * seal);
+
+    // Lens-shaped: widest at the middle, closed at the ends.
+    highp float lens = max(1.0 - (q.y * q.y) / (halfLength * halfLength + 0.0001), 0.0);
+    highp float lensRoot = sqrt(lens);
+    highp float halfWidth = tearWidth * gape * lensRoot;
+
+    highp float side = q.x - crackX(q.y);
+    highp float gap = abs(side);
+    highp float beyond = max(gap - halfWidth, 0.0);
+
+    // The scene splits along the crack and slides apart: a pixel at the lip shows what was at the crack's centre, one
+    //      further out what was a little nearer it. Gone towards the area's edge, so nothing moves at the quad's rim.
+    highp float edgeFade = 1.0 - smoothstep(0.7, 1.0, max(abs(area.x), abs(area.y)));
+    highp float reach = exp(-beyond * 7.0) * edgeFade;
+    highp float shove = (halfWidth + strength * rip * seal * lensRoot) * reach;
+    highp float shear = strength * 0.5 * (zNoise(vec2(q.y * 6.0, seed + progress * 3.0)) - 0.5) * reach * lensRoot;
+    highp vec2 moveQ = vec2(side >= 0.0 ? -shove : shove, shear);
+    highp vec2 moveScreen = vec2(moveQ.x / aspect, moveQ.y) * spriteHalf * screenUvPerQuad;
+    highp vec3 scene = zTextureSpec(SCREEN_TEXTURE, SCREEN_UV + moveScreen).rgb;
+
+    // Inside the gap: the void, churning and flecked.
+    highp float inside = halfWidth > 0.0001 ? 1.0 - smoothstep(halfWidth * 0.7, halfWidth, gap) : 0.0;
+    highp float churn = zFBM(vec2(q.x * 12.0 + seed, q.y * 3.0 - TIME * 1.7));
+    highp vec3 voidColor = mix(vec3(0.03, 0.0, 0.08), tearColor.rgb * 0.6, churn);
+    highp float speck = hash(floor(q * 48.0) + vec2(floor(TIME * 14.0), seed));
+    voidColor += vec3(speck > 0.97 ? 0.9 : 0.0);
+
+    // The lips: white-hot right at the edge, the tear's colour a little out, along the crack's whole length.
+    highp float alongCrack = smoothstep(0.0, 0.12, lens);
+    highp float lip = tearColor.a * rip * seal * alongCrack * exp(-beyond * 30.0);
+    highp vec3 lipColor = mix(tearColor.rgb, vec3(1.0), exp(-beyond * 90.0));
+
+    // A soft flash over the area as it rips.
+    highp float flash = (1.0 - smoothstep(0.0, 0.25, progress)) * rip * edgeFade * exp(-gap * 4.0) * 0.35;
+
+    highp vec3 tear = mix(scene, voidColor, inside) + lipColor * lip * (1.0 - 0.5 * inside) + tearColor.rgb * flash;
+
+    // Art on the sprite (sparks) goes on top; it arrives pre-multiplied. The tear itself is opaque: it is the screen.
+    COLOR = vec4(sprite.rgb + tear * (1.0 - sprite.a), 1.0);
+}
