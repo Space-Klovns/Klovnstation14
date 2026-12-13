@@ -1,22 +1,16 @@
-using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Power;
 using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Shared._KS14.NPC.Repair;
-using Content.Shared._KS14.Power;
 using Content.Shared.DoAfter;
 using Content.Shared.Inventory;
-using Content.Shared.Power;
 using Content.Shared.Stacks;
-using Content.Shared.Wall;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
-using Robust.Shared.Map;
-using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.NPC.Repair;
 
-// The acts of a repair: which one is next, and doing it.
+// The acts of a repair: doing the one the job asks for next.
 public sealed partial class KsNpcRepairCrewSystem
 {
     [Dependency] private ApcSystem _apcSystem = default!;
@@ -24,133 +18,45 @@ public sealed partial class KsNpcRepairCrewSystem
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
-    [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedStackSystem _stackSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsPowerSwitchSystem _powerSwitchSystem = default!;
 
-    [Dependency] private EntityQuery<ApcComponent> _apcQuery = default!;
-    [Dependency] private EntityQuery<CableComponent> _cableQuery = default!;
     [Dependency] private EntityQuery<CablePlacerComponent> _cablePlacerQuery = default!;
-    [Dependency] private EntityQuery<KsPowerSwitchComponent> _switchQuery = default!;
-    [Dependency] private EntityQuery<MapGridComponent> _mapGridQuery = default!;
     [Dependency] private EntityQuery<StackComponent> _stackQuery = default!;
-    [Dependency] private EntityQuery<WallMountComponent> _wallMountQuery = default!;
-
-    /// <summary>
-    ///     The act <paramref name="entity"/> does next on its job's strip, and where it is: false without a job, or with
-    ///         nothing left it can do. Reads only, so planning may ask.
-    /// </summary>
-    public bool TryGetNextStep(Entity<KsNpcRepairCrewComponent?> entity, out KsRepairStep step)
-    {
-        step = default;
-        if (!Resolve(entity.Owner, ref entity.Comp, logMissing: false) ||
-            !TryGetJobStrip((entity.Owner, entity.Comp), out var strip))
-            return false;
-
-        return TryGetNextStep((entity.Owner, entity.Comp), strip, out step);
-    }
-
-    private bool TryGetNextStep(Entity<KsNpcRepairCrewComponent> crew, KsRaidStrip strip, out KsRepairStep step)
-    {
-        if (IsStanding(strip.Relay) && _switchQuery.TryComp(strip.Relay, out var switchComponent) && !switchComponent.On)
-        {
-            step = new KsRepairStep(KsRepairStepKind.Switch, strip.Relay, GetWorkCoordinates(strip.Relay));
-            return true;
-        }
-
-        if (IsStanding(strip.Apc) && _apcQuery.TryComp(strip.Apc, out var apcComponent) && !apcComponent.MainBreakerEnabled)
-        {
-            step = new KsRepairStep(KsRepairStepKind.Breaker, strip.Apc, GetWorkCoordinates(strip.Apc));
-            return true;
-        }
-
-        return TryGetMend(crew, strip, out step);
-    }
-
-    /// <summary>
-    ///     Where to walk to work <paramref name="machineUid"/>: the machine itself, or, for a wall mount (inside its wall, which
-    ///         nobody can stand at), the floor in front of it, the way its mount faces.
-    /// </summary>
-    private EntityCoordinates GetWorkCoordinates(EntityUid machineUid)
-    {
-        var coordinates = Transform(machineUid).Coordinates;
-        if (!_wallMountQuery.TryComp(machineUid, out var wallMountComponent))
-            return coordinates;
-
-        var facing = wallMountComponent.Direction + _transformSystem.GetWorldRotation(machineUid);
-        return coordinates.Offset(facing.ToWorldVec());
-    }
-
-    /// <summary>
-    ///     A machine that can still be worked: not gone, and bolted down.
-    /// </summary>
-    private bool IsStanding(EntityUid machineUid)
-    {
-        return !TerminatingOrDeleted(machineUid) && Transform(machineUid).Anchored;
-    }
-
-    /// <summary>
-    ///     The lead tile is bare of cable, the substation it feeds still stands, and the crew member has the cable to mend it.
-    /// </summary>
-    private bool TryGetMend(Entity<KsNpcRepairCrewComponent> crew, KsRaidStrip strip, out KsRepairStep step)
-    {
-        step = default;
-        if (strip.LeadTile is not { } leadTile ||
-            !IsStanding(strip.Substation) ||
-            Transform(strip.Substation).GridUid is not { } gridUid ||
-            !_mapGridQuery.TryComp(gridUid, out var gridComponent) ||
-            IsLeadWired((gridUid, gridComponent), leadTile) ||
-            !TryFindCable(crew, out _))
-            return false;
-
-        step = new KsRepairStep(KsRepairStepKind.Mend, strip.Substation, _mapSystem.GridTileToLocal(gridUid, gridComponent, leadTile));
-        return true;
-    }
-
-    private bool IsLeadWired(Entity<MapGridComponent> grid, Vector2i leadTile)
-    {
-        var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, leadTile);
-        while (anchored.MoveNext(out var anchoredUid))
-        {
-            if (_cableQuery.TryComp(anchoredUid, out var cableComponent) && cableComponent.CableType == CableType.HighVoltage)
-                return true;
-        }
-
-        return false;
-    }
 
     /// <summary>
     ///     A coil of the crew member's cable stack anywhere on it: in a hand, worn, or inside something worn.
     /// </summary>
-    private bool TryFindCable(Entity<KsNpcRepairCrewComponent> crew, out Entity<StackComponent> cable)
+    public bool TryFindCable(Entity<KsNpcRepairCrewComponent> crew, out Entity<StackComponent> cable)
     {
         cable = default;
         foreach (var itemUid in _inventorySystem.GetHandOrInventoryEntities((crew.Owner, null, CompOrNull<InventoryComponent>(crew.Owner))))
         {
-            if (TryFindCableIn(itemUid, crew.Comp.CableStack.Id, 0, out cable))
+            if (TryFindCableIn(itemUid, crew.Comp, 0, out cable))
                 return true;
         }
 
         return false;
     }
 
-    private bool TryFindCableIn(EntityUid itemUid, string stackType, int depth, out Entity<StackComponent> cable)
+    private bool TryFindCableIn(EntityUid itemUid, KsNpcRepairCrewComponent crewComponent, int depth, out Entity<StackComponent> cable)
     {
         cable = default;
-        if (_stackQuery.TryComp(itemUid, out var stackComponent) && stackComponent.StackTypeId.Id == stackType && stackComponent.Count > 0)
+        if (_stackQuery.TryComp(itemUid, out var stackComponent) && stackComponent.StackTypeId == crewComponent.CableStack && stackComponent.Count > 0)
         {
             cable = (itemUid, stackComponent);
             return true;
         }
 
-        if (depth >= 3)
+        if (depth >= crewComponent.CableSearchDepth)
             return false;
 
         foreach (var container in _containerSystem.GetAllContainers(itemUid))
         {
             foreach (var containedUid in container.ContainedEntities)
             {
-                if (TryFindCableIn(containedUid, stackType, depth + 1, out cable))
+                if (TryFindCableIn(containedUid, crewComponent, depth + 1, out cable))
                     return true;
             }
         }

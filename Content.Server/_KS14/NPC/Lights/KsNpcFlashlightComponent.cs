@@ -98,25 +98,25 @@ public sealed partial class KsNpcFlashlightComponent : Component
     /// <summary>
     ///     The light it wears in one of <see cref="Slots"/>, if any. Kept current as it equips and unequips things.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public EntityUid? LightUid;
 
     /// <summary>
     ///     When it next looks at the light where it stands.
     /// </summary>
-    [ViewVariables, AutoPausedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan NextCheck;
 
     /// <summary>
     ///     Before this it leaves its light as it is: <see cref="MinOnTime"/>, <see cref="MinOffTime"/> and
     ///         <see cref="FailedRetry"/>.
     /// </summary>
-    [ViewVariables, AutoPausedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan NextSwitch;
 
     /// <summary>
     ///     When it was last seen moving faster than <see cref="ActiveSpeed"/>.
     /// </summary>
-    [ViewVariables, AutoPausedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan LastActiveAt;
 }

@@ -51,6 +51,6 @@ public sealed partial class NpcHomeComponent : Component
     ///     On an errand far from its post (see <c>KsNpcRepairCrewSystem</c>): no leash holds it, and it does not walk back to
     ///         its post until the errand is over. Set through <see cref="NpcHomeSystem.SetAway"/>.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public bool Away;
 }
