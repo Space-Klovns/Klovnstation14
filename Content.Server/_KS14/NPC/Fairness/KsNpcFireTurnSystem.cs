@@ -19,6 +19,10 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///             it counts as waiting (<see cref="IsAwaitingTurn"/>), which its HTN reads to go to cover or a new spot.
 ///             NPCs without settings, turrets among them, never take a turn and are never counted.
 ///     </para>
+///     <para>
+///         A holder gives its turn up when it stops fighting, goes down or loses its fairness component; the target's
+///             component goes with the last holder, stale ones (lapsed, gone) pruned whenever one leaves or tries for a turn.
+///     </para>
 /// </summary>
 public sealed partial class KsNpcFireTurnSystem : EntitySystem
 {
@@ -28,6 +32,12 @@ public sealed partial class KsNpcFireTurnSystem : EntitySystem
 
     [Dependency] private EntityQuery<KsNpcFairnessComponent> _fairnessQuery = default!;
     [Dependency] private EntityQuery<KsNpcFireTurnsComponent> _fireTurnsQuery = default!;
+
+    [SubscribeLocalEvent]
+    private void OnKsNpcFairnessDowned(ref KsNpcFairnessDownedEvent args)
+    {
+        ReleaseTurn(args.DownedUid);
+    }
 
     /// <summary>
     ///     Whether <paramref name="shooterUid"/> may fire at <paramref name="targetUid"/> now, taking or renewing its turn if
@@ -68,7 +78,8 @@ public sealed partial class KsNpcFireTurnSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Gives up whatever turn <paramref name="shooterUid"/> holds: it has stopped fighting.
+    ///     Gives up whatever turn <paramref name="shooterUid"/> holds: it has stopped fighting, gone down, or is losing its
+    ///         <see cref="KsNpcFairnessComponent"/> (<see cref="KsNpcCompanySystem"/> calls this from its shutdown).
     /// </summary>
     public void ReleaseTurn(EntityUid shooterUid)
     {
@@ -125,10 +136,16 @@ public sealed partial class KsNpcFireTurnSystem : EntitySystem
         }
     }
 
+    /// <summary>
+    ///     Takes <paramref name="shooterUid"/> off <paramref name="targetUid"/>'s holders, with any that have gone stale, and
+    ///         the component off the target once nobody holds a turn on it.
+    /// </summary>
     private void Release(EntityUid shooterUid, EntityUid targetUid)
     {
         if (!_fireTurnsQuery.TryComp(targetUid, out var fireTurnsComponent) || !fireTurnsComponent.Holders.Remove(shooterUid))
             return;
+
+        PruneHolders((targetUid, fireTurnsComponent), _gameTiming.CurTime);
 
         if (fireTurnsComponent.Holders.Count == 0 && !TerminatingOrDeleted(targetUid))
             RemComp(targetUid, fireTurnsComponent);

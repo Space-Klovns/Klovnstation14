@@ -29,7 +29,8 @@ namespace Content.IntegrationTests.Tests._KS14.NPC.Fairness;
 ///     Fire turns (<see cref="KsNpcFireTurnSystem"/>): no more NPCs with <see cref="KsNpcFairnessComponent.FireTurns"/> shoot one
 ///         target at once than their limit; a turn passes on when its holder stops fighting, dies, is deleted or shoots at
 ///         something else, and when it stops firing, once its hold runs out. NPCs without fire turns all fire, beside a holder
-///         too. A raid scavenger left without a turn takes cover rather than stand there.
+///         too. The target's turns go with its last holder. A raid scavenger left without a turn takes cover rather than stand
+///         there.
 /// </summary>
 public sealed class KsNpcFireTurnTest : GameTest
 {
@@ -210,6 +211,59 @@ public sealed class KsNpcFireTurnTest : GameTest
         }
 
         Assert.That(AmmoCount(entManager, guns[waiter]), Is.LessThan(waiterAmmo), $"{handover}: the other should have taken over the turn");
+    }
+
+    public enum Leaving
+    {
+        /// <summary>It dies.</summary>
+        Dies,
+        /// <summary>It loses its fairness component, fire turns and all.</summary>
+        LosesFairness,
+        /// <summary>It is deleted.</summary>
+        Deleted,
+    }
+
+    /// <summary>
+    ///     The only holder leaves, with nobody else after a turn: the target's turns component goes at once, rather than stay
+    ///         on it with a stale holder until some other shooter tries for a turn.
+    /// </summary>
+    [TestCase(Leaving.Dies)]
+    [TestCase(Leaving.LosesFairness)]
+    [TestCase(Leaving.Deleted)]
+    public async Task TestTurnsLeaveWithTheLastHolder(Leaving leaving)
+    {
+        var (entManager, gridUid) = await SetUpOpenGrid();
+        var (shooters, guns, targetUid) = await SpawnSquad(entManager, gridUid, new[] { _oneShooter });
+        var startAmmo = AmmoCount(entManager, guns[0]);
+
+        await RunSeconds(FiringWindow);
+
+        await Pair.Server.WaitPost(() =>
+        {
+            Assert.That(AmmoCount(entManager, guns[0]), Is.LessThan(startAmmo), "precondition: it fired");
+            Assert.That(entManager.HasComponent<KsNpcFireTurnsComponent>(targetUid), "precondition: it holds a turn");
+
+            switch (leaving)
+            {
+                case Leaving.Dies:
+                    entManager.System<MobStateSystem>().ChangeMobState(shooters[0], MobState.Dead);
+                    break;
+                case Leaving.LosesFairness:
+                    entManager.RemoveComponent<KsNpcFairnessComponent>(shooters[0]);
+                    break;
+                case Leaving.Deleted:
+                    entManager.DeleteEntity(shooters[0]);
+                    break;
+            }
+        });
+
+        await Pair.RunTicksSync(1);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(entManager.HasComponent<KsNpcFireTurnsComponent>(targetUid), Is.False,
+                $"{leaving}: the target should keep no turns once its last holder has left");
+        });
     }
 
     /// <summary>

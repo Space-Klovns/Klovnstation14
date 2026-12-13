@@ -23,6 +23,7 @@ public sealed partial class KsNpcCompanySystem : EntitySystem
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
+    [Dependency] private KsNpcFireTurnSystem _ksNpcFireTurnSystem = default!;
 
     [Dependency] private EntityQuery<KsNpcFairnessComponent> _fairnessQuery = default!;
     [Dependency] private EntityQuery<NpcFactionMemberComponent> _factionMemberQuery = default!;
@@ -39,6 +40,7 @@ public sealed partial class KsNpcCompanySystem : EntitySystem
     private void OnShutdown(Entity<KsNpcFairnessComponent> entity, ref ComponentShutdown args)
     {
         MakeCompanyDue();
+        _ksNpcFireTurnSystem.ReleaseTurn(entity.Owner); // only one system may have this pair
     }
 
     [SubscribeLocalEvent]

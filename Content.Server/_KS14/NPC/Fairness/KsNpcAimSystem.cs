@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Server._KS14.NPC.Meters;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Pinning;
+using Content.Server.NPC.Systems;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
@@ -21,22 +22,6 @@ namespace Content.Server._KS14.NPC.Fairness;
 /// </summary>
 public sealed partial class KsNpcAimSystem : EntitySystem
 {
-    /// <summary>
-    ///     How fast a round travels, which turns a distance into the time the target has to move on in
-    ///         (<c>NPCCombatSystem.ShootSpeed</c>, the speed it leads by).
-    /// </summary>
-    private const float ProjectileSpeed = 20f;
-
-    /// <summary>
-    ///     The range inside which an NPC never misses, as a share of its perception's <c>ProximityRange</c>.
-    /// </summary>
-    private const float PointBlankShare = 0.5f;
-
-    /// <summary>
-    ///     The range inside which it never misses, for an NPC without perception, in tiles.
-    /// </summary>
-    private const float DefaultPointBlankRange = 1.25f;
-
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private NpcMeterSystem _npcMeterSystem = default!;
@@ -68,13 +53,14 @@ public sealed partial class KsNpcAimSystem : EntitySystem
 
         UpdateTracking(entity, settings, targetUid, targetVelocity, now);
 
-        if (distance < GetPointBlankRange(uid))
+        if (distance < GetPointBlankRange(uid, settings))
             return;
 
         if (nextFire <= now)
             NoteShot(entity, settings, nextFire, now);
 
-        targetSpot += (fairnessComponent.AimEstimatedVelocity - targetVelocity) * distance / ProjectileSpeed;
+        // The lead NPCCombatSystem took, by the real velocity, swapped for one by the NPC's picture of it.
+        targetSpot += (fairnessComponent.AimEstimatedVelocity - targetVelocity) * distance / NPCCombatSystem.ShootSpeed;
 
         var offset = new Angle(GetSpread(entity, now - fairnessComponent.BurstStartedAt).Theta * fairnessComponent.AimRoll);
         if (offset != Angle.Zero)
@@ -154,10 +140,10 @@ public sealed partial class KsNpcAimSystem : EntitySystem
         entity.Comp.AimRoll = _random.NextFloat(-1f, 1f);
     }
 
-    private float GetPointBlankRange(EntityUid uid)
+    private float GetPointBlankRange(EntityUid uid, KsNpcAimSettings settings)
     {
         return _perceptionQuery.TryComp(uid, out var perceptionComponent)
-            ? perceptionComponent.ProximityRange * PointBlankShare
-            : DefaultPointBlankRange;
+            ? perceptionComponent.ProximityRange * settings.PointBlankShare
+            : settings.PointBlankRange;
     }
 }
