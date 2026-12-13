@@ -1,0 +1,27 @@
+# Resources\Prototypes\_KS14\Entities\Markers\Spawners\pipes.yml
+ent-KsPipeShapeSpawnerBase = спавнер самоформирующейся трубы
+    .desc = При инициализации карты превращается в участок трубы, соединяющий его с соседними спавнерами той же сети и с трубами, направленными к нему.
+
+# Resources\Prototypes\_KS14\Entities\Markers\Spawners\pipes.yml
+ent-KsPipeShapeSpawnerGasPipeBase = спавнер самоформирующейся трубы
+    .desc = При инициализации карты превращается в участок трубы, соединяющий его с соседними спавнерами той же сети и с трубами, направленными к нему.
+
+# Resources\Prototypes\_KS14\Entities\Markers\Spawners\pipes.yml
+ent-KsPipeShapeSpawnerWaste = спавнер самоформирующейся трубы
+    .suffix = Отходы
+    .desc = При инициализации карты превращается в участок трубы, соединяющий его с соседними спавнерами той же сети и с трубами, направленными к нему.
+
+# Resources\Prototypes\_KS14\Entities\Markers\Spawners\pipes.yml
+ent-KsPipeShapeSpawnerDistro = спавнер самоформирующейся трубы
+    .suffix = Распределение
+    .desc = При инициализации карты превращается в участок трубы, соединяющий его с соседними спавнерами той же сети и с трубами, направленными к нему.
+
+# Resources\Prototypes\_KS14\Entities\Markers\Spawners\pipes.yml
+ent-KsPipeShapeSpawnerVent = спавнер самоформирующейся вентиляции
+    .suffix = Распределение
+    .desc = При инициализации карты превращается в вентиляцию, направленную к одному соседнему спавнеру распределительной трубы.
+
+# Resources\Prototypes\_KS14\Entities\Markers\Spawners\pipes.yml
+ent-KsPipeShapeSpawnerScrubber = спавнер самоформирующегося скруббера
+    .suffix = Отходы
+    .desc = При инициализации карты превращается в скруббер, направленный к одному соседнему спавнеру трубы отходов.
