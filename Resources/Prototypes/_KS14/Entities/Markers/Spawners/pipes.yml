@@ -1,5 +1,6 @@
 # Self-shaping pipe spawners, replaced on map init by the pipe piece that connects them to their neighbours.
-# Spawners connect when they would form one network: same node group and pipe layer, and compatible colours (equal, or either neutral). See KsPipeShapeSpawnerComponent.
+# Spawners connect when they would form one network: same node group and pipe layer, and compatible colours (equal, or either neutral).
+# A spawner can spawn several pieces at once, one per layer, with additionalSets. See KsPipeShapeSpawnerComponent.
 
 - type: entity
   abstract: true
@@ -12,7 +13,9 @@
     noRot: true
   - type: Sprite
     layers:
-    - state: green
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
     - sprite: Structures/Piping/Atmospherics/pipe.rsi
       state: pipeFourway
   # Hidden under floor tiles like the pipes they become. SubFloorHide adds these two at spawn; declared so map saves don't change.
@@ -25,6 +28,8 @@
   parent: KsPipeShapeSpawnerBase
   id: KsPipeShapeSpawnerGasPipeBase
   components:
+  - type: Sprite
+    drawdepth: ThinPipe
   - type: KsPipeShapeSpawner
     prototypes:
       Half: GasPipeHalf
@@ -40,7 +45,9 @@
   components:
   - type: Sprite
     layers:
-    - state: green
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
     - sprite: Structures/Piping/Atmospherics/pipe_alt2.rsi
       state: pipeFourway
       color: '#990000'
@@ -55,13 +62,40 @@
   components:
   - type: Sprite
     layers:
-    - state: green
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
     - sprite: Structures/Piping/Atmospherics/pipe_alt1.rsi
       state: pipeFourway
       color: '#0055cc'
   - type: KsPipeShapeSpawner
     layer: Secondary
     color: '#0055cc'
+
+# Both networks at once, on their own layers, each joining only its own kind.
+- type: entity
+  parent: KsPipeShapeSpawnerGasPipeBase
+  id: KsPipeShapeSpawnerDistroWaste
+  suffix: Distro, Waste
+  description: On map init, becomes a distro pipe piece and a waste pipe piece, each connecting it to neighbouring spawners of its network and to pipes and devices pointing at it.
+  components:
+  - type: Sprite
+    layers:
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
+    - sprite: Structures/Piping/Atmospherics/pipe_alt1.rsi
+      state: pipeFourway
+      color: '#0055cc'
+    - sprite: Structures/Piping/Atmospherics/pipe_alt2.rsi
+      state: pipeFourway
+      color: '#990000'
+  - type: KsPipeShapeSpawner
+    layer: Secondary
+    color: '#0055cc'
+    additionalSets:
+    - layer: Tertiary
+      color: '#990000'
 
 # Unary devices: each connects to one neighbouring pipe spawner of its network.
 
@@ -73,8 +107,11 @@
   description: On map init, becomes an air vent facing one neighbouring distro pipe spawner.
   components:
   - type: Sprite
+    drawdepth: FloorObjects
     layers:
-    - state: green
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
     - sprite: Structures/Piping/Atmospherics/vent.rsi
       state: vent_off
   - type: KsPipeShapeSpawner
@@ -92,8 +129,11 @@
   description: On map init, becomes an air scrubber facing one neighbouring waste pipe spawner.
   components:
   - type: Sprite
+    drawdepth: FloorObjects
     layers:
-    - state: green
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
     - sprite: Structures/Piping/Atmospherics/scrubber.rsi
       state: scrub_off
   - type: KsPipeShapeSpawner

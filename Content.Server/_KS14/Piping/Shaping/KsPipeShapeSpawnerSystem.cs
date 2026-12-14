@@ -16,10 +16,14 @@ namespace Content.Server._KS14.Piping.Shaping;
 /// Turns <see cref="KsPipeShapeSpawnerComponent"/> markers into connected pipe pieces once their map is initialised.
 /// </summary>
 /// <remarks>
+/// Every set of a spawner, its own and then its additional ones, is planned and spawned as if it were a spawner of its
+/// own on that tile.
+/// <para>
 /// Spawners are collected on <see cref="MapInitEvent"/> and resolved together in the next <see cref="Update"/>: every
 /// spawner of the batch is planned against the layout as it stands, then every piece is spawned. So the result
 /// doesn't depend on the order spawners initialise in, a whole map loads as one batch, and markers spawned one by one
 /// in a tick on a live map still see each other.
+/// </para>
 /// </remarks>
 public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
 {
@@ -32,15 +36,17 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
     [Dependency] private EntityQuery<AtmosPipeLayersComponent> _pipeLayersQuery = default!;
     [Dependency] private EntityQuery<AtmosPipeColorComponent> _pipeColorQuery = default!;
 
+    private static readonly IReadOnlyDictionary<PipeShape, EntProtoId> EmptyPrototypes = new Dictionary<PipeShape, EntProtoId>();
+
     /// <summary>
-    /// A planned piece: the spawner it replaces, where, and which directions it opens.
+    /// A planned piece: the spawner it comes from, which of its sets, where, and which directions it opens.
     /// </summary>
-    private readonly record struct Plan(Entity<KsPipeShapeSpawnerComponent> Spawner, EntityCoordinates Coordinates, KsPipeNetwork Network, PipeDirection Directions);
+    private readonly record struct Plan(Entity<KsPipeShapeSpawnerComponent> Spawner, KsPipeShapeSet Set, EntityCoordinates Coordinates, KsPipeNetwork Network, PipeDirection Directions);
 
     // Per-batch work lists, emptied by every Update.
     private readonly List<EntityUid> _pendingSpawners = new();
     private readonly List<Plan> _plans = new();
-    private readonly Dictionary<EntityUid, KsPipeNetwork?> _networkCache = new();
+    private readonly Dictionary<(EntityUid Spawner, int SetIndex), KsPipeNetwork?> _networkCache = new();
 
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsPipeShapeSpawnerComponent> entity, ref MapInitEvent args)
@@ -58,10 +64,8 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
             // Plan everything before spawning anything, so no spawner sees another's piece.
             foreach (var spawnerUid in _pendingSpawners)
             {
-                if (!TerminatingOrDeleted(spawnerUid)
-                    && _spawnerQuery.TryComp(spawnerUid, out var spawnerComponent)
-                    && TryPlan((spawnerUid, spawnerComponent), out var plan))
-                    _plans.Add(plan);
+                if (!TerminatingOrDeleted(spawnerUid) && _spawnerQuery.TryComp(spawnerUid, out var spawnerComponent))
+                    PlanSpawner((spawnerUid, spawnerComponent));
             }
 
             foreach (var plan in _plans)
@@ -84,24 +88,44 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
         }
     }
 
-    private bool TryPlan(Entity<KsPipeShapeSpawnerComponent> entity, out Plan plan)
+    private void PlanSpawner(Entity<KsPipeShapeSpawnerComponent> entity)
     {
-        plan = default;
         var transformComponent = Transform(entity);
         if (transformComponent.GridUid is not { } gridUid || !_gridQuery.TryComp(gridUid, out var gridComponent))
         {
             Log.Info($"{ToPrettyString(entity)} at {transformComponent.Coordinates} is not on a grid; spawning nothing.");
-            return false;
-        }
-
-        if (TryGetNetwork(entity) is not { } network)
-        {
-            Log.Error($"{ToPrettyString(entity)} has no shape prototype with a pipe node.");
-            return false;
+            return;
         }
 
         var grid = new Entity<MapGridComponent>(gridUid, gridComponent);
         var tile = _mapSystem.TileIndicesFor(grid, transformComponent.Coordinates);
+        var usedLayers = 0;
+
+        for (var setIndex = 0; setIndex < SetCount(entity.Comp); setIndex++)
+        {
+            var set = GetSet(entity.Comp, setIndex);
+            var layerBit = 1 << (int)set.Layer;
+            if ((usedLayers & layerBit) != 0)
+            {
+                Log.Error($"{ToPrettyString(entity)} has more than one set on the {set.Layer} layer; only the first is spawned.");
+                continue;
+            }
+
+            usedLayers |= layerBit;
+            if (TryPlan(entity, setIndex, set, transformComponent.Coordinates, grid, tile, out var plan))
+                _plans.Add(plan);
+        }
+    }
+
+    private bool TryPlan(Entity<KsPipeShapeSpawnerComponent> entity, int setIndex, KsPipeShapeSet set, EntityCoordinates coordinates, Entity<MapGridComponent> grid, Vector2i tile, out Plan plan)
+    {
+        plan = default;
+        if (TryGetNetwork(entity, setIndex) is not { } network)
+        {
+            Log.Error($"{ToPrettyString(entity)} has a set with no shape prototype with a pipe node.");
+            return false;
+        }
+
         if (IsStackedDuplicate(entity, network, grid, tile))
         {
             Log.Info($"{ToPrettyString(entity)} shares its tile with another spawner of its network; only one piece is spawned.");
@@ -109,37 +133,37 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
         }
 
         PipeDirection directions;
-        if (entity.Comp.Terminal)
+        if (set.Terminal)
         {
             // A device with nothing to connect to is still placed, facing its default way.
-            directions = ChooseTerminalDirection(entity, network, grid, tile);
+            directions = ChooseTerminalDirection(set, network, grid, tile);
             if (directions == PipeDirection.None)
                 directions = PipeShape.Half.ToBaseDirection();
         }
         else
         {
-            directions = GetDirections(entity, network, grid, tile);
+            directions = GetDirections(set, network, grid, tile);
             if (directions == PipeDirection.None)
             {
-                Log.Info($"{ToPrettyString(entity)} at {transformComponent.Coordinates} has nothing to connect to; spawning nothing.");
+                Log.Info($"{ToPrettyString(entity)} at {coordinates} has nothing on the {set.Layer} layer to connect to; spawning nothing there.");
                 return false;
             }
         }
 
-        plan = new Plan(entity, transformComponent.Coordinates, network, directions);
+        plan = new Plan(entity, set, coordinates, network, directions);
         return true;
     }
 
     private void SpawnPiece(Plan plan)
     {
-        var (spawner, coordinates, network, directions) = plan;
-        if (!KsPipeShapes.TryGetCoveringShape(directions, spawner.Comp.Prototypes, out var shape, out var rotation))
+        var (spawner, set, coordinates, network, directions) = plan;
+        if (!KsPipeShapes.TryGetCoveringShape(directions, GetPrototypes(spawner.Comp, set), out var shape, out var rotation))
         {
             Log.Error($"{ToPrettyString(spawner)} has no shape prototype covering {directions}.");
             return;
         }
 
-        var pieceUid = EntityManager.CreateEntityUninitialized(GetLayerPrototype(spawner.Comp.Prototypes[shape], network.Layer), coordinates, rotation: rotation);
+        var pieceUid = EntityManager.CreateEntityUninitialized(GetLayerPrototype(GetPrototypes(spawner.Comp, set)[shape], network.Layer), coordinates, rotation: rotation);
 
         // Before initialising, so the piece anchors, and is checked for overlaps, on its own layer.
         var pipeLayersComponent = _pipeLayersQuery.CompOrNull(pieceUid);
@@ -156,11 +180,11 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
     }
 
     /// <summary>
-    /// Every direction a non-terminal spawner connects in.
+    /// Every direction a non-terminal set connects in.
     /// </summary>
-    private PipeDirection GetDirections(Entity<KsPipeShapeSpawnerComponent> entity, KsPipeNetwork network, Entity<MapGridComponent> grid, Vector2i tile)
+    private PipeDirection GetDirections(KsPipeShapeSet set, KsPipeNetwork network, Entity<MapGridComponent> grid, Vector2i tile)
     {
-        var directions = entity.Comp.ForcedDirections & PipeDirection.Fourway;
+        var directions = set.ForcedDirections & PipeDirection.Fourway;
 
         for (var i = 0; i < PipeDirectionHelpers.PipeDirections; i++)
         {
@@ -173,12 +197,12 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
     }
 
     /// <summary>
-    /// The one direction a terminal spawner connects in, or <see cref="PipeDirection.None"/>. Deterministic, since a
+    /// The one direction a terminal set connects in, or <see cref="PipeDirection.None"/>. Deterministic, since a
     /// neighbouring spawner asks the same question to decide whether to point back.
     /// </summary>
-    private PipeDirection ChooseTerminalDirection(Entity<KsPipeShapeSpawnerComponent> entity, KsPipeNetwork network, Entity<MapGridComponent> grid, Vector2i tile)
+    private PipeDirection ChooseTerminalDirection(KsPipeShapeSet set, KsPipeNetwork network, Entity<MapGridComponent> grid, Vector2i tile)
     {
-        var forcedDirections = (int)(entity.Comp.ForcedDirections & PipeDirection.Fourway);
+        var forcedDirections = (int)(set.ForcedDirections & PipeDirection.Fourway);
         if (forcedDirections != 0)
             return (PipeDirection)(forcedDirections & -forcedDirections); // lowest set bit
 
@@ -217,15 +241,19 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
             }
 
             var neighbour = new Entity<KsPipeShapeSpawnerComponent>(neighbourUid.Value, neighbourComponent);
-            if (TryGetNetwork(neighbour) is not { } neighbourNetwork || !KsPipeJoinSystem.NetworksCompatible(network, neighbourNetwork))
-                continue;
+            for (var setIndex = 0; setIndex < SetCount(neighbourComponent); setIndex++)
+            {
+                if (TryGetNetwork(neighbour, setIndex) is not { } neighbourNetwork || !KsPipeJoinSystem.NetworksCompatible(network, neighbourNetwork))
+                    continue;
 
-            if (!neighbourComponent.Terminal)
-                return true;
+                var neighbourSet = GetSet(neighbourComponent, setIndex);
+                if (!neighbourSet.Terminal)
+                    return true;
 
-            // Asked in the terminal's own network, so it reaches the same answer as when it resolves itself.
-            if (!fromTerminal && ChooseTerminalDirection(neighbour, neighbourNetwork, grid, neighbourTile) == backDirection)
-                return true;
+                // Asked in the terminal's own network, so it reaches the same answer as when it resolves itself.
+                if (!fromTerminal && ChooseTerminalDirection(neighbourSet, neighbourNetwork, grid, neighbourTile) == backDirection)
+                    return true;
+            }
         }
 
         return false;
@@ -243,33 +271,59 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
             if (otherUid.Value.Id >= entity.Owner.Id || !_spawnerQuery.TryComp(otherUid, out var otherComponent))
                 continue;
 
-            if (TryGetNetwork((otherUid.Value, otherComponent)) is { } otherNetwork
-                && otherNetwork.NodeGroup == network.NodeGroup
-                && otherNetwork.Layer == network.Layer)
-                return true;
+            for (var setIndex = 0; setIndex < SetCount(otherComponent); setIndex++)
+            {
+                if (TryGetNetwork((otherUid.Value, otherComponent), setIndex) is { } otherNetwork
+                    && otherNetwork.NodeGroup == network.NodeGroup
+                    && otherNetwork.Layer == network.Layer)
+                    return true;
+            }
         }
 
         return false;
     }
 
-    /// <summary>
-    /// The spawner's network, its node group read from its shape prototypes' pipe node; cached for the batch.
-    /// </summary>
-    private KsPipeNetwork? TryGetNetwork(Entity<KsPipeShapeSpawnerComponent> entity)
+    private static int SetCount(KsPipeShapeSpawnerComponent spawnerComponent)
     {
-        if (_networkCache.TryGetValue(entity, out var cached))
+        return 1 + spawnerComponent.AdditionalSets.Count;
+    }
+
+    /// <summary>
+    /// Set 0 is the spawner's own; set <c>n</c> is additional set <c>n - 1</c>.
+    /// </summary>
+    private static KsPipeShapeSet GetSet(KsPipeShapeSpawnerComponent spawnerComponent, int setIndex)
+    {
+        return setIndex == 0 ? spawnerComponent.Set : spawnerComponent.AdditionalSets[setIndex - 1];
+    }
+
+    /// <summary>
+    /// The set's shape prototypes, or the spawner's own when it lists none; empty when neither does.
+    /// </summary>
+    private static IReadOnlyDictionary<PipeShape, EntProtoId> GetPrototypes(KsPipeShapeSpawnerComponent spawnerComponent, KsPipeShapeSet set)
+    {
+        return set.Prototypes ?? spawnerComponent.Set.Prototypes ?? EmptyPrototypes;
+    }
+
+    /// <summary>
+    /// The network of one of the spawner's sets, its node group read from the set's shape prototypes' pipe node;
+    /// cached for the batch.
+    /// </summary>
+    private KsPipeNetwork? TryGetNetwork(Entity<KsPipeShapeSpawnerComponent> entity, int setIndex)
+    {
+        if (_networkCache.TryGetValue((entity, setIndex), out var cached))
             return cached;
 
-        KsPipeNetwork? network = TryGetNodeGroup(entity.Comp) is { } nodeGroup
-            ? new KsPipeNetwork(nodeGroup, entity.Comp.Layer, entity.Comp.Color)
+        var set = GetSet(entity.Comp, setIndex);
+        KsPipeNetwork? network = TryGetNodeGroup(GetPrototypes(entity.Comp, set)) is { } nodeGroup
+            ? new KsPipeNetwork(nodeGroup, set.Layer, set.Color)
             : null;
-        _networkCache[entity] = network;
+        _networkCache[(entity, setIndex)] = network;
         return network;
     }
 
-    private NodeGroupID? TryGetNodeGroup(KsPipeShapeSpawnerComponent spawnerComponent)
+    private NodeGroupID? TryGetNodeGroup(IReadOnlyDictionary<PipeShape, EntProtoId> shapePrototypes)
     {
-        foreach (var shapePrototype in spawnerComponent.Prototypes.Values)
+        foreach (var shapePrototype in shapePrototypes.Values)
         {
             if (!ProtoMan.TryIndex(shapePrototype, out var prototype)
                 || !prototype.TryComp<NodeContainerComponent>(out var nodeContainerComponent, Factory))

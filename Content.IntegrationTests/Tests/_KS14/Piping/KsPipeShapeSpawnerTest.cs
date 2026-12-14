@@ -7,6 +7,7 @@ using Content.Server._Starlight.Plumbing.Nodes;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Atmos.Piping.Components;
 using Content.Server.Atmos.Piping.EntitySystems;
+using Content.Server.Atmos.Piping.Unary.Components;
 using Content.Server.NodeContainer.Nodes;
 using Content.Shared._Starlight.Atmos;
 using Content.Shared.Atmos;
@@ -96,6 +97,29 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
   - type: KsPipeShapeSpawner
     forcedDirections: East
 
+- type: entity
+  parent: KsTestPipeShapeSpawnerBase
+  id: KsTestPipeShapeSpawnerRedAndBlue
+  components:
+  - type: KsPipeShapeSpawner
+    color: '#ff0000'
+    additionalSets:
+    - layer: Secondary
+      color: '#0000ff'
+
+- type: entity
+  parent: KsTestPipeShapeSpawnerBase
+  id: KsTestPipeShapeSpawnerRedAndBlueVent
+  components:
+  - type: KsPipeShapeSpawner
+    color: '#ff0000'
+    additionalSets:
+    - terminal: true
+      prototypes:
+        Half: GasVentPump
+      layer: Secondary
+      color: '#0000ff'
+
 # No half duct exists, so dead ends need a stand-in.
 - type: entity
   parent: MarkerBase
@@ -118,6 +142,8 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
     private readonly EntProtoId _blueVent = "KsTestPipeShapeSpawnerVentBlue";
     private readonly EntProtoId _blueVentForcedEast = "KsTestPipeShapeSpawnerVentBlueForcedEast";
     private readonly EntProtoId _duct = "KsTestPipeShapeSpawnerDuct";
+    private readonly EntProtoId _redAndBlue = "KsTestPipeShapeSpawnerRedAndBlue";
+    private readonly EntProtoId _redAndBlueVent = "KsTestPipeShapeSpawnerRedAndBlueVent";
 
     private static readonly EntProtoId StraightPipe = "GasPipeStraight";
     private static readonly EntProtoId PressurePump = "GasPressurePump";
@@ -543,6 +569,63 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
             Assert.That(DirectionAt(0, 0), Is.EqualTo(E));
             Assert.That(DirectionAt(1, 0), Is.EqualTo(W | N));
             Assert.That(DirectionAt(1, 1), Is.EqualTo(S));
+        });
+    }
+
+    /// <summary>
+    ///     A spawner with several sets spawns a piece on each set's layer, each shaped by its own network alone.
+    /// </summary>
+    [Test]
+    public async Task EverySetShapesToItsOwnNetwork()
+    {
+        var server = Pair.Server;
+        await CreateMap();
+
+        //  y=1   R  .
+        //  y=0   RB RB
+        //  y=-1  .  B
+        await Place(_redAndBlue, (0, 0), (1, 0));
+        await Place(_red, (0, 1));
+        await Place(_blue, (1, -1));
+        await InitialiseMap();
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(DirectionAt(0, 0, AtmosPipeLayer.Primary), Is.EqualTo(E | N), "The first set didn't shape to the red network.");
+            Assert.That(DirectionAt(1, 0, AtmosPipeLayer.Primary), Is.EqualTo(W), "The first set joined the blue marker.");
+            Assert.That(DirectionAt(0, 0, AtmosPipeLayer.Secondary), Is.EqualTo(E), "The additional set joined the red marker.");
+            Assert.That(DirectionAt(1, 0, AtmosPipeLayer.Secondary), Is.EqualTo(W | S), "The additional set didn't shape to the blue network.");
+
+            var blueUid = PipeAt(1, 0, AtmosPipeLayer.Secondary)!.Value.Uid;
+            Assert.That(server.EntMan.GetComponent<AtmosPipeColorComponent>(blueUid).Color, Is.EqualTo(Blue), "The additional set's colour wasn't applied.");
+            Assert.That(PipeAt(1, -1)!.Value.Node.NodeGroup, Is.SameAs(PipeAt(0, 0, AtmosPipeLayer.Secondary)!.Value.Node.NodeGroup),
+                "The blue run isn't one pipe net.");
+        });
+    }
+
+    /// <summary>
+    ///     An additional set can list its own shape prototypes and be a terminal, which pipe markers point back at.
+    /// </summary>
+    [Test]
+    public async Task AdditionalSetCanBeATerminal()
+    {
+        var server = Pair.Server;
+        await CreateMap();
+
+        //  y=1   B
+        //  y=0   RV R
+        await Place(_redAndBlueVent, (0, 0));
+        await Place(_red, (1, 0));
+        await Place(_blue, (0, 1));
+        await InitialiseMap();
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(DirectionAt(0, 0, AtmosPipeLayer.Primary), Is.EqualTo(E));
+            var (ventUid, ventNode) = PipeAt(0, 0, AtmosPipeLayer.Secondary)!.Value;
+            Assert.That(server.EntMan.HasComponent<GasVentPumpComponent>(ventUid), "The additional set's own shape prototype wasn't spawned.");
+            Assert.That(CurrentDirection(ventNode), Is.EqualTo(N), "The vent didn't face the blue marker.");
+            Assert.That(DirectionAt(0, 1), Is.EqualTo(S), "The blue marker didn't point back at the vent.");
         });
     }
 
