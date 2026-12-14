@@ -69,7 +69,7 @@ public sealed partial class NPCCombatSystem
             return;
         }
 
-        if (!xform.Coordinates.TryDistance(EntityManager, targetXform.Coordinates, out var distance))
+        if (!_ksPlanetWrap.TryDistance(xform.Coordinates, targetXform.Coordinates, out var distance)) // KS14: the short way round a wrapping planet
         {
             component.Status = CombatStatus.TargetUnreachable;
             return;

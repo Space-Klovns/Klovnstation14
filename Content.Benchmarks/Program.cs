@@ -10,6 +10,14 @@ namespace Content.Benchmarks
 
         public static void Main(string[] args)
         {
+            // KS14 Start: long planet soak runs, reported as tables instead of run through BenchmarkDotNet
+            if (args.Length > 0 && args[0] == "ks-planet-soak")
+            {
+                _KS14.Planet.KsPlanetSoak.Run(args[1..]).GetAwaiter().GetResult();
+                return;
+            }
+            // KS14 End
+
 #if DEBUG
             Console.ForegroundColor = ConsoleColor.Red;
             Console.WriteLine("\nWARNING: YOU ARE RUNNING A DEBUG BUILD, USE A RELEASE BUILD FOR AN ACCURATE BENCHMARK");

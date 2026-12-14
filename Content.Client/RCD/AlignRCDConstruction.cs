@@ -56,6 +56,10 @@ public sealed partial class AlignRCDConstruction : PlacementMode
     public override void AlignPlacementMode(ScreenCoordinates mouseScreen)
     {
         _unalignedMouseCoords = ScreenToCursorGrid(mouseScreen);
+        // KS14 start: a tile goes on the grid the RCD itself picks
+        if (pManager.CurrentPermission!.IsTile)
+            _unalignedMouseCoords = _entityManager.System<Content.Shared._KS14.Tiles.KsBuildGridSystem>().PreferAttachedGrid(_unalignedMouseCoords);
+        // KS14 end
         MouseCoords = _unalignedMouseCoords.AlignWithClosestGridTile(SearchBoxSize, _entityManager);
 
         var gridId = _transformSystem.GetGrid(MouseCoords);

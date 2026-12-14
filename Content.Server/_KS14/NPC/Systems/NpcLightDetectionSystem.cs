@@ -1,6 +1,6 @@
 using Content.Server._KS14.NPC.Components;
-using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.Planet;
 using Content.Shared.GameTicking;
 using Content.Shared.Light.Components;
 using Content.Shared.Light.EntitySystems;
@@ -29,6 +29,7 @@ public sealed partial class NpcLightDetectionSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private LightLevelSystem _lightLevelSystem = default!;
     [Dependency] private MetaDataSystem _metaDataSystem = default!;
     [Dependency] private SharedGameTicker _gameTicker = default!;
@@ -68,7 +69,7 @@ public sealed partial class NpcLightDetectionSystem : EntitySystem
         var observerCoordinates = _transformSystem.GetMapCoordinates(observerUid);
         var targetCoordinates = _transformSystem.GetMapCoordinates(targetUid);
 
-        if (NpcCoordinates.IsWithin(observerCoordinates, targetCoordinates, proximityRange))
+        if (_planetWrapSystem.InRange(observerCoordinates, targetCoordinates, proximityRange))
             return 1f;
 
         return GetLightLevel(targetUid);

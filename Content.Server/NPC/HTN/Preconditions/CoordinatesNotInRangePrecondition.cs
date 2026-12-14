@@ -9,6 +9,7 @@ public sealed partial class CoordinatesNotInRangePrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;
     private SharedTransformSystem _transformSystem = default!;
+    private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
 
     [DataField("targetKey", required: true)] public string TargetKey = default!;
 
@@ -19,6 +20,7 @@ public sealed partial class CoordinatesNotInRangePrecondition : HTNPrecondition
     {
         base.Initialize(sysManager);
         _transformSystem = sysManager.GetEntitySystem<SharedTransformSystem>();
+        _ksPlanetWrap = sysManager.GetEntitySystem<Content.Shared._KS14.Planet.KsPlanetWrapSystem>(); // KS14
     }
 
     public override bool IsMet(NPCBlackboard blackboard)
@@ -29,6 +31,6 @@ public sealed partial class CoordinatesNotInRangePrecondition : HTNPrecondition
         if (!blackboard.TryGetValue<EntityCoordinates>(TargetKey, out var target, _entManager))
             return false;
 
-        return !_transformSystem.InRange(coordinates, target, blackboard.GetValueOrDefault<float>(RangeKey, _entManager));
+        return !_ksPlanetWrap.InRange(coordinates, target, blackboard.GetValueOrDefault<float>(RangeKey, _entManager)); // KS14: _transformSystem.InRange
     }
 }
