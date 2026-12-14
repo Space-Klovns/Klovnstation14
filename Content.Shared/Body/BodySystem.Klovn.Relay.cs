@@ -1,4 +1,6 @@
+using Content.Shared.Mech.EntitySystems;
 using Content.Shared.Rejuvenate;
+using Content.Shared.Weapons.Melee;
 
 namespace Content.Shared.Body;
 
@@ -11,5 +13,14 @@ public sealed partial class BodySystem
     private void OnKsRejuvenate(Entity<BodyComponent> entity, ref RejuvenateEvent args)
     {
         RelayEvent(entity, args);
+    }
+
+    // An organ can be the weapon its hand attacks with (KsOrganMeleeWeaponSystem). After a mech's, which a pilot
+    // attacks with instead.
+    [SubscribeLocalEvent(after: [typeof(SharedMechSystem)])]
+    private void OnKsGetMeleeWeapon(Entity<BodyComponent> entity, ref GetMeleeWeaponEvent args)
+    {
+        if (!args.Handled)
+            RelayEvent(entity, args);
     }
 }
