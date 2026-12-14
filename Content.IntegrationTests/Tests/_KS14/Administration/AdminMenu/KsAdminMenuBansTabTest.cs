@@ -135,7 +135,7 @@ public sealed class KsAdminMenuBansTabTest : GameTest
         {
             var row = tab.Rows.Single();
             Assert.That(row.Entry.Ban.Id, Is.EqualTo(banId), "only the filtered account's ban is listed");
-            Assert.That(row.Entry.PlayerNames.Single(), Is.EqualTo(account.Name));
+            Assert.That(row.Entry.Players.Single().Name, Is.EqualTo(account.Name));
             Assert.That(row.Entry.Ban.BanningAdminName, Is.EqualTo(admin.Name));
             Assert.That(row.Cells.Select(cell => cell.Text), Does.Contain($"first line {_tag}"), "the reason column shows its first line");
             Assert.That(row.Cells.Select(cell => cell.Text), Does.Not.Contain("second line"));
@@ -195,7 +195,7 @@ public sealed class KsAdminMenuBansTabTest : GameTest
         async Task<List<int?>> Search()
         {
             var system = Client.EntMan.System<KsAdminMenuSystem>();
-            await Client.WaitPost(() => system.RequestBans("203.0.113.7", new NetUserId(account.Id), KsAdminBanStatusFilter.All, 0));
+            await Client.WaitPost(() => system.RequestBans(new KsAdminBanQueryParams("203.0.113.7", new NetUserId(account.Id), KsAdminBanStatusFilter.All, 0)));
             await Pair.RunTicksSync(30);
             return system.LastBans!.Bans.Select(entry => entry.Ban.Id).ToList();
         }
@@ -216,7 +216,7 @@ public sealed class KsAdminMenuBansTabTest : GameTest
         var banId = await AddBan(account.Id, $"not to pardon {_tag}");
 
         var system = Client.EntMan.System<KsAdminMenuSystem>();
-        await Client.WaitPost(() => system.RequestPardon(banId, null, null, KsAdminBanStatusFilter.All, 0));
+        await Client.WaitPost(() => system.RequestPardon(banId, new KsAdminBanQueryParams(null, null, KsAdminBanStatusFilter.All, 0)));
         await Pair.RunTicksSync(60);
 
         Assert.That((await _db.GetBanAsync(banId))!.Unban, Is.Null, "a pardon needs the Ban flag, whatever the client sends");
@@ -234,7 +234,7 @@ public sealed class KsAdminMenuBansTabTest : GameTest
             // Without the default size, what is left is the least the window can be.
             menu.SetSize = new System.Numerics.Vector2(float.NaN, float.NaN);
             menu.Measure(Vector2Helpers.Infinity);
-            Assert.That(menu.DesiredSize.X, Is.LessThanOrEqualTo(820.5f), "the content never asks for more than the design's minimum width");
+            Assert.That(menu.DesiredSize.X, Is.LessThanOrEqualTo(menu.MinSize.X + 0.5f), "the content never asks for more than the design's minimum width");
             menu.Close();
         });
     }

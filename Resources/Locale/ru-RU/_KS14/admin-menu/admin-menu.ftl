@@ -9,6 +9,7 @@ ks-admin-menu-round-run-level = Стадия
 ks-admin-menu-round-time = Время раунда
 ks-admin-menu-round-players = Игроки
 ks-admin-menu-round-logs = Админ-логи
+ks-admin-menu-round-logs-needs-flag = Для чтения админ-логов нужно разрешение Logs.
 ks-admin-menu-round-no-preset = Не выбран
 ks-admin-menu-round-preset-value = { $title } ({ $id })
 ks-admin-menu-round-level = { $level ->
@@ -30,7 +31,16 @@ ks-admin-menu-players-offline = Не в сети
 ks-admin-menu-players-refresh = Снова запросить у сервера даты первого входа, заметки, баны и общие подключения.
 ks-admin-menu-players-first-seen-tooltip = Впервые замечен { $time } UTC
 ks-admin-menu-players-shared-header-tooltip = Делит подключение с другим аккаунтом.
-ks-admin-menu-players-shared-tooltip = Другой аккаунт последний раз подключался с того же адреса ({ $address }) или оборудования ({ $hwid }).
+ks-admin-menu-players-shared-address = { $count ->
+    [one] { $count } другой аккаунт последний раз подключался с того же адреса.
+    [few] { $count } других аккаунта последний раз подключались с того же адреса.
+   *[many] { $count } других аккаунтов последний раз подключались с того же адреса.
+}
+ks-admin-menu-players-shared-hwid = { $count ->
+    [one] { $count } другой аккаунт последний раз подключался с того же оборудования.
+    [few] { $count } других аккаунта последний раз подключались с того же оборудования.
+   *[many] { $count } других аккаунтов последний раз подключались с того же оборудования.
+}
 ks-admin-menu-players-shared-with = Общее с: { $names }
 ks-admin-menu-players-notes-tooltip = { $notes ->
     [one] { $notes } заметка
@@ -87,7 +97,7 @@ ks-admin-menu-players-details-more = ...и ещё { $count }.
 ks-admin-menu-bans-tab = Баны
 ks-admin-menu-bans-search = Номер бана, игрок, админ или причина
 ks-admin-menu-bans-refresh = Прочитать список заново.
-ks-admin-menu-bans-user-chip = { $player }
+ks-admin-menu-bans-user-chip = Игрок: { $player }
 ks-admin-menu-bans-user-clear = Снова показать баны всех игроков.
 ks-admin-menu-bans-status-all = Все
 ks-admin-menu-bans-status-active = Действующие
@@ -126,3 +136,7 @@ ks-admin-menu-bans-action-panel = Открыть панель забаненно
 ks-admin-menu-bans-action-list = Открыть окно списка банов игрока.
 ks-admin-menu-bans-action-pardon = Помиловать этот бан.
 ks-admin-menu-bans-pardon-confirm = Помиловать?
+ks-admin-menu-bans-pardon-not-found = Этого бана больше нет, поэтому никто не помилован.
+ks-admin-menu-bans-pardon-already = Этот бан уже помилован.
+ks-admin-menu-bans-pardon-failed = Помилование не удалось. Бан не снят; попробуйте ещё раз.
+ks-admin-menu-bans-player-tooltip = { $name } ({ $id })

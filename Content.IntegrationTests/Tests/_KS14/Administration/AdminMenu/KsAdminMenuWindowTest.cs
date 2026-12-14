@@ -6,6 +6,9 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Content.Client._KS14.Administration.AdminMenu;
 using Content.Client._KS14.Administration.AdminMenu.Players;
+using Content.Shared._KS14.Administration.AdminMenu;
+using Robust.Shared.Network;
+using ClientMenuSystem = Content.Client._KS14.Administration.AdminMenu.KsAdminMenuSystem;
 using Content.Client._KS14.Tgui.Controls;
 using Content.Client.Administration.UI;
 using Content.Client.UserInterface.Systems.Admin;
@@ -234,6 +237,73 @@ public sealed class KsAdminMenuWindowTest : GameTest
             Assert.That(jump.ToolTip, Is.Not.Null.And.Not.Empty, "a disabled link says why");
             menu.Close();
         });
+    }
+
+    [Test]
+    public async Task TheLogsButtonIsDisabledWithoutTheLogsFlagAndSaysWhy()
+    {
+        await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Ban);
+        var menu = GetMenu();
+        await Client.WaitPost(() =>
+        {
+            menu.OpenCentered();
+            menu.ShowPage(KsAdminMenuPage.Round);
+        });
+        await Pair.RunTicksSync(30);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(menu.RoundPage.LogsButton.Disabled, "no Logs flag, no logs");
+            Assert.That(menu.RoundPage.LogsButton.ToolTip, Is.Not.Null.And.Not.Empty, "the button says why");
+        });
+    }
+
+    [Test]
+    public async Task TheRoundPageAsksAgainWhenTheWindowIsOpenedAgain()
+    {
+        await Promote();
+        var menu = GetMenu();
+        var system = Client.System<ClientMenuSystem>();
+
+        await Client.WaitPost(() =>
+        {
+            menu.OpenCentered();
+            menu.ShowPage(KsAdminMenuPage.Round);
+        });
+        await Pair.RunTicksSync(30);
+        var first = system.LastRound;
+        Assert.That(first, Is.Not.Null, "opening the page asks for the round");
+
+        await Client.WaitPost(() => menu.Close());
+        await Pair.RunTicksSync(30);
+        await Client.WaitPost(() => menu.OpenCentered());
+        await Pair.RunTicksSync(30);
+
+        Assert.That(system.LastRound, Is.Not.SameAs(first), "the window shown again asks again, and is not left on the last round");
+    }
+
+    [Test]
+    public async Task APlayersDetailsAreShownInOneWindowThatIsReused()
+    {
+        await Promote();
+        var menu = GetMenu();
+        await Client.WaitPost(() =>
+        {
+            menu.OpenCentered();
+            menu.ShowPage(KsAdminMenuPage.Players);
+        });
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitPost(() =>
+        {
+            for (var i = 0; i < 2; i++)
+                Client.EntMan.EventBus.RaiseEvent(EventSource.Network, new KsAdminMenuPlayerDetailsEvent(new NetUserId(Guid.NewGuid()), i, i, null, null));
+        });
+        await Pair.RunTicksSync(5);
+
+        var windows = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsAdminPlayerDetailsWindow>().ToList();
+        Assert.That(windows, Has.Count.EqualTo(1), "two answers, one window");
+        Assert.That(windows[0].IsOpen);
     }
 
     private static IEnumerable<Control> Descendants(Control control)

@@ -79,7 +79,7 @@ public sealed class KsAdminMenuBanQueryTest : GameTest
         var expired = await AddBan(accountB.Id, "bravo reason", now.AddDays(-4), otherAdmin.Id, expires: now.AddDays(-1));
         var pardoned = await AddBan(accountC.Id, "charlie reason", now.AddDays(-3), otherAdmin.Id, expires: now.AddDays(30));
         await _db.AddUnbanAsync(new UnbanDef(pardoned, new NetUserId(admin.Id), now.AddDays(-2)));
-        var role = await AddBan(accountA.Id, "role reason", now.AddDays(-2), admin.Id, type: BanType.Role);
+        await AddBan(accountA.Id, "role reason", now.AddDays(-2), admin.Id, type: BanType.Role);
 
         IEnumerable<int> Ids(KsAdminBanPage page) => page.Rows.Select(row => row.Id);
 
@@ -115,7 +115,17 @@ public sealed class KsAdminMenuBanQueryTest : GameTest
             Assert.That(all.Rows[2].ExpirationTime, Is.Null, "the permanent ban has no expiry");
             Assert.That(all.Rows[2].Unban, Is.Null);
         });
-        Assert.That(role, Is.Not.EqualTo(active));
+    }
+
+    [Test]
+    public async Task AReasonInAnotherAlphabetIsFoundIgnoringCase()
+    {
+        _db = Server.ResolveDependency<IServerDbManager>();
+        var account = await AddAccount("cyrillic");
+        var ban = await AddBan(account.Id, "Гриф", DateTimeOffset.UtcNow.AddDays(-1), admin: null);
+
+        var found = await Query(search: $"гриф {_tag}");
+        Assert.That(found.Rows.Select(row => row.Id), Is.EqualTo(new[] { ban }), "SQLite lowers ASCII only, so this is matched in memory");
     }
 
     [Test]

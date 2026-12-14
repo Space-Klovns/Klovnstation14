@@ -38,13 +38,13 @@ public sealed class KsAdminMenuGatingTest
             LastBanReason: "griefing",
             LastBanTime: new DateTime(2026, 2, 3, 4, 5, 6, DateTimeKind.Utc),
             HasActiveBan: true,
-            SharedByAddress: [new KsAdminBanAccount(Guid.NewGuid(), "alt-one")],
-            SharedByHwid: [new KsAdminBanAccount(Guid.NewGuid(), "alt-two"), new KsAdminBanAccount(Guid.NewGuid(), "alt-three")]);
+            SharedByAddress: [new KsAdminAccount(Guid.NewGuid(), "alt-one")],
+            SharedByHwid: [new KsAdminAccount(Guid.NewGuid(), "alt-two"), new KsAdminAccount(Guid.NewGuid(), "alt-three")]);
     }
 
     private static KsAdminMenuPlayerExtras Build(AdminFlags flags, bool canViewNotes = true, KsAdminPlayerRecord? record = null)
     {
-        var live = new KsAdminMenuSystem.KsAdminPlayerConnection(TimeSpan.FromMinutes(5), IPAddress.Parse("198.51.100.9"), SecretHwid);
+        var live = new KsAdminMenuSystem.KsAdminLiveConnection(TimeSpan.FromMinutes(5), IPAddress.Parse("198.51.100.9"), SecretHwid);
         return KsAdminMenuSystem.BuildPlayerExtras(Account, record ?? FullRecord(), live, flags, canViewNotes);
     }
 
@@ -81,7 +81,7 @@ public sealed class KsAdminMenuGatingTest
     [Test]
     public void AnOfflinePlayerShowsTheLastAddressTheDatabaseSaw()
     {
-        var offline = new KsAdminMenuSystem.KsAdminPlayerConnection(null, null, null);
+        var offline = new KsAdminMenuSystem.KsAdminLiveConnection(null, null, null);
         var extras = KsAdminMenuSystem.BuildPlayerExtras(Account, FullRecord(), offline, AdminFlags.Admin | AdminFlags.Pii, canViewNotes: false);
 
         Assert.Multiple(() =>
@@ -156,7 +156,7 @@ public sealed class KsAdminMenuGatingTest
     [Test]
     public void ALongBanReasonAndManyLinkedNamesAreCut()
     {
-        var shared = Enumerable.Range(0, 40).Select(i => new KsAdminBanAccount(Guid.NewGuid(), $"alt{i}")).ToList();
+        var shared = Enumerable.Range(0, 40).Select(i => new KsAdminAccount(Guid.NewGuid(), $"alt{i}")).ToList();
         var record = FullRecord() with { LastBanReason = new string('x', 5000), SharedByAddress = shared };
         var extras = Build(AdminFlags.Admin | AdminFlags.Ban | AdminFlags.Pii, record: record);
 
@@ -171,7 +171,7 @@ public sealed class KsAdminMenuGatingTest
     [Test]
     public void ACommonSharedNameIsNotListedTwice()
     {
-        var alt = new KsAdminBanAccount(Guid.NewGuid(), "alt-both");
+        var alt = new KsAdminAccount(Guid.NewGuid(), "alt-both");
         var record = FullRecord() with { SharedByAddress = [alt], SharedByHwid = [alt] };
         var extras = Build(AdminFlags.Admin | AdminFlags.Pii, record: record);
 
@@ -182,8 +182,8 @@ public sealed class KsAdminMenuGatingTest
     public void ConnectionDetailsNameAccountsOnlyWithPii()
     {
         var connections = new KsAdminPlayerConnections(
-            [new KsAdminBanAccount(Guid.NewGuid(), "alt-one")],
-            [new KsAdminBanAccount(Guid.NewGuid(), "alt-two"), new KsAdminBanAccount(Guid.NewGuid(), null)]);
+            [new KsAdminAccount(Guid.NewGuid(), "alt-one")],
+            [new KsAdminAccount(Guid.NewGuid(), "alt-two"), new KsAdminAccount(Guid.NewGuid(), null)]);
 
         var without = KsAdminMenuSystem.BuildPlayerDetails(Account, connections, AdminFlags.Admin | AdminFlags.Ban);
         var with = KsAdminMenuSystem.BuildPlayerDetails(Account, connections, AdminFlags.Admin | AdminFlags.Pii);
@@ -206,7 +206,7 @@ public sealed class KsAdminMenuGatingTest
             new DateTime(2026, 3, 4, 5, 6, 7, DateTimeKind.Utc),
             null,
             "griefing",
-            [new KsAdminBanAccount(Account.UserId, "banned-name")],
+            [new KsAdminAccount(Account.UserId, "banned-name")],
             Guid.NewGuid(),
             "admin-name",
             null,
@@ -233,7 +233,7 @@ public sealed class KsAdminMenuGatingTest
             // The rest of the ban is the same for both.
             Assert.That(without.Ban.Id, Is.EqualTo(12));
             Assert.That(without.Ban.Reason, Is.EqualTo("griefing"));
-            Assert.That(without.PlayerNames.Single(), Is.EqualTo("banned-name"));
+            Assert.That(without.Players.Single().Name, Is.EqualTo("banned-name"));
             Assert.That(without.RoundId, Is.EqualTo(9));
         });
     }

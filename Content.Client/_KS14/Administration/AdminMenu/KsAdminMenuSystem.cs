@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.Administration.AdminMenu;
-using Robust.Client.Player;
 using Robust.Shared.Network;
 using Robust.Shared.Timing;
 
@@ -14,7 +13,6 @@ namespace Content.Client._KS14.Administration.AdminMenu;
 public sealed partial class KsAdminMenuSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private IPlayerManager _playerManager = default!;
 
     private readonly Dictionary<NetUserId, KsAdminMenuPlayerExtras> _extras = new();
     private int _playersRequestId;
@@ -57,14 +55,47 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
         RaiseNetworkEvent(new KsAdminMenuPlayerDetailsRequestEvent(userId));
     }
 
+    /// <summary>
+    ///     Raised when the answer to a connection history lookup arrives. The Players page shows it.
+    /// </summary>
+    public event Action<KsAdminMenuPlayerDetailsEvent>? PlayerDetailsReceived;
+
     [SubscribeNetworkEvent]
     private void OnPlayerDetails(KsAdminMenuPlayerDetailsEvent message)
     {
-        var name = _playerManager.TryGetSessionById(message.UserId, out var session)
-            ? session.Name
-            : message.UserId.ToString();
+        PlayerDetailsReceived?.Invoke(message);
+    }
 
-        new Players.KsAdminPlayerDetailsWindow(name, message).OpenCentered();
+    private int _roundRequestId;
+    private int _roundAnsweredId;
+
+    /// <summary>
+    ///     The newest answer to a round request, or null before any came.
+    /// </summary>
+    public KsAdminMenuRoundInfo? LastRound { get; private set; }
+
+    /// <summary>
+    ///     Raised when an answer to the latest round request arrives.
+    /// </summary>
+    public event Action? RoundUpdated;
+
+    /// <summary>
+    ///     Asks for the round's id and preset, which the server answers without the database.
+    /// </summary>
+    public void RequestRound()
+    {
+        RaiseNetworkEvent(new KsAdminMenuRoundRequestEvent(++_roundRequestId));
+    }
+
+    [SubscribeNetworkEvent]
+    private void OnRound(KsAdminMenuRoundEvent message)
+    {
+        if (message.RequestId <= _roundAnsweredId)
+            return;
+
+        _roundAnsweredId = message.RequestId;
+        LastRound = message.Round;
+        RoundUpdated?.Invoke();
     }
 
     /// <summary>
@@ -73,8 +104,8 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
     public event Action? PlayersUpdated;
 
     /// <summary>
-    ///     Asks for the players answer. The server may drop a request that follows another too closely, so an answer is
-    ///         taken whichever of the requests it answers, and only one older than an answer already taken is dropped.
+    ///     Asks for the players answer. The server spaces the answers and answers the newest request left waiting, so an answer
+    ///         is taken whichever of the requests it answers, and only one older than an answer already taken is dropped.
     /// </summary>
     public void RequestPlayers()
     {
@@ -108,20 +139,20 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
     public event Action? BansUpdated;
 
     /// <summary>
-    ///     Asks for one page of bans. The server answers only an admin with the Ban flag, and may drop a request that follows
-    ///         another too closely; an answer to a request older than one already taken is dropped here.
+    ///     Asks for one page of bans. The server answers only an admin with the Ban flag, spaces the answers and answers the
+    ///         newest request left waiting; an answer to a request older than one already taken is dropped here.
     /// </summary>
-    public void RequestBans(string? search, NetUserId? userId, KsAdminBanStatusFilter status, int page)
+    public void RequestBans(KsAdminBanQueryParams query)
     {
-        RaiseNetworkEvent(new KsAdminMenuBansRequestEvent(++_bansRequestId, search, userId, status, page));
+        RaiseNetworkEvent(new KsAdminMenuBansRequestEvent(++_bansRequestId, query));
     }
 
     /// <summary>
     ///     Pardons a ban. The server checks the Ban flag, pardons, and answers with the page asked for here, read after it.
     /// </summary>
-    public void RequestPardon(int banId, string? search, NetUserId? userId, KsAdminBanStatusFilter status, int page)
+    public void RequestPardon(int banId, KsAdminBanQueryParams refresh)
     {
-        RaiseNetworkEvent(new KsAdminMenuPardonEvent(banId, new KsAdminMenuBansRequestEvent(++_bansRequestId, search, userId, status, page)));
+        RaiseNetworkEvent(new KsAdminMenuPardonEvent(banId, ++_bansRequestId, refresh));
     }
 
     [SubscribeNetworkEvent]

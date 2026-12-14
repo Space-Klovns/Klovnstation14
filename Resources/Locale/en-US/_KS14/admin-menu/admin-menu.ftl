@@ -9,6 +9,7 @@ ks-admin-menu-round-run-level = Phase
 ks-admin-menu-round-time = Round time
 ks-admin-menu-round-players = Players
 ks-admin-menu-round-logs = Admin logs
+ks-admin-menu-round-logs-needs-flag = Reading the admin logs needs the Logs permission.
 ks-admin-menu-round-no-preset = None chosen
 ks-admin-menu-round-preset-value = { $title } ({ $id })
 ks-admin-menu-round-level = { $level ->
@@ -30,7 +31,14 @@ ks-admin-menu-players-offline = Offline
 ks-admin-menu-players-refresh = Ask the server again for first seen, notes, bans and shared connections.
 ks-admin-menu-players-first-seen-tooltip = First seen { $time } UTC
 ks-admin-menu-players-shared-header-tooltip = Shares a connection with another account.
-ks-admin-menu-players-shared-tooltip = Another account last connected from the same address ({ $address }) or hardware ({ $hwid }).
+ks-admin-menu-players-shared-address = { $count ->
+    [one] One other account last connected from the same address.
+   *[other] { $count } other accounts last connected from the same address.
+}
+ks-admin-menu-players-shared-hwid = { $count ->
+    [one] One other account last connected with the same hardware.
+   *[other] { $count } other accounts last connected with the same hardware.
+}
 ks-admin-menu-players-shared-with = Shared with: { $names }
 ks-admin-menu-players-notes-tooltip = { $notes ->
     [one] 1 note
@@ -80,7 +88,7 @@ ks-admin-menu-players-details-more = ...and { $count } more.
 ks-admin-menu-bans-tab = Bans
 ks-admin-menu-bans-search = Ban number, player, admin or reason
 ks-admin-menu-bans-refresh = Read the list again.
-ks-admin-menu-bans-user-chip = { $player }
+ks-admin-menu-bans-user-chip = Player: { $player }
 ks-admin-menu-bans-user-clear = Show the bans of every player again.
 ks-admin-menu-bans-status-all = All
 ks-admin-menu-bans-status-active = Active
@@ -117,3 +125,7 @@ ks-admin-menu-bans-action-panel = Open the banned player's panel.
 ks-admin-menu-bans-action-list = Open the banned player's ban list window.
 ks-admin-menu-bans-action-pardon = Pardon this ban.
 ks-admin-menu-bans-pardon-confirm = Pardon?
+ks-admin-menu-bans-pardon-not-found = That ban no longer exists, so nothing was pardoned.
+ks-admin-menu-bans-pardon-already = That ban was already pardoned.
+ks-admin-menu-bans-pardon-failed = The pardon failed. The ban was not pardoned; try again.
+ks-admin-menu-bans-player-tooltip = { $name } ({ $id })

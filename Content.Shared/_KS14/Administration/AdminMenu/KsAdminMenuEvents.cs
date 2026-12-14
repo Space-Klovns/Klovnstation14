@@ -1,4 +1,5 @@
 using Content.Shared.Administration.BanList;
+using Robust.Shared.Localization;
 using Robust.Shared.Network;
 using Robust.Shared.Serialization;
 
@@ -20,15 +21,33 @@ public sealed class KsAdminMenuPlayersRequestEvent(int requestId) : EntityEventA
 ///         plurals follow its own culture and not the server's.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class KsAdminMenuPlayersEvent(int requestId, KsAdminMenuRoundInfo round, List<KsAdminMenuPlayerExtras> players) : EntityEventArgs
+public sealed class KsAdminMenuPlayersEvent(int requestId, List<KsAdminMenuPlayerExtras> players) : EntityEventArgs
 {
     public readonly int RequestId = requestId;
-    public readonly KsAdminMenuRoundInfo Round = round;
 
     /// <summary>
     ///     What the Players page shows beyond the player list every admin already receives, one entry per player.
     /// </summary>
     public readonly List<KsAdminMenuPlayerExtras> Players = players;
+}
+
+/// <summary>
+///     Asks the server for the round's id and preset, which takes no database work.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class KsAdminMenuRoundRequestEvent(int requestId) : EntityEventArgs
+{
+    public readonly int RequestId = requestId;
+}
+
+/// <summary>
+///     The answer to <see cref="KsAdminMenuRoundRequestEvent"/>.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class KsAdminMenuRoundEvent(int requestId, KsAdminMenuRoundInfo round) : EntityEventArgs
+{
+    public readonly int RequestId = requestId;
+    public readonly KsAdminMenuRoundInfo Round = round;
 }
 
 /// <summary>
@@ -121,7 +140,7 @@ public sealed record KsAdminMenuPlayerExtras(
 /// <param name="PresetTitle">The locale id of the preset's title, for the client to translate.</param>
 /// <param name="RunLevel">Whether the server is in the lobby, in a round, or showing the round's end.</param>
 [Serializable, NetSerializable]
-public sealed record KsAdminMenuRoundInfo(int RoundId, string? PresetId, string? PresetTitle, KsAdminMenuRunLevel RunLevel);
+public sealed record KsAdminMenuRoundInfo(int RoundId, string? PresetId, LocId? PresetTitle, KsAdminMenuRunLevel RunLevel);
 
 /// <summary>
 ///     The server's <c>GameRunLevel</c>, which only the server's code can name.
@@ -164,14 +183,17 @@ public enum KsAdminBanStatusFilter : byte
 /// <param name="UserId">Only bans on this account.</param>
 /// <param name="Page">Counted from 0. The page size is the server's.</param>
 [Serializable, NetSerializable]
-public sealed class KsAdminMenuBansRequestEvent(int requestId, string? search, NetUserId? userId, KsAdminBanStatusFilter status, int page) : EntityEventArgs
+public sealed class KsAdminMenuBansRequestEvent(int requestId, KsAdminBanQueryParams query) : EntityEventArgs
 {
     public readonly int RequestId = requestId;
-    public readonly string? Search = search;
-    public readonly NetUserId? UserId = userId;
-    public readonly KsAdminBanStatusFilter Status = status;
-    public readonly int Page = page;
+    public readonly KsAdminBanQueryParams Query = query;
 }
+
+/// <summary>
+///     What a bans page is read by, shared by a plain request and the refresh after a pardon.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed record KsAdminBanQueryParams(string? Search, NetUserId? UserId, KsAdminBanStatusFilter Status, int Page);
 
 /// <summary>
 ///     Pardons one ban and asks for the page the Bans page shows, which is the answer to this. Needs the Ban flag. The server
@@ -179,10 +201,15 @@ public sealed class KsAdminMenuBansRequestEvent(int requestId, string? search, N
 ///         after the pardon and not a guess at when the database has it.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class KsAdminMenuPardonEvent(int banId, KsAdminMenuBansRequestEvent refresh) : EntityEventArgs
+public sealed class KsAdminMenuPardonEvent(int banId, int refreshRequestId, KsAdminBanQueryParams refresh) : EntityEventArgs
 {
     public readonly int BanId = banId;
-    public readonly KsAdminMenuBansRequestEvent Refresh = refresh;
+
+    /// <summary>
+    ///     The id the page after the pardon is answered with, as a plain request's.
+    /// </summary>
+    public readonly int RefreshRequestId = refreshRequestId;
+    public readonly KsAdminBanQueryParams Refresh = refresh;
 }
 
 /// <summary>
@@ -192,8 +219,13 @@ public sealed class KsAdminMenuPardonEvent(int banId, KsAdminMenuBansRequestEven
 /// <param name="PageSize">How many bans a full page holds.</param>
 /// <param name="TotalCount">How many bans match, over all pages.</param>
 [Serializable, NetSerializable]
-public sealed class KsAdminMenuBansEvent(int requestId, int page, int pageSize, int totalCount, List<KsAdminMenuBanEntry> bans) : EntityEventArgs
+public sealed class KsAdminMenuBansEvent(int requestId, int page, int pageSize, int totalCount, List<KsAdminMenuBanEntry> bans, KsAdminMenuPardonResult? pardon = null) : EntityEventArgs
 {
+    /// <summary>
+    ///     What became of the pardon this page answers, null when it answers a plain request.
+    /// </summary>
+    public readonly KsAdminMenuPardonResult? Pardon = pardon;
+
     public readonly int RequestId = requestId;
     public readonly int Page = page;
     public readonly int PageSize = pageSize;
@@ -202,10 +234,29 @@ public sealed class KsAdminMenuBansEvent(int requestId, int page, int pageSize, 
 }
 
 /// <summary>
+///     How a pardon ended, so the admin is told when nothing was pardoned.
+/// </summary>
+[Serializable, NetSerializable]
+public enum KsAdminMenuPardonResult : byte
+{
+    Pardoned,
+    NotFound,
+    AlreadyPardoned,
+    Failed,
+}
+
+/// <summary>
 ///     One ban of the Bans page. The ban is upstream's <see cref="SharedBan"/>, whose addresses and hardware ids read
 ///         <c>*Hidden*</c> for an admin without the Pii flag, decided by the server.
 /// </summary>
-/// <param name="PlayerNames">The last names the database saw for <c>Ban.UserIds</c>, in the same order, null for an account it never saw.</param>
+/// <param name="Players">The accounts the ban names, with the last name the database saw for each, null for an account it never saw.</param>
 /// <param name="RoundId">The round the ban was placed in, if it was in one.</param>
+/// <param name="Active">Whether the ban is neither pardoned nor expired, by the server's clock: a client's may be wrong.</param>
 [Serializable, NetSerializable]
-public sealed record KsAdminMenuBanEntry(SharedBan Ban, List<string?> PlayerNames, int? RoundId);
+public sealed record KsAdminMenuBanEntry(SharedBan Ban, List<KsAdminMenuBanPlayer> Players, int? RoundId, bool Active);
+
+/// <summary>
+///     An account named by a ban, and the name the database last saw it use.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed record KsAdminMenuBanPlayer(NetUserId UserId, string? Name);

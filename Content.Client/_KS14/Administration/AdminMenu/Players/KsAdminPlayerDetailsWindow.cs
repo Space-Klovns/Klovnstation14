@@ -1,37 +1,59 @@
+using Content.Client._KS14.Tgui.Controls;
+using Content.Client.UserInterface.Controls;
 using Content.Shared._KS14.Administration.AdminMenu;
 using Robust.Client.UserInterface.Controls;
-using Robust.Client.UserInterface.CustomControls;
 
 namespace Content.Client._KS14.Administration.AdminMenu.Players;
 
 /// <summary>
-///     Who else ever connected from the same address or hardware id as one player, from the whole connection history.
+///     Who else ever connected from the same address or hardware id as one player, from the whole connection history. One
+///         window, owned by the Players page and shown again with each answer.
 /// </summary>
-public sealed class KsAdminPlayerDetailsWindow : DefaultWindow
+public sealed class KsAdminPlayerDetailsWindow : FancyWindow
 {
-    public KsAdminPlayerDetailsWindow(string playerName, KsAdminMenuPlayerDetailsEvent details)
+    private readonly KsTguiSection _addressSection;
+    private readonly KsTguiSection _hwidSection;
+
+    public KsAdminPlayerDetailsWindow()
     {
-        Title = Loc.GetString("ks-admin-menu-players-details-title", ("player", playerName));
         MinWidth = 320;
 
-        var box = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, Margin = new Thickness(8) };
-        AddSection(box, "ks-admin-menu-players-details-address", details.AddressCount, details.AddressNames);
-        AddSection(box, "ks-admin-menu-players-details-hwid", details.HwidCount, details.HwidNames);
+        var box = new BoxContainer
+        {
+            Orientation = BoxContainer.LayoutOrientation.Vertical,
+            Margin = new Thickness(6),
+            SeparationOverride = 6,
+        };
+        _addressSection = new KsTguiSection();
+        _hwidSection = new KsTguiSection();
+        box.AddChild(_addressSection);
+        box.AddChild(_hwidSection);
         ContentsContainer.AddChild(box);
     }
 
-    private static void AddSection(BoxContainer box, string locId, int count, List<string>? names)
+    /// <summary>
+    ///     Shows an answer, replacing the one shown before.
+    /// </summary>
+    public void Update(string playerName, KsAdminMenuPlayerDetailsEvent details)
     {
-        box.AddChild(new Label { Text = Loc.GetString(locId, ("count", count)) });
+        Title = Loc.GetString("ks-admin-menu-players-details-title", ("player", playerName));
+        FillSection(_addressSection, "ks-admin-menu-players-details-address", details.AddressCount, details.AddressNames);
+        FillSection(_hwidSection, "ks-admin-menu-players-details-hwid", details.HwidCount, details.HwidNames);
+    }
+
+    private static void FillSection(KsTguiSection section, LocId titleId, int count, List<string>? names)
+    {
+        section.ClearBody();
+        section.Title = Loc.GetString(titleId, ("count", count));
         if (names == null)
             return;
 
         foreach (var name in names)
         {
-            box.AddChild(new Label { Text = name, Margin = new Thickness(12, 0, 0, 0) });
+            section.AddChild(new Label { Text = name });
         }
 
         if (names.Count < count)
-            box.AddChild(new Label { Text = Loc.GetString("ks-admin-menu-players-details-more", ("count", count - names.Count)), Margin = new Thickness(12, 0, 0, 0) });
+            section.AddChild(new Label { Text = Loc.GetString("ks-admin-menu-players-details-more", ("count", count - names.Count)) });
     }
 }

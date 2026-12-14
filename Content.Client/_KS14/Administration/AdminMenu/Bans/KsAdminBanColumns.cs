@@ -14,4 +14,10 @@ public static class KsAdminBanWidths
     public const float Actions = 5 * 26f;
 
     public const float Separation = 4f;
+
+    // The text columns' shares of what the fixed ones leave.
+    public const float PlayerRatio = 3f;
+    public const float ReasonRatio = 5f;
+    public const float AdminRatio = 2f;
+    public const float PardonedRatio = 2f;
 }

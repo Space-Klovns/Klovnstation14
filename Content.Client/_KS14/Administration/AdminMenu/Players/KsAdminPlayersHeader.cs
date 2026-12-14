@@ -1,7 +1,5 @@
-using Robust.Client.Graphics;
 using Content.Client._KS14.Tgui.Admin;
 using Content.Client._KS14.Tgui.Controls;
-using Content.Client.Administration.UI.CustomControls;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Input;
@@ -19,23 +17,17 @@ public sealed class KsAdminPlayersHeader : PanelContainer
 
     public KsAdminPlayersHeader(KsAdminPlayerColumns columns)
     {
-        var row = new BoxContainer
-        {
-            Orientation = BoxContainer.LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            SeparationOverride = (int) KsAdminPlayerWidths.Separation,
-        };
-        AddChild(row);
+        var row = KsAdminMenuTable.AddRow(this, KsAdminPlayerWidths.Separation);
 
-        AddText(row, KsAdminPlayersColumn.Username, 2.8f);
-        AddText(row, KsAdminPlayersColumn.Character, 2.8f);
-        AddText(row, KsAdminPlayersColumn.Job, 2f);
-        AddText(row, KsAdminPlayersColumn.RoleType, 2f);
-        AddText(row, KsAdminPlayersColumn.Playtime, 1.5f, tooltip: Loc.GetString("player-tab-entry-tooltip"));
+        AddText(row, KsAdminPlayersColumn.Username, KsAdminPlayerWidths.UsernameRatio);
+        AddText(row, KsAdminPlayersColumn.Character, KsAdminPlayerWidths.CharacterRatio);
+        AddText(row, KsAdminPlayersColumn.Job, KsAdminPlayerWidths.JobRatio);
+        AddText(row, KsAdminPlayersColumn.RoleType, KsAdminPlayerWidths.RoleRatio);
+        AddText(row, KsAdminPlayersColumn.Playtime, KsAdminPlayerWidths.PlaytimeRatio, tooltip: Loc.GetString("player-tab-entry-tooltip"));
         AddFixed(row, KsAdminPlayersColumn.FirstSeen, KsAdminPlayerWidths.FirstSeen);
         AddFixed(row, KsAdminPlayersColumn.Connected, KsAdminPlayerWidths.Connected);
 
-        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
+        KsAdminMenuTable.AddSeparator(row);
         row.AddChild(new KsTguiIcon
         {
             Glyph = KsTguiIcons.Link,
@@ -55,13 +47,7 @@ public sealed class KsAdminPlayersHeader : PanelContainer
         if ((columns & KsAdminPlayerColumns.Address) != 0)
             AddFixed(row, KsAdminPlayersColumn.Address, KsAdminPlayerWidths.Address);
 
-        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
-        row.AddChild(new Label
-        {
-            Text = Loc.GetString("ks-admin-menu-players-links"),
-            SetWidth = KsAdminPlayerWidths.Links,
-            ClipText = true,
-        });
+        KsAdminMenuTable.AddFixed(row, Loc.GetString("ks-admin-menu-players-links"), KsAdminPlayerWidths.Links);
 
         ResetText();
         KsTguiTableRowLook.Attach(this, this, striped: false, header: true);
@@ -69,35 +55,19 @@ public sealed class KsAdminPlayersHeader : PanelContainer
 
     private void AddText(BoxContainer row, KsAdminPlayersColumn column, float ratio, string? tooltip = null)
     {
-        if (row.ChildCount > 0)
-            row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
-
-        var label = new Label
-        {
-            HorizontalExpand = true,
-            SizeFlagsStretchRatio = ratio,
-            ClipText = true,
-            MouseFilter = MouseFilterMode.Pass,
-            ToolTip = tooltip,
-        };
+        var label = KsAdminMenuTable.AddText(row, string.Empty, ratio);
+        label.MouseFilter = MouseFilterMode.Pass;
+        label.ToolTip = tooltip;
         label.OnKeyBindDown += args => Clicked(args, column);
         _labels[column] = label;
-        row.AddChild(label);
     }
 
     private void AddFixed(BoxContainer row, KsAdminPlayersColumn column, float width)
     {
-        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
-
-        var label = new Label
-        {
-            SetWidth = width,
-            ClipText = true,
-            MouseFilter = MouseFilterMode.Pass,
-        };
+        var label = KsAdminMenuTable.AddFixed(row, string.Empty, width);
+        label.MouseFilter = MouseFilterMode.Pass;
         label.OnKeyBindDown += args => Clicked(args, column);
         _labels[column] = label;
-        row.AddChild(label);
     }
 
     public Label GetHeader(KsAdminPlayersColumn column) => _labels[column];
@@ -108,7 +78,7 @@ public sealed class KsAdminPlayersHeader : PanelContainer
             label.Text = Loc.GetString(TitleId(column));
     }
 
-    private static string TitleId(KsAdminPlayersColumn column)
+    private static LocId TitleId(KsAdminPlayersColumn column)
     {
         return column switch
         {

@@ -8,7 +8,7 @@
     </ksTgui:KsTguiSection>
     <ksTgui:KsTguiSection Title="{Loc 'ks-admin-menu-round-controls'}">
         <BoxContainer Orientation="Vertical" SeparationOverride="6">
-            <ksTgui:KsTguiButton Name="LogsButton" Text="{Loc 'ks-admin-menu-round-logs'}" HorizontalAlignment="Left"/>
+            <ksTgui:KsTguiButton Name="LogsButton" Access="Public" Text="{Loc 'ks-admin-menu-round-logs'}" HorizontalAlignment="Left"/>
             <tabs:RoundTab/>
         </BoxContainer>
     </ksTgui:KsTguiSection>

@@ -1,5 +1,9 @@
 #nullable enable
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Threading.Tasks;
+using Content.Shared.Database;
+using Robust.Shared.Network;
 using ClientMenuSystem = Content.Client._KS14.Administration.AdminMenu.KsAdminMenuSystem;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
@@ -62,7 +66,9 @@ public sealed class KsAdminMenuPermissionTest : GameTest
 
         Assert.That(await Ask(1), Is.EqualTo(1), "an admin is answered");
 
-        var round = Client.System<ClientMenuSystem>().LastPlayers!.Round;
+        await Client.WaitPost(() => Client.System<ClientMenuSystem>().RequestRound());
+        await Pair.RunTicksSync(10);
+        var round = Client.System<ClientMenuSystem>().LastRound!;
         var ticker = Server.System<GameTicker>();
         Assert.That(round.RoundId, Is.EqualTo(ticker.RoundId));
         Assert.That(round.PresetId, Is.EqualTo((ticker.CurrentPreset ?? ticker.Preset)?.ID));
@@ -91,7 +97,12 @@ public sealed class KsAdminMenuPermissionTest : GameTest
         await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().PromoteHost(ServerSession!));
         await Pair.RunTicksSync(5);
 
-        Assert.That(await Ask(5), Is.EqualTo(1), "five requests in one tick are one answer");
+        var before = _answers;
+        Assert.That(await Ask(5), Is.EqualTo(1), "five requests in one tick start one answer at once");
+
+        await WaitOutTheGap();
+        Assert.That(_answers - before, Is.EqualTo(2), "the other four collapse into one answer, after the gap, to the latest");
+        Assert.That(Client.System<ClientMenuSystem>().LastPlayers, Is.Not.Null);
 
         await WaitOutTheGap();
         Assert.That(await Ask(1), Is.EqualTo(1), "after the gap the server answers again");
@@ -184,7 +195,7 @@ public sealed class KsAdminMenuPermissionTest : GameTest
     private async Task<int> AskBans()
     {
         var before = _bansAnswers;
-        await Client.WaitPost(() => Client.System<ClientMenuSystem>().RequestBans(null, null, KsAdminBanStatusFilter.All, 0));
+        await Client.WaitPost(() => Client.System<ClientMenuSystem>().RequestBans(new KsAdminBanQueryParams(null, null, KsAdminBanStatusFilter.All, 0)));
         await Pair.RunTicksSync(30);
         return _bansAnswers - before;
     }
@@ -221,5 +232,92 @@ public sealed class KsAdminMenuPermissionTest : GameTest
         await Server.WaitPost(() => admins.DeAdmin(ServerSession!));
         await WaitOutTheBansGap();
         Assert.That(await AskBans(), Is.EqualTo(0), "a de-adminned admin is not answered");
+    }
+
+    [Test]
+    public void ABareNumberIsABanIdAndNotAnAddress()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ServerMenuSystem.TryParseAddressSearch("12", out _), Is.False, "12 parses as 0.0.0.12 but is a ban number");
+            Assert.That(ServerMenuSystem.TryParseAddressSearch("12.5", out _), Is.False);
+            Assert.That(ServerMenuSystem.TryParseAddressSearch("203.0.113.7", out var address), Is.True);
+            Assert.That(address?.ToString(), Is.EqualTo("203.0.113.7"));
+            Assert.That(ServerMenuSystem.TryParseAddressSearch("::1", out _), Is.True);
+        });
+    }
+
+    private async Task<int> AddServerBan(string reason)
+    {
+        var ban = new BanDef(
+            null,
+            BanType.Server,
+            [new NetUserId(Guid.NewGuid())],
+            [],
+            ImmutableArray<ImmutableTypedHwid>.Empty,
+            DateTimeOffset.UtcNow.AddDays(-1),
+            null,
+            ImmutableArray<int>.Empty,
+            TimeSpan.Zero,
+            reason,
+            NoteSeverity.None,
+            null,
+            null);
+        return (await Server.ResolveDependency<IServerDbManager>().AddBanAsync(ban)).Id!.Value;
+    }
+
+    private static KsAdminBanQueryParams AllBans => new(null, null, KsAdminBanStatusFilter.All, 0);
+
+    [Test]
+    public async Task PardonsQueueUpToTheLimitAndTheRestAreDropped()
+    {
+        await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().PromoteHost(ServerSession!));
+        await Pair.RunTicksSync(5);
+        var db = Server.ResolveDependency<IServerDbManager>();
+
+        var ids = new List<int>();
+        for (var i = 0; i < ServerMenuSystem.MaxQueuedActions + 6; i++)
+            ids.Add(await AddServerBan($"flood {i}"));
+
+        await Client.WaitPost(() =>
+        {
+            var system = Client.System<ClientMenuSystem>();
+            foreach (var id in ids)
+                system.RequestPardon(id, AllBans);
+        });
+
+        // One runs at once and the limit queue behind it, each a gap after the last.
+        var gapTicks = (int) Math.Ceiling(ServerMenuSystem.ActionMinGap.TotalSeconds * Server.ResolveDependency<IGameTiming>().TickRate);
+        await Pair.RunTicksSync(gapTicks * (ids.Count + 2));
+
+        var pardoned = 0;
+        foreach (var id in ids)
+        {
+            if ((await db.GetBanAsync(id))!.Unban != null)
+                pardoned++;
+        }
+
+        Assert.That(pardoned, Is.EqualTo(1 + ServerMenuSystem.MaxQueuedActions), "the running pardon and the queued ones happen, the flood past them does not");
+    }
+
+    [Test]
+    public async Task APardonIsAnsweredWithWhatBecameOfIt()
+    {
+        await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().PromoteHost(ServerSession!));
+        await Pair.RunTicksSync(5);
+        var id = await AddServerBan("to pardon");
+        var system = Client.System<ClientMenuSystem>();
+        var gapTicks = (int) Math.Ceiling(ServerMenuSystem.ActionMinGap.TotalSeconds * Server.ResolveDependency<IGameTiming>().TickRate) + 5;
+
+        async Task<KsAdminMenuPardonResult?> Pardon(int banId)
+        {
+            await Client.WaitPost(() => system.RequestPardon(banId, AllBans));
+            await Pair.RunTicksSync(gapTicks);
+            return system.LastBans?.Pardon;
+        }
+
+        Assert.That(await Pardon(id), Is.EqualTo(KsAdminMenuPardonResult.Pardoned));
+        Assert.That(await Pardon(id), Is.EqualTo(KsAdminMenuPardonResult.AlreadyPardoned));
+        Assert.That(await Pardon(int.MaxValue), Is.EqualTo(KsAdminMenuPardonResult.NotFound));
     }
 }

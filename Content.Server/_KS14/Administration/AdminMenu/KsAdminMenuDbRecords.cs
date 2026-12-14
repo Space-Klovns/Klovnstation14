@@ -10,7 +10,7 @@ namespace Content.Server._KS14.Administration.AdminMenu;
 /// </summary>
 /// <param name="Search">
 ///     A ban id (a whole number), a user id (a GUID), or text matched, ignoring case, against the reason, the banned
-///         players' last seen names and the banning admin's.
+///         players' last seen names and the banning admin's. Already trimmed, null when empty.
 /// </param>
 /// <param name="UserId">Only bans on this account.</param>
 /// <param name="Page">Counted from 0. A page past the last is the last.</param>
@@ -37,7 +37,7 @@ public sealed record KsAdminBanRecord(
     DateTime BanTime,
     DateTime? ExpirationTime,
     string Reason,
-    List<KsAdminBanAccount> Players,
+    List<KsAdminAccount> Players,
     Guid? BanningAdmin,
     string? BanningAdminName,
     KsAdminUnbanRecord? Unban,
@@ -45,7 +45,10 @@ public sealed record KsAdminBanRecord(
     List<ImmutableTypedHwid> Hwids,
     List<int> RoundIds);
 
-public sealed record KsAdminBanAccount(Guid UserId, string? Name);
+/// <summary>
+///     An account and the last name the database saw it use, null for an account it has never seen.
+/// </summary>
+public sealed record KsAdminAccount(Guid UserId, string? Name);
 
 public sealed record KsAdminUnbanRecord(Guid? UnbanningAdmin, string? UnbanningAdminName, DateTime UnbanTime);
 
@@ -53,8 +56,8 @@ public sealed record KsAdminUnbanRecord(Guid? UnbanningAdmin, string? UnbanningA
 ///     What the Players page shows about one account, beyond what the game already sends. A count or ban field is null
 ///         when it was not asked for.
 /// </summary>
-/// <param name="ServerBanCount">Bans placed on the account itself.</param>
-/// <param name="HasActiveBan">Whether any server ban on the account is neither pardoned nor expired. An open role ban is not a ban from the server.</param>
+/// <param name="ServerBanCount">Server bans that name the account or match its address or hardware id, as a ban check at connecting does.</param>
+/// <param name="HasActiveBan">Whether any of those server bans is neither pardoned nor expired. An open role ban is not a ban from the server.</param>
 /// <param name="SharedByAddress">Other accounts whose last connection came from the address this account last connected from, online or not.</param>
 /// <param name="SharedByHwid">Other accounts whose last connection came from this account's hardware id.</param>
 public sealed record KsAdminPlayerRecord(
@@ -71,10 +74,19 @@ public sealed record KsAdminPlayerRecord(
     string? LastBanReason,
     DateTime? LastBanTime,
     bool? HasActiveBan,
-    List<KsAdminBanAccount> SharedByAddress,
-    List<KsAdminBanAccount> SharedByHwid);
+    List<KsAdminAccount> SharedByAddress,
+    List<KsAdminAccount> SharedByHwid);
 
 /// <summary>
 ///     The accounts that share an address or a hardware id with one account at any point in its connection history.
 /// </summary>
-public sealed record KsAdminPlayerConnections(List<KsAdminBanAccount> ByAddress, List<KsAdminBanAccount> ByHwid);
+public sealed record KsAdminPlayerConnections(List<KsAdminAccount> ByAddress, List<KsAdminAccount> ByHwid);
+
+/// <summary>
+///     What the server knows of an online account's connection, which is matched against bans in place of what the database last
+///         saw. Either hardware id is null when the client sent none.
+/// </summary>
+public sealed record KsAdminLiveIdentity(
+    IPAddress? Address,
+    ImmutableArray<byte>? LegacyHwid,
+    ImmutableArray<ImmutableArray<byte>>? ModernHwids);

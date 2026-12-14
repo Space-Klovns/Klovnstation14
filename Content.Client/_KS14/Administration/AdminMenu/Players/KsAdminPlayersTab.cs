@@ -12,6 +12,7 @@ using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Configuration;
+using Robust.Shared.Network;
 using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Administration.AdminMenu.Players;
@@ -32,11 +33,9 @@ public sealed partial class KsAdminPlayersTab : BoxContainer
 
     private const string ArrowUp = "↑";
     private const string ArrowDown = "↓";
-    private static readonly Color AltColor = Color.FromHex("#292B38");
-    private static readonly Color DefaultColor = Color.FromHex("#2F2F3B");
 
     [Dependency] private IClientAdminManager _adminManager = default!;
-    [Dependency] private IConfigurationManager _config = default!;
+    [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
@@ -62,6 +61,17 @@ public sealed partial class KsAdminPlayersTab : BoxContainer
     private AdminPlayerTabSymbolOption _symbolSetting;
 
     public event Action<GUIBoundKeyEventArgs, ListData>? OnEntryKeyBindDown;
+
+    /// <summary>
+    ///     Raised when a row asks for one player's bans. The menu shows them on its Bans page.
+    /// </summary>
+    public event Action<NetUserId, string>? BansRequested;
+
+    /// <summary>
+    ///     The window that lists who shares a player's connections, made when the first answer comes and reused after. It is
+    ///         closed with the page.
+    /// </summary>
+    private KsAdminPlayerDetailsWindow? _detailsWindow;
 
     /// <summary>
     ///     The virtualised list of rows, reachable so tests can scroll it.
@@ -124,9 +134,13 @@ public sealed partial class KsAdminPlayersTab : BoxContainer
         _overlayButton.Toggled += OverlayToggled;
         _showDisconnectedButton.Toggled += ShowDisconnectedToggled;
 
-        _config.OnValueChanged(CCVars.AdminPlayerTabRoleSetting, RoleSettingChanged, true);
-        _config.OnValueChanged(CCVars.AdminPlayerTabColorSetting, ColorSettingChanged, true);
-        _config.OnValueChanged(CCVars.AdminPlayerTabSymbolSetting, SymbolSettingChanged, true);
+        // Whether the orbit link is offered depends on whether the admin is a ghost, which the rows read when they are built.
+        _playerManager.LocalPlayerAttached += OnLocalPlayerChanged;
+        _playerManager.LocalPlayerDetached += OnLocalPlayerChanged;
+
+        _configurationManager.OnValueChanged(CCVars.AdminPlayerTabRoleSetting, RoleSettingChanged, true);
+        _configurationManager.OnValueChanged(CCVars.AdminPlayerTabColorSetting, ColorSettingChanged, true);
+        _configurationManager.OnValueChanged(CCVars.AdminPlayerTabSymbolSetting, SymbolSettingChanged, true);
 
         RefreshPlayerList(_adminSystem.PlayerList);
     }
@@ -179,6 +193,7 @@ public sealed partial class KsAdminPlayersTab : BoxContainer
         if (!_subscribed && _entityManager.TrySystem<KsAdminMenuSystem>(out var system))
         {
             system.PlayersUpdated += OnPlayersUpdated;
+            system.PlayerDetailsReceived += OnPlayerDetailsReceived;
             _subscribed = true;
         }
 
@@ -193,7 +208,10 @@ public sealed partial class KsAdminPlayersTab : BoxContainer
 
         _subscribed = false;
         if (_entityManager.TrySystem<KsAdminMenuSystem>(out var system))
+        {
             system.PlayersUpdated -= OnPlayersUpdated;
+            system.PlayerDetailsReceived -= OnPlayerDetailsReceived;
+        }
     }
 
     protected override void ExitedTree()
@@ -213,6 +231,20 @@ public sealed partial class KsAdminPlayersTab : BoxContainer
     private void OnPlayersUpdated()
     {
         RefreshPlayerList(_adminSystem.PlayerList);
+    }
+
+    private void OnLocalPlayerChanged(EntityUid entity)
+    {
+        RefreshPlayerList(_adminSystem.PlayerList);
+    }
+
+    private void OnPlayerDetailsReceived(KsAdminMenuPlayerDetailsEvent details)
+    {
+        var name = _players.FirstOrDefault(info => info.SessionId == details.UserId)?.Username ?? details.UserId.ToString();
+        _detailsWindow ??= new KsAdminPlayerDetailsWindow();
+        _detailsWindow.Update(name, details);
+        if (!_detailsWindow.IsOpen)
+            _detailsWindow.OpenCentered();
     }
 
     private void OnAdminStatusUpdated()
@@ -264,15 +296,18 @@ public sealed partial class KsAdminPlayersTab : BoxContainer
             return;
 
         Unsubscribe();
+        _detailsWindow?.Close();
+        _playerManager.LocalPlayerAttached -= OnLocalPlayerChanged;
+        _playerManager.LocalPlayerDetached -= OnLocalPlayerChanged;
         _adminSystem.PlayerListChanged -= RefreshPlayerList;
         _adminSystem.OverlayEnabled -= OverlayEnabled;
         _adminSystem.OverlayDisabled -= OverlayDisabled;
         _adminManager.AdminStatusUpdated -= OnAdminStatusUpdated;
 
         // The configuration manager outlives this page, which holds the AdminSystem it was made for.
-        _config.UnsubValueChanged(CCVars.AdminPlayerTabRoleSetting, RoleSettingChanged);
-        _config.UnsubValueChanged(CCVars.AdminPlayerTabColorSetting, ColorSettingChanged);
-        _config.UnsubValueChanged(CCVars.AdminPlayerTabSymbolSetting, SymbolSettingChanged);
+        _configurationManager.UnsubValueChanged(CCVars.AdminPlayerTabRoleSetting, RoleSettingChanged);
+        _configurationManager.UnsubValueChanged(CCVars.AdminPlayerTabColorSetting, ColorSettingChanged);
+        _configurationManager.UnsubValueChanged(CCVars.AdminPlayerTabSymbolSetting, SymbolSettingChanged);
     }
 
     #region List
@@ -331,16 +366,18 @@ public sealed partial class KsAdminPlayersTab : BoxContainer
 
         var receivedAt = _entityManager.TrySystem<KsAdminMenuSystem>(out var system) ? system.LastPlayersReceivedAt : TimeSpan.Zero;
         var striped = button.Index % 2 == 0;
-        button.AddChild(new KsAdminPlayerRow(
+        var row = new KsAdminPlayerRow(
             player,
             ExtrasOf(player),
             receivedAt,
             _columns,
-            new StyleBoxFlat(striped ? AltColor : DefaultColor),
+            KsAdminMenuTable.Background(striped),
             striped,
             _colorSetting,
             _roleSetting,
-            _symbolSetting));
+            _symbolSetting);
+        row.BansRequested += (userId, name) => BansRequested?.Invoke(userId, name);
+        button.AddChild(row);
         button.ToolTip = $"{player.Username}, {player.CharacterName}, {player.IdentityName}, {player.StartingJob}";
         button.StyleClasses.Clear();
     }

@@ -26,7 +26,7 @@
                 <adminTab:AdminTab Name="AdminPage" Visible="False"/>
                 <adminbusTab:AdminbusTab Name="AdminbusPage" Visible="False"/>
                 <atmosTab:AtmosTab Name="AtmosPage" Visible="False"/>
-                <round:KsAdminRoundTab Name="RoundPage" Visible="False"/>
+                <round:KsAdminRoundTab Name="RoundPage" Access="Public" Visible="False"/>
                 <tabs:ServerTab Name="ServerPage" Visible="False"/>
                 <panic:PanicBunkerTab Name="PanicBunkerControl" Access="Public" Visible="False"/>
                 <players:KsAdminPlayersTab Name="PlayerTabControl" Access="Public" Visible="False"/>

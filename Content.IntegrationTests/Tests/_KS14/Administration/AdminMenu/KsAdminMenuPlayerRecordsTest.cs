@@ -96,7 +96,7 @@ public sealed class KsAdminMenuPlayerRecordsTest : GameTest
         var player = await AddAccount("banned");
         var clean = await AddAccount("clean");
 
-        var older = await AddBan(player, "older reason", now.AddDays(-9), expires: now.AddDays(-5));
+        await AddBan(player, "older reason", now.AddDays(-9), expires: now.AddDays(-5));
         var newer = await AddBan(player, "newer reason", now.AddDays(-2), expires: now.AddDays(-1));
         await AddBan(player, "role reason", now.AddHours(-1), type: BanType.Role);
 
@@ -111,7 +111,6 @@ public sealed class KsAdminMenuPlayerRecordsTest : GameTest
             Assert.That(record.LastBanTime, Is.Not.Null.And.GreaterThan(now.UtcDateTime.AddDays(-3)).And.LessThan(now.UtcDateTime.AddDays(-1)));
             Assert.That(record.HasActiveBan, Is.False, "both server bans have run out");
             Assert.That(record.NotesCount, Is.Null, "notes were not asked for");
-            Assert.That(older, Is.Not.EqualTo(newer));
 
             Assert.That(records[clean].ServerBanCount, Is.EqualTo(0));
             Assert.That(records[clean].LastBanId, Is.Null);
@@ -121,6 +120,50 @@ public sealed class KsAdminMenuPlayerRecordsTest : GameTest
         await AddBan(player, "current reason", now.AddMinutes(-1));
         var after = (await _db.KsGetAdminMenuPlayerRecordsAsync([player], includeNotes: false, includeBans: true))[player];
         Assert.That(after.HasActiveBan, Is.True, "a ban with no end is active");
+    }
+
+    [Test]
+    public async Task ABanThatOnlyCoversTheAddressOrTheHardwareIsCounted()
+    {
+        _db = Server.ResolveDependency<IServerDbManager>();
+        var now = DateTimeOffset.UtcNow;
+        var address = IPAddress.Parse("203.0.113.88");
+        var hwid = new ImmutableTypedHwid(ImmutableArray.Create<byte>(8, 8, 8, 1), HwidType.Modern);
+        var byAddress = await AddAccount("byaddress", address);
+        var byHwid = await AddAccount("byhwid", IPAddress.Parse("203.0.113.89"), hwid);
+        var innocent = await AddAccount("innocent", IPAddress.Parse("203.0.113.90"));
+
+        async Task<int> AddBanWith(IPAddress? bannedAddress, ImmutableTypedHwid? bannedHwid)
+        {
+            var ban = new BanDef(
+                null,
+                BanType.Server,
+                [new NetUserId(Guid.NewGuid())],
+                bannedAddress == null ? [] : [new(bannedAddress, 32)],
+                bannedHwid is null ? ImmutableArray<ImmutableTypedHwid>.Empty : [bannedHwid],
+                now.AddDays(-1),
+                null,
+                ImmutableArray<int>.Empty,
+                TimeSpan.Zero,
+                "evading",
+                NoteSeverity.None,
+                null,
+                null);
+            return (await _db.AddBanAsync(ban)).Id!.Value;
+        }
+
+        var addressBan = await AddBanWith(address, null);
+        var hwidBan = await AddBanWith(null, hwid);
+
+        var records = await _db.KsGetAdminMenuPlayerRecordsAsync([byAddress, byHwid, innocent], includeNotes: false, includeBans: true);
+        Assert.Multiple(() =>
+        {
+            Assert.That(records[byAddress].ServerBanCount, Is.EqualTo(1), "a ban that covers the account's address");
+            Assert.That(records[byAddress].LastBanId, Is.EqualTo(addressBan));
+            Assert.That(records[byHwid].ServerBanCount, Is.EqualTo(1), "a ban that holds the account's hardware id");
+            Assert.That(records[byHwid].LastBanId, Is.EqualTo(hwidBan));
+            Assert.That(records[innocent].ServerBanCount, Is.EqualTo(0));
+        });
     }
 
     [Test]

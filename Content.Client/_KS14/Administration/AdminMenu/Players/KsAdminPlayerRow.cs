@@ -16,6 +16,7 @@ using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Input;
+using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -30,6 +31,7 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
     [Dependency] private IClientAdminManager _adminManager = default!;
     [Dependency] private IClientConsoleHost _consoleHost = default!;
     [Dependency] private IEntityManager _entityManager = default!;
+    [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private IPrototypeManager _prototypeManager = default!;
 
@@ -37,13 +39,17 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
     private readonly KsAdminMenuPlayerExtras? _extras;
     private readonly Label? _connectedLabel;
     private readonly TimeSpan _extrasReceivedAt;
-    private readonly IGameTiming _gameTiming;
     private int _shownSeconds = -1;
 
     /// <summary>
     ///     The account name the row shows.
     /// </summary>
     public string PlayerName => _player.Username;
+
+    /// <summary>
+    ///     Raised when the player's bans are asked for, with the account and the name to show. The menu shows them.
+    /// </summary>
+    public event Action<NetUserId, string>? BansRequested;
 
     public KsAdminPlayerRow(
         PlayerInfo player,
@@ -57,24 +63,20 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
         AdminPlayerTabSymbolOption symbolSetting)
     {
         IoCManager.InjectDependencies(this);
-        _gameTiming = IoCManager.Resolve<IGameTiming>();
         _player = player;
         _extras = extras;
         _extrasReceivedAt = extrasReceivedAt;
 
-        var row = new BoxContainer
-        {
-            Orientation = BoxContainer.LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            SeparationOverride = (int) KsAdminPlayerWidths.Separation,
-        };
-        AddChild(row);
+        var row = KsAdminMenuTable.AddRow(this, KsAdminPlayerWidths.Separation);
 
-        var username = AddText(row, player.Username, 2.8f, disabled: !player.Connected);
-        var character = AddText(row, string.Empty, 2.8f);
-        var job = AddText(row, player.StartingJob, 2f);
-        var role = AddText(row, string.Empty, 2f);
-        var playtime = AddText(row, player.PlaytimeString, 1.5f);
+        var username = KsAdminMenuTable.AddText(row, player.Username, KsAdminPlayerWidths.UsernameRatio);
+        if (!player.Connected)
+            username.StyleClasses.Add("Disabled");
+
+        var character = KsAdminMenuTable.AddText(row, string.Empty, KsAdminPlayerWidths.CharacterRatio);
+        var job = KsAdminMenuTable.AddText(row, player.StartingJob, KsAdminPlayerWidths.JobRatio);
+        var role = KsAdminMenuTable.AddText(row, string.Empty, KsAdminPlayerWidths.RoleRatio);
+        var playtime = KsAdminMenuTable.AddText(row, player.PlaytimeString, KsAdminPlayerWidths.PlaytimeRatio);
         FillRoleCells(player, character, role, colorOption, roleSetting, symbolSetting);
 
         // A narrow window elides these cells, so they show their whole text on hover.
@@ -100,7 +102,7 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
             AddBans(row, extras);
 
         if ((columns & KsAdminPlayerColumns.Address) != 0)
-            AddFixedText(row, extras?.Address ?? Loc.GetString("ks-admin-menu-players-pending"), KsAdminPlayerWidths.Address);
+            AddFixedText(row, extras == null ? Loc.GetString("ks-admin-menu-players-pending") : extras.Address ?? Loc.GetString("ks-admin-menu-unknown"), KsAdminPlayerWidths.Address);
 
         AddLinks(row);
 
@@ -108,42 +110,15 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
         KsTguiTableRowLook.Attach(this, this, striped, header: false);
     }
 
-    private Label AddText(BoxContainer row, string text, float ratio, bool disabled = false)
-    {
-        if (row.ChildCount > 0)
-            row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
-
-        var label = new Label
-        {
-            Text = text,
-            HorizontalExpand = true,
-            SizeFlagsStretchRatio = ratio,
-            ClipText = true,
-        };
-        if (disabled)
-            label.StyleClasses.Add("Disabled");
-
-        row.AddChild(label);
-        return label;
-    }
-
     private Label AddFixedText(BoxContainer row, string text, float width, string? tooltip = null)
     {
-        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
-
-        var label = new Label
-        {
-            Text = text,
-            SetWidth = width,
-            ClipText = true,
-        };
+        var label = KsAdminMenuTable.AddFixed(row, text, width);
         if (tooltip != null)
         {
             label.MouseFilter = MouseFilterMode.Pass;
             label.ToolTip = tooltip;
         }
 
-        row.AddChild(label);
         return label;
     }
 
@@ -264,7 +239,7 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
 
     private void AddShared(BoxContainer row, KsAdminMenuPlayerExtras? extras)
     {
-        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
+        KsAdminMenuTable.AddSeparator(row);
 
         var icon = new KsTguiIcon
         {
@@ -272,7 +247,6 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
             MinWidth = KsAdminPlayerWidths.Shared,
             MaxWidth = KsAdminPlayerWidths.Shared,
             Align = Label.AlignMode.Center,
-            Visible = true,
         };
 
         var shared = extras != null && extras.SharedAddressCount + extras.SharedHwidCount > 0;
@@ -280,9 +254,14 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
         {
             icon.IconColor = KsTguiPalettes.Average;
             icon.MouseFilter = MouseFilterMode.Pass;
-            var tooltip = Loc.GetString("ks-admin-menu-players-shared-tooltip",
-                ("address", extras!.SharedAddressCount),
-                ("hwid", extras.SharedHwidCount));
+            var lines = new List<string>();
+            if (extras!.SharedAddressCount > 0)
+                lines.Add(Loc.GetString("ks-admin-menu-players-shared-address", ("count", extras.SharedAddressCount)));
+
+            if (extras.SharedHwidCount > 0)
+                lines.Add(Loc.GetString("ks-admin-menu-players-shared-hwid", ("count", extras.SharedHwidCount)));
+
+            var tooltip = string.Join("\n", lines);
             if (extras.SharedWith is { Count: > 0 } names)
                 tooltip += "\n" + Loc.GetString("ks-admin-menu-players-shared-with", ("names", string.Join(", ", names)));
 
@@ -353,7 +332,7 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
 
     private void AddLinks(BoxContainer row)
     {
-        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
+        KsAdminMenuTable.AddSeparator(row);
 
         var links = new BoxContainer
         {
@@ -368,7 +347,7 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
         if (_adminManager.CanCommand("follow"))
         {
             var ghost = _playerManager.LocalEntity is { } own && _entityManager.HasComponent<GhostComponent>(own);
-            var reason = entity == null
+            LocId? reason = entity == null
                 ? "ks-admin-menu-link-no-entity"
                 : ghost ? null : "ks-admin-menu-link-orbit-needs-ghost";
             AddLink(links, KsTguiIcons.Ghost, "ks-admin-menu-link-orbit", reason, () => _consoleHost.ExecuteCommand($"follow {entity}"));
@@ -396,30 +375,13 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
             AddLink(links, KsTguiIcons.NoteSticky, "ks-admin-menu-link-notes", null, () => _consoleHost.ExecuteCommand($"adminnotes {guid}"));
 
         if (_adminManager.CanCommand("banlist"))
-            AddLink(links, KsTguiIcons.Gavel, "ks-admin-menu-link-bans", null, ShowBans);
-    }
-
-    /// <summary>
-    ///     Switches the menu to the Bans page, filtered to this player. Outside a menu, as in a test, it opens the ban list window.
-    /// </summary>
-    private void ShowBans()
-    {
-        for (var parent = Parent; parent != null; parent = parent.Parent)
-        {
-            if (parent is KsAdminMenuWindow window)
-            {
-                window.ShowBansOf(_player.SessionId, _player.Username);
-                return;
-            }
-        }
-
-        _consoleHost.ExecuteCommand($"banlist {_player.SessionId.UserId}");
+            AddLink(links, KsTguiIcons.Gavel, "ks-admin-menu-link-bans", null, () => BansRequested?.Invoke(_player.SessionId, _player.Username));
     }
 
     /// <summary>
     ///     An icon-only link, which always says what it does and, when unavailable, why.
     /// </summary>
-    private static void AddLink(BoxContainer links, string icon, string nameId, string? disabledReasonId, Action pressed)
+    private static void AddLink(BoxContainer links, string icon, LocId nameId, LocId? disabledReasonId, Action pressed)
     {
         var button = new KsTguiButton
         {
@@ -428,7 +390,7 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
             Disabled = disabledReasonId != null,
             ToolTip = disabledReasonId == null
                 ? Loc.GetString(nameId)
-                : Loc.GetString("ks-admin-menu-link-unavailable", ("link", Loc.GetString(nameId)), ("reason", Loc.GetString(disabledReasonId))),
+                : Loc.GetString("ks-admin-menu-link-unavailable", ("link", Loc.GetString(nameId)), ("reason", Loc.GetString(disabledReasonId.Value))),
         };
         button.OnPressed += _ => pressed();
         links.AddChild(button);

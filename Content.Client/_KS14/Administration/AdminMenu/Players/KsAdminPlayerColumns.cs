@@ -52,4 +52,11 @@ public static class KsAdminPlayerWidths
     public const float Links = 6 * 26f;
 
     public const float Separation = 4f;
+
+    // The text columns' shares of what the fixed ones leave.
+    public const float UsernameRatio = 2.8f;
+    public const float CharacterRatio = 2.8f;
+    public const float JobRatio = 2f;
+    public const float RoleRatio = 2f;
+    public const float PlaytimeRatio = 1.5f;
 }

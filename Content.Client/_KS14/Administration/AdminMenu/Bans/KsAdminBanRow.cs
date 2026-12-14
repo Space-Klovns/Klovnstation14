@@ -1,5 +1,5 @@
-using System.Linq;
 using System.Globalization;
+using System.Linq;
 using Content.Client._KS14.Tgui;
 using Content.Client._KS14.Tgui.Admin;
 using Content.Client._KS14.Tgui.Controls;
@@ -10,6 +10,7 @@ using Robust.Client.Console;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Input;
 
 namespace Content.Client._KS14.Administration.AdminMenu.Bans;
 
@@ -25,7 +26,7 @@ public sealed partial class KsAdminBanRow : PanelContainer
     public KsAdminMenuBanEntry Entry { get; }
 
     /// <summary>
-    ///     Whether the ban is neither pardoned nor expired, as of when the row was made.
+    ///     Whether the ban is neither pardoned nor expired, as the server judged it when it sent the page.
     /// </summary>
     public bool Active { get; }
 
@@ -40,7 +41,7 @@ public sealed partial class KsAdminBanRow : PanelContainer
     public readonly List<Label> Cells = new();
 
     /// <summary>
-    ///     Raised to show the whole reason, and to show the ids; the second carries the screen position for the popup.
+    ///     Raised to show the whole reason, and to show the ids. Each carries the entry; the page places the popup.
     /// </summary>
     public event Action<KsAdminMenuBanEntry>? ReasonRequested;
     public event Action<KsAdminMenuBanEntry>? IdsRequested;
@@ -55,34 +56,29 @@ public sealed partial class KsAdminBanRow : PanelContainer
         IoCManager.InjectDependencies(this);
         Entry = entry;
         var ban = entry.Ban;
-        Active = ban.Unban == null && (ban.ExpirationTime == null || ban.ExpirationTime > DateTime.UtcNow);
+        Active = entry.Active;
 
-        var row = new BoxContainer
-        {
-            Orientation = BoxContainer.LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            SeparationOverride = (int) KsAdminBanWidths.Separation,
-        };
-        AddChild(row);
+        var row = KsAdminMenuTable.AddRow(this, KsAdminBanWidths.Separation);
 
         AddFixed(row, ban.Id?.ToString() ?? string.Empty, KsAdminBanWidths.Id);
-        var players = AddText(row, PlayerText(entry), 3f);
-        players.ToolTip = string.Join('\n', ban.UserIds.Select((id, index) => $"{NameAt(entry, index) ?? "?"} ({id})"));
+        var players = AddText(row, PlayerText(entry), KsAdminBanWidths.PlayerRatio);
+        players.ToolTip = string.Join('\n', entry.Players.Select(player => Loc.GetString("ks-admin-menu-bans-player-tooltip",
+            ("name", player.Name ?? Loc.GetString("ks-admin-menu-unknown")), ("id", player.UserId.ToString()))));
         players.MouseFilter = Control.MouseFilterMode.Pass;
 
-        var reason = AddText(row, FirstLine(ban.Reason), 5f);
+        var reason = AddText(row, FirstLine(ban.Reason), KsAdminBanWidths.ReasonRatio);
         reason.ToolTip = reason.Text + "\n" + Loc.GetString("ks-admin-menu-bans-reason-click");
         reason.MouseFilter = Control.MouseFilterMode.Pass;
         reason.OnKeyBindDown += args =>
         {
-            if (args.Function != Robust.Shared.Input.EngineKeyFunctions.UIClick)
+            if (args.Function != EngineKeyFunctions.UIClick)
                 return;
 
             args.Handle();
             ReasonRequested?.Invoke(entry);
         };
 
-        var admin = AddText(row, ban.BanningAdminName ?? Loc.GetString("ks-admin-menu-bans-no-admin"), 2f);
+        var admin = AddText(row, ban.BanningAdminName ?? Loc.GetString("ks-admin-menu-bans-no-admin"), KsAdminBanWidths.AdminRatio);
         admin.ToolTip = admin.Text;
         admin.MouseFilter = Control.MouseFilterMode.Pass;
 
@@ -102,7 +98,7 @@ public sealed partial class KsAdminBanRow : PanelContainer
         if (Active)
             expires.FontColorOverride = KsTguiPalettes.Bad;
 
-        var pardoned = AddText(row, string.Empty, 2f);
+        var pardoned = AddText(row, string.Empty, KsAdminBanWidths.PardonedRatio);
         if (ban.Unban is { } unban)
         {
             pardoned.Text = Loc.GetString("ks-admin-menu-bans-pardoned-by",
@@ -114,7 +110,7 @@ public sealed partial class KsAdminBanRow : PanelContainer
 
         AddFixed(row, entry.RoundId?.ToString() ?? string.Empty, KsAdminBanWidths.Round);
 
-        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
+        KsAdminMenuTable.AddSeparator(row);
         var actions = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SetWidth = KsAdminBanWidths.Actions };
         row.AddChild(actions);
 
@@ -149,14 +145,12 @@ public sealed partial class KsAdminBanRow : PanelContainer
         KsTguiTableRowLook.Attach(this, this, striped, header: false);
     }
 
-    private static string? NameAt(KsAdminMenuBanEntry entry, int index) => index < entry.PlayerNames.Count ? entry.PlayerNames[index] : null;
-
     private static string PlayerText(KsAdminMenuBanEntry entry)
     {
         if (entry.Ban.UserIds.Length == 0)
             return Loc.GetString("ks-admin-menu-bans-no-player");
 
-        return string.Join(", ", entry.Ban.UserIds.Select((id, index) => NameAt(entry, index) ?? id.ToString()));
+        return string.Join(", ", entry.Players.Select(player => player.Name ?? player.UserId.ToString()));
     }
 
     private static string FirstLine(string reason)
@@ -174,32 +168,19 @@ public sealed partial class KsAdminBanRow : PanelContainer
 
     private Label AddFixed(BoxContainer row, string text, float width)
     {
-        if (row.ChildCount > 0)
-            row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
-
-        var label = new Label { Text = text, SetWidth = width, ClipText = true };
+        var label = KsAdminMenuTable.AddFixed(row, text, width);
         Cells.Add(label);
-        row.AddChild(label);
         return label;
     }
 
     private Label AddText(BoxContainer row, string text, float ratio)
     {
-        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
-
-        var label = new Label
-        {
-            Text = text,
-            HorizontalExpand = true,
-            SizeFlagsStretchRatio = ratio,
-            ClipText = true,
-        };
+        var label = KsAdminMenuTable.AddText(row, text, ratio);
         Cells.Add(label);
-        row.AddChild(label);
         return label;
     }
 
-    private static void AddAction(BoxContainer actions, string icon, string tooltipId, Action pressed)
+    private static void AddAction(BoxContainer actions, string icon, LocId tooltipId, Action pressed)
     {
         var button = new KsTguiButton { Icon = icon, Compact = true, ToolTip = Loc.GetString(tooltipId) };
         button.OnPressed += _ => pressed();

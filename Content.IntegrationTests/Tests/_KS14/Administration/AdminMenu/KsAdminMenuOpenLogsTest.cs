@@ -47,8 +47,7 @@ public sealed class KsAdminMenuOpenLogsTest : GameTest
         await Client.WaitPost(() => Client.System<ClientMenuSystem>().RequestOpenPlayerLogs(ServerSession!.UserId));
 
         // The window's name lookup and the eui round trip take real time on the thread pool.
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        while (stopwatch.Elapsed < TimeSpan.FromSeconds(3))
+        for (var attempt = 0; attempt < 150; attempt++)
         {
             await Pair.RunTicksSync(2);
             if (windows.WindowRoot.Children.OfType<AdminLogsWindow>().Any())

@@ -18,7 +18,8 @@ public partial interface IServerDbManager
     Task<Dictionary<Guid, KsAdminPlayerRecord>> KsGetAdminMenuPlayerRecordsAsync(
         IReadOnlyCollection<Guid> userIds,
         bool includeNotes,
-        bool includeBans);
+        bool includeBans,
+        IReadOnlyDictionary<Guid, KsAdminLiveIdentity>? live = null);
 
     /// <summary>
     ///     The accounts that ever shared an address or hardware id with this one, from its whole connection history.
@@ -37,10 +38,11 @@ public sealed partial class ServerDbManager
     public Task<Dictionary<Guid, KsAdminPlayerRecord>> KsGetAdminMenuPlayerRecordsAsync(
         IReadOnlyCollection<Guid> userIds,
         bool includeNotes,
-        bool includeBans)
+        bool includeBans,
+        IReadOnlyDictionary<Guid, KsAdminLiveIdentity>? live = null)
     {
         DbReadOpsMetric.Inc();
-        return RunDbCommand(() => _db.KsGetAdminMenuPlayerRecordsAsync(userIds, includeNotes, includeBans));
+        return RunDbCommand(() => _db.KsGetAdminMenuPlayerRecordsAsync(userIds, includeNotes, includeBans, live));
     }
 
     public Task<KsAdminPlayerConnections> KsGetAdminMenuPlayerConnectionsAsync(Guid userId)

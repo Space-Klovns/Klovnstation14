@@ -101,16 +101,16 @@ public static class KsTguiIcons
     /// </summary>
     public const string CheckSquareO = "";
 
-    public const string UserShield = "\uf505";
-    public const string Bus = "\uf207";
-    public const string Server = "\uf233";
-    public const string ShieldHalved = "\uf3ed";
-    public const string Users = "\uf0c0";
-    public const string Gavel = "\uf0e3";
-    public const string Cubes = "\uf1b3";
-    public const string Ghost = "\uf6e2";
-    public const string LocationArrow = "\uf124";
-    public const string FileLines = "\uf15c";
-    public const string NoteSticky = "\uf249";
-    public const string Link = "\uf0c1";
+    public const string UserShield = "";
+    public const string Bus = "";
+    public const string Server = "";
+    public const string ShieldHalved = "";
+    public const string Users = "";
+    public const string Gavel = "";
+    public const string Cubes = "";
+    public const string Ghost = "";
+    public const string LocationArrow = "";
+    public const string FileLines = "";
+    public const string NoteSticky = "";
+    public const string Link = "";
 }

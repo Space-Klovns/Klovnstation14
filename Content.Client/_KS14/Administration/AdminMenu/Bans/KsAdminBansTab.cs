@@ -1,21 +1,21 @@
 using System.Linq;
+using System.Numerics;
 using Content.Client._KS14.Tgui.Controls;
 using Content.Client.Administration.UI.BanList;
 using Content.Shared._KS14.Administration.AdminMenu;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
-using Robust.Shared.Utility;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Network;
 using Robust.Shared.Timing;
-using System.Numerics;
+using Robust.Shared.Utility;
 
 namespace Content.Client._KS14.Administration.AdminMenu.Bans;
 
 /// <summary>
-///     The Bans page of the F7 menu: every server ban, newest first, a page at a time, with search, a status filter, the
-///         
+///     The Bans page of the F7 menu: every server ban, newest first, a page at a time, with search, a status filter and a
+///         filter to one account. A pardon is asked of the server, which answers with the page as it is after.
 /// </summary>
 public sealed partial class KsAdminBansTab : Control
 {
@@ -24,19 +24,10 @@ public sealed partial class KsAdminBansTab : Control
     /// </summary>
     public static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(300);
 
-    /// <summary>
-    ///     The least time between two requests. The server drops one that follows another within a quarter of a second, so the
-    ///         page holds a request back that long rather than lose it.
-    /// </summary>
-    public static readonly TimeSpan RequestGap = TimeSpan.FromMilliseconds(300);
-
-    private static readonly Color AltColor = Color.FromHex("#292B38");
-    private static readonly Color DefaultColor = Color.FromHex("#2F2F3B");
-
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private IUserInterfaceManager _uiManager = default!;
-    [Dependency] private IClipboardManager _clipboard = default!;
+    [Dependency] private IUserInterfaceManager _userInterfaceManager = default!;
+    [Dependency] private IClipboardManager _clipboardManager = default!;
 
     private readonly KsTguiSearchBar _search;
     private readonly Dictionary<KsAdminBanStatusFilter, KsTguiButton> _statusButtons = new();
@@ -44,6 +35,7 @@ public sealed partial class KsAdminBansTab : Control
     private readonly BoxContainer _headerHost;
     private readonly BoxContainer _rows;
     private readonly KsTguiNoticeBox _empty;
+    private readonly KsTguiNoticeBox _pardonNotice;
     private readonly KsTguiButton _previous;
     private readonly KsTguiButton _next;
     private readonly Label _pageLabel;
@@ -55,7 +47,6 @@ public sealed partial class KsAdminBansTab : Control
     private int _page;
     private int _pages = 1;
     private TimeSpan? _sendAt;
-    private TimeSpan _nextRequestAt;
     private bool _subscribed;
     private BanListIdsPopup? _idsPopup;
 
@@ -81,7 +72,7 @@ public sealed partial class KsAdminBansTab : Control
         _search.Input.OnTextChanged += _ =>
         {
             _page = 0;
-            _sendAt = _gameTiming.CurTime + SearchDelay;
+            _sendAt = _gameTiming.RealTime + SearchDelay;
         };
         _search.Input.OnTextEntered += _ => Reload(resetPage: true);
 
@@ -94,7 +85,7 @@ public sealed partial class KsAdminBansTab : Control
         var toolbar = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 6 };
         toolbar.AddChild(_search);
         toolbar.AddChild(_userChip);
-        foreach (var (status, titleId) in new[]
+        foreach (var (status, titleId) in new (KsAdminBanStatusFilter, LocId)[]
                  {
                      (KsAdminBanStatusFilter.All, "ks-admin-menu-bans-status-all"),
                      (KsAdminBanStatusFilter.Active, "ks-admin-menu-bans-status-active"),
@@ -118,6 +109,8 @@ public sealed partial class KsAdminBansTab : Control
         root.AddChild(_headerHost);
 
         _rows = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical };
+        _pardonNotice = new KsTguiNoticeBox { NoticeColor = KsTguiNoticeColor.Danger, Visible = false };
+        root.AddChild(_pardonNotice);
         _empty = new KsTguiNoticeBox { Text = Loc.GetString("ks-admin-menu-bans-empty"), NoticeColor = KsTguiNoticeColor.Info, Visible = false };
         var list = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical };
         list.AddChild(_rows);
@@ -190,18 +183,18 @@ public sealed partial class KsAdminBansTab : Control
 
     private void SendWhenAllowed()
     {
-        var now = _gameTiming.CurTime;
-        if (now < _nextRequestAt)
-        {
-            // Sent from FrameUpdate once the gap has passed, with whatever the controls say by then.
-            _sendAt = _nextRequestAt;
-            return;
-        }
-
         _sendAt = null;
-        _nextRequestAt = now + RequestGap;
         if (_entityManager.TrySystem<KsAdminMenuSystem>(out var system))
-            system.RequestBans(string.IsNullOrWhiteSpace(_search.Input.Text) ? null : _search.Input.Text, _userId, _status, _page);
+            system.RequestBans(CurrentQuery());
+    }
+
+    /// <summary>
+    ///     What the controls say to read.
+    /// </summary>
+    private KsAdminBanQueryParams CurrentQuery()
+    {
+        var search = string.IsNullOrWhiteSpace(_search.Input.Text) ? null : _search.Input.Text;
+        return new KsAdminBanQueryParams(search, _userId, _status, _page);
     }
 
     protected override void VisibilityChanged(bool newVisible)
@@ -262,7 +255,7 @@ public sealed partial class KsAdminBansTab : Control
     {
         base.FrameUpdate(args);
 
-        if (_sendAt is { } at && _gameTiming.CurTime >= at)
+        if (_sendAt is { } at && _gameTiming.RealTime >= at)
             SendWhenAllowed();
     }
 
@@ -271,6 +264,7 @@ public sealed partial class KsAdminBansTab : Control
         if (!_entityManager.TrySystem<KsAdminMenuSystem>(out var system) || system.LastBans is not { } answer)
             return;
 
+        ShowPardonResult(answer.Pardon);
         _page = answer.Page;
         _pages = Math.Max((answer.TotalCount + answer.PageSize - 1) / Math.Max(answer.PageSize, 1), 1);
 
@@ -279,7 +273,7 @@ public sealed partial class KsAdminBansTab : Control
         foreach (var entry in answer.Bans)
         {
             var striped = index++ % 2 == 0;
-            var row = new KsAdminBanRow(entry, striped, new StyleBoxFlat(striped ? AltColor : DefaultColor));
+            var row = new KsAdminBanRow(entry, striped, KsAdminMenuTable.Background(striped));
             row.ReasonRequested += ShowReason;
             row.IdsRequested += ShowIds;
             row.PardonConfirmed += OnPardonConfirmed;
@@ -294,9 +288,26 @@ public sealed partial class KsAdminBansTab : Control
     {
         // The server pardons and answers with the list as it is after.
         _sendAt = null;
-        _nextRequestAt = _gameTiming.CurTime + RequestGap;
         if (_entityManager.TrySystem<KsAdminMenuSystem>(out var system))
-            system.RequestPardon(banId, string.IsNullOrWhiteSpace(_search.Input.Text) ? null : _search.Input.Text, _userId, _status, _page);
+            system.RequestPardon(banId, CurrentQuery());
+    }
+
+    /// <summary>
+    ///     Says so when a pardon did nothing, which the admin would otherwise see as an unchanged list.
+    /// </summary>
+    private void ShowPardonResult(KsAdminMenuPardonResult? result)
+    {
+        LocId? message = result switch
+        {
+            KsAdminMenuPardonResult.NotFound => "ks-admin-menu-bans-pardon-not-found",
+            KsAdminMenuPardonResult.AlreadyPardoned => "ks-admin-menu-bans-pardon-already",
+            KsAdminMenuPardonResult.Failed => "ks-admin-menu-bans-pardon-failed",
+            _ => null,
+        };
+
+        _pardonNotice.Visible = message != null;
+        if (message is { } id)
+            _pardonNotice.Text = Loc.GetString(id);
     }
 
     private void UpdateFooter(int total = 0)
@@ -325,7 +336,7 @@ public sealed partial class KsAdminBansTab : Control
         _reasonBody.AddChild(reason);
 
         var copy = new KsTguiButton { Icon = KsTguiIcons.Copy, Text = Loc.GetString("ks-admin-menu-bans-reason-copy") };
-        copy.OnPressed += _ => _clipboard.SetText(ban.Reason);
+        copy.OnPressed += _ => _clipboardManager.SetText(ban.Reason);
         var close = new KsTguiButton { Icon = KsTguiIcons.Times, Text = Loc.GetString("ks-admin-menu-bans-reason-close") };
         close.OnPressed += _ => _reasonModal.Close();
         var buttons = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 6 };
@@ -337,10 +348,11 @@ public sealed partial class KsAdminBansTab : Control
     }
 
     /// <summary>
-    ///     Whether the reason viewer is open, and the label showing the reason in it, for tests.
+    ///     Whether the reason viewer is open, for tests.
     /// </summary>
     public bool ReasonOpen => _reasonModal.IsOpen;
 
+    // The text is composed here, as the stock ban list window composes it, so that window stays as upstream has it.
     private void ShowIds(KsAdminMenuBanEntry entry)
     {
         _idsPopup?.Close();
@@ -356,6 +368,6 @@ public sealed partial class KsAdminBansTab : Control
             : Loc.GetString("ban-list-guid", ("guid", string.Join(',', ban.UserIds)));
 
         _idsPopup = new BanListIdsPopup(id, ip, hwid, guid);
-        _idsPopup.Open(UIBox2.FromDimensions(_uiManager.MousePositionScaled.Position, new Vector2(1, 1)));
+        _idsPopup.Open(UIBox2.FromDimensions(_userInterfaceManager.MousePositionScaled.Position, new Vector2(1, 1)));
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
@@ -6,6 +7,7 @@ using Content.Server.IP;
 using Content.Shared._KS14.Administration.AdminMenu;
 using Content.Shared.Database;
 using Microsoft.EntityFrameworkCore;
+using Robust.Shared.Network;
 
 namespace Content.Server.Database;
 
@@ -45,7 +47,7 @@ public abstract partial class ServerDbBase
         if (query.UserId is { } userId)
             bans = bans.Where(ban => ban.Players!.Any(player => player.UserId == userId));
 
-        if (query.Search?.Trim() is { Length: > 0 } search)
+        if (query.Search is { Length: > 0 } search)
         {
             if (int.TryParse(search, out var banId))
             {
@@ -58,13 +60,28 @@ public abstract partial class ServerDbBase
             else
             {
                 var text = search.ToLowerInvariant();
-                var matchingAccounts = context.Player
-                    .Where(player => player.LastSeenUserName.ToLower().Contains(text))
-                    .Select(player => player.UserId);
 
-                bans = bans.Where(ban => ban.Reason.ToLower().Contains(text)
-                                         || ban.Players!.Any(player => matchingAccounts.Contains(player.UserId))
-                                         || (ban.BanningAdmin != null && matchingAccounts.Contains(ban.BanningAdmin.Value)));
+                // Both providers fold only ASCII case in SQL (SQLite always, Postgres under a "C" locale), so a reason in another
+                // script is matched here, over the reasons of the bans left after the filters above.
+                if (text.Any(character => character > 127))
+                {
+                    var reasons = await bans.Select(ban => new { ban.Id, ban.Reason }).ToListAsync();
+                    var reasonIds = reasons
+                        .Where(ban => ban.Reason.Contains(text, StringComparison.OrdinalIgnoreCase))
+                        .Select(ban => ban.Id)
+                        .ToList();
+                    bans = bans.Where(ban => reasonIds.Contains(ban.Id));
+                }
+                else
+                {
+                    var matchingAccounts = context.Player
+                        .Where(player => player.LastSeenUserName.ToLower().Contains(text))
+                        .Select(player => player.UserId);
+
+                    bans = bans.Where(ban => ban.Reason.ToLower().Contains(text)
+                                             || ban.Players!.Any(player => matchingAccounts.Contains(player.UserId))
+                                             || (ban.BanningAdmin != null && matchingAccounts.Contains(ban.BanningAdmin.Value)));
+                }
             }
         }
 
@@ -111,7 +128,7 @@ public abstract partial class ServerDbBase
             NormalizeDatabaseTime(entity.BanTime),
             NormalizeDatabaseTime(entity.ExpirationTime),
             entity.Reason,
-            entity.Players!.Select(player => new KsAdminBanAccount(player.UserId, NameOf(player.UserId))).ToList(),
+            entity.Players!.Select(player => new KsAdminAccount(player.UserId, NameOf(player.UserId))).ToList(),
             entity.BanningAdmin,
             NameOf(entity.BanningAdmin),
             entity.Unban == null
@@ -126,12 +143,15 @@ public abstract partial class ServerDbBase
 
     /// <summary>
     ///     What the Players page shows about each of these accounts. The notes and the bans are only looked up when asked for,
-    ///         because an admin without the flag for them is not sent them.
+    ///         because an admin without the flag for them is not sent them. The server bans are every one that would stop the
+    ///         account from connecting (naming it, or covering its address or hardware id), found in one query for all of them.
     /// </summary>
+    /// <param name="live">What the server knows of the online accounts' connections, which is preferred to what the database last saw.</param>
     public async Task<Dictionary<Guid, KsAdminPlayerRecord>> KsGetAdminMenuPlayerRecordsAsync(
         IReadOnlyCollection<Guid> userIds,
         bool includeNotes,
-        bool includeBans)
+        bool includeBans,
+        IReadOnlyDictionary<Guid, KsAdminLiveIdentity>? live = null)
     {
         var records = new Dictionary<Guid, KsAdminPlayerRecord>();
         if (userIds.Count == 0)
@@ -169,7 +189,7 @@ public abstract partial class ServerDbBase
 
         // Every account that last connected from the same address or hardware id, whether or not it is online now.
         var addresses = players.Values.Select(player => player.LastSeenAddress).OfType<IPAddress>().Distinct().ToList();
-        var hwids = players.Values.Select(player => player.LastSeenHWId?.Hwid).OfType<byte[]>().ToList();
+        var hwids = DistinctHwids(players.Values.Select(player => player.LastSeenHWId?.Hwid).OfType<byte[]>());
         var neighbours = addresses.Count == 0 && hwids.Count == 0
             ? new List<Player>()
             : await context.Player
@@ -178,56 +198,39 @@ public abstract partial class ServerDbBase
                                 || (other.LastSeenHWId != null && hwids.Contains(other.LastSeenHWId.Hwid)))
                 .ToListAsync();
 
-        var bansByUser = new Dictionary<Guid, List<PlayerBan>>();
+        var roleBans = new Dictionary<Guid, int>();
+        var serverBans = new Dictionary<Guid, List<KsMatchedBan>>();
         if (includeBans)
         {
-            var playerBans = await context.BanPlayer
-                .AsNoTracking()
-                .Where(banPlayer => ids.Contains(banPlayer.UserId))
-                .Select(banPlayer => new
-                {
-                    banPlayer.UserId,
-                    Ban = new PlayerBan(
-                        banPlayer.Ban!.Id,
-                        banPlayer.Ban.Type,
-                        banPlayer.Ban.BanTime,
-                        banPlayer.Ban.Reason,
-                        banPlayer.Ban.Unban == null && (banPlayer.Ban.ExpirationTime == null || banPlayer.Ban.ExpirationTime > now)),
-                })
-                .ToListAsync();
+            roleBans = await CountRemarks(context.BanPlayer
+                .Where(banPlayer => ids.Contains(banPlayer.UserId) && banPlayer.Ban!.Type == BanType.Role)
+                .Select(banPlayer => banPlayer.UserId));
 
-            foreach (var playerBan in playerBans)
-            {
-                if (!bansByUser.TryGetValue(playerBan.UserId, out var list))
-                    bansByUser[playerBan.UserId] = list = new List<PlayerBan>();
-
-                list.Add(playerBan.Ban);
-            }
+            serverBans = await KsGetMatchingServerBansAsync(context, ids, players, live);
         }
 
         foreach (var id in ids)
         {
             players.TryGetValue(id, out var player);
 
-            int? serverBans = null, roleBans = null, lastBanId = null;
+            int? serverBanCount = null, roleBanCount = null, lastBanId = null;
             string? lastBanReason = null;
             DateTime? lastBanTime = null;
             bool? hasActiveBan = null;
             if (includeBans)
             {
-                var userBans = bansByUser.GetValueOrDefault(id) ?? new List<PlayerBan>();
-                serverBans = userBans.Count(ban => ban.Type == BanType.Server);
-                roleBans = userBans.Count(ban => ban.Type == BanType.Role);
+                var userBans = serverBans.GetValueOrDefault(id) ?? new List<KsMatchedBan>();
+                serverBanCount = userBans.Count;
+                roleBanCount = roleBans.GetValueOrDefault(id);
                 var last = userBans
-                    .Where(ban => ban.Type == BanType.Server)
                     .OrderByDescending(ban => ban.BanTime)
                     .ThenByDescending(ban => ban.Id)
-                    .Cast<PlayerBan?>()
+                    .Cast<KsMatchedBan?>()
                     .FirstOrDefault();
                 lastBanId = last?.Id;
                 lastBanReason = last?.Reason;
-                lastBanTime = last == null ? null : NormalizeDatabaseTime(last.Value.BanTime);
-                hasActiveBan = userBans.Any(ban => ban.Type == BanType.Server && ban.Active);
+                lastBanTime = last?.BanTime;
+                hasActiveBan = userBans.Any(ban => ban.Active);
             }
 
             records[id] = new KsAdminPlayerRecord(
@@ -238,25 +241,25 @@ public abstract partial class ServerDbBase
                 includeNotes ? notes.GetValueOrDefault(id) : null,
                 includeNotes ? watchlists.GetValueOrDefault(id) : null,
                 includeNotes ? messages.GetValueOrDefault(id) : null,
-                serverBans,
-                roleBans,
+                serverBanCount,
+                roleBanCount,
                 lastBanId,
                 lastBanReason,
                 lastBanTime,
                 hasActiveBan,
                 player?.LastSeenAddress == null
-                    ? new List<KsAdminBanAccount>()
+                    ? new List<KsAdminAccount>()
                     : neighbours
                         .Where(other => other.UserId != id && player.LastSeenAddress.Equals(other.LastSeenAddress))
-                        .Select(other => new KsAdminBanAccount(other.UserId, other.LastSeenUserName))
+                        .Select(other => new KsAdminAccount(other.UserId, other.LastSeenUserName))
                         .ToList(),
                 player?.LastSeenHWId == null
-                    ? new List<KsAdminBanAccount>()
+                    ? new List<KsAdminAccount>()
                     : neighbours
                         .Where(other => other.UserId != id && other.LastSeenHWId != null
                                         && other.LastSeenHWId.Type == player.LastSeenHWId.Type
                                         && other.LastSeenHWId.Hwid.AsSpan().SequenceEqual(player.LastSeenHWId.Hwid))
-                        .Select(other => new KsAdminBanAccount(other.UserId, other.LastSeenUserName))
+                        .Select(other => new KsAdminAccount(other.UserId, other.LastSeenUserName))
                         .ToList());
         }
 
@@ -264,44 +267,194 @@ public abstract partial class ServerDbBase
     }
 
     /// <summary>
+    ///     The server bans that match each account the way a ban check at connecting does (<see cref="BanMatcher"/>): they name
+    ///         it, or cover its address, or hold its hardware id. One query fetches the bans that could match any of the accounts;
+    ///         the address ranges are matched in memory, as the SQLite provider does for every connection.
+    /// </summary>
+    private async Task<Dictionary<Guid, List<KsMatchedBan>>> KsGetMatchingServerBansAsync(
+        ServerDbContext context,
+        List<Guid> ids,
+        Dictionary<Guid, Player> players,
+        IReadOnlyDictionary<Guid, KsAdminLiveIdentity>? live)
+    {
+        var exemptions = await context.BanExemption
+            .AsNoTracking()
+            .Where(exemption => ids.Contains(exemption.UserId))
+            .ToDictionaryAsync(exemption => exemption.UserId, exemption => exemption.Flags);
+
+        var infos = new Dictionary<Guid, BanMatcher.PlayerInfo>();
+        var hwidBytes = new List<byte[]>();
+        foreach (var id in ids)
+        {
+            players.TryGetValue(id, out var player);
+            var identity = live?.GetValueOrDefault(id);
+
+            var address = identity?.Address ?? player?.LastSeenAddress;
+            var legacy = identity?.LegacyHwid;
+            var modern = identity?.ModernHwids;
+            if (identity == null && player?.LastSeenHWId is { } lastSeen)
+            {
+                if (lastSeen.Type == HwidType.Legacy)
+                    legacy = [.. lastSeen.Hwid];
+                else
+                    modern = [[.. lastSeen.Hwid]];
+            }
+
+            if (legacy is { IsDefaultOrEmpty: false } legacyBytes)
+                hwidBytes.Add(legacyBytes.ToArray());
+
+            foreach (var modernBytes in modern is { IsDefaultOrEmpty: false } modernList ? modernList : [])
+            {
+                if (!modernBytes.IsDefaultOrEmpty)
+                    hwidBytes.Add(modernBytes.ToArray());
+            }
+
+            infos[id] = new BanMatcher.PlayerInfo
+            {
+                Address = address,
+                UserId = new NetUserId(id),
+                ExemptFlags = exemptions.GetValueOrDefault(id),
+                HWId = legacy,
+                ModernHWIds = modern,
+                IsNewPlayer = player == null,
+            };
+        }
+
+        var hwids = DistinctHwids(hwidBytes);
+        var candidates = await context.Ban
+            .AsNoTracking()
+            .Where(ban => ban.Type == BanType.Server)
+            .Where(ban => ban.Players!.Any(banPlayer => ids.Contains(banPlayer.UserId))
+                          || ban.Hwids!.Any(banHwid => hwids.Contains(banHwid.HWId.Hwid))
+                          || ban.Addresses!.Any())
+            .Include(ban => ban.Players)
+            .Include(ban => ban.Addresses)
+            .Include(ban => ban.Hwids)
+            .Include(ban => ban.Unban)
+            .AsSplitQuery()
+            .ToListAsync();
+
+        var now = DateTime.UtcNow;
+        var matches = candidates.Select(ban =>
+        {
+            var banTime = NormalizeDatabaseTime(ban.BanTime);
+            var expiration = NormalizeDatabaseTime(ban.ExpirationTime);
+            var definition = new BanDef(
+                ban.Id,
+                ban.Type,
+                [.. ban.Players!.Select(banPlayer => new NetUserId(banPlayer.UserId))],
+                [.. ban.Addresses!.Select(banAddress => banAddress.Address.ToTuple())],
+                [.. ban.Hwids!.Select(banHwid => (ImmutableTypedHwid) banHwid.HWId)],
+                banTime,
+                expiration,
+                [],
+                TimeSpan.Zero,
+                ban.Reason,
+                ban.Severity,
+                null,
+                null,
+                ban.ExemptFlags);
+            var active = ban.Unban == null && (expiration == null || expiration > now);
+            return (Definition: definition, Match: new KsMatchedBan(ban.Id, banTime, ban.Reason, active));
+        }).ToList();
+
+        var result = new Dictionary<Guid, List<KsMatchedBan>>();
+        foreach (var (id, info) in infos)
+        {
+            result[id] = matches
+                .Where(candidate => BanMatcher.BanMatches(candidate.Definition, info))
+                .Select(candidate => candidate.Match)
+                .ToList();
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     The same hardware ids once each, so a query is not given one element per connection.
+    /// </summary>
+    private static List<byte[]> DistinctHwids(IEnumerable<byte[]> hwids)
+    {
+        var seen = new HashSet<string>();
+        return hwids.Where(hwid => seen.Add(Convert.ToHexString(hwid))).ToList();
+    }
+
+    /// <summary>
     ///     Every other account that ever connected, successfully or not, from an address or with a hardware id that this one
-    ///         connected with. Reads the whole connection log for the account and so is for one player at a time, on demand.
+    ///         connected with. Reads the connection log for the account and so is for one player at a time, on demand. The
+    ///         other accounts are grouped by the database, so a shared address costs one row per account and not per connection.
     /// </summary>
     public async Task<KsAdminPlayerConnections> KsGetAdminMenuPlayerConnectionsAsync(Guid userId)
     {
         await using var db = await GetDb();
         var context = db.DbContext;
 
+        // Scalars only: the owned hardware id would otherwise bring the log row's key with it and nothing would be distinct.
         var own = await context.ConnectionLog
             .AsNoTracking()
             .Where(log => log.UserId == userId)
-            .Select(log => new { log.Address, log.HWId })
+            .Select(log => new { log.Address, Hwid = log.HWId == null ? null : log.HWId.Hwid, Type = log.HWId == null ? HwidType.Modern : log.HWId.Type })
             .Distinct()
             .ToListAsync();
 
         var addresses = own.Select(log => log.Address).Distinct().ToList();
-        var hwids = own.Where(log => log.HWId != null).Select(log => log.HWId!.Hwid).ToList();
+        var hwids = DistinctHwids(own.Select(log => log.Hwid).OfType<byte[]>());
+        var modernHwids = DistinctHwids(own.Where(log => log.Hwid != null && log.Type == HwidType.Modern).Select(log => log.Hwid!));
+        var legacyHwids = DistinctHwids(own.Where(log => log.Hwid != null && log.Type == HwidType.Legacy).Select(log => log.Hwid!));
+        var empty = new KsAdminPlayerConnections(new List<KsAdminAccount>(), new List<KsAdminAccount>());
         if (addresses.Count == 0 && hwids.Count == 0)
-            return new KsAdminPlayerConnections(new List<KsAdminBanAccount>(), new List<KsAdminBanAccount>());
+            return empty;
 
-        var neighbours = await context.ConnectionLog
+        var byAddress = addresses.Count == 0
+            ? new List<Guid>()
+            : await context.ConnectionLog
+                .AsNoTracking()
+                .Where(log => log.UserId != userId && addresses.Contains(log.Address))
+                .GroupBy(log => log.UserId)
+                .Select(group => new { UserId = group.Key, Last = group.Max(log => log.Time) })
+                .OrderByDescending(group => group.Last)
+                .Select(group => group.UserId)
+                .ToListAsync();
+
+        var byHwid = hwids.Count == 0
+            ? new List<Guid>()
+            : await context.ConnectionLog
+                .AsNoTracking()
+                .Where(log => log.UserId != userId && log.HWId != null
+                              && ((log.HWId.Type == HwidType.Modern && modernHwids.Contains(log.HWId.Hwid))
+                                  || (log.HWId.Type == HwidType.Legacy && legacyHwids.Contains(log.HWId.Hwid))))
+                .GroupBy(log => log.UserId)
+                .Select(group => new { UserId = group.Key, Last = group.Max(log => log.Time) })
+                .OrderByDescending(group => group.Last)
+                .Select(group => group.UserId)
+                .ToListAsync();
+
+        // Names are only needed for the few that are listed, and are the last the account was seen with.
+        var named = byAddress.Take(KsAdminMenuSystem.MaxSharedNames).Concat(byHwid.Take(KsAdminMenuSystem.MaxSharedNames)).Distinct().ToList();
+        var names = await context.Player
             .AsNoTracking()
-            .Where(log => log.UserId != userId
-                          && (addresses.Contains(log.Address) || (log.HWId != null && hwids.Contains(log.HWId.Hwid))))
-            .OrderByDescending(log => log.Time)
-            .ToListAsync();
+            .Where(player => named.Contains(player.UserId))
+            .Select(player => new { player.UserId, player.LastSeenUserName })
+            .ToDictionaryAsync(player => player.UserId, player => player.LastSeenUserName);
 
-        // Newest first, so the first name seen for an account is the last it connected as.
-        List<KsAdminBanAccount> Accounts(IEnumerable<ConnectionLog> logs) => logs
-            .GroupBy(log => log.UserId)
-            .Select(group => new KsAdminBanAccount(group.Key, group.First().UserName))
-            .ToList();
+        // A refused connection may never have made a player row; the log keeps the name it came with.
+        var unnamed = named.Where(account => !names.ContainsKey(account)).ToList();
+        if (unnamed.Count > 0)
+        {
+            var logged = await context.ConnectionLog
+                .AsNoTracking()
+                .Where(log => unnamed.Contains(log.UserId))
+                .GroupBy(log => log.UserId)
+                .Select(group => new { UserId = group.Key, Name = group.OrderByDescending(log => log.Time).Select(log => log.UserName).First() })
+                .ToListAsync();
+            foreach (var entry in logged)
+            {
+                names[entry.UserId] = entry.Name;
+            }
+        }
 
-        var ownHwids = own.Where(log => log.HWId != null).Select(log => log.HWId!).ToList();
-        return new KsAdminPlayerConnections(
-            Accounts(neighbours.Where(log => addresses.Contains(log.Address))),
-            Accounts(neighbours.Where(log => log.HWId != null
-                                             && ownHwids.Any(own => own.Type == log.HWId.Type && own.Hwid.AsSpan().SequenceEqual(log.HWId.Hwid)))));
+        KsAdminAccount Account(Guid account) => new(account, names.GetValueOrDefault(account));
+        return new KsAdminPlayerConnections(byAddress.Select(Account).ToList(), byHwid.Select(Account).ToList());
     }
 
     private static async Task<Dictionary<Guid, int>> CountRemarks(IQueryable<Guid> owners)
@@ -312,5 +465,5 @@ public abstract partial class ServerDbBase
             .ToDictionaryAsync(group => group.Owner, group => group.Count);
     }
 
-    private readonly record struct PlayerBan(int Id, BanType Type, DateTime BanTime, string Reason, bool Active);
+    private readonly record struct KsMatchedBan(int Id, DateTime BanTime, string Reason, bool Active);
 }
