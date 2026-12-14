@@ -1,0 +1,23 @@
+<DefaultWindow
+    xmlns="https://spacestation14.io"
+    xmlns:mapping="clr-namespace:Content.Client._KS14.Mapping"
+    Title="{Loc 'ks-mapping-visibility-window-title'}"
+    Resizable="False"
+    MinWidth="250">
+    <BoxContainer Orientation="Vertical">
+        <mapping:KsMappingVisibilityGroupButton Name="Light" Text="{Loc 'ks-mapping-visibility-light'}" Access="Public"/>
+        <mapping:KsMappingVisibilityButton Name="Fov" Text="{Loc 'ks-mapping-visibility-fov'}" Access="Public"/>
+        <mapping:KsMappingVisibilityButton Name="Shadows" Text="{Loc 'ks-mapping-visibility-shadows'}" Access="Public"/>
+        <mapping:KsMappingVisibilityGroupButton Name="Entities" Text="{Loc 'ks-mapping-visibility-entities'}" Access="Public"/>
+        <mapping:KsMappingVisibilityButton Name="Markers" Text="{Loc 'ks-mapping-visibility-markers'}" Access="Public"/>
+        <mapping:KsMappingVisibilityButton Name="Walls" Text="{Loc 'ks-mapping-visibility-walls'}" Access="Public"/>
+        <mapping:KsMappingVisibilityButton Name="Airlocks" Text="{Loc 'ks-mapping-visibility-airlocks'}" Access="Public"/>
+        <mapping:KsMappingVisibilityGroupButton Name="Decals" Text="{Loc 'ks-mapping-visibility-decals'}" Access="Public"/>
+        <mapping:KsMappingVisibilityGroupButton Name="Underfloor" Text="{Loc 'ks-mapping-visibility-underfloor'}" Access="Public"/>
+        <mapping:KsMappingVisibilityButton Name="SubFloor" Text="{Loc 'ks-mapping-visibility-subfloor'}" Access="Public"/>
+        <mapping:KsMappingVisibilityButton Name="Cables" Text="{Loc 'ks-mapping-visibility-cables'}" Access="Public"/>
+        <mapping:KsMappingVisibilityButton Name="Disposal" Text="{Loc 'ks-mapping-visibility-disposal'}" Access="Public"/>
+        <mapping:KsMappingVisibilityButton Name="Atmos" Text="{Loc 'ks-mapping-visibility-atmos'}" Access="Public"/>
+        <mapping:KsMappingVisibilityButton Name="PipeSpawners" Text="{Loc 'ks-mapping-visibility-pipe-spawners'}" Access="Public" Margin="20 0 0 0"/>
+    </BoxContainer>
+</DefaultWindow>

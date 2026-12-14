@@ -11,6 +11,10 @@
   components:
   - type: Transform
     noRot: true
+  - type: Tag
+    tags:
+    - ForceFixRotations # from MarkerBase, which this list replaces
+    - KsPipeShapeSpawner
   - type: Sprite
     layers:
     - sprite: _KS14/Markers/cross.rsi
