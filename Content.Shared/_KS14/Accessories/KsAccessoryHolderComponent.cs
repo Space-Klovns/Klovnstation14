@@ -1,3 +1,4 @@
+using System.Numerics;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Accessories;
@@ -23,4 +24,17 @@ public sealed partial class KsAccessoryHolderComponent : Component
     /// </summary>
     [DataField]
     public int MaxAccessories = 3;
+
+    /// <summary>
+    ///     Where the first accessory is drawn on the jumpsuit's own icon, in tiles from the icon's centre (up is
+    ///         positive).
+    /// </summary>
+    [DataField]
+    public Vector2 IconOffset = new(0.25f, -0.25f);
+
+    /// <summary>
+    ///     How much further each accessory already drawn on the icon moves the next one.
+    /// </summary>
+    [DataField]
+    public Vector2 IconOffsetStep = new(0f, 0.0625f);
 }

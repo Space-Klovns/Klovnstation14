@@ -28,7 +28,6 @@ public sealed partial class KsAccessoryVisualsSystem : EntitySystem
 
     private const string IconLayerPrefix = "ks-accessory-icon-";
     private const float IconLayerScale = 0.5f;
-    private static readonly Vector2 IconLayerOffset = new(0.1f, 0.05f);
 
     // GetEquipmentVisualsEvent is a by-value class event, so the handler can't take an Entity<T> (RA0054).
     [SubscribeLocalEvent(after: [typeof(Content.Client.Clothing.ClientClothingSystem)])]
@@ -129,6 +128,7 @@ public sealed partial class KsAccessoryVisualsSystem : EntitySystem
         if (!_containerSystem.TryGetContainer(holder, holder.Comp.ContainerId, out var container))
             return;
 
+        var drawn = 0;
         foreach (var accessoryUid in container.ContainedEntities)
         {
             if (!_spriteQuery.TryComp(accessoryUid, out var accessorySprite)
@@ -143,11 +143,12 @@ public sealed partial class KsAccessoryVisualsSystem : EntitySystem
                 RsiPath = rsi.Path.ToString(),
                 State = stateName,
                 Scale = new Vector2(IconLayerScale, IconLayerScale),
-                Offset = IconLayerOffset,
+                Offset = holder.Comp.IconOffset + holder.Comp.IconOffsetStep * drawn,
                 MapKeys = new HashSet<string> { layerKey },
             };
             _spriteSystem.AddLayer((holder, holderSprite), layer, index: null);
             iconLayers.LayerKeys.Add(layerKey);
+            drawn++;
         }
     }
 }

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 #nullable enable
 using Content.Client._KS14.Accessories;
 using Content.IntegrationTests.Fixtures;
@@ -27,10 +29,19 @@ public sealed class KsAccessoryVisualsTest : GameTest
 
     private readonly EntProtoId _mob = "MobHuman";
     private readonly EntProtoId _uniform = "ClothingUniformJumpsuitColorGrey";
+    private readonly EntProtoId _twoArmbandUniform = "KsAccessoryVisualsTestTwoArmbandUniform";
     private readonly EntProtoId _accessory = "KsAccessoryVisualsTestArmband";
 
     [TestPrototypes]
     private const string Prototypes = @"
+- type: entity
+  parent: ClothingUniformJumpsuitColorGrey
+  id: KsAccessoryVisualsTestTwoArmbandUniform
+  components:
+  - type: KsAccessoryHolder
+    slots:
+      Armband: 2
+
 - type: entity
   id: KsAccessoryVisualsTestArmband
   components:
@@ -114,6 +125,45 @@ public sealed class KsAccessoryVisualsTest : GameTest
     }
 
     [Test]
+    public async Task EachFurtherAccessoryOnTheIconMovesByTheStep()
+    {
+        var testMap = await Pair.CreateTestMap();
+        var coordinates = new MapCoordinates(0.5f, 0.5f, testMap.MapId);
+        EntityUid uniform = default, first = default, second = default;
+        await Server.WaitPost(() =>
+        {
+            uniform = SEntMan.SpawnEntity(_twoArmbandUniform, coordinates);
+            first = SEntMan.SpawnEntity(_accessory, coordinates);
+            second = SEntMan.SpawnEntity(_accessory, coordinates);
+        });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryAttach(null, uniform, first));
+            Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryAttach(null, uniform, second));
+        });
+        await Pair.RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientUniform = Pair.ToClientUid(uniform);
+            var sprite = CEntMan.GetComponent<SpriteComponent>(clientUniform);
+            var holder = CEntMan.GetComponent<KsAccessoryHolderComponent>(clientUniform);
+            var offsets = new List<System.Numerics.Vector2>();
+            foreach (var accessory in new[] { first, second })
+            {
+                var key = $"ks-accessory-icon-{SEntMan.GetNetEntity(accessory)}";
+                Assert.That(CEntMan.System<SpriteSystem>().LayerMapTryGet((clientUniform, sprite), key, out var index, false));
+                offsets.Add(((SpriteComponent.Layer)sprite[index]).Offset);
+            }
+
+            Assert.That(offsets.Select(offset => offset.Y).OrderBy(y => y).Last() - offsets.Select(offset => offset.Y).OrderBy(y => y).First(),
+                Is.EqualTo(holder.IconOffsetStep.Y).Within(0.0001f), "the second armband is one step above the first");
+            Assert.That(offsets, Does.Contain(holder.IconOffset));
+            Assert.That(offsets, Does.Contain(holder.IconOffset + holder.IconOffsetStep));
+        });
+    }
+
+    [Test]
     public async Task AccessoryIsShownOnTheUniformsOwnIcon()
     {
         var testMap = await Pair.CreateTestMap();
@@ -140,6 +190,9 @@ public sealed class KsAccessoryVisualsTest : GameTest
             var layer = (SpriteComponent.Layer)sprite[index];
             Assert.That(layer.RSI?.Path.ToString(), Does.EndWith(ArmbandRsi));
             Assert.That(layer.Scale.X, Is.LessThan(1f), "drawn small");
+
+            var holder = CEntMan.GetComponent<KsAccessoryHolderComponent>(clientUniform);
+            Assert.That(layer.Offset, Is.EqualTo(holder.IconOffset), "the first accessory sits at the icon offset");
         }
 
         await Client.WaitAssertion(() => AssertIcon(false, "nothing before attaching"));
