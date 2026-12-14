@@ -92,4 +92,17 @@ public static class KsCrewVehicleHullFrame
     {
         return (-hullWorldRotation).RotateVec(world - hullWorldPosition);
     }
+
+    /// <summary>
+    ///     Whether a world point is inside <paramref name="localBounds"/>, a hull's footprint in its own frame, drawn in
+    ///         by <paramref name="margin"/>.
+    /// </summary>
+    public static bool IsInsideFootprint(Box2 localBounds,
+        float margin,
+        Vector2 hullWorldPosition,
+        Angle hullWorldRotation,
+        Vector2 worldPoint)
+    {
+        return localBounds.Enlarged(-margin).Contains(WorldToHull(hullWorldPosition, hullWorldRotation, worldPoint));
+    }
 }

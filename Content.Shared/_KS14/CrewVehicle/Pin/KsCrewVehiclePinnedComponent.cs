@@ -1,0 +1,30 @@
+using Content.Shared.DoAfter;
+using Robust.Shared.GameStates;
+
+namespace Content.Shared._KS14.CrewVehicle.Pin;
+
+/// <summary>
+///     On a person pinned under crew vehicles. Exists only while they are, which is all the release sweep looks at.
+/// </summary>
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, UnsavedComponent]
+[Access(typeof(KsCrewVehiclePinSystem))]
+public sealed partial class KsCrewVehiclePinnedComponent : Component
+{
+    /// <summary>
+    ///     The hulls pinning them. Several, as for <c>KsCrewVehicleUnderHullComponent</c>.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
+    public HashSet<EntityUid> UnderHulls = new();
+
+    /// <summary>
+    ///     Where each hull was, relative to its parent, when it pinned them. Server only: it alone releases.
+    /// </summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, (System.Numerics.Vector2 Position, Angle Rotation)> Poses = new();
+
+    /// <summary>
+    ///     The escape under way, if any. Server only.
+    /// </summary>
+    [ViewVariables]
+    public DoAfterId? Escape;
+}

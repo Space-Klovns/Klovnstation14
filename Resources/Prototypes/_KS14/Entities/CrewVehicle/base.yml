@@ -206,6 +206,7 @@
     radius: 8
     energy: 2
   - type: KsCrewVehicleHeadlight
+  - type: KsCrewVehiclePin
   - type: KsCrewVehicleRunOver
     damage:
       types:
