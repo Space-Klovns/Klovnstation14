@@ -248,6 +248,13 @@ public sealed class KsShoveTest : GameTest
         return (SEntMan.GetComponent<KnockedDownComponent>(uid).NextUpdate - timing.CurTime).TotalSeconds;
     }
 
+    private double StunLeft(EntityUid uid)
+    {
+        var timing = Server.ResolveDependency<IGameTiming>();
+        Assert.That(SEntMan.System<StatusEffectsSystem>().TryGetTime(uid, SharedStunSystem.StunId, out var time), "They must be paralyzed.");
+        return (time.EndEffectTime!.Value - timing.CurTime).TotalSeconds;
+    }
+
     /// <summary>
     ///     A shove in the open pushes the target away and staggers them, with bare hands or a shield, and does no
     ///         stamina damage.
@@ -311,7 +318,32 @@ public sealed class KsShoveTest : GameTest
                 Assert.That(IsKnockedDown(targetUid), "A shove into a wall must knock down.");
                 Assert.That(KnockdownLeft(targetUid), Is.EqualTo(shove.BlockedKnockdownTime.TotalSeconds).Within(0.1),
                     "The knockdown must last the blocked knockdown time.");
+                Assert.That(StunLeft(targetUid), Is.EqualTo(shove.BlockedParalyzeTime!.Value.TotalSeconds).Within(0.1),
+                    "A shove into a wall must also paralyze, briefly.");
             });
+
+            // Something in every free hand, for the next shove to knock out of them.
+            var hands = SEntMan.System<SharedHandsSystem>();
+            var coordinates = SEntMan.GetComponent<TransformComponent>(targetUid).Coordinates;
+            foreach (var hand in hands.EnumerateHands(targetUid).ToList())
+            {
+                if (hands.HandIsEmpty(targetUid, hand))
+                    Assert.That(hands.TryPickup(targetUid, SEntMan.SpawnEntity(Item, coordinates), hand, checkActionBlocker: false));
+            }
+        });
+
+        await WaitForNextShove(shoverUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            var hands = SEntMan.System<SharedHandsSystem>();
+            Assert.That(SEntMan.HasComponent<StunnedComponent>(targetUid), Is.False, "The paralysis must be brief.");
+            Assert.That(IsKnockedDown(targetUid), "This test needs the target still down.");
+
+            PutBackInReach(shoverUid, targetUid);
+            Shove(shoverUid, targetUid);
+            Assert.That(hands.EnumerateHeld(targetUid).Any(), Is.False,
+                "The third shove into a wall must make them drop everything they hold.");
         });
     }
 
@@ -372,6 +404,8 @@ public sealed class KsShoveTest : GameTest
             {
                 Assert.That(IsKnockedDown(targetUid), "A shove into a table must knock down.");
                 Assert.That(KnockdownLeft(targetUid), Is.EqualTo(obstacle.KnockdownTime.TotalSeconds).Within(0.1));
+                Assert.That(StunLeft(targetUid), Is.EqualTo(obstacle.ParalyzeTime!.Value.TotalSeconds).Within(0.1),
+                    "A shove into a table must also paralyze, briefly.");
                 Assert.That(SEntMan.GetComponent<ClimbingComponent>(targetUid).IsClimbing,
                     "A shove into a table must put the target onto it.");
                 Assert.That(IsStaggered(targetUid), Is.False, "Knocking someone over must replace the stagger.");
@@ -489,6 +523,8 @@ public sealed class KsShoveTest : GameTest
                 Assert.That(IsKnockedDown(behindUid.Value), "The person shoved into must be knocked down.");
                 Assert.That(KnockdownLeft(targetUid), Is.EqualTo(obstacle.KnockdownTime.TotalSeconds).Within(0.1));
                 Assert.That(KnockdownLeft(behindUid.Value), Is.EqualTo(obstacle.CollateralKnockdownTime!.Value.TotalSeconds).Within(0.1));
+                Assert.That(SEntMan.HasComponent<StunnedComponent>(targetUid), Is.False, "A shove into a person must not paralyze.");
+                Assert.That(SEntMan.HasComponent<StunnedComponent>(behindUid.Value), Is.False, "A shove into a person must not paralyze them.");
             });
         });
     }

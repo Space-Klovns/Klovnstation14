@@ -30,6 +30,12 @@ public sealed partial class KsThrownSlamPrototype : IPrototype
     [DataField]
     public TimeSpan WallKnockdownTime = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    ///     How long that knockdown also paralyzes them for, as a shove into a wall does. Null only knocks them down.
+    /// </summary>
+    [DataField]
+    public TimeSpan? WallParalyzeTime;
+
     [DataField]
     public SoundSpecifier? WallSound;
 
@@ -63,6 +69,19 @@ public sealed partial class KsThrownSlamPrototype : IPrototype
     /// </summary>
     [DataField]
     public DamageSpecifier? CollateralDamage;
+
+    /// <summary>
+    ///     How long a person they slam into is paralyzed for, on top of that person's own knockdown. Null leaves it
+    ///         at the knockdown.
+    /// </summary>
+    [DataField]
+    public TimeSpan? CollateralParalyzeTime;
+
+    /// <summary>
+    ///     Whether that paralysis makes the person drop what they hold.
+    /// </summary>
+    [DataField]
+    public bool CollateralDrops;
 
     /// <summary>
     ///     Whether the slam stops them dead, rather than leaving them to slide or fly on past what they hit.

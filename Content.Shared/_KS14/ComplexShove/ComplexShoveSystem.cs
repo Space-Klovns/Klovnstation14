@@ -175,7 +175,8 @@ public sealed partial class ComplexShoveSystem : EntitySystem
              _statusEffectsSystem.HasStatusEffect(target, shover.Comp.StaggerEffect)))
         {
             KnockIntoWall(shover, target, shover.Comp.BlockedKnockdownTime, shover.Comp.BlockedSound,
-                shover.Comp.BlockedPopups, shover.Comp.BlockedResistedPopups);
+                shover.Comp.BlockedPopups, shover.Comp.BlockedResistedPopups,
+                paralyzeTime: shover.Comp.BlockedParalyzeTime);
             return KsShoveOutcome.Blocked;
         }
 
@@ -260,6 +261,20 @@ public sealed partial class ComplexShoveSystem : EntitySystem
         _adminLogger.Add(LogType.DisarmedAction, LogImpact.Medium,
             $"{ToPrettyString(shover):user} kicked everything out of {ToPrettyString(target):target}'s hands");
         return KsShoveOutcome.Disarmed;
+    }
+
+    /// <summary>
+    ///     Paralyzes <paramref name="target"/>, already knocked down, for <paramref name="time"/>, leaving the
+    ///         knockdown to run on after it. It counts as the kick while down: the next shove against a wall makes them
+    ///         drop what they hold, and none paralyzes them again until they have stood up.
+    /// </summary>
+    /// <param name="drop">Whether they drop what they hold now.</param>
+    public void ParalyzeBriefly(EntityUid target, TimeSpan time, bool drop)
+    {
+        if (!_stunSystem.TryUpdateParalyzeDuration(target, time, drop))
+            return;
+
+        EnsureComp<KsShoveParalyzedComponent>(target);
     }
 
     private void PopupShove(EntityUid shover, EntityUid target, KsAudiencePopups popups, bool announce = true)
@@ -365,7 +380,12 @@ public sealed partial class ComplexShoveSystem : EntitySystem
         if (CanPlaceOnto(obstacle))
             _climbSystem.Climb(target, source, obstacle, silent: true);
 
-        _stunSystem.TryKnockdown(target, obstacle.Comp.KnockdownTime, drop: false);
+        if (_stunSystem.TryKnockdown(target, obstacle.Comp.KnockdownTime, drop: false) &&
+            obstacle.Comp.ParalyzeTime is { } paralyzeTime)
+        {
+            ParalyzeBriefly(target, paralyzeTime, drop: false);
+        }
+
         if (obstacle.Comp.CollateralKnockdownTime is { } collateralTime)
             _stunSystem.TryKnockdown(obstacle.Owner, collateralTime, drop: false);
 
@@ -438,12 +458,15 @@ public sealed partial class ComplexShoveSystem : EntitySystem
     /// <param name="downedPopups">Shown instead of <paramref name="popups"/> when they were lying down already, as
     ///     someone thrown may be: they can't be said to go down. Without it, <paramref name="popups"/> is shown.</param>
     /// <param name="announce">As for <see cref="KnockIntoObstacle"/>.</param>
+    /// <param name="paralyzeTime">How long the knockdown also paralyzes them for, as <see cref="ParalyzeBriefly"/>.</param>
     public void KnockIntoWall(EntityUid source, EntityUid target, TimeSpan knockdownTime, SoundSpecifier? sound,
         KsAudiencePopups popups, KsAudiencePopups resistedPopups, KsAudiencePopups? downedPopups = null,
-        bool announce = true)
+        bool announce = true, TimeSpan? paralyzeTime = null)
     {
         var wasDown = _standingStateSystem.IsDown(target);
         var knockedDown = _stunSystem.TryKnockdown(target, knockdownTime, drop: false);
+        if (knockedDown && paralyzeTime is { } time)
+            ParalyzeBriefly(target, time, drop: false);
         if (announce)
             _audioSystem.PlayPredicted(sound, target, source, AudioParams.Default.WithVariation(0.05f));
 

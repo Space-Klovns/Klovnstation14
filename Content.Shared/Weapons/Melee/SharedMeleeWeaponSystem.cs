@@ -465,7 +465,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                     if (!DoDisarm(user, disarm, weaponUid, weapon, session))
                         return false;
 
-                    animation = weapon.Animation;
+                    animation = KsDisarmAnimation; // KS14: weapon.Animation; a shove shows as one, whatever is in hand
                     break;
                 case HeavyAttackEvent heavy:
                     if (!DoHeavyAttack(user, heavy, weaponUid, weapon, session))
@@ -1032,6 +1032,13 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
         return true;
     }
+
+    // KS14 start
+    /// <summary>
+    ///     The arc a shove plays, instead of the weapon's own.
+    /// </summary>
+    private static readonly EntProtoId KsDisarmAnimation = "WeaponArcDisarm";
+    // KS14 end
 
     private void DoLungeAnimation(EntityUid user, EntityUid weapon, Angle angle, MapCoordinates coordinates, float length, string? animation)
     {
