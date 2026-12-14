@@ -1,10 +1,9 @@
-using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Roles;
 
 namespace Content.Shared._KS14.Accessories;
 
 // Accessories handed out by starting gear and loadouts.
-public abstract partial class KsSharedAccessorySystem
+public sealed partial class KsAccessorySystem
 {
     /// <summary>
     ///     Spawns the accessories of some starting gear and attaches them to the jumpsuit the mob wears, or keeps
@@ -19,7 +18,7 @@ public abstract partial class KsSharedAccessorySystem
         foreach (var accessoryProto in loadout.KsAccessories)
         {
             var accessory = Spawn(accessoryProto, coordinates);
-            if (TryGetWornHolder(mob, out var holder) && TryAttach(null, holder.Value.AsNullable(), accessory))
+            if (TryGetWornHolder(mob, out var holder) && TryAttach(null, holder.AsNullable(), accessory))
                 continue;
 
             EnsureComp<KsPendingAccessoriesComponent>(mob).Accessories.Add(accessory);
@@ -29,14 +28,16 @@ public abstract partial class KsSharedAccessorySystem
     [SubscribeLocalEvent]
     private void OnStartingGearEquipped(Entity<KsPendingAccessoriesComponent> entity, ref StartingGearEquippedEvent args)
     {
-        RemCompDeferred<KsPendingAccessoriesComponent>(entity);
+        // Not deferred: a second batch in the same tick must start a fresh component.
+        var accessories = new List<EntityUid>(entity.Comp.Accessories);
+        RemComp<KsPendingAccessoriesComponent>(entity);
 
-        foreach (var accessory in entity.Comp.Accessories)
+        foreach (var accessory in accessories)
         {
             if (TerminatingOrDeleted(accessory))
                 continue;
 
-            if (TryGetWornHolder(entity, out var holder) && TryAttach(null, holder.Value.AsNullable(), accessory))
+            if (TryGetWornHolder(entity, out var holder) && TryAttach(null, holder.AsNullable(), accessory))
                 continue;
 
             _handsSystem.PickupOrDrop(entity, accessory);

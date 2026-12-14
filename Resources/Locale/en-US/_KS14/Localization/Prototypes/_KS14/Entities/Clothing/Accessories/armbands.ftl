@@ -12,7 +12,7 @@ ent-KsClothingNeckArmbandWhite = white armband
     .desc = A white armband, typically denoting the medical department.
 
 ent-KsClothingNeckArmbandEmt = EMT armband
-    .desc = A white armband with a green stripe, denoting emergency medical technicians.
+    .desc = A green armband, denoting emergency medical technicians.
 
 ent-KsClothingNeckArmbandMedical = medical armband
     .desc = A white armband with a blue stripe, denoting the medical department.

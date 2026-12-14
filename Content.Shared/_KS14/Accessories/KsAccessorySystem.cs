@@ -1,6 +1,6 @@
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared._KS14.Examine;
 using Content.Shared.Examine;
-using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Interaction;
@@ -18,7 +18,7 @@ namespace Content.Shared._KS14.Accessories;
 /// <summary>
 ///     Attaching accessories to the jumpsuit they are used on, and taking them off again.
 /// </summary>
-public abstract partial class KsSharedAccessorySystem : EntitySystem
+public sealed partial class KsAccessorySystem : EntitySystem
 {
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedHandsSystem _handsSystem = default!;
@@ -44,16 +44,31 @@ public abstract partial class KsSharedAccessorySystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnHolderTerminating(Entity<KsAccessoryHolderComponent> entity, ref EntityTerminatingEvent args)
     {
-        if (!_containerSystem.TryGetContainer(entity, entity.Comp.ContainerId, out var container))
+        // A deleted mob or a cremated body takes its clothes, and what is attached to them, along. Only a uniform
+        // lost on its own (eaten, butchered, burnt) gives its accessories up.
+        for (var parent = Transform(entity).ParentUid; parent.IsValid(); parent = Transform(parent).ParentUid)
+        {
+            if (TerminatingOrDeleted(parent))
+                return;
+        }
+
+        DropAccessories(entity);
+    }
+
+    // A holder removed from a uniform that lives on would strand its accessories in a container nothing opens.
+    [SubscribeLocalEvent]
+    private void OnHolderShutdown(Entity<KsAccessoryHolderComponent> entity, ref ComponentShutdown args)
+    {
+        if (!TerminatingOrDeleted(entity))
+            DropAccessories(entity);
+    }
+
+    private void DropAccessories(Entity<KsAccessoryHolderComponent> holder)
+    {
+        if (!_containerSystem.TryGetContainer(holder, holder.Comp.ContainerId, out var container))
             return;
 
-        var coordinates = _transformSystem.GetMoverCoordinates(entity);
-        if (TerminatingOrDeleted(coordinates.EntityId))
-            return; // the map or grid is going too, and everything on it with it
-        foreach (var accessoryUid in new List<EntityUid>(container.ContainedEntities))
-        {
-            _containerSystem.Remove(accessoryUid, container, force: true, destination: coordinates);
-        }
+        _containerSystem.EmptyContainer(container, force: true, destination: _transformSystem.GetMoverCoordinates(holder));
     }
 
     [SubscribeLocalEvent]
@@ -82,10 +97,11 @@ public abstract partial class KsSharedAccessorySystem : EntitySystem
         foreach (var accessoryUid in GetAccessories(entity.AsNullable()))
         {
             var accessory = accessoryUid;
-            var name = _contentLocalizationManager.GetLocalizedEntityName(accessory, EntityManager, Identity.Name(accessory, EntityManager));
+            var text = Loc.GetString("ks-accessory-detach-verb", ("accessory", GetAccessoryName(accessory)));
             args.Verbs.Add(new Verb
             {
-                Text = Loc.GetString("ks-accessory-detach-verb", ("accessory", name)),
+                Text = text,
+                Message = FormattedMessage.EscapeText(text), // the tooltip is markup, the label is not
                 Act = () => TryDetach(user, entity.AsNullable(), accessory),
                 Priority = 1,
             });
@@ -101,15 +117,34 @@ public abstract partial class KsSharedAccessorySystem : EntitySystem
         var names = new List<string>();
         foreach (var accessoryUid in GetAccessories(entity.AsNullable()))
         {
-            names.Add(FormattedMessage.EscapeText(_contentLocalizationManager.GetLocalizedEntityName(
-                accessoryUid, EntityManager, Identity.Name(accessoryUid, EntityManager))));
+            names.Add(FormattedMessage.EscapeText(GetAccessoryName(accessoryUid)));
         }
 
         if (names.Count == 0)
             return;
 
-        args.PushMarkup(Loc.GetString("ks-accessory-examine-list",
-            ("list", string.Join(", ", names))));
+        using (args.PushKsGroup(nameof(KsAccessoryHolderComponent), KsExaminePriority.State))
+        {
+            args.PushMarkup(Loc.GetString("ks-accessory-examine-list",
+                ("list", string.Join(Loc.GetString("ks-accessory-examine-list-separator"), names))));
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnAccessoryExamined(Entity<KsAccessoryComponent> entity, ref ExaminedEvent args)
+    {
+        using (args.PushKsGroup(nameof(KsAccessoryComponent), KsExaminePriority.Hint))
+        {
+            args.PushMarkup(Loc.GetString("ks-accessory-examine-hint"));
+        }
+    }
+
+    /// <summary>
+    ///     The accessory's name as the player's language has it, unescaped: escape it where it goes into markup.
+    /// </summary>
+    public string GetAccessoryName(EntityUid accessory)
+    {
+        return _contentLocalizationManager.GetLocalizedEntityName(accessory, EntityManager, MetaData(accessory).EntityName);
     }
 
     /// <summary>
@@ -205,16 +240,7 @@ public abstract partial class KsSharedAccessorySystem : EntitySystem
         if (!CanAttach(holder, accessory, out var reason))
         {
             if (user != null && reason != null)
-            {
-                _popupSystem.PopupEntity(
-                    KsPopupMessage.Create(
-                        reason.Value,
-                        ("accessory", accessory.Owner),
-                        ("holder", holder.Owner),
-                        ("category", KsPopupMessage.Create(CategoryName(accessory.Comp)))),
-                    holder,
-                    user);
-            }
+                PopupAttachRefusal(user.Value, holder.Owner, (accessory.Owner, accessory.Comp), reason.Value);
 
             return false;
         }
@@ -235,28 +261,39 @@ public abstract partial class KsSharedAccessorySystem : EntitySystem
         return true;
     }
 
-    public bool TryDetach(EntityUid? user, Entity<KsAccessoryHolderComponent?> holder, EntityUid accessory)
+    public bool TryDetach(EntityUid? user, Entity<KsAccessoryHolderComponent?> holder, Entity<KsAccessoryComponent?> accessory)
     {
         if (!Resolve(holder, ref holder.Comp, logMissing: false)
+            || !Resolve(accessory, ref accessory.Comp, logMissing: false)
             || !_containerSystem.TryGetContainer(holder, holder.Comp.ContainerId, out var container)
             || !container.Contains(accessory)
-            || !_containerSystem.Remove(accessory, container))
+            || !_containerSystem.Remove(accessory.Owner, container))
             return false;
 
-        if (_accessoryQuery.TryComp(accessory, out var accessoryComponent))
-            _audioSystem.PlayPredicted(accessoryComponent.DetachSound, holder, user);
-
+        _audioSystem.PlayPredicted(accessory.Comp.DetachSound, holder, user);
         _handsSystem.PickupOrDrop(user, accessory);
 
         if (user != null)
         {
             _popupSystem.PopupEntity(
-                KsPopupMessage.Create("ks-accessory-detached", ("accessory", accessory), ("holder", holder.Owner)),
+                KsPopupMessage.Create("ks-accessory-detached", ("accessory", accessory.Owner), ("holder", holder.Owner)),
                 holder,
                 user);
         }
 
         return true;
+    }
+
+    private void PopupAttachRefusal(EntityUid user, EntityUid holder, Entity<KsAccessoryComponent> accessory, LocId reason)
+    {
+        _popupSystem.PopupEntity(
+            KsPopupMessage.Create(
+                reason,
+                ("accessory", accessory.Owner),
+                ("holder", holder),
+                ("category", KsPopupMessage.Create(CategoryName(accessory.Comp)))),
+            holder,
+            user);
     }
 
     private string CategoryName(KsAccessoryComponent accessoryComponent)

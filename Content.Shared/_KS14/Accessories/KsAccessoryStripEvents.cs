@@ -24,11 +24,11 @@ public sealed partial class KsAccessoryDoAfterEvent : DoAfterEvent
 }
 
 /// <summary>
-///     Sent from the strip window to attach (an accessory the user holds) or detach (one on the wearer's jumpsuit).
+///     Sent from the strip window to detach an accessory on the wearer's jumpsuit, or, without one, to attach
+///     the accessory the sender holds. An entity to attach is never taken from the client.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class KsStripAccessoryButtonPressed(NetEntity accessory, bool attach) : BoundUserInterfaceMessage
+public sealed class KsStripAccessoryButtonPressed(NetEntity? accessory) : BoundUserInterfaceMessage
 {
-    public readonly NetEntity Accessory = accessory;
-    public readonly bool Attach = attach;
+    public readonly NetEntity? Accessory = accessory;
 }

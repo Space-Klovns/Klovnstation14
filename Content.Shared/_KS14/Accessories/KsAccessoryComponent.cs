@@ -6,7 +6,7 @@ namespace Content.Shared._KS14.Accessories;
 /// <summary>
 ///     On an item that can be attached to a <see cref="KsAccessoryHolderComponent"/>.
 /// </summary>
-[RegisterComponent, Access(typeof(KsSharedAccessorySystem))]
+[RegisterComponent, Access(typeof(KsAccessorySystem))]
 public sealed partial class KsAccessoryComponent : Component
 {
     [DataField(required: true)]
