@@ -10,6 +10,18 @@ public sealed partial class KsMappingVisibilityWindow : DefaultWindow
     public KsMappingVisibilityWindow()
     {
         RobustXamlLoader.Load(this);
+
+        // Which group each toggle waits on, for the tooltip of a disabled one.
+        Fov.ParentToggle = Light;
+        Shadows.ParentToggle = Light;
+        Markers.ParentToggle = Entities;
+        Walls.ParentToggle = Entities;
+        Airlocks.ParentToggle = Entities;
+        SubFloor.ParentToggle = Underfloor;
+        Cables.ParentToggle = Underfloor;
+        Disposal.ParentToggle = Underfloor;
+        Atmos.ParentToggle = Underfloor;
+        PipeSpawners.ParentToggle = Atmos;
     }
 }
 

@@ -15,3 +15,5 @@ ks-mapping-visibility-atmos = Атмосферные трубы
 ks-mapping-visibility-pipe-spawners = Спавнеры труб
 ks-mapping-visibility-underfloor = Под полом
 ks-mapping-visibility-sandbox-button = Окно видимости
+
+ks-mapping-visibility-disabled-tooltip = Недоступно, пока выключено: { $group }
