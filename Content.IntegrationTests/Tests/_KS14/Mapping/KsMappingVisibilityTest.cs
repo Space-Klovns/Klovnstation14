@@ -3,6 +3,7 @@ using System.Linq;
 using Content.Client._KS14.Mapping;
 using Content.Client.Mapping;
 using Content.Client.Markers;
+using Content.Client.SubFloor;
 using Content.IntegrationTests.Fixtures;
 using Robust.Client.GameObjects;
 using Robust.Client.State;
@@ -231,6 +232,57 @@ public sealed class KsMappingVisibilityTest : GameTest
         {
             await client.WaitPost(() => markerSystem.MarkersVisible = false);
         }
+    }
+
+    /// <summary>
+    ///     Commands and the sandbox panel change lighting, FOV, markers and revealing under tiles without the window: its
+    ///     toggles follow, and a group turned back on from outside brings back its children.
+    /// </summary>
+    [Test]
+    public async Task TogglesFollowSettingsChangedElsewhere()
+    {
+        var client = Pair.Client;
+        var lightManager = client.ResolveDependency<ILightManager>();
+        var eyeManager = client.ResolveDependency<IEyeManager>();
+        await OpenWindow();
+
+        // As togglelight, togglefov, showmarkers and the sandbox panel's subfloor button do.
+        await client.WaitPost(() =>
+        {
+            lightManager.Enabled = true;
+            eyeManager.CurrentEye.DrawFov = true;
+            client.System<SubFloorHideSystem>().ShowAll = !_window.SubFloor.Pressed;
+            client.System<MarkerSystem>().MarkersVisible = !_window.Markers.Pressed;
+        });
+        await client.WaitRunTicks(2);
+        await client.WaitAssertion(() =>
+        {
+            Assert.That(_window.Light.Pressed, Is.True, "The lighting toggle didn't follow lighting turned on elsewhere.");
+            Assert.That(_window.Fov.Pressed, Is.True, "The FOV toggle didn't follow FOV turned on elsewhere.");
+            Assert.That(_window.SubFloor.Pressed, Is.EqualTo(client.System<SubFloorHideSystem>().ShowAll),
+                "The reveal-under-tiles toggle didn't follow a change made elsewhere.");
+            Assert.That(_window.Markers.Pressed, Is.EqualTo(client.System<MarkerSystem>().MarkersVisible),
+                "The markers toggle didn't follow a change made elsewhere.");
+            Assert.That(_window.PipeSpawners.Pressed, Is.EqualTo(client.System<MarkerSystem>().MarkersVisible),
+                "Showing or hiding every marker elsewhere left the pipe spawner toggle behind.");
+        });
+
+        await client.WaitPost(() => lightManager.Enabled = false);
+        await client.WaitRunTicks(2);
+        await client.WaitAssertion(() =>
+        {
+            Assert.That(_window.Light.Pressed, Is.False, "The lighting toggle didn't follow lighting turned off elsewhere.");
+            Assert.That(_window.Fov.Disabled, Is.True, "Lighting turned off elsewhere left its children enabled.");
+            Assert.That(_window.Fov.Pressed, Is.True, "A child lost its own setting when its group was turned off elsewhere.");
+        });
+
+        await client.WaitPost(() => lightManager.Enabled = true);
+        await client.WaitRunTicks(2);
+        await client.WaitAssertion(() =>
+        {
+            Assert.That(_window.Fov.Disabled, Is.False);
+            Assert.That(eyeManager.CurrentEye.DrawFov, Is.True, "Lighting turned back on elsewhere didn't bring FOV back.");
+        });
     }
 
     [Test]

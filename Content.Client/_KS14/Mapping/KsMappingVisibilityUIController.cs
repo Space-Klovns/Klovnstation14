@@ -11,6 +11,7 @@ using Robust.Client.UserInterface.Controls;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Mapping;
 
@@ -22,6 +23,10 @@ namespace Content.Client._KS14.Mapping;
 /// Toggles form groups (<see cref="Groups"/>). A toggle is in effect only while it and every group above it are on;
 /// while a group is off its children are disabled and keep their own setting for when it comes back on. Every press
 /// re-applies the whole tree, so the order things were toggled in never matters.
+/// <para>
+/// The client-wide settings (lighting, FOV, shadows, markers, revealing under tiles) can also be changed by commands
+/// and the sandbox panel while the window is open. The window follows them: see <see cref="FrameUpdate"/>.
+/// </para>
 /// </remarks>
 public sealed partial class KsMappingVisibilityUIController : UIController
 {
@@ -46,6 +51,14 @@ public sealed partial class KsMappingVisibilityUIController : UIController
     private bool _initialMarkers;
     private bool _initialSubfloor;
     private bool _capturedSettings;
+
+    /// <summary>
+    /// The client-wide settings as they were after this window last set them, to notice when something else changes
+    /// one.
+    /// </summary>
+    private Settings _lastSeen;
+
+    private readonly record struct Settings(bool Light, bool Fov, bool Shadows, bool Markers, bool SubFloor);
 
     private static readonly ProtoId<TagPrototype> WallTag = "Wall";
     private static readonly ProtoId<TagPrototype> PipeShapeSpawnerTag = "KsPipeShapeSpawner";
@@ -143,6 +156,52 @@ public sealed partial class KsMappingVisibilityUIController : UIController
         window.Atmos.Pressed = true;
 
         RefreshDisabled();
+        _lastSeen = ReadSettings();
+    }
+
+    private Settings ReadSettings()
+    {
+        return new Settings(
+            _lightManager.Enabled,
+            _eyeManager.CurrentEye.DrawFov,
+            _lightManager.DrawShadows,
+            _entitySystemManager.GetEntitySystem<MarkerSystem>().MarkersVisible,
+            _entitySystemManager.GetEntitySystem<SubFloorHideSystem>().ShowAll);
+    }
+
+    /// <summary>
+    /// Follows a client-wide setting changed by something other than this window: its toggle takes the new value, and
+    /// everything is re-applied, so a group turned back on brings back its children.
+    /// </summary>
+    /// <remarks>
+    /// Polled, as the engine raises nothing when lighting, FOV or shadows change, and the current eye itself can change.
+    /// Five reads a frame, and only while the window is open.
+    /// </remarks>
+    public override void FrameUpdate(FrameEventArgs args)
+    {
+        if (_window is not { IsOpen: true } window || !_capturedSettings)
+            return;
+
+        var seen = ReadSettings();
+        if (seen == _lastSeen)
+            return;
+
+        if (seen.Light != _lastSeen.Light)
+            window.Light.Pressed = seen.Light;
+        if (seen.Fov != _lastSeen.Fov)
+            window.Fov.Pressed = seen.Fov;
+        if (seen.Shadows != _lastSeen.Shadows)
+            window.Shadows.Pressed = seen.Shadows;
+        if (seen.SubFloor != _lastSeen.SubFloor)
+            window.SubFloor.Pressed = seen.SubFloor;
+        if (seen.Markers != _lastSeen.Markers)
+        {
+            // Showing or hiding markers from outside covers every marker, the pipe spawners included.
+            window.Markers.Pressed = seen.Markers;
+            window.PipeSpawners.Pressed = seen.Markers;
+        }
+
+        Apply();
     }
 
     /// <summary>
@@ -193,6 +252,9 @@ public sealed partial class KsMappingVisibilityUIController : UIController
         _entitySystemManager.GetEntitySystem<MarkerSystem>().MarkersVisible = IsOn(window.Markers) || IsOn(window.PipeSpawners);
 
         ApplySprites(window);
+
+        // A toggle whose group is off writes its setting off, so read back what was written, not the toggles.
+        _lastSeen = ReadSettings();
     }
 
     private void ApplySprites(KsMappingVisibilityWindow window)
