@@ -21,6 +21,8 @@
         Slash: 2
         Blunt: 2
         Structural: 4
+      percentilePenetration: # KS14
+        Slash: 0.5
     soundHit:
       path: /Audio/Weapons/chainsaw_rev.ogg
       params:
@@ -38,3 +40,5 @@
   - type: DisarmMalus
   - type: UseDelay
     delay: 1
+  - type: KsHoldOutMelee # KS14
+  - type: KsSweepCombo # KS14

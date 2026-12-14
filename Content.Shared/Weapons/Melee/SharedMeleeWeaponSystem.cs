@@ -71,6 +71,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
     [Dependency] private SharedStaminaSystem _stamina = default!;
     [Dependency] private DamageExamineSystem _damageExamine = default!;
     [Dependency] private SharedColorFlashEffectSystem _colorFlashEffectSystem = default!; // KS14
+    [Dependency] private Content.Shared._KS14.Weapons.Melee.KsSweepComboSystem _ksSweepCombo = default!; // KS14
     [Dependency] private EntityQuery<DamageableComponent> _damageQuery = default!;
 
     private const int AttackMask = (int)(CollisionGroup.MobMask | CollisionGroup.Opaque);
@@ -477,7 +478,23 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                     throw new NotImplementedException();
             }
 
+            // KS14 start: a sweep combo swings across its own arc
+            /*
             DoLungeAnimation(user, weaponUid, weapon.Angle, TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates)), weapon.Range, animation);
+            */
+            var lungeAngle = weapon.Angle;
+            var lungeCoordinates = TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates));
+
+            if (attack is HeavyAttackEvent && _ksSweepCombo.TryTakeSweep(weaponUid, out var sweepCentre, out var sweepArc))
+            {
+                // The slash runs from +arc/2 to -arc/2, flipped for a left swing.
+                lungeAngle = weapon.SwingLeft ? sweepArc : -sweepArc;
+                var userMap = TransformSystem.GetMapCoordinates(user);
+                lungeCoordinates = userMap.Offset(sweepCentre.ToWorldVec() * weapon.Range);
+            }
+
+            DoLungeAnimation(user, weaponUid, lungeAngle, lungeCoordinates, weapon.Range, animation);
+            // KS14 end
         }
 
         var attackEv = new MeleeAttackEvent(weaponUid);
