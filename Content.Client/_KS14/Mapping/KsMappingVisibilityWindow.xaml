@@ -1,0 +1,46 @@
+<DefaultWindow
+    xmlns="https://spacestation14.io"
+    xmlns:mapping="clr-namespace:Content.Client._KS14.Mapping"
+    xmlns:tg="clr-namespace:Content.Client._KS14.Tgui.Controls"
+    Title="{Loc 'ks-mapping-visibility-window-title'}"
+    Resizable="False"
+    MinWidth="260">
+    <BoxContainer Orientation="Vertical" SeparationOverride="6" Margin="6">
+        <tg:KsTguiSection>
+            <BoxContainer Orientation="Vertical" SeparationOverride="2">
+                <mapping:KsMappingVisibilityButton Name="Light" Text="{Loc 'ks-mapping-visibility-light'}" Access="Public"/>
+                <BoxContainer Orientation="Vertical" SeparationOverride="2" Margin="12 0 0 0">
+                    <mapping:KsMappingVisibilityButton Name="Fov" Text="{Loc 'ks-mapping-visibility-fov'}" Access="Public"/>
+                    <mapping:KsMappingVisibilityButton Name="Shadows" Text="{Loc 'ks-mapping-visibility-shadows'}" Access="Public"/>
+                </BoxContainer>
+            </BoxContainer>
+        </tg:KsTguiSection>
+        <tg:KsTguiSection>
+            <BoxContainer Orientation="Vertical" SeparationOverride="2">
+                <mapping:KsMappingVisibilityButton Name="Entities" Text="{Loc 'ks-mapping-visibility-entities'}" Access="Public"/>
+                <BoxContainer Orientation="Vertical" SeparationOverride="2" Margin="12 0 0 0">
+                    <mapping:KsMappingVisibilityButton Name="Markers" Text="{Loc 'ks-mapping-visibility-markers'}" Access="Public"/>
+                    <mapping:KsMappingVisibilityButton Name="Walls" Text="{Loc 'ks-mapping-visibility-walls'}" Access="Public"/>
+                    <mapping:KsMappingVisibilityButton Name="Airlocks" Text="{Loc 'ks-mapping-visibility-airlocks'}" Access="Public"/>
+                </BoxContainer>
+            </BoxContainer>
+        </tg:KsTguiSection>
+        <tg:KsTguiSection>
+            <mapping:KsMappingVisibilityButton Name="Decals" Text="{Loc 'ks-mapping-visibility-decals'}" Access="Public"/>
+        </tg:KsTguiSection>
+        <tg:KsTguiSection>
+            <BoxContainer Orientation="Vertical" SeparationOverride="2">
+                <mapping:KsMappingVisibilityButton Name="Underfloor" Text="{Loc 'ks-mapping-visibility-underfloor'}" Access="Public"/>
+                <BoxContainer Orientation="Vertical" SeparationOverride="2" Margin="12 0 0 0">
+                    <mapping:KsMappingVisibilityButton Name="SubFloor" Text="{Loc 'ks-mapping-visibility-subfloor'}" Access="Public"/>
+                    <mapping:KsMappingVisibilityButton Name="Cables" Text="{Loc 'ks-mapping-visibility-cables'}" Access="Public"/>
+                    <mapping:KsMappingVisibilityButton Name="Disposal" Text="{Loc 'ks-mapping-visibility-disposal'}" Access="Public"/>
+                    <mapping:KsMappingVisibilityButton Name="Atmos" Text="{Loc 'ks-mapping-visibility-atmos'}" Access="Public"/>
+                </BoxContainer>
+                <BoxContainer Orientation="Vertical" SeparationOverride="2" Margin="24 0 0 0">
+                    <mapping:KsMappingVisibilityButton Name="PipeSpawners" Text="{Loc 'ks-mapping-visibility-pipe-spawners'}" Access="Public"/>
+                </BoxContainer>
+            </BoxContainer>
+        </tg:KsTguiSection>
+    </BoxContainer>
+</DefaultWindow>
