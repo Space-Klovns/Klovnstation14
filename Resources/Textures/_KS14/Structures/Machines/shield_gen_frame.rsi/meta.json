@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/commit/0d9c9a8233dfc3fc55edc538955a761a6328bee0, computer frames modified by Jesse, Machine frames sprites remade by Ubaser; recomposed into a thin strip for the atmospheric shield generator frame",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "frame",
+      "directions": 4
+    },
+    {
+      "name": "box_2",
+      "directions": 4
+    }
+  ]
+}

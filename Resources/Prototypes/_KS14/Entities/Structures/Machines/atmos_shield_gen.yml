@@ -81,6 +81,20 @@
   name: atmospheric shield generator frame
   description: The bare housing of an atmospheric shield generator, narrow enough to stand against a wall.
   components:
+  - type: Sprite
+    sprite: _KS14/Structures/Machines/shield_gen_frame.rsi
+    snapCardinals: false
+    layers:
+    - state: frame
+  - type: ItemMapper
+    mapLayers:
+      # The parent's board layer; ItemMapper takes the layer name as the state name, so this RSI's
+      # box_2 is the board art and the parent's box_2 is never loaded.
+      box_2:
+        minCount: 1
+        whitelist:
+          components:
+          - MachineBoard
   - type: Fixtures
     fixtures:
       fix1:
