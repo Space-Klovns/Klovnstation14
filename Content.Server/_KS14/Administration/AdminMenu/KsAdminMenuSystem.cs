@@ -228,6 +228,15 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
         return IPAddress.TryParse(text, out address);
     }
 
+    /// <summary>
+    ///     Whether a bans page is still sent once the database has answered, with the admin's flags as they are by then: Ban
+    ///         always, and Pii as well when the page was found by an address, which tells who the address belongs to.
+    /// </summary>
+    public static bool MayBeSentBans(AdminFlags flags, bool foundByAddress)
+    {
+        return (flags & AdminFlags.Ban) != 0 && (!foundByAddress || (flags & AdminFlags.Pii) != 0);
+    }
+
     private async Task AnswerBansAsync(int requestId, KsAdminBanQuery query, ICommonSession session, KsAdminMenuPardonResult? pardon = null)
     {
         // Permissions and the session can change while the database works: read them before and again before sending.
@@ -248,7 +257,7 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
             return;
 
         flags = _adminManager.GetAdminData(session, includeDeAdmin: false)?.Flags ?? AdminFlags.None;
-        if ((flags & AdminFlags.Ban) == 0 || (byAddress && (flags & AdminFlags.Pii) == 0))
+        if (!MayBeSentBans(flags, byAddress))
             return;
 
         var entries = page.Rows.Select(row => BuildBanEntry(row, flags)).ToList();

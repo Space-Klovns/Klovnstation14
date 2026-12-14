@@ -17,29 +17,9 @@ namespace Content.IntegrationTests.Tests._KS14.Administration.AdminMenu;
 ///     The Players page's logs link opens the admin logs window for an admin who holds the Logs flag, and for no other. Its
 ///         own fixture because the logs window needs a real round in the database.
 /// </summary>
-public sealed class KsAdminMenuOpenLogsTest : GameTest
+public sealed class KsAdminMenuOpenLogsTest : KsAdminMenuTestBase
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true, DummyTicker = false, AdminLogsEnabled = true };
-
-    private async Task BecomeAdminWith(AdminFlags flags)
-    {
-        await OverrideCVar(Side.Server, CCVars.ConsoleLoginLocal, false);
-
-        var admin = new Admin
-        {
-            UserId = ServerSession!.UserId.UserId,
-            Flags = AdminFlagsHelper.FlagsToNames(flags).Select(name => new AdminFlag { Flag = name }).ToList(),
-        };
-        await Server.ResolveDependency<IServerDbManager>().AddAdminAsync(admin);
-
-        var admins = Server.ResolveDependency<IAdminManager>();
-        await Server.WaitPost(() => admins.ReloadAdmin(ServerSession!));
-        for (var i = 0; i < 300 && admins.GetAdminData(ServerSession!) == null; i++)
-            await Pair.RunTicksSync(1);
-
-        Assert.That(admins.GetAdminData(ServerSession!)?.Flags, Is.EqualTo(flags));
-        await Pair.RunTicksSync(10);
-    }
 
     private async Task<bool> LogsWindowOpens()
     {

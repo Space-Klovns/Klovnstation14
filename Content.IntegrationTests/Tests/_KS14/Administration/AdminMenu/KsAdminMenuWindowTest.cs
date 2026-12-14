@@ -1,5 +1,5 @@
-using System.Collections.Generic;
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
@@ -37,18 +37,8 @@ namespace Content.IntegrationTests.Tests._KS14.Administration.AdminMenu;
 ///         and its links do what they say.
 /// </summary>
 [TestOf(typeof(KsAdminMenuWindow))]
-public sealed class KsAdminMenuWindowTest : GameTest
+public sealed class KsAdminMenuWindowTest : KsAdminMenuTestBase
 {
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
-
-    private KsAdminMenuWindow GetMenu()
-    {
-        var controller = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<AdminUIController>();
-        return (KsAdminMenuWindow) typeof(AdminUIController)
-            .GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(controller)!;
-    }
-
     private async Task Toggle()
     {
         await Client.WaitPost(() =>
@@ -60,11 +50,7 @@ public sealed class KsAdminMenuWindowTest : GameTest
         await Pair.RunTicksSync(10);
     }
 
-    private async Task Promote()
-    {
-        await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().PromoteHost(ServerSession!));
-        await Pair.RunTicksSync(10);
-    }
+    private Task Promote() => BecomeFullAdmin();
 
     [Test]
     public async Task TheMenuKeyOpensTheForkWindowWholeOnScreen()
@@ -108,24 +94,6 @@ public sealed class KsAdminMenuWindowTest : GameTest
         });
     }
 
-    private async Task BecomeAdminWith(AdminFlags flags)
-    {
-        await OverrideCVar(Side.Server, CCVars.ConsoleLoginLocal, false);
-        var admin = new Admin
-        {
-            UserId = ServerSession!.UserId.UserId,
-            Flags = AdminFlagsHelper.FlagsToNames(flags).Select(name => new AdminFlag { Flag = name }).ToList(),
-        };
-        await Server.ResolveDependency<IServerDbManager>().AddAdminAsync(admin);
-
-        var admins = Server.ResolveDependency<IAdminManager>();
-        await Server.WaitPost(() => admins.ReloadAdmin(ServerSession!));
-        for (var i = 0; i < 300 && admins.GetAdminData(ServerSession!) == null; i++)
-            await Pair.RunTicksSync(1);
-
-        await Pair.RunTicksSync(10);
-    }
-
     [Test]
     public async Task TheAddressColumnIsThereOnlyWithPii()
     {
@@ -143,15 +111,7 @@ public sealed class KsAdminMenuWindowTest : GameTest
         });
 
         // Gaining the flag adds the column to the page that is already built.
-        var admins = Server.ResolveDependency<IAdminManager>();
-        var db = Server.ResolveDependency<IServerDbManager>();
-        await db.RemoveAdminAsync(ServerSession!.UserId);
-        await db.AddAdminAsync(new Admin
-        {
-            UserId = ServerSession!.UserId.UserId,
-            Flags = AdminFlagsHelper.FlagsToNames(AdminFlags.Admin | AdminFlags.Ban | AdminFlags.Pii).Select(name => new AdminFlag { Flag = name }).ToList(),
-        });
-        await Server.WaitPost(() => admins.ReloadAdmin(ServerSession!));
+        await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Ban | AdminFlags.Pii);
         await Pair.RunTicksSync(30);
 
         await Client.WaitAssertion(() =>
@@ -304,16 +264,6 @@ public sealed class KsAdminMenuWindowTest : GameTest
         var windows = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsAdminPlayerDetailsWindow>().ToList();
         Assert.That(windows, Has.Count.EqualTo(1), "two answers, one window");
         Assert.That(windows[0].IsOpen);
-    }
-
-    private static IEnumerable<Control> Descendants(Control control)
-    {
-        yield return control;
-        foreach (var child in control.Children)
-        {
-            foreach (var descendant in Descendants(child))
-                yield return descendant;
-        }
     }
 
     private async Task Press(Control control)

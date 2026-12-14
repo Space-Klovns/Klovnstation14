@@ -24,10 +24,8 @@ namespace Content.IntegrationTests.Tests._KS14.Administration.AdminMenu;
 ///     The F7 menu's requests are answered for an active admin and nobody else, and no faster than the menu ever asks.
 /// </summary>
 [TestOf(typeof(ServerMenuSystem))]
-public sealed class KsAdminMenuPermissionTest : GameTest
+public sealed class KsAdminMenuPermissionTest : KsAdminMenuTestBase
 {
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
-
     private int _answers;
 
     private async Task<int> Ask(int requests)
@@ -55,13 +53,16 @@ public sealed class KsAdminMenuPermissionTest : GameTest
     public async Task CountAnswers()
     {
         _answers = 0;
-        await Client.WaitPost(() => Client.System<ClientMenuSystem>().PlayersUpdated += () => _answers++);
+        var system = Client.System<ClientMenuSystem>();
+        Action counter = () => _answers++;
+        await Client.WaitPost(() => system.PlayersUpdated += counter);
+        AddCleanUp(() => Client.WaitPost(() => system.PlayersUpdated -= counter));
     }
 
     [Test]
     public async Task AnAdminIsAnsweredWithTheRoundInfo()
     {
-        await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().PromoteHost(ServerSession!));
+        await BecomeFullAdmin();
         await Pair.RunTicksSync(5);
 
         Assert.That(await Ask(1), Is.EqualTo(1), "an admin is answered");
@@ -78,7 +79,7 @@ public sealed class KsAdminMenuPermissionTest : GameTest
     public async Task ADeAdminnedAdminIsNotAnswered()
     {
         var admins = Server.ResolveDependency<IAdminManager>();
-        await Server.WaitPost(() => admins.PromoteHost(ServerSession!));
+        await BecomeFullAdmin();
         await Pair.RunTicksSync(5);
         Assert.That(await Ask(1), Is.EqualTo(1), "answered while an admin");
 
@@ -94,7 +95,7 @@ public sealed class KsAdminMenuPermissionTest : GameTest
     [Test]
     public async Task RequestsCloserThanTheGapAreAnsweredOnce()
     {
-        await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().PromoteHost(ServerSession!));
+        await BecomeFullAdmin();
         await Pair.RunTicksSync(5);
 
         var before = _answers;
@@ -108,32 +109,6 @@ public sealed class KsAdminMenuPermissionTest : GameTest
         Assert.That(await Ask(1), Is.EqualTo(1), "after the gap the server answers again");
     }
 
-    /// <summary>
-    ///     Makes the connected player an admin the way a real one is made: a row in the database, then a reload. The local
-    ///         connection is not promoted to host on the way.
-    /// </summary>
-    private async Task BecomeAdminWith(AdminFlags flags)
-    {
-        await OverrideCVar(Side.Server, CCVars.ConsoleLoginLocal, false);
-
-        var admin = new Admin
-        {
-            UserId = ServerSession!.UserId.UserId,
-            Flags = AdminFlagsHelper.FlagsToNames(flags).Select(name => new AdminFlag { Flag = name }).ToList(),
-        };
-        await Server.ResolveDependency<IServerDbManager>().AddAdminAsync(admin);
-
-        var admins = Server.ResolveDependency<IAdminManager>();
-        await Server.WaitPost(() => admins.ReloadAdmin(ServerSession!));
-
-        // The reload waits on the database, off the game thread.
-        for (var i = 0; i < 300 && admins.GetAdminData(ServerSession!) == null; i++)
-            await Pair.RunTicksSync(1);
-
-        Assert.That(admins.GetAdminData(ServerSession!)?.Flags, Is.EqualTo(flags), "the database admin was loaded with exactly those flags");
-        await Pair.RunTicksSync(10);
-    }
-
     private async Task<KsAdminMenuPlayerExtras> OwnExtras()
     {
         await WaitOutTheGap();
@@ -145,7 +120,7 @@ public sealed class KsAdminMenuPermissionTest : GameTest
     [Test]
     public async Task AHostIsSentTheAddressAndEveryFlaggedField()
     {
-        await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().PromoteHost(ServerSession!));
+        await BecomeFullAdmin();
         await Pair.RunTicksSync(5);
 
         var extras = await OwnExtras();
@@ -209,21 +184,16 @@ public sealed class KsAdminMenuPermissionTest : GameTest
     [Test]
     public async Task OnlyAnAdminWithTheBanFlagIsAnsweredTheBansList()
     {
-        await Client.WaitPost(() => Client.System<ClientMenuSystem>().BansUpdated += () => _bansAnswers++);
+        var system = Client.System<ClientMenuSystem>();
+        Action counter = () => _bansAnswers++;
+        await Client.WaitPost(() => system.BansUpdated += counter);
+        AddCleanUp(() => Client.WaitPost(() => system.BansUpdated -= counter));
 
         await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Logs);
         Assert.That(await AskBans(), Is.EqualTo(0), "an admin without Ban is not told the bans");
 
         // The same account, given the flag.
-        var db = Server.ResolveDependency<IServerDbManager>();
-        await db.RemoveAdminAsync(ServerSession!.UserId);
-        await db.AddAdminAsync(new Admin
-        {
-            UserId = ServerSession!.UserId.UserId,
-            Flags = AdminFlagsHelper.FlagsToNames(AdminFlags.Admin | AdminFlags.Ban).Select(name => new AdminFlag { Flag = name }).ToList(),
-        });
-        await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().ReloadAdmin(ServerSession!));
-        await Pair.RunTicksSync(30);
+        await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Ban);
 
         await WaitOutTheBansGap();
         Assert.That(await AskBans(), Is.EqualTo(1), "with Ban the same request is answered");
@@ -244,6 +214,20 @@ public sealed class KsAdminMenuPermissionTest : GameTest
             Assert.That(ServerMenuSystem.TryParseAddressSearch("203.0.113.7", out var address), Is.True);
             Assert.That(address?.ToString(), Is.EqualTo("203.0.113.7"));
             Assert.That(ServerMenuSystem.TryParseAddressSearch("::1", out _), Is.True);
+        });
+    }
+
+    [Test]
+    public void APageFoundByAddressIsNotSentOnceTheAdminLosesPii()
+    {
+        // The flags are read again after the database answers, so these are the flags as they are by then.
+        Assert.Multiple(() =>
+        {
+            Assert.That(ServerMenuSystem.MayBeSentBans(AdminFlags.Ban | AdminFlags.Pii, foundByAddress: true), Is.True);
+            Assert.That(ServerMenuSystem.MayBeSentBans(AdminFlags.Ban, foundByAddress: true), Is.False, "Pii was revoked while the database worked");
+            Assert.That(ServerMenuSystem.MayBeSentBans(AdminFlags.Ban, foundByAddress: false), Is.True, "a search that is no address needs no Pii");
+            Assert.That(ServerMenuSystem.MayBeSentBans(AdminFlags.Pii, foundByAddress: true), Is.False, "and nothing is sent without Ban");
+            Assert.That(ServerMenuSystem.MayBeSentBans(AdminFlags.None, foundByAddress: false), Is.False);
         });
     }
 
@@ -271,7 +255,7 @@ public sealed class KsAdminMenuPermissionTest : GameTest
     [Test]
     public async Task PardonsQueueUpToTheLimitAndTheRestAreDropped()
     {
-        await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().PromoteHost(ServerSession!));
+        await BecomeFullAdmin();
         await Pair.RunTicksSync(5);
         var db = Server.ResolveDependency<IServerDbManager>();
 
@@ -303,7 +287,7 @@ public sealed class KsAdminMenuPermissionTest : GameTest
     [Test]
     public async Task APardonIsAnsweredWithWhatBecameOfIt()
     {
-        await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().PromoteHost(ServerSession!));
+        await BecomeFullAdmin();
         await Pair.RunTicksSync(5);
         var id = await AddServerBan("to pardon");
         var system = Client.System<ClientMenuSystem>();

@@ -31,49 +31,12 @@ namespace Content.IntegrationTests.Tests._KS14.Administration.AdminMenu;
 ///         may read bans, and no column title or cell of the Players or Bans page is cut off.
 /// </summary>
 [TestOf(typeof(KsAdminBansTab))]
-public sealed class KsAdminMenuBansTabTest : GameTest
+public sealed class KsAdminMenuBansTabTest : KsAdminMenuTestBase
 {
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
-
     private readonly string _tag = "kstag" + Guid.NewGuid().ToString("N")[..8];
     private IServerDbManager _db = default!;
 
-    private KsAdminMenuWindow GetMenu()
-    {
-        var controller = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<AdminUIController>();
-        return (KsAdminMenuWindow) typeof(AdminUIController)
-            .GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(controller)!;
-    }
-
-    private async Task Promote()
-    {
-        await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().PromoteHost(ServerSession!));
-        await Pair.RunTicksSync(10);
-    }
-
-    private bool _isAdmin;
-
-    /// <summary>
-    ///     Makes the test's player an admin with exactly these flags, replacing any it had.
-    /// </summary>
-    private async Task BecomeAdmin(AdminFlags flags)
-    {
-        await OverrideCVar(Side.Server, CCVars.ConsoleLoginLocal, false);
-        var db = Server.ResolveDependency<IServerDbManager>();
-        var admins = Server.ResolveDependency<IAdminManager>();
-        if (_isAdmin)
-            await db.RemoveAdminAsync(ServerSession!.UserId);
-
-        _isAdmin = true;
-        await db.AddAdminAsync(new Admin
-        {
-            UserId = ServerSession!.UserId.UserId,
-            Flags = AdminFlagsHelper.FlagsToNames(flags).Select(name => new AdminFlag { Flag = name }).ToList(),
-        });
-        await Server.WaitPost(() => admins.ReloadAdmin(ServerSession!));
-        await Pair.RunTicksSync(30);
-    }
+    private Task Promote() => BecomeFullAdmin();
 
     private async Task<(Guid Id, string Name)> AddAccount(string name)
     {
@@ -200,10 +163,10 @@ public sealed class KsAdminMenuBansTabTest : GameTest
             return system.LastBans!.Bans.Select(entry => entry.Ban.Id).ToList();
         }
 
-        await BecomeAdmin(AdminFlags.Admin | AdminFlags.Ban | AdminFlags.Pii);
+        await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Ban | AdminFlags.Pii);
         Assert.That(await Search(), Is.EqualTo(new List<int?> { banId }), "an admin with Pii finds the ban by the address it covers");
 
-        await BecomeAdmin(AdminFlags.Admin | AdminFlags.Ban);
+        await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Ban);
         Assert.That(await Search(), Is.Empty, "without Pii the address is only text, and finds nothing");
     }
 
@@ -211,7 +174,7 @@ public sealed class KsAdminMenuBansTabTest : GameTest
     public async Task APardonFromAnAdminWithoutTheBanFlagPardonsNothing()
     {
         _db = Server.ResolveDependency<IServerDbManager>();
-        await BecomeAdmin(AdminFlags.Admin | AdminFlags.Logs);
+        await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Logs);
         var account = await AddAccount("banned");
         var banId = await AddBan(account.Id, $"not to pardon {_tag}");
 
@@ -243,11 +206,11 @@ public sealed class KsAdminMenuBansTabTest : GameTest
     public async Task TheBansTabIsThereOnlyWithTheBanFlag()
     {
 
-        await BecomeAdmin(AdminFlags.Admin | AdminFlags.Logs);
+        await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Logs);
         var menu = GetMenu();
         await Client.WaitAssertion(() => Assert.That(BansTabItemVisible(menu), Is.False, "no Ban flag, no Bans tab"));
 
-        await BecomeAdmin(AdminFlags.Admin | AdminFlags.Ban);
+        await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Ban);
         await Client.WaitAssertion(() => Assert.That(BansTabItemVisible(menu), Is.True, "the flag brings the tab"));
     }
 
@@ -278,16 +241,6 @@ public sealed class KsAdminMenuBansTabTest : GameTest
         }
 
         return cut;
-    }
-
-    private static IEnumerable<Control> Descendants(Control control)
-    {
-        yield return control;
-        foreach (var child in control.Children)
-        {
-            foreach (var descendant in Descendants(child))
-                yield return descendant;
-        }
     }
 
     [TestCase(true)]

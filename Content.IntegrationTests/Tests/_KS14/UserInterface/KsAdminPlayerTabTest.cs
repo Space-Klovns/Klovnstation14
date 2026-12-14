@@ -40,10 +40,7 @@ public sealed class KsAdminPlayerTabTest : GameTest
         KsAdminMenuWindow menu = default!;
         await Client.WaitPost(() =>
         {
-            var controller = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<AdminUIController>();
-            menu = (KsAdminMenuWindow) typeof(AdminUIController)
-                .GetField("_window", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                .GetValue(controller)!;
+            menu = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<AdminUIController>().KsMenuWindow!;
             Assert.That(menu, Is.Not.Null, "the controller made its window on entering the game");
         });
         await Server.AddDummySessions(Dummies);
@@ -80,9 +77,12 @@ public sealed class KsAdminPlayerTabTest : GameTest
         });
     }
 
+
     /// <summary>
-    ///     A handful of players in a short window, as in the issue: five players and four rows, with no scrollbar to reach
-    ///         the fifth. At every height, each player has a row that is either in sight or can be scrolled to.
+    ///     A handful of players in a short window, as in the issue: one more player than the list has rows for at the
+    ///         window's smallest height, with no scrollbar to reach the last. At every height, each player has a row that is
+    ///         either in sight or can be scrolled to. The number of players is worked out from the list, so the sweep keeps
+    ///         reaching the boundary when the window's size or the rows' height change.
     /// </summary>
     [TestCase(false, 1f)]
     [TestCase(false, 1.25f)]
@@ -90,21 +90,13 @@ public sealed class KsAdminPlayerTabTest : GameTest
     [TestCase(true, 1.25f)]
     public async Task EveryPlayerFitsOrCanBeScrolledTo(bool tgui, float uiScale)
     {
-        const int few = 4;
-
         await OverrideCVar(Side.Client, KsCCVars.TguiStyle, tgui);
         await OverrideCVar(Side.Client, CVars.ResAutoScaleEnabled, false);
         await OverrideCVar(Side.Client, CVars.DisplayUIScale, uiScale);
 
         KsAdminMenuWindow menu = default!;
-        await Client.WaitPost(() =>
-        {
-            var controller = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<AdminUIController>();
-            menu = (KsAdminMenuWindow) typeof(AdminUIController)
-                .GetField("_window", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                .GetValue(controller)!;
-        });
-        await Server.AddDummySessions(few);
+        await Client.WaitPost(() => menu = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<AdminUIController>().KsMenuWindow!);
+        await Server.AddDummySessions(1);
         await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().PromoteHost(ServerSession!));
         await Pair.RunTicksSync(20);
 
@@ -113,15 +105,37 @@ public sealed class KsAdminPlayerTabTest : GameTest
         {
             menu.OpenCentered();
             menu.ShowPage(KsAdminMenuPage.Players);
+            menu.SetSize = new System.Numerics.Vector2(menu.MinSize.X, menu.MinSize.Y);
         });
         await Pair.RunTicksSync(10);
 
+        // Two rows tell the row height and what lies between rows; the list's height then says how many rows fit.
+        var fit = 0;
+        await Client.WaitPost(() =>
+        {
+            var list = tab.SearchList;
+            var rows = list.Children.OfType<ListContainerButton>().OrderBy(row => row.Index).ToList();
+            Assert.That(rows, Has.Count.EqualTo(2), "the host and one dummy");
+            var pitch = rows[1].Position.Y - rows[0].Position.Y;
+            var gap = pitch - rows[0].Size.Y;
+            fit = (int) MathF.Floor((list.Size.Y + gap) / pitch);
+        });
+        Assert.That(fit, Is.GreaterThan(1), "the smallest window shows at least two rows");
+
+        // One more player than rows fit: the list overflows at the smallest height and stops at some taller one.
+        await Server.AddDummySessions(fit - 1);
+        await Pair.RunTicksSync(20);
+
         var players = 0;
         await Client.WaitPost(() => players = tab.SearchList.Data.Count);
-        Assert.That(players, Is.EqualTo(few + 1), "every player, the host included, is in the list's data");
+        Assert.That(players, Is.EqualTo(fit + 1), "every player, the host included, is in the list's data");
 
-        for (var height = (int) menu.MinSize.Y; height <= 520; height += 10)
+        var hiddenSteps = 0;
+        var overflowedAtTheSmallest = false;
+        for (var height = (int) menu.MinSize.Y; hiddenSteps < 3; height += 10)
         {
+            Assert.That(height, Is.LessThan(5000), "the scrollbar never went away");
+
             var windowHeight = height;
             await Client.WaitPost(() => menu.SetSize = new System.Numerics.Vector2(menu.MinSize.X, windowHeight));
             await Pair.RunTicksSync(5);
@@ -137,6 +151,11 @@ public sealed class KsAdminPlayerTabTest : GameTest
             if (scrolls)
                 await Pair.RunTicksSync(5);
 
+            if (windowHeight == (int) menu.MinSize.Y)
+                overflowedAtTheSmallest = scrolls;
+
+            hiddenSteps = scrolls ? 0 : hiddenSteps + 1;
+
             await Client.WaitAssertion(() =>
             {
                 var list = tab.SearchList;
@@ -148,6 +167,7 @@ public sealed class KsAdminPlayerTabTest : GameTest
             });
         }
 
+        Assert.That(overflowedAtTheSmallest, "one player more than the rows that fit overflows at the smallest height, so the sweep crosses the boundary");
         await Client.WaitPost(() => menu.Close());
     }
 }

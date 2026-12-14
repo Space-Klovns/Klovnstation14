@@ -28,7 +28,7 @@ public sealed class KsAdminMenuPlayerRecordsTest : GameTest
         return id;
     }
 
-    private Task<int> AddBan(Guid player, string reason, DateTimeOffset banTime, DateTimeOffset? expires = null, BanType type = BanType.Server)
+    private async Task<int> AddBan(Guid player, string reason, DateTimeOffset banTime, DateTimeOffset? expires = null, BanType type = BanType.Server)
     {
         var ban = new BanDef(
             null,
@@ -46,7 +46,7 @@ public sealed class KsAdminMenuPlayerRecordsTest : GameTest
             null,
             roles: type == BanType.Role ? [new BanRoleDef("Job", "Captain")] : null);
 
-        return Task.Run(async () => (await _db.AddBanAsync(ban)).Id!.Value);
+        return (await _db.AddBanAsync(ban)).Id!.Value;
     }
 
     [Test]
