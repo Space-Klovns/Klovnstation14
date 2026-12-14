@@ -1,0 +1,13 @@
+rmc14-mapping-assets = RMC14
+rmc14-mapping-walls = Стены
+rmc14-mapping-airlocks = Шлюзы
+rmc14-mapping-decor = Декор
+rmc14-mapping-furniture = Мебель и растения
+rmc14-mapping-decorbanners = Флаги
+rmc14-mapping-decorsigns = Таблички
+rmc14-mapping-decorposters = Постеры
+rmc14-mapping-decorwallprops = Настенный декор
+rmc14-mapping-furnitureplants = Растения
+rmc14-mapping-furniturebeds = Кровати
+rmc14-mapping-furniturecouches = Диваны
+rmc14-mapping-furniturechairs = Стулья

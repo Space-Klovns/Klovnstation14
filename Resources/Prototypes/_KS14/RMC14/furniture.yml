@@ -1,0 +1,891 @@
+# RMC furniture and plants use existing local behavior.
+- type: entity
+  id: RMC14FurnitureCMPottedPlant0
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant0
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: applebush
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant1
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant1
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_1
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant2
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant2
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_2
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant3
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant3
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_3
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant4
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant4
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_4
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant5
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant5
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_5
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant6
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant6
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_6
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant7
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant7
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_7
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant8
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant8
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_8
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant9
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant9
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_9
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant10
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant10
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_10
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant11
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant11
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_11
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant12
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant12
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_12
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant13
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant13
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_13
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant14
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant14
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_14
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant15
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant15
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_15
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant16
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant16
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_16
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant17
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant17
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_17
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant18
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant18
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_18
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant19
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant19
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_19
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant20
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant20
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_20
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant21
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant21
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_21
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant22
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant22
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_22
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant23
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant23
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_23
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant24
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant24
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_24
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant25
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant25
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_25
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant26
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant26
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_26
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant27
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant27
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_27
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant28
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant28
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_28
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant29
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant29
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_29
+
+- type: entity
+  id: RMC14FurnitureCMPottedPlant30
+  parent: PottedPlantBase
+  name: RMC14 Potted Plant30
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/potted_plants.rsi
+    state: pottedplant_30
+
+- type: entity
+  id: RMC14FurnitureCMChairFolded
+  parent: SeatBase
+  name: RMC14 Chair Folded
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/folding_chair.rsi
+    state: chair
+
+- type: entity
+  id: RMC14FurnitureCMChairAlt
+  parent: SeatBase
+  name: RMC14 Chair Alt
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: chair_alt
+
+- type: entity
+  id: RMC14FurnitureRMCStool
+  parent: SeatBase
+  name: RMC14 Stool
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: stool
+
+- type: entity
+  id: RMC14FurnitureRMCStoolRed
+  parent: SeatBase
+  name: RMC14 Stool Red
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: stool_red
+
+- type: entity
+  id: RMC14FurnitureCMChairComfy
+  parent: SeatBase
+  name: RMC14 Chair Comfy
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyARES
+  parent: SeatBase
+  name: RMC14 Chair Comfy ARES
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_ares
+
+- type: entity
+  id: RMC14FurnitureRMCChairComfyAI
+  parent: SeatBase
+  name: RMC14 Chair Comfy AI
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: ai_interface_chair
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyBeige
+  parent: SeatBase
+  name: RMC14 Chair Comfy Beige
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_beige
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyBlack
+  parent: SeatBase
+  name: RMC14 Chair Comfy Black
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_black
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyBlue
+  parent: SeatBase
+  name: RMC14 Chair Comfy Blue
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_blue
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyLime
+  parent: SeatBase
+  name: RMC14 Chair Comfy Lime
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_lime
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyOrange
+  parent: SeatBase
+  name: RMC14 Chair Comfy Orange
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_orange
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyTeal
+  parent: SeatBase
+  name: RMC14 Chair Comfy Teal
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_teal
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyAlpha
+  parent: SeatBase
+  name: RMC14 Chair Comfy Alpha
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_alpha
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyAlphaFreeplace
+  parent: SeatBase
+  name: RMC14 Chair Comfy Alpha Freeplace
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_alpha
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyBravo
+  parent: SeatBase
+  name: RMC14 Chair Comfy Bravo
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_bravo
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyBravoFreeplace
+  parent: SeatBase
+  name: RMC14 Chair Comfy Bravo Freeplace
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_bravo
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyCharlie
+  parent: SeatBase
+  name: RMC14 Chair Comfy Charlie
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_charlie
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyCharlieFreeplace
+  parent: SeatBase
+  name: RMC14 Chair Comfy Charlie Freeplace
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_charlie
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyDelta
+  parent: SeatBase
+  name: RMC14 Chair Comfy Delta
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_delta
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyDeltaFreeplace
+  parent: SeatBase
+  name: RMC14 Chair Comfy Delta Freeplace
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_delta
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyEcho
+  parent: SeatBase
+  name: RMC14 Chair Comfy Echo
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_echo
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyEchoFreeplace
+  parent: SeatBase
+  name: RMC14 Chair Comfy Echo Freeplace
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_echo
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyFoxtrot
+  parent: SeatBase
+  name: RMC14 Chair Comfy Foxtrot
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_foxtrot
+
+- type: entity
+  id: RMC14FurnitureCMChairComfyFoxtrotFreeplace
+  parent: SeatBase
+  name: RMC14 Chair Comfy Foxtrot Freeplace
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_foxtrot
+
+- type: entity
+  id: RMC14FurnitureRMCChairComfyAlien
+  parent: SeatBase
+  name: RMC14 Chair Comfy Alien
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: comfychair_alien
+
+- type: entity
+  id: RMC14FurnitureRMCSofa
+  parent: SeatBase
+  name: RMC14 Sofa
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/sofa.rsi
+    state: sofa
+
+- type: entity
+  id: RMC14FurnitureRMCSofaRed
+  parent: SeatBase
+  name: RMC14 Sofa Red
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/sofa.rsi
+    state: sofa_red
+
+- type: entity
+  id: RMC14FurnitureRMCSofaBlack
+  parent: SeatBase
+  name: RMC14 Sofa Black
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/sofa.rsi
+    state: sofa_black
+
+- type: entity
+  id: RMC14FurnitureCMChairOfficeDark
+  parent: SeatBase
+  name: RMC14 Chair Office Dark
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: officechair_dark
+
+- type: entity
+  id: RMC14FurnitureCMChairOfficeWhite
+  parent: SeatBase
+  name: RMC14 Chair Office White
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: officechair_white
+
+- type: entity
+  id: RMC14FurnitureCMChairWood
+  parent: SeatBase
+  name: RMC14 Chair Wood
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: wooden_chair
+
+- type: entity
+  id: RMC14FurnitureCMChairWoodWings
+  parent: SeatBase
+  name: RMC14 Chair Wood Wings
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/chairs.rsi
+    state: wooden_chair_wings
+
+- type: entity
+  id: RMC14FurnitureCMBed
+  parent: Bed
+  name: RMC14 Bed
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: bed
+
+- type: entity
+  id: RMC14FurnitureRMCBedAlt
+  parent: Bed
+  name: RMC14 Bed Alt
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: abed
+
+- type: entity
+  id: RMC14FurnitureRMCBedPsych
+  parent: Bed
+  name: RMC14 Bed Psych
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: psychbed
+
+- type: entity
+  id: RMC14FurnitureRMCBedDingy
+  parent: Bed
+  name: RMC14 Bed Dingy
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: dingy_bed
+
+- type: entity
+  id: RMC14FurnitureRMCBedAlien
+  parent: Bed
+  name: RMC14 Bed Alien
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: alien_bed
+
+- type: entity
+  id: RMC14FurnitureRMCBedBunk
+  parent: Bed
+  name: RMC14 Bed Bunk
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: bunk_black
+
+- type: entity
+  id: RMC14FurnitureRMCBedBunkBlue
+  parent: Bed
+  name: RMC14 Bed Bunk Blue
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: bunk_blue
+
+- type: entity
+  id: RMC14FurnitureRMCBedBunkGreen
+  parent: Bed
+  name: RMC14 Bed Bunk Green
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: bunk_green
+
+- type: entity
+  id: RMC14FurnitureRMCBedBunkGreenUnanchored
+  parent: Bed
+  name: RMC14 Bed Bunk Green Unanchored
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: bunk_green
+
+- type: entity
+  id: RMC14FurnitureRMCBedBunkRed
+  parent: Bed
+  name: RMC14 Bed Bunk Red
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: bunk_red
+
+- type: entity
+  id: RMC14FurnitureRMCBedBunkNoSheets
+  parent: Bed
+  name: RMC14 Bed Bunk No Sheets
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: prisonbed
+
+- type: entity
+  id: RMC14FurnitureRMCBedBunkBrown
+  parent: Bed
+  name: RMC14 Bed Bunk Brown
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/bed.rsi
+    state: bunk_brown
+
+- type: entity
+  id: RMC14FurnitureRMCCouchMid
+  parent: SeatBase
+  name: RMC14 Couch Mid
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/couch.rsi
+    state: couch_mid
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEnd
+  parent: SeatBase
+  name: RMC14 Couch End
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/couch.rsi
+    state: couch_end
+
+- type: entity
+  id: RMC14FurnitureRMCCouchMidAlt
+  parent: SeatBase
+  name: RMC14 Couch Mid Alt
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/couch_alt.rsi
+    state: couch_mid
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndAlt
+  parent: SeatBase
+  name: RMC14 Couch End Alt
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/couch_alt.rsi
+    state: couch_end
+
+- type: entity
+  id: RMC14FurnitureRMCCouchMidRed
+  parent: SeatBase
+  name: RMC14 Couch Mid Red
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/red_couch.rsi
+    state: couch_mid
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndLowerRed
+  parent: SeatBase
+  name: RMC14 Couch End Lower Red
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/red_couch.rsi
+    state: couch_end_lower
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndUpperRed
+  parent: SeatBase
+  name: RMC14 Couch End Upper Red
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/red_couch.rsi
+    state: couch_end_upper
+
+- type: entity
+  id: RMC14FurnitureRMCCouchMidBlack
+  parent: SeatBase
+  name: RMC14 Couch Mid Black
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/black_couch.rsi
+    state: couch_mid
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndLowerBlack
+  parent: SeatBase
+  name: RMC14 Couch End Lower Black
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/black_couch.rsi
+    state: couch_end_lower
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndUpperBlack
+  parent: SeatBase
+  name: RMC14 Couch End Upper Black
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/black_couch.rsi
+    state: couch_end_upper
+
+- type: entity
+  id: RMC14FurnitureRMCCouchMidBrown
+  parent: SeatBase
+  name: RMC14 Couch Mid Brown
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/brown_couch.rsi
+    state: couch_mid
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndLowerBrown
+  parent: SeatBase
+  name: RMC14 Couch End Lower Brown
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/brown_couch.rsi
+    state: couch_end_lower
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndUpperBrown
+  parent: SeatBase
+  name: RMC14 Couch End Upper Brown
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/brown_couch.rsi
+    state: couch_end_upper
+
+- type: entity
+  id: RMC14FurnitureRMCCouchMidBrownAlt
+  parent: SeatBase
+  name: RMC14 Couch Mid Brown Alt
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/brown_couch_alt.rsi
+    state: couch_mid
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndLowerBrownAlt
+  parent: SeatBase
+  name: RMC14 Couch End Lower Brown Alt
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/brown_couch_alt.rsi
+    state: couch_end_lower
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndUpperBrownAlt
+  parent: SeatBase
+  name: RMC14 Couch End Upper Brown Alt
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/brown_couch_alt.rsi
+    state: couch_end_upper
+
+- type: entity
+  id: RMC14FurnitureRMCCouchLeftBar
+  parent: SeatBase
+  name: RMC14 Couch Left Bar
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/couch_bar.rsi
+    state: couch_left
+
+- type: entity
+  id: RMC14FurnitureRMCCouchRightBar
+  parent: SeatBase
+  name: RMC14 Couch Right Bar
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/couch_bar.rsi
+    state: couch_right
+
+- type: entity
+  id: RMC14FurnitureRMCCouchMidTeal
+  parent: SeatBase
+  name: RMC14 Couch Mid Teal
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/teal_couch.rsi
+    state: couch_mid
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndLowerTeal
+  parent: SeatBase
+  name: RMC14 Couch End Lower Teal
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/teal_couch.rsi
+    state: couch_end_lower
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndUpperTeal
+  parent: SeatBase
+  name: RMC14 Couch End Upper Teal
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/teal_couch.rsi
+    state: couch_end_upper
+
+- type: entity
+  id: RMC14FurnitureRMCCouchMidAltTeal
+  parent: SeatBase
+  name: RMC14 Couch Mid Alt Teal
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/teal_couch_alt.rsi
+    state: couch_mid
+
+- type: entity
+  id: RMC14FurnitureRMCCouchEndAltTeal
+  parent: SeatBase
+  name: RMC14 Couch End Alt Teal
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Furniture/Couches/teal_couch_alt.rsi
+    state: couch_end

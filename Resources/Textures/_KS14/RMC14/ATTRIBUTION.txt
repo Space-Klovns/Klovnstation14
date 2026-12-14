@@ -1,0 +1,6 @@
+RMC-14 asset port
+Source: https://github.com/RMC-14/RMC-14/tree/d1ab2836d2eec345586b53bdd292398558818420/Resources/Textures/_RMC14
+Wall, airlock and decor RSIs retain their original meta.json license and copyright notices.
+RMC-14 states that most assets are CC-BY-SA-3.0 unless stated otherwise. The individual floor PNGs have no separate license metadata in the source checkout.
+License: https://creativecommons.org/licenses/by-sa/3.0/
+RSIs and ungrouped floor PNGs are unchanged. Numbered floor images were assembled left to right into variant sheets using FFmpeg; variant-sources.txt records each source and its order.

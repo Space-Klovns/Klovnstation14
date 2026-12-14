@@ -1,0 +1,2040 @@
+# Wall decorations ported from RMC-14.
+- type: entity
+  id: RMC14BaseDecor
+  parent: BaseSign
+  abstract: true
+  name: RMC14 decor
+
+- type: entity
+  id: RMC14DecorBannersBlankflag
+  parent: RMC14BaseDecor
+  name: RMC14 blankflag banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: blankflag
+
+- type: entity
+  id: RMC14DecorBannersBlankflagWorn
+  parent: RMC14BaseDecor
+  name: RMC14 blankflag worn banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: blankflag_worn
+
+- type: entity
+  id: RMC14DecorBannersClfflag
+  parent: RMC14BaseDecor
+  name: RMC14 clfflag banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: clfflag
+
+- type: entity
+  id: RMC14DecorBannersClfflagWorn
+  parent: RMC14BaseDecor
+  name: RMC14 clfflag worn banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: clfflag_worn
+
+- type: entity
+  id: RMC14DecorBannersUnmcflag
+  parent: RMC14BaseDecor
+  name: RMC14 unmcflag banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: unmcflag
+
+- type: entity
+  id: RMC14DecorBannersUnmcflagWorn
+  parent: RMC14BaseDecor
+  name: RMC14 unmcflag worn banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: unmcflag_worn
+
+- type: entity
+  id: RMC14DecorBannersSppflag
+  parent: RMC14BaseDecor
+  name: RMC14 sppflag banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: sppflag
+
+- type: entity
+  id: RMC14DecorBannersSppflagWorn
+  parent: RMC14BaseDecor
+  name: RMC14 sppflag worn banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: sppflag_worn
+
+- type: entity
+  id: RMC14DecorBannersTseflag
+  parent: RMC14BaseDecor
+  name: RMC14 tseflag banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: tseflag
+
+- type: entity
+  id: RMC14DecorBannersTseflagWorn
+  parent: RMC14BaseDecor
+  name: RMC14 tseflag worn banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: tseflag_worn
+
+- type: entity
+  id: RMC14DecorBannersUnflag
+  parent: RMC14BaseDecor
+  name: RMC14 unflag banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: unflag
+
+- type: entity
+  id: RMC14DecorBannersUnflagWorn
+  parent: RMC14BaseDecor
+  name: RMC14 unflag worn banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: unflag_worn
+
+- type: entity
+  id: RMC14DecorBannersWeyaflag
+  parent: RMC14BaseDecor
+  name: RMC14 weyaflag banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: weyaflag
+
+- type: entity
+  id: RMC14DecorBannersTseflagAlt
+  parent: RMC14BaseDecor
+  name: RMC14 tseflag alt banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: tseflag_alt
+
+- type: entity
+  id: RMC14DecorBannersSteveBirthday
+  parent: RMC14BaseDecor
+  name: RMC14 steve birthday banners
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/banners.rsi
+    state: steve_birthday
+
+- type: entity
+  id: RMC14DecorSemioticsAirlock
+  parent: RMC14BaseDecor
+  name: RMC14 airlock semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: airlock
+
+- type: entity
+  id: RMC14DecorSemioticsAirtraffictower
+  parent: RMC14BaseDecor
+  name: RMC14 airtraffictower semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: airtraffictower
+
+- type: entity
+  id: RMC14DecorSemioticsAmmo
+  parent: RMC14BaseDecor
+  name: RMC14 ammo semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: ammo
+
+- type: entity
+  id: RMC14DecorSemioticsAnalysislab
+  parent: RMC14BaseDecor
+  name: RMC14 analysislab semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: analysislab
+
+- type: entity
+  id: RMC14DecorSemioticsAstronics
+  parent: RMC14BaseDecor
+  name: RMC14 astronics semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: astronics
+
+- type: entity
+  id: RMC14DecorSemioticsAutodoc
+  parent: RMC14BaseDecor
+  name: RMC14 autodoc semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: autodoc
+
+- type: entity
+  id: RMC14DecorSemioticsAutoopenclose
+  parent: RMC14BaseDecor
+  name: RMC14 autoopenclose semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: autoopenclose
+
+- type: entity
+  id: RMC14DecorSemioticsBathmens
+  parent: RMC14BaseDecor
+  name: RMC14 bathmens semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: bathmens
+
+- type: entity
+  id: RMC14DecorSemioticsBathunisex
+  parent: RMC14BaseDecor
+  name: RMC14 bathunisex semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: bathunisex
+
+- type: entity
+  id: RMC14DecorSemioticsBathwomens
+  parent: RMC14BaseDecor
+  name: RMC14 bathwomens semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: bathwomens
+
+- type: entity
+  id: RMC14DecorSemioticsBiohazard
+  parent: RMC14BaseDecor
+  name: RMC14 biohazard semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: biohazard
+
+- type: entity
+  id: RMC14DecorSemioticsBiolab
+  parent: RMC14BaseDecor
+  name: RMC14 biolab semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: biolab
+
+- type: entity
+  id: RMC14DecorSemioticsBridge
+  parent: RMC14BaseDecor
+  name: RMC14 bridge semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: bridge
+
+- type: entity
+  id: RMC14DecorSemioticsBulkheaddoor
+  parent: RMC14BaseDecor
+  name: RMC14 bulkheaddoor semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: bulkheaddoor
+
+- type: entity
+  id: RMC14DecorSemioticsChemhaz
+  parent: RMC14BaseDecor
+  name: RMC14 chemhaz semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: chemhaz
+
+- type: entity
+  id: RMC14DecorSemioticsChemlab
+  parent: RMC14BaseDecor
+  name: RMC14 chemlab semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: chemlab
+
+- type: entity
+  id: RMC14DecorSemioticsCoffee
+  parent: RMC14BaseDecor
+  name: RMC14 coffee semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: coffee
+
+- type: entity
+  id: RMC14DecorSemioticsComm
+  parent: RMC14BaseDecor
+  name: RMC14 comm semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: comm
+
+- type: entity
+  id: RMC14DecorSemioticsCommlineconnection
+  parent: RMC14BaseDecor
+  name: RMC14 commlineconnection semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: commlineconnection
+
+- type: entity
+  id: RMC14DecorSemioticsConfroom
+  parent: RMC14BaseDecor
+  name: RMC14 confroom semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: confroom
+
+- type: entity
+  id: RMC14DecorSemioticsCryo
+  parent: RMC14BaseDecor
+  name: RMC14 cryo semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: cryo
+
+- type: entity
+  id: RMC14DecorSemioticsDebarkationlounge
+  parent: RMC14BaseDecor
+  name: RMC14 debarkationlounge semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: debarkationlounge
+
+- type: entity
+  id: RMC14DecorSemioticsDistpipe
+  parent: RMC14BaseDecor
+  name: RMC14 distpipe semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: distpipe
+
+- type: entity
+  id: RMC14DecorSemioticsEast
+  parent: RMC14BaseDecor
+  name: RMC14 east semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: east
+
+- type: entity
+  id: RMC14DecorSemioticsElevator
+  parent: RMC14BaseDecor
+  name: RMC14 elevator semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: elevator
+
+- type: entity
+  id: RMC14DecorSemioticsEscapepod
+  parent: RMC14BaseDecor
+  name: RMC14 escapepod semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: escapepod
+
+- type: entity
+  id: RMC14DecorSemioticsExhaust
+  parent: RMC14BaseDecor
+  name: RMC14 exhaust semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: exhaust
+
+- type: entity
+  id: RMC14DecorSemioticsFibreoptic
+  parent: RMC14BaseDecor
+  name: RMC14 fibreoptic semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: fibreoptic
+
+- type: entity
+  id: RMC14DecorSemioticsFirehaz
+  parent: RMC14BaseDecor
+  name: RMC14 firehaz semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: firehaz
+
+- type: entity
+  id: RMC14DecorSemioticsFiringrange
+  parent: RMC14BaseDecor
+  name: RMC14 firingrange semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: firingrange
+
+- type: entity
+  id: RMC14DecorSemioticsFlightcontrol
+  parent: RMC14BaseDecor
+  name: RMC14 flightcontrol semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: flightcontrol
+
+- type: entity
+  id: RMC14DecorSemioticsFluidhaz
+  parent: RMC14BaseDecor
+  name: RMC14 fluidhaz semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: fluidhaz
+
+- type: entity
+  id: RMC14DecorSemioticsFoodstorage
+  parent: RMC14BaseDecor
+  name: RMC14 foodstorage semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: foodstorage
+
+- type: entity
+  id: RMC14DecorSemioticsFridge
+  parent: RMC14BaseDecor
+  name: RMC14 fridge semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: fridge
+
+- type: entity
+  id: RMC14DecorSemioticsGalley
+  parent: RMC14BaseDecor
+  name: RMC14 galley semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: galley
+
+- type: entity
+  id: RMC14DecorSemioticsHazard
+  parent: RMC14BaseDecor
+  name: RMC14 hazard semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: hazard
+
+- type: entity
+  id: RMC14DecorSemioticsHighrad
+  parent: RMC14BaseDecor
+  name: RMC14 highrad semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: highrad
+
+- type: entity
+  id: RMC14DecorSemioticsHighvoltage
+  parent: RMC14BaseDecor
+  name: RMC14 highvoltage semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: highvoltage
+
+- type: entity
+  id: RMC14DecorSemioticsHvac
+  parent: RMC14BaseDecor
+  name: RMC14 hvac semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: hvac
+
+- type: entity
+  id: RMC14DecorSemioticsHvacold
+  parent: RMC14BaseDecor
+  name: RMC14 hvacold semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: hvacold
+
+- type: entity
+  id: RMC14DecorSemioticsLadder
+  parent: RMC14BaseDecor
+  name: RMC14 ladder semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: ladder
+
+- type: entity
+  id: RMC14DecorSemioticsLandingzone
+  parent: RMC14BaseDecor
+  name: RMC14 landingzone semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: landingzone
+
+- type: entity
+  id: RMC14DecorSemioticsLaser
+  parent: RMC14BaseDecor
+  name: RMC14 laser semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: laser
+
+- type: entity
+  id: RMC14DecorSemioticsLifesupport
+  parent: RMC14BaseDecor
+  name: RMC14 lifesupport semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: lifesupport
+
+- type: entity
+  id: RMC14DecorSemioticsLuggageclaim
+  parent: RMC14BaseDecor
+  name: RMC14 luggageclaim semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: luggageclaim
+
+- type: entity
+  id: RMC14DecorSemioticsMaint
+  parent: RMC14BaseDecor
+  name: RMC14 maint semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: maint
+
+- type: entity
+  id: RMC14DecorSemioticsManualopenclose
+  parent: RMC14BaseDecor
+  name: RMC14 manualopenclose semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: manualopenclose
+
+- type: entity
+  id: RMC14DecorSemioticsMedcryo
+  parent: RMC14BaseDecor
+  name: RMC14 medcryo semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: medcryo
+
+- type: entity
+  id: RMC14DecorSemioticsMedlifesupport
+  parent: RMC14BaseDecor
+  name: RMC14 medlifesupport semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: medlifesupport
+
+- type: entity
+  id: RMC14DecorSemioticsMedical
+  parent: RMC14BaseDecor
+  name: RMC14 medical semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: medical
+
+- type: entity
+  id: RMC14DecorSemioticsMemorial
+  parent: RMC14BaseDecor
+  name: RMC14 memorial semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: memorial
+
+- type: entity
+  id: RMC14DecorSemioticsNonpresszerog
+  parent: RMC14BaseDecor
+  name: RMC14 nonpresszerog semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: nonpresszerog
+
+- type: entity
+  id: RMC14DecorSemioticsNonpressag
+  parent: RMC14BaseDecor
+  name: RMC14 nonpressag semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: nonpressag
+
+- type: entity
+  id: RMC14DecorSemioticsNonpressarea
+  parent: RMC14BaseDecor
+  name: RMC14 nonpressarea semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: nonpressarea
+
+- type: entity
+  id: RMC14DecorSemioticsNorth
+  parent: RMC14BaseDecor
+  name: RMC14 north semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: north
+
+- type: entity
+  id: RMC14DecorSemioticsOpensup
+  parent: RMC14BaseDecor
+  name: RMC14 opensup semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: opensup
+
+- type: entity
+  id: RMC14DecorSemioticsOrbitalcannon
+  parent: RMC14BaseDecor
+  name: RMC14 orbitalcannon semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: orbitalcannon
+
+- type: entity
+  id: RMC14DecorSemioticsOutpatient
+  parent: RMC14BaseDecor
+  name: RMC14 outpatient semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: outpatient
+
+- type: entity
+  id: RMC14DecorSemioticsPressareaag
+  parent: RMC14BaseDecor
+  name: RMC14 pressareaag semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: pressareaag
+
+- type: entity
+  id: RMC14DecorSemioticsPressarea
+  parent: RMC14BaseDecor
+  name: RMC14 pressarea semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: pressarea
+
+- type: entity
+  id: RMC14DecorSemioticsRadhaz
+  parent: RMC14BaseDecor
+  name: RMC14 radhaz semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: radhaz
+
+- type: entity
+  id: RMC14DecorSemioticsRadshield
+  parent: RMC14BaseDecor
+  name: RMC14 radshield semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: radshield
+
+- type: entity
+  id: RMC14DecorSemioticsRadiorad
+  parent: RMC14BaseDecor
+  name: RMC14 radiorad semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: radiorad
+
+- type: entity
+  id: RMC14DecorSemioticsReduction
+  parent: RMC14BaseDecor
+  name: RMC14 reduction semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: reduction
+
+- type: entity
+  id: RMC14DecorSemioticsReception
+  parent: RMC14BaseDecor
+  name: RMC14 reception semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: reception
+
+- type: entity
+  id: RMC14DecorSemioticsRefbiostorage
+  parent: RMC14BaseDecor
+  name: RMC14 refbiostorage semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: refbiostorage
+
+- type: entity
+  id: RMC14DecorSemioticsRefchemstorage
+  parent: RMC14BaseDecor
+  name: RMC14 refchemstorage semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: refchemstorage
+
+- type: entity
+  id: RMC14DecorSemioticsRefridgeration
+  parent: RMC14BaseDecor
+  name: RMC14 refridgeration semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: refridgeration
+
+- type: entity
+  id: RMC14DecorSemioticsRestrictedarea
+  parent: RMC14BaseDecor
+  name: RMC14 restrictedarea semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: restrictedarea
+
+- type: entity
+  id: RMC14DecorSemioticsRewire
+  parent: RMC14BaseDecor
+  name: RMC14 rewire semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: rewire
+
+- type: entity
+  id: RMC14DecorSemioticsSecurity
+  parent: RMC14BaseDecor
+  name: RMC14 security semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: security
+
+- type: entity
+  id: RMC14DecorSemioticsSouth
+  parent: RMC14BaseDecor
+  name: RMC14 south semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: south
+
+- type: entity
+  id: RMC14DecorSemioticsStairs
+  parent: RMC14BaseDecor
+  name: RMC14 stairs semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: stairs
+
+- type: entity
+  id: RMC14DecorSemioticsStorage
+  parent: RMC14BaseDecor
+  name: RMC14 storage semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: storage
+
+- type: entity
+  id: RMC14DecorSemioticsSuitstorage
+  parent: RMC14BaseDecor
+  name: RMC14 suitstorage semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: suitstorage
+
+- type: entity
+  id: RMC14DecorSemioticsSiliconstorage
+  parent: RMC14BaseDecor
+  name: RMC14 siliconstorage semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: siliconstorage
+
+- type: entity
+  id: RMC14DecorSemioticsTerminal
+  parent: RMC14BaseDecor
+  name: RMC14 terminal semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: terminal
+
+- type: entity
+  id: RMC14DecorSemioticsTramline
+  parent: RMC14BaseDecor
+  name: RMC14 tramline semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: tramline
+
+- type: entity
+  id: RMC14DecorSemioticsTwilightzoneterminator
+  parent: RMC14BaseDecor
+  name: RMC14 twilightzoneterminator semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: twilightzoneterminator
+
+- type: entity
+  id: RMC14DecorSemioticsWater
+  parent: RMC14BaseDecor
+  name: RMC14 water semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: water
+
+- type: entity
+  id: RMC14DecorSemioticsWaterhaz
+  parent: RMC14BaseDecor
+  name: RMC14 waterhaz semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: waterhaz
+
+- type: entity
+  id: RMC14DecorSemioticsWest
+  parent: RMC14BaseDecor
+  name: RMC14 west semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: west
+
+- type: entity
+  id: RMC14DecorSemioticsZerog
+  parent: RMC14BaseDecor
+  name: RMC14 zerog semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: zerog
+
+- type: entity
+  id: RMC14DecorSemiotics0
+  parent: RMC14BaseDecor
+  name: RMC14 0 semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: 0
+
+- type: entity
+  id: RMC14DecorSemiotics1
+  parent: RMC14BaseDecor
+  name: RMC14 1 semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: 1
+
+- type: entity
+  id: RMC14DecorSemiotics2
+  parent: RMC14BaseDecor
+  name: RMC14 2 semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: 2
+
+- type: entity
+  id: RMC14DecorSemiotics3
+  parent: RMC14BaseDecor
+  name: RMC14 3 semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: 3
+
+- type: entity
+  id: RMC14DecorSemiotics4
+  parent: RMC14BaseDecor
+  name: RMC14 4 semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: 4
+
+- type: entity
+  id: RMC14DecorSemiotics5
+  parent: RMC14BaseDecor
+  name: RMC14 5 semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: 5
+
+- type: entity
+  id: RMC14DecorSemiotics6
+  parent: RMC14BaseDecor
+  name: RMC14 6 semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: 6
+
+- type: entity
+  id: RMC14DecorSemiotics7
+  parent: RMC14BaseDecor
+  name: RMC14 7 semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: 7
+
+- type: entity
+  id: RMC14DecorSemiotics8
+  parent: RMC14BaseDecor
+  name: RMC14 8 semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: 8
+
+- type: entity
+  id: RMC14DecorSemiotics9
+  parent: RMC14BaseDecor
+  name: RMC14 9 semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: 9
+
+- type: entity
+  id: RMC14DecorSemioticsFirestation
+  parent: RMC14BaseDecor
+  name: RMC14 firestation semiotics
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/semiotics.rsi
+    state: firestation
+
+- type: entity
+  id: RMC14DecorPostersTheFuture
+  parent: RMC14BaseDecor
+  name: RMC14 the future posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: the_future
+
+- type: entity
+  id: RMC14DecorPostersUnicorn
+  parent: RMC14BaseDecor
+  name: RMC14 unicorn posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: unicorn
+
+- type: entity
+  id: RMC14DecorPostersRocker1
+  parent: RMC14BaseDecor
+  name: RMC14 rocker 1 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: rocker_1
+
+- type: entity
+  id: RMC14DecorPostersPresident
+  parent: RMC14BaseDecor
+  name: RMC14 president posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: president
+
+- type: entity
+  id: RMC14DecorPostersBeth
+  parent: RMC14BaseDecor
+  name: RMC14 beth posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: beth
+
+- type: entity
+  id: RMC14DecorPostersArt1
+  parent: RMC14BaseDecor
+  name: RMC14 art 1 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: art_1
+
+- type: entity
+  id: RMC14DecorPostersEat
+  parent: RMC14BaseDecor
+  name: RMC14 eat posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: eat
+
+- type: entity
+  id: RMC14DecorPostersArious
+  parent: RMC14BaseDecor
+  name: RMC14 arious posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: arious
+
+- type: entity
+  id: RMC14DecorPostersAndroid
+  parent: RMC14BaseDecor
+  name: RMC14 android posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: android
+
+- type: entity
+  id: RMC14DecorPostersElectro
+  parent: RMC14BaseDecor
+  name: RMC14 electro posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: electro
+
+- type: entity
+  id: RMC14DecorPostersSilicon
+  parent: RMC14BaseDecor
+  name: RMC14 silicon posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: silicon
+
+- type: entity
+  id: RMC14DecorPostersMissJanuary
+  parent: RMC14BaseDecor
+  name: RMC14 miss january posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: miss_january
+
+- type: entity
+  id: RMC14DecorPostersF100
+  parent: RMC14BaseDecor
+  name: RMC14 f 100 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: f_100
+
+- type: entity
+  id: RMC14DecorPostersRememberIo
+  parent: RMC14BaseDecor
+  name: RMC14 remember io posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: remember_io
+
+- type: entity
+  id: RMC14DecorPostersAssaultRifle
+  parent: RMC14BaseDecor
+  name: RMC14 assault rifle posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: assault_rifle
+
+- type: entity
+  id: RMC14DecorPostersMissJuly
+  parent: RMC14BaseDecor
+  name: RMC14 miss july posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: miss_july
+
+- type: entity
+  id: RMC14DecorPostersMissApril
+  parent: RMC14BaseDecor
+  name: RMC14 miss april posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: miss_april
+
+- type: entity
+  id: RMC14DecorPostersSuspicious
+  parent: RMC14BaseDecor
+  name: RMC14 suspicious posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: suspicious
+
+- type: entity
+  id: RMC14DecorPostersTheo
+  parent: RMC14BaseDecor
+  name: RMC14 theo posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: theo
+
+- type: entity
+  id: RMC14DecorPostersGroves
+  parent: RMC14BaseDecor
+  name: RMC14 groves posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: groves
+
+- type: entity
+  id: RMC14DecorPostersBobda
+  parent: RMC14BaseDecor
+  name: RMC14 bobda posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: bobda
+
+- type: entity
+  id: RMC14DecorPostersArt2
+  parent: RMC14BaseDecor
+  name: RMC14 art 2 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: art_2
+
+- type: entity
+  id: RMC14DecorPostersArt3
+  parent: RMC14BaseDecor
+  name: RMC14 art 3 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: art_3
+
+- type: entity
+  id: RMC14DecorPostersRocker2
+  parent: RMC14BaseDecor
+  name: RMC14 rocker 2 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: rocker_2
+
+- type: entity
+  id: RMC14DecorPostersJoan
+  parent: RMC14BaseDecor
+  name: RMC14 joan posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: joan
+
+- type: entity
+  id: RMC14DecorPostersSafetyGuidance
+  parent: RMC14BaseDecor
+  name: RMC14 safety guidance posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_guidance
+
+- type: entity
+  id: RMC14DecorPostersSafetyGoggles1
+  parent: RMC14BaseDecor
+  name: RMC14 safety goggles 1 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_goggles_1
+
+- type: entity
+  id: RMC14DecorPostersMissFebruary
+  parent: RMC14BaseDecor
+  name: RMC14 miss february posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: miss_february
+
+- type: entity
+  id: RMC14DecorPostersProperLifting
+  parent: RMC14BaseDecor
+  name: RMC14 proper lifting posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: proper_lifting
+
+- type: entity
+  id: RMC14DecorPostersSafetyGoggles2
+  parent: RMC14BaseDecor
+  name: RMC14 safety goggles 2 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_goggles_2
+
+- type: entity
+  id: RMC14DecorPostersMrUniverse1
+  parent: RMC14BaseDecor
+  name: RMC14 mr universe 1 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: mr_universe_1
+
+- type: entity
+  id: RMC14DecorPostersMrUniverse2
+  parent: RMC14BaseDecor
+  name: RMC14 mr universe 2 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: mr_universe_2
+
+- type: entity
+  id: RMC14DecorPostersMrUniverse3
+  parent: RMC14BaseDecor
+  name: RMC14 mr universe 3 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: mr_universe_3
+
+- type: entity
+  id: RMC14DecorPostersWalkman
+  parent: RMC14BaseDecor
+  name: RMC14 walkman posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: walkman
+
+- type: entity
+  id: RMC14DecorPostersTab
+  parent: RMC14BaseDecor
+  name: RMC14 tab posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: tab
+
+- type: entity
+  id: RMC14DecorPostersBepis
+  parent: RMC14BaseDecor
+  name: RMC14 bepis posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: bepis
+
+- type: entity
+  id: RMC14DecorPostersMtv
+  parent: RMC14BaseDecor
+  name: RMC14 mtv posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: mtv
+
+- type: entity
+  id: RMC14DecorPostersJimmy
+  parent: RMC14BaseDecor
+  name: RMC14 jimmy posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: jimmy
+
+- type: entity
+  id: RMC14DecorPostersVoteNo
+  parent: RMC14BaseDecor
+  name: RMC14 vote no posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: vote_no
+
+- type: entity
+  id: RMC14DecorPostersFallingFalcons
+  parent: RMC14BaseDecor
+  name: RMC14 falling falcons posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: falling_falcons
+
+- type: entity
+  id: RMC14DecorPostersHorizon
+  parent: RMC14BaseDecor
+  name: RMC14 horizon posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: horizon
+
+- type: entity
+  id: RMC14DecorPostersWeya1
+  parent: RMC14BaseDecor
+  name: RMC14 weya 1 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: weya_1
+
+- type: entity
+  id: RMC14DecorPostersElectroman
+  parent: RMC14BaseDecor
+  name: RMC14 electroman posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: electroman
+
+- type: entity
+  id: RMC14DecorPostersElectroCyan
+  parent: RMC14BaseDecor
+  name: RMC14 electro cyan posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: electro_cyan
+
+- type: entity
+  id: RMC14DecorPostersSafetyWaste
+  parent: RMC14BaseDecor
+  name: RMC14 safety waste posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_waste
+
+- type: entity
+  id: RMC14DecorPostersPizzaGalaxy
+  parent: RMC14BaseDecor
+  name: RMC14 pizza galaxy posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: pizza_galaxy
+
+- type: entity
+  id: RMC14DecorPostersTartarus
+  parent: RMC14BaseDecor
+  name: RMC14 tartarus posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: tartarus
+
+- type: entity
+  id: RMC14DecorPostersEatBlue
+  parent: RMC14BaseDecor
+  name: RMC14 eat blue posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: eat_blue
+
+- type: entity
+  id: RMC14DecorPostersCola
+  parent: RMC14BaseDecor
+  name: RMC14 cola posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: cola
+
+- type: entity
+  id: RMC14DecorPostersMarineCorp2
+  parent: RMC14BaseDecor
+  name: RMC14 marine corp 2 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: marine_corp_2
+
+- type: entity
+  id: RMC14DecorPostersDaniel1
+  parent: RMC14BaseDecor
+  name: RMC14 daniel 1 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: daniel_1
+
+- type: entity
+  id: RMC14DecorPostersDaniel2
+  parent: RMC14BaseDecor
+  name: RMC14 daniel 2 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: daniel_2
+
+- type: entity
+  id: RMC14DecorPostersCMB1
+  parent: RMC14BaseDecor
+  name: RMC14 CMB 1 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: CMB_1
+
+- type: entity
+  id: RMC14DecorPostersCMB2
+  parent: RMC14BaseDecor
+  name: RMC14 CMB 2 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: CMB_2
+
+- type: entity
+  id: RMC14DecorPostersWeya2
+  parent: RMC14BaseDecor
+  name: RMC14 weya 2 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: weya_2
+
+- type: entity
+  id: RMC14DecorPostersWeya3
+  parent: RMC14BaseDecor
+  name: RMC14 weya 3 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: weya_3
+
+- type: entity
+  id: RMC14DecorPostersArt4
+  parent: RMC14BaseDecor
+  name: RMC14 art 4 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: art_4
+
+- type: entity
+  id: RMC14DecorPostersArt5
+  parent: RMC14BaseDecor
+  name: RMC14 art 5 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: art_5
+
+- type: entity
+  id: RMC14DecorPostersDavenportGin
+  parent: RMC14BaseDecor
+  name: RMC14 davenport gin posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: davenport_gin
+
+- type: entity
+  id: RMC14DecorPostersDaniel3
+  parent: RMC14BaseDecor
+  name: RMC14 daniel 3 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: daniel_3
+
+- type: entity
+  id: RMC14DecorPostersSafetySilence
+  parent: RMC14BaseDecor
+  name: RMC14 safety silence posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_silence
+
+- type: entity
+  id: RMC14DecorPostersDaniel4
+  parent: RMC14BaseDecor
+  name: RMC14 daniel 4 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: daniel_4
+
+- type: entity
+  id: RMC14DecorPostersDaniel5
+  parent: RMC14BaseDecor
+  name: RMC14 daniel 5 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: daniel_5
+
+- type: entity
+  id: RMC14DecorPostersMarineCorp1
+  parent: RMC14BaseDecor
+  name: RMC14 marine corp 1 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: marine_corp_1
+
+- type: entity
+  id: RMC14DecorPostersMarineCorp3
+  parent: RMC14BaseDecor
+  name: RMC14 marine corp 3 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: marine_corp_3
+
+- type: entity
+  id: RMC14DecorPostersMarineCorp4
+  parent: RMC14BaseDecor
+  name: RMC14 marine corp 4 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: marine_corp_4
+
+- type: entity
+  id: RMC14DecorPostersSafetySwitch
+  parent: RMC14BaseDecor
+  name: RMC14 safety switch posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_switch
+
+- type: entity
+  id: RMC14DecorPostersDaniel6
+  parent: RMC14BaseDecor
+  name: RMC14 daniel 6 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: daniel_6
+
+- type: entity
+  id: RMC14DecorPostersSafetyClearhead
+  parent: RMC14BaseDecor
+  name: RMC14 safety clearhead posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_clearhead
+
+- type: entity
+  id: RMC14DecorPostersSafetyForeign
+  parent: RMC14BaseDecor
+  name: RMC14 safety foreign posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_foreign
+
+- type: entity
+  id: RMC14DecorPostersBobdaBlue
+  parent: RMC14BaseDecor
+  name: RMC14 bobda blue posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: bobda_blue
+
+- type: entity
+  id: RMC14DecorPostersSafetyCheck
+  parent: RMC14BaseDecor
+  name: RMC14 safety check posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_check
+
+- type: entity
+  id: RMC14DecorPostersBobdaLime
+  parent: RMC14BaseDecor
+  name: RMC14 bobda lime posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: bobda_lime
+
+- type: entity
+  id: RMC14DecorPostersMarineCorp5
+  parent: RMC14BaseDecor
+  name: RMC14 marine corp 5 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: marine_corp_5
+
+- type: entity
+  id: RMC14DecorPostersMarineCorp6
+  parent: RMC14BaseDecor
+  name: RMC14 marine corp 6 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: marine_corp_6
+
+- type: entity
+  id: RMC14DecorPostersSafetySusobject
+  parent: RMC14BaseDecor
+  name: RMC14 safety susobject posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_susobject
+
+- type: entity
+  id: RMC14DecorPostersDaniel7
+  parent: RMC14BaseDecor
+  name: RMC14 daniel 7 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: daniel_7
+
+- type: entity
+  id: RMC14DecorPostersForecon
+  parent: RMC14BaseDecor
+  name: RMC14 forecon posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: forecon
+
+- type: entity
+  id: RMC14DecorPostersSafetyClean
+  parent: RMC14BaseDecor
+  name: RMC14 safety clean posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_clean
+
+- type: entity
+  id: RMC14DecorPostersMarineCorp7
+  parent: RMC14BaseDecor
+  name: RMC14 marine corp 7 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: marine_corp_7
+
+- type: entity
+  id: RMC14DecorPostersSafetyContainer
+  parent: RMC14BaseDecor
+  name: RMC14 safety container posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_container
+
+- type: entity
+  id: RMC14DecorPostersSafetyQuiet
+  parent: RMC14BaseDecor
+  name: RMC14 safety quiet posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_quiet
+
+- type: entity
+  id: RMC14DecorPostersWeya4
+  parent: RMC14BaseDecor
+  name: RMC14 weya 4 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: weya_4
+
+- type: entity
+  id: RMC14DecorPostersWeya5
+  parent: RMC14BaseDecor
+  name: RMC14 weya 5 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: weya_5
+
+- type: entity
+  id: RMC14DecorPostersSafetySoap
+  parent: RMC14BaseDecor
+  name: RMC14 safety soap posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: safety_soap
+
+- type: entity
+  id: RMC14DecorPostersZSPA1
+  parent: RMC14BaseDecor
+  name: RMC14 ZSPA 1 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: ZSPA_1
+
+- type: entity
+  id: RMC14DecorPostersZSPA2
+  parent: RMC14BaseDecor
+  name: RMC14 ZSPA 2 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: ZSPA_2
+
+- type: entity
+  id: RMC14DecorPostersZSPA3
+  parent: RMC14BaseDecor
+  name: RMC14 ZSPA 3 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: ZSPA_3
+
+- type: entity
+  id: RMC14DecorPostersSPP1
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 1 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_1
+
+- type: entity
+  id: RMC14DecorPostersSPP2
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 2 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_2
+
+- type: entity
+  id: RMC14DecorPostersSPP3
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 3 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_3
+
+- type: entity
+  id: RMC14DecorPostersSPP4
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 4 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_4
+
+- type: entity
+  id: RMC14DecorPostersSPP5
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 5 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_5
+
+- type: entity
+  id: RMC14DecorPostersSPP6
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 6 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_6
+
+- type: entity
+  id: RMC14DecorPostersSPP7
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 7 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_7
+
+- type: entity
+  id: RMC14DecorPostersSPP8
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 8 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_8
+
+- type: entity
+  id: RMC14DecorPostersSPP9
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 9 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_9
+
+- type: entity
+  id: RMC14DecorPostersSPP10
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 10 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_10
+
+- type: entity
+  id: RMC14DecorPostersSPP11
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 11 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_11
+
+- type: entity
+  id: RMC14DecorPostersSPP12
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 12 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_12
+
+- type: entity
+  id: RMC14DecorPostersSPP13
+  parent: RMC14BaseDecor
+  name: RMC14 SPP 13 posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: SPP_13
+
+- type: entity
+  id: RMC14DecorPostersIcc
+  parent: RMC14BaseDecor
+  name: RMC14 icc posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: icc
+
+- type: entity
+  id: RMC14DecorPostersRocreed
+  parent: RMC14BaseDecor
+  name: RMC14 rocreed posters
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters.rsi
+    state: rocreed
+
+- type: entity
+  id: RMC14DecorPosters32x64TyrargoEvac
+  parent: RMC14BaseDecor
+  name: RMC14 tyrargo evac posters 32x64
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters_32x64.rsi
+    state: tyrargo_evac
+
+- type: entity
+  id: RMC14DecorPosters64x64TyrargoCheckpoint
+  parent: RMC14BaseDecor
+  name: RMC14 tyrargo checkpoint posters 64x64
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/Wallmounts/posters_64x64.rsi
+    state: tyrargo_checkpoint
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsPilotbodyDecap1
+  parent: RMC14BaseDecor
+  name: RMC14 pilotbody decap1 hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: pilotbody_decap1
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsPilotbodyDecap2
+  parent: RMC14BaseDecor
+  name: RMC14 pilotbody decap2 hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: pilotbody_decap2
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsWallBlood1
+  parent: RMC14BaseDecor
+  name: RMC14 wall blood 1 hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: wall_blood_1
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsWallBlood2
+  parent: RMC14BaseDecor
+  name: RMC14 wall blood 2 hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: wall_blood_2
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsWallbloodFloorblood
+  parent: RMC14BaseDecor
+  name: RMC14 wallblood floorblood hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: wallblood_floorblood
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsZgraffiti1
+  parent: RMC14BaseDecor
+  name: RMC14 zgraffiti1 hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: zgraffiti1
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsZgraffiti2
+  parent: RMC14BaseDecor
+  name: RMC14 zgraffiti2 hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: zgraffiti2
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsZgraffiti3
+  parent: RMC14BaseDecor
+  name: RMC14 zgraffiti3 hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: zgraffiti3
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsZgraffiti4
+  parent: RMC14BaseDecor
+  name: RMC14 zgraffiti4 hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: zgraffiti4
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsZgraffiti5
+  parent: RMC14BaseDecor
+  name: RMC14 zgraffiti5 hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: zgraffiti5
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsZgraffiti6
+  parent: RMC14BaseDecor
+  name: RMC14 zgraffiti6 hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: zgraffiti6
+
+- type: entity
+  id: RMC14DecorHybrisaPropsDecalsZgraffiti7
+  parent: RMC14BaseDecor
+  name: RMC14 zgraffiti7 hybrisa props decals
+  components:
+  - type: Sprite
+    sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
+    state: zgraffiti7
