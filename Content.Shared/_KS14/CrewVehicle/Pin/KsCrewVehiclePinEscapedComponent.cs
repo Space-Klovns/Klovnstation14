@@ -4,9 +4,15 @@ namespace Content.Shared._KS14.CrewVehicle.Pin;
 ///     On a person who has broken free of crew vehicles and is still under them: those hulls don't pin them again until
 ///         they have crawled out from under.
 /// </summary>
-[RegisterComponent, UnsavedComponent, Access(typeof(KsCrewVehiclePinSystem))]
+[RegisterComponent, AutoGenerateComponentPause, UnsavedComponent, Access(typeof(KsCrewVehiclePinSystem))]
 public sealed partial class KsCrewVehiclePinEscapedComponent : Component
 {
     [ViewVariables]
     public HashSet<EntityUid> Hulls = new();
+
+    /// <summary>
+    ///     Until when they can't be pinned against something again, having broken free of that.
+    /// </summary>
+    [ViewVariables, AutoPausedField]
+    public TimeSpan WallUntil;
 }

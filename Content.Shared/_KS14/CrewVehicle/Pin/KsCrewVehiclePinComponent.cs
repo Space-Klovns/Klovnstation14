@@ -1,3 +1,4 @@
+using Content.Shared.Damage;
 using Robust.Shared.GameStates;
 
 namespace Content.Shared._KS14.CrewVehicle.Pin;
@@ -66,6 +67,42 @@ public sealed partial class KsCrewVehiclePinComponent : Component
     /// </summary>
     [DataField]
     public float EscapeBreakDamage = 1f;
+
+    /// <summary>
+    ///     How close, in metres, a standing mob it carries must be pressed to pin it against what stops it, and stop the hull.
+    /// </summary>
+    [DataField]
+    public float WallPinGap = 0.05f;
+
+    /// <summary>
+    ///     How far, in metres, the hull must back off a mob it pins against something to let it go.
+    /// </summary>
+    [DataField]
+    public float WallReleaseGap = 0.2f;
+
+    /// <summary>
+    ///     How long breaking free from being pressed against something takes.
+    /// </summary>
+    [DataField]
+    public TimeSpan WallEscapeTime = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    ///     How long after breaking free a mob can't be pinned against something again, to step aside.
+    /// </summary>
+    [DataField]
+    public TimeSpan EscapeGraceTime = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    ///     How often a mob pinned against something takes <see cref="WallDamage"/>.
+    /// </summary>
+    [DataField]
+    public TimeSpan DamageInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    ///     Dealt every <see cref="DamageInterval"/> to a mob pressed against something, if any. Never interrupts its escape.
+    /// </summary>
+    [DataField]
+    public DamageSpecifier? WallDamage;
 
     [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan? RestSince;

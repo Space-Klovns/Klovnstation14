@@ -57,3 +57,8 @@ ks-crew-vehicle-pin-released = You are no longer pinned.
 ks-crew-vehicle-pin-escaped = You wriggle free from under the vehicle.
 ks-crew-vehicle-pin-escaping = You start to wriggle out from under the vehicle.
 ks-crew-vehicle-pinned-examine = { CAPITALIZE(SUBJECT($victim)) } { CONJUGATE-BE($victim) } [color=red]pinned under { THE($vehicle) }[/color].
+ks-crew-vehicle-pinned-wall = { CAPITALIZE(THE($vehicle)) } crushes you against the wall!
+ks-crew-vehicle-pinning = You are pressing { THE($victim) } into the wall.
+ks-crew-vehicle-pin-escaping-wall = You start to squirm out from between the vehicle and the wall.
+ks-crew-vehicle-pin-escaped-wall = You squirm free of the vehicle.
+ks-crew-vehicle-pinned-wall-examine = { CAPITALIZE(SUBJECT($victim)) } { CONJUGATE-BE($victim) } [color=red]crushed against the wall by { THE($vehicle) }[/color].

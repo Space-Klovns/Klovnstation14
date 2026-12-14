@@ -8,6 +8,7 @@ using Content.Shared._KS14.Grab;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Alert;
 using Content.Shared.Buckle.Components;
+using Content.Shared.Damage.Systems;
 using Content.Shared.DoAfter;
 using Content.Shared.Examine;
 using Content.Shared.Mobs.Components;
@@ -36,6 +37,7 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
 {
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private AlertsSystem _alertsSystem = default!;
+    [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
@@ -51,10 +53,17 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
     [Dependency] private EntityQuery<KsCrewVehiclePinnedComponent> _pinnedQuery = default!;
     [Dependency] private EntityQuery<Ride.KsCrewVehicleRiderComponent> _riderQuery = default!;
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
+    [Dependency] private EntityQuery<Content.Shared.Vehicle.Components.VehicleComponent> _vehicleQuery = default!;
+    [Dependency] private Robust.Shared.Physics.Systems.SharedPhysicsSystem _physicsSystem = default!;
 
     private static readonly ProtoId<AlertPrototype> PinnedAlert = "KsCrewVehiclePinned";
     private static readonly LocId PinnedPopup = "ks-crew-vehicle-pinned-under";
     private static readonly LocId PinnedOthersPopup = "ks-crew-vehicle-pinned-others";
+    private static readonly LocId PinnedWallPopup = "ks-crew-vehicle-pinned-wall";
+    private static readonly LocId PinningPopup = "ks-crew-vehicle-pinning";
+    private static readonly LocId EscapedWallPopup = "ks-crew-vehicle-pin-escaped-wall";
+    private static readonly LocId EscapingWallPopup = "ks-crew-vehicle-pin-escaping-wall";
+    private static readonly LocId WallExamineLine = "ks-crew-vehicle-pinned-wall-examine";
     private static readonly LocId ReleasedPopup = "ks-crew-vehicle-pin-released";
     private static readonly LocId EscapedPopup = "ks-crew-vehicle-pin-escaped";
     private static readonly LocId EscapingPopup = "ks-crew-vehicle-pin-escaping";
@@ -119,7 +128,8 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnPinnedStandUpAttempt(Entity<KsCrewVehiclePinnedComponent> mob, ref StandUpAttemptEvent args)
     {
-        if (mob.Comp.LifeStage <= ComponentLifeStage.Running)
+        // Pressed against a wall they are on their feet and may stay so; only lying under a hull holds them down.
+        if (mob.Comp.LifeStage <= ComponentLifeStage.Running && mob.Comp.UnderHulls.Count > 0)
             args.Cancelled = true;
     }
 
@@ -133,20 +143,21 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnPinnedExamined(Entity<KsCrewVehiclePinnedComponent> mob, ref ExaminedEvent args)
     {
-        if (mob.Comp.UnderHulls.Count == 0)
-            return;
-
         // Whichever hull is first: all of them hold the person alike.
+        var under = mob.Comp.UnderHulls.Count > 0;
         EntityUid hull = default;
-        foreach (var hullUid in mob.Comp.UnderHulls)
+        foreach (var hullUid in under ? mob.Comp.UnderHulls : mob.Comp.WallHulls)
         {
             hull = hullUid;
             break;
         }
 
+        if (hull == default)
+            return;
+
         using (args.PushKsGroup(nameof(KsCrewVehiclePinnedComponent), KsExaminePriority.State))
         {
-            args.PushMarkup(Loc.GetString(ExamineLine, ("victim", mob.Owner), ("vehicle", hull)));
+            args.PushMarkup(Loc.GetString(under ? ExamineLine : WallExamineLine, ("victim", mob.Owner), ("vehicle", hull)));
         }
     }
 
@@ -196,6 +207,15 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
             breakDamage = Math.Max(breakDamage, pinComponent.EscapeBreakDamage);
         }
 
+        foreach (var hullUid in mob.Comp.WallHulls)
+        {
+            if (!_pinQuery.TryComp(hullUid, out var pinComponent))
+                continue;
+
+            duration = TimeSpan.FromTicks(Math.Max(duration.Ticks, pinComponent.WallEscapeTime.Ticks));
+            breakDamage = Math.Max(breakDamage, pinComponent.EscapeBreakDamage);
+        }
+
         var args = new DoAfterArgs(EntityManager, mob.Owner, duration, new KsCrewVehiclePinEscapeDoAfterEvent(), mob.Owner)
         {
             BreakOnMove = false,
@@ -208,7 +228,7 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
         if (_doAfterSystem.TryStartDoAfter(args, out var id))
         {
             mob.Comp.Escape = id;
-            _popupSystem.PopupEntity(KsPopupMessage.Create(EscapingPopup), mob.Owner, mob.Owner);
+            _popupSystem.PopupEntity(KsPopupMessage.Create(mob.Comp.UnderHulls.Count > 0 ? EscapingPopup : EscapingWallPopup), mob.Owner, mob.Owner);
         }
     }
 
@@ -228,7 +248,14 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
             escaped.Hulls.Add(hullUid);
         }
 
-        _popupSystem.PopupEntity(KsPopupMessage.Create(EscapedPopup), mob.Owner, mob.Owner);
+        foreach (var hullUid in mob.Comp.WallHulls)
+        {
+            if (_pinQuery.TryComp(hullUid, out var pinComponent))
+                escaped.WallUntil = _gameTiming.CurTime + pinComponent.EscapeGraceTime;
+        }
+
+        _popupSystem.PopupEntity(KsPopupMessage.Create(mob.Comp.UnderHulls.Count > 0 ? EscapedPopup : EscapedWallPopup),
+            mob.Owner, mob.Owner);
         RemComp<KsCrewVehiclePinnedComponent>(mob.Owner);
     }
 
@@ -267,11 +294,19 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
             if (pinnedComponent.LifeStage > ComponentLifeStage.Running)
                 continue;
 
-            pinnedComponent.UnderHulls.RemoveWhere(hullUid => ShouldRelease(mobUid, mobTransform, hullUid, pinnedComponent));
-            if (pinnedComponent.UnderHulls.Count == 0 || !CanStillBePinned(mobUid))
+            var changed = pinnedComponent.UnderHulls.RemoveWhere(hullUid => ShouldRelease(mobUid, mobTransform, hullUid, pinnedComponent)) > 0;
+            changed |= pinnedComponent.WallHulls.RemoveWhere(hullUid => ShouldReleaseWall(mobUid, mobTransform, hullUid)) > 0;
+            if (pinnedComponent.UnderHulls.Count + pinnedComponent.WallHulls.Count == 0 || !CanStillBePinned(mobUid))
+            {
                 _released.Add(mobUid);
-            else
+                continue;
+            }
+
+            if (changed)
                 Dirty(mobUid, pinnedComponent);
+
+            if (pinnedComponent.WallHulls.Count > 0 && now >= pinnedComponent.NextDamage)
+                HurtAgainstWall(mobUid, pinnedComponent, now);
         }
 
         // Removed after the enumeration.
@@ -285,7 +320,7 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
         while (escapedQuery.MoveNext(out var mobUid, out var escapedComponent, out var mobTransform))
         {
             escapedComponent.Hulls.RemoveWhere(hullUid => !IsUnderFootprint(mobUid, mobTransform, hullUid));
-            if (escapedComponent.Hulls.Count == 0)
+            if (escapedComponent.Hulls.Count == 0 && now >= escapedComponent.WallUntil)
                 _released.Add(mobUid);
         }
 
@@ -295,6 +330,84 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
         }
 
         _released.Clear();
+    }
+
+    /// <summary>
+    ///     A driven hull presses a standing mob it is carrying against something that won't give (the carry controller
+    ///         has stopped the hull). Pins it there until the hull backs off. Server only.
+    /// </summary>
+    public void NotifyWallContact(Entity<KsCrewVehiclePinComponent> hull, EntityUid mobUid)
+    {
+        if (_netManager.IsClient ||
+            IsWallPinnedBy(mobUid, hull.Owner) ||
+            _standingSystem.IsDown(mobUid) ||
+            !CanStillBePinned(mobUid) ||
+            _escapedQuery.TryComp(mobUid, out var escaped) && _gameTiming.CurTime < escaped.WallUntil)
+        {
+            return;
+        }
+
+        var wasPinned = IsPinned(mobUid);
+        var pinned = EnsureComp<KsCrewVehiclePinnedComponent>(mobUid);
+        pinned.WallHulls.Add(hull.Owner);
+        if (!wasPinned)
+            pinned.NextDamage = _gameTiming.CurTime + hull.Comp.DamageInterval;
+
+        Dirty(mobUid, pinned);
+        if (wasPinned)
+            return;
+
+        _popupSystem.PopupEntity(KsPopupMessage.Create(PinnedWallPopup, ("vehicle", hull.Owner)),
+            KsPopupMessage.Create(PinnedOthersPopup, ("vehicle", hull.Owner), ("victim", mobUid)),
+            mobUid, mobUid, PopupType.MediumCaution);
+
+        if (_vehicleQuery.CompOrNull(hull.Owner)?.Operator is { } driverUid)
+        {
+            _popupSystem.PopupEntity(KsPopupMessage.Create(PinningPopup, ("victim", mobUid)), driverUid, driverUid);
+        }
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="mobUid"/> is pressed against something by <paramref name="hullUid"/>.
+    /// </summary>
+    public bool IsWallPinnedBy(EntityUid mobUid, EntityUid hullUid)
+    {
+        return _pinnedQuery.TryComp(mobUid, out var pinned) &&
+               pinned.LifeStage <= ComponentLifeStage.Running &&
+               pinned.WallHulls.Contains(hullUid);
+    }
+
+    private bool ShouldReleaseWall(EntityUid mobUid, TransformComponent mobTransform, EntityUid hullUid)
+    {
+        if (TerminatingOrDeleted(hullUid) ||
+            !_pinQuery.TryComp(hullUid, out var pinComponent) ||
+            Transform(hullUid).MapUid != mobTransform.MapUid ||
+            _standingSystem.IsDown(mobUid))
+        {
+            return true;
+        }
+
+        return !_physicsSystem.TryGetDistance(hullUid, mobUid, out var gap) || gap > pinComponent.WallReleaseGap;
+    }
+
+    private void HurtAgainstWall(EntityUid mobUid, KsCrewVehiclePinnedComponent pinned, TimeSpan now)
+    {
+        var interval = TimeSpan.Zero;
+        foreach (var hullUid in pinned.WallHulls)
+        {
+            if (!_pinQuery.TryComp(hullUid, out var pinComponent))
+                continue;
+
+            interval = TimeSpan.FromTicks(Math.Max(interval.Ticks, pinComponent.DamageInterval.Ticks));
+            if (pinComponent.WallDamage != null)
+            {
+                // Not an interruption: the pin hurting them mustn't keep them from escaping it.
+                _damageableSystem.TryChangeDamage(mobUid, pinComponent.WallDamage, interruptsDoAfters: false,
+                    origin: _vehicleQuery.CompOrNull(hullUid)?.Operator ?? hullUid);
+            }
+        }
+
+        pinned.NextDamage = now + interval;
     }
 
     private void PinUnder(Entity<KsCrewVehiclePinComponent> hull, TransformComponent hullTransform)
