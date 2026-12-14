@@ -218,7 +218,11 @@ public sealed partial class PlumbingPullSystem : EntitySystem
                         continue;
 
                     _solutionSystem.UpdateChemicals(sourceSoln);
-                    _solutionSystem.TryAddReagent(destination, variant.Reagent, actualPulled, out var actuallyAdded);
+                    // KS14 start: the reagent brings its heat, so the destination mixes by heat capacity instead of resetting it
+                    var movedSolution = new Solution { Temperature = sourceSoln.Comp.Solution.Temperature };
+                    movedSolution.AddReagent(variant.Reagent, actualPulled);
+                    var actuallyAdded = _solutionSystem.AddSolution(destination, movedSolution);
+                    // KS14 end
 
                     // Return any excess to source to prevent loss
                     var excess = actualPulled - actuallyAdded;
@@ -318,8 +322,12 @@ public sealed partial class PlumbingPullSystem : EntitySystem
             var pulled = _solutionSystem.RemoveReagent(sourceSoln, reagent, toPull);
             if (pulled > 0)
             {
-                // KS14: the reagent moves as itself, data and all, so blood keeps its DNA through plumbing.
-                _solutionSystem.TryAddReagent(destination, reagent, pulled, out var actuallyAdded);
+                // KS14 start: the reagent moves as itself, data and all, so blood keeps its DNA through plumbing, and brings its heat,
+                //      so the destination mixes by heat capacity instead of resetting it
+                var movedSolution = new Solution { Temperature = sourceSoln.Comp.Solution.Temperature };
+                movedSolution.AddReagent(reagent, pulled);
+                var actuallyAdded = _solutionSystem.AddSolution(destination, movedSolution);
+                // KS14 end
 
                 // Return any excess to source to prevent loss
                 var excess = pulled - actuallyAdded;

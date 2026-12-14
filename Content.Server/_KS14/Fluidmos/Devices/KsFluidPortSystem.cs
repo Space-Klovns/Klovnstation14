@@ -79,7 +79,13 @@ public sealed partial class KsFluidPortSystem : EntitySystem
         // Liquid only: ice stays in the pipe, and vapor is gas.
         var extracted = fluid.TakeLiquidAsSolution(units);
         extracted.Temperature = pipe.Air.Temperature;
-        _solutionContainerSystem.TryAddSolution(solutionEntity.Value, extracted);
+        // AddSolution may take less than it is offered; the rest goes back into the pipe at its own temperature, so nothing is lost.
+        var added = _solutionContainerSystem.AddSolution(solutionEntity.Value, extracted);
+        if (added < extracted.Volume)
+        {
+            var leftover = extracted.SplitSolution(extracted.Volume - added);
+            _fluidmosTileSystem.InjectSolution(pipe.Air, leftover);
+        }
     }
 
     [SubscribeLocalEvent]
