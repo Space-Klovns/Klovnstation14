@@ -75,3 +75,45 @@ ks-admin-menu-players-details-hwid = { $count ->
    *[other] { $count } other accounts connected with the same hardware.
 }
 ks-admin-menu-players-details-more = ...and { $count } more.
+
+# The Bans page (Content.Client/_KS14/Administration/AdminMenu/Bans)
+ks-admin-menu-bans-tab = Bans
+ks-admin-menu-bans-search = Ban number, player, admin or reason
+ks-admin-menu-bans-refresh = Read the list again.
+ks-admin-menu-bans-user-chip = { $player }
+ks-admin-menu-bans-user-clear = Show the bans of every player again.
+ks-admin-menu-bans-status-all = All
+ks-admin-menu-bans-status-active = Active
+ks-admin-menu-bans-status-expired = Expired
+ks-admin-menu-bans-status-pardoned = Pardoned
+ks-admin-menu-bans-empty = No bans match.
+ks-admin-menu-bans-previous = Previous page
+ks-admin-menu-bans-next = Next page
+ks-admin-menu-bans-page = Page { $page } of { $pages }, { $total ->
+    [one] 1 ban
+   *[other] { $total } bans
+}
+ks-admin-menu-bans-id = ID
+ks-admin-menu-bans-player = Player
+ks-admin-menu-bans-reason = Reason
+ks-admin-menu-bans-admin = Admin
+ks-admin-menu-bans-banned = Banned
+ks-admin-menu-bans-expires = Expires
+ks-admin-menu-bans-pardoned = Pardoned
+ks-admin-menu-bans-round = Round
+ks-admin-menu-bans-actions = Actions
+ks-admin-menu-bans-permanent = Permanent
+ks-admin-menu-bans-no-admin = Unknown
+ks-admin-menu-bans-no-player = Address or hardware only
+ks-admin-menu-bans-pardoned-by = By { $admin }
+ks-admin-menu-bans-time-tooltip = { $time } UTC
+ks-admin-menu-bans-reason-click = Click to read the whole reason.
+ks-admin-menu-bans-reason-title = Ban #{ $id }
+ks-admin-menu-bans-reason-copy = Copy
+ks-admin-menu-bans-reason-close = Close
+ks-admin-menu-bans-action-reason = Read the whole reason.
+ks-admin-menu-bans-action-ids = Show the ban's ids, addresses and hardware ids.
+ks-admin-menu-bans-action-panel = Open the banned player's panel.
+ks-admin-menu-bans-action-list = Open the banned player's ban list window.
+ks-admin-menu-bans-action-pardon = Pardon this ban.
+ks-admin-menu-bans-pardon-confirm = Pardon?

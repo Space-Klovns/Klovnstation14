@@ -1,3 +1,4 @@
+using Robust.Client.Graphics;
 using Content.Client._KS14.Tgui.Admin;
 using Content.Client._KS14.Tgui.Controls;
 using Content.Client.Administration.UI.CustomControls;
@@ -26,15 +27,15 @@ public sealed class KsAdminPlayersHeader : PanelContainer
         };
         AddChild(row);
 
-        AddText(row, KsAdminPlayersColumn.Username, 3f);
-        AddText(row, KsAdminPlayersColumn.Character, 3f);
+        AddText(row, KsAdminPlayersColumn.Username, 2.8f);
+        AddText(row, KsAdminPlayersColumn.Character, 2.8f);
         AddText(row, KsAdminPlayersColumn.Job, 2f);
         AddText(row, KsAdminPlayersColumn.RoleType, 2f);
-        AddText(row, KsAdminPlayersColumn.Playtime, 1f, tooltip: Loc.GetString("player-tab-entry-tooltip"));
+        AddText(row, KsAdminPlayersColumn.Playtime, 1.5f, tooltip: Loc.GetString("player-tab-entry-tooltip"));
         AddFixed(row, KsAdminPlayersColumn.FirstSeen, KsAdminPlayerWidths.FirstSeen);
         AddFixed(row, KsAdminPlayersColumn.Connected, KsAdminPlayerWidths.Connected);
 
-        row.AddChild(new VSeparator());
+        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
         row.AddChild(new KsTguiIcon
         {
             Glyph = KsTguiIcons.Link,
@@ -54,7 +55,7 @@ public sealed class KsAdminPlayersHeader : PanelContainer
         if ((columns & KsAdminPlayerColumns.Address) != 0)
             AddFixed(row, KsAdminPlayersColumn.Address, KsAdminPlayerWidths.Address);
 
-        row.AddChild(new VSeparator());
+        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
         row.AddChild(new Label
         {
             Text = Loc.GetString("ks-admin-menu-players-links"),
@@ -69,7 +70,7 @@ public sealed class KsAdminPlayersHeader : PanelContainer
     private void AddText(BoxContainer row, KsAdminPlayersColumn column, float ratio, string? tooltip = null)
     {
         if (row.ChildCount > 0)
-            row.AddChild(new VSeparator());
+            row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
 
         var label = new Label
         {
@@ -86,7 +87,7 @@ public sealed class KsAdminPlayersHeader : PanelContainer
 
     private void AddFixed(BoxContainer row, KsAdminPlayersColumn column, float width)
     {
-        row.AddChild(new VSeparator());
+        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
 
         var label = new Label
         {

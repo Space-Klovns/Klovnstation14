@@ -178,4 +178,48 @@ public sealed class KsAdminMenuPermissionTest : GameTest
             Assert.That(extras.HasActiveBan, Is.Null);
         });
     }
+
+    private int _bansAnswers;
+
+    private async Task<int> AskBans()
+    {
+        var before = _bansAnswers;
+        await Client.WaitPost(() => Client.System<ClientMenuSystem>().RequestBans(null, null, KsAdminBanStatusFilter.All, 0));
+        await Pair.RunTicksSync(30);
+        return _bansAnswers - before;
+    }
+
+    private async Task WaitOutTheBansGap()
+    {
+        var ticks = (int) Math.Ceiling(ServerMenuSystem.BansMinGap.TotalSeconds * Server.ResolveDependency<IGameTiming>().TickRate) + 5;
+        await Pair.RunTicksSync(ticks);
+    }
+
+    [Test]
+    public async Task OnlyAnAdminWithTheBanFlagIsAnsweredTheBansList()
+    {
+        await Client.WaitPost(() => Client.System<ClientMenuSystem>().BansUpdated += () => _bansAnswers++);
+
+        await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Logs);
+        Assert.That(await AskBans(), Is.EqualTo(0), "an admin without Ban is not told the bans");
+
+        // The same account, given the flag.
+        var db = Server.ResolveDependency<IServerDbManager>();
+        await db.RemoveAdminAsync(ServerSession!.UserId);
+        await db.AddAdminAsync(new Admin
+        {
+            UserId = ServerSession!.UserId.UserId,
+            Flags = AdminFlagsHelper.FlagsToNames(AdminFlags.Admin | AdminFlags.Ban).Select(name => new AdminFlag { Flag = name }).ToList(),
+        });
+        await Server.WaitPost(() => Server.ResolveDependency<IAdminManager>().ReloadAdmin(ServerSession!));
+        await Pair.RunTicksSync(30);
+
+        await WaitOutTheBansGap();
+        Assert.That(await AskBans(), Is.EqualTo(1), "with Ban the same request is answered");
+
+        var admins = Server.ResolveDependency<IAdminManager>();
+        await Server.WaitPost(() => admins.DeAdmin(ServerSession!));
+        await WaitOutTheBansGap();
+        Assert.That(await AskBans(), Is.EqualTo(0), "a de-adminned admin is not answered");
+    }
 }

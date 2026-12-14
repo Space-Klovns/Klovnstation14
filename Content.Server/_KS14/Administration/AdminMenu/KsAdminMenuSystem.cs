@@ -12,6 +12,7 @@ using Content.Server.EUI;
 using Content.Server.GameTicking;
 using Content.Shared._KS14.Administration.AdminMenu;
 using Content.Shared.Administration;
+using Content.Shared.Administration.BanList;
 using Content.Shared.Database;
 using Robust.Server.Player;
 using Robust.Shared.Enums;
@@ -78,6 +79,33 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
     /// </summary>
     public const int MaxReasonLength = 200;
 
+    /// <summary>
+    ///     The least time between two bans requests from one admin. Typing in the search box sends one per pause.
+    /// </summary>
+    public static readonly TimeSpan BansMinGap = TimeSpan.FromSeconds(0.25);
+
+    /// <summary>
+    ///     How many bans one page of the Bans page holds. Never the client's choice.
+    /// </summary>
+    public const int BansPageSize = 50;
+
+    /// <summary>
+    ///     The longest search the Bans page runs, so a modified client cannot make the database match a book.
+    /// </summary>
+    public const int MaxSearchLength = 64;
+
+    /// <summary>
+    ///     What an admin without the Pii flag is shown in place of an address or a hardware id, as the ban list window does.
+    /// </summary>
+    public const string HiddenIdentifier = "*Hidden*";
+
+    /// <summary>
+    ///     As <see cref="_nextPlayersAnswer"/>, for the bans request.
+    /// </summary>
+    private readonly Dictionary<NetUserId, TimeSpan> _nextBansAnswer = new();
+
+    private readonly HashSet<NetUserId> _bansInFlight = new();
+
     public override void Initialize()
     {
         base.Initialize();
@@ -101,6 +129,148 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
         _playersInFlight.Remove(args.Session.UserId);
         _nextDetailsAnswer.Remove(args.Session.UserId);
         _detailsInFlight.Remove(args.Session.UserId);
+        _nextBansAnswer.Remove(args.Session.UserId);
+        _bansInFlight.Remove(args.Session.UserId);
+    }
+
+    [SubscribeNetworkEvent]
+    private void OnBansRequest(KsAdminMenuBansRequestEvent request, EntitySessionEventArgs args)
+    {
+        var session = args.SenderSession;
+        if (!IsMenuAdmin(session)
+            || !_adminManager.HasAdminFlag(session, AdminFlags.Ban)
+            || _bansInFlight.Contains(session.UserId)
+            || !TryBeginRequest(session, _nextBansAnswer, BansMinGap))
+        {
+            return;
+        }
+
+        var query = BuildBansQuery(request);
+
+        _bansInFlight.Add(session.UserId);
+        _ = AnswerBansAsync(request.RequestId, query, session);
+    }
+
+    /// <summary>
+    ///     Pardons a ban as the <c>pardon</c> command does, waits for the database, then sends the page the admin was looking
+    ///         at. Not rate limited by the bans gap: an admin pressing Pardon twice in a row is asking for two things.
+    /// </summary>
+    [SubscribeNetworkEvent]
+    private void OnPardon(KsAdminMenuPardonEvent request, EntitySessionEventArgs args)
+    {
+        var session = args.SenderSession;
+        if (!IsMenuAdmin(session) || !_adminManager.HasAdminFlag(session, AdminFlags.Ban))
+            return;
+
+        _ = PardonAsync(request, session);
+    }
+
+    private async Task PardonAsync(KsAdminMenuPardonEvent request, ICommonSession session)
+    {
+        try
+        {
+            var ban = await _db.GetBanAsync(request.BanId);
+
+            // Same rules as the command: nothing to do for a ban that does not exist or is already pardoned.
+            // Flags are read again, since they can change while the database works.
+            if (ban is { Unban: null }
+                && session.Status != SessionStatus.Disconnected
+                && IsMenuAdmin(session)
+                && _adminManager.HasAdminFlag(session, AdminFlags.Ban))
+            {
+                await _db.AddUnbanAsync(new UnbanDef(request.BanId, session.UserId, DateTimeOffset.Now));
+            }
+        }
+        catch (Exception exception)
+        {
+            Log.Error($"Pardoning ban {request.BanId} from the admin menu failed: {exception}");
+        }
+
+        await AnswerBansAsync(request.Refresh.RequestId, BuildBansQuery(request.Refresh), session, tracked: false);
+    }
+
+    private static KsAdminBanQuery BuildBansQuery(KsAdminMenuBansRequestEvent request)
+    {
+        // Everything in the request is the client's say-so.
+        var search = request.Search?.Trim();
+        if (search is { Length: > MaxSearchLength })
+            search = search[..MaxSearchLength];
+
+        var status = Enum.IsDefined(request.Status) ? request.Status : KsAdminBanStatusFilter.All;
+        return new KsAdminBanQuery(search, request.UserId?.UserId, status, Math.Max(request.Page, 0), BansPageSize);
+    }
+
+    private async Task AnswerBansAsync(int requestId, KsAdminBanQuery query, ICommonSession session, bool tracked = true)
+    {
+        try
+        {
+            // Permissions and the session can change while the database works: read them before and again before sending.
+            var flags = _adminManager.GetAdminData(session, includeDeAdmin: false)?.Flags ?? AdminFlags.None;
+
+            // A search that is an address finds the bans that cover it, for an admin who may see addresses.
+            if ((flags & AdminFlags.Pii) != 0 && IPAddress.TryParse(query.Search, out var address))
+            {
+                var covering = await _db.GetBansAsync(address, null, null, null, includeUnbanned: true, BanType.Server);
+                query = query with { Search = null, OnlyIds = covering.Select(ban => ban.Id).OfType<int>().ToList() };
+            }
+
+            var page = await _db.KsGetAdminMenuBansAsync(query);
+
+            if (session.Status == SessionStatus.Disconnected || !IsMenuAdmin(session))
+                return;
+
+            flags = _adminManager.GetAdminData(session, includeDeAdmin: false)?.Flags ?? AdminFlags.None;
+            if ((flags & AdminFlags.Ban) == 0)
+                return;
+
+            var entries = page.Rows.Select(row => BuildBanEntry(row, flags)).ToList();
+            RaiseNetworkEvent(new KsAdminMenuBansEvent(requestId, page.Page, BansPageSize, page.Total, entries), session.Channel);
+        }
+        catch (Exception exception)
+        {
+            // A failed query must not leave the admin locked out of the page.
+            Log.Error($"Answering the admin menu's bans request failed: {exception}");
+        }
+        finally
+        {
+            if (tracked)
+                _bansInFlight.Remove(session.UserId);
+        }
+    }
+
+    /// <summary>
+    ///         What one admin is told about one ban. Addresses and hardware ids are <see cref="HiddenIdentifier"/> unless the
+    ///         flags include Pii, exactly as the ban list window does it. Pure, so a test can run it over every flag combination.
+    /// </summary>
+    public static KsAdminMenuBanEntry BuildBanEntry(KsAdminBanRecord record, AdminFlags flags)
+    {
+        var pii = (flags & AdminFlags.Pii) != 0;
+        ImmutableArray<(string address, int cidrMask)> addresses = [(HiddenIdentifier, 0)];
+        ImmutableArray<string> hwids = [HiddenIdentifier];
+        if (pii)
+        {
+            addresses = [.. record.Addresses.Select(entry => (entry.Address.ToString(), entry.CidrMask))];
+            hwids = [.. record.Hwids.Select(hwid => hwid.ToString())];
+        }
+
+        var unban = record.Unban == null
+            ? null
+            : new SharedUnban(record.Unban.UnbanningAdminName, DateTime.SpecifyKind(record.Unban.UnbanTime, DateTimeKind.Utc));
+
+        var ban = new SharedBan(
+            record.Id,
+            BanType.Server,
+            [.. record.Players.Select(player => new NetUserId(player.UserId))],
+            addresses,
+            hwids,
+            DateTime.SpecifyKind(record.BanTime, DateTimeKind.Utc),
+            record.ExpirationTime == null ? null : DateTime.SpecifyKind(record.ExpirationTime.Value, DateTimeKind.Utc),
+            record.Reason,
+            record.BanningAdminName,
+            unban,
+            null);
+
+        return new KsAdminMenuBanEntry(ban, record.Players.Select(player => player.Name).ToList(), record.RoundIds.Count > 0 ? record.RoundIds[0] : null);
     }
 
     [SubscribeNetworkEvent]

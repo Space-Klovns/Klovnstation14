@@ -82,3 +82,47 @@ ks-admin-menu-players-details-hwid = { $count ->
    *[other] Ещё { $count } аккаунтов подключались с того же оборудования.
 }
 ks-admin-menu-players-details-more = ...и ещё { $count }.
+
+# The Bans page (Content.Client/_KS14/Administration/AdminMenu/Bans)
+ks-admin-menu-bans-tab = Баны
+ks-admin-menu-bans-search = Номер бана, игрок, админ или причина
+ks-admin-menu-bans-refresh = Прочитать список заново.
+ks-admin-menu-bans-user-chip = { $player }
+ks-admin-menu-bans-user-clear = Снова показать баны всех игроков.
+ks-admin-menu-bans-status-all = Все
+ks-admin-menu-bans-status-active = Действующие
+ks-admin-menu-bans-status-expired = Истёкшие
+ks-admin-menu-bans-status-pardoned = Помилованные
+ks-admin-menu-bans-empty = Подходящих банов нет.
+ks-admin-menu-bans-previous = Предыдущая страница
+ks-admin-menu-bans-next = Следующая страница
+ks-admin-menu-bans-page = Страница { $page } из { $pages }, { $total ->
+    [one] { $total } бан
+    [few] { $total } бана
+    [many] { $total } банов
+   *[other] { $total } банов
+}
+ks-admin-menu-bans-id = ID
+ks-admin-menu-bans-player = Игрок
+ks-admin-menu-bans-reason = Причина
+ks-admin-menu-bans-admin = Админ
+ks-admin-menu-bans-banned = Выдан
+ks-admin-menu-bans-expires = Истекает
+ks-admin-menu-bans-pardoned = Помилован
+ks-admin-menu-bans-round = Раунд
+ks-admin-menu-bans-actions = Действия
+ks-admin-menu-bans-permanent = Навсегда
+ks-admin-menu-bans-no-admin = Неизвестно
+ks-admin-menu-bans-no-player = Только адрес или железо
+ks-admin-menu-bans-pardoned-by = { $admin }
+ks-admin-menu-bans-time-tooltip = { $time } UTC
+ks-admin-menu-bans-reason-click = Нажмите, чтобы прочитать причину целиком.
+ks-admin-menu-bans-reason-title = Бан №{ $id }
+ks-admin-menu-bans-reason-copy = Копировать
+ks-admin-menu-bans-reason-close = Закрыть
+ks-admin-menu-bans-action-reason = Прочитать причину целиком.
+ks-admin-menu-bans-action-ids = Показать идентификаторы, адреса и железо бана.
+ks-admin-menu-bans-action-panel = Открыть панель забаненного игрока.
+ks-admin-menu-bans-action-list = Открыть окно списка банов игрока.
+ks-admin-menu-bans-action-pardon = Помиловать этот бан.
+ks-admin-menu-bans-pardon-confirm = Помиловать?

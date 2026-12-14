@@ -1,3 +1,4 @@
+using Content.Shared.Administration.BanList;
 using Robust.Shared.Network;
 using Robust.Shared.Serialization;
 
@@ -153,3 +154,58 @@ public enum KsAdminBanStatusFilter : byte
 
     Pardoned,
 }
+
+/// <summary>
+///     Asks the server for one page of the Bans page's list. Needs the Ban flag. Nothing here is trusted: the server clamps the
+///         page, cuts the search short and ignores a status it does not know.
+/// </summary>
+/// <param name="RequestId">Echoed in the answer, so the client can drop one to a request it has since replaced.</param>
+/// <param name="Search">A ban id, a user id, or text matched against the reason and the names involved.</param>
+/// <param name="UserId">Only bans on this account.</param>
+/// <param name="Page">Counted from 0. The page size is the server's.</param>
+[Serializable, NetSerializable]
+public sealed class KsAdminMenuBansRequestEvent(int requestId, string? search, NetUserId? userId, KsAdminBanStatusFilter status, int page) : EntityEventArgs
+{
+    public readonly int RequestId = requestId;
+    public readonly string? Search = search;
+    public readonly NetUserId? UserId = userId;
+    public readonly KsAdminBanStatusFilter Status = status;
+    public readonly int Page = page;
+}
+
+/// <summary>
+///     Pardons one ban and asks for the page the Bans page shows, which is the answer to this. Needs the Ban flag. The server
+///         runs the same pardon as the <c>pardon</c> command, waits for it, and then reads the page, so the answer is the list
+///         after the pardon and not a guess at when the database has it.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class KsAdminMenuPardonEvent(int banId, KsAdminMenuBansRequestEvent refresh) : EntityEventArgs
+{
+    public readonly int BanId = banId;
+    public readonly KsAdminMenuBansRequestEvent Refresh = refresh;
+}
+
+/// <summary>
+///     The answer to <see cref="KsAdminMenuBansRequestEvent"/>: a page of bans, newest first.
+/// </summary>
+/// <param name="Page">The page sent, which is the one asked for kept within what exists.</param>
+/// <param name="PageSize">How many bans a full page holds.</param>
+/// <param name="TotalCount">How many bans match, over all pages.</param>
+[Serializable, NetSerializable]
+public sealed class KsAdminMenuBansEvent(int requestId, int page, int pageSize, int totalCount, List<KsAdminMenuBanEntry> bans) : EntityEventArgs
+{
+    public readonly int RequestId = requestId;
+    public readonly int Page = page;
+    public readonly int PageSize = pageSize;
+    public readonly int TotalCount = totalCount;
+    public readonly List<KsAdminMenuBanEntry> Bans = bans;
+}
+
+/// <summary>
+///     One ban of the Bans page. The ban is upstream's <see cref="SharedBan"/>, whose addresses and hardware ids read
+///         <c>*Hidden*</c> for an admin without the Pii flag, decided by the server.
+/// </summary>
+/// <param name="PlayerNames">The last names the database saw for <c>Ban.UserIds</c>, in the same order, null for an account it never saw.</param>
+/// <param name="RoundId">The round the ban was placed in, if it was in one.</param>
+[Serializable, NetSerializable]
+public sealed record KsAdminMenuBanEntry(SharedBan Ban, List<string?> PlayerNames, int? RoundId);

@@ -36,6 +36,12 @@ public abstract partial class ServerDbBase
                 break;
         }
 
+        if (query.OnlyIds is { } onlyIds)
+        {
+            var ids = onlyIds.ToList();
+            bans = bans.Where(ban => ids.Contains(ban.Id));
+        }
+
         if (query.UserId is { } userId)
             bans = bans.Where(ban => ban.Players!.Any(player => player.UserId == userId));
 

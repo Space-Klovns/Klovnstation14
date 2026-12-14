@@ -14,7 +14,13 @@ namespace Content.Server._KS14.Administration.AdminMenu;
 /// </param>
 /// <param name="UserId">Only bans on this account.</param>
 /// <param name="Page">Counted from 0. A page past the last is the last.</param>
-public sealed record KsAdminBanQuery(string? Search, Guid? UserId, KsAdminBanStatusFilter Status, int Page, int PageSize);
+public sealed record KsAdminBanQuery(string? Search, Guid? UserId, KsAdminBanStatusFilter Status, int Page, int PageSize)
+{
+    /// <summary>
+    ///     Only these bans, when set. How a search by address is run: the system finds the bans covering it and the query pages them.
+    /// </summary>
+    public IReadOnlyCollection<int>? OnlyIds { get; init; }
+}
 
 /// <summary>
 ///     One page of bans, newest first, and how many there are in all. <see cref="Page"/> is the page given, kept within what

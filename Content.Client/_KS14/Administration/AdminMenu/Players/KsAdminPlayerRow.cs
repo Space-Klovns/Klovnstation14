@@ -70,12 +70,22 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
         };
         AddChild(row);
 
-        AddText(row, player.Username, 3f, disabled: !player.Connected);
-        var character = AddText(row, string.Empty, 3f);
-        AddText(row, player.StartingJob, 2f);
+        var username = AddText(row, player.Username, 2.8f, disabled: !player.Connected);
+        var character = AddText(row, string.Empty, 2.8f);
+        var job = AddText(row, player.StartingJob, 2f);
         var role = AddText(row, string.Empty, 2f);
-        AddText(row, player.PlaytimeString, 1f);
+        var playtime = AddText(row, player.PlaytimeString, 1.5f);
         FillRoleCells(player, character, role, colorOption, roleSetting, symbolSetting);
+
+        // A narrow window elides these cells, so they show their whole text on hover.
+        foreach (var cell in new[] { username, character, job, role, playtime })
+        {
+            if (cell.Text?.Length > 0)
+            {
+                cell.MouseFilter = MouseFilterMode.Pass;
+                cell.ToolTip = cell.Text;
+            }
+        }
 
         AddFixedText(row, FormatFirstSeen(extras), KsAdminPlayerWidths.FirstSeen, tooltip: FirstSeenTooltip(extras));
         _connectedLabel = AddFixedText(row, string.Empty, KsAdminPlayerWidths.Connected);
@@ -101,7 +111,7 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
     private Label AddText(BoxContainer row, string text, float ratio, bool disabled = false)
     {
         if (row.ChildCount > 0)
-            row.AddChild(new VSeparator());
+            row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
 
         var label = new Label
         {
@@ -119,7 +129,7 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
 
     private Label AddFixedText(BoxContainer row, string text, float width, string? tooltip = null)
     {
-        row.AddChild(new VSeparator());
+        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
 
         var label = new Label
         {
@@ -254,7 +264,7 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
 
     private void AddShared(BoxContainer row, KsAdminMenuPlayerExtras? extras)
     {
-        row.AddChild(new VSeparator());
+        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
 
         var icon = new KsTguiIcon
         {
@@ -343,7 +353,7 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
 
     private void AddLinks(BoxContainer row)
     {
-        row.AddChild(new VSeparator());
+        row.AddChild(new VSeparator { PanelOverride = new StyleBoxEmpty() });
 
         var links = new BoxContainer
         {
@@ -386,7 +396,24 @@ public sealed partial class KsAdminPlayerRow : PanelContainer
             AddLink(links, KsTguiIcons.NoteSticky, "ks-admin-menu-link-notes", null, () => _consoleHost.ExecuteCommand($"adminnotes {guid}"));
 
         if (_adminManager.CanCommand("banlist"))
-            AddLink(links, KsTguiIcons.Gavel, "ks-admin-menu-link-bans", null, () => _consoleHost.ExecuteCommand($"banlist {guid}"));
+            AddLink(links, KsTguiIcons.Gavel, "ks-admin-menu-link-bans", null, ShowBans);
+    }
+
+    /// <summary>
+    ///     Switches the menu to the Bans page, filtered to this player. Outside a menu, as in a test, it opens the ban list window.
+    /// </summary>
+    private void ShowBans()
+    {
+        for (var parent = Parent; parent != null; parent = parent.Parent)
+        {
+            if (parent is KsAdminMenuWindow window)
+            {
+                window.ShowBansOf(_player.SessionId, _player.Username);
+                return;
+            }
+        }
+
+        _consoleHost.ExecuteCommand($"banlist {_player.SessionId.UserId}");
     }
 
     /// <summary>

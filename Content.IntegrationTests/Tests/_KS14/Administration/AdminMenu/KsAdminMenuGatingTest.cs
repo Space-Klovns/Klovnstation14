@@ -198,4 +198,43 @@ public sealed class KsAdminMenuGatingTest
             Assert.That(with.HwidNames, Has.Count.EqualTo(2));
         });
     }
+
+    private static KsAdminBanRecord BanRecord()
+    {
+        return new KsAdminBanRecord(
+            12,
+            new DateTime(2026, 3, 4, 5, 6, 7, DateTimeKind.Utc),
+            null,
+            "griefing",
+            [new KsAdminBanAccount(Account.UserId, "banned-name")],
+            Guid.NewGuid(),
+            "admin-name",
+            null,
+            [(SecretAddress, 24)],
+            [SecretHwid],
+            [9]);
+    }
+
+    [Test]
+    public void ABanShowsItsAddressAndHardwareIdOnlyWithPii()
+    {
+        var withPii = KsAdminMenuSystem.BuildBanEntry(BanRecord(), AdminFlags.Admin | AdminFlags.Ban | AdminFlags.Pii);
+        var without = KsAdminMenuSystem.BuildBanEntry(BanRecord(), AdminFlags.Admin | AdminFlags.Ban);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(withPii.Ban.Addresses.Single().address, Is.EqualTo(SecretAddress.ToString()));
+            Assert.That(withPii.Ban.HWIds.Single(), Is.EqualTo(SecretHwid.ToString()));
+
+            Assert.That(without.Ban.Addresses.Single().address, Is.EqualTo(KsAdminMenuSystem.HiddenIdentifier));
+            Assert.That(without.Ban.HWIds.Single(), Is.EqualTo(KsAdminMenuSystem.HiddenIdentifier));
+            Assert.That(without.Ban.Addresses.Single().address, Does.Not.Contain(SecretAddress.ToString()));
+
+            // The rest of the ban is the same for both.
+            Assert.That(without.Ban.Id, Is.EqualTo(12));
+            Assert.That(without.Ban.Reason, Is.EqualTo("griefing"));
+            Assert.That(without.PlayerNames.Single(), Is.EqualTo("banned-name"));
+            Assert.That(without.RoundId, Is.EqualTo(9));
+        });
+    }
 }
