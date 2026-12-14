@@ -8,6 +8,7 @@ using Content.Server.Atmos.Piping.Components;
 using Content.Shared._Starlight.Atmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.DeviceNetwork.Components;
 using Content.Shared.NodeContainer;
 using Content.Shared.NodeContainer.NodeGroups;
 using Robust.Shared.Prototypes;
@@ -44,17 +45,45 @@ public sealed class KsPipeShapeSpawnerPrototypeTest : GameTest
                 Assert.That(spawner.Set.Prototypes, Is.Not.Null, $"{id} lists no shape prototypes of its own.");
 
                 var layers = new HashSet<AtmosPipeLayer>();
+                var deviceNetworks = new List<DeviceNetworkComponent>();
                 foreach (var set in spawner.AdditionalSets.Prepend(spawner.Set))
                 {
                     Assert.That(layers.Add(set.Layer), $"{id} has more than one set on the {set.Layer} layer.");
-                    CheckSet(id, set, set.Prototypes ?? spawner.Set.Prototypes ?? new Dictionary<PipeShape, EntProtoId>());
+                    CheckSet(id, set, set.Prototypes ?? spawner.Set.Prototypes ?? new Dictionary<PipeShape, EntProtoId>(), deviceNetworks);
                 }
+
+                CheckDeviceNetwork(spawnerPrototype, deviceNetworks);
             }
 
             Assert.That(checkedSpawners, Is.GreaterThan(0), "No pipe shape spawners were found, so nothing was checked.");
         });
 
-        void CheckSet(string id, KsPipeShapeSet set, Dictionary<PipeShape, EntProtoId> shapePrototypes)
+        // A spawner whose pieces are networked devices can be put on device lists as they can, which needs a device
+        // network like theirs.
+        void CheckDeviceNetwork(EntityPrototype spawnerPrototype, List<DeviceNetworkComponent> deviceNetworks)
+        {
+            if (deviceNetworks.Count == 0)
+                return;
+
+            var id = spawnerPrototype.ID;
+            Assert.That(spawnerPrototype.TryComp<DeviceNetworkComponent>(out var spawnerNetwork, factory),
+                $"{id} becomes a networked device but has no device network, so it can't be put on device lists.");
+            if (spawnerNetwork == null)
+                return;
+
+            Assert.That(spawnerNetwork.SavableAddress, $"{id}'s address can't be saved to device lists.");
+            foreach (var deviceNetwork in deviceNetworks)
+            {
+                Assert.That(spawnerNetwork.NetIdEnum, Is.EqualTo(deviceNetwork.NetIdEnum), $"{id} is on another device network than its device.");
+                Assert.That(spawnerNetwork.ReceiveFrequencyId, Is.EqualTo(deviceNetwork.ReceiveFrequencyId), $"{id} receives on another frequency than its device.");
+                Assert.That(spawnerNetwork.TransmitFrequencyId, Is.EqualTo(deviceNetwork.TransmitFrequencyId), $"{id} transmits on another frequency than its device.");
+            }
+
+            if (deviceNetworks.Count == 1)
+                Assert.That(spawnerNetwork.Prefix, Is.EqualTo(deviceNetworks[0].Prefix), $"{id}'s address prefix isn't its device's.");
+        }
+
+        void CheckSet(string id, KsPipeShapeSet set, Dictionary<PipeShape, EntProtoId> shapePrototypes, List<DeviceNetworkComponent> deviceNetworks)
         {
             // A terminal opens one direction; anything else may need any non-empty set.
             for (var directions = 1; directions <= (int)PipeDirection.Fourway; directions++)
@@ -71,6 +100,9 @@ public sealed class KsPipeShapeSpawnerPrototypeTest : GameTest
             foreach (var (shape, shapeId) in shapePrototypes)
             {
                 var shapePrototype = protoMan.Index(shapeId);
+                if (shapePrototype.TryComp<DeviceNetworkComponent>(out var deviceNetwork, factory))
+                    deviceNetworks.Add(deviceNetwork);
+
                 Assert.That(shapePrototype.TryComp<NodeContainerComponent>(out var nodeContainer, factory),
                     $"{id}: {shapeId} has no node container.");
 

@@ -1,14 +1,19 @@
+using System.Linq;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Atmos.Piping.Components;
 using Content.Server.Atmos.Piping.EntitySystems;
+using Content.Server.DeviceNetwork.Systems;
 using Content.Shared._Starlight.Atmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.DeviceNetwork.Components;
+using Content.Shared.DeviceNetwork.Systems;
 using Content.Shared.NodeContainer;
 using Content.Shared.NodeContainer.NodeGroups;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 
 namespace Content.Server._KS14.Piping.Shaping;
 
@@ -24,6 +29,10 @@ namespace Content.Server._KS14.Piping.Shaping;
 /// doesn't depend on the order spawners initialise in, a whole map loads as one batch, and markers spawned one by one
 /// in a tick on a live map still see each other.
 /// </para>
+/// <para>
+/// A spawner with a <see cref="DeviceNetworkComponent"/> can be put on device lists (an air alarm's, say) as the
+/// device it becomes would be; once spawned, those devices take its place on every list it was on.
+/// </para>
 /// </remarks>
 public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
 {
@@ -31,10 +40,13 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
     [Dependency] private AtmosPipeLayersSystem _pipeLayersSystem = default!;
     [Dependency] private AtmosPipeColorSystem _pipeColorSystem = default!;
     [Dependency] private KsPipeJoinSystem _pipeJoinSystem = default!;
+    [Dependency] private DeviceListSystem _deviceListSystem = default!;
     [Dependency] private EntityQuery<KsPipeShapeSpawnerComponent> _spawnerQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<AtmosPipeLayersComponent> _pipeLayersQuery = default!;
     [Dependency] private EntityQuery<AtmosPipeColorComponent> _pipeColorQuery = default!;
+    [Dependency] private EntityQuery<DeviceNetworkComponent> _deviceNetworkQuery = default!;
+    [Dependency] private EntityQuery<DeviceListComponent> _deviceListQuery = default!;
 
     private static readonly IReadOnlyDictionary<PipeShape, EntProtoId> EmptyPrototypes = new Dictionary<PipeShape, EntProtoId>();
 
@@ -44,9 +56,10 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
     private readonly record struct Plan(Entity<KsPipeShapeSpawnerComponent> Spawner, KsPipeShapeSet Set, EntityCoordinates Coordinates, KsPipeNetwork Network, PipeDirection Directions);
 
     // Per-batch work lists, emptied by every Update.
-    private readonly List<EntityUid> _pendingSpawners = new();
+    private readonly HashSet<EntityUid> _pendingSpawners = new();
     private readonly List<Plan> _plans = new();
     private readonly Dictionary<(EntityUid Spawner, int SetIndex), KsPipeNetwork?> _networkCache = new();
+    private readonly Dictionary<EntityUid, List<EntityUid>> _spawnedDevices = new();
 
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsPipeShapeSpawnerComponent> entity, ref MapInitEvent args)
@@ -56,21 +69,58 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
 
     public override void Update(float frameTime)
     {
-        if (_pendingSpawners.Count == 0)
-            return;
+        if (_pendingSpawners.Count != 0)
+            ResolvePending();
+    }
 
+    /// <summary>
+    /// Resolves every spawner on a grid now, whether or not its map is initialised, along with any already waiting
+    /// for the next update. The pieces are spawned as map init would spawn them; on an uninitialised map they stay
+    /// uninitialised until it is.
+    /// </summary>
+    /// <returns>How many spawners on the grid were resolved.</returns>
+    public int ResolveGrid(EntityUid gridUid)
+    {
+        var count = 0;
+        var query = AllEntityQuery<KsPipeShapeSpawnerComponent, TransformComponent>();
+        while (query.MoveNext(out var spawnerUid, out _, out var transformComponent))
+        {
+            if (transformComponent.GridUid != gridUid || EntityManager.IsQueuedForDeletion(spawnerUid))
+                continue;
+
+            _pendingSpawners.Add(spawnerUid);
+            count++;
+        }
+
+        if (_pendingSpawners.Count != 0)
+            ResolvePending();
+
+        return count;
+    }
+
+    private void ResolvePending()
+    {
         try
         {
             // Plan everything before spawning anything, so no spawner sees another's piece.
             foreach (var spawnerUid in _pendingSpawners)
             {
-                if (!TerminatingOrDeleted(spawnerUid) && _spawnerQuery.TryComp(spawnerUid, out var spawnerComponent))
+                // A spawner resolved earlier this tick is still there until the end of it.
+                if (!TerminatingOrDeleted(spawnerUid)
+                    && !EntityManager.IsQueuedForDeletion(spawnerUid)
+                    && _spawnerQuery.TryComp(spawnerUid, out var spawnerComponent))
                     PlanSpawner((spawnerUid, spawnerComponent));
             }
 
             foreach (var plan in _plans)
             {
-                SpawnPiece(plan);
+                if (SpawnPiece(plan) is { } pieceUid && _deviceNetworkQuery.HasComp(pieceUid))
+                    _spawnedDevices.GetOrNew(plan.Spawner.Owner).Add(pieceUid);
+            }
+
+            foreach (var (spawnerUid, deviceUids) in _spawnedDevices)
+            {
+                TransferDeviceLists(spawnerUid, deviceUids);
             }
 
             foreach (var spawnerUid in _pendingSpawners)
@@ -85,6 +135,7 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
             _pendingSpawners.Clear();
             _plans.Clear();
             _networkCache.Clear();
+            _spawnedDevices.Clear();
         }
     }
 
@@ -154,13 +205,13 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
         return true;
     }
 
-    private void SpawnPiece(Plan plan)
+    private EntityUid? SpawnPiece(Plan plan)
     {
         var (spawner, set, coordinates, network, directions) = plan;
         if (!KsPipeShapes.TryGetCoveringShape(directions, GetPrototypes(spawner.Comp, set), out var shape, out var rotation))
         {
             Log.Error($"{ToPrettyString(spawner)} has no shape prototype covering {directions}.");
-            return;
+            return null;
         }
 
         var pieceUid = EntityManager.CreateEntityUninitialized(GetLayerPrototype(GetPrototypes(spawner.Comp, set)[shape], network.Layer), coordinates, rotation: rotation);
@@ -177,6 +228,34 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
 
         if (network.Color is { } color && _pipeColorQuery.TryComp(pieceUid, out var pipeColorComponent))
             _pipeColorSystem.SetColor(pieceUid, pipeColorComponent, color);
+
+        return pieceUid;
+    }
+
+    /// <summary>
+    /// Puts the devices a spawner became in its place on every device list it is on, so an air alarm keeps the vents
+    /// and scrubbers it was given as spawners.
+    /// </summary>
+    private void TransferDeviceLists(EntityUid spawnerUid, List<EntityUid> deviceUids)
+    {
+        if (!_deviceNetworkQuery.TryComp(spawnerUid, out var spawnerNetworkComponent) || spawnerNetworkComponent.DeviceLists.Count == 0)
+            return;
+
+        // Copied: updating a list takes the spawner off it, which changes this set.
+        foreach (var listUid in spawnerNetworkComponent.DeviceLists.ToArray())
+        {
+            if (!_deviceListQuery.TryComp(listUid, out var deviceListComponent))
+                continue;
+
+            // Replaced rather than added to, so a full list still has room.
+            var devices = new List<EntityUid>(deviceListComponent.Devices);
+            devices.Remove(spawnerUid);
+            devices.AddRange(deviceUids);
+
+            var result = _deviceListSystem.UpdateDeviceList(listUid, devices, deviceList: deviceListComponent);
+            if (result != DeviceListUpdateResult.UpdateOk)
+                Log.Error($"{ToPrettyString(spawnerUid)} couldn't put its devices on {ToPrettyString(listUid)}: {result}.");
+        }
     }
 
     /// <summary>

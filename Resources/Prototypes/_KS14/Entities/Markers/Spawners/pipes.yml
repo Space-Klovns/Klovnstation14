@@ -102,13 +102,26 @@
       color: '#990000'
 
 # Unary devices: each connects to one neighbouring pipe spawner of its network.
+# Each can be put on device lists (an air alarm's, say) as the device it becomes can; that device takes its place on them.
+# Its DeviceNetwork mirrors the device's, which KsPipeShapeSpawnerPrototypeTest checks.
 
 - type: entity
+  abstract: true
   parent: KsPipeShapeSpawnerBase
+  id: KsPipeShapeSpawnerAtmosDeviceBase
+  components:
+  - type: DeviceNetwork
+    deviceNetId: AtmosDevices
+    receiveFrequencyId: AtmosMonitor
+    transmitFrequencyId: AtmosMonitor
+    examinableAddress: true
+
+- type: entity
+  parent: KsPipeShapeSpawnerAtmosDeviceBase
   id: KsPipeShapeSpawnerVent
   name: self-shaping vent spawner
   suffix: Distro
-  description: On map init, becomes an air vent facing one neighbouring distro pipe spawner.
+  description: 'On map init, becomes an air vent facing one neighbouring distro pipe spawner. Put it on an air alarm''s device list and the vent takes its place there.'
   components:
   - type: Sprite
     drawdepth: FloorObjects
@@ -118,6 +131,8 @@
       color: '#e8880b'
     - sprite: Structures/Piping/Atmospherics/vent.rsi
       state: vent_off
+  - type: DeviceNetwork
+    prefix: device-address-prefix-vent
   - type: KsPipeShapeSpawner
     terminal: true
     prototypes:
@@ -126,11 +141,11 @@
     color: '#0055cc'
 
 - type: entity
-  parent: KsPipeShapeSpawnerBase
+  parent: KsPipeShapeSpawnerAtmosDeviceBase
   id: KsPipeShapeSpawnerScrubber
   name: self-shaping scrubber spawner
   suffix: Waste
-  description: On map init, becomes an air scrubber facing one neighbouring waste pipe spawner.
+  description: 'On map init, becomes an air scrubber facing one neighbouring waste pipe spawner. Put it on an air alarm''s device list and the scrubber takes its place there.'
   components:
   - type: Sprite
     drawdepth: FloorObjects
@@ -140,6 +155,8 @@
       color: '#e8880b'
     - sprite: Structures/Piping/Atmospherics/scrubber.rsi
       state: scrub_off
+  - type: DeviceNetwork
+    prefix: device-address-prefix-scrubber
   - type: KsPipeShapeSpawner
     terminal: true
     prototypes:

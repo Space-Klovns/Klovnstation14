@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Piping.Shaping;
@@ -8,12 +9,15 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Server.Atmos.Piping.Components;
 using Content.Server.Atmos.Piping.EntitySystems;
 using Content.Server.Atmos.Piping.Unary.Components;
+using Content.Server.DeviceNetwork.Systems;
 using Content.Server.NodeContainer.Nodes;
 using Content.Shared._Starlight.Atmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Coordinates;
+using Content.Shared.DeviceNetwork.Components;
 using Content.Shared.NodeContainer;
+using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -83,6 +87,12 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
   parent: MarkerBase
   id: KsTestPipeShapeSpawnerVentBlue
   components:
+  # As the vent's, which KsPipeShapeSpawnerPrototypeTest checks of every spawner, this one included.
+  - type: DeviceNetwork
+    deviceNetId: AtmosDevices
+    receiveFrequencyId: AtmosMonitor
+    transmitFrequencyId: AtmosMonitor
+    prefix: device-address-prefix-vent
   - type: KsPipeShapeSpawner
     terminal: true
     prototypes:
@@ -111,6 +121,11 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
   parent: KsTestPipeShapeSpawnerBase
   id: KsTestPipeShapeSpawnerRedAndBlueVent
   components:
+  - type: DeviceNetwork
+    deviceNetId: AtmosDevices
+    receiveFrequencyId: AtmosMonitor
+    transmitFrequencyId: AtmosMonitor
+    prefix: device-address-prefix-vent
   - type: KsPipeShapeSpawner
     color: '#ff0000'
     additionalSets:
@@ -119,6 +134,30 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
         Half: GasVentPump
       layer: Secondary
       color: '#0000ff'
+
+- type: entity
+  parent: KsTestPipeShapeSpawnerVentBlue
+  id: KsTestPipeShapeSpawnerVentAndScrubber
+  components:
+  - type: KsPipeShapeSpawner
+    additionalSets:
+    - terminal: true
+      prototypes:
+        Half: GasVentScrubber
+      layer: Tertiary
+
+- type: entity
+  id: KsTestPipeShapeSpawnerDeviceList
+  components:
+  - type: DeviceList
+  - type: DeviceNetwork
+
+- type: entity
+  parent: KsTestPipeShapeSpawnerDeviceList
+  id: KsTestPipeShapeSpawnerDeviceListOfOne
+  components:
+  - type: DeviceList
+    deviceLimit: 1
 
 # No half duct exists, so dead ends need a stand-in.
 - type: entity
@@ -144,6 +183,9 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
     private readonly EntProtoId _duct = "KsTestPipeShapeSpawnerDuct";
     private readonly EntProtoId _redAndBlue = "KsTestPipeShapeSpawnerRedAndBlue";
     private readonly EntProtoId _redAndBlueVent = "KsTestPipeShapeSpawnerRedAndBlueVent";
+    private readonly EntProtoId _ventAndScrubber = "KsTestPipeShapeSpawnerVentAndScrubber";
+    private readonly EntProtoId _deviceList = "KsTestPipeShapeSpawnerDeviceList";
+    private readonly EntProtoId _deviceListOfOne = "KsTestPipeShapeSpawnerDeviceListOfOne";
 
     private static readonly EntProtoId StraightPipe = "GasPipeStraight";
     private static readonly EntProtoId PressurePump = "GasPressurePump";
@@ -204,6 +246,14 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
                 server.EntMan.SpawnAttachedTo(prototype, _grid.Owner.ToCoordinates(x + 0.5f, y + 0.5f));
             }
         });
+    }
+
+    private async Task<EntityUid> SpawnAt(EntProtoId prototype, int x, int y)
+    {
+        var server = Pair.Server;
+        var uid = EntityUid.Invalid;
+        await server.WaitPost(() => uid = server.EntMan.SpawnAttachedTo(prototype, _grid.Owner.ToCoordinates(x + 0.5f, y + 0.5f)));
+        return uid;
     }
 
     private async Task InitialiseMap()
@@ -626,6 +676,114 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
             Assert.That(server.EntMan.HasComponent<GasVentPumpComponent>(ventUid), "The additional set's own shape prototype wasn't spawned.");
             Assert.That(CurrentDirection(ventNode), Is.EqualTo(N), "The vent didn't face the blue marker.");
             Assert.That(DirectionAt(0, 1), Is.EqualTo(S), "The blue marker didn't point back at the vent.");
+        });
+    }
+
+    /// <summary>
+    ///     The devices a spawner becomes take its place on the device lists it was put on, both of them when it becomes
+    ///     two, and the lists and devices agree on it.
+    /// </summary>
+    [Test]
+    public async Task SpawnedDevicesTakeTheSpawnersPlaceOnDeviceLists()
+    {
+        var server = Pair.Server;
+        await CreateMap();
+
+        var listUid = await SpawnAt(_deviceList, 4, 4);
+        var ventSpawnerUid = await SpawnAt(_blueVent, 0, 0);
+        var pairSpawnerUid = await SpawnAt(_ventAndScrubber, 2, 0);
+        await Place(_blue, (0, 1));
+        await server.WaitPost(() => server.System<DeviceListSystem>().UpdateDeviceList(listUid, [ventSpawnerUid, pairSpawnerUid]));
+        await InitialiseMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var devices = server.EntMan.GetComponent<DeviceListComponent>(listUid).Devices;
+            var expected = new[]
+            {
+                PipeAt(0, 0, AtmosPipeLayer.Secondary)!.Value.Uid,
+                PipeAt(2, 0, AtmosPipeLayer.Secondary)!.Value.Uid,
+                PipeAt(2, 0, AtmosPipeLayer.Tertiary)!.Value.Uid,
+            };
+            Assert.That(devices, Is.EquivalentTo(expected), "The list doesn't hold exactly the devices the spawners became.");
+
+            foreach (var deviceUid in expected)
+            {
+                Assert.That(server.EntMan.GetComponent<DeviceNetworkComponent>(deviceUid).DeviceLists, Does.Contain(listUid),
+                    $"{server.EntMan.ToPrettyString(deviceUid)} doesn't know it is on the list.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     The device takes the spawner's own place, so a list with no room to spare still gets it.
+    /// </summary>
+    [Test]
+    public async Task ADeviceFitsOnAFullList()
+    {
+        var server = Pair.Server;
+        await CreateMap();
+
+        var listUid = await SpawnAt(_deviceListOfOne, 4, 4);
+        var ventSpawnerUid = await SpawnAt(_blueVent, 0, 0);
+        await Place(_blue, (0, 1));
+        await server.WaitPost(() => server.System<DeviceListSystem>().UpdateDeviceList(listUid, [ventSpawnerUid]));
+        await InitialiseMap();
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(server.EntMan.GetComponent<DeviceListComponent>(listUid).Devices, Is.EquivalentTo(new[] { PipeAt(0, 0)!.Value.Uid }),
+                "A full list didn't get the vent in its spawner's place.");
+        });
+    }
+
+    /// <summary>
+    ///     A spawner's place on a device list is saved with the map, so a saved map still links the devices it
+    ///     becomes when loaded and initialised.
+    /// </summary>
+    [Test]
+    public async Task DeviceListLinksSurviveAMapSave()
+    {
+        var server = Pair.Server;
+        await CreateMap();
+
+        var listUid = await SpawnAt(_deviceList, 4, 4);
+        var ventSpawnerUid = await SpawnAt(_blueVent, 0, 0);
+        await Place(_blue, (0, 1));
+        await server.WaitPost(() => server.System<DeviceListSystem>().UpdateDeviceList(listUid, [ventSpawnerUid]));
+
+        await server.WaitPost(() =>
+        {
+            var mapLoader = server.System<MapLoaderSystem>();
+            var writer = new StringWriter();
+            Assert.That(mapLoader.TrySaveMap(_mapUid, writer), "The map didn't save.");
+            server.EntMan.DeleteEntity(_mapUid);
+
+            Assert.That(mapLoader.TryLoadMap(new StringReader(writer.ToString()), "pipe shape spawner device lists", out var map, out var grids),
+                "The map didn't load.");
+            _mapUid = map!.Value.Owner;
+            _mapId = map.Value.Comp.MapId;
+            _grid = grids!.Single();
+
+            listUid = EntityUid.Invalid;
+            var query = server.EntMan.AllEntityQueryEnumerator<DeviceListComponent, TransformComponent>();
+            while (query.MoveNext(out var uid, out _, out var transformComponent))
+            {
+                if (transformComponent.MapUid == _mapUid)
+                    listUid = uid;
+            }
+
+            Assert.That(listUid, Is.Not.EqualTo(EntityUid.Invalid), "The device list wasn't saved.");
+            var devices = server.EntMan.GetComponent<DeviceListComponent>(listUid).Devices;
+            Assert.That(devices.Count, Is.EqualTo(1));
+            Assert.That(server.EntMan.HasComponent<KsPipeShapeSpawnerComponent>(devices.Single()), "The list lost its spawner in the save.");
+        });
+        await InitialiseMap();
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(server.EntMan.GetComponent<DeviceListComponent>(listUid).Devices, Is.EquivalentTo(new[] { PipeAt(0, 0)!.Value.Uid }),
+                "The loaded map's list doesn't hold the vent its spawner became.");
         });
     }
 
