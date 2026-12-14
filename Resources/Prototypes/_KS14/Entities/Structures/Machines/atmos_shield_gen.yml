@@ -21,6 +21,9 @@
         layer:
         - Impassable
 
+  - type: Construction
+    graph: KsAtmosShieldGen
+    node: machine
   - type: Machine
     board: KsAtmosShieldGenCircuitboard
 
@@ -71,6 +74,50 @@
   components:
   - type: KsFieldGenerator
     enabled: true
+
+- type: entity
+  parent: MachineFrame
+  id: KsAtmosShieldGenFrame
+  name: atmospheric shield generator frame
+  description: The bare housing of an atmospheric shield generator, narrow enough to stand against a wall.
+  components:
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.45,0.4,0.45,0.5"
+        mask: []
+        layer:
+        - Impassable
+  - type: Construction
+    graph: KsAtmosShieldGen
+    node: machineFrame
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 200
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: ["Destruction"]
+    - trigger:
+        !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          SheetSteel1:
+            min: 1
+            max: 3
+      - !type:DoActsBehavior
+        acts: ["Destruction"]
 
 - type: entity
   id: KsAtmosShield
