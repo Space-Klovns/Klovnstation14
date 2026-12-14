@@ -5,6 +5,7 @@ using Content.Shared._KS14.Klovnmed.Dismemberment;
 using Content.Shared._KS14.Klovnmed.OrganMeleeWeapon;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Components;
+using Content.Shared.Inventory;
 using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Wieldable;
@@ -27,6 +28,7 @@ public sealed class KsOrganMeleeWeaponTest : GameTest
 
     private static readonly EntProtoId ChainsawHuman = "KsMobHumanChainsaw";
     private static readonly EntProtoId Chainsaw = "Chainsaw";
+    private static readonly EntProtoId Gloves = "ClothingHandsGlovesColorBlack";
     private const string Hand = "right";
 
     [Test]
@@ -36,6 +38,7 @@ public sealed class KsOrganMeleeWeaponTest : GameTest
         var hands = Server.System<SharedHandsSystem>();
         var melee = Server.System<SharedMeleeWeaponSystem>();
         var bodyHierarchy = Server.System<BodyHierarchySystem>();
+        var inventory = Server.System<InventorySystem>();
 
         await Server.WaitAssertion(() =>
         {
@@ -53,6 +56,10 @@ public sealed class KsOrganMeleeWeaponTest : GameTest
             });
             var other = SEntMan.SpawnEntity("Crowbar", map.GridCoords);
             Assert.That(hands.TryPickup(human, other, Hand, checkActionBlocker: false), Is.False, "the chainsaw hand should hold nothing else");
+
+            // No hand to wear gloves on.
+            var gloves = SEntMan.SpawnEntity(Gloves, map.GridCoords);
+            Assert.That(inventory.TryEquip(human, gloves, "gloves", silent: true), Is.False, "gloves shouldn't go on a chainsaw arm");
 
             // The right hand attacks with it, as hard as with a chainsaw wielded in two.
             Assert.That(hands.SetActiveHand(human, Hand), Is.True);
@@ -76,10 +83,12 @@ public sealed class KsOrganMeleeWeaponTest : GameTest
                 Assert.That(SEntMan.GetComponent<WieldableComponent>(chainsaw).Wielded, Is.False);
                 Assert.That(Server.System<SharedContainerSystem>().IsEntityInContainer(chainsaw), Is.False);
             });
+            Assert.That(inventory.TryEquip(human, gloves, "gloves", silent: true), Is.True, "gloves should go on once the chainsaw is off");
 
-            // Put back, it is the right hand's weapon again.
+            // Put back, it is the right hand's weapon again, and the gloves come off.
             var bodyContainer = Server.System<SharedContainerSystem>().GetContainer(human, BodyHierarchySystem.ConstContainerId);
             Assert.That(Server.System<SharedContainerSystem>().Insert(chainsaw, bodyContainer), Is.True);
+            Assert.That(inventory.TryGetSlotEntity(human, "gloves", out _), Is.False, "attaching the chainsaw should take the gloves off");
             Assert.That(hands.SetActiveHand(human, Hand), Is.True);
             Assert.That(melee.TryGetWeapon(human, out weapon, out _), Is.True);
             Assert.That(weapon, Is.EqualTo(chainsaw));

@@ -52,11 +52,13 @@
     handID: right
     data:
       location: Right
-  - type: VisualOrgan # the hand layer, which is drawn over the legs and jumpsuit
-    layer: enum.HumanoidVisualLayers.RHand
+  - type: VisualOrgan # over the clothing: no sleeve covers it
+    layer: enum.KsOrganVisualLayers.OverClothing
     data:
       sprite: Objects/Weapons/Melee/chainsaw.rsi
       state: arm-right
     ksMatchSkin: false
   - type: KsOrganMeleeWeapon
+  - type: KsOrganSlotBlock # no hand to wear gloves on
+    slots: GLOVES
   # KS14 end

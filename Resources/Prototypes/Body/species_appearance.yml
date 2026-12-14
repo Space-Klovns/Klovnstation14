@@ -46,6 +46,7 @@
     - map: [ "back" ]
     - map: [ "neck" ]
     - map: [ "suitstorage" ]
+    - map: [ "enum.KsOrganVisualLayers.OverClothing" ] # KS14: a limb that isn't flesh, which no sleeve covers
 
     # Stuff that goes in front of equipment
     - map: [ "enum.HumanoidVisualLayers.SnoutCover" ]
