@@ -59,6 +59,7 @@
       state: arm-right
     ksMatchSkin: false
   - type: KsOrganMeleeWeapon
-  - type: KsOrganSlotBlock # no hand to wear gloves on
-    slots: GLOVES
+  - type: OrganBlocksInventory # no hand to wear gloves on
+    slots:
+    - gloves
   # KS14 end

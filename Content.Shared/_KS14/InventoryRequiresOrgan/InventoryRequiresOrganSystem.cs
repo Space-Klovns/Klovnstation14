@@ -11,6 +11,8 @@ public sealed partial class InventoryRequiresOrganSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private InventorySystem _inventorySystem = default!;
 
+    [Dependency] private EntityQuery<OrganBlocksInventoryComponent> _organBlocksInventoryQuery = default!;
+
     /// <returns>True if the inventory slot can continue being active.</returns>
     public static bool ShouldDisableSlot(List<ProtoId<OrganCategoryPrototype>> requiredCategories, Dictionary<ProtoId<OrganCategoryPrototype>, Entity<OrganComponent>> presentOrganCategoryCounts)
     {
@@ -28,23 +30,53 @@ public sealed partial class InventoryRequiresOrganSystem : EntitySystem
         return missingCategories == requiredCategories.Count;
     }
 
+    /// <returns>Whether an organ present in the body blocks <paramref name="slotId"/>.</returns>
+    private bool IsSlotBlockedByOrgan(BodyComponent bodyComponent, string slotId)
+    {
+        foreach (var organ in bodyComponent.PresentOrganCategories.Values)
+        {
+            if (_organBlocksInventoryQuery.TryComp(organ, out var organBlocksInventoryComponent) &&
+                organBlocksInventoryComponent.Slots.Contains(slotId))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     [SubscribeLocalEvent]
     private void OnTargetEquippingAttempt(Entity<InventoryRequiresOrganComponent> entity, ref IsEquippingTargetAttemptEvent args)
     {
-        if (!entity.Comp.Categories.TryGetValue(args.Slot, out var requiredCategories))
-            return;
-
         if (!TryComp<BodyComponent>(entity, out var bodyComponent))
         {
-            args.Cancel();
+            if (entity.Comp.Categories.ContainsKey(args.Slot))
+                args.Cancel();
+
             return;
         }
 
-        if (ShouldDisableSlot(requiredCategories, bodyComponent.PresentOrganCategories))
+        if (entity.Comp.Categories.TryGetValue(args.Slot, out var requiredCategories) &&
+                ShouldDisableSlot(requiredCategories, bodyComponent.PresentOrganCategories) ||
+            IsSlotBlockedByOrgan(bodyComponent, args.Slot))
         {
             args.Cancel();
             args.Reason = "ks-inventory-component-reason-dismembered";
         }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnOrganInserted(Entity<InventoryRequiresOrganComponent> entity, ref OrganInsertedIntoEvent args)
+    {
+        if (_gameTiming.ApplyingState ||
+            !_organBlocksInventoryQuery.TryComp(args.Organ, out var organBlocksInventoryComponent) ||
+            TerminatingOrDeleted(entity))
+        {
+            return;
+        }
+
+        foreach (var slotId in organBlocksInventoryComponent.Slots)
+            _inventorySystem.TryUnequip(entity.Owner, slotId, silent: true, force: true, predicted: true);
     }
 
     [SubscribeLocalEvent]

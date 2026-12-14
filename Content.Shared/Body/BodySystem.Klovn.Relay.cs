@@ -1,4 +1,3 @@
-using Content.Shared.Inventory.Events;
 using Content.Shared.Mech.EntitySystems;
 using Content.Shared.Rejuvenate;
 using Content.Shared.Weapons.Melee;
@@ -22,14 +21,6 @@ public sealed partial class BodySystem
     private void OnKsGetMeleeWeapon(Entity<BodyComponent> entity, ref GetMeleeWeaponEvent args)
     {
         if (!args.Handled)
-            RelayEvent(entity, args);
-    }
-
-    // An organ can leave nothing to wear something on (KsOrganSlotBlockSystem).
-    [SubscribeLocalEvent]
-    private void OnKsEquipTargetAttempt(Entity<BodyComponent> entity, ref IsEquippingTargetAttemptEvent args)
-    {
-        if (!args.Cancelled)
             RelayEvent(entity, args);
     }
 }
