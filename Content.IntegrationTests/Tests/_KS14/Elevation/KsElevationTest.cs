@@ -212,6 +212,27 @@ public sealed class KsElevationTest : MovementTest
         await RunTicks(5);
     }
 
+    [Test]
+    public async Task DeletingSurfaceClearsReferencesBeforeNextTick()
+    {
+        var table = await SpawnEntity(_table, ToServer(TargetCoords));
+        await PutPlayer(ToServer(TargetCoords));
+        var clientTable = ToClient(SEntMan.GetNetEntity(table));
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ServerAbove(SPlayer, table), Is.True, "precondition: player is on the table");
+            SEntMan.DeleteEntity(table);
+            Assert.That(ServerAbove(SPlayer, table), Is.False, "deleted surfaces cannot remain in network state");
+        });
+        await RunTicks(5);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(ClientAbove(CPlayer, clientTable), Is.False, "the client no longer refers to the table");
+            Assert.That(CEntMan.GetComponent<KsElevationComponent>(CPlayer).Height, Is.Zero, "the client is back on the floor");
+        });
+    }
+
     /// <summary>
     ///     An item spawned inside a wall is on top of it: the wall doesn't push it out, and it can be pulled out, after
     ///         which it is off it.

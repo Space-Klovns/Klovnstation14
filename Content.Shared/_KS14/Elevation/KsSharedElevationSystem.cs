@@ -93,6 +93,30 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
     }
 
     /// <summary>
+    /// Removes references before a surface is deleted, so network state never contains deleted entities.
+    /// The queued tile refresh recalculates the remaining height outside the grid teardown callback.
+    /// </summary>
+    protected void ForgetDeletedSurface(EntityUid surface)
+    {
+        var query = AllEntityQuery<KsElevationComponent>();
+        while (query.MoveNext(out var uid, out var elevation))
+        {
+            if (TerminatingOrDeleted(uid))
+                continue;
+
+            var removedAbove = elevation.Above.Remove(surface);
+            var removedLeaving = elevation.Leaving.Remove(surface);
+            if (!removedAbove && !removedLeaving)
+                continue;
+
+            if (elevation.Above.Count == 0)
+                elevation.Height = 0f;
+
+            Dirty(uid, elevation);
+        }
+    }
+
+    /// <summary>
     ///     A climber is drawn raised on any surface; an item cares only about those it would collide with.
     /// </summary>
     private bool SeesEverySurface(EntityUid uid)

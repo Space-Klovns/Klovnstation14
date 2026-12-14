@@ -33,6 +33,7 @@ public sealed partial class KsEntryPoint : GameShared
     /// </summary>
     public static readonly ResPath[] PartialPrototypePaths = [
         new("/Prototypes/_KsModule/Lobby/soundcollection.yml"),
+        new("/Prototypes/_KsModule/Lobby/soundcollection.partial.yml"),
     ];
 
     /// <summary>

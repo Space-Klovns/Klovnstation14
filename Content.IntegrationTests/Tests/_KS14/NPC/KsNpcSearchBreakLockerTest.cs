@@ -43,6 +43,19 @@ public sealed class KsNpcSearchBreakLockerTest : GameTest
     private const string Prototypes = @"
 - type: entity
   parent: LockerSecurity
+  id: KsBreakLockerTestFragileLocker
+  components:
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 20
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ ""Destruction"" ]
+
+- type: entity
+  parent: LockerSecurity
   id: KsBreakLockerTestSturdyLocker
   components:
   - type: Destructible
@@ -121,7 +134,7 @@ public sealed class KsNpcSearchBreakLockerTest : GameTest
 
         var entManager = Server.EntMan;
         var containerSystem = entManager.System<SharedContainerSystem>();
-        var (npcUid, hostileUid, lockerUid) = await SetUp("LockerSecurity", breakLockers);
+        var (npcUid, hostileUid, lockerUid) = await SetUp("KsBreakLockerTestFragileLocker", breakLockers);
 
         var broken = false;
         var log = new System.Text.StringBuilder();
@@ -133,7 +146,9 @@ public sealed class KsNpcSearchBreakLockerTest : GameTest
                 broken = entManager.Deleted(lockerUid) ||
                     !(containerSystem.TryGetContainingContainer(hostileUid, out var container) && container.Owner == lockerUid);
                 var plan = entManager.GetComponent<HTNComponent>(npcUid).Plan;
-                log.AppendLine($"+{tick}: [{(plan == null ? "" : string.Join(",", plan.BranchTraversalRecord))}] {plan?.CurrentOperator.GetType().Name} pos={entManager.GetComponent<TransformComponent>(npcUid).LocalPosition}");
+                var rounds = entManager.System<NpcSuppressiveFireSystem>().GetRoundsTaken(lockerUid);
+                Content.Shared.FixedPoint.FixedPoint2? damage = entManager.Deleted(lockerUid) ? null : entManager.System<Content.Shared.Damage.Systems.DamageableSystem>().GetTotalDamage(lockerUid);
+                log.AppendLine($"+{tick}: [{(plan == null ? "" : string.Join(",", plan.BranchTraversalRecord))}] {plan?.CurrentOperator.GetType().Name} pos={entManager.GetComponent<TransformComponent>(npcUid).LocalPosition} rounds={rounds} damage={damage}");
             });
         }
 
@@ -306,7 +321,6 @@ public sealed class KsNpcSearchBreakLockerTest : GameTest
             GiveGravity(entManager, gridUid);
             SpawnAt(entManager, Spawner, gridUid, -5, 0);
             lockerUid = SpawnAt(entManager, lockerPrototype, gridUid, 3, 0);
-            hostileUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 6, 0);
         });
 
         await Pair.RunTicksSync(120); // the spawner makes the operative; the navmesh builds
@@ -325,6 +339,7 @@ public sealed class KsNpcSearchBreakLockerTest : GameTest
             entManager.RemoveComponent<Content.Server._KS14.NPC.Grenades.NpcGrenadeThrowerComponent>(npcUid);
 
             // In it, and locked: the operative cannot open it.
+            hostileUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 6, 0);
             var storageSystem = entManager.System<SharedEntityStorageSystem>();
             if (storageSystem.IsOpen(lockerUid))
                 storageSystem.CloseStorage(lockerUid);

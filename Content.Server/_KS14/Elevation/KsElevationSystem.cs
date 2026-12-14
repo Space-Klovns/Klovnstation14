@@ -62,7 +62,9 @@ public sealed partial class KsElevationSystem : KsSharedElevationSystem
     [SubscribeLocalEvent]
     private void OnSurfaceShutdown(Entity<KsElevationSurfaceComponent> entity, ref ComponentShutdown args)
     {
-        if (!Terminating(entity))
+        if (Terminating(entity))
+            ForgetDeletedSurface(entity);
+        else
             QueueTileRefresh(Transform(entity));
     }
 

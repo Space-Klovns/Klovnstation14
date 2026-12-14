@@ -1957,6 +1957,7 @@
   - type: Sprite
     sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
     state: wall_blood_1
+    snapCardinals: false
 
 - type: entity
   id: RMC14DecorHybrisaPropsDecalsWallBlood2
@@ -1966,6 +1967,7 @@
   - type: Sprite
     sprite: _KS14/RMC14/Structures/hybrisa_props_decals.rsi
     state: wall_blood_2
+    snapCardinals: false
 
 - type: entity
   id: RMC14DecorHybrisaPropsDecalsWallbloodFloorblood
