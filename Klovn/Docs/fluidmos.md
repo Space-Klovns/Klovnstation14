@@ -87,12 +87,13 @@ That is the link:
 - **Linked** reagents name an atmos gas (`fluidmos: gas: WaterVapor`). Their vapor *is* that gas's moles in the
   `GasMixture`, so `KsFluidAmount.Vapor` stays 0 for them. Their vapor spreads across tiles as gas, shows in the gas
   table, and condenses back in pipes. Their molar mass comes from the gas.
-  Currently linked: Water, Oxygen, Nitrogen, NitrousOxide, Ammonia, CarbonDioxide, Hydrogen.
+  Currently linked: Water, Oxygen, Nitrogen, NitrousOxide, Ammonia, CarbonDioxide, Hydrogen, Plasma.
 - **Unlinked** reagents keep their vapor in `KsFluidAmount.Vapor` (moles). It leaves a pipe as smoke.
 
-**Plasma must stay unlinked.** With its real boiling point (about 352 K), a linked plasma gas would condense at room
-temperature, and every plasma canister and line on the station would turn to liquid. Unlinked, the reagent behaves as
-a liquid fuel in pipes while the gas is untouched. Tritium and Frezon are unlinked too.
+**Plasma's critical temperature must stay well below room temperature.** It is linked, so anything colder than that
+temperature can condense it: were it above room temperature, plasma canisters and lines on the station would turn to
+liquid. It takes methane's phase behaviour (not its atmos heat capacity), and its liquid needs cryogenics. Tritium and
+Frezon are unlinked.
 
 ### Volume, pressure and full pipes
 
@@ -402,7 +403,7 @@ established convention throughout the puddle code, not a bug.
      liquid, or as solid for CO2. Fill it with the phase it should hold (`Partials/canisters.yml`), or
      `KsCanisterFillTests` fails on the drift.
 4. Before linking, ask whether the gas condenses at station conditions. If it does and the station relies on it as a
-   gas, don't link it (see plasma, above).
+   gas, don't link it, or give it a critical temperature well below room temperature (see plasma, above).
 
 ## Reactions in pipes
 
