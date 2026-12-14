@@ -116,7 +116,6 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
     /// </summary>
     private List<NetEntity> GetExistingNetEntities(List<EntityUid> surfaces)
     {
-        return GetNetEntityList(surfaces);
         var netSurfaces = new List<NetEntity>(surfaces.Count);
         foreach (var surfaceUid in surfaces)
         {
