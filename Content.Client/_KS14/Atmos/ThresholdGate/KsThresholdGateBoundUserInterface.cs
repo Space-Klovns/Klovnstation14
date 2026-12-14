@@ -11,6 +11,11 @@ public sealed partial class KsThresholdGateBoundUserInterface(EntityUid owner, E
     [ViewVariables]
     private KsThresholdGateWindow? _window;
 
+    /// <summary>
+    ///     The open window, for tests to drive.
+    /// </summary>
+    public KsThresholdGateWindow? Window => _window;
+
     protected override void Open()
     {
         base.Open();
@@ -21,14 +26,18 @@ public sealed partial class KsThresholdGateBoundUserInterface(EntityUid owner, E
         _window.TemperatureModeChanged += mode => SendPredictedMessage(new KsThresholdGateChangeTemperatureModeMessage(mode));
         _window.TemperatureInvertedChanged += inverted => SendPredictedMessage(new KsThresholdGateSetTemperatureInvertedMessage(inverted));
         _window.PressureInvertedChanged += inverted => SendPredictedMessage(new KsThresholdGateSetPressureInvertedMessage(inverted));
-        _window.PressureSet += pressure => SendPredictedMessage(new KsThresholdGateChangePressureMessage(pressure));
-        _window.RangeSet += (minimum, maximum) => SendPredictedMessage(new KsThresholdGateChangeRangeMessage(minimum, maximum));
-        _window.TargetAndToleranceSet += (target, tolerance) =>
-        {
-            SendPredictedMessage(new KsThresholdGateChangeTargetMessage(target));
-            SendPredictedMessage(new KsThresholdGateChangeToleranceMessage(tolerance));
-        };
+        _window.PressureChanged += pressure => SendPredictedMessage(new KsThresholdGateChangePressureMessage(pressure));
+        _window.RangeChanged += (minimum, maximum) => SendPredictedMessage(new KsThresholdGateChangeRangeMessage(minimum, maximum));
+        _window.TargetAndToleranceChanged += (target, tolerance) => SendPredictedMessage(new KsThresholdGateChangeTargetAndToleranceMessage(target, tolerance));
         Update();
+    }
+
+    protected override void UpdateState(BoundUserInterfaceState state)
+    {
+        base.UpdateState(state);
+
+        if (state is KsThresholdGateBuiState gateState)
+            _window?.UpdateInlet(gateState.InletTemperature, gateState.InletPressure);
     }
 
     public override void Update()

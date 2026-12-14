@@ -48,14 +48,6 @@ public sealed class KsTguiSpillBox : Control
         InvalidateMeasure();
     }
 
-    /// <summary>
-    ///     The spilling row counts as part of the box, so a click on the part outside the core reaches it.
-    /// </summary>
-    protected override bool HasPoint(Vector2 point)
-    {
-        return base.HasPoint(point) || _spill != null && UIBox2.FromDimensions(_spill.Position, _spill.Size).Contains(point);
-    }
-
     protected override Vector2 MeasureOverride(Vector2 availableSize)
     {
         _core?.Measure(Vector2.PositiveInfinity);

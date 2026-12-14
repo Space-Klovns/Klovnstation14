@@ -1,9 +1,9 @@
-# Lets gas and liquid through one way while its inlet passes its temperature band, its pressure threshold, or both. Based on tgstation's temperature gate.
+# Lets gas and liquid through one way while its inlet passes its temperature band, its pressure threshold, or both.
 - type: entity
   parent: GasBinaryBase
   id: KsThresholdGate
   name: threshold gate
-  description: A gate that lets gas and liquid through, one way, while its input is within the temperature limits and above the pressure you set, or either one of them. Each limit can be flipped to its opposite in its window.
+  description: A gate that lets gas and liquid through, one way, while its input is within the temperature limits and at or above the pressure you set, or either one of them.
   placement:
     mode: AlignAtmosPipeLayers
   components:
@@ -91,7 +91,7 @@
   suffix: Temperature only
   components:
   - type: KsThresholdGate
-    allowedModes: [ Temperature ]
+    allowedCriteria: Temperature
     criteria: Temperature
   - type: AtmosPipeLayers
     alternativePrototypes:
@@ -106,7 +106,7 @@
   suffix: Temperature only
   components:
   - type: KsThresholdGate
-    allowedModes: [ Temperature ]
+    allowedCriteria: Temperature
     criteria: Temperature
   - type: AtmosPipeLayers
     alternativePrototypes:
@@ -121,7 +121,7 @@
   suffix: Temperature only
   components:
   - type: KsThresholdGate
-    allowedModes: [ Temperature ]
+    allowedCriteria: Temperature
     criteria: Temperature
   - type: AtmosPipeLayers
     alternativePrototypes:
@@ -136,7 +136,7 @@
   suffix: Pressure only
   components:
   - type: KsThresholdGate
-    allowedModes: [ Pressure ]
+    allowedCriteria: Pressure
     criteria: Pressure
   - type: AtmosPipeLayers
     alternativePrototypes:
@@ -151,7 +151,7 @@
   suffix: Pressure only
   components:
   - type: KsThresholdGate
-    allowedModes: [ Pressure ]
+    allowedCriteria: Pressure
     criteria: Pressure
   - type: AtmosPipeLayers
     alternativePrototypes:
@@ -166,7 +166,7 @@
   suffix: Pressure only
   components:
   - type: KsThresholdGate
-    allowedModes: [ Pressure ]
+    allowedCriteria: Pressure
     criteria: Pressure
   - type: AtmosPipeLayers
     alternativePrototypes:

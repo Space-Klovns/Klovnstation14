@@ -200,7 +200,8 @@ public sealed partial class PlumbingPullSystem : EntitySystem
                 toPull = FixedPoint2.Min(toPull, remaining);
 
                 // KS14 start: pull each data variant of the reagent as itself, so reagent data (blood DNA) survives plumbing.
-                //      Reactions match reagents by prototype whatever their data, so recipes still take every variant.
+                //      Reactions match reagents by prototype whatever their data, so recipes still take every variant. The
+                //      reagent brings its heat, so the destination mixes by heat capacity instead of resetting it.
                 var variants = new List<ReagentQuantity>();
                 foreach (var quantity in sourceSoln.Comp.Solution.Contents)
                 {
@@ -218,11 +219,9 @@ public sealed partial class PlumbingPullSystem : EntitySystem
                         continue;
 
                     _solutionSystem.UpdateChemicals(sourceSoln);
-                    // KS14 start: the reagent brings its heat, so the destination mixes by heat capacity instead of resetting it
                     var movedSolution = new Solution { Temperature = sourceSoln.Comp.Solution.Temperature };
                     movedSolution.AddReagent(variant.Reagent, actualPulled);
                     var actuallyAdded = _solutionSystem.AddSolution(destination, movedSolution);
-                    // KS14 end
 
                     // Return any excess to source to prevent loss
                     var excess = actualPulled - actuallyAdded;

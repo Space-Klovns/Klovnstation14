@@ -25,6 +25,27 @@ public sealed partial class KsThresholdGateSystem : KsSharedThresholdGateSystem
     private void OnDeviceUpdate(Entity<KsThresholdGateComponent> entity, ref AtmosDeviceUpdateEvent args)
     {
         SetFlowing(entity, Flow(entity, args.dt));
+        SendInletState(entity);
+    }
+
+    // By value, as this event is a class: Entity<T> handlers can't take it.
+    [SubscribeLocalEvent]
+    private void OnUiOpened(EntityUid uid, KsThresholdGateComponent component, BoundUIOpenedEvent args)
+    {
+        if (args.UiKey is KsThresholdGateUiKey)
+            SendInletState((uid, component));
+    }
+
+    /// <summary>
+    ///     Tells an open window what the inlet holds, which the gate's own state doesn't carry.
+    /// </summary>
+    private void SendInletState(Entity<KsThresholdGateComponent> entity)
+    {
+        if (!UserInterfaceSystem.IsUiOpen(entity.Owner, KsThresholdGateUiKey.Key) ||
+            !_nodeContainerSystem.TryGetNode(entity.Owner, entity.Comp.InletName, out PipeNode? inlet))
+            return;
+
+        UserInterfaceSystem.SetUiState(entity.Owner, KsThresholdGateUiKey.Key, new KsThresholdGateBuiState(inlet.Air.Temperature, inlet.Air.Pressure));
     }
 
     private bool Flow(Entity<KsThresholdGateComponent> entity, float deltaTime)

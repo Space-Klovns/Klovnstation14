@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Atmos.Piping.Components;
@@ -79,7 +80,7 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
         // A prototype that sets criteria its gate doesn't allow would otherwise start out in force.
         if (!IsAllowed(entity.Comp, entity.Comp.Criteria))
         {
-            entity.Comp.Criteria = entity.Comp.AllowedModes.Contains(KsThresholdGateCriterion.Temperature)
+            entity.Comp.Criteria = (entity.Comp.AllowedCriteria & KsThresholdGateCriteria.Temperature) != 0
                 ? KsThresholdGateCriteria.Temperature
                 : KsThresholdGateCriteria.Pressure;
         }
@@ -100,9 +101,9 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnChangeTargetMessage(Entity<KsThresholdGateComponent> entity, ref KsThresholdGateChangeTargetMessage args)
+    private void OnChangeTargetAndToleranceMessage(Entity<KsThresholdGateComponent> entity, ref KsThresholdGateChangeTargetAndToleranceMessage args)
     {
-        SetTarget(entity, args.Temperature, args.Actor);
+        SetTargetAndTolerance(entity, args.Temperature, args.Tolerance, args.Actor);
     }
 
     [SubscribeLocalEvent]
@@ -136,12 +137,6 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnChangeToleranceMessage(Entity<KsThresholdGateComponent> entity, ref KsThresholdGateChangeToleranceMessage args)
-    {
-        SetTolerance(entity, args.Tolerance, args.Actor);
-    }
-
-    [SubscribeLocalEvent]
     private void OnChangeRangeMessage(Entity<KsThresholdGateComponent> entity, ref KsThresholdGateChangeRangeMessage args)
     {
         SetRange(entity, args.Minimum, args.Maximum, args.Actor);
@@ -163,7 +158,7 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
         if (!args.IsInDetailsRange)
             return;
 
-        using (args.PushGroup(nameof(KsThresholdGateComponent)))
+        using (args.PushKsGroup(nameof(KsThresholdGateComponent), KsExaminePriority.State))
         {
             args.PushMarkup(Loc.GetString("ks-threshold-gate-examined-status", ("enabled", entity.Comp.Enabled)));
 
@@ -173,15 +168,15 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
                 {
                     args.PushMarkup(Loc.GetString("ks-threshold-gate-examined-range",
                         ("inverted", entity.Comp.TemperatureInverted),
-                        ("minimum", $"{entity.Comp.RangeMinimum:0.#}"),
-                        ("maximum", $"{entity.Comp.RangeMaximum:0.#}")));
+                        ("minimum", entity.Comp.RangeMinimum),
+                        ("maximum", entity.Comp.RangeMaximum)));
                 }
                 else
                 {
                     args.PushMarkup(Loc.GetString("ks-threshold-gate-examined-tolerance",
                         ("inverted", entity.Comp.TemperatureInverted),
-                        ("tolerance", $"{entity.Comp.Tolerance:0.#}"),
-                        ("temperature", $"{entity.Comp.TargetTemperature:0.#}")));
+                        ("tolerance", entity.Comp.Tolerance),
+                        ("temperature", entity.Comp.TargetTemperature)));
                 }
             }
 
@@ -189,7 +184,7 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
             {
                 args.PushMarkup(Loc.GetString("ks-threshold-gate-examined-pressure",
                     ("inverted", entity.Comp.PressureInverted),
-                    ("pressure", $"{entity.Comp.PressureThreshold:0.#}")));
+                    ("pressure", entity.Comp.PressureThreshold)));
             }
         }
     }
@@ -238,6 +233,13 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
 
     public void SetTarget(Entity<KsThresholdGateComponent> entity, float temperature, EntityUid? user = null)
     {
+        // NaN and infinity are a client's doing, not a setting; the gate keeps what it had.
+        if (!float.IsFinite(temperature))
+            return;
+
+        if (!IsAllowed(entity.Comp, KsThresholdGateCriteria.Temperature))
+            return;
+
         entity.Comp.TargetTemperature = Math.Clamp(temperature, entity.Comp.MinTemperature, entity.Comp.MaxTemperature);
         Dirty(entity);
         UpdateUi(entity);
@@ -247,8 +249,33 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
             $"{ToPrettyString(user):player} set the target on {ToPrettyString(entity):device} to {entity.Comp.TargetTemperature} K");
     }
 
+    /// <summary>
+    ///     Both ends of a tolerance band in one change, as the window sets them together.
+    /// </summary>
+    public void SetTargetAndTolerance(Entity<KsThresholdGateComponent> entity, float temperature, float tolerance, EntityUid? user = null)
+    {
+        // NaN and infinity are a client's doing, not a setting; the gate keeps what it had.
+        if (!float.IsFinite(temperature) || !float.IsFinite(tolerance))
+            return;
+
+        if (!IsAllowed(entity.Comp, KsThresholdGateCriteria.Temperature))
+            return;
+
+        entity.Comp.TargetTemperature = Math.Clamp(temperature, entity.Comp.MinTemperature, entity.Comp.MaxTemperature);
+        entity.Comp.Tolerance = Math.Clamp(tolerance, 0f, entity.Comp.MaxTemperature);
+        Dirty(entity);
+        UpdateUi(entity);
+
+        _adminLogManager.Add(LogType.AtmosTemperatureChanged,
+            LogImpact.Medium,
+            $"{ToPrettyString(user):player} set the target on {ToPrettyString(entity):device} to {entity.Comp.TargetTemperature} K, tolerance {entity.Comp.Tolerance} K");
+    }
+
     public void SetTemperatureMode(Entity<KsThresholdGateComponent> entity, KsThresholdGateTemperatureMode mode, EntityUid? user = null)
     {
+        if (!IsAllowed(entity.Comp, KsThresholdGateCriteria.Temperature))
+            return;
+
         // A client can send any byte here, and every viewer's window would then fail to show it.
         if (!Enum.IsDefined(mode))
             return;
@@ -281,6 +308,13 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
 
     public void SetPressure(Entity<KsThresholdGateComponent> entity, float pressure, EntityUid? user = null)
     {
+        // NaN and infinity are a client's doing, not a setting; the gate keeps what it had.
+        if (!float.IsFinite(pressure))
+            return;
+
+        if (!IsAllowed(entity.Comp, KsThresholdGateCriteria.Pressure))
+            return;
+
         entity.Comp.PressureThreshold = Math.Clamp(pressure, entity.Comp.MinPressure, entity.Comp.MaxPressure);
         Dirty(entity);
         UpdateUi(entity);
@@ -292,6 +326,9 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
 
     public void SetTemperatureInverted(Entity<KsThresholdGateComponent> entity, bool inverted, EntityUid? user = null)
     {
+        if (!IsAllowed(entity.Comp, KsThresholdGateCriteria.Temperature))
+            return;
+
         entity.Comp.TemperatureInverted = inverted;
         Dirty(entity);
         UpdateUi(entity);
@@ -303,6 +340,9 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
 
     public void SetPressureInverted(Entity<KsThresholdGateComponent> entity, bool inverted, EntityUid? user = null)
     {
+        if (!IsAllowed(entity.Comp, KsThresholdGateCriteria.Pressure))
+            return;
+
         entity.Comp.PressureInverted = inverted;
         Dirty(entity);
         UpdateUi(entity);
@@ -314,6 +354,13 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
 
     public void SetTolerance(Entity<KsThresholdGateComponent> entity, float tolerance, EntityUid? user = null)
     {
+        // NaN and infinity are a client's doing, not a setting; the gate keeps what it had.
+        if (!float.IsFinite(tolerance))
+            return;
+
+        if (!IsAllowed(entity.Comp, KsThresholdGateCriteria.Temperature))
+            return;
+
         entity.Comp.Tolerance = Math.Clamp(tolerance, 0f, entity.Comp.MaxTemperature);
         Dirty(entity);
         UpdateUi(entity);
@@ -328,6 +375,13 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
     /// </summary>
     public void SetRange(Entity<KsThresholdGateComponent> entity, float minimum, float maximum, EntityUid? user = null)
     {
+        // NaN and infinity are a client's doing, not a setting; the gate keeps what it had.
+        if (!float.IsFinite(minimum) || !float.IsFinite(maximum))
+            return;
+
+        if (!IsAllowed(entity.Comp, KsThresholdGateCriteria.Temperature))
+            return;
+
         minimum = Math.Clamp(minimum, entity.Comp.MinTemperature, entity.Comp.MaxTemperature);
         maximum = Math.Clamp(maximum, entity.Comp.MinTemperature, entity.Comp.MaxTemperature);
         entity.Comp.RangeMinimum = MathF.Min(minimum, maximum);
@@ -342,17 +396,12 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
 
     public static bool UsesTemperature(KsThresholdGateComponent gate)
     {
-        return gate.Criteria != KsThresholdGateCriteria.Pressure;
+        return (gate.Criteria & KsThresholdGateCriteria.Temperature) != 0;
     }
 
     public static bool UsesPressure(KsThresholdGateComponent gate)
     {
-        return gate.Criteria != KsThresholdGateCriteria.Temperature;
-    }
-
-    public static bool Allows(KsThresholdGateComponent gate, KsThresholdGateCriterion criterion)
-    {
-        return gate.AllowedModes.Contains(criterion);
+        return (gate.Criteria & KsThresholdGateCriteria.Pressure) != 0;
     }
 
     /// <summary>
@@ -360,14 +409,7 @@ public abstract partial class KsSharedThresholdGateSystem : EntitySystem
     /// </summary>
     public static bool IsAllowed(KsThresholdGateComponent gate, KsThresholdGateCriteria criteria)
     {
-        return criteria switch
-        {
-            KsThresholdGateCriteria.Temperature => gate.AllowedModes.Contains(KsThresholdGateCriterion.Temperature),
-            KsThresholdGateCriteria.Pressure => gate.AllowedModes.Contains(KsThresholdGateCriterion.Pressure),
-            KsThresholdGateCriteria.Both => gate.AllowedModes.Contains(KsThresholdGateCriterion.Temperature) &&
-                                            gate.AllowedModes.Contains(KsThresholdGateCriterion.Pressure),
-            _ => false,
-        };
+        return Enum.IsDefined(criteria) && (gate.AllowedCriteria & criteria) == criteria;
     }
 
     /// <summary>

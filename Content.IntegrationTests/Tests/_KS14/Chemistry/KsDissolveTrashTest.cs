@@ -2,15 +2,17 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.Server.Chemistry.TileReactions;
 using Content.Server.Fluids.EntitySystems;
 using Content.Server._KS14.Chemistry.TileReactions;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reaction;
+using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
-using Content.Shared.Tag;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -20,13 +22,14 @@ namespace Content.IntegrationTests.Tests._KS14.Chemistry;
 
 /// <summary>
 ///     Space cleaner dissolves the loose trash on the tile it lands on (<see cref="KsDissolveTrashTileReaction"/>,
-///         added to the reagent by <c>Partials/cleaning.yml</c>), and a fired cartridge counts as trash.
+///         added to the reagent by <c>Partials/cleaning.yml</c>): only loose trash, never what is held in a container, living
+///         mobs, or items holding reagents.
 /// </summary>
+[TestOf(typeof(KsDissolveTrashTileReaction))]
 public sealed class KsDissolveTrashTest : GameTest
 {
     private static readonly ProtoId<ReagentPrototype> SpaceCleaner = "SpaceCleaner";
     private static readonly ProtoId<ReagentPrototype> Water = "Water";
-    private static readonly ProtoId<TagPrototype> TrashTag = "Trash";
     private static readonly EntProtoId Pistol = "WeaponPistolMk58";
     private static readonly EntProtoId Cartridge = "CartridgePistol";
 
@@ -34,6 +37,10 @@ public sealed class KsDissolveTrashTest : GameTest
     private readonly EntProtoId _trash = "KsDissolveTrashTestTrash";
     private readonly EntProtoId _item = "KsDissolveTrashTestItem";
     private readonly EntProtoId _anchoredTrash = "KsDissolveTrashTestAnchoredTrash";
+    private readonly EntProtoId _mob = "KsDissolveTrashTestMob";
+    private readonly EntProtoId _box = "KsDissolveTrashTestBox";
+    private readonly EntProtoId _bottle = "KsDissolveTrashTestBottle";
+    private readonly EntProtoId _emptyBottle = "KsDissolveTrashTestEmptyBottle";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -55,6 +62,34 @@ public sealed class KsDissolveTrashTest : GameTest
   components:
   - type: Physics
     bodyType: Static
+
+- type: entity
+  id: KsDissolveTrashTestMob
+  parent: KsDissolveTrashTestTrash
+  components:
+  - type: MobState
+
+- type: entity
+  id: KsDissolveTrashTestBox
+  parent: KsDissolveTrashTestTrash
+  components:
+  - type: ContainerContainer
+    containers:
+      contents: !type:Container
+
+- type: entity
+  id: KsDissolveTrashTestEmptyBottle
+  parent: KsDissolveTrashTestTrash
+  components:
+  - type: SolutionManager
+    solutions: null
+    solutionData:
+      bottle:
+        maxVol: 10
+
+- type: entity
+  id: KsDissolveTrashTestBottle
+  parent: KsDissolveTrashTestEmptyBottle
 ";
 
     private FixedPoint2 Cost(IPrototypeManager protoMan)
@@ -134,33 +169,77 @@ public sealed class KsDissolveTrashTest : GameTest
     }
 
     [Test]
-    public async Task FiredCasingsAreTrash()
+    public async Task SpaceCleanerLeavesWhatItMustNotDissolve()
     {
         var testMap = await Pair.CreateTestMap();
-        var spent = 0;
+        var mob = EntityUid.Invalid;
+        var box = EntityUid.Invalid;
+        var held = EntityUid.Invalid;
+        var bottle = EntityUid.Invalid;
+        var emptyBottle = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+        {
+            var containers = SEntMan.System<SharedContainerSystem>();
+            var solutions = SEntMan.System<SharedSolutionContainerSystem>();
+            mob = SEntMan.SpawnEntity(_mob, testMap.GridCoords);
+            box = SEntMan.SpawnEntity(_box, testMap.GridCoords);
+            held = SEntMan.SpawnEntity(_trash, testMap.GridCoords);
+            Assert.That(containers.Insert(held, containers.GetContainer(box, "contents")), "the box did not take the trash");
+            bottle = SEntMan.SpawnEntity(_bottle, testMap.GridCoords);
+            emptyBottle = SEntMan.SpawnEntity(_emptyBottle, testMap.GridCoords);
+            Assert.That(solutions.TryGetSolution(bottle, "bottle", out var solution), "the bottle has no solution");
+            solutions.TryAddReagent(solution!.Value, Water.Id, FixedPoint2.New(5), out _);
+
+            // plenty, so that running out cannot be what spared them
+            SProtoMan.Index(SpaceCleaner).ReactionTile(testMap.Tile, FixedPoint2.New(100), SEntMan, null);
+        });
+        await Pair.RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(mob), "a living mob was dissolved");
+            Assert.That(SEntMan.EntityExists(held), "trash held in a container was dissolved");
+            Assert.That(SEntMan.EntityExists(box), "a container holding something was dissolved");
+            Assert.That(SEntMan.EntityExists(bottle), "an item holding reagents was dissolved");
+            Assert.That(SEntMan.EntityExists(emptyBottle), Is.False, "an empty reagent holder is litter and should dissolve");
+        });
+    }
+
+    [Test]
+    public async Task SpaceCleanerDissolvesAFiredCasing()
+    {
+        var testMap = await Pair.CreateTestMap();
+        var casings = new List<EntityUid>();
         await Server.WaitPost(() =>
         {
             var gun = SEntMan.SpawnEntity(Pistol, testMap.GridCoords);
             var cartridge = SEntMan.SpawnEntity(Cartridge, testMap.GridCoords);
-            var coordinates = new EntityCoordinates(testMap.Grid.Owner, 0.5f, 0.5f);
-            SEntMan.System<SharedGunSystem>().Shoot((gun, SEntMan.GetComponent<GunComponent>(gun)), cartridge, coordinates,
+            SEntMan.System<SharedGunSystem>().Shoot((gun, SEntMan.GetComponent<GunComponent>(gun)), cartridge,
+                new EntityCoordinates(testMap.Grid.Owner, 0.5f, 0.5f),
                 new EntityCoordinates(testMap.Grid.Owner, 5.5f, 0.5f), out _);
+
+            // The casing leaves the tile it was ejected on within a tick, so the cleaner lands before one passes.
+            var query = SEntMan.AllEntityQueryEnumerator<CartridgeAmmoComponent>();
+            while (query.MoveNext(out var uid, out var cartridgeAmmo))
+            {
+                if (cartridgeAmmo.Spent)
+                    casings.Add(uid);
+            }
+
+            Assert.That(casings, Is.Not.Empty, "no spent casing to dissolve");
+            // On the tile each casing lies on, wherever the ejection put it.
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            foreach (var casing in casings)
+            {
+                var tile = mapSystem.GetTileRef(testMap.Grid, SEntMan.GetComponent<TransformComponent>(casing).Coordinates);
+                SProtoMan.Index(SpaceCleaner).ReactionTile(tile, FixedPoint2.New(100), SEntMan, null);
+            }
         });
         await Pair.RunTicksSync(2);
         await Server.WaitAssertion(() =>
         {
-            var tags = SEntMan.System<TagSystem>();
-            var query = SEntMan.AllEntityQueryEnumerator<CartridgeAmmoComponent>();
-            while (query.MoveNext(out var uid, out var cartridge))
-            {
-                if (!cartridge.Spent)
-                    continue;
-
-                spent++;
-                Assert.That(tags.HasTag(uid, TrashTag), "a fired casing is not trash");
-            }
-
-            Assert.That(spent, Is.GreaterThan(0), "no spent casing to check");
+            foreach (var casing in casings)
+                Assert.That(SEntMan.EntityExists(casing), Is.False, "the cleaner left a fired casing");
         });
     }
 
@@ -171,7 +250,8 @@ public sealed class KsDissolveTrashTest : GameTest
         {
             var reagent = SProtoMan.Index(SpaceCleaner);
             Cost(SProtoMan);
-            Assert.That(reagent.TileReactions.Count, Is.GreaterThan(1), "upstream's tile reactions were lost");
+            Assert.That(reagent.TileReactions.OfType<CleanTileReaction>().Any(), "upstream's tile clean reaction was lost");
+            Assert.That(reagent.TileReactions.OfType<CleanDecalsReaction>().Any(), "upstream's decal clean reaction was lost");
             Assert.That(reagent.ReactiveEffects, Does.ContainKey(_stainGroup), "the other fork partial was lost");
         });
     }

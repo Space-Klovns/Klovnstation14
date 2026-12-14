@@ -24,6 +24,7 @@ namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 ///         arriving liquid is not reset to the temperature of whatever it lands in. Energy is measured in unscaled J/K.
 /// </summary>
 [TestOf(typeof(KsFluidPortSystem))]
+[TestOf(typeof(Content.Server._Starlight.Plumbing.EntitySystems.PlumbingPullSystem))]
 public sealed class KsFluidPortThermalTests : GameTest
 {
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
@@ -33,7 +34,9 @@ public sealed class KsFluidPortThermalTests : GameTest
     private static readonly EntProtoId PlumbingInputPrototype = "PlumbingInput";
     private static readonly EntProtoId PlumbingTankPrototype = "PlumbingTank";
 
-    private const string PortSolution = "fluidport";
+    // What the component itself names and limits, not a copy of it.
+    private static readonly KsFluidPortComponent PortDefaults = new();
+    private static string PortSolution => PortDefaults.SolutionName;
     private const float EnergyTolerance = 1e-3f;
     private const float TemperatureTolerance = 0.5f;
 
@@ -70,7 +73,7 @@ public sealed class KsFluidPortThermalTests : GameTest
     /// </summary>
     private PipeNode Pipe(EntityUid portUid)
     {
-        Assert.That(Pair.Server.System<NodeContainerSystem>().TryGetNode(portUid, "pipe", out PipeNode? pipe), "The fluid port has no pipe node.");
+        Assert.That(Pair.Server.System<NodeContainerSystem>().TryGetNode(portUid, PortDefaults.PipeName, out PipeNode? pipe), "The fluid port has no pipe node.");
         return pipe!;
     }
 
@@ -92,10 +95,21 @@ public sealed class KsFluidPortThermalTests : GameTest
         entityManager.EventBus.RaiseLocalEvent(portUid, ref ev);
     }
 
-    private async Task RunPlumbing()
+    /// <summary>
+    ///     Runs until plumbing has moved something, up to a generous cap.
+    /// </summary>
+    private async Task RunPlumbing(Func<bool> moved)
     {
         var server = Pair.Server;
-        await server.WaitRunTicks((int)(5f * server.ResolveDependency<IGameTiming>().TickRate));
+        var capTicks = (int)(60f * server.ResolveDependency<IGameTiming>().TickRate);
+        for (var tick = 0; tick < capTicks; tick += 5)
+        {
+            await server.WaitRunTicks(5);
+            var done = false;
+            await server.WaitPost(() => done = moved());
+            if (done)
+                return;
+        }
     }
 
     /// <summary>
@@ -194,9 +208,9 @@ public sealed class KsFluidPortThermalTests : GameTest
             before = SolutionEnergy(input) + SolutionEnergy(Tank(portUid, PortSolution));
             // A pipe at its pressure limit: the injecting port still fills from plumbing, but doesn't drain into the pipe meanwhile.
             var pipe = Pipe(portUid);
-            pipe.Air.AdjustMoles(Gas.Nitrogen, 2f * Atmospherics.MaxOutputPressure * pipe.Air.Volume / (Atmospherics.R * Atmospherics.T20C));
+            pipe.Air.AdjustMoles(Gas.Nitrogen, 2f * PortDefaults.MaxPressure * pipe.Air.Volume / (Atmospherics.R * Atmospherics.T20C));
         });
-        await RunPlumbing();
+        await RunPlumbing(() => Tank(portUid, PortSolution).Volume > FixedPoint2.Zero);
 
         await server.WaitAssertion(() =>
         {
@@ -228,7 +242,7 @@ public sealed class KsFluidPortThermalTests : GameTest
             machineTank.Temperature = Atmospherics.T20C;
             before = SolutionEnergy(portTank) + SolutionEnergy(machineTank);
         });
-        await RunPlumbing();
+        await RunPlumbing(() => Tank(tankUid, "tank").Volume > FixedPoint2.Zero);
 
         await server.WaitAssertion(() =>
         {
@@ -239,6 +253,39 @@ public sealed class KsFluidPortThermalTests : GameTest
                 Assert.That((float)machineTank.Volume, Is.GreaterThan(0f), "Plumbing pulled nothing out of the port.");
                 Assert.That(machineTank.Temperature, Is.EqualTo(hot).Within(TemperatureTolerance), "Pulled liquid was reset to the plumbing tank's temperature.");
                 AssertEnergy(before, SolutionEnergy(portTank) + SolutionEnergy(machineTank), "Plumbing the liquid out of the port created or destroyed heat.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A tank that can hold only part of what the pipe offers takes that part, and the rest stays in the pipe: the
+    ///         liquid on both sides adds up to what there was.
+    /// </summary>
+    [Test]
+    public async Task ANearlyFullTankTakesWhatFitsAndTheRestStaysInThePipe()
+    {
+        var server = Pair.Server;
+        var (portUid, _) = await SpawnPortAndMachine(null, KsFluidPortMode.Extract);
+
+        await server.WaitAssertion(() =>
+        {
+            var pipe = Pipe(portUid);
+            pipe.Air.AdjustMoles(Gas.Nitrogen, 10f);
+            pipe.Air.Temperature = WaterTemperatures().Hot;
+            pipe.Air.Fluid = new KsFluidMixture();
+            const float offered = 20f;
+            pipe.Air.Fluid.AddLiquid(WaterKey, offered);
+            var tank = Tank(portUid, PortSolution);
+            var room = FixedPoint2.New(0.37f);
+            tank.AddReagent(WaterReagent, tank.MaxVolume - room);
+            var tankBefore = tank.Volume;
+
+            UpdatePort(server.EntMan, portUid, deltaTime: 1000f);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(tank.Volume, Is.EqualTo(tankBefore + room), "The tank didn't fill to the brim.");
+                Assert.That(pipe.Air.Fluid.LiquidUnits, Is.EqualTo(offered - (float)room).Within(0.011f), "Liquid was lost or made up at the brim.");
             }
         });
     }

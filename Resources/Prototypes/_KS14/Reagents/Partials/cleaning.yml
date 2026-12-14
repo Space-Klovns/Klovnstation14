@@ -8,7 +8,6 @@
       - !type:StainClean
   tileReactions:
   - !type:KsDissolveTrashTileReaction
-    dissolveCost: 1
 
 - type: !PartialOnly reagent
   id: Bleach
