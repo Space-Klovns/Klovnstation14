@@ -1,15 +1,18 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.Client._KS14.Mapping;
+using Content.Client.Mapping;
 using Content.Client.Markers;
 using Content.IntegrationTests.Fixtures;
 using Robust.Client.GameObjects;
+using Robust.Client.State;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
 using Robust.Shared.Map;
+using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Mapping;
@@ -57,7 +60,8 @@ public sealed class KsMappingVisibilityTest : GameTest
 
             foreach (var uid in _spawned)
             {
-                client.EntMan.DeleteEntity(uid);
+                if (client.EntMan.EntityExists(uid))
+                    client.EntMan.DeleteEntity(uid);
             }
         });
 
@@ -270,5 +274,26 @@ public sealed class KsMappingVisibilityTest : GameTest
             Assert.That(_window.Walls.Pressed, Is.True);
             Assert.That(_window.Light.Pressed, Is.EqualTo(initialLight));
         });
+    }
+
+    /// <summary>
+    ///     Leaving the mapping editor by disconnecting resets the window after the entity systems are already gone.
+    /// </summary>
+    [Test]
+    public async Task DisconnectingFromTheMappingEditorIsSafe()
+    {
+        var client = Pair.Client;
+        var stateManager = client.ResolveDependency<IStateManager>();
+        await client.WaitPost(() => stateManager.RequestStateChange<MappingState>());
+        await client.WaitRunTicks(30);
+
+        await OpenWindow();
+        var wall = await Spawn(Wall);
+        await Click(_window.Walls);
+        await client.WaitAssertion(() => Assert.That(wall.Comp.Visible, Is.False));
+
+        await client.WaitPost(() => client.ResolveDependency<IClientNetManager>().ClientDisconnect("Testing the mapping visibility reset."));
+        await Pair.RunTicksSync(5);
+        await client.WaitAssertion(() => Assert.That(stateManager.CurrentState, Is.Not.InstanceOf<MappingState>()));
     }
 }

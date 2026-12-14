@@ -280,6 +280,10 @@ public sealed partial class KsMappingVisibilityUIController : UIController
     /// <summary>
     /// Undoes everything the window changed. Runs whenever it closes.
     /// </summary>
+    /// <remarks>
+    /// Also runs when the client disconnects from the mapping editor, after the entity systems are gone: then there is
+    /// nothing left to restore entities in, and only the client-wide settings are put back.
+    /// </remarks>
     private void ResetVisibility()
     {
         if (_capturedSettings)
@@ -287,25 +291,29 @@ public sealed partial class KsMappingVisibilityUIController : UIController
             _lightManager.Enabled = _initialLight;
             _eyeManager.CurrentEye.DrawFov = _initialFov;
             _lightManager.DrawShadows = _initialShadows;
-            _entitySystemManager.GetEntitySystem<MarkerSystem>().MarkersVisible = _initialMarkers;
-            _entitySystemManager.GetEntitySystem<SubFloorHideSystem>().ShowAll = _initialSubfloor;
+            if (_entitySystemManager.TryGetEntitySystem<MarkerSystem>(out var markerSystem))
+                markerSystem.MarkersVisible = _initialMarkers;
+            if (_entitySystemManager.TryGetEntitySystem<SubFloorHideSystem>(out var subFloorHideSystem))
+                subFloorHideSystem.ShowAll = _initialSubfloor;
             _capturedSettings = false;
         }
 
-        var spriteSystem = _entitySystemManager.GetEntitySystem<SpriteSystem>();
-        foreach (var (uid, original) in _originalVisibility)
+        if (_originalVisibility.Count != 0 && _entitySystemManager.TryGetEntitySystem<SpriteSystem>(out var spriteSystem))
         {
-            if (!_entityManager.TryGetComponent<SpriteComponent>(uid, out var spriteComponent))
-                continue;
+            foreach (var (uid, original) in _originalVisibility)
+            {
+                if (!_entityManager.TryGetComponent<SpriteComponent>(uid, out var spriteComponent))
+                    continue;
 
-            _entityManager.RemoveComponent<KsMappingHiddenComponent>(uid);
-            spriteSystem.SetVisible((uid, spriteComponent), RestoredVisibility(uid, original));
+                _entityManager.RemoveComponent<KsMappingHiddenComponent>(uid);
+                spriteSystem.SetVisible((uid, spriteComponent), RestoredVisibility(uid, original));
+            }
         }
 
         _originalVisibility.Clear();
 
-        if (_decalsHidden)
-            _entitySystemManager.GetEntitySystem<DecalSystem>().ToggleOverlay();
+        if (_decalsHidden && _entitySystemManager.TryGetEntitySystem<DecalSystem>(out var decalSystem))
+            decalSystem.ToggleOverlay();
         _decalsHidden = false;
     }
 
