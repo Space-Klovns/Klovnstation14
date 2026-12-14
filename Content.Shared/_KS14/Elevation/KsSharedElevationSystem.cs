@@ -4,6 +4,7 @@ using Content.Shared.Item;
 using Content.Shared.Throwing;
 using Robust.Shared.Collections;
 using Robust.Shared.Containers;
+using Robust.Shared.GameStates;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
@@ -98,6 +99,46 @@ public abstract partial class KsSharedElevationSystem : EntitySystem
     private bool SeesEverySurface(EntityUid uid)
     {
         return _climbingQuery.HasComp(uid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnElevationGetState(Entity<KsElevationComponent> entity, ref ComponentGetState args)
+    {
+        args.State = new KsElevationComponentState(
+            GetExistingNetEntities(entity.Comp.Above),
+            GetExistingNetEntities(entity.Comp.Leaving),
+            entity.Comp.Height);
+    }
+
+    /// <summary>
+    ///     A surface deleted since the last refresh is left out: the refresh of its tile is queued, so the lists can hold
+    ///         one when the state is sent.
+    /// </summary>
+    private List<NetEntity> GetExistingNetEntities(List<EntityUid> surfaces)
+    {
+        return GetNetEntityList(surfaces);
+        var netSurfaces = new List<NetEntity>(surfaces.Count);
+        foreach (var surfaceUid in surfaces)
+        {
+            if (TryGetNetEntity(surfaceUid, out var netSurface))
+                netSurfaces.Add(netSurface.Value);
+        }
+
+        return netSurfaces;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnElevationHandleState(Entity<KsElevationComponent> entity, ref ComponentHandleState args)
+    {
+        if (args.Current is not KsElevationComponentState state)
+            return;
+
+        EnsureEntityList<KsElevationComponent>(state.Above, entity, entity.Comp.Above);
+        EnsureEntityList<KsElevationComponent>(state.Leaving, entity, entity.Comp.Leaving);
+        entity.Comp.Height = state.Height;
+
+        var changedEvent = new KsElevationChangedEvent();
+        RaiseLocalEvent(entity, ref changedEvent);
     }
 
     [SubscribeLocalEvent]
