@@ -115,7 +115,8 @@
 - type: entity
   parent: KsFluidPort
   id: KsFluidPortAdvanced
-  suffix: Advanced, High Rate
+  name: high-rate fluid port
+  description: A fluid port with a wide throat and an oversized tank, built to move liquid by the barrel rather than the beaker.
   components:
   - type: Sprite
     sprite: Structures/Piping/Atmospherics/gascanisterport.rsi

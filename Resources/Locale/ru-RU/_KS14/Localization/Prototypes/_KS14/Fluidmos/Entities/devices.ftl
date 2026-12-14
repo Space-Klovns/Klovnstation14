@@ -2,6 +2,9 @@
 ent-KsFluidPort = жидкостный порт
     .desc = Трубный фитинг с небольшим баком. Залейте или подведите по сантехнике реагенты, чтобы подать их в трубу жидкостью, или переключите его, чтобы откачивать жидкость из трубы для сантехники.
 # Resources/Prototypes/_KS14/Fluidmos/Entities/devices.yml
+ent-KsFluidPortAdvanced = скоростной жидкостный порт
+    .desc = Жидкостный порт с широким горлом и увеличенным баком, рассчитанный перекачивать жидкость бочками, а не мензурками.
+# Resources/Prototypes/_KS14/Fluidmos/Entities/devices.yml
 ent-KsPhaseSeparator = фазовый сепаратор
     .desc = Откачивает газ и пар насквозь и выталкивает жидкость вбок. Поставьте перед ним нагреватель, и получится перегонный аппарат.
 # Resources/Prototypes/_KS14/Fluidmos/Entities/devices.yml
