@@ -19,7 +19,6 @@ using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
-using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.LockerMech;
 
@@ -46,7 +45,6 @@ public sealed partial class KsLockerMechSystem : EntitySystem
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
 
-    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private INetManager _net = default!;
 
     private readonly HashSet<EntityUid> _blocked = new();
@@ -88,15 +86,20 @@ public sealed partial class KsLockerMechSystem : EntitySystem
 
         ev.Handled = true;
 
-        if (!_timing.IsFirstTimePredicted)
-            return;
-
         // Revalidate + spend energy atomically (predicted-safe: networked Energy + Dirty).
         if (!_mechSystem.TryChangeEnergy(entity, -entity.Comp.EnergyCost, mech))
             return;
 
         // ---- Predicted (client + server): the pilot's instant feel ----
         _transformSystem.SetCoordinates(entity.Owner, landing);
+        // Snap the teleport: the client render-lerps any sub-2-tile move, so restart the lerp from the
+        // landed position and reset the velocity, otherwise the mech slides part-way back toward the
+        // pre-topple spot when the server's buffered state arrives (matches KsPortalTravelSystem).
+        if (_physicsQuery.TryComp(entity.Owner, out var body))
+            _physicsSystem.SetLinearVelocity(entity.Owner, Vector2.Zero, body: body);
+        var transform = Transform(entity.Owner);
+        transform.ActivelyLerping = false;
+        _transformSystem.SetLocalPositionRotation(entity.Owner, transform.LocalPosition, transform.LocalRotation, transform);
 
         // ---- Server-authoritative: self-stun + victims ----
         if (!_net.IsServer)
