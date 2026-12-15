@@ -212,13 +212,24 @@ public sealed class KsDissolveTrashTest : GameTest
         var casings = new List<EntityUid>();
         await Server.WaitPost(() =>
         {
+            // A floor around the gun, so the ejected casing lands on the grid rather than in space.
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            for (var x = -3; x <= 5; x++)
+            {
+                for (var y = -3; y <= 3; y++)
+                    mapSystem.SetTile(testMap.Grid, new Vector2i(x, y), new Tile(1));
+            }
+
             var gun = SEntMan.SpawnEntity(Pistol, testMap.GridCoords);
             var cartridge = SEntMan.SpawnEntity(Cartridge, testMap.GridCoords);
             SEntMan.System<SharedGunSystem>().Shoot((gun, SEntMan.GetComponent<GunComponent>(gun)), cartridge,
                 new EntityCoordinates(testMap.Grid.Owner, 0.5f, 0.5f),
                 new EntityCoordinates(testMap.Grid.Owner, 5.5f, 0.5f), out _);
-
-            // The casing leaves the tile it was ejected on within a tick, so the cleaner lands before one passes.
+        });
+        // Let the entity lookup see the casing that the shot spawned before the cleaner queries the tile.
+        await Pair.RunTicksSync(1);
+        await Server.WaitPost(() =>
+        {
             var query = SEntMan.AllEntityQueryEnumerator<CartridgeAmmoComponent>();
             while (query.MoveNext(out var uid, out var cartridgeAmmo))
             {
