@@ -1,0 +1,10 @@
+- type: entity
+  parent: BaseComputerCircuitboard
+  id: KsBulkheadControlCircuitboard
+  name: bulkhead control computer board
+  description: A printed circuit board for a bulkhead control computer.
+  components:
+  - type: Sprite
+    state: cpu_security
+  - type: ComputerBoard
+    prototype: KsBulkheadControlComputer

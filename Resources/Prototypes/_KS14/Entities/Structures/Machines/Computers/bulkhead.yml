@@ -1,0 +1,32 @@
+- type: entity
+  parent: BaseComputerAiAccess
+  id: KsBulkheadControlComputer
+  name: bulkhead control computer
+  description: Displays and controls bulkheads on the station map.
+  components:
+  - type: Sprite
+    layers:
+    - map: ["computerLayerBody"]
+      state: computer
+    - map: ["computerLayerKeyboard"]
+      state: generic_keyboard
+    - map: ["computerLayerScreen"]
+      state: cameras
+    - map: ["computerLayerKeys"]
+      state: tech_key
+    - map: ["enum.WiresVisualLayers.MaintenancePanel"]
+      state: generic_panel_open
+  - type: Computer
+    board: KsBulkheadControlCircuitboard
+  - type: KsBulkheadConsole
+  - type: ActivatableUI
+    key: enum.KsBulkheadUiKey.Key
+  - type: ActivatableUIRequiresAnchor
+  - type: ActivatableUIRequiresVision
+  - type: UserInterface
+    interfaces:
+      enum.KsBulkheadUiKey.Key:
+        type: KsBulkheadBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+

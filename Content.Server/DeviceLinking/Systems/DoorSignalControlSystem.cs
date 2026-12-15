@@ -33,6 +33,9 @@ namespace Content.Server.DeviceLinking.Systems
 
         private void OnSignalReceived(EntityUid uid, DoorSignalControlComponent component, ref SignalReceivedEvent args)
         {
+            if (TryHandleKsBulkheadSignal(uid, component, ref args)) // KS14: Route bulkhead signals to the entire group.
+                return; // KS14
+
             if (!TryComp(uid, out DoorComponent? door))
                 return;
 

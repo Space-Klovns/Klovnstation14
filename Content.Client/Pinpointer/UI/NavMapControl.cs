@@ -146,6 +146,7 @@ public partial class NavMapControl : MapGridControl
                 }
             }
         };
+        KsToolbar = topPanel; // KS14: Allow windows to place the toolbar outside the map.
 
         var topContainer = new BoxContainer()
         {

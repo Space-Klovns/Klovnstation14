@@ -1,0 +1,24 @@
+- type: entity
+  parent: BlastDoor
+  id: KsBulkhead
+  name: bulkhead
+  description: A reinforced blast door linked to adjacent bulkheads.
+  components:
+  - type: KsBulkhead
+
+- type: entity
+  parent: KsBulkhead
+  id: KsBulkheadOpen
+  suffix: Open
+  components:
+  - type: Door
+    state: Open
+  - type: Occluder
+    enabled: false
+  - type: Physics
+    canCollide: false
+  - type: Airtight
+    airBlocked: false
+  - type: RadiationBlocker
+    enabled: false
+
