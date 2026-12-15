@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Server.GameTicking.Presets;
 using Content.Shared.Voting;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server.Voting.Managers
 {
@@ -59,6 +61,17 @@ namespace Content.Server.Voting.Managers
         ///     False when it is disabled, already running, or there is not time for it.
         /// </summary>
         bool KsTryStartRoundEndPresetVote(TimeSpan untilRestart);
+
+        /// <summary>
+        ///     Forces the next automatic round-end preset vote to offer these game presets, in order. It applies to
+        ///         that one vote only.
+        /// </summary>
+        void KsSetNextRoundEndPresets(IReadOnlyList<ProtoId<GamePresetPrototype>> presets);
+
+        /// <summary>
+        ///     Clears any forced presets for the next automatic round-end preset vote, returning to the default list.
+        /// </summary>
+        void KsClearNextRoundEndPresets();
         // KS14 end
 
         /// <summary>

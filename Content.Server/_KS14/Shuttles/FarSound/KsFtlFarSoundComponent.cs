@@ -1,4 +1,7 @@
+using System.Numerics;
 using Content.Shared._KS14.FarSound;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
 
 namespace Content.Server._KS14.Shuttles.FarSound;
 
@@ -10,16 +13,34 @@ namespace Content.Server._KS14.Shuttles.FarSound;
 public sealed partial class KsFtlFarSoundComponent : Component
 {
     /// <summary>
-    ///     Replaces the default departure sound; null keeps the default.
+    ///     The default departure sound, played on shuttles without this component.
     /// </summary>
-    [DataField]
-    public FarSoundData? Departure;
+    public static readonly FarSoundData DefaultDeparture = new()
+    {
+        Sound = new SoundPathSpecifier("/Audio/_KS14/Effects/Shuttle/ftl_depart_distant.ogg"),
+        Range = new Vector2(SharedAudioSystem.DefaultSoundRange, 250f),
+    };
 
     /// <summary>
-    ///     Replaces the default arrival sound; null keeps the default.
+    ///     The default arrival sound, played on shuttles without this component.
+    /// </summary>
+    public static readonly FarSoundData DefaultArrival = new()
+    {
+        Sound = new SoundPathSpecifier("/Audio/_KS14/Effects/Shuttle/ftl_arrive_distant.ogg"),
+        Range = new Vector2(SharedAudioSystem.DefaultSoundRange, 250f),
+    };
+
+    /// <summary>
+    ///     The departure sound; default if not set, or null for no departure sound.
     /// </summary>
     [DataField]
-    public FarSoundData? Arrival;
+    public FarSoundData? Departure = DefaultDeparture;
+
+    /// <summary>
+    ///     The arrival sound; default if not set, or null for no arrival sound.
+    /// </summary>
+    [DataField]
+    public FarSoundData? Arrival = DefaultArrival;
 
     /// <summary>
     ///     A silent shuttle makes no far sound at all.

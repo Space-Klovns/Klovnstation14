@@ -6,6 +6,7 @@ using Content.Server.RoundEnd;
 using Content.Server.Voting.Managers;
 using Content.Shared._KS14.CCVar;
 using Robust.Shared.Configuration;
+using Robust.Shared.Console;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Voting;
@@ -27,12 +28,20 @@ public sealed class KsRoundEndPresetVoteTest : GameTest
     };
 
     private const string VotedPresetId = "KsTestRoundEndVotedPreset";
+    private const string OtherPresetId = "KsTestRoundEndOtherPreset";
 
     [TestPrototypes]
     private const string Prototypes = @"
 - type: gamePreset
   id: KsTestRoundEndVotedPreset
   name: Test voted preset
+  description: """"
+  showInVote: true
+  rules: []
+
+- type: gamePreset
+  id: KsTestRoundEndOtherPreset
+  name: Test other preset
   description: """"
   showInVote: true
   rules: []
@@ -152,5 +161,68 @@ public sealed class KsRoundEndPresetVoteTest : GameTest
             Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.PreRoundLobby));
             Assert.That(ticker.Preset?.ID, Is.EqualTo(VotedPresetId), "the vote's pick should survive into the lobby");
         });
+    }
+
+    [Test]
+    public async Task AdminCommandForcesOnlyTheNextRoundEndVote()
+    {
+        var server = Pair.Server;
+        var ticker = server.System<GameTicker>();
+        var roundEnd = server.System<RoundEndSystem>();
+        var voteManager = server.ResolveDependency<IVoteManager>();
+        var cfg = server.CfgMan;
+        var console = server.ResolveDependency<IConsoleHost>();
+        var session = Pair.Player!;
+        var untilRestart = TimeSpan.FromSeconds(120);
+        string[] forcedKeys = [];
+
+        await server.WaitPost(() =>
+        {
+            cfg.SetCVar(KsCCVars.VoteRoundEndPresetEnabled, true);
+            cfg.SetCVar(KsCCVars.VoteRoundEndPresetDuration, VoteSeconds);
+            ticker.StartRound();
+            console.ExecuteCommand($"ks_roundendvote {VotedPresetId} {OtherPresetId}");
+        });
+        await Pair.RunTicksSync(10);
+
+        await server.WaitAssertion(() =>
+        {
+            roundEnd.EndRound(untilRestart);
+            var vote = voteManager.ActiveVotes.Single();
+            forcedKeys = vote.VotesPerOption.Keys.Cast<string>().ToArray();
+            Assert.That(forcedKeys, Is.EqualTo(new[] { VotedPresetId, OtherPresetId }), "forced options, in the order given");
+            vote.CastVote(session, 0);
+        });
+        await WaitForVoteToEnd(voteManager);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(voteManager.ActiveVotes, Is.Empty);
+            Assert.That(ticker.Preset?.ID, Is.EqualTo(VotedPresetId));
+        });
+
+        // The forced list was consumed by that vote: the next one uses the default set.
+        await server.WaitPost(() => Assert.That(voteManager.KsTryStartRoundEndPresetVote(untilRestart), "a second round-end vote should start"));
+        await server.WaitAssertion(() =>
+        {
+            var keys = voteManager.ActiveVotes.Single().VotesPerOption.Keys.Cast<string>().ToArray();
+            Assert.That(keys, Is.Not.EqualTo(forcedKeys), "the next vote should use the default presets");
+            Assert.That(keys.Except(forcedKeys), Is.Not.Empty, "the default set should include presets outside the forced list");
+        });
+        await WaitForVoteToEnd(voteManager);
+
+        // Setting then clearing with no arguments also restores the default set.
+        await server.WaitPost(() =>
+        {
+            console.ExecuteCommand($"ks_roundendvote {OtherPresetId}");
+            console.ExecuteCommand("ks_roundendvote");
+            Assert.That(voteManager.KsTryStartRoundEndPresetVote(untilRestart), "a third round-end vote should start");
+        });
+        await server.WaitAssertion(() =>
+        {
+            var keys = voteManager.ActiveVotes.Single().VotesPerOption.Keys.Cast<string>().ToArray();
+            Assert.That(keys, Is.Not.EqualTo(new[] { OtherPresetId }), "clearing should restore the default presets");
+            Assert.That(keys.Length, Is.GreaterThan(1));
+        });
+        await WaitForVoteToEnd(voteManager);
     }
 }

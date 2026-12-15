@@ -44,6 +44,8 @@ public sealed class KsFtlFarSoundTest : GameTest
     private static readonly Vector2 ArrivalOverrideRange = new(12f, 70f);
     private static readonly EntProtoId Human = "MobHuman";
     private readonly EntProtoId _overrideProfile = "KsTestFtlFarSoundOverride";
+    private readonly EntProtoId _noDepartureProfile = "KsTestFtlFarSoundNoDeparture";
+    private readonly EntProtoId _noArrivalProfile = "KsTestFtlFarSoundNoArrival";
     private readonly EntProtoId _silentProfile = "KsTestFtlFarSoundSilent";
 
     [TestPrototypes]
@@ -62,6 +64,18 @@ public sealed class KsFtlFarSoundTest : GameTest
       range: 12, 70
 
 - type: entity
+  id: KsTestFtlFarSoundNoDeparture
+  components:
+  - type: KsFtlFarSound
+    departure: null
+
+- type: entity
+  id: KsTestFtlFarSoundNoArrival
+  components:
+  - type: KsFtlFarSound
+    arrival: null
+
+- type: entity
   id: KsTestFtlFarSoundSilent
   components:
   - type: KsFtlFarSound
@@ -76,7 +90,8 @@ public sealed class KsFtlFarSoundTest : GameTest
         bool silent = false,
         Vector2? range = null,
         Vector2i? hullSize = null,
-        EntProtoId? profile = null)
+        EntProtoId? profile = null,
+        bool noComponent = false)
     {
         range ??= Range;
         var origin = await Pair.CreateTestMap();
@@ -107,7 +122,7 @@ public sealed class KsFtlFarSoundTest : GameTest
                 SEntMan.CopyComponent(profileUid, origin.Grid.Owner, profileComponent);
                 SEntMan.DeleteEntity(profileUid);
             }
-            else
+            else if (!noComponent)
             {
                 var far = SEntMan.AddComponent<KsFtlFarSoundComponent>(origin.Grid);
                 far.Silent = silent;
@@ -362,5 +377,54 @@ range: 70, 60
             Assert.Throws<InvalidOperationException>(() => serializationManager.Read<FarSoundData>(node, notNullableOverride: true),
                 "an override range with a higher minimum than maximum must still be rejected");
         });
+    }
+
+    [Test]
+    public async Task NoComponentPlaysDefaultDeparture()
+    {
+        var offset = SharedAudioSystem.DefaultSoundRange + 10f;
+        var departure = await MakeSetup(observerOffsetFromHull: offset, targetMap: false, noComponent: true);
+        await StartFtl(departure);
+        await Server.WaitRunTicks(1);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(AudioWith(DefaultDepartPath), Has.Count.EqualTo(1), "the default departure plays without the component");
+            Assert.That(AudioWith(DepartPath), Is.Empty);
+        });
+        await RunUntilFtlDone(departure);
+    }
+
+    [Test]
+    public async Task NoComponentPlaysDefaultArrival()
+    {
+        var offset = SharedAudioSystem.DefaultSoundRange + 10f;
+        var arrival = await MakeSetup(observerOffsetFromHull: offset, targetMap: true, noComponent: true);
+        await StartFtl(arrival);
+        // The default arrival is shorter than the FTL cooldown, so assert it as it lands instead of waiting for the
+        //     cooldown to finish and the sound to expire.
+        for (var i = 0; i < 600 && AudioWith(DefaultArrivePath).Count == 0; i++)
+            await Server.WaitRunTicks(1);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(AudioWith(DefaultArrivePath), Has.Count.EqualTo(1), "the default arrival plays without the component");
+            Assert.That(AudioWith(ArrivePath), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task NullDepartureAndArrivalDisableTheirDefaults()
+    {
+        var offset = SharedAudioSystem.DefaultSoundRange + 10f;
+        var departure = await MakeSetup(observerOffsetFromHull: offset, targetMap: false, profile: _noDepartureProfile);
+        await StartFtl(departure);
+        await Server.WaitRunTicks(2);
+        await Server.WaitAssertion(() => Assert.That(AudioWith(DefaultDepartPath), Is.Empty, "a null departure disables the default departure"));
+        await RunUntilFtlDone(departure);
+
+        var arrival = await MakeSetup(observerOffsetFromHull: offset, targetMap: true, profile: _noArrivalProfile);
+        await StartFtl(arrival);
+        await RunUntilFtlDone(arrival);
+        await Server.WaitAssertion(() => Assert.That(AudioWith(DefaultArrivePath), Is.Empty, "a null arrival disables the default arrival"));
     }
 }

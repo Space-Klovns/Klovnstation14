@@ -3,8 +3,6 @@ using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Events;
 using Content.Shared._KS14.FarSound;
 using Content.Shared.Shuttles.Components;
-using Robust.Shared.Audio;
-using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -21,20 +19,6 @@ public sealed partial class KsFtlFarSoundSystem : EntitySystem
     [Dependency] private FarSoundSystem _farSoundSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsFtlFarSoundComponent> _ftlFarSoundQuery = default!;
-
-    // The normal FTL sounds reach DefaultSoundRange past the hull's wider side (as SetGridAudio measures it); the
-    //     far sound starts where they end.
-    private static readonly FarSoundData DefaultDeparture = new()
-    {
-        Sound = new SoundPathSpecifier("/Audio/_KS14/Effects/Shuttle/ftl_depart_distant.ogg"),
-        Range = new Vector2(SharedAudioSystem.DefaultSoundRange, 250f),
-    };
-
-    private static readonly FarSoundData DefaultArrival = new()
-    {
-        Sound = new SoundPathSpecifier("/Audio/_KS14/Effects/Shuttle/ftl_arrive_distant.ogg"),
-        Range = new Vector2(SharedAudioSystem.DefaultSoundRange, 250f),
-    };
 
     [SubscribeLocalEvent]
     private void OnFtlStartup(Entity<FTLComponent> entity, ref ComponentStartup args)
@@ -54,12 +38,14 @@ public sealed partial class KsFtlFarSoundSystem : EntitySystem
             Transform(shuttleUid).MapUid is not { })
             return;
 
-        _ftlFarSoundQuery.TryComp(shuttleUid, out var overrideComponent);
-        if (overrideComponent is { Silent: true })
-            return;
+        var data = _ftlFarSoundQuery.TryComp(shuttleUid, out var overrideComponent)
+            ? overrideComponent.Silent
+                ? null
+                : departure ? overrideComponent.Departure : overrideComponent.Arrival
+            : departure ? KsFtlFarSoundComponent.DefaultDeparture : KsFtlFarSoundComponent.DefaultArrival;
 
-        var data = (departure ? overrideComponent?.Departure : overrideComponent?.Arrival)
-                   ?? (departure ? DefaultDeparture : DefaultArrival);
+        if (data is null)
+            return;
 
         var (worldPosition, worldRotation) = _transformSystem.GetWorldPositionRotation(shuttleUid);
         var localBounds = gridComponent.LocalAABB;
