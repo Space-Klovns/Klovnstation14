@@ -7,7 +7,7 @@ ent-KsOreSmelterFlatpack = automatic ore smelter flatpack
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\mining.yml
 ent-KsProcessedOreBox = processed material collector
-    .desc = A large storage container for holding the byproducts of ore processing; sheets, ingots, and the like. It has built-in self-powering magnets to pick up ore. It won't budge.
+    .desc = A large storage container for holding the byproducts of ore processing; sheets, ingots, and the like. Built-in self-powering magnets pick up ore and it won't budge.
     .suffix = Enabled
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\mining.yml
@@ -16,11 +16,11 @@ ent-KsProcessedOreBoxFlatpack = processed material collector flatpack
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\mining.yml
 ent-OreRetrievalMatrix = ore retrieval matrix
-    .desc = Expensive equipment used to automagically teleports ores from ore wells; tapped ore vents. Well, if you press the power button first that is.
+    .desc = Expensive equipment that magically teleports ores from ore wells and tapped ore vents, once switched on.
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\mining.yml
 ent-OreRetrievalMatrixEnabled = ore retrieval matrix
-    .desc = Expensive equipment used to automagically teleports ores from ore wells; tapped ore vents. Well, if you press the power button first that is.
+    .desc = Expensive equipment that magically teleports ores from ore wells and tapped ore vents, once switched on.
     .suffix = Enabled
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\mining.yml

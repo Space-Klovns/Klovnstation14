@@ -1,4 +1,4 @@
-# Cleaners wash stains off. See KsStainCleaning.
+# Cleaners wash stains off (KsStainCleaning), and space cleaner also dissolves loose trash.
 - type: !PartialOnly reagent
   id: SpaceCleaner
   reactiveEffects:
@@ -6,6 +6,8 @@
       methods: [ Touch ]
       effects:
       - !type:StainClean
+  tileReactions:
+  - !type:KsDissolveTrashTileReaction
 
 - type: !PartialOnly reagent
   id: Bleach

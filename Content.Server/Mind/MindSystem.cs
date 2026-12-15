@@ -50,8 +50,12 @@ public sealed partial class MindSystem : SharedMindSystem
 
     private void OnMindContainerTerminating(EntityUid uid, MindContainerComponent component, ref EntityTerminatingEvent args)
     {
-        if (!TryGetMind(uid, out var mindId, out var mind, component))
+        // KS14 start: only the container's own mind is handled here. A visited entity with no mind of its own is
+        //     being deleted; that is OnVisitingTerminating's job, and falling back to the visitor would spawn a ghost
+        //     for the visitor's mind instead of returning it to its body.
+        if (!component.HasMind || component.Mind is not { } mindId || !TryComp<MindComponent>(mindId, out var mind))
             return;
+        // KS14 end
 
         // If the player is currently visiting some other entity, simply attach to that entity.
         if (mind.VisitingEntity is { Valid: true } visiting

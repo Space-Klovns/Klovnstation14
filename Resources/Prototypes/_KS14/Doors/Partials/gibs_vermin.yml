@@ -1,0 +1,10 @@
+# Large doors shut over vermin and gib them, instead of waiting for them to move.
+- type: !PartialOnly entity
+  id: BaseShutter
+  components:
+  - type: KsDoorGibsVermin
+
+- type: !PartialOnly entity
+  id: HighSecDoor
+  components:
+  - type: KsDoorGibsVermin

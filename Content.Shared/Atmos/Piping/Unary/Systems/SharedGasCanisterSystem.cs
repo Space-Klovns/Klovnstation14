@@ -6,6 +6,7 @@ using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Database;
 using Content.Shared.NodeContainer;
 using Robust.Shared.Containers;
+using Robust.Shared.Network; // KS14
 using GasCanisterComponent = Content.Shared.Atmos.Piping.Unary.Components.GasCanisterComponent;
 
 namespace Content.Shared.Atmos.Piping.Unary.Systems;
@@ -13,6 +14,7 @@ namespace Content.Shared.Atmos.Piping.Unary.Systems;
 public abstract partial class SharedGasCanisterSystem : GasMaxPressureSystem<GasCanisterComponent>
 {
     [Dependency] protected ISharedAdminLogManager AdminLogger = default!;
+    [Dependency] private INetManager _net = default!; // KS14
     [Dependency] private ItemSlotsSystem _slots = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] protected SharedUserInterfaceSystem UI = default!;
@@ -58,6 +60,18 @@ public abstract partial class SharedGasCanisterSystem : GasMaxPressureSystem<Gas
         if (args.Container.ID != component.ContainerName)
             return;
 
+        // KS14 start: a tank leaving by a route other than the eject button (a hand, a tool, an admin) closes the valve
+        //   for safety. Server only: the eject button closes it itself, predicted, and a client closing it here would
+        //   write networked state while a state is applied and play the sound a second time for the one who did it.
+        if (args is EntRemovedFromContainerMessage && component.ReleaseValveOpen && !TerminatingOrDeleted(uid) &&
+            _net.IsServer)
+        {
+            component.ReleaseValveOpen = false;
+            Audio.PlayPvs(component.ValveSound, uid);
+            Dirty(uid, component);
+        }
+        // KS14 end
+
         DirtyUI(uid, component);
         _appearance.SetData(uid, GasCanisterVisuals.TankInserted, args is EntInsertedIntoContainerMessage);
     }
@@ -73,11 +87,14 @@ public abstract partial class SharedGasCanisterSystem : GasMaxPressureSystem<Gas
             return;
 
         var item = canister.GasTankSlot.Item;
+        var valveWasOpen = canister.ReleaseValveOpen; // KS14: the ejection closes the valve
+        if (valveWasOpen) // KS14: closed before the tank leaves, as the player's own predicted action
+            ToggleValve((uid, canister), open: false, user: args.Actor);
         _slots.TryEjectToHands(uid, canister.GasTankSlot, args.Actor, excludeUserAudio: true);
 
-        if (canister.ReleaseValveOpen)
+        if (valveWasOpen /* KS14: was canister.ReleaseValveOpen */)
         {
-            AdminLogger.Add(LogType.CanisterTankEjected, LogImpact.High, $"Player {ToPrettyString(args.Actor):player} ejected tank {ToPrettyString(item):tank} from {ToPrettyString(uid):canister} while the valve was open, releasing [{GetContainedGasesString((uid, canister))}] to atmosphere");
+            AdminLogger.Add(LogType.CanisterTankEjected, LogImpact.Medium /* KS14: High -> Medium, the valve closes so nothing is released */, $"Player {ToPrettyString(args.Actor):player} ejected tank {ToPrettyString(item):tank} from {ToPrettyString(uid):canister} while the valve was open (the valve closed, holding [{GetContainedGasesString((uid, canister))}])");
         }
         else
         {

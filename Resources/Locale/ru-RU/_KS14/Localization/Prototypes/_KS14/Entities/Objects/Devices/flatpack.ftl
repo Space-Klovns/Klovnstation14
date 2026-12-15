@@ -2,4 +2,4 @@
 
 # Resources\Prototypes\_KS14\Entities\Objects\Devices\flatpack.yml
 ent-MachinePowerTransmissionLaserFlatpack = Лазерная система передачи энергии в плоской упаковке
-    .desc = Набор деталей для сборки лазера для передачи энергии
+    .desc = Набор деталей для сборки лазера для передачи энергии.

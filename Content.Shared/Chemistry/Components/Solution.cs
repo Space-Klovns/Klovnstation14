@@ -408,12 +408,28 @@ namespace Content.Shared.Chemistry.Components
         /// <param name="quantity">The quantity in milli-units.</param>
         public void AddReagent(ReagentPrototype proto, FixedPoint2 quantity, float temperature, IPrototypeManager? protoMan, List<ReagentData>? data = null)
         {
+            // KS14 start: mix by the added reagent's full heat capacity and keep the result exact
+            if (quantity <= 0)
+            {
+                DebugTools.Assert(quantity == 0, "Attempted to add negative reagent quantity");
+                return;
+            }
+
             if (_heatCapacityDirty)
                 UpdateHeatCapacity(protoMan);
 
-            var totalThermalEnergy = Temperature * _heatCapacity + temperature * proto.SpecificHeat;
+            var addedHeatCapacity = (float)quantity * proto.SpecificHeat;
+            var totalHeatCapacity = _heatCapacity + addedHeatCapacity;
+            var totalThermalEnergy = Temperature * _heatCapacity + temperature * addedHeatCapacity;
+
+            // Add with the dirty flag set so ValidateSolution skips its heat-capacity check while the
+            // Contents change is mid-way; then install the exact capacity computed above.
             AddReagent(new ReagentId(proto.ID, data), quantity);
-            Temperature = _heatCapacity == 0 ? 0 : totalThermalEnergy / _heatCapacity;
+            _heatCapacity = totalHeatCapacity;
+            _heatCapacityDirty = false;
+            _heatCapacityUpdateCounter = 0;
+            Temperature = totalHeatCapacity == 0 ? Temperature : totalThermalEnergy / totalHeatCapacity;
+            // KS14 end
         }
 
 

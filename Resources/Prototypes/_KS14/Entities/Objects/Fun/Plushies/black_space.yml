@@ -29,7 +29,7 @@
   parent: BasePlushie
   id: KsPlushieMusorDrop
   name: Thing
-  description: Thing
+  description: Thing.
   components:
   - type: Sprite
     sprite: _KS14/Objects/Fun/Plushies/musor_drop.rsi

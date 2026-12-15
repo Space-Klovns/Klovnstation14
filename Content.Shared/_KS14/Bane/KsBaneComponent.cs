@@ -17,6 +17,10 @@ public sealed partial class KsBaneComponent : Component
     [DataField(required: true)]
     public DamageSpecifier Damage = new();
 
-    [DataField]
-    public LocId? ExamineText;
+    /// <summary>
+    ///     What the whitelist picks out, in the words of the examine text and the Damage verb: "mining fauna". A noun
+    ///         on its own, so each language can place it in its own sentence.
+    /// </summary>
+    [DataField(required: true)]
+    public LocId TargetName;
 }

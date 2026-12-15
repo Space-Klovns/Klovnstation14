@@ -29,7 +29,8 @@ public sealed class ChameleonJobLoadoutTest : InteractionTest
         // Only add stuff that actually has clothing! We don't want stuff like AI or borgs.
         foreach (var job in alljobs)
         {
-            if (!IsProbablyRoundStartJob(job) || JobBlacklist.Contains(job.ID))
+            if (Pair.IsTestPrototype(job) /* KS14: test-only jobs are not round-start jobs */ ||
+                !IsProbablyRoundStartJob(job) || JobBlacklist.Contains(job.ID))
                 continue;
 
             validJobs.Add(job.ID, 0);

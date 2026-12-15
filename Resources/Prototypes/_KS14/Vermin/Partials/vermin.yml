@@ -1,0 +1,16 @@
+# What counts as vermin: mice, snails and the like (everything that has a vermin's solution), cockroaches and rat servants.
+# The regal rat is not.
+- type: !PartialOnly entity
+  id: SolutionVermin
+  components:
+  - type: KsVermin
+
+- type: !PartialOnly entity
+  id: MobCockroach
+  components:
+  - type: KsVermin
+
+- type: !PartialOnly entity
+  id: MobRatServant
+  components:
+  - type: KsVermin

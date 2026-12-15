@@ -5,7 +5,7 @@
   parent: FireExtinguisher
   id: KsFireExtinguisherCarbonDioxide
   name: carbon dioxide fire extinguisher
-  description: It extinguishes fires by smothering and freezing them, electrical ones included. Don't spray it at anyone you like.
+  description: It extinguishes fires by smothering and freezing them, electrical ones included.
   components:
   - type: Sprite
     sprite: _KS14/Objects/Misc/Extinguishers/foam.rsi

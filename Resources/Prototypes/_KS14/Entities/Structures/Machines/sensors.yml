@@ -123,7 +123,7 @@
   parent: KsBaseSensorMachine
   id: KsMachineRadar
   name: radar array
-  description: An active radar mast. It floods the black with pulses and reads the echoes, seeing far and clearly even through cold and dark, but every sweep is a beacon that enemy ELINT can home in on from twice as far as the radar can resolve.
+  description: An active radar mast. It floods the black with pulses and reads the echoes, seeing far and clearly even through cold and dark, but every sweep is a beacon that enemy ELINT can home in on.
   components:
   - type: Machine
     board: KsMachineRadarCircuitboard
@@ -168,7 +168,7 @@
   parent: KsBaseSensorMachine
   id: KsMachineElint
   name: ELINT array
-  description: An electronic-intelligence mast. It emits nothing; it only listens for active radars and jammers and reads back the direction their emissions come from. Cross its bearings with a datalinked ally's to fix an emitter. It runs deaf while your own ship is emitting.
+  description: An electronic-intelligence mast. It emits nothing; it only listens for active radars and jammers and reads back the direction their emissions come from.
   components:
   - type: Machine
     board: KsMachineElintCircuitboard
@@ -223,7 +223,7 @@
   parent: KsBaseSensorMachine
   id: KsMachineRwr
   name: radar warning receiver
-  description: A cheap warning antenna. It hears only emissions that actually illuminate the ship - a radar beam painting the hull, a jam wedge washing over it - and reads back the direction they come from. Unlike an ELINT mast it keeps warning even while your own ship is emitting.
+  description: A cheap warning antenna. It hears only emissions that actually illuminate the ship and reads back the direction they come from.
   components:
   - type: Machine
     board: KsMachineRwrCircuitboard
@@ -267,7 +267,7 @@
   parent: KsBaseSensorMachine
   id: KsMachineJammer
   name: jammer array
-  description: A radar jammer. It floods a wedge ahead of the mount with noise, blinding every radar-emitting ship caught in it, friend or foe, until they close to burn-through range. It emits nothing a sensor reads as a contact, but ELINT hears it plainly as a jammer.
+  description: A radar jammer. It floods a wedge ahead of the mount with noise, blinding every radar-emitting ship caught in it, friend or foe.
   components:
   - type: Machine
     board: KsMachineJammerCircuitboard

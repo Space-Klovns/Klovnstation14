@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._KS14.CrewVehicle.Pin;
 using Content.Shared._KS14.CrewVehicle.Push;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Components;
@@ -27,10 +28,12 @@ namespace Content.Shared._KS14.CrewVehicle.RunOver;
 /// </remarks>
 public sealed partial class KsCrewVehicleRunOverController : VirtualController
 {
+    [Dependency] private KsCrewVehiclePinSystem _pinSystem = default!;
     [Dependency] private KsCrewVehicleRunOverSystem _runOverSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private StandingStateSystem _standingSystem = default!;
 
+    [Dependency] private EntityQuery<KsCrewVehiclePinComponent> _pinQuery = default!;
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<Ride.KsCrewVehicleRiderComponent> _riderQuery = default!;
@@ -82,7 +85,23 @@ public sealed partial class KsCrewVehicleRunOverController : VirtualController
                 //      server had it a round trip ago, inside the hull.
                 var movedEvent = new KsCrewVehicleMovesBodyEvent(uid, mobUid);
                 RaiseLocalEvent(ref movedEvent);
-                Carry(mobUid, away, MathF.Max(0f, Vector2.Dot(hullBody.LinearVelocity, away)), prediction);
+                var hullAlong = Vector2.Dot(hullBody.LinearVelocity, away);
+                Carry(mobUid, away, MathF.Max(0f, hullAlong), prediction);
+
+                // Pressed against what stops it, the mob can't give way and the hull mustn't go on into it. The hull stops
+                //      by geometry alone, on both sides, so the driver's client never predicts it into the mob; whether
+                //      the mob is pinned is the server's.
+                if (_pinQuery.TryComp(uid, out var pinComponent) &&
+                    PhysicsSystem.TryGetDistance(uid, mobUid, out var gap) &&
+                    gap <= pinComponent.WallPinGap)
+                {
+                    if (hullAlong > 0f && (!prediction || hullBody.Predict))
+                        PhysicsSystem.SetLinearVelocity(uid, hullBody.LinearVelocity - away * hullAlong, body: hullBody);
+
+                    // Only a hull still pressing on, not one whose mob has merely been left beside it.
+                    if (hullAlong > 0.01f)
+                        _pinSystem.NotifyWallContact((uid, pinComponent), mobUid);
+                }
             }
         }
     }

@@ -3,7 +3,7 @@
   parent: BaseAction
   id: ActionSelectControlledBot
   name: Select controlled bot
-  description: Selects a bot for you to control
+  description: Selects a bot for you to control.
   components:
   - type: Action
     checkCanInteract: false
@@ -25,7 +25,7 @@
   parent: BaseAction
   id: ActionMoveControlledBot
   name: Move controlled bot
-  description: Moves the bot you are currently controlling to any location you select
+  description: Moves the bot you are currently controlling to any location you select.
   components:
   - type: Action
     checkCanInteract: false

@@ -3,7 +3,7 @@
   parent: BaseFloorDecoration
   id: KsSteps
   name: steps
-  description: A small set of steps you can use to reach high shelves or climb onto platforms, just watch your ankles.
+  description: A small set of steps for reaching high shelves or climbing onto platforms, just watch your ankles.
   components:
   - type: Sprite
     sprite: _KS14/Structures/Steps/steps.rsi

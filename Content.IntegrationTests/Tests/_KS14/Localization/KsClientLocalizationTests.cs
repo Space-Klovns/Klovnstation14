@@ -408,6 +408,9 @@ public sealed class KsClientLocalizationTests : GameTest
                 localizationManager.GetEntityData(entityPrototype.ID);
             var prototype = prototypeManager.Index(GasPipePrototype);
             var culture = System.Globalization.CultureInfo.GetCultureInfo("ru-RU");
+            // The pool reloads prototypes after startup to add test prototypes, which drops the packaged cache
+            // that startup loaded. Restore the state a real server has when gameplay begins.
+            contentLocalizationManager.InitializePrototypeNameCaches();
             contentLocalizationManager.LoadAdditionalCulture(culture);
             using var scope = new Content.Server._KS14.Localization.KsExamineLocaleScope(localizationManager, culture);
             const string expectedName = "газовая труба";

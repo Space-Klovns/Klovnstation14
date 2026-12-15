@@ -2389,10 +2389,6 @@ entities:
     - type: ExplosionAirtightGrid
     - type: NavMap
     - type: KsRandomCollectiveScope
-      spawners:
-        KsScenarioObjectiveNanotrasen:
-        - 1655
-        - 3839
 - proto: AirAlarm
   entities:
   - uid: 377

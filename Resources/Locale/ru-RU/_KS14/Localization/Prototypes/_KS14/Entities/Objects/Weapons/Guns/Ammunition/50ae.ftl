@@ -12,7 +12,7 @@ ent-KsCartridge50AE = патрон (.50 AE)
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Ammunition\50ae.yml
 ent-KsCartridge50AEReaper = патрон (.50 AE «Жнец»)
-    .desc = Патрон .50 AE в золотой оболочке с вольфрамовым сердечником. Очень дорогой и опасно эффективный против чего угодно.
+    .desc = Патрон .50 AE в золотой оболочке с вольфрамовым сердечником. Очень дорогой.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Ammunition\50ae.yml
 ent-KsMagazine50AE = пистолетный магазин (.50 AE)
@@ -25,4 +25,4 @@ ent-KsMagazine50AEEmpty = пистолетный магазин (.50 AE)
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Ammunition\50ae.yml
 ent-KsMagazine50AEReaper = магазин Королевского Кондора (.50 AE «Жнец»)
-    .desc = Очень дорогой пистолетный магазин калибра .50 AE, подходит для Королевского Кондора. Снаряжён патронами «Жнец», опасно эффективными против чего угодно.
+    .desc = Очень дорогой пистолетный магазин калибра .50 AE, подходит для Королевского Кондора. Снаряжён патронами «Жнец».

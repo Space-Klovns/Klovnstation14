@@ -81,6 +81,7 @@ public sealed partial class MechSystem : SharedMechSystem
 
         Dirty(uid, component);
         Vehicle.RefreshCanRun(uid);
+        KsRefreshBatteryAlert((uid, component)); // KS14: the pilot's battery alert
     }
 
     [SubscribeLocalEvent]
@@ -250,6 +251,7 @@ public sealed partial class MechSystem : SharedMechSystem
         component.MaxEnergy = 0;
 
         Vehicle.RefreshCanRun(uid);
+        KsRefreshBatteryAlert((uid, component)); // KS14: the pilot's battery alert
 
         Dirty(uid, component);
         UpdateUserInterface(uid, component);

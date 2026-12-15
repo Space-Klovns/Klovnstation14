@@ -31,7 +31,7 @@ public sealed partial class TimerTriggerComponent : Component
     /// <summary>
     /// The time after which this timer will trigger after it is activated.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField] // KS14: removed AutoNetworkedField, the fuse goes through NetworkedDelay so a hidden one is not sent
     public TimeSpan Delay = TimeSpan.FromSeconds(1);
 
     /// <summary>
@@ -91,6 +91,23 @@ public sealed partial class TimerTriggerComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public bool Examinable = true;
+
+    // KS14 start: only send the fuse to clients when the trigger is examinable
+    /// <summary>
+    ///     Networked view of <see cref="Delay"/>: null when the trigger hides its fuse, so a modified client cannot
+    ///         read a hidden delay from state.
+    /// </summary>
+    [AutoNetworkedField]
+    public TimeSpan? NetworkedDelay
+    {
+        get => Examinable ? Delay : null;
+        set
+        {
+            if (value is { } delay)
+                Delay = delay;
+        }
+    }
+    // KS14 end
 
     /// <summary>
     /// The popup to show the user when starting the timer, if any.

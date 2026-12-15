@@ -9,4 +9,4 @@ ent-KsScenarioVendorBundleFieldCommanderNtBase = base gear
 
 # Resources\Prototypes\_KS14\FieldCommander\vendors.yml
 ent-KsScenarioVendorBundleFieldCommanderNtEngineer = engineer
-    .desc = Stand your ground and fortify the base, or take the offensive route by laying traps for unsuspecting attackers (and teammates). Comes with a CE belt, materials, 3 short-fuse seismic charges, 2 turret flatpacks, a sidearm, and a field engineer RCD that builds in an instant.
+    .desc = Stand your ground and fortify the base, or lay traps for unsuspecting attackers (and teammates). Comes with a CE belt, materials, short-fuse seismic charges, turret flatpacks, a sidearm, and a field engineer RCD.

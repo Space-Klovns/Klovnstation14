@@ -88,7 +88,7 @@
   parent: [ BaseItem, KsBaseWireSegment ]
   id: KsWireEnd
   name: wire end
-  description: Needs to be connected with a wire to work, obviously.
+  description: Obviously only works with a wire attached.
   components:
   - type: Sprite
     layers:
@@ -104,7 +104,7 @@
   parent: KsWireEnd
   id: KsWireEndBreachingCharge
   name: wired composition X-4 breaching charge
-  description: Needs to be connected with a wire to work, obviously. This one breaches the door. It has glue on the back.
+  description: A wired breaching charge with glue on the back. Obviously it only works with a wire attached.
   components:
   - type: Sprite
     layers:

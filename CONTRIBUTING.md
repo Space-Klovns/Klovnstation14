@@ -26,7 +26,7 @@ Much of this guide lives in skills under `.claude/skills/`. **Before working on 
 | Float or `Vector2`/coordinate fields in client-sent messages; randomness in shared code; timers and `TimeSpan` fields | `engine-traps` |
 | Work inside engine callbacks (reparenting, grids, maps); an overlay, `Control` or viewport that holds a system; `[Dependency]` fields outside an `EntitySystem` | `engine-traps` |
 | Changing an upstream prototype from a fork file (`Partials`) | `partial-prototypes` |
-| Any popup, examine text, verb label, prototype name, `.ftl` file | `localization` (a popup from shared code: also §4 *Popups*) |
+| Any popup, examine text, item description, verb label, prototype name, `.ftl` file | `localization` (a popup from shared code: also §4 *Popups*) |
 | Spawning from predicted shared code, predicted effects | `prediction` |
 | Writing or debugging integration tests | `integration-testing` (cvars or disconnected clients in tests: also `engine-traps`) |
 | XAML, `Control`s, windows, styles | `ui` |
@@ -38,6 +38,7 @@ Much of this guide lives in skills under `.claude/skills/`. **Before working on 
 | `.swsl` shaders | `shaders` |
 | Sprite layers and animation | `sprites` |
 | Displacement maps | `displacement-maps` |
+| A sound that runs while something is on (hum, engine, machine loop, start/loop/end); replacing `ItemToggleActiveSound`, a looping `PlayPvs` or an `AmbientSound` that follows toggled or powered state | `continuous-sound` |
 | Collisions, contacts, rays, tile air | `physics-queries` |
 | NPC behaviour (HTN) | `npc-htn` |
 | NPC shooting, turrets | `npc-ranged-combat` |
@@ -409,6 +410,7 @@ The server runs in `en-US`; each client picks its own culture. **Text formatted 
 - Prototype names and descriptions come from **`ContentLocalizationManager`**, not `prototype.Name`.
 - Every new prototype gets an **`ent-` entry in both `en-US` and `ru-RU`**, under `Resources/Locale/<culture>/_KS14/`, with the prototype's path as a comment above it.
 - Keep fixes in content; never modify `RobustToolbox` to work around the engine's metadata cache.
+- A description says what a thing is, in flavour, with **no number or rule a component also defines** (it goes stale in both languages; the numbers belong in the examine verbs) and no how-to. State and notes are examine lines pushed through `KsExaminePriority`, so their order doesn't depend on spelling. `KsDescriptionStyleTest` checks it. Rules and examples: skill `localization`.
 
 ## 8. Working economically
 

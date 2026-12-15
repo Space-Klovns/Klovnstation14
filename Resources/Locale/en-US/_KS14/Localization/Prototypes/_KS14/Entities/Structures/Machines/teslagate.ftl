@@ -1,6 +1,6 @@
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\teslagate.yml
 ent-TeslaGate = tesla gate
-    .desc = It keeps people like you from walking through
+    .desc = It keeps people like you from walking through.
     .suffix = 1x1, 3.2 sec
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\teslagate.yml

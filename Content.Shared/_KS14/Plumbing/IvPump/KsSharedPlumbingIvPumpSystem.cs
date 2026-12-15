@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared._KS14.Chain;
 using Content.Shared._Starlight.Plumbing.Components;
@@ -21,7 +22,10 @@ public abstract partial class KsSharedPlumbingIvPumpSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnExamined(Entity<KsPlumbingIvPumpComponent> entity, ref ExaminedEvent args)
     {
-        args.PushMarkup(Loc.GetString("ks-plumbing-ivpump-examined", ("mode", entity.Comp.Mode.ToString())), priority: 5);
+        using (args.PushKsGroup(nameof(KsPlumbingIvPumpComponent), KsExaminePriority.State))
+        {
+            args.PushMarkup(Loc.GetString("ks-plumbing-ivpump-examined", ("mode", entity.Comp.Mode.ToString())));
+        }
     }
 
     protected void UpdateState(Entity<KsPlumbingIvPumpComponent?> entity)

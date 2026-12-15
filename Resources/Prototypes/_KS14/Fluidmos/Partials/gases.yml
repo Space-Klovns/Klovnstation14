@@ -48,11 +48,11 @@
   ksVanDerWaalsB: 0.0266
   ksHeatCapacityRatio: 1.40
 
-# Ethanol's real values (lore: tritiated ethanol): cools strongly on throttling.
+# Methane's real values: a fuel gas that only cryogenics liquefy. Cools mildly on throttling.
 - type: !PartialOnly gas
   id: Plasma
-  ksVanDerWaalsA: 1256
-  ksVanDerWaalsB: 0.0871
+  ksVanDerWaalsA: 228
+  ksVanDerWaalsB: 0.0428
 
 # Fictional coolant: the strongest Joule–Thomson cooling of any gas.
 - type: !PartialOnly gas

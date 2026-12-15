@@ -2,7 +2,7 @@ using Robust.Shared.GameStates;
 
 namespace Content.Shared._KS14.Atmos.Piping.Unary;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(fieldDeltas: true)] // KS14: Added fielddeltas
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState] // KS14: full state; field-delta arrays are not getting through to clients
 public sealed partial class GasCanisterOverlayComponent : Component
 {
     /// <summary>

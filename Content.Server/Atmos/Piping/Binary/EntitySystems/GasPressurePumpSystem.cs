@@ -57,5 +57,11 @@ public sealed partial class GasPressurePumpSystem : SharedGasPressurePumpSystem
             _atmosphereSystem.Merge(outlet.Air, removed);
             _ambientSoundSystem.SetAmbience(ent, removed.TransferMoles /* KS14: TotalMoles -> TransferMoles */ > 0f);
         }
+        else
+        {
+            // KS14 start: clear the loop when there is nothing to pump
+            _ambientSoundSystem.SetAmbience(ent, false);
+            // KS14 end
+        }
     }
 }
