@@ -27,7 +27,6 @@ public sealed partial class NpcSensorSystem
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
-    [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<NpcHearingComponent> _hearingQuery = default!;
     [Dependency] private EntityQuery<NpcDisturbanceClaimComponent> _claimQuery = default!;
