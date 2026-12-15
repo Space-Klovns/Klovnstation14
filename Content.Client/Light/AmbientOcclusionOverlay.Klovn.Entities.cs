@@ -30,10 +30,6 @@ public sealed partial class AmbientOcclusionOverlay
     // A pile of items blurs into one blob: past the first few on a tile, another silhouette changes nothing visible.
     private const int MaxItemsPerTile = 10;
 
-    // Barely visible sprites (faded wallmounts, cloaked things) cast nothing visible either. Stealth hides a sprite with a
-    //      shader, not its colour, so a stealthed one is left out by its StealthComponent.
-    private const float MinCasterAlpha = 0.1f;
-
     // Items drawn so far this frame per world tile, for MaxItemsPerTile.
     private readonly Dictionary<Vector2i, int> _itemsPerTile = new();
 
@@ -88,14 +84,13 @@ public sealed partial class AmbientOcclusionOverlay
 
         foreach (var (uid, casterComponent, transformComponent) in _cachedCasters)
         {
-            if (!_spriteQuery.TryComp(uid, out var spriteComponent)
-                || !spriteComponent.Visible
-                || spriteComponent.DrawDepth >= KsAmbientOcclusionCasterSystem.MinEffectDrawDepth
-                || spriteComponent.Color.A < MinCasterAlpha
-                || casterSystem.IsStealthed(uid))
+            if (!_spriteQuery.TryComp(uid, out var spriteComponent))
                 continue;
 
             var spriteEntity = new Entity<SpriteComponent>(uid, spriteComponent);
+            if (!casterSystem.CastsOcclusion(spriteEntity))
+                continue;
+
             var (worldPosition, worldRotation) = transformSystem.GetWorldPositionRotation(transformComponent);
 
             if (casterComponent.IsItem)

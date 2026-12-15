@@ -36,6 +36,12 @@ public sealed partial class KsAmbientOcclusionCasterSystem
     /// </summary>
     public const int MinEffectDrawDepth = (int)DrawDepth.Gasses;
 
+    /// <summary>
+    ///     Barely visible sprites (faded wallmounts) cast nothing visible either. Stealth hides a sprite with a shader, not
+    ///         its colour, so a stealthed one is left out by its stealth component instead.
+    /// </summary>
+    public const float MinCasterAlpha = 0.1f;
+
     [Dependency] private SpriteSystem _spriteSystem = default!;
 
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
@@ -74,6 +80,18 @@ public sealed partial class KsAmbientOcclusionCasterSystem
     public bool IsStealthed(EntityUid uid)
     {
         return _stealthQuery.TryComp(uid, out var stealthComponent) && stealthComponent.Enabled;
+    }
+
+    /// <summary>
+    ///     Whether a caster the tree returned is drawn this frame: seen, not an effect, not faded out, not cloaked. The
+    ///         overlay's every pass asks this one question.
+    /// </summary>
+    public bool CastsOcclusion(Entity<SpriteComponent> caster)
+    {
+        return caster.Comp.Visible
+               && caster.Comp.DrawDepth < MinEffectDrawDepth
+               && caster.Comp.Color.A >= MinCasterAlpha
+               && !IsStealthed(caster.Owner);
     }
 
     protected override Box2 ExtractAabb(in ComponentTreeEntry<KsAmbientOcclusionCasterComponent> entry, Vector2 pos, Angle rot)

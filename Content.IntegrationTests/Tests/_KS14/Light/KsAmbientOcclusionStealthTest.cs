@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Client._KS14.Light;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Stealth;
+using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 
@@ -9,7 +10,7 @@ namespace Content.IntegrationTests.Tests._KS14.Light;
 
 /// <summary>
 ///     A stealthed entity casts no ambient occlusion on any pass, and casts it again once stealth ends. Every pass (ordinary,
-///         item, surface) takes its casters from the overlay's one stealth check, which asks the caster system.
+///         item, surface) takes its casters from the overlay's one filter, `CastsOcclusion`.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsAmbientOcclusionCasterSystem))]
@@ -29,6 +30,13 @@ public sealed class KsAmbientOcclusionStealthTest : GameTest
 
     private readonly EntProtoId _boxPrototype = "KsTestAoStealthBox";
 
+    private bool CastsOcclusion(EntityUid serverUid)
+    {
+        var clientUid = ToClientUid(serverUid);
+        return CEntMan.System<KsAmbientOcclusionCasterSystem>()
+            .CastsOcclusion((clientUid, CEntMan.GetComponent<SpriteComponent>(clientUid)));
+    }
+
     [Test]
     public async Task StealthedEntityCastsNoAmbientOcclusion()
     {
@@ -43,17 +51,15 @@ public sealed class KsAmbientOcclusionStealthTest : GameTest
         {
             var clientBox = ToClientUid(box);
             Assert.That(CEntMan.HasComponent<KsAmbientOcclusionCasterComponent>(clientBox), Is.True, "precondition: the box is a caster");
-            Assert.That(CEntMan.System<KsAmbientOcclusionCasterSystem>().IsStealthed(clientBox), Is.True, "stealth on casts nothing");
+            Assert.That(CastsOcclusion(box), Is.False, "stealth on casts nothing");
         });
 
         await Server.WaitPost(() => stealthSystem.SetEnabled(box, false));
         await Pair.RunTicksSync(5);
-        await Client.WaitAssertion(() =>
-            Assert.That(CEntMan.System<KsAmbientOcclusionCasterSystem>().IsStealthed(ToClientUid(box)), Is.False, "stealth off casts again"));
+        await Client.WaitAssertion(() => Assert.That(CastsOcclusion(box), Is.True, "stealth off casts again"));
 
         await Server.WaitPost(() => stealthSystem.SetEnabled(box, true));
         await Pair.RunTicksSync(5);
-        await Client.WaitAssertion(() =>
-            Assert.That(CEntMan.System<KsAmbientOcclusionCasterSystem>().IsStealthed(ToClientUid(box)), Is.True, "stealth back on casts nothing"));
+        await Client.WaitAssertion(() => Assert.That(CastsOcclusion(box), Is.False, "stealth back on casts nothing"));
     }
 }

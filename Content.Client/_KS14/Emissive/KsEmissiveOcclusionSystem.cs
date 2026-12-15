@@ -1,6 +1,6 @@
 using System.Numerics;
+using Content.Client._KS14.Light;
 using Content.Shared._KS14.Emissive;
-using Content.Shared.Stealth.Components;
 using Robust.Client.ComponentTrees;
 using Robust.Client.GameObjects;
 using Robust.Shared.ComponentTrees;
@@ -16,7 +16,7 @@ namespace Content.Client._KS14.Emissive;
 /// </summary>
 /// <remarks>
 ///     Only the sprites that can sort after an emitter and overlap its bounds are gathered, from the grid's engine sprite
-///         tree, for the emitters the caller passes (the ones in view). Costs nothing when nothing sits on an emitter.
+///         tree, for the emitters the caller passes (the ones in view). Costs one tree query per in-view emitter.
 /// </remarks>
 public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
 {
@@ -29,11 +29,11 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
 
     private static readonly int GhostsDrawDepth = (int)DrawDepth.Ghosts;
 
+    [Dependency] private KsAmbientOcclusionCasterSystem _ambientOcclusionCasterSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
-    [Dependency] private EntityQuery<StealthComponent> _stealthQuery = default!;
     [Dependency] private EntityQuery<EmissiveLayersComponent> _emissiveQuery = default!;
     [Dependency] private EntityQuery<SpriteTreeComponent> _spriteTreeQuery = default!;
 
@@ -96,7 +96,7 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
                     continue;
 
                 // Stealth hides a sprite with a shader, so drawn black it would show its silhouette in the glow.
-                if (_stealthQuery.TryComp(candidate.Uid, out var stealthComponent) && stealthComponent.Enabled)
+                if (_ambientOcclusionCasterSystem.IsStealthed(candidate.Uid))
                     continue;
 
                 _seen.Add(candidate.Uid);
