@@ -51,6 +51,7 @@ namespace Content.Server.Guardian
             SubscribeLocalEvent<GuardianComponent, PlayerDetachedEvent>(OnGuardianPlayerDetached);
 
             SubscribeLocalEvent<GuardianHostComponent, ComponentInit>(OnHostInit);
+            SubscribeLocalEvent<GuardianHostComponent, MapInitEvent>(OnHostMapInit); // KS14: upstream #47254
             SubscribeLocalEvent<GuardianHostComponent, MoveEvent>(OnHostMove);
             SubscribeLocalEvent<GuardianHostComponent, MobStateChangedEvent>(OnHostStateChange);
             SubscribeLocalEvent<GuardianHostComponent, ComponentShutdown>(OnHostShutdown);
@@ -121,7 +122,13 @@ namespace Content.Server.Guardian
         private void OnHostInit(EntityUid uid, GuardianHostComponent component, ComponentInit args)
         {
             component.GuardianContainer = _container.EnsureContainer<ContainerSlot>(uid, "GuardianContainer");
+        }
+
+        // KS14 start: upstream #47254, spawn the action after map initialization
+        private void OnHostMapInit(EntityUid uid, GuardianHostComponent component, MapInitEvent args)
+        {
             _actionSystem.AddAction(uid, ref component.ActionEntity, component.Action);
+        // KS14 end
         }
 
         private void OnHostShutdown(EntityUid uid, GuardianHostComponent component, ref ComponentShutdown args)

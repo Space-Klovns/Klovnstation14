@@ -7,18 +7,16 @@ public abstract partial class SharedFirestarterSystem : EntitySystem
 {
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<FirestarterComponent, ComponentInit>(OnComponentInit);
-    }
-
+    // KS14 start: upstream #47254, initialize actions on MapInit
     /// <summary>
     /// Adds the firestarter action.
     /// </summary>
-    private void OnComponentInit(EntityUid uid, FirestarterComponent component, ComponentInit args)
+    [SubscribeLocalEvent]
+    private void OnMapInit(Entity<FirestarterComponent> ent, ref MapInitEvent args)
     {
-        _actionsSystem.AddAction(uid, ref component.FireStarterActionEntity, component.FireStarterAction, uid);
-        Dirty(uid, component);
+        var component = ent.Comp;
+        _actionsSystem.AddAction(ent, ref component.FireStarterActionEntity, component.FireStarterAction, ent);
+        Dirty(ent);
     }
+    // KS14 end
 }

@@ -25,6 +25,7 @@ public abstract partial class SharedXenoArtifactSystem : EntitySystem
     public override void Initialize()
     {
         SubscribeLocalEvent<XenoArtifactComponent, ComponentStartup>(OnStartup);
+        SubscribeLocalEvent<XenoArtifactComponent, MapInitEvent>(OnMapInit); // KS14: upstream #47254
         SubscribeLocalEvent<XenoArtifactComponent, ArtifactSelfActivateEvent>(OnSelfActivate);
 
         InitializeNode();
@@ -44,10 +45,18 @@ public abstract partial class SharedXenoArtifactSystem : EntitySystem
     /// <summary> As all artifacts have to contain nodes - we ensure that they are containers. </summary>
     private void OnStartup(Entity<XenoArtifactComponent> ent, ref ComponentStartup args)
     {
-        _actions.AddAction(ent, ent.Comp.SelfActivateAction);
+        // KS14: upstream #47254 moved the action to MapInit.
         ent.Comp.NodeContainer = _container.EnsureContainer<Container>(ent, XenoArtifactComponent.NodeContainerId);
     }
 
+    // KS14 start: upstream #47254
+    /// <summary> Add self-activation action for possessed artifact 'just in case'. </summary>
+    protected virtual void OnMapInit(Entity<XenoArtifactComponent> ent, ref MapInitEvent args)
+    {
+        _actions.AddAction(ent, ent.Comp.SelfActivateAction);
+    }
+
+    // KS14 end
     private void OnSelfActivate(Entity<XenoArtifactComponent> ent, ref ArtifactSelfActivateEvent args)
     {
         args.Handled = TryActivateXenoArtifact(ent, ent, null, Transform(ent).Coordinates, false);
