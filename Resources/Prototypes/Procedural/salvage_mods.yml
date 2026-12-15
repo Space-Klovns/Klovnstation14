@@ -9,23 +9,27 @@
   id: Caves
   desc: salvage-biome-mod-caves
   biome: Caves
+  ksPlanet: CavesPlanet # KS14
 
 - type: salvageBiomeMod
   id: Grasslands
   desc: salvage-biome-mod-grasslands
   biome: Grasslands
+  ksPlanet: PlainsPlanet # KS14
 
 - type: salvageBiomeMod
   id: Snow
   desc: salvage-biome-mod-snow
   cost: 1
   biome: Snow
+  ksPlanet: SnowPlanet # KS14
 
 - type: salvageBiomeMod
   id: Lava
   desc: salvage-biome-mod-lava
   cost: 2
   biome: Lava
+  ksPlanet: LavaPlanet # KS14
 
 #- type: salvageBiomeMod
 #  id: Space

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.Planet;
 using Content.Shared._KS14.ZLevel;
 using Content.Shared._KS14.ZLevel.Audio;
 using Robust.Client.Audio;
@@ -29,6 +30,7 @@ public sealed partial class KsZLevelAudioSystem : EntitySystem
 {
     [Dependency] private AudioSystem _audioSystem = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
+    [Dependency] private KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private KsZLevelSystem _zLevelSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
@@ -138,6 +140,12 @@ public sealed partial class KsZLevelAudioSystem : EntitySystem
             }
 
             worldPosition = apparentPosition;
+        }
+        else
+        {
+            // On a wrapping planet, a sound just across an edge is heard from across it rather than from the far side
+            //      of the planet.
+            worldPosition = _planetWrapSystem.NearestImage(listener, new MapCoordinates(worldPosition, listener.MapId)).Position;
         }
 
         var delta = worldPosition - listener.Position;

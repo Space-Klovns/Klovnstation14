@@ -1,6 +1,6 @@
 ---
 name: partial-prototypes
-description: How partial prototypes work in this repo - the Partials folder, !PartialOnly, !Remove, !Clear, !Index, !CombineIndex, merge semantics, KsEntryPoint.PartialPrototypePaths, and the required test. Use when changing, extending or removing part of an upstream prototype from a fork-owned file, or when a partial seems to do nothing or merges into the wrong prototype.
+description: How partial prototypes work in this repo - the Partials folder and .partial.yml files, !PartialOnly, !Remove, !Clear, !Index, !CombineIndex, merge semantics, KsPartialPrototypes, and the required test. Use when changing, extending or removing part of an upstream prototype from a fork-owned file, or when a partial seems to do nothing or merges into the wrong prototype.
 ---
 
 # partial-prototypes
@@ -11,7 +11,7 @@ description: How partial prototypes work in this repo - the Partials folder, !Pa
 
 A partial prototype has the same kind and id as an existing one and is merged into it, instead of failing the load as `Duplicate ID`. Use it to add to or take from an upstream prototype from a fork-owned file, with nothing to conflict on the next merge.
 
-**Put it in a folder named `Partials`**, anywhere below `Resources/Prototypes/`, subfolders included: `Prototypes/_KS14/Reagents/Partials/explosive.yml`. Nothing else to register; `KsEntryPoint` finds these folders before prototypes load on client, server and linter, and the packaged localisation cache uses the same rule (`KsEntryPoint.IsInPartialsFolder`). Keep each `Partials` folder next to the feature it changes, holding only partials: inside one, an id that *accidentally* matches an existing prototype silently merges into it. A file that can't move into one can be listed in `KsEntryPoint.PartialPrototypePaths`, as an exception.
+**Put it in a folder named `Partials`, or name the file `*.partial.yml`**, anywhere below `Resources/Prototypes/`, subfolders included: `Prototypes/_KS14/Reagents/Partials/explosive.yml`. Nothing else to register; `KsPartialPrototypes` finds these files before prototypes load on client, server and linter, and the packaged localisation cache uses the same rule (`KsPartialPrototypes.IsPartialFile`). Keep them next to the feature they change, holding only partials: inside one, an id that *accidentally* matches an existing prototype silently merges into it. A file that can't be moved or renamed can be listed in `KsPartialPrototypes.ListedPaths`, as an exception.
 
 Write only the fields you change. Sequences are appended to, mappings combined key by key, plain values replaced:
 

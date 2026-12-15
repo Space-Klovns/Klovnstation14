@@ -85,7 +85,7 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
     {
         _sawmill.Debug("salvage", $"Spawning salvage mission with seed {_missionParams.Seed}");
         var mapUid = _map.CreateMap(out var mapId, runMapInit: false);
-        MetaDataComponent? metadata = null;
+        // MetaDataComponent? metadata = null; // KS14: only the biome block used it
         var grid = _entManager.EnsureComponent<MapGridComponent>(mapUid);
         var random = new Random(_missionParams.Seed);
         var destComp = _entManager.AddComponent<FTLDestinationComponent>(mapUid);
@@ -115,6 +115,8 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
 
         var missionBiome = _prototypeManager.Index<SalvageBiomeModPrototype>(mission.Biome);
 
+        // KS14 Start: the planet is made once the dungeon is down, kept clear around it
+        /*
         if (missionBiome.BiomePrototype != null)
         {
             var biome = _entManager.AddComponent<BiomeComponent>(mapUid);
@@ -144,6 +146,8 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
                 _entManager.Dirty(mapUid, lighting);
             }
         }
+        */
+        // KS14 End
 
         _map.InitializeMap(mapId);
         _map.SetPaused(mapUid, true);
@@ -179,6 +183,8 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
 
         expedition.DungeonLocation = dungeonOffset;
 
+        // KS14 Start: a generated planet around the dungeon and the landing pad
+        /*
         List<Vector2i> reservedTiles = new();
 
         foreach (var tile in _map.GetTilesIntersecting(mapUid, grid, new Circle(Vector2.Zero, landingPadRadius), false))
@@ -188,6 +194,10 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
 
             reservedTiles.Add(tile.GridIndices);
         }
+        */
+        if (missionBiome.KsPlanet is { } planet)
+            MakePlanet(mapUid, planet, mission, dungeon, landingPadRadius);
+        // KS14 End
 
         var budgetEntries = new List<IBudgetEntry>();
 
@@ -283,6 +293,66 @@ public sealed class SpawnSalvageMissionJob : Job<bool>
 
         return true;
     }
+
+    // KS14 Start: expeditions land on generated planets
+    /// <summary>
+    /// Makes the map a planet, kept clear over the dungeon and the landing pad, then puts the mission's own gravity, air
+    /// and light over the planet's.
+    /// </summary>
+    private void MakePlanet(
+        EntityUid mapUid,
+        ProtoId<Content.Shared._KS14.Planet.KsPlanetPrototype> planet,
+        SalvageMission mission,
+        Dungeon dungeon,
+        int landingPadRadius)
+    {
+        var footprints = new List<Box2i>
+        {
+            new(-landingPadRadius, -landingPadRadius, landingPadRadius, landingPadRadius),
+        };
+
+        if (dungeon.AllTiles.Count > 0)
+        {
+            var bottomLeft = new Vector2i(int.MaxValue, int.MaxValue);
+            var topRight = new Vector2i(int.MinValue, int.MinValue);
+
+            foreach (var tile in dungeon.AllTiles)
+            {
+                bottomLeft = Vector2i.ComponentMin(bottomLeft, tile);
+                topRight = Vector2i.ComponentMax(topRight, tile);
+            }
+
+            footprints.Add(new Box2i(bottomLeft, topRight + Vector2i.One));
+        }
+
+        // Its timer must run whether or not anyone is there; it is paused until the shuttle comes by the salvage system.
+        _entManager.System<Content.Server._KS14.Planet.KsPlanetSystem>()
+            .MakePlanet(mapUid, planet, mission.Seed, footprints, pauseWhenEmpty: false);
+
+        var gravity = _entManager.EnsureComponent<GravityComponent>(mapUid);
+        gravity.Enabled = true;
+        _entManager.Dirty(mapUid, gravity);
+
+        var air = _prototypeManager.Index<SalvageAirMod>(mission.Air);
+        // copy into a new array since the yml deserialization discards the fixed length
+        var moles = new float[Atmospherics.AdjustedNumberOfGases];
+        air.Gases.CopyTo(moles, 0);
+        var atmos = _entManager.EnsureComponent<MapAtmosphereComponent>(mapUid);
+        _entManager.System<AtmosphereSystem>().SetMapSpace(mapUid, air.Space, atmos);
+        _entManager.System<AtmosphereSystem>().SetMapGasMixture(mapUid, new GasMixture(moles, mission.Temperature), atmos);
+
+        if (mission.Color == null)
+            return;
+
+        // The mission's light, held: no day cycle over it.
+        _entManager.RemoveComponent<Content.Shared.Light.Components.LightCycleComponent>(mapUid);
+        _entManager.RemoveComponent<Content.Server._KS14.AutomaticNightshift.AutomaticNightshiftComponent>(mapUid);
+
+        var lighting = _entManager.EnsureComponent<MapLightComponent>(mapUid);
+        lighting.AmbientLightColor = mission.Color.Value;
+        _entManager.Dirty(mapUid, lighting);
+    }
+    // KS14 End
 
     private async Task SpawnRandomEntry(Entity<MapGridComponent> grid, IBudgetEntry entry, Dungeon dungeon, Random random)
     {

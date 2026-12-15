@@ -36,18 +36,12 @@ public sealed partial class KsElevationLiftSystem : EntitySystem
         UpdatesOutsidePrediction = true;
     }
 
-    [SubscribeLocalEvent]
-    private void OnKsElevationChanged(Entity<KsElevationComponent> entity, ref KsElevationChangedEvent args)
-    {
-        RefreshLift(entity, snap: false);
-    }
-
     /// <summary>
-    ///     An entity this client is only now told of (come into view, or after connecting) is already up there, rather
-    ///         than seen to climb.
+    ///     Eases the lift towards the new height; an entity this client is only now told of (come into view, or after
+    ///         connecting) is already up there, rather than seen to climb.
     /// </summary>
     [SubscribeLocalEvent]
-    private void OnElevationHandleState(Entity<KsElevationComponent> entity, ref AfterAutoHandleStateEvent args)
+    private void OnKsElevationChanged(Entity<KsElevationComponent> entity, ref KsElevationChangedEvent args)
     {
         RefreshLift(entity, snap: LifeStage(entity) < EntityLifeStage.Initialized);
     }

@@ -164,7 +164,7 @@ public sealed partial class MappingState : GameplayStateBase
 
     protected override void Shutdown()
     {
-        UserInterfaceManager.GetUIController<MappingVisibilityUIController>().ResetMappingVisibility(); // Eclipsion: restore mapping visibility
+        UserInterfaceManager.GetUIController<Content.Client._KS14.Mapping.KsMappingVisibilityUIController /* KS14: moved to _KS14 */>().ResetMappingVisibility(); // Eclipsion: restore mapping visibility
         SaveFavorites();
         CommandBinds.Unregister<MappingState>();
         Screen.Entities.GetPrototypeData -= OnGetData;

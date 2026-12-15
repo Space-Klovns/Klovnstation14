@@ -585,4 +585,30 @@ public sealed class KsElevationTest : MovementTest
 
         Assert.That(seen, Is.True, "the client was told of the mob, drawn raised");
     }
+
+    /// <summary>
+    ///     A surface deleted after its tile's refresh has run for the tick is still listed when the state goes out: it
+    ///         is left out of it, not sent as an entity that no longer exists, which the server logs as an error.
+    /// </summary>
+    [Test]
+    public async Task SurfaceDeletedUnderAMobIsNotSent()
+    {
+        var tableUid = await SpawnEntity(_table, ToServer(TargetCoords));
+        await RunTicks(5);
+        await PutPlayer(ToServer(TargetCoords));
+        Assert.That(await OnServer(() => ServerAbove(SPlayer, tableUid)), Is.True, "precondition: on top of the table");
+
+        // A queued deletion is carried out at the end of the tick, after KsElevationSystem.Update and before the
+        //      state is sent, so the refresh it queues runs a tick later; dirtied, the component is sent that tick.
+        await Server.WaitPost(() =>
+        {
+            SEntMan.QueueDeleteEntity(tableUid);
+            SEntMan.Dirty(SPlayer, SEntMan.GetComponent<KsElevationComponent>(SPlayer));
+        });
+        await RunTicks(5);
+
+        await Server.WaitAssertion(() => Assert.That(ServerHeight(SPlayer), Is.Zero, "refreshed off the deleted table"));
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.GetComponent<KsElevationComponent>(CPlayer).Above, Is.Empty, "and the client is told so"));
+    }
 }

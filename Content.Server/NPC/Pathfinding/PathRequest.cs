@@ -97,6 +97,12 @@ public sealed class AStarPathRequest : PathRequest
     public PathHeuristic? KsHeuristic;
 
     /// <summary>
+    ///     The size of the planet the search runs on, if it wraps, so that distances go the short way round; zero
+    ///         otherwise. Set on each slice.
+    /// </summary>
+    public System.Numerics.Vector2 KsWrapSize;
+
+    /// <summary>
     ///     How many polys the search has expanded, over all its slices. For tests and benchmarks.
     /// </summary>
     public int KsExpansions;

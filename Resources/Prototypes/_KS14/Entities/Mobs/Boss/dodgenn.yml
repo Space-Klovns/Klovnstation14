@@ -266,7 +266,7 @@
   components:
   - type: KsAudioStatusEffect
     sound:
-      path: /Audio/Lobby/ddosking.ogg
+      path: /Audio/Lobby/chollima.ogg # KS14-TEMPDISABLE: ddosking.ogg -> chollima.ogg
       params:
         loop: true
         pitch: 1.25

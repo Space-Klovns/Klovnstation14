@@ -288,8 +288,7 @@ Each reagent can be solid, liquid or vapor.
 ### Seed data
 
 The `fluidmos:` blocks go in partial prototypes: `- type: !PartialOnly reagent` in
-`Resources/Prototypes/_KS14/Fluidmos/Partials/reagents.yml`. Register the directory in `KsEntryPoint.PartialPrototypePaths`
-(`Content.Shared/_KS14/Entry/KsEntryPoint.cs`).
+`Resources/Prototypes/_KS14/Fluidmos/Partials/reagents.yml`. A `Partials` folder needs no registering.
 
 | Reagent | Boiling point (K, after section 0) | Molar mass (g/mol) | Moles per unit | `vaporizationEntropy` (real `ΔH_vap / (R * Tb)`) | Gas link |
 | --- | --- | --- | --- | --- | --- |

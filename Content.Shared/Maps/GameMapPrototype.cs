@@ -65,6 +65,7 @@ public sealed partial class GameMapPrototype : IPrototype
             MapName = MapName,
             MapPath = mapPath,
             ForcedLobbyBackground = ForcedLobbyBackground, // KS14
+            KsPlanet = KsPlanet, // KS14
             _stations = _stations
         };
 #pragma warning restore RA0039

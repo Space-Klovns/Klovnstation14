@@ -96,6 +96,17 @@ namespace Content.Client.Verbs
                 entities.Add(ent.Uid);
             }
 
+            // KS14 Start: past the edge of a wrapping planet, what is drawn stands one planet's width across
+            var ksWrapped = Content.Client._KS14.Planet.KsPlanetWrapClick.TryWrap(EntityManager, targetPos, out var ksWrappedPos);
+            if (ksWrapped)
+            {
+                foreach (var ent in _tree.QueryAabb(ksWrappedPos.MapId, Box2.CenteredAround(ksWrappedPos.Position, new Vector2(_lookupSize, _lookupSize))))
+                {
+                    entities.Add(ent.Uid);
+                }
+            }
+            // KS14 End
+
             // If we're in a container list all other entities in it.
             // E.g., allow players in lockers to examine / interact with other entities in the same locker
             if (_containers.TryGetContainingContainer((player, null), out var container))
@@ -129,7 +140,7 @@ namespace Content.Client.Verbs
                 // with a large sprite aabb, but small broadphase might appear in the menu, but have its children added
                 // by this.
                 var flags = LookupFlags.All & ~LookupFlags.Sensors;
-                foreach (var e in _lookup.GetEntitiesInRange(targetPos, _lookupSize, flags: flags))
+                foreach (var e in _lookup.GetEntitiesInRange(ksWrapped ? ksWrappedPos : targetPos /* KS14 */, _lookupSize, flags: flags))
                 {
                     if (!entities.Contains(e))
                         entities.Add(e);

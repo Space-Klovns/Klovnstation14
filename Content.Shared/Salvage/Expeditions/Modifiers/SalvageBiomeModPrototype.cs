@@ -28,4 +28,12 @@ public sealed partial class SalvageBiomeModPrototype : IPrototype, ISalvageMod
 
     [DataField("biome", required: true)]
     public ProtoId<BiomeTemplatePrototype>? BiomePrototype;
+
+    // KS14 Start: expeditions land on generated planets
+    /// <summary>
+    /// The planet the expedition's map becomes. None leaves it in space.
+    /// </summary>
+    [DataField]
+    public ProtoId<Content.Shared._KS14.Planet.KsPlanetPrototype>? KsPlanet;
+    // KS14 End
 }
