@@ -476,6 +476,7 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
         var markers = _markerChunks[component];
         var loadedMarkers = component.LoadedMarkers;
         var idx = 0;
+        var inTheWay = new List<EntityUid>(); // KS14: deleted after the parallel loop, on the main thread
 
         foreach (var (layer, chunks) in markers)
         {
@@ -509,14 +510,20 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
                 // Forcing markers to spawn so delete any that were found to be in the way.
                 if (forced && existing.Count > 0)
                 {
-                    // Lock something so we can delete these safely.
-                    lock (component.PendingMarkers)
+                    // KS14 Start: entities can't be deleted off the main thread; they are after the loop
+                    // // Lock something so we can delete these safely.
+                    // lock (component.PendingMarkers)
+                    // {
+                    //     foreach (var ent in existing)
+                    //     {
+                    //         Del(ent);
+                    //     }
+                    // }
+                    lock (inTheWay)
                     {
-                        foreach (var ent in existing)
-                        {
-                            Del(ent);
-                        }
+                        inTheWay.AddRange(existing);
                     }
+                    // KS14 End
                 }
 
                 foreach (var node in spawnSet.Keys)
@@ -565,6 +572,13 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
             });
         }
 
+        // KS14 Start: what forced markers found in the way, deleted here rather than from the workers
+        foreach (var ent in inTheWay)
+        {
+            Del(ent);
+        }
+        // KS14 End
+
         component.ForcedMarkerLayers.Clear();
     }
 
@@ -572,6 +586,7 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
     /// Gets the marker nodes for the specified area.
     /// </summary>
     /// <param name="emptyTiles">Should we include empty tiles when determine markers (e.g. if they are yet to be loaded)</param>
+    /// <param name="existingEnts">KS14: what forced nodes found in the way, for the caller to delete on the main thread.</param>
     public void GetMarkerNodes(
         EntityUid gridUid,
         BiomeComponent biome,
@@ -683,10 +698,16 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
                     spawnSet.Add(node, mask);
                     groupSize--;
 
-                    if (nodeEntities.TryGetValue(node, out var existing))
+                    // KS14 Start: handed back for the caller to delete, as this runs off the main thread
+                    // if (nodeEntities.TryGetValue(node, out var existing))
+                    // {
+                    //     Del(existing);
+                    // }
+                    if (nodeEntities.TryGetValue(node, out var existing) && existing != null)
                     {
-                        Del(existing);
+                        existingEnts.Add(existing.Value);
                     }
+                    // KS14 End
                 }
             }
 
@@ -951,6 +972,9 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
                 continue;
             }
 
+            // KS14 Start: IsDefault is false for any prototype listing its own Transform, every rock included, so rocks
+            //      are never unloaded here. Generated planets (KsPlanetSystem) check for being untouched themselves.
+            // KS14 End
             if (!EntityManager.IsDefault(ent))
             {
                 modified.Add(tile);

@@ -1,5 +1,5 @@
-using Content.Shared._KS14.Entry;
 using Content.Shared._KS14.Localization;
+using Content.Shared._KS14.Prototypes;
 using Robust.Packaging.AssetProcessing;
 using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Mapping;
@@ -32,7 +32,7 @@ internal sealed class KsPrototypeYamlReader
     {
         _diagnostics = diagnostics;
         _ignoredPaths = ReadIgnoredPaths(files);
-        _registeredPartialPaths = KsEntryPoint.PartialPrototypePaths
+        _registeredPartialPaths = KsPartialPrototypes.ListedPaths
             .Select(path => path.ToString().TrimStart('/'))
             .ToArray();
     }
@@ -164,7 +164,7 @@ internal sealed class KsPrototypeYamlReader
 
     private bool IsInPartialLocation(string path)
     {
-        return IsRegisteredPartialPath(path) || KsPrototypeNameCacheSources.IsPrototypeFile(path) && KsEntryPoint.IsInPartialsFolder(path);
+        return IsRegisteredPartialPath(path) || KsPrototypeNameCacheSources.IsPrototypeFile(path) && KsPartialPrototypes.IsPartialFile(path);
     }
 
     /// <summary>A registered path with an extension is one file; one without is a whole directory.</summary>

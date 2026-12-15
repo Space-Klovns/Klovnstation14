@@ -149,6 +149,7 @@ public sealed partial class SandboxUIController : UIController, IOnStateChanged<
         _window.ToggleSubfloorButton.OnPressed += _ => _sandbox.ToggleSubFloor();
         _window.ShowMarkersButton.OnPressed += _ => _sandbox.ShowMarkers();
         _window.ShowBbButton.OnPressed += _ => _sandbox.ShowBb();
+        _window.MappingVisibilityButton.OnPressed += _ => UIManager.GetUIController<Content.Client._KS14.Mapping.KsMappingVisibilityUIController>().ToggleWindow(); // KS14: added
         _window.ToggleThermalVisionButton.OnToggled += _ => _sandbox.ToggleThermalVision();
     }
 

@@ -194,7 +194,7 @@ The `RobustToolbox` submodule is pinned (`git -C RobustToolbox describe --tags`)
 
 ### Partial prototypes
 
-Change an upstream prototype from a fork-owned file: same kind and id, in a folder named `Partials` anywhere below `Resources/Prototypes/` (`Prototypes/_KS14/Reagents/Partials/x.yml`). It merges into the original instead of failing as `Duplicate ID`. Prefer it to editing the upstream file or a `_KsModule_ReplacedPrototypes` copy. Write only the changed fields. Put `!PartialOnly` on `type` (`- type: !PartialOnly <kind>`), so it does nothing if upstream removed the original, unless the partial is meant to create the prototype. Cover it with a test that the merged prototype has your change *and* upstream's data. Syntax (`!Remove`, `!Clear`, `!Index`, `!CombineIndex`) and traps: skill `partial-prototypes`, read it before writing one.
+Change an upstream prototype from a fork-owned file: same kind and id, in a file that is partial by name: anything in a folder named `Partials` (`Prototypes/_KS14/Reagents/Partials/x.yml`), or any `*.partial.yml`, anywhere below `Resources/Prototypes/`. It merges into the original instead of failing as `Duplicate ID`. Prefer it to editing the upstream file or a `_KsModule_ReplacedPrototypes` copy. Write only the changed fields. Put `!PartialOnly` on `type` (`- type: !PartialOnly <kind>`), so it does nothing if upstream removed the original, unless the partial is meant to create the prototype. Cover it with a test that the merged prototype has your change *and* upstream's data. Syntax (`!Remove`, `!Clear`, `!Index`, `!CombineIndex`) and traps: skill `partial-prototypes`, read it before writing one.
 
 ### Types, numbers and naming (C#)
 

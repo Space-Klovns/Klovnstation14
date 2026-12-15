@@ -34,6 +34,7 @@ public sealed partial class NpcSquadSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private MetaDataSystem _metaDataSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private MobThresholdSystem _mobThresholdSystem = default!;
@@ -244,7 +245,7 @@ public sealed partial class NpcSquadSystem : EntitySystem
             return;
 
         if (squadEntity.Value.Comp.ThreatCoordinates is { } existingCoordinates &&
-            existingCoordinates.TryDistance(EntityManager, _transformSystem, threatCoordinates, out var distance) &&
+            _planetWrapSystem.TryDistance(existingCoordinates, threatCoordinates, out var distance) &&
             distance < ThreatRefreshDistance)
             return;
 
@@ -285,7 +286,7 @@ public sealed partial class NpcSquadSystem : EntitySystem
 
         var snapshot = Snapshot(threatCoordinates);
         if (squadComponent.ThreatCoordinates is { } existingCoordinates &&
-            existingCoordinates.TryDistance(EntityManager, _transformSystem, snapshot, out var distance) &&
+            _planetWrapSystem.TryDistance(existingCoordinates, snapshot, out var distance) &&
             distance < ThreatRefreshDistance)
             return;
 

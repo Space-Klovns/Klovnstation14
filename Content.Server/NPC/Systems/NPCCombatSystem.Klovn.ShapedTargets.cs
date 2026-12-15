@@ -65,7 +65,9 @@ public sealed partial class NPCCombatSystem
         if (!_npcTargetShapeSystem.HasShape(targetUid))
             return distance;
 
-        return _npcTargetShapeSystem.GetDistance(targetUid, _transform.GetWorldPosition(uid));
+        // From where the NPC stands as the vehicle sees it, across a wrapping planet's seam if that is nearer.
+        var position = _ksPlanetWrap.NearestImage(_transform.GetMapCoordinates(targetUid), _transform.GetMapCoordinates(uid)).Position;
+        return _npcTargetShapeSystem.GetDistance(targetUid, position);
     }
 
     /// <summary>

@@ -11,6 +11,7 @@ using Content.Client.Maps;
 using Content.Client.UserInterface.Controls;
 using Content.Client.UserInterface.Systems.Gameplay;
 using Content.Client.Verbs;
+using Content.Shared._KS14.Mapping; // KS14
 using Content.Shared.Administration;
 using Content.Shared.Decals;
 using Content.Shared.Input;
@@ -163,6 +164,7 @@ public sealed partial class MappingState : GameplayStateBase
 
     protected override void Shutdown()
     {
+        UserInterfaceManager.GetUIController<Content.Client._KS14.Mapping.KsMappingVisibilityUIController /* KS14: moved to _KS14 */>().ResetMappingVisibility(); // Eclipsion: restore mapping visibility
         SaveFavorites();
         CommandBinds.Unregister<MappingState>();
         Screen.Entities.GetPrototypeData -= OnGetData;
@@ -274,7 +276,7 @@ public sealed partial class MappingState : GameplayStateBase
         Sort(mappings, decals);
         mappings.Clear();
         Screen.Entities.UpdateVisible(
-            new List<MappingPrototype> { entities },
+            BuildCuratedFolders(entities), // KS14: curated mapping folders
             _allPrototypes.GetOrNew(typeof(EntityPrototype)));
         Screen.Tiles.UpdateVisible(
             new List<MappingPrototype> { tiles },
@@ -283,6 +285,32 @@ public sealed partial class MappingState : GameplayStateBase
             new List<MappingPrototype> { decals },
             _allPrototypes.GetOrNew(typeof(DecalPrototype)));
     }
+
+    // KS14 start: curated mapping folders
+    private List<MappingPrototype> BuildCuratedFolders(MappingPrototype entities)
+    {
+        var definitions = _prototypeManager.EnumeratePrototypes<KsMappingFolderPrototype>().ToArray();
+        var folders = definitions.ToDictionary(x => x.ID,
+            x => new MappingPrototype(null, Loc.GetString(x.Name)) { Children = [] });
+        var roots = new List<MappingPrototype> { entities };
+        foreach (var definition in definitions)
+        {
+            var folder = folders[definition.ID];
+            if (definition.Parent != null && folders.TryGetValue(definition.Parent, out var parent))
+                parent.Children!.Add(folder);
+            else
+                roots.Add(folder);
+
+            foreach (var id in definition.Entities)
+            {
+                if (_prototypeManager.TryIndex<EntityPrototype>(id, out var entity) &&
+                    _allPrototypesDict.TryGetValue(entity, out var mapping))
+                    folder.Children!.Add(new MappingPrototype(entity, mapping.Name) { Favorite = mapping.Favorite });
+            }
+        }
+        return roots;
+    }
+    // KS14 end
 
     private MappingPrototype? Register<T>(T? prototype, string id, MappingPrototype topLevel) where T : class, IPrototype, IInheritingPrototype
     {
@@ -491,7 +519,8 @@ public sealed partial class MappingState : GameplayStateBase
     {
         if (!obj.WasModified<EntityPrototype>() &&
             !obj.WasModified<ContentTileDefinition>() &&
-            !obj.WasModified<DecalPrototype>())
+            !obj.WasModified<DecalPrototype>() &&
+            !obj.WasModified<KsMappingFolderPrototype>()) // KS14: reload curated folders
         {
             return;
         }
@@ -526,6 +555,7 @@ public sealed partial class MappingState : GameplayStateBase
                             entity.Parents ??= new List<MappingPrototype>();
                             entity.Parents.Add(Screen.Entities.FavoritesPrototype);
                             entity.Favorite = true;
+                            Screen.Entities.RefreshFavorite(entity); // KS14: update open curated entries
                         }
                         break;
                     }

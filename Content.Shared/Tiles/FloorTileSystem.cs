@@ -37,6 +37,7 @@ public sealed partial class FloorTileSystem : EntitySystem
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private TurfSystem _turf = default!;
+    [Dependency] private Content.Shared._KS14.Tiles.KsBuildGridSystem _ksBuildGrid = default!; // KS14
 
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
 
@@ -66,7 +67,7 @@ public sealed partial class FloorTileSystem : EntitySystem
             return;
 
         // this looks a bit sussy but it might be because it needs to be able to place off of grids and expand them
-        var location = args.ClickLocation.AlignWithClosestGridTile();
+        var location = _ksBuildGrid.PreferAttachedGrid(args.ClickLocation) /* KS14: a hole in a grid standing on a planet is sealed on that grid, not the ground; was args.ClickLocation */.AlignWithClosestGridTile();
         var locationMap = _transform.ToMapCoordinates(location);
         if (locationMap.MapId == MapId.Nullspace)
             return;

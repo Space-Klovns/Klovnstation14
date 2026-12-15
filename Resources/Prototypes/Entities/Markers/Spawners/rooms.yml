@@ -8,9 +8,9 @@
     offset: 0.2
     table: !type:AllSelector
       children:
-      - id: WeaponSubMachineGunWt550
-      - id: MagazinePistolSubMachineGunTopMounted
-      - id: MagazinePistolSubMachineGunTopMounted
+      - id: KsWeaponSubMachineGunWt550
+      - id: KsMagazineWt550
+      - id: KsMagazineWt550
   - type: Sprite
     sprite: Markers/jobs.rsi
     layers:

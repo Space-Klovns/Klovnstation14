@@ -54,8 +54,8 @@ public sealed partial class EscapeUIController : UIController, IOnStateEntered<G
         EscapeButton.OnPressed += EscapeButtonOnOnPressed;
     }
 
-    private void ActivateButton() => EscapeButton!.SetClickPressed(true);
-    private void DeactivateButton() => EscapeButton!.SetClickPressed(false);
+    private void ActivateButton() => EscapeButton?.SetClickPressed(true); // KS14: mapping has no top menu button
+    private void DeactivateButton() => EscapeButton?.SetClickPressed(false); // KS14: mapping has no top menu button
 
     public void OnStateEntered(GameplayState state)
     {
@@ -222,12 +222,12 @@ public sealed partial class EscapeUIController : UIController, IOnStateEntered<G
         if (_escapeWindow.IsOpen)
         {
             CloseEscapeWindow();
-            EscapeButton!.Pressed = false;
+            // KS14: the window's close handler updates the optional button.
         }
         else
         {
             _escapeWindow.OpenCentered();
-            EscapeButton!.Pressed = true;
+            // KS14: the window's open handler updates the optional button.
         }
     }
 }

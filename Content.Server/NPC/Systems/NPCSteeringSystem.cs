@@ -74,6 +74,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     [Dependency] private SharedMoverController _mover = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
     [Dependency] private SharedCombatModeSystem _combat = default!;
     /* [Dependency] private AccessReaderSystem _accessReaderSystem = default!; */ // KS14: ANK; removed again, steering goes by what the NPC believes about a door now, see NpcDoorSystem
 
@@ -566,7 +567,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         }
         // KS14 end
 
-        PrunePath(uid, ourPos, targetPos.Position - ourPos.Position, result.Path);
+        PrunePath(uid, ourPos, _ksPlanetWrap.Delta(ourPos, targetPos) /* KS14: targetPos.Position - ourPos.Position */, result.Path);
         steering.CurrentPath = new Queue<PathPoly>(result.Path);
         steering.KsNode = EntityCoordinates.Invalid; // KS14: a new path, so no progress towards a node yet - see IsCirclingNode
         NoteDangerOnPath(uid, steering, result.KsIgnoredDangers ? null : dangerVersion); // KS14

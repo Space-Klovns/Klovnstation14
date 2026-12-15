@@ -14,7 +14,7 @@
         Blunt: 0.4
     soundHit:
       collection: BoxingHit
-    animation: WeaponArcFist
+    animation: WeaponArcPunch # KS14: WeaponArcFist; a punch shows as one
     mustBeEquippedToUse: true
   - type: Tag
     tags:
@@ -442,7 +442,7 @@
        Blunt: 10
     soundHit:
       collection: Punch
-    animation: WeaponArcFist
+    animation: WeaponArcPunch # KS14: WeaponArcFist; a punch shows as one
     mustBeEquippedToUse: true
   - type: Fiber
     fiberMaterial: fibers-leather
@@ -517,7 +517,7 @@
         Blunt: 14.6 #Damaged focus unlike Rigged or Northstars which are stun and speed focus
     soundHit:
       collection: Punch
-    animation: WeaponArcFist
+    animation: WeaponArcPunch # KS14: WeaponArcFist; a punch shows as one
     mustBeEquippedToUse: true
   - type: Tag
     tags:
@@ -563,7 +563,7 @@
         Blunt: 16.6
     soundHit:
       collection: Punch
-    animation: WeaponArcFist
+    animation: WeaponArcPunch # KS14: WeaponArcFist; a punch shows as one
     mustBeEquippedToUse: true
   - type: Tag
     tags:
@@ -624,7 +624,7 @@
       types:
         Blunt: 8
     bluntStaminaDamageFactor: 2.0
-    animation: WeaponArcFist
+    animation: WeaponArcPunch # KS14: WeaponArcFist; a punch shows as one
   - type: StaminaDamageOnHit
     damage: 35
     sound: /Audio/Weapons/egloves.ogg
@@ -660,7 +660,7 @@
         Blunt: 35
     soundHit:
       collection: Punch
-    animation: WeaponArcFist
+    animation: WeaponArcPunch # KS14: WeaponArcFist; a punch shows as one
   - type: Tag
     tags:
     - Kangaroo

@@ -10,13 +10,19 @@ namespace Content.Server.Station.Components;
 [RegisterComponent, Access(typeof(StationBiomeSystem))]
 public sealed partial class StationBiomeComponent : Component
 {
+    // KS14 Start: a generated planet instead of a biome
+    // [DataField(required: true)]
+    // public ProtoId<BiomeTemplatePrototype> Biome = "Grasslands";
     [DataField(required: true)]
-    public ProtoId<BiomeTemplatePrototype> Biome = "Grasslands";
+    public ProtoId<Content.Shared._KS14.Planet.KsPlanetPrototype> Planet = "PlainsPlanet";
+    // KS14 End
 
     // If null, its random
     [DataField]
     public int? Seed = null;
 
-    [DataField]
-    public Color MapLightColor = Color.Black;
+    // KS14 Start: the planet's own map components light it
+    // [DataField]
+    // public Color MapLightColor = Color.Black;
+    // KS14 End
 }
