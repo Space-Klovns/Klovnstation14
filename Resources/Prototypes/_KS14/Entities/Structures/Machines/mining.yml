@@ -4,7 +4,7 @@
   parent: [ BaseMachinePowered, ConstructibleMachine ]
   id: OreRetrievalMatrix
   name: ore retrieval matrix
-  description: Expensive equipment used to automagically teleports ores from ore wells; tapped ore vents. Well, if you press the power button first that is.
+  description: Expensive equipment that magically teleports ores from ore wells and tapped ore vents, once switched on.
   components:
   - type: Sprite
     sprite: _KS14/Structures/Machines/mining_machines.rsi
@@ -175,7 +175,7 @@
   parent: OreBox
   id: KsProcessedOreBox
   name: processed material collector
-  description: A large storage container for holding the byproducts of ore processing; sheets, ingots, and the like. It has built-in self-powering magnets to pick up ore. It won't budge.
+  description: A large storage container for holding the byproducts of ore processing; sheets, ingots, and the like. Built-in self-powering magnets pick up ore and it won't budge.
   suffix: Enabled
   components:
   - type: MagnetPickup

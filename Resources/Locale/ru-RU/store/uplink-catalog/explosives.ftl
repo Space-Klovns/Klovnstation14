@@ -18,7 +18,8 @@ uplink-exploding-syndicate-bomb-desc = Большая, закрепляемая 
 
 uplink-exploding-syndicate-bomb-name = Бомба Синдиката
 
-uplink-explosive-grenade-desc = Простая граната с 3,5-секундным запалом, ориентированная на поражение личного состава. Наносит минимальные повреждения стенам и полу.
+# KS14: 3.5 -> 3, timer is 3 s
+uplink-explosive-grenade-desc = Простая граната с 3-секундным запалом, ориентированная на поражение личного состава. Наносит минимальные повреждения стенам и полу.
 
 uplink-explosive-grenade-name = Разрывная граната
 

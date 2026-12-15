@@ -11,7 +11,7 @@
   name: antique laser pistol
   parent: [BaseWeaponBatterySmall, BaseGrandTheftContraband]
   id: WeaponAntiqueLaserProjectile
-  description: This is an antique laser pistol, finely made, with a mahogany grip and chrome filigree. On it is an image of a captain and a clown. The clown is dead. The captain is striking a heroic pose.
+  description: This is an antique laser pistol, finely made, with a mahogany grip and chrome filigree. On it is an image of a captain and a clown, the clown dead and the captain striking a heroic pose.
   components:
   - type: Sprite
     sprite: _KS14/Objects/Weapons/Guns/Battery/antiquelaser.rsi

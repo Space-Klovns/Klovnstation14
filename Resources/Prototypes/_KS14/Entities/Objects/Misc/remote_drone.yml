@@ -22,7 +22,7 @@
   parent: BaseItem
   id: RemoteDroneLaptop
   name: drone control laptop
-  description: Controls drones. Must be linked to a drone to work.
+  description: Controls drones.
   components: # Drone control laptop intentionally doesnt have DeviceNetwork so that it can be hardcoded or whatever
   - type: Sprite
     sprite: _KS14/Objects/Misc/modular_laptop.rsi
@@ -55,7 +55,7 @@
   parent: [ BaseMob, BaseStructureDynamic ]
   id: RemoteDroneFpv
   name: fpv drone
-  description: A relic of a historic war. Must be linked to a drone controller to work.
+  description: A relic of a historic war.
   components:
   # Misc
   - type: Sprite

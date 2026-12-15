@@ -2,7 +2,7 @@
   name: Russian Revolver
   parent: BaseItem
   id: WeaponRussianRevolver
-  description: A normal revolver with guards around the cylinder, so you can't see which slots hold bullets, and sensors that stop it shooting anyone who isn't cuffed or isn't the user. Fun for the whole family!
+  description: A normal revolver with guards around the cylinder, so you can't see which slots hold bullets. Fun for the whole family!
   components:
   - type: Sprite
     sprite: Objects/Weapons/Guns/Revolvers/inspector.rsi

@@ -16,7 +16,7 @@ ent-SupplyPod = supply pod
 
 # Resources\Prototypes\_KS14\Entities\Objects\SupplyPod\supplypod.yml
 ent-SupplyPodCargoBase = cargo pod
-    .desc = A pod. From somewhere. There's probably something inside!
+    .desc = A pod from somewhere. There's probably something inside!
 
 # Resources\Prototypes\_KS14\Entities\Objects\SupplyPod\supplypod.yml
 ent-SupplyPodMissileNtBase = nanotrasen orbital cruise missile
@@ -45,3 +45,5 @@ ent-SupplyPodMissileSyndicateExplosive = syndicate orbital cruise missile
 ent-SupplyPodMissileSyndicateInert = syndicate orbital cruise missile
     .desc = Launched from a silo in fuck-off nowhere. This came a long way to ruin your day.
     .suffix = Inert
+# Resources\Prototypes\_KS14\Entities\Objects\SupplyPod\supplypod.yml
+ent-KsEffectSupplyPodDespawn = supply pod despawn effect

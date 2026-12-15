@@ -9,11 +9,11 @@ ent-KsWeaponPistolDeagleEmpty = Desert Eagle
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Pistols\deagle.yml
 ent-KsWeaponPistolRegalCondor = Королевский Кондор
-    .desc = В отличие от Desert Eagle, это оружие, похоже, использует передовую внутреннюю систему стабилизации, которая заметно снижает отдачу и повышает точность, позволяя вести очень быструю очередь. Калибр .50 AE; лучше всего работает с патронами «Жнец».
+    .desc = В отличие от Desert Eagle, это оружие оснащено передовой внутренней системой стабилизации. Калибр .50 AE; лучше всего работает с патронами «Жнец».
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Pistols\deagle.yml
 ent-KsWeaponPistolRegalCondorEmpty = Королевский Кондор
-    .desc = В отличие от Desert Eagle, это оружие, похоже, использует передовую внутреннюю систему стабилизации, которая заметно снижает отдачу и повышает точность, позволяя вести очень быструю очередь. Калибр .50 AE; лучше всего работает с патронами «Жнец».
+    .desc = В отличие от Desert Eagle, это оружие оснащено передовой внутренней системой стабилизации. Калибр .50 AE; лучше всего работает с патронами «Жнец».
     .suffix = Пусто
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Pistols\deagle.yml

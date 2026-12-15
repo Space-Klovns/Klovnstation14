@@ -2,4 +2,4 @@
 
 # Resources\Prototypes\_KS14\Roles\anchorless.yml
 ent-MindRoleAnchorless = Роль безъякорного
-    .desc = Сущность «Mind Role»
+    .desc = Сущность «Mind Role».

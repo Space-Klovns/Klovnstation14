@@ -9,3 +9,15 @@ ent-KsThresholdGateTemperature = { ent-KsThresholdGate }
 ent-KsThresholdGatePressure = { ent-KsThresholdGate }
     .suffix = Pressure only
     .desc = A gate that lets gas and liquid through, one way, while its input is at or above the pressure you set.
+# Resources\Prototypes\_KS14\Atmospherics\threshold_gate.yml
+ent-KsThresholdGateAlt1 = threshold gate
+# Resources\Prototypes\_KS14\Atmospherics\threshold_gate.yml
+ent-KsThresholdGateAlt2 = threshold gate
+# Resources\Prototypes\_KS14\Atmospherics\threshold_gate.yml
+ent-KsThresholdGatePressureAlt1 = threshold gate
+# Resources\Prototypes\_KS14\Atmospherics\threshold_gate.yml
+ent-KsThresholdGatePressureAlt2 = threshold gate
+# Resources\Prototypes\_KS14\Atmospherics\threshold_gate.yml
+ent-KsThresholdGateTemperatureAlt1 = threshold gate
+# Resources\Prototypes\_KS14\Atmospherics\threshold_gate.yml
+ent-KsThresholdGateTemperatureAlt2 = threshold gate

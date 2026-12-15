@@ -216,7 +216,7 @@ public sealed partial class KsItemBurningSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnTransformExamined(Entity<KsTransformOnBurnComponent> entity, ref ExaminedEvent args)
     {
-        if (!ProtoMan.TryIndex(entity.Comp.Prototype, out var resultPrototype))
+        if (!args.IsInDetailsRange || !ProtoMan.TryIndex(entity.Comp.Prototype, out var resultPrototype))
             return;
 
         using (args.PushKsGroup(nameof(KsTransformOnBurnComponent), KsExaminePriority.Hint))

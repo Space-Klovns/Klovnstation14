@@ -5,7 +5,7 @@
   parent: GasUnaryBase
   id: KsFluidPort
   name: fluid port
-  description: A pipe fitting with a small tank. Pour reagents in, or plumb them in, to feed them into the pipe as liquid; or switch it to draw the pipe's liquid out, for plumbing to take.
+  description: A pipe fitting with a small tank that feeds reagents into a pipe as liquid or draws the pipe's liquid out for plumbing.
   placement:
     mode: AlignAtmosPipeLayers
   components:

@@ -26,16 +26,16 @@ public sealed partial class TimerTriggerStatusControl : PollingItemStatusControl
 
     protected override Data PollData()
     {
-        return new Data(_parent.Comp.Delay);
+        return new Data(_parent.Comp.Delay, _parent.Comp.Examinable, HasData: true);
     }
 
     protected override void Update(in Data data)
     {
-        var markup = _parent.Comp.Examinable
-            ? Loc.GetString("timer-trigger-status-delay", ("delay", data.Delay.TotalSeconds.ToString("F2")))
+        var markup = data.Examinable
+            ? Loc.GetString("timer-trigger-status-delay", ("delay", data.Delay.TotalSeconds))
             : Loc.GetString("timer-trigger-status-delay-unknown");
         _label.SetMarkup(markup);
     }
 
-    public readonly record struct Data(TimeSpan Delay);
+    public readonly record struct Data(TimeSpan Delay, bool Examinable, bool HasData);
 }

@@ -1,8 +1,12 @@
 #nullable enable
+using System.Linq;
 using System.Threading.Tasks;
+using Content.Client.Items;
+using Content.Client.Trigger.Systems;
 using Content.Client.Trigger.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared.Trigger.Components;
+using Content.Shared.Trigger.Systems;
 using NUnit.Framework;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -18,13 +22,15 @@ namespace Content.IntegrationTests.Tests._KS14.Trigger;
 ///     The hand status line of a timer trigger gives the fuse away only when the trigger is examinable.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(TimerTriggerStatusControl))]
+[TestOf(typeof(TimerTriggerItemStatusSystem))]
 public sealed class KsTimerTriggerStatusTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private readonly EntProtoId _openFuse = "KsTestTimerStatusOpen";
     private readonly EntProtoId _hiddenFuse = "KsTestTimerStatusHidden";
+
+    private const double FuseSeconds = 2.345;
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -42,61 +48,88 @@ public sealed class KsTimerTriggerStatusTest : GameTest
     examinable: false
 ";
 
-    private async Task<string> StatusText(EntProtoId prototype, ComponentFieldProbe probe)
+    private async Task<(string Text, TimeSpan ClientDelay, TimeSpan? NetworkedDelay)> StatusText(EntProtoId prototype,
+        TimeSpan delay)
     {
         var userInterface = Client.ResolveDependency<IUserInterfaceManager>();
-        TimerTriggerStatusControl? control = null;
-        var uid = EntityUid.Invalid;
+        var serverUid = EntityUid.Invalid;
 
+        await Server.WaitPost(() =>
+        {
+            serverUid = SSpawn(prototype);
+            var timer = SEntMan.GetComponent<TimerTriggerComponent>(serverUid);
+            SEntMan.System<TriggerSystem>().SetDelay(new Entity<TimerTriggerComponent?>(serverUid, timer), delay);
+        });
+
+        await Pair.RunTicksSync(5);
+
+        var clientUid = ToClientUid(serverUid);
         await Client.WaitPost(() =>
         {
-            uid = CSpawn(prototype);
-            control = new TimerTriggerStatusControl((uid, CEntMan.GetComponent<TimerTriggerComponent>(uid)));
-            userInterface.RootControl.AddChild(control);
-            probe.Delay = CEntMan.GetComponent<TimerTriggerComponent>(uid).Delay;
+            var collect = new ItemStatusCollectMessage();
+            CEntMan.EventBus.RaiseLocalEvent(clientUid, collect, broadcast: true);
+            Assert.That(collect.Controls.OfType<TimerTriggerStatusControl>(), Is.Not.Empty,
+                "TimerTriggerItemStatusSystem must register a status control for the timer trigger.");
+            foreach (var control in collect.Controls)
+                userInterface.RootControl.AddChild(control);
         });
 
         // The control polls on frame update.
         await Pair.RunTicksSync(5);
 
         var text = string.Empty;
+        var clientDelay = TimeSpan.Zero;
+        TimeSpan? networkedDelay = null;
         await Client.WaitPost(() =>
         {
-            text = ((RichTextLabel)control!.GetChild(0)).GetMessage()!;
-            userInterface.RootControl.RemoveChild(control);
+            var control = userInterface.RootControl.Children.OfType<TimerTriggerStatusControl>().Single();
+            text = ((RichTextLabel)control.GetChild(0)).GetMessage()!;
+            foreach (var active in userInterface.RootControl.Children.OfType<TimerTriggerStatusControl>().ToArray())
+                userInterface.RootControl.RemoveChild(active);
+            var timer = CEntMan.GetComponent<TimerTriggerComponent>(clientUid);
+            clientDelay = timer.Delay;
+            networkedDelay = timer.NetworkedDelay;
         });
 
-        return text;
-    }
-
-    private sealed class ComponentFieldProbe
-    {
-        public TimeSpan Delay;
+        return (text, clientDelay, networkedDelay);
     }
 
     [Test]
     public async Task ExaminableTriggerShowsItsDelayWithTwoDecimals()
     {
-        var probe = new ComponentFieldProbe();
-        var text = await StatusText(_openFuse, probe);
+        var delay = TimeSpan.FromSeconds(FuseSeconds);
+        var (text, clientDelay, networkedDelay) = await StatusText(_openFuse, delay);
 
         var expected = string.Empty;
         await Client.WaitPost(() => expected = FormattedMessage.FromMarkupOrThrow(Loc.GetString("timer-trigger-status-delay",
-            ("delay", probe.Delay.TotalSeconds.ToString("F2")))).ToMarkup());
-        Assert.That(text, Is.EqualTo(expected));
-        Assert.That(text, Does.Not.Contain(probe.Delay.TotalSeconds.ToString()),
-            "The delay must be rounded, not shown at full precision.");
+            ("delay", delay.TotalSeconds))).ToMarkup());
+        Assert.Multiple(() =>
+        {
+            Assert.That(text, Is.EqualTo(expected));
+            Assert.That(text, Does.Not.Contain(delay.TotalSeconds.ToString()),
+                "The delay must be rounded, not shown at full precision.");
+            Assert.That(clientDelay, Is.EqualTo(delay),
+                "An examinable trigger must send its fuse to clients so the status line can show it.");
+            Assert.That(networkedDelay, Is.EqualTo(delay));
+        });
     }
 
     [Test]
     public async Task NonExaminableTriggerHidesItsDelay()
     {
-        var probe = new ComponentFieldProbe();
-        var text = await StatusText(_hiddenFuse, probe);
+        var delay = TimeSpan.FromSeconds(FuseSeconds);
+        var (text, clientDelay, networkedDelay) = await StatusText(_hiddenFuse, delay);
 
         var expected = string.Empty;
         await Client.WaitPost(() => expected = FormattedMessage.FromMarkupOrThrow(Loc.GetString("timer-trigger-status-delay-unknown")).ToMarkup());
-        Assert.That(text, Is.EqualTo(expected));
-        Assert.That(text, Does.Not.Contain("1.2"), "A non-examinable fuse must not be given away.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(text, Is.EqualTo(expected));
+            Assert.That(text, Does.Not.Contain("2.3"), "A non-examinable fuse must not be given away.");
+            Assert.That(clientDelay, Is.Not.EqualTo(delay),
+                "A non-examinable fuse must not be networked to clients.");
+            Assert.That(networkedDelay, Is.Null,
+                "A non-examinable trigger must not carry the fuse in networked state.");
+        });
     }
 }
