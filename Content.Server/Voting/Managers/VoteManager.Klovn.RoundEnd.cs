@@ -11,6 +11,11 @@ public sealed partial class VoteManager
     /// </summary>
     private static readonly TimeSpan KsRoundEndVoteMargin = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    ///     The latest next-gamemode vote, whoever started it.
+    /// </summary>
+    private IVoteHandle? _ksPresetVote;
+
     private static readonly TimeSpan KsRoundEndVoteMinimum = TimeSpan.FromSeconds(5);
 
     public bool KsTryStartRoundEndPresetVote(TimeSpan untilRestart)
@@ -19,12 +24,8 @@ public sealed partial class VoteManager
             return false;
 
         // One vote of this kind at a time: an admin or player may have called it already.
-        var title = Loc.GetString("ui-vote-gamemode-title");
-        foreach (var existing in _votes.Values)
-        {
-            if (existing.Title == title && !existing.Finished)
-                return false;
-        }
+        if (_ksPresetVote is { Finished: false })
+            return false;
 
         var duration = TimeSpan.FromSeconds(_cfg.GetCVar(KsCCVars.VoteRoundEndPresetDuration));
         duration = TimeSpan.FromTicks(Math.Min(duration.Ticks, (untilRestart - KsRoundEndVoteMargin).Ticks));
@@ -35,7 +36,7 @@ public sealed partial class VoteManager
         if (presets.Count == 0)
             return false;
 
-        CreatePresetVote(initiator: null, duration);
+        CreatePresetVote(initiator: null, duration, keepPresetWithoutVotes: true);
         return true;
     }
 }

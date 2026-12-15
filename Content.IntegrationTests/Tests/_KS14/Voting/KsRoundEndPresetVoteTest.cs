@@ -39,6 +39,68 @@ public sealed class KsRoundEndPresetVoteTest : GameTest
 ";
 
     private const float RestartSeconds = 40f;
+    private const float VoteSeconds = 5f;
+
+    /// <summary>
+    ///     Votes run on real time, which simulated ticks don't advance: poll until the vote is gone, up to its
+    ///         length plus a margin.
+    /// </summary>
+    private async Task WaitForVoteToEnd(IVoteManager voteManager)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(VoteSeconds + 5);
+        while (DateTime.UtcNow < deadline)
+        {
+            var active = 0;
+            await Pair.Server.WaitPost(() => active = voteManager.ActiveVotes.Count());
+            if (active == 0)
+                break;
+            await Task.Delay(100);
+        }
+
+        await Pair.RunTicksSync(10);
+    }
+
+    [Test]
+    public async Task RoundEndVoteWithNoVotesKeepsThePreset()
+    {
+        var server = Pair.Server;
+        var ticker = server.System<GameTicker>();
+        var roundEnd = server.System<RoundEndSystem>();
+        var voteManager = server.ResolveDependency<IVoteManager>();
+        var cfg = server.CfgMan;
+        var timing = server.Timing;
+        var presetBefore = "";
+
+        await server.WaitPost(() =>
+        {
+            cfg.SetCVar(KsCCVars.VoteRoundEndPresetEnabled, true);
+            cfg.SetCVar(KsCCVars.VoteRoundEndPresetDuration, VoteSeconds);
+            ticker.StartRound();
+        });
+        await Pair.RunTicksSync(10);
+
+        await server.WaitAssertion(() =>
+        {
+            presetBefore = ticker.Preset?.ID ?? "";
+            roundEnd.EndRound(TimeSpan.FromSeconds(RestartSeconds));
+            Assert.That(voteManager.ActiveVotes.Count(), Is.EqualTo(1), "ending the round should open the preset vote");
+        });
+
+        await WaitForVoteToEnd(voteManager);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(voteManager.ActiveVotes, Is.Empty, "the vote should have finished");
+            Assert.That(ticker.Preset?.ID ?? "", Is.EqualTo(presetBefore), "a vote nobody cast a ballot in must not change the preset");
+        });
+
+        await Pair.RunTicksSync((int) (timing.TickRate * RestartSeconds));
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(ticker.Preset?.ID ?? "", Is.EqualTo(presetBefore), "the preset after the restart is the one before it");
+        });
+    }
 
     [Test]
     public async Task RoundEndOpensPresetVoteAndRestartKeepsWinner()
@@ -54,7 +116,7 @@ public sealed class KsRoundEndPresetVoteTest : GameTest
         await server.WaitPost(() =>
         {
             cfg.SetCVar(KsCCVars.VoteRoundEndPresetEnabled, true);
-            cfg.SetCVar(KsCCVars.VoteRoundEndPresetDuration, 5f);
+            cfg.SetCVar(KsCCVars.VoteRoundEndPresetDuration, VoteSeconds);
             ticker.StartRound();
         });
         await Pair.RunTicksSync(10);
@@ -74,9 +136,7 @@ public sealed class KsRoundEndPresetVoteTest : GameTest
         });
 
         // The vote ends on its own, well before the restart.
-        // Votes run on real time, which simulated ticks don't advance.
-        await Task.Delay(TimeSpan.FromSeconds(6));
-        await Pair.RunTicksSync(10);
+        await WaitForVoteToEnd(voteManager);
 
         await server.WaitAssertion(() =>
         {

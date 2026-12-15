@@ -215,7 +215,7 @@ namespace Content.Server.Voting.Managers
                 Loc.GetString("ui-vote-restart-fail-not-enough-ghost-players", ("ghostPlayerRequirement", ghostPercentageRequirement)));
         }
 
-        private void CreatePresetVote(ICommonSession? initiator, TimeSpan? durationOverride = null /* KS14: added, round-end vote length */)
+        private void CreatePresetVote(ICommonSession? initiator, TimeSpan? durationOverride = null /* KS14: added, round-end vote length */, bool keepPresetWithoutVotes = false /* KS14: added, round-end vote */)
         {
             var presets = GetGamePresets();
 
@@ -242,9 +242,15 @@ namespace Content.Server.Voting.Managers
             WirePresetVoteInitiator(options, initiator);
 
             var vote = CreateVote(options);
+            _ksPresetVote = vote; // KS14: lets the round-end vote see a preset vote that is already running
 
             vote.OnFinished += (_, args) =>
             {
+                // KS14 start: nobody voted, so the configured preset stays and nothing is announced
+                if (keepPresetWithoutVotes && args.Votes.Sum() == 0)
+                    return;
+                // KS14 end
+
                 string picked;
                 if (args.Winner == null)
                 {
