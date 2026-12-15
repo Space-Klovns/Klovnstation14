@@ -418,7 +418,7 @@ namespace Content.Shared.Chemistry.Components
             if (_heatCapacityDirty)
                 UpdateHeatCapacity(protoMan);
 
-            var addedHeatCapacity = quantity.Float() * proto.SpecificHeat;
+            var addedHeatCapacity = (float)quantity * proto.SpecificHeat;
             var totalHeatCapacity = _heatCapacity + addedHeatCapacity;
             var totalThermalEnergy = Temperature * _heatCapacity + temperature * addedHeatCapacity;
 

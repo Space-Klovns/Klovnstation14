@@ -85,8 +85,8 @@ public sealed class KsPredictedGatheringTest : InteractionTest
 
 - type: entity
   abstract: true
-  id: {RockBase}
   parent: BaseStructure
+  id: {RockBase}
   components:
   - type: Transform
     anchored: true
@@ -160,8 +160,8 @@ public sealed class KsPredictedGatheringTest : InteractionTest
   - type: SoundOnGather
 
 - type: entity
-  id: {TestGunProto}
   parent: BaseItem
+  id: {TestGunProto}
   components:
   - type: Item
   - type: Gun
