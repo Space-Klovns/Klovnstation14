@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
@@ -18,16 +19,37 @@ public sealed class KsDoorVerminTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    private static readonly EntProtoId Mouse = "MobMouse";
-    private static readonly EntProtoId Human = "MobHuman";
+    public enum TestDoor { BlastDoor, Shutters, HighSecurity, Airlock }
 
-    [TestCase("BlastDoorOpen", "MobMouse", true)]
-    [TestCase("ShuttersNormalOpen", "MobMouse", true)]
-    [TestCase("HighSecDoor", "MobMouse", true)]
-    [TestCase("Airlock", "MobMouse", false)]
-    [TestCase("BlastDoorOpen", "MobHuman", false)]
-    public async Task LargeDoorsCloseOnVermin(string doorId, string occupantId, bool closes)
+    public enum TestOccupant { Mouse, Cockroach, RatServant, Human }
+
+    private static readonly Dictionary<TestDoor, EntProtoId> Doors = new()
     {
+        [TestDoor.BlastDoor] = "BlastDoorOpen",
+        [TestDoor.Shutters] = "ShuttersNormalOpen",
+        [TestDoor.HighSecurity] = "HighSecDoor",
+        [TestDoor.Airlock] = "Airlock",
+    };
+
+    private static readonly Dictionary<TestOccupant, EntProtoId> Occupants = new()
+    {
+        [TestOccupant.Mouse] = "MobMouse",
+        [TestOccupant.Cockroach] = "MobCockroach",
+        [TestOccupant.RatServant] = "MobRatServant",
+        [TestOccupant.Human] = "MobHuman",
+    };
+
+    [TestCase(TestDoor.BlastDoor, TestOccupant.Mouse, true)]
+    [TestCase(TestDoor.Shutters, TestOccupant.Mouse, true)]
+    [TestCase(TestDoor.HighSecurity, TestOccupant.Mouse, true)]
+    [TestCase(TestDoor.BlastDoor, TestOccupant.Cockroach, true)]
+    [TestCase(TestDoor.BlastDoor, TestOccupant.RatServant, true)]
+    [TestCase(TestDoor.Airlock, TestOccupant.Mouse, false)]
+    [TestCase(TestDoor.BlastDoor, TestOccupant.Human, false)]
+    public async Task LargeDoorsCloseOnVermin(TestDoor door, TestOccupant occupant, bool closes)
+    {
+        var doorId = Doors[door];
+        var occupantId = Occupants[occupant];
         var server = Pair.Server;
         var testMap = await Pair.CreateTestMap();
         var entMan = server.EntMan;
@@ -64,16 +86,16 @@ public sealed class KsDoorVerminTest : GameTest
 
         await server.WaitAssertion(() =>
         {
-            var door = entMan.GetComponent<DoorComponent>(doorUid);
+            var doorComponent = entMan.GetComponent<DoorComponent>(doorUid);
             if (closes)
             {
-                Assert.That(entMan.EntityExists(occupantUid), Is.False, $"{doorId} did not gib the {occupantId} in its way (door {door.State}).");
-                Assert.That(door.State, Is.Not.EqualTo(DoorState.Open), $"{doorId} stayed open on the {occupantId}.");
+                Assert.That(entMan.EntityExists(occupantUid), Is.False, $"{doorId} did not gib the {occupantId} in its way (door {doorComponent.State}).");
+                Assert.That(doorComponent.State, Is.Not.EqualTo(DoorState.Open), $"{doorId} stayed open on the {occupantId}.");
             }
             else
             {
                 Assert.That(entMan.EntityExists(occupantUid), Is.True, $"{doorId} gibbed the {occupantId} in its way.");
-                Assert.That(door.State, Is.EqualTo(DoorState.Open), $"{doorId} shut on the {occupantId} in its way.");
+                Assert.That(doorComponent.State, Is.EqualTo(DoorState.Open), $"{doorId} shut on the {occupantId} in its way.");
             }
         });
     }

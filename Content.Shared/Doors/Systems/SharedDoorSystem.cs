@@ -23,6 +23,7 @@ using Robust.Shared.Timing;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Network;
 using Content.Shared._KS14.Doors.Components; // KS14
+using Content.Shared._KS14.Vermin; // KS14
 using Content.Shared.Gibbing; // KS14
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
@@ -457,7 +458,7 @@ public abstract partial class SharedDoorSystem : EntitySystem
         if (!HasAccess(uid, user, door))
             return false;
 
-        return !ev.PerformCollisionCheck || !GetColliding(uid).Any(collidingUid => !KsIsGibbedByDoor(uid, collidingUid) /* KS14: vermin do not block a large door */);
+        return !ev.PerformCollisionCheck || !KsHasBlockingCollider(uid) /* KS14: vermin do not block a large door */;
     }
 
     public void StartClosing(EntityUid uid, DoorComponent? door = null, EntityUid? user = null, bool predicted = false, bool playSounds = true /* KS14 */)
@@ -541,10 +542,14 @@ public abstract partial class SharedDoorSystem : EntitySystem
             return;
 
         // KS14 start: what a large door shuts on that it does not wait for is gibbed, whether or not it crushes others
-        foreach (var verminUid in GetColliding(uid, physics).ToList())
+        var ksGibsVermin = HasComp<KsDoorGibsVerminComponent>(uid);
+        if (ksGibsVermin)
         {
-            if (KsIsGibbedByDoor(uid, verminUid))
-                _ksGibbingSystem.Gib(verminUid, user: uid); // does nothing on a client: the body goes with the server's state
+            foreach (var verminUid in GetColliding(uid, physics).ToList())
+            {
+                if (HasComp<KsVerminComponent>(verminUid))
+                    _ksGibbingSystem.Gib(verminUid, user: uid); // does nothing on a client: the body goes with the server's state
+            }
         }
         // KS14 end
 
@@ -555,7 +560,7 @@ public abstract partial class SharedDoorSystem : EntitySystem
         var stunTime = door.DoorStunTime + door.OpenTimeOne;
         foreach (var entity in GetColliding(uid, physics))
         {
-            if (KsIsGibbedByDoor(uid, entity)) // KS14: gibbed above, not crushed
+            if (ksGibsVermin && HasComp<KsVerminComponent>(entity)) // KS14: gibbed above, not crushed
                 continue;
 
             door.CurrentlyCrushing.Add(entity);
@@ -574,9 +579,17 @@ public abstract partial class SharedDoorSystem : EntitySystem
     }
 
     // KS14 start
-    private bool KsIsGibbedByDoor(EntityUid doorUid, EntityUid otherUid)
+    private bool KsHasBlockingCollider(EntityUid doorUid)
     {
-        return HasComp<KsDoorGibsVerminComponent>(doorUid) && HasComp<KsVerminComponent>(otherUid);
+        // Vermin only count for a door that doesn't gib them.
+        var gibsVermin = HasComp<KsDoorGibsVerminComponent>(doorUid);
+        foreach (var collidingUid in GetColliding(doorUid))
+        {
+            if (!gibsVermin || !HasComp<KsVerminComponent>(collidingUid))
+                return true;
+        }
+
+        return false;
     }
     // KS14 end
 

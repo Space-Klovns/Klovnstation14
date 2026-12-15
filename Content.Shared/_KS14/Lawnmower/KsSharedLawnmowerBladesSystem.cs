@@ -6,7 +6,7 @@ using Content.Shared.Body.Systems;
 using Content.Shared.Camera;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Emag.Systems;
-using Content.Shared._KS14.Doors.Components;
+using Content.Shared._KS14.Vermin;
 using Content.Shared.Gibbing;
 using Content.Shared.Humanoid;
 using Content.Shared.Mobs.Components;
@@ -22,6 +22,7 @@ using Content.Shared.Zombies;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Network;
+using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Player;
@@ -36,6 +37,7 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
 {
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private EmagSystem _emagSystem = default!;
+    [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private GibbingSystem _gibbingSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private INetManager _netManager = default!;
@@ -53,9 +55,11 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
     [Dependency] private VehicleSystem _vehicleSystem = default!;
 
     [Dependency] private EntityQuery<KsLawnmowerComponent> _lawnmowerQuery = default!;
+    [Dependency] private EntityQuery<KsVerminComponent> _verminQuery = default!;
 
     // Scratch set for the mower being updated.
     private readonly HashSet<EntityUid> _touching = new();
+    private readonly HashSet<Entity<KsVerminComponent>> _verminInBlades = new();
 
     public override void Update(float frameTime)
     {
@@ -144,6 +148,25 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
                 _touching.Add(contact.OtherEnt(mower.Owner));
         }
 
+        // A dead mob gets CollisionWake, which takes its collision away while it sleeps; the blades still have to
+        //      find it. Vermin are always small and always gibbed, so the blade's own area is enough to catch them.
+        if (TryComp<FixturesComponent>(mower.Owner, out var fixtures) &&
+            fixtures.Fixtures.TryGetValue(mower.Comp.BladeFixture, out var bladeFixture))
+        {
+            var (worldPosition, worldRotation) = _transformSystem.GetWorldPositionRotation(mower.Owner);
+            var transform = new Transform(worldPosition, worldRotation);
+            _verminInBlades.Clear();
+            _entityLookupSystem.GetEntitiesIntersecting(
+                Transform(mower.Owner).MapID,
+                bladeFixture.Shape,
+                transform,
+                _verminInBlades,
+                flags: LookupFlags.Dynamic | LookupFlags.Static | LookupFlags.Uncontained);
+
+            foreach (var (verminUid, _) in _verminInBlades)
+                _touching.Add(verminUid);
+        }
+
         if (mower.Comp.HitTargets.Count > 0 && mower.Comp.HitTargets.RemoveWhere(IsNotTouching) > 0)
             Dirty(mower);
     }
@@ -168,7 +191,8 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
         var mowerPosition = _transformSystem.GetWorldPosition(mower.Owner);
         foreach (var victimUid in _touching)
         {
-            if (verminOnly && !HasComp<KsVerminComponent>(victimUid))
+            var vermin = _verminQuery.HasComp(victimUid);
+            if (verminOnly && !vermin)
                 continue;
 
             if (victimUid == riderUid || TerminatingOrDeleted(victimUid) || EntityManager.IsQueuedForDeletion(victimUid) ||
@@ -190,7 +214,7 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
             var zombie = HasComp<ZombieComponent>(victimUid);
             var prone = _standingSystem.IsDown(victimUid);
 
-            if ((dead && !humanoid) || (zombie && (prone || dead)) || HasComp<KsVerminComponent>(victimUid))
+            if ((dead && !humanoid) || (zombie && (prone || dead)) || vermin)
             {
                 HitWithBlades(mower, victimUid, riderUid, mower.Comp.GibPopup);
                 // The server tells the victim's client; the rider's has no use for it.
