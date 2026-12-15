@@ -79,6 +79,7 @@ public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
     private readonly KsRaidWallMountSystem _wallMountSystem;
     private readonly KsRaidExitCargoSystem _exitCargoSystem;
     private readonly Func<Task> _nextTick;
+    private readonly bool _dungeonTimeSlice;
 
     public readonly EntityUid RuleUid;
     private readonly ProtoId<KsRaidThemePrototype> _themeId;
@@ -120,7 +121,8 @@ public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
         EntProtoId? extractionPoint,
         int seed,
         int raidIndex,
-        CancellationToken cancellation) : base(maxTime, cancellation)
+        CancellationToken cancellation,
+        bool dungeonTimeSlice = true) : base(maxTime, cancellation)
     {
         _entityManager = entityManager;
         _prototypeManager = prototypeManager;
@@ -144,6 +146,7 @@ public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
         _wallMountSystem = wallMountSystem;
         _exitCargoSystem = exitCargoSystem;
         _nextTick = nextTick;
+        _dungeonTimeSlice = dungeonTimeSlice;
         RuleUid = ruleUid;
         _themeId = themeId;
         _dungeonConfig = dungeonConfig;
@@ -272,7 +275,7 @@ public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
         KsRaidSpecialRoomPlan specialRoomPlan)
     {
         var dungeonConfig = _dungeonConfig(specialRoomPlan.Requests);
-        var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed));
+        var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed, timeSlice: _dungeonTimeSlice));
         var rooms = dungeons.SelectMany(dungeon => dungeon.Rooms).ToList();
         var core = KsRaidLayoutSystem.FlattenCore(dungeons);
         var sectors = KsRaidLayoutSystem.FlattenSectors(dungeons);

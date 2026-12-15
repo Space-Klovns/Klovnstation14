@@ -146,7 +146,8 @@ public static class KsRaidGoldenGeneration
                 extractionPoint,
                 seed,
                 0,
-                CancellationToken.None);
+                CancellationToken.None,
+                dungeonTimeSlice: false);
             queue.EnqueueJob(job);
         });
 

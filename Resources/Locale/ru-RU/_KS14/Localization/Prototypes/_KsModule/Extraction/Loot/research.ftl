@@ -52,7 +52,7 @@ ent-KsRaidResonanceProbe = резонансный зонд
     .gender = male
 
 ent-KsRaidMassLagMeter = измеритель массового запаздывания
-    .desc = Измеряет, сколько времени нужно предмету, чтобы прибыть туда, где он уже находится.
+    .desc = Измеряет время прибытия предмета туда, где он уже находится.
     .gender = male
 
 ent-KsRaidWavefrontAnalyser = анализатор волнового фронта

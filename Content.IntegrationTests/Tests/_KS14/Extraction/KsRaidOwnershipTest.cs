@@ -54,7 +54,7 @@ public sealed partial class KsRaidOwnershipTest : GameTest
   - type: Storage
     grid:
     - 0,0,3,3
-    maxItemSize: Huge
+    maxItemSize: Large
   - type: ContainerContainer
     containers:
       storagebase: !type:Container

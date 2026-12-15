@@ -230,9 +230,10 @@ public sealed partial class KsPowerBusSystem : KsSharedPowerBusSystem
 
     private void Apply(Entity<KsPowerBusLoadComponent> load, bool live)
     {
-        // Logs a load with no receiver: nothing else would show that the bus cannot switch it.
+        // A load with no receiver has nothing the bus can switch; not an error while the component is being added
+        // on its own (the entity test adds every component to a bare entity).
         ApcPowerReceiverComponent? receiverComponent = null;
-        if (_receiverQuery.Resolve(load.Owner, ref receiverComponent))
+        if (_receiverQuery.Resolve(load.Owner, ref receiverComponent, logMissing: false))
             _powerReceiverSystem.SetNeedsPower(load, !live, receiver: receiverComponent);
     }
 }

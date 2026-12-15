@@ -15,6 +15,7 @@ public sealed partial class DungeonSystem
 {
     // Temporary caches.
     private readonly HashSet<EntityUid> _entitySet = new();
+    private readonly List<EntityUid> _templateEntities = new(); // KS14: fixed spawn order for template entities
     private readonly List<DungeonRoomPrototype> _availableRooms = new();
 
     /// <summary>
@@ -174,7 +175,13 @@ public sealed partial class DungeonSystem
         // Load entities
         // TODO: I don't think engine supports full entity copying so we do this piece of shit.
 
-        foreach (var templateEnt in _lookup.GetEntitiesIntersecting(templateMapUid, bounds, LookupFlags.Uncontained))
+        // KS14 start: spawn template entities in map order (by uid), so the shared random draws its MapInit effects make
+        //      do not depend on how many template uids were preloaded before this one
+        _templateEntities.Clear();
+        _templateEntities.AddRange(_lookup.GetEntitiesIntersecting(templateMapUid, bounds, LookupFlags.Uncontained));
+        _templateEntities.Sort(static (first, second) => first.Id.CompareTo(second.Id));
+        foreach (var templateEnt in _templateEntities)
+        // KS14 end
         {
             var templateXform = _xformQuery.GetComponent(templateEnt);
             var childPos = Vector2.Transform(templateXform.LocalPosition - roomCenter, roomTransform);

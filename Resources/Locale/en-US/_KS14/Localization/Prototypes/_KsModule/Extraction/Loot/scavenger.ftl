@@ -30,4 +30,4 @@ ent-KsRaidAnsibleCrystal = ansible crystal
     .desc = A cut crystal out of a long-range comms rack.
 
 ent-KsRaidGoldenWatch = gold wristwatch
-    .desc = This gold watch, still wound, has "Dr. Hale" engraved on the back.
+    .desc = This gold watch, still wound, has the name of Doctor Hale engraved on the back.

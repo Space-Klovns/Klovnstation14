@@ -1,9 +1,9 @@
 # Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
 ent-KsRaidEscapePodBay = отсек спасательной капсулы
-    .desc = Спасательная капсула объекта в пусковой люльке. Побег подбирает капсулы снаружи. Запускается от питания сектора.
+    .desc = Спасательная капсула объекта в пусковой люльке, запускаемая от питания сектора и подбираемая снаружи Побегом.
 # Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
 ent-KsRaidEscapePodBaySilent = отсек спасательной капсулы
-    .desc = Спасательная капсула объекта в пусковой люльке. Побег подбирает капсулы снаружи. Запускается от питания сектора.
+    .desc = Спасательная капсула объекта в пусковой люльке, запускаемая от питания сектора и подбираемая снаружи Побегом.
 # Resources\Prototypes\_KsModule\Extraction\Entities\exits.yml
 ent-KsRaidEscapePod = спасательная капсула
     .desc = Спасательная капсула объекта, летящая к Побегу.
