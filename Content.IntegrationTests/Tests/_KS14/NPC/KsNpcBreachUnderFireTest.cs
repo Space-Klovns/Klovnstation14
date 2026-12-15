@@ -79,7 +79,7 @@ public sealed class KsNpcBreachUnderFireTest : GameTest
         //      SeenByBreacher sits at y 5 so the line from either spawn tile crosses the middle of the y 1-4 window, not its edge.
         var hostileTile = scene switch
         {
-            FightScene.Close => new Vector2i(1, 3),
+            FightScene.Close => new Vector2i(1, 2),
             FightScene.SeenBySquadmate => new Vector2i(4, -6),
             FightScene.SeenByBreacher => new Vector2i(2, 5),
             _ => new Vector2i(2, 6),
@@ -145,6 +145,12 @@ public sealed class KsNpcBreachUnderFireTest : GameTest
         EntityUid toolUid = default;
         await Server.WaitPost(() =>
         {
+            // Put them where the scene needs them: the 200 settle ticks let them wander, so a random seed could leave the
+            //      breacher out of sight of the hostile and make the test prove nothing.
+            var transformSystem = entManager.System<SharedTransformSystem>();
+            transformSystem.SetCoordinates(breacherUid, new EntityCoordinates(gridUid, new Vector2(-1.5f, 2.5f)));
+            transformSystem.SetCoordinates(stagerUid, new EntityCoordinates(gridUid, stagerSpot));
+
             // The Redacted carry charges, not jaws: a lead with a tool, as the NT paramilitary carry, in its chest rig.
             Assert.That(entManager.System<Content.Shared.Inventory.InventorySystem>().TryGetSlotEntity(breacherUid, "belt", out var beltUid),
                 "the test needs the breacher wearing a belt");
