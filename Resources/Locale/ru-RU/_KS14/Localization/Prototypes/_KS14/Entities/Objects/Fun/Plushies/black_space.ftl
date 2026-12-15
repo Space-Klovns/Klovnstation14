@@ -2,5 +2,5 @@
 ent-KsPlushieMelstroy = Мелстрой
     .desc = Мелстрой настоящий.
 
-ent-KsPlushieMusorDrop = Штука.
+ent-KsPlushieMusorDrop = Штука
     .desc = Штука.

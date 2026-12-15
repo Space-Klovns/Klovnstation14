@@ -28,7 +28,7 @@
 - type: entity
   parent: BasePlushie
   id: KsPlushieMusorDrop
-  name: Thing.
+  name: Thing
   description: Thing.
   components:
   - type: Sprite

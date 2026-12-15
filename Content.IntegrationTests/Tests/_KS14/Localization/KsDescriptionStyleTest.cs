@@ -320,6 +320,7 @@ public sealed class KsDescriptionStyleTest : GameTest
             var failures = new List<string>();
             var parseFailures = new List<string>();
             var seenIds = new HashSet<string>();
+            var modulePresent = resources.ContentFindFiles(new ResPath("/Prototypes/_KsModule")).Any();
             var checkedCount = 0;
 
             foreach (var (id, hasOwnDescription) in ForkEntityIds(parseFailures))
@@ -372,6 +373,7 @@ public sealed class KsDescriptionStyleTest : GameTest
 
             failures.InsertRange(0, parseFailures);
             failures.AddRange(Allowlist.Keys.Except(seenIds)
+                .Where(id => modulePresent || Allowlist[id] != ModulePending)
                 .Select(id => $"{id} is in Allowlist but is not a fork entity prototype"));
 
             Assert.That(checkedCount, Is.GreaterThan(0), "No fork prototype was checked, so the walk is broken.");

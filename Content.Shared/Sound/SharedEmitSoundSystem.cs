@@ -3,6 +3,7 @@ using Content.Shared.Hands;
 using Content.Shared.Hands.EntitySystems; // KS14
 using Content.Shared.Storage; // KS14
 using Content.Shared.Storage.Components; // KS14
+using Content.Shared.Tag; // KS14
 using Robust.Shared.Containers; // KS14
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
@@ -43,6 +44,7 @@ public abstract partial class SharedEmitSoundSystem : EntitySystem
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
     [Dependency] private TurfSystem _turf = default!;
     [Dependency] private SharedHandsSystem _handsSystem = default!; // KS14
+    [Dependency] private TagSystem _tagSystem = default!; // KS14
 
     public override void Initialize()
     {
@@ -140,8 +142,9 @@ public abstract partial class SharedEmitSoundSystem : EntitySystem
 
         var oldParent = args.OldParent;
         var fromFloor = HasComp<MapGridComponent>(oldParent) || HasComp<MapComponent>(oldParent);
-        var fromStorage = TryComp<StorageComponent>(oldParent, out _)
-            && !HasComp<EntityStorageComponent>(oldParent);
+        var fromStorage = TryComp<StorageComponent>(oldParent, out var storage)
+            && !HasComp<EntityStorageComponent>(oldParent)
+            && !_tagSystem.HasTag(user, storage.SilentStorageUserTag);
         if (!fromFloor && !fromStorage)
             return;
 
