@@ -40,8 +40,12 @@ public sealed class KsTguiSpillTest : GameTest
             // clickable spill row is hit where it is drawn, outside the core, and nothing is hit beside the core.
             wide.MouseFilter = Control.MouseFilterMode.Stop;
             var uiManager = Client.ResolveDependency<IUserInterfaceManager>();
-            // Whatever other tests left open must not sit over the box.
-            var hidden = uiManager.WindowRoot.Children.Where(child => child.Visible).ToList();
+            // Whatever other tests left open must not sit over the box: windows live under WindowRoot, while popups
+            //     and modals are its siblings under RootControl.
+            var hidden = uiManager.RootControl.Children
+                .Where(child => child != uiManager.WindowRoot && child.Visible)
+                .Concat(uiManager.WindowRoot.Children.Where(child => child.Visible))
+                .ToList();
             foreach (var other in hidden)
                 other.Visible = false;
             uiManager.WindowRoot.AddChild(box);
