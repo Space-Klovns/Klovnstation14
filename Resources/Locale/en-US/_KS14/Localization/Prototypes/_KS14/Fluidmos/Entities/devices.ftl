@@ -26,6 +26,10 @@ ent-KsFluidPortAlt1 = fluid port
 # Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
 ent-KsFluidPortAlt2 = fluid port
 # Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsFluidPortAdvancedAlt1 = high-rate fluid port
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsFluidPortAdvancedAlt2 = high-rate fluid port
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
 ent-KsPhaseSeparatorAlt1 = phase separator
 # Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
 ent-KsPhaseSeparatorAlt2 = phase separator
