@@ -204,6 +204,142 @@ public sealed class KsAdminMenuPermissionTest : KsAdminMenuTestBase
         Assert.That(await AskBans(), Is.EqualTo(0), "a de-adminned admin is not answered");
     }
 
+    /// <summary>
+    ///     Sends a request and pauses it after the database call answered, then runs whilePaused with the request still
+    ///         waiting, and lets it continue. The seam is always cleared before returning.
+    /// </summary>
+    private async Task RunPausedAfterDatabase(Func<Task> sendRequest, Func<Task> whilePaused, string what)
+    {
+        var entered = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        var menu = Server.System<ServerMenuSystem>();
+        try
+        {
+            await Server.WaitPost(() => menu.KsAfterDatabaseForTest = () =>
+            {
+                entered.TrySetResult();
+                return release.Task;
+            });
+
+            await sendRequest();
+
+            for (var i = 0; i < 100 && !entered.Task.IsCompleted; i++)
+                await Pair.RunTicksSync(1);
+            Assert.That(entered.Task.IsCompleted, Is.True, $"{what} did not reach the database");
+
+            await whilePaused();
+            release.TrySetResult();
+            await Pair.RunTicksSync(30);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await Server.WaitPost(() => menu.KsAfterDatabaseForTest = null);
+            await Pair.RunTicksSync(5);
+        }
+    }
+
+    [Test]
+    public async Task AnAdminDeAdminnedWhileTheBansDatabaseAnswersIsNotSentThePage()
+    {
+        var system = Client.System<ClientMenuSystem>();
+        var answers = 0;
+        Action counter = () => answers++;
+        await Client.WaitPost(() => system.BansUpdated += counter);
+        AddCleanUp(() => Client.WaitPost(() => system.BansUpdated -= counter));
+
+        await BecomeFullAdmin();
+        await WaitOutTheBansGap();
+        var admins = Server.ResolveDependency<IAdminManager>();
+
+        await RunPausedAfterDatabase(
+            () => Client.WaitPost(() => system.RequestBans(AllBans)),
+            () => Server.WaitPost(() => admins.DeAdmin(ServerSession!)),
+            "the bans request");
+
+        Assert.That(answers, Is.EqualTo(0), "a de-adminned admin is not sent the bans page that finished afterwards");
+    }
+
+    [Test]
+    public async Task AnAdminLosingPiiWhileTheAddressLookupAnswersIsNotSentThePage()
+    {
+        var system = Client.System<ClientMenuSystem>();
+        var answers = 0;
+        Action counter = () => answers++;
+        await Client.WaitPost(() => system.BansUpdated += counter);
+        AddCleanUp(() => Client.WaitPost(() => system.BansUpdated -= counter));
+
+        await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Ban | AdminFlags.Pii);
+        await WaitOutTheBansGap();
+
+        await RunPausedAfterDatabase(
+            () => Client.WaitPost(() => system.RequestBans(new KsAdminBanQueryParams("203.0.113.7", null, KsAdminBanStatusFilter.All, 0))),
+            () => BecomeAdminWith(AdminFlags.Admin | AdminFlags.Ban),
+            "the address bans lookup");
+
+        Assert.That(answers, Is.EqualTo(0), "Pii was revoked while the database worked");
+    }
+
+    [Test]
+    public async Task APlayerDetailsRequestPausedAtTheDatabaseIsNotAnsweredAfterDeAdmin()
+    {
+        var userId = ServerSession!.UserId;
+        var system = Client.System<ClientMenuSystem>();
+        var answers = 0;
+        Action<KsAdminMenuPlayerDetailsEvent> counter = _ => answers++;
+        await Client.WaitPost(() => system.PlayerDetailsReceived += counter);
+        AddCleanUp(() => Client.WaitPost(() => system.PlayerDetailsReceived -= counter));
+
+        await BecomeFullAdmin();
+        var admins = Server.ResolveDependency<IAdminManager>();
+
+        await RunPausedAfterDatabase(
+            () => Client.WaitPost(() => system.RequestPlayerDetails(userId)),
+            () => Server.WaitPost(() => admins.DeAdmin(ServerSession!)),
+            "the player details request");
+
+        Assert.That(answers, Is.EqualTo(0), "a de-adminned admin is not sent player details that finished afterwards");
+    }
+
+    [Test]
+    public async Task APlayersRequestPausedAtTheDatabaseIsNotAnsweredAfterDeAdmin()
+    {
+        await BecomeFullAdmin();
+        await Pair.RunTicksSync(5);
+        var before = _answers;
+        var admins = Server.ResolveDependency<IAdminManager>();
+
+        await RunPausedAfterDatabase(
+            () => Client.WaitPost(() => Client.System<ClientMenuSystem>().RequestPlayers()),
+            () => Server.WaitPost(() => admins.DeAdmin(ServerSession!)),
+            "the players request");
+
+        Assert.That(_answers - before, Is.EqualTo(0), "a de-adminned admin is not sent a players answer that finished afterwards");
+    }
+
+    [Test]
+    public async Task APardonPausedAtTheDatabaseIsNotAppliedAfterDeAdmin()
+    {
+        await BecomeFullAdmin();
+        await Pair.RunTicksSync(5);
+        var id = await AddServerBan("race pardon");
+        var system = Client.System<ClientMenuSystem>();
+        var answers = 0;
+        Action counter = () => answers++;
+        await Client.WaitPost(() => system.BansUpdated += counter);
+        AddCleanUp(() => Client.WaitPost(() => system.BansUpdated -= counter));
+        var admins = Server.ResolveDependency<IAdminManager>();
+
+        await RunPausedAfterDatabase(
+            () => Client.WaitPost(() => system.RequestPardon(id, AllBans)),
+            () => Server.WaitPost(() => admins.DeAdmin(ServerSession!)),
+            "the pardon request");
+
+        var ban = await Server.ResolveDependency<IServerDbManager>().GetBanAsync(id);
+        Assert.That(ban!.Unban, Is.Null, "a de-adminned admin's pardon is not applied");
+        Assert.That(answers, Is.EqualTo(0), "and no page is sent");
+    }
+
     [Test]
     public void ABareNumberIsABanIdAndNotAnAddress()
     {
