@@ -15,7 +15,7 @@ sequences the clips itself. The agent-facing summary is the `continuous-sound` s
 | `KsContinuousSoundTriggerSystem` | shared | Drives the two triggers from `ItemToggledEvent`, `PowerChangedEvent` and map init. |
 | `KsContinuousSoundPlanner` | shared | Pure code: state, clip lengths and the time in, what to stop, fade and play out. No entities, so it is tested without a server. |
 | `KsTimeOffsetDictionarySerializer` | `Content.Shared/_KS14/Serialization/` | Saves `ActiveSince` as offsets from now. |
-| `KsContinuousSoundSystem` (server) | `Content.Server/_KS14/Audio/ContinuousSound/` | An empty subclass of the shared system. |
+| `KsContinuousSoundSystem` (server) | `Content.Server/_KS14/Audio/ContinuousSound/` | The shared system plus the periodic sweep that prunes expired stop records. |
 | `KsContinuousSoundSystem` (client) | `Content.Client/_KS14/Audio/ContinuousSound/` | The playback: picks files, asks the planner, plays and stops client-only audio entities. |
 | `KsContinuousSoundPlaybackComponent`, `KsContinuousSoundPendingComponent` | client, not networked | What this client is playing for an emitter; a marker that the emitter has something due. |
 
@@ -103,7 +103,8 @@ Both triggers also settle the state at map init, from the item's toggle state or
 ## What the server and client each do
 
 **Server.** Records `ActiveSince` and `StoppedAt` on the component and dirties it, once per real change. No audio
-entities, no update loop, no lookups. The server system is an empty subclass.
+entities and no per-tick work beyond a once-a-second check; stop records older than their lifetime are pruned on the
+next change and by that sweep so idle emitters do not keep holding old state.
 
 **Client.** Does work only in three cases: a state arrived or this client predicted a change (the emitter gets a
 `KsContinuousSoundPendingComponent` with `Reconcile` set), a handoff or fade falls due, or the component shuts
@@ -185,7 +186,7 @@ thread it throws.
 | Test class | Covers |
 | --- | --- |
 | `KsContinuousSoundPlannerTest` | The planner alone, no pair: fresh and old starts, the handoff, stops fresh, late and old, missing clips, `Finish`, fades, the stable collection pick. |
-| `KsContinuousSoundStateTest` | `SetActive` recording and idempotence, every defined sound having a clip, `StopAll`, pausing, save and load. |
+| `KsContinuousSoundStateTest` | `SetActive` recording and idempotence, every defined sound having a usable mono clip, `StopAll`, pausing, save and load, pruning old stop records. |
 | `KsContinuousSoundTriggerTest` | A sound listed in YAML on from spawn; following a toggle; following power. |
 | `KsContinuousSoundPlaybackTest` | Start, loop and end in order; a client that sees the emitter late joining the loop and hearing no old end; the loop fading in and out. |
 

@@ -22,7 +22,8 @@ public sealed partial class KsFtlFarSoundSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsFtlFarSoundComponent> _ftlFarSoundQuery = default!;
 
-    // The normal FTL sounds reach DefaultSoundRange past the hull; the far sound starts where they end.
+    // The normal FTL sounds reach DefaultSoundRange past the hull's wider side (as SetGridAudio measures it); the
+    //     far sound starts where they end.
     private static readonly FarSoundData DefaultDeparture = new()
     {
         Sound = new SoundPathSpecifier("/Audio/_KS14/Effects/Shuttle/ftl_depart_distant.ogg"),
@@ -63,7 +64,8 @@ public sealed partial class KsFtlFarSoundSystem : EntitySystem
         var (worldPosition, worldRotation) = _transformSystem.GetWorldPositionRotation(shuttleUid);
         var localBounds = gridComponent.LocalAABB;
         var centre = worldPosition + worldRotation.RotateVec(localBounds.Center);
-        var radius = localBounds.Size.Length() / 2f;
+        var extents = localBounds.Extents;
+        var radius = MathF.Max(extents.X, extents.Y);
 
         _farSoundSystem.PlayFarSound(
             new MapCoordinates(centre, Transform(shuttleUid).MapID),

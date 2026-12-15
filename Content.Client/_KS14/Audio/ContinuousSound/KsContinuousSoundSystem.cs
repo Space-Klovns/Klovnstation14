@@ -183,37 +183,49 @@ public sealed partial class KsContinuousSoundSystem : KsSharedContinuousSoundSys
         ResolvedSoundSpecifier? end)
     {
         if (plan.Has(KsContinuousSoundActions.StopStart))
+        {
             streams.StartStream = _audioSystem.Stop(streams.StartStream);
+            CancelFade(streams, StartClip);
+        }
 
         if (plan.Has(KsContinuousSoundActions.StopLoop))
+        {
             streams.LoopStream = _audioSystem.Stop(streams.LoopStream);
+            CancelFade(streams, LoopClip);
+        }
 
         if (plan.Has(KsContinuousSoundActions.StopEnd))
+        {
             streams.EndStream = _audioSystem.Stop(streams.EndStream);
+            CancelFade(streams, EndClip);
+        }
 
         if (plan.Has(KsContinuousSoundActions.FadeStart))
-            BeginFade(ref streams.StartStream, streams, plan.FadeOutFrom, MergeParams(prototype.Params, prototype.Start?.Params));
+            BeginFade(StartClip, ref streams.StartStream, streams, plan.FadeOutFrom, MergeParams(prototype.Params, prototype.Start?.Params));
 
         if (plan.Has(KsContinuousSoundActions.FadeLoop))
-            BeginFade(ref streams.LoopStream, streams, plan.FadeOutFrom, MergeParams(prototype.Params, prototype.Loop?.Params));
+            BeginFade(LoopClip, ref streams.LoopStream, streams, plan.FadeOutFrom, MergeParams(prototype.Params, prototype.Loop?.Params));
 
-        // A play replaces whatever of that clip is still playing. A refused one (the concurrency cap, a missing
-        //      file) leaves nothing to stop and isn't retried.
+        // A play replaces whatever of that clip is still playing, fading copy included. A refused one (the concurrency
+        //      cap, a missing file) leaves nothing to stop and isn't retried.
         if (plan.Has(KsContinuousSoundActions.PlayStart))
         {
-            _audioSystem.Stop(streams.StartStream);
+            streams.StartStream = _audioSystem.Stop(streams.StartStream);
+            CancelFade(streams, StartClip);
             streams.StartStream = Play(uid, start, MergeParams(prototype.Params, prototype.Start?.Params), plan.StartOffset, looped: false);
         }
 
         if (plan.Has(KsContinuousSoundActions.PlayLoop))
         {
-            _audioSystem.Stop(streams.LoopStream);
+            streams.LoopStream = _audioSystem.Stop(streams.LoopStream);
+            CancelFade(streams, LoopClip);
             streams.LoopStream = Play(uid, loop, MergeParams(prototype.Params, prototype.Loop?.Params), plan.LoopOffset, looped: true);
         }
 
         if (plan.Has(KsContinuousSoundActions.PlayEnd))
         {
-            _audioSystem.Stop(streams.EndStream);
+            streams.EndStream = _audioSystem.Stop(streams.EndStream);
+            CancelFade(streams, EndClip);
             streams.EndStream = Play(uid, end, MergeParams(prototype.Params, prototype.End?.Params), plan.EndOffset, looped: false);
         }
     }
@@ -227,12 +239,27 @@ public sealed partial class KsContinuousSoundSystem : KsSharedContinuousSoundSys
         return _audioSystem.PlayEntity(sound, Filter.Local(), uid, recordReplay: false, audioParams)?.Entity;
     }
 
-    private static void BeginFade(ref EntityUid? stream, KsContinuousSoundStreams streams, TimeSpan from, AudioParams audioParams)
+    private void BeginFade(int clip,
+        ref EntityUid? stream,
+        KsContinuousSoundStreams streams,
+        TimeSpan from,
+        AudioParams audioParams)
     {
+        CancelFade(streams, clip);
+
         if (stream is { } fadingStream)
-            streams.Fading.Add(new KsContinuousSoundFade(fadingStream, from, audioParams.Volume));
+            streams.Fading[clip] = new KsContinuousSoundFade(fadingStream, from, audioParams.Volume);
 
         stream = null;
+    }
+
+    private void CancelFade(KsContinuousSoundStreams streams, int clip)
+    {
+        if (streams.Fading[clip] is not { } fade)
+            return;
+
+        _audioSystem.Stop(fade.Stream);
+        streams.Fading[clip] = null;
     }
 
     /// <summary>
@@ -244,17 +271,21 @@ public sealed partial class KsContinuousSoundSystem : KsSharedContinuousSoundSys
         KsContinuousSoundPrototype prototype,
         TimeSpan now)
     {
-        for (var i = streams.Fading.Count - 1; i >= 0; i--)
+        var anyFading = false;
+        for (var i = 0; i < streams.Fading.Length; i++)
         {
-            var fade = streams.Fading[i];
+            if (streams.Fading[i] is not { } fade)
+                continue;
+
             var gain = KsContinuousSoundPlanner.FadeOutGain(timings.FadeOut, fade.From, now);
             if (gain <= 0f)
             {
                 _audioSystem.Stop(fade.Stream);
-                streams.Fading.RemoveAt(i);
+                streams.Fading[i] = null;
                 continue;
             }
 
+            anyFading = true;
             _audioSystem.SetVolume(fade.Stream, fade.BaseVolume + SharedAudioSystem.GainToVolume(gain));
         }
 
@@ -267,7 +298,7 @@ public sealed partial class KsContinuousSoundSystem : KsSharedContinuousSoundSys
             _audioSystem.SetVolume(loopStream, gain >= 1f ? baseVolume : baseVolume + SharedAudioSystem.GainToVolume(gain));
         }
 
-        return fadingIn || streams.Fading.Count > 0;
+        return fadingIn || anyFading;
     }
 
     private void StopStreams(KsContinuousSoundStreams streams)
@@ -276,10 +307,13 @@ public sealed partial class KsContinuousSoundSystem : KsSharedContinuousSoundSys
         streams.LoopStream = _audioSystem.Stop(streams.LoopStream);
         streams.EndStream = _audioSystem.Stop(streams.EndStream);
 
-        foreach (var fade in streams.Fading)
-            _audioSystem.Stop(fade.Stream);
+        for (var i = 0; i < streams.Fading.Length; i++)
+        {
+            if (streams.Fading[i] is { } fade)
+                _audioSystem.Stop(fade.Stream);
 
-        streams.Fading.Clear();
+            streams.Fading[i] = null;
+        }
     }
 
     private void StopEverything(KsContinuousSoundPlaybackComponent playback)

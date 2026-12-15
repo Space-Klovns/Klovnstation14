@@ -109,10 +109,10 @@ public abstract partial class KsSharedContinuousSoundSystem : EntitySystem
     {
     }
 
-    private static void PruneStopped(KsContinuousSoundComponent component, TimeSpan now)
+    protected static bool PruneStopped(KsContinuousSoundComponent component, TimeSpan now)
     {
         if (component.StoppedAt.Count == 0)
-            return;
+            return false;
 
         var expired = new ValueList<ProtoId<KsContinuousSoundPrototype>>();
         foreach (var (sound, stoppedAt) in component.StoppedAt)
@@ -121,7 +121,12 @@ public abstract partial class KsSharedContinuousSoundSystem : EntitySystem
                 expired.Add(sound);
         }
 
+        if (expired.Count == 0)
+            return false;
+
         foreach (var sound in expired)
             component.StoppedAt.Remove(sound);
+
+        return true;
     }
 }

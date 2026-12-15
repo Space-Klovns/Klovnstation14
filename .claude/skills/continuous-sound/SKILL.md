@@ -47,7 +47,7 @@ _continuousSoundSystem.SetActive(uid, RunningSound, isRunning);
 ## What happens where
 
 The server only records `ActiveSince` and `StoppedAt` (prototype id to time) on `KsContinuousSoundComponent`: no
-audio entities, no per-tick work. Each client turns that into client-only audio entities parented to the emitter,
+audio entities, only a periodic sweep that prunes expired stop records. Each client turns that into client-only audio entities parented to the emitter,
 sequencing start, loop and end itself, and does work only when the state changes or a handoff or fade falls due. A
 client that sees the emitter late (PVS, late join) joins the loop at the right offset and never hears an old start or
 end. A predicted change is played at once, and the server's matching state doesn't restart it.

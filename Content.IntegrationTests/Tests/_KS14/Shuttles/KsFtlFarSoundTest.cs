@@ -1,5 +1,7 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
@@ -13,11 +15,15 @@ using Content.Shared.Shuttles.Systems;
 using NUnit.Framework;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Components;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Manager;
+using Robust.Shared.Serialization.Markdown;
+using YamlDotNet.RepresentationModel;
 
 namespace Content.IntegrationTests.Tests._KS14.Shuttles;
 
@@ -32,27 +38,82 @@ public sealed class KsFtlFarSoundTest : GameTest
 
     private const string DepartPath = "/Audio/_KS14/Effects/tank_explosion_distant.ogg";
     private const string ArrivePath = "/Audio/_KS14/Effects/firealarm_distant.ogg";
+    private const string DefaultDepartPath = "/Audio/_KS14/Effects/Shuttle/ftl_depart_distant.ogg";
+    private const string DefaultArrivePath = "/Audio/_KS14/Effects/Shuttle/ftl_arrive_distant.ogg";
     private static readonly Vector2 Range = new(10f, 60f);
+    private static readonly Vector2 ArrivalOverrideRange = new(12f, 70f);
     private static readonly EntProtoId Human = "MobHuman";
+    private readonly EntProtoId _overrideProfile = "KsTestFtlFarSoundOverride";
+    private readonly EntProtoId _silentProfile = "KsTestFtlFarSoundSilent";
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  id: KsTestFtlFarSoundOverride
+  components:
+  - type: KsFtlFarSound
+    departure:
+      sound:
+        path: /Audio/_KS14/Effects/tank_explosion_distant.ogg
+      range: 10, 60
+    arrival:
+      sound:
+        path: /Audio/_KS14/Effects/firealarm_distant.ogg
+      range: 12, 70
+
+- type: entity
+  id: KsTestFtlFarSoundSilent
+  components:
+  - type: KsFtlFarSound
+    silent: true
+";
 
     private sealed record Setup(TestMapData Origin, TestMapData Target, EntityUid Observer, float Radius);
 
-    private async Task<Setup> MakeSetup(float observerOffsetFromHull, bool targetMap, bool silent = false)
+    private async Task<Setup> MakeSetup(
+        float observerOffsetFromHull,
+        bool targetMap,
+        bool silent = false,
+        Vector2? range = null,
+        Vector2i? hullSize = null,
+        EntProtoId? profile = null)
     {
+        range ??= Range;
         var origin = await Pair.CreateTestMap();
         var target = await Pair.CreateTestMap();
         var radius = 0f;
         var observer = EntityUid.Invalid;
         await Server.WaitPost(() =>
         {
+            if (hullSize is { } size)
+            {
+                var mapSystem = SEntMan.System<SharedMapSystem>();
+                for (var x = 0; x < size.X; x++)
+                {
+                    for (var y = 0; y < size.Y; y++)
+                        mapSystem.SetTile(origin.Grid.Owner, origin.Grid.Comp, new Vector2i(x, y), new Tile(1));
+                }
+            }
+
             var grid = SEntMan.GetComponent<MapGridComponent>(origin.Grid);
-            radius = grid.LocalAABB.Size.Length() / 2f;
+            var extents = grid.LocalAABB.Extents;
+            radius = MathF.Max(extents.X, extents.Y);
             var centre = SEntMan.System<SharedTransformSystem>().GetWorldPosition(origin.Grid) + grid.LocalAABB.Center;
 
-            var far = SEntMan.AddComponent<KsFtlFarSoundComponent>(origin.Grid);
-            far.Silent = silent;
-            far.Departure = new FarSoundData { Sound = new SoundPathSpecifier(DepartPath), Range = Range };
-            far.Arrival = new FarSoundData { Sound = new SoundPathSpecifier(ArrivePath), Range = Range };
+            if (profile is { } profileId)
+            {
+                var profileUid = SEntMan.SpawnEntity(profileId, MapCoordinates.Nullspace);
+                var profileComponent = SEntMan.GetComponent<KsFtlFarSoundComponent>(profileUid);
+                SEntMan.CopyComponent(profileUid, origin.Grid.Owner, profileComponent);
+                SEntMan.DeleteEntity(profileUid);
+            }
+            else
+            {
+                var far = SEntMan.AddComponent<KsFtlFarSoundComponent>(origin.Grid);
+                far.Silent = silent;
+                far.Departure = new FarSoundData { Sound = new SoundPathSpecifier(DepartPath), Range = range.Value };
+                far.Arrival = new FarSoundData { Sound = new SoundPathSpecifier(ArrivePath), Range = range.Value };
+            }
 
             // The observer stands on the map the sound is for: the target for an arrival, else where the shuttle starts.
             var map = targetMap ? target : origin;
@@ -192,12 +253,114 @@ public sealed class KsFtlFarSoundTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var grid = SEntMan.GetComponent<MapGridComponent>(setup.Origin.Grid);
-            var radius = grid.LocalAABB.Size.Length() / 2f;
+            var extents = grid.LocalAABB.Extents;
+            var radius = MathF.Max(extents.X, extents.Y);
             Assert.That(radius, Is.GreaterThan(setup.Radius), "the hull grew");
             var audio = AudioWith(DepartPath);
             Assert.That(audio, Has.Count.EqualTo(1));
             Assert.That(audio[0].Comp.Params.MaxDistance, Is.EqualTo(Range.Y + radius).Within(0.01f));
         });
         await RunUntilFtlDone(setup);
+    }
+
+    /// <summary>
+    ///     The normal grid audio reaches DefaultSoundRange past the hull's wider side. On a non-square hull the old
+    ///         half-diagonal offset started far sound later and left a silent band just past the normal sound.
+    /// </summary>
+    [Test]
+    public async Task FarSoundStartsAtNormalReachOnANonSquareHull()
+    {
+        var range = new Vector2(SharedAudioSystem.DefaultSoundRange, 60f);
+        var setup = await MakeSetup(
+            observerOffsetFromHull: SharedAudioSystem.DefaultSoundRange + 0.25f,
+            targetMap: false,
+            range: range,
+            hullSize: new Vector2i(20, 10));
+        Assert.That(setup.Radius, Is.EqualTo(10f).Within(0.01f), "setup: wider side of a 20x10 hull");
+        await StartFtl(setup);
+        await Server.WaitRunTicks(1);
+        await Server.WaitAssertion(() =>
+        {
+            var audio = AudioWith(DepartPath);
+            Assert.That(audio, Has.Count.EqualTo(1),
+                "an observer just outside normal audio reach should hear the far sound, with no silent band");
+        });
+        await RunUntilFtlDone(setup);
+    }
+
+    [Test]
+    public async Task PrototypeOverridesReplaceDefaultDepartureAndRange()
+    {
+        var setup = await MakeSetup(
+            observerOffsetFromHull: (Range.X + Range.Y) / 2f,
+            targetMap: false,
+            profile: _overrideProfile);
+        await StartFtl(setup);
+        await Server.WaitRunTicks(1);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(AudioWith(DefaultDepartPath), Is.Empty, "the default departure is replaced");
+            var audio = AudioWith(DepartPath);
+            Assert.That(audio, Has.Count.EqualTo(1), "the YAML departure plays");
+            Assert.That(audio[0].Comp.Params.MaxDistance, Is.EqualTo(Range.Y + setup.Radius).Within(0.01f), "with its own range");
+            Assert.That(audio[0].Comp.Params.ReferenceDistance, Is.EqualTo(Range.X + setup.Radius).Within(0.01f));
+        });
+        await RunUntilFtlDone(setup);
+    }
+
+    [Test]
+    public async Task PrototypeOverridesReplaceDefaultArrivalAndRange()
+    {
+        var setup = await MakeSetup(
+            observerOffsetFromHull: (ArrivalOverrideRange.X + ArrivalOverrideRange.Y) / 2f,
+            targetMap: true,
+            profile: _overrideProfile);
+        await StartFtl(setup);
+        await RunUntilFtlDone(setup);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(AudioWith(DefaultArrivePath), Is.Empty, "the default arrival is replaced");
+            var audio = AudioWith(ArrivePath);
+            Assert.That(audio, Has.Count.EqualTo(1), "the YAML arrival plays");
+            Assert.That(audio[0].Comp.Params.MaxDistance, Is.EqualTo(ArrivalOverrideRange.Y + setup.Radius).Within(0.01f));
+            Assert.That(audio[0].Comp.Params.ReferenceDistance, Is.EqualTo(ArrivalOverrideRange.X + setup.Radius).Within(0.01f));
+        });
+    }
+
+    [Test]
+    public async Task SilentLoadedFromYamlMakesNoDefaultFarSound()
+    {
+        var setup = await MakeSetup(
+            observerOffsetFromHull: (Range.X + Range.Y) / 2f,
+            targetMap: false,
+            profile: _silentProfile);
+        await StartFtl(setup);
+        await Server.WaitRunTicks(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(AudioWith(DefaultDepartPath), Is.Empty, "a YAML silent shuttle plays no default departure");
+            Assert.That(AudioWith(DepartPath), Is.Empty);
+        });
+        await RunUntilFtlDone(setup);
+    }
+
+    [Test]
+    public async Task OverrideRangeIsStillValidatedWhenReadFromYaml()
+    {
+        var serializationManager = Server.ResolveDependency<ISerializationManager>();
+        await Server.WaitAssertion(() =>
+        {
+            var yaml = new YamlStream();
+            yaml.Load(new StringReader(@"
+sound:
+  path: /Audio/_KS14/Effects/firealarm_distant.ogg
+range: 70, 60
+"));
+            var node = yaml.Documents[0].RootNode.ToDataNode();
+            Assert.Throws<InvalidOperationException>(() => serializationManager.Read<FarSoundData>(node, notNullableOverride: true),
+                "an override range with a higher minimum than maximum must still be rejected");
+        });
     }
 }

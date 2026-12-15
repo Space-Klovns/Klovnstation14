@@ -3,6 +3,7 @@ using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.Piping;
 using Content.Shared.Atmos.Piping.Binary.Components;
 using Content.Shared.Atmos.Piping.Components;
+using Content.Shared.Audio; // KS14
 using Content.Shared.Database;
 using Content.Shared.Examine;
 using Content.Shared.Power;
@@ -13,6 +14,7 @@ namespace Content.Shared.Atmos.EntitySystems;
 public abstract partial class SharedGasPressurePumpSystem : EntitySystem
 {
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
+    [Dependency] private SharedAmbientSoundSystem _ambientSoundSystem = default!; // KS14
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SharedPowerReceiverSystem _receiver = default!;
     [Dependency] protected SharedUserInterfaceSystem UserInterfaceSystem = default!;
@@ -91,6 +93,7 @@ public abstract partial class SharedGasPressurePumpSystem : EntitySystem
     private void OnPumpLeaveAtmosphere(Entity<GasPressurePumpComponent> ent, ref AtmosDeviceDisabledEvent args)
     {
         ent.Comp.Enabled = false;
+        _ambientSoundSystem.SetAmbience(ent, false); // KS14: clear the loop when it leaves the atmosphere
         Dirty(ent);
         UpdateAppearance(ent);
 
