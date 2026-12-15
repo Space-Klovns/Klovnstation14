@@ -60,7 +60,7 @@ public sealed partial class GasCanisterOverlayDataSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The liquid and ice levels in the canister's window, and the liquid's colour. Dirtied only when they change.
+    ///     The liquid and ice levels in the canister's window, and the liquid's colour. The caller dirties the component.
     /// </summary>
     private void UpdateFluidAppearance(Entity<GasCanisterOverlayComponent> entity, KsFluidMixture? fluid)
     {
