@@ -1,6 +1,8 @@
 using Content.Shared.Audio;
 using Content.Shared.Hands;
 using Content.Shared.Hands.EntitySystems; // KS14
+using Content.Shared.Storage; // KS14
+using Content.Shared.Storage.Components; // KS14
 using Robust.Shared.Containers; // KS14
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
@@ -126,7 +128,7 @@ public abstract partial class SharedEmitSoundSystem : EntitySystem
             args.Handled = true;
     }
 
-    // KS14 start: only from the floor, not out of a bag or pocket, from the other hand, or into the hand by code
+    // KS14 start: from the floor or a storage (not entity storage), not out of a pocket, the other hand, or into the hand by code
     private void OnEmitSoundOnPickup(EntInsertedIntoContainerMessage args)
     {
         if (!TryComp<EmitSoundOnPickupComponent>(args.Entity, out var component))
@@ -136,7 +138,11 @@ public abstract partial class SharedEmitSoundSystem : EntitySystem
         if (!_handsSystem.TryGetHand(user, args.Container.ID, out _))
             return;
 
-        if (!HasComp<MapGridComponent>(args.OldParent) && !HasComp<MapComponent>(args.OldParent))
+        var oldParent = args.OldParent;
+        var fromFloor = HasComp<MapGridComponent>(oldParent) || HasComp<MapComponent>(oldParent);
+        var fromStorage = TryComp<StorageComponent>(oldParent, out _)
+            && !HasComp<EntityStorageComponent>(oldParent);
+        if (!fromFloor && !fromStorage)
             return;
 
         TryEmitSound(args.Entity, component, user);
