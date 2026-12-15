@@ -1,4 +1,6 @@
 #nullable enable
+using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
@@ -32,7 +34,10 @@ public sealed class KsRaidMeleeScavengerTest : GameTest
     private readonly EntProtoId _meleeScavenger = "KsTestRaidMeleeScavenger";
     private readonly EntProtoId _hostile = "KsTestRaidMeleeHostile";
 
-    [TestPrototypes]
+    /// <summary>
+    ///     Loaded into this test's pair only after the module check: the scavenger inherits a private module prototype,
+    ///         so a static <c>[TestPrototypes]</c> would break the YAML linter when the module is not checked out.
+    /// </summary>
     private const string Prototypes = @"
 - type: startingGear
   id: KsTestRaidMeleeScavengerGear
@@ -65,11 +70,23 @@ public sealed class KsRaidMeleeScavengerTest : GameTest
     damageContainer: Biological
 ";
 
+    private static void LoadPrototypes(IPrototypeManager prototypes)
+    {
+        var changes = new Dictionary<Type, HashSet<string>>();
+        prototypes.LoadString(Prototypes, overwrite: true, changed: changes);
+        prototypes.ResolveResults();
+        prototypes.ReloadPrototypes(changes);
+    }
+
     [Test]
     public async Task TestMeleeScavengerClosesInAndHitsTheHostile()
     {
         if (!Server.ProtoMan.HasIndex(_scavengerRoot))
             Assert.Ignore("the raid scavengers are in the private _KsModule submodule, which is not present");
+
+        await Server.WaitPost(() => LoadPrototypes(SProtoMan));
+        await Client.WaitPost(() => LoadPrototypes(CProtoMan));
+        await Pair.RunTicksSync(2);
 
         var entManager = Server.EntMan;
         var map = await Pair.CreateTestMap();
