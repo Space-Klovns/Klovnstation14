@@ -14,6 +14,7 @@ namespace Content.Server._KS14.NPC.HTN.Preconditions.Squad;
 /// </summary>
 public sealed partial class SquadmatesNearPrecondition : KsInvertiblePrecondition
 {
+    [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NpcRecoverySystem _npcRecoverySystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
@@ -32,7 +33,7 @@ public sealed partial class SquadmatesNearPrecondition : KsInvertiblePreconditio
         if (!_npcSquadSystem.TryGetSquad(ownerUid, out var squadEntity))
             return false;
 
-        var ownerCoordinates = _transformSystem.GetMapCoordinates(ownerUid);
+        var ownerCoordinates = _transformSystem.GetMoverCoordinates(ownerUid);
         var count = 0;
 
         foreach (var memberUid in squadEntity.Value.Comp.Members)
@@ -40,7 +41,7 @@ public sealed partial class SquadmatesNearPrecondition : KsInvertiblePreconditio
             if (memberUid == ownerUid ||
                 !_mobStateSystem.IsAlive(memberUid) ||
                 _npcRecoverySystem.IsRecovering(memberUid) ||
-                !NpcCoordinates.IsWithin(ownerCoordinates, _transformSystem.GetMapCoordinates(memberUid), Range))
+                !NpcCoordinates.IsWithin(ownerCoordinates, _transformSystem.GetMoverCoordinates(memberUid), Range, _entityManager, _transformSystem))
                 continue;
 
             if (++count >= MinCount)
