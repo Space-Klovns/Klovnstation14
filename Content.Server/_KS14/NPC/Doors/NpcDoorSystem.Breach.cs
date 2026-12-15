@@ -196,8 +196,10 @@ public sealed partial class NpcDoorSystem
             return;
 
         // The pry it started is still on the clock otherwise: the next one on the same door would be refused as a
-        //      duplicate, and swapping hands cancels it a tick late anyway.
-        if (breachingComponent.Method == NpcBreachMethod.Pry && breachingComponent.DoAfterId != null)
+        //      duplicate, and swapping hands cancels it a tick late anyway. Once the do-after has finished or been
+        //      cancelled it is gone from the component, so cancelling it then is an invalid-id error, not a cancel.
+        if (breachingComponent.Method == NpcBreachMethod.Pry &&
+            _doAfterSystem.IsRunning(breachingComponent.DoAfterId))
             _doAfterSystem.Cancel(breachingComponent.DoAfterId);
 
         if (breachingComponent.TakenOut is { } takenOut)

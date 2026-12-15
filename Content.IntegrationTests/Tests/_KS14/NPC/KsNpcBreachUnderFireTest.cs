@@ -76,10 +76,12 @@ public sealed class KsNpcBreachUnderFireTest : GameTest
         EntityUid gridUid = default, hostileUid = default, doorUid = default;
 
         // The hostile, beyond the wall, seen from the door through the window beside it: far enough not to cut the breach short, or right by it.
+        //      SeenByBreacher sits at y 5 so the line from either spawn tile crosses the middle of the y 1-4 window, not its edge.
         var hostileTile = scene switch
         {
             FightScene.Close => new Vector2i(1, 3),
             FightScene.SeenBySquadmate => new Vector2i(4, -6),
+            FightScene.SeenByBreacher => new Vector2i(2, 5),
             _ => new Vector2i(2, 6),
         };
         var hostileClose = scene == FightScene.Close;
