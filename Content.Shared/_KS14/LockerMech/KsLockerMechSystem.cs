@@ -76,8 +76,12 @@ public sealed partial class KsLockerMechSystem : EntitySystem
     private void OnKsLockerTipDoAfter(Entity<KsLockerMechComponent> entity, ref KsLockerTipDoAfterEvent ev)
     {
         // Revalidate against the live map. The pilot, cell, and landing spot can change during the wind-up.
+        // The landing itself is NOT re-clamped: ev.Landing already holds the server's start-time landing, and
+        // re-clamping against the (predicted, lerped) live mech position would diverge from the server's and
+        // make the predicted teleport snap back.
         if (ev.Cancelled || ev.Handled ||
-            !TryGetTipLanding(entity, ev.User, GetCoordinates(ev.Landing), out var mech, out var landing))
+            !TryGetTipLanding(entity, ev.User, GetCoordinates(ev.Landing), out var mech, out var landing,
+                clamp: false))
         {
             return;
         }
@@ -124,7 +128,8 @@ public sealed partial class KsLockerMechSystem : EntitySystem
         EntityUid pilot,
         EntityCoordinates target,
         out MechComponent mech,
-        out EntityCoordinates landing)
+        out EntityCoordinates landing,
+        bool clamp = true)
     {
         landing = default;
         mech = default!;
@@ -138,7 +143,7 @@ public sealed partial class KsLockerMechSystem : EntitySystem
             return false;
         }
 
-        landing = ClampToTipRange(entity, target, gridUid);
+        landing = clamp ? ClampToTipRange(entity, target, gridUid) : target;
 
         var origin = _transformSystem.ToMapCoordinates(Transform(uid).Coordinates);
         var landingMap = _transformSystem.ToMapCoordinates(landing);
