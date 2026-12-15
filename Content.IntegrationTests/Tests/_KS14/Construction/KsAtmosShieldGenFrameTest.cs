@@ -38,6 +38,26 @@ public sealed class KsAtmosShieldGenFrameTest : InteractionTest
             "the frame must keep the generator's hitbox and collision layers");
     }
 
+    [TestCase(90f)]
+    [TestCase(180f)]
+    [TestCase(270f)]
+    public async Task DeconstructingKeepsRotation(float degrees)
+    {
+        await SpawnTarget(Generator);
+        await Server.WaitPost(() =>
+            SEntMan.System<SharedTransformSystem>().SetLocalRotation(STarget!.Value, Angle.FromDegrees(degrees)));
+
+        await InteractUsing(Screw);
+        await InteractUsing(Pry);
+
+        AssertPrototype(Frame);
+        await Server.WaitAssertion(() =>
+        {
+            var rotation = SEntMan.GetComponent<TransformComponent>(STarget!.Value).LocalRotation;
+            Assert.That(rotation.Degrees, Is.EqualTo(degrees).Within(0.1), "the frame turned away from the generator it came from");
+        });
+    }
+
     [Test]
     public async Task BuildingFromFrameYieldsGenerator()
     {

@@ -166,7 +166,10 @@ public sealed class KsThresholdGateWindowTests : GameTest
                 Assert.That(window.PressureSection.Visible);
                 Assert.That(SectionIsActive(window.TemperatureDimmer), Is.EqualTo(temperature));
                 Assert.That(SectionIsActive(window.PressureDimmer), Is.EqualTo(pressure));
-                Assert.That((window.TemperatureDimmer.Content as Control)!.Visible, "The notice says why it is dimmed.");
+                Assert.That(window.TemperatureSection.Buttons!.Visible, Is.EqualTo(!temperature),
+                    "The notice sits in the title row, outside the dimming, and says why the section is inactive.");
+                Assert.That(window.PressureSection.Buttons!.Visible, Is.EqualTo(!pressure),
+                    "The notice sits in the title row, outside the dimming, and says why the section is inactive.");
             });
 
             // Going back to a mode that uses a section must turn it back on.

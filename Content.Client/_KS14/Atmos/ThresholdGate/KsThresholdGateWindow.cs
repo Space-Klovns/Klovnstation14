@@ -10,8 +10,8 @@ namespace Content.Client._KS14.Atmos.ThresholdGate;
 /// <summary>
 ///     The threshold gate's window, laid out after tgui's device windows: a Status section with what the inlet holds,
 ///         an Operation section with the power switch, then a Temperature and a Pressure section side by side. Both
-///         stay on screen; the one the gate isn't using is dimmed under a notice that takes the clicks. Every field and
-///         dropdown applies as soon as it changes, as tgui's number inputs do.
+///         stay on screen; the one the gate isn't using is dimmed below its title row, where a notice says why, and the
+///         dimmer takes the clicks. Every field and dropdown applies as soon as it changes, as tgui's number inputs do.
 /// </summary>
 public sealed class KsThresholdGateWindow : FancyWindow
 {
@@ -41,6 +41,8 @@ public sealed class KsThresholdGateWindow : FancyWindow
     public KsTguiLabeledListItem CriteriaRow { get; }
     public KsTguiSection TemperatureSection { get; } = new() { Title = Loc.GetString("ks-threshold-gate-ui-temperature-heading"), HorizontalExpand = true, VerticalExpand = true };
     public KsTguiSection PressureSection { get; } = new() { Title = Loc.GetString("ks-threshold-gate-ui-pressure-heading"), HorizontalExpand = true, VerticalExpand = true };
+    private readonly Label TemperatureNotice = new() { Text = Loc.GetString("ks-threshold-gate-ui-not-used"), Visible = false };
+    private readonly Label PressureNotice = new() { Text = Loc.GetString("ks-threshold-gate-ui-not-used"), Visible = false };
     public KsTguiDimmer TemperatureDimmer { get; }
     public KsTguiDimmer PressureDimmer { get; }
 
@@ -110,8 +112,11 @@ public sealed class KsThresholdGateWindow : FancyWindow
         var pressureHost = KsTguiDimmer.Over(PressureSection, out var pressureDimmer);
         TemperatureDimmer = temperatureDimmer;
         PressureDimmer = pressureDimmer;
-        temperatureDimmer.Content = new KsTguiNoticeBox { Text = Loc.GetString("ks-threshold-gate-ui-not-used") };
-        pressureDimmer.Content = new KsTguiNoticeBox { Text = Loc.GetString("ks-threshold-gate-ui-not-used") };
+        // The notice sits in the inactive section's title row, above the dimming, as a section button would.
+        TemperatureSection.Buttons = TemperatureNotice;
+        PressureSection.Buttons = PressureNotice;
+        temperatureDimmer.StartAt = temperatureList;
+        pressureDimmer.StartAt = pressureList;
         temperatureHost.HorizontalExpand = true;
         pressureHost.HorizontalExpand = true;
         sections.AddChild(temperatureHost);
@@ -218,8 +223,8 @@ public sealed class KsThresholdGateWindow : FancyWindow
         }
 
         CriteriaOption.TrySelectId((int)gate.Criteria);
-        TemperatureDimmer.Visible = !KsSharedThresholdGateSystem.UsesTemperature(gate);
-        PressureDimmer.Visible = !KsSharedThresholdGateSystem.UsesPressure(gate);
+        TemperatureDimmer.Visible = TemperatureNotice.Visible = !KsSharedThresholdGateSystem.UsesTemperature(gate);
+        PressureDimmer.Visible = PressureNotice.Visible = !KsSharedThresholdGateSystem.UsesPressure(gate);
         TemperatureInvertedOption.TrySelectId(gate.TemperatureInverted ? 1 : 0);
         PressureInvertedOption.TrySelectId(gate.PressureInverted ? 1 : 0);
         ModeOption.TrySelectId((int)gate.TemperatureMode);
