@@ -150,6 +150,9 @@ public sealed partial class SpeedModifierContactsSystem : EntitySystem
     private void OnEntityExit(EntityUid uid, SpeedModifierContactsComponent component, ref EndCollideEvent args)
     {
         var otherUid = args.OtherEntity;
+        if (TerminatingOrDeleted(otherUid)) // KS14: contact destruction during entity deletion must not queue a dead body
+            return;
+
         _toUpdate.Add(otherUid);
     }
 
@@ -164,7 +167,7 @@ public sealed partial class SpeedModifierContactsSystem : EntitySystem
     /// <param name="uid">The entity to be added.</param>
     public void AddModifiedEntity(EntityUid uid)
     {
-        if (!HasComp<MovementSpeedModifierComponent>(uid))
+        if (TerminatingOrDeleted(uid) || !HasComp<MovementSpeedModifierComponent>(uid)) // KS14: added terminating guard
             return;
 
         EnsureComp<SpeedModifiedByContactComponent>(uid);

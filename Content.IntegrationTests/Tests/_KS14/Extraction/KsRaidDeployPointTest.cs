@@ -5,6 +5,8 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Deployment;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Shared.Maps;
+using Content.Shared.Physics;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -91,8 +93,16 @@ public sealed class KsRaidDeployPointTest : GameTest
         {
             var raidMap = SEntMan.GetComponent<KsRaidMapComponent>(raidMapUid);
             var sightRange = SProtoMan.Index(raidMap.Theme).DeploySightRange;
-            points = raidMap.InsertionTiles.Concat(raidMap.ExtraInsertionTiles).ToList();
-            Assert.That(raidMap.ExtraInsertionTiles, Is.Not.Empty, "precondition: the generation gave the raid extra points");
+            var gridUid = raidMap.GridUid;
+            var gridComp = SEntMan.GetComponent<MapGridComponent>(gridUid);
+            var turf = SEntMan.System<TurfSystem>();
+            // Insertions always count; an extra point only while fit, as the deploy system checks it.
+            points = raidMap.InsertionTiles
+                .Concat(raidMap.ExtraInsertionTiles.Where(tile =>
+                    raidMap.Distance.ContainsKey(tile)
+                    && !turf.IsTileBlocked(gridUid, tile, CollisionGroup.MobMask, grid: gridComp)))
+                .ToList();
+            Assert.That(points.Count, Is.GreaterThan(raidMap.InsertionTiles.Count), "precondition: the generation gave the raid fit extra points");
 
             // The point farthest from every other, out of their sight by distance alone.
             hidden = points.MaxBy(point => points.Where(other => other != point).Min(other => (other - point).Length));
