@@ -40,7 +40,8 @@ public sealed class KsRaidDeployPointTest : GameTest
     /// </summary>
     private const int Picks = 20;
 
-    // The test theme with extra points, and a short sight so points on the small test dungeon can be out of it.
+    // The test theme with extra points, and sight shorter than one tile so only the point a watcher stands on is
+    //     inside its sight without relying on the dungeon's geometry.
     [TestPrototypes]
     private const string Prototypes = @"
 - type: ksRaidTheme
@@ -48,7 +49,7 @@ public sealed class KsRaidDeployPointTest : GameTest
   dungeon: KsTestRaidConfig
   insertionCount: 2
   extraInsertionCount: 4
-  deploySightRange: 3
+  deploySightRange: 0.5
   extractionCount: 2
   minExtractionDistance: 8
   minReachableRooms: 3
@@ -104,9 +105,9 @@ public sealed class KsRaidDeployPointTest : GameTest
                 .ToList();
             Assert.That(points.Count, Is.GreaterThan(raidMap.InsertionTiles.Count), "precondition: the generation gave the raid fit extra points");
 
-            // The point farthest from every other, out of their sight by distance alone.
+            // The point farthest from every other: any distinct tile is out of the shorter-than-a-tile sight range.
             hidden = points.MaxBy(point => points.Where(other => other != point).Min(other => (other - point).Length));
-            Assert.That(points.Where(other => other != hidden).Min(other => (other - hidden).Length), Is.GreaterThan(sightRange + 1f),
+            Assert.That(points.Where(other => other != hidden).Min(other => (other - hidden).Length), Is.GreaterThan(sightRange),
                 "precondition: one point is out of sight range of every other");
 
             foreach (var point in points.Where(point => point != hidden))
