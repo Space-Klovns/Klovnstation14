@@ -382,6 +382,11 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
         public readonly List<MapCoordinates> ExposureProbes = new();
 
         /// <summary>
+        ///     Reused funnel lane tile classification for this plan's candidates on one grid, reset per plan.
+        /// </summary>
+        public NpcSquadCoverSystem.RoomAnalysis? FunnelAnalysis;
+
+        /// <summary>
         ///     Candidates still in the running, with their score before exposure.
         /// </summary>
         public readonly List<(PathPoly Candidate, float Score)> ScoredCandidates = new();

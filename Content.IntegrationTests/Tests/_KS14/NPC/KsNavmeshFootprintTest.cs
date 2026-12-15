@@ -31,7 +31,7 @@ public sealed class KsNavmeshFootprintTest : GameTest
     /// <summary>
     ///     Entities that count on every tile they cover on a station map, besides loose vehicles, which always did: the
     ///         ones the footprint rule added. Anything not here changed a station's navmesh, so look at it: an
-    ///         oversized fixture wants either the rule or a <c>KsNavmeshOwnTileOnly</c>.
+    ///         oversized fixture wants either the rule or a <see cref="KsNavmeshOwnTileOnlyComponent"/>.
     /// </summary>
     private static readonly HashSet<string> StationMapAllowlist =
     [
@@ -193,7 +193,7 @@ public sealed class KsNavmeshFootprintTest : GameTest
 
         var unexpected = found.Keys.Where(id => !StationMapAllowlist.Contains(id)).Order().ToList();
         Assert.That(unexpected, Is.Empty,
-            "these entities now block every navmesh tile they cover on a station map; check each, then allow it or mark it KsNavmeshOwnTileOnly:\n" + report);
+            "these entities now block every navmesh tile they cover on a station map; check each, then allow it or mark it KsNavmeshOwnTileOnlyComponent:\n" + report);
     }
 
     private static bool IsBlocked(PathfindingSystem pathfindingSystem, EntityCoordinates coordinates)

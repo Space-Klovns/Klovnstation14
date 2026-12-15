@@ -42,6 +42,21 @@ public sealed partial class NpcFunnelSystem : EntitySystem
     /// </summary>
     public bool IsLaneNarrow(EntityUid walkerUid, EntityCoordinates from, EntityCoordinates threat, int maxWidth, float reach)
     {
+        NpcSquadCoverSystem.RoomAnalysis? analysis = null;
+        return IsLaneNarrow(walkerUid, from, threat, maxWidth, reach, ref analysis);
+    }
+
+    /// <summary>
+    ///     As <see cref="IsLaneNarrow(EntityUid, EntityCoordinates, EntityCoordinates, int, float)"/>, reusing
+    ///         <paramref name="analysis"/>'s tile classification across candidates on the same grid.
+    /// </summary>
+    private bool IsLaneNarrow(EntityUid walkerUid,
+        EntityCoordinates from,
+        EntityCoordinates threat,
+        int maxWidth,
+        float reach,
+        ref NpcSquadCoverSystem.RoomAnalysis? analysis)
+    {
         if (!_npcGridSystem.TryGetGridTile(from, out var grid, out var fromTile) ||
             !_npcGridSystem.TryGetGridTile(threat, out var threatGrid, out var threatTile) ||
             grid.Owner != threatGrid.Owner)
@@ -55,7 +70,10 @@ public sealed partial class NpcFunnelSystem : EntitySystem
         var shorten = MathF.Min(1f, reach / length);
         var endTile = fromTile + new Vector2i((int) MathF.Round(delta.X * shorten), (int) MathF.Round(delta.Y * shorten));
 
-        return _npcSquadCoverSystem.IsLaneNarrow(walkerUid, grid, fromTile, endTile, maxWidth);
+        if (analysis is null || analysis.Grid.Owner != grid.Owner)
+            analysis = _npcSquadCoverSystem.CreateAnalysis(walkerUid, grid);
+
+        return _npcSquadCoverSystem.IsLaneNarrow(analysis, fromTile, endTile, maxWidth);
     }
 
     /// <summary>
@@ -83,8 +101,21 @@ public sealed partial class NpcFunnelSystem : EntitySystem
     /// </summary>
     public bool IsInLane(EntityUid walkerUid, EntityCoordinates candidate, EntityCoordinates threat)
     {
+        NpcSquadCoverSystem.RoomAnalysis? analysis = null;
+        return IsInLane(walkerUid, candidate, threat, ref analysis);
+    }
+
+    /// <summary>
+    ///     As <see cref="IsInLane(EntityUid, EntityCoordinates, EntityCoordinates)"/>, reusing <paramref name="analysis"/>
+    ///         across candidates on the same grid, as a tactical position search scores many.
+    /// </summary>
+    internal bool IsInLane(EntityUid walkerUid,
+        EntityCoordinates candidate,
+        EntityCoordinates threat,
+        ref NpcSquadCoverSystem.RoomAnalysis? analysis)
+    {
         return _funnelQuery.TryComp(walkerUid, out var component) &&
-               IsLaneNarrow(walkerUid, candidate, threat, component.MaxWidth, component.Reach);
+               IsLaneNarrow(walkerUid, candidate, threat, component.MaxWidth, component.Reach, ref analysis);
     }
 
     private bool Refresh(EntityUid walkerUid, EntityUid targetUid, out NpcFunnelComponent? component)

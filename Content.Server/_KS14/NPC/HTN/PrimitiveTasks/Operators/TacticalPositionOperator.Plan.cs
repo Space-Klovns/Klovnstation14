@@ -62,6 +62,7 @@ public sealed partial class TacticalPositionOperator
 
         // Everything from here on runs without awaiting anything, so the per-plan state is safe to write.
         _plan.ExposureProbes.Clear();
+        _plan.FunnelAnalysis = null;
         if (ExposureReferenceCoordinatesKey is not null &&
             blackboard.TryGetValue<EntityCoordinates>(ExposureReferenceCoordinatesKey, out var exposureReference, _entityManager))
             _npcExposureSystem.GetApproachProbes(owner, exposureReference, ExposureReach, ExposureProbes, _plan.ExposureProbes);

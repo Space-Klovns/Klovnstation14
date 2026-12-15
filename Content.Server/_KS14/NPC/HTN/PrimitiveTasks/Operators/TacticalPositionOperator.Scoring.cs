@@ -136,7 +136,7 @@ public sealed partial class TacticalPositionOperator
         if (FunnelCurve is not null &&
             FunnelReferenceCoordinatesKey is not null &&
             blackboard.TryGetValue<EntityCoordinates>(FunnelReferenceCoordinatesKey, out var funnelReference, _entityManager) &&
-            !TryApplyCurve(ref score, FunnelCurve, _npcFunnelSystem.IsInLane(owner, candidate.Coordinates, funnelReference) ? 1f : 0f, considerationCount))
+            !TryApplyCurve(ref score, FunnelCurve, _npcFunnelSystem.IsInLane(owner, candidate.Coordinates, funnelReference, ref _plan.FunnelAnalysis) ? 1f : 0f, considerationCount))
             return 0f;
 
         if (RandomProbability > 0f &&

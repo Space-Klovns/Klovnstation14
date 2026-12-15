@@ -33,6 +33,7 @@ public sealed class KsNpcSearchBreakLockerTest : GameTest
 
     // A string, not an EntProtoId: the linter checks those, and the Redacted are in the private submodule, which it may lack.
     private const string Spawner = "KsRandomHumanoidSpawnerOperativeRedacted";
+    private const string BreakableLocker = "KsBreakLockerTestLocker";
 
     /// <summary>
     ///     20s: up to the locker, then a few bursts.
@@ -50,6 +51,25 @@ public sealed class KsNpcSearchBreakLockerTest : GameTest
     - trigger:
         !type:DamageTrigger
         damage: 140
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ ""Destruction"" ]
+
+# Unarmoured, so the mechanism does not depend on the live locker and rifle round balance: one hit breaks it.
+- type: damageModifierSet
+  id: KsBreakLockerTestUnarmored
+
+- type: entity
+  parent: LockerSecurity
+  id: KsBreakLockerTestLocker
+  components:
+  - type: Damageable
+    damageModifierSet: KsBreakLockerTestUnarmored
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 10
       behaviors:
       - !type:DoActsBehavior
         acts: [ ""Destruction"" ]
@@ -121,7 +141,7 @@ public sealed class KsNpcSearchBreakLockerTest : GameTest
 
         var entManager = Server.EntMan;
         var containerSystem = entManager.System<SharedContainerSystem>();
-        var (npcUid, hostileUid, lockerUid) = await SetUp("LockerSecurity", breakLockers);
+        var (npcUid, hostileUid, lockerUid) = await SetUp(BreakableLocker, breakLockers);
 
         var broken = false;
         var log = new System.Text.StringBuilder();

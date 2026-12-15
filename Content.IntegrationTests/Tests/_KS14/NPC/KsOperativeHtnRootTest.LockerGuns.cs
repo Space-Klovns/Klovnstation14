@@ -1,8 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
-using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Interactions;
-using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 using System.Threading.Tasks;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Interactions;
 using Content.Server._KS14.NPC.Storage;
@@ -10,18 +8,20 @@ using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
+using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Interactions;
 using Content.Server.NPC.Systems;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
 using Content.Shared.Lock;
-using Content.Shared.Weapons.Ranged.Components;
-using Content.Shared.Weapons.Ranged.Systems;
 using Content.Shared.Storage.Components;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Tools.Components;
 using Content.Shared.Tools.Systems;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
+using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.NPC;
 
@@ -145,10 +145,11 @@ public sealed partial class KsOperativeHtnRootTest
     [Test]
     public async Task TestALockerThatFoolsItBecomesANoGo()
     {
-        EntityUid gunUid = default, lockerUid = default;
+        EntityUid gunUid = default, lockerUid = default, mobUid = default;
         var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
-            stage: (entManager, mobUid, gridUid) =>
+            stage: (entManager, stagedMobUid, gridUid) =>
             {
+                mobUid = stagedMobUid;
                 (gunUid, lockerUid) = StageLockerGun(entManager, mobUid, gridUid, LockerCase.LockedWithAccess);
                 var reader = entManager.GetComponent<AccessReaderComponent>(lockerUid);
                 // The originals, kept from the first change, still say Security.
@@ -158,7 +159,6 @@ public sealed partial class KsOperativeHtnRootTest
         Assert.That(plan.Tasks.Any(task => task.Operator is KsOpenGunStorageOperator), $"it should have believed in the locker, got: {Describe(plan)}");
 
         var entManager = Pair.Server.EntMan;
-        var mobUid = entManager.EntityQuery<HTNComponent>().First().Owner;
         await Pair.Server.WaitAssertion(() =>
         {
             var operatorTask = plan.Tasks.Select(task => task.Operator).OfType<KsOpenGunStorageOperator>().Single();

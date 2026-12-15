@@ -18,6 +18,7 @@ public sealed partial class KsContactInLineOfFireCon : KsBelievedContactCon
 
     protected override float GetBelievedScore(EntityUid ownerUid, EntityUid targetUid, EntityCoordinates believedCoordinates)
     {
+        // Half a tile past the radius, as the line-of-sight considerations do, for standing at a spot's edge.
         return _npcLineOfFireSystem.HasLineOfFire(ownerUid, believedCoordinates, Radius + 0.5f) ? 1f : 0f;
     }
 }

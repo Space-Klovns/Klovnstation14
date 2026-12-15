@@ -16,12 +16,23 @@ public sealed partial class NpcSquadCoverSystem
         Vector2i toTile,
         int maxWidth)
     {
+        return IsLaneNarrow(CreateAnalysis(walkerUid, grid), fromTile, toTile, maxWidth);
+    }
+
+    /// <summary>
+    ///     As <see cref="IsLaneNarrow(EntityUid, Entity{MapGridComponent}, Vector2i, Vector2i, int)"/>, reusing
+    ///         <paramref name="analysis"/>'s tile classification between candidates on its grid.
+    /// </summary>
+    internal bool IsLaneNarrow(RoomAnalysis analysis,
+        Vector2i fromTile,
+        Vector2i toTile,
+        int maxWidth)
+    {
         var delta = toTile - fromTile;
         var steps = Math.Max(Math.Abs(delta.X), Math.Abs(delta.Y));
         if (steps == 0)
             return false;
 
-        var analysis = CreateAnalysis(walkerUid, grid);
         var acrossY = Math.Abs(delta.X) >= Math.Abs(delta.Y);
         var across = acrossY ? new Vector2i(0, 1) : new Vector2i(1, 0);
 
