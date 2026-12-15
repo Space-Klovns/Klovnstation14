@@ -183,6 +183,28 @@ public sealed class KsCrewVehiclePinTest : KsCrewVehicleDriveTestBase
         });
     }
 
+    /// <summary>
+    ///     A hull turning on the spot has no linear speed, but it is not parked: before the rest wait is done it must
+    ///         not pin someone under it.
+    /// </summary>
+    [Test]
+    public async Task TurningHullIsNotAtRest()
+    {
+        var (hull, mob) = await SetUpAsync();
+        var pin = SComp<KsCrewVehiclePinComponent>(hull);
+        var transform = SEntMan.System<SharedTransformSystem>();
+        var step = pin.MoveReleaseAngle + Angle.FromDegrees(1);
+        var ticks = (int)((pin.RestTime + pin.CheckInterval * 4).TotalSeconds * TickRate);
+
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            await Server.WaitPost(() => transform.SetLocalRotation(hull, SComp<TransformComponent>(hull).LocalRotation + step));
+            await RunTicks(1);
+        }
+
+        await Server.WaitAssertion(() => Assert.That(IsPinned(mob), Is.False, "a turning hull pinned someone as if parked"));
+    }
+
     [TestCase("move")]
     [TestCase("turn")]
     public async Task MovingTheHullReleasesThePin(string how)

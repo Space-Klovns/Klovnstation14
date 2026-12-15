@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using Content.Shared._KS14.CrewVehicle.Ride;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared._KS14.Resist;
@@ -17,9 +18,11 @@ using Content.Shared.Movement.Events;
 using Content.Shared.Popups;
 using Content.Shared.Standing;
 using Content.Shared.Stunnable;
+using Content.Shared.Vehicle.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -51,10 +54,10 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
     [Dependency] private EntityQuery<KsCrewVehiclePinComponent> _pinQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehiclePinEscapedComponent> _escapedQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehiclePinnedComponent> _pinnedQuery = default!;
-    [Dependency] private EntityQuery<Ride.KsCrewVehicleRiderComponent> _riderQuery = default!;
+    [Dependency] private EntityQuery<KsCrewVehicleRiderComponent> _riderQuery = default!;
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
-    [Dependency] private EntityQuery<Content.Shared.Vehicle.Components.VehicleComponent> _vehicleQuery = default!;
-    [Dependency] private Robust.Shared.Physics.Systems.SharedPhysicsSystem _physicsSystem = default!;
+    [Dependency] private EntityQuery<VehicleComponent> _vehicleQuery = default!;
+    [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
 
     private static readonly ProtoId<AlertPrototype> PinnedAlert = "KsCrewVehiclePinned";
     private static readonly LocId PinnedPopup = "ks-crew-vehicle-pinned-under";
@@ -71,6 +74,7 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
 
     private readonly HashSet<Entity<MobStateComponent>> _candidates = new();
     private readonly List<EntityUid> _released = new();
+    private readonly List<EntityUid> _releasedHulls = new();
 
     /// <summary>
     ///     Whether <paramref name="mobUid"/> is pinned under any crew vehicle.
@@ -113,7 +117,8 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
         if (_netManager.IsServer)
         {
             _alertsSystem.ClearAlert(mob.Owner, PinnedAlert);
-            _popupSystem.PopupEntity(KsPopupMessage.Create(ReleasedPopup), mob.Owner, mob.Owner);
+            if (!mob.Comp.Escaped)
+                _popupSystem.PopupEntity(KsPopupMessage.Create(ReleasedPopup), mob.Owner, mob.Owner);
         }
     }
 
@@ -251,11 +256,12 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
         foreach (var hullUid in mob.Comp.WallHulls)
         {
             if (_pinQuery.TryComp(hullUid, out var pinComponent))
-                escaped.WallUntil = _gameTiming.CurTime + pinComponent.EscapeGraceTime;
+                escaped.WallUntil = TimeSpan.FromTicks(Math.Max(escaped.WallUntil.Ticks, (_gameTiming.CurTime + pinComponent.EscapeGraceTime).Ticks));
         }
 
         _popupSystem.PopupEntity(KsPopupMessage.Create(mob.Comp.UnderHulls.Count > 0 ? EscapedPopup : EscapedWallPopup),
             mob.Owner, mob.Owner);
+        mob.Comp.Escaped = true;
         RemComp<KsCrewVehiclePinnedComponent>(mob.Owner);
     }
 
@@ -273,13 +279,22 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
         var hullQuery = EntityQueryEnumerator<KsCrewVehiclePinComponent, PhysicsComponent, TransformComponent>();
         while (hullQuery.MoveNext(out var hullUid, out var pinComponent, out var body, out var hullTransform))
         {
-            if (body.LinearVelocity.Length() > pinComponent.RestSpeed)
+            // A hull turning or sliding by teleport has no speed, so the pose counts as well.
+            if (body.LinearVelocity.LengthSquared() > pinComponent.RestSpeed * pinComponent.RestSpeed ||
+                pinComponent.RestPose is { } restPose &&
+                HasMovedFrom(restPose, hullTransform, pinComponent))
             {
                 pinComponent.RestSince = null;
+                pinComponent.RestPose = null;
                 continue;
             }
 
-            pinComponent.RestSince ??= now;
+            if (pinComponent.RestSince == null)
+            {
+                pinComponent.RestSince = now;
+                pinComponent.RestPose = (hullTransform.LocalPosition, hullTransform.LocalRotation);
+            }
+
             if (now - pinComponent.RestSince.Value < pinComponent.RestTime || now < pinComponent.NextCheck)
                 continue;
 
@@ -294,7 +309,20 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
             if (pinnedComponent.LifeStage > ComponentLifeStage.Running)
                 continue;
 
-            var changed = pinnedComponent.UnderHulls.RemoveWhere(hullUid => ShouldRelease(mobUid, mobTransform, hullUid, pinnedComponent)) > 0;
+            _releasedHulls.Clear();
+            foreach (var hullUid in pinnedComponent.UnderHulls)
+            {
+                if (ShouldRelease(mobUid, mobTransform, hullUid, pinnedComponent))
+                    _releasedHulls.Add(hullUid);
+            }
+
+            var changed = _releasedHulls.Count > 0;
+            foreach (var hullUid in _releasedHulls)
+            {
+                ReleaseUnder(pinnedComponent, hullUid);
+            }
+
+
             changed |= pinnedComponent.WallHulls.RemoveWhere(hullUid => ShouldReleaseWall(mobUid, mobTransform, hullUid)) > 0;
             if (pinnedComponent.UnderHulls.Count + pinnedComponent.WallHulls.Count == 0 || !CanStillBePinned(mobUid))
             {
@@ -479,19 +507,31 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
             return true;
         }
 
-        if (pinned.Poses.TryGetValue(hullUid, out var pose))
-        {
-            var hullTransform = Transform(hullUid);
-            if ((hullTransform.LocalPosition - pose.Position).Length() > pinComponent.MoveReleaseDistance ||
-                Math.Abs(Angle.ShortestDistance(pose.Rotation, hullTransform.LocalRotation).Degrees) >
-                pinComponent.MoveReleaseAngle.Degrees)
-            {
-                return true;
-            }
-        }
+        if (pinned.Poses.TryGetValue(hullUid, out var pose) && HasMovedFrom(pose, Transform(hullUid), pinComponent))
+            return true;
 
         // Out from under it: dragged, thrown, teleported.
         return !IsUnderFootprint(mobUid, mobTransform, hullUid);
+    }
+
+    /// <summary>
+    ///     Whether the hull is further from <paramref name="pose"/> than it may be, in position or angle.
+    /// </summary>
+    private static bool HasMovedFrom((Vector2 Position, Angle Rotation) pose, TransformComponent hullTransform, KsCrewVehiclePinComponent pinComponent)
+    {
+        return (hullTransform.LocalPosition - pose.Position).LengthSquared() >
+               pinComponent.MoveReleaseDistance * pinComponent.MoveReleaseDistance ||
+               Math.Abs(Angle.ShortestDistance(pose.Rotation, hullTransform.LocalRotation).Degrees) >
+               pinComponent.MoveReleaseAngle.Degrees;
+    }
+
+    /// <summary>
+    ///     A hull stops pinning them: it no longer holds them, and its pose is forgotten with it.
+    /// </summary>
+    private static void ReleaseUnder(KsCrewVehiclePinnedComponent pinned, EntityUid hullUid)
+    {
+        pinned.UnderHulls.Remove(hullUid);
+        pinned.Poses.Remove(hullUid);
     }
 
     private bool IsUnderFootprint(EntityUid mobUid, TransformComponent mobTransform, EntityUid hullUid)

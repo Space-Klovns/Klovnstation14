@@ -53,9 +53,17 @@ ks-crew-vehicle-pinned-others = { CAPITALIZE($vehicle) } придавливае�
 ks-crew-vehicle-pin-released = Вас больше не придавливает.
 ks-crew-vehicle-pin-escaped = Вы выбираетесь из-под машины.
 ks-crew-vehicle-pin-escaping = Вы начинаете выбираться из-под машины.
-ks-crew-vehicle-pinned-examine = { CAPITALIZE(SUBJECT($victim)) } [color=red]придавлен { $vehicle }[/color].
+ks-crew-vehicle-pinned-examine = { CAPITALIZE(SUBJECT($victim)) } [color=red]{ GENDER($victim) ->
+    [female] придавлена
+    [epicene] придавлены
+   *[other] придавлен
+} { $vehicle }[/color].
 ks-crew-vehicle-pinned-wall = { CAPITALIZE($vehicle) } прижимает вас к стене!
 ks-crew-vehicle-pinning = Вы прижимаете { $victim } к стене.
 ks-crew-vehicle-pin-escaping-wall = Вы начинаете выбираться из-под машины, прижавшей вас к стене.
 ks-crew-vehicle-pin-escaped-wall = Вы вырываетесь из-под машины.
-ks-crew-vehicle-pinned-wall-examine = { CAPITALIZE(SUBJECT($victim)) } [color=red]прижат к стене { $vehicle }[/color].
+ks-crew-vehicle-pinned-wall-examine = { CAPITALIZE(SUBJECT($victim)) } [color=red]{ GENDER($victim) ->
+    [female] прижата
+    [epicene] прижаты
+   *[other] прижат
+} к стене { $vehicle }[/color].

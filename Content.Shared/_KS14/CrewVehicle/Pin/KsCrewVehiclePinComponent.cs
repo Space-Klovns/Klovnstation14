@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared.Damage;
 using Robust.Shared.GameStates;
 
@@ -106,6 +107,14 @@ public sealed partial class KsCrewVehiclePinComponent : Component
 
     [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan? RestSince;
+
+    /// <summary>
+    ///     Where the hull was, relative to its parent, when <see cref="RestSince"/> began. A hull turning on the spot
+    ///         has no speed, but it is not at rest: moving past the release distance or angle from here starts the wait
+    ///         again.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public (Vector2 Position, Angle Rotation)? RestPose;
 
     [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan NextCheck;

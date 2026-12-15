@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared.DoAfter;
 using Robust.Shared.GameStates;
 
@@ -32,11 +33,17 @@ public sealed partial class KsCrewVehiclePinnedComponent : Component
     ///     Where each hull was, relative to its parent, when it pinned them. Server only: it alone releases.
     /// </summary>
     [ViewVariables]
-    public Dictionary<EntityUid, (System.Numerics.Vector2 Position, Angle Rotation)> Poses = new();
+    public Dictionary<EntityUid, (Vector2 Position, Angle Rotation)> Poses = new();
 
     /// <summary>
     ///     The escape under way, if any. Server only.
     /// </summary>
     [ViewVariables]
     public DoAfterId? Escape;
+
+    /// <summary>
+    ///     Set while they break free, so their release is not announced a second time. Server only.
+    /// </summary>
+    [ViewVariables]
+    public bool Escaped;
 }
