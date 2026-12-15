@@ -1,12 +1,13 @@
 using Content.Shared.Audio;
 using Robust.Shared.Audio;
+using Robust.Shared.GameStates;
 
-namespace Content.Server.Gatherable.Components;
+namespace Content.Shared.Gatherable.Components;
 
 /// <summary>
 /// Plays the specified sound when this entity is gathered.
 /// </summary>
-[RegisterComponent, Access(typeof(GatherableSystem))]
+[RegisterComponent, NetworkedComponent, Access(typeof(GatherableSystem))]
 public sealed partial class SoundOnGatherComponent : Component
 {
     [ViewVariables(VVAccess.ReadWrite), DataField("sound")]
