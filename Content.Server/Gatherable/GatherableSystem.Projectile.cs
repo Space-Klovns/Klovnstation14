@@ -1,5 +1,5 @@
 using Content.Server.Gatherable.Components;
-using Content.Server.Projectiles;
+using Content.Shared._Trauma.Projectiles; // KS14
 using Content.Shared.Projectiles;
 using Robust.Shared.Physics.Events;
 
@@ -9,7 +9,7 @@ public sealed partial class GatherableSystem
 {
     private void InitializeProjectile()
     {
-        SubscribeLocalEvent<GatheringProjectileComponent, StartCollideEvent>(OnProjectileCollide, before: [typeof(ProjectileSystem)]);
+        SubscribeLocalEvent<GatheringProjectileComponent, StartCollideEvent>(OnProjectileCollide, after: [typeof(PredictedProjectileSystem)] /* KS14: was before ProjectileSystem, which no longer handles StartCollide; the reset must follow the hit */);
     }
 
     private void OnProjectileCollide(Entity<GatheringProjectileComponent> gathering, ref StartCollideEvent args)

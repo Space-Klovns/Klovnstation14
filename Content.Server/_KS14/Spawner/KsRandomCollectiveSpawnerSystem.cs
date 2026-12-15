@@ -48,7 +48,10 @@ public sealed partial class KsRandomCollectiveSpawnerSystem : EntitySystem
     private void OnScopeMapInit(Entity<KsRandomCollectiveScopeComponent> entity, ref MapInitEvent args)
     {
         if (entity.Comp.Spawners.Count == 0)
-            goto fuck;
+        {
+            RemComp(entity, entity.Comp);
+            return;
+        }
 
         foreach (var (spawnedEntProtoId, spawnerUids) in entity.Comp.Spawners)
         {
@@ -65,7 +68,6 @@ public sealed partial class KsRandomCollectiveSpawnerSystem : EntitySystem
             Spawn(spawnedEntProtoId, spawnCoordinates);
         }
 
-    fuck:
         RemComp(entity, entity.Comp);
     }
 }

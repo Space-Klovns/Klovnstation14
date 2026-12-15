@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Server.Decals;
+using System.Linq;
 using Content.Server.Parallax;
 using Content.Shared.Parallax.Biomes;
 using Robust.Server.GameObjects;
@@ -13,8 +14,7 @@ namespace Content.Server._KS14.GridSpawner;
 
 public sealed partial class KsGridSpawnerSystem : EntitySystem
 {
-    // Smimsh used to run here at MapInit; it grew biome snow under the whole station (ReserveTiles), so
-    // KsClearBiomeUnderGrid clears and reserves the grid's area instead, as soon as the grid is loaded.
+    // Loads the grid its spawner names, then keeps the planet's biome off the grid's area.
     [Dependency] private IRobustRandom _robustRandom = default!;
     [Dependency] private MapLoaderSystem _mapLoaderSystem = default!;
     [Dependency] private TransformSystem _transformSystem = default!;
@@ -40,9 +40,6 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
 
     private void Doit(Entity<KsGridSpawnerComponent, TransformComponent?> entity)
     {
-        if (entity.Comp1.SpawnedGridUid is { })
-            return;
-
         var transformComponent = entity.Comp2 ?? Transform(entity);
         var position = _transformSystem.GetWorldPosition(transformComponent);
 
@@ -66,7 +63,6 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
 
         if (_mapLoaderSystem.TryLoadGrid(transformComponent.MapID, entity.Comp1.Path, out var gridEntity, offset: position, rot: rotation))
         {
-            entity.Comp1.SpawnedGridUid = gridEntity;
             KsClearBiomeUnderGrid(transformComponent.MapUid, gridEntity.Value.Owner);
         }
 
@@ -83,7 +79,7 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
     {
         if (mapUid is not { } planetUid ||
             !TryComp<BiomeComponent>(planetUid, out var biomeComponent) ||
-            !TryComp<MapGridComponent>(planetUid, out var planetGrid) ||
+            !HasComp<MapGridComponent>(planetUid) ||
             !TryComp<MapGridComponent>(gridUid, out var spawnedGrid))
             return;
 
@@ -110,19 +106,6 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
             }
         }
 
-        // Marks each tile as modified, which is what stops LoadChunk generating there.
-        var reservedTiles = new List<(Vector2i Index, Tile Tile)>();
-        foreach (var index in affectedIndices)
-        {
-            reservedTiles.Clear();
-            _biomeSystem.ReserveTiles(
-                planetUid,
-                Box2.FromDimensions(index.X + 0.1f, index.Y + 0.1f, 0.8f, 0.8f),
-                reservedTiles,
-                biomeComponent,
-                planetGrid);
-        }
-
         // Entities first: emptying a tile unanchors what stands on it.
         // Looked up by the covered tiles' boxes so big things (wrecks) overlapping them go too.
         var intersecting = new HashSet<EntityUid>();
@@ -147,12 +130,6 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
             QueueDel(intersectingEntity);
         }
 
-        var emptiedTiles = new List<(Vector2i, Tile)>();
-        foreach (var index in affectedIndices)
-        {
-            _decalSystem.KsRemoveDecalsIntersecting(planetUid, Box2.FromDimensions(index.X, index.Y, 1f, 1f));
-        }
-
         // Only what lies under the grid is emptied; the ring keeps its plain biome tile.
         var underGrid = new HashSet<Vector2i>();
         foreach (var box in coveredBoxes)
@@ -162,12 +139,17 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
             {
                 for (var y = (int)MathF.Floor(shrunk.Bottom); y < (int)MathF.Ceiling(shrunk.Top); y++)
                 {
-                    if (underGrid.Add(new Vector2i(x, y)))
-                        emptiedTiles.Add((new Vector2i(x, y), Tile.Empty));
+                    underGrid.Add(new Vector2i(x, y));
                 }
             }
         }
 
-        _mapSystem.SetTiles(planetUid, planetGrid, emptiedTiles);
+        foreach (var index in affectedIndices)
+        {
+            _decalSystem.KsRemoveDecalsIntersecting(planetUid, Box2.FromDimensions(index.X, index.Y, 1f, 1f));
+        }
+
+        // Marking each tile as modified is what stops LoadChunk generating there.
+        _biomeSystem.KsReserveTiles(planetUid, affectedIndices.Union(underGrid), underGrid);
     }
 }

@@ -3,13 +3,13 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Spawner;
 using System.IO;
 using System.Linq;
-using Serilog.Events;
 using Robust.Shared.EntitySerialization;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.RandomCollective;
@@ -56,26 +56,29 @@ public sealed class KsRandomCollectiveScopeTest : GameTest
 
             using var reader = new StringReader(writer.ToString());
             var options = DeserializationOptions.Default with { InitializeMaps = true };
-            Assert.That(SEntMan.System<MapLoaderSystem>().TryLoadGrid(reader, "ks-collective-test", out var loadedMap, out var loadedGrid, options),
+            Assert.That(SEntMan.System<MapLoaderSystem>().TryLoadGrid(reader, "ks-collective-test", out var loadedMap, out _, options),
                 Is.True);
-            
+
             SEntMan.DeleteEntity(loadedMap!.Value.Owner);
         });
     }
 
-    private const string SpawnerId = "KsRandomCollectiveTestSpawner";
-    private const string SpawnedId = "KsRandomCollectiveTestSpawned";
+    private const string SpawnerPrototype = "KsRandomCollectiveTestSpawner";
+    private const string SpawnedPrototype = "KsRandomCollectiveTestSpawned";
+
+    private readonly EntProtoId _spawnerId = SpawnerPrototype;
+    private readonly EntProtoId _spawnedId = SpawnedPrototype;
 
     [TestPrototypes]
     private const string Prototypes = $@"
 - type: entity
-  id: {SpawnedId}
+  id: {SpawnedPrototype}
 
 - type: entity
-  id: {SpawnerId}
+  id: {SpawnerPrototype}
   components:
   - type: KsRandomCollectiveSpawner
-    protoId: {SpawnedId}
+    protoId: {SpawnedPrototype}
 ";
 
     /// <summary>
@@ -93,22 +96,21 @@ public sealed class KsRandomCollectiveScopeTest : GameTest
             mapSystem.SetTile(grid, new Vector2i(0, 0), new Tile(1));
 
             EntityUid spawner = default;
-            Assert.DoesNotThrow(() => spawner = SEntMan.SpawnEntity(SpawnerId, new EntityCoordinates(grid.Owner, 0.5f, 0.5f)));
+            Assert.DoesNotThrow(() => spawner = SEntMan.SpawnEntity(_spawnerId, new EntityCoordinates(grid.Owner, 0.5f, 0.5f)));
 
             Assert.That(SEntMan.TryGetComponent<KsRandomCollectiveScopeComponent>(grid.Owner, out var scope), Is.True);
-            Assert.That(scope!.Spawners[SpawnedId], Does.Contain(spawner));
+            Assert.That(scope!.Spawners[_spawnedId], Does.Contain(spawner));
 
             SEntMan.DeleteEntity(mapUid);
         });
     }
 
     /// <summary>
-    ///     A spawner that moves off the grid is not taken out of the scope when it is deleted (its scope is worked out
-    ///         from where it is), so the scope can name a deleted entity. Saving and loading such a map, then running
-    ///         its map init, must neither throw nor pick the deleted spawner.
+    ///     A spawner that moved off its scope's grid and was deleted is no longer listed in the scope. Saving and
+    ///         loading such a map, then running its map init, neither throws nor picks the deleted spawner.
     /// </summary>
     [Test]
-    public async Task TestScopeNamingDeletedSpawnerSurvivesSaveLoadAndMapInit()
+    public async Task TestMovedAndDeletedSpawnerLeavesItsScopeAndSurvivesSaveLoadAndMapInit()
     {
         await Server.WaitPost(() =>
         {
@@ -118,30 +120,22 @@ public sealed class KsRandomCollectiveScopeTest : GameTest
             var grid = mapSystem.CreateGridEntity(mapId);
             mapSystem.SetTile(grid, new Vector2i(0, 0), new Tile(1));
 
-            var kept = SEntMan.SpawnEntity(SpawnerId, new EntityCoordinates(grid.Owner, 0.5f, 0.5f));
-            var removed = SEntMan.SpawnEntity(SpawnerId, new EntityCoordinates(grid.Owner, 0.5f, 0.5f));
-            Assert.That(SEntMan.GetComponent<KsRandomCollectiveScopeComponent>(grid.Owner).Spawners[SpawnedId], Does.Contain(removed));
+            var kept = SEntMan.SpawnEntity(_spawnerId, new EntityCoordinates(grid.Owner, 0.5f, 0.5f));
+            var removed = SEntMan.SpawnEntity(_spawnerId, new EntityCoordinates(grid.Owner, 0.5f, 0.5f));
+            var scope = SEntMan.GetComponent<KsRandomCollectiveScopeComponent>(grid.Owner);
+            Assert.That(scope.Spawners[_spawnedId], Does.Contain(removed));
 
             transformSystem.SetCoordinates(removed, new EntityCoordinates(mapUid, 5f, 5f));
             SEntMan.DeleteEntity(removed);
 
-            // Saving a reference to the deleted spawner is an error the serializer reports; that is the old crash's first half.
-            bool Judge(string sawmillName, LogEvent message) =>
-                sawmillName == "entity_serializer" && message.RenderMessage().Contains("deleted entity");
+            Assert.That(scope.Spawners[_spawnedId], Does.Not.Contain(removed), "the deleted spawner is still listed in its scope");
+            Assert.That(scope.Spawners[_spawnedId], Does.Contain(kept));
 
             var writer = new StringWriter();
-            Pair.ServerLogHandler.JudgeLog += Judge;
-            try
-            {
-                Assert.That(SEntMan.System<MapLoaderSystem>().TrySaveGrid(grid.Owner, writer), Is.True);
-            }
-            finally
-            {
-                Pair.ServerLogHandler.JudgeLog -= Judge;
-            }
+            Assert.That(SEntMan.System<MapLoaderSystem>().TrySaveGrid(grid.Owner, writer), Is.True);
 
             using var reader = new StringReader(writer.ToString());
-            Assert.That(SEntMan.System<MapLoaderSystem>().TryLoadGrid(reader, "ks-collective-test", out var loadedMap, out var loadedGrid,
+            Assert.That(SEntMan.System<MapLoaderSystem>().TryLoadGrid(reader, "ks-collective-test", out var loadedMap, out _,
                 DeserializationOptions.Default with { InitializeMaps = true }), Is.True);
 
             // The kept spawner of the original map is untouched by any of that and still registered with its scope.
@@ -152,10 +146,10 @@ public sealed class KsRandomCollectiveScopeTest : GameTest
     }
 
     /// <summary>
-    ///     The same dangling entry, without a save: the scope's map init skips it and still spawns from the live spawner.
+    ///     The same moved and deleted spawner, without a save: the scope's map init spawns from the live spawner only.
     /// </summary>
     [Test]
-    public async Task TestMapInitSkipsDeletedSpawnerAndUsesLiveOne()
+    public async Task TestMapInitUsesTheLiveSpawnerAfterAnotherWasMovedAndDeleted()
     {
         await Server.WaitPost(() =>
         {
@@ -165,14 +159,14 @@ public sealed class KsRandomCollectiveScopeTest : GameTest
             var grid = mapSystem.CreateGridEntity(mapId);
             mapSystem.SetTile(grid, new Vector2i(0, 0), new Tile(1));
 
-            var kept = SEntMan.SpawnEntity(SpawnerId, new EntityCoordinates(grid.Owner, 0.5f, 0.5f));
-            var removed = SEntMan.SpawnEntity(SpawnerId, new EntityCoordinates(grid.Owner, 0.5f, 0.5f));
+            var kept = SEntMan.SpawnEntity(_spawnerId, new EntityCoordinates(grid.Owner, 0.5f, 0.5f));
+            var removed = SEntMan.SpawnEntity(_spawnerId, new EntityCoordinates(grid.Owner, 0.5f, 0.5f));
             transformSystem.SetCoordinates(removed, new EntityCoordinates(mapUid, 5f, 5f));
             SEntMan.DeleteEntity(removed);
 
             Assert.DoesNotThrow(() => mapSystem.InitializeMap(mapId));
             Assert.That(SEntMan.IsQueuedForDeletion(kept), "the live spawner was used up");
-            Assert.That(SEntMan.AllEntities<MetaDataComponent>().Count(entity => SEntMan.GetComponent<MetaDataComponent>(entity).EntityPrototype?.ID == SpawnedId), Is.EqualTo(1));
+            Assert.That(SEntMan.AllEntities<MetaDataComponent>().Count(entity => SEntMan.GetComponent<MetaDataComponent>(entity).EntityPrototype?.ID == SpawnedPrototype), Is.EqualTo(1));
 
             SEntMan.DeleteEntity(mapUid);
         });

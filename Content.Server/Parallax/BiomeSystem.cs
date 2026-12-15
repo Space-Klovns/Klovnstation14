@@ -405,7 +405,7 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
 
         _activeChunks.Clear();
         _markerChunks.Clear();
-        _ksLoaders.Clear(); // KS14: biomes that skipped loading this tick must not keep last tick's loaders
+        KsReleaseLoaders(); // KS14: biomes that skipped loading this tick must not keep last tick's loaders
     }
 
     private void AddChunksInRange(BiomeComponent biome, Vector2 worldPos)

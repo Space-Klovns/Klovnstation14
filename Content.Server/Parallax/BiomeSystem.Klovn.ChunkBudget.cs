@@ -1,10 +1,11 @@
-using System.Numerics;
 using System.Diagnostics;
+using System.Numerics;
 using Content.Shared._KS14.CCVar;
 using Content.Shared.Parallax.Biomes;
 using Content.Shared.Parallax.Biomes.Markers;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server.Parallax;
 
@@ -15,6 +16,11 @@ public sealed partial class BiomeSystem
     ///     This tick's loader positions per biome, to load the chunk under each at once and order the rest.
     /// </summary>
     private readonly Dictionary<BiomeComponent, List<Vector2>> _ksLoaders = new();
+
+    /// <summary>
+    ///     Loader lists not in use, so a tick doesn't allocate one per biome.
+    /// </summary>
+    private readonly Stack<List<Vector2>> _ksLoaderListPool = new();
 
     private float _ksChunkBudgetMs;
 
@@ -29,7 +35,7 @@ public sealed partial class BiomeSystem
     {
         if (!_ksLoaders.TryGetValue(biome, out var loaders))
         {
-            loaders = new List<Vector2>();
+            loaders = _ksLoaderListPool.Count > 0 ? _ksLoaderListPool.Pop() : new List<Vector2>();
             _ksLoaders[biome] = loaders;
         }
 
@@ -49,6 +55,69 @@ public sealed partial class BiomeSystem
         int seed)
     {
         _ksLoaders.Remove(component, out var loaders);
+        try
+        {
+            KsLoadActiveChunksFrom(component, gridUid, grid, active, seed, loaders);
+        }
+        finally
+        {
+            if (loaders != null)
+            {
+                loaders.Clear();
+                _ksLoaderListPool.Push(loaders);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     How many chunks of a marker layer have been built, for tests that need to observe the budget without
+    ///         reaching into the component's marker dictionaries.
+    /// </summary>
+    public int KsCountLoadedMarkers(BiomeComponent component, ProtoId<BiomeMarkerLayerPrototype> layer)
+    {
+        return component.LoadedMarkers.TryGetValue(layer, out var chunks) ? chunks.Count : 0;
+    }
+
+    /// <summary>
+    ///     Copies the loaded chunk set into <paramref name="target"/> for tests that watch a budget drain.
+    /// </summary>
+    public void KsCopyLoadedChunks(BiomeComponent component, HashSet<Vector2i> target)
+    {
+        target.Clear();
+        target.UnionWith(component.LoadedChunks);
+    }
+
+    /// <summary>
+    ///     Whether the loaded chunk set still matches the copy <paramref name="previous"/>.
+    /// </summary>
+    public bool KsLoadedChunksMatch(BiomeComponent component, HashSet<Vector2i> previous)
+    {
+        return component.LoadedChunks.SetEquals(previous);
+    }
+
+    /// <summary>
+    ///     Returns every loader list to the pool. Called when the tick's loaders are done with, including those of
+    ///         biomes that skipped loading.
+    /// </summary>
+    private void KsReleaseLoaders()
+    {
+        foreach (var loaders in _ksLoaders.Values)
+        {
+            loaders.Clear();
+            _ksLoaderListPool.Push(loaders);
+        }
+
+        _ksLoaders.Clear();
+    }
+
+    private void KsLoadActiveChunksFrom(
+        BiomeComponent component,
+        EntityUid gridUid,
+        MapGridComponent grid,
+        HashSet<Vector2i> active,
+        int seed,
+        List<Vector2>? loaders)
+    {
         var budgetMs = _ksChunkBudgetMs;
 
         var watch = Stopwatch.StartNew();
@@ -97,7 +166,7 @@ public sealed partial class BiomeSystem
         foreach (var (chunk, _) in _ksPendingChunks)
         {
             // Without a loader's chunk to load this tick, one chunk always goes ahead so the queue drains.
-            if (watch.Elapsed.TotalMilliseconds >= budgetMs && (loadedUnderLoader || budgetMs <= 0f))
+            if (watch.Elapsed.TotalMilliseconds >= budgetMs && loadedUnderLoader)
                 break;
 
             KsLoadOneChunk(component, gridUid, grid, chunk, seed);

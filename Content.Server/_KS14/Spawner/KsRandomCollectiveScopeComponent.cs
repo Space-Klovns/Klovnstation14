@@ -2,7 +2,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Spawner;
 
-[RegisterComponent]
+[RegisterComponent, Access(typeof(KsRandomCollectiveSpawnerSystem), Other = AccessPermissions.Read)]
 public sealed partial class KsRandomCollectiveScopeComponent : Component
 {
     /// <summary>

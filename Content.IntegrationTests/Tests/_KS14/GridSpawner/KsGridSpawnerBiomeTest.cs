@@ -6,6 +6,7 @@ using Content.Server._KS14.GridSpawner;
 using Content.Server.Decals;
 using Content.Server.Parallax;
 using Content.Shared.Parallax.Biomes;
+using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -24,7 +25,12 @@ public sealed class KsGridSpawnerBiomeTest : GameTest
 {
     private static readonly ProtoId<BiomeTemplatePrototype> BiomeTemplate = "Snow";
     private static readonly EntProtoId SpawnerPrototype = "KsGridSpawnerMarkerGeneric";
-    private static readonly ResPath GridPath = new("/Maps/_KS14/saltern_station.yml");
+
+    // An L: two arms with the concave area between them, written to the user data folder by the test.
+    private static readonly ResPath SavedGridPath = new("/ks-grid-spawner-test-l.yml");
+    private static readonly ResPath GridPath = SavedGridPath;
+    private const int ArmLength = 12;
+    private const int ArmWidth = 2;
 
     [Test]
     public async Task GridSpawnedAfterChunksLoadedHasNoBiomeInside() => await Run(spawnBeforeChunks: false);
@@ -52,6 +58,23 @@ public sealed class KsGridSpawnerBiomeTest : GameTest
             biomeSystem.EnsurePlanet(planetUid, server.ProtoMan.Index(BiomeTemplate), seed: 1);
             player = entMan.SpawnEntity(null, new MapCoordinates(0f, 0f, map.MapId));
             server.PlayerMan.SetAttachedEntity(ServerSession!, player);
+        });
+
+        await server.WaitPost(() =>
+        {
+            var lMap = mapSystem.CreateMap(out var lMapId, runMapInit: false);
+            var lGrid = mapSystem.CreateGridEntity(lMapId);
+            for (var along = 0; along < ArmLength; along++)
+            {
+                for (var across = 0; across < ArmWidth; across++)
+                {
+                    mapSystem.SetTile(lGrid, new Vector2i(along, across), new Tile(1));
+                    mapSystem.SetTile(lGrid, new Vector2i(across, along), new Tile(1));
+                }
+            }
+
+            Assert.That(entMan.System<MapLoaderSystem>().TrySaveGrid(lGrid.Owner, SavedGridPath), "could not save the test grid");
+            entMan.DeleteEntity(lMap);
         });
 
         async Task SpawnStation()
@@ -144,7 +167,7 @@ public sealed class KsGridSpawnerBiomeTest : GameTest
             }
 
             Assert.That(edgeTile, Is.Not.Null, "no tile just outside the grid to test against");
-            Assert.That(best, Is.Not.Null, "the grid has no concave area to test against");
+            Assert.That(best, Is.Not.Null, "the test grid has no concave area to test against");
             farTile = best;
             transformSystem.SetWorldPosition(player, new Vector2(best!.Value.X + 0.5f, best.Value.Y + 0.5f));
         });
