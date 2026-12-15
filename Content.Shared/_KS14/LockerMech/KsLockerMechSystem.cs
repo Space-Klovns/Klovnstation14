@@ -98,11 +98,8 @@ public sealed partial class KsLockerMechSystem : EntitySystem
         if (!_net.IsServer)
             return;
 
-        // TODO KS14 UPSTREAM: the self-stun is server-only, not predicted. TryAddStunDuration in the
-        // IsFirstTimePredicted path sets the pilot's InputMover.CanMove = false, but the stun's expiry is
-        // not predicted, so the client never restores CanMove and WASD stops moving the mech until the
-        // pilot re-boards (SetRelay -> UpdateCanMove). Server-only, the stun's end ships CanMove = true
-        // through component state.
+        // Server-authoritative self-stun: the pilot's stun gates the mech's movement through
+        // InputMover.CanMove, so it round-trips through component state rather than being predicted.
         _stunSystem.TryAddStunDuration(ev.User, entity.Comp.Recovery);
 
         var victims = _lookupSystem.GetEntitiesInRange(landing, entity.Comp.VictimRange);

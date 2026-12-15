@@ -13,6 +13,7 @@ using Content.Shared.FixedPoint;
 using Content.Shared.Gravity;
 using Content.Shared.Mech.Components;
 using Content.Shared.Mech.EntitySystems;
+using Content.Shared.Movement.Components;
 using Content.Shared.Stunnable;
 using Content.Shared.StatusEffectNew;
 using Content.Shared.Vehicle.Systems;
@@ -485,5 +486,35 @@ public sealed class KsLockerMechTipPredictionTest : InteractionTest
             Assert.That(Vector2.Distance(ServerMechPosition(mechUid), origin), Is.LessThan(0.05f),
                 "the blocked tip moved the mech");
         });
+    }
+
+    /// <summary>
+    ///     Once the recovery stun expires, the pilot's CanMove is restored so they can keep moving the mech
+    ///     (a stun removed while inside a RequiresHands vehicle must not re-lock CanMove).
+    /// </summary>
+    [Test]
+    public async Task PilotRegainsMovementAfterRecoveryStunExpires()
+    {
+        await FillFloor();
+        var (mechUid, actionUid) = await BoardMech();
+
+        var target = new EntityCoordinates(MapData.Grid, 1.5f, 0.5f);
+        var landing = Vector2.Zero;
+        await Server.WaitPost(() => landing = Transform.ToMapCoordinates(target).Position);
+
+        await RequestTip(actionUid, target);
+        Assert.That(await WaitForServerMechAt(mechUid, landing),
+            "the mech never reached the landing after the tip's wind-up");
+
+        var canMove = false;
+        var ticks = SecondsToTicks(6f);
+        for (var tick = 0; tick < ticks && !canMove; tick++)
+        {
+            await RunTicks(1);
+            await Server.WaitPost(() =>
+                canMove = SEntMan.GetComponent<InputMoverComponent>(SPlayer).CanMove);
+        }
+
+        Assert.That(canMove, "the pilot's CanMove was not restored after the recovery stun expired");
     }
 }
