@@ -26,7 +26,7 @@ namespace Content.IntegrationTests.Tests._KS14.Mining;
 
 /// <summary>
 ///     Predicted gathering: direct activation and a kept plasma-cutter bolt both gather on the predicting client ahead
-///         of the server, with deterministic loot (same prototype and offset on both sides), the rock staying hidden
+///         of the server, with deterministic loot (same prototype and offset on both sides), the rock deleted/detached
 ///         until the server deletes it, placeholders handed over to the server's loot, and no duplicate sounds.
 /// </summary>
 [TestOf(typeof(GatherableSystem))]
@@ -269,13 +269,11 @@ public sealed class KsPredictedGatheringTest : InteractionTest
     private static Vector2 MapPosition(IEntityManager entMan, EntityUid uid)
         => entMan.System<SharedTransformSystem>().GetMapCoordinates(uid).Position;
 
-    private static bool IsHiddenOnClient(IEntityManager entMan, EntityUid clientRock)
+    private static bool IsDetachedOnClient(IEntityManager entMan, EntityUid clientRock)
     {
-        return entMan.EntityExists(clientRock) &&
-               !entMan.IsQueuedForDeletion(clientRock) &&
-               entMan.HasComponent<KsPredictedGatheredComponent>(clientRock) &&
-               entMan.TryGetComponent<SpriteComponent>(clientRock, out var sprite) &&
-               !sprite.Visible;
+        return entMan.IsQueuedForDeletion(clientRock) ||
+               (entMan.TryGetComponent<MetaDataComponent>(clientRock, out var meta) &&
+                (meta.Flags & MetaDataFlags.Detached) != 0);
     }
 
     private static List<(EntityUid Uid, string Proto, Vector2 Position)> CollectPlaceholders(IEntityManager entMan, MapId mapId)
@@ -469,6 +467,7 @@ public sealed class KsPredictedGatheringTest : InteractionTest
         var placeholdersByProto = new List<(string Proto, Vector2 Position)>();
         var hiddenTicks = 0;
         var restoredBeforeServer = new List<int>();
+        var markerFirstSeen = new Dictionary<EntityUid, int>();
         var keptBoltContinued = false;
         var clientHeard = new Dictionary<EntityUid, HeardSound>();
         var serverHeard = new Dictionary<EntityUid, HeardSound>();
@@ -504,7 +503,10 @@ public sealed class KsPredictedGatheringTest : InteractionTest
                     if (CEntMan.EntityExists(clientRock) && CEntMan.HasComponent<KsPredictedGatheredComponent>(clientRock))
                     {
                         anyMarker = true;
-                        if (!IsHiddenOnClient(CEntMan, clientRock))
+                        if (!markerFirstSeen.ContainsKey(clientRock))
+                            markerFirstSeen[clientRock] = currentTick;
+                        // Deletion is queued outside the collision handler, so allow the marker's first tick.
+                        if (currentTick > markerFirstSeen[clientRock] && !IsDetachedOnClient(CEntMan, clientRock))
                             restoredBeforeServer.Add(currentTick);
                     }
                 }
@@ -583,8 +585,8 @@ public sealed class KsPredictedGatheringTest : InteractionTest
         Assert.Multiple(() =>
         {
             Assert.That(placeholdersByProto, Is.Not.Empty, "no client loot placeholder was ever seen, so this proves nothing");
-            Assert.That(clientPredictedBeforeServer, "the client never predicted the rock hidden with a placeholder");
-            Assert.That(hiddenTicks, Is.GreaterThan(0), "the server never had a rock the client was still hiding");
+            Assert.That(clientPredictedBeforeServer, "the client never predicted the rock deleted with a placeholder");
+            Assert.That(hiddenTicks, Is.GreaterThan(0), "the server never had a rock the client had already deleted");
             Assert.That(restoredBeforeServer, Is.Empty,
                 $"a gathered rock was restored on the client before the server deleted it, on ticks {string.Join(", ", restoredBeforeServer)}");
             Assert.That(keptBoltContinued, "the kept bolt did not continue through the gathered rock");
@@ -621,7 +623,7 @@ public sealed class KsPredictedGatheringTest : InteractionTest
             clientGibtonite = ToClient(gibtoniteNet);
         });
 
-        var sawClientRockHidden = false;
+        var sawClientRockDeleted = false;
         var clientPrimedBeforeServer = false;
         var serverPrimed = false;
         await Shoot(gunNet, Vector2.UnitX);
@@ -636,8 +638,11 @@ public sealed class KsPredictedGatheringTest : InteractionTest
             });
             await Client.WaitPost(() =>
             {
-                if (CEntMan.EntityExists(clientRock) && CEntMan.HasComponent<KsPredictedGatheredComponent>(clientRock))
-                    sawClientRockHidden = true;
+                if (CEntMan.EntityExists(clientRock) &&
+                    (CEntMan.HasComponent<KsPredictedGatheredComponent>(clientRock) || IsDetachedOnClient(CEntMan, clientRock)))
+                {
+                    sawClientRockDeleted = true;
+                }
 
                 if (!serverPrimed && CEntMan.EntityExists(clientGibtonite) &&
                     CEntMan.HasComponent<ActiveTimerTriggerComponent>(clientGibtonite))
@@ -656,7 +661,7 @@ public sealed class KsPredictedGatheringTest : InteractionTest
 
         Assert.Multiple(() =>
         {
-            Assert.That(sawClientRockHidden, "the client never hid the gathered rock, so this proves nothing about prediction");
+            Assert.That(sawClientRockDeleted, "the client never deleted the gathered rock, so this proves nothing about prediction");
             Assert.That(clientPrimedBeforeServer, Is.False, "the client primed the gibtonite before the server's state");
         });
     }
@@ -690,7 +695,7 @@ public sealed class KsPredictedGatheringTest : InteractionTest
             {
                 if (CEntMan.EntityExists(clientRock) &&
                     (CEntMan.HasComponent<KsPredictedGatheredComponent>(clientRock) ||
-                     !CEntMan.GetComponent<SpriteComponent>(clientRock).Visible))
+                     IsDetachedOnClient(CEntMan, clientRock)))
                 {
                     predictedAnything = true;
                 }

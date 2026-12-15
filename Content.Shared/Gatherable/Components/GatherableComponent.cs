@@ -1,3 +1,4 @@
+// KS14: moved from Content.Server/Gatherable/Components to Content.Shared/Gatherable/Components so gathering can be predicted.
 using Content.Shared.EntityTable.EntitySelectors;
 using Content.Shared.Whitelist;
 using Robust.Shared.GameStates;

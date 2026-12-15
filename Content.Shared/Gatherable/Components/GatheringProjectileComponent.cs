@@ -1,3 +1,4 @@
+// KS14: moved from Content.Server/Gatherable/Components to Content.Shared/Gatherable/Components so gathering can be predicted.
 using Robust.Shared.GameStates;
 
 namespace Content.Shared.Gatherable.Components;

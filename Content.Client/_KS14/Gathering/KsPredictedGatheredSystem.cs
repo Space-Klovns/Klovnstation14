@@ -1,9 +1,8 @@
 using System.Numerics;
 using Content.Client._KS14.PredictedSpawning;
 using Content.Shared._KS14.Gathering;
-using Robust.Client.GameObjects;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
-using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Events;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
@@ -12,9 +11,9 @@ using Robust.Shared.Timing;
 namespace Content.Client._KS14.Gathering;
 
 /// <summary>
-///     Predicts the visible result of a kept projectile gathering a rock: the rock is hidden and stopped from colliding
-///         until its server deletion arrives, and its loot is spawned as a placeholder until the server's loot copy
-///         arrives and takes over.
+///     Predicts the visible result of a kept projectile gathering a rock: the rock is deleted with a predicted detach
+///         (and re-detached if a server state restores it) until its server deletion arrives, and its loot is spawned as
+///         a placeholder until the server's loot copy arrives and takes over.
 /// </summary>
 public sealed partial class KsPredictedGatheredSystem : KsSharedGatheringPredictionSystem
 {
@@ -29,21 +28,16 @@ public sealed partial class KsPredictedGatheredSystem : KsSharedGatheringPredict
     private const float HandoverDistance = 1f;
 
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private SpriteSystem _spriteSystem = default!;
-    [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsTilePlaceholderSystem _tilePlaceholderSystem = default!;
 
     [Dependency] private EntityQuery<KsPredictedGatheredComponent> _gatheredQuery = default!;
-    [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
-    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
 
     public override void Initialize()
     {
         base.Initialize();
 
-        // Before physics so the rock stops colliding before the next step; never from inside the collision handler,
-        //      where changing CanCollide would destroy contacts out from under the engine.
+        // Before physics, so a restored rock is detached again before it can collide or be drawn this tick.
         UpdatesBefore.Add(typeof(SharedPhysicsSystem));
         EntityManager.EntityInitialized += OnEntityInitialized;
     }
@@ -54,22 +48,15 @@ public sealed partial class KsPredictedGatheredSystem : KsSharedGatheringPredict
         EntityManager.EntityInitialized -= OnEntityInitialized;
     }
 
-    public override void MarkKeptGathered(EntityUid gathered)
+    public override void DeleteKeptGathered(EntityUid gathered)
     {
         if (TerminatingOrDeleted(gathered))
             return;
 
         if (!_gatheredQuery.TryComp(gathered, out var marker))
-        {
             marker = AddComp<KsPredictedGatheredComponent>(gathered);
-            marker.SpriteWasVisible = _spriteQuery.TryComp(gathered, out var sprite) && sprite.Visible;
-            marker.CollisionWasEnabled = _physicsQuery.TryComp(gathered, out var physics) && physics.CanCollide;
-        }
 
         marker.ExpiryTime = _gameTiming.CurTime + PredictionLifetime;
-
-        if (_spriteQuery.TryComp(gathered, out var spriteComponent))
-            _spriteSystem.SetVisible((gathered, spriteComponent), false);
     }
 
     public override void SpawnKeptLoot(EntProtoId prototype, EntityCoordinates coordinates)
@@ -78,8 +65,7 @@ public sealed partial class KsPredictedGatheredSystem : KsSharedGatheringPredict
     }
 
     /// <summary>
-    ///     Stops further collisions with a marked rock immediately; <see cref="Update"/> turns its body off outside the
-    ///         collision handler.
+    ///     Keeps anything from hitting the rock in the tick before its queued deletion detaches it.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnPreventCollide(Entity<KsPredictedGatheredComponent> entity, ref PreventCollideEvent args)
@@ -97,33 +83,18 @@ public sealed partial class KsPredictedGatheredSystem : KsSharedGatheringPredict
         {
             if (curTime >= marker.ExpiryTime)
             {
-                Restore(uid, marker);
-                // Deferred while enumerating this component's storage, as the removal would otherwise mutate it.
+                // Stop deleting it; the server's next state restores it if the gather was refused.
                 RemCompDeferred<KsPredictedGatheredComponent>(uid);
                 continue;
             }
 
-            // Re-asserted each tick: a state may put the sprite back before the server's deletion arrives.
-            if (_spriteQuery.TryComp(uid, out var spriteComponent) && spriteComponent.Visible)
-                _spriteSystem.SetVisible((uid, spriteComponent), false);
+            if ((MetaData(uid).Flags & MetaDataFlags.Detached) != 0 || EntityManager.IsQueuedForDeletion(uid))
+                continue;
 
-            if (marker.CollisionWasEnabled &&
-                _physicsQuery.TryComp(uid, out var physicsComponent) &&
-                physicsComponent.CanCollide)
-            {
-                // Not dirtying a networked component from a kept prediction; re-asserted until the entity is gone.
-                _physicsSystem.SetCanCollide(uid, false, dirty: false, body: physicsComponent);
-            }
+            // Queueing deletion of a networked entity is a predicted detach; a later server state may put it back,
+            //      so do it again until the server's own deletion arrives. Outside the collision handler, never in it.
+            QueueDel(uid);
         }
-    }
-
-    private void Restore(EntityUid uid, KsPredictedGatheredComponent marker)
-    {
-        if (_spriteQuery.TryComp(uid, out var spriteComponent))
-            _spriteSystem.SetVisible((uid, spriteComponent), marker.SpriteWasVisible);
-
-        if (marker.CollisionWasEnabled && _physicsQuery.TryComp(uid, out var physicsComponent) && !physicsComponent.CanCollide)
-            _physicsSystem.SetCanCollide(uid, true, dirty: false, body: physicsComponent);
     }
 
     /// <summary>

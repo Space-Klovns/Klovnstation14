@@ -10,7 +10,7 @@ namespace Content.Server._KS14.Gathering;
 /// </summary>
 public sealed partial class KsGatheringPredictionSystem : KsSharedGatheringPredictionSystem
 {
-    public override void MarkKeptGathered(EntityUid gathered)
+    public override void DeleteKeptGathered(EntityUid gathered)
     {
     }
 

@@ -1,3 +1,4 @@
+// KS14: moved from Content.Server/Gatherable to Content.Shared/Gatherable so gathering can be predicted.
 using Content.Shared._KS14.Gathering; // KS14
 using Content.Shared._KS14.PredictedSpawning; // KS14
 using Content.Shared._KS14.Random.Helpers; // KS14
@@ -97,15 +98,15 @@ public sealed partial class GatherableSystem : EntitySystem
 
         if (keptCopy)
         {
-            // The marker owns the rock's visual/collision removal until the server deletes it. Raise the same events
-            //      DestroyEntity would, without a predicted detach that the next state would put back.
+            // Raise the same events DestroyEntity would, then let the client delete the rock. Queueing the deletion
+            //      itself has to wait until outside this collision handler, where it would disturb the contact list.
             var attemptEvent = new DestructionAttemptEvent();
             RaiseLocalEvent(gathered.Owner, attemptEvent);
             if (!attemptEvent.Cancelled)
             {
                 var destroyedEvent = new DestructionEventArgs();
                 RaiseLocalEvent(gathered.Owner, destroyedEvent);
-                _ksGatheringPredictionSystem.MarkKeptGathered(gathered.Owner);
+                _ksGatheringPredictionSystem.DeleteKeptGathered(gathered.Owner);
             }
         }
         else

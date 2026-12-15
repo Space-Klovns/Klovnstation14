@@ -1,3 +1,4 @@
+// KS14: moved from Content.Server/Gatherable to Content.Shared/Gatherable so gathering can be predicted.
 using Content.Shared.Gatherable.Components;
 using Content.Shared.Projectiles;
 using Robust.Shared.Physics.Events;
