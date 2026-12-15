@@ -1,0 +1,211 @@
+using System.Numerics;
+using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Systems;
+using Content.Shared.DoAfter;
+using Content.Shared.Gravity;
+using Content.Shared.Interaction;
+using Content.Shared.Maps;
+using Content.Shared.Mech.Components;
+using Content.Shared.Mech.EntitySystems;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Physics;
+using Content.Shared.Popups;
+using Content.Shared.Stunnable;
+using Content.Shared.Vehicle.Systems;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.Shared.Network;
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
+using Robust.Shared.Timing;
+
+namespace Content.Shared._KS14.LockerMech;
+
+/// <summary>
+/// Runs the tension belt wind-up and applies impact. The pilot's client predicts its own motion,
+/// energy and recovery; victims are only ever hit by the server.
+/// </summary>
+public sealed partial class KsLockerMechSystem : EntitySystem
+{
+    [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
+    [Dependency] private SharedMechSystem _mechSystem = default!;
+    [Dependency] private SharedGravitySystem _gravitySystem = default!;
+    [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private TurfSystem _turfSystem = default!;
+    [Dependency] private EntityLookupSystem _lookupSystem = default!;
+    [Dependency] private DamageableSystem _damageableSystem = default!;
+    [Dependency] private SharedStunSystem _stunSystem = default!;
+    [Dependency] private SharedPopupSystem _popupSystem = default!;
+    [Dependency] private VehicleSystem _vehicleSystem = default!;
+    [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
+
+    [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
+    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
+
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private INetManager _net = default!;
+
+    private const float TipRange = 1.5f;
+    private const float BlockingFallbackTile = 0.95f;
+    private static readonly TimeSpan WindUp = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan Recovery = TimeSpan.FromSeconds(2.2);
+    private static readonly TimeSpan VictimKnockdown = TimeSpan.FromSeconds(3);
+    private static readonly DamageSpecifier Impact = new() { DamageDict = { ["Blunt"] = 12 } };
+    private static readonly DamageSpecifier Miss = new() { DamageDict = { ["Blunt"] = 8 } };
+
+    private readonly HashSet<EntityUid> _blocked = new();
+
+    [SubscribeLocalEvent]
+    private void OnKsLockerTipAction(Entity<KsLockerMechComponent> entity, ref KsLockerTipActionEvent ev)
+    {
+        if (ev.Handled || !TryGetTipLanding(entity.Owner, ev.Performer, ev.Target, out _, out var landing))
+            return;
+
+        // The pilot is inside the chassis; BreakOnMove tracks it as the pilot's effective mover.
+        var attempt = new DoAfterArgs(EntityManager, ev.Performer, WindUp,
+            new KsLockerTipDoAfterEvent(GetNetCoordinates(landing)), entity)
+        {
+            BreakOnMove = true,
+            MovementThreshold = 0.1f,
+        };
+        if (!_doAfterSystem.TryStartDoAfter(attempt))
+            return;
+
+        ev.Handled = true;
+        _popupSystem.PopupEntity(KsPopupMessage.Create("ks-locker-mech-tip-warning", ("mech", entity.Owner)),
+            entity.Owner, recipient: ev.Performer);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnKsLockerTipDoAfter(Entity<KsLockerMechComponent> entity, ref KsLockerTipDoAfterEvent ev)
+    {
+        // Revalidate against the live map. The pilot, cell, and landing spot can change during the wind-up.
+        if (ev.Cancelled || ev.Handled ||
+            !TryGetTipLanding(entity.Owner, ev.User, GetCoordinates(ev.Landing), out var mech, out var landing))
+        {
+            return;
+        }
+
+        ev.Handled = true;
+
+        if (!_timing.IsFirstTimePredicted)
+            return;
+
+        // Revalidate + spend energy atomically (predicted-safe: networked Energy + Dirty).
+        if (!_mechSystem.TryChangeEnergy(entity, -5, mech))
+            return;
+
+        // ---- Predicted (client + server): the pilot's instant feel ----
+        _transformSystem.SetCoordinates(entity.Owner, landing);
+        _stunSystem.TryAddStunDuration(ev.User, Recovery);
+
+        // ---- Server-authoritative: victims ----
+        if (!_net.IsServer)
+            return;
+
+        var victims = _lookupSystem.GetEntitiesInRange(landing, 0.4f);
+        var hit = false;
+        foreach (var victim in victims)
+        {
+            if (victim == ev.User || !HasComp<MobStateComponent>(victim))
+                continue;
+
+            hit = true;
+            _damageableSystem.ChangeDamage(victim, Impact);
+            _stunSystem.TryKnockdown(victim, VictimKnockdown);
+        }
+
+        // An empty landing leaves the chassis and its occupant to take the impact.
+        if (!hit)
+            _damageableSystem.ChangeDamage(entity.Owner, Miss);
+    }
+
+    private bool TryGetTipLanding(
+        EntityUid uid,
+        EntityUid pilot,
+        EntityCoordinates target,
+        out MechComponent mech,
+        out EntityCoordinates landing)
+    {
+        landing = default;
+        mech = default!;
+        if (!TryComp<MechComponent>(uid, out var component) || component.Broken || component.Energy < 5 ||
+            _vehicleSystem.GetOperatorOrNull(uid) != pilot || _gravitySystem.IsWeightless(uid) ||
+            !_transformSystem.IsValid(target) ||
+            Transform(uid).GridUid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var grid) ||
+            Transform(target.EntityId).GridUid != gridUid)
+        {
+            return false;
+        }
+
+        landing = ClampToTipRange(uid, target, gridUid);
+
+        var origin = _transformSystem.ToMapCoordinates(Transform(uid).Coordinates);
+        var landingMap = _transformSystem.ToMapCoordinates(landing);
+        if ((landingMap.Position - origin.Position).LengthSquared() <= 0.0001f ||
+            !_mapSystem.TryGetTileRef(gridUid, grid, landing, out var tile) || _turfSystem.IsSpace(tile) ||
+            IsLandingBlocked(landing, uid) ||
+            !_interactionSystem.InRangeUnobstructed(uid, landing, range: 0f))
+        {
+            return false;
+        }
+
+        mech = component;
+        return true;
+    }
+
+    private EntityCoordinates ClampToTipRange(EntityUid mech, EntityCoordinates target, EntityUid gridUid)
+    {
+        var origin = _transformSystem.ToMapCoordinates(Transform(mech).Coordinates);
+        var targetMap = _transformSystem.ToMapCoordinates(target);
+        if (targetMap.MapId != origin.MapId)
+            return target;
+
+        var delta = targetMap.Position - origin.Position;
+        var length = delta.Length();
+        if (length <= TipRange || length <= 0f)
+            return target;
+
+        var clamped = origin.Position + delta / length * TipRange;
+        return _transformSystem.ToCoordinates(gridUid, new MapCoordinates(clamped, origin.MapId));
+    }
+
+    private bool IsLandingBlocked(EntityCoordinates landing, EntityUid mech)
+    {
+        var mapCoords = _transformSystem.ToMapCoordinates(landing);
+        if (mapCoords.MapId == MapId.Nullspace)
+            return true;
+
+        var size = new Vector2(BlockingFallbackTile, BlockingFallbackTile);
+        if (_fixturesQuery.TryComp(mech, out var fixtures) && _physicsQuery.TryComp(mech, out var body))
+        {
+            var mechBounds = _physicsSystem.GetWorldAABB(mech, fixtures, body);
+            if (mechBounds.Width > 0f && mechBounds.Height > 0f)
+                size = mechBounds.Size;
+        }
+
+        var box = Box2.CenteredAround(mapCoords.Position, size);
+        _blocked.Clear();
+        _lookupSystem.GetEntitiesIntersecting(mapCoords.MapId, box, _blocked,
+            LookupFlags.Dynamic | LookupFlags.Static | LookupFlags.Sundries);
+
+        foreach (var ent in _blocked)
+        {
+            if (ent == mech || !_fixturesQuery.TryComp(ent, out var entFixtures))
+                continue;
+
+            foreach (var fixture in entFixtures.Fixtures.Values)
+            {
+                if (fixture.Hard && (fixture.CollisionLayer & (int)CollisionGroup.MobMask) != 0)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+}

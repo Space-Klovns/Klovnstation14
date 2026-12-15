@@ -1,5 +1,7 @@
-namespace Content.Server._KS14.LockerMech;
+using Robust.Shared.GameStates;
+
+namespace Content.Shared._KS14.LockerMech;
 
 /// <summary>Enables the built-in tension belt on a locker mech chassis.</summary>
-[RegisterComponent]
+[RegisterComponent, NetworkedComponent]
 public sealed partial class KsLockerMechComponent : Component;

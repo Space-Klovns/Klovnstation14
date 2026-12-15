@@ -57,7 +57,7 @@
       sprite: Interface/Actions/actions_mecha.rsi
       state: mech_cycle_equip_on
   - type: TargetAction
-    range: 1.5
+    range: 0
     checkCanAccess: false
   - type: WorldTargetAction
     event: !type:KsLockerTipActionEvent
