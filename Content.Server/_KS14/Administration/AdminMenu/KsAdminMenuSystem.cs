@@ -103,6 +103,17 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
     /// </summary>
     private readonly Dictionary<(NetUserId User, KsAdminMenuRequestKind Kind), KsAdminMenuRequestGate> _gates = new();
 
+    /// <summary>
+    ///     Test seam: pauses after a database call answered and before permissions are read again.
+    /// </summary>
+    internal Func<Task>? KsAfterDatabaseForTest;
+
+    private async Task KsDatabaseAnswered()
+    {
+        if (KsAfterDatabaseForTest is { } waitForTest)
+            await waitForTest();
+    }
+
     public override void Initialize()
     {
         base.Initialize();
@@ -164,6 +175,7 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
         try
         {
             var ban = await _dbManager.GetBanAsync(request.BanId);
+            await KsDatabaseAnswered();
 
             // Same rules as the command: nothing to do for a ban that does not exist or is already pardoned.
             // Flags are read again, since they can change while the database works.
@@ -247,11 +259,13 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
         if ((flags & AdminFlags.Pii) != 0 && TryParseAddressSearch(query.Search, out var address))
         {
             var covering = await _dbManager.GetBansAsync(address, null, null, null, includeUnbanned: true, BanType.Server);
+            await KsDatabaseAnswered();
             query = query with { Search = null, OnlyIds = covering.Select(ban => ban.Id).OfType<int>().ToList() };
             byAddress = true;
         }
 
         var page = await _dbManager.KsGetAdminMenuBansAsync(query);
+        await KsDatabaseAnswered();
 
         if (session.Status == SessionStatus.Disconnected || !IsMenuAdmin(session))
             return;
@@ -315,6 +329,7 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
     private async Task AnswerPlayerDetailsAsync(NetUserId userId, ICommonSession session)
     {
         var connections = await _dbManager.KsGetAdminMenuPlayerConnectionsAsync(userId.UserId);
+        await KsDatabaseAnswered();
 
         // The admin may have been de-adminned or left while the database worked.
         if (session.Status == SessionStatus.Disconnected || !IsMenuAdmin(session))
@@ -386,7 +401,10 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
         if (_playerManager.TryGetSessionById(userId, out var target))
             username = target.Name;
         else
+        {
             username = (await _playerLocator.LookupIdAsync(userId))?.Username;
+            await KsDatabaseAnswered();
+        }
 
         // The lookup may have taken a while: the admin may have lost the flag, or left.
         if (username == null || session.Status == SessionStatus.Disconnected || !_adminManager.HasAdminFlag(session, AdminFlags.Logs))
@@ -422,6 +440,7 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
 
         var records = await _dbManager.KsGetAdminMenuPlayerRecordsAsync(
             accounts.Select(account => account.UserId).ToList(), includeNotes, includeBans, live);
+        await KsDatabaseAnswered();
 
         // Permissions and the session can change while the database works: read both again before sending.
         if (session.Status == SessionStatus.Disconnected || !IsMenuAdmin(session))

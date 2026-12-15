@@ -29,7 +29,9 @@ public sealed class KsCanisterEjectClosesValveTest : GameTest
         var component = entMan.GetComponent<GasCanisterComponent>(canister);
 
         Assert.That(Pair.Server.System<ItemSlotsSystem>().TryInsert(canister, component.GasTankSlot, tank, null), "Tank did not insert.");
-        component.ReleaseValveOpen = true;
+        var open = new GasCanisterChangeReleaseValveMessage(true) { Actor = mob };
+        entMan.EventBus.RaiseLocalEvent(canister, open, broadcast: false);
+        Assert.That(component.ReleaseValveOpen, Is.True, "precondition: the release valve opened through its message");
         return (canister, tank, mob);
     }
 
@@ -42,10 +44,12 @@ public sealed class KsCanisterEjectClosesValveTest : GameTest
         await server.WaitAssertion(() =>
         {
             var (canister, tank, mob) = Setup(map.MapCoords);
+            var component = server.EntMan.GetComponent<GasCanisterComponent>(canister);
+            Assert.That(component.ReleaseValveOpen, Is.True, "precondition: the valve is open before ejection");
+
             var message = new GasCanisterHoldingTankEjectMessage { Actor = mob };
             server.EntMan.EventBus.RaiseLocalEvent(canister, message, broadcast: false);
 
-            var component = server.EntMan.GetComponent<GasCanisterComponent>(canister);
             Assert.That(component.GasTankSlot.HasItem, Is.False, "The tank was not ejected.");
             Assert.That(component.ReleaseValveOpen, Is.False, "The valve stayed open after the tank was ejected.");
         });
@@ -62,6 +66,7 @@ public sealed class KsCanisterEjectClosesValveTest : GameTest
         {
             var (canister, tank, _) = Setup(map.MapCoords);
             var component = server.EntMan.GetComponent<GasCanisterComponent>(canister);
+            Assert.That(component.ReleaseValveOpen, Is.True, "precondition: the valve is open before ejection");
 
             Assert.That(server.System<ItemSlotsSystem>().TryEject(canister, component.GasTankSlot, null, out _), "Tank did not eject.");
             Assert.That(component.ReleaseValveOpen, Is.False, "The valve stayed open after the tank was ejected.");
