@@ -2,7 +2,7 @@
   parent: GasCanister
   id: ZipionCanister
   name: zipion canister
-  description: A canister that can contain any type of gas. This one is supposed to contain zipion. It can be attached to connector ports using a wrench.
+  description: A canister that can contain any type of gas. This one is supposed to contain zipion.
   components:
   - type: Sprite
     layers:
@@ -54,7 +54,7 @@
   parent: GasCanister
   id: EncaliteCanister
   name: encalite canister
-  description: A canister that can contain any type of gas. This one is supposed to contain encalite. It can be attached to connector ports using a wrench.
+  description: A canister that can contain any type of gas. This one is supposed to contain encalite.
   components:
   - type: Sprite
     layers:
@@ -106,7 +106,7 @@
   parent: GasCanister
   id: EvaporinCanister
   name: evaporin canister
-  description: A canister that can contain any type of gas. This one is supposed to contain evaporin. It can be attached to connector ports using a wrench.
+  description: A canister that can contain any type of gas. This one is supposed to contain evaporin.
   components:
   - type: Sprite
     layers:
@@ -157,7 +157,7 @@
   parent: GasCanister
   id: KsHydrogenCanister
   name: hydrogen canister
-  description: A canister that can contain any type of gas. This one is supposed to contain hydrogen. It can be attached to connector ports using a wrench.
+  description: A canister that can contain any type of gas. This one is supposed to contain hydrogen.
   components:
   - type: Sprite
     layers:

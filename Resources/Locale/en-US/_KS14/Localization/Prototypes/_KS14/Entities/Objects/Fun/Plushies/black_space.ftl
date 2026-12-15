@@ -3,4 +3,4 @@ ent-KsPlushieMelstroy = Melstroy
     .desc = The real Melstroy.
 
 ent-KsPlushieMusorDrop = Thing
-    .desc = Thing
+    .desc = Thing.

@@ -48,3 +48,17 @@ ks-crew-vehicle-intercom-switched = { $enabled ->
    *[false] You turn the intercom off.
 }
 ks-crew-vehicle-intercom-none = This vehicle has no intercom.
+
+ks-crew-vehicle-alert-pinned-name = [color=red]Pinned[/color]
+ks-crew-vehicle-alert-pinned-desc = You are pinned under a vehicle. Click, or resist, to try to break free. Moving the vehicle, or being dragged out, also frees you.
+ks-crew-vehicle-pinned-under = { CAPITALIZE(THE($vehicle)) } pins you down!
+ks-crew-vehicle-pinned-others = { CAPITALIZE(THE($vehicle)) } pins { THE($victim) } down!
+ks-crew-vehicle-pin-released = You are no longer pinned.
+ks-crew-vehicle-pin-escaped = You wriggle free from under the vehicle.
+ks-crew-vehicle-pin-escaping = You start to wriggle out from under the vehicle.
+ks-crew-vehicle-pinned-examine = { CAPITALIZE(SUBJECT($victim)) } { CONJUGATE-BE($victim) } [color=red]pinned under { THE($vehicle) }[/color].
+ks-crew-vehicle-pinned-wall = { CAPITALIZE(THE($vehicle)) } crushes you against the wall!
+ks-crew-vehicle-pinning = You are pressing { THE($victim) } into the wall.
+ks-crew-vehicle-pin-escaping-wall = You start to squirm out from between the vehicle and the wall.
+ks-crew-vehicle-pin-escaped-wall = You squirm free of the vehicle.
+ks-crew-vehicle-pinned-wall-examine = { CAPITALIZE(SUBJECT($victim)) } { CONJUGATE-BE($victim) } [color=red]crushed against the wall by { THE($vehicle) }[/color].

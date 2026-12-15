@@ -37,6 +37,11 @@ public sealed partial class ParallaxOverlay : Overlay
         if (args.MapId == MapId.Nullspace || _entManager.HasComponent<BiomeComponent>(_mapSystem.GetMapOrInvalid(args.MapId)))
             return false;
 
+        // KS14 Start: nor over a generated planet
+        if (_entManager.HasComponent<Content.Shared._KS14.Planet.KsPlanetComponent>(_mapSystem.GetMapOrInvalid(args.MapId)))
+            return false;
+        // KS14 End
+
         return true;
     }
 

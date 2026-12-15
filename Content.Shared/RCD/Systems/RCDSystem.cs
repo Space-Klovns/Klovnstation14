@@ -44,6 +44,7 @@ namespace Content.Shared.RCD.Systems;
 public sealed partial class RCDSystem : EntitySystem
 {
     [Dependency] private _KS14.Speczones.SharedSpeczoneSystem _speczoneSystem = default!; // KS14
+    [Dependency] private _KS14.Tiles.KsBuildGridSystem _ksBuildGrid = default!; // KS14
     [Dependency] private INetManager _net = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private ITileDefinitionManager _tileDefMan = default!;
@@ -252,7 +253,13 @@ public sealed partial class RCDSystem : EntitySystem
         // KS14 End
 
         var user = args.User;
-        var location = args.ClickLocation;
+        // KS14 start: a tile laid in a hole in a grid standing on a planet goes on that grid, not the ground. Only tiles: an
+        // object or deconstruction aimed at the ground beside a grid is meant for the ground.
+        /* var location = args.ClickLocation; */
+        var location = component.CachedPrototype.Mode == RcdMode.ConstructTile
+            ? _ksBuildGrid.PreferAttachedGrid(args.ClickLocation)
+            : args.ClickLocation;
+        // KS14 end
         var prototype = component.CachedPrototype; // Starlight Edit: ProtoMan.Index(component.ProtoId) -> component.CachedPrototype
 
         // Initial validity checks
@@ -280,7 +287,7 @@ public sealed partial class RCDSystem : EntitySystem
         {
             var tileSize = mapGrid.TileSize;
             var tileCenter = new Vector2(tile.X + tileSize / 2, tile.Y + tileSize / 2);
-            var mouseCoordsDiff = args.ClickLocation.Position - tileCenter - new Vector2(0.5f, 0.5f);
+            var mouseCoordsDiff = location /* KS14: args.ClickLocation -> location, in the same grid's frame as tile */.Position - tileCenter - new Vector2(0.5f, 0.5f);
             var mouseDeadzoneRadius = 0.25f;
 
             _currentLayer = AtmosPipeLayer.Primary;

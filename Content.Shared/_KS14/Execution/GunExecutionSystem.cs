@@ -15,6 +15,8 @@ using Content.Shared.FixedPoint;
 using Content.Shared.Damage.Components;
 using Content.Shared.Body;
 using Content.Shared._KS14.BloodSpray;
+using Content.Shared._KS14.Examine;
+using Content.Shared.Examine;
 using Content.Shared.Popups;
 
 namespace Content.Shared._KS14.Execution;
@@ -41,6 +43,18 @@ public sealed partial class SharedGunExecutionSystem : EntitySystem
     ///         can do to be valid for gun executions.
     /// </summary>
     public static readonly FixedPoint2 MinimumValidDamage = FixedPoint2.New(6);
+
+    [SubscribeLocalEvent]
+    private void OnExecutionExamined(Entity<GunExecutionWhitelistComponent> entity, ref ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange)
+            return;
+
+        using (args.PushKsGroup(nameof(GunExecutionWhitelistComponent), KsExaminePriority.Property))
+        {
+            args.PushMarkup(Loc.GetString("ks-execution-examine"));
+        }
+    }
 
     [SubscribeLocalEvent]
     private void OnGetInteractionVerbsGun(EntityUid uid, GunComponent component, GetVerbsEvent<UtilityVerb> args)

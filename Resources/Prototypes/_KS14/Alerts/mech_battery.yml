@@ -1,0 +1,36 @@
+# A mech pilot's view of the mech's battery (MechSystem.Klovn.Battery.cs). Severity 1 is just under three quarters charged.
+- type: alertCategory
+  id: KsMechBattery
+
+- type: alert
+  id: KsMechBattery
+  category: KsMechBattery
+  icons:
+  - sprite: /Textures/_KS14/Interface/Alerts/mech_battery.rsi
+    state: low_cell1
+  - sprite: /Textures/_KS14/Interface/Alerts/mech_battery.rsi
+    state: low_cell2
+  - sprite: /Textures/_KS14/Interface/Alerts/mech_battery.rsi
+    state: low_cell3
+  name: ks-mech-alert-battery-low-name
+  description: ks-mech-alert-battery-low-desc
+  minSeverity: 1
+  maxSeverity: 3
+
+- type: alert
+  id: KsMechBatteryEmpty
+  category: KsMechBattery
+  icons:
+  - sprite: /Textures/_KS14/Interface/Alerts/mech_battery.rsi
+    state: empty_cell
+  name: ks-mech-alert-battery-empty-name
+  description: ks-mech-alert-battery-empty-desc
+
+- type: alert
+  id: KsMechBatteryNone
+  category: KsMechBattery
+  icons:
+  - sprite: /Textures/_KS14/Interface/Alerts/mech_battery.rsi
+    state: no_cell
+  name: ks-mech-alert-battery-none-name
+  description: ks-mech-alert-battery-none-desc

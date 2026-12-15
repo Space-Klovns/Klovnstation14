@@ -284,14 +284,14 @@ See the table in `SKILL.md` ("The hazard stripe effect") and the catalogue below
 | # | Where | Licence | Angle | Stripe widths | Colours | Animation |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `tgui-core/styles/components/NoticeBox.scss` (`reference/`) | MIT | `-45deg` (starts at the bottom-right corner) | transparent `0 - 10px`, stripe `10px - 20px`, in `em` (so 10px at 12px) | The box colour is `oklch(from var(--noticebox-background) l*0.825 c*0.75 h)`. Stripe is `hsla(0,0%,0%,.1)` (`--notice-box-stripes`, `vars-components.scss`), `hsla(0,0%,100%,.1)` on the `black` box. Text is bold italic, white; black on the low-contrast colours | none |
-| 2 | `styles/interfaces/AnomalyTower.scss`, `.AnomalyTower__HazardBg` (`AnomalousWeatherTower.tsx` line 135) | AGPL | `45deg` (starts at the bottom-left) | `#ffc107` `0 - 15px`, `#000` `15px - 30px`; `background-size: 42.42px` so the period tiles on the diagonal | yellow `#ffc107` and opaque black; `border-style: outset; border-color: #333` | none |
+| 2 | `styles/interfaces/AnomalyTower.scss`, `.AnomalyTower__HazardBg` (`AnomalousWeatherTower.tsx`, `AnomalyTower__HazardBg` use) | AGPL | `45deg` (starts at the bottom-left) | `#ffc107` `0 - 15px`, `#000` `15px - 30px`; `background-size: 42.42px` so the period tiles on the diagonal | yellow `#ffc107` and opaque black; `border-style: outset; border-color: #333` | none |
 | 3 | The button inside it, `.AnomalyTower__HazardButton` | AGPL | n/a | n/a | 100x100 circle (`border-radius: 50px`), red text, `border: outset #bebebe`, `box-shadow: 0 0 20px #0c0c0c`, with a red `Button color="red" m={1}` | none |
 | 4 | `tgui-panel/styles/tgchat/chat-dark.scss` and `chat-light.scss`, `.chat_alert_<colour>` | AGPL | `-45deg`, as a `border-image` (slice with `fill`) | `10px` / `10px` | Two dark tints of one hue, opaque: e.g. blue `hsl(198.6,100%,11.4%)` and `hsl(198.3,100%,13.5%)`; red `hsl(0,100%,12.9%)` / `hsl(0,100%,16.1%)`; 9 colours (default, green, blue, pink, yellow, orange, red, purple, grey) | none |
 | 5 | `styles/interfaces/DetectiveBoard.scss` | AGPL | `0deg` | a 1px line every 22px | `rgba(0,0,0,.06)` | none (ruled paper, not hazard) |
 | 6 | `tgui-core/styles/themes/ntos_terminal.scss` (`reference/`) | MIT | `0deg` | 1px of 5px (scanlines) | `hsla(0,0%,0%,.15)` over a radial gradient | none (CRT effect, not hazard) |
 
 - **No hazard stripe exists on a ProgressBar.** `ProgressBar.scss` has no stripes; neither does the lathe: its "Building items..." is
-  a `Dimmer` with a spinner `Icon` (`Fabrication/DesignBrowser.tsx` line 331), not a striped bar.
+  a `Dimmer` with a spinner `Icon` (`Fabrication/DesignBrowser.tsx`), not a striped bar.
 - The `candystripe` class is a **flat** colour, `linear-gradient(var(--candystripe-odd))`, not a pattern.
 - **Only #1 is in the default look.** #2 is one window, one button. KS14 uses it on the nuclear reactor's SILENCE
   button, by the user's choice. When a window you are working on has a control that is genuinely alarming in the same
@@ -309,7 +309,7 @@ See the table in `SKILL.md` ("The hazard stripe effect") and the catalogue below
 - `KsTguiSheetlet.Controls.cs` `AddNoticeBoxRules` makes one per `KsTguiNoticeColor` (Default, Info, Success, Warning, Danger,
   Yellow, Olive, Teal, Violet, Purple, Pink, Brown, Gold, Black, White, Grey, LightGrey, Primary, Good, Average, Bad, ...), with
   content margins 4 vertical, 6 horizontal, and `whiteStripes` for `Black`. `KsTguiNoticeBox` picks it by class.
-- `KsTguiSheetlet.cs` (about line 510-538): stock **`StripeBack`** gets `KsTguiNoticeStyleBox(_palette.Notice)` (the default amber
+- `KsTguiSheetlet.cs` (the `StripeBack` rules): stock **`StripeBack`** gets `KsTguiNoticeStyleBox(_palette.Notice)` (the default amber
   notice) as its `background`, with 4/6 margins, and `StripeBack.KsStylePropertyFlat = true` (no edge lines). Its labels become
   12px bold italic. `KsTguiSheetlet.Controls.cs` `AddNoticeBoxRules` adds, per `KsTguiNoticeColor`, a `StripeBack` rule with the
   same style box as the `KsTguiNoticeBox` of that colour; `StripeBack.KsNoticeColor` (nullable, null = default notice, Baron

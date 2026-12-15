@@ -45,3 +45,25 @@ ks-crew-vehicle-intercom-switched = { $enabled ->
    *[false] Вы выключаете интерком.
 }
 ks-crew-vehicle-intercom-none = В этой машине нет интеркома.
+
+ks-crew-vehicle-alert-pinned-name = [color=red]Придавлен[/color]
+ks-crew-vehicle-alert-pinned-desc = Вас придавило машиной. Нажмите или сопротивляйтесь, чтобы выбраться. Освободит и то, что машина сдвинется или вас вытащат.
+ks-crew-vehicle-pinned-under = { CAPITALIZE($vehicle) } придавливает вас!
+ks-crew-vehicle-pinned-others = { CAPITALIZE($vehicle) } придавливает { $victim }!
+ks-crew-vehicle-pin-released = Вас больше не придавливает.
+ks-crew-vehicle-pin-escaped = Вы выбираетесь из-под машины.
+ks-crew-vehicle-pin-escaping = Вы начинаете выбираться из-под машины.
+ks-crew-vehicle-pinned-examine = { CAPITALIZE(SUBJECT($victim)) } [color=red]{ GENDER($victim) ->
+    [female] придавлена
+    [epicene] придавлены
+   *[other] придавлен
+} { $vehicle }[/color].
+ks-crew-vehicle-pinned-wall = { CAPITALIZE($vehicle) } прижимает вас к стене!
+ks-crew-vehicle-pinning = Вы прижимаете { $victim } к стене.
+ks-crew-vehicle-pin-escaping-wall = Вы начинаете выбираться из-под машины, прижавшей вас к стене.
+ks-crew-vehicle-pin-escaped-wall = Вы вырываетесь из-под машины.
+ks-crew-vehicle-pinned-wall-examine = { CAPITALIZE(SUBJECT($victim)) } [color=red]{ GENDER($victim) ->
+    [female] прижата
+    [epicene] прижаты
+   *[other] прижат
+} к стене { $vehicle }[/color].

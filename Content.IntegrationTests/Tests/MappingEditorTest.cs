@@ -25,7 +25,7 @@ public sealed class MappingEditorTest : GameTest
         var client = pair.Client;
         var state = client.ResolveDependency<IStateManager>();
 
-        MappingVisibilityWindow visibilityWindow = default!; // KS14
+        KsMappingVisibilityWindow visibilityWindow = default!; // KS14
         var initialLight = false; // KS14
         await client.WaitPost(() =>
         {
@@ -57,9 +57,9 @@ public sealed class MappingEditorTest : GameTest
             var airlocks = roots.Single(proto => proto!.Name == Loc.GetString("ks-mapping-folder-airlocks"))!;
             Assert.That(airlocks.Children!.SelectMany(folder => folder.Children ?? [])
                 .Any(proto => proto.Prototype?.ID.Contains("Assembly") == true), Is.False);
-            var visibility = ui.GetUIController<MappingVisibilityUIController>();
+            var visibility = ui.GetUIController<KsMappingVisibilityUIController>();
             Assert.DoesNotThrow(() => visibility.ToggleWindow());
-            visibilityWindow = ui.WindowRoot.Children.OfType<MappingVisibilityWindow>().Single();
+            visibilityWindow = ui.WindowRoot.Children.OfType<KsMappingVisibilityWindow>().Single();
             initialLight = client.ResolveDependency<ILightManager>().Enabled;
         });
         foreach (var keyState in new[] { BoundKeyState.Down, BoundKeyState.Up })

@@ -172,6 +172,29 @@ namespace Content.Client.Gameplay
                 }
             }
 
+            // KS14 Start: past the edge of a wrapping planet, what is drawn stands one planet's width across, so look
+            //      there too; whatever stands on this side of the edge is still found above
+            if (Content.Client._KS14.Planet.KsPlanetWrapClick.TryWrap(_entityManager, coordinates, out var wrapped))
+            {
+                var eyeCentre = eye.Position.Position;
+                var wrappedEye = new Robust.Shared.Graphics.Eye
+                {
+                    Position = new MapCoordinates(eyeCentre + (wrapped.Position - coordinates.Position), eye.Position.MapId),
+                    Rotation = eye.Rotation,
+                    Scale = eye.Scale,
+                };
+
+                foreach (var entity in spriteTree.QueryAabb(wrapped.MapId, Box2.CenteredAround(wrapped.Position, new Vector2(1, 1))))
+                {
+                    if (clickQuery.TryGetComponent(entity.Uid, out var component) &&
+                        clickables.CheckClick((entity.Uid, component, entity.Component, entity.Transform), wrapped.Position, wrappedEye, excludeFaded, out var drawDepthClicked, out var renderOrder, out var bottom))
+                    {
+                        foundEntities.Add((entity.Uid, drawDepthClicked, renderOrder, bottom));
+                    }
+                }
+            }
+            // KS14 End
+
             if (foundEntities.Count == 0)
                 return Array.Empty<EntityUid>();
 

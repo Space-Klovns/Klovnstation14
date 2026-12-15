@@ -113,9 +113,8 @@ Points that matter:
 | `layers` | `[]` | Layer keys to make glow. |
 | `glowRadius` | `0.25` | Metres the glow quad is enlarged by around the layer; the main source of visible spread. `0` gives no spread. |
 | `intensity` | `2.2` | `bloom_intensity` of the shader (one shader instance per distinct value). |
-| `offset` | `(0,0)` | Offset of the glow's centre. |
-| `useSpriteTransform` | `true` | Apply the sprite's and layer's rotation/offset when drawing the glow. |
-| `onlyRotateTexture` | `false` | Use rotation only for the texture lookup, not for rendering. For direction-state sprites (light tubes). |
+| `lightOffset` | `(0,0)` | Moves only the light the layers cast, in the entity's own frame (turns with the entity). The sprite and its bloom stay on the layer: there is no sprite offset. For wallmounts, to light the room in front of them. |
+| `lightFollowsEntity` | `false` | By default the light and the bloom follow each layer's own offset, rotation and scale. With this on, the light ignores the sprite's and layers' own transforms: placed at the entity, turned by its rotation alone. For sprites whose layers shift per direction in ways the light shouldn't copy. |
 | `layerParams` | `{}` | Per-layer overrides by layer key: `glowRadius`, and `brightness` (multiplies the emitted colour; `intensity` stays per entity). See `Computers/shuttle.yml`. |
 
 ```yaml
@@ -127,6 +126,8 @@ Points that matter:
 ```
 
 Examples: `Resources/Prototypes/Entities/Objects/Tools/flare.yml`, `Misc/land_mine.yml`, `Fun/pai.yml` (`screen`, radius 0.06), `Specific/Medical/healthanalyzer.yml` (radius 0, intensity 0.01, a near-no-op marker). Emissive mapping only sees entities on grids (`EmissiveOverlay` gathers per grid).
+
+**Bloom and what covers it.** `KsEmissiveBloomOverlay` blurs the glow `EmissiveOverlay` drew into its bloom target and adds it over the lit world, so it draws even in darkness. While bloom is on and `KsCCVars.EmissiveBloomOcclusion` is on (client cvar, default on), `EmissiveOverlay` does not draw the emitting layers alone: `KsEmissiveOcclusionSystem.GatherEmissionSprites` collects, per grid, the in-view emitters plus every sprite from the engine's sprite tree that overlaps one at or above its draw depth (not an anchored neighbour at the same depth; below `Ghosts`, visible, alpha at least `MinOccluderAlpha`, not stealthed), then sorts them into the engine's own sprite order, and the bloom pass replays that list: emitting layers in colour, every other layer in black. So items lying on a lit machine hide its halo where they cover it, as they hide the machine. Only the halo is covered: the light the layers cast into the light target is not (items do not block emitted light). Lower z-levels keep the plain draw. An entity that stops covering a glow it visibly covers has dropped out of the gather (draw depth, alpha, stealth, or not on the grid).
 
 ## 5. The bloom shader
 

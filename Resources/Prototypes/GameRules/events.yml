@@ -505,6 +505,13 @@
   - type: RuleGrids
   - type: LoadMapRule
     gridPath: /Maps/Shuttles/ShuttleEvent/striker.yml
+  # KS14 Start: with the station on a planet, no shuttle: on foot near the station, with what the shuttle would have held
+  - type: KsPlanetRuleOverride
+    extraItems:
+    - MedkitCombatFilled
+    - ToolboxSyndicateFilled
+    - NukeCodePaperStation
+  # KS14 End
   - type: NukeopsRule
     roundEndBehavior: Nothing
   - type: AntagSelection

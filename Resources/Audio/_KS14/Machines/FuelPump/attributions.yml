@@ -1,0 +1,4 @@
+- files: ["fuel_pump_active.ogg", "fuel_pump_idle.ogg"]
+  license: "CC-BY-SA-4.0"
+  copyright: "Recorded and mixed by exincore, RMC-14 PR 6056, taken from RMC-14 at commit 7f32ca15be27ea734b38e6bc55e9a063b5965778"
+  source: "https://github.com/RMC-14/RMC-14/tree/7f32ca15be27ea734b38e6bc55e9a063b5965778/Resources/Audio/_RMC14/Machines"

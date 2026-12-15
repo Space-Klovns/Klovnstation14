@@ -113,3 +113,8 @@ ScenarioNightVisionGogglesBasicWhite: ScenarioNightVisionGogglesAdvanced
 
 # 2026-12-10 Syringe guns fire ordinary syringes
 MiniSyringe: Syringe
+
+# 2026-12-13 The temperature gate became the threshold gate, which can gate on pressure too
+KsTemperatureGate: KsThresholdGate
+KsTemperatureGateAlt1: KsThresholdGateAlt1
+KsTemperatureGateAlt2: KsThresholdGateAlt2

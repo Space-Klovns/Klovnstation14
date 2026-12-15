@@ -5,7 +5,7 @@
   parent: GasUnaryBase
   id: KsFluidPort
   name: fluid port
-  description: A pipe fitting with a small tank. Pour reagents in, or plumb them in, to feed them into the pipe as liquid; or switch it to draw the pipe's liquid out, for plumbing to take.
+  description: A pipe fitting with a small tank that feeds reagents into a pipe as liquid or draws the pipe's liquid out for plumbing.
   placement:
     mode: AlignAtmosPipeLayers
   components:
@@ -111,6 +111,65 @@
     id: fluidport
     solution:
       maxVol: 300
+
+- type: entity
+  parent: KsFluidPort
+  id: KsFluidPortAdvanced
+  name: high-rate fluid port
+  description: A fluid port with a wide throat and an oversized tank, built to move liquid by the barrel rather than the beaker.
+  components:
+  - type: Sprite
+    sprite: Structures/Piping/Atmospherics/gascanisterport.rsi
+    layers:
+    - sprite: Structures/Piping/Atmospherics/pipe.rsi
+      state: pipeUnaryConnectors
+      map: [ "enum.PipeVisualLayers.Pipe" ]
+    - state: gasCanisterPort
+      map: [ "enum.SubfloorLayers.FirstLayer" ]
+      color: "#e5228a"
+  - type: AtmosPipeLayers
+    alternativePrototypes:
+      Primary: KsFluidPortAdvanced
+      Secondary: KsFluidPortAdvancedAlt1
+      Tertiary: KsFluidPortAdvancedAlt2
+  - type: KsFluidPort
+    rate: 1000
+  - type: PlumbingInlet
+    transferAmount: 1000
+  - type: PlumbingDevice
+    updateInterval: 1s
+
+- type: entity
+  parent: [ GasPipeLayerAlt1, KsFluidPortAdvanced ]
+  id: KsFluidPortAdvancedAlt1
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    drawdepth: FloorObjects
+    sprite: Structures/Piping/Atmospherics/gascanisterport.rsi
+    layers:
+    - sprite: Structures/Piping/Atmospherics/pipe_alt1.rsi
+      state: pipeUnaryConnectors
+      map: [ "enum.PipeVisualLayers.Pipe" ]
+    - state: gasCanisterPort
+      map: [ "enum.SubfloorLayers.FirstLayer" ]
+      color: "#e5228a"
+
+- type: entity
+  parent: [ GasPipeLayerAlt2, KsFluidPortAdvanced ]
+  id: KsFluidPortAdvancedAlt2
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    drawdepth: FloorObjects
+    sprite: Structures/Piping/Atmospherics/gascanisterport.rsi
+    layers:
+    - sprite: Structures/Piping/Atmospherics/pipe_alt2.rsi
+      state: pipeUnaryConnectors
+      map: [ "enum.PipeVisualLayers.Pipe" ]
+    - state: gasCanisterPort
+      map: [ "enum.SubfloorLayers.FirstLayer" ]
+      color: "#e5228a"
 
 - type: entity
   parent: GasTrinaryBase

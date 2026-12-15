@@ -411,6 +411,8 @@ public abstract partial class SharedMechSystem : EntitySystem
             SetupUser(ent, newOperator, ent);
         }
 
+        KsOnOperatorChanged(ent, args.OldOperator, args.NewOperator); // KS14: battery alert for the pilot
+
         UpdateAppearance(ent);
         UpdateUserInterface(ent, ent);
 

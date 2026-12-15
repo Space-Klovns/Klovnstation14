@@ -12,3 +12,4 @@ suicide-popup-gun-complete-internal = Ты сам себе в голову ст�
 suicide-popup-gun-initial-external = { $attacker } направляет дуло { THE($weapon) } в { POSS-ADJ($attacker) } рот.
 suicide-popup-gun-initial-internal = Вы направляете ствол { THE($weapon) } во рту.
 suicide-popup-melee-cant = Хватит пытаться покончить с собой, прежде чем попытаться что-нибудь поразить!
+ks-execution-examine = Это оружие можно использовать для казни.

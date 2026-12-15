@@ -535,6 +535,36 @@ public sealed class KsTguiKnobTest : GameTest
     }
 
     /// <summary>
+    ///     The knob's column is only as wide as the dial: a number wider than the dial spills under whatever is beside it,
+    ///         centred, instead of pushing the neighbours away. (A headless client measures no text, so the spill's maths is
+    ///         tested on its own, and the control's own width and box here.)
+    /// </summary>
+    [Test]
+    public async Task ReadoutWiderThanTheDialSpillsAtBothSidesWithoutWideningTheKnob()
+    {
+        var (left, width) = KsTguiSpill.Span(39f, 61f);
+        Assert.That(width, Is.EqualTo(61f));
+        Assert.That(left, Is.EqualTo(-11f), "Spills 11 left, so 11 right.");
+        Assert.That(KsTguiSpill.Span(39f, 20f), Is.EqualTo((0f, 39f)), "A short number keeps the dial's width.");
+
+        await Client.WaitPost(() =>
+        {
+            var knob = Make(new List<float>());
+            knob.ShowValue = true;
+            knob.Measure(Vector2.PositiveInfinity);
+            Assert.That(knob.DesiredSize.X, Is.EqualTo(knob.KnobSide).Within(0.01f), "The column is dial-wide.");
+            knob.Arrange(UIBox2.FromDimensions(Vector2.Zero, knob.DesiredSize));
+
+            var box = knob.ReadoutBox;
+            Assert.That((box.Left + box.Right) / 2f, Is.EqualTo(knob.KnobSide / 2f).Within(0.01f), "Centred under the dial.");
+            Assert.That(box.Top, Is.GreaterThanOrEqualTo(knob.KnobSide), "Its own row, not over the dial.");
+
+            var hasPoint = typeof(Control).GetMethod("HasPoint", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            Assert.That((bool)hasPoint.Invoke(knob, new object[] { new Vector2(knob.KnobSide / 2f, box.Top + 1f) })!, "Under the dial hits.");
+        });
+    }
+
+    /// <summary>
     ///     A click on the dial still opens the box, but with a readout it opens in the readout's place.
     /// </summary>
     [Test]

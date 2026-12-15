@@ -2,7 +2,7 @@
   parent: [ClothingOuterBaseMedium, AllowSuitStorageClothing, BaseSecurityContraband]
   id: ClothingOuterArmorHazardous
   name: hazardous environment armor
-  description: A modified armor vest that offers additional survivability when facing arc flashes, explosions and radiation. Lesser protection.
+  description: A modified armor vest that offers additional survivability when facing arc flashes, explosions and radiation.
   components:
   - type: Sprite
     sprite: _KS14/Clothing/OuterClothing/Armor/hev.rsi

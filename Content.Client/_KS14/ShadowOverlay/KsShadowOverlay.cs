@@ -40,6 +40,28 @@ public sealed partial class KsShadowOverlay : Overlay
         ZIndex = ConstZIndex;
     }
 
+    /// <summary>
+    ///     A sprite's offset as a shadow follows it, as a vector in the grid's frame. The offset lies in the entity's
+    ///         frame, which <c>SpriteSystem.RenderSprite</c> turns by <c>-eyeRotation</c> for a NoRotation sprite and by
+    ///         <c>worldRotation - cardinal</c> otherwise (cardinal being the on-screen angle rounded to a quarter turn
+    ///         for SnapCardinals sprites, zero for the rest). Sprite rotation is inside the offset, so it plays no part.
+    /// </summary>
+    public static Vector2 GetSpriteOffset(SpriteComponent spriteComponent, Angle localRotation, Angle localEyeRotation)
+    {
+        var offset = spriteComponent.Offset;
+        if (offset == Vector2.Zero)
+            return offset;
+
+        if (spriteComponent.NoRotation)
+            return (-localEyeRotation).RotateVec(offset);
+
+        var cardinal = spriteComponent.SnapCardinals
+            ? (localRotation + localEyeRotation).Reduced().FlipPositive().RoundToCardinalAngle()
+            : Angle.Zero;
+
+        return (localRotation - cardinal).RotateVec(offset);
+    }
+
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
         if (args.Viewport.Eye == null ||
@@ -103,7 +125,10 @@ public sealed partial class KsShadowOverlay : Overlay
                     shadowModulate = shadowModulate.WithAlpha(shadowModulate.A * (MinTransitShadowAlpha + (1f - MinTransitShadowAlpha) * grounded));
                 }
 
-                var quad = new Box2Rotated(box: Box2.CenteredAround(position + entity.Comp.Offset * shadowScale, texture.Size / (float)EyeManager.PixelsPerMeter * shadowScale), -localEyeRotation, position);
+                // The sprite's own offset (a mob raised on a table, a drone flying in) moves the shadow with it, unscaled.
+                var spriteOffset = GetSpriteOffset(spriteComponent, transformComponent.LocalRotation, localEyeRotation);
+
+                var quad = new Box2Rotated(box: Box2.CenteredAround(position + spriteOffset + entity.Comp.Offset * shadowScale, texture.Size / (float)EyeManager.PixelsPerMeter * shadowScale), -localEyeRotation, position + spriteOffset);
 
                 worldHandle.DrawTextureRectRegion(
                     texture,

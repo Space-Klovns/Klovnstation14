@@ -23,7 +23,7 @@ public sealed partial class KsTestToolStartSoundDoAfterEvent : SimpleDoAfterEven
 public sealed class KsToolStartSoundTest : InteractionTest
 {
     [TestPrototypes]
-    private const string Prototypes = @"
+    private const string Prototypes = @$"
 - type: entity
   id: KsTestStartSoundTarget
   components:
@@ -38,7 +38,7 @@ public sealed class KsToolStartSoundTest : InteractionTest
     - Screwing
     ksSoundOnStart: true
     useSound:
-      path: /Audio/_KS14/Handling/surgery/hemostat1.ogg
+      path: {SoundPath}
 
 - type: entity
   id: KsTestEndSoundTool
@@ -48,7 +48,7 @@ public sealed class KsToolStartSoundTest : InteractionTest
     qualities:
     - Screwing
     useSound:
-      path: /Audio/_KS14/Handling/surgery/hemostat1.ogg
+      path: {SoundPath}
 ";
 
     private const string SoundPath = "/Audio/_KS14/Handling/surgery/hemostat1.ogg";

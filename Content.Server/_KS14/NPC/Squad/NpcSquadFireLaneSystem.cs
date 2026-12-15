@@ -55,6 +55,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     [Dependency] private NpcLineOfFireSystem _npcLineOfFireSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private NpcTacticalPositionClaimSystem _npcTacticalPositionClaimSystem = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<NpcFireLaneComponent> _fireLaneQuery = default!;
@@ -194,6 +195,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     private readonly List<NpcFireLane> _scratchLanes = new();
     private readonly HashSet<Entity<MobStateComponent>> _scratchMobs = new();
     private readonly List<Vector2> _scratchPositions = new();
+    private readonly List<Vector2> _scratchCentres = new();
 
     public override void Initialize()
     {
@@ -333,6 +335,8 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     /// </summary>
     public bool TryGetClearShot(EntityUid shooterUid, MapCoordinates from, MapCoordinates aim, float tolerance, out MapCoordinates shot)
     {
+        // Across a wrapping planet's seam, if that is the short way.
+        aim = _planetWrapSystem.NearestImage(from, aim);
         shot = aim;
 
         if (!Enabled || from.MapId != aim.MapId || GetFireLaneMode(shooterUid) == NpcFireLaneMode.FireThrough)
@@ -405,7 +409,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
         if (_friendAtMuzzle)
             return FiresThroughFriend(shooterUid);
 
-        var direction = aim.Position - from.Position;
+        var direction = _planetWrapSystem.Delta(from, aim);
         return direction.LengthSquared() < 0.0001f ||
             !IsBlocked(MathF.Atan2(direction.Y, direction.X)) ||
             FiresThroughFriend(shooterUid);
@@ -576,8 +580,14 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
         var spareNeutrals = GetFireLaneMode(shooterUid) == NpcFireLaneMode.HoldForFriendliesAndNeutrals;
         EntityUid? targetUid = _rangedCombatQuery.TryComp(shooterUid, out var rangedCombatComponent) ? rangedCombatComponent.Target : null;
 
+        // On a wrapping planet, those just across the seam as well, each where it stands as the shooter sees it.
         _scratchMobs.Clear();
-        _entityLookupSystem.GetEntitiesInRange(from, MissReach, _scratchMobs);
+        _planetWrapSystem.SearchCentres(from.MapId, from.Position, MissReach, _scratchCentres);
+
+        foreach (var centre in _scratchCentres)
+        {
+            _entityLookupSystem.GetEntitiesInRange(new MapCoordinates(centre, from.MapId), MissReach, _scratchMobs);
+        }
 
         foreach (var mob in _scratchMobs)
         {
@@ -587,7 +597,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
                 PassesThrough(shooterUid, mob.Owner, hitscan))
                 continue;
 
-            var position = _transformSystem.GetWorldPosition(mob.Owner);
+            var position = _planetWrapSystem.NearestImage(from, new MapCoordinates(_transformSystem.GetWorldPosition(mob.Owner), from.MapId)).Position;
             var offset = position - from.Position;
             var distance = offset.Length();
             var reach = GetBodyRadius(mob.Owner) + cone.HalfWidth + ShotClearance;

@@ -5,7 +5,7 @@
   parent: BaseItem
   id: KsMedicalBeamGun
   name: medical beamgun
-  description: Locks a healing beam onto anyone living, friend or foe, and knits their wounds while they stay in sight. Don't cross the streams, or both beams blow up.
+  description: Locks a healing beam onto anyone living, friend or foe, and knits their wounds while they stay in sight. Crossing the streams makes both beams blow up.
   components:
   - type: Sprite
     sprite: _KS14/Objects/Weapons/Guns/Medical/medical_beam_gun.rsi

@@ -1,6 +1,6 @@
 # Resources\Prototypes\_KS14\Entities\Objects\Specific\Medical\Surgery\tools.yml
 ent-KsScalpelLaserAdvanced = advanced laser scalpel
-    .desc = An advanced scalpel which uses laser technology to cut. It can be switched to a saw mode.
+    .desc = An advanced scalpel which uses laser technology to cut, with a saw mode.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Specific\Medical\Surgery\tools.yml
 ent-KsHemostatAdvanced = mechanical pinches
@@ -16,7 +16,7 @@ ent-KsSurgicalOmnitool = surgical omnitool
 
 # Resources\Prototypes\_KS14\Entities\Objects\Specific\Medical\Surgery\tools.yml
 ent-KsSurgicalOmnitoolSyndicate = syndicate surgical omnitool
-    .desc = Every surgical tool in one, built to Syndicate standards. Twice as fast as the station's, and fine enough to work toxins out of tissue.
+    .desc = Every surgical tool in one, built to Syndicate standards, and fine enough to work toxins out of tissue.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Specific\Medical\Surgery\tools.yml
 ent-KsScalpelAlien = alien scalpel

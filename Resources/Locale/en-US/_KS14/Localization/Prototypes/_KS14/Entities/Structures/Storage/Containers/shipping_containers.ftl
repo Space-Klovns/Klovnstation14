@@ -16,7 +16,7 @@ ent-ShippingContainerDeforest = DeForest Medical Corp. shipping container
 
 # Resources\Prototypes\_KS14\Entities\Structures\Storage\Containers\shipping_containers.yml
 ent-ShippingContainerDonkCo = Donk Co. shipping container
-    .desc = A standard-measure shipping container for bulk transport of goods. This one is from Donk Co. and so could be carrying just about anything- although it's probably Donk Pockets.
+    .desc = A standard-measure shipping container for bulk transport of goods. This one is from Donk Co and could be carrying just about anything, although it's probably Donk Pockets.
 
 # Resources\Prototypes\_KS14\Entities\Structures\Storage\Containers\shipping_containers.yml
 ent-ShippingContainerGorlex = Gorlex Securities shipping container
@@ -30,7 +30,7 @@ ent-ShippingContainerGorlexRed = Gorlex Securities shipping container
 
 # Resources\Prototypes\_KS14\Entities\Structures\Storage\Containers\shipping_containers.yml
 ent-ShippingContainerInterdyne = Interdyne shipping container
-    .desc = A standard-measure shipping container for bulk transport of goods. This one is from Interdyne, a private pharmaceutical company. Probably carrying medical or research supplies, probably.
+    .desc = A standard-measure shipping container for bulk transport of goods. This one is from Interdyne, a private pharmaceutical company, and probably carries medical or research supplies.
 
 # Resources\Prototypes\_KS14\Entities\Structures\Storage\Containers\shipping_containers.yml
 ent-ShippingContainerKahraman = Kahraman Heavy Industry shipping container

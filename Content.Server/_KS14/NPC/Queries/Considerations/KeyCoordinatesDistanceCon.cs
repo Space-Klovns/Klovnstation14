@@ -1,6 +1,6 @@
 using Content.Server.NPC;
 using Content.Server.NPC.Queries.Considerations;
-using Robust.Server.GameObjects;
+using Content.Shared._KS14.Planet;
 using Robust.Shared.Map;
 
 namespace Content.Server._KS14.NPC.Queries.Considerations;
@@ -11,7 +11,7 @@ namespace Content.Server._KS14.NPC.Queries.Considerations;
 /// </summary>
 public sealed partial class KeyCoordinatesDistanceCon : UtilityConsideration
 {
-    [Dependency] private TransformSystem _transformSystem = default!;
+    [Dependency] private KsPlanetWrapSystem _planetWrapSystem = default!;
 
     /// <summary>
     ///     Key of the coordinates to get distance from.
@@ -24,7 +24,7 @@ public sealed partial class KeyCoordinatesDistanceCon : UtilityConsideration
             !EntityManager.TransformQuery.TryGetComponent(targetUid, out var targetTransform))
             return 0f;
 
-        if (!coordinates.TryDistance(EntityManager, _transformSystem, targetTransform.Coordinates, out var distance))
+        if (!_planetWrapSystem.TryDistance(coordinates, targetTransform.Coordinates, out var distance))
             return 0f;
 
         var radius = blackboard.GetValueOrDefault<float>(blackboard.GetVisionRadiusKey(EntityManager), EntityManager);

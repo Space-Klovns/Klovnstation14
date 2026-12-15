@@ -4,7 +4,7 @@
   id: DecorationSupplyPodFake
   name: cargo pod
   suffix: Fake, Decorative Setpiece
-  description: Sent from orbit, down to you. It seems to have failed its self-destruct procedure. It's been derelict for too long to be of any use.
+  description: Sent from orbit, down to you. Its self-destruct failed, and it has been derelict too long to be of any use.
   components:
   - type: Sprite
     sprite: _KS14/Objects/SupplyPod/supplypods_64x64.rsi
@@ -71,7 +71,7 @@
   parent: DecorationSupplyPodFake
   id: DecorationSupplyPodFakeAdvanced
   name: advanced cargo pod
-  description: A pod. From somewhere. There probably was something !COOL! inside! It seems to have failed its self-destruct procedure. It's been derelict for too long to be of any use.
+  description: A pod from somewhere, probably with something very cool inside. Its self-destruct failed and it has been derelict too long to be of any use.
   components:
   - type: Sprite
     sprite: _KS14/Objects/SupplyPod/supplypods_64x64.rsi
@@ -104,7 +104,7 @@
   parent: DecorationSupplyPodFake
   id: DecorationSupplyPodFakeSyndicate
   name: syndicate cargo pod
-  description: A pod. From somewhere. There's probably something inside! It has the markings of the Syndicate.. It seems to have failed its self-destruct procedure. It's been derelict for too long to be of any use.
+  description: A pod from somewhere with Syndicate markings, probably with something inside. Its self-destruct failed and it has been derelict too long to be of any use.
   components:
   - type: Sprite
     sprite: _KS14/Objects/SupplyPod/supplypods_64x64.rsi

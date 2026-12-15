@@ -1,3 +1,5 @@
+using Content.Client._KS14.Administration.AdminMenu;
+using Content.Client._KS14.Administration.AdminMenu.Players;
 using Content.Client.Administration.UI;
 using Content.Client.Administration.UI.AdminCamera;
 using Content.Client.Administration.UI.AdminRemarks;
@@ -44,6 +46,8 @@ public static class KsTguiAdminWindows
     {
         // The menu and its tabs' windows.
         typeof(AdminMenuWindow),
+        typeof(KsAdminMenuWindow),
+        typeof(KsAdminPlayerDetailsWindow),
         typeof(AdminShuttleWindow),
         typeof(LoadBlueprintsWindow),
         typeof(AddAtmosWindow),

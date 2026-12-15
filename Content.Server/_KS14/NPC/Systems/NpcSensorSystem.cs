@@ -11,6 +11,8 @@ namespace Content.Server._KS14.NPC.Systems;
 public sealed partial class NpcSensorSystem : SharedNpcSensorSystem
 {
     [Dependency] private EntityLookupSystem _lookupSystem = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _planetWrapSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private HTNSystem _htnSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
 
@@ -18,6 +20,8 @@ public sealed partial class NpcSensorSystem : SharedNpcSensorSystem
     [Dependency] private EntityQuery<HTNComponent> _htnQuery = default!;
 
     public const string DisturbanceCoordinatesSensorKey = "__Sensor__Disturbance.TargetCoordinates";
+
+    private readonly List<System.Numerics.Vector2> _disturbanceCentres = new();
 
     [SubscribeLocalEvent]
     private void OnTrigger(Entity<NpcDisturbOnTriggerComponent> entity, ref TriggerEvent args)
@@ -84,10 +88,20 @@ public sealed partial class NpcSensorSystem : SharedNpcSensorSystem
         if (radius <= 0f)
             return;
 
-        _hearers.Clear();
-        _lookupSystem.GetEntitiesInRange(coordinates, radius, _hearers, flags: LookupFlags.Approximate | LookupFlags.Sundries | LookupFlags.Dynamic | LookupFlags.Uncontained);
-
         var sourceMapCoordinates = _transformSystem.ToMapCoordinates(coordinates);
+
+        // On a wrapping planet, heard across an edge as well.
+        _planetWrapSystem.SearchCentres(sourceMapCoordinates.MapId, sourceMapCoordinates.Position, radius, _disturbanceCentres);
+
+        _hearers.Clear();
+        foreach (var centre in _disturbanceCentres)
+        {
+            _lookupSystem.GetEntitiesInRange(new MapCoordinates(centre, sourceMapCoordinates.MapId),
+                radius,
+                _hearers,
+                LookupFlags.Approximate | LookupFlags.Sundries | LookupFlags.Dynamic | LookupFlags.Uncontained);
+        }
+
         _cappedHearers.Clear();
 
         foreach (var entity in _hearers)

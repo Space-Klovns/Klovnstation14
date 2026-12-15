@@ -17,6 +17,7 @@ public static class KsIgnoredComponents
         "KsDissolveVisuals",
         "KsDistressBeaconVisuals",
         "KsFieldCommanderDownFlashVisuals",
-        "KsLineSmooth"
+        "KsLineSmooth",
+        "KsTemperatureGate" // The threshold gate's old name; its saved settings are dropped
     ];
 }

@@ -2,7 +2,7 @@
   parent: BaseItem
   id: KsSalvageTablet
   name: S.P.A.M.
-  description: The Salvager Personal Miner Assistant. Log in with your ID for tasks, your rank and your mining points. Use it on a dead creature to scan it for a task.
+  description: The Salvager Personal Miner Assistant, a handheld tool for salvage crews.
   components:
   - type: Sprite
     sprite: Objects/Devices/tablets.rsi

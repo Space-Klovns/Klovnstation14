@@ -131,6 +131,9 @@ local uid number, as in the `component-state` skill (*`[Access]` and ViewVariabl
   headless client's `FrameUpdate` runs, but not on your tick boundaries.
 - **Spawn a real prototype** (a `SupplyPodCargoBase`, say) with `SpawnEntity(proto, new EntityCoordinates(testMap.Grid,
   0.5f, 0.5f))` instead of writing a `[TestPrototypes]` copy, when the real wiring is what you're testing.
+- **Test YAML interpolates the test's constants.** A `[TestPrototypes]` or inline YAML string written as a literal
+  `@"..."` repeats paths, ids or timings that also live in C# constants, and the two drift. Use `@$"..."` and
+  `{Constant}` in the YAML (escape literal braces as `{{` / `}}`), including YAML read through `StringReader`.
 - **Proving red.** Comment out the one client or server line that produces the behaviour and rerun that test alone.
   Restore it from a copy, not by retyping.
 
