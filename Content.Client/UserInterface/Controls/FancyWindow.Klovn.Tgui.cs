@@ -52,12 +52,12 @@ public partial class FancyWindow
     /// <summary>
     ///     This window's tgui theme (tgui's <c>theme="syndicate"</c>), or null for the UI's own. Takes effect while the tgui
     ///         style is on, and follows the toggle. A <see cref="DefaultWindow"/> is not a <see cref="FancyWindow"/>, and
-    ///         takes one with <see cref="KsTguiWindowThemes.SetKsTheme"/>.
+    ///         takes one with <see cref="KsTguiWindowThemes.KsSetTheme"/>.
     /// </summary>
     public KsTguiWindowTheme? KsTheme
     {
-        get => this.GetKsTheme();
-        set => this.SetKsTheme(value);
+        get => this.KsGetTheme();
+        set => this.KsSetTheme(value);
     }
 
     public PanelContainer KsHeader => WindowHeader;

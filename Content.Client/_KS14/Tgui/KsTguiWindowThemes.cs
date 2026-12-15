@@ -18,7 +18,7 @@ public static class KsTguiWindowThemes
     /// <summary>
     ///     The theme this control was given, whether or not it is showing.
     /// </summary>
-    public static KsTguiWindowTheme? GetKsTheme(this Control control)
+    public static KsTguiWindowTheme? KsGetTheme(this Control control)
     {
         return control.GetValue(ThemeProperty);
     }
@@ -27,7 +27,7 @@ public static class KsTguiWindowThemes
     ///     Gives a window a theme, or takes it back with null. Any <see cref="Control"/> will do, but it is a window that
     ///         is meant, since a stylesheet replaces its parent's.
     /// </summary>
-    public static void SetKsTheme(this Control control, KsTguiWindowTheme? theme)
+    public static void KsSetTheme(this Control control, KsTguiWindowTheme? theme)
     {
         control.SetValue(ThemeProperty, theme);
         Reapply(control);

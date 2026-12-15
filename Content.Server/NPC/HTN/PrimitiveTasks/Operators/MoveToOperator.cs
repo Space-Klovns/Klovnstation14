@@ -21,6 +21,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
     private SharedTransformSystem _transform = default!;
     [Dependency] private Interaction.InteractionSystem _interactionSystem = default!; // KS14
     [Dependency] private Content.Server._KS14.NPC.LineOfFire.NpcLineOfFireSystem _npcLineOfFireSystem = default!; // KS14
+    [Dependency] private Content.Server._KS14.NPC.Passages.KsNpcPassageSystem _npcPassageSystem = default!; // KS14
 
     /// <summary>
     /// When to shut the task down.
@@ -95,7 +96,10 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
         _pathfind = sysManager.GetEntitySystem<PathfindingSystem>();
         _steering = sysManager.GetEntitySystem<NPCSteeringSystem>();
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
+        _ksPlanetWrap = sysManager.GetEntitySystem<Content.Shared._KS14.Planet.KsPlanetWrapSystem>(); // KS14
     }
+
+    private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
 
     public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
         CancellationToken cancelToken)
@@ -122,7 +126,23 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
         // KS14: ANK: start: Reworked this if statement
         var ownerMapCoords = _transform.GetMapCoordinates(xform);
         var targetMapCoords = _transform.ToMapCoordinates(targetCoordinates);
-        var distance = (targetMapCoords.Position - ownerMapCoords.Position).Length();
+        var distance = _ksPlanetWrap.Delta(ownerMapCoords, targetMapCoords).Length(); // KS14: (targetMapCoords.Position - ownerMapCoords.Position).Length()
+
+        // KS14 start: on another map there is no distance to it, and no path: there is a way by ladder or portal, which
+        //      steering takes (NPCSteeringSystem.KsSteerByPassage), or there is none
+        if (targetMapCoords.MapId != ownerMapCoords.MapId)
+        {
+            if (xform.MapUid is not { } ownerMapUid ||
+                _transform.GetMap(targetCoordinates) is not { } targetMapUid ||
+                !_npcPassageSystem.HasRoute(ownerMapUid, targetMapUid))
+                return (false, null);
+
+            var passageEffects = new Dictionary<string, object>();
+            if (WeAreAtTargetCoordsAfterSuccessfullyPlanning)
+                passageEffects[NPCBlackboard.OwnerCoordinates] = targetCoordinates;
+            return (true, passageEffects);
+        }
+        // KS14 end
 
         if (RequireLosForRangeCheck ? IsClear(owner, ownerMapCoords, targetMapCoords, distance, range) : distance <= range)
         // KS14: ANK: end
@@ -218,7 +238,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
             if (blackboard.TryGetValue<EntityCoordinates>(NPCBlackboard.OwnerCoordinates, out var coordinates, _entManager))
             {
                 var mapCoords = _transform.ToMapCoordinates(coordinates);
-                _steering.PrunePath(uid, mapCoords, _transform.ToMapCoordinates(targetCoordinates).Position - mapCoords.Position, result.Path);
+                _steering.PrunePath(uid, mapCoords, _ksPlanetWrap.Delta(mapCoords, _transform.ToMapCoordinates(targetCoordinates)) /* KS14: _transform.ToMapCoordinates(targetCoordinates).Position - mapCoords.Position */, result.Path);
             }
 
             comp.CurrentPath = new Queue<PathPoly>(result.Path);

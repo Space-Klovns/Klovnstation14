@@ -37,7 +37,7 @@ namespace Content.Client.Flash
             _flash = _entityManager.System<SharedFlashSystem>();
             _statusSys = _entityManager.System<StatusEffectsSystem>();
 
-            _configManager.OnValueChanged(CCVars.ReducedMotion, (b) => { _reducedMotion = b; }, invokeImmediately: true);
+            _configManager.OnValueChanged(CCVars.ReducedMotion, OnReducedMotionChanged /* KS14: lambda -> method, to unsubscribe */, invokeImmediately: true);
         }
 
         protected override void FrameUpdate(FrameEventArgs args)
@@ -100,10 +100,18 @@ namespace Content.Client.Flash
             }
         }
 
+        // KS14 start: held as a method so DisposeBehavior can unsubscribe it; the configuration manager outlives this overlay
+        private void OnReducedMotionChanged(bool reducedMotion)
+        {
+            _reducedMotion = reducedMotion;
+        }
+        // KS14 end
+
         protected override void DisposeBehavior()
         {
             base.DisposeBehavior();
             ScreenshotTexture = null;
+            _configManager.UnsubValueChanged(CCVars.ReducedMotion, OnReducedMotionChanged); // KS14
         }
     }
 }

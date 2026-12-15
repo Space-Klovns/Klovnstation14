@@ -2070,6 +2070,11 @@ public sealed class KsOperativeHtnRootTest : GameTest
             tacticsSystem.UpdatesPaused = false;
             gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-12, -12), new Vector2i(12, 12)).Owner;
 
+            // Weightless, a mob that arrives with some speed on it coasts on out of its order's range, and nothing sends it back:
+            //      the planter took the charge's staging order, drifted a tile past it, and the blast waited for it to clear until the
+            //      hunt gave up. It happened for whichever operatives the seed gave a quick enough walk, so only now and then in a batch.
+            GiveGravity(entManager, gridUid);
+
             for (var x = -12; x <= 12; x++)
             {
                 for (var y = -12; y <= 12; y++)
@@ -2244,6 +2249,7 @@ public sealed class KsOperativeHtnRootTest : GameTest
         {
             entManager.System<NpcSquadTacticsSystem>().UpdatesPaused = false;
             gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-12, -10), new Vector2i(16, 12)).Owner;
+            GiveGravity(entManager, gridUid);
 
             for (var x = 3; x <= 11; x++)
             {
@@ -2410,6 +2416,7 @@ public sealed class KsOperativeHtnRootTest : GameTest
         {
             entManager.System<NpcSquadTacticsSystem>().UpdatesPaused = false; // a test before this one on this server may not have
             var gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-8, -8), new Vector2i(14, 12)).Owner;
+            GiveGravity(entManager, gridUid);
 
             for (var x = 3; x <= 11; x++)
             {
@@ -2485,6 +2492,7 @@ public sealed class KsOperativeHtnRootTest : GameTest
         await server.WaitPost(() =>
         {
             var gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-8, -8), new Vector2i(12, 12)).Owner;
+            GiveGravity(entManager, gridUid);
 
             for (var y = -8; y <= 12; y++)
             {
@@ -3343,6 +3351,7 @@ public sealed class KsOperativeHtnRootTest : GameTest
         await server.WaitPost(() =>
         {
             var gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-8, -8), new Vector2i(12, 12)).Owner;
+            GiveGravity(entManager, gridUid);
 
             for (var x = -1; x <= 7; x++)
             {

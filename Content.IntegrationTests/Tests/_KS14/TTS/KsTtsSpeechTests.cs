@@ -106,6 +106,32 @@ public sealed class KsTtsSpeechTests : GameTest
             "a long line is cut to its first 50 characters");
     }
 
+    [TestCase("latin", "Hi 42, ok! ab 5")]
+    [TestCase("cyrillic", "Привет 42, ! 5")]
+    [TestCase("both", "Hi Привет 42, ok! ab 5")]
+    public async Task LinesKeepOnlyTheAlphabetDigitsAndPunctuation(string alphabet, string voiced)
+    {
+        await OverrideCVar(Side.Server, KsCCVars.TtsAlphabet, alphabet);
+
+        // An emoji, a combining strikethrough (zalgo) and a symbol, among two scripts.
+        await Say("Hi  Привет 42, ok! \U0001F600 a̶b $5");
+        await Settle();
+
+        // RequestsFor, since the preview manager is asking the same endpoint for its own lines.
+        Assert.That(_endpoint.RequestsFor(voiced), Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task UnvoiceableLinesCostNoCooldown()
+    {
+        await Say("\U0001F600 \U0001F600");
+        await Say("right after");
+        await Settle();
+
+        Assert.That(_endpoint.RequestsFor("right after"), Has.Count.EqualTo(1),
+            "a line with nothing to voice sends nothing and leaves the speaker free to talk");
+    }
+
     [Test]
     public async Task ClientsPlayBothCodecs([Values("vorbis", "opus", "transcode")] string codec)
     {

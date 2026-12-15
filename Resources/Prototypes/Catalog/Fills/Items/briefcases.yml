@@ -14,12 +14,21 @@
   parent: BriefcaseBrown
   suffix: Syndicate, Sniper Bundle
   components:
+  # KS14 start: a row deeper than a plain briefcase, to fit the two spare magazines
+  - type: Storage
+    grid:
+    - 0,0,5,4
+  # KS14 end
   - type: EntityTableContainerFill
     containers:
       storagebase: !type:AllSelector
         children:
         - id: WeaponSniperHristov
-        - id: MagazineBoxAntiMateriel
+        # KS14 start: two spare magazines instead of loose rounds
+        # - id: MagazineBoxAntiMateriel
+        - id: KsMagazineAntiMateriel
+          amount: 2
+        # KS14 end
         - id: ClothingNeckTieRed
         - id: ClothingHandsGlovesLatex
         - id: ClothingUniformJumpsuitLawyerBlack

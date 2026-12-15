@@ -1,0 +1,10 @@
+# The old syringe gun is a traitor item now; medical has KsWeaponMedicalSyringeGun.
+- type: listing
+  id: UplinkKsSyringeGun
+  name: uplink-ks-syringe-gun-name
+  description: uplink-ks-syringe-gun-desc
+  productEntity: LauncherSyringe
+  cost:
+    Telecrystal: 12
+  categories:
+  - UplinkWeaponry

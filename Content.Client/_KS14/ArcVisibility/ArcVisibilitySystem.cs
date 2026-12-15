@@ -37,7 +37,7 @@ public sealed partial class ArcVisibilitySystem : EntitySystem
     {
         base.Initialize();
 
-        _configurationManager.OnValueChanged(KsCCVars.ArcVisibilityFeather, (feather) => _feather = feather, invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.ArcVisibilityFeather, feather => _feather = feather, invokeImmediately: true);
     }
 
     /// <summary>

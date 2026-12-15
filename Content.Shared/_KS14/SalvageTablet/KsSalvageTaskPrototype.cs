@@ -1,4 +1,5 @@
 using Content.Shared.Stacks;
+using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 
@@ -72,13 +73,23 @@ public sealed partial class KsSalvageTaskPrototype : IPrototype
 [ImplicitDataDefinitionForInheritors]
 public abstract partial class KsSalvageTaskObjective
 {
+    /// <summary>
+    ///     A line the task's window shows under its progress, for what isn't obvious about how it is counted.
+    /// </summary>
+    [DataField]
+    public LocId? Hint;
 }
 
 /// <summary>
-///     Put ore of one kind into an ore bag that has the tablet attached.
+///     Put ore of one kind into an ore bag while carrying the tablet, or with it clipped to the bag.
 /// </summary>
 public sealed partial class KsSalvageOreObjective : KsSalvageTaskObjective
 {
+    public KsSalvageOreObjective()
+    {
+        Hint = "ks-salvage-tablet-task-ore-hint";
+    }
+
     [DataField(required: true)]
     public ProtoId<StackPrototype> Stack;
 }

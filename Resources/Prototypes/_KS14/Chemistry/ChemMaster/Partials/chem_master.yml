@@ -1,0 +1,15 @@
+# Pills hold 40u, so the ChemMaster presses up to that. Its window relabels the container in the input slot.
+- type: !PartialOnly entity
+  id: ChemMaster
+  components:
+  - type: ChemMaster
+    pillDosageLimit: 40
+  - type: KsSlotLabeler
+    slot: beakerSlot
+
+# A jug goes in the ChemMaster like a beaker.
+- type: !PartialOnly entity
+  id: Jug
+  components:
+  - type: FitsInDispenser
+    solution: drink

@@ -1,10 +1,10 @@
 # KS14: automatically translated; see _KS14/Localization/translation-review.tsv.
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
-ent-BaseKsSensorMachine =
+ent-KsBaseSensorMachine =
     .desc = { "" }
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
-ent-BaseKsSensorCircuitboard = плата управления
+ent-KsBaseSensorCircuitboard = плата управления
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
 ent-KsMachineElint = Антенная решетка ELINT
     .desc = Мачта радиотехнической разведки. Она ничего не излучает; она только улавливает сигналы активных радаров и глушителей и определяет направление их излучения. Скрестите полученные данные с данными союзника, подключенного по каналу передачи данных, чтобы определить местонахождение источника излучения. Мачта не работает, пока ваш собственный корабль излучает сигнал.

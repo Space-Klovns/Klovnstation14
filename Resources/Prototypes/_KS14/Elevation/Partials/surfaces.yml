@@ -1,0 +1,16 @@
+# What a mob can be up on (KsElevationSurface, Content.Shared/_KS14/Elevation): drawn raised, and not colliding with it.
+
+# A mob put on a table, or walking onto it from steps or the next table, is drawn up on it.
+- type: !PartialOnly entity
+  id: TableBase
+  components:
+  - type: KsElevationSurface
+    height: 6
+
+# Something put into a wall (spawned, dropped, teleported) is drawn up on it and can be pulled out of it, while it is in it.
+- type: !PartialOnly entity
+  id: BaseStructureWall
+  components:
+  - type: KsElevationSurface
+    height: 8
+    kind: Solid

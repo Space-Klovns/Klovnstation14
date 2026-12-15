@@ -81,12 +81,12 @@
 - type: latheRecipe
   abstract: true
   parent: BaseToolRecipe
-  id: BaseKsCatalystBedRecipe
+  id: KsBaseCatalystBedRecipe
   completetime: 5
 
 # There is no platinum material: silver stands in.
 - type: latheRecipe
-  parent: BaseKsCatalystBedRecipe
+  parent: KsBaseCatalystBedRecipe
   id: KsCatalystBedPlatinum
   result: KsCatalystBedPlatinum
   materials:
@@ -94,7 +94,7 @@
     Glass: 200
 
 - type: latheRecipe
-  parent: BaseKsCatalystBedRecipe
+  parent: KsBaseCatalystBedRecipe
   id: KsCatalystBedCobaltMolybdenum
   result: KsCatalystBedCobaltMolybdenum
   materials:
@@ -102,14 +102,14 @@
     Plastic: 100
 
 - type: latheRecipe
-  parent: BaseKsCatalystBedRecipe
+  parent: KsBaseCatalystBedRecipe
   id: KsCatalystBedZeolite
   result: KsCatalystBedZeolite
   materials:
     Glass: 300
 
 - type: latheRecipe
-  parent: BaseKsCatalystBedRecipe
+  parent: KsBaseCatalystBedRecipe
   id: KsCatalystBedAlumina
   result: KsCatalystBedAlumina
   materials:
@@ -117,7 +117,7 @@
     Glass: 200
 
 - type: latheRecipe
-  parent: BaseKsCatalystBedRecipe
+  parent: KsBaseCatalystBedRecipe
   id: KsCatalystBedZieglerNatta
   result: KsCatalystBedZieglerNatta
   materials:

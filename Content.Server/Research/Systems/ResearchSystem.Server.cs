@@ -22,7 +22,7 @@ public sealed partial class ResearchSystem
         AddServerToList((uid, component)); // KS14
     }
 
-    private void OnServerShutdown(EntityUid uid, ResearchServerComponent component, ComponentShutdown args)
+    private void OnServerShutdown(EntityUid uid, ResearchServerComponent component, ref ComponentShutdown args)
     {
         RemoveServerFromList(uid, Transform(uid).MapUid); // KS14
 

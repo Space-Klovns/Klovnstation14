@@ -373,13 +373,37 @@ public abstract partial class SharedBiomeSystem : EntitySystem
         return TryGetDecals(indices, layers, seed, grid == null ? null : (grid.Owner, grid), out decals);
     }
 
+    // KS14 Start: one seeded copy per layer noise and seed, rather than a fresh copy for every tile of every layer.
+    //      Sampling a FastNoiseLite only reads it, so a copy can be shared, including by the parallel marker workers.
+    private readonly Dictionary<(FastNoiseLite Noise, int Seed), FastNoiseLite> _noiseCache = new();
+
     private FastNoiseLite GetNoise(FastNoiseLite seedNoise, int seed)
     {
+        lock (_noiseCache)
+        {
+            if (_noiseCache.TryGetValue((seedNoise, seed), out var cached))
+                return cached;
+        }
+
         var noiseCopy = new FastNoiseLite();
         _serManager.CopyTo(seedNoise, ref noiseCopy, notNullableOverride: true);
         noiseCopy.SetSeed(noiseCopy.GetSeed() + seed);
         // Ensure re-calculate is run.
         noiseCopy.SetFractalOctaves(noiseCopy.GetFractalOctaves());
+
+        lock (_noiseCache)
+        {
+            // Layers are only replaced on a template change or a prototype reload, so this rarely outgrows the
+            //      biomes in use; it is cleared outright if it does.
+            if (_noiseCache.Count > NoiseCacheLimit)
+                _noiseCache.Clear();
+
+            _noiseCache[(seedNoise, seed)] = noiseCopy;
+        }
+
         return noiseCopy;
     }
+
+    private const int NoiseCacheLimit = 4096;
+    // KS14 End
 }

@@ -27,6 +27,7 @@ public sealed partial class CloseRecentWindowUIController : UIController
         // (Does not need to be unlistened since UIControllers live forever)
         _uiManager.OnKeyBindDown += OnKeyBindDown;
         _uiManager.WindowRoot.OnChildAdded += OnRootChildAdded;
+        _uiManager.WindowRoot.OnChildRemoved += OnRootChildRemoved; // KS14: forget closed windows, or they and whatever they hold live forever
 
         _inputManager.SetInputCommand(EngineKeyFunctions.WindowCloseRecent,
             InputCmdHandler.FromDelegate(session => CloseMostRecentWindow()));
@@ -121,6 +122,16 @@ public sealed partial class CloseRecentWindowUIController : UIController
             SetMostRecentlyInteractedWindow((BaseWindow)control);
         }
     }
+
+    // KS14 start: a closed window leaves the window root. Kept here, it lives as long as this controller, which is the
+    //      whole process, and with it everything it references: SandboxWindow holds an entity system, so each reconnect
+    //      kept the previous connection's systems and every sprite their queues still pointed at.
+    private void OnRootChildRemoved(Control control)
+    {
+        if (control is BaseWindow window)
+            recentlyInteractedWindows.Remove(window);
+    }
+    // KS14 end
 
     /// <summary>
     /// Checks whether there are any windows that can be closed.

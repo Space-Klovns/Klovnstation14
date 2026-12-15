@@ -1,7 +1,7 @@
 using Content.Server._KS14.NPC.Perception;
 using Content.Server.NPC;
 using Content.Server.NPC.Queries.Considerations;
-using Robust.Server.GameObjects;
+using Content.Shared._KS14.Planet;
 using Robust.Shared.Map;
 
 namespace Content.Server._KS14.NPC.Queries.Considerations;
@@ -13,7 +13,7 @@ namespace Content.Server._KS14.NPC.Queries.Considerations;
 /// </summary>
 public sealed partial class ContactDistanceCon : KsBelievedContactCon
 {
-    [Dependency] private TransformSystem _transformSystem = default!;
+    [Dependency] private KsPlanetWrapSystem _planetWrapSystem = default!;
 
     [DataField(required: true)]
     public float MaxRange;
@@ -22,7 +22,7 @@ public sealed partial class ContactDistanceCon : KsBelievedContactCon
 
     protected override float GetBelievedScore(EntityUid ownerUid, EntityUid targetUid, EntityCoordinates believedCoordinates)
     {
-        if (!EntityManager.TransformQuery.GetComponent(ownerUid).Coordinates.TryDistance(EntityManager, _transformSystem, believedCoordinates, out var distance))
+        if (!_planetWrapSystem.TryDistance(EntityManager.TransformQuery.GetComponent(ownerUid).Coordinates, believedCoordinates, out var distance))
             return UnknownScore;
 
         return Math.Clamp(distance / MaxRange, 0f, 1f);

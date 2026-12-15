@@ -26,6 +26,7 @@ namespace Content.Client.Administration.UI.Tabs.AtmosTab
 
         protected override void EnteredTree()
         {
+            base.EnteredTree(); // KS14: Required by the engine's control lifecycle.
             _data.Clear();
 
             var player = _players.LocalEntity;

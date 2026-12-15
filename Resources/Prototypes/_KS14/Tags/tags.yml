@@ -3,12 +3,6 @@
 - type: Tag # Ganimed
   id: FireSensor
 
-- type: Tag # For crafting syringe shotgun out of syringe gun
-  id: SyringeGun
-
-- type: Tag #For mk1 pistol, weapons manufacturing will be real later
-  id: PistolBarrel
-
 - type: Tag # For eshield repair
   id: PowerCellHigh
 
@@ -17,9 +11,6 @@
 
 - type: Tag
   id: BorgModuleSecurity #Secborgs
-
-- type: Tag
-  id: HristovWindowVentable #Hristov rework
 
 - type: Tag
   id: AirGrenade

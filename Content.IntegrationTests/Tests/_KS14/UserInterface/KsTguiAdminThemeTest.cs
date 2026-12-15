@@ -160,7 +160,7 @@ public sealed class KsTguiAdminThemeTest : GameTest
             {
                 foreach (var window in made)
                 {
-                    Assert.That(window.GetKsTheme(), Is.EqualTo(KsTguiWindowTheme.Admin), window.GetType().Name);
+                    Assert.That(window.KsGetTheme(), Is.EqualTo(KsTguiWindowTheme.Admin), window.GetType().Name);
                     Assert.That(window.Stylesheet, Is.SameAs(sheet), window.GetType().Name + " sheet");
                 }
             });
@@ -202,7 +202,7 @@ public sealed class KsTguiAdminThemeTest : GameTest
 
         await Client.WaitAssertion(() =>
         {
-            Assert.That(window.GetKsTheme(), Is.Null);
+            Assert.That(window.KsGetTheme(), Is.Null);
             Assert.That(((Control)window).Stylesheet, Is.Null); // FancyWindow.Stylesheet is its own, by name
             Assert.That(KsTguiAdminWindows.IsAdminWindow(window), Is.False);
             window.Close();
@@ -228,7 +228,7 @@ public sealed class KsTguiAdminThemeTest : GameTest
         await Client.WaitAssertion(() =>
         {
             var windowRoot = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot;
-            var window = windowRoot.Children.OfType<DefaultWindow>().Single(candidate => candidate.GetKsTheme() == KsTguiWindowTheme.Admin);
+            var window = windowRoot.Children.OfType<DefaultWindow>().Single(candidate => candidate.KsGetTheme() == KsTguiWindowTheme.Admin);
             Assert.That(window.Stylesheet, Is.SameAs(AdminSheet()));
             handler.Close();
             handler.Dispose();

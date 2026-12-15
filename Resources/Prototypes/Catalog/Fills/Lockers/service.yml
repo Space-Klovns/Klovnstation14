@@ -26,10 +26,7 @@
       children:
       - id: BoxBeanbag
       - id: RagItem
-    - id: PlushieLizardJobBartender
-      prob: 0.02
-    - id: PlushieLizardJobServiceworker
-      prob: 0.02
+    # KS14: Removed slop plushies
 
 #- type: entity
 #  id: LockerFormalFilled
@@ -69,10 +66,7 @@
       children:
       - id: FoodCondimentPacketSalt
       - id: FoodCondimentPacketPepper
-    - id: PlushieLizardJobChef
-      prob: 0.02
-    - id: PlushieLizardJobServiceworker
-      prob: 0.02
+    # KS14: Removed slop plushies
 
 - type: entity
   id: ClosetJanitorFilled
@@ -103,8 +97,7 @@
       - id: SoapNT
       - id: FlashlightLantern
       - id: Plunger
-    - id: PlushieLizardJobJanitor
-      prob: 0.02
+    # KS14: Removed slop plushies
 
 - type: entity
   id: ClosetLegalFilled
@@ -123,8 +116,7 @@
     - id: BriefcaseBrownFilled
       prob: 0.80
     - id: ClothingOuterRobesJudge
-    - id: PlushieLizardJobLawyer
-      prob: 0.02
+    # KS14: Removed slop plushies
 
 - type: entity
   id: LockerBotanistFilled
@@ -153,10 +145,9 @@
     - id: ClothingUniformOveralls
     - id: ClothingHeadHatTrucker
       prob: 0.1
-    - id: PlushieLizardJobBotanist
-      prob: 0.02
-    - id: PlushieLizardJobServiceworker
-      prob: 0.02
+    # KS14: Removed slop plushies
+    - id: KsClothingNeckArmbandHydro # KS14
+      prob: 0.3
 
 - type: entity
   id: LockerBotanistLoot

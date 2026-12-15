@@ -102,6 +102,11 @@
   - type: Fixtures
     fixtures:
       fix1:
+        # KS14 start: preserve the old default fixture shape on RobustToolbox 298
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.5,-0.5,0.5,0.5"
+        # KS14 end
         layer:     #removed opaque from the layer, allowing lasers to pass through glass airlocks
         - GlassAirlockLayer
 

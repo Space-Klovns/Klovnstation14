@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Content.Shared._KS14.Occlusion;
+using Content.Shared._KS14.Planet;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Examine;
 using Robust.Shared.ComponentTrees;
@@ -29,6 +30,7 @@ namespace Content.Server._KS14.NPC.Perception;
 /// </remarks>
 public sealed partial class NpcLineOfSightSystem : EntitySystem
 {
+    [Dependency] private KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private OccluderSystem _occluderSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private RayCastSystem _rayCastSystem = default!;
@@ -81,6 +83,11 @@ public sealed partial class NpcLineOfSightSystem : EntitySystem
     ///         grown.
     /// </summary>
     private readonly List<TreeRay> _lineOfSightTrees = new();
+
+    /// <summary>
+    ///     The stretches of a line of sight on the planet, when it crosses the edge of one that wraps.
+    /// </summary>
+    private readonly List<(Vector2 Start, Vector2 End)> _wrapPieces = new();
 
     public override void Initialize()
     {
@@ -193,17 +200,56 @@ public sealed partial class NpcLineOfSightSystem : EntitySystem
         return InLineOfSightCore(origin, other, range, walkTiles: false, throughSmoke: false);
     }
 
+    /// <remarks>
+    ///     On a wrapping planet the line runs to whichever copy of <paramref name="other"/> is nearest, and each stretch
+    ///         of it on the planet is checked where it really lies, so a wall just across an edge is in the way. An
+    ///         occluder holding either end does not block it, wherever along the line it is met.
+    /// </remarks>
     private bool InLineOfSightCore(MapCoordinates origin, MapCoordinates other, float range, bool walkTiles, bool throughSmoke)
     {
         if (other.MapId != origin.MapId || other.MapId == MapId.Nullspace)
             return false;
 
-        var setup = PrepareRay(origin.Position, other.Position, range, range > 0f, out var ray, out var length);
+        var image = _planetWrapSystem.NearestImage(origin, other).Position;
+        _planetWrapSystem.SplitAcross(origin.MapId, origin.Position, image, _wrapPieces);
+
+        if (_wrapPieces.Count == 1)
+            return SegmentInSight(origin.MapId, origin.Position, image, range, range > 0f, origin.Position, other.Position, walkTiles, throughSmoke);
+
+        // The same rounding allowance as a single ray, over the whole line.
+        if (range > 0f && (image - origin.Position).Length() > range + 0.01f)
+            return false;
+
+        foreach (var (start, end) in _wrapPieces)
+        {
+            if (!SegmentInSight(origin.MapId, start, end, range, checkRange: false, origin.Position, other.Position, walkTiles, throughSmoke))
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether nothing blocks the straight line from <paramref name="from"/> to <paramref name="to"/>: no occluder
+    ///         crosses it that holds neither <paramref name="origin"/> nor <paramref name="other"/>, the ends of the whole
+    ///         line of sight it is part of.
+    /// </summary>
+    private bool SegmentInSight(MapId mapId,
+        Vector2 from,
+        Vector2 to,
+        float range,
+        bool checkRange,
+        Vector2 origin,
+        Vector2 other,
+        bool walkTiles,
+        bool throughSmoke)
+    {
+        var setup = PrepareRay(from, to, range, checkRange, out var ray, out var length);
         if (setup != RaySetup.Cast)
             return setup == RaySetup.Trivial;
 
-        var end = origin.Position + ray.Direction * length;
-        var bounds = new Box2(Vector2.Min(origin.Position, end), Vector2.Max(origin.Position, end));
+        var end = from + ray.Direction * length;
+        var bounds = new Box2(Vector2.Min(from, end), Vector2.Max(from, end));
 
         // Trees can only be queried with their pending moves applied; the engine's own queries do this first too. The
         //      walk needs it as much: it reads which tree each occluder is in to tell whether the tree has it.
@@ -211,7 +257,7 @@ public sealed partial class NpcLineOfSightSystem : EntitySystem
 
         _lineOfSightTrees.Clear();
         var gridState = (_lineOfSightTrees, _occluderTreeQuery);
-        _mapSystem.FindGridsIntersecting(origin.MapId,
+        _mapSystem.FindGridsIntersecting(mapId,
             bounds,
             ref gridState,
             static (EntityUid gridUid, MapGridComponent _, ref (List<TreeRay> Trees, EntityQuery<OccluderTreeComponent> TreeQuery) state) =>
@@ -223,13 +269,13 @@ public sealed partial class NpcLineOfSightSystem : EntitySystem
             },
             includeMap: false);
 
-        if (_mapSystem.TryGetMap(origin.MapId, out var mapUid) &&
+        if (_mapSystem.TryGetMap(mapId, out var mapUid) &&
             _occluderTreeQuery.TryComp(mapUid, out var mapTreeComponent) &&
             mapTreeComponent.Tree.Count != 0)
             _lineOfSightTrees.Add(new TreeRay(mapUid.Value, mapTreeComponent));
 
         // Occluders are marked at map init, so only an initialised map's are all marked.
-        var mapInitialized = _mapSystem.IsInitialized(origin.MapId);
+        var mapInitialized = _mapSystem.IsInitialized(mapId);
 
         var anyWalked = false;
         for (var i = 0; i < _lineOfSightTrees.Count; i++)
@@ -249,17 +295,17 @@ public sealed partial class NpcLineOfSightSystem : EntitySystem
             if (mapGridComponent != null)
             {
                 anyWalked = true;
-                if (TileWalkBlocks((treeRay.Uid, mapGridComponent), treeRay.Ray, length, origin.Position, other.Position, throughSmoke))
+                if (TileWalkBlocks((treeRay.Uid, mapGridComponent), treeRay.Ray, length, origin, other, throughSmoke))
                     return false;
 
                 continue;
             }
 
-            if (TreeQueryBlocks(treeRay, length, origin.Position, other.Position, discardUnreachable: walkTiles, throughSmoke))
+            if (TreeQueryBlocks(treeRay, length, origin, other, discardUnreachable: walkTiles, throughSmoke))
                 return false;
         }
 
-        return !anyWalked || !IrregularOccludersBlock(length, origin.Position, other.Position, throughSmoke);
+        return !anyWalked || !IrregularOccludersBlock(length, origin, other, throughSmoke);
     }
 
     /// <summary>
@@ -859,22 +905,39 @@ public sealed partial class NpcLineOfSightSystem : EntitySystem
     ///     Hits what a physics ray with that mask would: hard fixtures on a layer in it. Allocates only for a hit, which it
     ///         keeps one of. With <paramref name="staticOnly"/>, only what is anchored in place: walls, windows, machines.
     ///         Mobs share their layers with walls (a bullet hits both), so that is the only way to ask how far a round
-    ///         flies past whoever is in the way.
+    ///         flies past whoever is in the way. On a wrapping planet it goes on from the opposite edge where it
+    ///         leaves by one.
     /// </remarks>
     public float GetClearDistance(MapCoordinates origin, Vector2 direction, float maxDistance, int collisionMask, bool staticOnly = false)
     {
         if (origin.MapId == MapId.Nullspace || direction.LengthSquared() < 0.0001f || maxDistance <= 0f)
             return 0f;
 
-        var result = _rayCastSystem.CastRayClosest(origin.MapId,
-            origin.Position,
-            Vector2.Normalize(direction) * maxDistance,
-            new QueryFilter
-            {
-                MaskBits = collisionMask,
-                Flags = staticOnly ? QueryFlags.Static : QueryFlags.Dynamic | QueryFlags.Static,
-            });
+        var filter = new QueryFilter
+        {
+            MaskBits = collisionMask,
+            Flags = staticOnly ? QueryFlags.Static : QueryFlags.Dynamic | QueryFlags.Static,
+        };
 
-        return result.Hit ? result.Results[0].Fraction * maxDistance : maxDistance;
+        _planetWrapSystem.SplitAcross(origin.MapId, origin.Position, origin.Position + Vector2.Normalize(direction) * maxDistance, _wrapPieces);
+        var travelled = 0f;
+
+        foreach (var (start, end) in _wrapPieces)
+        {
+            var translation = end - start;
+            var length = translation.Length();
+
+            if (length <= 0f)
+                continue;
+
+            var result = _rayCastSystem.CastRayClosest(origin.MapId, start, translation, filter);
+
+            if (result.Hit)
+                return travelled + result.Results[0].Fraction * length;
+
+            travelled += length;
+        }
+
+        return maxDistance;
     }
 }

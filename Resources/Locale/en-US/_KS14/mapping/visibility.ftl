@@ -1,0 +1,19 @@
+﻿ks-mapping-visibility-tooltip = Visibility
+ks-mapping-visibility-window-title = Visibility
+ks-mapping-visibility-light = Lighting
+ks-mapping-visibility-fov = Field of view
+ks-mapping-visibility-shadows = Shadows
+ks-mapping-visibility-entities = Entities
+ks-mapping-visibility-markers = Markers
+ks-mapping-visibility-walls = Walls
+ks-mapping-visibility-airlocks = Airlocks
+ks-mapping-visibility-decals = Decals
+ks-mapping-visibility-subfloor = Reveal under tiles
+ks-mapping-visibility-cables = Cables
+ks-mapping-visibility-disposal = Disposal pipes
+ks-mapping-visibility-atmos = Atmos pipes
+ks-mapping-visibility-pipe-spawners = Pipe spawners
+ks-mapping-visibility-underfloor = Underfloor
+ks-mapping-visibility-sandbox-button = Visibility window
+
+ks-mapping-visibility-disabled-tooltip = Unavailable while { $group } is off

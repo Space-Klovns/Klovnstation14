@@ -50,7 +50,6 @@ public sealed partial class KsAmbientOcclusionCasterSystem
     protected override bool DoFrameUpdate => true;
     protected override bool DoTickUpdate => false;
     protected override bool Recursive => false;
-    protected override int InitialCapacity => 1024;
 
     public override void Initialize()
     {

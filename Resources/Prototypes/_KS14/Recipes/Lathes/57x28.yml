@@ -1,0 +1,21 @@
+# 5.7x28mm, the Head of Security's WT550
+- type: latheRecipe
+  parent: BaseAmmoBoxRecipe
+  id: KsMagazineBox57x28
+  result: KsMagazineBox57x28
+  materials:
+    Steel: 600
+
+- type: latheRecipe
+  parent: BaseAmmoRecipe
+  id: KsMagazineWt550
+  result: KsMagazineWt550
+  materials:
+    Steel: 300
+
+- type: latheRecipe
+  parent: BaseEmptyAmmoRecipe
+  id: KsMagazineWt550Empty
+  result: KsMagazineWt550Empty
+  materials:
+    Steel: 30

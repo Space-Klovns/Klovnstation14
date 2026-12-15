@@ -34,6 +34,16 @@ public sealed partial class MapTextSystem : SharedMapTextSystem
         DebugTools.Assert(ProtoMan.HasIndex<FontPrototype>(SharedMapTextComponent.DefaultFont));
     }
 
+    // KS14 start: the overlay manager outlives this system, and the overlay holds it and its entity manager. Left
+    //      added, a reconnect's new overlay is refused and the first connection's draws on with stale systems.
+    public override void Shutdown()
+    {
+        base.Shutdown();
+
+        _overlayManager.RemoveOverlay(_overlay);
+    }
+    // KS14 end
+
     private void OnComponentStartup(Entity<MapTextComponent> ent, ref ComponentStartup args)
     {
         CacheText(ent.Comp);

@@ -49,7 +49,7 @@ public sealed partial class KsZLevelSystem : EntitySystem
         // Leaving a gap: the next slice of the same airspace, or out of that airspace entirely.
         if (_gapQuery.TryGetComponent(sliceEntity.Owner, out var gapComponent))
         {
-            var planeAltitude = SharedKsZLevelGapSystem.GetPlaneAltitude((sliceEntity.Owner, gapComponent));
+            var planeAltitude = KsSharedZLevelGapSystem.GetPlaneAltitude((sliceEntity.Owner, gapComponent));
 
             if (TryGetNeighbouringGap(gapComponent.LowerZLevel, planeAltitude, rising, out adjacentEntity))
                 return true;
@@ -102,7 +102,7 @@ public sealed partial class KsZLevelSystem : EntitySystem
             if (candidateComponent.LowerZLevel != anchorUid)
                 continue;
 
-            var candidateAltitude = SharedKsZLevelGapSystem.GetPlaneAltitude((candidateUid, candidateComponent));
+            var candidateAltitude = KsSharedZLevelGapSystem.GetPlaneAltitude((candidateUid, candidateComponent));
 
             if (rising ? candidateAltitude <= fromAltitude : candidateAltitude >= fromAltitude)
                 continue;
@@ -127,7 +127,7 @@ public sealed partial class KsZLevelSystem : EntitySystem
     public float GetSlicePlaneAltitude(EntityUid mapUid)
     {
         return _gapQuery.TryGetComponent(mapUid, out var gapComponent)
-            ? SharedKsZLevelGapSystem.GetPlaneAltitude((mapUid, gapComponent))
+            ? KsSharedZLevelGapSystem.GetPlaneAltitude((mapUid, gapComponent))
             : 0f;
     }
 

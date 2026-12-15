@@ -19,7 +19,7 @@ namespace Content.Shared._KS14.ZLevel.Transit;
 /// </remarks>
 [RegisterComponent, NetworkedComponent]
 [AutoGenerateComponentState]
-[Access(typeof(SharedKsZLevelGapSystem))]
+[Access(typeof(KsSharedZLevelGapSystem))]
 public sealed partial class KsZLevelGapComponent : Component
 {
     /// <summary>
@@ -59,7 +59,7 @@ public sealed partial class KsZLevelGapComponent : Component
     ///         renderer's depth accumulation and the audio and light attenuation come out right without any
     ///         of them being told a gap is involved.
     /// </remarks>
-    /// <seealso cref="SharedKsZLevelGapSystem.SetGapProgress"/>
+    /// <seealso cref="KsSharedZLevelGapSystem.SetGapProgress"/>
     [DataField, AutoNetworkedField]
     public float Progress;
 
@@ -68,7 +68,7 @@ public sealed partial class KsZLevelGapComponent : Component
     /// </summary>
     /// <remarks>
     ///     A gap outlives nothing: once this is gone, or has left the map, the sweep in
-    ///     <see cref="SharedKsZLevelGapSystem"/> deletes the map. Without that, an elevator blown up mid-flight
+    ///     <see cref="KsSharedZLevelGapSystem"/> deletes the map. Without that, an elevator blown up mid-flight
     ///         would leave a dead map behind for the rest of the round.
     /// </remarks>
     [DataField, AutoNetworkedField]

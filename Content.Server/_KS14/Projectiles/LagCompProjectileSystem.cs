@@ -1,10 +1,12 @@
 using Content.Shared.Movement.Components;
 using Content.Server.Movement.Components;
 using Content.Server.Movement.Systems;
+using Content.Shared._KS14.RayCollision;
 using Content.Shared._Trauma.Projectiles;
 using Content.Shared.Projectiles;
 using Content.Shared.Trigger.Components.Triggers;
 using Content.Shared.Trigger.Systems;
+using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Collision.Shapes;
@@ -29,29 +31,32 @@ namespace Content.Server._KS14.Projectiles;
 /// closest thing first all fall out of normal physics simulation instead of being reimplemented by hand.
 /// Each ghost is re-rewound every tick so it stays a constant lag-duration behind its real target instead
 /// of staying frozen at the position it was spawned at, keeping it accurate for the whole projectile flight.
-/// Only covers physical projectiles; hitscan has its own path.
+/// Only covers physical projectiles; hitscan has its own path (<see cref="Content.Server._KS14.Weapons.Hitscan.KsHitscanLagCompensationSystem"/>).
 /// </summary>
 public sealed partial class LagCompProjectileSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private PredictedProjectileSystem _projectile = default!;
+    [Dependency] private SharedGunSystem _gunSystem = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private FixtureSystem _fixtures = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private TriggerSystem _triggerSystem = default!;
+    [Dependency] private KsRayCollisionSystem _ksRayCollisionSystem = default!;
 
     [Dependency] private EntityQuery<LagCompensationComponent> _lagCompensationQuery = default;
     [Dependency] private EntityQuery<TransformComponent> _xformQuery = default;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default;
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default;
+    [Dependency] private EntityQuery<LagCompensationGhostComponent> _ghostQuery = default;
 
     private const string GhostFixtureId = "lag-compensation-ghost";
 
     // Generous upper bound on mob hitbox radii, padding the broadphase lookup so a target whose center sits
     // just past the max dodge distance isn't missed even though its hitbox still overlaps that point.
-    private const float MaxHitboxRadius = 2.5f;
+    public const float MaxHitboxRadius = 2.5f;
 
     // The least the search assumes a mob could have moved per second of the lag window: base sprint speed (see
     //      MovementSpeedModifierComponent.DefaultBaseSprintSpeed). Not lower even when every mob is slow now, since a mob
@@ -70,6 +75,9 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         // the *following* tick's broadphase/contact pass - a permanent one-tick lag behind where it should be,
         // which is significant against a fast-moving target and a direct contributor to missed hits.
         UpdatesBefore.Add(typeof(SharedPhysicsSystem));
+
+        // The look ahead of each round (KsRayCollisionSystem) asks where this tick's ghosts are: they are moved first.
+        UpdatesBefore.Add(typeof(KsRayCollisionSystem));
     }
 
     [SubscribeLocalEvent]
@@ -78,13 +86,15 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         var projectileUid = args.Projectile;
         var shooterUid = args.User;
 
-        if (!_lagCompensationQuery.HasComp(shooterUid))
+        // A mech shoots as itself, and is piloted by the player whose shot it is.
+        if (_gunSystem.KsGetPredictingUser(shooterUid) is not { } predictingUid ||
+            !_lagCompensationQuery.HasComp(predictingUid))
             return;
 
         // Only a real player's shot needs compensating - NPCs/turrets simulate entirely server-side already,
         // so there's no client round trip to correct for. This also gives us that player's session, which is
         // the only server-trusted source of latency we have (see the CurTime comment below).
-        if (!_playerManager.TryGetSessionByEntity(shooterUid, out var shooterSession))
+        if (!_playerManager.TryGetSessionByEntity(predictingUid, out var shooterSession))
             return;
 
         // IMPORTANT: a client-sent IGameTiming.CurTime is NOT comparable to the server's. RobustToolbox
@@ -256,7 +266,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     /// least <see cref="MinCompensationSpeed"/>: the furthest a target can have got from where the shooter saw it, per
     /// second of lag. Bounds the search for targets, so a mob sped up past base sprint speed is still found.
     /// </summary>
-    private float GetMaxCompensationSpeed(MapId mapId, EntityUid shooterUid)
+    public float GetMaxCompensationSpeed(MapId mapId, EntityUid shooterUid)
     {
         RefreshMapSpeeds();
 
@@ -351,7 +361,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     /// Returns the coordinates an entity's <see cref="LagCompensationComponent"/> recorded closest to
     /// <paramref name="targetTime"/>, falling back to its current position if it has no history.
     /// </summary>
-    private static EntityCoordinates GetCompensatedCoordinates(Entity<LagCompensationComponent, TransformComponent> entity, TimeSpan targetTime)
+    public static EntityCoordinates GetCompensatedCoordinates(Entity<LagCompensationComponent, TransformComponent> entity, TimeSpan targetTime)
     {
         var (_, lagCompensationComponent, targetTransformComponent) = entity;
 
@@ -419,6 +429,18 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         if (args.OtherEntity != ghost.Comp.Projectile || args.OtherFixtureId != SharedProjectileSystem.ProjectileFixture)
             return;
 
+        // Already caught by looking ahead (OnProjectileRayCollision), this same step or before.
+        if (_ksRayCollisionSystem.WasSwept(ghost.Comp.Projectile, ghost.Owner))
+            return;
+
+        ResolveGhost(ghost);
+    }
+
+    /// <summary>
+    ///     The ghost was in the round's way: resolve this candidate, win or lose, and if it wins, hit the real target.
+    /// </summary>
+    private void ResolveGhost(Entity<LagCompensationGhostComponent> ghost)
+    {
         var projectileUid = ghost.Comp.Projectile;
         var targetUid = ghost.Comp.Target;
 
@@ -428,6 +450,111 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
             return;
 
         HitRealTarget(projectileUid, targetUid);
+    }
+
+    /// <summary>
+    ///     Offers the round's look ahead the nearest of its ghosts on the way. The ray it casts finds only hard fixtures, and
+    ///         a ghost's is soft (see <see cref="SpawnGhost"/>), so it never saw them: a round moves more than a tile a
+    ///         tick, and physics alone finds a ghost only when a step happens to end inside it. It stepped clean over one
+    ///         across a whole band of distances, and the real target behind the ghost is never collided with.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnProjectileLookAhead(Entity<LagCompensatingProjectileComponent> projectile, ref KsRayCollisionLookAheadEvent args)
+    {
+        if (projectile.Comp.Ghosts.Count == 0 ||
+            !_fixturesQuery.TryComp(projectile, out var projectileFixturesComponent) ||
+            !projectileFixturesComponent.Fixtures.TryGetValue(SharedProjectileSystem.ProjectileFixture, out var projectileFixture))
+            return;
+
+        // As wide as physics' overlap: the ghost's circle, widened by the round's own half-width.
+        var projectileHalfWidth = GetHalfWidth(projectileFixture.Shape);
+
+        foreach (var ghostUid in projectile.Comp.Ghosts)
+        {
+            if (!_fixturesQuery.TryComp(ghostUid, out var ghostFixturesComponent) ||
+                !ghostFixturesComponent.Fixtures.TryGetValue(GhostFixtureId, out var ghostFixture) ||
+                ghostFixture.Shape is not PhysShapeCircle ghostShape ||
+                ((ghostFixture.CollisionLayer & projectileFixture.CollisionMask) == 0 &&
+                 (ghostFixture.CollisionMask & projectileFixture.CollisionLayer) == 0) ||
+                !_xformQuery.TryComp(ghostUid, out var ghostTransformComponent) ||
+                ghostTransformComponent.MapID != args.MapId ||
+                _ksRayCollisionSystem.WasSwept(projectile.Owner, ghostUid))
+            {
+                continue;
+            }
+
+            // One whose real target the round would not collide with is no collision: offered, it would use up one of the
+            //      hits a step allows, and move the round on to its edge, for something it never touched.
+            if (!_ghostQuery.TryComp(ghostUid, out var ghostComponent) ||
+                TerminatingOrDeleted(ghostComponent.Target))
+            {
+                continue;
+            }
+
+            // As when it is resolved: with the real target no longer ignored for the ghost standing in for it.
+            projectile.Comp.IgnoredRealTargets.Remove(ghostComponent.Target);
+            var wouldCollide = CanReallyCollide(projectile.Owner, ghostComponent.Target);
+            projectile.Comp.IgnoredRealTargets.Add(ghostComponent.Target);
+            if (!wouldCollide)
+                continue;
+
+            var (ghostPosition, ghostRotation) = _transform.GetWorldPositionRotation(ghostTransformComponent);
+            var centre = ghostPosition + ghostRotation.RotateVec(ghostShape.Position);
+            if (TryGetCircleEntry(args.Origin, args.Step, centre, ghostShape.Radius + projectileHalfWidth, out var fraction))
+                args.Offer(ghostUid, fraction);
+        }
+    }
+
+    /// <summary>
+    ///     Looking ahead, the round reached one of its ghosts: what <see cref="OnGhostStartCollide"/> does for physics' contact.
+    ///         The round's own hit on the ghost (<see cref="PredictedProjectileSystem"/>) does nothing, as the ghost has no
+    ///         hard fixture.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnProjectileRayCollision(Entity<LagCompensatingProjectileComponent> projectile, ref KsRayCollisionEvent args)
+    {
+        if (!_ghostQuery.TryComp(args.OtherUid, out var ghostComponent) || ghostComponent.Projectile != projectile.Owner)
+            return;
+
+        ResolveGhost((args.OtherUid, ghostComponent));
+    }
+
+    /// <summary>
+    ///     How far across <paramref name="shape"/> reaches from its middle, at least: a circle's radius, or half the shorter
+    ///         side of anything else's bounds, so a ghost is never reached sooner than physics would reach it.
+    /// </summary>
+    private static float GetHalfWidth(IPhysShape shape)
+    {
+        if (shape is PhysShapeCircle circle)
+            return circle.Radius;
+
+        var bounds = shape.ComputeAABB(new Robust.Shared.Physics.Transform(Vector2.Zero, 0f), 0);
+        return MathF.Min(bounds.Width, bounds.Height) * 0.5f;
+    }
+
+    /// <summary>
+    ///     Where along <paramref name="step"/> from <paramref name="origin"/> a point first comes within
+    ///         <paramref name="radius"/> of <paramref name="centre"/>: 0 if it already is.
+    /// </summary>
+    private static bool TryGetCircleEntry(Vector2 origin, Vector2 step, Vector2 centre, float radius, out float fraction)
+    {
+        fraction = 0f;
+        var offset = origin - centre;
+        var c = Vector2.Dot(offset, offset) - radius * radius;
+        if (c <= 0f)
+            return true;
+
+        var a = Vector2.Dot(step, step);
+        if (a <= float.Epsilon)
+            return false;
+
+        var b = 2f * Vector2.Dot(offset, step);
+        var discriminant = b * b - 4f * a * c;
+        if (discriminant < 0f)
+            return false;
+
+        fraction = (-b - MathF.Sqrt(discriminant)) / (2f * a);
+        return fraction >= 0f && fraction <= 1f;
     }
 
     /// <summary>

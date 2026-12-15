@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "size": {
+    "x": 96,
+    "y": 96
+  },
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from cmss13 at https://github.com/cmss13-devs/cmss13/blob/8708d85f73f49a18a7059fff2ecf5eece82ac7e5/icons/obj/vehicles/humvee.dmi. From cmss13 pull request 11308 (https://github.com/cmss13-devs/cmss13/pull/11308) by Zenith00000, which was not merged; the commit is that pull request's head. Art credited in the pull request to dimdimich1996 and others; unused states removed. Renamed: humvee_wheels_0 (still) -> wheels_idle and humvee_wheels_0 (movement) -> wheels_moving, the intact wheels; humvee_wheels_1 -> Wheels_1, the destroyed wheels; damaged_frame -> Hull_1 (named as the damage visualiser looks them up). Every wheel state is four directions, one per hull facing. turret is humveeturret_0 with humveecannon_0 over it, both from their hull-facing-north frame, merged and turned half a circle to point south",
+  "metaAtlas": false,
+  "states": [
+    {
+      "name": "humvee_base",
+      "directions": 4
+    },
+    {
+      "name": "Hull_1",
+      "directions": 4
+    },
+    {
+      "name": "wheels_idle",
+      "directions": 4
+    },
+    {
+      "name": "wheels_moving",
+      "directions": 4,
+      "delays": [
+        [
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08
+        ],
+        [
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08
+        ],
+        [
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08
+        ],
+        [
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08
+        ]
+      ]
+    },
+    {
+      "name": "Wheels_1",
+      "directions": 4
+    },
+    {
+      "name": "turret"
+    },
+    {
+      "name": "humveeturret_1",
+      "directions": 4
+    },
+    {
+      "name": "humveecannon_1",
+      "directions": 4
+    }
+  ]
+}

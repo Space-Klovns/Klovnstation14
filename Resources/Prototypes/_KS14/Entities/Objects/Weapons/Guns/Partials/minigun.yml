@@ -1,0 +1,9 @@
+# The minigun takes .308 cartridges from the box, not only its own belt: a ballistic provider with no whitelist can't be
+# refilled from a box.
+- type: !PartialOnly entity
+  id: WeaponMinigun
+  components:
+  - type: BallisticAmmoProvider
+    whitelist:
+      tags:
+      - CartridgeHeavyRifle

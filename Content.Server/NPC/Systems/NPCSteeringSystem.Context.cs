@@ -146,7 +146,7 @@ public sealed partial class NPCSteeringSystem
         }
 
         // We've arrived, nothing else matters.
-        if (xform.Coordinates.TryDistance(EntityManager, destinationCoordinates, out var targetDistance) &&
+        if (_ksPlanetWrap.TryDistance(xform.Coordinates, destinationCoordinates, out var targetDistance) /* KS14: the short way round a wrapping planet */ &&
             inLos &&
             targetDistance <= steering.Range)
         {
@@ -219,7 +219,7 @@ public sealed partial class NPCSteeringSystem
             return false;
         }
 
-        var direction = targetMap.Position - ourMap.Position;
+        var direction = _ksPlanetWrap.Delta(ourMap, targetMap); // KS14: targetMap.Position - ourMap.Position; across a wrapping planet's seam if shorter
 
         // Need to be pretty close if it's just a node to make sure LOS for door bashes or the likes.
         bool arrived;
@@ -309,7 +309,7 @@ public sealed partial class NPCSteeringSystem
                 }
 
                 // Gonna resume now business as usual
-                direction = targetMap.Position - ourMap.Position;
+                direction = _ksPlanetWrap.Delta(ourMap, targetMap); // KS14: targetMap.Position - ourMap.Position
                 ResetStuck(steering, ourCoordinates);
             }
             else
@@ -427,7 +427,7 @@ public sealed partial class NPCSteeringSystem
             // If the target has sufficiently moved.
             var lastNode = GetCoordinates(steering.CurrentPath.Last());
 
-            if (lastNode.TryDistance(EntityManager, steering.Coordinates, out var lastDistance) &&
+            if (_ksPlanetWrap.TryDistance(lastNode, steering.Coordinates, out var lastDistance) /* KS14: lastNode.TryDistance(EntityManager, steering.Coordinates, out var lastDistance); a path that arrives within range across a wrapping planet's seam ends on the other side of it */ &&
                 lastDistance > steering.RepathRange)
             {
                 needsPath = true;
@@ -696,7 +696,7 @@ public sealed partial class NPCSteeringSystem
             // If any nodes are 'behind us' relative to the target we'll prune them.
             // This isn't perfect but should fix most cases of stutter stepping.
             if (nodeMap.MapId == mapCoordinates.MapId &&
-                Vector2.Dot(direction, nodeMap.Position - mapCoordinates.Position) < 0f)
+                Vector2.Dot(direction, _ksPlanetWrap.Delta(mapCoordinates, nodeMap) /* KS14: nodeMap.Position - mapCoordinates.Position */) < 0f)
             {
                 nodes.RemoveAt(i);
                 continue;
@@ -857,7 +857,7 @@ public sealed partial class NPCSteeringSystem
             if (!_physicsQuery.TryGetComponent(nearbyEnt, out var otherBody) ||
                 !otherBody.Hard ||
                 !otherBody.CanCollide ||
-                otherBody.BodyType == BodyType.KinematicController ||
+                KsIsIgnoredController(nearbyEnt, otherBody) /* KS14: otherBody.BodyType == BodyType.KinematicController -> not a vehicle */ ||
                 (mask & otherBody.CollisionLayer) == 0x0 &&
                 (layer & otherBody.CollisionMask) == 0x0)
             {
@@ -889,7 +889,8 @@ public sealed partial class NPCSteeringSystem
             // KS14 end
             // Check if we can smash. Should also check if we can even damage the entity at some point.
             else if (checkSmash &&
-                     _destructibleQuery.HasComponent(nearbyEnt))
+                     _destructibleQuery.HasComponent(nearbyEnt) &&
+                     !_vehicleQuery.HasComp(nearbyEnt) /* KS14: added, a hull is gone round, not smashed through */)
                 nearbyEntities.Remove(nearbyEnt);
         }
     }

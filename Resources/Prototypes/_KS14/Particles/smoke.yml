@@ -37,12 +37,6 @@
   position: [ 0, 0 ]
 
 - type: ksParticles
-  parent: KsSmokeBurning
-  id: KsSmokeBurningSmall
-  spawning: 10
-  scale: 0.8
-
-- type: ksParticles
   parent: KsSmoke
   id: KsSteam
   fade: 1.5

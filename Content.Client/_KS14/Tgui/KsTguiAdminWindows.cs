@@ -106,7 +106,7 @@ public static class KsTguiAdminWindows
     /// </summary>
     public static void Apply(Control control)
     {
-        if (control.GetKsTheme() == null && IsAdminWindow(control))
-            control.SetKsTheme(KsTguiWindowTheme.Admin);
+        if (control.KsGetTheme() == null && IsAdminWindow(control))
+            control.KsSetTheme(KsTguiWindowTheme.Admin);
     }
 }

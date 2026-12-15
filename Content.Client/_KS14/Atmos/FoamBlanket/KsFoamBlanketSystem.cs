@@ -15,7 +15,7 @@ namespace Content.Client._KS14.Atmos.FoamBlanket;
 ///         appearance data it is sent, fades the blanket with its foam, and hands the tile over to the server's
 ///         blanket from the placeholder its player's own vapor laid there (<see cref="KsTilePlaceholderComponent"/>).
 /// </summary>
-public sealed partial class KsFoamBlanketSystem : SharedKsFoamBlanketSystem
+public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
 {
     /// <summary>
     ///     Opacity of a nearly spent blanket.

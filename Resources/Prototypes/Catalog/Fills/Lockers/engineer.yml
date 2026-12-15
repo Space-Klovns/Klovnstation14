@@ -158,8 +158,7 @@
     - id: RPD # Starlight: RPD
     - id: RCDAmmo
     - id: AirGrenade
-    - id: PlushieLizardJobAtmospherictechnician
-      prob: 0.02
+    # KS14: Removed slop plushies
 
 - type: entityTable
   id: FillAtmosphericsHardsuit
@@ -205,10 +204,9 @@
         - id: RCD
         - id: RCDAmmo
         - id: MetalFoamGrenade
-        - id: PlushieLizardJobTechnicalassistant
-          prob: 0.02
-        - id: PlushieLizardJobStationengineer
-          prob: 0.02
+    # KS14: Removed slop plushies
+        - id: KsClothingNeckArmbandEngineering # KS14
+          prob: 0.3
 
       # KS14 start: add extinguisher spawns here
       - !type:GroupSelector

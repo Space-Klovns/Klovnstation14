@@ -399,9 +399,7 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
             if (amount.Vapor <= 0f)
                 continue;
 
-            var molesPerUnit = propertiesSystem.TryGetProperties(key.Prototype, out var properties)
-                ? properties.MolesPerUnit
-                : KsPhaseMath.MolesPerUnit(KsFluidmos.DefaultMolarMass);
+            var molesPerUnit = propertiesSystem.GetMolesPerUnit(key.Prototype);
             var quantity = FixedPoint2.New(amount.Vapor * ratio / molesPerUnit);
             if (quantity <= FixedPoint2.Zero)
                 continue;
@@ -412,6 +410,15 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
         }
 
         return solution;
+    }
+
+    /// <summary>
+    ///     All the unlinked vapor, in proportion, as a solution of the units it came from, without changing the mixture.
+    ///         "Get" does not mutate, unlike <see cref="TakeVaporAsSolution"/>.
+    /// </summary>
+    public Solution GetVaporAsSolution(KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        return Clone().TakeVaporAsSolution(VaporMoles, propertiesSystem);
     }
 
     public bool Equals(KsFluidMixture? other)

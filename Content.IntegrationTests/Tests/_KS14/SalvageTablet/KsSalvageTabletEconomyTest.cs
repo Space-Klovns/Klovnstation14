@@ -9,7 +9,6 @@ using Content.Server._KS14.SupplyPod;
 using Content.Server.Lathe;
 using Content.Shared._KS14.SalvageTablet;
 using Content.Shared._KS14.SupplyPod;
-using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Lathe;
 using Content.Shared.Materials;
@@ -30,12 +29,10 @@ namespace Content.IntegrationTests.Tests._KS14.SalvageTablet;
 [TestFixture]
 [TestOf(typeof(KsMiningPointsSmelterSystem))]
 [TestOf(typeof(KsMaterialRequestSystem))]
-public sealed class KsSalvageTabletEconomyTest : GameTest
+public sealed class KsSalvageTabletEconomyTest : KsSalvageTabletTestBase
 {
     public override PoolSettings PoolSettings => new() { Dirty = true };
 
-    private static readonly EntProtoId Human = "MobHuman";
-    private static readonly EntProtoId SalvageId = "SalvageIDCard";
     private static readonly EntProtoId TabletPrototype = "KsSalvageTablet";
     private static readonly EntProtoId IronOre = "SteelOre1";
     private static readonly EntProtoId OreProcessor = "OreProcessor";
@@ -79,38 +76,10 @@ public sealed class KsSalvageTabletEconomyTest : GameTest
   minRank: 99
 ";
 
-    private sealed class Scene
-    {
-        public EntityUid UserUid;
-        public EntityUid TabletUid;
-        public EntityUid CardUid;
-        public EntityCoordinates Coordinates;
-    }
-
     /// <summary>
     ///     A salvager logged in to a tablet they hold.
     /// </summary>
-    private async Task<Scene> SetUpAsync()
-    {
-        var testMap = await Pair.CreateTestMap();
-        var scene = new Scene { Coordinates = new EntityCoordinates(testMap.Grid, 0.5f, 0.5f) };
-        await Server.WaitAssertion(() =>
-        {
-            var handsSystem = SEntMan.System<SharedHandsSystem>();
-            scene.UserUid = SEntMan.SpawnEntity(Human, scene.Coordinates);
-            scene.CardUid = SEntMan.SpawnEntity(SalvageId, scene.Coordinates);
-            scene.TabletUid = SEntMan.SpawnEntity(TabletPrototype, scene.Coordinates);
-            Assert.That(handsSystem.TryPickupAnyHand(scene.UserUid, scene.TabletUid), Is.True);
-            Assert.That(handsSystem.TryPickupAnyHand(scene.UserUid, scene.CardUid), Is.True);
-            Assert.That(SEntMan.System<KsSalvageTabletSystem>().TryLogin(Tablet(scene), scene.UserUid), Is.True);
-        });
-        await Pair.RunTicksSync(5);
-        return scene;
-    }
-
-    private Entity<KsSalvageTabletComponent> Tablet(Scene scene) => (scene.TabletUid, SEntMan.GetComponent<KsSalvageTabletComponent>(scene.TabletUid));
-
-    private Entity<KsMinerAccountComponent> Account(Scene scene) => (scene.CardUid, SEntMan.GetComponent<KsMinerAccountComponent>(scene.CardUid));
+    private Task<Scene> SetUpAsync() => SetUpSceneAsync(SalvageId, TabletPrototype, loggedIn: true);
 
     [Test]
     public async Task SmeltedOrePaysPointsToWhoeverClaims()

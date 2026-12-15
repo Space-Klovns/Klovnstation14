@@ -2,7 +2,7 @@
   abstract: true
   parent: [ BaseItem, BaseSecurityContraband ]
   id: BaseMagazineBoxAntiMateriel
-  name: ammunition box (.60 anti-materiel)
+  name: ammunition box (12.7x99mm) # KS14: .60 anti-materiel -> real calibre
   components:
   - type: BallisticAmmoProvider
     mayTransfer: true
@@ -34,7 +34,7 @@
 - type: entity
   parent: BaseMagazineBoxAntiMateriel
   id: MagazineBoxAntiMaterielBig
-  name: ammunition box (.60 anti-materiel)
+  name: ammunition box (12.7x99mm) # KS14: .60 anti-materiel -> real calibre
   components:
   - type: BallisticAmmoProvider
     capacity: 30
@@ -54,8 +54,8 @@
 - type: entity
   parent: BaseMagazineBoxAntiMateriel
   id: MagazineBoxAntiMateriel
-  name: ammunition box (.60 anti-materiel)
-  description: A cardboard box of .60 anti-materiel rounds.
+  name: ammunition box (12.7x99mm) # KS14: .60 anti-materiel -> real calibre
+  description: A cardboard box of 12.7x99mm rounds. # KS14: .60 anti-materiel -> real calibre
   components:
   - type: BallisticAmmoProvider
     proto: CartridgeAntiMateriel

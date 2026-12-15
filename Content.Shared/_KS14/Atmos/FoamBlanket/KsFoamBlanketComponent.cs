@@ -18,7 +18,7 @@ namespace Content.Shared._KS14.Atmos.FoamBlanket;
 ///         air, so a blanket over a hot fuel puddle cools it while it holds, and the fuel can relight once it is gone.
 /// </remarks>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(raiseAfterAutoHandleState: true), AutoGenerateComponentPause]
-[Access(typeof(SharedKsFoamBlanketSystem))]
+[Access(typeof(KsSharedFoamBlanketSystem))]
 [EntityCategory("KsFoamBlanket")]
 public sealed partial class KsFoamBlanketComponent : Component
 {
@@ -124,7 +124,7 @@ public sealed partial class KsFoamBlanketComponent : Component
     ///         the temperature it was.
     /// </summary>
     /// <remarks>
-    ///     Set through <see cref="SharedKsFoamBlanketSystem"/>, which keeps the capacity in step with
+    ///     Set through <see cref="KsSharedFoamBlanketSystem"/>, which keeps the capacity in step with
     ///         <see cref="Foam"/>.
     /// </remarks>
     [ViewVariables, AutoNetworkedField]
@@ -223,7 +223,7 @@ public sealed partial class KsFoamBlanketComponent : Component
 ///     Built on each side from the blankets' own startup and shutdown, so it is never networked.
 /// </summary>
 [RegisterComponent]
-[Access(typeof(SharedKsFoamBlanketSystem), Other = AccessPermissions.Read)]
+[Access(typeof(KsSharedFoamBlanketSystem), Other = AccessPermissions.Read)]
 public sealed partial class KsFoamBlanketGridComponent : Component
 {
     [ViewVariables]

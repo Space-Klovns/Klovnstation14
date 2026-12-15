@@ -10,10 +10,14 @@
       category: Ears
     edges:
     - to: OpenIncision # Start surgery -> Incision
+      conditions:
+      - !type:KsLyingDown # nobody is cut open standing up
       steps:
       - tool: Slicing
         doAfter: 12 # use the proper tool smh
     - to: OpenIncision # Start surgery -> Incision
+      conditions:
+      - !type:KsLyingDown # nobody is cut open standing up
       steps:
       - tool: Incision
         doAfter: 3
@@ -26,10 +30,16 @@
     edges:
     # Cauterise to stop surgery early
     - to: start
+      completed: # cauterise finish
+      - !type:PlaySound
+        sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Welding
         doAfter: 6.5
     - to: start
+      completed: # cauterise finish
+      - !type:PlaySound
+        sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Cauterisation
         doAfter: 2.5
@@ -68,6 +78,9 @@
         category: Head
       - !type:HasTag
         tag: KsSurgeryMainBrainExposed
+      completed: # cauterise finish
+      - !type:PlaySound
+        sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Cauterisation
         doAfter: 2
@@ -282,6 +295,9 @@
       category: Lungs
     edges:
     - to: Close Ribcage
+      completed: # cauterise finish
+      - !type:PlaySound
+        sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Cauterisation
         doAfter: 1
