@@ -298,6 +298,49 @@ public sealed class KsNpcQueryTest : GameTest
     }
 
     /// <summary>
+    ///     A spot seen through glass is no spot to shoot at: the consideration scores 0 behind a window, where the one for
+    ///         sight scores 1, and above 0 in the open.
+    /// </summary>
+    [TestCase(true, 0f)]
+    [TestCase(false, 1f)]
+    public async Task TestContactInLineOfFireGoesByWhatStopsARound(bool glass, float expected)
+    {
+        var (entManager, gridUid) = await SetUpGrid();
+        var lineOfFire = new KsContactInLineOfFireCon { Radius = 8f, Curve = new BoolCurve() };
+        var lineOfSight = new ContactInLOSCon { Radius = 8f, Curve = new BoolCurve() };
+        EntityUid ownerUid = default;
+        EntityUid hostileUid = default;
+
+        await Pair.Server.WaitPost(() =>
+        {
+            ownerUid = SpawnAt(entManager, SyndicateMob, gridUid, 0, 0);
+            hostileUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 0, 3);
+
+            if (glass)
+                SpawnAt(entManager, TestWindow, gridUid, 2, 0);
+        });
+
+        await Pair.RunTicksSync(10);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var dependencyCollection = entManager.EntitySysManager.DependencyCollection;
+            lineOfFire.Initialise(dependencyCollection);
+            lineOfSight.Initialise(dependencyCollection);
+
+            var now = Pair.Server.ResolveDependency<IGameTiming>().CurTime;
+            entManager.System<NpcPerceptionSystem>().SetContact(ownerUid, hostileUid, new NpcContact(NpcContactState.Lost, now, now, now,
+                new EntityCoordinates(gridUid, new Vector2(4.5f, 0.5f)), default, null, Reacted: true));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(lineOfFire.GetScore(new NPCBlackboard(), ownerUid, hostileUid), Is.EqualTo(expected));
+                Assert.That(lineOfSight.GetScore(new NPCBlackboard(), ownerUid, hostileUid), Is.EqualTo(1f), "glass hides nothing");
+            });
+        });
+    }
+
+    /// <summary>
     ///     The three considerations about a hostile out of sight go by where the owner believes it to be. So move it
     ///         somewhere else entirely and they should not change.
     /// </summary>

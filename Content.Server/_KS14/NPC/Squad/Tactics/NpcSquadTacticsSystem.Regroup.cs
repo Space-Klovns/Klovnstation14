@@ -60,7 +60,7 @@ public sealed partial class NpcSquadTacticsSystem
             }
 
             if (memberMapCoordinates.MapId != leaderMapCoordinates.MapId ||
-                _npcPerceptionSystem.HasRecentContact(memberUid, settings.RegroupQuietTime))
+                _npcPerceptionSystem.HasRecentContact(memberUid, settings.RegroupContactHold))
             {
                 ClearOrder(memberUid, issuerUid);
                 continue;
@@ -92,6 +92,60 @@ public sealed partial class NpcSquadTacticsSystem
             }
 
             ClearOrder(memberUid, issuerUid);
+        }
+    }
+
+    /// <summary>
+    ///     During a fight: members out of it, further from the nearest of those in it than they stray in calm, are ordered
+    ///         to regroup on that one. The Regroup order sits below combat, so it never interrupts anyone's shooting, and a
+    ///         member that finds a hostile on the way fights it. Members on a push or a flank, or waiting for meds, are left.
+    /// </summary>
+    private void UpdateCloseUp(EntityUid issuerUid, NpcSquadTacticsSettings settings, TimeSpan now)
+    {
+        if (!settings.CloseUpInFight)
+            return;
+
+        foreach (var memberUid in _members)
+        {
+            if (_npcRecoverySystem.IsRecovering(memberUid) ||
+                _npcPerceptionSystem.InCombatContact(memberUid) ||
+                _orderQuery.TryComp(memberUid, out var orderComponent) && orderComponent.Order is { } order && order.Kind != NpcOrderKind.Regroup)
+                continue;
+
+            var memberMapCoordinates = _transformSystem.GetMapCoordinates(memberUid);
+            var nearestUid = EntityUid.Invalid;
+            var nearestDistance = float.MaxValue;
+
+            foreach (var otherUid in _members)
+            {
+                if (otherUid == memberUid || _npcRecoverySystem.IsRecovering(otherUid) || !_npcPerceptionSystem.InCombatContact(otherUid))
+                    continue;
+
+                var otherMapCoordinates = _transformSystem.GetMapCoordinates(otherUid);
+                if (otherMapCoordinates.MapId != memberMapCoordinates.MapId)
+                    continue;
+
+                var distance = (otherMapCoordinates.Position - memberMapCoordinates.Position).Length();
+                if (distance >= nearestDistance)
+                    continue;
+
+                nearestDistance = distance;
+                nearestUid = otherUid;
+            }
+
+            var regrouping = HasOrder(memberUid, NpcOrderKind.Regroup);
+            if (nearestUid == EntityUid.Invalid ||
+                !(nearestDistance > GetRegroupDistance(memberUid, settings) || regrouping && nearestDistance > settings.RegroupRange + OrderMoveTolerance) ||
+                _npcSquadCoverSystem.TryGetCurrentAssignment(memberUid, out _))
+            {
+                if (regrouping)
+                    ClearOrder(memberUid, issuerUid);
+
+                continue;
+            }
+
+            // Relative to the fighter itself, so it follows it if it moves.
+            SetOrder(memberUid, issuerUid, NpcOrderKind.Regroup, new EntityCoordinates(nearestUid, default), Angle.Zero, settings.RegroupRange, null, now);
         }
     }
 

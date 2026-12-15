@@ -28,7 +28,7 @@ public sealed partial class NpcSquadCoverSystem
         new(1, 1), new(1, -1), new(-1, 1), new(-1, -1),
     ];
 
-    private enum TileKind : byte
+    internal enum TileKind : byte
     {
         Blocked,
         Walkable,
@@ -40,7 +40,7 @@ public sealed partial class NpcSquadCoverSystem
     ///     Scratch state for one analysis. Tile kinds are cached for its duration only, since doors and walls
     ///         come and go between analyses.
     /// </summary>
-    private sealed class RoomAnalysis
+    internal sealed class RoomAnalysis
     {
         public required Entity<MapGridComponent> Grid;
         public required int CollisionLayer;

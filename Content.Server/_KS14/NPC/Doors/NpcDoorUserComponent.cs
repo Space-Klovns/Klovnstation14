@@ -65,6 +65,43 @@ public sealed partial class NpcDoorUserComponent : Component
     public float DetourBaseDistance;
 
     /// <summary>
+    ///     How long it leaves a door alone after a breach of it would not start, rather than try again at once, every
+    ///         tick, with whatever the failed try did to its hands. See <see cref="BreachRetryAfter"/>.
+    /// </summary>
+    [DataField]
+    public TimeSpan BreachRetryDelay = TimeSpan.FromSeconds(3);
+
+    public static readonly TimeSpan DefaultBreachInterruptDamageWindow = TimeSpan.FromSeconds(2);
+    public const float DefaultBreachInterruptRange = 4f;
+    public static readonly TimeSpan DefaultBreachRestartDelay = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    ///     A pry under way holds through a fight (see <see cref="NpcDoorSystem.IsBreachUnderThreat"/>) unless it was hurt
+    ///         within this long.
+    /// </summary>
+    [DataField]
+    public TimeSpan BreachInterruptDamageWindow = DefaultBreachInterruptDamageWindow;
+
+    /// <summary>
+    ///     A pry under way holds through a fight unless a hostile it can see is within this many tiles.
+    /// </summary>
+    [DataField]
+    public float BreachInterruptRange = DefaultBreachInterruptRange;
+
+    /// <summary>
+    ///     How long a breach cut short with the door still shut waits before it starts on that door again, so that a fight
+    ///         and the breach cannot take turns at its hands every tick. See <see cref="BreachRetryAfter"/>.
+    /// </summary>
+    [DataField]
+    public TimeSpan BreachRestartDelay = DefaultBreachRestartDelay;
+
+    /// <summary>
+    ///     Doors it started no breach of, or whose breach was cut short, and when it may try forcing them again.
+    /// </summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, TimeSpan> BreachRetryAfter = new();
+
+    /// <summary>
     ///     Each no-go door, and when it stops being one.
     /// </summary>
     [ViewVariables]

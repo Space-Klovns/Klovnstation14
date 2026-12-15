@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Server._KS14.NPC.Exposure;
+using Content.Server._KS14.NPC.Funnel;
 using Content.Server._KS14.NPC.KillZones;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
@@ -44,6 +45,7 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private NpcTacticalPositionClaimSystem _npcTacticalPositionClaimSystem = default!;
     [Dependency] private NpcKillZoneSystem _npcKillZoneSystem = default!;
+    [Dependency] private NpcFunnelSystem _npcFunnelSystem = default!;
     [Dependency] private NpcExposureSystem _npcExposureSystem = default!;
     [Dependency] private NpcLineOfFireSystem _npcLineOfFireSystem = default!;
     [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
@@ -71,6 +73,27 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
     public string ReferenceCoordinatesKey = string.Empty;
 
     [DataField] public float MaxRange = 15f;
+
+    /// <summary>
+    ///     Drops a spot it would take more than this times the straight line to it, plus <see cref="DetourSlack"/>, to
+    ///         walk to: cover just over a wall is no cover to someone who must go round it. Unset, the walk is not looked
+    ///         at. Only when the reference is the owner's own spot (<see cref="OwnerReferenceKey"/>), the one the walk is
+    ///         measured from.
+    /// </summary>
+    [DataField] public float? MaxDetourFactor;
+
+    /// <summary>
+    ///     Tiles of walk over <see cref="MaxDetourFactor"/> times the straight line a spot may take.
+    /// </summary>
+    [DataField] public float DetourSlack = 3f;
+
+    /// <summary>
+    ///     Scores <see cref="DistanceCurve"/> on how far it is to walk to a spot, not the straight line. Only when the
+    ///         reference is the owner's own spot, as for <see cref="MaxDetourFactor"/>.
+    /// </summary>
+    [DataField] public bool DistanceByWalk;
+
+    public const string OwnerReferenceKey = "OwnerCoordinates";
 
     /// <summary>
     ///     A blackboard float that overrides <see cref="MaxRange"/> if the owner has it, for reach that goes by the mob
@@ -156,6 +179,16 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
     [DataField] public string? FovReferenceCoordinatesKey;
 
     [DataField] public float FovAngle = 65f;
+
+    /// <summary>
+    ///     If set, scores whether a candidate is in a narrow corridor in the lane of the hostile at
+    ///         <see cref="FunnelReferenceCoordinatesKey"/> (see <see cref="NpcFunnelSystem"/>), 1 for in one, 0 for not.
+    ///         An inverse curve keeps the owner out of the funnel. Needs <see cref="FunnelReferenceCoordinatesKey"/> and
+    ///         the owner to have an <see cref="NpcFunnelComponent"/>.
+    /// </summary>
+    [DataField] public IUtilityCurve? FunnelCurve;
+
+    [DataField] public string? FunnelReferenceCoordinatesKey;
 
     [DataField] public IUtilityCurve FovCurve = new BoolCurve();
 
@@ -347,6 +380,11 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
         ///     The threat's approach, scored against for every candidate.
         /// </summary>
         public readonly List<MapCoordinates> ExposureProbes = new();
+
+        /// <summary>
+        ///     Reused funnel lane tile classification for this plan's candidates on one grid, reset per plan.
+        /// </summary>
+        public NpcSquadCoverSystem.RoomAnalysis? FunnelAnalysis;
 
         /// <summary>
         ///     Candidates still in the running, with their score before exposure.

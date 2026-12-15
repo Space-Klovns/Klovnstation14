@@ -264,6 +264,8 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         if (gathering)
             UpdateFight(issuerUid, leaderUid, settings, now);
 
+        UpdateCloseUp(issuerUid, settings, now);
+
         return true;
     }
 

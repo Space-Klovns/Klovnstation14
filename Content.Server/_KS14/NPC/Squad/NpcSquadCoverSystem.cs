@@ -251,7 +251,7 @@ public sealed partial class NpcSquadCoverSystem : EntitySystem
     ///     A fresh analysis of <paramref name="grid"/> for <paramref name="walkerUid"/>, to classify tiles by what it
     ///         could walk through.
     /// </summary>
-    private RoomAnalysis CreateAnalysis(EntityUid walkerUid, Entity<MapGridComponent> grid)
+    internal RoomAnalysis CreateAnalysis(EntityUid walkerUid, Entity<MapGridComponent> grid)
     {
         var (collisionLayer, collisionMask) = GetRoomCollision(walkerUid);
 
