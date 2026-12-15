@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 01/27/2026 18:34:19
-  entityCount: 14304
+  entityCount: 14305
 maps:
 - 1
 grids:
@@ -10790,21 +10790,6 @@ entities:
       parent: 3
 - proto: CableApcExtension
   entities:
-  - uid: 14354
-    components:
-    - type: Transform
-      pos: -19.5,-71.5
-      parent: 3
-  - uid: 14353
-    components:
-    - type: Transform
-      pos: -19.5,-69.5
-      parent: 3
-  - uid: 14352
-    components:
-    - type: Transform
-      pos: -19.5,-68.5
-      parent: 3
   - uid: 49
     components:
     - type: Transform
@@ -18299,6 +18284,21 @@ entities:
     components:
     - type: Transform
       pos: 39.5,-79.5
+      parent: 3
+  - uid: 14352
+    components:
+    - type: Transform
+      pos: -19.5,-68.5
+      parent: 3
+  - uid: 14353
+    components:
+    - type: Transform
+      pos: -19.5,-69.5
+      parent: 3
+  - uid: 14354
+    components:
+    - type: Transform
+      pos: -19.5,-71.5
       parent: 3
 - proto: CableApcStack1
   entities:
@@ -66425,7 +66425,7 @@ entities:
   - uid: 14712
     components:
     - type: Transform
-      pos: -2.5,-55.5
+      pos: -6.5,-54.5
       parent: 3
 - proto: MagicDiceBag
   entities:
