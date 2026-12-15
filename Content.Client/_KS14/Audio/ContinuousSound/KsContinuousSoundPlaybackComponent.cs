@@ -32,10 +32,11 @@ public sealed class KsContinuousSoundStreams
     public EntityUid? EndStream;
 
     /// <summary>
-    ///     Clips fading out, stopped when silent.
+    ///     Clips fading out by clip slot (start, loop, end), stopped when silent. One per slot, so starting or stopping
+    ///         a clip replaces its old fade rather than leaving another copy running.
     /// </summary>
     [ViewVariables]
-    public List<KsContinuousSoundFade> Fading = new();
+    public KsContinuousSoundFade?[] Fading = new KsContinuousSoundFade?[3];
 }
 
 /// <param name="Stream">The audio entity.</param>

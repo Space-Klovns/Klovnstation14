@@ -1,11 +1,16 @@
 #nullable enable
+using System;
+using System.Collections.Generic;
 using System.IO;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Audio.ContinuousSound;
+using Robust.Client.ResourceManagement;
+using Robust.Shared.Audio;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Audio.ContinuousSound;
@@ -106,13 +111,79 @@ public sealed class KsContinuousSoundStateTest : GameTest
     [Test]
     public async Task TestEveryContinuousSoundHasAClip()
     {
+        var clips = new List<(string Sound, ResPath Path)>();
         await Server.WaitAssertion(() =>
         {
             foreach (var prototype in SProtoMan.EnumeratePrototypes<KsContinuousSoundPrototype>())
             {
-                Assert.That(prototype.Start != null || prototype.Loop != null || prototype.End != null,
-                    $"{prototype.ID} has no start, loop or end clip, so it never makes a sound");
+                var hasClip = false;
+                foreach (var sound in new[] { prototype.Start, prototype.Loop, prototype.End })
+                {
+                    if (sound == null)
+                        continue;
+
+                    hasClip = true;
+                    switch (sound)
+                    {
+                        case SoundPathSpecifier path:
+                            clips.Add((prototype.ID, path.Path));
+                            break;
+                        case SoundCollectionSpecifier { Collection: { } collectionId }:
+                            foreach (var path in SProtoMan.Index<SoundCollectionPrototype>(collectionId).PickFiles)
+                                clips.Add((prototype.ID, path));
+                            break;
+                        default:
+                            Assert.Fail($"{prototype.ID} has an unsupported clip specifier");
+                            break;
+                    }
+                }
+
+                Assert.That(hasClip, Is.True, $"{prototype.ID} has no start, loop or end clip, so it never makes a sound");
             }
+        });
+
+        Assert.That(clips, Is.Not.Empty, "no continuous sound prototypes were found");
+        await Client.WaitAssertion(() =>
+        {
+            var cache = Client.ResolveDependency<IResourceCache>();
+            foreach (var (sound, path) in clips)
+            {
+                Assert.That(cache.ContentFileExists(path), $"{sound}: clip {path} does not exist");
+                var resource = cache.GetResource<AudioResource>(path);
+                Assert.That(resource.AudioStream.Length, Is.GreaterThan(TimeSpan.Zero), $"{sound}: clip {path} is empty");
+                Assert.That(resource.AudioStream.ChannelCount, Is.EqualTo(1),
+                    $"{sound}: clip {path} must be mono so positional emitters play at the right volume");
+            }
+        });
+    }
+
+    [Test]
+    public async Task TestStoppedRecordsArePrunedWhileIdle()
+    {
+        var continuousSoundSystem = Server.System<KsSharedContinuousSoundSystem>();
+        var serverContinuousSoundSystem = Server.System<Content.Server._KS14.Audio.ContinuousSound.KsContinuousSoundSystem>();
+        var emitterUid = await SpawnEmitterAsync();
+
+        await Server.WaitAssertion(() =>
+        {
+            continuousSoundSystem.SetActive(emitterUid, _fullSound, true);
+            continuousSoundSystem.SetActive(emitterUid, _fullSound, false);
+
+            var component = Server.EntMan.GetComponent<KsContinuousSoundComponent>(emitterUid);
+            Assert.That(component.StoppedAt, Does.ContainKey(_fullSound), "setup: turning off records when it stopped");
+
+            serverContinuousSoundSystem.PruneExpiredStopped(SGameTiming.CurTime);
+            Assert.That(component.StoppedAt, Does.ContainKey(_fullSound), "a recent stop record is kept");
+
+            serverContinuousSoundSystem.PruneExpiredStopped(SGameTiming.CurTime + KsSharedContinuousSoundSystem.StoppedRecordLifetime + TimeSpan.FromSeconds(1));
+            Assert.That(component.StoppedAt, Does.Not.ContainKey(_fullSound), "an old stop record is pruned while the emitter is idle");
+        });
+
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() =>
+        {
+            var component = CEntMan.GetComponent<KsContinuousSoundComponent>(ToClientUid(emitterUid));
+            Assert.That(component.StoppedAt, Does.Not.ContainKey(_fullSound), "and clients are told the old stop record is gone");
         });
     }
 

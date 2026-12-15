@@ -1,4 +1,4 @@
 - files: ["soda_vend.ogg"]
   license: "CC-BY-SA-3.0"
-  copyright: "Made by cuboos (https://github.com/Cuboos/SS13-Sound-Library), taken from tgstation/SS13-assets at commit 472eef68dc7666f73137fe8b1a2dfbc57eb35038"
-  source: "https://github.com/tgstation/SS13-assets/tree/472eef68dc7666f73137fe8b1a2dfbc57eb35038/sound/machines"
+  copyright: "Made by cuboos (https://github.com/Cuboos/SS13-Sound-Library), taken from tgstation/SS13-assets at commit 472eef68dc7666f73137fe8b1a2dfbc57eb35038; original file Soda_vend.ogg renamed to soda_vend.ogg, otherwise unchanged"
+  source: "https://github.com/tgstation/SS13-assets/blob/472eef68dc7666f73137fe8b1a2dfbc57eb35038/sound/machines/Soda_vend.ogg"

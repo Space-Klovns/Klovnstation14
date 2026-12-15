@@ -24,7 +24,7 @@ public sealed partial class KsContinuousSoundComponent : Component
     ///     The sounds that turned off recently, and when. A client that hears of the change late joins the end clip
     ///         part way through, and a stop with no record here (a refused prediction, or one heard of long after)
     ///         is silent. Kept for <see cref="KsSharedContinuousSoundSystem.StoppedRecordLifetime"/>, pruned on the
-    ///         next change.
+    ///         next change and while idle by the server.
     /// </summary>
     [AutoNetworkedField, AutoPausedField, ViewVariables(VVAccess.ReadOnly)]
     public Dictionary<ProtoId<KsContinuousSoundPrototype>, TimeSpan> StoppedAt = new();
