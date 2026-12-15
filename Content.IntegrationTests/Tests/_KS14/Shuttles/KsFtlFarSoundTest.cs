@@ -47,18 +47,18 @@ public sealed class KsFtlFarSoundTest : GameTest
     private readonly EntProtoId _silentProfile = "KsTestFtlFarSoundSilent";
 
     [TestPrototypes]
-    private const string Prototypes = @"
+    private const string Prototypes = @$"
 - type: entity
   id: KsTestFtlFarSoundOverride
   components:
   - type: KsFtlFarSound
     departure:
       sound:
-        path: /Audio/_KS14/Effects/tank_explosion_distant.ogg
+        path: {DepartPath}
       range: 10, 60
     arrival:
       sound:
-        path: /Audio/_KS14/Effects/firealarm_distant.ogg
+        path: {ArrivePath}
       range: 12, 70
 
 - type: entity
@@ -353,9 +353,9 @@ public sealed class KsFtlFarSoundTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var yaml = new YamlStream();
-            yaml.Load(new StringReader(@"
+            yaml.Load(new StringReader($@"
 sound:
-  path: /Audio/_KS14/Effects/firealarm_distant.ogg
+  path: {ArrivePath}
 range: 70, 60
 "));
             var node = yaml.Documents[0].RootNode.ToDataNode();

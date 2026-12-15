@@ -40,17 +40,17 @@ public sealed class KsEmitSoundPickupDropTest : InteractionTest
     private readonly EntProtoId _hybridStoragePrototype = "KsEmitTestHybridStorage";
 
     [TestPrototypes]
-    private const string Prototypes = @"
+    private const string Prototypes = @$"
 - type: entity
   parent: BaseItem
   id: KsTestEmitSoundItem
   components:
   - type: EmitSoundOnPickup
     sound:
-      path: /Audio/Effects/pop.ogg
+      path: {PickupPath}
   - type: EmitSoundOnDrop
     sound:
-      path: /Audio/Effects/pop_high.ogg
+      path: {DropPath}
 
 - type: entity
   id: KsEmitTestNoPickupItem
@@ -62,14 +62,16 @@ public sealed class KsEmitSoundPickupDropTest : InteractionTest
   parent: BaseStorageItem
   id: KsEmitTestStorage
   components:
+  - type: Item
+    size: Huge # no smaller than what it holds, as StorageSizeArbitrageTest requires
   - type: Storage
     grid:
     - 0,0,3,3
     maxItemSize: Huge
     storageInsertSound:
-      path: /Audio/Effects/double_beep.ogg
+      path: {StorageInsertPath}
     storageRemoveSound:
-      path: /Audio/Effects/alert.ogg
+      path: {StorageRemovePath}
 
 - type: entity
   id: KsEmitTestEntityStorage

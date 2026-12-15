@@ -42,39 +42,39 @@ public sealed class KsContinuousSoundPlaybackTest : GameTest
     private readonly ProtoId<SoundCollectionPrototype> _vendingDispense = "KsVendingDispense";
 
     [TestPrototypes]
-    private const string Prototypes = @"
+    private const string Prototypes = @$"
 - type: ksContinuousSound
   id: KsTestContinuousPlayback
   start:
-    path: /Audio/Machines/door_lock_on.ogg
+    path: {StartFile}
   loop:
-    path: /Audio/Effects/metal_scrape1.ogg
+    path: {LoopFile}
   end:
-    path: /Audio/Machines/door_lock_off.ogg
+    path: {EndFile}
 
 - type: ksContinuousSound
   id: KsTestContinuousPlaybackFading
   loop:
-    path: /Audio/Effects/metal_scrape1.ogg
+    path: {LoopFile}
   fadeIn: 0.5
   fadeOut: 0.5
 
 - type: ksContinuousSound
   id: KsTestContinuousPlaybackFinish
   start:
-    path: /Audio/Machines/door_lock_on.ogg
+    path: {StartFile}
   loop:
-    path: /Audio/Effects/metal_scrape1.ogg
+    path: {LoopFile}
   end:
-    path: /Audio/Machines/door_lock_off.ogg
+    path: {EndFile}
   stopDuringStart: Finish
 
 - type: ksContinuousSound
   id: KsTestContinuousPlaybackEndCuts
   loop:
-    path: /Audio/Effects/metal_scrape1.ogg
+    path: {LoopFile}
   end:
-    path: /Audio/Machines/door_lock_off.ogg
+    path: {EndFile}
   endCutsLoop: false
   fadeOut: 0.5
 
