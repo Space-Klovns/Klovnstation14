@@ -105,7 +105,7 @@ public sealed class KsRaidLootContainerTest : GameTest
   - maxDistanceFraction: 0.15
   - maxDistanceFraction: 0.6
   - loot: KsTestRoomLootItemTable
-    lootRollsPerRoom: 5
+    lootRollsPerRoom: 20
     lootContainers:
       share: 1
       maxItemsPerContainer: 2

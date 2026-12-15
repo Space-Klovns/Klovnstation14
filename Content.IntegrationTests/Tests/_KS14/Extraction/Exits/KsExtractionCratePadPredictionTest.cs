@@ -94,11 +94,16 @@ public sealed class KsExtractionCratePadPredictionTest : GameTest
             var beaconUid = SComp<KsRaidMapComponent>(raidMapUid).ExtractionPoints[0];
             var coordinates = SComp<TransformComponent>(beaconUid).Coordinates;
             padUid = SEntMan.SpawnAtPosition(_pad, coordinates);
-            // The test crate's stamp is its prototype's, not this raid's: the pad serves no raid in particular.
-            Server.System<KsExtractionCratePadSystem>().SetRaidStamp((padUid, SComp<KsExtractionCratePadComponent>(padUid)), null);
             Server.System<SharedTransformSystem>().SetCoordinates(mobUid, coordinates);
         });
-        await Pair.RunTicksSync(10);
+        await Pair.RunTicksSync(1);
+        await Server.WaitPost(() =>
+        {
+            // The test crate's stamp is its prototype's, not this raid's: the pad serves no raid in particular. Set it
+            //     after MapInit, which stamps a pad placed on an open raid with that raid's stamp.
+            Server.System<KsExtractionCratePadSystem>().SetRaidStamp((padUid, SComp<KsExtractionCratePadComponent>(padUid)), null);
+        });
+        await Pair.RunTicksSync(9);
         return (mobUid, padUid);
     }
 

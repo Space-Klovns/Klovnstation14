@@ -80,19 +80,20 @@ public sealed class KsNpcVehicleObstacleTest : GameTest
     }
 
     /// <summary>
-    ///     Controls: anything not a loose vehicle, anchored or loose, keeps to its own tile, as it always has. A tank, its
-    ///         turret welded on, would otherwise wall itself in.
+    ///     Any multi-tile hard body counts on every tile it covers, anchored or loose, vehicle or not (a vehicle wreck,
+    ///         a crate, a block); a mobile body (a mob) is the exception, since it would wall itself in.
     /// </summary>
     [TestCase(AnchoredBlock)]
     [TestCase(Crate)]
-    public async Task TestNonVehicleKeepsToItsOwnTile(string prototype)
+    public async Task TestMultiTileNonVehicleBlocksEveryTileItCovers(string prototype)
     {
         var (gridUid, _) = await SpawnSettled(prototype);
 
         await Pair.Server.WaitAssertion(() =>
         {
             Assert.That(IsBlocked(gridUid, CentrePoint), Is.True, "precondition: its own tile is blocked");
-            Assert.That(IsBlocked(gridUid, AbovePoint), Is.False, "and only its own tile");
+            Assert.That(IsBlocked(gridUid, AbovePoint), Is.True, "the tile its front end is on");
+            Assert.That(IsBlocked(gridUid, BesidePoint), Is.False, "but not the tile beside it");
         });
     }
 
