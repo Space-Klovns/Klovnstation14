@@ -10,6 +10,19 @@
     - map: [ "enum.MechVisualLayers.Base" ]
       state: lockermech
   - type: KsLockerMech
+    tipRange: 1.5
+    energyCost: 5
+    windUp: 4
+    recovery: 2.2
+    victimKnockdown: 3
+    victimRange: 0.4
+    impact:
+      types:
+        Blunt: 12
+    miss:
+      types:
+        Blunt: 8
+    blockingFallbackSize: 0.95
   - type: Mech
     # Reuse the native pilot action slot. The belt takes the place of swappable equipment.
     baseState: lockermech
@@ -43,6 +56,16 @@
             max: 1
       - !type:DoActsBehavior
         acts: [Destruction]
+
+- type: entity
+  parent: KsMechLocker
+  id: KsLockerMechBattery
+  suffix: Battery
+  components:
+  - type: ContainerFill
+    containers:
+      mech-battery-slot:
+      - PowerCellHigh
 
 - type: entity
   parent: BaseMechAction

@@ -1,6 +1,5 @@
 using System.Numerics;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
 using Content.Shared.DoAfter;
 using Content.Shared.Gravity;
@@ -50,24 +49,16 @@ public sealed partial class KsLockerMechSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private INetManager _net = default!;
 
-    private const float TipRange = 1.5f;
-    private const float BlockingFallbackTile = 0.95f;
-    private static readonly TimeSpan WindUp = TimeSpan.FromSeconds(4);
-    private static readonly TimeSpan Recovery = TimeSpan.FromSeconds(2.2);
-    private static readonly TimeSpan VictimKnockdown = TimeSpan.FromSeconds(3);
-    private static readonly DamageSpecifier Impact = new() { DamageDict = { ["Blunt"] = 12 } };
-    private static readonly DamageSpecifier Miss = new() { DamageDict = { ["Blunt"] = 8 } };
-
     private readonly HashSet<EntityUid> _blocked = new();
 
     [SubscribeLocalEvent]
     private void OnKsLockerTipAction(Entity<KsLockerMechComponent> entity, ref KsLockerTipActionEvent ev)
     {
-        if (ev.Handled || !TryGetTipLanding(entity.Owner, ev.Performer, ev.Target, out _, out var landing))
+        if (ev.Handled || !TryGetTipLanding(entity, ev.Performer, ev.Target, out _, out var landing))
             return;
 
         // The pilot is inside the chassis; BreakOnMove tracks it as the pilot's effective mover.
-        var attempt = new DoAfterArgs(EntityManager, ev.Performer, WindUp,
+        var attempt = new DoAfterArgs(EntityManager, ev.Performer, entity.Comp.WindUp,
             new KsLockerTipDoAfterEvent(GetNetCoordinates(landing)), entity)
         {
             BreakOnMove = true,
@@ -86,7 +77,7 @@ public sealed partial class KsLockerMechSystem : EntitySystem
     {
         // Revalidate against the live map. The pilot, cell, and landing spot can change during the wind-up.
         if (ev.Cancelled || ev.Handled ||
-            !TryGetTipLanding(entity.Owner, ev.User, GetCoordinates(ev.Landing), out var mech, out var landing))
+            !TryGetTipLanding(entity, ev.User, GetCoordinates(ev.Landing), out var mech, out var landing))
         {
             return;
         }
@@ -97,18 +88,24 @@ public sealed partial class KsLockerMechSystem : EntitySystem
             return;
 
         // Revalidate + spend energy atomically (predicted-safe: networked Energy + Dirty).
-        if (!_mechSystem.TryChangeEnergy(entity, -5, mech))
+        if (!_mechSystem.TryChangeEnergy(entity, -entity.Comp.EnergyCost, mech))
             return;
 
         // ---- Predicted (client + server): the pilot's instant feel ----
         _transformSystem.SetCoordinates(entity.Owner, landing);
-        _stunSystem.TryAddStunDuration(ev.User, Recovery);
 
-        // ---- Server-authoritative: victims ----
+        // ---- Server-authoritative: self-stun + victims ----
         if (!_net.IsServer)
             return;
 
-        var victims = _lookupSystem.GetEntitiesInRange(landing, 0.4f);
+        // TODO KS14 UPSTREAM: the self-stun is server-only, not predicted. TryAddStunDuration in the
+        // IsFirstTimePredicted path sets the pilot's InputMover.CanMove = false, but the stun's expiry is
+        // not predicted, so the client never restores CanMove and WASD stops moving the mech until the
+        // pilot re-boards (SetRelay -> UpdateCanMove). Server-only, the stun's end ships CanMove = true
+        // through component state.
+        _stunSystem.TryAddStunDuration(ev.User, entity.Comp.Recovery);
+
+        var victims = _lookupSystem.GetEntitiesInRange(landing, entity.Comp.VictimRange);
         var hit = false;
         foreach (var victim in victims)
         {
@@ -116,17 +113,17 @@ public sealed partial class KsLockerMechSystem : EntitySystem
                 continue;
 
             hit = true;
-            _damageableSystem.ChangeDamage(victim, Impact);
-            _stunSystem.TryKnockdown(victim, VictimKnockdown);
+            _damageableSystem.ChangeDamage(victim, entity.Comp.Impact);
+            _stunSystem.TryKnockdown(victim, entity.Comp.VictimKnockdown);
         }
 
         // An empty landing leaves the chassis and its occupant to take the impact.
         if (!hit)
-            _damageableSystem.ChangeDamage(entity.Owner, Miss);
+            _damageableSystem.ChangeDamage(entity.Owner, entity.Comp.Miss);
     }
 
     private bool TryGetTipLanding(
-        EntityUid uid,
+        Entity<KsLockerMechComponent> entity,
         EntityUid pilot,
         EntityCoordinates target,
         out MechComponent mech,
@@ -134,7 +131,8 @@ public sealed partial class KsLockerMechSystem : EntitySystem
     {
         landing = default;
         mech = default!;
-        if (!TryComp<MechComponent>(uid, out var component) || component.Broken || component.Energy < 5 ||
+        var uid = entity.Owner;
+        if (!TryComp<MechComponent>(uid, out var component) || component.Broken || component.Energy < entity.Comp.EnergyCost ||
             _vehicleSystem.GetOperatorOrNull(uid) != pilot || _gravitySystem.IsWeightless(uid) ||
             !_transformSystem.IsValid(target) ||
             Transform(uid).GridUid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var grid) ||
@@ -143,13 +141,13 @@ public sealed partial class KsLockerMechSystem : EntitySystem
             return false;
         }
 
-        landing = ClampToTipRange(uid, target, gridUid);
+        landing = ClampToTipRange(entity, target, gridUid);
 
         var origin = _transformSystem.ToMapCoordinates(Transform(uid).Coordinates);
         var landingMap = _transformSystem.ToMapCoordinates(landing);
         if ((landingMap.Position - origin.Position).LengthSquared() <= 0.0001f ||
             !_mapSystem.TryGetTileRef(gridUid, grid, landing, out var tile) || _turfSystem.IsSpace(tile) ||
-            IsLandingBlocked(landing, uid) ||
+            IsLandingBlocked(landing, uid, entity.Comp.BlockingFallbackSize) ||
             !_interactionSystem.InRangeUnobstructed(uid, landing, range: 0f))
         {
             return false;
@@ -159,29 +157,29 @@ public sealed partial class KsLockerMechSystem : EntitySystem
         return true;
     }
 
-    private EntityCoordinates ClampToTipRange(EntityUid mech, EntityCoordinates target, EntityUid gridUid)
+    private EntityCoordinates ClampToTipRange(Entity<KsLockerMechComponent> entity, EntityCoordinates target, EntityUid gridUid)
     {
-        var origin = _transformSystem.ToMapCoordinates(Transform(mech).Coordinates);
+        var origin = _transformSystem.ToMapCoordinates(Transform(entity.Owner).Coordinates);
         var targetMap = _transformSystem.ToMapCoordinates(target);
         if (targetMap.MapId != origin.MapId)
             return target;
 
         var delta = targetMap.Position - origin.Position;
         var length = delta.Length();
-        if (length <= TipRange || length <= 0f)
+        if (length <= entity.Comp.TipRange || length <= 0f)
             return target;
 
-        var clamped = origin.Position + delta / length * TipRange;
+        var clamped = origin.Position + delta / length * entity.Comp.TipRange;
         return _transformSystem.ToCoordinates(gridUid, new MapCoordinates(clamped, origin.MapId));
     }
 
-    private bool IsLandingBlocked(EntityCoordinates landing, EntityUid mech)
+    private bool IsLandingBlocked(EntityCoordinates landing, EntityUid mech, float fallbackSize)
     {
         var mapCoords = _transformSystem.ToMapCoordinates(landing);
         if (mapCoords.MapId == MapId.Nullspace)
             return true;
 
-        var size = new Vector2(BlockingFallbackTile, BlockingFallbackTile);
+        var size = new Vector2(fallbackSize, fallbackSize);
         if (_fixturesQuery.TryComp(mech, out var fixtures) && _physicsQuery.TryComp(mech, out var body))
         {
             var mechBounds = _physicsSystem.GetWorldAABB(mech, fixtures, body);

@@ -1,7 +1,6 @@
 #nullable enable
 using System.Linq;
 using System.Numerics;
-using Content.IntegrationTests.Tests.Helpers;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._KS14.LockerMech;
 using Content.Shared.Actions;
@@ -338,7 +337,7 @@ public sealed class KsLockerMechTipPredictionTest : InteractionTest
     }
 
     /// <summary>
-    ///     Re-prediction after a state reset cannot apply the tip's one-shot energy spend or self-stun a second time.
+    ///     Re-prediction after a state reset cannot apply the tip's one-shot energy spend a second time.
     /// </summary>
     [Test]
     public async Task TipDoesNotDoubleApplyOnReprediction()
@@ -358,11 +357,6 @@ public sealed class KsLockerMechTipPredictionTest : InteractionTest
 
         var clientMechUid = ToClient(mechUid);
         var clientPilotUid = ToClient(SPlayer);
-        await Client.WaitPost(() =>
-        {
-            CEntMan.EnsureComponent<TestListenerComponent>(clientPilotUid);
-            CEntMan.System<KsLockerMechTipStunListenerSystem>().Clear(clientPilotUid);
-        });
 
         await RequestTip(actionUid, target);
 
@@ -430,12 +424,6 @@ public sealed class KsLockerMechTipPredictionTest : InteractionTest
             "the client pilot was never stunned by the tip");
         Assert.That(maxClientStun, Is.LessThanOrEqualTo(serverStunDuration + TimeSpan.FromSeconds(0.25)),
             "the client's pilot recovery stun was stacked by a re-predicted tip");
-        await Client.WaitAssertion(() =>
-        {
-            var applications = CEntMan.System<KsLockerMechTipStunListenerSystem>().Count(clientPilotUid);
-            Assert.That(applications, Is.EqualTo(1),
-                $"the tip's self-stun was applied {applications} times by a re-predicted tip, not once");
-        });
     }
 
     /// <summary>
