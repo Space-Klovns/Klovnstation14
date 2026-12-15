@@ -20,6 +20,8 @@ public sealed class KsMechBatteryTest : InteractionTest
 
     private const string TestMech = "KsMechBatteryTestMech";
     private const string TestMechBattery = "KsMechBatteryTestMechBattery";
+    private const string TestMechRechargingBattery = "KsMechBatteryTestMechRechargingBattery";
+    private const string TestRechargingMech = "KsMechBatteryTestRechargingMech";
 
     private readonly EntProtoId _testMech = TestMech;
     private readonly ProtoId<AlertPrototype> _lowAlert = "KsMechBattery";
@@ -34,6 +36,25 @@ public sealed class KsMechBatteryTest : InteractionTest
   - type: Battery
     maxCharge: 1000
     startingCharge: 1000
+
+- type: entity
+  id: {TestMechRechargingBattery}
+  components:
+  - type: Battery
+    maxCharge: 1000
+    startingCharge: 0
+  - type: BatterySelfRecharger
+    autoRechargeRate: 500
+    autoRechargePauseTime: 0
+
+- type: entity
+  parent: {TestMech}
+  id: {TestRechargingMech}
+  components:
+  - type: ContainerFill
+    containers:
+      mech-battery-slot:
+      - {TestMechRechargingBattery}
 
 - type: entity
   id: {TestMech}
@@ -98,7 +119,7 @@ public sealed class KsMechBatteryTest : InteractionTest
         {
             var mechComponent = SEntMan.GetComponent<MechComponent>(_mech);
             var batteryComponent = SEntMan.GetComponent<BatteryComponent>(_battery);
-            Assert.That((float)mechComponent.Energy, Is.EqualTo(batteryComponent.LastCharge).Within(0.02f),
+            Assert.That((float)mechComponent.Energy, Is.EqualTo(SEntMan.System<SharedBatterySystem>().GetCharge((_battery, batteryComponent))).Within(0.02f),
                 "the mech's energy did not follow its battery being drained from outside");
         });
 
@@ -108,6 +129,32 @@ public sealed class KsMechBatteryTest : InteractionTest
         {
             Assert.That(SEntMan.GetComponent<MechComponent>(_mech).Energy, Is.EqualTo(FixedPoint2.New(1000)),
                 "the mech's energy did not follow its battery being charged from outside");
+        });
+    }
+
+    /// <summary>
+    ///     A self-recharging cell refills with no event: the mech has to notice without anyone touching the charge.
+    /// </summary>
+    [Test]
+    public async Task SelfRechargingBatteryRevivesAnEmptyMech()
+    {
+        await Server.WaitPost(() =>
+        {
+            _mech = SEntMan.SpawnEntity(TestRechargingMech, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            Assert.That(SEntMan.System<VehicleSystem>().TryEnter(_mech, SPlayer), "the player could not board the mech");
+        });
+
+        // The mech's own energy copy is the thing under test: wait on it, with a generous cap.
+        await RunTicks(2);
+        await Server.WaitAssertion(() => Assert.That(GetAlert(_emptyAlert).Shown, Is.True, "the empty cell showed no empty alert"));
+
+        await RunSeconds(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<MechComponent>(_mech).Energy, Is.GreaterThan(FixedPoint2.Zero),
+                "the mech's energy stayed at zero while its cell recharged");
+            Assert.That(GetAlert(_emptyAlert).Shown, Is.False, "the empty alert stayed while the cell recharged");
         });
     }
 
