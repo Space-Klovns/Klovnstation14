@@ -1,0 +1,17 @@
+- type: entity
+  parent: [ BaseSubfloorAnchorStorage, ProximitySensor ]
+  id: KsMotionDetector
+  name: motion detector
+  description: A floor-mounted movement sensor monitored from a motion detection computer.
+  components:
+  - type: KsMotionDetector
+  - type: TriggerOnActivate
+    keyOut: trigger
+  - type: TimerTrigger
+    keyOut: enable
+  - type: EmitSoundOnTrigger
+    sound: null
+  - type: TriggerOnProximity
+    disablingKeysIn:
+    - disable
+

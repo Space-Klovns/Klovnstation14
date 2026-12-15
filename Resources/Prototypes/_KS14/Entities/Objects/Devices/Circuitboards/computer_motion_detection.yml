@@ -1,0 +1,10 @@
+- type: entity
+  parent: BaseComputerCircuitboard
+  id: KsMotionDetectionCircuitboard
+  name: motion detection computer board
+  description: A printed circuit board for a motion detection computer.
+  components:
+  - type: Sprite
+    state: cpu_security
+  - type: ComputerBoard
+    prototype: KsMotionDetectionComputer

@@ -1,0 +1,32 @@
+- type: entity
+  parent: BaseComputerAiAccess
+  id: KsMotionDetectionComputer
+  name: motion detection computer
+  description: Monitors and controls floor-mounted motion detectors.
+  components:
+  - type: Sprite
+    layers:
+    - map: ["computerLayerBody"]
+      state: computer
+    - map: ["computerLayerKeyboard"]
+      state: generic_keyboard
+    - map: ["computerLayerScreen"]
+      state: cameras
+    - map: ["computerLayerKeys"]
+      state: tech_key
+    - map: ["enum.WiresVisualLayers.MaintenancePanel"]
+      state: generic_panel_open
+  - type: Computer
+    board: KsMotionDetectionCircuitboard
+  - type: KsMotionConsole
+  - type: ActivatableUI
+    key: enum.KsMotionDetectionUiKey.Key
+  - type: ActivatableUIRequiresAnchor
+  - type: ActivatableUIRequiresVision
+  - type: UserInterface
+    interfaces:
+      enum.KsMotionDetectionUiKey.Key:
+        type: KsMotionDetectionBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+

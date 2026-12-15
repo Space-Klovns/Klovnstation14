@@ -1,0 +1,20 @@
+<DefaultWindow xmlns="https://spacestation14.io"
+               xmlns:map="clr-namespace:Content.Client.Pinpointer.UI"
+               Title="{Loc 'ks-motion-detection-window-title'}"
+               SetSize="680 680"
+               MinSize="670 350">
+    <BoxContainer Orientation="Vertical" SeparationOverride="8">
+        <BoxContainer Name="Toolbar" />
+        <map:NavMapControl Name="StationMap" VerticalExpand="True" />
+        <PanelContainer StyleClasses="PanelDark">
+            <BoxContainer Margin="8" SeparationOverride="6">
+                <TextureRect TexturePath="/Textures/Interface/NavMap/beveled_square.png" Modulate="#65EF86" SetSize="17 17" Stretch="KeepAspectCentered" />
+                <Label Text="{Loc 'ks-motion-detection-active'}" VerticalAlignment="Center" />
+                <TextureRect TexturePath="/Textures/Interface/NavMap/beveled_square.png" Modulate="#a09f9f" SetSize="17 17" Stretch="KeepAspectCentered" Margin="12 0 0 0" />
+                <Label Text="{Loc 'ks-motion-detection-inactive'}" VerticalAlignment="Center" />
+                <TextureRect TexturePath="/Textures/Interface/NavMap/beveled_circle.png" Modulate="#FF6666" SetSize="17 17" Stretch="KeepAspectCentered" Margin="12 0 0 0" />
+                <Label Text="{Loc 'ks-motion-detection-detecting'}" VerticalAlignment="Center" />
+            </BoxContainer>
+        </PanelContainer>
+    </BoxContainer>
+</DefaultWindow>
