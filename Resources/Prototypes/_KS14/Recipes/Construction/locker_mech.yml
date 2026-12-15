@@ -3,7 +3,7 @@
   graph: KsLockerMech
   startNode: start
   targetNode: done
-  category: construction-category-storage
+  category: construction-category-misc
   objectType: Structure
 
 - type: constructionGraph

@@ -12,6 +12,7 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
 using Content.Shared.Popups;
 using Content.Shared.Stunnable;
+using Content.Shared.Vehicle.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
@@ -34,6 +35,7 @@ public sealed partial class KsLockerMechSystem : EntitySystem
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private SharedStunSystem _stun = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private VehicleSystem _vehicles = default!;
 
     private const float TipRange = 1.5f;
     private static readonly TimeSpan WindUp = TimeSpan.FromSeconds(4);
@@ -42,20 +44,15 @@ public sealed partial class KsLockerMechSystem : EntitySystem
     private static readonly DamageSpecifier Impact = new() { DamageDict = { ["Blunt"] = 12 } };
     private static readonly DamageSpecifier Miss = new() { DamageDict = { ["Blunt"] = 8 } };
 
-    public override void Initialize()
-    {
-        SubscribeLocalEvent<KsLockerMechComponent, KsLockerTipActionEvent>(OnTip);
-        SubscribeLocalEvent<KsLockerMechComponent, KsLockerTipDoAfterEvent>(OnTipFinished);
-    }
-
+    [SubscribeLocalEvent]
     private void OnTip(Entity<KsLockerMechComponent> entity, ref KsLockerTipActionEvent args)
     {
         if (args.Handled || !CanTip(entity, args.Performer, args.Target, out _, out var landing))
             return;
 
-        // The pilot is inside a moving container. Track the chassis as the do-after target too.
+        // The pilot is inside the chassis; BreakOnMove tracks it as the pilot's effective mover.
         var attempt = new DoAfterArgs(EntityManager, args.Performer, WindUp,
-            new KsLockerTipDoAfterEvent(GetNetCoordinates(landing)), entity, target: entity)
+            new KsLockerTipDoAfterEvent(GetNetCoordinates(landing)), entity)
         {
             BreakOnMove = true,
             MovementThreshold = 0.1f,
@@ -64,9 +61,11 @@ public sealed partial class KsLockerMechSystem : EntitySystem
             return;
 
         args.Handled = true;
-        _popup.PopupEntity(KsPopupMessage.Create("ks-locker-mech-tip-warning", ("mech", entity.Owner)), entity.Owner);
+        _popup.PopupEntity(KsPopupMessage.Create("ks-locker-mech-tip-warning", ("mech", entity.Owner)), entity.Owner,
+            recipient: args.Performer);
     }
 
+    [SubscribeLocalEvent]
     private void OnTipFinished(Entity<KsLockerMechComponent> entity, ref KsLockerTipDoAfterEvent args)
     {
         // Revalidate against the live map. The pilot, cell, and landing tile can change during the wind-up.
@@ -103,9 +102,9 @@ public sealed partial class KsLockerMechSystem : EntitySystem
         landing = default;
         mech = default!;
         if (!TryComp<MechComponent>(uid, out var component) || component.Broken || component.Energy < 5 ||
-            component.PilotSlot.ContainedEntity != pilot || _gravity.IsWeightless(uid) ||
+            _vehicles.GetOperatorOrNull(uid) != pilot || _gravity.IsWeightless(uid) ||
             Transform(uid).GridUid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var grid) ||
-            !target.IsValid(EntityManager) || Transform(target.EntityId).GridUid != gridUid && target.EntityId != gridUid ||
+            !target.IsValid(EntityManager) || (Transform(target.EntityId).GridUid != gridUid) ||
             !_maps.TryGetTileRef(gridUid, grid, target, out var tile) || _turf.IsSpace(tile) ||
             _turf.IsTileBlocked(tile, CollisionGroup.MobMask))
         {

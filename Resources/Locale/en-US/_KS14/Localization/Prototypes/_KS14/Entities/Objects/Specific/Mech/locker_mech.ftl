@@ -1,9 +1,7 @@
-# KsMechLocker
+# Resources\Prototypes\_KS14\Entities\Objects\Specific\Mech\locker_mech.yml
 ent-KsMechLocker = locker mech
     .desc = A locker held upright by scavenged struts, airlock servos, and a tension belt.
 
-# KsActionLockerMechTip
+# Resources\Prototypes\_KS14\Entities\Objects\Specific\Mech\locker_mech.yml
 ent-KsActionLockerMechTip = Tension belt
     .desc = Rock the locker, then topple onto a nearby tile.
-
-ks-locker-mech-tip-warning = { CAPITALIZE(THE($mech)) } rocks back and forth. It's about to topple!
