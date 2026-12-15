@@ -63,6 +63,9 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
 
     private void Doit(Entity<KsGridSpawnerComponent, TransformComponent?> entity)
     {
+        if (entity.Comp1.SpawnedGridUid is { })
+            return;
+
         var transformComponent = entity.Comp2 ?? Transform(entity);
         var position = _transformSystem.GetWorldPosition(transformComponent);
 
@@ -86,6 +89,8 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
 
         if (_mapLoaderSystem.TryLoadGrid(transformComponent.MapID, entity.Comp1.Path, out var gridEntity, offset: position, rot: rotation))
         {
+            entity.Comp1.SpawnedGridUid = gridEntity;
+
             // Queued deletions and tile writes during the map loader's entity walk break its root lists.
             if (transformComponent.MapUid is { } mapUid && _mapSystem.IsInitialized(transformComponent.MapID))
                 KsClearBiomeUnderGrid(mapUid, gridEntity.Value.Owner);

@@ -41,6 +41,13 @@ public sealed partial class KsGridSpawnerComponent : Component, ISerializationHo
     [ViewVariables(VVAccess.ReadWrite)]
     public Vector2? SpawnRange;
 
+    /// <summary>
+    ///     The grid this spawner has already loaded, so a second startup/pause event cannot load it again.
+    /// </summary>
+    [DataField]
+    [ViewVariables(VVAccess.ReadOnly)]
+    public EntityUid? SpawnedGridUid = null;
+
     void ISerializationHooks.AfterDeserialization()
     {
         if (SpawnRange is { } spawnRange)
