@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Numerics;
 using Content.Server.Decals;
 using System.Linq;
@@ -22,6 +23,28 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
     [Dependency] private DecalSystem _decalSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private EntityLookupSystem _lookupSystem = default!;
+
+    private readonly Queue<(EntityUid Map, EntityUid Grid)> _pendingClears = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        // Clear before the biome generates for the first loaded chunks.
+        UpdatesBefore.Add(typeof(BiomeSystem));
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        var count = _pendingClears.Count;
+        for (var i = 0; i < count; i++)
+        {
+            var (mapUid, gridUid) = _pendingClears.Dequeue();
+            if (!TerminatingOrDeleted(gridUid))
+                KsClearBiomeUnderGrid(mapUid, gridUid);
+        }
+    }
 
     [SubscribeLocalEvent]
     private void OnStartup(Entity<KsGridSpawnerComponent> entity, ref ComponentStartup args)
@@ -63,7 +86,11 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
 
         if (_mapLoaderSystem.TryLoadGrid(transformComponent.MapID, entity.Comp1.Path, out var gridEntity, offset: position, rot: rotation))
         {
-            KsClearBiomeUnderGrid(transformComponent.MapUid, gridEntity.Value.Owner);
+            // Queued deletions and tile writes during the map loader's entity walk break its root lists.
+            if (transformComponent.MapUid is { } mapUid && _mapSystem.IsInitialized(transformComponent.MapID))
+                KsClearBiomeUnderGrid(mapUid, gridEntity.Value.Owner);
+            else if (transformComponent.MapUid is { } pendingMapUid)
+                _pendingClears.Enqueue((pendingMapUid, gridEntity.Value.Owner));
         }
 
         RemComp(entity, entity.Comp1);
