@@ -20,6 +20,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 public sealed partial class KsOperativeHtnRootTest
 {
     private const string FunnelMob = "KsOperativeRootTestMobFunnel";
+    private const string FunnelHostileMob = "KsOperativeRootTestMobFunnelHostile";
 
     [TestPrototypes]
     private const string FunnelPrototypes = @"
@@ -29,11 +30,19 @@ public sealed partial class KsOperativeHtnRootTest
   components:
   - type: NpcFunnel
     minTimeInFunnel: 0
+
+# A hostile with hands, to hold the empty gun: the faction must be the operative's enemy, or perception drops it.
+- type: entity
+  parent: KsSquadTestMobNanoTrasen
+  id: KsOperativeRootTestMobFunnelHostile
+  components:
+  - type: Hands
+  - type: CombatMode
 ";
 
     private static void StageFunnelHostile(IEntityManager entManager, EntityUid mobUid, EntityUid gridUid, bool kept, bool empty = false)
     {
-        var hostileUid = SpawnAt(entManager, empty ? HandsMob : NanoTrasenMob, gridUid, 1, 3); // one with hands, to hold the gun
+        var hostileUid = SpawnAt(entManager, empty ? FunnelHostileMob : NanoTrasenMob, gridUid, 1, 3); // one with hands, to hold the gun
 
         // Reloading: a gun in its hands with nothing in it.
         if (empty)

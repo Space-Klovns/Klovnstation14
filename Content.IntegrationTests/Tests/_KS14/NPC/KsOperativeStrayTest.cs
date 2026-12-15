@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Squad;
+using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server.NPC.HTN;
 using NUnit.Framework;
 using Robust.Shared.Containers;
@@ -57,6 +58,7 @@ public sealed class KsOperativeStrayTest : GameTest
 
         await Server.WaitPost(() =>
         {
+            entManager.System<NpcSquadTacticsSystem>().UpdatesPaused = false; // a test before this one on this server may have paused them
             gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-14, -12), new Vector2i(14, 12)).Owner;
             GiveGravity(entManager, gridUid);
 

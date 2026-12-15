@@ -326,13 +326,16 @@ public sealed class KsNpcSearchBreakLockerTest : GameTest
             GiveGravity(entManager, gridUid);
             SpawnAt(entManager, Spawner, gridUid, -5, 0);
             lockerUid = SpawnAt(entManager, lockerPrototype, gridUid, 3, 0);
-            hostileUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 6, 0);
         });
 
         await Pair.RunTicksSync(120); // the spawner makes the operative; the navmesh builds
 
         await Server.WaitPost(() =>
         {
+            // Spawn the hostile only now, straight into the locker: a hostile visible while the spawner works could be shot at
+            //      (and the locker with it) before the test has set the scene.
+            hostileUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 6, 0);
+
             var enumerator = entManager.EntityQueryEnumerator<NpcSquadMemberComponent, TransformComponent>();
             while (enumerator.MoveNext(out var uid, out _, out var transformComponent))
             {
