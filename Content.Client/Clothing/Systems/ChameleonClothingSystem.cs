@@ -38,6 +38,7 @@ public sealed partial class ChameleonClothingSystem : SharedChameleonClothingSys
             && proto.TryGetComponent(out SpriteComponent? otherSprite, Factory))
         {
             sprite.CopyFrom(otherSprite);
+            EntityManager.System<Content.Client._KS14.Accessories.KsAccessoryVisualsSystem>().RefreshIconLayers(uid); // KS14: the copy dropped the accessories' icon layers
         }
 
         // Edgecase for PDAs to include visuals when UI is open

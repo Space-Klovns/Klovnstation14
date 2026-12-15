@@ -81,7 +81,7 @@
   parent: ScenarioNightVisionGogglesBasic
   id: ScenarioNightVisionGogglesAdvanced
   name: advanced night vision goggles
-  description: Я не вижу нихуя. A generic, cheap image intensifier. White phosphorus is installed instead of green phosphorus, providing better visual clarity.
+  description: A generic, cheap image intensifier with white phosphorus installed instead of green phosphorus for better visual clarity.
   components:
   - type: Sprite
     layers:

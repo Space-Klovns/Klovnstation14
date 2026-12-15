@@ -511,6 +511,37 @@ public sealed class KsTguiInputsTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A valid number outside the range isn't refused: the box takes the nearest bound, and that is what is committed.
+    ///         Text that is not a number is dropped.
+    /// </summary>
+    [Test]
+    public async Task NumberInputTakesTheNearestBoundForAnOutOfRangeNumber()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var input = new KsTguiNumberInput { MinValue = 10f, MaxValue = 90f };
+            var committed = new List<float>();
+            input.OnCommitted += committed.Add;
+            input.SetValue(50f);
+
+            input.Edit.Text = (input.MaxValue + 1000f).ToString("0");
+            input.Commit();
+            Assert.That(input.Value, Is.EqualTo(input.MaxValue), "A number above the range wasn't taken as the maximum.");
+            Assert.That(committed, Is.EqualTo(new[] { input.MaxValue }), "The maximum wasn't what was committed.");
+
+            input.Edit.Text = (input.MinValue - 1000f).ToString("0");
+            input.Commit();
+            Assert.That(input.Value, Is.EqualTo(input.MinValue), "A number below the range wasn't taken as the minimum.");
+            Assert.That(committed, Is.EqualTo(new[] { input.MaxValue, input.MinValue }), "The minimum wasn't what was committed.");
+
+            input.Edit.Text = "not a number";
+            input.Commit();
+            Assert.That(input.Value, Is.EqualTo(input.MinValue), "Text that is not a number changed the value.");
+            Assert.That(committed, Has.Count.EqualTo(2), "Text that is not a number was committed.");
+        });
+    }
+
     [Test]
     public async Task SliderEditTextEndsAtTheRight()
     {

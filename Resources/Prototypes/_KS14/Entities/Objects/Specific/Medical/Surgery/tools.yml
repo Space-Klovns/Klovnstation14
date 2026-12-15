@@ -6,7 +6,7 @@
   parent: Scalpel
   id: KsScalpelLaserAdvanced
   name: advanced laser scalpel
-  description: An advanced scalpel which uses laser technology to cut. It can be switched to a saw mode.
+  description: An advanced scalpel which uses laser technology to cut, with a saw mode.
   components:
   - type: Sprite
     sprite: _KS14/Objects/Specific/Medical/Surgery/laser_scalpel.rsi
@@ -123,7 +123,7 @@
   parent: [ KsSurgicalOmnitool, BaseSyndicateContraband ]
   id: KsSurgicalOmnitoolSyndicate
   name: syndicate surgical omnitool
-  description: Every surgical tool in one, built to Syndicate standards. Twice as fast as the station's, and fine enough to work toxins out of tissue.
+  description: Every surgical tool in one, built to Syndicate standards, and fine enough to work toxins out of tissue.
   components:
   - type: Sprite
     state: evil

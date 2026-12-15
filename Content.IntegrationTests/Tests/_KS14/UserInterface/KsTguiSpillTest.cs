@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.Client._KS14.Tgui.Controls;
@@ -5,6 +6,8 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using NUnit.Framework;
 using Robust.Shared.Maths;
+using Robust.Shared.Map;
+using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
@@ -16,7 +19,7 @@ namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 [TestOf(typeof(KsTguiSpillBox))]
 public sealed class KsTguiSpillTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = true };
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true }; // Dirty: other tests' popups left in a shared client would take the clicks
 
     [Test]
     public async Task WiderRowSpillsAtBothSidesAndTheBoxStaysCoreWide()
@@ -33,8 +36,24 @@ public sealed class KsTguiSpillTest : GameTest
             Assert.That(wide.Position, Is.EqualTo(new Vector2(-30f, 42f)), "Centred, 30 spilling each side.");
             Assert.That(wide.Size.X, Is.EqualTo(100f));
 
-            Assert.That(HasPoint(box, new Vector2(-20f, 45f)), "A point in the spill, outside the core, hits.");
-            Assert.That(HasPoint(box, new Vector2(-20f, 5f)), Is.False, "Beside the core, off the spill row, does not.");
+            // The box takes no clicks of its own, and the engine looks into children outside a parent's rectangle, so a
+            // clickable spill row is hit where it is drawn, outside the core, and nothing is hit beside the core.
+            wide.MouseFilter = Control.MouseFilterMode.Stop;
+            var uiManager = Client.ResolveDependency<IUserInterfaceManager>();
+            // Whatever other tests left open must not sit over the box.
+            var hidden = uiManager.WindowRoot.Children.Where(child => child.Visible).ToList();
+            foreach (var other in hidden)
+                other.Visible = false;
+            uiManager.WindowRoot.AddChild(box);
+            box.Measure(Vector2.PositiveInfinity);
+            box.Arrange(UIBox2.FromDimensions(new Vector2(200f, 200f), box.DesiredSize));
+            var windowId = uiManager.WindowRoot.Window!.Id;
+            Control HitAt(Vector2 inBox) => uiManager.MouseGetControl(new ScreenCoordinates((box.GlobalPosition + inBox) * box.UIScale, windowId))!;
+            Assert.That(HitAt(new Vector2(-20f, 45f)), Is.SameAs(wide), "A point in the spill, outside the core, hits it.");
+            Assert.That(HitAt(new Vector2(-20f, 5f)), Is.Not.SameAs(wide), "Beside the core, off the spill row, does not.");
+            box.Orphan();
+            foreach (var other in hidden)
+                other.Visible = true;
 
             var narrow = new Control { MinSize = new Vector2(10f, 10f) };
             box.Spill = narrow;
@@ -43,11 +62,5 @@ public sealed class KsTguiSpillTest : GameTest
             Assert.That(narrow.Position.X, Is.EqualTo(0f), "A narrow row keeps the core's width.");
             Assert.That(narrow.Size.X, Is.EqualTo(40f));
         });
-    }
-
-    private static bool HasPoint(Control control, Vector2 point)
-    {
-        var method = typeof(Control).GetMethod("HasPoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        return (bool)method.Invoke(control, new object[] { point })!;
     }
 }

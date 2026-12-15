@@ -41,6 +41,9 @@ public sealed partial class KsBaneSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnExamined(Entity<KsBaneComponent> entity, ref ExaminedEvent args)
     {
+        if (!args.IsInDetailsRange)
+            return;
+
         using (args.PushKsGroup(nameof(KsBaneComponent), KsExaminePriority.Property))
         {
             args.PushMarkup(Loc.GetString("ks-bane-examine", ("target", Loc.GetString(entity.Comp.TargetName))));
@@ -51,7 +54,8 @@ public sealed partial class KsBaneSystem : EntitySystem
     private void OnDamageExamine(Entity<KsBaneComponent> entity, ref DamageExamineEvent args)
     {
         // What a hit actually adds, so with the same universal modifiers as TryChangeDamage applies.
-        var damage = _damageableSystem.ApplyUniversalAllModifiers(entity.Comp.Damage);
+        // Copy first: ApplyUniversalAllModifiers scales the specifier in place, which must not mutate the component.
+        var damage = _damageableSystem.ApplyUniversalAllModifiers(entity.Comp.Damage * 1f);
         if (damage.Empty)
             return;
 

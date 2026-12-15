@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client.Clothing;
 using Content.Client.Items.Systems;
 using Content.Client.Strip;
 using Content.Shared._KS14.Accessories;
@@ -16,7 +17,7 @@ namespace Content.Client._KS14.Accessories;
 public sealed partial class KsAccessoryVisualsSystem : EntitySystem
 {
     [Dependency] private ISerializationManager _serializationManager = default!;
-    [Dependency] private KsSharedAccessorySystem _accessorySystem = default!;
+    [Dependency] private KsAccessorySystem _accessorySystem = default!;
     [Dependency] private InventorySystem _inventorySystem = default!;
     [Dependency] private ItemSystem _itemSystem = default!;
     [Dependency] private StrippableSystem _strippableSystem = default!;
@@ -30,7 +31,7 @@ public sealed partial class KsAccessoryVisualsSystem : EntitySystem
     private const float IconLayerScale = 0.5f;
 
     // GetEquipmentVisualsEvent is a by-value class event, so the handler can't take an Entity<T> (RA0054).
-    [SubscribeLocalEvent(after: [typeof(Content.Client.Clothing.ClientClothingSystem)])]
+    [SubscribeLocalEvent(after: [typeof(ClientClothingSystem)])]
     private void OnGetEquipmentVisuals(EntityUid uid, KsAccessoryHolderComponent component, GetEquipmentVisualsEvent args)
     {
         // Only the jumpsuit slot: a jumpsuit held anywhere else draws nothing extra.
@@ -112,6 +113,14 @@ public sealed partial class KsAccessoryVisualsSystem : EntitySystem
     /// <summary>
     ///     Shows the attached accessories, small, on the uniform's own sprite: its inventory icon, in hand and on the floor.
     /// </summary>
+    public void RefreshIconLayers(Entity<KsAccessoryHolderComponent?> holder)
+    {
+        if (!Resolve(holder, ref holder.Comp, logMissing: false))
+            return;
+
+        UpdateIconLayers((holder.Owner, holder.Comp));
+    }
+
     private void UpdateIconLayers(Entity<KsAccessoryHolderComponent> holder)
     {
         if (!_spriteQuery.TryComp(holder, out var holderSprite))
@@ -132,7 +141,7 @@ public sealed partial class KsAccessoryVisualsSystem : EntitySystem
         foreach (var accessoryUid in container.ContainedEntities)
         {
             if (!_spriteQuery.TryComp(accessoryUid, out var accessorySprite)
-                || accessorySprite.BaseRSI is not { } rsi
+                || _spriteSystem.LayerGetEffectiveRsi((accessoryUid, accessorySprite), 0) is not { } rsi
                 || _spriteSystem.LayerGetRsiState((accessoryUid, accessorySprite), 0).Name is not { } stateName)
                 continue;
 

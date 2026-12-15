@@ -1,6 +1,6 @@
 
 # Be mindful of the order which things in the bundle are ordered
-# Things later in the list will override earlier things
+# Thing.s later in the list will override earlier things
 
 # Nanotrasen
 
@@ -34,7 +34,7 @@
 - type: entity
   id: ScenarioVendorBundleNanoplantNtRifleman
   name: rifleman
-  description: Time-tested loadout. Can't go wrong.. until it does. Comes with a lecter, 4 magazines, 2 stingers.
+  description: Time-tested loadout that never goes wrong until it does. Comes with a lecter, 4 magazines, 2 stingers.
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
@@ -192,7 +192,7 @@
 - type: entity
   id: ScenarioVendorBundleNanoplantSyndieSoldierHushpup
   name: combat operative (hushpup)
-  description: Third-rate gear. Will have to do. Comes with a hushpup and a box of buckshot.
+  description: Third-rate gear that will have to do. Comes with a hushpup and a box of buckshot.
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
@@ -210,7 +210,7 @@
 - type: entity
   id: ScenarioVendorBundleNanoplantSyndieSoldierC20r
   name: combat operative (c-20r)
-  description: Third-rate gear. Will have to do. Comes with a C-20r and two mags.
+  description: Third-rate gear that will have to do. Comes with a C-20r and two mags.
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
@@ -252,7 +252,7 @@
 - type: entity
   id: ScenarioVendorBundleNanoplantSyndieDemolitionist
   name: demolitionist
-  description: Don't blow yourself up.
+  description: A walking explosion waiting to happen.
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite

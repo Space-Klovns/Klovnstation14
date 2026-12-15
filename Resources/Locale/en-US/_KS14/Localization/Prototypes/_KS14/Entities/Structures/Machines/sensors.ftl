@@ -31,7 +31,7 @@ ent-KsMachineJammerCircuitboard = jammer array machine board
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
 ent-KsMachineRadar = radar array
-    .desc = An active radar mast. It floods the black with pulses and reads the echoes, seeing far and clearly even through cold and dark, but every sweep is a beacon that enemy ELINT can home in on from twice as far as the radar can resolve.
+    .desc = An active radar mast. It floods the black with pulses and reads the echoes, seeing far and clearly even through cold and dark, but every sweep is a beacon that enemy ELINT can home in on.
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\sensors.yml
 ent-KsMachineRadarCircuitboard = radar array machine board

@@ -13,7 +13,7 @@
   parent: ClothingHeadBase
   id: ClothingHeadHatDunce
   name: dunce Cap
-  description: for the finest of personnel
+  description: For the finest of personnel.
   components:
   - type: Sprite
     sprite: _KS14/Clothing/Head/Hats/dunce.rsi

@@ -2,6 +2,9 @@
   id: UnsensoredClothingUniformBase
   components:
   - type: KsAccessoryHolder
+    slots:
+      Armband: 1
+    maxAccessories: 3
   - type: ContainerContainer
     containers:
       ks_accessories: !type:Container

@@ -112,7 +112,7 @@
   parent: ShippingContainerBase
   id: ShippingContainerInterdyne
   name: Interdyne shipping container
-  description: A standard-measure shipping container for bulk transport of goods. This one is from Interdyne, a private pharmaceutical company. Probably carrying medical or research supplies, probably.
+  description: A standard-measure shipping container for bulk transport of goods. This one is from Interdyne, a private pharmaceutical company, and probably carries medical or research supplies.
   components:
   - type: Sprite
     state: interdyne
@@ -166,7 +166,7 @@
   parent: ShippingContainerBase
   id: ShippingContainerDonkCo
   name: Donk Co. shipping container
-  description: A standard-measure shipping container for bulk transport of goods. This one is from Donk Co. and so could be carrying just about anything- although it's probably Donk Pockets.
+  description: A standard-measure shipping container for bulk transport of goods. This one is from Donk Co and could be carrying just about anything, although it's probably Donk Pockets.
   components:
   - type: Sprite
     state: donk_co

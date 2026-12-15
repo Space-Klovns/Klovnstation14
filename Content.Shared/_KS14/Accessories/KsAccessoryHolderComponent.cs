@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.Accessories;
 ///     On a jumpsuit: it can carry <see cref="KsAccessoryComponent"/> items, which live in its container.
 ///         Configuration only; the contents are the container's, which the engine networks.
 /// </summary>
-[RegisterComponent, Access(typeof(KsSharedAccessorySystem))]
+[RegisterComponent, Access(typeof(KsAccessorySystem))]
 public sealed partial class KsAccessoryHolderComponent : Component
 {
     [DataField]
@@ -17,13 +17,13 @@ public sealed partial class KsAccessoryHolderComponent : Component
     ///     Category -> how many of that category fit. A category missing here is refused.
     /// </summary>
     [DataField]
-    public Dictionary<ProtoId<KsAccessoryCategoryPrototype>, int> Slots = new() { ["Armband"] = 1 };
+    public Dictionary<ProtoId<KsAccessoryCategoryPrototype>, int> Slots = new();
 
     /// <summary>
     ///     How many accessories fit in total, whatever their category.
     /// </summary>
     [DataField]
-    public int MaxAccessories = 3;
+    public int MaxAccessories;
 
     /// <summary>
     ///     Where the first accessory is drawn on the jumpsuit's own icon, in tiles from the icon's centre (up is

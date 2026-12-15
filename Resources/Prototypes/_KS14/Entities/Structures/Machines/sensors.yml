@@ -123,7 +123,7 @@
   parent: KsBaseSensorMachine
   id: KsMachineRadar
   name: radar array
-  description: An active radar mast. It floods the black with pulses and reads the echoes, seeing far and clearly even through cold and dark, but every sweep is a beacon that enemy ELINT can home in on from twice as far as the radar can resolve.
+  description: An active radar mast. It floods the black with pulses and reads the echoes, seeing far and clearly even through cold and dark, but every sweep is a beacon that enemy ELINT can home in on.
   components:
   - type: Machine
     board: KsMachineRadarCircuitboard

@@ -3,25 +3,31 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Accessories;
+using Content.Shared.DoAfter;
+using Content.Shared.Examine;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory;
+using Content.Shared.Nutrition.Components;
+using Content.Shared.Prototypes;
 using Content.Shared.Strip.Components;
 using Content.Shared.Verbs;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Accessories;
 
 /// <summary>
-///     <see cref="KsSharedAccessorySystem"/>: attaching to, detaching from and losing accessories with a jumpsuit.
+///     <see cref="KsAccessorySystem"/>: attaching to, detaching from and losing accessories with a jumpsuit.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(KsSharedAccessorySystem))]
+[TestOf(typeof(KsAccessorySystem))]
 public sealed class KsAccessoryTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
@@ -80,6 +86,7 @@ public sealed class KsAccessoryTest : GameTest
   - type: Item
   - type: KsAccessory
     category: Armband
+    stripDelay: 3
 
 - type: entity
   id: KsAccessoryTestPin
@@ -131,7 +138,7 @@ public sealed class KsAccessoryTest : GameTest
     }
 
     private IReadOnlyList<EntityUid> Attached(EntityUid uniform) =>
-        SEntMan.System<KsSharedAccessorySystem>().GetAccessories(uniform).ToList();
+        SEntMan.System<KsAccessorySystem>().GetAccessories(uniform).ToList();
 
     [Test]
     public async Task AttachThroughInteractUsing()
@@ -158,7 +165,7 @@ public sealed class KsAccessoryTest : GameTest
             var pin = Spawn(_pin, coordinates);
             var secondPin = Spawn(_pin, coordinates);
             var medal = Spawn(_medal, coordinates);
-            var system = SEntMan.System<KsSharedAccessorySystem>();
+            var system = SEntMan.System<KsAccessorySystem>();
 
             Assert.That(system.TryAttach(mob, uniform, armband), "first armband");
             Assert.That(system.TryAttach(mob, uniform, secondArmband), Is.False, "category full");
@@ -175,7 +182,7 @@ public sealed class KsAccessoryTest : GameTest
         var (mob, uniform, coordinates) = await Setup();
         await Server.WaitAssertion(() =>
         {
-            var system = SEntMan.System<KsSharedAccessorySystem>();
+            var system = SEntMan.System<KsAccessorySystem>();
             var hands = SEntMan.System<SharedHandsSystem>();
             var armband = Spawn(_armband, coordinates);
             var pin = Spawn(_pin, coordinates);
@@ -195,11 +202,17 @@ public sealed class KsAccessoryTest : GameTest
         });
     }
 
+    private string VerbText(string id, EntityUid accessory)
+    {
+        var name = SEntMan.System<KsAccessorySystem>().GetAccessoryName(accessory);
+        return Server.ResolveDependency<ILocalizationManager>().GetString(id, ("accessory", name));
+    }
+
     private void RunDetachVerb(EntityUid user, EntityUid uniform, EntityUid accessory)
     {
+        var expected = VerbText("ks-accessory-detach-verb", accessory);
         var verbs = SEntMan.System<SharedVerbSystem>().GetLocalVerbs(uniform, user, typeof(Verb), force: true);
-        var verb = verbs.FirstOrDefault(v => v.Text.Contains(SEntMan.GetComponent<MetaDataComponent>(accessory).EntityName)
-                                             || v.Priority == 1);
+        var verb = verbs.FirstOrDefault(v => v.Text == expected);
         Assert.That(verb, Is.Not.Null, "detach verb present");
         verb!.Act!();
     }
@@ -211,13 +224,39 @@ public sealed class KsAccessoryTest : GameTest
         return stripper;
     }
 
-    private void RunStripVerb(EntityUid stripper, EntityUid uniform, EntityUid accessory)
+    private void RunStripVerb(EntityUid stripper, EntityUid uniform, EntityUid accessory, string verbId)
     {
-        var name = SEntMan.GetComponent<MetaDataComponent>(accessory).EntityName;
+        var expected = VerbText(verbId, accessory);
         var verbs = SEntMan.System<SharedVerbSystem>().GetLocalVerbs(uniform, stripper, typeof(EquipmentVerb), force: true);
-        var verb = verbs.FirstOrDefault(v => v.Text.Contains(name));
+        var verb = verbs.FirstOrDefault(v => v.Text == expected);
         Assert.That(verb, Is.Not.Null, "equipment verb present");
         verb!.Act!();
+    }
+
+    private int TicksFor(TimeSpan duration) => (int) Math.Ceiling(duration.TotalSeconds * Server.Timing.TickRate);
+
+    private TimeSpan StripDelayOf(EntityUid accessory) => SEntMan.GetComponent<KsAccessoryComponent>(accessory).StripDelay;
+
+    /// <summary>
+    ///     Waits for something that should take <paramref name="delay"/>: it must not have happened a little before
+    ///     that, and must have happened within a generous multiple of it.
+    /// </summary>
+    private async Task AssertHappensAfter(TimeSpan delay, Func<bool> happened, string what)
+    {
+        await Pair.RunTicksSync(Math.Max(1, TicksFor(delay) - 3));
+        var early = false;
+        await Server.WaitPost(() => early = happened());
+        Assert.That(early, Is.False, $"{what} too early, the delay was not waited for");
+
+        var cap = TicksFor(delay) * 4 + 20;
+        var done = false;
+        for (var i = 0; i < cap && !done; i++)
+        {
+            await Pair.RunTicksSync(1);
+            await Server.WaitPost(() => done = happened());
+        }
+
+        Assert.That(done, Is.True, $"{what} never happened");
     }
 
     [Test]
@@ -229,14 +268,13 @@ public sealed class KsAccessoryTest : GameTest
         {
             stripper = SpawnStripper(coordinates);
             armband = Spawn(_armband, coordinates);
-            Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryAttach(mob, uniform, armband));
-            RunStripVerb(stripper, uniform, armband);
+            Assert.That(SEntMan.System<KsAccessorySystem>().TryAttach(mob, uniform, armband));
+            RunStripVerb(stripper, uniform, armband, "ks-accessory-detach-verb");
             Assert.That(Attached(uniform), Is.EquivalentTo(new[] { armband }), "not instant");
         });
-        await Pair.RunSeconds(10);
+        await AssertHappensAfter(StripDelayOf(armband), () => Attached(uniform).Count == 0, "detaching");
         await Server.WaitAssertion(() =>
         {
-            Assert.That(Attached(uniform), Is.Empty, "detached");
             Assert.That(SEntMan.System<SharedHandsSystem>().GetActiveItem(stripper), Is.EqualTo(armband), "in the stripper's hand");
         });
     }
@@ -251,13 +289,33 @@ public sealed class KsAccessoryTest : GameTest
             stripper = SpawnStripper(coordinates);
             armband = Spawn(_armband, coordinates);
             SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(stripper, armband);
-            RunStripVerb(stripper, uniform, armband);
+            RunStripVerb(stripper, uniform, armband, "ks-accessory-attach-verb");
             Assert.That(Attached(uniform), Is.Empty, "not instant");
         });
-        await Pair.RunSeconds(10);
+        await AssertHappensAfter(StripDelayOf(armband), () => Attached(uniform).Count == 1, "attaching");
         await Server.WaitAssertion(() =>
         {
             Assert.That(Attached(uniform), Is.EquivalentTo(new[] { armband }), "attached");
+        });
+    }
+
+    [Test]
+    public async Task AttachingToAnotherPersonNeedsTheAccessoryInTheActiveHand()
+    {
+        var (mob, uniform, coordinates) = await Setup();
+        await Server.WaitAssertion(() =>
+        {
+            var hands = SEntMan.System<SharedHandsSystem>();
+            var stripper = SEntMan.SpawnEntity(_mob, coordinates);
+            hands.AddHand(stripper, "right", HandLocation.Right);
+            hands.AddHand(stripper, "left", HandLocation.Left);
+            var armband = Spawn(_armband, coordinates);
+            Assert.That(hands.TryPickup(stripper, armband, "left"));
+            hands.TrySetActiveHand(stripper, "right");
+            Assert.That(hands.IsHolding(stripper, armband) && hands.GetActiveItem(stripper) != armband, "held, but in the other hand");
+
+            SendStripMessage(mob, stripper, null);
+            Assert.That(SEntMan.GetComponent<DoAfterComponent>(stripper).DoAfters, Is.Empty, "no do-after started");
         });
     }
 
@@ -271,21 +329,52 @@ public sealed class KsAccessoryTest : GameTest
             stripper = SpawnStripper(coordinates);
             armband = Spawn(_armband, coordinates);
             pin = Spawn(_pin, coordinates);
-            Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryAttach(mob, uniform, armband));
-            SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(stripper, pin);
-            SendStripMessage(mob, stripper, armband, attach: false);
-            SendStripMessage(mob, stripper, pin, attach: true);
+            Assert.That(SEntMan.System<KsAccessorySystem>().TryAttach(mob, uniform, armband));
+            SendStripMessage(mob, stripper, armband);
         });
-        await Pair.RunSeconds(10);
+        await AssertHappensAfter(StripDelayOf(armband), () => Attached(uniform).Count == 0, "detaching");
+        await Server.WaitPost(() =>
+        {
+            // One hand: the stripper let go of the armband to hold the pin.
+            var hands = SEntMan.System<SharedHandsSystem>();
+            hands.TryDrop(stripper, armband, checkActionBlocker: false);
+            hands.TryPickupAnyHand(stripper, pin);
+            SendStripMessage(mob, stripper, null);
+        });
+        await AssertHappensAfter(StripDelayOf(pin), () => Attached(uniform).Count == 1, "attaching");
         await Server.WaitAssertion(() =>
         {
             Assert.That(Attached(uniform), Is.EquivalentTo(new[] { pin }), "armband off, pin on");
         });
     }
 
-    private void SendStripMessage(EntityUid target, EntityUid actor, EntityUid accessory, bool attach)
+    [Test]
+    public async Task OwnStripWindowCannotPullAnAccessoryFromElsewhere()
     {
-        var message = new KsStripAccessoryButtonPressed(SEntMan.GetNetEntity(accessory), attach) { Actor = actor };
+        var (mob, uniform, coordinates) = await Setup();
+        await Server.WaitAssertion(() =>
+        {
+            var system = SEntMan.System<KsAccessorySystem>();
+            var otherUniform = Spawn(_uniform, coordinates);
+            var onSomeoneElse = Spawn(_armband, coordinates);
+            Assert.That(system.TryAttach(null, otherUniform, onSomeoneElse));
+            var onFloor = Spawn(_armband, coordinates);
+
+            // The messages come from the client, which can name any entity it can guess the id of, or send the
+            // attach message with nothing in its hands.
+            SendStripMessage(mob, mob, onSomeoneElse);
+            SendStripMessage(mob, mob, onFloor);
+            SendStripMessage(mob, mob, null);
+
+            Assert.That(Attached(uniform), Is.Empty, "nothing pulled onto the sender's own jumpsuit");
+            Assert.That(Attached(otherUniform), Is.EquivalentTo(new[] { onSomeoneElse }), "still on the other jumpsuit");
+        });
+    }
+
+    // What the strip window sends: the accessory to take off, or none to put on what the actor holds.
+    private void SendStripMessage(EntityUid target, EntityUid actor, EntityUid? accessory)
+    {
+        var message = new KsStripAccessoryButtonPressed(accessory == null ? null : SEntMan.GetNetEntity(accessory.Value)) { Actor = actor };
         SEntMan.EventBus.RaiseLocalEvent(target, (object) message, broadcast: false);
     }
 
@@ -297,7 +386,7 @@ public sealed class KsAccessoryTest : GameTest
         {
             var inventory = SEntMan.System<InventorySystem>();
             var armband = Spawn(_armband, coordinates);
-            Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryAttach(mob, uniform, armband));
+            Assert.That(SEntMan.System<KsAccessorySystem>().TryAttach(mob, uniform, armband));
 
             Assert.That(inventory.TryUnequip(mob, Slot, force: true));
             Assert.That(Attached(uniform), Is.EquivalentTo(new[] { armband }), "stays in the unequipped uniform");
@@ -316,7 +405,7 @@ public sealed class KsAccessoryTest : GameTest
         await Server.WaitAssertion(() =>
         {
             armband = Spawn(_armband, coordinates);
-            Assert.That(SEntMan.System<KsSharedAccessorySystem>().TryAttach(mob, uniform, armband));
+            Assert.That(SEntMan.System<KsAccessorySystem>().TryAttach(mob, uniform, armband));
             SEntMan.DeleteEntity(uniform);
         });
         await Server.WaitAssertion(() =>
@@ -327,12 +416,66 @@ public sealed class KsAccessoryTest : GameTest
     }
 
     [Test]
-    public async Task UniformPrototypeGetsHolderFromPartial()
+    public async Task DeletingTheWearerDeletesAccessories()
+    {
+        var (mob, uniform, coordinates) = await Setup();
+        EntityUid armband = default;
+        await Server.WaitAssertion(() =>
+        {
+            armband = Spawn(_armband, coordinates);
+            Assert.That(SEntMan.System<KsAccessorySystem>().TryAttach(mob, uniform, armband));
+            SEntMan.DeleteEntity(mob);
+        });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(uniform), "the uniform went with the mob");
+            Assert.That(SEntMan.Deleted(armband), "and the armband with it, not left on the floor");
+        });
+    }
+
+    [Test]
+    public async Task RemovingTheHolderFromALivingUniformDropsAccessories()
+    {
+        var (mob, uniform, coordinates) = await Setup();
+        await Server.WaitAssertion(() =>
+        {
+            var armband = Spawn(_armband, coordinates);
+            Assert.That(SEntMan.System<KsAccessorySystem>().TryAttach(mob, uniform, armband));
+            SEntMan.RemoveComponent<KsAccessoryHolderComponent>(uniform);
+
+            Assert.That(SEntMan.EntityExists(armband), "survives");
+            Assert.That(SEntMan.System<SharedContainerSystem>().IsEntityInContainer(armband), Is.False, "not stranded in the uniform");
+        });
+    }
+
+    [Test]
+    public async Task ExamineListsAccessoriesAndHintsAtTheJumpsuit()
+    {
+        var (mob, uniform, coordinates) = await Setup();
+        await Server.WaitAssertion(() =>
+        {
+            var system = SEntMan.System<KsAccessorySystem>();
+            var examine = SEntMan.System<ExamineSystemShared>();
+            var armband = Spawn(_armband, coordinates);
+
+            var hint = Server.ResolveDependency<ILocalizationManager>().GetString("ks-accessory-examine-hint");
+            Assert.That(examine.GetExamineText(armband, mob).ToMarkup(), Does.Contain(hint), "the accessory says what it is for");
+
+            Assert.That(system.TryAttach(mob, uniform, armband));
+            Assert.That(examine.GetExamineText(uniform, mob).ToMarkup(), Does.Contain(FormattedMessage.EscapeText(system.GetAccessoryName(armband))),
+                "the jumpsuit lists what is on it");
+        });
+    }
+
+    [Test]
+    public void UniformPrototypeGetsHolderFromPartial()
     {
         // The base is abstract, so look at a jumpsuit that inherits from it.
-        var proto = Server.ProtoMan.Index(GreyJumpsuit);
-        Assert.That(proto.Components.ContainsKey("KsAccessoryHolder"), "holder added");
-        Assert.That(proto.Components.ContainsKey("Butcherable"), "upstream data kept");
-        await Task.CompletedTask;
+        var proto = SProtoMan.Index(GreyJumpsuit);
+        var factory = SEntMan.ComponentFactory;
+        Assert.That(proto.HasComponent<KsAccessoryHolderComponent>(factory), "holder added");
+        Assert.That(proto.HasComponent<ButcherableComponent>(factory), "upstream data kept");
+        Assert.That(proto.TryGetComponent<ContainerManagerComponent>(out var containers, factory), "containers added");
+        Assert.That(containers!.Containers.Keys, Has.Member(new KsAccessoryHolderComponent().ContainerId), "the partial's container");
     }
 }

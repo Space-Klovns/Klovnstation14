@@ -2,7 +2,7 @@
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\teslagate.yml
 ent-TeslaGate = Тесла-ворота
-    .desc = Это не дает таким людям, как вы, пройти сквозь
+    .desc = Это не дает таким людям, как вы, пройти сквозь.
     .suffix = 1x1, 3,2 сек
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\teslagate.yml
 ent-TeslaGateCircuitboard = плата устройства «Тесла-гейт»

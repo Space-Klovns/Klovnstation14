@@ -28,7 +28,7 @@ ent-InvisibleBarrier5Min = invisible barrier
 
 # Resources\Prototypes\_KS14\Scenarios\structures.yml
 ent-KsGridSpawnerMarkerGeneric = grid-spawner marker
-    .desc = This is for marking where grid spawners are. Add a KsGridSpawner component to this and set the path, and the grid will load here on mapinit.
+    .desc = A marker for grid spawner locations.
     .suffix = VV me
 
 # Resources\Prototypes\_KS14\Scenarios\structures.yml

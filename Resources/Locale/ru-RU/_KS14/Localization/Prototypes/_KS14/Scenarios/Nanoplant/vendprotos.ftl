@@ -20,13 +20,13 @@ ent-ScenarioVendorBundleNanoplantNtMedic = медик
     .desc = ГОТОВО!
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantNtRifleman = стрелок
-    .desc = Проверенный временем комплект снаряжения. Не может подвести... пока не подведёт. В комплект входят лектор, 4 магазина и 2 «Стингера».
+    .desc = Проверенный временем комплект снаряжения, который не подводит, пока не подведёт. В комплект входят лектор, 4 магазина и 2 «Стингера».
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantSyndieBase = базовая одежда
     .desc = Добро пожаловать на борт наблюдательного поста «Майк-458», агент.
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantSyndieDemolitionist = демонтажник
-    .desc = Не взорвите себя.
+    .desc = Ходячий взрыв, который только и ждёт повода.
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantSyndieDroneOperator = оператор дрона
     .desc = Работа по удаленному уничтожению противников.
@@ -47,7 +47,7 @@ ent-ScenarioVendorBundleNanoplantSyndieSniper = снайпер
     .desc = Посмотрите на этих дураков в режиме 360 swagscope.
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantSyndieSoldierC20r = боевой оперативник (c-20r)
-    .desc = Оборудование третьесортное. Придётся обходиться этим. В комплекте — C-20r и два магазина.
+    .desc = Оборудование третьесортное, но придётся обходиться этим. В комплекте — C-20r и два магазина.
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantSyndieSoldierHushpup = боевой оперативник (hushpup)
-    .desc = Оборудование третьесортное. Придётся довольствоваться этим. В комплекте — пистолет «Хашпап» и коробка дроби.
+    .desc = Оборудование третьесортное, но придётся довольствоваться этим. В комплекте — пистолет «Хашпап» и коробка дроби.

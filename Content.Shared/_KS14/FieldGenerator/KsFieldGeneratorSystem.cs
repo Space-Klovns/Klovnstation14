@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Database;
@@ -32,7 +33,10 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
         if (!args.IsInDetailsRange)
             return;
 
-        args.PushMarkup(Loc.GetString("ks-field-generator-examined", ("state", entity.Comp.Enabled)), priority: 4);
+        using (args.PushKsGroup(nameof(KsFieldGeneratorComponent), KsExaminePriority.State))
+        {
+            args.PushMarkup(Loc.GetString("ks-field-generator-examined", ("state", entity.Comp.Enabled)));
+        }
     }
 
     [SubscribeLocalEvent]

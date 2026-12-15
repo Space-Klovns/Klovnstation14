@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.Atmos.ThresholdGate;
 ///     A one-way gate that lets gas and liquid down from its inlet to its outlet while its inlet passes the criteria
 ///         it is set to: the temperature being inside a band (a target and tolerance, or its two ends, depending on its
 ///         <see cref="TemperatureMode"/>), the pressure being at or above a threshold, or both at once. Each criterion
-///         can be flipped on its own. <see cref="AllowedModes"/> limits which criteria a gate offers.
+///         can be flipped on its own. <see cref="AllowedCriteria"/> limits which criteria a gate offers.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(raiseAfterAutoHandleState: true)]
 [Access(typeof(KsSharedThresholdGateSystem))]
@@ -19,14 +19,14 @@ public sealed partial class KsThresholdGateComponent : Component
     public bool Enabled;
 
     /// <summary>
-    ///     The criteria this gate can be set to use. A gate that offers one of them is a single-purpose gate.
+    ///     The criteria this gate can be set to use. A gate that offers only one of them is a single-purpose gate.
     /// </summary>
-    [DataField, AutoNetworkedField]
-    public HashSet<KsThresholdGateCriterion> AllowedModes = [KsThresholdGateCriterion.Temperature, KsThresholdGateCriterion.Pressure];
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
+    public KsThresholdGateCriteria AllowedCriteria = KsThresholdGateCriteria.Both;
 
     /// <summary>
     ///     Which criteria are in force. <see cref="KsThresholdGateCriteria.Both"/> opens only while both pass.
-    ///         Always within <see cref="AllowedModes"/>.
+    ///         Always within <see cref="AllowedCriteria"/>.
     /// </summary>
     /// <seealso cref="KsSharedThresholdGateSystem.SetCriteria"/>
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
@@ -41,6 +41,13 @@ public sealed partial class KsThresholdGateComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public float TargetTemperature = Atmospherics.T0C;
+
+    /// <summary>
+    ///     kPa. The pressure criterion passes while the inlet is at or above this, or below it when
+    ///         <see cref="PressureInverted"/>.
+    /// </summary>
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
+    public float PressureThreshold = Atmospherics.OneAtmosphere;
 
     /// <summary>
     ///     Kelvin. In <see cref="KsThresholdGateTemperatureMode.Tolerance"/>, how far from <see cref="TargetTemperature"/> the gate
@@ -61,11 +68,16 @@ public sealed partial class KsThresholdGateComponent : Component
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public float RangeMaximum = Atmospherics.T20C;
 
-    [DataField, AutoNetworkedField]
-    public float MinTemperature = Atmospherics.TCMB;
+    /// <summary>
+    ///     The top of every threshold's scale: finite, so it can be clamped to and shown, and far beyond anything a pipe holds.
+    /// </summary>
+    public const float PracticallyInfinite = 1e9f;
 
-    [DataField, AutoNetworkedField]
-    public float MaxTemperature = 4500f;
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
+    public float MinTemperature;
+
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
+    public float MaxTemperature = KsThresholdGateComponent.PracticallyInfinite;
 
     /// <summary>
     ///     If true, the temperature criterion passes outside its band rather than inside it.
@@ -74,18 +86,11 @@ public sealed partial class KsThresholdGateComponent : Component
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public bool TemperatureInverted;
 
-    /// <summary>
-    ///     kPa. The pressure criterion passes while the inlet is at or above this, or below it when
-    ///         <see cref="PressureInverted"/>.
-    /// </summary>
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
-    public float PressureThreshold = Atmospherics.OneAtmosphere;
-
-    [DataField, AutoNetworkedField]
     public float MinPressure;
 
-    [DataField, AutoNetworkedField]
-    public float MaxPressure = Atmospherics.MaxOutputPressure;
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
+    public float MaxPressure = KsThresholdGateComponent.PracticallyInfinite;
 
     /// <summary>
     ///     If true, the pressure criterion passes below its threshold rather than at or above it.
@@ -114,28 +119,19 @@ public sealed partial class KsThresholdGateComponent : Component
 }
 
 /// <summary>
-///     What a gate can measure.
+///     Which things a gate measures: the criteria it is using, or the ones it offers.
 /// </summary>
-[Serializable, NetSerializable]
-public enum KsThresholdGateCriterion : byte
-{
-    Temperature,
-    Pressure,
-}
-
-/// <summary>
-///     Which of the <see cref="KsThresholdGateCriterion"/>s a gate is using.
-/// </summary>
+[Flags]
 [Serializable, NetSerializable]
 public enum KsThresholdGateCriteria : byte
 {
-    Temperature,
-    Pressure,
+    Temperature = 1,
+    Pressure = 2,
 
     /// <summary>
     ///     Open only while both criteria pass.
     /// </summary>
-    Both,
+    Both = Temperature | Pressure,
 }
 
 [Serializable, NetSerializable]
@@ -160,6 +156,16 @@ public enum KsThresholdGateUiKey : byte
     Key,
 }
 
+/// <summary>
+///     What the gate's inlet holds, for the window's status section. Sent by the server while the window is open.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class KsThresholdGateBuiState(float inletTemperature, float inletPressure) : BoundUserInterfaceState
+{
+    public float InletTemperature { get; } = inletTemperature;
+    public float InletPressure { get; } = inletPressure;
+}
+
 [Serializable, NetSerializable]
 public sealed class KsThresholdGateToggleStatusMessage(bool enabled) : BoundUserInterfaceMessage
 {
@@ -167,9 +173,10 @@ public sealed class KsThresholdGateToggleStatusMessage(bool enabled) : BoundUser
 }
 
 [Serializable, NetSerializable]
-public sealed class KsThresholdGateChangeTargetMessage(float temperature) : BoundUserInterfaceMessage
+public sealed class KsThresholdGateChangeTargetAndToleranceMessage(float temperature, float tolerance) : BoundUserInterfaceMessage
 {
     public float Temperature { get; } = temperature;
+    public float Tolerance { get; } = tolerance;
 }
 
 [Serializable, NetSerializable]
@@ -200,12 +207,6 @@ public sealed class KsThresholdGateSetTemperatureInvertedMessage(bool inverted) 
 public sealed class KsThresholdGateSetPressureInvertedMessage(bool inverted) : BoundUserInterfaceMessage
 {
     public bool Inverted { get; } = inverted;
-}
-
-[Serializable, NetSerializable]
-public sealed class KsThresholdGateChangeToleranceMessage(float tolerance) : BoundUserInterfaceMessage
-{
-    public float Tolerance { get; } = tolerance;
 }
 
 [Serializable, NetSerializable]

@@ -26,13 +26,13 @@ ent-ScenarioVendorBundleTiderfallNtSecurity = greysec
     .desc = «Предоставлено» погибшим отрядом охраны.
 # Resources\Prototypes\_KS14\Scenarios\Tiderfall\vendprotos.yml
 ent-ScenarioVendorBundleTiderfallNtTider = greytider
-    .desc = Всё, что нужно, чтобы навести ужас в вашем местном техническом туннеле.
+    .desc = Всё для того, чтобы навести ужас в вашем местном техническом туннеле.
 # Resources\Prototypes\_KS14\Scenarios\Tiderfall\vendprotos.yml
 ent-ScenarioVendorBundleTiderfallSyndieBase = базовая одежда
     .desc = Добро пожаловать на борт наблюдательного поста «Майк-458», агент.
 # Resources\Prototypes\_KS14\Scenarios\Tiderfall\vendprotos.yml
 ent-ScenarioVendorBundleTiderfallSyndieDemolitionist = демонтажник
-    .desc = Не взорвите себя.
+    .desc = Ходячий взрыв, который только и ждёт повода.
 # Resources\Prototypes\_KS14\Scenarios\Tiderfall\vendprotos.yml
 ent-ScenarioVendorBundleTiderfallSyndieDroneOperator = оператор дрона
     .desc = Работа по удаленному уничтожению противников.

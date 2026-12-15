@@ -2,6 +2,7 @@
 using Content.IntegrationTests.Fixtures;
 using Content.Shared.Atmos.Piping.Binary.Components;
 using Content.Shared.Atmos.Piping.Unary.Components;
+using Content.Shared.Atmos.Piping.Unary.Systems;
 using Content.Shared.Containers.ItemSlots;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -12,6 +13,7 @@ namespace Content.IntegrationTests.Tests._KS14.Atmos;
 /// <summary>
 ///     Taking the holding tank out of a canister closes its release valve, whichever way the tank comes out.
 /// </summary>
+[TestOf(typeof(SharedGasCanisterSystem))]
 public sealed class KsCanisterEjectClosesValveTest : GameTest
 {
     private static readonly EntProtoId CanisterPrototype = "OxygenCanister";
@@ -53,6 +55,7 @@ public sealed class KsCanisterEjectClosesValveTest : GameTest
     public async Task EjectByAnyOtherRouteClosesValve()
     {
         var server = Pair.Server;
+        var canisterUid = EntityUid.Invalid;
         var map = await Pair.CreateTestMap();
 
         await server.WaitAssertion(() =>
@@ -62,6 +65,15 @@ public sealed class KsCanisterEjectClosesValveTest : GameTest
 
             Assert.That(server.System<ItemSlotsSystem>().TryEject(canister, component.GasTankSlot, null, out _), "Tank did not eject.");
             Assert.That(component.ReleaseValveOpen, Is.False, "The valve stayed open after the tank was ejected.");
+            canisterUid = canister;
+        });
+
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() =>
+        {
+            var clientCanister = CEntMan.GetEntity(SEntMan.GetNetEntity(canisterUid));
+            Assert.That(CEntMan.GetComponent<GasCanisterComponent>(clientCanister).ReleaseValveOpen, Is.False,
+                "The client still sees the valve open after the tank was ejected.");
         });
     }
 }

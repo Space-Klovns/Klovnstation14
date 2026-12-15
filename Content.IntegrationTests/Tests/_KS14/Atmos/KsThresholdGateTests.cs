@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Tests.Interaction;
@@ -43,14 +44,13 @@ public sealed class KsThresholdGateTests : GameTest
             var gateSystem = server.System<KsThresholdGateSystem>();
             gateSystem.SetTarget((gateUid, gate), Target);
             gateSystem.SetEnabled((gateUid, gate), enabled);
-            if (inverted)
-                typeof(KsThresholdGateComponent).GetField(nameof(KsThresholdGateComponent.TemperatureInverted))!.SetValue(gate, true);
+            gateSystem.SetTemperatureInverted((gateUid, gate), inverted);
         });
         await server.WaitRunTicks(5);
         return gateUid;
     }
 
-    private (GasMixture Inlet, GasMixture Outlet) Air(EntityUid gateUid, float inletTemperature)
+    private (GasMixture Inlet, GasMixture Outlet) ResetAir(EntityUid gateUid, float inletTemperature)
     {
         var nodeSystem = Pair.Server.System<NodeContainerSystem>();
         Assert.That(nodeSystem.TryGetNodes(gateUid, "inlet", "outlet", out PipeNode? inlet, out PipeNode? outlet));
@@ -75,7 +75,7 @@ public sealed class KsThresholdGateTests : GameTest
         var flowing = false;
         await server.WaitAssertion(() =>
         {
-            var (_, outlet) = Air(gateUid, inletTemperature);
+            var (_, outlet) = ResetAir(gateUid, inletTemperature);
             Update(server.EntMan, gateUid);
             moved = outlet.TotalMoles;
             flowing = server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid).Flowing;
@@ -148,13 +148,17 @@ public sealed class KsThresholdGateTests : GameTest
         await server.WaitAssertion(() =>
         {
             const float inletMoles = 1f;
-            var (inlet, outlet) = Air(gateUid, Target);
+            var (inlet, outlet) = ResetAir(gateUid, Target);
             inlet.Clear();
             inlet.Temperature = Target;
             inlet.SetMoles(Gas.Nitrogen, inletMoles);
             outlet.Clear();
             outlet.Temperature = Target;
             outlet.SetMoles(Gas.Nitrogen, 50f);
+
+            // Shut by direction alone: the criteria would let this inlet through.
+            Assert.That(KsSharedThresholdGateSystem.Passes(server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid), Target, inlet.Pressure),
+                "The gate is shut for another reason, so this proves nothing about direction.");
 
             Update(server.EntMan, gateUid);
 
@@ -175,7 +179,7 @@ public sealed class KsThresholdGateTests : GameTest
         await server.WaitAssertion(() =>
         {
             const float vapor = 5f;
-            var (inlet, outlet) = Air(gateUid, Target);
+            var (inlet, outlet) = ResetAir(gateUid, Target);
             inlet.Clear();
             outlet.Clear();
             inlet.Temperature = Target;
@@ -202,11 +206,12 @@ public sealed class KsThresholdGateTests : GameTest
     {
         var server = Pair.Server;
         var gateUid = await SpawnGate(enabled: true);
+        await Configure(gateUid, (gateSystem, gate) => gateSystem.SetTemperatureMode(gate, KsThresholdGateTemperatureMode.Range));
         await Configure(gateUid, (gateSystem, gate) => gateSystem.SetTemperatureMode(gate, (KsThresholdGateTemperatureMode)200));
 
         await server.WaitAssertion(() =>
         {
-            Assert.That(server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid).TemperatureMode, Is.EqualTo(KsThresholdGateTemperatureMode.Tolerance));
+            Assert.That(server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid).TemperatureMode, Is.EqualTo(KsThresholdGateTemperatureMode.Range), "An undefined mode replaced the one the gate had.");
         });
     }
 
@@ -226,30 +231,109 @@ public sealed class KsThresholdGateTests : GameTest
 
     /// <summary>
     ///     These are read-only to VV, so <c>vvwrite</c> only lands through a registered path, which goes through the setter
-    ///         and so gets clamped.
+    ///         and so gets clamped or refused. Each row is a path and a value its setter must not take as it is.
     /// </summary>
-    [Test]
-    public async Task VvWritesGoThroughTheSetters()
+    [TestCase(nameof(KsThresholdGateComponent.Tolerance), "-5")]
+    [TestCase(nameof(KsThresholdGateComponent.TargetTemperature), "9999999")]
+    [TestCase(nameof(KsThresholdGateComponent.PressureThreshold), "Infinity")]
+    [TestCase(nameof(KsThresholdGateComponent.RangeMinimum), "9999999")]
+    [TestCase(nameof(KsThresholdGateComponent.RangeMaximum), "-5")]
+    [TestCase(nameof(KsThresholdGateComponent.Criteria), "0")]
+    [TestCase(nameof(KsThresholdGateComponent.TemperatureMode), "200")]
+    public async Task VvWritesGoThroughTheSetters(string path, string written)
     {
         var server = Pair.Server;
         var gateUid = await SpawnGate(enabled: true);
         var consoleHost = server.ResolveDependency<Robust.Shared.Console.IConsoleHost>();
         var name = nameof(KsThresholdGateComponent).Replace("Component", string.Empty);
 
-        await server.WaitPost(() =>
-        {
-            consoleHost.ExecuteCommand($"vvwrite /entity/{gateUid.Id}/{name}/{nameof(KsThresholdGateComponent.Tolerance)} -5");
-            consoleHost.ExecuteCommand($"vvwrite /entity/{gateUid.Id}/{name}/{nameof(KsThresholdGateComponent.RangeMinimum)} 900");
-        });
+        await server.WaitPost(() => consoleHost.ExecuteCommand($"vvwrite /entity/{gateUid.Id}/{name}/{path} {written}"));
 
         await server.WaitAssertion(() =>
         {
             var gate = server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid);
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(gate.Tolerance, Is.Zero, "vvwrite went past the setter's clamp.");
+                Assert.That(gate.TargetTemperature, Is.InRange(gate.MinTemperature, gate.MaxTemperature), "vvwrite left the target out of bounds.");
+                Assert.That(gate.Tolerance, Is.InRange(0f, gate.MaxTemperature), "vvwrite left the tolerance out of bounds.");
+                Assert.That(gate.PressureThreshold, Is.InRange(gate.MinPressure, gate.MaxPressure), "vvwrite left the pressure out of bounds.");
                 Assert.That(gate.RangeMinimum, Is.LessThanOrEqualTo(gate.RangeMaximum), "vvwrite left the range upside down.");
-                Assert.That(gate.RangeMaximum, Is.EqualTo(900f), "vvwrite didn't reach the range.");
+                Assert.That(gate.RangeMinimum, Is.InRange(gate.MinTemperature, gate.MaxTemperature));
+                Assert.That(gate.RangeMaximum, Is.InRange(gate.MinTemperature, gate.MaxTemperature));
+                Assert.That(KsSharedThresholdGateSystem.IsAllowed(gate, gate.Criteria), "vvwrite left criteria the gate doesn't allow.");
+                Assert.That(Enum.IsDefined(gate.TemperatureMode), "vvwrite left an undefined mode.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A gate that is shut, however it is shut, holds its liquid back too.
+    /// </summary>
+    [TestCase(false, true, 0f)]
+    [TestCase(true, false, 0f)]
+    [TestCase(true, true, 500f)]
+    public async Task ShutGateHoldsLiquidBack(bool enabled, bool powered, float inletTemperatureOffset)
+    {
+        var server = Pair.Server;
+        var gateUid = await SpawnGate(enabled, powered: powered);
+
+        await server.WaitAssertion(() =>
+        {
+            var (inlet, outlet) = ResetAir(gateUid, Target + inletTemperatureOffset);
+            inlet.FluidCapable = true;
+            outlet.FluidCapable = true;
+            inlet.Fluid = new KsFluidMixture();
+            inlet.Fluid.AddLiquid(new KsFluidReagentKey(WaterReagent, null), 500f);
+
+            Update(server.EntMan, gateUid);
+
+            Assert.That(outlet.Fluid?.LiquidUnits ?? 0f, Is.Zero, "Liquid crossed a gate that is shut.");
+        });
+    }
+
+    /// <summary>
+    ///     A single-purpose gate keeps the settings of the criterion it doesn't have, so a client can't change them.
+    /// </summary>
+    [Test]
+    public async Task APressureGateTakesNoTemperatureSettingsAndTheOtherWayAround()
+    {
+        var server = Pair.Server;
+        var pressureGate = await SpawnGateOf(PressureOnly);
+        var temperatureGate = await SpawnGateOf(TemperatureOnly);
+        var before = (Target: 0f, Tolerance: 0f, Pressure: 0f);
+        await server.WaitAssertion(() =>
+        {
+            var pressureOnly = server.EntMan.GetComponent<KsThresholdGateComponent>(pressureGate);
+            before = (pressureOnly.TargetTemperature, pressureOnly.Tolerance,
+                server.EntMan.GetComponent<KsThresholdGateComponent>(temperatureGate).PressureThreshold);
+        });
+
+        await Configure(pressureGate, (gateSystem, gate) =>
+        {
+            gateSystem.SetTarget(gate, before.Target + 100f);
+            gateSystem.SetTolerance(gate, before.Tolerance + 99f);
+            gateSystem.SetRange(gate, 10f, 20f);
+            gateSystem.SetTemperatureMode(gate, KsThresholdGateTemperatureMode.Range);
+            gateSystem.SetTemperatureInverted(gate, true);
+        });
+        await Configure(temperatureGate, (gateSystem, gate) =>
+        {
+            gateSystem.SetPressure(gate, before.Pressure + 100f);
+            gateSystem.SetPressureInverted(gate, true);
+        });
+
+        await server.WaitAssertion(() =>
+        {
+            var pressureOnly = server.EntMan.GetComponent<KsThresholdGateComponent>(pressureGate);
+            var temperatureOnly = server.EntMan.GetComponent<KsThresholdGateComponent>(temperatureGate);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(pressureOnly.TargetTemperature, Is.EqualTo(before.Target), "A pressure gate took a temperature target.");
+                Assert.That(pressureOnly.Tolerance, Is.EqualTo(before.Tolerance));
+                Assert.That(pressureOnly.TemperatureMode, Is.EqualTo(KsThresholdGateTemperatureMode.Tolerance));
+                Assert.That(pressureOnly.TemperatureInverted, Is.False);
+                Assert.That(temperatureOnly.PressureThreshold, Is.EqualTo(before.Pressure), "A temperature gate took a pressure threshold.");
+                Assert.That(temperatureOnly.PressureInverted, Is.False);
             }
         });
     }
@@ -265,7 +349,7 @@ public sealed class KsThresholdGateTests : GameTest
         var moved = false;
         await server.WaitAssertion(() =>
         {
-            var (inlet, outlet) = Air(gateUid, temperature);
+            var (inlet, outlet) = ResetAir(gateUid, temperature);
             // Moles for the pressure at this temperature, in the inlet's own volume.
             inlet.Clear();
             inlet.Temperature = temperature;
@@ -321,7 +405,7 @@ public sealed class KsThresholdGateTests : GameTest
         var gateUid = await SpawnGateOf(GatePrototype);
         await Configure(gateUid, (gateSystem, gate) => gateSystem.SetCriteria(gate, KsThresholdGateCriteria.Both));
 
-        const float cold = Target + 500f;
+        const float outside = Target + 500f;
         var inside = Target;
         var high = PressureThreshold + 20f;
         var low = PressureThreshold - 20f;
@@ -329,7 +413,7 @@ public sealed class KsThresholdGateTests : GameTest
         using (Assert.EnterMultipleScope())
         {
             Assert.That(await OpensAt(gateUid, inside, high), Is.True, "Both pass.");
-            Assert.That(await OpensAt(gateUid, cold, high), Is.False, "Temperature fails.");
+            Assert.That(await OpensAt(gateUid, outside, high), Is.False, "Temperature fails.");
             Assert.That(await OpensAt(gateUid, inside, low), Is.False, "Pressure fails.");
         }
 
@@ -337,13 +421,13 @@ public sealed class KsThresholdGateTests : GameTest
         await Configure(gateUid, (gateSystem, gate) => gateSystem.SetTemperatureInverted(gate, true));
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await OpensAt(gateUid, cold, high), Is.True, "Inverted temperature and high pressure.");
+            Assert.That(await OpensAt(gateUid, outside, high), Is.True, "Inverted temperature and high pressure.");
             Assert.That(await OpensAt(gateUid, inside, high), Is.False, "Inverted temperature, but inside its band.");
-            Assert.That(await OpensAt(gateUid, cold, low), Is.False, "Pressure was not flipped.");
+            Assert.That(await OpensAt(gateUid, outside, low), Is.False, "Pressure was not flipped.");
         }
 
         await Configure(gateUid, (gateSystem, gate) => gateSystem.SetPressureInverted(gate, true));
-        Assert.That(await OpensAt(gateUid, cold, low), Is.True, "Both flipped.");
+        Assert.That(await OpensAt(gateUid, outside, low), Is.True, "Both flipped.");
     }
 
     [Test]
@@ -359,13 +443,23 @@ public sealed class KsThresholdGateTests : GameTest
         }
     }
 
-    [TestCase("KsThresholdGateTemperature", KsThresholdGateCriteria.Pressure)]
-    [TestCase("KsThresholdGateTemperature", KsThresholdGateCriteria.Both)]
-    [TestCase("KsThresholdGatePressure", KsThresholdGateCriteria.Temperature)]
-    [TestCase("KsThresholdGatePressure", KsThresholdGateCriteria.Both)]
-    [TestCase("KsThresholdGateTemperatureAlt1", KsThresholdGateCriteria.Pressure)]
-    [TestCase("KsThresholdGatePressureAlt2", KsThresholdGateCriteria.Both)]
-    public async Task ARestrictedGateRefusesADisallowedCriteria(string prototype, KsThresholdGateCriteria refused)
+    private static readonly EntProtoId TemperatureOnly = "KsThresholdGateTemperature";
+    private static readonly EntProtoId TemperatureOnlyAlt1 = "KsThresholdGateTemperatureAlt1";
+    private static readonly EntProtoId PressureOnly = "KsThresholdGatePressure";
+    private static readonly EntProtoId PressureOnlyAlt2 = "KsThresholdGatePressureAlt2";
+
+    private static IEnumerable<object[]> RefusedCriteria()
+    {
+        yield return [TemperatureOnly, KsThresholdGateCriteria.Pressure];
+        yield return [TemperatureOnly, KsThresholdGateCriteria.Both];
+        yield return [PressureOnly, KsThresholdGateCriteria.Temperature];
+        yield return [PressureOnly, KsThresholdGateCriteria.Both];
+        yield return [TemperatureOnlyAlt1, KsThresholdGateCriteria.Pressure];
+        yield return [PressureOnlyAlt2, KsThresholdGateCriteria.Both];
+    }
+
+    [TestCaseSource(nameof(RefusedCriteria))]
+    public async Task ARestrictedGateRefusesADisallowedCriteria(EntProtoId prototype, KsThresholdGateCriteria refused)
     {
         var server = Pair.Server;
         var gateUid = await SpawnGateOf(prototype);
@@ -399,9 +493,10 @@ public sealed class KsThresholdGateTests : GameTest
     {
         var server = Pair.Server;
         var gateUid = await SpawnGateOf(GatePrototype);
+        await Configure(gateUid, (gateSystem, gate) => gateSystem.SetCriteria(gate, KsThresholdGateCriteria.Both));
         await Configure(gateUid, (gateSystem, gate) => gateSystem.SetCriteria(gate, (KsThresholdGateCriteria)200));
         await server.WaitAssertion(() =>
-            Assert.That(server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid).Criteria, Is.EqualTo(KsThresholdGateCriteria.Temperature)));
+            Assert.That(server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid).Criteria, Is.EqualTo(KsThresholdGateCriteria.Both), "An undefined criteria replaced the one the gate had."));
     }
 
     [Test]
@@ -409,12 +504,20 @@ public sealed class KsThresholdGateTests : GameTest
     {
         var server = Pair.Server;
         var gateUid = await SpawnGateOf(GatePrototype);
-        await Configure(gateUid, (gateSystem, gate) => gateSystem.SetPressure(gate, float.PositiveInfinity));
+        await Configure(gateUid, (gateSystem, gate) => gateSystem.SetPressure(gate, float.MaxValue));
         await server.WaitAssertion(() =>
         {
             var gate = server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid);
             Assert.That(gate.PressureThreshold, Is.EqualTo(gate.MaxPressure));
+            Assert.That(gate.MinPressure, Is.EqualTo(0f), "Pressures start at nothing.");
         });
+
+        foreach (var bad in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+        {
+            await Configure(gateUid, (gateSystem, gate) => gateSystem.SetPressure(gate, bad));
+            await server.WaitAssertion(() =>
+                Assert.That(server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid).PressureThreshold, Is.EqualTo(server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid).MaxPressure), $"{bad} was taken as a pressure."));
+        }
     }
 
     /// <summary>
@@ -438,6 +541,22 @@ public sealed class KsThresholdGateTests : GameTest
         });
     }
 
+    /// <summary>
+    ///     Saved maps may still carry the old gate's component. It is ignored, so loading them neither errors nor
+    ///         needs a stub; its settings are lost.
+    /// </summary>
+    [Test]
+    public async Task TheOldGateComponentIsIgnored()
+    {
+        var server = Pair.Server;
+        await server.WaitAssertion(() =>
+        {
+            var factory = server.EntMan.ComponentFactory;
+            Assert.That(factory.IsIgnored("KsTemperatureGate"), "A saved old gate would fail to load.");
+            Assert.That(factory.TryGetRegistration("KsTemperatureGate", out _), Is.False, "A stub of the old component exists.");
+        });
+    }
+
     [Test]
     public async Task LetsLiquidThroughAsAPassiveGateDoes()
     {
@@ -446,7 +565,7 @@ public sealed class KsThresholdGateTests : GameTest
 
         await server.WaitAssertion(() =>
         {
-            var (inlet, outlet) = Air(gateUid, Target);
+            var (inlet, outlet) = ResetAir(gateUid, Target);
             inlet.FluidCapable = true;
             outlet.FluidCapable = true;
             inlet.Fluid = new KsFluidMixture();
@@ -467,11 +586,12 @@ public sealed class KsThresholdGateTests : GameTest
 [TestOf(typeof(KsSharedThresholdGateSystem))]
 public sealed class KsThresholdGatePredictionTests : InteractionTest
 {
-    private const string GatePrototype = "KsThresholdGate";
+    private static readonly EntProtoId GatePrototype = "KsThresholdGate";
+    private static readonly EntProtoId TemperatureGatePrototype = "KsThresholdGateTemperature";
 
-    private async Task OpenGate()
+    private async Task OpenGate(EntProtoId? prototype = null)
     {
-        await SpawnTarget(GatePrototype);
+        await SpawnTarget(prototype ?? GatePrototype);
         await Server.WaitPost(() => SEntMan.System<PowerReceiverSystem>().SetNeedsPower(STarget!.Value, false));
         await RunTicks(5);
         await Activate();
@@ -491,25 +611,32 @@ public sealed class KsThresholdGatePredictionTests : InteractionTest
             Assert.That(CEntMan.System<SharedUserInterfaceSystem>().TryGetOpenUi(clientGateUid, KsThresholdGateUiKey.Key, out var boundUserInterface),
                 "The gate's window didn't open.");
             boundUserInterface!.SendPredictedMessage(new KsThresholdGateToggleStatusMessage(true));
-            boundUserInterface.SendPredictedMessage(new KsThresholdGateChangeTargetMessage(1000f));
+            boundUserInterface.SendPredictedMessage(new KsThresholdGateChangeTargetAndToleranceMessage(1000f, 25f));
         });
 
         // Only the client has run, so this can't be the server's state.
         await Client.WaitRunTicks(2);
-        using (Assert.EnterMultipleScope())
+        await Client.WaitAssertion(() =>
         {
-            Assert.That(clientGate.Enabled, "Turning the gate on wasn't predicted.");
-            Assert.That(clientGate.TargetTemperature, Is.EqualTo(1000f), "Setting the target wasn't predicted.");
-        }
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(clientGate.Enabled, "Turning the gate on wasn't predicted.");
+                Assert.That(clientGate.TargetTemperature, Is.EqualTo(1000f), "Setting the target wasn't predicted.");
+            }
+        });
 
         await RunTicks(15);
         var serverGate = SEntMan.GetComponent<KsThresholdGateComponent>(STarget!.Value);
-        using (Assert.EnterMultipleScope())
+        await Server.WaitAssertion(() =>
         {
-            Assert.That(serverGate.Enabled, "The server never got the gate turned on.");
-            Assert.That(serverGate.TargetTemperature, Is.EqualTo(1000f));
-            Assert.That(clientGate.Enabled, "The server's state took the prediction back.");
-        }
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(serverGate.Enabled, "The server never got the gate turned on.");
+                Assert.That(serverGate.TargetTemperature, Is.EqualTo(1000f));
+                Assert.That(serverGate.Tolerance, Is.EqualTo(25f));
+            }
+        });
+        await Client.WaitAssertion(() => Assert.That(clientGate.Enabled, "The server's state took the prediction back."));
     }
 
     [Test]
@@ -518,11 +645,19 @@ public sealed class KsThresholdGatePredictionTests : InteractionTest
         await OpenGate();
         var serverGate = SEntMan.GetComponent<KsThresholdGateComponent>(STarget!.Value);
 
-        await SendBui(KsThresholdGateUiKey.Key, new KsThresholdGateChangeTargetMessage(float.PositiveInfinity));
+        await SendBui(KsThresholdGateUiKey.Key, new KsThresholdGateChangeTargetAndToleranceMessage(float.MaxValue, 10f));
         Assert.That(serverGate.TargetTemperature, Is.EqualTo(serverGate.MaxTemperature));
 
-        await SendBui(KsThresholdGateUiKey.Key, new KsThresholdGateChangeTargetMessage(float.NegativeInfinity));
+        await SendBui(KsThresholdGateUiKey.Key, new KsThresholdGateChangeTargetAndToleranceMessage(-float.MaxValue, 10f));
         Assert.That(serverGate.TargetTemperature, Is.EqualTo(serverGate.MinTemperature));
+        Assert.That(serverGate.MinTemperature, Is.EqualTo(0f), "Temperatures start at nothing.");
+
+        var kept = serverGate.TargetTemperature;
+        foreach (var bad in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+        {
+            await SendBui(KsThresholdGateUiKey.Key, new KsThresholdGateChangeTargetAndToleranceMessage(bad, 10f));
+            Assert.That(serverGate.TargetTemperature, Is.EqualTo(kept), $"{bad} was taken as a target.");
+        }
     }
 
     [Test]
@@ -539,15 +674,27 @@ public sealed class KsThresholdGatePredictionTests : InteractionTest
         });
 
         await Client.WaitRunTicks(2);
-        using (Assert.EnterMultipleScope())
+        await Client.WaitAssertion(() =>
         {
-            Assert.That(clientGate.TemperatureMode, Is.EqualTo(KsThresholdGateTemperatureMode.Range), "Changing mode wasn't predicted.");
-            Assert.That(clientGate.RangeMinimum, Is.EqualTo(200f), "Setting the range wasn't predicted, or its ends stayed swapped.");
-            Assert.That(clientGate.RangeMaximum, Is.EqualTo(500f));
-        }
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(clientGate.TemperatureMode, Is.EqualTo(KsThresholdGateTemperatureMode.Range), "Changing mode wasn't predicted.");
+                Assert.That(clientGate.RangeMinimum, Is.EqualTo(200f), "Setting the range wasn't predicted, or its ends stayed swapped.");
+                Assert.That(clientGate.RangeMaximum, Is.EqualTo(500f));
+            }
+        });
 
         await RunTicks(15);
-        Assert.That(SEntMan.GetComponent<KsThresholdGateComponent>(STarget!.Value).TemperatureMode, Is.EqualTo(KsThresholdGateTemperatureMode.Range));
+        await Server.WaitAssertion(() =>
+        {
+            var serverGate = SEntMan.GetComponent<KsThresholdGateComponent>(STarget!.Value);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(serverGate.TemperatureMode, Is.EqualTo(KsThresholdGateTemperatureMode.Range));
+                Assert.That(serverGate.RangeMinimum, Is.EqualTo(200f), "The server's range ends stayed swapped.");
+                Assert.That(serverGate.RangeMaximum, Is.EqualTo(500f));
+            }
+        });
     }
 
     [Test]
@@ -566,23 +713,29 @@ public sealed class KsThresholdGatePredictionTests : InteractionTest
         });
 
         await Client.WaitRunTicks(2);
-        using (Assert.EnterMultipleScope())
+        await Client.WaitAssertion(() =>
         {
-            Assert.That(clientGate.Criteria, Is.EqualTo(KsThresholdGateCriteria.Both), "The criteria change wasn't predicted.");
-            Assert.That(clientGate.PressureThreshold, Is.EqualTo(250f));
-            Assert.That(clientGate.TemperatureInverted);
-            Assert.That(clientGate.PressureInverted);
-        }
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(clientGate.Criteria, Is.EqualTo(KsThresholdGateCriteria.Both), "The criteria change wasn't predicted.");
+                Assert.That(clientGate.PressureThreshold, Is.EqualTo(250f));
+                Assert.That(clientGate.TemperatureInverted);
+                Assert.That(clientGate.PressureInverted);
+            }
+        });
 
         await RunTicks(15);
-        var serverGate = SEntMan.GetComponent<KsThresholdGateComponent>(STarget!.Value);
-        using (Assert.EnterMultipleScope())
+        await Server.WaitAssertion(() =>
         {
-            Assert.That(serverGate.Criteria, Is.EqualTo(KsThresholdGateCriteria.Both));
-            Assert.That(serverGate.PressureThreshold, Is.EqualTo(250f));
-            Assert.That(serverGate.TemperatureInverted);
-            Assert.That(serverGate.PressureInverted);
-        }
+            var serverGate = SEntMan.GetComponent<KsThresholdGateComponent>(STarget!.Value);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(serverGate.Criteria, Is.EqualTo(KsThresholdGateCriteria.Both));
+                Assert.That(serverGate.PressureThreshold, Is.EqualTo(250f));
+                Assert.That(serverGate.TemperatureInverted);
+                Assert.That(serverGate.PressureInverted);
+            }
+        });
     }
 
     /// <summary>
@@ -591,11 +744,7 @@ public sealed class KsThresholdGatePredictionTests : InteractionTest
     [Test]
     public async Task TheServerRefusesACriteriaTheGateDoesNotAllow()
     {
-        await SpawnTarget("KsThresholdGateTemperature");
-        await Server.WaitPost(() => SEntMan.System<PowerReceiverSystem>().SetNeedsPower(STarget!.Value, false));
-        await RunTicks(5);
-        await Activate();
-        await RunTicks(5);
+        await OpenGate(TemperatureGatePrototype);
 
         await SendBui(KsThresholdGateUiKey.Key, new KsThresholdGateChangeCriteriaMessage(KsThresholdGateCriteria.Pressure));
         await SendBui(KsThresholdGateUiKey.Key, new KsThresholdGateChangeCriteriaMessage(KsThresholdGateCriteria.Both));
@@ -609,20 +758,14 @@ public sealed class KsThresholdGatePredictionTests : InteractionTest
         await OpenGate();
         await SendBui(KsThresholdGateUiKey.Key, new KsThresholdGateToggleStatusMessage(true));
 
+        await InteractUsing(Wrench);
         await Server.WaitAssertion(() =>
-        {
-            var attempt = new UnanchorAttemptEvent(SPlayer, STarget!.Value);
-            SEntMan.EventBus.RaiseLocalEvent(STarget!.Value, attempt);
-            Assert.That(attempt.Cancelled, "A running gate could be unwrenched.");
-        });
+            Assert.That(SEntMan.GetComponent<TransformComponent>(STarget!.Value).Anchored, "A running gate could be unwrenched."));
 
         await SendBui(KsThresholdGateUiKey.Key, new KsThresholdGateToggleStatusMessage(false));
 
+        await InteractUsing(Wrench);
         await Server.WaitAssertion(() =>
-        {
-            var attempt = new UnanchorAttemptEvent(SPlayer, STarget!.Value);
-            SEntMan.EventBus.RaiseLocalEvent(STarget!.Value, attempt);
-            Assert.That(attempt.Cancelled, Is.False, "A gate that is off couldn't be unwrenched.");
-        });
+            Assert.That(SEntMan.GetComponent<TransformComponent>(STarget!.Value).Anchored, Is.False, "A gate that is off couldn't be unwrenched."));
     }
 }

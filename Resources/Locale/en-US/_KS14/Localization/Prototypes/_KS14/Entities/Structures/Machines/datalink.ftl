@@ -1,6 +1,6 @@
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\datalink.yml
 ent-KsMachineDatalinkPublicBeacon = public datalink beacon
-    .desc = A public navigation beacon. It announces this grid's position on every datalink channel across the whole sector, so anyone listening can see it. Meant for stations and public landmarks.
+    .desc = A public navigation beacon. It announces this grid's position on every datalink channel across the whole sector for stations and public landmarks.
     .suffix = public, powered, destroyable
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\datalink.yml

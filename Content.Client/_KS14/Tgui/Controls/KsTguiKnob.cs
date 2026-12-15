@@ -212,13 +212,16 @@ public sealed class KsTguiKnob : Control
     /// </summary>
     public KsTguiAnimatedNumber Readout => _readout;
 
+    private UIBox2 _arrangedReadoutBox;
+
     /// <summary>
     ///     The knob's side, in virtual pixels. The readout is under this square.
     /// </summary>
     public float KnobSide => KsTguiKnobMath.BaseSize * _knobSize;
 
     /// <summary>
-    ///     Where the readout sits, and where the typing box opens with <see cref="ShowValue"/>, in this control's own pixels.
+    ///     Where the readout sits, in this control's own pixels. The typing box opens in the same row but anchored to the dial's
+    ///         right edge, and grows to the left as the number needs room.
     /// </summary>
     public UIBox2 ReadoutBox
     {
@@ -849,20 +852,21 @@ public sealed class KsTguiKnob : Control
     }
 
     /// <summary>
-    ///     The readout's spill past the dial's column takes clicks too, as it is where the number is read.
+    ///     The readout's spill past the dial's column takes clicks too, as it is where the number is read. It reads the box from
+    ///         the last arrange, as measuring four strings on every mouse move would be dear.
     /// </summary>
     protected override bool HasPoint(Vector2 point)
     {
-        return base.HasPoint(point) || _showValue && ReadoutBox.Contains(point);
+        return base.HasPoint(point) || _showValue && _arrangedReadoutBox.Contains(point);
     }
 
     protected override Vector2 ArrangeOverride(Vector2 finalSize)
     {
         if (_showValue)
         {
-            // The box opens where the number is read.
             // The control is only as wide as the dial; the readout spills past it at both sides.
             var readoutBox = ReadoutBox;
+            _arrangedReadoutBox = readoutBox;
             _readout.Arrange(readoutBox);
             // The typing box keeps the right edge of the dial's column and grows to the left.
             _edit.Arrange(EditBox(new UIBox2(finalSize.X - readoutBox.Width, readoutBox.Top, finalSize.X, readoutBox.Bottom)));

@@ -58,7 +58,7 @@
   parent: KsClothingNeckArmbandBase
   id: KsClothingNeckArmbandEmt
   name: EMT armband
-  description: A white armband with a green stripe, denoting emergency medical technicians.
+  description: A green armband, denoting emergency medical technicians.
   components:
   - type: Sprite
     state: medgreen

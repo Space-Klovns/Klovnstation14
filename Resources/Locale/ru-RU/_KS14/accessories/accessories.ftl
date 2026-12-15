@@ -1,11 +1,15 @@
 ks-accessory-category-armband = повязка
 
-ks-accessory-attached = Вы прикрепляете { THE($accessory) } к { THE($holder) }.
-ks-accessory-detached = Вы снимаете { THE($accessory) } с { THE($holder) }.
-ks-accessory-no-slot = На { THE($holder) } нельзя прикрепить { THE($accessory) }.
-ks-accessory-category-full = На { THE($holder) } уже прикреплена { $category }.
-ks-accessory-too-many = На { THE($holder) } нельзя прикрепить больше аксессуаров.
-ks-accessory-cannot-attach = Вы не можете прикрепить { THE($accessory) } к { THE($holder) }.
-ks-accessory-detach-verb = Снять { $accessory }
-ks-accessory-attach-verb = Прикрепить { $accessory }
+ks-accessory-attached = Прикреплено: { $accessory }.
+ks-accessory-detached = Снято: { $accessory }.
+ks-accessory-no-slot = Сюда нельзя прикрепить: { $accessory }.
+ks-accessory-category-full = Уже прикреплено: { $category }.
+ks-accessory-too-many = Больше аксессуаров не поместится.
+ks-accessory-cannot-attach = Не удаётся прикрепить: { $accessory }.
+ks-accessory-detach-verb = Снять: { $accessory }
+ks-accessory-attach-verb = Прикрепить: { $accessory }
+ks-accessory-attach-held-button = Прикрепить аксессуар из руки
+ks-accessory-attach-nothing-held = В руке нет ничего, что можно прикрепить.
 ks-accessory-examine-list = Прикреплено: { $list }.
+ks-accessory-examine-list-separator = { ", " }
+ks-accessory-examine-hint = Можно прикрепить к комбинезону.
