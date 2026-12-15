@@ -62,7 +62,7 @@ public sealed partial class KsTargetStorageBelievedOpenableCon : UtilityConsider
             return 1f;
         }
 
-        if (_weldableSystem.IsWelded(storageUid)) // TODO: skipped for now; later plan a branch to break welded storages open (#539 item 1)
+        if (_weldableSystem.IsWelded(storageUid)) // TODO KS14 HTN: skipped for now; later plan a branch to break welded storages open (#539 item 1)
             return 0f;
 
         if (!_npcStorageSystem.HasSeenOpen(ownerUid, storageUid) && !AdvertisesWeapons(storageUid))
