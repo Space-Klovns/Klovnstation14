@@ -1,0 +1,4 @@
+- type: !PartialOnly soundCollection
+  id: RoundEnd
+  files:
+  - /Audio/_Battlefield14/RoundEnd/bullied.ogg # BF14

@@ -36,6 +36,7 @@ ks-extraction-beacon-examine = { $live ->
 ks-escape-pod-bay-no-power = ОТСЕК КАПСУЛ ОТКЛЮЧЁН - В ЭТОМ СЕКТОРЕ НЕТ ПИТАНИЯ
 ks-escape-pod-bay-power-restored = Пусковая люлька отсека капсул снова гудит. Питание восстановлено.
 ks-escape-pod-bay-power-lost = Пусковая люлька отсека капсул гаснет. Питания нет.
+ks-escape-pod-bay-spent = Отсек капсул пуст. Капсула ушла.
 ks-escape-pod-bay-dead = Отсек капсул закрыт. Рейд, которому он служил, окончен.
 ks-escape-pod-bay-charging = Отсек капсул начинает обратный отсчёт запуска для { $user }.
 ks-escape-pod-bay-examine = { $live ->

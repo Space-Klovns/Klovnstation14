@@ -20,7 +20,6 @@ public sealed partial class KsRaidHazardSystem
     [Dependency] private EntityQuery<KsRaidTurretComponent> _turretQuery = default!;
     [Dependency] private EntityQuery<KsRaidTurretConsoleComponent> _turretConsoleQuery = default!;
 
-
     /// <summary>
     ///     What a turret with no range of its own is taken to reach (the NPC blackboard's default).
     /// </summary>
@@ -75,7 +74,7 @@ public sealed partial class KsRaidHazardSystem
 
         var tiles = _raidTileSystem.ClassifyTiles(grid);
         var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMap.Comp, grid);
-        var groups = GetGroups(raidMap.Comp);
+        var groups = KsRaidTileSystem.GetGroups(raidMap.Comp);
 
         // The plant, and the corridor lights: a turret never shares a tile with one.
         var reserved = _raidReservations.Collect(
@@ -89,110 +88,16 @@ public sealed partial class KsRaidHazardSystem
             KsRaidReserve.Security);
         KsRaidTileSystem.ReserveRoomsWithout(raidMap.Comp, KsRaidRoomPart.Hazards, reserved);
 
-        var roomOfTile = new Dictionary<Vector2i, int>();
-        for (var roomIndex = 0; roomIndex < raidMap.Comp.Rooms.Count; roomIndex++)
-        {
-            foreach (var tile in raidMap.Comp.Rooms[roomIndex].Tiles)
-            {
-                roomOfTile[tile] = roomIndex;
-            }
-        }
-
-        var groupOfRoom = new int[raidMap.Comp.Rooms.Count];
-        Array.Fill(groupOfRoom, -1);
-        for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
-        {
-            foreach (var roomIndex in groups[groupIndex].Rooms)
-            {
-                groupOfRoom[roomIndex] = groupIndex;
-            }
-        }
-
-        var starts = new List<Vector2i>(raidMap.Comp.Distance.Keys);
-        starts.Sort(KsTileOrder.Compare);
-
-        var clearanceOfZone = new Dictionary<int, float>();
-        var sitesOfGroup = new List<TurretSite>[groups.Count];
-        for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
-        {
-            sitesOfGroup[groupIndex] = new List<TurretSite>();
-            if (theme.Zones[groups[groupIndex].Zone].Turrets is { } settings && !clearanceOfZone.ContainsKey(groups[groupIndex].Zone))
-                clearanceOfZone[groups[groupIndex].Zone] = GetTurretClearance(settings);
-        }
-
-        foreach (var tile in starts)
-        {
-            if (!zoneOfTile.TryGetValue(tile, out var tileZone) || theme.Zones[tileZone].Turrets == null)
-                continue;
-
-            var inRoom = roomOfTile.TryGetValue(tile, out var roomIndex);
-            var groupIndex = inRoom
-                ? groupOfRoom[roomIndex]
-                : GetGroupIndexOfTile(raidMap.Comp, groups, tile, tileZone);
-            if (groupIndex < 0 || groups[groupIndex].Zone != tileZone)
-                continue;
-
-            if (!IsTurretTile(tiles, reserved, tile) || !IsClearOfFixtures(raidMap.Comp, tile, clearanceOfZone[tileZone]))
-                continue;
-
-            if (inRoom ? SeesDoor(tiles, tile) : IsCorner(tiles, tile))
-                sitesOfGroup[groupIndex].Add(new TurretSite(tile, inRoom ? TurretSiteKind.Entrance : TurretSiteKind.Corner, groupIndex));
-        }
-
+        var sitesOfGroup = GetTurretSitesOfGroups(raidMap.Comp, theme, tiles, zoneOfTile, groups, reserved);
         var siteCount = sitesOfGroup.Sum(sites => sites.Count);
         var turretTiles = new HashSet<Vector2i>();
         var placedTiles = new List<Vector2i>();
-        var perZone = new Dictionary<int, int>();
-        for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
-        {
-            var zone = groups[groupIndex].Zone;
-            if (theme.Zones[zone].Turrets is not { } settings)
-                continue;
-
-            // Drawn for every group, so the stream does not depend on what the others came to.
-            var count = random.Next(settings.MinPerGroup, Math.Max(settings.MinPerGroup, settings.MaxPerGroup) + 1);
-            var sites = sitesOfGroup[groupIndex];
-            var placed = 0;
-            while (placed < count && sites.Count > 0)
-            {
-                var totalWeight = 0f;
-                foreach (var site in sites)
-                {
-                    totalWeight += GetTurretSiteWeight(settings, site);
-                }
-
-                var roll = (float) random.NextDouble() * totalWeight;
-                var picked = sites.Count - 1;
-                for (var siteIndex = 0; siteIndex < sites.Count; siteIndex++)
-                {
-                    roll -= GetTurretSiteWeight(settings, sites[siteIndex]);
-                    if (roll < 0f)
-                    {
-                        picked = siteIndex;
-                        break;
-                    }
-                }
-
-                var chosen = sites[picked];
-                sites.RemoveAt(picked);
-
-                if (placedTiles.Exists(other => GetChebyshev(other, chosen.Tile) < settings.MinSpacing)
-                    || !KeepsPassageWhole(tiles, turretTiles, chosen.Tile))
-                {
-                    continue;
-                }
-
-                var facing = Angle.FromDegrees(90 * random.Next(4));
-                var turretUid = SpawnAnchored(grid, settings.Turret, chosen.Tile, facing);
-                hazardComponent.Turrets.Add(turretUid);
-                hazardComponent.ReservedTiles.Add(chosen.Tile);
-                reserved.Add(chosen.Tile);
-                turretTiles.Add(chosen.Tile);
-                placedTiles.Add(chosen.Tile);
-                perZone[zone] = perZone.GetValueOrDefault(zone) + 1;
-                placed++;
-            }
-        }
+        var perZone = PlacePerGroup(
+            groups,
+            zone => theme.Zones[zone].Turrets,
+            random,
+            (groupIndex, settings, count) => PlaceTurretsInGroup(
+                grid, hazardComponent, tiles, sitesOfGroup[groupIndex], settings, count, reserved, turretTiles, placedTiles, random));
 
         // A special room mapped with the console is the control room; otherwise one is picked and the console put in.
         var consoleRoom = TryUseMappedControlRoom(raidMap, grid, theme, control, hazardComponent, tiles, zoneOfTile, out var mappedRoom)
@@ -201,7 +106,7 @@ public sealed partial class KsRaidHazardSystem
                 ? -1
                 : PlaceControlRoom(raidMap, grid, theme, control, hazardComponent, tiles, zoneOfTile, reserved, random);
 
-        Log.Info($"Raid map for theme {raidMap.Comp.Theme} (seed {raidMap.Comp.Seed}) got {hazardComponent.Turrets.Count} turrets from {siteCount} sites ({string.Join(", ", perZone.OrderBy(pair => pair.Key).Select(pair => $"zone {pair.Key}: {pair.Value}"))}), control room {consoleRoom}");
+        Log.Info($"Raid map for theme {raidMap.Comp.Theme} (seed {raidMap.Comp.Seed}) got {hazardComponent.Turrets.Count} turrets from {siteCount} sites ({DescribePerZone(perZone)}), control room {consoleRoom}");
     }
 
     private float GetTurretClearance(KsRaidZoneTurrets settings)
@@ -220,11 +125,6 @@ public sealed partial class KsRaidHazardSystem
     private static float GetTurretSiteWeight(KsRaidZoneTurrets settings, TurretSite site)
     {
         return site.Kind == TurretSiteKind.Entrance ? settings.EntranceWeight : settings.CornerWeight;
-    }
-
-    private static int GetChebyshev(Vector2i first, Vector2i second)
-    {
-        return Math.Max(Math.Abs(first.X - second.X), Math.Abs(first.Y - second.Y));
     }
 
     /// <summary>
@@ -338,18 +238,6 @@ public sealed partial class KsRaidHazardSystem
         }
 
         return runs <= 1;
-    }
-
-    private EntityUid SpawnAnchored(Entity<MapGridComponent> grid, EntProtoId prototype, Vector2i tile, Angle rotation)
-    {
-        var coordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile);
-        var uid = SpawnAttachedTo(prototype, coordinates, rotation: rotation);
-
-        var transformComponent = Transform(uid);
-        if (!transformComponent.Anchored)
-            _transformSystem.AnchorEntity((uid, transformComponent));
-
-        return uid;
     }
 
     /// <summary>

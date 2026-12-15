@@ -48,8 +48,15 @@ public sealed partial class KsRaidPurgeSequencePrototype : IPrototype, ISerializ
     /// </summary>
     public int GetStage(TimeSpan remaining)
     {
+        return GetStage(Stages, remaining);
+    }
+
+    /// <inheritdoc cref="GetStage(TimeSpan)"/>
+    /// <param name="stages">Longest first, as a loaded sequence's.</param>
+    public static int GetStage(IReadOnlyList<KsRaidPurgeStage> stages, TimeSpan remaining)
+    {
         var stage = -1;
-        for (var index = 0; index < Stages.Count && remaining <= Stages[index].Remaining; index++)
+        for (var index = 0; index < stages.Count && remaining <= stages[index].Remaining; index++)
         {
             stage = index;
         }

@@ -4,6 +4,7 @@ using Content.Shared._KS14.Procedural;
 using Content.Shared.Procedural;
 using Content.Shared.Whitelist;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Utility;
 
@@ -19,27 +20,9 @@ public sealed partial class DungeonJob
     {
         var layoutId = gen.Cores[random.Next(gen.Cores.Count)];
         var layout = _prototype.Index(layoutId);
-        var preset = dungeon.KsPreset is { } presetId ? _prototype.Index(presetId) : null;
-        var hole = preset?.KsCoreHole;
 
-        if (preset == null ||
-            hole is not { } holeBounds ||
-            holeBounds.Width != holeBounds.Height ||
-            holeBounds.Width % 2 != 0 ||
-            holeBounds.Width / 2 < layout.HalfExtent)
-        {
-            _sawmill.Error($"{_gen}: core layout {layoutId} needs an even square hole of side {layout.HalfExtent * 2} in the preset, {dungeon.KsPreset} leaves {hole?.ToString() ?? "none"}");
+        if (!KsTryReadCoreHole(layoutId, layout, dungeon, position, out var holeBounds, out var presetRotation))
             return;
-        }
-
-        if (KsFindPresetRotation(dungeon, preset, position) is not { } presetRotation)
-        {
-            _sawmill.Error($"{_gen}: the rooms of preset {preset.ID} are not where any quarter turn of it puts them, so its hole cannot be found");
-            return;
-        }
-
-        // Read once, here: later layers add rooms that no pack holds, after which the turn can no longer be inferred.
-        dungeon.KsPresetRotation = presetRotation;
 
         // The hole's centre, turned with the preset about the dungeon's position; then the core's own quarter turn
         // about that centre, which keeps a square in place.
@@ -54,6 +37,68 @@ public sealed partial class DungeonJob
         };
         dungeon.KsCore = core;
 
+        if (!await KsPlaceCoreRooms(gen, layoutId, layout, dungeon, core, coreTransform, reservedTiles, random))
+            return;
+
+        await KsPlaceConnectors(gen, layout, dungeon, core, coreTransform, reservedTiles, random);
+        dungeon.Rebuild();
+    }
+
+    /// <summary>
+    ///     The preset's core hole and the quarter turn the preset was placed with, which is recorded on the dungeon. False,
+    ///         with an error (a config bug), if the preset has no even square hole big enough for the layout or its turn
+    ///         cannot be found.
+    /// </summary>
+    private bool KsTryReadCoreHole(
+        ProtoId<KsDungeonCorePrototype> layoutId,
+        KsDungeonCorePrototype layout,
+        Dungeon dungeon,
+        Vector2i position,
+        out Box2i holeBounds,
+        out Angle presetRotation)
+    {
+        holeBounds = default;
+        presetRotation = default;
+        var preset = dungeon.KsPreset is { } presetId ? _prototype.Index(presetId) : null;
+        var hole = preset?.KsCoreHole;
+
+        if (preset == null ||
+            hole is not { } foundHole ||
+            foundHole.Width != foundHole.Height ||
+            foundHole.Width % 2 != 0 ||
+            foundHole.Width / 2 < layout.HalfExtent)
+        {
+            _sawmill.Error($"{_gen}: core layout {layoutId} needs an even square hole of side {layout.HalfExtent * 2} in the preset, {dungeon.KsPreset} leaves {hole?.ToString() ?? "none"}");
+            return false;
+        }
+
+        holeBounds = foundHole;
+
+        if (KsFindPresetRotation(dungeon, preset, position) is not { } foundRotation)
+        {
+            _sawmill.Error($"{_gen}: the rooms of preset {preset.ID} are not where any quarter turn of it puts them, so its hole cannot be found");
+            return false;
+        }
+
+        // Read once, here: later layers add rooms that no pack holds, after which the turn can no longer be inferred.
+        presetRotation = foundRotation;
+        dungeon.KsPresetRotation = presetRotation;
+        return true;
+    }
+
+    /// <summary>
+    ///     Fills each room slot of the core layout with a room that fits it. False if the job was cancelled.
+    /// </summary>
+    private async Task<bool> KsPlaceCoreRooms(
+        KsCoreDunGen gen,
+        ProtoId<KsDungeonCorePrototype> layoutId,
+        KsDungeonCorePrototype layout,
+        Dungeon dungeon,
+        KsDungeonCore core,
+        Matrix3x2 coreTransform,
+        HashSet<Vector2i> reservedTiles,
+        Random random)
+    {
         var coreRooms = KsRoomsBySize(gen.CoreRooms);
         var fallbackRooms = gen.FallbackCoreRooms == null ? null : KsRoomsBySize(gen.FallbackCoreRooms);
         var generatorRooms = gen.GeneratorRooms == null ? null : KsRoomsBySize(gen.GeneratorRooms);
@@ -91,11 +136,10 @@ public sealed partial class DungeonJob
             await SuspendDungeon();
 
             if (!ValidateResume())
-                return;
+                return false;
         }
 
-        await KsPlaceConnectors(gen, layout, dungeon, core, coreTransform, reservedTiles, random);
-        dungeon.Rebuild();
+        return true;
     }
 
     /// <summary>

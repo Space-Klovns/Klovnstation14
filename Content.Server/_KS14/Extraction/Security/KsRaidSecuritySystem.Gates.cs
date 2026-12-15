@@ -10,11 +10,11 @@ namespace Content.Server._KS14.Extraction.Security;
 /// <summary>
 ///     The tesla gates beyond the throats (<see cref="KsRaidPassageSecurity"/>): checkpoints across belt gate rooms,
 ///         gates just inside room doors, and rows across straight hallways. Each kind draws nothing unless the data
-///         switches it on, and each comes after the throats, so a theme without them is made as before.
+///         switches it on, and each comes after the throats, so a theme without them is made as before. Like the
+///         throats, each asks <see cref="KsRaidWayOutGuard"/> first.
 /// </summary>
 public sealed partial class KsRaidSecuritySystem
 {
-    [Dependency] private KsRaidHazardSystem _raidHazardSystem = default!;
     [Dependency] private KsRaidHazardLightSystem _hazardLightSystem = default!;
 
     private static readonly Vector2i[] PositiveAxes = [new(1, 0), new(0, 1)];
@@ -69,7 +69,7 @@ public sealed partial class KsRaidSecuritySystem
             return;
 
         var raidMapComponent = run.RaidMap.Comp;
-        var groups = _raidHazardSystem.GetGroups(raidMapComponent);
+        var groups = KsRaidTileSystem.GetGroups(raidMapComponent);
         var groupOfRoom = new Dictionary<int, int>();
         for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
         {
@@ -156,7 +156,7 @@ public sealed partial class KsRaidSecuritySystem
             return;
 
         var raidMapComponent = run.RaidMap.Comp;
-        var groups = _raidHazardSystem.GetGroups(raidMapComponent);
+        var groups = KsRaidTileSystem.GetGroups(raidMapComponent);
         var zoneOfTile = _raidTileSystem.GetZoneOfTiles(raidMapComponent, run.Grid);
         var roomTiles = new HashSet<Vector2i>();
         foreach (var room in raidMapComponent.Rooms)
@@ -178,7 +178,7 @@ public sealed partial class KsRaidSecuritySystem
                 if (!KsRaidTileSystem.IsStraightSection(raidMapComponent, run.Tiles, roomTiles, run.Reserved, start, across, settings.RowWidth, settings.RowMargin))
                     continue;
 
-                var groupIndex = KsRaidHazardSystem.GetGroupIndexOfTile(raidMapComponent, groups, start, zone);
+                var groupIndex = KsRaidTileSystem.GetGroupIndexOfTile(raidMapComponent, groups, start, zone);
                 if (groupIndex < 0)
                     continue;
 
@@ -226,12 +226,6 @@ public sealed partial class KsRaidSecuritySystem
     }
 
     /// <summary>
-    ///     Per group, in group order, of a zone whose count of this kind (<paramref name="countOf"/>) has a
-    ///         <see cref="KsRaidGateCount.Max"/>: draws how many, shuffles the group's sites (nearest the insertions
-    ///         first, then by tile, before the shuffle), tries the preferred ones first, and places sites while under
-    ///         the count and clear of everything (<see cref="IsSiteClear"/>, <see cref="KsRaidWayOutGuard"/>).
-    /// </summary>
-    /// <summary>
     ///     The hazard light of a gate site (a checkpoint, a row, a throat or a doorway), by its first gate tile, which is
     ///         at the wall end of a row, or on each side it is approached from; the tiles it takes are kept clear of the
     ///         fixtures placed after.
@@ -250,6 +244,12 @@ public sealed partial class KsRaidSecuritySystem
             settings.HazardLightBothSides));
     }
 
+    /// <summary>
+    ///     Per group, in group order, of a zone whose count of this kind (<paramref name="countOf"/>) has a
+    ///         <see cref="KsRaidGateCount.Max"/>: draws how many, shuffles the group's sites (nearest the insertions
+    ///         first, then by tile, before the shuffle), tries the preferred ones first, and places sites while under
+    ///         the count and clear of everything (<see cref="IsSiteClear"/>, <see cref="KsRaidWayOutGuard"/>).
+    /// </summary>
     private void PlaceCountedSites(
         SecurityRun run,
         KsRaidThemePrototype theme,
@@ -329,7 +329,7 @@ public sealed partial class KsRaidSecuritySystem
     {
         foreach (var tile in gateTiles)
         {
-            if (run.Sites.Exists(site => Math.Max(Math.Abs(site.X - tile.X), Math.Abs(site.Y - tile.Y)) < minSpacing))
+            if (run.Sites.Exists(site => KsTileMath.Chebyshev(site, tile) < minSpacing))
                 return false;
         }
 

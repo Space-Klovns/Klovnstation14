@@ -75,7 +75,7 @@ namespace Content.Shared.Verbs
         /// <summary>
         ///     Event output. Set of verbs that can be executed.
         /// </summary>
-        public readonly SortedSet<TVerb> Verbs = new();
+        public readonly SortedSet<TVerb> Verbs = default! /* KS14: new() -> default!*/;
 
         /// <summary>
         /// Additional verb categories to show in the pop-up menu, even if there are no verbs currently associated
@@ -135,7 +135,8 @@ namespace Content.Shared.Verbs
         /// </remarks>
         public readonly EntityUid? Using;
 
-        public GetVerbsEvent(EntityUid user, EntityUid target, EntityUid? @using, HandsComponent? hands, bool canInteract, bool canComplexInteract, bool canAccess, List<VerbCategory> extraCategories)
+        /// <param name="verbs">KS14: the verbs object that this event will use - not cloned, but directly referenced</param>
+        public GetVerbsEvent(EntityUid user, EntityUid target, EntityUid? @using, HandsComponent? hands, bool canInteract, bool canComplexInteract, bool canAccess, List<VerbCategory> extraCategories, SortedSet<TVerb>? verbs = null /* KS14 */)
         {
             User = user;
             Target = target;
@@ -145,6 +146,7 @@ namespace Content.Shared.Verbs
             CanComplexInteract = canComplexInteract;
             CanInteract = canInteract;
             ExtraCategories = extraCategories;
+            Verbs = verbs ?? new(); // KS14
         }
     }
 }

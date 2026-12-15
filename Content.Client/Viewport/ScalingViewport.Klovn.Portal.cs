@@ -109,7 +109,7 @@ namespace Content.Client.Viewport
             foreach (var entry in _portalViewports.Values)
                 entry.UsedThisFrame = false;
 
-            _portalSystem ??= _entityManager.System<KsPortalRenderSystem>();
+            _portalSystem = _entityManager.System<KsPortalRenderSystem>(); // looked up again each frame: this viewport outlives a connection's systems
 
             using (_portalProf.Group("KsPortal pre-pass"))
             {
@@ -121,7 +121,7 @@ namespace Content.Client.Viewport
                     _eye.Position.MapId != MapId.Nullspace &&
                     _viewport != null)
                 {
-                    _portalTransformSystem ??= _entityManager.System<SharedTransformSystem>();
+                    _portalTransformSystem = _entityManager.System<SharedTransformSystem>();
 
                     using (_portalProf.Group("KsPortal candidates"))
                     {
@@ -186,7 +186,7 @@ namespace Content.Client.Viewport
                 localTransform.MapID == mapId)
                 viewerPosition = _portalTransformSystem!.GetWorldPosition(localTransform);
 
-            _portalExamineSystem ??= _entityManager.System<ExamineSystemShared>();
+            _portalExamineSystem = _entityManager.System<ExamineSystemShared>();
             var extrusion = eyeBounds.Width + eyeBounds.Height + (viewerPosition - eyeCentre).Length() + 10f;
             var poolIndex = 0;
             var farDistanceSquared = worldSize.X * worldSize.X * 0.25f;

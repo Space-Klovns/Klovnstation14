@@ -1,0 +1,7 @@
+# Ammonia only burns in compressed air, so a rotting body in a warm room does not set it off.
+# The effect is restated whole: the YAML linter can't validate a partial element of a polymorphic list.
+- type: !PartialOnly gasReaction
+  id: AmmoniaOxygenReaction
+  effects: !Clear
+  - !type:AmmoniaOxygenReaction
+    minimumPressure: 300

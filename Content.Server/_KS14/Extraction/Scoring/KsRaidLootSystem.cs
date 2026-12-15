@@ -11,20 +11,16 @@ namespace Content.Server._KS14.Extraction.Scoring;
 ///     Stamps what lies on a raid map when the raid starts as loot, with its price then, and keeps the stamp true as
 ///         stacks split and merge. Items that appear later (debris, gibs, a mob's drops from its own body) are not loot.
 /// </summary>
-public sealed partial class KsRaidLootSystem : SharedKsRaidLootSystem
+public sealed partial class KsRaidLootSystem : KsSharedRaidLootSystem
 {
     [Dependency] private PricingSystem _pricingSystem = default!;
+    [Dependency] private EntityQuery<ItemComponent> _itemQuery = default!;
 
     [SubscribeLocalEvent]
     private void OnRaidStarted(ref KsRaidStartedEvent args)
     {
         var itemUids = new List<EntityUid>();
-        var query = AllEntityQuery<ItemComponent, TransformComponent>();
-        while (query.MoveNext(out var itemUid, out _, out var transformComponent))
-        {
-            if (transformComponent.MapUid == args.RaidMapUid && !_lootQuery.HasComp(itemUid))
-                itemUids.Add(itemUid);
-        }
+        CollectUnstampedItems(args.RaidMapUid, itemUids);
 
         foreach (var itemUid in itemUids)
         {
@@ -33,8 +29,30 @@ public sealed partial class KsRaidLootSystem : SharedKsRaidLootSystem
             {
                 LootUnits = count,
                 UnitPrice = _pricingSystem.GetPrice(itemUid, includeContents: false) / Math.Max(count, 1),
-                RaidIndex = args.RaidIndex,
+                RaidStamp = args.RaidStamp,
             });
+        }
+    }
+
+    /// <summary>
+    ///     Every item on the map not yet stamped, contents included (a held or contained entity is its holder's
+    ///         transform child). The tree walk reaches paused entities too, as an item paused on its own still lies on the
+    ///         raid map.
+    /// </summary>
+    private void CollectUnstampedItems(EntityUid mapUid, List<EntityUid> itemUids)
+    {
+        var pending = new Stack<EntityUid>();
+        pending.Push(mapUid);
+        while (pending.TryPop(out var parentUid))
+        {
+            var childEnumerator = EntityManager.TransformQuery.GetComponent(parentUid).ChildEnumerator;
+            while (childEnumerator.MoveNext(out var childUid))
+            {
+                if (_itemQuery.HasComp(childUid) && !_lootQuery.HasComp(childUid))
+                    itemUids.Add(childUid);
+
+                pending.Push(childUid);
+            }
         }
     }
 
@@ -59,7 +77,7 @@ public sealed partial class KsRaidLootSystem : SharedKsRaidLootSystem
             newLootComponent.LootUnits = newLoot;
             newLootComponent.ScoredUnits = newScored;
             newLootComponent.UnitPrice = original.Comp.UnitPrice;
-            newLootComponent.RaidIndex = original.Comp.RaidIndex;
+            newLootComponent.RaidStamp = original.Comp.RaidStamp;
             Dirty(args.NewId, newLootComponent);
         }
 
@@ -106,7 +124,7 @@ public sealed partial class KsRaidLootSystem : SharedKsRaidLootSystem
         if (recipientLootUnits <= 0)
         {
             recipientLoot.UnitPrice = donorLoot.UnitPrice;
-            recipientLoot.RaidIndex = donorLoot.RaidIndex;
+            recipientLoot.RaidStamp = donorLoot.RaidStamp;
         }
 
         recipientLoot.LootUnits = recipientLootUnits + movedLoot;

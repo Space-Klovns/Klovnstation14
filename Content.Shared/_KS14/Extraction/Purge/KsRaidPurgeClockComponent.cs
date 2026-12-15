@@ -10,10 +10,10 @@ namespace Content.Shared._KS14.Extraction.Purge;
 ///         raid maps are never saved, so none of this is a <c>[DataField]</c>.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-[Access(typeof(SharedKsRaidPurgeSystem))]
+[Access(typeof(KsSharedRaidPurgeSystem))]
 public sealed partial class KsRaidPurgeClockComponent : Component
 {
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public ProtoId<KsRaidPurgeSequencePrototype> Sequence;
 
     /// <summary>
@@ -32,13 +32,13 @@ public sealed partial class KsRaidPurgeClockComponent : Component
     /// <summary>
     ///     Where the purge starts from: the middle of the facility (its core's, if it has one), on its grid.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public EntityCoordinates Origin;
 
     /// <summary>
     ///     How far the pulse's front goes before it has covered the facility: from <see cref="Origin"/> to the far corner
     ///         of its grid. Once there, everything on the map is in it, however far out.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public float Reach;
 }

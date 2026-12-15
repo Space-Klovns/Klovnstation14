@@ -14,23 +14,14 @@ public sealed partial class KsRaidReinforcementStateComponent : Component
     [ViewVariables]
     public EntityUid RuleUid;
 
-    /// <summary>
-    ///     Keyed by <see cref="KsRaidReinforcementGroup.KeyOf"/>.
-    /// </summary>
     [ViewVariables]
-    public Dictionary<int, KsRaidReinforcementGroup> Groups = new();
-
-    /// <summary>
-    ///     The mobs deployed onto the map; arrivals stay out of their sight and away from them.
-    /// </summary>
-    [ViewVariables]
-    public HashSet<EntityUid> Contractors = new();
+    public Dictionary<KsRaidReinforcementGroupKey, KsRaidReinforcementGroup> Groups = new();
 
     /// <summary>
     ///     When each group still being kept up is next due; a group stopped (too near the end) has no entry.
     /// </summary>
     [ViewVariables, AutoPausedField]
-    public Dictionary<int, TimeSpan> GroupNextArrival = new();
+    public Dictionary<KsRaidReinforcementGroupKey, TimeSpan> GroupNextArrival = new();
 
     /// <summary>
     ///     The earliest of <see cref="GroupNextArrival"/>, cached from it; meaningless while that is empty. Read-only in
@@ -49,7 +40,7 @@ public sealed class KsRaidReinforcementGroup
     /// <summary>
     ///     The key in <see cref="KsRaidReinforcementStateComponent.Groups"/>.
     /// </summary>
-    public int Key;
+    public KsRaidReinforcementGroupKey Key;
 
     /// <summary>
     ///     Index into the theme's zones.
@@ -67,9 +58,4 @@ public sealed class KsRaidReinforcementGroup
     public readonly List<KsRaidRoom> Rooms = new();
 
     public readonly HashSet<EntityUid> Members = new();
-
-    public static int KeyOf(KsRaidRoom room, bool strays)
-    {
-        return (room.Sector >= 0 ? room.Sector : 1000 + room.Zone) + (strays ? 2000 : 0);
-    }
 }

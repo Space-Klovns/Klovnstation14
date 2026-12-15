@@ -134,12 +134,6 @@ public sealed partial class KsRaidResponseStateComponent : Component
     public Dictionary<Vector2i, int> TileZone = new();
 
     /// <summary>
-    ///     Who deployed into this raid and has not left it.
-    /// </summary>
-    [ViewVariables]
-    public HashSet<EntityUid> Contractors = new();
-
-    /// <summary>
     ///     The deaths counted so far, by the index of the <see cref="KsRaidResponseGarrisonKilled"/> trigger counting them.
     /// </summary>
     [ViewVariables]

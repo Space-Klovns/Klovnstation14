@@ -1,3 +1,4 @@
+using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Shared.Mobs;
@@ -8,10 +9,11 @@ using Robust.Shared.Timing;
 namespace Content.Server._KS14.Extraction.Contractors;
 
 /// <summary>
-///     The one rule for whether a member of a raid's contractor set counts as someone in the raid: the response's
-///         triggers and the reinforcements' sight and clearance both ask it. The sets themselves stay as filled by
-///         <see cref="Events.KsRaidDeployedEvent"/> and emptied by extraction, so an admin ghost that used the pad,
-///         or a body its player left, stays in a set and is only not counted.
+///     Each raid map's contractor roster (<see cref="KsRaidContractorRosterComponent"/>), and the one rule for whether
+///         a contractor on it counts as someone in the raid: the response's triggers and sites and the reinforcements'
+///         sight and clearance all ask it. The roster stays as filled by <see cref="KsRaidDeployedEvent"/> and
+///         emptied by extraction, so an admin ghost that used the pad, or a body its player left, stays on it and is
+///         only not counted.
 /// </summary>
 public sealed partial class KsRaidContractorSystem : EntitySystem
 {
@@ -20,6 +22,7 @@ public sealed partial class KsRaidContractorSystem : EntitySystem
     [Dependency] private EntityQuery<KsRaidContractorGraceComponent> _graceQuery = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
     [Dependency] private EntityQuery<KsExtractionRuleComponent> _ruleQuery = default!;
+    [Dependency] private EntityQuery<KsRaidContractorRosterComponent> _rosterQuery = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
 
     /// <summary>
@@ -36,6 +39,45 @@ public sealed partial class KsRaidContractorSystem : EntitySystem
                && mobStateComponent.CurrentState is MobState.Alive or MobState.Critical
                && (_actorQuery.HasComp(contractorUid)
                    || _graceQuery.TryComp(contractorUid, out var graceComponent) && _gameTiming.CurTime < graceComponent.GraceEnd);
+    }
+
+    /// <summary>
+    ///     The mobs deployed onto <paramref name="raidMapUid"/> that have not extracted, present or not; empty for a map
+    ///         nobody deployed onto.
+    /// </summary>
+    public IReadOnlyCollection<EntityUid> GetContractors(EntityUid raidMapUid)
+    {
+        return _rosterQuery.TryComp(raidMapUid, out var rosterComponent)
+            ? rosterComponent.Contractors
+            : Array.Empty<EntityUid>();
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="uid"/> deployed onto <paramref name="raidMapUid"/> and has not extracted, present or not.
+    /// </summary>
+    public bool IsOnRoster(EntityUid raidMapUid, EntityUid uid)
+    {
+        return _rosterQuery.TryComp(raidMapUid, out var rosterComponent) && rosterComponent.Contractors.Contains(uid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDeployed(ref KsRaidDeployedEvent args)
+    {
+        var rosterComponent = EnsureComp<KsRaidContractorRosterComponent>(args.RaidMapUid);
+        rosterComponent.RuleUid = args.RuleUid;
+        rosterComponent.Contractors.Add(args.MobUid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnExtracted(ref KsRaidExtractedEvent args)
+    {
+        // The rule has one raid map at a time, besides one being purged.
+        var query = EntityQueryEnumerator<KsRaidContractorRosterComponent>();
+        while (query.MoveNext(out var rosterComponent))
+        {
+            if (rosterComponent.RuleUid == args.RuleUid)
+                rosterComponent.Contractors.Remove(args.MobUid);
+        }
     }
 
     /// <summary>

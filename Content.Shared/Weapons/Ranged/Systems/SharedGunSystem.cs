@@ -257,14 +257,14 @@ public abstract partial class SharedGunSystem : EntitySystem
         if (_hands.GetActiveItem(entity) is { } held &&
             TryComp(held, out GunComponent? gunComp))
         {
-            gun = (held, gunComp);
+            gun = KsGetSwitchedGun(held, gunComp)! /* KS14: Wrapped this in KsGetSwitchedGun */;
             return true;
         }
 
         // Last resort is check if the entity itself is a gun.
         if (TryComp(entity, out gunComp))
         {
-            gun = (entity, gunComp);
+            gun = KsGetSwitchedGun(entity, gunComp)! /* KS14: Wrapped this in KsGetSwitchedGun */;
             return true;
         }
 

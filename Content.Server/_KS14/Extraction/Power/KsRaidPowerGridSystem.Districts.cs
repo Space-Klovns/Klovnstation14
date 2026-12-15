@@ -53,9 +53,9 @@ public sealed partial class KsRaidPowerGridSystem
         var districts = new Dictionary<Vector2i, int>(tiles.Count);
         foreach (var tile in tiles.Keys)
         {
-            // The area numbers are the district numbers; 4 is outside everything (no sectors on the map).
+            // GetArea's areas that are districts carry their numbers; outside everything (no sectors on the map) is the core's.
             var area = sectored ? KsRaidTileSystem.GetArea(raidMapComponent, tile) : KsRaidDistricts.Core;
-            districts[tile] = area == 4 ? KsRaidDistricts.Core : area;
+            districts[tile] = area == KsRaidDistricts.Outside ? KsRaidDistricts.Core : area;
         }
 
         for (var index = 0; index < roomDistricts.Length; index++)

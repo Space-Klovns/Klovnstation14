@@ -350,13 +350,13 @@ public sealed class KsRaidGoldenLayoutTest : GameTest
     private static readonly Dictionary<string, string> Expected = new()
     {
         ["Facility 1 dungeon"] = "dungeon=39:13dc0ca8d268 tiles=1606:6f2fa7754ace entities=1595:fd43166bbda7",
-        ["Facility 1 raid"] = "layout=22:dbc94c0e2380 tiles=1606:0a568e51e32b entities=520:312334693130",
+        ["Facility 1 raid"] = "layout=22:dbc94c0e2380 tiles=1606:0a568e51e32b entities=520:97b27e3755a4",
         ["Facility 2 dungeon"] = "dungeon=39:59f2ec37dbfa tiles=1488:7a5445c4cf8b entities=1503:eca54164ff94",
-        ["Facility 2 raid"] = "layout=23:cc8e19b5927b tiles=1488:7a5445c4cf8b entities=489:8748343f2e97",
+        ["Facility 2 raid"] = "layout=23:cc8e19b5927b tiles=1488:7a5445c4cf8b entities=489:22653daa2b3e",
         ["Facility 3 dungeon"] = "dungeon=37:425323070785 tiles=1538:cdf6956c136e entities=1548:7614457f9d34",
-        ["Facility 3 raid"] = "layout=21:9b383546df0d tiles=1532:5ef2bee52969 entities=472:d5e97e91c979",
+        ["Facility 3 raid"] = "layout=21:9b383546df0d tiles=1532:5ef2bee52969 entities=469:a213de87f64a",
         ["Facility 4 dungeon"] = "dungeon=39:f1f6e03012fe tiles=1720:c5738802a7a1 entities=1783:4327a152affc",
-        ["Facility 4 raid"] = "layout=23:e6e739bfc3be tiles=1707:c90c50aa5a52 entities=510:a68be5715ce5",
+        ["Facility 4 raid"] = "layout=23:e6e739bfc3be tiles=1707:c90c50aa5a52 entities=510:87129ba9c3f7",
         ["Grid 1 dungeon"] = "dungeon=154:72cbffba5cd2 tiles=7278:9ff1c71fb905 entities=5396:c4c297d82961",
         ["Grid 1 raid"] = "layout=78:b273944ea198 tiles=7278:cbad58748e8d entities=1390:6c50581e8302",
         ["Grid 2 dungeon"] = "dungeon=122:b015f294e9f6 tiles=6606:0cd6c65b9a60 entities=5089:872dd9299778",

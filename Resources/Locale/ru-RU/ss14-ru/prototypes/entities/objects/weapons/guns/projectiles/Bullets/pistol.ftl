@@ -1,11 +1,15 @@
-ent-BulletPistol = пуля (.35 авто)
+# KS14: .35 авто -> real calibre
+ent-BulletPistol = пуля (9x19 мм)
     .desc = { ent-BaseBullet.desc }
 
-ent-BulletPistolIncendiary = пуля (.35 авто зажигательная)
+# KS14: .35 авто -> real calibre
+ent-BulletPistolIncendiary = пуля (9x19 мм зажигательная)
     .desc = { ent-BaseBulletIncendiary.desc }
 
-ent-BulletPistolPractice = пуля (.35 авто учебная)
+# KS14: .35 авто -> real calibre
+ent-BulletPistolPractice = пуля (9x19 мм учебная)
     .desc = { ent-BaseBulletPractice.desc }
 
-ent-BulletPistolUranium = пуля (.35 авто урановая)
+# KS14: .35 авто -> real calibre
+ent-BulletPistolUranium = пуля (9x19 мм урановая)
     .desc = { ent-BaseBulletUranium.desc }

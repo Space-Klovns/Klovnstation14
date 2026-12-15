@@ -8,11 +8,11 @@ namespace Content.Shared._KS14.Extraction.Scoring;
 ///         fetch. What is sent is about items the client already sees: the price is the prototype's, which every
 ///         client has anyway, and being loot says only that the item lay on the raid map when it opened, not a
 ///         contractor's own gear or debris. Whether units were scored is the server's alone (not networked): it would tell
-///         which items someone has carried out before. Stamped by the server's <see cref="SharedKsRaidLootSystem"/>;
+///         which items someone has carried out before. Stamped by the server's <see cref="KsSharedRaidLootSystem"/>;
 ///         the sell hatch spends it on both sides.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
-[Access(typeof(SharedKsRaidLootSystem))]
+[Access(typeof(KsSharedRaidLootSystem))]
 public sealed partial class KsRaidLootComponent : Component
 {
     /// <summary>
@@ -40,5 +40,5 @@ public sealed partial class KsRaidLootComponent : Component
     ///     The raid this was stamped in. Missions count only what came out of their own raid.
     /// </summary>
     [DataField, AutoNetworkedField]
-    public int RaidIndex;
+    public int RaidStamp;
 }

@@ -192,14 +192,13 @@ public sealed class KsTguiSellHatchRow : KsTguiImageButton
             return;
         }
 
-        var currency = Loc.GetString("ks-extraction-fence-currency", ("amount", scrip));
         if (rowModel.BountyScrip is not { } bonus)
         {
-            _priceLabel.FullText = Loc.GetString("ks-tgui-fence-hatch-price", ("scrip", scrip), ("currency", currency));
+            _priceLabel.FullText = KsSellHatchText.FormatScrip(scrip);
             return;
         }
 
-        _priceLabel.FullText = Loc.GetString("ks-tgui-fence-hatch-price-wanted", ("scrip", scrip), ("currency", currency), ("bonus", bonus));
+        _priceLabel.FullText = Loc.GetString("ks-tgui-fence-hatch-price-wanted", ("scrip", scrip), ("currency", KsSellHatchText.Currency(scrip)), ("bonus", bonus));
         _priceLabel.FontColorOverride = rowModel.BountyColor ?? KsTguiPalettes.Good;
         _bountyNote = Loc.GetString("ks-tgui-fence-hatch-wanted-tooltip");
     }

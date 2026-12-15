@@ -20,7 +20,7 @@ ent-KsRandomHumanoidSpawnerOperativeNtArmedXL8 = «Нанотрасен» — в
     .desc = { "" }
 # Resources\Prototypes\_KsModule\Entities\Mobs\Operative\pointman_nt.yml
 ent-KsWeaponMinigunEliteOperative = Миниган, привязанный к «BlueSpace»
-    .desc = Вззззз! Ра-ра-ра-ра! Вррррр! Использует патроны калибра .10 для винтовки.
+    .desc = Вззззз! Ра-ра-ра-ра! Вррррр! Использует патроны калибра .308.
     .suffix = KS14, NPC, не удаляется
 # Resources\Prototypes\_KsModule\Entities\Mobs\Operative\pointman_nt.yml
 ent-KsWeaponRifleLecterXL8EliteOperative = модифицированная версия XL8

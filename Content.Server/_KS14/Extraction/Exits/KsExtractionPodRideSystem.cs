@@ -3,7 +3,6 @@ using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.SupplyPod;
 using Content.Shared._KS14.Extraction.Exits;
 using Content.Shared.Mobs.Systems;
-using Robust.Shared.Collections;
 using Robust.Shared.Containers;
 
 namespace Content.Server._KS14.Extraction.Exits;
@@ -12,8 +11,8 @@ namespace Content.Server._KS14.Extraction.Exits;
 ///     A pod's ride out of the raid (<see cref="KsExtractionPodComponent"/>): the contractor a point accepts boards a pod
 ///         on the point's tile, with the point's cargo if it sends any, the pod climbs away, and the extraction finishes
 ///         at the top of the climb, the Pobeg picking the pod up outside. A passenger that died on the way, or whose pod
-///         was deleted under it, is set down on the point instead, cargo and all; one aboard when the purge starts is
-///         taken out at once.
+///         was deleted under it, is set down on the point instead, cargo and all; one aboard when the purge starts, or
+///         when the raid is torn down without one (its rule ending), is taken out at once.
 /// </summary>
 public sealed partial class KsExtractionPodRideSystem : EntitySystem
 {
@@ -26,7 +25,8 @@ public sealed partial class KsExtractionPodRideSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnExtractionPointDepart(Entity<KsExtractionPodComponent> entity, ref KsExtractionPointDepartEvent args)
     {
-        if (args.Handled)
+        // A mob that can't be let go of can't leave by any way: refused, by the extraction at once failing the same way.
+        if (args.Handled || !_travelSystem.TryLetGo(args.MobUid))
             return;
 
         var podUid = _supplyPodSystem.SpawnUnlaunchedPod(entity.Comp.PodPrototype, Transform(entity).Coordinates);
@@ -81,18 +81,27 @@ public sealed partial class KsExtractionPodRideSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRaidEnding(ref KsRaidEndingEvent args)
     {
-        // Gathered first: finishing removes the component being enumerated.
-        var pods = new ValueList<Entity<KsExtractionPodRideComponent>>();
+        FinishAllOnMap(args.RaidMapUid);
+    }
+
+    /// <summary>
+    ///     A raid torn down with no purge before (its rule ending) takes its climbing passengers out as the purge would,
+    ///         before its bodies are killed and ghosted. After a purge there is none left.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnRaidTearingDown(ref KsRaidTearingDownEvent args)
+    {
+        FinishAllOnMap(args.RaidMapUid);
+    }
+
+    private void FinishAllOnMap(EntityUid raidMapUid)
+    {
+        // Finishing removes the ride deferred, so the enumeration holds; a finished one is skipped.
         var query = EntityQueryEnumerator<KsExtractionPodRideComponent, TransformComponent>();
         while (query.MoveNext(out var podUid, out var rideComponent, out var transformComponent))
         {
-            if (transformComponent.MapUid == args.RaidMapUid)
-                pods.Add((podUid, rideComponent));
-        }
-
-        foreach (var pod in pods)
-        {
-            Finish(pod);
+            if (transformComponent.MapUid == raidMapUid)
+                Finish((podUid, rideComponent));
         }
     }
 
@@ -105,26 +114,29 @@ public sealed partial class KsExtractionPodRideSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnTerminating(Entity<KsExtractionPodRideComponent> entity, ref EntityTerminatingEvent args)
     {
-        if (Transform(entity).MapUid is { } mapUid && TerminatingOrDeleted(mapUid))
+        if (IsFinished(entity) || Transform(entity).MapUid is { } mapUid && TerminatingOrDeleted(mapUid))
             return;
 
         var passengerUid = entity.Comp.PassengerUid;
         var cargoUid = entity.Comp.CargoUid;
-        RemComp(entity.Owner, entity.Comp);
+        RemCompDeferred(entity.Owner, entity.Comp);
         SetDown(entity.Owner, KsExtractionPodRideComponent.PassengerContainerId, passengerUid);
         SetDown(entity.Owner, KsExtractionPodRideComponent.CargoContainerId, cargoUid);
     }
 
     /// <summary>
     ///     Takes a living passenger out of the raid, cargo along, or sets down one that can't be, cargo beside it. Once:
-    ///         the ride is over after.
+    ///         the ride is over after, its component shut down at once and removed at the end of the tick.
     /// </summary>
     private void Finish(Entity<KsExtractionPodRideComponent> pod)
     {
+        if (IsFinished(pod))
+            return;
+
         var passengerUid = pod.Comp.PassengerUid;
         var pointUid = pod.Comp.PointUid;
         var cargoUid = pod.Comp.CargoUid;
-        RemComp(pod.Owner, pod.Comp);
+        RemCompDeferred(pod.Owner, pod.Comp);
 
         if (!SetDown(pod.Owner, KsExtractionPodRideComponent.CargoContainerId, cargoUid))
             cargoUid = null;
@@ -136,6 +148,14 @@ public sealed partial class KsExtractionPodRideSystem : EntitySystem
 
         if (!_extractionPointSystem.TryCompleteExtraction(passengerUid, pointUid, cargoUid))
             Log.Warning($"{ToPrettyString(passengerUid)} could not be extracted from {ToPrettyString(pod.Owner)}, and is left on its point.");
+    }
+
+    /// <summary>
+    ///     A ride finished this tick still has its component until the end of it, shut down.
+    /// </summary>
+    private static bool IsFinished(Entity<KsExtractionPodRideComponent> pod)
+    {
+        return pod.Comp.LifeStage > ComponentLifeStage.Running;
     }
 
     /// <summary>

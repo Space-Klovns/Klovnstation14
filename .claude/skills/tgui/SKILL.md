@@ -274,12 +274,12 @@ sendButton.ToolTip = canSend ? null : Loc.GetString("ks-tgui-example-shuttle-awa
 ### Colour, text, tooltips
 
 - Colour carries **state**: label for captions and prompts, good/average/bad for a state word, never decoration. Raw colours are for
-  data that has a colour (a reagent, damage type, department, wire): 72 of 651 files contain any hex. Functional panels set no
-  background (99 `backgroundColor` in 63 files: swatches, previews, splash pages).
+  data that has a colour (a reagent, damage type, department, wire): only about a tenth of tg's interfaces contain any hex. Functional panels set no
+  background (the few that do are swatches, previews and splash pages).
 - Text is left aligned. Centre only modal buttons, a `KsTguiNoticeBox` and an empty-state message.
-- Units follow the value with a space (`101 kPa`). A figure that changes while open is a `KsTguiAnimatedNumber` (38 uses in tg), or
+- Units follow the value with a space (`101 kPa`). A figure that changes while open is a `KsTguiAnimatedNumber` (common in tg), or
   `KsTguiButton.ShowNumber` on a button. SI scaling is `formatPower`/`formatSiUnit` (`reference/tgui-core/dist/common/format.js`).
-- Type over 24px is one emphasised readout, not a heading (43 of 651 files, a quarter of them antagonist greetings).
+- Type over 24px is one emphasised readout, not a heading (rare in tg, often an antagonist greeting).
 - Tooltips explain (why disabled, what an icon does, a limit); they never repeat the label. They are automatic here.
 
 ### The hazard stripe effect

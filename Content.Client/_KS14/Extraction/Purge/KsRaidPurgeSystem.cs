@@ -18,7 +18,7 @@ namespace Content.Client._KS14.Extraction.Purge;
 ///         frame to the next that a later end time would not undo: a moved end changes everything at once. Off the
 ///         map, or on one with no clock, there is nothing.
 /// </summary>
-public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
+public sealed partial class KsRaidPurgeSystem : KsSharedRaidPurgeSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
@@ -28,6 +28,12 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private CameraRecoilSystem _cameraRecoilSystem = default!;
     [Dependency] private EntityQuery<KsRaidPurgeClockComponent> _clockQuery = default!;
+
+    /// <summary>
+    ///     The front bends the world first and the screen static covers it, never a tie.
+    /// </summary>
+    private const int WaveOverlayZIndex = 0;
+    private const int ScreenOverlayZIndex = 1;
 
     private static readonly ProtoId<ShaderPrototype> StaticShader = "KsColorStatic";
     private static readonly ProtoId<ShaderPrototype> BorderShader = "KsRaidPurgeBorder";
@@ -186,7 +192,10 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
             _screenOverlay = new KsRaidPurgeScreenOverlay(
                 _eyeManager,
                 ProtoMan.Index(StaticShader).InstanceUnique(),
-                ProtoMan.Index(BorderShader).InstanceUnique());
+                ProtoMan.Index(BorderShader).InstanceUnique())
+            {
+                ZIndex = ScreenOverlayZIndex,
+            };
             _overlayManager.AddOverlay(_screenOverlay);
         }
 
@@ -208,7 +217,10 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
 
         if (_waveOverlay == null)
         {
-            _waveOverlay = new KsRaidPurgeWaveOverlay(ProtoMan.Index(WaveShader).InstanceUnique());
+            _waveOverlay = new KsRaidPurgeWaveOverlay(ProtoMan.Index(WaveShader).InstanceUnique())
+            {
+                ZIndex = WaveOverlayZIndex,
+            };
             _overlayManager.AddOverlay(_waveOverlay);
         }
 

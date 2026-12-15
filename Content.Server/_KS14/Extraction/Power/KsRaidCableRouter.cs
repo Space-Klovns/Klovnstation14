@@ -1,3 +1,4 @@
+using Content.Server._KS14.Procedural;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Procedural;
 
@@ -21,7 +22,7 @@ public static class KsRaidCableRouter
     private const int StepCost = 8;
 
     /// <summary>The wall distance from which a tile counts as clear of the walls and costs nothing extra.</summary>
-    private const int CentredDistance = 3;
+    private const int CentredDistance = KsCorridorCentring.WallDistance;
 
     private const int MaxCentringCost = CentredDistance - 1;
 
@@ -31,45 +32,10 @@ public static class KsRaidCableRouter
     /// </summary>
     public static Dictionary<Vector2i, int> GetWallDistances(Dictionary<Vector2i, KsRaidTileFlags> tiles)
     {
-        var distances = new Dictionary<Vector2i, int>(tiles.Count);
-        var queue = new Queue<Vector2i>();
-        foreach (var (tile, flags) in tiles)
-        {
-            var isWall = (flags & KsRaidTileFlags.Blocked) != 0;
-            if (!isWall)
-            {
-                foreach (var offset in KsRaidTileSystem.Neighbours)
-                {
-                    if (!tiles.ContainsKey(tile + offset))
-                    {
-                        isWall = true;
-                        break;
-                    }
-                }
-            }
-
-            // An open tile at the map's edge stands one step from the void, as a wall's neighbour would.
-            if (isWall)
-            {
-                distances[tile] = (flags & KsRaidTileFlags.Blocked) != 0 ? 0 : 1;
-                queue.Enqueue(tile);
-            }
-        }
-
-        while (queue.TryDequeue(out var tile))
-        {
-            foreach (var offset in KsRaidTileSystem.Neighbours)
-            {
-                var next = tile + offset;
-                if (tiles.ContainsKey(next) && !distances.ContainsKey(next))
-                {
-                    distances[next] = distances[tile] + 1;
-                    queue.Enqueue(next);
-                }
-            }
-        }
-
-        return distances;
+        return KsWallDistances.Compute(
+            tiles.Keys,
+            tiles.ContainsKey,
+            tile => (tiles[tile] & KsRaidTileFlags.Blocked) != 0);
     }
 
     /// <summary>
@@ -87,7 +53,7 @@ public static class KsRaidCableRouter
         HashSet<Vector2i> sources,
         HashSet<(Vector2i, Vector2i)> cutEdges,
         out List<Vector2i> path,
-        Dictionary<Vector2i, int>? wallDistances = null)
+        Dictionary<Vector2i, int>? wallDistances)
     {
         path = new List<Vector2i>();
         var costs = new Dictionary<Vector2i, int>();

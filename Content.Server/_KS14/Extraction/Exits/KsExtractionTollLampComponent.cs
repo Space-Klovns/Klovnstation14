@@ -1,3 +1,5 @@
+using Content.Shared._KS14.Extraction.Exits;
+
 namespace Content.Server._KS14.Extraction.Exits;
 
 /// <summary>
@@ -10,10 +12,18 @@ public sealed partial class KsExtractionTollLampComponent : Component
     public const string FixtureId = "tollLamp";
 
     /// <summary>
-    ///     How far, in tiles, a contractor counts as nearby.
+    ///     How far, in tiles, a contractor counts as nearby. Read once, when the sensor is made at map init, so not
+    ///         writable in VV.
+    /// </summary>
+    [DataField, ViewVariables(VVAccess.ReadOnly)]
+    public float Radius = 4f;
+
+    /// <summary>
+    ///     The colour of the gate's light and of its lamp layer for each lamp state: the one place the three colours are
+    ///         written. A state without one leaves both as they are.
     /// </summary>
     [DataField]
-    public float Radius = 4f;
+    public Dictionary<KsExtractionTollLampState, Color> Colors = new();
 
     /// <summary>
     ///     The contractors inside the sensor now.

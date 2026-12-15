@@ -6,6 +6,7 @@ ks-extraction-watch-power = { $powered ->
     [true] Хронометр дёргается, затем успокаивается: питание комплекса вернулось.
    *[false] Хронометр дёргается и тускнеет: питание комплекса пропало.
 }
+ks-extraction-watch-override = Хронометр вибрирует.
 ks-extraction-watch-examine-idle = Циферблат неподвижен. Окно закрыто.
 ks-extraction-watch-examine-time = До зачистки [color=yellow]{ $minutes } мин { $seconds } с[/color].
 ks-extraction-watch-examine-purge = На циферблате мигает [color=red]ЗАЧИСТКА[/color].

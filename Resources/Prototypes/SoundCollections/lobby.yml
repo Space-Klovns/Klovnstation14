@@ -7,9 +7,9 @@
     #- /Audio/Lobby/chollima.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/clownalwayswins.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/clownwmv.ogg # KS14: removed from lobby music
-    - /Audio/Lobby/comet_haley.ogg
+    #- /Audio/Lobby/comet_haley.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/dawsonschristian.ogg # KS14: removed from lobby music
-    #- /Audio/Lobby/ddosking.ogg # KS14: removed from lobby music
+    #- /Audio/Lobby/ddosking.ogg # KS14: removed from lobby music # KS14-TEMPDISABLE: ddosking.ogg removed from gameplay
     #- /Audio/Lobby/endless_space.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/every_light_is_blinking_at_once.ogg # KS14: removed from lobby music
     - /Audio/Lobby/heatwave0.ogg
@@ -20,15 +20,15 @@
     #- /Audio/Lobby/mod.flip-flap.ogg # KS14: removed from lobby music
     - /Audio/Lobby/monument.ogg
     - /Audio/Lobby/netsplit.ogg
-    - /Audio/Lobby/pwmur.ogg
+    #- /Audio/Lobby/pwmur.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/redsun.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/singuloose.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/skubstep.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/skubstub.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/sneedsfeedandseed.ogg # KS14: removed from lobby music
     - /Audio/Lobby/space_asshole.ogg
-    - /Audio/Lobby/space_radiation.ogg
-    - /Audio/Lobby/Spac_Stac.ogg
+    #- /Audio/Lobby/space_radiation.ogg # KS14: removed from lobby music
+    #- /Audio/Lobby/Spac_Stac.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/thewizard.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/the_future_soon.ogg # KS14: removed from lobby music
     #- /Audio/Lobby/thunderdome.ogg # KS14: removed from lobby music

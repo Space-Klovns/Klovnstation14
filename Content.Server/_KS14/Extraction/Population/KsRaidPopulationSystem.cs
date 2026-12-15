@@ -1,16 +1,14 @@
+using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Security;
-using Content.Server.Ghost.Roles.Components;
-using Content.Server.NPC.Components;
-using Content.Server.NPC.HTN;
-using Content.Server.NPC.Systems;
-using Content.Shared._KS14.Extraction;
 using Content.Shared.EntityTable;
 using Content.Shared.Maps;
 using Content.Shared.Physics;
+using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Extraction.Themes.Loot;
+using Content.Shared._KS14.Procedural;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
@@ -63,7 +61,6 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     [Dependency] private EntityTableSystem _entityTableSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
-    [Dependency] private NPCSystem _npcSystem = default!;
     [Dependency] private KsRaidReservations _raidReservations = default!;
 
     /// <summary>
@@ -189,10 +186,9 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     private static HashSet<EntProtoId> CappedEntitiesPlaceableIn(KsRaidRoom room, KsRaidThemePrototype theme)
     {
         var entities = new HashSet<EntProtoId>();
-        if (room.Zone < 0 || room.Zone >= theme.Zones.Count)
+        if (!TryGetZone(theme, room, out var zone))
             return entities;
 
-        var zone = theme.Zones[room.Zone];
         foreach (var entry in zone.Npcs)
         {
             if (entry.MaxPerRaid is { } maxPerRaid
@@ -216,10 +212,9 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     /// </summary>
     private IEnumerable<KsRaidSpawn> PopulateRoom(KsRaidPopulationRun run, KsRaidRoom room, int npcCap)
     {
-        if (room.Zone < 0 || room.Zone >= run.Theme.Zones.Count)
+        if (!TryGetZone(run.Theme, room, out var zone))
             yield break;
 
-        var zone = run.Theme.Zones[room.Zone];
         var source = KsRaidNpcSource.OfZone(zone);
         var takesNpcs = KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Npcs);
         var group = takesNpcs ? EnsureReinforcementGroup(run, room, source) : null;
@@ -266,6 +261,15 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     }
 
     /// <summary>
+    ///     The theme's zone of <paramref name="room"/>; false for a room of no zone the theme has.
+    /// </summary>
+    private static bool TryGetZone(KsRaidThemePrototype theme, KsRaidRoom room, [NotNullWhen(true)] out KsRaidZone? zone)
+    {
+        zone = room.Zone >= 0 && room.Zone < theme.Zones.Count ? theme.Zones[room.Zone] : null;
+        return zone != null;
+    }
+
+    /// <summary>
     ///     Spawns <paramref name="prototype"/> on a free tile of the room, null when it has none left.
     /// </summary>
     private EntityUid? TrySpawnOnFreeTile(KsRaidPopulationRun run, EntProtoId prototype, List<Vector2i> candidates)
@@ -289,7 +293,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         if (source.Reinforcement == null)
             return null;
 
-        var groupKey = KsRaidReinforcementGroup.KeyOf(room, source.Strays);
+        var groupKey = KsRaidReinforcementGroupKey.Of(room, source.Strays);
         if (!run.Groups.TryGetValue(groupKey, out var group))
         {
             group = new KsRaidReinforcementGroup { Key = groupKey, Zone = room.Zone, Strays = source.Strays };
@@ -309,12 +313,8 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         var candidates = new List<Vector2i>();
         foreach (var tile in room.Tiles)
         {
-            if (run.Distance.TryGetValue(tile, out var steps)
-                && steps > run.Theme.NpcSafeDistance
-                && !run.Reserved.Contains(tile))
-            {
+            if (IsSpawnTile(run.Distance, run.Theme, run.Reserved, tile))
                 candidates.Add(tile);
-            }
         }
 
         KsRaidRandom.Shuffle(candidates, run.Random);
@@ -322,21 +322,38 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     }
 
     /// <summary>
-    ///     What a room's tables (<see cref="KsRaidZone.GetRoomTables"/>) give, table by table and roll by roll. Lazy:
-    ///         each roll is drawn only once everything the roll before gave has been placed, and none after the caller
-    ///         stops.
+    ///     What a room's tables give, roll by roll: the zone's <see cref="KsRaidZone.Loot"/>, then its
+    ///         <see cref="KsRaidZone.Lights"/>, each that is set. Lazy: each roll is drawn only once everything the roll
+    ///         before gave has been placed, and none after the caller stops.
     /// </summary>
     private IEnumerable<(EntProtoId Prototype, KsRaidSpawnKind Kind)> RollRoomTables(KsRaidZone zone, System.Random random)
     {
-        foreach (var table in zone.GetRoomTables())
+        foreach (var spawn in RollTable(zone.Loot, zone.LootRollsPerRoom, KsRaidSpawnKind.Item, random))
         {
-            var kind = table.Kind == KsRaidRoomTableKind.Light ? KsRaidSpawnKind.Light : KsRaidSpawnKind.Item;
-            for (var roll = 0; roll < table.Rolls; roll++)
+            yield return spawn;
+        }
+
+        foreach (var spawn in RollTable(zone.Lights, zone.LightRollsPerRoom, KsRaidSpawnKind.Light, random))
+        {
+            yield return spawn;
+        }
+    }
+
+    private IEnumerable<(EntProtoId Prototype, KsRaidSpawnKind Kind)> RollTable(
+        ProtoId<EntityTablePrototype>? table,
+        int rolls,
+        KsRaidSpawnKind kind,
+        System.Random random)
+    {
+        if (table is not { } tableId)
+            yield break;
+
+        var tablePrototype = ProtoMan.Index(tableId);
+        for (var roll = 0; roll < rolls; roll++)
+        {
+            foreach (var prototype in _entityTableSystem.GetSpawns(tablePrototype, rand: random))
             {
-                foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(table.Table), random))
-                {
-                    yield return (prototype, kind);
-                }
+                yield return (prototype, kind);
             }
         }
     }
@@ -371,7 +388,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
 
         // The first tile found is the anchor; a group stands around it.
         var anchor = free[0];
-        free.Sort((first, second) => Distance(anchor, first).CompareTo(Distance(anchor, second)));
+        free.Sort((first, second) => KsTileMath.Manhattan(anchor, first).CompareTo(KsTileMath.Manhattan(anchor, second)));
         for (var i = 0; i < count; i++)
         {
             tiles.Add(free[i]);
@@ -387,58 +404,6 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
         return true;
     }
 
-    private static int Distance(Vector2i first, Vector2i second)
-    {
-        return Math.Abs(first.X - second.X) + Math.Abs(first.Y - second.Y);
-    }
-
-    /// <summary>
-    ///     Ghost roles are never offered on a raid map (what the dungeon and the spawners make is not ours to hold
-    ///         back), and every NPC on it is awake, so they act the moment the raid opens.
-    /// </summary>
-    private void PrepareNpcs(EntityUid mapUid)
-    {
-        var ghostRoles = new List<EntityUid>();
-        var ghostRoleQuery = AllEntityQuery<GhostRoleComponent, TransformComponent>();
-        while (ghostRoleQuery.MoveNext(out var uid, out _, out var transformComponent))
-        {
-            if (transformComponent.MapUid == mapUid)
-                ghostRoles.Add(uid);
-        }
-
-        foreach (var uid in ghostRoles)
-        {
-            RemComp<GhostRoleComponent>(uid);
-            RemComp<GhostTakeoverAvailableComponent>(uid);
-        }
-
-        var npcs = new List<Entity<HTNComponent>>();
-        var npcQuery = AllEntityQuery<HTNComponent, TransformComponent>();
-        while (npcQuery.MoveNext(out var uid, out var htnComponent, out var transformComponent))
-        {
-            if (transformComponent.MapUid == mapUid)
-                npcs.Add((uid, htnComponent));
-        }
-
-        foreach (var (uid, htnComponent) in npcs)
-        {
-            _npcSystem.WakeNPC(uid, component: htnComponent);
-        }
-    }
-
-    /// <summary>
-    ///     Readies one NPC brought onto a raid map after it opened, as <see cref="PrepareNpcs"/> readies those there at
-    ///         the start: no ghost role on offer, and awake.
-    /// </summary>
-    public void PrepareNpc(EntityUid uid)
-    {
-        RemComp<GhostRoleComponent>(uid);
-        RemComp<GhostTakeoverAvailableComponent>(uid);
-
-        if (TryComp<HTNComponent>(uid, out var htnComponent))
-            _npcSystem.WakeNPC(uid, component: htnComponent);
-    }
-
     /// <summary>
     ///     How many NPCs the next room may still have under <see cref="KsRaidThemePrototype.MaxNpcs"/>.
     /// </summary>
@@ -450,7 +415,7 @@ public sealed partial class KsRaidPopulationSystem : EntitySystem
     /// <summary>
     ///     NPCs planned but not standing yet: they count towards the cap as if they stood.
     /// </summary>
-    private static int DeferredCount(Dictionary<int, KsRaidReinforcementGroup> groups)
+    private static int DeferredCount(Dictionary<KsRaidReinforcementGroupKey, KsRaidReinforcementGroup> groups)
     {
         var deferred = 0;
         foreach (var group in groups.Values)

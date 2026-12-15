@@ -8,6 +8,6 @@ namespace Content.Server._KS14.Extraction.Devices;
 [RegisterComponent, UnsavedComponent, Access(typeof(KsRaidWatchSystem))]
 public sealed partial class KsRaidWatchHeldComponent : Component
 {
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public EntityUid HolderUid;
 }

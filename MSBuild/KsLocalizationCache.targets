@@ -1,15 +1,56 @@
 <Project>
+  <!--
+    Generates Resources/Localization/_KS14/prototype-names.bin after Content.Client and Content.Server build, so a run
+    from the build output has the packaged prototype-name cache without packaging. See Klovn/Docs/client_localization.md.
+
+    The cache is an optimisation: without it the game compiles the same names at startup. So this target must never be
+    what stops a build. The tool (Content.Packaging, prototype-name-cache mode) reports problems in the content as plain
+    text and still exits 0; the only ways it fails the build are:
+
+      KsLocalizationCacheStrict=true   CI: a failed generation, or any content problem, fails the build.
+      (a crash of the dotnet host itself is reported as a message, not a failure, in non-strict builds.)
+
+    Properties:
+      SkipKsLocalizationCache=true     Skip generation. Leaves the cache stale: rebuild without it before running the
+                                       localisation tests.
+      KsLocalizationCacheStrict=true   See above.
+  -->
   <ItemGroup>
+    <!-- Both projects need the tool built first. MSBuild builds a shared reference once per solution build. -->
     <ProjectReference Include="$(MSBuildThisFileDirectory)../Content.Packaging/Content.Packaging.csproj"
                       ReferenceOutputAssembly="false"
-                      Condition="'$(MSBuildProjectName)' == 'Content.Client'" />
+                      Condition="'$(MSBuildProjectName)' == 'Content.Client' or '$(MSBuildProjectName)' == 'Content.Server'" />
   </ItemGroup>
+
   <Target Name="KsGeneratePrototypeNameCache" AfterTargets="Build"
           Condition="'$(DesignTimeBuild)' != 'true' and '$(SkipKsLocalizationCache)' != 'true'">
     <MSBuild Projects="$(MSBuildThisFileDirectory)../Content.Packaging/Content.Packaging.csproj"
              Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
       <Output TaskParameter="TargetOutputs" ItemName="_KsLocalizationCompiler" />
     </MSBuild>
-    <Exec Command="dotnet &quot;@(_KsLocalizationCompiler)&quot; --prototype-name-cache &quot;$(MSBuildThisFileDirectory)../Resources&quot;" />
+
+    <PropertyGroup>
+      <_KsLocalizationCompilerPath>@(_KsLocalizationCompiler)</_KsLocalizationCompilerPath>
+      <_KsLocalizationStrictArgument Condition="'$(KsLocalizationCacheStrict)' == 'true'"> --strict</_KsLocalizationStrictArgument>
+      <_KsLocalizationStrictArgument Condition="'$(KsLocalizationCacheStrict)' != 'true'"></_KsLocalizationStrictArgument>
+    </PropertyGroup>
+
+    <Message Importance="high"
+             Text="KsLocalizationCache: $(_KsLocalizationCompilerPath) was not built, so the prototype-name cache was not generated."
+             Condition="'$(_KsLocalizationCompilerPath)' == '' or !Exists('$(_KsLocalizationCompilerPath)')" />
+
+    <!-- IgnoreStandardErrorWarningFormat: the tool's text mentions "error"/"warning"; MSBuild must not promote it. -->
+    <Exec Command="dotnet &quot;$(_KsLocalizationCompilerPath)&quot; --prototype-name-cache &quot;$(MSBuildThisFileDirectory)../Resources&quot;$(_KsLocalizationStrictArgument)"
+          IgnoreStandardErrorWarningFormat="true"
+          IgnoreExitCode="true"
+          Condition="'$(_KsLocalizationCompilerPath)' != '' and Exists('$(_KsLocalizationCompilerPath)')">
+      <Output TaskParameter="ExitCode" PropertyName="_KsLocalizationExitCode" />
+    </Exec>
+
+    <Error Condition="'$(_KsLocalizationExitCode)' != '' and '$(_KsLocalizationExitCode)' != '0' and '$(KsLocalizationCacheStrict)' == 'true'"
+           Text="KsLocalizationCache: prototype-name cache generation failed or reported content problems (strict mode); see the output above." />
+    <Message Importance="high"
+             Condition="'$(_KsLocalizationExitCode)' != '' and '$(_KsLocalizationExitCode)' != '0' and '$(KsLocalizationCacheStrict)' != 'true'"
+             Text="KsLocalizationCache: the generator exited with code $(_KsLocalizationExitCode); the game will compile prototype names at startup. Build with -p:KsLocalizationCacheStrict=true to fail on this." />
   </Target>
 </Project>

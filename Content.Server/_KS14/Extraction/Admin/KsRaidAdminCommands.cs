@@ -68,8 +68,8 @@ public sealed partial class KsRaidRegenerateCommand : KsRaidAdminCommandBase
 {
     public override string Command => "ks_raid_regenerate";
 
-    protected override LocId DescriptionId => "ks-raid-regenerate-command-desc";
-    protected override LocId HelpId => "ks-raid-regenerate-command-help";
+    protected override LocId DescriptionId => "cmd-ks-raid-regenerate-desc";
+    protected override LocId HelpId => "cmd-ks-raid-regenerate-help";
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)
     {
@@ -141,8 +141,8 @@ public sealed partial class KsRaidTimeCommand : KsRaidAdminCommandBase
 
     public override string Command => "ks_raid_time";
 
-    protected override LocId DescriptionId => "ks-raid-time-command-desc";
-    protected override LocId HelpId => "ks-raid-time-command-help";
+    protected override LocId DescriptionId => "cmd-ks-raid-time-desc";
+    protected override LocId HelpId => "cmd-ks-raid-time-help";
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)
     {
@@ -191,8 +191,8 @@ public sealed partial class KsRaidPowerCommand : KsRaidAdminCommandBase
 
     public override string Command => "ks_raid_power";
 
-    protected override LocId DescriptionId => "ks-raid-power-command-desc";
-    protected override LocId HelpId => "ks-raid-power-command-help";
+    protected override LocId DescriptionId => "cmd-ks-raid-power-desc";
+    protected override LocId HelpId => "cmd-ks-raid-power-help";
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)
     {
@@ -236,8 +236,8 @@ public sealed partial class KsRaidResponseCommand : KsRaidAdminCommandBase
 
     public override string Command => "ks_raid_response";
 
-    protected override LocId DescriptionId => "ks-raid-response-command-desc";
-    protected override LocId HelpId => "ks-raid-response-command-help";
+    protected override LocId DescriptionId => "cmd-ks-raid-response-desc";
+    protected override LocId HelpId => "cmd-ks-raid-response-help";
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)
     {
@@ -278,8 +278,8 @@ public sealed partial class KsRaidOverrideCommand : KsRaidAdminCommandBase
 
     public override string Command => "ks_raid_override";
 
-    protected override LocId DescriptionId => "ks-raid-override-command-desc";
-    protected override LocId HelpId => "ks-raid-override-command-help";
+    protected override LocId DescriptionId => "cmd-ks-raid-override-desc";
+    protected override LocId HelpId => "cmd-ks-raid-override-help";
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)
     {
@@ -347,8 +347,8 @@ public sealed partial class KsRaidStateCommand : KsRaidAdminCommandBase
 {
     public override string Command => "ks_raid_state";
 
-    protected override LocId DescriptionId => "ks-raid-state-command-desc";
-    protected override LocId HelpId => "ks-raid-state-command-help";
+    protected override LocId DescriptionId => "cmd-ks-raid-state-desc";
+    protected override LocId HelpId => "cmd-ks-raid-state-help";
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)
     {
@@ -421,8 +421,8 @@ public sealed partial class KsRaidTeleportCommand : KsRaidAdminCommandBase
 
     public override string Command => "ks_raid_tp";
 
-    protected override LocId DescriptionId => "ks-raid-tp-command-desc";
-    protected override LocId HelpId => "ks-raid-tp-command-help";
+    protected override LocId DescriptionId => "cmd-ks-raid-tp-desc";
+    protected override LocId HelpId => "cmd-ks-raid-tp-help";
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)
     {

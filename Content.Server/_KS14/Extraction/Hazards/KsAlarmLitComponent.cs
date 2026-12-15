@@ -14,10 +14,11 @@ public sealed partial class KsAlarmLitComponent : Component
     public float OriginalEnergy;
 
     /// <summary>
-    ///     What holds the light, and how. The light is restored when this empties.
+    ///     What holds the light, and how, in the order they last set it: the light shows the last. The light is
+    ///         restored when this empties.
     /// </summary>
     [ViewVariables]
-    public Dictionary<EntityUid, KsAlarmLightLook> Holders = new();
+    public List<(EntityUid Holder, KsAlarmLightLook Look)> Holders = new();
 }
 
 /// <param name="EnergyFactor">Multiplies the light's own energy.</param>

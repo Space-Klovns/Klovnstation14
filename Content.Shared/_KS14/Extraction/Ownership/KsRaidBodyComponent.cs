@@ -23,6 +23,18 @@ public sealed partial class KsRaidBodyComponent : Component
     public NetUserId UserId;
 
     /// <summary>
+    ///     What the same player's other body is told when it tries to strip this one.
+    /// </summary>
+    [DataField]
+    public LocId RefuseStripText = "ks-extraction-ownership-refuse-strip";
+
+    /// <summary>
+    ///     What this body is told when it reaches for what another body of its player held; takes <c>$item</c>.
+    /// </summary>
+    [DataField]
+    public LocId RefusePickupText = "ks-extraction-ownership-refuse-pickup";
+
+    /// <summary>
     ///     On a client: whether this body was spawned for the client's own player, as of the last state. What the
     ///         client's predicted refusals go by.
     /// </summary>

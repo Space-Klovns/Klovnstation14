@@ -3,7 +3,6 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.Extraction.Void;
 using Content.Server.Radiation.Components;
 using Content.Server.Radiation.Events;
-using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Devices;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Popups;
@@ -26,7 +25,7 @@ namespace Content.Server._KS14.Extraction.Devices;
 ///         only their popups, which the client matches to its own. The purge, the stutters and the ticking come from
 ///         what only the server knows, so the server sounds them.
 /// </summary>
-public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
+public sealed partial class KsRaidWatchSystem : KsSharedRaidWatchSystem
 {
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
@@ -34,17 +33,10 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
     [Dependency] private EntityQuery<KsRaidWatchHeldComponent> _heldQuery = default!;
     [Dependency] private EntityQuery<RadiationReceiverComponent> _receiverQuery = default!;
 
-    private static readonly LocId PurgeMessage = "ks-extraction-watch-purge";
+    private static readonly LocId PurgePopupMessage = "ks-extraction-watch-purge";
     private static readonly LocId ResponseMessage = "ks-extraction-watch-response";
     private static readonly LocId PowerMessage = "ks-extraction-watch-power";
-
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        // The radiation system raises its update by value, and a by-value broadcast cannot use the attribute (RA0054).
-        SubscribeLocalEvent<RadiationSystemUpdatedEvent>(OnRadiationUpdated);
-    }
+    private static readonly LocId OverrideMessage = "ks-extraction-watch-override";
 
     /// <summary>
     ///     A watch made while a raid is open starts from where the raid is now.
@@ -114,7 +106,7 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
         while (query.MoveNext(out var watchUid, out var watchComponent))
         {
             if (TryGetHolder(watchUid, out var holderUid))
-                Notify((watchUid, watchComponent), holderUid, watchComponent.PurgeSound, KsPopupMessage.Create(PurgeMessage), PopupType.LargeCaution);
+                Notify((watchUid, watchComponent), holderUid, watchComponent.PurgeSound, KsPopupMessage.Create(PurgePopupMessage), PopupType.LargeCaution);
         }
     }
 
@@ -147,6 +139,25 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
         {
             if (TryGetHolder(watchUid, out var holderUid) && Transform(holderUid).MapUid == args.RaidMapUid)
                 Notify((watchUid, watchComponent), holderUid, watchComponent.PowerSound, KsPopupMessage.Create(PowerMessage, ("powered", args.Powered)), PopupType.Medium);
+        }
+    }
+
+    /// <summary>
+    ///     The Redacted have brought the purge forward: every watch held on that raid's map buzzes. Its popup says only
+    ///         what the watch does, never why (owner ruling: the watch cannot know what the Redacted did); the new time is
+    ///         on the dial.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnRaidOverrideChanged(ref KsRaidOverrideChangedEvent args)
+    {
+        if (args.Stage != KsRaidOverrideStage.Running)
+            return;
+
+        var query = EntityQueryEnumerator<KsRaidWatchHeldComponent, KsRaidWatchComponent>();
+        while (query.MoveNext(out var watchUid, out var heldComponent, out var watchComponent))
+        {
+            if (Transform(heldComponent.HolderUid).MapUid == args.RaidMapUid)
+                Notify((watchUid, watchComponent), heldComponent.HolderUid, watchComponent.BuzzSound, KsPopupMessage.Create(OverrideMessage), PopupType.MediumCaution);
         }
     }
 
@@ -187,6 +198,7 @@ public sealed partial class KsRaidWatchSystem : SharedKsRaidWatchSystem
     ///     Once per radiation update: every held watch ticks, at a rate that follows what its holder takes, or stops. Only
     ///         held watches, a handful.
     /// </summary>
+    [SubscribeLocalEvent]
     private void OnRadiationUpdated(RadiationSystemUpdatedEvent args)
     {
         var now = _timing.CurTime;

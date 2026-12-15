@@ -1,0 +1,7 @@
+# The lathe makes the medical syringe gun in place of the traitor one, and mini syringes are gone.
+- type: !PartialOnly latheRecipePack
+  id: Chemistry
+  recipes:
+  - !Remove LauncherSyringe
+  - !Remove MiniSyringe
+  - KsMedicalSyringeGun

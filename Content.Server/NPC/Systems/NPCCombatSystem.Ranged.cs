@@ -22,7 +22,7 @@ public sealed partial class NPCCombatSystem
     [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
 
     // TODO: Don't predict for hitscan
-    private const float ShootSpeed = 20f;
+    internal /* KS14: private -> internal, KsNpcAimSystem leads by it */ const float ShootSpeed = 20f;
 
     /// <summary>
     /// Cooldown on raycasting to check LOS.

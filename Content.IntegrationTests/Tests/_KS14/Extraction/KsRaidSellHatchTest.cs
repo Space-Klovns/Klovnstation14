@@ -27,9 +27,11 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 ///         <see cref="KsRaidTraderTest"/>'s.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsRaidSellPointSystem))]
+[TestOf(typeof(KsSharedRaidSellPointSystem))]
 public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
 {
+    private readonly EntProtoId _backpack = "ClothingBackpack";
+
     /// <summary>
     ///     A message naming what the sender doesn't carry (another's loot, the floor's), the same item twice, and a bag
     ///         with its own contents: only what they carry sells, each unit once, in one popup.
@@ -113,7 +115,7 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
     }
 
     /// <summary>
-    ///     A message naming more than <see cref="SharedKsRaidSellPointSystem.MaxSellItems"/> items is refused whole, with
+    ///     A message naming more than <see cref="KsSharedRaidSellPointSystem.MaxSellItems"/> items is refused whole, with
     ///         the refusal shown, rather than dropped without a word.
     /// </summary>
     [Test]
@@ -129,7 +131,7 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
         });
         var bui = await OpenSellUi();
 
-        await ClientSell(bui, Enumerable.Repeat(lootUid, SharedKsRaidSellPointSystem.MaxSellItems + 1).ToArray());
+        await ClientSell(bui, Enumerable.Repeat(lootUid, KsSharedRaidSellPointSystem.MaxSellItems + 1).ToArray());
         var popups = await CountPopups(Localised("ks-extraction-fence-refused-too-many"), 10);
         await Server.WaitAssertion(() =>
         {
@@ -159,7 +161,7 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
             Assert.That(SEntMan.GetComponent<KsRaidSellPointComponent>(HatchUid).SellRate, Is.Null, "precondition: the hatch is shut"));
 
         await ClientSell(bui, lootUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
             Assert.That(CEntMan.IsQueuedForDeletion(Pair.ToClientUid(lootUid)), Is.False, "the client sold to a shut hatch"));
         await Pair.RunTicksSync(10);
@@ -182,7 +184,7 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
             inBagUid = SpawnLoot();
             StartRaid();
             bagUid = SpawnBagOf(inBagUid);
-            backpackUid = SSpawnAtPosition("ClothingBackpack", SellMap.GridCoords);
+            backpackUid = SSpawnAtPosition(_backpack, SellMap.GridCoords);
             Assert.That(SEntMan.System<InventorySystem>().TryEquip(A1, backpackUid, "back", silent: true, force: true), "precondition: worn");
             var containerSystem = SEntMan.System<SharedContainerSystem>();
             Assert.That(containerSystem.Insert(bagUid, containerSystem.EnsureContainer<Container>(backpackUid, "storagebase")),
@@ -191,7 +193,7 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
         });
         await Pair.RunTicksSync(10);
 
-        void Check(SharedKsRaidLootSystem lootSystem, EntityUid userUid, Func<EntityUid, EntityUid> toSide)
+        void Check(KsSharedRaidLootSystem lootSystem, EntityUid userUid, Func<EntityUid, EntityUid> toSide)
         {
             var carried = new List<KsRaidCarriedItem>();
             lootSystem.CollectCarried(userUid, carried);
@@ -205,8 +207,8 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
             Assert.That((inBag.Depth, inBag.ParentUid, inBag.SlotId), Is.EqualTo((2, (EntityUid?) toSide(bagUid), LootBagContainer)));
         }
 
-        await Server.WaitAssertion(() => Check(SEntMan.System<SharedKsRaidLootSystem>(), A1, uid => uid));
-        await Client.WaitAssertion(() => Check(CEntMan.System<SharedKsRaidLootSystem>(), Pair.ToClientUid(A1), Pair.ToClientUid));
+        await Server.WaitAssertion(() => Check(SEntMan.System<KsSharedRaidLootSystem>(), A1, uid => uid));
+        await Client.WaitAssertion(() => Check(CEntMan.System<KsSharedRaidLootSystem>(), Pair.ToClientUid(A1), Pair.ToClientUid));
     }
 
     /// <summary>
@@ -253,7 +255,7 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
         var bui = await OpenSellUi(A2);
 
         await ClientSell(bui, lootUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
             Assert.That(CEntMan.IsQueuedForDeletion(Pair.ToClientUid(lootUid)), Is.False, "the client sold for a non-contractor"));
         await Pair.RunTicksSync(10);

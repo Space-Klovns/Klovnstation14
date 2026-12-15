@@ -38,7 +38,7 @@
   The alert at the side of your screen counts the rounds left.
 
   ## Reloading
-  The gun takes .30 rifle rounds. Use them on the [bold]ammo loader[/bold] standing between the seats: loose rounds, a box or a magazine all work, and it takes as many as fit, after a few seconds. Examine the loader to see how full the gun is.
+  The gun takes 7.62x39mm rounds. Use them on the [bold]ammo loader[/bold] standing between the seats: loose rounds, a box or a magazine all work, and it takes as many as fit, after a few seconds. Examine the loader to see how full the gun is.
 
   <Box>
     <GuideEntityEmbed Entity="CartridgeLightRifle"/>

@@ -42,7 +42,7 @@ public abstract partial class SharedJetpackSystem : EntitySystem
     {
         base.Initialize();
 
-        _configurationManager.OnValueChanged(KsCCVars.JetpacksCanFlyOnGrids, (x) => _canFlyOnGrids = x, invokeImmediately: true); // KS14
+        Subs.CVar(_configurationManager, KsCCVars.JetpacksCanFlyOnGrids, (x) => _canFlyOnGrids = x, invokeImmediately: true); // KS14
 
         SubscribeLocalEvent<JetpackComponent, MapInitEvent>(OnMapInit);
 

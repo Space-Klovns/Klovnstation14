@@ -1,5 +1,6 @@
 using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
+using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Extraction.Deployment;
 
@@ -7,11 +8,17 @@ namespace Content.Shared._KS14.Extraction.Deployment;
 ///     Stands on a raid map and takes whoever holds on to it for <see cref="ExtractDelay"/> back to a return point,
 ///         while the raid is open. Whether it is live is networked, so a client predicts it starting or refusing.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(SharedKsExtractionPointSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(KsSharedExtractionPointSystem))]
 public sealed partial class KsExtractionPointComponent : Component
 {
     [DataField]
     public TimeSpan ExtractDelay = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    ///     How far the user may step from the point while it locks on; null for any distance.
+    /// </summary>
+    [DataField]
+    public float? DistanceThreshold = 1.5f;
 
     /// <summary>
     ///     Played to everyone near when someone takes hold and the point locks on.
@@ -20,7 +27,7 @@ public sealed partial class KsExtractionPointComponent : Component
     public SoundSpecifier? ChargeSound;
 
     /// <summary>
-    ///     Played when the point is dead and refuses someone.
+    ///     Played to the user when the point refuses them, unless its kind gives a sound of its own.
     /// </summary>
     [DataField]
     public SoundSpecifier? RefuseSound;
@@ -46,6 +53,24 @@ public sealed partial class KsExtractionPointComponent : Component
     /// <summary>
     ///     The raid it stands in is open, as the server last saw it.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public bool Live;
+
+    /// <summary>
+    ///     Done for good (an escape pod bay whose pod has gone): never live again, whatever its raid does.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool Retired;
+}
+
+/// <summary>
+///     What an extraction point's sprite follows.
+/// </summary>
+[Serializable, NetSerializable]
+public enum KsExtractionPointVisuals : byte
+{
+    /// <summary>
+    ///     Whether the raid the point stands in is open (<see cref="KsExtractionPointComponent.Live"/>).
+    /// </summary>
+    Live,
 }

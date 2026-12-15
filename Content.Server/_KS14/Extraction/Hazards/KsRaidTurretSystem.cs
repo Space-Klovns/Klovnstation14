@@ -10,7 +10,7 @@ namespace Content.Server._KS14.Extraction.Hazards;
 ///     What a raid turret's mode means to its AI: armed shoots its armed factions' enemies, rogue is at war with
 ///         everyone, off does not work at all (even when something wakes it, such as an EMP ending).
 /// </summary>
-public sealed partial class KsRaidTurretSystem : SharedKsRaidTurretSystem
+public sealed partial class KsRaidTurretSystem : KsSharedRaidTurretSystem
 {
     [Dependency] private NPCSystem _npcSystem = default!;
     [Dependency] private NpcFactionSystem _npcFactionSystem = default!;

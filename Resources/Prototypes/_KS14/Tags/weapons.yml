@@ -1,0 +1,11 @@
+- type: Tag # Only the plain Desert Eagle crafts into the Regal Condor
+  id: KsDeagleBase
+
+- type: Tag #For mk1 pistol, weapons manufacturing will be real later
+  id: PistolBarrel
+
+- type: Tag # For crafting syringe shotgun out of syringe gun
+  id: SyringeGun
+
+- type: Tag
+  id: HristovWindowVentable #Hristov rework

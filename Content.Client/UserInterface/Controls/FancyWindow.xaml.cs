@@ -76,7 +76,7 @@ namespace Content.Client.UserInterface.Controls
         {
             if (HelpGuidebookIds is null)
                 return;
-            _guidebookSystem ??= _sysMan.GetEntitySystem<GuidebookSystem>();
+            _guidebookSystem = /* KS14: ??= -> =, some windows outlive a connection's systems */ _sysMan.GetEntitySystem<GuidebookSystem>();
             _guidebookSystem.OpenHelp(HelpGuidebookIds);
         }
 

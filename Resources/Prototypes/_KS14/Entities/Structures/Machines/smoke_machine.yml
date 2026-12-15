@@ -1,0 +1,126 @@
+# A smoke machine with range settings 1 to 3 and a 480u tank. Each puff, every 2 seconds, moves up to 20u out of the tank into the smoke.
+- type: entity
+  parent: [ BaseMachinePowered, ConstructibleMachine ]
+  id: KsSmokeMachine
+  name: smoke machine
+  description: A machine with a centrifuge installed into it. It produces smoke with any reagents you put into the machine.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    sprite: _KS14/Structures/Machines/smoke_machine.rsi
+    snapCardinals: true
+    layers:
+    - state: smoke0
+      map: [ base ]
+    - state: smoke0-o
+      visible: false
+      map: [ "enum.WiresVisualLayers.MaintenancePanel" ]
+  - type: GenericVisualizer
+    visuals:
+      enum.KsSmokeMachineVisuals.Running:
+        base:
+          True: { state: smoke1 }
+          False: { state: smoke0 }
+      enum.WiresVisuals.MaintenancePanelState:
+        enum.WiresVisualLayers.MaintenancePanel:
+          True: { visible: true }
+          False: { visible: false }
+  - type: Appearance
+  - type: KsSmokeMachine
+  - type: Solution
+    id: tank
+    solution:
+      maxVol: 480
+  - type: RefillableSolution
+    solution: tank
+  - type: ExaminableSolution
+    solution: tank
+    exactVolume: true
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.3,-0.4,0.3,0.4"
+        density: 190
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+  - type: Damageable
+    damageModifierSet: StructuralMetallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 50
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalGlassBreak
+      - !type:ChangeConstructionNodeBehavior
+        node: machineFrame
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+  - type: ActivatableUI
+    key: enum.KsSmokeMachineUiKey.Key
+  - type: ActivatableUIRequiresPower
+  - type: UserInterface
+    interfaces:
+      enum.KsSmokeMachineUiKey.Key:
+        type: KsSmokeMachineBoundUserInterface
+  - type: ApcPowerReceiver
+    powerLoad: 250
+  - type: WiresPanel
+  - type: Machine
+    board: KsSmokeMachineMachineCircuitboard
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+  - type: GuideHelp
+    guides:
+    - Chemicals
+
+# The board.
+- type: entity
+  parent: BaseMachineCircuitboard
+  id: KsSmokeMachineMachineCircuitboard
+  name: smoke machine machine board
+  description: A machine printed circuit board for a smoke machine.
+  components:
+  - type: Sprite
+    state: medical
+  - type: MachineBoard
+    prototype: KsSmokeMachine
+    stackRequirements:
+      Manipulator: 3
+      Cable: 5
+    tagRequirements:
+      KsJug:
+        amount: 2
+        defaultPrototype: Jug
+      Igniter:
+        amount: 1
+        defaultPrototype: Igniter
+
+# The machine's smoke: see-through and faint, as tg's, and lasting as long as the machine's SmokeDuration.
+- type: entity
+  parent: BaseFoam
+  id: KsSmokeMachineSmoke
+  name: smoke
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: Effects/chemsmoke.rsi
+    state: chemsmoke
+  - type: SmokeVisuals
+    ksAlpha: 0.39 # tg's alpha of 100 out of 255
+  - type: Tag
+    tags:
+    - HideContextMenu

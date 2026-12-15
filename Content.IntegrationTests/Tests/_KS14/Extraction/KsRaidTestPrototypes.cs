@@ -12,6 +12,11 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// </summary>
 public sealed class KsRaidTestIds
 {
+    /// <summary>
+    ///     Live ids the tests spawn, kept beside the test-only ones.
+    /// </summary>
+    public readonly EntProtoId HumanPrototype = "MobHuman";
+    public readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
     public readonly EntProtoId RuleId = "KsTestExtractionRule";
     public readonly ProtoId<KsRaidThemePrototype> ThemeId = "KsTestRaidTheme";
     public readonly EntProtoId IsolatedRuleId = "KsTestExtractionRuleIsolated";
@@ -37,7 +42,6 @@ public sealed class KsRaidTestIds
     public readonly EntProtoId EndlessRuleId = "KsTestExtractionRuleEndless";
     public readonly EntProtoId EndlessLongRuleId = "KsTestExtractionRuleEndlessLong";
     public readonly EntProtoId EndlessLongAltRuleId = "KsTestExtractionRuleEndlessLongAlt";
-    public readonly EntProtoId EndlessHubRuleId = "KsTestExtractionRuleEndlessHub";
     public readonly EntProtoId NonEndingRuleId = "KsTestExtractionRuleNonEnding";
     public readonly EntProtoId EndlessFailingRuleId = "KsTestExtractionRuleEndlessFailing";
     public readonly EntProtoId RoofLitRuleId = "KsTestExtractionRuleRoofLit";
@@ -73,6 +77,15 @@ public static class KsRaidTestPrototypes
 
     [TestPrototypes]
     private const string All = @"
+- type: entity
+  id: KsTestRelocationMark
+- type: ksRaidTravelEffects
+  id: KsTestRelocationEffects
+  departure:
+  - KsTestRelocationMark
+  arrival:
+  - KsTestRelocationMark
+
 - type: dungeonConfig
   id: KsTestRaidConfig
   layers:
@@ -133,6 +146,7 @@ public static class KsRaidTestPrototypes
       types:
         Blunt: 1
     relocationStun: 2
+    relocationEffects: KsTestRelocationEffects
     itemLossDelay: 2
   zones:
   - maxDistanceFraction: 0.2
@@ -324,14 +338,6 @@ public static class KsRaidTestPrototypes
     - duration: 600
       themes:
       - KsTestRaidTheme
-
-# Like the long endless rule, with the live hub map loaded as a second station.
-- type: entity
-  parent: KsTestExtractionRuleEndlessLong
-  id: KsTestExtractionRuleEndlessHub
-  components:
-  - type: KsExtractionRule
-    hubMap: KsExtractionHub
 
 # The same with another sell rate, to tell the two ledgers apart.
 - type: entity

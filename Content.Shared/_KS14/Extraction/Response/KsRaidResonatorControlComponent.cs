@@ -34,7 +34,7 @@ public enum KsRaidResonatorControlVisualLayers : byte
 ///         the override winds up or runs, a contractor can use it to stop it, if none of the Redacted's crew stands near.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true), AutoGenerateComponentPause]
-[Access(typeof(SharedKsRaidResonatorControlSystem))]
+[Access(typeof(KsSharedRaidResonatorControlSystem))]
 public sealed partial class KsRaidResonatorControlComponent : Component
 {
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
@@ -53,6 +53,14 @@ public sealed partial class KsRaidResonatorControlComponent : Component
     public TimeSpan PurgeEnd;
 
     /// <summary>
+    ///     One of the Redacted's crew stands near enough to keep a contractor from stopping the override. Only the server
+    ///         knows where the crew are, so it sets this and networks it, and both sides refuse a contractor by it: the
+    ///         client predicts the refusal instead of a do-after the server would cancel.
+    /// </summary>
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
+    public bool Defended;
+
+    /// <summary>
     ///     How long a contractor works at the console to stop the override.
     /// </summary>
     [DataField]
@@ -62,22 +70,22 @@ public sealed partial class KsRaidResonatorControlComponent : Component
     public SoundSpecifier? DeniedSound = new SoundPathSpecifier("/Audio/Machines/custom_deny.ogg");
 
     [DataField]
-    public LocId StartAbortLine = "ks-raid-resonator-control-start-abort";
+    public LocId StartAbortLine = "ks-extraction-resonator-control-start-abort";
 
     [DataField]
-    public LocId DefendedLine = "ks-raid-resonator-control-defended";
+    public LocId DefendedLine = "ks-extraction-resonator-control-defended";
 
     [DataField]
-    public LocId NothingToAbortLine = "ks-raid-resonator-control-idle-use";
+    public LocId NothingToAbortLine = "ks-extraction-resonator-control-idle-use";
 
     [DataField]
-    public LocId ExamineIdle = "ks-raid-resonator-control-examine-idle";
+    public LocId ExamineIdle = "ks-extraction-resonator-control-examine-idle";
 
     [DataField]
-    public LocId ExamineWindingUp = "ks-raid-resonator-control-examine-winding-up";
+    public LocId ExamineWindingUp = "ks-extraction-resonator-control-examine-winding-up";
 
     [DataField]
-    public LocId ExamineRunning = "ks-raid-resonator-control-examine-running";
+    public LocId ExamineRunning = "ks-extraction-resonator-control-examine-running";
 }
 
 /// <summary>
@@ -87,14 +95,7 @@ public sealed partial class KsRaidResonatorControlComponent : Component
 public sealed partial class KsRaidResonatorAbortDoAfterEvent : SimpleDoAfterEvent;
 
 /// <summary>
-///     Asked before a contractor starts, and again as they finish, stopping the override: may they? Answered by whatever knows
-///         who defends the console. Pure.
-/// </summary>
-[ByRefEvent]
-public record struct KsRaidResonatorCanAbortEvent(EntityUid User, bool Cancelled = false);
-
-/// <summary>
-///     A contractor has worked at the console until the override should stop, and may. Raised on the console, on both
+///     A contractor has worked at the console until the override should stop, and the console was not defended. Raised on the console, on both
 ///         sides: only the server's override system answers it.
 /// </summary>
 [ByRefEvent]

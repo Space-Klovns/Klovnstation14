@@ -14,6 +14,7 @@ using Content.Shared.Power;
 using Content.Shared.Power.Components;
 using Content.Shared.Whitelist;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Extraction.Power;
@@ -51,14 +52,6 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
     [Dependency] private EntityQuery<KsPowerSwitchComponent> _switchQuery = default!;
 
     /// <summary>
-    ///     How long after a remote switch the bus coming round still counts as the switch's doing: the power network
-    ///         takes a few ticks to settle.
-    /// </summary>
-    private static readonly TimeSpan RemoteSwitchWindow = TimeSpan.FromSeconds(1);
-
-    private static readonly Vector2i[] Neighbours = KsRaidTileSystem.Neighbours;
-
-    /// <summary>
     ///     Whether the raid map's facility has power now.
     /// </summary>
     public bool IsPowered(EntityUid raidMapUid)
@@ -91,11 +84,11 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         if (IsPowered(raidMap.Owner) != on && movesASwitch)
         {
             raidMap.Comp.RemoteSwitch = on;
-            raidMap.Comp.RemoteSwitchEnd = _gameTiming.CurTime + (_powerGridSystem.GetRemoteSwitchWindow(raidMap.Owner) ?? RemoteSwitchWindow);
+            raidMap.Comp.RemoteSwitchEnd = _gameTiming.CurTime + raidMap.Comp.RemoteSwitchWindow;
         }
 
         // With a grid, every district's chain too: on closes every strip's relay and breaker.
-        _powerGridSystem.SwitchStrips(raidMap.Owner, on, generatorMoves: IsSwitchedOn(generatorUid) != on);
+        _powerGridSystem.SwitchStrips(raidMap.Owner, on, generatorMoves: IsSwitchedOn(generatorUid) != on, raidMap.Comp.RemoteSwitchWindow);
 
         _powerSwitchSystem.SetOn(generatorUid, on);
         if (injectorUid is { } injectorToSwitch)
@@ -113,7 +106,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
     private void OnPowerBusChanged(ref KsPowerBusChangedEvent args)
     {
         // The plant's own bus only: a district relay's channel is not the raid's power.
-        if (args.Channel != 0 || !_raidMapQuery.TryComp(args.MapUid, out var raidMapComponent))
+        if (args.Channel != KsRaidDistricts.PlantChannel || !_raidMapQuery.TryComp(args.MapUid, out var raidMapComponent))
             return;
 
         var cause = KsRaidPowerChangeCause.Plant;
@@ -121,7 +114,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         {
             if (!raidPowerComponent.HasBeenLive)
                 cause = KsRaidPowerChangeCause.Opening;
-            else if (raidPowerComponent.RemoteSwitch == args.Live && _gameTiming.CurTime <= raidPowerComponent.RemoteSwitchEnd)
+            else if (KsRaidRemoteSwitch.Counts(raidPowerComponent.RemoteSwitch, raidPowerComponent.RemoteSwitchEnd, args.Live, _gameTiming.CurTime))
                 cause = KsRaidPowerChangeCause.Remote;
 
             raidPowerComponent.HasBeenLive |= args.Live;
@@ -152,6 +145,35 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         var reserved = new HashSet<Vector2i>(raidMap.Comp.InsertionTiles);
         reserved.UnionWith(raidMap.Comp.ExtractionTiles);
 
+        if (!TryStandPlant(raidMap, grid, theme, power, tiles, reserved, random, out var plant, out failure))
+            return false;
+
+        WireFacility(raidMap, grid, theme, power, tiles, plant);
+        return true;
+    }
+
+    /// <summary>
+    ///     What standing the plant leaves for wiring the facility to it.
+    /// </summary>
+    private readonly record struct StoodPlant(KsRaidPowerComponent Component, Vector2i GeneratorTile, HashSet<Vector2i> CableTiles);
+
+    /// <summary>
+    ///     Picks the plant's room and spot and stands the plant there (with a grid, the core's strip too). False, with the
+    ///         reason, if no room has space for it or the grid cannot be built.
+    /// </summary>
+    private bool TryStandPlant(
+        Entity<KsRaidMapComponent> raidMap,
+        Entity<MapGridComponent> grid,
+        KsRaidThemePrototype theme,
+        KsRaidPowerSettings power,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        HashSet<Vector2i> reserved,
+        System.Random random,
+        out StoodPlant plant,
+        [NotNullWhen(false)] out string? failure)
+    {
+        plant = default;
+        failure = null;
         var rooms = GetPlantRooms(raidMap.Comp, random);
         var picked = power.Grid == null
             ? KsRaidSpotPicker.TryPick(raidMap.Comp, rooms, tiles, reserved, random, GetPlantSpotsAt, null, out var roomIndex, out var plantTiles)
@@ -165,20 +187,31 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         var raidPowerComponent = EnsureComp<KsRaidPowerComponent>(raidMap);
         raidPowerComponent.PlantRoom = roomIndex;
         raidPowerComponent.PlantTiles = [.. plantTiles];
+        raidPowerComponent.RemoteSwitchWindow = power.RemoteSwitchWindow;
 
-        var generatorTile = plantTiles[0];
         HashSet<Vector2i> cableTiles;
         if (power.Grid == null)
-        {
-            cableTiles = PlacePlant(raidPowerComponent, grid, power, generatorTile, plantTiles[1]);
-        }
+            cableTiles = PlacePlant(raidPowerComponent, grid, power, plantTiles[0], plantTiles[1]);
         else if (!TryPlaceGridPlant(raidMap, raidPowerComponent, grid, theme, power, tiles, reserved, plantTiles, random, out cableTiles, out failure))
-        {
             return false;
-        }
 
-        // The plant's low-voltage network: the generator's own cable, or the core strip's area power receiver.
-        var networkTile = power.Grid == null ? generatorTile : plantTiles[2];
+        plant = new StoodPlant(raidPowerComponent, plantTiles[0], cableTiles);
+        return true;
+    }
+
+    /// <summary>
+    ///     With the plant stood: the feed, each district's cable, the airlocks' power, the cable that joins it all to the
+    ///         plant's network, and the plant's hazard lights.
+    /// </summary>
+    private void WireFacility(
+        Entity<KsRaidMapComponent> raidMap,
+        Entity<MapGridComponent> grid,
+        KsRaidThemePrototype theme,
+        KsRaidPowerSettings power,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        StoodPlant plant)
+    {
+        var cableTiles = plant.CableTiles;
 
         // New low-voltage cable keeps clear of the district strips' isolated cable (none without a grid).
         var isolated = _powerGridQuery.TryComp(raidMap, out var powerGridComponent)
@@ -191,7 +224,7 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         }
 
         cableTiles.ExceptWith(isolated);
-        Feed((raidMap.Owner, raidMap.Comp, raidPowerComponent), grid, theme, power);
+        Feed((raidMap.Owner, raidMap.Comp, plant.Component), grid, theme, power);
 
         // With a grid and the network joined, each district's cable is its own, fed by its own strip.
         var districtGrid = power.Grid != null && power.JoinNetwork ? powerGridComponent : null;
@@ -203,17 +236,35 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
 
         ApplyDoorPower(raidMap.Comp, grid, routable, cableTiles, theme, power, districtGrid);
 
-        // Last, so the doors' runs are joined too.
+        // Last, so the doors' runs are joined too. Without a district grid the network is the plant's own, rooted at
+        // its generator, and nothing is isolated.
         if (districtGrid != null)
             ConnectDistricts(grid, routable, cableTiles, districtGrid, power.Cable);
         else if (power.JoinNetwork)
-            ConnectPlant(grid, routable, cableTiles, networkTile, power.Cable, isolated);
+            ConnectNetwork(grid, routable, cableTiles, plant.GeneratorTile, power.Cable, isolated);
 
-        // After the feed, which would cut it off: the light is a bus load of its own.
+        // After the feed, which would cut it off: the lights are bus loads of their own.
         if (power.HazardLight is { } hazardLight)
-            _hazardLightSystem.TryPlace(raidMap, grid, tiles, hazardLight, generatorTile);
+            MarkPlantDoors(raidMap, grid, tiles, hazardLight, plant.Component.PlantRoom);
+    }
 
-        return true;
+    /// <summary>
+    ///     The plant's hazard lights: its room's doors marked by the gate standard, each a site of one tile
+    ///         (<see cref="KsRaidHazardLightSystem.TryPlaceAtDoor"/>), a door the room opens on twice lit once.
+    /// </summary>
+    private void MarkPlantDoors(
+        Entity<KsRaidMapComponent> raidMap,
+        Entity<MapGridComponent> grid,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        EntProtoId hazardLight,
+        int plantRoom)
+    {
+        var lit = new HashSet<Vector2i>();
+        foreach (var (door, _) in KsRaidTileSystem.GetRoomDoors(raidMap.Comp, raidMap.Comp.Rooms[plantRoom], tiles))
+        {
+            if (lit.Add(door))
+                _hazardLightSystem.TryPlaceAtDoor(raidMap, grid, tiles, hazardLight, door);
+        }
     }
 
     /// <summary>
@@ -246,37 +297,6 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
             rooms.Insert(0, generatorRoom);
 
         return rooms;
-    }
-
-    /// <summary>
-    ///     Removes every low-voltage cable on the plant's tiles and those beside them, so the plant's own two cables
-    ///         join nothing else: cables join only their four neighbours, and the injector takes power only from its
-    ///         own tile.
-    /// </summary>
-    private void IsolatePlant(Entity<MapGridComponent> grid, Vector2i generatorTile, Vector2i injectorTile)
-    {
-        var area = new HashSet<Vector2i> { generatorTile, injectorTile };
-        foreach (var offset in Neighbours)
-        {
-            area.Add(generatorTile + offset);
-            area.Add(injectorTile + offset);
-        }
-
-        var cables = new List<EntityUid>();
-        foreach (var tile in area)
-        {
-            var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
-            while (anchored.MoveNext(out var anchoredUid))
-            {
-                if (_cableQuery.TryComp(anchoredUid, out var cableComponent) && cableComponent.CableType == CableType.Apc)
-                    cables.Add(anchoredUid.Value);
-            }
-        }
-
-        foreach (var cableUid in cables)
-        {
-            Del(cableUid);
-        }
     }
 
     /// <summary>
@@ -316,13 +336,11 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
             if (zoneOfTile.TryGetValue(tile, out var zone) && theme.Zones[zone].Powered)
             {
                 EnsureComp<KsPowerBusLoadComponent>(uid);
-                raidMap.Comp2.FedCount++;
             }
             else
             {
                 RemComp<ExtensionCableReceiverComponent>(uid);
                 RemComp<ApcPowerReceiverBatteryComponent>(uid);
-                raidMap.Comp2.CutOffCount++;
             }
         }
     }

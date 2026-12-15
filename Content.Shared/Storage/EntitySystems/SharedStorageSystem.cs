@@ -241,6 +241,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
 
     public override void Shutdown()
     {
+        base.Shutdown(); // KS14: runs the Subs.CVar unsubscriptions, which otherwise kept every shut-down instance alive
         ProtoMan.PrototypesReloaded -= OnPrototypesReloaded;
     }
 

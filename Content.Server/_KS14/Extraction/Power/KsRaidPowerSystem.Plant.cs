@@ -35,7 +35,7 @@ public sealed partial class KsRaidPowerSystem
         Vector2i injectorTile)
     {
         if (!power.JoinNetwork)
-            IsolatePlant(grid, generatorTile, injectorTile);
+            _powerGridSystem.RemoveLowVoltageCables(grid, KsRaidPowerGridSystem.WithNeighbours([generatorTile, injectorTile]));
 
         var cableTiles = GetLowVoltageCableTiles(grid);
         LayCable(grid, cableTiles, generatorTile, power.Cable);

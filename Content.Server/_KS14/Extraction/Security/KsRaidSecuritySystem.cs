@@ -1,11 +1,11 @@
 using System.Linq;
-using System.Numerics;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Power;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Extraction.Themes.Security;
 using Content.Shared._KS14.FieldGenerator;
+using Content.Shared._KS14.Procedural;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 
@@ -20,10 +20,10 @@ namespace Content.Server._KS14.Extraction.Security;
 /// <remarks>
 ///     Runs after the power plant and before the population. Every random choice comes from the
 ///         <see cref="System.Random"/> passed in, one stream, every chance drawn whatever the outcome, so one seed gives
-///         one map. No gate of the kinds after the throats is placed where it would take an insertion's last fixture-free
-///         walk to an extraction (<see cref="KsRaidWayOutGuard"/>); past that, each fixture can be passed. A gate is never hard, and
-///         a pair's generators can each be reached and switched off from both sides of the field. The fixtures
-///         are loads of the raid's power bus (the data's doing), so cutting the plant drops them all.
+///         one map. Past the connector fixtures, no gate is placed where it would take an insertion's last fixture-free
+///         walk to an extraction (<see cref="KsRaidWayOutGuard"/>); past that, each fixture can be passed. A gate is
+///         never hard, and a pair's generators can each be reached and switched off from both sides of the field.
+///         The fixtures are loads of the raid's power bus (the data's doing), so cutting the plant drops them all.
 /// </remarks>
 public sealed partial class KsRaidSecuritySystem : EntitySystem
 {
@@ -32,8 +32,6 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
     [Dependency] private KsRaidReservations _raidReservations = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _raidPowerQuery = default!;
-
-    private static readonly Angle WorldVecOffset = Angle.FromDegrees(90);
 
     public void Place(
         Entity<KsRaidMapComponent> raidMap,
@@ -143,7 +141,7 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
 
             var wantGate = totalWeight <= 0f || kindRoll * totalWeight < security.GateWeight;
             if (!wantGate
-                && TryFindShieldRow(raidMap.Comp, roomTiles, connector.OuterDoor, inward, security.ShieldRowDepth, minLength: 3, generatorRange, tiles, reserved, out var row))
+                && TryFindShieldRow(raidMap.Comp, roomTiles, connector.OuterDoor, inward, security.ShieldRowDepth, security.ShieldRowMinLength, generatorRange, tiles, reserved, out var row))
             {
                 PlaceShieldPair(run, security.ShieldGenerator, row, room.Zone, index);
                 PlaceConnectorLight(run, security, row);
@@ -264,8 +262,8 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
     {
         var generators = new List<EntityUid>
         {
-            SpawnFixture(run.Grid, generatorId, row[0], GetFacing(row[1] - row[0])),
-            SpawnFixture(run.Grid, generatorId, row[^1], GetFacing(row[^2] - row[^1])),
+            SpawnFixture(run.Grid, generatorId, row[0], KsTileMath.FacingAngle(row[1] - row[0])),
+            SpawnFixture(run.Grid, generatorId, row[^1], KsTileMath.FacingAngle(row[^2] - row[^1])),
         };
 
         AddFixture(run, new KsRaidSecurityFixture(KsRaidSecurityKind.ConnectorForcefield, zone, row, generators, connectorIndex));
@@ -292,8 +290,11 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
     }
 
     /// <remarks>
-    ///     The connector fixtures and throat gates are not held back by <see cref="SecurityRun.WayOut"/> (they predate
-    ///         it, and the maps they make are recorded); the kinds after them are, round them.
+    ///     Every gate kind asks <see cref="SecurityRun.WayOut"/> before it gets here. The connector fixtures do not: the
+    ///         core guards its connectors whatever that costs, and a core can be the only way between an insertion and
+    ///         every extraction (the cored test dungeons are made so), where asking would leave the core unguarded.
+    ///         Owner ruling: the core's connector guards are always placed, even where the core is the only route.
+    ///         From here on the fixture's tiles are in the way of the walks the kinds after it are checked against.
     /// </remarks>
     private static void AddFixture(SecurityRun run, KsRaidSecurityFixture fixture)
     {
@@ -315,14 +316,6 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
             _transformSystem.AnchorEntity((fixtureUid, transformComponent));
 
         return fixtureUid;
-    }
-
-    /// <summary>
-    ///     The rotation that makes a generator face <paramref name="direction"/>: zero is south, a quarter turn is east.
-    /// </summary>
-    private static Angle GetFacing(Vector2i direction)
-    {
-        return new Vector2(direction.X, direction.Y).ToAngle() + WorldVecOffset;
     }
 
     private float GetGeneratorRange(EntProtoId generatorId)
@@ -375,10 +368,12 @@ public sealed partial class KsRaidSecuritySystem : EntitySystem
         foreach (var (tile, zone, security) in candidates)
         {
             // Drawn for every candidate, so the stream does not depend on what the others came to.
+            // Throat gates keep a way out like every other kind after the connector fixtures (the old-gate rule).
             var chanceRoll = random.NextDouble();
             if (chanceRoll >= security.Chance
                 || perZone.GetValueOrDefault(zone) >= security.MaxPerZone
-                || !IsSpaced(run, [tile], security.MinSpacing))
+                || !IsSpaced(run, [tile], security.MinSpacing)
+                || !run.WayOut.KeepsAWayOut([tile]))
             {
                 continue;
             }

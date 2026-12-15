@@ -24,11 +24,6 @@ public sealed partial class KsRaidHazardSystem
     [Dependency] private EntityQuery<NpcTileDangerComponent> _tileDangerQuery = default!;
 
     /// <summary>
-    ///     A room with at least this many free tiles has room for more than one source.
-    /// </summary>
-    private const int FreeTilesForSecondSource = 40;
-
-    /// <summary>
     ///     Soaks rooms in radiation, per group of every zone that asks for it: a source or two in the room, richer loot
     ///         on its floor, a sign at each door, and a radiation danger over all of its tiles so NPCs path round it. The
     ///         room is marked <see cref="KsRaidRoomHazard.Hot"/> and every tile of it reserved, so the population puts
@@ -46,7 +41,7 @@ public sealed partial class KsRaidHazardSystem
             return;
 
         var tiles = _raidTileSystem.ClassifyTiles(grid);
-        var groups = GetGroups(raidMap.Comp);
+        var groups = KsRaidTileSystem.GetGroups(raidMap.Comp);
 
         var reserved = _raidReservations.Collect(
             raidMap,
@@ -58,42 +53,41 @@ public sealed partial class KsRaidHazardSystem
             KsRaidReserve.Security);
 
         var taken = new HashSet<Vector2i>();
+        // The reach with only `taken` away: the same for every candidate until a room is soaked.
+        Dictionary<Vector2i, int>? reachBefore = null;
         var signed = new HashSet<Vector2i>();
-        var perZone = new Dictionary<int, int>();
-        foreach (var (zone, groupRooms) in groups)
-        {
-            if (theme.Zones[zone].HotRooms is not { } settings)
-                continue;
-
-            // Drawn for every group, so the stream does not depend on what the others came to.
-            var countRoll = random.Next(settings.MinPerGroup, Math.Max(settings.MinPerGroup, settings.MaxPerGroup) + 1);
-            var candidates = new List<int>();
-            foreach (var roomIndex in groupRooms)
+        var perZone = PlacePerGroup(
+            groups,
+            zone => theme.Zones[zone].HotRooms,
+            random,
+            (groupIndex, settings, count) =>
             {
-                if (IsHotRoomCandidate(raidMap.Comp, raidMap.Comp.Rooms[roomIndex], settings, tiles, reserved))
-                    candidates.Add(roomIndex);
-            }
+                var zone = groups[groupIndex].Zone;
+                var candidates = groups[groupIndex].Rooms.FindAll(roomIndex =>
+                    IsHotRoomCandidate(raidMap.Comp, raidMap.Comp.Rooms[roomIndex], settings, tiles, reserved));
+                KsRaidRandom.Shuffle(candidates, random);
 
-            KsRaidRandom.Shuffle(candidates, random);
+                var placed = 0;
+                foreach (var roomIndex in candidates)
+                {
+                    if (placed >= count)
+                        break;
 
-            var placed = 0;
-            foreach (var roomIndex in candidates)
-            {
-                if (placed >= countRoll)
-                    break;
+                    var room = raidMap.Comp.Rooms[roomIndex];
+                    reachBefore ??= GetReach(raidMap.Comp, tiles, taken);
+                    if (IsCutRoom(raidMap.Comp, tiles, taken, reachBefore, room))
+                        continue;
 
-                var room = raidMap.Comp.Rooms[roomIndex];
-                if (IsCutRoom(raidMap.Comp, tiles, taken, room))
-                    continue;
+                    SoakRoom(raidMap, grid, settings, theme.Zones[zone].LootContainers, hazardComponent, roomIndex, tiles, signed, random);
+                    taken.UnionWith(room.Tiles);
+                    reachBefore = null;
+                    placed++;
+                }
 
-                SoakRoom(raidMap, grid, settings, theme.Zones[zone].LootContainers, hazardComponent, roomIndex, tiles, signed, random);
-                taken.UnionWith(room.Tiles);
-                perZone[zone] = perZone.GetValueOrDefault(zone) + 1;
-                placed++;
-            }
-        }
+                return placed;
+            });
 
-        Log.Info($"Raid map for theme {raidMap.Comp.Theme} (seed {raidMap.Comp.Seed}) got {hazardComponent.HotRooms.Count} hot rooms ({string.Join(", ", perZone.OrderBy(pair => pair.Key).Select(pair => $"zone {pair.Key}: {pair.Value}"))})");
+        Log.Info($"Raid map for theme {raidMap.Comp.Theme} (seed {raidMap.Comp.Seed}) got {hazardComponent.HotRooms.Count} hot rooms ({DescribePerZone(perZone)})");
     }
 
     /// <summary>
@@ -120,98 +114,39 @@ public sealed partial class KsRaidHazardSystem
                 free++;
         }
 
-        return free >= settings.MinFreeTiles && GetRoomDoors(raidMap, room, tiles).Count > 0;
+        return free >= settings.MinFreeTiles && KsRaidTileSystem.GetRoomDoors(raidMap, room, tiles).Count > 0;
     }
 
     /// <summary>
-    ///     The doors of the room, each with the way from it into the room, sorted. A door opening on the room from two
-    ///         sides is listed for each.
+    ///     Whether taking the room's tiles away as well as <paramref name="taken"/> (those of the hot rooms already chosen)
+    ///         leaves some tile of <paramref name="before"/> unreachable.
     /// </summary>
-    internal static List<(Vector2i Door, Vector2i IntoRoom)> GetRoomDoors(
-        KsRaidMapComponent raidMap,
-        KsRaidRoom room,
-        Dictionary<Vector2i, KsRaidTileFlags> tiles)
-    {
-        var inside = new HashSet<Vector2i>(room.Tiles);
-        var doors = new List<(Vector2i Door, Vector2i IntoRoom)>();
-        foreach (var tile in room.Tiles)
-        {
-            foreach (var offset in KsRaidTileSystem.Neighbours)
-            {
-                var door = tile + offset;
-                if (inside.Contains(door)
-                    || (KsRaidTileSystem.GetFlags(tiles, door) & KsRaidTileFlags.Door) == 0
-                    || !raidMap.Distance.ContainsKey(door))
-                {
-                    continue;
-                }
-
-                doors.Add((door, -offset));
-            }
-        }
-
-        doors.Sort((first, second) =>
-        {
-            var byTile = KsTileOrder.Compare(first.Door, second.Door);
-            return byTile != 0 ? byTile : KsTileOrder.Compare(first.IntoRoom, second.IntoRoom);
-        });
-
-        return doors;
-    }
-
-    /// <summary>
-    ///     Whether taking the room's tiles away (and those of the hot rooms already chosen) leaves some tile that can be
-    ///         walked to from an insertion unreachable.
-    /// </summary>
+    /// <param name="before">The reach with only <paramref name="taken"/> away (<see cref="GetReach"/>).</param>
     private static bool IsCutRoom(
         KsRaidMapComponent raidMap,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> taken,
+        Dictionary<Vector2i, int> before,
         KsRaidRoom room)
     {
-        var before = GetReach(raidMap, tiles, taken);
         var removed = new HashSet<Vector2i>(taken);
         removed.UnionWith(room.Tiles);
-        var after = GetReach(raidMap, tiles, removed);
-
-        foreach (var tile in before)
-        {
-            if (!removed.Contains(tile) && !after.Contains(tile))
-                return true;
-        }
-
-        return false;
+        return KsRaidReach.CutsOff(before.Keys, removed, GetReach(raidMap, tiles, removed));
     }
 
     /// <summary>
-    ///     Every tile walked to from the insertions without stepping on a removed one.
+    ///     Every tile walked to from the insertions (<see cref="KsRaidTileSystem.IsReachable"/>: over railings too, as
+    ///         the layout walks) without stepping on a removed one.
     /// </summary>
-    private static HashSet<Vector2i> GetReach(
+    private static Dictionary<Vector2i, int> GetReach(
         KsRaidMapComponent raidMap,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> removed)
     {
-        var reach = new HashSet<Vector2i>();
-        var frontier = new Queue<Vector2i>();
-        foreach (var start in raidMap.InsertionTiles)
-        {
-            if (!removed.Contains(start) && reach.Add(start))
-                frontier.Enqueue(start);
-        }
-
-        while (frontier.TryDequeue(out var tile))
-        {
-            foreach (var offset in KsRaidTileSystem.Neighbours)
-            {
-                var next = tile + offset;
-                if (removed.Contains(next) || !KsRaidTileSystem.IsWalkable(tiles, next) || !reach.Add(next))
-                    continue;
-
-                frontier.Enqueue(next);
-            }
-        }
-
-        return reach;
+        return KsRaidReach.WalkingDistance(
+            raidMap.InsertionTiles.Where(start => !removed.Contains(start)),
+            tile => !removed.Contains(tile) && KsRaidTileSystem.IsReachable(tiles, tile),
+            tiles.Count);
     }
 
     /// <summary>
@@ -243,10 +178,34 @@ public sealed partial class KsRaidHazardSystem
         System.Random random)
     {
         var room = raidMap.Comp.Rooms[roomIndex];
-        var doors = GetRoomDoors(raidMap.Comp, room, tiles);
+        var doors = KsRaidTileSystem.GetRoomDoors(raidMap.Comp, room, tiles);
 
-        // Free floor, the middle of the room first; a tile beside a door is the last the drum is stood on.
-        var centre = new Vector2((room.Bounds.Left + room.Bounds.Right) / 2f, (room.Bounds.Bottom + room.Bounds.Top) / 2f);
+        var free = GetFreeTilesCentreFirst(room, doors, tiles);
+        var sourceTiles = PlaceSources(grid, settings, room, free);
+        ScatterLoot(grid, settings, lootContainers, room, free.FindAll(tile => !sourceTiles.Contains(tile)), random);
+
+        // The sources are no spot for a light; the rest of the room is reserved only once its doors are lit, so the
+        // light inside each door may hang on the room's own floor.
+        hazardComponent.ReservedTiles.UnionWith(sourceTiles);
+        _hazardLightSystem.MarkRoomDoors(raidMap, grid, tiles, signed, doors, settings.DoorSign, settings.HazardLight);
+
+        room.Hazard |= KsRaidRoomHazard.Hot;
+        hazardComponent.HotRooms.Add(roomIndex);
+        hazardComponent.ReservedTiles.UnionWith(room.Tiles);
+    }
+
+    /// <summary>
+    ///     The room's free floor, the middle of the room first; a tile beside a door is the last the drum is stood on.
+    /// </summary>
+    private static List<Vector2i> GetFreeTilesCentreFirst(
+        KsRaidRoom room,
+        List<(Vector2i Door, Vector2i IntoRoom)> doors,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles)
+    {
+        // Bounds are inclusive tile indices, so the middle tile's centre is half a tile past their mean.
+        var centre = new Vector2(
+            (room.Bounds.Left + room.Bounds.Right) / 2f + 0.5f,
+            (room.Bounds.Bottom + room.Bounds.Top) / 2f + 0.5f);
         var free = new List<Vector2i>();
         foreach (var tile in room.Tiles)
         {
@@ -266,12 +225,25 @@ public sealed partial class KsRaidHazardSystem
             if (byDoor != 0)
                 return byDoor;
 
-            var byCentre = Vector2.DistanceSquared(new Vector2(first.X + 0.5f, first.Y + 0.5f), centre)
-                .CompareTo(Vector2.DistanceSquared(new Vector2(second.X + 0.5f, second.Y + 0.5f), centre));
+            var byCentre = Vector2.DistanceSquared(KsRaidTileSystem.TileCentre(first), centre)
+                .CompareTo(Vector2.DistanceSquared(KsRaidTileSystem.TileCentre(second), centre));
             return byCentre != 0 ? byCentre : KsTileOrder.Compare(first, second);
         });
 
-        var sourceCount = free.Count >= FreeTilesForSecondSource ? Math.Max(1, settings.SourcesPerRoom) : 1;
+        return free;
+    }
+
+    /// <summary>
+    ///     Stands the room's sources on its free floor, a second one only in a room with the tiles for it and always a
+    ///         few tiles from the first, and poses each one's radiation danger over the room. Returns their tiles.
+    /// </summary>
+    private List<Vector2i> PlaceSources(
+        Entity<MapGridComponent> grid,
+        KsRaidZoneHotRooms settings,
+        KsRaidRoom room,
+        List<Vector2i> free)
+    {
+        var sourceCount = free.Count >= settings.FreeTilesForSecondSource ? Math.Max(1, settings.SourcesPerRoom) : 1;
         var sourceTiles = new List<Vector2i>();
         foreach (var tile in free)
         {
@@ -279,7 +251,7 @@ public sealed partial class KsRaidHazardSystem
                 break;
 
             // A second drum is stood a few tiles from the first, so the room is not one hot spot.
-            if (sourceTiles.Exists(other => GetChebyshev(other, tile) < 3))
+            if (sourceTiles.Exists(other => KsTileMath.Chebyshev(other, tile) < settings.MinSourceSpacing))
                 continue;
 
             sourceTiles.Add(tile);
@@ -287,51 +259,36 @@ public sealed partial class KsRaidHazardSystem
 
         foreach (var tile in sourceTiles)
         {
-            var sourceUid = SpawnAnchored(grid, settings.Source, tile, Angle.Zero);
-            if (_tileDangerQuery.TryComp(sourceUid, out var dangerComponent))
-                _pathfindingSystem.SetTileDangerArea((sourceUid, dangerComponent), room.Tiles);
-            else
-                Log.Error($"The hot room source {settings.Source} has no {nameof(NpcTileDangerComponent)}: NPCs will walk into the room");
+            var sourceUid = KsRaidHazardPlacement.SpawnAnchored(
+                EntityManager, _mapSystem, _transformSystem, grid, settings.Source, tile, Angle.Zero);
+            KsRaidHazardPlacement.MarkDangerArea(
+                _tileDangerQuery, _pathfindingSystem, Log, sourceUid, settings.Source, room.Tiles, "hot room source", "the room");
         }
 
-        // The loot lies on what is left of the floor, drawn with the room's stream.
-        var lootTiles = free.FindAll(tile => !sourceTiles.Contains(tile));
-        KsRaidRandom.Shuffle(lootTiles, random);
-        var next = 0;
+        return sourceTiles;
+    }
+
+    /// <summary>
+    ///     The loot lies on what is left of the floor, drawn with the room's stream, or in the zone's containers.
+    /// </summary>
+    private void ScatterLoot(
+        Entity<MapGridComponent> grid,
+        KsRaidZoneHotRooms settings,
+        KsRaidLootContainers? lootContainers,
+        KsRaidRoom room,
+        List<Vector2i> lootTiles,
+        System.Random random)
+    {
         var containerPool = lootContainers is { Share: > 0f } ? _lootContainerSystem.GatherPool(grid, room.Tiles, lootContainers) : null;
-        for (var roll = 0; roll < settings.LootRolls; roll++)
-        {
-            foreach (var prototype in _entityTableSystem.GetSpawns(ProtoMan.Index(settings.Loot), random))
-            {
-                if (containerPool != null && TryPlaceInContainer(prototype, containerPool, random))
-                    continue;
-
-                if (next >= lootTiles.Count)
-                    break;
-
-                SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, lootTiles[next++]));
-            }
-        }
-
-        if (settings.DoorSign is { } doorSign)
-        {
-            foreach (var (door, intoRoom) in doors)
-            {
-                var outward = -intoRoom;
-                _wallSignSystem.PlaceSign(grid, tiles, signed, doorSign, door, outward, arrowRotation: null);
-            }
-        }
-
-        room.Hazard |= KsRaidRoomHazard.Hot;
-        hazardComponent.HotRooms.Add(roomIndex);
-        hazardComponent.ReservedTiles.UnionWith(room.Tiles);
-
-        if (settings.HazardLight is { } hazardLight)
-        {
-            foreach (var (door, intoRoom) in doors)
-            {
-                _hazardLightSystem.TryPlace(raidMap, grid, tiles, hazardLight, door - intoRoom);
-            }
-        }
+        KsRaidHazardPlacement.LayLoot(
+            EntityManager,
+            _mapSystem,
+            _entityTableSystem,
+            grid,
+            ProtoMan.Index(settings.Loot),
+            settings.LootRolls,
+            lootTiles,
+            random,
+            containerPool == null ? null : prototype => TryPlaceInContainer(prototype, containerPool, random));
     }
 }

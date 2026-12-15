@@ -12,8 +12,9 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Repair;
 /// </summary>
 public sealed partial class KsRepairStepOperator : HTNOperator
 {
-    [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private KsNpcRepairCrewSystem _repairCrewSystem = default!;
+
+    [Dependency] private EntityQuery<KsNpcRepairCrewComponent> _crewQuery = default!;
 
     public override void Startup(NPCBlackboard blackboard)
     {
@@ -23,7 +24,7 @@ public sealed partial class KsRepairStepOperator : HTNOperator
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
-        if (!_entityManager.TryGetComponent<KsNpcRepairCrewComponent>(blackboard.GetOwner(), out var crewComponent))
+        if (!_crewQuery.TryComp(blackboard.GetOwner(), out var crewComponent))
             return HTNOperatorStatus.Failed;
 
         return crewComponent.StepState switch

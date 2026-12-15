@@ -8,7 +8,7 @@ namespace Content.Client._KS14.Light;
 ///     Animates pulsing lights (<see cref="KsPulsingLightComponent"/>): each frame, each one's energy is its own times
 ///         the pulse's factor now. A light that is out is left out. Its own energy is given back when it stops.
 /// </summary>
-public sealed partial class KsPulsingLightSystem : SharedKsPulsingLightSystem
+public sealed partial class KsPulsingLightSystem : KsSharedPulsingLightSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedPointLightSystem _pointLightSystem = default!;

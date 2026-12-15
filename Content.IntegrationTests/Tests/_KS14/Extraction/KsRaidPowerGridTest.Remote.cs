@@ -177,7 +177,10 @@ public sealed partial class KsRaidPowerGridTest
             probe.Records.Clear();
             Assert.That(Server.System<KsRaidPowerSystem>().TrySwitchPower(raidMapUid, true), Is.True);
         });
-        await Pair.RunTicksSync(SettleCapTicks / 4);
+
+        // Past the remote switch's window, so the mend below is not taken for it.
+        var window = SProtoMan.Index(_theme).Power!.RemoteSwitchWindow.TotalSeconds;
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, (float) (window * 1.5 + 1)));
         await Server.WaitAssertion(() =>
         {
             Assert.That(SComp<KsPowerSwitchComponent>(strip.Relay).On, Is.True, "the relay should be closed again");

@@ -1,6 +1,7 @@
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Hazards;
 using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Procedural;
 
 namespace Content.Server._KS14.Extraction.Population;
 
@@ -21,9 +22,8 @@ public sealed partial class KsRaidPopulationSystem
         List<Vector2i>? turretTiles = null;
         foreach (var room in rooms)
         {
-            if (room.Zone < 0
-                || room.Zone >= run.Theme.Zones.Count
-                || run.Theme.Zones[room.Zone].Strays is not { } strays
+            if (!TryGetZone(run.Theme, room, out var zone)
+                || zone.Strays is not { } strays
                 || room.Ring != KsRaidRing.Outer
                 || !KsRaidTileSystem.RoomTakes(room, KsRaidRoomPart.Npcs))
                 continue;
@@ -108,7 +108,7 @@ public sealed partial class KsRaidPopulationSystem
     {
         foreach (var other in others)
         {
-            if (Math.Max(Math.Abs(tile.X - other.X), Math.Abs(tile.Y - other.Y)) <= range)
+            if (KsTileMath.Chebyshev(tile, other) <= range)
                 return true;
         }
 

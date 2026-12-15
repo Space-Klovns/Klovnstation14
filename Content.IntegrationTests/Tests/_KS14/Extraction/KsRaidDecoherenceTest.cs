@@ -37,6 +37,8 @@ public sealed class KsRaidDecoherenceTest : GameTest
     // The subject: a real mob, with hands, gravity and status effects.
     private static readonly EntProtoId Mob = "MobHuman";
 
+    private readonly EntProtoId _relocationMark = "KsTestRelocationMark";
+
     private const float GenerationCapSeconds = 120f;
 
     private EntityUid _mapUid;
@@ -150,6 +152,45 @@ public sealed class KsRaidDecoherenceTest : GameTest
 
             Assert.That(SEntMan.HasComponent<StunnedComponent>(mobUid), Is.True, "it should be stunned");
             Assert.That(Level(mobUid), Is.Zero, "and its decoherence spent");
+        });
+    }
+
+    [Test]
+    public async Task RelocationShowsTheThemesOwnEffects()
+    {
+        await OpenRaid();
+
+        EntityUid mobUid = default;
+        await Server.WaitPost(() => mobUid = SEntMan.SpawnEntity(Mob, Outside(5)));
+
+        var capTicks = TicksFor(1.0 / _settings.GainPerSecond * 2 + 2);
+        var moved = false;
+        for (var tick = 0; tick < capTicks && !moved; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await Server.WaitPost(() => moved = SEntMan.GetComponent<TransformComponent>(mobUid).ParentUid != _mapUid);
+        }
+
+        Assert.That(moved, Is.True, "precondition: the mob was relocated");
+
+        await Server.WaitAssertion(() =>
+        {
+            var grid = 0;
+            var voidCount = 0;
+            var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+            while (query.MoveNext(out _, out var meta, out var xform))
+            {
+                if (meta.EntityPrototype?.ID != _relocationMark.Id)
+                    continue;
+
+                if (xform.GridUid == _gridUid)
+                    grid++;
+                else
+                    voidCount++;
+            }
+
+            Assert.That(voidCount, Is.EqualTo(1), "the mark of leaving, out in the void");
+            Assert.That(grid, Is.EqualTo(1), "and the mark of arriving, in the facility");
         });
     }
 

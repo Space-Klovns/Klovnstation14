@@ -16,6 +16,23 @@
     - Saw open ribcage
     blacklistedTargets:
     - start
+  - type: KsWoundTending
+    nodes: # the incision is open, whether or not the ribcage is
+    - OpenIncision
+    - Saw open ribcage
+    entries:
+    - group: Brute
+      quality: Clamping
+      substitutes:
+        Cutting: 1.5 # wirecutters, through the verb
+    - group: Burn
+      quality: Clamping
+      substitutes:
+        Cutting: 1.5
+    - group: Toxin
+      types: # not Radiation
+      - Poison
+      quality: Detoxification
   - type: WormWithoutOrgans
     categories:
     - FootLeft

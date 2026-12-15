@@ -277,7 +277,7 @@ public sealed class KsRaidLootContainerTest : GameTest
                 var lootComponent = SEntMan.GetComponent<KsRaidLootComponent>(loot);
                 Assert.That(lootComponent.LootUnits, Is.Positive, "loot in a container has no loot units");
                 Assert.That(lootComponent.UnitPrice, Is.Positive, "loot in a container has no price");
-                Assert.That(Server.System<SharedKsRaidLootSystem>().GetSaleValue(loot), Is.Positive);
+                Assert.That(Server.System<KsSharedRaidLootSystem>().GetSaleValue(loot), Is.Positive);
             }
         }
 

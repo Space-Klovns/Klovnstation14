@@ -34,6 +34,26 @@ public sealed partial class KsRaidSightSystem : EntitySystem
     }
 
     /// <summary>
+    ///     <see cref="IsSeen(Entity{MapGridComponent}, Vector2i, List{ValueTuple{EntityUid, Vector2}}, float)"/>,
+    ///         answered once per tile and sight range for as long as <paramref name="cache"/> is kept.
+    /// </summary>
+    public bool IsSeen(
+        Entity<MapGridComponent> grid,
+        Vector2i tile,
+        List<(EntityUid Uid, Vector2 Position)> watchers,
+        float sightRange,
+        KsRaidSightCache cache)
+    {
+        if (!cache.TryGet(tile, sightRange, out var seen))
+        {
+            seen = IsSeen(grid, tile, watchers, sightRange);
+            cache.Set(tile, sightRange, seen);
+        }
+
+        return seen;
+    }
+
+    /// <summary>
     ///     Whether every watcher is at least <paramref name="clearance"/> from the tile (sight ignored).
     /// </summary>
     public bool IsClear(Entity<MapGridComponent> grid, Vector2i tile, List<(EntityUid Uid, Vector2 Position)> watchers, float clearance)

@@ -305,9 +305,11 @@ public sealed class KsProjectileFalloffTest : GameTest
     public async Task SniperRoundDoesFullDamageAtRange()
     {
         await OverrideCVar(Side.Server, KsCCVars.ProjectileDamageFalloffEverywhere, true);
-        // The Hristov's real round: gun -> cartridge -> bullet.
+        // The Hristov's real round: gun -> magazine -> cartridge -> bullet.
         var gun = SProtoMan.Index(HristovSniper);
-        Assert.That(gun.TryGetComponent<Content.Shared.Weapons.Ranged.Components.BallisticAmmoProviderComponent>(out var provider, Server.EntMan.ComponentFactory));
+        Assert.That(gun.TryGetComponent<Content.Shared.Containers.ItemSlots.ItemSlotsComponent>(out var slots, Server.EntMan.ComponentFactory));
+        var magazine = SProtoMan.Index(slots!.Slots["gun_magazine"].StartingItem!.Value);
+        Assert.That(magazine.TryGetComponent<Content.Shared.Weapons.Ranged.Components.BallisticAmmoProviderComponent>(out var provider, Server.EntMan.ComponentFactory));
         var cartridge = SProtoMan.Index(provider!.Proto!.Value);
         Assert.That(cartridge.TryGetComponent<Content.Shared.Weapons.Ranged.Components.CartridgeAmmoComponent>(out var cartridgeAmmo, Server.EntMan.ComponentFactory));
         var sniperBullet = cartridgeAmmo!.Prototype;

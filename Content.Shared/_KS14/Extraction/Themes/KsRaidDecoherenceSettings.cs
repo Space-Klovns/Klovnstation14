@@ -1,4 +1,6 @@
+using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared.Damage;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Extraction.Themes;
 
@@ -38,6 +40,12 @@ public sealed partial class KsRaidDecoherenceSettings
     /// </summary>
     [DataField]
     public DamageSpecifier RelocationDamage = new();
+
+    /// <summary>
+    ///     What shows where a re-localised mob vanishes and where it comes out.
+    /// </summary>
+    [DataField]
+    public ProtoId<KsRaidTravelEffectsPrototype> RelocationEffects = "KsRaidTravelEffectsDecoherence";
 
     /// <summary>
     ///     How long a re-localised mob is paralysed; what it held is dropped.

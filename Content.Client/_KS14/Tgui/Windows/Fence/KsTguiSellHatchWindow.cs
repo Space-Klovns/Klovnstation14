@@ -12,8 +12,9 @@ namespace Content.Client._KS14.Tgui.Windows.Fence;
 ///     The fence's sell hatch, laid out as tgui's status + list windows: a notice, a status Section with the scrip and
 ///         the totals, then one filling, scrolling Section listing what the player carries that sells, with All and
 ///         Sell selected in its title. Sell selected asks first (a second press, naming how many items go), and any
-///         change to the selection puts it back, so a press armed for one item never sells a list ticked since. Only shows and picks: the bound user interface builds the model and sends
-///         the sale. Rows are kept by item across rebuilds, so ticks and scroll survive them. Never narrower than the
+///         change to the selection puts it back, so a press armed for one item never sells a list ticked since. Only
+///         shows and picks: the bound user interface builds the model, asks the hatch what a selection pays
+///         (<see cref="OnSelectionChanged"/>, <see cref="SetSelectedTotal"/>) and sends the sale. Rows are kept by item across rebuilds, so ticks and scroll survive them. Never narrower than the
 ///         title buttons and a readable item name need in the current language and theme, and as tall as its contents
 ///         up to <see cref="MaxDefaultHeight"/> until the player resizes it.
 /// </summary>
@@ -37,21 +38,21 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
     private static readonly Vector2 BaseMinSize = new(360f, 200f);
 
     private readonly BoxContainer _root;
-    private readonly KsTguiSection _listSection;
-    private readonly KsTguiNoticeBox _closedNotice;
-    private readonly KsTguiLabeledListItem _balanceItem;
-    private readonly KsTguiAnimatedNumber _balanceNumber;
-    private readonly KsTguiLabeledListItem _selectedItem;
-    private readonly KsTguiLabeledListItem _everythingItem;
-    private readonly KsTguiCheckboxButton _selectAllButton;
-    private readonly KsTguiConfirmButton _sellSelectedButton;
-    private readonly KsTguiNoticeBox _emptyNotice;
-    private readonly KsTguiSellHatchRowList _rowsBox;
-    private readonly Label _hiddenLabel;
+    private KsTguiSection _listSection = default!; // set by the Build methods
+    private KsTguiNoticeBox _closedNotice = default!; // set by the Build methods
+    private KsTguiLabeledListItem _balanceItem = default!; // set by the Build methods
+    private KsTguiAnimatedNumber _balanceNumber = default!; // set by the Build methods
+    private KsTguiLabeledListItem _selectedItem = default!; // set by the Build methods
+    private KsTguiLabeledListItem _everythingItem = default!; // set by the Build methods
+    private KsTguiCheckboxButton _selectAllButton = default!; // set by the Build methods
+    private KsTguiConfirmButton _sellSelectedButton = default!; // set by the Build methods
+    private KsTguiNoticeBox _emptyNotice = default!; // set by the Build methods
+    private KsTguiSellHatchRowList _rowsBox = default!; // set by the Build methods
+    private Label _hiddenLabel = default!; // set by the Build methods
 
     private readonly Dictionary<EntityUid, KsTguiSellHatchRow> _rowsByUid = new();
     private readonly List<KsTguiSellHatchRow> _rows = new();
-    private readonly HashSet<EntityUid> _ticked = new();
+    private readonly KsSellHatchSelection _selection = new();
     private KsTguiSellHatchModel _model = new([], 0, null, null);
     private bool _rebuildPending;
     private bool _fitPending = true;
@@ -59,10 +60,12 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
     private float? _fittedHeight;
     private bool _fittedOnce;
 
-    /// <summary>
-    ///     What the armed Sell selected would sell, as uids sent; a selection that no longer matches puts it back.
-    /// </summary>
-    private List<EntityUid> _armedSale = new();
+    private string? _closedReason;
+    private int _selectedItemCount;
+    private int _selectedPriceScrip;
+    private int _everythingPriceScrip;
+    private int? _selectedScrip;
+    private int? _everythingScrip;
 
     /// <summary>
     ///     The player asked to sell these items.
@@ -74,6 +77,40 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
     ///         owner builds a new model and passes it to <see cref="Update"/>.
     /// </summary>
     public event Action? OnRebuildRequested;
+
+    /// <summary>
+    ///     The selection, or what is listed, changed: the owner may answer with <see cref="SetSelectedTotal"/> and
+    ///         <see cref="SetEverythingTotal"/>, the hatch's own sums, in place of the prices alone.
+    /// </summary>
+    public event Action? OnSelectionChanged;
+
+    /// <summary>
+    ///     The items a sale of the selection sends; a bag is one of them, however much it holds.
+    /// </summary>
+    public IReadOnlyList<EntityUid> SelectedSaleUids => _selection.SaleUids(_model.Rows);
+
+    /// <summary>
+    ///     The items a sale of everything listed sends.
+    /// </summary>
+    public IReadOnlyList<EntityUid> EverythingSaleUids => _model.Rows.Where(row => row.ParentRowUid == null).Select(row => row.Uid).ToList();
+
+    /// <summary>
+    ///     Shows what the hatch says a sale of the selection pays, until the selection next changes.
+    /// </summary>
+    public void SetSelectedTotal(int scrip)
+    {
+        _selectedScrip = scrip;
+        ShowTotals();
+    }
+
+    /// <summary>
+    ///     Shows what the hatch says a sale of everything listed pays, until the list next changes.
+    /// </summary>
+    public void SetEverythingTotal(int scrip)
+    {
+        _everythingScrip = scrip;
+        ShowTotals();
+    }
 
     public IReadOnlyList<KsTguiSellHatchRow> Rows => _rows;
 
@@ -118,9 +155,17 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
         };
         root.AddChild(_closedNotice);
 
+        root.AddChild(BuildStatusSection());
+        root.AddChild(BuildListSection());
+
+        ContentsContainer.AddChild(root);
+    }
+
+    private KsTguiSection BuildStatusSection()
+    {
         var statusList = new KsTguiLabeledList();
         _balanceItem = statusList.AddItem(Loc.GetString("ks-tgui-fence-hatch-scrip"));
-        _balanceNumber = new KsTguiAnimatedNumber { Format = FormatScrip };
+        _balanceNumber = new KsTguiAnimatedNumber { Format = FormatBalance };
         _balanceItem.AddChild(_balanceNumber);
         var totalsTooltip = Loc.GetString("ks-tgui-fence-hatch-totals-tooltip");
         _selectedItem = statusList.AddItem(Loc.GetString("ks-tgui-fence-hatch-selected"));
@@ -129,8 +174,11 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
         _everythingItem.Tooltip = totalsTooltip;
         var statusSection = new KsTguiSection { Title = Loc.GetString("ks-tgui-fence-hatch-status") };
         statusSection.AddChild(statusList);
-        root.AddChild(statusSection);
+        return statusSection;
+    }
 
+    private KsTguiSection BuildListSection()
+    {
         _selectAllButton = new KsTguiCheckboxButton
         {
             Text = Loc.GetString("ks-tgui-fence-hatch-select-all"),
@@ -143,7 +191,7 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
             Text = Loc.GetString("ks-tgui-fence-hatch-sell-selected"),
             ConfirmIcon = KsTguiIcons.Check,
         };
-        _sellSelectedButton.OnPressed += _ => OnSellSelectedPressed();
+        _sellSelectedButton.OnArmed += () => _selection.SnapshotArmedSale(_model.Rows);
         _sellSelectedButton.Confirmed += SellSelected;
         // Apart in both themes: tgui's own 2px button margin is not in Baron's.
         var actions = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 4 };
@@ -170,9 +218,7 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
         _hiddenLabel = new Label { FontColorOverride = KsTguiPalettes.Label, Visible = false };
         listBody.AddChild(_hiddenLabel);
         listSection.AddChild(listBody);
-        root.AddChild(listSection);
-
-        ContentsContainer.AddChild(root);
+        return listSection;
     }
 
     /// <summary>
@@ -272,7 +318,8 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
     public void Update(KsTguiSellHatchModel model)
     {
         _model = model;
-        var closedReason = model.SellRate == null ? Loc.GetString("ks-extraction-fence-closed") : null;
+        var closedReason = _closedReason = model.SellRate == null ? Loc.GetString("ks-extraction-fence-closed") : null;
+        _everythingScrip = null;
 
         var listed = new HashSet<EntityUid>(model.Rows.Count);
         _rows.Clear();
@@ -302,7 +349,7 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
         {
             _rowsByUid[uid].Orphan();
             _rowsByUid.Remove(uid);
-            _ticked.Remove(uid);
+            _selection.Forget(uid);
         }
 
         // In the model's order, moving only what is out of place.
@@ -336,110 +383,57 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
         _balanceNumber.Value = shownBalance;
     }
 
-    private string FormatScrip(float value)
+    private static string FormatBalance(float value)
     {
-        var scrip = (int) MathF.Round(value);
-        return Loc.GetString("ks-tgui-fence-hatch-price",
-            ("scrip", scrip),
-            ("currency", Loc.GetString("ks-extraction-fence-currency", ("amount", scrip))));
+        return KsSellHatchText.FormatScrip((int) MathF.Round(value));
     }
 
     private void OnRowCheckedChanged(KsTguiSellHatchRow row, bool isChecked)
     {
-        if (isChecked)
-            _ticked.Add(row.Uid);
-        else
-            _ticked.Remove(row.Uid);
-
+        _selection.Tick(row.Uid, isChecked);
         RefreshSelection();
     }
 
     private void SetAllTicked(bool isChecked)
     {
-        _ticked.Clear();
         if (isChecked)
-        {
-            foreach (var row in _rows)
-            {
-                _ticked.Add(row.Uid);
-            }
-        }
+            _selection.TickAll(_model.Rows);
+        else
+            _selection.Clear();
 
         RefreshSelection();
     }
 
-    /// <summary>
-    ///     The rows the player ticked, and those a ticked row above takes along (<paramref name="covered"/>).
-    /// </summary>
-    private List<KsTguiSellHatchRowModel> SelectedRows(HashSet<EntityUid> covered)
-    {
-        var selected = new List<KsTguiSellHatchRowModel>();
-        foreach (var rowModel in _model.Rows)
-        {
-            if (_ticked.Contains(rowModel.Uid) || covered.Contains(rowModel.Uid))
-                selected.Add(rowModel);
-        }
-
-        return selected;
-    }
-
     private void RefreshSelection()
     {
-        var covered = _model.CoveredBy(_ticked);
+        var covered = _selection.CoveredBy(_model.Rows);
         foreach (var row in _rows)
         {
-            row.SetChecked(_ticked.Contains(row.Uid), covered.Contains(row.Uid));
+            row.SetChecked(_selection.Ticked.Contains(row.Uid), covered.Contains(row.Uid));
         }
 
-        var selected = SelectedRows(covered);
-        var selectedSummary = Summary(selected, out var selectedItemCount);
-        _selectedItem.Text = selectedSummary;
-        _everythingItem.Text = Summary(_model.Rows, out _);
+        var selected = _selection.SelectedRows(_model.Rows, covered);
+        _selectedScrip = null;
+        _selectedItemCount = selected.Count;
+        _selectedPriceScrip = _model.ScripFor(selected);
+        _everythingPriceScrip = _model.ScripFor(_model.Rows);
+        ShowTotals();
         _selectAllButton.Checked = _rows.Count > 0 && selected.Count == _rows.Count;
 
-        var shut = _model.SellRate == null;
-        var closedReason = shut ? Loc.GetString("ks-extraction-fence-closed") : null;
-        _sellSelectedButton.Disabled = shut || selected.Count == 0;
-        _sellSelectedButton.ToolTip = closedReason ?? (selected.Count == 0 ? Loc.GetString("ks-tgui-fence-hatch-nothing-selected") : null);
+        _sellSelectedButton.Disabled = _closedReason != null || selected.Count == 0;
+        _sellSelectedButton.ToolTip = _closedReason ?? (selected.Count == 0 ? Loc.GetString("ks-tgui-fence-hatch-nothing-selected") : null);
         _sellSelectedButton.ConfirmText = Loc.GetString("ks-tgui-fence-hatch-sell-selected-confirm",
-            ("count", selectedItemCount));
-        if (_sellSelectedButton.Armed && (_sellSelectedButton.Disabled || !SaleUids().SequenceEqual(_armedSale)))
+            ("count", selected.Count));
+        if (_sellSelectedButton.Armed && (_sellSelectedButton.Disabled || !_selection.MatchesArmedSale(_model.Rows)))
             _sellSelectedButton.Disarm();
+
+        OnSelectionChanged?.Invoke();
     }
 
-    private string Summary(IReadOnlyCollection<KsTguiSellHatchRowModel> rows, out int itemCount)
+    private void ShowTotals()
     {
-        var scrip = _model.ScripFor(rows, out itemCount);
-        return Loc.GetString("ks-tgui-fence-hatch-summary",
-            ("count", itemCount),
-            ("scrip", scrip),
-            ("currency", Loc.GetString("ks-extraction-fence-currency", ("amount", scrip))));
-    }
-
-    /// <summary>
-    ///     The ticked rows that no ticked row above takes along: a bag is sent alone and sells with everything in it, so
-    ///         a full bag stays one item of the message, however much loot it holds.
-    /// </summary>
-    private List<EntityUid> SaleUids()
-    {
-        var covered = _model.CoveredBy(_ticked);
-        var uids = new List<EntityUid>();
-        foreach (var rowModel in _model.Rows)
-        {
-            if (_ticked.Contains(rowModel.Uid) && !covered.Contains(rowModel.Uid))
-                uids.Add(rowModel.Uid);
-        }
-
-        return uids;
-    }
-
-    /// <summary>
-    ///     Runs after the button's own press handler: a press that armed it remembers what it was armed for.
-    /// </summary>
-    private void OnSellSelectedPressed()
-    {
-        if (_sellSelectedButton.Armed)
-            _armedSale = SaleUids();
+        _selectedItem.Text = KsSellHatchText.Summary(_selectedItemCount, _selectedScrip ?? _selectedPriceScrip);
+        _everythingItem.Text = KsSellHatchText.Summary(_model.Rows.Count, _everythingScrip ?? _everythingPriceScrip);
     }
 
     /// <summary>
@@ -448,11 +442,11 @@ public sealed class KsTguiSellHatchWindow : FancyWindow
     /// </summary>
     private void SellSelected()
     {
-        var uids = SaleUids();
+        var uids = _selection.SaleUids(_model.Rows);
         if (uids.Count == 0)
             return;
 
-        _ticked.Clear();
+        _selection.Clear();
         RefreshSelection();
         OnSell?.Invoke(uids);
     }

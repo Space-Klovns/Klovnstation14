@@ -1,11 +1,16 @@
 using Content.Server.Wires;
 using Content.Shared._KS14.MassDriver;
 using Content.Shared._KS14.MassDriver.Components;
+using Content.Shared._KS14.MassDriver.EntitySystems;
 using Content.Shared.Wires;
 
 namespace Content.Server._KS14.MassDriver.EntitySystems;
 
-public sealed partial class MassDriverSecurityWireAction : ComponentWireAction<MassDriverComponent>
+/// <summary>
+///     The mass driver's security wire. Intact, the driver is not hacked; cutting it hacks the driver, mending
+///         restores it, and pulsing it flips the state for <see cref="Delay"/> seconds.
+/// </summary>
+public sealed partial class MassDriverSecurityWireAction : BaseToggleWireAction
 {
     public override Color Color { get; set; } = Color.DarkRed;
     public override string Name { get; set; } = "wire-name-security";
@@ -13,45 +18,35 @@ public sealed partial class MassDriverSecurityWireAction : ComponentWireAction<M
     [DataField("pulseTimeout")]
     private int _pulseTimeout = 30;
 
-    public override StatusLightState? GetLightState(Wire wire, MassDriverComponent component) => component.Hacked ? StatusLightState.Off : StatusLightState.On;
-    public override object StatusKey => SecurityWireActionKey.Status;
+    private SharedMassDriverSystem _massDriverSystem = default!;
 
-    public override bool Cut(EntityUid user, Wire wire, MassDriverComponent component)
+    public override object? StatusKey => SecurityWireActionKey.Status;
+    public override object? TimeoutKey { get; } = SecurityWireActionKey.PulseCancel;
+    public override int Delay => _pulseTimeout;
+
+    public override void Initialize()
     {
-        WiresSystem.TryCancelWireAction(wire.Owner, PulseTimeoutKey.Key);
-        component.Hacked = true;
+        base.Initialize();
 
-        return true;
+        _massDriverSystem = EntityManager.System<SharedMassDriverSystem>();
     }
 
-    public override bool Mend(EntityUid user, Wire wire, MassDriverComponent component)
+    public override StatusLightState? GetLightState(Wire wire)
     {
-        component.Hacked = false;
-
-        return true;
+        return EntityManager.TryGetComponent(wire.Owner, out MassDriverComponent? driver) && !driver.Hacked
+            ? StatusLightState.On
+            : StatusLightState.Off;
     }
 
-    public override void Pulse(EntityUid user, Wire wire, MassDriverComponent component)
+    /// <param name="setting">True when the wire is intact, which leaves the driver unhacked.</param>
+    public override void ToggleValue(EntityUid owner, bool setting)
     {
-        component.Hacked = true;
-        WiresSystem.StartWireAction(wire.Owner, _pulseTimeout, PulseTimeoutKey.Key, new TimedWireEvent(AwaitPulseCancel, wire));
+        if (EntityManager.TryGetComponent(owner, out MassDriverComponent? driver))
+            _massDriverSystem.SetHacked((owner, driver), !setting);
     }
 
-    public override void Update(Wire wire)
+    public override bool GetValue(EntityUid owner)
     {
-        if (!IsPowered(wire.Owner))
-            WiresSystem.TryCancelWireAction(wire.Owner, PulseTimeoutKey.Key);
-    }
-
-    private void AwaitPulseCancel(Wire wire)
-    {
-        if (!wire.IsCut
-            && EntityManager.TryGetComponent<MassDriverComponent>(wire.Owner, out var driver))
-            driver.Hacked = false;
-    }
-
-    private enum PulseTimeoutKey : byte
-    {
-        Key
+        return EntityManager.TryGetComponent(owner, out MassDriverComponent? driver) && !driver.Hacked;
     }
 }

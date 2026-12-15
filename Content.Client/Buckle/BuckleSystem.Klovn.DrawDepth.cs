@@ -27,10 +27,16 @@ internal sealed partial class BuckleSystem
             return;
         }
 
-        // True screen position, or close enough.
-        var angle = _xformSystem.GetWorldRotation(strapUid) + _eye.CurrentEye.Rotation;
-        if (angle.GetCardinalDir() == Direction.North)
+        // Refreshed from now on whenever the strap turns on the screen, whoever turns it: the eye, its grid, itself.
+        _ksDrawDepthSystem.EnsureScreenFacing(strapUid);
+        if (_ksDrawDepthSystem.GetScreenDirection(strapUid) == Direction.North)
             args.LimitBelow(strapSprite.DrawDepth - 1);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnStrapKsScreenFacingChanged(Entity<StrapComponent> ent, ref KsScreenFacingChangedEvent args)
+    {
+        KsRefreshBuckledDrawDepths(ent);
     }
 
     /// <summary>

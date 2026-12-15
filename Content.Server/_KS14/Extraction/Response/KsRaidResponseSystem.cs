@@ -44,10 +44,10 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
     [Dependency] private KsRaidPowerSystem _raidPowerSystem = default!;
     [Dependency] private KsRaidPopulationSystem _raidPopulationSystem = default!;
+    [Dependency] private KsExtractionRuleSystem _extractionRuleSystem = default!;
     [Dependency] private EntityQuery<KsRaidResponseComponent> _responseQuery = default!;
     [Dependency] private EntityQuery<KsRaidResponseStateComponent> _stateQuery = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
-    [Dependency] private EntityQuery<KsExtractionRuleComponent> _ruleQuery = default!;
     [Dependency] private EntityQuery<KsRaidPowerComponent> _raidPowerQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
@@ -95,25 +95,6 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
         }
 
         UnwatchItems(args.RaidMapUid);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnDeployed(ref KsRaidDeployedEvent args)
-    {
-        if (_stateQuery.TryComp(args.RaidMapUid, out var stateComponent))
-            stateComponent.Contractors.Add(args.MobUid);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnExtracted(ref KsRaidExtractedEvent args)
-    {
-        // The rule has one raid map at a time, besides one being purged.
-        var query = EntityQueryEnumerator<KsRaidResponseStateComponent>();
-        while (query.MoveNext(out var stateComponent))
-        {
-            if (stateComponent.RuleUid == args.RuleUid)
-                stateComponent.Contractors.Remove(args.MobUid);
-        }
     }
 
     public override void Update(float frameTime)
@@ -175,7 +156,7 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
 
         UnwatchItems(raid.Owner);
 
-        if (!force && GetTimeRemaining(stateComponent.RuleUid) is { } remaining && remaining < responseComponent.MinRemaining)
+        if (!force && _extractionRuleSystem.GetTimeRemaining(stateComponent.RuleUid) is { } remaining && remaining < responseComponent.MinRemaining)
         {
             stateComponent.Phase = KsRaidResponsePhase.Off;
             Log.Info($"Raid response trigger {triggerIndex} on {ToPrettyString(raid.Owner)} came with {remaining} left; no response this raid.");
@@ -192,17 +173,6 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
         var ev = new KsRaidResponseTriggeredEvent(stateComponent.RuleUid, raid.Owner, triggerIndex, stateComponent.ArriveAt);
         RaiseLocalEvent(ref ev);
         return true;
-    }
-
-    /// <summary>
-    ///     The open raid's time left; null when the rule is not in a raid.
-    /// </summary>
-    private TimeSpan? GetTimeRemaining(EntityUid ruleUid)
-    {
-        if (!_ruleQuery.TryComp(ruleUid, out var ruleComponent) || ruleComponent.Phase != KsRaidPhase.Active)
-            return null;
-
-        return ruleComponent.PhaseEnd - _gameTiming.CurTime;
     }
 
     /// <summary>

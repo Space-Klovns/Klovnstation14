@@ -1,3 +1,5 @@
+using Content.Shared._KS14.Extraction.Purge;
+
 namespace Content.Server._KS14.Extraction.Purge;
 
 /// <summary>
@@ -7,6 +9,12 @@ namespace Content.Server._KS14.Extraction.Purge;
 [RegisterComponent, Access(typeof(KsRaidPurgeLightsSystem))]
 public sealed partial class KsRaidPurgeLightingComponent : Component
 {
+    /// <summary>
+    ///     The clock's sequence, looked up once when this was added, so no tick indexes the prototype.
+    /// </summary>
+    [ViewVariables]
+    public KsRaidPurgeSequencePrototype Sequence = default!;
+
     /// <summary>
     ///     The index of the stage whose look the lights have, as <c>KsRaidPurgeSequencePrototype.GetStage</c> gives it;
     ///         -1 before the first.

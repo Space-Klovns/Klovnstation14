@@ -1,5 +1,5 @@
+using Content.Client._KS14.Vendors;
 using Content.Shared._KS14.Extraction.Scoring;
-using Content.Shared._RMC14.Vendors;
 using Content.Shared.Stacks;
 using Robust.Client.Player;
 using Robust.Shared.Containers;
@@ -12,7 +12,7 @@ namespace Content.Client._KS14.Extraction.Scoring;
 ///         or out of anything they carry, a loot stamp or stack count on something they carry, the hatch's rate, and
 ///         their scrip. The window rebuilds once in its next frame, however many arrive.
 /// </summary>
-public sealed partial class KsRaidSellPointSystem : SharedKsRaidSellPointSystem
+public sealed partial class KsRaidSellPointSystem : KsSharedRaidSellPointSystem
 {
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private SharedUserInterfaceSystem _uiSystem = default!;
@@ -26,16 +26,16 @@ public sealed partial class KsRaidSellPointSystem : SharedKsRaidSellPointSystem
     }
 
     [SubscribeLocalEvent]
-    private void OnVendorUserAfterState(Entity<CMVendorUserComponent> vendorUser, ref AfterAutoHandleStateEvent args)
+    private void OnKsVendorUserStateChanged(ref KsVendorUserStateChangedEvent args)
     {
-        if (vendorUser.Owner == _playerManager.LocalEntity)
+        if (args.VendorUser.Owner == _playerManager.LocalEntity)
             RefreshOpenWindows();
     }
 
     [SubscribeLocalEvent]
-    private void OnLootAfterState(Entity<KsRaidLootComponent> loot, ref AfterAutoHandleStateEvent args)
+    private void OnKsRaidLootStateChanged(ref KsRaidLootStateChangedEvent args)
     {
-        RefreshIfCarried(loot.Owner);
+        RefreshIfCarried(args.Loot.Owner);
     }
 
     // StackCountChangedEvent is a by-value class event, so no Entity<T> handler (RA0054).

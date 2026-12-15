@@ -59,8 +59,9 @@ public sealed partial class KsRaidSellBountyGenerator : KsRaidMissionGenerator
         {
             var item = args.Random.PickAndTake(candidates);
             output.Add(new KsRaidMissionEntry(
-                new KsRaidSellItemObjective { Item = item, RaidIndex = args.RaidIndex },
-                PremiumReward != null && args.Random.Prob(PremiumChance) ? PremiumReward : Reward));
+                new KsRaidSellItemObjective { Item = item, RaidStamp = args.RaidStamp },
+                PremiumReward != null && args.Random.Prob(PremiumChance) ? PremiumReward : Reward,
+                Policy));
         }
     }
 
@@ -78,7 +79,7 @@ public sealed partial class KsRaidSellBountyGenerator : KsRaidMissionGenerator
         while (query.MoveNext(out var uid, out var lootComponent, out var transformComponent, out var metaData))
         {
             if (transformComponent.MapUid != args.RaidMapUid
-                || lootComponent.RaidIndex != args.RaidIndex
+                || lootComponent.RaidStamp != args.RaidStamp
                 || lootComponent.LootUnits <= 0
                 || lootComponent.UnitPrice < MinUnitPrice
                 || metaData.EntityPrototype is not { } prototype)

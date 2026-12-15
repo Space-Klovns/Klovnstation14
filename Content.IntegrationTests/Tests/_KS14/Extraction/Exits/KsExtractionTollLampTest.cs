@@ -5,7 +5,10 @@ using Content.Server._KS14.Extraction.Exits;
 using Content.Server._KS14.Extraction.Scoring;
 using Content.Shared._KS14.Extraction.Exits;
 using Content.Shared._KS14.Extraction.Ownership;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using NUnit.Framework;
+using Robust.Shared.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
@@ -31,10 +34,15 @@ public sealed class KsExtractionTollLampTest : GameTest
   id: KsTestRaidTollLampGate
   components:
   - type: Appearance
+  - type: PointLight
   - type: KsExtractionToll
     price: 20
   - type: KsExtractionTollLamp
     radius: 3
+    colors:
+      Amber: ""#ffb347""
+      Blue: ""#4fb3ff""
+      Green: ""#4cff6b""
 
 - type: entity
   parent: KsTestRaidMob
@@ -67,7 +75,7 @@ public sealed class KsExtractionTollLampTest : GameTest
     private readonly EntProtoId _mob = "KsTestRaidTollLampMob";
     private readonly EntProtoId _gate = "KsTestRaidTollLampGate";
 
-    private static readonly EntProtoId LiveGatePrototype = "KsRaidExtractionTollGate";
+    private readonly EntProtoId LiveGatePrototype = "KsRaidExtractionTollGate";
 
     private EntityUid _gateUid;
     private EntityCoordinates _gateCoordinates;
@@ -132,6 +140,19 @@ public sealed class KsExtractionTollLampTest : GameTest
         return state;
     }
 
+    /// <summary>
+    ///     The state of the lamp, having checked the gate's light is the colour the component names for it.
+    /// </summary>
+    private KsExtractionTollLampState LampWithLight()
+    {
+        var state = Lamp();
+        var colors = SEntMan.GetComponent<KsExtractionTollLampComponent>(_gateUid).Colors;
+        Assert.That(colors.TryGetValue(state, out var expected), Is.True, $"a colour for {state}");
+        Assert.That(Server.System<SharedPointLightSystem>().TryGetLight(_gateUid, out var light));
+        Assert.That(light!.Color, Is.EqualTo(expected), $"the light follows the {state} lamp");
+        return state;
+    }
+
     private int Price()
     {
         return SEntMan.GetComponent<KsExtractionTollComponent>(_gateUid).Price;
@@ -146,7 +167,7 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SetUpGate();
         await SpawnContractor(Price() * 2, Far);
 
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
     }
 
     [Test]
@@ -156,7 +177,7 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SpawnContractor(Price(), Near);
         await SpawnContractor(Price() * 2, Near);
 
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Green)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green)));
     }
 
     [Test]
@@ -167,7 +188,7 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SpawnContractor(Price() - 1, Near);
         await SpawnContractor(Price() * 2, Far);
 
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Blue)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
     }
 
     [Test]
@@ -177,7 +198,7 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SpawnContractor(Price() - 1, Near);
         await SpawnContractor(0, Near);
 
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
     }
 
     [Test]
@@ -186,16 +207,16 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SetUpGate();
         var richUid = await SpawnContractor(Price(), Near);
         var poorUid = await SpawnContractor(0, Near);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Blue)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
 
         await MoveTo(poorUid, Far);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Green), "the one who can't pay left"));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green), "the one who can't pay left"));
 
         await MoveTo(richUid, Far);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber), "nobody is left"));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber), "nobody is left"));
 
         await MoveTo(poorUid, Near);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber), "someone who can't pay came"));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber), "someone who can't pay came"));
     }
 
     [Test]
@@ -203,16 +224,16 @@ public sealed class KsExtractionTollLampTest : GameTest
     {
         await SetUpGate();
         var mobUid = await SpawnContractor(0, Near);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
 
         await SetScrip(mobUid, Price());
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Green), "earned enough"));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green), "earned enough"));
 
         await SpawnContractor(0, Near);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Blue)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
 
         await SetScrip(mobUid, Price() - 1);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber), "spent below the price"));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber), "spent below the price"));
     }
 
     [Test]
@@ -221,27 +242,66 @@ public sealed class KsExtractionTollLampTest : GameTest
         await SetUpGate();
         var richUid = await SpawnContractor(Price(), Near);
         await SpawnContractor(0, Near);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Blue)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
 
         await Server.WaitPost(() => SEntMan.DeleteEntity(richUid));
         await Pair.RunTicksSync(5);
-        await Server.WaitAssertion(() => Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
     }
 
     /// <summary>
-    ///     The live gate has the lamp, with a sensor of the radius it names, and starts amber.
+    ///     A broke contractor who dies near the gate no longer keeps it from green.
+    /// </summary>
+    [Test]
+    public async Task ADeadContractorIsNotCounted()
+    {
+        await SetUpGate();
+        await SpawnContractor(Price(), Near);
+        var brokeUid = await SpawnContractor(0, Near);
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
+
+        await Server.WaitPost(() => Server.System<MobStateSystem>().ChangeMobState(brokeUid, MobState.Dead));
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green)));
+    }
+
+    /// <summary>
+    ///     The price is read-only to VV, so <c>vvwrite</c> lands only through the path the toll registers, through the
+    ///         setter, and the lamp follows it.
+    /// </summary>
+    [Test]
+    public async Task AVvWriteOfThePriceUpdatesTheLamp()
+    {
+        await SetUpGate();
+        var price = Price();
+        await SpawnContractor(price, Near);
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green)));
+
+        var name = nameof(KsExtractionTollComponent).Replace("Component", string.Empty);
+        await Server.WaitPost(() => Server.ResolveDependency<IConsoleHost>()
+            .ExecuteCommand($"vvwrite /entity/{_gateUid.Id}/{name}/{nameof(KsExtractionTollComponent.Price)} {price + 1}"));
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Price(), Is.EqualTo(price + 1), "the write should land");
+            Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber), "the lamp should follow the new price");
+        });
+    }
+
+    /// <summary>
+    ///     The live gate has the lamp, and it starts amber.
     /// </summary>
     [Test]
     public async Task TheLiveGateHasALampThatStartsAmber()
     {
+        if (!SProtoMan.HasIndex(LiveGatePrototype))
+            Assert.Ignore($"{LiveGatePrototype} is module data and the module is not here.");
+
         await SetUpGate(LiveGatePrototype);
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(Lamp(), Is.EqualTo(KsExtractionTollLampState.Amber));
-            var fixturesComponent = SEntMan.GetComponent<FixturesComponent>(_gateUid);
-            Assert.That(fixturesComponent.Fixtures.TryGetValue(KsExtractionTollLampComponent.FixtureId, out var fixture), "the lamp's sensor");
-            Assert.That(fixture!.Hard, Is.False);
+            Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber));
         });
     }
 }

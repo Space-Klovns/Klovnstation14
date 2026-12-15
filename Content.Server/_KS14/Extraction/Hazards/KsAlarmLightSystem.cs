@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Light;
 using Robust.Server.GameObjects;
 
 namespace Content.Server._KS14.Extraction.Hazards;
@@ -5,11 +6,12 @@ namespace Content.Server._KS14.Extraction.Hazards;
 /// <summary>
 ///     Alarms taking over lights: a tripwire turning the lights around it red, the purge turning the whole facility red.
 ///         Each holder sets the look it wants; the light shows the last one set, and goes back to its own colour and
-///         energy when the last holder lets go. Only colour and energy change: a light that is out stays out.
+///         energy when the last holder lets go. Only colour (of the light and its lamp sprite, by appearance) and energy change: a light that is out stays out.
 /// </summary>
 public sealed partial class KsAlarmLightSystem : EntitySystem
 {
     [Dependency] private SharedPointLightSystem _pointLightSystem = default!;
+    [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private EntityQuery<KsAlarmLitComponent> _alarmLitQuery = default!;
     [Dependency] private EntityQuery<PointLightComponent> _pointLightQuery = default!;
 
@@ -29,7 +31,9 @@ public sealed partial class KsAlarmLightSystem : EntitySystem
             alarmLitComponent.OriginalEnergy = pointLightComponent.Energy;
         }
 
-        alarmLitComponent.Holders[holderUid] = look;
+        // A holder that sets its look again becomes the last.
+        alarmLitComponent.Holders.RemoveAll(held => held.Holder == holderUid);
+        alarmLitComponent.Holders.Add((holderUid, look));
         Apply((lightUid, alarmLitComponent, pointLightComponent), look);
         return true;
     }
@@ -42,14 +46,15 @@ public sealed partial class KsAlarmLightSystem : EntitySystem
     {
         if (TerminatingOrDeleted(lightUid)
             || !_alarmLitQuery.TryComp(lightUid, out var alarmLitComponent)
-            || !alarmLitComponent.Holders.Remove(holderUid))
+            || alarmLitComponent.Holders.RemoveAll(held => held.Holder == holderUid) == 0)
             return;
 
         _pointLightQuery.TryComp(lightUid, out var pointLightComponent);
-        foreach (var (_, look) in alarmLitComponent.Holders)
+        if (alarmLitComponent.Holders.Count > 0)
         {
+            // The last holder left is the one that set its look last.
             if (pointLightComponent != null)
-                Apply((lightUid, alarmLitComponent, pointLightComponent), look);
+                Apply((lightUid, alarmLitComponent, pointLightComponent), alarmLitComponent.Holders[^1].Look);
 
             return;
         }
@@ -58,6 +63,7 @@ public sealed partial class KsAlarmLightSystem : EntitySystem
         {
             _pointLightSystem.SetColor(lightUid, alarmLitComponent.OriginalColor, pointLightComponent);
             _pointLightSystem.SetEnergy(lightUid, alarmLitComponent.OriginalEnergy, pointLightComponent);
+            _appearanceSystem.SetData(lightUid, KsAlarmLightVisuals.LampColor, alarmLitComponent.OriginalColor);
         }
 
         RemComp<KsAlarmLitComponent>(lightUid);
@@ -66,6 +72,7 @@ public sealed partial class KsAlarmLightSystem : EntitySystem
     private void Apply(Entity<KsAlarmLitComponent, PointLightComponent> light, KsAlarmLightLook look)
     {
         _pointLightSystem.SetColor(light.Owner, look.Color, light.Comp2);
+        _appearanceSystem.SetData(light.Owner, KsAlarmLightVisuals.LampColor, look.Color);
         _pointLightSystem.SetEnergy(light.Owner, light.Comp1.OriginalEnergy * look.EnergyFactor, light.Comp2);
     }
 }

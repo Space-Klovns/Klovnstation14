@@ -1,7 +1,10 @@
+using System.Linq;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Procedural;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Extraction.Hazards;
 
@@ -11,6 +14,14 @@ namespace Content.Server._KS14.Extraction.Hazards;
 /// </summary>
 public sealed partial class KsRaidHazardSystem : EntitySystem
 {
+    /// <summary>
+    ///     What turns a tile direction into the rotation of a sprite that faces it.
+    /// </summary>
+    internal static readonly Angle WorldVecOffset = KsTileMath.FacingOffset;
+
+    [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
+
     /// <summary>
     ///     Places every hazard the theme asks for, after the power plant and the security fixtures and before the
     ///         population, which keeps off <see cref="KsRaidHazardComponent.ReservedTiles"/>. Never fails the attempt:
@@ -31,51 +42,36 @@ public sealed partial class KsRaidHazardSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The groups the hazards of a zone are counted per: each sector of a quartered map, with the zone drawn for it;
-    ///         the rooms of the belt and the core by zone; and on a map with no sectors, the rooms of every zone. Gate
-    ///         rooms are in none. Sorted by zone, then by first room.
+    ///     Walks the groups in order, drawing each group's count from <paramref name="random"/> before
+    ///         <paramref name="placeGroup"/> places that many, and tallies what was placed per zone. A group's count is
+    ///         drawn whatever the earlier groups came to, so the random stream does not depend on them.
     /// </summary>
-    public List<(int Zone, List<int> Rooms)> GetGroups(KsRaidMapComponent raidMap)
+    /// <param name="settingsOfZone">The zone's settings, or null if the zone has none: its groups draw nothing.</param>
+    /// <param name="placeGroup">Places up to the count in the group; returns how many it placed.</param>
+    internal static Dictionary<int, int> PlacePerGroup<TSettings>(
+        List<(int Zone, List<int> Rooms)> groups,
+        Func<int, TSettings?> settingsOfZone,
+        System.Random random,
+        Func<int, TSettings, int, int> placeGroup)
+        where TSettings : KsRaidPerGroupSettings
     {
-        var groups = new List<(int Zone, List<int> Rooms)>();
-        var byZone = new SortedDictionary<int, List<int>>();
-
-        for (var roomIndex = 0; roomIndex < raidMap.Rooms.Count; roomIndex++)
+        var perZone = new Dictionary<int, int>();
+        for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
         {
-            var room = raidMap.Rooms[roomIndex];
-            if (room.Role == KsRaidRoomRole.Gate)
+            var zone = groups[groupIndex].Zone;
+            if (settingsOfZone(zone) is not { } settings)
                 continue;
 
-            // A sector's rooms are grouped by the sector, below.
-            if (raidMap.Sectors.Count != 0 && room.Sector >= 0 && room.Ring == KsRaidRing.Outer)
-                continue;
-
-            if (!byZone.TryGetValue(room.Zone, out var zoneRooms))
-            {
-                zoneRooms = new List<int>();
-                byZone[room.Zone] = zoneRooms;
-            }
-
-            zoneRooms.Add(roomIndex);
+            var placed = placeGroup(groupIndex, settings, settings.Roll(random));
+            if (placed > 0)
+                perZone[zone] = perZone.GetValueOrDefault(zone) + placed;
         }
 
-        foreach (var sector in raidMap.Sectors)
-        {
-            if (sector.Rooms.Count != 0)
-                groups.Add((sector.Zone, new List<int>(sector.Rooms)));
-        }
+        return perZone;
+    }
 
-        foreach (var (zone, zoneRooms) in byZone)
-        {
-            groups.Add((zone, zoneRooms));
-        }
-
-        groups.Sort((left, right) =>
-        {
-            var byZoneOrder = left.Zone.CompareTo(right.Zone);
-            return byZoneOrder != 0 ? byZoneOrder : left.Rooms[0].CompareTo(right.Rooms[0]);
-        });
-
-        return groups;
+    internal static string DescribePerZone(Dictionary<int, int> perZone)
+    {
+        return string.Join(", ", perZone.OrderBy(pair => pair.Key).Select(pair => $"zone {pair.Key}: {pair.Value}"));
     }
 }

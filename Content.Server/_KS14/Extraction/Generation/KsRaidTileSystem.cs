@@ -1,7 +1,9 @@
 using System.Numerics;
+using Content.Server._KS14.Extraction.Power;
+using Content.Server._KS14.Procedural;
 using Content.Shared._KS14.Procedural;
+using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
-using Content.Shared.Physics;
 using Content.Shared.Tag;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
@@ -10,30 +12,33 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.Extraction.Generation;
 
 /// <summary>
-///     What stands on a tile of the facility, as far as a walking mob is concerned.
+///     What stands on a tile of the facility, as far as a walking mob is concerned: the bits of
+///         <see cref="KsTileWalkFlags"/> (the one walkability rule), read through <see cref="KsRaidTileSystem.ClassifyTiles"/>.
 /// </summary>
 [Flags]
 public enum KsRaidTileFlags : byte
 {
     None = 0,
 
-    /// <summary>
-    ///     Nothing anchored on it that a standing mob would collide with.
-    /// </summary>
-    Free = 1 << 0,
+    /// <inheritdoc cref="KsTileWalkFlags.Free"/>
+    Free = (byte) KsTileWalkFlags.Free,
 
-    Door = 1 << 1,
+    Door = (byte) KsTileWalkFlags.Door,
 
-    /// <summary>
-    ///     Something anchored on it that stops a mob, other than a door: a wall, a machine.
-    /// </summary>
-    Blocked = 1 << 2,
+    /// <inheritdoc cref="KsTileWalkFlags.Blocked"/>
+    Blocked = (byte) KsTileWalkFlags.Blocked,
 
-    /// <summary>
-    ///     Set with <see cref="Blocked"/> when what stops the mob is a real wall or window
-    ///         (<see cref="KsRaidTileSystem.WallTags"/>): the only thing a wall fixture is hung on.
-    /// </summary>
-    Wall = 1 << 3,
+    /// <inheritdoc cref="KsTileWalkFlags.Wall"/>
+    /// <remarks>
+    ///     The wall tags are <see cref="KsRaidTileSystem.WallTags"/>.
+    /// </remarks>
+    Wall = (byte) KsTileWalkFlags.Wall,
+
+    /// <inheritdoc cref="KsTileWalkFlags.Climbable"/>
+    /// <remarks>
+    ///     <see cref="KsRaidTileSystem.IsWalkable"/> still reads a climbable tile as solid.
+    /// </remarks>
+    Climbable = (byte) KsTileWalkFlags.Climbable,
 }
 
 /// <summary>
@@ -45,6 +50,7 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
+    [Dependency] private EntityQuery<ClimbableComponent> _climbableQuery = default!;
     [Dependency] private TagSystem _tagSystem = default!;
 
     /// <summary>
@@ -130,20 +136,22 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The area of a tile of a sectored map: -2 the core's square, -1 the belt, else the sector (0 north-east, 1
-    ///         north-west, 2 south-west, 3 south-east; 4 outside the belt of an unquartered map).
+    ///     The area of a tile of a sectored map: <see cref="KsRaidDistricts.Core"/> the core's square,
+    ///         <see cref="KsRaidDistricts.Belt"/> the belt, else the sector (0 north-east, 1 north-west, 2 south-west,
+    ///         3 south-east; <see cref="KsRaidDistricts.Outside"/> outside the belt of an unquartered map). The areas
+    ///         that are districts carry the district's number.
     /// </summary>
     public static int GetArea(KsRaidMapComponent raidMapComponent, Vector2i tile)
     {
         var core = raidMapComponent.CoreBounds!.Value;
         if (core.ContainsTile(tile))
-            return -2;
+            return KsRaidDistricts.Core;
 
         if (raidMapComponent.BeltBounds!.Value.ContainsTile(tile))
-            return -1;
+            return KsRaidDistricts.Belt;
 
         if (raidMapComponent.Sectors.Count == 0)
-            return 4;
+            return KsRaidDistricts.Outside;
 
         // The axes through the core's centre, as the dungeon's sectors (KsDungeonSectors.Centre).
         var east = tile.X >= (core.Left + core.Right) / 2;
@@ -151,49 +159,41 @@ public sealed partial class KsRaidTileSystem : EntitySystem
         return north ? (east ? 0 : 1) : (east ? 3 : 2);
     }
 
+    /// <summary>
+    ///     Every non-empty tile of the grid, with what stands on it (<see cref="KsTileWalkability.Classify"/>).
+    /// </summary>
     public Dictionary<Vector2i, KsRaidTileFlags> ClassifyTiles(Entity<MapGridComponent> grid)
     {
-        const int mobMask = (int) CollisionGroup.MobMask;
-        const int mobLayer = (int) CollisionGroup.MobLayer;
-
+        var queries = new KsTileWalkabilityQueries(_physicsQuery, _doorQuery, _climbableQuery);
         var tiles = new Dictionary<Vector2i, KsRaidTileFlags>();
         var tileEnumerator = _mapSystem.GetAllTiles(grid.Owner, grid.Comp);
         while (tileEnumerator.MoveNext(out var tileRef))
         {
-            var flags = KsRaidTileFlags.Free;
             var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tileRef.Value.GridIndices);
-            while (anchored.MoveNext(out var anchoredUid))
-            {
-                if (!_physicsQuery.TryComp(anchoredUid, out var physicsComponent) || !physicsComponent.CanCollide || !physicsComponent.Hard)
-                    continue;
-
-                if ((physicsComponent.CollisionLayer & mobMask) != 0 || (physicsComponent.CollisionMask & mobLayer) != 0)
-                    flags &= ~KsRaidTileFlags.Free;
-
-                if (_doorQuery.HasComp(anchoredUid))
-                    flags |= KsRaidTileFlags.Door;
-                else if ((physicsComponent.CollisionLayer & mobMask) != 0)
-                    flags |= KsRaidTileFlags.Blocked;
-
-                if ((flags & KsRaidTileFlags.Door) == 0 && _tagSystem.HasAnyTag(anchoredUid.Value, WallTags))
-                    flags |= KsRaidTileFlags.Wall;
-            }
-
-            tiles[tileRef.Value.GridIndices] = flags;
+            tiles[tileRef.Value.GridIndices] = (KsRaidTileFlags) KsTileWalkability.Classify(anchored, queries, _tagSystem, WallTags);
         }
 
         return tiles;
     }
 
     /// <summary>
-    ///     A tile off the grid is solid: nothing stands there and nothing walks there.
-    /// </summary>
-    /// <summary>
-    ///     Whether something can walk the tile: free floor or a door.
+    ///     Whether something can walk the tile: free floor or a door. A climbable tile counts as solid here, because this
+    ///         is the question of placement (standable floor): nothing is stood or hung facing a railing. Reach questions
+    ///         ask <see cref="IsReachable"/>.
     /// </summary>
     public static bool IsWalkable(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
     {
         return (GetFlags(tiles, tile) & (KsRaidTileFlags.Free | KsRaidTileFlags.Door)) != 0;
+    }
+
+    /// <summary>
+    ///     Whether a mob can get across the tile, for questions of reach (what can still be walked to): free floor, a
+    ///         door, or something it climbs over (<see cref="KsTileWalkability.IsPassable"/>, the layout's own rule).
+    ///         Placement asks <see cref="IsWalkable"/> instead, so nothing is stood or hung facing a railing.
+    /// </summary>
+    public static bool IsReachable(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
+    {
+        return KsTileWalkability.IsPassable((KsTileWalkFlags) GetFlags(tiles, tile));
     }
 
     /// <summary>
@@ -238,50 +238,8 @@ public sealed partial class KsRaidTileSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The free tile nearest <paramref name="anchor"/> (within <paramref name="radius"/> tiles on both axes, ties in
-    ///         <see cref="KsTileOrder"/>) that has a wall beside it and is not in <paramref name="reserved"/>, and the
-    ///         rotation a mount on its wall takes. Draws nothing. False if there is none.
+    ///     A tile off the grid is solid: nothing stands there and nothing walks there.
     /// </summary>
-    public static bool TryFindWallMount(
-        Dictionary<Vector2i, KsRaidTileFlags> tiles,
-        Vector2i anchor,
-        int radius,
-        HashSet<Vector2i> reserved,
-        out Vector2i mountTile,
-        out Angle rotation,
-        KsRaidTileFlags wallFlag = KsRaidTileFlags.Blocked)
-    {
-        mountTile = default;
-        rotation = Angle.Zero;
-        var found = false;
-        var foundDistance = int.MaxValue;
-        var foundSide = Direction.Invalid;
-        for (var x = -radius; x <= radius; x++)
-        {
-            for (var y = -radius; y <= radius; y++)
-            {
-                var tile = anchor + new Vector2i(x, y);
-                var distance = Math.Abs(x) + Math.Abs(y);
-                if (reserved.Contains(tile)
-                    || found && (distance > foundDistance || distance == foundDistance && KsTileOrder.Compare(tile, mountTile) > 0)
-                    || !TryGetWallSide(tiles, tile, out var side, wallFlag))
-                {
-                    continue;
-                }
-
-                found = true;
-                foundDistance = distance;
-                foundSide = side;
-                mountTile = tile;
-            }
-        }
-
-        if (found)
-            rotation = GetWallMountRotation(foundSide);
-
-        return found;
-    }
-
     public static KsRaidTileFlags GetFlags(Dictionary<Vector2i, KsRaidTileFlags> tiles, Vector2i tile)
     {
         return tiles.TryGetValue(tile, out var flags) ? flags : KsRaidTileFlags.Blocked;

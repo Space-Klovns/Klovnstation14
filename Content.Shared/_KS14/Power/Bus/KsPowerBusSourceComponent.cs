@@ -6,7 +6,7 @@ namespace Content.Shared._KS14.Power.Bus;
 ///     Feeds the power bus of the map it stands on while its own power receiver is powered: every
 ///         <see cref="KsPowerBusLoadComponent"/> on that map has power exactly while some source on it does.
 /// </summary>
-[RegisterComponent, Access(typeof(SharedKsPowerBusSystem))]
+[RegisterComponent, Access(typeof(KsSharedPowerBusSystem))]
 public sealed partial class KsPowerBusSourceComponent : Component
 {
     /// <summary>

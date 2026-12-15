@@ -21,7 +21,7 @@ namespace Content.Server._KS14.Power.Bus;
 ///         gates, generators) follows the bus with no code of its own. Never <c>PowerDisabled</c>, which belongs to
 ///         whatever else switches the machine (a power wire, a switch): such a machine stays off when the bus comes back.
 /// </remarks>
-public sealed partial class KsPowerBusSystem : SharedKsPowerBusSystem
+public sealed partial class KsPowerBusSystem : KsSharedPowerBusSystem
 {
     [Dependency] private SharedPowerReceiverSystem _powerReceiverSystem = default!;
     [Dependency] private PopupSystem _popupSystem = default!;

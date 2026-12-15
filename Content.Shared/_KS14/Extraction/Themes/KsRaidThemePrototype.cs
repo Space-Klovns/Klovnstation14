@@ -1,5 +1,6 @@
 using Content.Shared.Atmos;
 using Content.Shared.Procedural;
+using Content.Shared._KS14.Extraction.Themes.Exits;
 using Content.Shared._KS14.Extraction.Themes.Hazards;
 using Content.Shared._KS14.Extraction.Themes.Power;
 using Content.Shared._KS14.Extraction.Themes.Security;
@@ -71,7 +72,8 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
     public float Temperature = Atmospherics.T20C;
 
     /// <summary>
-    ///     Client parallax id (<c>ParallaxComponent</c> holds a string, as parallax is client-dependent).
+    ///     Client parallax id (<c>ParallaxComponent</c> holds a string, as parallax is client-dependent; the prototype
+    ///         type is client-only, so a <c>ProtoId</c> is not possible here). The default is the public building block.
     /// </summary>
     [DataField]
     public string Parallax = "KsRawBluespace";
@@ -79,8 +81,30 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
     [DataField]
     public int InsertionCount = 2;
 
+    /// <summary>
+    ///     Deploy points beside the <see cref="InsertionCount"/> insertions, picked after the layout from a stream of
+    ///         their own, so the layout and all that follows from it are the same with or without them. Same rooms as
+    ///         the insertions, never a shorter walk to the core than the nearest insertion's, spread out from them and
+    ///         each other; fewer where too few tiles qualify. 0: none.
+    /// </summary>
+    [DataField]
+    public int ExtraInsertionCount;
+
+    /// <summary>
+    ///     A deploy point any living mob within this many tiles has a clear line to is picked only when every point is.
+    /// </summary>
+    [DataField]
+    public float DeploySightRange = 20f;
+
     [DataField]
     public int ExtractionCount = 2;
+
+    /// <summary>
+    ///     Which of the <see cref="ExtractionCount"/> extraction points are conditional kinds (an escape pod bay, a crate
+    ///         pad, a toll gate) instead of the rule's plain one. Null: all plain.
+    /// </summary>
+    [DataField]
+    public KsRaidExitMix? Exits;
 
     /// <summary>
     ///     Steps by foot from the nearest insertion that an extraction point must be at least.

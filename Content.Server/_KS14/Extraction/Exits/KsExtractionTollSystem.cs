@@ -12,7 +12,7 @@ namespace Content.Server._KS14.Extraction.Exits;
 ///     The server's side of the toll gate: keeps each gate's scrip key on the round's ledger, so clients know whether and
 ///         what it takes, and takes the price from a contractor it has let through.
 /// </summary>
-public sealed partial class KsExtractionTollSystem : SharedKsExtractionTollSystem
+public sealed partial class KsExtractionTollSystem : KsSharedExtractionTollSystem
 {
     [Dependency] private KsRaidScoringSystem _scoringSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
@@ -21,7 +21,7 @@ public sealed partial class KsExtractionTollSystem : SharedKsExtractionTollSyste
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsExtractionTollComponent> toll, ref MapInitEvent args)
     {
-        SetLedgerTerms(toll, _scoringSystem.TryGetLedger(out var ledger) ? ledger.Comp.PointsType : null);
+        SetLedgerTerms(toll, _scoringSystem.GetLedgerTerms());
     }
 
     /// <summary>
@@ -30,12 +30,10 @@ public sealed partial class KsExtractionTollSystem : SharedKsExtractionTollSyste
     [SubscribeLocalEvent]
     private void OnLedgerChanged(ref KsRaidLedgerChangedEvent args)
     {
-        var pointsType = _scoringSystem.TryGetLedger(out var ledger) ? ledger.Comp.PointsType : null;
-
         var query = EntityQueryEnumerator<KsExtractionTollComponent>();
         while (query.MoveNext(out var tollUid, out var tollComponent))
         {
-            SetLedgerTerms((tollUid, tollComponent), pointsType);
+            SetLedgerTerms((tollUid, tollComponent), args.Terms);
         }
     }
 

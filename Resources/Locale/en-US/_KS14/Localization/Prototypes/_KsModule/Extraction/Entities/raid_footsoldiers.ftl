@@ -1,4 +1,8 @@
 # Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
+ent-KsRaidHaulerBackpack = hauler's rucksack
+    .desc = A patched rucksack with a drum-shaped dent worn into the back.
+
+# Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
 ent-KsMobRaidFootsoldier = syndicate footsoldier
     .desc = A Syndicate scavenger.
 
@@ -21,7 +25,3 @@ ent-KsMobRaidFootsoldierC20r = syndicate footsoldier
 ent-KsMobRaidFootsoldierHauler = syndicate footsoldier
     .suffix = Raid, Hauler
     .desc = { ent-KsMobRaidFootsoldier.desc }
-
-# Resources\Prototypes\_KsModule\Extraction\Entities\raid_footsoldiers.yml
-ent-KsRaidHaulerBackpack = hauler's rucksack
-    .desc = A patched rucksack with a drum-shaped dent worn into the back.

@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.Light;
 ///         light keeps its own energy, so a light that goes out or is changed meanwhile is pulsed from what it is now.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-[Access(typeof(SharedKsPulsingLightSystem))]
+[Access(typeof(KsSharedPulsingLightSystem))]
 public sealed partial class KsPulsingLightComponent : Component
 {
     [DataField(required: true), AutoNetworkedField]

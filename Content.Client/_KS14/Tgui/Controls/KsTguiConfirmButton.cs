@@ -27,6 +27,11 @@ public sealed class KsTguiConfirmButton : KsTguiButton
     /// </summary>
     public event Action? Confirmed;
 
+    /// <summary>
+    ///     Raised by the press that arms the button, once it is armed.
+    /// </summary>
+    public event Action? OnArmed;
+
     public KsTguiColor ConfirmColor { get; set; } = KsTguiColor.Bad;
 
     public string? ConfirmIcon { get; set; }
@@ -54,6 +59,7 @@ public sealed class KsTguiConfirmButton : KsTguiButton
         Color = ConfirmColor;
         Icon = ConfirmIcon;
         Text = ConfirmText;
+        OnArmed?.Invoke();
     }
 
     /// <summary>

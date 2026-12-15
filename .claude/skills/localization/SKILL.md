@@ -307,6 +307,11 @@ Resources/Locale/en-US/_KS14/
   git-ignored: don't edit or commit them. Unchanged inputs skip it.
 - `-p:SkipKsLocalizationCache=true` skips it for tooling, and leaves the cache stale: rebuild without it before running
   the localisation tests, or `PackagedMetadataMatchesRuntimeResolver` fails with nothing wrong.
+- Generating it never fails a build: a dangling parent, a cycle, a duplicate id, bad YAML or an unformattable message
+  prints `KsLocalizationCache: content problem: ...`, is skipped, and the rest compiles. The same bad content crashes the
+  game's own prototype loading (`KeyNotFoundException` in `PushKindInheritance`), so when that line names a missing
+  parent, the cause is a `_KsModule*` submodule ahead of or behind the public tree: bring them to matching commits.
+  `-p:KsLocalizationCacheStrict=true` (CI) turns any of it into a build failure. The runtime ignores a cache it can't read.
 - Packaging recompiles from the package's exact inputs (replacements included) into client, server and ACZ packages;
   clients get it with the normal resource download.
 - `KsEntryPoint.PostInit()` loads it after prototype replacement, into frozen dictionaries: lookups don't scan files,

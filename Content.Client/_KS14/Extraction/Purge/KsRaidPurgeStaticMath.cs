@@ -41,12 +41,7 @@ public static class KsRaidPurgeStaticMath
         if (remaining <= TimeSpan.Zero)
             return Fade(stages[^1].StaticIntensity, 0f, -remaining, fadeTime);
 
-        var index = -1;
-        for (var stage = 0; stage < stages.Count && remaining <= stages[stage].Remaining; stage++)
-        {
-            index = stage;
-        }
-
+        var index = KsRaidPurgeSequencePrototype.GetStage(stages, remaining);
         if (index < 0)
             return 0f;
 

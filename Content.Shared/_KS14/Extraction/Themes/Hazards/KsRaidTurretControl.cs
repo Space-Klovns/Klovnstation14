@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Extraction.Hazards;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Extraction.Themes.Hazards;
@@ -9,7 +10,7 @@ namespace Content.Shared._KS14.Extraction.Themes.Hazards;
 public sealed partial class KsRaidTurretControl
 {
     [DataField(required: true)]
-    public EntProtoId Console;
+    public EntProtoId<KsRaidTurretConsoleComponent> Console;
 
     /// <summary>
     ///     Wall signs at the doors into a turret group: a laser warning. Null: none.
@@ -30,8 +31,8 @@ public sealed partial class KsRaidTurretControl
     public EntProtoId? RoomSign;
 
     /// <summary>
-    ///     A hazard light mounted on the nearest free wall tile within two of each warning sign at the doors into the turrets' sector; null places none. It is
-    ///         switched on and fed by the power bus, so it goes out with the plant. Drawn from no random stream.
+    ///     A hazard light on each side of each signed door into the turrets' sector, the two on opposite jambs, by the
+    ///         gate standard; null places none. It is switched on and fed by the power bus, so it goes out with the plant. Drawn from no random stream.
     /// </summary>
     [DataField]
     public EntProtoId? HazardLight;

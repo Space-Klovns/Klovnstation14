@@ -251,13 +251,13 @@ public sealed class KsLaserSightInfraredTest : GameTest
     }
 
     /// <summary>
-    ///     The night vision shader turns the screen it samples into a saturated phosphor image, where a thin beam drawn
-    ///         before it is lost (seen in a real client). So the infrared beams are drawn by a pass of their own after
-    ///         it, and the ordinary pass leaves them alone. A headless client draws nothing, so this checks the order the
-    ///         passes are registered in; what it looks like needs a real client.
+    ///     The infrared beams have a pass of their own, drawn before the night vision shader so the goggles' image takes
+    ///         them in like everything else on screen (8f87e8ad72 moved it there from after the shader), and the ordinary
+    ///         pass leaves them alone. A headless client draws nothing, so this checks the order the passes are registered
+    ///         in; what it looks like needs a real client.
     /// </summary>
     [Test]
-    public async Task InfraredBeamIsDrawnOverTheNightVisionShader()
+    public async Task InfraredBeamIsDrawnUnderTheNightVisionShader()
     {
         await Client.WaitAssertion(() =>
         {
@@ -272,8 +272,8 @@ public sealed class KsLaserSightInfraredTest : GameTest
                     "precondition: the ordinary beams' pass is registered");
                 Assert.That(infraredOverlay!.Space & nightVisionOverlay!.Space, Is.Not.EqualTo(Robust.Shared.Enums.OverlaySpace.None),
                     "the infrared pass should draw in the space the night vision shader draws in");
-                Assert.That(infraredOverlay.ZIndex ?? 0, Is.GreaterThan(nightVisionOverlay.ZIndex ?? 0),
-                    "the infrared pass should draw after the night vision shader, not be fed through it");
+                Assert.That(infraredOverlay.ZIndex ?? 0, Is.LessThan(nightVisionOverlay.ZIndex ?? 0),
+                    "the infrared pass should draw before the night vision shader, which takes it into its image");
                 Assert.That(ordinaryOverlay!.ZIndex ?? 0, Is.LessThan(nightVisionOverlay.ZIndex ?? 0),
                     "ordinary beams should still be seen through the night vision shader, as everything else is");
             });

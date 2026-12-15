@@ -5,7 +5,6 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction.Purge;
 using Content.Shared._KS14.PopupLocalization;
 using System.Numerics;
-using System.Threading;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Timing;
 
@@ -22,7 +21,7 @@ namespace Content.Server._KS14.Extraction.Purge;
 ///         schedule follow. A stage already announced is never said again; one ahead of the new end is said once when
 ///         the time reaches it; one the new end has already passed is skipped.
 /// </remarks>
-public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
+public sealed partial class KsRaidPurgeSystem : KsSharedRaidPurgeSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
@@ -97,8 +96,8 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
                 break;
             case KsRaidPhase.Collapsing:
                 SetPurging((raidMapUid, clockComponent));
-                CancelTimer(scheduleComponent);
                 scheduleComponent.Next = null;
+                scheduleComponent.NextTime = null;
                 break;
         }
     }
@@ -118,15 +117,15 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
     }
 
     /// <summary>
-    ///     Finds the next stage to announce for the time left now and sets a timer for it, in place of the last one. Run
-    ///         when the end moves or a stage is said: nothing runs in between.
+    ///     Finds the next stage to announce for the time left now and sets its time, in place of the last one. Run
+    ///         when the end moves or a stage is said: nothing changes in between.
     /// </summary>
     private void Reschedule(Entity<KsRaidPurgeScheduleComponent, KsRaidPurgeClockComponent> map)
     {
         var now = _gameTiming.CurTime;
         var remaining = map.Comp2.EndTime - now;
-        CancelTimer(map.Comp1);
         map.Comp1.Next = null;
+        map.Comp1.NextTime = null;
 
         // Longest first: the first one not said that the time left is under is the next to come.
         foreach (var stage in ProtoMan.Index(map.Comp2.Sequence).Stages)
@@ -135,35 +134,27 @@ public sealed partial class KsRaidPurgeSystem : SharedKsRaidPurgeSystem
                 continue;
 
             map.Comp1.Next = stage.Remaining;
-            map.Comp1.Timer = new CancellationTokenSource();
-            var uid = map.Owner;
-            var mark = stage.Remaining;
-            Robust.Shared.Timing.Timer.Spawn(remaining - mark, () => OnTimer(uid, mark), map.Comp1.Timer.Token);
+            map.Comp1.NextTime = now + remaining - stage.Remaining;
             return;
         }
     }
 
-    private void OnTimer(EntityUid uid, TimeSpan mark)
+    public override void Update(float frameTime)
     {
-        if (!TryComp(uid, out KsRaidPurgeScheduleComponent? scheduleComponent)
-            || !_clockQuery.TryComp(uid, out var clockComponent)
-            || scheduleComponent.Next != mark
-            || clockComponent.Purging)
-            return;
+        base.Update(frameTime);
 
-        AnnounceStage((uid, scheduleComponent, clockComponent), mark);
-    }
+        var now = _gameTiming.CurTime;
+        var query = EntityQueryEnumerator<KsRaidPurgeScheduleComponent, KsRaidPurgeClockComponent>();
+        while (query.MoveNext(out var uid, out var scheduleComponent, out var clockComponent))
+        {
+            if (scheduleComponent.Next is not { } mark
+                || scheduleComponent.NextTime is not { } nextTime
+                || now < nextTime
+                || clockComponent.Purging)
+                continue;
 
-    private static void CancelTimer(KsRaidPurgeScheduleComponent scheduleComponent)
-    {
-        scheduleComponent.Timer?.Cancel();
-        scheduleComponent.Timer = null;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnScheduleShutdown(Entity<KsRaidPurgeScheduleComponent> entity, ref ComponentShutdown args)
-    {
-        CancelTimer(entity.Comp);
+            AnnounceStage((uid, scheduleComponent, clockComponent), mark);
+        }
     }
 
     private void AnnounceStage(Entity<KsRaidPurgeScheduleComponent, KsRaidPurgeClockComponent> map, TimeSpan mark)

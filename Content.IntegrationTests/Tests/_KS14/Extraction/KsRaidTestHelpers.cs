@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -15,22 +16,57 @@ using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Power.Bus;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
+using Content.Shared.Input;
 using Content.Shared.Light.Components;
 using Content.Shared.Physics;
 using Content.Shared.Procedural;
 using NUnit.Framework;
+using Robust.Client.GameObjects;
+using Robust.Client.Input;
+using Robust.Client.Player;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Input;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 public static class KsRaidTestHelpers
 {
+    /// <summary>
+    ///     Client ticks run after a click while the server stands still: a client predicts only a few ticks past the
+    ///         last state it has, so what it shows by then is its own prediction.
+    /// </summary>
+    public const int ClientOnlyTicks = 3;
+
+    /// <summary>
+    ///     Runs ticks until <paramref name="condition"/> holds on the server, for at most <paramref name="capSeconds"/>
+    ///         of game time.
+    /// </summary>
+    public static async Task RunUntil(TestPair pair, Func<bool> condition, float capSeconds)
+    {
+        var capTicks = SecondsToTicks(pair, capSeconds);
+        for (var tick = 0; tick < capTicks; tick++)
+        {
+            var done = false;
+            await pair.Server.WaitPost(() => done = condition());
+            if (done)
+                return;
+
+            await pair.RunTicksSync(1);
+        }
+    }
+
+    public static EntityUid? MapOf(IEntityManager entityManager, EntityUid uid)
+    {
+        return entityManager.GetComponent<TransformComponent>(uid).MapUid;
+    }
+
     /// <summary>
     ///     What one raid attempt does before it places anything: generates the theme's dungeon from
     ///         <paramref name="seed"/> on a new map and lays it out with the same seed. <paramref name="check"/> runs on
@@ -422,5 +458,36 @@ public static class KsRaidTestHelpers
         }
 
         return unlit;
+    }
+
+    /// <summary>
+    ///     A use of <paramref name="targetUid"/> (a server uid) by the player, through the client's input system as a
+    ///         click goes.
+    /// </summary>
+    public static async Task ClientActivate(TestPair pair, EntityUid targetUid)
+    {
+        var serverEntMan = pair.Server.ResolveDependency<IEntityManager>();
+        var clientEntMan = pair.Client.ResolveDependency<IEntityManager>();
+        var clientTiming = pair.Client.ResolveDependency<IGameTiming>();
+        var netCoordinates = serverEntMan.GetNetCoordinates(serverEntMan.GetComponent<TransformComponent>(targetUid).Coordinates);
+        // Pressed and let go: a key still down takes no second press.
+        foreach (var state in new[] { BoundKeyState.Down, BoundKeyState.Up })
+        {
+            await pair.Client.WaitPost(() =>
+            {
+                var inputManager = pair.Client.ResolveDependency<IInputManager>();
+                var function = ContentKeyFunctions.ActivateItemInWorld;
+                var message = new ClientFullInputCmdMessage(clientTiming.CurTick, clientTiming.TickFraction,
+                    inputManager.NetworkBindMap.KeyFunctionID(function))
+                {
+                    State = state,
+                    Coordinates = clientEntMan.GetCoordinates(netCoordinates),
+                    Uid = pair.ToClientUid(targetUid),
+                };
+
+                clientEntMan.System<InputSystem>().HandleInputCommand(pair.Client.ResolveDependency<IPlayerManager>().LocalSession,
+                    function, message);
+            });
+        }
     }
 }

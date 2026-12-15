@@ -25,7 +25,9 @@ public sealed partial class KsRaidPowerComponent : Component
     public int PlantRoom = -1;
 
     /// <summary>
-    ///     The generator's tile, then the injector's.
+    ///     The generator's tile, then the injector's (a plant without a grid); with a grid, the generator's tile, then the
+    ///         core strip's three (<see cref="KsRaidStrip.SubstationTile"/>, <see cref="KsRaidStrip.ApcTile"/>,
+    ///         <see cref="KsRaidStrip.RelayTile"/>).
     /// </summary>
     [ViewVariables]
     public List<Vector2i> PlantTiles = new();
@@ -36,15 +38,6 @@ public sealed partial class KsRaidPowerComponent : Component
     /// </summary>
     [ViewVariables]
     public HashSet<Vector2i> CorridorLightTiles = new();
-
-    /// <summary>
-    ///     How many entities were put on the bus, and how many cut off from all power, by the theme's feed.
-    /// </summary>
-    [ViewVariables]
-    public int FedCount;
-
-    [ViewVariables]
-    public int CutOffCount;
 
     /// <summary>
     ///     The bus has been live: any change from now on is not the raid opening.
@@ -60,6 +53,13 @@ public sealed partial class KsRaidPowerComponent : Component
     /// </summary>
     [ViewVariables]
     public bool? RemoteSwitch;
+
+    /// <summary>
+    ///     How long a bus coming round after a remote switch counts as the switch's doing, plant and districts alike
+    ///         (<c>KsRaidPowerSettings.RemoteSwitchWindow</c>, set as the plant is stood).
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan RemoteSwitchWindow;
 
     /// <summary>
     ///     When <see cref="RemoteSwitch"/> stops counting.

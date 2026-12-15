@@ -1,0 +1,4 @@
+# Pill contents, absorbed from their own stomach solution without the digestion loss
+- type: metabolismStage
+  id: KsPillDigestion
+  name: metabolism-stage-ks-pill-digestion

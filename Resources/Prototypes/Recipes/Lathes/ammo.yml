@@ -24,7 +24,7 @@
 
 ## Recipes
 
-# .20 Rifle
+# 5.56x45mm
 - type: latheRecipe
   parent: BaseEmptyAmmoRecipe
   id: MagazineRifleEmpty
@@ -100,7 +100,7 @@
   materials:
     Steel: 145
 
-# .30 Rifle
+# 7.62x39mm
 - type: latheRecipe
   parent: BaseEmptyAmmoRecipe
   id: MagazineLightRifleEmpty
@@ -168,7 +168,7 @@
     Plastic: 600
     Uranium: 600
 
-# .35 Auto
+# 9x19mm
 - type: latheRecipe
   parent: BaseEmptyAmmoRecipe
   id: MagazinePistolEmpty
@@ -356,7 +356,7 @@
     Plastic: 240
     Uranium: 180
 
-# .50 Shell
+# 12 Gauge
 - type: latheRecipe
   parent: BaseEmptyAmmoRecipe
   id: MagazineShotgunEmpty
@@ -460,7 +460,7 @@
     Steel: 80
     Plastic: 80
 
-# .60 anti-materiel
+# 12.7x99mm
 - type: latheRecipe
   parent: BaseAmmoBoxRecipe
   id: MagazineBoxAntiMateriel

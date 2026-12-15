@@ -9,26 +9,6 @@ namespace Content.Server._KS14.Extraction.Hazards;
 public sealed partial class KsRaidBreachSystem
 {
     /// <summary>
-    ///     The least rows an island reaches back from the band, so it is a strip rather than a nook.
-    /// </summary>
-    private const int MinIslandRows = 2;
-
-    /// <summary>
-    ///     The most rows an island reaches back from the band.
-    /// </summary>
-    private const int MaxIslandRows = 6;
-
-    /// <summary>
-    ///     The least tiles of an island, so the loot has somewhere to lie.
-    /// </summary>
-    private const int MinIslandTiles = 6;
-
-    /// <summary>
-    ///     The least a band spans along its rows.
-    /// </summary>
-    private const int MinBandLength = 3;
-
-    /// <summary>
     ///     A band across one room: some of the room's floor under a run of rows (a straight band of
     ///         <see cref="KsRaidZoneBreaches.Width"/> rows, or a fissure's rows column by column), and the pocket that
     ///         taking it out leaves with no door (none for a cut). A band "along x" is made of rows of constant y.
@@ -87,7 +67,7 @@ public sealed partial class KsRaidBreachSystem
     ///         connected piece of it when an inner wall or pillar parts them. Rows need not be one run, nor the room a
     ///         rectangle. The band keeps clear of every door, and taking it out leaves either every piece of the room
     ///         with a door (a cut, which splits the room or only holes it), or one doorless pocket besides (an island, a
-    ///         strip of <see cref="MinIslandRows"/> to <see cref="MaxIslandRows"/> rows and at most half the room).
+    ///         strip of <see cref="KsRaidZoneBreaches.MinIslandRows"/> to <see cref="KsRaidZoneBreaches.MaxIslandRows"/> rows and at most half the room).
     /// </summary>
     private static List<BandCandidate> GetCandidates(
         KsRaidMapComponent raidMap,
@@ -157,7 +137,7 @@ public sealed partial class KsRaidBreachSystem
                 spans[column] = (start, start + width - 1);
             }
 
-            AddClassified(candidates, outline, rowsAlongX, spans, slice);
+            AddClassified(candidates, outline, settings, rowsAlongX, spans, slice);
         }
     }
 
@@ -203,7 +183,7 @@ public sealed partial class KsRaidBreachSystem
             if (settings.WallBites)
                 band.AddRange(GetWallBites(raidMap, outline.RoomTiles, tiles, mountedWalls, rowsAlongX, fissure));
 
-            AddClassified(candidates, outline, rowsAlongX, spans, band);
+            AddClassified(candidates, outline, settings, rowsAlongX, spans, band);
         }
     }
 
@@ -213,6 +193,7 @@ public sealed partial class KsRaidBreachSystem
     private static void AddClassified(
         List<BandCandidate> candidates,
         RoomOutline outline,
+        KsRaidZoneBreaches settings,
         bool rowsAlongX,
         Dictionary<int, (int Low, int High)> spans,
         List<Vector2i> band)
@@ -225,7 +206,7 @@ public sealed partial class KsRaidBreachSystem
 
         foreach (var each in bands)
         {
-            if (TryClassify(outline, rowsAlongX, spans, each) is { } candidate)
+            if (TryClassify(outline, settings, rowsAlongX, spans, each) is { } candidate)
                 candidates.Add(candidate);
         }
     }
@@ -236,52 +217,17 @@ public sealed partial class KsRaidBreachSystem
     /// </summary>
     private static BandCandidate? TryClassify(
         RoomOutline outline,
+        KsRaidZoneBreaches settings,
         bool rowsAlongX,
         Dictionary<int, (int Low, int High)> spans,
         List<Vector2i> band)
     {
         var columnMin = band.Min(tile => ColumnOf(rowsAlongX, tile));
         var columnMax = band.Max(tile => ColumnOf(rowsAlongX, tile));
-        if (columnMax - columnMin + 1 < MinBandLength)
+        if (columnMax - columnMin + 1 < settings.MinBandLength || TouchesDoor(outline, band))
             return null;
 
-        // Nowhere near a door: neither the door nor the tile inside it touches the band, corners included.
-        foreach (var doorTile in outline.DoorTiles)
-        {
-            foreach (var tile in band)
-            {
-                if (Math.Abs(tile.X - doorTile.X) <= 1 && Math.Abs(tile.Y - doorTile.Y) <= 1)
-                    return null;
-            }
-        }
-
-        var bandTiles = new HashSet<Vector2i>(band);
-        var rest = new List<Vector2i>();
-        foreach (var tile in outline.RoomTiles)
-        {
-            if (!bandTiles.Contains(tile))
-                rest.Add(tile);
-        }
-
-        rest.Sort(KsTileOrder.Compare);
-        List<Vector2i>? pocket = null;
-        var withDoor = 0;
-        foreach (var piece in GetPieces(rest, new HashSet<Vector2i>(rest)))
-        {
-            if (piece.Exists(outline.Entrances.Contains))
-            {
-                withDoor++;
-                continue;
-            }
-
-            // Two pockets: one of them would be stranded with no loot and no way in.
-            if (pocket != null)
-                return null;
-
-            pocket = piece;
-        }
-
-        if (withDoor == 0)
+        if (!TryFindPocket(outline, band, out var pocket))
             return null;
 
         var candidate = new BandCandidate
@@ -295,6 +241,76 @@ public sealed partial class KsRaidBreachSystem
         if (pocket == null)
             return candidate;
 
+        if (!IsFittingPocket(outline, settings, rowsAlongX, spans, pocket))
+            return null;
+
+        candidate.Island = pocket;
+        return candidate;
+    }
+
+    /// <summary>
+    ///     Whether the band is near a door: the door or the tile inside it touches the band, corners included.
+    /// </summary>
+    private static bool TouchesDoor(RoomOutline outline, List<Vector2i> band)
+    {
+        foreach (var doorTile in outline.DoorTiles)
+        {
+            foreach (var tile in band)
+            {
+                if (Math.Abs(tile.X - doorTile.X) <= 1 && Math.Abs(tile.Y - doorTile.Y) <= 1)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     What is left of the room once the band is out: false if some piece of it is wrongly cut off (no piece keeps
+    ///         a door, or two have none); otherwise the one doorless pocket in <paramref name="pocket"/>, null for a cut.
+    /// </summary>
+    private static bool TryFindPocket(RoomOutline outline, List<Vector2i> band, out List<Vector2i>? pocket)
+    {
+        var bandTiles = new HashSet<Vector2i>(band);
+        var rest = new List<Vector2i>();
+        foreach (var tile in outline.RoomTiles)
+        {
+            if (!bandTiles.Contains(tile))
+                rest.Add(tile);
+        }
+
+        rest.Sort(KsTileOrder.Compare);
+        pocket = null;
+        var withDoor = 0;
+        foreach (var piece in GetPieces(rest, new HashSet<Vector2i>(rest)))
+        {
+            if (piece.Exists(outline.Entrances.Contains))
+            {
+                withDoor++;
+                continue;
+            }
+
+            // Two pockets: one of them would be stranded with no loot and no way in.
+            if (pocket != null)
+                return false;
+
+            pocket = piece;
+        }
+
+        return withDoor > 0;
+    }
+
+    /// <summary>
+    ///     Whether the pocket reaches back from the band by the rows an island may, has the tiles the loot needs, and
+    ///         is at most half the room.
+    /// </summary>
+    private static bool IsFittingPocket(
+        RoomOutline outline,
+        KsRaidZoneBreaches settings,
+        bool rowsAlongX,
+        Dictionary<int, (int Low, int High)> spans,
+        List<Vector2i> pocket)
+    {
         // How far back from the band the pocket reaches, in rows of its own column.
         var depth = 0;
         foreach (var tile in pocket)
@@ -306,11 +322,10 @@ public sealed partial class KsRaidBreachSystem
             depth = Math.Max(depth, row < span.Low ? span.Low - row : row - span.High);
         }
 
-        if (depth < MinIslandRows || depth > MaxIslandRows || pocket.Count < MinIslandTiles || pocket.Count * 2 > outline.RoomTiles.Count)
-            return null;
-
-        candidate.Island = pocket;
-        return candidate;
+        return depth >= settings.MinIslandRows
+            && depth <= settings.MaxIslandRows
+            && pocket.Count >= settings.MinIslandTiles
+            && pocket.Count * 2 <= outline.RoomTiles.Count;
     }
 
     /// <summary>

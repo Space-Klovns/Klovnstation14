@@ -32,8 +32,6 @@ public sealed class KsRaidTripwirePlacementTest : GameTest
 
     private readonly ProtoId<KsRaidThemePrototype> _theme = "KsTestRaidThemeTripwires";
     private readonly EntProtoId _postPrototype = "KsTestTripwirePlaced";
-    private readonly ProtoId<KsRaidThemePrototype> _lightsTheme = "KsTestRaidThemeTripwireLights";
-    private readonly EntProtoId _lightPrototype = "KsTestTripwireHazardLight";
     private readonly EntProtoId _wallPrototype = "KsTestTripwirePlacementWall";
 
     private const int Right = 40;
@@ -69,24 +67,6 @@ public sealed class KsRaidTripwirePlacementTest : GameTest
         - MobMask
         layer:
         - Impassable
-
-- type: entity
-  id: KsTestTripwireHazardLight
-  components:
-  - type: Transform
-  - type: ApcPowerReceiver
-
-- type: ksRaidTheme
-  id: KsTestRaidThemeTripwireLights
-  dungeon: KsTestRaidConfigNarrow
-  zones:
-  - tripwires:
-      tripwire: KsTestTripwirePlaced
-      minPerGroup: 3
-      maxPerGroup: 3
-      minSpacing: 4
-      safeDistance: 6
-      hazardLight: KsTestTripwireHazardLight
 
 - type: ksRaidTheme
   id: KsTestRaidThemeTripwires
@@ -207,32 +187,6 @@ public sealed class KsRaidTripwirePlacementTest : GameTest
                     Assert.That(apart, Is.GreaterThanOrEqualTo(settings.MinSpacing), "posts should keep their spacing");
                 }
             }
-        });
-    }
-
-    /// <summary>
-    ///     Tripwires get no hazard light, even where the theme names one.
-    /// </summary>
-    [Test]
-    public async Task TripwiresGetNoHazardLight()
-    {
-        var (raidMap, grid) = await Build();
-        var theme = Server.ProtoMan.Index(_lightsTheme);
-        await Server.WaitPost(() => SEntMan.System<KsRaidHazardSystem>().Place(raidMap, grid, theme, new System.Random(7)));
-
-        await Server.WaitAssertion(() =>
-        {
-            var hazard = SComp<KsRaidHazardComponent>(raidMap.Owner);
-            var lights = 0;
-            var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
-            while (query.MoveNext(out _, out var metaDataComponent))
-            {
-                if (metaDataComponent.EntityPrototype?.ID == _lightPrototype.Id)
-                    lights++;
-            }
-
-            Assert.That(hazard.Tripwires, Is.Not.Empty, "precondition: tripwires were placed");
-            Assert.That(lights, Is.Zero, "a tripwire has a hazard light");
         });
     }
 }

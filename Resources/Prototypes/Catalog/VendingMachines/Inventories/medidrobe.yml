@@ -18,6 +18,8 @@
     ClothingBackpackSatchelMedical: 2
     ClothingUniformJumpsuitMedicalDoctor: 2
     ClothingUniformJumpskirtMedicalDoctor: 2
+    KsClothingNeckArmbandMedical: 3 # KS14
+    KsClothingNeckArmbandWhite: 3 # KS14
     UniformScrubsColorGreen: 2
     UniformScrubsColorBlue: 2
     UniformScrubsColorPurple: 2
@@ -34,6 +36,7 @@
     ClothingShoesBootsWinterMed: 2
   contrabandInventory:
     ClothingUniformJumpskirtOfLife: 1
+    KsClothingNeckArmbandEmt: 3 # KS14
     ToyFigurineMedicalDoctor: 1
     ToyFigurineParamedic: 1
     ToyFigurineChiefMedicalOfficer: 1

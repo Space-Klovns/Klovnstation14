@@ -14,13 +14,19 @@ public sealed partial class KsRaidSellItemObjective : KsRaidMissionObjective
     public EntProtoId Item;
 
     /// <summary>
-    ///     The raid whose loot counts: the loot stamp's <c>RaidIndex</c>.
+    ///     The raid whose loot counts: the loot stamp's <c>RaidStamp</c>.
     /// </summary>
     [DataField]
-    public int RaidIndex;
+    public int RaidStamp;
+
+    /// <summary>
+    ///     How the board says it: takes <c>$subject</c>.
+    /// </summary>
+    [DataField]
+    public LocId Text = "ks-extraction-mission-sell-item";
 
     public override KsRaidMissionDisplay Describe()
     {
-        return new KsRaidMissionDisplay("ks-extraction-mission-sell-item", Item);
+        return new KsRaidMissionDisplay(Text, Item);
     }
 }

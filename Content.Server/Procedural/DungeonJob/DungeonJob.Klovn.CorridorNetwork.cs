@@ -3,7 +3,6 @@ using Content.Server._KS14.Procedural;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
-using Content.Shared.Physics;
 using Content.Shared.Procedural;
 using Robust.Shared.Physics.Components;
 
@@ -72,10 +71,11 @@ public sealed partial class DungeonJob
         var exteriorRoomsByTile = KsExteriorRoomsByTile(dungeon);
         var regions = new KsCorridorRegions(dungeon, gen);
 
-        var physicsQuery = _entManager.GetEntityQuery<PhysicsComponent>();
-        var doorQuery = _entManager.GetEntityQuery<DoorComponent>();
-        var climbableQuery = _entManager.GetEntityQuery<ClimbableComponent>();
-        var pieces = new KsRoomPieces(dungeon, tile => KsTileWalkable(tile, physicsQuery, doorQuery, climbableQuery));
+        var queries = new KsTileWalkabilityQueries(
+            _entManager.GetEntityQuery<PhysicsComponent>(),
+            _entManager.GetEntityQuery<DoorComponent>(),
+            _entManager.GetEntityQuery<ClimbableComponent>());
+        var pieces = new KsRoomPieces(dungeon, tile => KsTileWalkable(tile, queries));
 
         return new KsCorridorNetworkState(gen, dungeon, reservedTiles, random, roomByTile, exteriorRoomsByTile, regions, pieces);
     }
@@ -123,30 +123,12 @@ public sealed partial class DungeonJob
     }
 
     /// <summary>
-    ///     Whether a mob can stand on a tile, as the raid layout reads it (<c>KsRaidLayoutSystem.ClassifyTiles</c>):
-    ///         nothing hard is anchored there that blocks mobs, bar doors and what can be climbed over.
+    ///     Whether a mob can get across a tile: <see cref="KsTileWalkability.IsPassable"/>, the rule the raid layout
+    ///         reads its map with too.
     /// </summary>
-    private bool KsTileWalkable(
-        Vector2i tile,
-        EntityQuery<PhysicsComponent> physicsQuery,
-        EntityQuery<DoorComponent> doorQuery,
-        EntityQuery<ClimbableComponent> climbableQuery)
+    private bool KsTileWalkable(Vector2i tile, in KsTileWalkabilityQueries queries)
     {
         var anchored = _maps.GetAnchoredEntitiesEnumerator(_gridUid, _grid, tile);
-
-        while (anchored.MoveNext(out var anchoredUid))
-        {
-            if (!physicsQuery.TryComp(anchoredUid, out var physicsComponent) || !physicsComponent.CanCollide || !physicsComponent.Hard)
-                continue;
-
-            if ((physicsComponent.CollisionLayer & (int) CollisionGroup.MobMask) != 0 &&
-                !doorQuery.HasComp(anchoredUid.Value) &&
-                !climbableQuery.HasComp(anchoredUid.Value))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return KsTileWalkability.IsPassable(KsTileWalkability.Classify(anchored, queries));
     }
 }

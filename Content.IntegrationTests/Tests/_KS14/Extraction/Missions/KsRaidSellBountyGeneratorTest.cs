@@ -28,7 +28,7 @@ public sealed class KsRaidSellBountyGeneratorTest : KsRaidSellBountyFixture
             StartRaid(0);
 
             // The pool is smaller than the count, so anything wrongly eligible would be posted.
-            SpawnLoot(GemA);
+            var gemAUid = SpawnLoot(GemA);
             SpawnLoot(Junk);
             SpawnLoot(Banned);
             // Inside a container, as loot in a locker is.
@@ -37,7 +37,8 @@ public sealed class KsRaidSellBountyGeneratorTest : KsRaidSellBountyFixture
 
             var wanted = Wanted(Posted());
             Assert.That(wanted, Is.EquivalentTo(new[] { GemA, GemB }), "exactly the eligible items present this raid");
-            Assert.That(Posted().Select(entry => ((KsRaidSellItemObjective) entry.Objective).RaidIndex), Is.All.EqualTo(1));
+            var secondStamp = SEntMan.System<Content.Server._KS14.Extraction.Scoring.KsRaidLootSystem>().GetRaidStamp(gemAUid);
+            Assert.That(Posted().Select(entry => ((KsRaidSellItemObjective) entry.Objective).RaidStamp), Is.All.EqualTo(secondStamp));
         });
     }
 

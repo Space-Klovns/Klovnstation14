@@ -1,4 +1,5 @@
 #nullable enable
+using Content.IntegrationTests.Tests._KS14.Extraction; // KS14
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.FieldGenerator;
 using Content.Shared.Input;
@@ -135,7 +136,7 @@ public sealed class KsFieldGeneratorSwitchOffTest : GameTest
                 "the field should still block a reach past the generator");
         });
 
-        await ClientActivate(first);
+        await KsRaidTestHelpers.ClientActivate(Pair, first);
 
         if (!delayed)
         {
@@ -158,27 +159,4 @@ public sealed class KsFieldGeneratorSwitchOffTest : GameTest
     /// <summary>
     ///     A use of <paramref name="targetUid"/> by the player, through the client's input system as a click goes.
     /// </summary>
-    private async Task ClientActivate(EntityUid targetUid)
-    {
-        var netCoordinates = SEntMan.GetNetCoordinates(SComp<TransformComponent>(targetUid).Coordinates);
-        // Pressed and let go: a key still down takes no second press.
-        foreach (var state in new[] { BoundKeyState.Down, BoundKeyState.Up })
-        {
-            await Client.WaitPost(() =>
-            {
-                var inputManager = Client.ResolveDependency<IInputManager>();
-                var function = ContentKeyFunctions.ActivateItemInWorld;
-                var message = new ClientFullInputCmdMessage(CGameTiming.CurTick, CGameTiming.TickFraction,
-                    inputManager.NetworkBindMap.KeyFunctionID(function))
-                {
-                    State = state,
-                    Coordinates = CEntMan.GetCoordinates(netCoordinates),
-                    Uid = ToClientUid(targetUid),
-                };
-
-                CEntMan.System<InputSystem>().HandleInputCommand(Client.ResolveDependency<IPlayerManager>().LocalSession,
-                    function, message);
-            });
-        }
-    }
 }

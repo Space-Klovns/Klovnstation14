@@ -18,6 +18,6 @@ public sealed partial class SoloLostContactPrecondition : KsInvertiblePreconditi
 
     protected override bool IsMetRaw(NPCBlackboard blackboard)
     {
-        return _ksNpcSoloSystem.IsLostContactFar(blackboard.GetOwner(), Far);
+        return _ksNpcSoloSystem.IsLostContactFar(blackboard.GetOwner(), far: Far);
     }
 }

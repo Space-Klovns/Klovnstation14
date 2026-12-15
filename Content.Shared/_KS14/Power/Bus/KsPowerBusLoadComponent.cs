@@ -6,7 +6,7 @@ namespace Content.Shared._KS14.Power.Bus;
 ///         <see cref="KsPowerBusSourceComponent"/> on its map is live. It needs a power receiver, which the bus switches
 ///         by whether it needs power: the load then sees the bus as ordinary power coming and going.
 /// </summary>
-[RegisterComponent, Access(typeof(SharedKsPowerBusSystem))]
+[RegisterComponent, Access(typeof(KsSharedPowerBusSystem))]
 public sealed partial class KsPowerBusLoadComponent : Component
 {
     /// <summary>

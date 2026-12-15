@@ -8,7 +8,7 @@ namespace Content.Server._KS14.NPC.Fairness;
 
 /// <summary>
 ///     An NPC that is always on its own plays defensive and strategic (<see cref="KsNpcSoloSettings"/>), where one in company
-///         pushes. <see cref="KsNpcLoneSurvivorSystem.IsSolo"/> says whether it is; this decides what it is due to do:
+///         pushes. <see cref="IsSolo"/> says whether it is; this decides what it is due to do:
 ///     <list type="bullet">
 ///         <item>Take cover with a line of fire to a hostile in sight, rather than walk in (<see cref="KsNpcSoloAction.Cover"/>).</item>
 ///         <item>Give ground to the next cover when the hostile closes within <see cref="KsNpcSoloSettings.FallBackRange"/>
@@ -17,8 +17,8 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///             is farther, set up watching the way in and wait (<see cref="KsNpcSoloAction.Ambush"/>), the hold being
 ///             <see cref="NpcRecoverySystem"/>'s as for any other hold.</item>
 ///     </list>
-///     HTN asks <see cref="IsDue"/> and <see cref="IsLostContactFar"/>, records an attempt at planning
-///         (<see cref="RecordAttempt"/>: a search that finds no spot is not repeated at once), and starts the watch's hold
+///     HTN asks <see cref="IsSolo"/>, <see cref="IsDue"/> and <see cref="IsLostContactFar"/>, records an attempt when the search's
+///         plan starts (<see cref="RecordAttempt"/>: a search that finds no spot is not repeated at once), and starts the watch's hold
 ///         (<see cref="StartAmbush"/>). Closing in and pushing are barred through <see cref="KsNpcLoneSurvivorSystem"/>.
 /// </summary>
 public sealed partial class KsNpcSoloSystem : EntitySystem
@@ -27,13 +27,25 @@ public sealed partial class KsNpcSoloSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
     [Dependency] private NpcRecoverySystem _npcRecoverySystem = default!;
-    [Dependency] private KsNpcLoneSurvivorSystem _ksNpcLoneSurvivorSystem = default!;
+    [Dependency] private KsNpcCompanySystem _ksNpcCompanySystem = default!;
     [Dependency] private KsNpcSurviveSystem _ksNpcSurviveSystem = default!;
 
     [Dependency] private EntityQuery<KsNpcFairnessComponent> _fairnessQuery = default!;
 
     private readonly HashSet<EntityUid> _visibleContacts = new();
     private readonly List<NpcContactState> _visibleStates = new() { NpcContactState.Visible };
+
+    /// <summary>
+    ///     Whether <paramref name="uid"/> has <see cref="KsNpcFairnessComponent.Solo"/> settings and no living friendly NPC with
+    ///         <see cref="KsNpcFairnessComponent"/> within <see cref="KsNpcSoloSettings.CompanyRange"/>
+    ///         (<see cref="KsNpcCompanySystem.HasCompanySolo"/>). Pure: a read.
+    /// </summary>
+    public bool IsSolo(EntityUid uid)
+    {
+        return _fairnessQuery.TryComp(uid, out var fairnessComponent) &&
+               fairnessComponent.Solo != null &&
+               !_ksNpcCompanySystem.HasCompanySolo(uid);
+    }
 
     /// <summary>
     ///     Whether <paramref name="uid"/>, solo, is due to do <paramref name="action"/>: it has not done it too recently, is not
@@ -45,7 +57,7 @@ public sealed partial class KsNpcSoloSystem : EntitySystem
         if (!_fairnessQuery.TryComp(uid, out var fairnessComponent) ||
             fairnessComponent.Solo is not { } settings ||
             _npcRecoverySystem.IsRecovering(uid) ||
-            !_ksNpcLoneSurvivorSystem.IsSolo(uid))
+            !IsSolo(uid))
         {
             return false;
         }
@@ -55,7 +67,7 @@ public sealed partial class KsNpcSoloSystem : EntitySystem
         {
             KsNpcSoloAction.Cover => now >= fairnessComponent.SoloCoverReadyAt,
             KsNpcSoloAction.FallBack => now >= fairnessComponent.SoloFallBackReadyAt && IsPressed(uid, settings.FallBackRange),
-            KsNpcSoloAction.Ambush => now >= fairnessComponent.SoloAmbushReadyAt && IsLostContactFar(uid),
+            KsNpcSoloAction.Ambush => now >= fairnessComponent.SoloAmbushReadyAt && IsLostContactFar(uid, settings, far: true),
             _ => false,
         };
     }
@@ -66,17 +78,12 @@ public sealed partial class KsNpcSoloSystem : EntitySystem
     ///         <see cref="KsNpcSoloSettings.CheckRange"/> from it (<paramref name="far"/>), or no farther (not <paramref name="far"/>).
     ///         False with no such hostile either way. Pure.
     /// </summary>
-    public bool IsLostContactFar(EntityUid uid, bool far = true)
+    public bool IsLostContactFar(EntityUid uid, bool far)
     {
-        if (!_fairnessQuery.TryComp(uid, out var fairnessComponent) ||
-            fairnessComponent.Solo is not { } settings ||
-            !_ksNpcLoneSurvivorSystem.IsSolo(uid) ||
-            !_npcPerceptionSystem.TryGetLatestLostContact(uid, settings.LostMaxAge, out _, out var contact))
-        {
-            return false;
-        }
-
-        return (GetDistance(uid, contact.LastKnownCoordinates) > settings.CheckRange) == far;
+        return _fairnessQuery.TryComp(uid, out var fairnessComponent) &&
+               fairnessComponent.Solo is { } settings &&
+               IsSolo(uid) &&
+               IsLostContactFar(uid, settings, far);
     }
 
     /// <summary>
@@ -138,6 +145,15 @@ public sealed partial class KsNpcSoloSystem : EntitySystem
         coverRange = settings.CoverRange;
         fallBackRange = settings.FallBackRange;
         return true;
+    }
+
+    /// <summary>
+    ///     <see cref="IsLostContactFar(EntityUid, bool)"/> for an NPC already known to be solo, with its settings.
+    /// </summary>
+    private bool IsLostContactFar(EntityUid uid, KsNpcSoloSettings settings, bool far)
+    {
+        return _npcPerceptionSystem.TryGetLatestLostContact(uid, settings.LostMaxAge, out _, out var contact) &&
+               (GetDistance(uid, contact.LastKnownCoordinates) > settings.CheckRange) == far;
     }
 
     /// <summary>

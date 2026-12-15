@@ -1,5 +1,5 @@
+using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Extraction.Themes;
-using Content.Shared.Mobs.Components;
 
 namespace Content.Server._KS14.Extraction.Population;
 
@@ -29,7 +29,7 @@ public sealed partial class KsRaidPopulationSystem
             if (affordable.Count == 0)
                 break;
 
-            var chosen = PickWeighted(affordable, totalWeight, run.Random);
+            var chosen = KsRaidRandom.PickWeighted(affordable, entry => entry.Weight, totalWeight, run.Random.NextDouble());
             var spaceLeft = chosen.MaxPerRaid == null ? uncappedCap - npcs : npcCap - npcs;
             if (!TryTakeTiles(run, candidates, Math.Min(chosen.Count, spaceLeft), out var tiles))
                 break;
@@ -108,24 +108,9 @@ public sealed partial class KsRaidPopulationSystem
     }
 
     /// <summary>
-    ///     One entry by weight, with one draw; the last when rounding leaves the draw past every weight.
-    /// </summary>
-    private static KsRaidNpcEntry PickWeighted(List<KsRaidNpcEntry> entries, float totalWeight, System.Random random)
-    {
-        var pick = (float) random.NextDouble() * totalWeight;
-        foreach (var entry in entries)
-        {
-            pick -= entry.Weight;
-            if (pick < 0f)
-                return entry;
-        }
-
-        return entries[^1];
-    }
-
-    /// <summary>
-    ///     Spawns <paramref name="chosen"/> on each of <paramref name="tiles"/>, handing each back as it is made.
-    ///         A member of <paramref name="keptGroup"/>, when set, so it is counted towards the group's top-up.
+    ///     Spawns <paramref name="chosen"/> on each of <paramref name="tiles"/>, handing each back as it is made: the
+    ///         mob, a spawner's included (<see cref="SpawnMember"/>). A member of <paramref name="keptGroup"/>, when set,
+    ///         so it is counted towards the group's top-up; an entry that makes no mob is taken off the group's plan.
     /// </summary>
     private IEnumerable<KsRaidSpawn> SpawnNpcEntry(
         KsRaidPopulationRun run,
@@ -135,31 +120,17 @@ public sealed partial class KsRaidPopulationSystem
     {
         foreach (var tile in tiles)
         {
-            var npcUid = SpawnAtPosition(chosen.Entity, _mapSystem.GridTileToLocal(run.Grid.Owner, run.Grid.Comp, tile));
+            var coordinates = _mapSystem.GridTileToLocal(run.Grid.Owner, run.Grid.Comp, tile);
+            var mobUid = SpawnMember(chosen.Entity, coordinates, out var spawnedUid);
             if (keptGroup != null)
-                AddGroupMember(run, keptGroup, chosen, npcUid);
+            {
+                if (mobUid is { } memberUid)
+                    RegisterMember(run.RaidMapUid, keptGroup, memberUid);
+                else
+                    keptGroup.Target--;
+            }
 
-            yield return new KsRaidSpawn(npcUid, KsRaidSpawnKind.Npc);
+            yield return new KsRaidSpawn(mobUid ?? spawnedUid, KsRaidSpawnKind.Npc);
         }
-    }
-
-    private void AddGroupMember(
-        KsRaidPopulationRun run,
-        KsRaidReinforcementGroup group,
-        KsRaidNpcEntry chosen,
-        EntityUid npcUid)
-    {
-        if (!HasComp<MobStateComponent>(npcUid))
-        {
-            // A spawner deletes itself: nothing to count.
-            Log.Warning($"Reinforced zone entry {chosen.Entity} is not a mob, so it is not topped up.");
-            group.Target--;
-            return;
-        }
-
-        var memberComponent = EnsureComp<KsRaidGroupMemberComponent>(npcUid);
-        memberComponent.RaidMapUid = run.RaidMapUid;
-        memberComponent.Group = group.Key;
-        group.Members.Add(npcUid);
     }
 }

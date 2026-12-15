@@ -1,5 +1,4 @@
 using Content.Server._KS14.Extraction.Events;
-using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
 using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.PopupLocalization;
@@ -9,35 +8,31 @@ namespace Content.Server._KS14.Extraction.Deployment;
 
 /// <summary>
 ///     The server's side of the deploy pad: keeps each pad's networked raid state up to date as the rule changes phase,
-///         sends whoever stands on a pad long enough into the open raid at one of its insertion tiles, and has every
+///         sends whoever stands on a pad long enough into the open raid at one of its deploy points, and has every
 ///         pad say when a raid opens, closes and is cleared away. The pad speaks through popups rather than chat, so
 ///         what it says follows each player's language.
 /// </summary>
-public sealed partial class KsRaidDeployPadSystem : SharedKsRaidDeployPadSystem
+public sealed partial class KsRaidDeployPadSystem : KsSharedRaidDeployPadSystem
 {
     [Dependency] private KsExtractionRuleSystem _ruleSystem = default!;
-    [Dependency] private KsRaidLayoutSystem _layoutSystem = default!;
+    [Dependency] private KsRaidDeployPointSystem _deployPointSystem = default!;
     [Dependency] private KsRaidTravelSystem _travelSystem = default!;
+    [Dependency] private SharedPopupSystem _popupSystem = default!;
 
-    private static readonly LocId OpenMessage = "ks-extraction-pad-open";
-    private static readonly LocId ClosingMessage = "ks-extraction-pad-closing";
-    private static readonly LocId CyclingMessage = "ks-extraction-pad-cycling";
-
-    protected override void Deploy(Entity<KsRaidDeployPadComponent> pad, EntityUid userUid)
+    protected override bool TryComplete(Entity<KsRaidDeployPadComponent> entity, EntityUid userUid)
     {
-        // The client does not run this, so the refusal is the server's alone.
-        if (!TryDeploy(userUid))
-            Refuse(pad, userUid, predicted: false);
+        return TryDeploy(userUid);
     }
 
     /// <summary>
-    ///     Sends the mob into the open raid, at one of its insertion tiles. False, and the mob stays, if no raid is
-    ///         open or the mob can't be moved.
+    ///     Sends the mob into the open raid, at one of its deploy points, unseen where one is
+    ///         (<see cref="KsRaidDeployPointSystem"/>). False, and the mob stays, if no raid is open or the mob can't be
+    ///         moved.
     /// </summary>
     public bool TryDeploy(EntityUid mobUid)
     {
         if (!_ruleSystem.TryGetActiveRaid(out var rule, out var raidMap)
-            || !_layoutSystem.TryPickInsertionTile(raidMap.AsNullable(), out var destination)
+            || !_deployPointSystem.TryPickDeployTile(raidMap.AsNullable(), out var destination)
             || !_travelSystem.TryTravel(mobUid, destination))
             return false;
 
@@ -74,27 +69,30 @@ public sealed partial class KsRaidDeployPadSystem : SharedKsRaidDeployPadSystem
     [SubscribeLocalEvent]
     private void OnRaidStarted(ref KsRaidStartedEvent args)
     {
-        PopupOnEveryPad(OpenMessage);
+        PopupOnEveryPad(static pad => pad.OpenMessage);
     }
 
     [SubscribeLocalEvent]
     private void OnRaidEnding(ref KsRaidEndingEvent args)
     {
-        PopupOnEveryPad(ClosingMessage);
+        PopupOnEveryPad(static pad => pad.ClosingMessage);
     }
 
     [SubscribeLocalEvent]
     private void OnRaidEnded(ref KsRaidEndedEvent args)
     {
-        PopupOnEveryPad(CyclingMessage);
+        PopupOnEveryPad(static pad => pad.CyclingMessage);
     }
 
-    private void PopupOnEveryPad(LocId message)
+    /// <summary>
+    ///     Each pad says it in its own words.
+    /// </summary>
+    private void PopupOnEveryPad(Func<KsRaidDeployPadComponent, LocId> getMessage)
     {
         var query = EntityQueryEnumerator<KsRaidDeployPadComponent>();
-        while (query.MoveNext(out var padUid, out _))
+        while (query.MoveNext(out var padUid, out var padComponent))
         {
-            _popupSystem.PopupEntity(KsPopupMessage.Create(message), padUid, type: PopupType.Medium);
+            _popupSystem.PopupEntity(KsPopupMessage.Create(getMessage(padComponent)), padUid, type: PopupType.Medium);
         }
     }
 

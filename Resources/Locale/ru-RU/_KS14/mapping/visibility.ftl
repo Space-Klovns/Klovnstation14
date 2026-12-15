@@ -1,0 +1,14 @@
+﻿ks-mapping-visibility-tooltip = Видимость
+mapping-visibility-window-title = Видимость
+mapping-visibility-light = Освещение
+mapping-visibility-fov = Поле зрения
+mapping-visibility-shadows = Тени
+mapping-visibility-entities = Объекты
+mapping-visibility-markers = Маркеры
+mapping-visibility-walls = Стены
+mapping-visibility-airlocks = Шлюзы
+mapping-visibility-decals = Декали
+mapping-visibility-subfloor = Под полом
+mapping-visibility-cables = Кабели
+mapping-visibility-disposal = Трубы утилизации
+mapping-visibility-atmos = Атмосферные трубы

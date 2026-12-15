@@ -13,5 +13,5 @@ public sealed partial class KsRaidGroupMemberComponent : Component
     ///     A key of <see cref="KsRaidReinforcementStateComponent.Groups"/>.
     /// </summary>
     [ViewVariables]
-    public int Group;
+    public KsRaidReinforcementGroupKey Group;
 }

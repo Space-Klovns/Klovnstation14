@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.Extraction.Scoring;
 ///         sale: with the loot stamps, it knows what sells and what it fetches.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
-[Access(typeof(SharedKsRaidSellPointSystem))]
+[Access(typeof(KsSharedRaidSellPointSystem))]
 public sealed partial class KsRaidSellPointComponent : Component
 {
     [DataField]

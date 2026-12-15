@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Procedural;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Procedural;
@@ -314,10 +315,10 @@ public sealed class KsRaidSectorLayoutTest : GameTest
                     return;
 
                 var label = $"{theme.ID} seed {seed}";
-                var tiles = new Dictionary<Vector2i, KsRaidLayoutSystem.KsRaidLayoutTileFlags>();
+                var tiles = new Dictionary<Vector2i, KsTileWalkFlags>();
                 foreach (var tile in raidMap.Comp.Distance.Keys)
                 {
-                    tiles[tile] = KsRaidLayoutSystem.KsRaidLayoutTileFlags.Passable | KsRaidLayoutSystem.KsRaidLayoutTileFlags.MobFree;
+                    tiles[tile] = KsTileWalkFlags.Free;
                 }
 
                 var preferred = new List<Vector2i>();

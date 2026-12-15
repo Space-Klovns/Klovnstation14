@@ -96,19 +96,20 @@ public sealed partial class KsRaidPowerSystem
 
     /// <summary>
     ///     Joins every low-voltage cable on the grid (or, with <paramref name="within"/>, every one on tiles it accepts, laying none
-    ///         beside a cable it does not) to the plant's network, one network at a time, nearest first:
+    ///         beside a cable it does not) to the network of the cable on <paramref name="rootTile"/> (the plant's
+    ///         generator, or a district strip's root), one network at a time, nearest first:
     ///         AutoCabling joins the atlas into one network, but later stages (breaches) can cut it into several, and a
     ///         cable terminal keeps two touching cables apart. A cable on an island a breach left in the void, which no
     ///         floor joins to the rest, stays apart. What is joined is the engine's own answer: the node groups
     ///         after an update, not a model of them. Cable on <paramref name="isolated"/> tiles (a district strip's own) is
     ///         left alone. Each join is the cheapest run of new cable
-    ///         (<see cref="KsRaidCableRouter.TryFindRun"/>) from the plant's network to a cable outside it.
+    ///         (<see cref="KsRaidCableRouter.TryFindRun"/>) from the root's network to a cable outside it.
     /// </summary>
-    private void ConnectPlant(
+    private void ConnectNetwork(
         Entity<MapGridComponent> grid,
         Dictionary<Vector2i, KsRaidTileFlags> tiles,
         HashSet<Vector2i> cableTiles,
-        Vector2i generatorTile,
+        Vector2i rootTile,
         EntProtoId cable,
         HashSet<Vector2i> isolated,
         Func<Vector2i, bool>? within = null)
@@ -122,16 +123,16 @@ public sealed partial class KsRaidPowerSystem
         while (true)
         {
             _nodeGroupSystem.ForceUpdate();
-            var (joined, apart) = GetLowVoltageNetworkSplit(grid, generatorTile, isolated, within);
+            var (joined, apart) = GetLowVoltageNetworkSplit(grid, rootTile, isolated, within);
             if (apart.Count == 0)
                 return;
 
             // No run at all: what is left stands on floor nothing joins to the rest (an island a breach left in the
             // void), which no cable can reach.
             var routable = within == null ? scope : GetUnneighbouredTiles(scope, cableTiles, within);
-            if (!KsRaidCableRouter.TryFindRun(routable, apart, joined, cutEdges, out var path, wallDistances))
+            if (!KsRaidCableRouter.TryFindRun(routable, apart, joined, cutEdges, out var path, wallDistances: wallDistances))
             {
-                Log.Info($"Raid power left {apart.Count} low-voltage cable tiles on floor cut off from the plant's on {ToPrettyString(grid)}.");
+                Log.Info($"Raid power left {apart.Count} low-voltage cable tiles on floor cut off from the root's on {ToPrettyString(grid)}.");
                 return;
             }
 
@@ -143,7 +144,7 @@ public sealed partial class KsRaidPowerSystem
 
             if (laid == 0)
             {
-                Log.Error($"Raid power could not join {apart.Count} low-voltage cable tiles to the plant's network on {ToPrettyString(grid)}.");
+                Log.Error($"Raid power could not join {apart.Count} low-voltage cable tiles to the root's network on {ToPrettyString(grid)}.");
                 return;
             }
         }
@@ -151,12 +152,12 @@ public sealed partial class KsRaidPowerSystem
 
     /// <summary>
     ///     The tiles of the grid's low-voltage cables on the same node group as the one on
-    ///         <paramref name="generatorTile"/>, and the tiles of those on any other. Node groups are read as they
+    ///         <paramref name="rootTile"/>, and the tiles of those on any other. Node groups are read as they
     ///         stand, so update them first.
     /// </summary>
     private (HashSet<Vector2i> Joined, HashSet<Vector2i> Apart) GetLowVoltageNetworkSplit(
         Entity<MapGridComponent> grid,
-        Vector2i generatorTile,
+        Vector2i rootTile,
         HashSet<Vector2i> isolated,
         Func<Vector2i, bool>? within)
     {
@@ -179,12 +180,12 @@ public sealed partial class KsRaidPowerSystem
             }
         }
 
-        var plantGroup = groupOfTile.GetValueOrDefault(generatorTile);
+        var rootGroup = groupOfTile.GetValueOrDefault(rootTile);
         var joined = new HashSet<Vector2i>();
         var apart = new HashSet<Vector2i>();
         foreach (var (tile, group) in groupOfTile)
         {
-            (group != null && group == plantGroup ? joined : apart).Add(tile);
+            (group != null && group == rootGroup ? joined : apart).Add(tile);
         }
 
         return (joined, apart);
@@ -221,7 +222,7 @@ public sealed partial class KsRaidPowerSystem
     ///     Powers each airlock as its zone's <see cref="KsRaidZone.DoorPower"/> says. A door belongs to the zone of a
     ///         room it opens into, or, opening into none, to the zone of its tile. With the plant on the network, a
     ///         <see cref="KsRaidDoorPower.Plant"/> door that no cable reaches is cabled to the nearest cable, in
-    ///         <see cref="KsTileOrder"/>, so each run can end on the one before; <see cref="ConnectPlant"/>, run after,
+    ///         <see cref="KsTileOrder"/>, so each run can end on the one before; <see cref="ConnectNetwork"/>, run after,
     ///         joins whatever these runs end on to the plant's network, so they need not know what is joined.
     /// </summary>
     private void ApplyDoorPower(
@@ -231,7 +232,7 @@ public sealed partial class KsRaidPowerSystem
         HashSet<Vector2i> cableTiles,
         KsRaidThemePrototype theme,
         KsRaidPowerSettings power,
-        KsRaidPowerGridComponent? gridComponent = null)
+        KsRaidPowerGridComponent? gridComponent)
     {
         if (!theme.Zones.Exists(zone => zone.DoorPower != KsRaidDoorPower.Unchanged))
             return;
@@ -271,7 +272,7 @@ public sealed partial class KsRaidPowerSystem
         EntProtoId cable,
         Dictionary<Vector2i, int> wallDistances)
     {
-        if (!KsRaidCableRouter.TryFindRun(tiles, targets, [tile], [], out var path, wallDistances))
+        if (!KsRaidCableRouter.TryFindRun(tiles, targets, [tile], [], out var path, wallDistances: wallDistances))
             return;
 
         LayCable(grid, cableTiles, tile, cable);

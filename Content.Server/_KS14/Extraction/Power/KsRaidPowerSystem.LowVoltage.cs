@@ -1,6 +1,5 @@
 using System.Linq;
 using Content.Server._KS14.Extraction.Generation;
-using Content.Shared.Power;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 
@@ -37,22 +36,7 @@ public sealed partial class KsRaidPowerSystem
             }
         }
 
-        var cables = new List<EntityUid>();
-        foreach (var tile in doomed)
-        {
-            var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
-            while (anchored.MoveNext(out var anchoredUid))
-            {
-                if (_cableQuery.TryComp(anchoredUid, out var cableComponent) && cableComponent.CableType == CableType.Apc)
-                    cables.Add(anchoredUid.Value);
-            }
-        }
-
-        foreach (var cableUid in cables)
-        {
-            Del(cableUid);
-        }
-
+        _powerGridSystem.RemoveLowVoltageCables(grid, doomed);
         cableTiles.ExceptWith(doomed);
     }
 
@@ -83,7 +67,7 @@ public sealed partial class KsRaidPowerSystem
     {
         foreach (var strip in gridComponent.Strips.Values)
         {
-            if (strip.District == KsRaidDistricts.Core ? strip.Tiles[1] == tile : strip.JoinTile == tile)
+            if (strip.NetworkRoot == tile)
                 return true;
         }
 
@@ -103,12 +87,11 @@ public sealed partial class KsRaidPowerSystem
     {
         foreach (var strip in gridComponent.Strips.Values.OrderBy(candidate => candidate.District))
         {
-            var root = strip.District == KsRaidDistricts.Core ? strip.Tiles[1] : strip.JoinTile;
-            if (root is not { } rootTile)
+            if (strip.NetworkRoot is not { } rootTile)
                 continue;
 
             var district = strip.District;
-            ConnectPlant(
+            ConnectNetwork(
                 grid,
                 tiles,
                 cableTiles,

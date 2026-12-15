@@ -44,7 +44,7 @@ public sealed class KsRaidLiveHazardLightTest : GameTest
     /// <summary>
     ///     How far, in tiles on either axis, a light of a fixture may stand from any of its tiles.
     /// </summary>
-    private const int MarkReach = 2 * KsRaidHazardLightSystem.MountReach + 1;
+    private const int MarkReach = 5;
 
     private static readonly int[] Seeds = [1000, 4100, 4200];
 

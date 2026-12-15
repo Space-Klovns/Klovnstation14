@@ -1,4 +1,6 @@
 #nullable enable
+using System.Collections.Generic;
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
@@ -42,13 +44,20 @@ public sealed class KsExtractionRuleCycleTest : GameTest
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Finished, CycleCapSeconds);
         await Pair.RunTicksSync(5);
 
+        // One start, each warning mark, the ending and the end, for every raid the rule lists, one after the other.
+        Assert.That(SProtoMan.Index(_rule).TryGetComponent<KsExtractionRuleComponent>(out var raids, SEntMan.ComponentFactory), "the test rule has a rule component");
+        var expected = new List<(KsRaidEventKind, int)>();
+        for (var raidIndex = 0; raidIndex < raids!.Raids.Count; raidIndex++)
+        {
+            expected.Add((KsRaidEventKind.Started, raidIndex));
+            expected.AddRange(raids!.Raids[raidIndex].Warnings.Select(_ => (KsRaidEventKind.Warning, -1)));
+            expected.Add((KsRaidEventKind.Ending, raidIndex));
+            expected.Add((KsRaidEventKind.Ended, raidIndex));
+        }
+
         var kinds = probe.Records.ConvertAll(record => (record.Kind, record.RaidIndex));
-        Assert.That(kinds, Is.EqualTo(new[]
-            {
-                (KsRaidEventKind.Started, 0), (KsRaidEventKind.Warning, -1), (KsRaidEventKind.Ending, 0), (KsRaidEventKind.Ended, 0),
-                (KsRaidEventKind.Started, 1), (KsRaidEventKind.Warning, -1), (KsRaidEventKind.Ending, 1), (KsRaidEventKind.Ended, 1),
-            }),
-            "each raid should start, warn once, end and be torn down, in that order, one raid after the other");
+        Assert.That(kinds, Is.EqualTo(expected),
+            "each raid should start, warn at each mark, end and be torn down, in that order, one raid after the other");
 
         Assert.That(probe.Records.TrueForAll(record => record.MapExists), Is.True, "the raid map should still exist as each event is raised, Ended included");
         Assert.That(probe.MostMapsAtOnce, Is.EqualTo(1), "only one raid map should exist at a time");
@@ -56,7 +65,7 @@ public sealed class KsExtractionRuleCycleTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.Count<KsRaidMapComponent>(), Is.Zero, "no raid map should be left");
-            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).RaidsCompleted, Is.EqualTo(2));
+            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).RaidsCompleted, Is.EqualTo(raids!.Raids.Count));
             Assert.That(Server.System<GameTicker>().RunLevel, Is.EqualTo(GameRunLevel.PostRound), "the round should end after the last raid");
         });
     }
@@ -135,7 +144,8 @@ public sealed class KsExtractionRuleCycleTest : GameTest
         await Server.WaitPost(() =>
         {
             lateMapUid = Server.System<SharedMapSystem>().CreateMap();
-            Server.System<KsExtractionRuleSystem>().OnGenerationFinished(ruleUid, lateMapUid);
+            var finishedEv = new KsRaidGenerationFinishedEvent(lateMapUid);
+            SEntMan.EventBus.RaiseLocalEvent(ruleUid, ref finishedEv);
         });
 
         await Pair.RunTicksSync(5);

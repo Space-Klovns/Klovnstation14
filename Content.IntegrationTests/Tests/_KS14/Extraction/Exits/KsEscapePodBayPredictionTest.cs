@@ -46,15 +46,9 @@ public sealed class KsEscapePodBayPredictionTest : GameTest
     private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.LongRuleId;
     private readonly EntProtoId _podBay = "KsTestRaidPodBayPredicted";
 
-    private static readonly EntProtoId HumanPrototype = "MobHuman";
-    private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
 
     private const float GenerationCapSeconds = 120f;
 
-    /// <summary>
-    ///     Client ticks run after a click while the server stands still.
-    /// </summary>
-    private const int ClientOnlyTicks = 3;
 
     /// <summary>
     ///     Ticks to watch for the server's copy of a popup.
@@ -68,8 +62,8 @@ public sealed class KsEscapePodBayPredictionTest : GameTest
         EntityUid mobUid = default, podBayUid = default;
         await Server.WaitPost(() =>
         {
-            SEntMan.SpawnAtPosition(ReturnPointPrototype, testMap.GridCoords);
-            mobUid = SEntMan.SpawnAtPosition(HumanPrototype, testMap.GridCoords);
+            SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords);
+            mobUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, testMap.GridCoords);
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, mobUid);
         });
 
@@ -86,7 +80,7 @@ public sealed class KsEscapePodBayPredictionTest : GameTest
         });
         await Pair.RunTicksSync(10);
 
-        var refusal = Client.ResolveDependency<ILocalizationManager>().GetString("ks-escape-pod-bay-no-power");
+        var refusal = Client.ResolveDependency<ILocalizationManager>().GetString(SComp<KsEscapePodBayComponent>(podBayUid).NoPowerMessage);
         await Client.WaitAssertion(() =>
         {
             Assert.That(CComp<KsExtractionPointComponent>(ToClientUid(podBayUid)).Live, Is.True, "precondition: the client knows the raid is open");
@@ -94,8 +88,8 @@ public sealed class KsEscapePodBayPredictionTest : GameTest
         });
 
         // Unpowered: refused on the client before the server ticks, and shown once in all.
-        await ClientActivate(podBayUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await KsRaidTestHelpers.ClientActivate(Pair, podBayUid);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.HasComponent<ActiveDoAfterComponent>(ToClientUid(mobUid)), Is.False, "the client should start nothing at an unpowered bay");
@@ -114,8 +108,8 @@ public sealed class KsEscapePodBayPredictionTest : GameTest
         // Powered: the client starts the do-after before the server hears of the click.
         await Server.WaitPost(() => Server.System<SharedPowerReceiverSystem>().SetNeedsPower(podBayUid, false));
         await Pair.RunTicksSync(5);
-        await ClientActivate(podBayUid);
-        await Client.WaitRunTicks(ClientOnlyTicks);
+        await KsRaidTestHelpers.ClientActivate(Pair, podBayUid);
+        await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
         {
             // Seen failing about 1 run in 3 elsewhere, never here: says what the client saw, for the next failure.
@@ -139,29 +133,5 @@ public sealed class KsEscapePodBayPredictionTest : GameTest
     private int PopupCount(string text)
     {
         return CEntMan.System<PopupSystem>().WorldLabels.Count(label => label.Text == text);
-    }
-
-    private async Task ClientActivate(EntityUid targetUid)
-    {
-        var netCoordinates = SEntMan.GetNetCoordinates(SComp<TransformComponent>(targetUid).Coordinates);
-        // Pressed and let go: a key still down takes no second press.
-        foreach (var state in new[] { BoundKeyState.Down, BoundKeyState.Up })
-        {
-            await Client.WaitPost(() =>
-            {
-                var inputManager = Client.ResolveDependency<IInputManager>();
-                var function = ContentKeyFunctions.ActivateItemInWorld;
-                var message = new ClientFullInputCmdMessage(CGameTiming.CurTick, CGameTiming.TickFraction,
-                    inputManager.NetworkBindMap.KeyFunctionID(function))
-                {
-                    State = state,
-                    Coordinates = CEntMan.GetCoordinates(netCoordinates),
-                    Uid = ToClientUid(targetUid),
-                };
-
-                CEntMan.System<InputSystem>().HandleInputCommand(Client.ResolveDependency<IPlayerManager>().LocalSession,
-                    function, message);
-            });
-        }
     }
 }

@@ -29,10 +29,14 @@ public sealed partial class KsRaidPurgeLightsSystem : EntitySystem
         var query = EntityQueryEnumerator<KsRaidPurgeClockComponent>();
         while (query.MoveNext(out var mapUid, out var clockComponent))
         {
-            var sequence = ProtoMan.Index(clockComponent.Sequence);
-            var stage = sequence.GetStage(clockComponent.EndTime - now);
             if (!_lightingQuery.TryComp(mapUid, out var lightingComponent))
+            {
                 lightingComponent = AddComp<KsRaidPurgeLightingComponent>(mapUid);
+                lightingComponent.Sequence = ProtoMan.Index(clockComponent.Sequence);
+            }
+
+            var sequence = lightingComponent.Sequence;
+            var stage = sequence.GetStage(clockComponent.EndTime - now);
 
             if (lightingComponent.Stage == stage)
                 continue;

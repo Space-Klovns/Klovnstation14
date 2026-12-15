@@ -2,7 +2,7 @@
   parent: [BaseWeaponPistol, BaseMajorContraband]
   id: WeaponPistolMk1
   name: mk 1
-  description: The first prototype of the Mk58, the Mk1 is a rather outdated semi-automatic pistol with a simple recoil-operated action, lacking the major improvements in both accuracy and firing speed made by the later models. Its simple design makes it a favorite among more illicit manufacturers. Feeds from .35 pistol magazines.
+  description: The first prototype of the Mk58, the Mk1 is a rather outdated semi-automatic pistol with a simple recoil-operated action, lacking the major improvements in both accuracy and firing speed made by the later models. Its simple design makes it a favorite among more illicit manufacturers. Feeds from 9x19mm pistol magazines.
   components:
   - type: Sprite
     sprite: _KS14/Objects/Weapons/Guns/Pistols/mk1.rsi

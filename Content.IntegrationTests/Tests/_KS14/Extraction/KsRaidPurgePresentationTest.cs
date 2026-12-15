@@ -192,6 +192,28 @@ public sealed class KsRaidPurgePresentationTest : GameTest
     }
 
     /// <summary>
+    ///     A paused raid map delays the next stage's announcement by as long as it was paused: nothing is said while it
+    ///         is paused, and the stage comes once it runs again.
+    /// </summary>
+    [Test]
+    public async Task PausedMapDelaysTheNextStage()
+    {
+        var (ruleUid, raidMapUid) = await EnterRaid();
+        var mapSystem = Server.System<SharedMapSystem>();
+        var mapId = SComp<MapComponent>(raidMapUid).MapId;
+
+        await Server.WaitPost(() => mapSystem.SetPaused(mapId, true));
+        await SetTimeRemaining(ruleUid, TimeSpan.FromSeconds(9));
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 3f));
+        Assert.That(Heard, Is.Empty, "nothing should be said while the map is paused");
+
+        await Server.WaitPost(() => mapSystem.SetPaused(mapId, false));
+        await Pair.RunTicksSync(SettleTicks);
+        Assert.That(Heard, Is.Empty, "the stage was due while the map was paused; the pause should have pushed it back");
+        await RunUntil(() => Probe.Records.Count >= 1, "the next stage once the map runs again");
+    }
+
+    /// <summary>
     ///     The client's lead-up follows the time left, both ways: moved into a stage, its klaxon and screen effects are
     ///         on; moved back out of every stage (an abort), they are off again.
     /// </summary>

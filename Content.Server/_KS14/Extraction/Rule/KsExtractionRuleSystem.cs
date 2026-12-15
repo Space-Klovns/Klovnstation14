@@ -1,13 +1,10 @@
-using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server.Chat.Managers;
 using Content.Server.GameTicking;
 using Content.Server.GameTicking.Rules;
 using Content.Server.RoundEnd;
-using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Ownership;
-using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Components;
 using Content.Shared._KS14.Extraction.Themes;
 using Robust.Shared.Prototypes;
@@ -31,15 +28,22 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     [Dependency] private IChatManager _chatManager = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
 
+    /// <summary>
+    ///     The last raid stamp handed out. The system lives as long as the server, rules come and go: stamps never repeat.
+    /// </summary>
+    private int _lastRaidStamp;
+
     protected override void Started(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, GameRuleStartedEvent args)
     {
         base.Started(uid, component, gameRule, args);
 
         if (HasOtherActiveRule((uid, component)))
         {
-            // The lookups and the ledger assume one rule; this one never ran.
+            // The lookups and the ledger assume one rule; this one never ran, and leaves no ledger to read or tally.
             component.Refused = true;
             component.Phase = KsRaidPhase.Finished;
+            var refusedEv = new KsRaidRuleRefusedEvent(uid);
+            RaiseLocalEvent(ref refusedEv);
             _chatManager.SendAdminAlert(Loc.GetString("ks-extraction-admin-second-rule-refused"));
             ForceEndSelf(uid, gameRule);
             return;
@@ -52,8 +56,8 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         LoadHub((uid, component));
 
         // This rule's ledger is now the one to read.
-        var ledgerChangedEv = new KsRaidLedgerChangedEvent();
-        RaiseLocalEvent(ref ledgerChangedEv);
+        var ledgerOrderEv = new KsRaidLedgerOrderChangedEvent();
+        RaiseLocalEvent(ref ledgerOrderEv);
     }
 
     protected override void Ended(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, GameRuleEndedEvent args)
@@ -72,8 +76,8 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         SetPhase((uid, component), KsRaidPhase.Finished, component.PhaseEnd);
 
         // An ended rule's ledger stays, but no longer comes first.
-        var ledgerChangedEv = new KsRaidLedgerChangedEvent();
-        RaiseLocalEvent(ref ledgerChangedEv);
+        var ledgerOrderEv = new KsRaidLedgerOrderChangedEvent();
+        RaiseLocalEvent(ref ledgerOrderEv);
     }
 
     protected override void ActiveTick(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, float frameTime)
@@ -182,17 +186,14 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     }
 
     /// <summary>
-    ///     Called by <see cref="KsRaidGenerationSystem"/> when a raid map is made, or null when it could not be.
+    ///     A raid map was made, or not (<see cref="KsRaidGenerationFinishedEvent.MapUid"/> null).
     /// </summary>
-    public void OnGenerationFinished(EntityUid ruleUid, EntityUid? mapUid)
+    [SubscribeLocalEvent]
+    private void OnGenerationFinished(Entity<KsExtractionRuleComponent> rule, ref KsRaidGenerationFinishedEvent args)
     {
-        if (!RuleQuery.TryComp(ruleUid, out var component))
-        {
-            if (mapUid != null)
-                QueueDel(mapUid);
-
-            return;
-        }
+        var ruleUid = rule.Owner;
+        var component = rule.Comp;
+        var mapUid = args.MapUid;
 
         if (component.Phase != KsRaidPhase.Generating)
         {
@@ -216,22 +217,34 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
 
         var raid = GetRaidEntry((ruleUid, component));
 
+        // Before the map is the rule's: whatever asks the rule about its map from here on reads this raid's stamp.
+        component.RaidStamp = ++_lastRaidStamp;
         component.RaidMapUid = raidMapUid;
         _mapSystem.SetPaused(raidMapUid, false);
 
         component.SortedWarnings = new List<TimeSpan>(raid.Warnings);
         component.SortedWarnings.Sort((first, second) => second.CompareTo(first));
 
-        component.NextWarning = 0;
-        while (component.NextWarning < component.SortedWarnings.Count && component.SortedWarnings[component.NextWarning] >= raid.Duration)
-        {
-            component.NextWarning++;
-        }
+        SeekNextWarning((ruleUid, component), raid.Duration);
 
         SetPhase((ruleUid, component), KsRaidPhase.Active, now + raid.Duration);
 
-        var startedEv = new KsRaidStartedEvent(ruleUid, raidMapUid, component.RaidIndex, component.PhaseEnd, Warnings: component.SortedWarnings);
+        var startedEv = new KsRaidStartedEvent(ruleUid, raidMapUid, component.RaidIndex, component.RaidStamp, component.PhaseEnd, Warnings: component.SortedWarnings);
         RaiseLocalEvent(ref startedEv);
+    }
+
+    /// <summary>
+    ///     Points <see cref="KsExtractionRuleComponent.NextWarning"/> at the first warning still ahead of
+    ///         <paramref name="remaining"/>: those at or past it are not given.
+    /// </summary>
+    private static void SeekNextWarning(Entity<KsExtractionRuleComponent> rule, TimeSpan remaining)
+    {
+        rule.Comp.NextWarning = 0;
+        while (rule.Comp.NextWarning < rule.Comp.SortedWarnings.Count
+               && rule.Comp.SortedWarnings[rule.Comp.NextWarning] >= remaining)
+        {
+            rule.Comp.NextWarning++;
+        }
     }
 
     /// <summary>
@@ -253,24 +266,18 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     }
 
     /// <summary>
-    ///     Whether this rule would run beside another extraction rule that is not a plain round-ending pair: the lookups
-    ///         and the ledger assume one rule the moment either runs beside a round (<see cref="IsEndless"/>).
+    ///     Whether another extraction rule is running: the lookups, the pads and the ledger assume one rule.
     /// </summary>
     private bool HasOtherActiveRule(Entity<KsExtractionRuleComponent> rule)
     {
         var query = QueryActiveRules();
-        while (query.MoveNext(out var otherUid, out _, out var otherComponent, out _))
+        while (query.MoveNext(out var otherUid, out _, out _, out _))
         {
-            if (otherUid != rule.Owner && (IsEndless(rule.Comp) || IsEndless(otherComponent)))
+            if (otherUid != rule.Owner)
                 return true;
         }
 
         return false;
-    }
-
-    private static bool IsEndless(KsExtractionRuleComponent component)
-    {
-        return component.Repeat || !component.EndsRound;
     }
 
     private void Finish(Entity<KsExtractionRuleComponent> rule)
@@ -294,6 +301,9 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
     {
         if (rule.Comp.RaidMapUid is not { } mapUid)
             return;
+
+        var tearingDownEv = new KsRaidTearingDownEvent(rule.Owner, mapUid, rule.Comp.RaidIndex);
+        RaiseLocalEvent(ref tearingDownEv);
 
         Evacuate(mapUid);
 

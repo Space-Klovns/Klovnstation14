@@ -88,6 +88,34 @@ public sealed class KsParticleEmitTest : GameTest
         });
     }
 
+    // A copy: the field is read-only to tests, and a method call on it counts as writing.
+    private static Box2 Bounds(Entity<KsParticlesComponent, KsParticleEmitterComponent> emitter)
+    {
+        var bounds = emitter.Comp2.WorldBounds;
+        return bounds;
+    }
+
+    [Test]
+    public async Task EmitAndClearUpdateTheCachedBounds()
+    {
+        var emitter = await SpawnAsync(_world);
+
+        await Client.WaitAssertion(() =>
+        {
+            ClientSystem.FrameUpdate(0f);
+            var farAway = new Vector2(500f, 0f);
+            Assert.That(Bounds(emitter).Contains(farAway), Is.False, "the empty emitter's bounds are small");
+
+            ClientSystem.Emit(emitter, farAway, farAway, Vector2.Zero, 1f, Color.White, count: 1);
+            ClientSystem.FrameUpdate(0f);
+            Assert.That(Bounds(emitter).Contains(farAway), Is.True, "emitted outside Step, yet in the bounds");
+
+            ClientSystem.Clear(emitter.Owner);
+            ClientSystem.FrameUpdate(0f);
+            Assert.That(Bounds(emitter).Contains(farAway), Is.False, "cleared, so the bounds shrink again");
+        });
+    }
+
     [Test]
     public async Task EmitHonoursCountAndDensity()
     {

@@ -96,7 +96,7 @@ public sealed class KsRaidCableRouterTest
     public void WithoutWallDistancesTheRunIsTheShortestOne()
     {
         var tiles = BuildCorridor(3);
-        var found = KsRaidCableRouter.TryFindRun(tiles, [new Vector2i(Length - 1, 1)], [new Vector2i(0, 1)], [], out var path);
+        var found = KsRaidCableRouter.TryFindRun(tiles, [new Vector2i(Length - 1, 1)], [new Vector2i(0, 1)], [], out var path, wallDistances: null);
         Assert.That(found, Is.True);
         Assert.That(path, Has.Count.EqualTo(Length - 2));
     }

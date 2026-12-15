@@ -25,7 +25,7 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.Extraction;
 
 /// <summary>
-///     Repair crews on a raid with the power grid (<see cref="KsNpcRepairCrewSystem"/>): a district gone dark is put right by
+///     Repair crews on a raid with the power grid (<see cref="KsRaidRepairDispatchSystem"/>, <see cref="KsNpcRepairCrewSystem"/>): a district gone dark is put right by
 ///         the nearest living crew member already on the map, at its strip, with the acts of a player's hands; and by
 ///         nobody when nothing can be mended or nobody is left. Mechanism tests with a mob of this fixture's own, on the
 ///         public repair compound; the live technicians' kit and HTN are tested at the end.
@@ -117,7 +117,20 @@ public sealed partial class KsRaidPowerGridTest
 
     private bool HasJob(EntityUid crewUid, KsRaidStrip strip)
     {
-        return SComp<KsNpcRepairCrewComponent>(crewUid).JobDistrict == strip.District;
+        return JobDistrict(crewUid) == strip.District;
+    }
+
+    /// <summary>
+    ///     The district <paramref name="crewUid"/> was sent to, or null without a job.
+    /// </summary>
+    private int? JobDistrict(EntityUid crewUid)
+    {
+        return SEntMan.TryGetComponent<KsRaidRepairJobComponent>(crewUid, out var jobComponent) ? jobComponent.District : null;
+    }
+
+    private EntityUid HeldCoil(EntityUid crewUid)
+    {
+        return SEntMan.System<SharedHandsSystem>().EnumerateHeld(crewUid).Single(held => SEntMan.HasComponent<StackComponent>(held));
     }
 
     /// <summary>
@@ -153,7 +166,7 @@ public sealed partial class KsRaidPowerGridTest
         {
             Assert.That(SComp<KsPowerSwitchComponent>(strip.Relay).On, Is.True, "the relay should be closed again");
             Assert.That(IsDistrictLive(raidMapUid, strip), Is.True, "the district should be live again");
-            Assert.That(SComp<KsNpcRepairCrewComponent>(near).JobDistrict, Is.Null, "the job is over, and the crew member free");
+            Assert.That(JobDistrict(near), Is.Null, "the job is over, and the crew member free");
             Assert.That(SEntMan.System<SharedTransformSystem>().GetWorldPosition(near), Is.Not.EqualTo(SEntMan.System<SharedTransformSystem>().GetWorldPosition(far)));
         });
     }
@@ -226,8 +239,10 @@ public sealed partial class KsRaidPowerGridTest
         var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
         Assert.That(strip.LeadTile, Is.Not.Null, "the sector's strip has a lead");
 
+        var coilBefore = 0;
         await Server.WaitPost(() =>
         {
+            coilBefore = SEntMan.GetComponent<StackComponent>(HeldCoil(near)).Count;
             var mapSystem = SEntMan.System<SharedMapSystem>();
             var anchored = mapSystem.GetAnchoredEntitiesEnumerator(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid), strip.LeadTile!.Value);
             var leads = new List<EntityUid>();
@@ -247,8 +262,7 @@ public sealed partial class KsRaidPowerGridTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(IsDistrictLive(raidMapUid, strip), Is.True, "mending the lead should bring the district back");
-            var coil = SEntMan.System<SharedHandsSystem>().EnumerateHeld(near).Single(held => SEntMan.HasComponent<StackComponent>(held));
-            Assert.That(SEntMan.GetComponent<StackComponent>(coil).Count, Is.EqualTo(9), "one length of its cable is used");
+            Assert.That(SEntMan.GetComponent<StackComponent>(HeldCoil(near)).Count, Is.EqualTo(coilBefore - 1), "one length of its cable is used");
         });
     }
 
@@ -277,7 +291,7 @@ public sealed partial class KsRaidPowerGridTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SComp<KsNpcRepairCrewComponent>(near).JobDistrict, Is.Null, "nothing it could do, so nothing it was sent for");
+            Assert.That(JobDistrict(near), Is.Null, "nothing it could do, so nothing it was sent for");
             Assert.That(IsDistrictLive(raidMapUid, strip), Is.False);
         });
     }
@@ -294,8 +308,8 @@ public sealed partial class KsRaidPowerGridTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(IsDistrictLive(raidMapUid, strip), Is.False, $"a wrecked {machine} leaves the district dark");
-            Assert.That(SComp<KsNpcRepairCrewComponent>(near).JobDistrict, Is.Null);
-            Assert.That(SComp<KsNpcRepairCrewComponent>(far).JobDistrict, Is.Null);
+            Assert.That(JobDistrict(near), Is.Null);
+            Assert.That(JobDistrict(far), Is.Null);
         });
     }
 
@@ -315,7 +329,7 @@ public sealed partial class KsRaidPowerGridTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SComp<ApcComponent>(strip.Apc).MainBreakerEnabled, Is.False, "an unbolted breaker is not for the crew to close");
-            Assert.That(SComp<KsNpcRepairCrewComponent>(near).JobDistrict, Is.Null);
+            Assert.That(JobDistrict(near), Is.Null);
         });
     }
 
@@ -353,8 +367,8 @@ public sealed partial class KsRaidPowerGridTest
             await WaitUntil(() => gridComponent.Strips.Values.All(strip => IsDistrictLive(raidMapUid, strip) == on));
             await Server.WaitAssertion(() =>
             {
-                Assert.That(SComp<KsNpcRepairCrewComponent>(near).JobDistrict, Is.Null, $"switching {(on ? "on" : "off")} from afar is not for the crew");
-                Assert.That(SComp<KsNpcRepairCrewComponent>(far).JobDistrict, Is.Null);
+                Assert.That(JobDistrict(near), Is.Null, $"switching {(on ? "on" : "off")} from afar is not for the crew");
+                Assert.That(JobDistrict(far), Is.Null);
             });
         }
     }

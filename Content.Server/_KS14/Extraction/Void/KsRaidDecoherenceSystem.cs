@@ -221,7 +221,7 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
     private void Relocate(Entity<KsRaidDecoherenceComponent> mob, Entity<KsRaidMapComponent> raidMap, KsRaidDecoherenceSettings settings)
     {
         if (!_layoutSystem.TryPickRelocationTile(raidMap.AsNullable(), out var destination)
-            || !_travelSystem.TryTravel(mob.Owner, destination))
+            || !_travelSystem.TryTravel(mob.Owner, destination, settings.RelocationEffects))
             return;
 
         mob.Comp.Level = 0f;

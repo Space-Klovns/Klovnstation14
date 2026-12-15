@@ -13,7 +13,7 @@ namespace Content.Shared._KS14.Extraction.Hazards;
 ///         <see cref="BeamFixtureId"/> fixture) sounds the alarm: a klaxon, a disturbance the NPCs hear, and the bus lights
 ///         nearby turned red for a while. Cutting the post with wirecutters, or having no power, switches the beam off.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(SharedKsTripwireSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(KsSharedTripwireSystem))]
 public sealed partial class KsTripwireComponent : Component
 {
     public const string BeamFixtureId = "beam";

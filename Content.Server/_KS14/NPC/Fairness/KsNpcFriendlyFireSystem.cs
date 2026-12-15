@@ -18,21 +18,18 @@ public sealed partial class KsNpcFriendlyFireSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
 
-    [Dependency] private EntityQuery<KsNpcFairnessComponent> _fairnessQuery = default!;
-
     [SubscribeLocalEvent]
     private void OnCanFireThroughFriend(Entity<KsNpcFairnessComponent> entity, ref KsCanFireThroughFriendEvent args)
     {
-        args.CanFire |= FiresAnyway(entity.AsNullable());
+        args.CanFire |= FiresAnyway(entity);
     }
 
     /// <summary>
     ///     Whether <paramref name="entity"/> fires with a friend in the way, in the spell it is in now. Never, without settings.
     /// </summary>
-    public bool FiresAnyway(Entity<KsNpcFairnessComponent?> entity)
+    private bool FiresAnyway(Entity<KsNpcFairnessComponent> entity)
     {
-        if (!_fairnessQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) ||
-            entity.Comp.FriendlyFire is not { } settings ||
+        if (entity.Comp.FriendlyFire is not { } settings ||
             settings.FireAnywayChance <= 0f)
         {
             return false;

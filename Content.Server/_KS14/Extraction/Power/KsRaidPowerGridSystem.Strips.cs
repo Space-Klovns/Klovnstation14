@@ -231,7 +231,7 @@ public sealed partial class KsRaidPowerGridSystem
         var candidates = new List<Vector2i>();
         foreach (var offset in KsRaidTileSystem.Neighbours)
         {
-            var tile = strip.Tiles[0] + offset;
+            var tile = strip.SubstationTile + offset;
             if (roomTiles.Contains(tile)
                 && !reserved.Contains(tile)
                 && (KsRaidTileSystem.GetFlags(tiles, tile) & KsRaidTileFlags.Free) != 0)
@@ -257,9 +257,9 @@ public sealed partial class KsRaidPowerGridSystem
         KsRaidPowerGridComponent gridComponent)
     {
         var isCore = strip.District == KsRaidDistricts.Core;
-        var substationTile = strip.Tiles[0];
-        var apcTile = strip.Tiles[1];
-        var relayTile = strip.Tiles[2];
+        var substationTile = strip.SubstationTile;
+        var apcTile = strip.ApcTile;
+        var relayTile = strip.RelayTile;
         if (!isCore || !power.JoinNetwork)
             IsolateLowVoltage(grid, gridComponent, [apcTile, relayTile]);
 
@@ -305,49 +305,14 @@ public sealed partial class KsRaidPowerGridSystem
         return SpawnAtPosition(prototype, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile));
     }
 
-    private bool HasLowVoltageCable(Entity<MapGridComponent> grid, Vector2i tile)
-    {
-        var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
-        while (anchored.MoveNext(out var anchoredUid))
-        {
-            if (_cableQuery.TryComp(anchoredUid, out var cableComponent) && cableComponent.CableType == CableType.Apc)
-                return true;
-        }
-
-        return false;
-    }
-
     /// <summary>
     ///     Removes every low-voltage cable on <paramref name="tiles"/> and the tiles beside them, and keeps them as ones
     ///         the facility's network may not be laid on (<see cref="KsRaidPowerGridComponent.IsolatedLowVoltageTiles"/>).
     /// </summary>
     private void IsolateLowVoltage(Entity<MapGridComponent> grid, KsRaidPowerGridComponent gridComponent, Vector2i[] tiles)
     {
-        var area = new HashSet<Vector2i>(tiles);
-        foreach (var tile in tiles)
-        {
-            foreach (var offset in KsRaidTileSystem.Neighbours)
-            {
-                area.Add(tile + offset);
-            }
-        }
-
-        var cables = new List<EntityUid>();
-        foreach (var tile in area)
-        {
-            var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
-            while (anchored.MoveNext(out var anchoredUid))
-            {
-                if (_cableQuery.TryComp(anchoredUid, out var cableComponent) && cableComponent.CableType == CableType.Apc)
-                    cables.Add(anchoredUid.Value);
-            }
-        }
-
-        foreach (var cableUid in cables)
-        {
-            Del(cableUid);
-        }
-
+        var area = WithNeighbours(tiles);
+        RemoveLowVoltageCables(grid, area);
         gridComponent.IsolatedLowVoltageTiles.UnionWith(area);
     }
 }

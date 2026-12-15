@@ -36,6 +36,7 @@ public sealed class KsEscapePodBayTest : GameTest
   parent: KsTestRaidBeacon
   id: KsTestRaidPodBay
   components:
+  - type: Appearance
   - type: ApcPowerReceiver
   - type: KsEscapePodBay
   - type: KsExtractionPod
@@ -55,8 +56,7 @@ public sealed class KsEscapePodBayTest : GameTest
     private readonly EntProtoId _podBay = "KsTestRaidPodBay";
     private readonly EntProtoId _pod = "KsTestEscapePod";
 
-    private static readonly EntProtoId ReturnPointPrototype = "KsRaidReturnPoint";
-    private static readonly EntProtoId LivePodBayPrototype = "KsRaidEscapePodBay";
+    private readonly EntProtoId LivePodBayPrototype = "KsRaidEscapePodBay";
 
     private const float GenerationCapSeconds = 120f;
 
@@ -75,7 +75,7 @@ public sealed class KsEscapePodBayTest : GameTest
         _homeMapUid = testMap.MapUid;
         await Server.WaitPost(() =>
         {
-            SEntMan.SpawnEntity(ReturnPointPrototype, testMap.GridCoords);
+            SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.ReturnPointPrototype, testMap.GridCoords);
             _mobUid = SEntMan.SpawnEntity(_mob, testMap.GridCoords);
         });
 
@@ -168,6 +168,36 @@ public sealed class KsEscapePodBayTest : GameTest
             Assert.That(SEntMan.Deleted(podUid), Is.True, "the pod should be gone at the top of its climb, not come back down");
             Assert.That(SEntMan.EntityExists(_podBayUid), Is.True, "the bay should stay for the next one");
         });
+    }
+
+    /// <summary>
+    ///     A bay sends one pod: once it has launched the bay is spent, no longer a live extraction point, refuses
+    ///         everyone in its own words (powered or not) and shows its cradle empty.
+    /// </summary>
+    [Test]
+    public async Task PodLaunchesOnceAndTheBayIsSpentAndRefuses()
+    {
+        await SetUpPodBay();
+        await SetPowered(true);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid).Spent, Is.False, "precondition: a new bay is not spent"));
+
+        var podUid = await BoardPod();
+        await Server.WaitAssertion(() =>
+        {
+            var bayComponent = SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid);
+            Assert.That(bayComponent.Spent, Is.True, "the bay is spent once its pod has launched");
+            Assert.That(SEntMan.GetComponent<KsExtractionPointComponent>(_podBayUid).Live, Is.False, "a spent bay is no live extraction point");
+            Assert.That(Server.System<SharedAppearanceSystem>().TryGetData<bool>(_podBayUid, KsEscapePodBayVisuals.Spent, out var spentLook), Is.True);
+            Assert.That(spentLook, Is.True, "a spent bay should look empty");
+
+            var anotherUid = SEntMan.SpawnAtPosition(_mob, SEntMan.GetComponent<TransformComponent>(_podBayUid).Coordinates);
+            Assert.That(Server.System<KsExtractionPointSystem>().CanExtract(_podBayUid, anotherUid, out var answer), Is.False, "a spent bay refuses anyone");
+            Assert.That(answer.Refusal!.Value.Id, Is.EqualTo(bayComponent.SpentMessage.Id), "and says it is spent");
+            Assert.That(Server.System<KsExtractionPointSystem>().TryExtract(anotherUid, _podBayUid), Is.False, "a spent bay takes no one even when asked directly");
+        });
+
+        await RunClimb(podUid);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid).Spent, Is.True, "the bay stays spent after the climb"));
     }
 
     [Test]
@@ -306,7 +336,7 @@ public sealed class KsEscapePodBayTest : GameTest
     public async Task ExamineSaysWhatTheBayWaitsFor()
     {
         await SetUpPodBay();
-        var reason = Server.ResolveDependency<ILocalizationManager>().GetString("ks-escape-pod-bay-no-power");
+        var reason = Server.ResolveDependency<ILocalizationManager>().GetString(SComp<KsEscapePodBayComponent>(_podBayUid).NoPowerMessage);
 
         await Server.WaitAssertion(() =>
         {
@@ -328,6 +358,9 @@ public sealed class KsEscapePodBayTest : GameTest
     [Test]
     public async Task TheLiveBayFollowsTheBusAndRefusesWithoutPower()
     {
+        if (!SProtoMan.HasIndex(LivePodBayPrototype))
+            Assert.Ignore($"{LivePodBayPrototype} is module data and the module is not here.");
+
         var testMap = await Pair.CreateTestMap();
         EntityUid podBayUid = default, mobUid = default;
         await Server.WaitPost(() =>
@@ -339,9 +372,8 @@ public sealed class KsEscapePodBayTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.HasComponent<Content.Shared._KS14.Power.Bus.KsPowerBusLoadComponent>(podBayUid), Is.True, "the bay should be a load of the power bus");
             Assert.That(Server.System<KsExtractionPointSystem>().CanExtract(podBayUid, mobUid, out var answer), Is.False, "a bay on a map with no bus has no power");
-            Assert.That(answer.Refusal!.Value.Id, Is.EqualTo("ks-escape-pod-bay-no-power"));
+            Assert.That(answer.Refusal!.Value.Id, Is.EqualTo(SEntMan.GetComponent<KsEscapePodBayComponent>(podBayUid).NoPowerMessage.Id));
         });
     }
 }

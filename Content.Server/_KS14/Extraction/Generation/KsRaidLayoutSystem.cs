@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Server._KS14.Procedural;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Procedural;
@@ -37,25 +38,6 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
     private static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
 
-    [Flags]
-    internal enum KsRaidLayoutTileFlags : byte
-    {
-        None = 0,
-
-        /// <summary>
-        ///     A person can get onto it: floor, and nothing anchored on it that stops a walking mob, other than doors
-        ///         (they open) and climbables (tables can be vaulted).
-        /// </summary>
-        Passable = 1 << 0,
-
-        Door = 1 << 1,
-
-        /// <summary>
-        ///     Nothing anchored on it that a standing mob would collide with, tables included.
-        /// </summary>
-        MobFree = 1 << 2,
-    }
-
     /// <summary>
     ///     Builds the layout of a generated raid map from the dungeon rooms on its facility grid and writes it to the
     ///         map's component. False, with the reason, when the map is not good enough to play on; the component is
@@ -74,6 +56,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///         and connector rooms. Each sector is given an outer zone at random, and insertions go only into the
     ///         outer ring, far enough by foot from the core (<see cref="KsRaidThemePrototype.MinCoreWalkRatio"/>).
     /// </param>
+    /// <param name="extraInsertionRandom">The extra deploy points' own stream; null: none are picked.</param>
     public bool TryBuildLayout(
         Entity<KsRaidMapComponent> raidMap,
         Entity<MapGridComponent> grid,
@@ -84,7 +67,8 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         KsDungeonCore? core = null,
         KsDungeonSectors? sectors = null,
         KsRaidDungeonRoomRecords? roomRecords = null,
-        KsRaidSpecialRoomPlan? specialRoomPlan = null)
+        KsRaidSpecialRoomPlan? specialRoomPlan = null,
+        System.Random? extraInsertionRandom = null)
     {
         if (theme.RequireCore && core == null)
         {
@@ -155,7 +139,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             {
                 if (component.Contains(tile)
                     && roomOfTile[tile] == roomIndex
-                    && (tiles[tile] & KsRaidLayoutTileFlags.Door) == 0)
+                    && (tiles[tile] & KsTileWalkFlags.Door) == 0)
                 {
                     room.Tiles.Add(tile);
                 }
@@ -227,7 +211,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
             foreach (var tile in room.Tiles)
             {
-                if ((tiles[tile] & KsRaidLayoutTileFlags.MobFree) == 0)
+                if ((tiles[tile] & KsTileWalkFlags.Free) == 0)
                     continue;
 
                 extractionPool.Add(tile);
@@ -302,17 +286,28 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
                 extractionCandidates.Add(tile);
         }
 
-        if (extractionCandidates.Count < theme.ExtractionCount)
+        // The exits that are rooms stand on their rooms; the rest are picked spread out from those.
+        var roomExits = PickExitRoomTiles(theme, specialRoomPlan, roomRecords, raidRoomOf, rooms, distance, out var retiredExitRooms);
+
+        if (extractionCandidates.Count < theme.ExtractionCount - roomExits.Count)
         {
-            failure = $"{extractionCandidates.Count} free room tiles at least {theme.MinExtractionDistance} steps from an insertion, for {theme.ExtractionCount} extractions";
+            failure = $"{extractionCandidates.Count} free room tiles at least {theme.MinExtractionDistance} steps from an insertion, for {theme.ExtractionCount - roomExits.Count} extractions";
             return false;
         }
 
-        var extractions = PickSpreadOut(tiles, extractionCandidates, theme.ExtractionCount, random);
+        var extractions = PickSpreadOut(
+            tiles,
+            extractionCandidates,
+            theme.ExtractionCount,
+            random,
+            alreadyPicked: roomExits.Count > 0 ? roomExits : null);
 
         var raidMapComponent = raidMap.Comp;
         raidMapComponent.InsertionTiles = insertions;
+        raidMapComponent.ExtraInsertionTiles = PickExtraInsertions(tiles, insertionCandidates, avoidedInsertionCandidates, farEnough, insertions, connectors, rooms, theme.ExtraInsertionCount, extraInsertionRandom);
         raidMapComponent.ExtractionTiles = extractions;
+        raidMapComponent.RoomExitCount = roomExits.Count;
+        raidMapComponent.RetiredExitRooms = retiredExitRooms;
         raidMapComponent.Distance = distance;
         raidMapComponent.Rooms = rooms;
         raidMapComponent.DeepestZone = deepestZone;
@@ -471,7 +466,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         KsDungeonSectors sectors,
         KsDungeonCore core,
         IReadOnlyList<DungeonRoom> dungeonRooms,
-        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
+        Dictionary<Vector2i, KsTileWalkFlags> tiles,
         List<KsRaidRoom> rooms,
         Dictionary<int, int> raidRoomOf,
         HashSet<Vector2i> component,
@@ -599,7 +594,6 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
         // One fill from each room tile not yet walked, with the gates and connectors shut: it meets one area only.
         var visited = new HashSet<Vector2i>();
-        var queue = new Queue<Vector2i>();
         for (var index = 0; index < rooms.Count; index++)
         {
             var room = rooms[index];
@@ -609,25 +603,20 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
             var area = areaOfRoom[index];
             foreach (var start in room.Tiles)
             {
-                if (blocked.Contains(start) || !visited.Add(start))
+                if (blocked.Contains(start) || visited.Contains(start))
                     continue;
 
-                queue.Enqueue(start);
-                while (queue.TryDequeue(out var tile))
-                {
-                    if (raidRoomOfTile.TryGetValue(tile, out var reachedRoom) && areaOfRoom[reachedRoom] != area)
-                    {
-                        failure = $"{area} reaches {areaOfRoom[reachedRoom]} other than through a gate, at {tile}";
-                        return false;
-                    }
+                var reached = KsRaidReach.FirstReached(
+                    [start],
+                    next => !blocked.Contains(next) && IsPassable(tiles, next),
+                    tile => raidRoomOfTile.TryGetValue(tile, out var reachedRoom) && areaOfRoom[reachedRoom] != area,
+                    visited,
+                    tiles.Count);
+                if (reached is not { } leak)
+                    continue;
 
-                    foreach (var offset in Neighbours)
-                    {
-                        var next = tile + offset;
-                        if (!blocked.Contains(next) && IsPassable(tiles, next) && visited.Add(next))
-                            queue.Enqueue(next);
-                    }
-                }
+                failure = $"{area} reaches {areaOfRoom[raidRoomOfTile[leak]]} other than through a gate, at {leak}";
+                return false;
             }
         }
 
@@ -774,7 +763,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     private static bool CheckCore(
         KsDungeonCore core,
         IReadOnlyList<DungeonRoom> dungeonRooms,
-        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
+        Dictionary<Vector2i, KsTileWalkFlags> tiles,
         HashSet<Vector2i> component,
         List<KsRaidRoom> rooms,
         Dictionary<int, int> raidRoomOf,
@@ -821,8 +810,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         }
 
         // Walk from every outer room with the connectors shut.
-        var queue = new Queue<Vector2i>();
-        var visited = new HashSet<Vector2i>();
+        var outerTiles = new List<Vector2i>();
         foreach (var room in rooms)
         {
             if (room.Role != KsRaidRoomRole.Outer)
@@ -830,25 +818,21 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
 
             foreach (var tile in room.Tiles)
             {
-                if (!blocked.Contains(tile) && visited.Add(tile))
-                    queue.Enqueue(tile);
+                if (!blocked.Contains(tile))
+                    outerTiles.Add(tile);
             }
         }
 
-        while (queue.TryDequeue(out var tile))
+        var leaked = KsRaidReach.FirstReached(
+            outerTiles,
+            next => !blocked.Contains(next) && IsPassable(tiles, next),
+            coreTiles.Contains,
+            new HashSet<Vector2i>(),
+            tiles.Count);
+        if (leaked is { } leakTile)
         {
-            if (coreTiles.Contains(tile))
-            {
-                failure = $"the core can be reached around the connectors, at {tile}";
-                return false;
-            }
-
-            foreach (var offset in Neighbours)
-            {
-                var next = tile + offset;
-                if (!blocked.Contains(next) && IsPassable(tiles, next) && visited.Add(next))
-                    queue.Enqueue(next);
-            }
+            failure = $"the core can be reached around the connectors, at {leakTile}";
+            return false;
         }
 
         failure = null;
@@ -1018,39 +1002,17 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Every non-empty tile of the grid, with what stands on it.
+    ///     Every non-empty tile of the grid, with what stands on it (<see cref="KsTileWalkability.Classify"/>).
     /// </summary>
-    private Dictionary<Vector2i, KsRaidLayoutTileFlags> ClassifyTiles(Entity<MapGridComponent> grid)
+    internal Dictionary<Vector2i, KsTileWalkFlags> ClassifyTiles(Entity<MapGridComponent> grid)
     {
-        var tiles = new Dictionary<Vector2i, KsRaidLayoutTileFlags>();
-        const int mobMask = (int) CollisionGroup.MobMask;
-        const int mobLayer = (int) CollisionGroup.MobLayer;
-
+        var queries = new KsTileWalkabilityQueries(_physicsQuery, _doorQuery, _climbableQuery);
+        var tiles = new Dictionary<Vector2i, KsTileWalkFlags>();
         var tileEnumerator = _mapSystem.GetAllTiles(grid.Owner, grid.Comp);
         while (tileEnumerator.MoveNext(out var tileRef))
         {
-            var flags = KsRaidLayoutTileFlags.Passable | KsRaidLayoutTileFlags.MobFree;
-
             var anchored = _mapSystem.GetAnchoredEntities(grid.Owner, grid.Comp, tileRef.Value.GridIndices);
-            while (anchored.MoveNext(out var anchoredUid))
-            {
-                if (!_physicsQuery.TryComp(anchoredUid, out var physicsComponent) || !physicsComponent.CanCollide || !physicsComponent.Hard)
-                    continue;
-
-                var isDoor = _doorQuery.HasComp(anchoredUid);
-                if (isDoor)
-                    flags |= KsRaidLayoutTileFlags.Door;
-
-                // Not only the Impassable layer: airlocks, machines and some walls block mobs through the Mid and
-                // High layers alone.
-                if ((physicsComponent.CollisionLayer & mobMask) != 0 && !isDoor && !_climbableQuery.HasComp(anchoredUid))
-                    flags &= ~KsRaidLayoutTileFlags.Passable;
-
-                if ((physicsComponent.CollisionLayer & mobMask) != 0 || (physicsComponent.CollisionMask & mobLayer) != 0)
-                    flags &= ~KsRaidLayoutTileFlags.MobFree;
-            }
-
-            tiles[tileRef.Value.GridIndices] = flags;
+            tiles[tileRef.Value.GridIndices] = KsTileWalkability.Classify(anchored, queries);
         }
 
         return tiles;
@@ -1060,8 +1022,9 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///     Splits the passable tiles into walkable networks and returns the one that touches the most rooms, with
     ///         the indices of those rooms in ascending order.
     /// </summary>
+    // Not KsRaidReach: this fill runs to the end of every component, collecting its tiles and rooms, with no early exit.
     private static HashSet<Vector2i> FindLargestComponent(
-        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
+        Dictionary<Vector2i, KsTileWalkFlags> tiles,
         IReadOnlyList<DungeonRoom> dungeonRooms,
         Dictionary<Vector2i, int> roomOfTile,
         out List<int> roomIndices)
@@ -1115,14 +1078,16 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///     The insertions, spread out: from the <paramref name="preferred"/> tiles while they last, then from the
     ///         <paramref name="avoided"/> ones (sectors that avoid insertions while another will take them), both only
     ///         where <paramref name="farEnough"/> allows. Null if both together are too few for <paramref name="count"/>.
+    ///         With <paramref name="alreadyPicked"/>, <paramref name="count"/> more spread out from those, which lead the list.
     /// </summary>
     internal static List<Vector2i>? PickInsertions(
-        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
+        Dictionary<Vector2i, KsTileWalkFlags> tiles,
         List<Vector2i> preferred,
         List<Vector2i> avoided,
         Predicate<Vector2i>? farEnough,
         int count,
-        System.Random random)
+        System.Random random,
+        List<Vector2i>? alreadyPicked = null)
     {
         if (farEnough != null)
         {
@@ -1135,8 +1100,9 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         if (preferred.Count + avoided.Count < count)
             return null;
 
-        var picked = PickSpreadOut(tiles, preferred, Math.Min(count, preferred.Count), random);
-        return picked.Count < count ? PickSpreadOut(tiles, avoided, count, random, alreadyPicked: picked) : picked;
+        var total = count + (alreadyPicked?.Count ?? 0);
+        var picked = PickSpreadOut(tiles, preferred, total - count + Math.Min(count, preferred.Count), random, alreadyPicked);
+        return picked.Count < total ? PickSpreadOut(tiles, avoided, total, random, alreadyPicked: picked) : picked;
     }
 
     /// <summary>
@@ -1145,7 +1111,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     ///         (kept, first in the list) up to <paramref name="count"/> in all.
     /// </summary>
     private static List<Vector2i> PickSpreadOut(
-        Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles,
+        Dictionary<Vector2i, KsTileWalkFlags> tiles,
         List<Vector2i> candidates,
         int count,
         System.Random random,
@@ -1190,33 +1156,13 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
     /// <summary>
     ///     Steps by foot from the nearest source, for every passable tile that can be walked to from one.
     /// </summary>
-    private static Dictionary<Vector2i, int> WalkingDistance(Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles, List<Vector2i> sources)
+    private static Dictionary<Vector2i, int> WalkingDistance(Dictionary<Vector2i, KsTileWalkFlags> tiles, List<Vector2i> sources)
     {
-        var distance = new Dictionary<Vector2i, int>();
-        var queue = new Queue<Vector2i>();
-
-        foreach (var source in sources)
-        {
-            if (distance.TryAdd(source, 0))
-                queue.Enqueue(source);
-        }
-
-        while (queue.TryDequeue(out var tile))
-        {
-            var nextDistance = distance[tile] + 1;
-            foreach (var offset in Neighbours)
-            {
-                var next = tile + offset;
-                if (IsPassable(tiles, next) && distance.TryAdd(next, nextDistance))
-                    queue.Enqueue(next);
-            }
-        }
-
-        return distance;
+        return KsRaidReach.WalkingDistance(sources, tile => IsPassable(tiles, tile), tiles.Count);
     }
 
-    private static bool IsPassable(Dictionary<Vector2i, KsRaidLayoutTileFlags> tiles, Vector2i tile)
+    private static bool IsPassable(Dictionary<Vector2i, KsTileWalkFlags> tiles, Vector2i tile)
     {
-        return tiles.TryGetValue(tile, out var flags) && (flags & KsRaidLayoutTileFlags.Passable) != 0;
+        return tiles.TryGetValue(tile, out var flags) && KsTileWalkability.IsPassable(flags);
     }
 }

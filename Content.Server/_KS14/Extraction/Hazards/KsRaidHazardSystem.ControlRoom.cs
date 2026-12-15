@@ -34,16 +34,15 @@ public sealed partial class KsRaidHazardSystem
                 continue;
 
             var (wall, front, outwardOfWall) = spots[random.Next(spots.Count)];
-            var facing = new Vector2(outwardOfWall.X, outwardOfWall.Y).ToAngle() + WorldVecOffset;
-            var consoleUid = SpawnAnchored(grid, control.Console, wall, facing);
+            var facing = KsTileMath.FacingAngle(outwardOfWall);
+            var consoleUid = KsRaidHazardPlacement.SpawnAnchored(
+                EntityManager, _mapSystem, _transformSystem, grid, control.Console, wall, facing);
             hazardComponent.ReservedTiles.Add(front);
             reserved.Add(front);
             MakeControlRoom(hazardComponent, room, roomIndex, consoleUid);
 
-            if (_turretConsoleQuery.TryComp(consoleUid, out var consoleComponent))
-                LinkAllTurrets(hazardComponent, (consoleUid, consoleComponent));
-            else
-                Log.Error($"The turret console {control.Console} has no {nameof(KsRaidTurretConsoleComponent)}");
+            // The prototype id is typed, so the console has the component.
+            LinkAllTurrets(hazardComponent, (consoleUid, _turretConsoleQuery.Comp(consoleUid)));
 
             PlaceTurretSigns(raidMap, grid, theme, control, roomIndex, tiles, zoneOfTile);
             return roomIndex;

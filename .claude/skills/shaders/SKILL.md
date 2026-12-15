@@ -169,7 +169,7 @@ COLOR = zTexture(UV + uvDerivative * quadDerivativeInverse * (wantedQuad - UV2))
 A layer shader from YAML (`shader: Id`) is a shared, immutable instance. To change a uniform per frame, give the
 shader its own `.swsl` (so it has its own program, see the leak above), take `InstanceUnique()` once, put it on the
 layer with `SpriteComponent.LayerSetShader(key, instance)`, and `SetParameter` on it each frame. Keep the instance on a
-client-only component and dispose it in `ComponentShutdown` (`SupplyPodLandingZoneSliderComponent`).
+client-only component and dispose it in `ComponentShutdown` (`SupplyPodLandingZoneShadersComponent`).
 
 ### Sprite layer scale cannot be zero
 

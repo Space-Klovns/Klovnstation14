@@ -1,10 +1,13 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using Content.Client._KS14.Extraction.Scoring;
 using Content.Client._KS14.Tgui.Windows.Fence;
+using Content.IntegrationTests.Tests.Helpers;
 using Content.Server._KS14.Extraction.Missions;
 using Content.Shared._KS14.Extraction.Missions;
 using Content.Shared._KS14.Extraction.Scoring;
+using Content.Shared.Stacks;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Robust.Client.UserInterface;
@@ -159,7 +162,7 @@ public sealed class KsRaidSellBountyPredictionTest : KsRaidSellBountyFixture
             Assert.That(row.PriceLabel.FontColorOverride, Is.EqualTo(premiumColour));
 
             var clientHatch = CEntMan.GetComponent<KsRaidMissionBoardComponent>(Pair.ToClientUid(HatchUid));
-            Assert.That(CEntMan.System<SharedKsRaidMissionSystem>().Describe(clientHatch.Missions.Single()).RewardColor, Is.EqualTo(premiumColour));
+            Assert.That(CEntMan.System<KsSharedRaidMissionSystem>().Describe(clientHatch.Missions.Single()).RewardColor, Is.EqualTo(premiumColour));
         });
     }
 
@@ -178,7 +181,7 @@ public sealed class KsRaidSellBountyPredictionTest : KsRaidSellBountyFixture
 
         double PredictBonus(EntityUid itemUid)
         {
-            var items = new List<KsRaidSoldItem> { new(itemUid, GemA, 1, _unitPrice, 0) };
+            var items = new List<KsRaidSoldItem> { new(itemUid, GemA, 1, _unitPrice, CEntMan.GetComponent<KsRaidLootComponent>(itemUid).RaidStamp) };
             var bonusEvent = new KsRaidGetSaleBonusEvent(contractorUid, items);
             CEntMan.EventBus.RaiseLocalEvent(hatchUid, ref bonusEvent);
             var soldEvent = new KsRaidSoldEvent(contractorUid, items, 0);
@@ -198,4 +201,110 @@ public sealed class KsRaidSellBountyPredictionTest : KsRaidSellBountyFixture
         await Client.WaitAssertion(() =>
             Assert.That(PredictBonus(firstUid), Is.GreaterThan(0), "the server's board did not claim it, so it is open again"));
     }
+
+    private readonly EntProtoId _gemStack = "KsTestQuoteGemStack";
+
+    [TestPrototypes]
+    private const string QuotePrototypes = @"
+- type: stack
+  id: KsTestQuoteGemStack
+  name: stack-steel # any existing name: the test is about the sale, not the stack
+  spawn: KsTestQuoteGemStack
+  maxCount: 30
+
+- type: entity
+  parent: BaseItem
+  id: KsTestQuoteGemStack
+  components:
+  - type: Stack
+    stackType: KsTestQuoteGemStack
+    count: 4
+  - type: StackPrice
+    price: 100
+";
+
+    /// <summary>
+    ///     A stack only partly loot (the contractor's own units merged into raid loot) and wanted by a bounty: the
+    ///         window's row shows the quote, and the sale pays the quote and leaves the units that were not loot.
+    /// </summary>
+    [Test]
+    public async Task TheQuoteIsWhatThePartialStackSaleOfAWantedItemPays()
+    {
+        await SetUpWorld();
+        EntityUid stackUid = default;
+        var lootUnits = 0;
+        var ownUnits = 0;
+        KsRaidSaleQuote quote = default;
+        await Server.WaitAssertion(() =>
+        {
+            stackUid = SpawnLoot(_gemStack);
+            StartRaid(0);
+            Assert.That(Wanted(Posted()), Does.Contain(_gemStack), "precondition: the stack is wanted");
+
+            var stackSystem = SEntMan.System<SharedStackSystem>();
+            lootUnits = SEntMan.GetComponent<StackComponent>(stackUid).Count;
+            var ownUid = SpawnLoot(_gemStack);
+            Assert.That(stackSystem.TryMergeStacks(ownUid, stackUid, out _), "precondition: the contractor's own units merge in");
+            ownUnits = SEntMan.GetComponent<StackComponent>(stackUid).Count - lootUnits;
+            Assert.That(ownUnits, Is.GreaterThan(0), "precondition: the stack is only partly loot");
+
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(Contractor, stackUid), "precondition: held");
+            Server.PlayerMan.SetAttachedEntity(Pair.Player!, Contractor);
+            SEntMan.System<SharedUserInterfaceSystem>().OpenUi(HatchUid, KsRaidSellPointUiKey.Key, Contractor);
+
+            var sellPoint = new Entity<KsRaidSellPointComponent>(HatchUid, SEntMan.GetComponent<KsRaidSellPointComponent>(HatchUid));
+            quote = SEntMan.System<KsSharedRaidSellPointSystem>().QuoteSale(sellPoint, Contractor, [stackUid]);
+            Assert.That(quote.BonusScrip, Is.GreaterThan(0), "precondition: the quote counts the bounty");
+        });
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+            Assert.That(FindRow(FindWindow(), stackUid).PriceText, Is.EqualTo(WantedPriceText(quote.Scrip!.Value - quote.BonusScrip!.Value, quote.BonusScrip.Value)),
+                "the window's row is not the quote"));
+
+        await Server.WaitAssertion(() =>
+        {
+            var scripBefore = GetScrip();
+            Sell(stackUid);
+            Assert.That(GetScrip() - scripBefore, Is.EqualTo(quote.Scrip), "the sale paid another sum than the quote");
+            Assert.That(SEntMan.GetComponent<StackComponent>(stackUid).Count, Is.EqualTo(ownUnits), "the units that were not loot stay");
+        });
+    }
+
+    /// <summary>
+    ///     A predicted sale is run again on every state the client applies before the server has handled it
+    ///         (<c>ClientGameStateManager.PredictTicks</c> re-raises the message). Each run must predict what the first
+    ///         did: a re-run that found its own first run's claim would predict no bounty.
+    /// </summary>
+    [Test]
+    public async Task AReRunSalePredictsTheBountyItsFirstRunDid()
+    {
+        await SetUpWindow();
+        var hatchUid = Pair.ToClientUid(HatchUid);
+        var firstUid = Pair.ToClientUid(_firstGemUid);
+        var listenerSystem = CEntMan.System<KsRaidSoldListenerSystem>();
+        var plainScrip = (int) Math.Floor(_unitPrice * SellRate);
+
+        await Client.WaitPost(() =>
+        {
+            CEntMan.EnsureComponent<TestListenerComponent>(hatchUid);
+            Assert.That(CEntMan.System<SharedUserInterfaceSystem>().TryGetOpenUi<KsRaidSellPointBoundUserInterface>(hatchUid, KsRaidSellPointUiKey.Key, out var bui),
+                "precondition: the window is open");
+            bui!.Sell([firstUid]);
+        });
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var scrips = listenerSystem.GetEvents(hatchUid).Select(soldEvent => soldEvent.Scrip).ToList();
+            Assert.That(scrips, Has.Count.GreaterThan(1), "precondition: the predicted sale was run again before the server answered");
+            Assert.That(scrips[0], Is.GreaterThan(plainScrip), "precondition: the first run predicts the bounty");
+            Assert.That(scrips, Is.All.EqualTo(scrips[0]), "a re-run of the sale predicted another sum than its first run");
+        });
+    }
 }
+
+/// <summary>
+///     Records the sales a client predicts on a hatch given a <see cref="TestListenerComponent"/>.
+/// </summary>
+public sealed partial class KsRaidSoldListenerSystem : TestListenerSystem<KsRaidSoldEvent>;

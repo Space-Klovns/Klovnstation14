@@ -9,14 +9,15 @@ namespace Content.Client._KS14.Extraction.Scoring;
 
 /// <summary>
 ///     Builds what the hatch's window shows from state the client already has: what the player carries
-///         (<see cref="SharedKsRaidLootSystem.CollectCarried"/>, the same list the server checks a sale against), the loot
+///         (<see cref="KsSharedRaidLootSystem.CollectCarried"/>, the same list the server checks a sale against), the loot
 ///         stamps, the hatch's rate and the player's scrip. Names and places in the player's language.
 /// </summary>
 public sealed class KsRaidSellHatchModelBuilder
 {
     private readonly IEntityManager _entityManager;
     private readonly ContentLocalizationManager _contentLocalizationManager;
-    private readonly SharedKsRaidLootSystem _lootSystem;
+    private readonly KsSharedRaidLootSystem _lootSystem;
+    private readonly KsSharedRaidSellPointSystem _sellPointSystem;
     private readonly InventorySystem _inventorySystem;
     private readonly List<KsRaidCarriedItem> _carried = new();
 
@@ -24,7 +25,8 @@ public sealed class KsRaidSellHatchModelBuilder
     {
         _entityManager = entityManager;
         _contentLocalizationManager = contentLocalizationManager;
-        _lootSystem = entityManager.System<SharedKsRaidLootSystem>();
+        _lootSystem = entityManager.System<KsSharedRaidLootSystem>();
+        _sellPointSystem = entityManager.System<KsSharedRaidSellPointSystem>();
         _inventorySystem = entityManager.System<InventorySystem>();
     }
 
@@ -40,8 +42,6 @@ public sealed class KsRaidSellHatchModelBuilder
         // Each carried item's nearest listed ancestor: a row inside a listed bag sells with it.
         var nearestRow = new Dictionary<EntityUid, EntityUid?>(_carried.Count);
         var indents = new Dictionary<EntityUid, int>();
-        var rowIndices = new Dictionary<EntityUid, int>();
-        var subtreeValues = new List<double>();
         var dropsContents = new HashSet<EntityUid>();
         var rows = new List<KsTguiSellHatchRowModel>();
         var hiddenCount = 0;
@@ -49,7 +49,7 @@ public sealed class KsRaidSellHatchModelBuilder
         foreach (var item in _carried)
         {
             EntityUid? parentRowUid = item.ParentUid is { } parentUid
-                ? rowIndices.ContainsKey(parentUid) ? parentUid : nearestRow.GetValueOrDefault(parentUid)
+                ? indents.ContainsKey(parentUid) ? parentUid : nearestRow.GetValueOrDefault(parentUid)
                 : null;
             nearestRow[item.Uid] = parentRowUid;
 
@@ -65,97 +65,48 @@ public sealed class KsRaidSellHatchModelBuilder
 
             var indent = parentRowUid is { } rowParentUid ? indents[rowParentUid] + 1 : 0;
             indents[item.Uid] = indent;
-            rowIndices[item.Uid] = rows.Count;
-            subtreeValues.Add(ownValue);
             rows.Add(new KsTguiSellHatchRowModel(item.Uid, parentRowUid, indent, NameOf(item.Uid), WhereOf(user, item),
                 parentRowUid is { } namedUid ? EntityName(namedUid) : null, ownValue, null, false));
         }
 
-        // Parents come before what they hold, so walking back adds every row's value into the rows above it.
-        for (var i = rows.Count - 1; i >= 0; i--)
-        {
-            if (rows[i].ParentRowUid is { } parentRowUid)
-                subtreeValues[rowIndices[parentRowUid]] += subtreeValues[i];
-        }
+        if (sellPointComponent == null)
+            return new KsTguiSellHatchModel(rows, hiddenCount, sellRate, null);
 
-        var subtrees = SubtreesOf(rows, rowIndices);
-        for (var i = 0; i < rows.Count; i++)
-        {
-            int? scrip = sellRate is { } rate ? (int) Math.Floor(subtreeValues[i] * rate) : null;
-            var (bountyScrip, bountyColor) = sellRate is { } bountyRate
-                ? BountyOf(hatchUid, user, subtreeValues[i], bountyRate, subtrees[i])
-                : ((int?) null, (Color?) null);
-            rows[i] = rows[i] with { Scrip = scrip, BountyScrip = bountyScrip, BountyColor = bountyColor, DropsContents = dropsContents.Contains(rows[i].Uid) };
-        }
-
-        return new KsTguiSellHatchModel(rows, hiddenCount, sellRate, Balance(user, sellPointComponent?.PointsType),
-            soldUids => BonusValueFor(hatchUid, user, soldUids));
+        var sellPoint = new Entity<KsRaidSellPointComponent>(hatchUid, sellPointComponent);
+        PriceRows(sellPoint, user, rows, dropsContents);
+        return new KsTguiSellHatchModel(rows, hiddenCount, sellRate, Balance(user, sellPointComponent.PointsType));
     }
 
     /// <summary>
-    ///     Each row with what sells along with it: the items of the rows under it, itself first.
+    ///     What the hatch pays for a sale of these items, by the sale's own sums
+    ///         (<see cref="KsSharedRaidSellPointSystem.QuoteSale"/>), bonus included; null for a hatch without a sell point.
     /// </summary>
-    private static List<EntityUid>[] SubtreesOf(List<KsTguiSellHatchRowModel> rows, Dictionary<EntityUid, int> rowIndices)
+    public int? QuoteScrip(EntityUid hatchUid, EntityUid userUid, KsRaidSellPointComponent? sellPointComponent, IReadOnlyCollection<EntityUid> roots)
     {
-        var subtrees = new List<EntityUid>[rows.Count];
-        for (var i = 0; i < rows.Count; i++)
-        {
-            subtrees[i] = [];
-        }
+        if (sellPointComponent == null)
+            return null;
 
+        return _sellPointSystem.QuoteSale(new Entity<KsRaidSellPointComponent>(hatchUid, sellPointComponent), userUid, roots).Scrip;
+    }
+
+    /// <summary>
+    ///     Prices each row as a sale of it alone, with what it holds, by the sale's own sums
+    ///         (<see cref="KsSharedRaidSellPointSystem.QuoteSale"/>): the price without the bounty, and what the bounty adds.
+    /// </summary>
+    private void PriceRows(Entity<KsRaidSellPointComponent> sellPoint, EntityUid userUid, List<KsTguiSellHatchRowModel> rows, HashSet<EntityUid> dropsContents)
+    {
         for (var i = 0; i < rows.Count; i++)
         {
-            int? ancestor = i;
-            while (ancestor is { } ancestorIndex)
+            var quote = _sellPointSystem.QuoteSale(sellPoint, userUid, [rows[i].Uid]);
+            var hasBounty = quote.BonusScrip > 0;
+            rows[i] = rows[i] with
             {
-                subtrees[ancestorIndex].Add(rows[i].Uid);
-                ancestor = rows[ancestorIndex].ParentRowUid is { } parentUid ? rowIndices[parentUid] : null;
-            }
+                Scrip = quote.Scrip - quote.BonusScrip,
+                BountyScrip = hasBounty ? quote.BonusScrip : null,
+                BountyColor = hasBounty ? quote.BonusColor : null,
+                DropsContents = dropsContents.Contains(rows[i].Uid),
+            };
         }
-
-        return subtrees;
-    }
-
-    /// <summary>
-    ///     What a sale of the row alone earns beyond its price, in whole scrip; null if the board wants nothing in it.
-    /// </summary>
-    private (int? Scrip, Color? Color) BountyOf(EntityUid hatchUid, EntityUid userUid, double value, float rate, List<EntityUid> subtree)
-    {
-        var bonusEvent = RaiseBonus(hatchUid, userUid, subtree);
-        if (bonusEvent.BonusValue <= 0)
-            return (null, null);
-
-        var extra = (int) Math.Floor((value + bonusEvent.BonusValue) * rate) - (int) Math.Floor(value * rate);
-        return extra > 0 ? (extra, bonusEvent.BonusColor) : (null, null);
-    }
-
-    /// <summary>
-    ///     What the hatch would add to a sale of these items, asked as the sale asks it.
-    /// </summary>
-    private double BonusValueFor(EntityUid hatchUid, EntityUid userUid, IReadOnlyCollection<EntityUid> soldUids)
-    {
-        return RaiseBonus(hatchUid, userUid, soldUids).BonusValue;
-    }
-
-    private KsRaidGetSaleBonusEvent RaiseBonus(EntityUid hatchUid, EntityUid userUid, IReadOnlyCollection<EntityUid> soldUids)
-    {
-        var soldItems = new List<KsRaidSoldItem>(soldUids.Count);
-        foreach (var soldUid in soldUids)
-        {
-            var units = _lootSystem.GetLoot(soldUid);
-            if (units <= 0)
-                continue;
-
-            if (!_entityManager.TryGetComponent(soldUid, out MetaDataComponent? soldMetaData))
-                continue;
-
-            soldItems.Add(new KsRaidSoldItem(soldUid, soldMetaData.EntityPrototype?.ID,
-                units, _lootSystem.GetUnitPrice(soldUid), _lootSystem.GetRaidIndex(soldUid)));
-        }
-
-        var bonusEvent = new KsRaidGetSaleBonusEvent(userUid, soldItems);
-        _entityManager.EventBus.RaiseLocalEvent(hatchUid, ref bonusEvent);
-        return bonusEvent;
     }
 
     private int? Balance(EntityUid userUid, string? pointsType)

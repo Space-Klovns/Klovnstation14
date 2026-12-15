@@ -125,6 +125,35 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
     }
 
     [Test]
+    public async Task RaidStampsNeverRepeatAcrossLapsOrRules()
+    {
+        var stampOfRaidMap = new Dictionary<EntityUid, int>();
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
+        var rules = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
+        // Past the end of the list, so an entry is drawn a second time.
+        await RunUntilCompleted(ruleUid, rules.Raids.Count + 1, () =>
+        {
+            if (rules.RaidMapUid is { } raidMapUid)
+                stampOfRaidMap[raidMapUid] = rules.RaidStamp;
+        });
+
+        Assert.That(stampOfRaidMap.Count, Is.GreaterThanOrEqualTo(rules.Raids.Count), "every raid should have been seen");
+        Assert.That(stampOfRaidMap.Values, Is.All.GreaterThan(0), "a stamp is positive");
+        Assert.That(stampOfRaidMap.Values, Is.Unique, "no two raids of a rule share a stamp");
+
+        await Server.WaitPost(() => Assert.That(Server.System<GameTicker>().EndGameRule(ruleUid), Is.True));
+        await Pair.RunTicksSync(5);
+
+        var nextRuleUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
+        await KsRaidTestHelpers.WaitForPhase(Pair, nextRuleUid, KsRaidPhase.Active, CapSeconds);
+        await Server.WaitAssertion(() =>
+        {
+            var nextStamp = SEntMan.GetComponent<KsExtractionRuleComponent>(nextRuleUid).RaidStamp;
+            Assert.That(stampOfRaidMap.Values, Does.Not.Contain(nextStamp), "a new rule should not reuse a stamp of the old one");
+        });
+    }
+
+    [Test]
     public async Task NonEndingRuleEndsItselfNotTheRound()
     {
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _nonEndingRule);
@@ -174,6 +203,42 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
         var thirdUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
         await KsRaidTestHelpers.WaitForPhase(Pair, thirdUid, KsRaidPhase.Active, CapSeconds);
         await Server.WaitAssertion(() => Assert.That(SEntMan.HasComponent<ActiveGameRuleComponent>(thirdUid), Is.True));
+    }
+
+    /// <summary>
+    ///     A refused rule leaves no ledger behind: none to be read once the running rule ends, and none to tally.
+    /// </summary>
+    [Test]
+    public async Task RefusedRuleLeavesNoLedger()
+    {
+        var firstUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
+        var secondUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(secondUid).Refused, Is.True, "precondition: the second rule should be refused");
+            Assert.That(SEntMan.HasComponent<KsRaidLedgerComponent>(firstUid), Is.True, "the running rule keeps its ledger");
+            Assert.That(SEntMan.HasComponent<KsRaidLedgerComponent>(secondUid), Is.False, "the refused rule should keep no ledger");
+        });
+    }
+
+    /// <summary>
+    ///     Two round-ending rules do not run side by side either: the lookups and the pads assume one rule.
+    /// </summary>
+    [Test]
+    public async Task SecondRoundEndingRuleIsRefused()
+    {
+        var firstUid = await KsRaidTestHelpers.StartRule(Pair, _roundEndingRule);
+        var secondUid = await KsRaidTestHelpers.StartRule(Pair, _roundEndingRule);
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<ActiveGameRuleComponent>(firstUid), Is.True, "the first rule should run on");
+            Assert.That(SEntMan.HasComponent<ActiveGameRuleComponent>(secondUid), Is.False, "the second rule should have ended itself");
+            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(secondUid).Refused, Is.True);
+        });
     }
 
     [Test]

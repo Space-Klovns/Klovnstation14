@@ -1,8 +1,8 @@
 using Content.Server._KS14.Extraction.Events;
-using Content.Server._KS14.Extraction.Scoring;
 using Content.Shared._KS14.Extraction.Exits;
 using Content.Shared._KS14.Extraction.Ownership;
-using Content.Shared._RMC14.Vendors;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Physics;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Collision.Shapes;
@@ -14,16 +14,18 @@ namespace Content.Server._KS14.Extraction.Exits;
 
 /// <summary>
 ///     Keeps a toll gate's lamp true: a sensor fixture follows the contractors who come and go, and a change of anyone's
-///         scrip or of the ledger (the price is the gate's own) works the colour out again. Nothing runs between.
+///         scrip, of a nearby contractor's life, of the ledger or of the gate's price works the colour out again.
+///         Nothing runs between.
 /// </summary>
 public sealed partial class KsExtractionTollLampSystem : EntitySystem
 {
-    [Dependency] private KsRaidScoringSystem _scoringSystem = default!;
+    [Dependency] private KsExtractionTollSystem _tollSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
+    [Dependency] private SharedPointLightSystem _pointLightSystem = default!;
     [Dependency] private FixtureSystem _fixtureSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
+    [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
-    [Dependency] private EntityQuery<CMVendorUserComponent> _vendorUserQuery = default!;
     [Dependency] private EntityQuery<KsExtractionTollComponent> _tollQuery = default!;
 
     [SubscribeLocalEvent]
@@ -74,18 +76,42 @@ public sealed partial class KsExtractionTollLampSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnScripChanged(ref KsRaidScripChangedEvent args)
     {
+        RefreshNear(args.BodyUid);
+    }
+
+    /// <summary>
+    ///     Refreshes the lamps the body is near.
+    /// </summary>
+    private void RefreshNear(EntityUid bodyUid)
+    {
         var query = EntityQueryEnumerator<KsExtractionTollLampComponent>();
         while (query.MoveNext(out var lampUid, out var lampComponent))
         {
-            if (lampComponent.Nearby.Contains(args.BodyUid))
+            if (lampComponent.Nearby.Contains(bodyUid))
                 Refresh((lampUid, lampComponent));
         }
     }
 
     /// <summary>
-    ///     The ledger, and so the key of the scrip, may have changed.
+    ///     A body died or came back: a dead one near the gate is not counted.
     /// </summary>
     [SubscribeLocalEvent]
+    private void OnMobStateChanged(MobStateChangedEvent args)
+    {
+        if (_bodyQuery.HasComp(args.Target))
+            RefreshNear(args.Target);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPriceChanged(Entity<KsExtractionTollLampComponent> lamp, ref KsExtractionTollPriceChangedEvent args)
+    {
+        Refresh(lamp);
+    }
+
+    /// <summary>
+    ///     The ledger, and so the key of the scrip, may have changed: after the gates took it, as the lamp reads it from them.
+    /// </summary>
+    [SubscribeLocalEvent(after: [typeof(KsExtractionTollSystem)])]
     private void OnLedgerChanged(ref KsRaidLedgerChangedEvent args)
     {
         var query = EntityQueryEnumerator<KsExtractionTollLampComponent>();
@@ -97,23 +123,32 @@ public sealed partial class KsExtractionTollLampSystem : EntitySystem
 
     private void Refresh(Entity<KsExtractionTollLampComponent> lamp)
     {
-        _appearanceSystem.SetData(lamp, KsExtractionTollLampVisuals.State, GetState(lamp));
+        var state = GetState(lamp);
+        _appearanceSystem.SetData(lamp, KsExtractionTollLampVisuals.State, state);
+
+        if (!lamp.Comp.Colors.TryGetValue(state, out var color))
+            return;
+
+        // One colour for the light and the lamp layer (the client paints it), so the two never disagree.
+        _pointLightSystem.SetColor(lamp, color);
+        _appearanceSystem.SetData(lamp, KsExtractionTollLampVisuals.Color, color);
     }
 
     private KsExtractionTollLampState GetState(Entity<KsExtractionTollLampComponent> lamp)
     {
-        if (!_tollQuery.TryComp(lamp, out var tollComponent) || !_scoringSystem.TryGetLedger(out var ledger))
+        if (!_tollQuery.TryComp(lamp, out var tollComponent))
             return KsExtractionTollLampState.Amber;
 
         var able = 0;
         var total = 0;
         foreach (var bodyUid in lamp.Comp.Nearby)
         {
-            if (TerminatingOrDeleted(bodyUid))
+            // A dead contractor pays for nothing: one broke corpse must not turn the lamp blue.
+            if (TerminatingOrDeleted(bodyUid) || _mobStateSystem.IsDead(bodyUid))
                 continue;
 
             total++;
-            if (GetBalance(bodyUid, ledger.Comp.PointsType) >= tollComponent.Price)
+            if (_tollSystem.CanPay((lamp, tollComponent), bodyUid))
                 able++;
         }
 
@@ -121,12 +156,5 @@ public sealed partial class KsExtractionTollLampSystem : EntitySystem
             return KsExtractionTollLampState.Amber;
 
         return able == total ? KsExtractionTollLampState.Green : KsExtractionTollLampState.Blue;
-    }
-
-    private int GetBalance(EntityUid bodyUid, string pointsType)
-    {
-        return _vendorUserQuery.TryComp(bodyUid, out var vendorUserComponent)
-            ? vendorUserComponent.ExtraPoints?.GetValueOrDefault(pointsType) ?? 0
-            : 0;
     }
 }

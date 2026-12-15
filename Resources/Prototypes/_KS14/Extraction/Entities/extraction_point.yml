@@ -1,9 +1,8 @@
-# Stands on a raid map's extraction tiles and takes whoever holds on to it back to the tender. Can't be moved or
-#     broken, and doesn't block the way.
+# What every extraction point shares: stands on a raid map's extraction tiles and takes whoever holds on to it back to
+#     the tender. Can't be moved or broken, and doesn't block the way. Each kind brings its own art.
 - type: entity
-  id: KsRaidExtractionBeacon
-  name: extraction beacon
-  description: A bluespace anchor keyed to the Pobeg.
+  abstract: true
+  id: KsRaidExtractionPointBase
   placement:
     mode: SnapgridCenter
   components:
@@ -11,9 +10,6 @@
     anchored: true
   - type: Clickable
   - type: InteractionOutline
-  - type: Sprite
-    sprite: Objects/Tools/hijack_beacon.rsi
-    state: extraction_point
   - type: PointLight
     radius: 2.5
     energy: 2
@@ -23,3 +19,24 @@
       path: /Audio/Machines/high_tech_confirm.ogg
     refuseSound:
       path: /Audio/Machines/custom_deny.ogg
+
+# The plain extraction point: a tall bluespace anchor that hums while its raid is open.
+- type: entity
+  parent: KsRaidExtractionPointBase
+  id: KsRaidExtractionBeacon
+  name: extraction beacon
+  description: A bluespace anchor keyed to the Pobeg.
+  components:
+  - type: Sprite
+    sprite: _KS14/Extraction/Beacon/beacon.rsi
+    offset: 0,0.5 # 32x64: its base on the tile
+    layers:
+    - state: lrport
+      map: [ beacon ]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.KsExtractionPointVisuals.Live:
+        beacon:
+          True: { state: lrport-act }
+          False: { state: lrport }

@@ -8,61 +8,26 @@ namespace Content.Client._KS14.Tgui.Windows.Fence;
 /// <param name="HiddenCount">Carried items that don't sell, counted under the list.</param>
 /// <param name="SellRate">Scrip per unit of price; null while the hatch is shut.</param>
 /// <param name="Balance">The player's scrip, or null where the client doesn't know it.</param>
-/// <param name="BonusValueFor">What a sale of these items earns beyond their prices, in price units before the rate,
-///     asked of the hatch as the sale itself is (so a wanted item counts once however many are picked); null: none.</param>
 public sealed record KsTguiSellHatchModel(
     IReadOnlyList<KsTguiSellHatchRowModel> Rows,
     int HiddenCount,
     float? SellRate,
-    int? Balance,
-    Func<IReadOnlyCollection<EntityUid>, double>? BonusValueFor = null)
+    int? Balance)
 {
     /// <summary>
-    ///     What one sale of these rows pays: the loot they cover, each unit once (a row and the bag it is in), summed,
-    ///         then rounded down once, as the hatch pays. Zero while the hatch is shut.
+    ///     What one sale of these rows pays by their prices alone, before any bonus: their loot summed, then rounded
+    ///         down once, as the hatch pays. The rows are a selection, so a bag's contents are among them already. Zero
+    ///         while the hatch is shut. The bound user interface replaces it with the hatch's own quote.
     /// </summary>
-    public int ScripFor(IReadOnlyCollection<KsTguiSellHatchRowModel> rows, out int itemCount)
+    public int ScripFor(IReadOnlyCollection<KsTguiSellHatchRowModel> rows)
     {
-        var picked = new HashSet<EntityUid>(rows.Count);
+        var value = 0d;
         foreach (var row in rows)
         {
-            picked.Add(row.Uid);
-        }
-
-        var covered = CoveredBy(picked);
-        var value = 0d;
-        itemCount = 0;
-        var sold = new List<EntityUid>();
-        foreach (var row in Rows)
-        {
-            if (!picked.Contains(row.Uid) && !covered.Contains(row.Uid))
-                continue;
-
             value += row.OwnValue;
-            itemCount++;
-            sold.Add(row.Uid);
         }
-
-        if (BonusValueFor != null && itemCount > 0)
-            value += BonusValueFor(sold);
 
         return SellRate is { } sellRate ? (int) Math.Floor(value * sellRate) : 0;
-    }
-
-    /// <summary>
-    ///     The rows that a row in <paramref name="picked"/> above them, the bag they are in, sells along: every row
-    ///         under a picked one, at any depth. One pass, as a container's row comes before its contents'.
-    /// </summary>
-    public HashSet<EntityUid> CoveredBy(IReadOnlySet<EntityUid> picked)
-    {
-        var covered = new HashSet<EntityUid>();
-        foreach (var row in Rows)
-        {
-            if (row.ParentRowUid is { } parentUid && (picked.Contains(parentUid) || covered.Contains(parentUid)))
-                covered.Add(row.Uid);
-        }
-
-        return covered;
     }
 }
 

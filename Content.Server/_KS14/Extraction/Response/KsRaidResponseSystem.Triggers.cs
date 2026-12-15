@@ -25,7 +25,7 @@ public sealed partial class KsRaidResponseSystem
             var fired = responseComponent.Triggers[index] switch
             {
                 KsRaidResponseZoneEntered zoneEntered => IsContractorInZone(raid, ResolveZone(raid.Comp2, zoneEntered.Zone)),
-                KsRaidResponseTimeRemaining timeRemaining => GetTimeRemaining(raid.Comp1.RuleUid) <= timeRemaining.Remaining,
+                KsRaidResponseTimeRemaining timeRemaining => _extractionRuleSystem.GetTimeRemaining(raid.Comp1.RuleUid) <= timeRemaining.Remaining,
                 _ => false,
             };
 
@@ -47,7 +47,7 @@ public sealed partial class KsRaidResponseSystem
         if (!_gridQuery.TryComp(raid.Comp2.GridUid, out var gridComponent))
             return false;
 
-        foreach (var contractorUid in raid.Comp1.Contractors)
+        foreach (var contractorUid in _contractorSystem.GetContractors(raid.Owner))
         {
             if (!_contractorSystem.IsPresent(contractorUid, raid.Owner))
                 continue;
@@ -73,7 +73,7 @@ public sealed partial class KsRaidResponseSystem
         {
             if (responseComponent.Triggers[index] is not KsRaidResponseGarrisonKilled garrisonKilled
                 || !_npcFactionSystem.IsMemberOfAny(args.Target, garrisonKilled.Factions)
-                || garrisonKilled.ByContractors && (args.Origin is not { } originUid || !raid.Comp1.Contractors.Contains(originUid) || !_contractorSystem.IsPresent(originUid, raid.Owner)))
+                || garrisonKilled.ByContractors && (args.Origin is not { } originUid || !_contractorSystem.IsOnRoster(raid.Owner, originUid) || !_contractorSystem.IsPresent(originUid, raid.Owner)))
                 continue;
 
             if (!raid.Comp1.Killed.TryGetValue(index, out var killed))
@@ -205,7 +205,7 @@ public sealed partial class KsRaidResponseSystem
         var holderUid = args.Container.Owner;
         for (var depth = 0; depth < HolderSearchDepth && holderUid.IsValid() && holderUid != raid.Comp2.GridUid && holderUid != raid.Owner; depth++)
         {
-            if (raid.Comp1.Contractors.Contains(holderUid))
+            if (_contractorSystem.IsOnRoster(raid.Owner, holderUid))
             {
                 if (_contractorSystem.IsPresent(holderUid, raid.Owner))
                     Fire(raid, responseComponent, entity.Comp.TriggerIndex, force: false);

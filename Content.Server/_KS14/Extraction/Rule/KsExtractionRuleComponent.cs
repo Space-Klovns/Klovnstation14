@@ -1,5 +1,4 @@
 using Content.Shared._KS14.Extraction.Deployment;
-using Content.Shared._KS14.Extraction;
 using Content.Shared.Damage;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared.Maps;
@@ -162,19 +161,27 @@ public sealed partial class KsExtractionRuleComponent : Component
     [ViewVariables]
     public int NoReturnAlerts;
 
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public KsRaidPhase Phase;
 
     [ViewVariables]
     public int RaidIndex;
 
-    [ViewVariables]
+    /// <summary>
+    ///     The open raid's identity, unique for the server's lifetime: a new one each time a raid opens, across rules and
+    ///         re-rolls, never 0. Its loot is stamped with it, and pads and bounties compare it. 0 until the first raid
+    ///         opens. <see cref="RaidIndex"/> is only the raid's place in the run.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public int RaidStamp;
+
+    [ViewVariables(VVAccess.ReadOnly)]
     public EntityUid? RaidMapUid;
 
     /// <summary>
     ///     Intermission: the next generation. Active: the raid's end. Collapsing: the map's deletion.
     /// </summary>
-    [ViewVariables, AutoPausedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan PhaseEnd;
 
     /// <summary>
@@ -186,10 +193,10 @@ public sealed partial class KsExtractionRuleComponent : Component
     /// <summary>
     ///     Index into <see cref="SortedWarnings"/> of the next one due.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public int NextWarning;
 
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public List<TimeSpan> SortedWarnings = new();
 
     [ViewVariables]

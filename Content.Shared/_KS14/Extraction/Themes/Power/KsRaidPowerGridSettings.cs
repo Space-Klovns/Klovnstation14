@@ -77,25 +77,4 @@ public sealed partial class KsRaidPowerGridSettings
 
     [DataField]
     public KsRaidConnectorDistrict ConnectorDistrict = KsRaidConnectorDistrict.Core;
-
-    /// <summary>
-    ///     How long after a remote switch (<c>KsRaidPowerSystem.TrySwitchPower</c>) a district's bus coming round still
-    ///         counts as the switch's doing: the chain's two batteries drain and fill before the bus follows the
-    ///         generator (4.5 s down at the live battery sizes in the slowest district, measured; 3 ticks up), so this
-    ///         is that with a margin. A low draw drains slowest: the relay alone asks 2 kW of its 10 kJ.
-    /// </summary>
-    [DataField]
-    public TimeSpan RemoteSwitchWindow = TimeSpan.FromSeconds(6);
-
-    /// <summary>
-    ///     Not yet: one low-voltage network per district, fed by its own area power receiver.
-    /// </summary>
-    [DataField]
-    public bool SplitLowVoltage;
-
-    /// <summary>
-    ///     Not yet: how many area power receivers each district gets when its low-voltage network is split.
-    /// </summary>
-    [DataField]
-    public int ApcsPerDistrict = 1;
 }

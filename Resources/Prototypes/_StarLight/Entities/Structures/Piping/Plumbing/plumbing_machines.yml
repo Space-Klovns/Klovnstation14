@@ -494,13 +494,13 @@
     solutions: null
     solutionData:
       buffer:
-        maxVol: 20
+        maxVol: 40 # KS14: was 20, fits a 40u pill
         canReact: false
       stagingEast:
-        maxVol: 20
+        maxVol: 40 # KS14: was 20, fits a 40u pill
         canReact: false
       stagingWest:
-        maxVol: 20
+        maxVol: 40 # KS14: was 20, fits a 40u pill
         canReact: false
   - type: ExaminableSolution
     solution: buffer

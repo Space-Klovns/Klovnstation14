@@ -27,7 +27,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction.Hazards;
 ///         turret.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(SharedKsRaidTurretSystem))]
+[TestOf(typeof(KsSharedRaidTurretSystem))]
 public sealed class KsRaidTurretPredictionTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
@@ -46,7 +46,7 @@ public sealed class KsRaidTurretPredictionTest : GameTest
             consoleUid = SEntMan.SpawnAtPosition(_consolePrototype, testMap.GridCoords);
             SEntMan.System<Content.Shared.Power.EntitySystems.SharedPowerReceiverSystem>().SetNeedsPower(consoleUid, false);
             turretUid = SEntMan.SpawnAtPosition(_turretPrototype, testMap.GridCoords);
-            SEntMan.System<SharedKsRaidTurretSystem>().Link(
+            SEntMan.System<KsSharedRaidTurretSystem>().Link(
                 (consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)),
                 (turretUid, SComp<KsRaidTurretComponent>(turretUid)));
             mobUid = SEntMan.SpawnAtPosition(_humanPrototype, testMap.GridCoords);
@@ -57,7 +57,7 @@ public sealed class KsRaidTurretPredictionTest : GameTest
         var toggleSeconds = (float) SComp<KsRaidTurretConsoleComponent>(consoleUid).ToggleDelay.TotalSeconds;
         var clientTicks = (int) Math.Ceiling(toggleSeconds * Client.ResolveDependency<IGameTiming>().TickRate) + 3;
 
-        await ClientActivate(consoleUid);
+        await KsRaidTestHelpers.ClientActivate(Pair, consoleUid);
         await Client.WaitRunTicks(3);
         await Client.WaitAssertion(() =>
         {
@@ -130,7 +130,7 @@ public sealed class KsRaidTurretPredictionTest : GameTest
         {
             consoleUid = SEntMan.SpawnAtPosition(_consolePrototype, testMap.GridCoords);
             turretUid = SEntMan.SpawnAtPosition(_turretPrototype, testMap.GridCoords);
-            SEntMan.System<SharedKsRaidTurretSystem>().Link(
+            SEntMan.System<KsSharedRaidTurretSystem>().Link(
                 (consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)),
                 (turretUid, SComp<KsRaidTurretComponent>(turretUid)));
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, SEntMan.SpawnAtPosition(_humanPrototype, testMap.GridCoords));
@@ -145,7 +145,7 @@ public sealed class KsRaidTurretPredictionTest : GameTest
 
         await Server.WaitPost(() =>
         {
-            SEntMan.System<SharedKsRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Rogue);
+            SEntMan.System<KsSharedRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Rogue);
         });
         await Pair.RunTicksSync(20);
 
@@ -177,29 +177,5 @@ public sealed class KsRaidTurretPredictionTest : GameTest
             count = CEntMan.System<PopupSystem>().WorldLabels.Count(label => label.Text == text);
         });
         return count;
-    }
-
-    private async Task ClientActivate(EntityUid targetUid)
-    {
-        var netCoordinates = SEntMan.GetNetCoordinates(SComp<TransformComponent>(targetUid).Coordinates);
-        // Pressed and let go: a key still down takes no second press.
-        foreach (var state in new[] { BoundKeyState.Down, BoundKeyState.Up })
-        {
-            await Client.WaitPost(() =>
-            {
-                var inputManager = Client.ResolveDependency<IInputManager>();
-                var function = ContentKeyFunctions.ActivateItemInWorld;
-                var message = new ClientFullInputCmdMessage(CGameTiming.CurTick, CGameTiming.TickFraction,
-                    inputManager.NetworkBindMap.KeyFunctionID(function))
-                {
-                    State = state,
-                    Coordinates = CEntMan.GetCoordinates(netCoordinates),
-                    Uid = ToClientUid(targetUid),
-                };
-
-                CEntMan.System<InputSystem>().HandleInputCommand(Client.ResolveDependency<IPlayerManager>().LocalSession,
-                    function, message);
-            });
-        }
     }
 }

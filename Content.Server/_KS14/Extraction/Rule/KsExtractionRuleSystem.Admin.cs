@@ -1,5 +1,4 @@
 using Content.Server._KS14.Extraction.Events;
-using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Themes;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
@@ -60,14 +59,27 @@ public sealed partial class KsExtractionRuleSystem
         if (rule.Comp.Phase != KsRaidPhase.Active || remaining < TimeSpan.Zero)
             return false;
 
-        rule.Comp.NextWarning = 0;
-        while (rule.Comp.NextWarning < rule.Comp.SortedWarnings.Count
-               && rule.Comp.SortedWarnings[rule.Comp.NextWarning] >= remaining)
-        {
-            rule.Comp.NextWarning++;
-        }
+        SeekNextWarning(rule, remaining);
 
         SetPhase(rule, KsRaidPhase.Active, Timing.CurTime + remaining);
         return true;
+    }
+
+    /// <summary>
+    ///     Active: moves the end of the raid to now, so the purge begins on the next tick. For tests and admins.
+    /// </summary>
+    public void ForceEndRaid(Entity<KsExtractionRuleComponent> rule)
+    {
+        if (rule.Comp.Phase == KsRaidPhase.Active)
+            SetPhase(rule, KsRaidPhase.Active, Timing.CurTime);
+    }
+
+    /// <summary>
+    ///     Intermission: moves the next raid's start to now, so it is made on the next tick. For tests and admins.
+    /// </summary>
+    public void SkipIntermission(Entity<KsExtractionRuleComponent> rule)
+    {
+        if (rule.Comp.Phase == KsRaidPhase.Intermission)
+            SetPhase(rule, KsRaidPhase.Intermission, Timing.CurTime);
     }
 }

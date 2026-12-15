@@ -59,7 +59,7 @@ public sealed partial class KsRaidPowerGridSystem
         List<(int Room, Vector2i[] Line)> candidates)
     {
         var room = raidMapComponent.Rooms[roomIndex];
-        var doors = KsRaidHazardSystem.GetRoomDoors(raidMapComponent, room, tiles);
+        var doors = KsRaidTileSystem.GetRoomDoors(raidMapComponent, room, tiles);
         if (doors.Count != 1)
             return;
 

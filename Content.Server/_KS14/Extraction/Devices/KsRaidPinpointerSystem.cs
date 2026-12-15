@@ -22,13 +22,14 @@ namespace Content.Server._KS14.Extraction.Devices;
 ///         a client turns the arrow itself (<c>Content.Client</c>'s <c>KsRaidPinpointerSystem</c>); the target and the
 ///         arrow here stay the server's, for whoever has no client of their own.
 /// </summary>
-public sealed partial class KsRaidPinpointerSystem : SharedKsRaidPinpointerSystem
+public sealed partial class KsRaidPinpointerSystem : KsSharedRaidPinpointerSystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private PinpointerSystem _pinpointerSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private EntityQuery<KsRaidPinpointerComponent> _locatorQuery = default!;
     [Dependency] private EntityQuery<ContainerManagerComponent> _containerManagerQuery = default!;
+    [Dependency] private EntityQuery<ActorComponent> _actorQuery = default!;
 
     /// <summary>
     ///     After upstream's toggle, which handles the use: a locator just switched on looks at once.
@@ -50,13 +51,36 @@ public sealed partial class KsRaidPinpointerSystem : SharedKsRaidPinpointerSyste
 
     /// <summary>
     ///     Picked up, or moved between hands and pockets, itself or inside whatever holds it (a bag looted off a body):
-    ///         sent again, as the one now carrying it may not have had it. Only the entity that moved is inserted, so
-    ///         everything inside it is looked through. Broadcast, as the locator itself raises nothing when its bag moves.
+    ///         sent again, as the one now carrying it may not have had it. Only a player's body can be sent it, so only
+    ///         what goes into one counts. Only the entity that moved is inserted, so everything inside it is looked
+    ///         through. Broadcast, as the locator itself raises nothing when its bag moves.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnEntityInserted(EntGotInsertedIntoContainerMessage args)
     {
+        // Everything inserted anywhere comes here: rejected cheaply first, as there are seldom any locators and only a
+        //     player's body sends them to anyone.
+        if (Count<KsRaidPinpointerComponent>() == 0 || !IsHeldByPlayer(args.Container.Owner))
+            return;
+
         DirtyLocatorsWithin(args.Entity);
+    }
+
+    /// <summary>
+    ///     <paramref name="uid"/>, or anything holding it however deep (a player in a locker), is a body a player is in.
+    /// </summary>
+    private bool IsHeldByPlayer(EntityUid uid)
+    {
+        while (true)
+        {
+            if (_actorQuery.HasComp(uid))
+                return true;
+
+            if (!_containerSystem.TryGetContainingContainer((uid, null, null), out var container))
+                return false;
+
+            uid = container.Owner;
+        }
     }
 
     private void DirtyLocatorsWithin(EntityUid uid)
