@@ -97,7 +97,12 @@ public sealed partial class KsTripwireSystem : KsSharedTripwireSystem
     /// </summary>
     private bool TryTripOnOccupant(Entity<KsTripwireComponent> entity)
     {
-        var contacts = _physicsSystem.GetContacts(entity.Owner);
+        // A post with no fixtures has nothing in its beam, and the engine's empty contact enumerator throws when
+        //     stepped.
+        if (!_fixturesQuery.TryComp(entity.Owner, out var fixturesComponent) || fixturesComponent.Fixtures.Count == 0)
+            return false;
+
+        var contacts = _physicsSystem.GetContacts((entity.Owner, fixturesComponent));
         while (contacts.MoveNext(out var contact))
         {
             if (!contact.IsTouching || contact.OurFixture(entity.Owner).Id != KsTripwireComponent.BeamFixtureId)

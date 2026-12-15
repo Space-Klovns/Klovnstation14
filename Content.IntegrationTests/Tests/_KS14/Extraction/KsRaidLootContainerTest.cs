@@ -80,6 +80,7 @@ public sealed class KsRaidLootContainerTest : GameTest
   id: KsTestRoomLootBag
   components:
   - type: Item
+    size: Normal
 
 - type: entity
   parent: CrateGenericSteel

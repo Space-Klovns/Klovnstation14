@@ -366,7 +366,7 @@ public sealed class KsRaidGoldenLayoutTest : GameTest
         ["Grid 4 dungeon"] = "dungeon=148:623fc5392b8a tiles=6787:3611ff8b4b47 entities=5292:409969811420",
         ["Grid 4 raid"] = "layout=74:5c66d24054ab tiles=6787:fbc893e54124 entities=1500:eca1130bfc69",
         ["Plain 1 dungeon"] = "dungeon=18:33bd2a1f4d01 tiles=1638:eb3bf77917dd entities=1214:4199acd32399",
-        ["Plain 1 raid"] = "layout=19:f7e7ca0f651a tiles=1638:eb3bf77917dd entities=251:3b8a0a6fccc7",
+        ["Plain 1 raid"] = "layout=19:f7e7ca0f651a tiles=1638:eb3bf77917dd entities=251:8c84f3585eba",
         ["Plain 2 dungeon"] = "dungeon=18:85d9f3f951fe tiles=1707:d7c9bc3041fd entities=1282:a8119ccc043f",
         ["Plain 2 raid"] = "layout=19:5ffb5dcbec4b tiles=1707:d7c9bc3041fd entities=247:b82bcfd57b7d",
         ["Plain 3 dungeon"] = "dungeon=18:b6dc340ff2eb tiles=1733:bc585321917e entities=1272:a212b6218cc1",

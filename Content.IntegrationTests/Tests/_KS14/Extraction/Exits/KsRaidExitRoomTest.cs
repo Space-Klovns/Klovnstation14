@@ -71,7 +71,10 @@ public sealed class KsRaidExitRoomTest : GameTest
       room:
         room: KsRaidEscapePodRoom";
 
-    [TestPrototypes]
+    /// <summary>
+    ///     Loaded into this test's pair only after the module check: the themes name the module's pod room and bay, so a
+    ///         static <c>[TestPrototypes]</c> would break the prototype tests when the module is not checked out.
+    /// </summary>
     private const string Prototypes = @"
 # The test packs have no rect a 5x5 room with its door on the south fits (its door must open outside the pack, so
 # the rect sits on the pack's south edge): this pack has them, and the config is the sectored test dungeon with it.
@@ -163,10 +166,21 @@ public sealed class KsRaidExitRoomTest : GameTest
     private readonly ProtoId<DungeonRoomPrototype> _podRoom = "KsRaidEscapePodRoom";
     private readonly EntProtoId _extractionPoint = "KsTestGoldenBeacon";
 
+    private static void LoadPrototypes(IPrototypeManager prototypes)
+    {
+        var changes = new Dictionary<Type, HashSet<string>>();
+        prototypes.LoadString(Prototypes, overwrite: true, changed: changes);
+        prototypes.ResolveResults();
+        prototypes.ReloadPrototypes(changes);
+    }
+
     private async Task<EntityUid> Generate(ProtoId<KsRaidThemePrototype> themeId, int seed)
     {
         if (!SProtoMan.HasIndex(_podRoom))
             Assert.Ignore($"{_podRoom} is module data and the module is not here.");
+
+        if (!SProtoMan.HasIndex(_theme))
+            await Server.WaitPost(() => LoadPrototypes(SProtoMan));
 
         var job = await KsRaidGoldenGeneration.RunJob(Pair, SProtoMan.Index(themeId), _extractionPoint, seed);
         Assert.That(job.Result, Is.Not.Null, $"seed {seed}: the raid was generated");

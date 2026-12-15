@@ -179,6 +179,9 @@ public sealed class KsRaidModuleSpecialRoomTest : GameTest
                          && tile.X >= area.Left && tile.X <= area.Right && tile.Y >= area.Bottom && tile.Y <= area.Top;
             if (!inside && !onDoor
                 || allowed.Contains(prototype.ID)
+                // A room template's own map-init effects are the prefab's, not the raid's placement. SnowyLabs'
+                //     AnomalyIce scatters IceCrust up to four tiles and can cross a wall into a neighbouring room.
+                || prototype.ID == "IceCrust"
                 || SEntMan.HasComponent<DoorComponent>(uid)
                 || SEntMan.HasComponent<CableComponent>(uid))
             {

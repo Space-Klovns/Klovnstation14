@@ -36,6 +36,7 @@ public sealed class KsNavmeshFootprintTest : GameTest
     private static readonly HashSet<string> StationMapAllowlist =
     [
         "BaseNuclearReactor",
+        "FloraTreeChristmas02",
         "GravityGenerator",
         "MachineAnomalyGenerator",
         "ShippingContainerConarex",

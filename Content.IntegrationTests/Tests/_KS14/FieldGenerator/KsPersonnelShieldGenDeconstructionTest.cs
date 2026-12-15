@@ -1,4 +1,6 @@
 using Content.IntegrationTests.Tests.Interaction;
+using NUnit.Framework;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.FieldGenerator;
 
@@ -14,6 +16,9 @@ public sealed class KsPersonnelShieldGenDeconstructionTest : InteractionTest
     [Test]
     public async Task PersonnelGeneratorsStayAnchoredAndIntact([Values("KsPersonnelShieldGen", "KsRaidPersonnelShieldGen")] string id)
     {
+        if (!Server.ProtoMan.HasIndex<EntityPrototype>(id))
+            Assert.Ignore($"{id} is module data and the module is not here.");
+
         await SpawnTarget(id);
 
         await InteractUsing(Wrench);

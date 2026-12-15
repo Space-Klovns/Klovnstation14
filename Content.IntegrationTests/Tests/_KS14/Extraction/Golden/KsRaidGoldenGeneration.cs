@@ -102,8 +102,13 @@ public static class KsRaidGoldenGeneration
     {
         var server = pair.Server;
         var entityManager = server.EntMan;
+        var tickGate = new object();
         TaskCompletionSource? nextTick = null;
-        Task NextTick() => (nextTick ??= new TaskCompletionSource()).Task;
+        Task NextTick()
+        {
+            lock (tickGate)
+                return (nextTick ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        }
 
         var queue = new JobQueue(JobTime);
         KsRaidGenerationJob? job = null;
@@ -149,9 +154,14 @@ public static class KsRaidGoldenGeneration
         {
             await server.WaitPost(() =>
             {
-                var waiting = nextTick;
-                nextTick = null;
-                waiting?.SetResult();
+                TaskCompletionSource? waiting;
+                lock (tickGate)
+                {
+                    waiting = nextTick;
+                    nextTick = null;
+                }
+
+                waiting?.TrySetResult();
                 queue.Process();
             });
             await pair.RunTicksSync(1);

@@ -75,6 +75,8 @@
   - type: ArcFlashDeconstructable
     lightningAmount: 0
     electricalFirePrototype: null
+  - type: StaticPrice
+    price: 250
 
 # Wall-mounted like any other: its front is the way it faces, away from the wall.
 - type: entity
