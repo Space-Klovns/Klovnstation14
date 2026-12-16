@@ -1,0 +1,8 @@
+# A clown car's engine smoke, emitted once it is damaged enough.
+- type: ksParticles
+  parent: KsSmokeBurning
+  id: KsClownCarEngineSmoke
+  spawning: 10
+  scale: 0.8
+  space: World
+  layer: BelowMobs

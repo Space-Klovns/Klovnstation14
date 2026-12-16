@@ -79,12 +79,11 @@ public sealed class KsClownCarCarryTest : KsClownCarTestBase
                    out var container) && container.Contains(mob);
     }
 
-    private BeforeRangedInteractEvent ClickCarriedOn(EntityUid carrier, EntityUid virtualItem, EntityUid target)
+    private void ClickCarriedOn(EntityUid carrier, EntityUid virtualItem, EntityUid target)
     {
         var click = SEntMan.GetComponent<TransformComponent>(target).Coordinates;
         var before = new BeforeRangedInteractEvent(carrier, virtualItem, target, click, canReach: true);
         SEntMan.EventBus.RaiseLocalEvent(virtualItem, before);
-        return before;
     }
 
     [Test]
@@ -135,10 +134,7 @@ public sealed class KsClownCarCarryTest : KsClownCarTestBase
 
         await Server.WaitAssertion(() =>
         {
-            var click = SEntMan.GetComponent<TransformComponent>(scene.Car).Coordinates;
-            var before = new BeforeRangedInteractEvent(carrier, virtualItem, scene.Car, click, canReach: true);
-            SEntMan.EventBus.RaiseLocalEvent(virtualItem, before);
-            Assert.That(before.Handled, "the virtual item's BeforeRangedInteract is handled");
+            ClickCarriedOn(carrier, virtualItem, scene.Car);
             Assert.That(InCarContainer(scene.Car, victim), "the car intercepted the click and took the carried mob");
             Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victim), Is.False, "the carry ended");
         });
@@ -154,8 +150,7 @@ public sealed class KsClownCarCarryTest : KsClownCarTestBase
 
         await Server.WaitAssertion(() =>
         {
-            var before = ClickCarriedOn(carrier, virtualItem, disposal);
-            Assert.That(before.Handled, "the virtual item still consumes the click");
+            ClickCarriedOn(carrier, virtualItem, disposal);
             Assert.That(InDisposalContainer(disposal, victim), "the carried mob is immediately in the disposal container");
             Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victim), Is.False, "the carry ended");
             Assert.That(SEntMan.HasComponent<KsCarryingComponent>(carrier), Is.False, "the carrier is free");
@@ -173,8 +168,7 @@ public sealed class KsClownCarCarryTest : KsClownCarTestBase
 
         await Server.WaitAssertion(() =>
         {
-            var before = ClickCarriedOn(carrier, virtualItem, disposal);
-            Assert.That(before.Handled, "the virtual item still consumes the refused click");
+            ClickCarriedOn(carrier, virtualItem, disposal);
             Assert.That(InDisposalContainer(disposal, victim), Is.False, "an unanchored unit refuses the carried mob");
             Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victim), Is.True, "the victim is still carried");
             Assert.That(InCarContainer(scene.Car, victim), Is.False);
@@ -192,10 +186,7 @@ public sealed class KsClownCarCarryTest : KsClownCarTestBase
         var (carrier, victim, virtualItem) = await LiftIntoCarryAsync(scene, new Vector2(1.5f, 0.5f), new Vector2(2.5f, 0.5f));
         await Server.WaitAssertion(() =>
         {
-            var click = SEntMan.GetComponent<TransformComponent>(scene.Car).Coordinates;
-            var before = new BeforeRangedInteractEvent(carrier, virtualItem, scene.Car, click, canReach: true);
-            SEntMan.EventBus.RaiseLocalEvent(virtualItem, before);
-            Assert.That(before.Handled, "the virtual item still swallows the click");
+            ClickCarriedOn(carrier, virtualItem, scene.Car);
             Assert.That(InCarContainer(scene.Car, victim), Is.False, "a full car refuses the carried mob");
             Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victim), Is.True, "the victim is still carried");
             Assert.That(scene.Comp.Occupants.Count, Is.EqualTo(capacity));

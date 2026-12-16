@@ -141,6 +141,26 @@ public sealed partial class KsCrewVehicleRunOverSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Releases <paramref name="mobUid"/> from <paramref name="hullUid"/>, removing the under-hull marker when no
+    ///         hull remains over it.
+    /// </summary>
+    public bool ReleaseHull(EntityUid mobUid, EntityUid hullUid)
+    {
+        if (!_underHullQuery.TryComp(mobUid, out var underHullComponent) ||
+            underHullComponent.LifeStage > ComponentLifeStage.Running ||
+            !underHullComponent.Hulls.Remove(hullUid))
+        {
+            return false;
+        }
+
+        if (underHullComponent.Hulls.Count == 0)
+            RemCompDeferred(mobUid, underHullComponent);
+        else
+            Dirty(mobUid, underHullComponent);
+        return true;
+    }
+
+    /// <summary>
     ///     How fast <paramref name="hullUid"/> itself is moving toward <paramref name="otherUid"/>. Only the hull's own
     ///         speed: someone running into a parked hull isn't run over by it.
     /// </summary>
@@ -209,6 +229,11 @@ public sealed partial class KsCrewVehicleRunOverSystem : EntitySystem
         {
             return true;
         }
+
+        // A sleeping dead mob has its collision taken away by CollisionWake, so it has no contact to say it is under
+        //      the hull while it is still within reach.
+        if (!TryComp<PhysicsComponent>(mobUid, out var mobBody) || !mobBody.CanCollide)
+            return false;
 
         var contacts = _physicsSystem.GetContacts(hullUid);
         while (contacts.MoveNext(out var contact))

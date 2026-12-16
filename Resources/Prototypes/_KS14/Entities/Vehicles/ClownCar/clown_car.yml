@@ -25,6 +25,8 @@
         - MobMask
         layer:
         - TableLayer
+        - BulletImpassable
+        - Opaque
       contact:
         shape:
           !type:PhysShapeCircle
@@ -33,6 +35,31 @@
         mask:
         - MobMask
         - MobLayer
+  - type: RequireProjectileTarget
+  - type: Damageable
+    damageModifierSet: Metallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 300
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:EmptyContainersBehaviour
+        containers:
+        - clown_car
+        - peels
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+  - type: KsParticles
+    prototype: KsClownCarEngineSmoke
+    emitting: false
+  - type: KsDamagedParticles
+    threshold: 100
   - type: InputMover
   - type: MovementSpeedModifier
     weightlessModifier: 0
@@ -44,7 +71,11 @@
   - type: Vehicle
     requiresHands: false
     transferDamage: false
+  - type: KsVehicleOperatorFactions
   - type: GravityAffected
+  - type: KsCrewVehiclePush
+    shoveSound:
+      collection: MetalThud
   - type: KsCrewVehicleSmash
     minSpeed: 4.5
     smashDamage:
@@ -73,6 +104,11 @@
     ejectRadius: 1
     ejectDriverChance: 0.4
     ejectKnockdown: 2
+    kidnapOnlyStanding: true
+    kidnapStun: 4
+    smushStun: 2
+    smushDuration: 5
+    smushMaxLevel: 3
     dropPeelAction: KsClownCarActionDropPeel
     engineSound: KsClownCarEngine
     revEngineSound:
@@ -109,6 +145,10 @@
       collection: KsClownCarShatter
       params:
         volume: -10
+    squishSound:
+      path: /Audio/_KS14/Vehicles/ClownCar/cartoon_splat.ogg
+      params:
+        volume: -2
     resistCooldown: 1
     resistAmount: 2
     resistThreshold: 60

@@ -172,6 +172,29 @@ public sealed class KsClownCarEntryTest : KsClownCarTestBase
     }
 
     [Test]
+    public async Task SelfEntryRejectsClownTagsInMismatchedSlots()
+    {
+        var map = await CreateMapAsync();
+        var scene = await SpawnCarAsync(map, _attireCar);
+        var mob = await SpawnMobAsync(map, new Vector2(2.5f, 0.5f));
+        await Server.WaitPost(() => KsClownCarTestAttire.EquipMismatched(SEntMan, mob));
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.System<KsClownCarSystem>().HasClownAttire((scene.Car, scene.Comp), mob), Is.False,
+                "a clown tag only counts in its matching attire slot");
+        });
+        Assert.That(await StartSelfEntryAsync(scene, mob), Is.False,
+            "a mob with mismatched attire tags cannot become the driver");
+        await EntryTicksAsync(scene);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(scene.Comp.Occupants, Is.Empty);
+            Assert.That(scene.Comp.Driver, Is.Null);
+        });
+    }
+
+    [Test]
     public async Task ForceInsertIntoDriverlessCarStaysPassenger()
     {
         var map = await CreateMapAsync();

@@ -1,4 +1,6 @@
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
 using Content.Shared.Popups;
 using Content.Shared.Slippery;
 using Robust.Shared.Audio;
@@ -7,6 +9,8 @@ namespace Content.Shared._KS14.ClownCar;
 
 public sealed partial class KsClownCarSystem
 {
+    [Dependency] private SharedHandsSystem _handsSystem = default!;
+
     private const float PeelClickVolume = -6f;
 
     /// <summary>
@@ -15,6 +19,19 @@ public sealed partial class KsClownCarSystem
     private bool IsLoadablePeel(EntityUid uid)
     {
         return HasComp<SlipperyComponent>(uid);
+    }
+
+    // A by-value class event: the engine has Entity<T> handlers only for ref events.
+    [SubscribeLocalEvent]
+    private void OnInteractUsing(EntityUid uid, KsClownCarComponent component, InteractUsingEvent args)
+    {
+        if (args.Handled || !IsLoadablePeel(args.Used))
+            return;
+
+        if (!TryAddPeel((uid, component), args.Used, args.User))
+            return;
+
+        args.Handled = true;
     }
 
     // A by-value class event: the engine has Entity<T> handlers only for ref events.
@@ -47,11 +64,14 @@ public sealed partial class KsClownCarSystem
         if (TerminatingOrDeleted(car.Owner) || TerminatingOrDeleted(peel))
             return false;
 
-        if (!_containerSystem.TryGetContainer(car.Owner, car.Comp.PeelContainerId, out var container) ||
-            !_containerSystem.Insert(peel, container))
-        {
+        if (!_containerSystem.TryGetContainer(car.Owner, car.Comp.PeelContainerId, out var container))
             return false;
-        }
+
+        var inserted = _handsSystem.IsHolding(user, peel)
+            ? _handsSystem.TryDropIntoContainer(user, peel, container)
+            : _containerSystem.Insert(peel, container);
+        if (!inserted)
+            return false;
 
         if (_gameTiming.IsFirstTimePredicted)
         {

@@ -1,6 +1,7 @@
 using Content.Shared._KS14.Carrying;
 using Content.Shared._KS14.CrewVehicle.RunOver;
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared._KS14.Squish;
 using Content.Shared.DoAfter;
 using Content.Shared.DragDrop;
 using Content.Shared.Movement.Components;
@@ -12,6 +13,8 @@ namespace Content.Shared._KS14.ClownCar;
 
 public sealed partial class KsClownCarSystem
 {
+    [Dependency] private KsSquishSystem _squishSystem = default!;
+
     private readonly HashSet<EntityUid> _detachingOccupants = new();
 
     [SubscribeLocalEvent]
@@ -19,13 +22,6 @@ public sealed partial class KsClownCarSystem
     {
         if (args.Handled)
             return;
-
-        if (IsLoadablePeel(args.Dragged))
-        {
-            args.CanDrop = true;
-            args.Handled = true;
-            return;
-        }
 
         // A full or unattired car still accepts the drop so TryStartEnter can show why; it refuses to enter there.
         args.CanDrop = CanEnterIgnoringCapacity(car, args.Dragged, args.User);
@@ -37,13 +33,6 @@ public sealed partial class KsClownCarSystem
     {
         if (args.Handled)
             return;
-
-        if (IsLoadablePeel(args.Dragged))
-        {
-            TryAddPeel(car, args.Dragged, args.User);
-            args.Handled = true;
-            return;
-        }
 
         args.Handled = TryStartEnter(car, args.Dragged, args.User);
     }
@@ -206,10 +195,36 @@ public sealed partial class KsClownCarSystem
         if (_runOverSystem.ClosingSpeed(car.Owner, args.OurBody, mob) < runOver.MinSpeed)
             return;
 
+        HandleRunOverHit(car, mob, driver);
+    }
+
+    /// <summary>
+    ///     Applies the car's run-over outcome to <paramref name="mob"/>: kidnap a standing mob when the option is on,
+    ///         otherwise smush a downed one; the old behavior knocks down standing mobs and swallows downed ones.
+    /// </summary>
+    private void HandleRunOverHit(Entity<KsClownCarComponent> car, EntityUid mob, EntityUid driver)
+    {
         if (_gameTiming.IsFirstTimePredicted)
             _audioSystem.PlayPredicted(car.Comp.RamSound, car.Owner, driver);
 
-        // Standing mobs are handled by RunOver; only an already-down mob is swallowed.
+        if (car.Comp.KidnapOnlyStanding)
+        {
+            if (!_standingStateSystem.IsDown(mob))
+            {
+                _stunSystem.TryUpdateParalyzeDuration(mob, car.Comp.KidnapStun);
+                if (car.Comp.Occupants.Count < car.Comp.Capacity)
+                    _pendingInserts.Add((car.Owner, mob));
+                return;
+            }
+
+            _stunSystem.TryUpdateParalyzeDuration(mob, car.Comp.SmushStun);
+            _squishSystem.TrySquish(mob, car.Comp.SmushDuration, horizontal: true, maxLevel: car.Comp.SmushMaxLevel);
+            if (_gameTiming.IsFirstTimePredicted)
+                _audioSystem.PlayPredicted(car.Comp.SquishSound, car.Owner, driver);
+            return;
+        }
+
+        // Older behavior: standing mobs are handled by RunOver; only an already-down mob is swallowed.
         if (!_standingStateSystem.IsDown(mob) || car.Comp.Occupants.Count >= car.Comp.Capacity)
             return;
 

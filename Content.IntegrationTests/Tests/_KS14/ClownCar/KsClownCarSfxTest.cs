@@ -48,6 +48,7 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
         VehicleDir + "glass_shatter_1.ogg",
         VehicleDir + "glass_shatter_2.ogg",
         VehicleDir + "glass_shatter_3.ogg",
+        VehicleDir + "cartoon_splat.ogg",
         ClickFile,
     ];
 
@@ -88,6 +89,7 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
         AssertSoundAssets(audio, resources, comp.RamSound, referenced,
             VehicleDir + "ram1.ogg", VehicleDir + "ram2.ogg", VehicleDir + "ram3.ogg");
         AssertSoundAssets(audio, resources, comp.ShatterSound, referenced, ShatterFiles);
+        AssertSoundAssets(audio, resources, comp.SquishSound, referenced, VehicleDir + "cartoon_splat.ogg");
 
         var horn = SEntMan.GetComponent<KsCrewVehicleHornComponent>(scene.Car);
         AssertSoundAssets(audio, resources, horn.Sound, referenced, VehicleDir + "carhorn.ogg");
@@ -188,6 +190,16 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
                 "only one rev engine sound plays within the cooldown");
         });
         await SetCarMoveAsync(scene, false);
+    }
+
+    [Test]
+    public async Task LiveCarRevEngineCooldownIsOneSecond()
+    {
+        var map = await CreateMapAsync();
+        var scene = await SpawnCarAsync(map, _liveCar);
+        await Server.WaitAssertion(() =>
+            Assert.That(scene.Comp.RevEngineCooldown, Is.EqualTo(TimeSpan.FromSeconds(1)),
+                "the live car's rev engine cooldown is 1 second"));
     }
 
     [Test]

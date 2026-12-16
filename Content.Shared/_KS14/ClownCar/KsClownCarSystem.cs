@@ -123,6 +123,8 @@ public sealed partial class KsClownCarSystem : EntitySystem
         DrainInserts();
         DrainEjects();
         UpdateHeldResist();
+        UpdateUnderHullRelease();
+        UpdateSleepingMobSmush();
         UpdateRevEngine();
         UpdateMoveWobble();
     }

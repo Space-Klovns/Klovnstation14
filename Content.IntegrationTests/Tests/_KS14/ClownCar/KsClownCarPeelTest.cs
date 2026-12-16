@@ -8,6 +8,8 @@ using Content.Shared._KS14.ClownCar;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
 using Content.Shared.DragDrop;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
 using Content.Shared.Slippery;
 using NUnit.Framework;
 using Robust.Shared.Containers;
@@ -19,7 +21,7 @@ namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 
 /// <summary>
 ///     The clown car's peel hopper container: initial stored peels, dropping one stored entity, and loading any
-///         slippery item by drag-drop.
+///         slippery item by interacting with the car.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsClownCarSystem))]
@@ -165,7 +167,7 @@ public sealed class KsClownCarPeelTest : KsClownCarTestBase
     }
 
     [Test]
-    public async Task DragDroppingSlipperyItemsStoresSameEntityIncludingNonBanana()
+    public async Task InteractingHeldSlipperyItemsStoresSameEntityIncludingNonBanana()
     {
         var map = await CreateMapAsync();
         var scene = await SpawnCarAsync(map);
@@ -187,20 +189,20 @@ public sealed class KsClownCarPeelTest : KsClownCarTestBase
         {
             Assert.That(SEntMan.HasComponent<SlipperyComponent>(item), Is.True,
                 $"precondition: {prototype} is slippery");
+            var hands = SEntMan.System<SharedHandsSystem>();
+            Assert.That(hands.TryPickupAnyHand(user, item), Is.True, "precondition: the user holds the item");
             var countBefore = PeelContainer(scene).ContainedEntities.Count;
 
-            var canDrop = new CanDropTargetEvent(user, item);
-            SEntMan.EventBus.RaiseLocalEvent(scene.Car, ref canDrop);
-            Assert.That(canDrop.Handled, "the car offers the slippery item drop target");
-            Assert.That(canDrop.CanDrop, $"{prototype} can be loaded into the peels container");
+            var interaction = SEntMan.System<SharedInteractionSystem>();
+            var carCoordinates = SEntMan.GetComponent<TransformComponent>(scene.Car).Coordinates;
+            Assert.That(interaction.InteractUsing(user, item, scene.Car, carCoordinates), Is.True,
+                "the item-on-car interaction handles loading the slippery item");
 
-            var drag = new DragDropTargetEvent(user, item);
-            SEntMan.EventBus.RaiseLocalEvent(scene.Car, ref drag);
-            Assert.That(drag.Handled, "the slippery item drag-drop is consumed by the car");
             var container = PeelContainer(scene);
             Assert.That(container.ContainedEntities, Does.Contain(item), "the exact same entity is stored");
             Assert.That(container.ContainedEntities.Count, Is.EqualTo(countBefore + 1), "the container gains one entity");
             Assert.That(SEntMan.EntityExists(item), Is.True, "loading stores the item instead of deleting it");
+            Assert.That(hands.IsHolding(user, item), Is.False, "the loaded item leaves the user's hand");
             Assert.That(InCarContainer(scene.Car, user), Is.False, "loading does not enter the user");
         });
     }
@@ -216,13 +218,44 @@ public sealed class KsClownCarPeelTest : KsClownCarTestBase
         {
             Assert.That(SEntMan.HasComponent<SlipperyComponent>(item), Is.False,
                 "precondition: the item is not slippery");
-            var canDrop = new CanDropTargetEvent(user, item);
+            var hands = SEntMan.System<SharedHandsSystem>();
+            Assert.That(hands.TryPickupAnyHand(user, item), Is.True, "precondition: the user holds the item");
+            var interaction = SEntMan.System<SharedInteractionSystem>();
+            var carCoordinates = SEntMan.GetComponent<TransformComponent>(scene.Car).Coordinates;
+            interaction.InteractUsing(user, item, scene.Car, carCoordinates);
+            Assert.That(PeelContainer(scene).ContainedEntities, Does.Not.Contain(item),
+                "a non-slippery item is not loadable");
+            Assert.That(hands.IsHolding(user, item), Is.True, "the non-slippery item stays in hand");
+            Assert.That(InCarContainer(scene.Car, user), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task DragDroppingPeelOntoCarNoLongerLoads()
+    {
+        var map = await CreateMapAsync();
+        var scene = await SpawnCarAsync(map);
+        var user = await SpawnMobAsync(map, new Vector2(3.5f, 0.5f));
+        EntityUid peel = default;
+        await Server.WaitPost(() =>
+            peel = SEntMan.SpawnEntity(BananaPeel, new EntityCoordinates(scene.Map.Grid, new Vector2(2.5f, 0.5f))));
+        await RunTicksSync(1);
+
+        await Server.WaitAssertion(() =>
+        {
+            var countBefore = PeelContainer(scene).ContainedEntities.Count;
+            var canDrop = new CanDropTargetEvent(user, peel);
             SEntMan.EventBus.RaiseLocalEvent(scene.Car, ref canDrop);
-            Assert.That(canDrop.CanDrop, Is.False, "a non-slippery item is not loadable");
-            var drag = new DragDropTargetEvent(user, item);
+            Assert.That(canDrop.Handled, "the car still answers drop-target eligibility");
+            Assert.That(canDrop.CanDrop, Is.False, "a dragged peel is no longer loadable by drag-drop");
+
+            var drag = new DragDropTargetEvent(user, peel);
             SEntMan.EventBus.RaiseLocalEvent(scene.Car, ref drag);
-            Assert.That(drag.Handled, Is.False);
-            Assert.That(PeelContainer(scene).ContainedEntities, Does.Not.Contain(item));
+            Assert.That(drag.Handled, Is.False, "dropping a peel onto the car is not handled");
+            Assert.That(PeelContainer(scene).ContainedEntities.Count, Is.EqualTo(countBefore),
+                "drag-drop leaves the peels container unchanged");
+            Assert.That(PeelContainer(scene).ContainedEntities, Does.Not.Contain(peel));
+            Assert.That(SEntMan.EntityExists(peel), Is.True, "the dragged peel is not consumed");
         });
     }
 

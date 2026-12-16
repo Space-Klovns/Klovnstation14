@@ -6,11 +6,15 @@ namespace Content.Shared._KS14.ClownCar;
 
 public sealed partial class KsClownCarSystem
 {
-    private static readonly string[] ClownAttireSlots = ["jumpsuit", "shoes", "mask"];
     private static readonly ProtoId<TagPrototype> ClownSuitTag = "ClownSuit";
     private static readonly ProtoId<TagPrototype> ClownShoesTag = "ClownShoes";
     private static readonly ProtoId<TagPrototype> ClownMaskTag = "ClownMask";
-    private static readonly ProtoId<TagPrototype>[] ClownAttireTags = [ClownSuitTag, ClownShoesTag, ClownMaskTag];
+    private static readonly (string Slot, ProtoId<TagPrototype> Tag)[] ClownAttireSlots =
+    [
+        ("jumpsuit", ClownSuitTag),
+        ("shoes", ClownShoesTag),
+        ("mask", ClownMaskTag),
+    ];
 
     [Dependency] private InventorySystem _inventorySystem = default!;
     [Dependency] private TagSystem _tagSystem = default!;
@@ -21,18 +25,12 @@ public sealed partial class KsClownCarSystem
     public bool HasClownAttire(Entity<KsClownCarComponent> car, EntityUid mob)
     {
         var count = 0;
-        foreach (var slot in ClownAttireSlots)
+        foreach (var (slot, tag) in ClownAttireSlots)
         {
-            if (!_inventorySystem.TryGetSlotEntity(mob, slot, out var item))
-                continue;
-
-            foreach (var tag in ClownAttireTags)
+            if (_inventorySystem.TryGetSlotEntity(mob, slot, out var item) &&
+                _tagSystem.HasTag(item.Value, tag))
             {
-                if (!_tagSystem.HasTag(item.Value, tag))
-                    continue;
-
                 count++;
-                break;
             }
         }
 

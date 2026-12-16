@@ -128,12 +128,12 @@ public sealed partial class KsClownCarComponent : Component
     public SoundSpecifier? RevEngineSound;
 
     [DataField]
-    public TimeSpan RevEngineCooldown = TimeSpan.FromSeconds(6);
+    public TimeSpan RevEngineCooldown = TimeSpan.FromSeconds(1);
 
     /// <summary>
     ///     When the engine rev sound may next play. A cosmetic cache, kept separately on each side.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables, AutoPausedField]
     public TimeSpan RevEngineNext;
 
     [DataField]
@@ -192,6 +192,48 @@ public sealed partial class KsClownCarComponent : Component
 
     [DataField]
     public float MoveWobbleFrequency = 4f;
+
+    /// <summary>
+    ///     Amplitude of the client-side squash/stretch scale bounce while driving.
+    /// </summary>
+    [DataField]
+    public float MoveBounceAmplitude = 0.08f;
+
+    [DataField]
+    public float MoveBounceFrequency = 6f;
+
+    /// <summary>
+    ///     Whether only standing mobs are kidnapped when hit; downed mobs are stunned and squished instead.
+    /// </summary>
+    [DataField]
+    public bool KidnapOnlyStanding = true;
+
+    /// <summary>
+    ///     How long a standing mob hit by the car is paralyzed before being pulled in.
+    /// </summary>
+    [DataField]
+    public TimeSpan KidnapStun = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    ///     How long a downed mob run over by the car is paralyzed while squished.
+    /// </summary>
+    [DataField]
+    public TimeSpan SmushStun = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    ///     How long a downed mob stays squished after being run over.
+    /// </summary>
+    [DataField]
+    public TimeSpan SmushDuration = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    ///     How many times run-over squishes can stack before a mob is as squished as the car can make it.
+    /// </summary>
+    [DataField]
+    public int SmushMaxLevel = 3;
+
+    [DataField]
+    public SoundSpecifier? SquishSound;
 
     /// <summary>
     ///     Invisible resist progress shared by all passengers, predicted on both sides. Decays lazily from

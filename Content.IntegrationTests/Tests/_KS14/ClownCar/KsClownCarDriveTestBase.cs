@@ -34,6 +34,7 @@ namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 public abstract class KsClownCarDriveTestBase : KsCrewVehicleDriveTestBase
 {
     protected readonly EntProtoId _car = "KsClownCar";
+    protected readonly EntProtoId _oldBehaviorCar = "KsClownCarOldRunOverTestCar";
     protected readonly EntProtoId _mob = "KsClownCarDriveTestMob";
     protected readonly EntProtoId _wall = "KsClownCarDriveTestWall";
 
@@ -42,6 +43,14 @@ public abstract class KsClownCarDriveTestBase : KsCrewVehicleDriveTestBase
 - type: entity
   parent: MobHuman
   id: KsClownCarDriveTestMob
+
+- type: entity
+  parent: KsClownCar
+  id: KsClownCarOldRunOverTestCar
+  components:
+  - type: KsClownCar
+    requiredClownAttire: 0
+    kidnapOnlyStanding: false
 
 - type: entity
   id: KsClownCarDriveTestWall
@@ -61,7 +70,8 @@ public abstract class KsClownCarDriveTestBase : KsCrewVehicleDriveTestBase
         - WallLayer
 ";
 
-    protected async Task<(EntityUid Car, KsClownCarComponent Comp, List<EntityUid> Occupants)> SpawnCarWithDriverAsync()
+    protected async Task<(EntityUid Car, KsClownCarComponent Comp, List<EntityUid> Occupants)> SpawnCarWithDriverAsync(
+        EntProtoId? carPrototype = null)
     {
         EntityUid car = default;
         var occupants = new List<EntityUid>();
@@ -69,7 +79,7 @@ public abstract class KsClownCarDriveTestBase : KsCrewVehicleDriveTestBase
         var started = false;
         await Server.WaitPost(() =>
         {
-            car = SEntMan.SpawnEntity(_car, OriginCoordinates);
+            car = SEntMan.SpawnEntity(carPrototype ?? _car, OriginCoordinates);
             comp = SEntMan.GetComponent<KsClownCarComponent>(car);
             KsClownCarTestAttire.Equip(SEntMan, SPlayer, comp.RequiredClownAttire);
             started = SEntMan.System<KsClownCarSystem>().TryStartEnter((car, comp), SPlayer, SPlayer);

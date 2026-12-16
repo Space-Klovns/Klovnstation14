@@ -46,7 +46,9 @@ public sealed class KsClownCarPrototypeTest : KsClownCarTestBase
             var janicartCircle = (PhysShapeCircle) janicartFix1.Shape;
             Assert.That(circle.Radius, Is.EqualTo(janicartCircle.Radius).Within(0.001f), "circle radius matches");
             Assert.That(fix1.Density, Is.EqualTo(janicartFix1.Density).Within(0.001f), "density matches");
-            Assert.That(fix1.CollisionLayer, Is.EqualTo(janicartFix1.CollisionLayer), "collision layer matches");
+            Assert.That(fix1.CollisionLayer,
+                Is.EqualTo(janicartFix1.CollisionLayer | (int) (CollisionGroup.BulletImpassable | CollisionGroup.Opaque)),
+                "collision layer matches the janicart plus bullet-impassable and opaque layers");
             Assert.That(fix1.CollisionMask, Is.EqualTo(janicartFix1.CollisionMask), "collision mask matches");
             Assert.That(fix1.Hard, Is.True, "the circle is the hard body");
 

@@ -10,6 +10,7 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using NUnit.Framework;
+using Robust.Client.GameObjects;
 using Robust.Shared;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Components;
@@ -257,6 +258,62 @@ public sealed class KsClownCarConnectedTest : KsClownCarConnectedTestBase
             Assert.That(occupant.NextResist, Is.EqualTo(serverState.NextResist),
                 "client NextResist (cooldown) agrees with the server");
         });
+    }
+
+    [Test]
+    public async Task ClientBouncesCarSpriteScaleWhileMovingAndRestoresOnStop()
+    {
+        EntityUid car = default;
+        await Server.WaitPost(() => car = SEntMan.SpawnEntity(Car, Origin.Offset(new Vector2(1.5f, 0f))));
+        await RunTicks(5);
+        await EnterAsDriverAsync(car, SPlayer);
+        await RunTicks(5);
+
+        var clientCar = ToClient(car);
+        var amplitude = SEntMan.GetComponent<KsClownCarComponent>(car).MoveBounceAmplitude;
+        Assert.That(amplitude, Is.GreaterThan(0f), "precondition: bounce amplitude is positive");
+        Vector2 original = default;
+        await Client.WaitAssertion(() => original = CEntMan.GetComponent<SpriteComponent>(clientCar).Scale);
+
+        var maxDeviation = 0f;
+        var aspectPreserved = true;
+        await SetMovementKey(DirectionFlag.East, BoundKeyState.Down);
+        try
+        {
+            var ticks = Math.Max(1, (int)STiming.TickRate / 2);
+            for (var tick = 0; tick < ticks; tick++)
+            {
+                await RunTicks(1);
+                await Client.WaitPost(() =>
+                {
+                    var scale = CEntMan.GetComponent<SpriteComponent>(clientCar).Scale;
+                    maxDeviation = MathF.Max(maxDeviation,
+                        MathF.Max(MathF.Abs(scale.X - original.X), MathF.Abs(scale.Y - original.Y)));
+                    if (MathF.Abs(scale.X / original.X + scale.Y / original.Y - 2f) > 0.005f)
+                        aspectPreserved = false;
+                });
+            }
+        }
+        finally
+        {
+            await SetMovementKey(DirectionFlag.East, BoundKeyState.Up);
+        }
+
+        Assert.That(maxDeviation, Is.GreaterThan(0.005f), "moving car sprite scale bounces");
+        Assert.That(maxDeviation, Is.LessThanOrEqualTo(amplitude + 0.001f), "bounce stays within its amplitude");
+        Assert.That(aspectPreserved, Is.True, "bounce stretches one axis and squashes the other");
+
+        var restored = false;
+        for (var tick = 0; tick < (int)STiming.TickRate * 5 && !restored; tick++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() =>
+            {
+                var scale = CEntMan.GetComponent<SpriteComponent>(clientCar).Scale;
+                restored = (scale - original).Length() < 0.001f;
+            });
+        }
+        Assert.That(restored, Is.True, "scale restores once the car stops");
     }
 
     [Test]
