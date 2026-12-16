@@ -112,7 +112,7 @@ public sealed partial class RCDConstructionGhostSystem : EntitySystem
         var wantMirror = _useMirrorPrototype && !string.IsNullOrEmpty(cachedProto.MirrorPrototype);
         var prototype = wantMirror ? cachedProto.MirrorPrototype : cachedProto.Prototype;
 
-        bool isLayered = rcd.IsRpd
+        bool isLayered = (rcd.IsRpd || rcd.IsRPLD /* KS14: RPLD layer placement */)
             && ProtoMan.TryIndex<RCDPrototype>(cachedProto.ID, out var rcdProto)
             && rcdProto.HasLayers;
 

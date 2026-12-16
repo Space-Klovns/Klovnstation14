@@ -31,20 +31,20 @@ public sealed partial class RPDSystem : EntitySystem
         };
 
         private readonly EntityUid _uid;
-        private readonly bool _isRpd;
+        private readonly bool _showsMode; // KS14: was _isRpd, RPLD gets layer mode status too
         private readonly RCDSystem _rcdSystem;
 
         public RPDModeStatusControl(Entity<RCDComponent> entity)
         {
             _uid = entity.Owner;
-            _isRpd = entity.Comp.IsRpd;
+            _showsMode = entity.Comp.IsRpd || entity.Comp.IsRPLD; // KS14: RPLD layer mode
             _rcdSystem = EntitySystem.Get<RCDSystem>();
             AddChild(_label);
         }
 
         protected override void FrameUpdate(FrameEventArgs args)
         {
-            if (!_isRpd) return;
+            if (!_showsMode) return;
 
             base.FrameUpdate(args);
 

@@ -19,3 +19,35 @@ ent-PlumbingDuctStraight = трубопровод для жидкости
 ent-PlumbingDuctTJunction = трубопровод для жидкости
     .desc = Трубопровод для транспортировки реагентов по системе трубопроводов.
     .suffix = T-Junction
+# Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\ducts.yml
+ent-PlumbingDuctStraightAlt1 = трубопровод для жидкости
+    .desc = Трубопровод для транспортировки реагентов по системе трубопроводов.
+    .suffix = Прямой
+# Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\ducts.yml
+ent-PlumbingDuctStraightAlt2 = трубопровод для жидкости
+    .desc = Трубопровод для транспортировки реагентов по системе трубопроводов.
+    .suffix = Прямой
+# Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\ducts.yml
+ent-PlumbingDuctBendAlt1 = трубопровод для жидкости
+    .desc = Трубопровод для транспортировки реагентов по системе трубопроводов.
+    .suffix = Бенд
+# Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\ducts.yml
+ent-PlumbingDuctBendAlt2 = трубопровод для жидкости
+    .desc = Трубопровод для транспортировки реагентов по системе трубопроводов.
+    .suffix = Бенд
+# Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\ducts.yml
+ent-PlumbingDuctTJunctionAlt1 = трубопровод для жидкости
+    .desc = Трубопровод для транспортировки реагентов по системе трубопроводов.
+    .suffix = T-Junction
+# Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\ducts.yml
+ent-PlumbingDuctTJunctionAlt2 = трубопровод для жидкости
+    .desc = Трубопровод для транспортировки реагентов по системе трубопроводов.
+    .suffix = T-Junction
+# Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\ducts.yml
+ent-PlumbingDuctFourwayAlt1 = трубопровод для жидкости
+    .desc = Трубопровод для транспортировки реагентов по системе трубопроводов.
+    .suffix = Fourway
+# Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\ducts.yml
+ent-PlumbingDuctFourwayAlt2 = трубопровод для жидкости
+    .desc = Трубопровод для транспортировки реагентов по системе трубопроводов.
+    .suffix = Fourway

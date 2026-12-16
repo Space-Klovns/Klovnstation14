@@ -35,6 +35,8 @@
   - type: Pullable
   - type: Rotatable
   - type: NodeContainer
+  - type: AtmosPipeLayers
+    pipeLayersLocked: true
   - type: Tag
     tags:
     - PlumbingDuct
@@ -83,7 +85,10 @@
 # --------------------------------
 - type: entity
   parent: PlumbingDuctBase
-  id: PlumbingDuctStraight
+  id: !type:CreateVariants
+    values: [ PlumbingDuctStraight, PlumbingDuctStraightAlt1, PlumbingDuctStraightAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: fluid duct
   suffix: Straight
   components:
@@ -94,10 +99,17 @@
         nodeGroupID: Plumbing
         pipeDirection: Longitudinal
   - type: Sprite
+    drawdepth: !type:CreateVariants
+      values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     layers:
     - state: nduct_n_s
       map: [ "enum.PipeVisualLayers.Pipe" ]
       color: "#4169E1"
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: Item
     storedSprite:
       sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
@@ -110,7 +122,10 @@
 # --------------------------------
 - type: entity
   parent: PlumbingDuctBase
-  id: PlumbingDuctBend
+  id: !type:CreateVariants
+    values: [ PlumbingDuctBend, PlumbingDuctBendAlt1, PlumbingDuctBendAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: fluid duct
   suffix: Bend
   components:
@@ -121,10 +136,17 @@
         nodeGroupID: Plumbing
         pipeDirection: SWBend
   - type: Sprite
+    drawdepth: !type:CreateVariants
+      values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     layers:
     - state: nduct_s_w
       map: [ "enum.PipeVisualLayers.Pipe" ]
       color: "#4169E1"
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: Item
     size: Small
     storedSprite:
@@ -136,7 +158,10 @@
 # --------------------------------
 - type: entity
   parent: PlumbingDuctBase
-  id: PlumbingDuctTJunction
+  id: !type:CreateVariants
+    values: [ PlumbingDuctTJunction, PlumbingDuctTJunctionAlt1, PlumbingDuctTJunctionAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: fluid duct
   suffix: T-Junction
   components:
@@ -147,10 +172,17 @@
         nodeGroupID: Plumbing
         pipeDirection: TSouth
   - type: Sprite
+    drawdepth: !type:CreateVariants
+      values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     layers:
     - state: nduct_n_e_w
       map: [ "enum.PipeVisualLayers.Pipe" ]
       color: "#4169E1"
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: Item
     storedSprite:
       sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
@@ -161,7 +193,10 @@
 # --------------------------------
 - type: entity
   parent: PlumbingDuctBase
-  id: PlumbingDuctFourway
+  id: !type:CreateVariants
+    values: [ PlumbingDuctFourway, PlumbingDuctFourwayAlt1, PlumbingDuctFourwayAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: fluid duct
   suffix: Fourway
   components:
@@ -172,10 +207,17 @@
         nodeGroupID: Plumbing
         pipeDirection: Fourway
   - type: Sprite
+    drawdepth: !type:CreateVariants
+      values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     layers:
     - state: nduct_n_s_e_w
       map: [ "enum.PipeVisualLayers.Pipe" ]
       color: "#4169E1"
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: Item
     size: Small
     storedSprite:

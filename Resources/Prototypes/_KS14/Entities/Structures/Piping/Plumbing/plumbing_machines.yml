@@ -10,6 +10,8 @@
     noRot: false
   - type: Sprite
     noRot: false  # Allow rotation so connectors face correct direction
+  - type: AtmosPipeLayers
+    pipeLayersLocked: true
   - type: Clickable
   - type: Appearance
   - type: PlumbingConnectorAppearance
@@ -50,14 +52,22 @@
 # =============================================================================
 - type: entity
   parent: PlumbingMachineBase
-  id: PlumbingTank
+  id: !type:CreateVariants
+    values: [ PlumbingTank, PlumbingTankAlt1, PlumbingTankAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: plumbing tank
   description: A tank that pulls reagents from its inlet (north) and stores up to 800u. Other machines can pull from its outlets (south, east, west).
   components:
   - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: tank
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: PlumbingDevice
     updateInterval: 2
   - type: PlumbingStorage
@@ -109,7 +119,10 @@
 # =============================================================================
 - type: entity
   parent: PlumbingMachineBase
-  id: PlumbingInput
+  id: !type:CreateVariants
+    values: [ PlumbingInput, PlumbingInputAlt1, PlumbingInputAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: plumbing input
   description: A small tank you pour reagents into. Other machines pull from this. Connects in all directions.
   components:
@@ -119,9 +132,14 @@
   - type: Fixtures
     fixtures: {}
   - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: pipe_input
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: PlumbingInput
     solutionName: input
   - type: Plungeable
@@ -159,15 +177,23 @@
 # =============================================================================
 - type: entity
   parent: PlumbingMachineBase
-  id: PlumbingSink
+  id: !type:CreateVariants
+    values: [ PlumbingSink, PlumbingSinkAlt1, PlumbingSinkAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: plumbing sink
   description: A sink connected to the plumbing network. Draw reagents from it with a container, or dump reagents into it to send them down the drain. Connects in all directions.
   components:
   - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: Structures/Furniture/sink.rsi
     drawdepth: FloorObjects
     layers:
     - state: sink_wide
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: Rotatable
     rotateWhileAnchored: false
   - type: PlumbingDevice
@@ -234,7 +260,10 @@
 # =============================================================================
 - type: entity
   parent: PlumbingMachineBase
-  id: PlumbingOutput
+  id: !type:CreateVariants
+    values: [ PlumbingOutput, PlumbingOutputAlt1, PlumbingOutputAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: plumbing output
   description: A small tank that pulls reagents from the network. Draw from it with a container. Connects in all directions.
   components:
@@ -244,9 +273,14 @@
   - type: Fixtures
     fixtures: {}
   - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: pipe_output
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: PlumbingDevice
     updateInterval: 2
   - type: PlumbingInlet
@@ -303,15 +337,23 @@
 # =============================================================================
 - type: entity
   parent: PlumbingMachineBase
-  id: PlumbingReactor
+  id: !type:CreateVariants
+    values: [ PlumbingReactor, PlumbingReactorAlt1, PlumbingReactorAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: plumbing reactor
   description: Pulls target reagents from inlet (north) and triggers reactions when targets are met. Products available at outlet (south).
   components:
   - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: reaction_chamber
       map: [ "enum.PlumbingVisualLayers.Base" ]
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: GenericVisualizer
     visuals:
       enum.PlumbingVisuals.Running:
@@ -377,13 +419,18 @@
 # =============================================================================
 - type: entity
   parent: PlumbingMachineBase
-  id: PlumbingSmartFridge
+  id: !type:CreateVariants
+    values: [ PlumbingSmartFridge, PlumbingSmartFridgeAlt1, PlumbingSmartFridgeAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: plumbing smart fridge
   description: A plumbing-connected smart fridge. Pulls all reagents from the network and stores up to 200u of each. Insert a labeled jug to fill it with the matching reagent.
   components:
   - type: Transform
     noRot: true
   - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: Structures/Machines/smartfridge.rsi
     noRot: true
     layers:
@@ -392,6 +439,9 @@
     - state: smartfridge_door
       map: ["enum.StorageVisualLayers.Door"]
       shader: unshaded
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: PointLight
     radius: 1.2
     energy: 3.0
@@ -461,15 +511,23 @@
 # =============================================================================
 - type: entity
   parent: PlumbingMachineBase
-  id: PlumbingPillPress
+  id: !type:CreateVariants
+    values: [ PlumbingPillPress, PlumbingPillPressAlt1, PlumbingPillPressAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: plumbing pill press
   description: Pulls reagents from the network and automatically presses them into pills or patches at a configurable dosage. Has optional mixing inlets (E/W) for ratio-controlled mixing.
   components:
   - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: pill_press_off
       map: [ "enum.PlumbingVisualLayers.Base" ]
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: GenericVisualizer
     visuals:
       enum.PlumbingVisuals.Running:
@@ -544,7 +602,10 @@
 # =============================================================================
 - type: entity
   parent: PlumbingMachineBase
-  id: PlumbingFilter
+  id: !type:CreateVariants
+    values: [ PlumbingFilter, PlumbingFilterAlt1, PlumbingFilterAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: plumbing filter
   description: Filters specific reagents. Pulls from inlet (north). Filtered reagents at west output, non-filtered at south output.
   components:
@@ -554,9 +615,14 @@
   - type: Fixtures
     fixtures: {}
   - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: filter
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: PlumbingDevice
     updateInterval: 2
   - type: PlumbingInlet
@@ -618,7 +684,10 @@
 
 - type: entity
   parent: PlumbingFilter
-  id: PlumbingFilterFlipped
+  id: !type:CreateVariants
+    values: [ PlumbingFilterFlipped, PlumbingFilterFlippedAlt1, PlumbingFilterFlippedAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   suffix: Flipped
   description: Filters specific reagents. Pulls from inlet (south). Filtered reagents at west output, non-filtered at north output.
   components:
@@ -628,9 +697,14 @@
   - type: Fixtures
     fixtures: {}
   - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: filterF
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: NodeContainer
     nodes:
       inlet:
@@ -653,11 +727,16 @@
 # =============================================================================
 - type: entity
   parent: PlumbingMachineBase
-  id: PlumbingSynthesizer
+  id: !type:CreateVariants
+    values: [ PlumbingSynthesizer, PlumbingSynthesizerAlt1, PlumbingSynthesizerAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: plumbing synthesizer
   description: Generates reagents using power. Select a reagent and it fills its buffer for other machines to pull from. Output at south.
   components:
   - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     noRot: false
     layers:
@@ -665,6 +744,9 @@
     - state: synthesizer_overlay
       map: [ "enum.PlumbingVisualLayers.Overlay" ]
       visible: false
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: GenericVisualizer
     visuals:
       enum.PlumbingVisuals.Running:
@@ -756,13 +838,18 @@
 # =============================================================================
 - type: entity
   parent: PlumbingMachineBase
-  id: PlumbingDrain
+  id: !type:CreateVariants
+    values: [ PlumbingDrain, PlumbingDrainAlt1, PlumbingDrainAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: plumbing drain
   description: A floor drain that absorbs puddles and routes them into the plumbing network instead of disposing them.
   placement:
     mode: SnapgridCenter
   components:
   - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     drawdepth: FloorObjects
     sprite: Objects/Specific/Janitorial/drain.rsi
     layers:
@@ -770,6 +857,9 @@
     - map: [ "enum.SolutionContainerLayers.Fill" ]
       state: fill-1
       visible: false
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: Physics
     bodyType: Static
     canCollide: false
@@ -820,10 +910,19 @@
 
 - type: entity
   parent: PlumbingSynthesizer
-  id: PlumbingSynthesizerWater
+  id: !type:CreateVariants
+    values: [ PlumbingSynthesizerWater, PlumbingSynthesizerWaterAlt1, PlumbingSynthesizerWaterAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: Plumbing Synthesizer
   suffix: Water
   description: Generates basic reagents using power from an internal battery.
   components:
-    - type: PlumbingSynthesizer
-      selectedReagent: Water
+  - type: Sprite
+    offset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
+  - type: PlumbingSynthesizer
+    selectedReagent: Water

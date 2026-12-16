@@ -178,7 +178,7 @@ public sealed partial class RCDSystem : EntitySystem
         args.PushMarkup(msg);
 
         // Starlight Start
-        if (component.IsRpd)
+        if (component.IsRpd || component.IsRPLD /* KS14: RPLD gets layer modes too */)
         {
             var modeLoc = $"rcd-rpd-mode-{component.CurrentMode.ToString().ToLowerInvariant()}";
             args.PushMarkup(Loc.GetString("rcd-component-examine-rpd-mode", ("mode", Loc.GetString(modeLoc))));
@@ -207,7 +207,7 @@ public sealed partial class RCDSystem : EntitySystem
 
     private void OnGetUtilityVerb(EntityUid uid, RCDComponent component, GetVerbsEvent<UtilityVerb> args)
     {
-        if (!args.CanAccess || !args.CanInteract || !component.IsRpd)
+        if (!args.CanAccess || !args.CanInteract || !(component.IsRpd || component.IsRPLD /* KS14: RPLD gets layer modes too */))
             return;
 
         var verb = new UtilityVerb
@@ -223,7 +223,7 @@ public sealed partial class RCDSystem : EntitySystem
 
     private void OnGetAlternativeVerb(EntityUid uid, RCDComponent component, GetVerbsEvent<AlternativeVerb> args)
     {
-        if (!args.CanAccess || !args.CanInteract || !component.IsRpd || !args.Using.HasValue)
+        if (!args.CanAccess || !args.CanInteract || !(component.IsRpd || component.IsRPLD /* KS14: RPLD gets layer modes too */) || !args.Using.HasValue)
             return;
 
         // Only show when alt-clicking the RPD itself (args.Using is the held item)
@@ -283,7 +283,7 @@ public sealed partial class RCDSystem : EntitySystem
         var position = _mapSystem.TileIndicesFor(gridUid.Value, mapGrid, location);
 
         // Starlight Start
-        if (component.IsRpd && prototype.HasLayers)
+        if ((component.IsRpd || component.IsRPLD /* KS14: RPLD layer placement */) && prototype.HasLayers)
         {
             var tileSize = mapGrid.TileSize;
             var tileCenter = new Vector2(tile.X + tileSize / 2, tile.Y + tileSize / 2);
@@ -532,7 +532,7 @@ public sealed partial class RCDSystem : EntitySystem
 
     private void SwitchPipeMode(EntityUid uid, RCDComponent component, EntityUid? user = null)
     {
-        if (!component.IsRpd)
+        if (!component.IsRpd && !component.IsRPLD /* KS14: RPLD layer modes */)
             return;
 
         // Cycle through modes
@@ -868,7 +868,7 @@ public sealed partial class RCDSystem : EntitySystem
                     ? prototype.MirrorPrototype
                     : prototype.Prototype;
 
-                if (component.IsRpd && prototype.HasLayers)
+                if ((component.IsRpd || component.IsRPLD /* KS14: RPLD layer placement */) && prototype.HasLayers)
                 {
                     // KS14 start: resolve pipe layer variants via variant collection
                     if (ProtoMan.TryIndex<EntityPrototype>(proto, out var entityProto) &&

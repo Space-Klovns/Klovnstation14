@@ -87,6 +87,11 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
             !_entityManager.TryGetComponent<RCDComponent>(heldEntity, out var rcd))
             return;
 
+        // KS14 start: RPLD uses this layered placement mode too
+        if (!rcd.IsRpd && !rcd.IsRPLD)
+            return;
+        // KS14 end
+
         // Draw guide circles for each pipe layer if we are not in line/grid placing mode
         if (rcd.CurrentMode == RpdMode.Free && pManager.PlacementType == PlacementTypes.None)
         {
@@ -197,7 +202,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
         if (!_handsSystem.TryGetActiveItem(player.Value, out var heldEntity))
             return;
 
-        if (!_entityManager.TryGetComponent<RCDComponent>(heldEntity, out var rcd) || !rcd.IsRpd)
+        if (!_entityManager.TryGetComponent<RCDComponent>(heldEntity, out var rcd) || (!rcd.IsRpd && !rcd.IsRPLD /* KS14: RPLD layer placement */))
             return;
 
         if (!_entityManager.TryGetComponent<TransformComponent>(player.Value, out var playerXform))
