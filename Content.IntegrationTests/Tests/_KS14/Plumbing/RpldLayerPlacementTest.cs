@@ -24,13 +24,14 @@ namespace Content.IntegrationTests.Tests._KS14.Plumbing;
 public sealed class RpldLayerPlacementTest : InteractionTest
 {
     private static readonly EntProtoId RpldPrototype = "RPLD";
+    private const string PlumbingDuctsCategory = "PlumbingDucts";
 
     private ProtoId<RCDPrototype> FindLayeredFourwayDuctRecipe(RCDComponent rpld, out EntProtoId baseId)
     {
         foreach (var id in rpld.AvailablePrototypes)
         {
             var recipe = ProtoMan.Index(id);
-            if (!recipe.HasLayers || recipe.Prototype == null)
+            if (!recipe.HasLayers || recipe.Prototype == null || recipe.Category != PlumbingDuctsCategory)
                 continue;
 
             if (!ProtoMan.TryIndex<EntityPrototype>(recipe.Prototype, out var prototype)

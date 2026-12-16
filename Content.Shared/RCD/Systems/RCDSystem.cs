@@ -38,6 +38,7 @@ using Content.Shared._Starlight.Atmos.Components;
 using Content.Shared.Prototypes;
 using Content.Shared._Starlight.Plumbing.Components;
 // Starlight End
+using Content.Shared._KS14.Plumbing.LiquidPump; // KS14
 
 namespace Content.Shared.RCD.Systems;
 
@@ -695,11 +696,34 @@ public sealed partial class RCDSystem : EntitySystem
             && ProtoMan.TryIndex<EntityPrototype>(prototype.Prototype, out var constructionProto)
             && constructionProto.HasComponent<PlumbingConnectorAppearanceComponent>(_entityManager.ComponentFactory);
         // Starlight End: RPLD
+        // KS14 start: liquid pumps may only go on an anchored geyser's tile, one per geyser
+        var isLiquidPump = component.IsRPLD
+            && prototype.Prototype != null
+            && ProtoMan.TryIndex<EntityPrototype>(prototype.Prototype, out var liquidPumpProto)
+            && liquidPumpProto.HasComponent<KsLiquidPumpComponent>(_entityManager.ComponentFactory);
+        var foundGeyser = false;
+        // KS14 end
         _intersectingEntities.Clear();
         _lookup.GetLocalEntitiesIntersecting(gridUid, position, _intersectingEntities, -0.05f, LookupFlags.Uncontained);
 
         foreach (var ent in _intersectingEntities)
         {
+            // KS14 start: liquid pump placement constraints
+            if (isLiquidPump)
+            {
+                if (HasComp<KsLiquidPumpComponent>(ent))
+                {
+                    if (popMsgs)
+                        _popup.PopupClient(KsPopupMessage.Create("ks-liquid-pump-already-on-geyser"), uid, user);
+
+                    return false;
+                }
+
+                if (Transform(ent).Anchored && HasComp<KsGeyserComponent>(ent))
+                    foundGeyser = true;
+            }
+            // KS14 end
+
             // If the entity is the exact same prototype as what we are trying to build, then block it.
             // This is to prevent spamming objects on the same tile (e.g. lights)
             if (prototype.Prototype != null && MetaData(ent).EntityPrototype?.ID == prototype.Prototype)
@@ -743,6 +767,11 @@ public sealed partial class RCDSystem : EntitySystem
 
             if (prototype.CollisionMask != CollisionGroup.None && TryComp<FixturesComponent>(ent, out var fixtures))
             {
+                // KS14 start: the geyser the liquid pump sits on must not block its placement
+                if (isLiquidPump && Transform(ent).Anchored && HasComp<KsGeyserComponent>(ent))
+                    continue;
+                // KS14 end
+
                 foreach (var fixture in fixtures.Fixtures.Values)
                 {
                     // Continue if no collision is possible
@@ -762,6 +791,16 @@ public sealed partial class RCDSystem : EntitySystem
                 }
             }
         }
+
+        // KS14 start: liquid pump must sit on an anchored geyser
+        if (isLiquidPump && !foundGeyser)
+        {
+            if (popMsgs)
+                _popup.PopupClient(KsPopupMessage.Create("ks-liquid-pump-must-be-on-geyser"), uid, user);
+
+            return false;
+        }
+        // KS14 end
 
         return true;
     }

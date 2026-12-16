@@ -1,0 +1,68 @@
+- type: entity
+  parent: PlumbingMachineBase
+  id: !type:CreateVariants
+    values: [ KsLiquidPump, KsLiquidPumpAlt1, KsLiquidPumpAlt2 ]
+  name: liquid pump
+  description: A pump that draws liquid from a geyser into the plumbing network.
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
+  components:
+  - type: Sprite
+    noRot: true
+    sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
+    layers:
+    - state: pump
+      map: [ "enum.PlumbingVisualLayers.Base" ]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.PlumbingVisuals.Running:
+        enum.PlumbingVisualLayers.Base:
+          True: { state: pump-on }
+          False: { state: pump }
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
+  - type: KsLiquidPump
+    bufferSolutionName: buffer
+    transferRate: 100
+    layerOffset: !type:CreateVariants
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.5625" ]
+    geyserOffset: "0,0.5"
+  - type: Physics
+    bodyType: Static
+    canCollide: false
+  - type: Fixtures
+    fixtures: {}
+  - type: PlumbingDevice
+    updateInterval: 2
+  - type: PlumbingOutlet
+    solutionName: buffer
+    outletNames: [ outlet ]
+  - type: SolutionManager
+    solutions: null
+    solutionData:
+      buffer:
+        maxVol: 200
+        canReact: false
+  - type: ExaminableSolution
+    solution: buffer
+  - type: Plungeable
+  - type: NodeContainer
+    nodes:
+      outlet:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: Fourway
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:SpillBehavior
+        solution: buffer
+      - !type:DoActsBehavior
+        acts: ["Destruction"]
+  - type: StaticPrice
+    price: 175

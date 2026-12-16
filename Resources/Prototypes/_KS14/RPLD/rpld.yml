@@ -25,3 +25,18 @@
   collisionMask: MachineMask
   rotation: User
   fx: EffectRCDConstruct0
+
+- type: rcd
+  id: KsPlumbingLiquidPump
+  category: PlumbingMachines
+  sprite:
+    sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
+    state: pump
+  mode: ConstructObject
+  prototype: KsLiquidPump
+  cost: 2
+  delay: 0
+  collisionMask: MachineMask
+  rotation: User
+  hasLayers: true
+  fx: EffectRCDConstruct0
