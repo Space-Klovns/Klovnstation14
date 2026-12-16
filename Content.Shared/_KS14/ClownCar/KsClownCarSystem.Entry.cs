@@ -167,8 +167,8 @@ public sealed partial class KsClownCarSystem
         args.Handled = true;
     }
 
-    // Before run-over: only a mob already down before contact is inserted. A standing mob is knocked down by
-    //      run-over on this hit, and must not also be swallowed on the same collision.
+    // Before run-over: a standing mob is kidnapped before run-over's knockdown marks it down, which would send it to
+    //      the downed smush path instead. Only one handler applies the outcome.
     [SubscribeLocalEvent(before: [typeof(KsCrewVehicleRunOverSystem)])]
     private void OnStartCollideInsert(Entity<KsClownCarComponent> car, ref StartCollideEvent args)
     {
@@ -185,7 +185,7 @@ public sealed partial class KsClownCarSystem
             return;
 
         var mob = args.OtherEntity;
-        if (_runOverSystem.IsStruck(mob) || IsOccupant(car, mob))
+        if (_runOverSystem.IsStruck(mob) || _runOverSystem.IsUnder(mob, car.Owner) || IsOccupant(car, mob))
             return;
 
         // Only an actively driven car touches mobs at run-over speed, not one parked on top of them.
@@ -218,9 +218,11 @@ public sealed partial class KsClownCarSystem
             }
 
             _stunSystem.TryUpdateParalyzeDuration(mob, car.Comp.SmushStun);
-            _squishSystem.TrySquish(mob, car.Comp.SmushDuration, horizontal: true, maxLevel: car.Comp.SmushMaxLevel);
             if (_gameTiming.IsFirstTimePredicted)
+            {
+                _squishSystem.TrySquish(mob, car.Comp.SmushDuration, horizontal: true, maxLevel: car.Comp.SmushMaxLevel);
                 _audioSystem.PlayPredicted(car.Comp.SquishSound, car.Owner, driver);
+            }
             return;
         }
 

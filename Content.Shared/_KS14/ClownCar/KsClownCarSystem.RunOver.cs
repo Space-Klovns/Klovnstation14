@@ -19,6 +19,10 @@ public sealed partial class KsClownCarSystem
     /// </summary>
     private void UpdateUnderHullRelease()
     {
+        // Whether the car has stopped is the server's to say; its state removes the marker on clients.
+        if (_netManager.IsClient)
+            return;
+
         _underHullReleases.Clear();
         var query = EntityQueryEnumerator<KsCrewVehicleUnderHullComponent>();
         while (query.MoveNext(out var mobUid, out var underHull))
@@ -62,6 +66,8 @@ public sealed partial class KsClownCarSystem
         var query = EntityQueryEnumerator<KsClownCarComponent, KsCrewVehicleRunOverComponent, FixturesComponent, PhysicsComponent>();
         while (query.MoveNext(out var uid, out var car, out var runOver, out var fixtures, out var physics))
         {
+            if (TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid))
+                continue;
             if (_vehicleQuery.CompOrNull(uid)?.Operator is not { } driver)
                 continue;
             if (_netManager.IsClient && _playerManager.LocalEntity != driver)
@@ -77,7 +83,7 @@ public sealed partial class KsClownCarSystem
                 contactFixture.Shape,
                 shapeTransform,
                 _sleepingMobCandidates,
-                flags: LookupFlags.Dynamic | LookupFlags.Static | LookupFlags.Uncontained);
+                flags: LookupFlags.Uncontained);
 
             var carEntity = (uid, car);
             foreach (var (mobUid, _) in _sleepingMobCandidates)
@@ -97,9 +103,8 @@ public sealed partial class KsClownCarSystem
                 if (_runOverSystem.ClosingSpeed(uid, physics, mobUid) < runOver.MinSpeed)
                     continue;
 
-                var underHull = EnsureComp<KsCrewVehicleUnderHullComponent>(mobUid);
-                if (underHull.Hulls.Add(uid))
-                    Dirty(mobUid, underHull);
+                if (!_runOverSystem.AddUnderHull(mobUid, uid))
+                    continue;
 
                 HandleRunOverHit(carEntity, mobUid, driver);
             }

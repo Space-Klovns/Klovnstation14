@@ -1,5 +1,6 @@
 using System.Numerics;
 using Robust.Shared.GameStates;
+using Robust.Shared.ViewVariables;
 
 namespace Content.Shared._KS14.Squish;
 
@@ -14,15 +15,15 @@ public sealed partial class KsSquishedComponent : Component
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan EndTime;
 
-    [DataField, AutoNetworkedField]
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public bool Horizontal;
 
     /// <summary>
     ///     How many squishes have stacked, up to the maximum the last call allowed.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public int Level = 1;
 
-    [DataField, AutoNetworkedField]
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public Vector2 OriginalScale = Vector2.One;
 }
