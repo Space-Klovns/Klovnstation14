@@ -1,0 +1,85 @@
+- type: entity
+  parent: BaseStructureDynamic
+  id: KsClownCar
+  name: clown car
+  description: A comically cramped little car that fits far more clowns than it has seats.
+  components:
+  - type: Sprite
+    sprite: _KS14/Vehicles/clowncar.rsi
+    drawdepth: OverMobs
+    noRot: true
+    state: clowncar_old
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Physics
+    bodyType: Dynamic
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.4
+        density: 360
+        restitution: 0.0
+        mask:
+        - MobMask
+        layer:
+        - TableLayer
+  - type: InputMover
+  - type: MovementSpeedModifier
+    weightlessModifier: 0
+    acceleration: 2
+    friction: 2
+    frictionNoInput: 6
+    baseWalkSpeed: 4.5
+    baseSprintSpeed: 6
+  - type: Vehicle
+    requiresHands: false
+    transferDamage: false
+  - type: GravityAffected
+  - type: KsCrewVehicleSmash
+    minSpeed: 3.5
+    smashDamage:
+      types:
+        Blunt: 150
+  - type: KsCrewVehicleCrashLockout
+    minImpactSpeed: 5
+    duration: 3
+  - type: KsCrewVehicleRunOver
+    fixture: fix1
+    minSpeed: 3
+    throwSpeed: null
+    knockdown: 3
+    damage:
+      types: {}
+  - type: KsClownCar
+    capacity: 256
+    entryDelay: 1
+    crashStun: 4
+    ejectRadius: 1
+    engineSound: KsClownCarEngine
+    resistCooldown: 1
+    resistAmount: 2
+    resistThreshold: 60
+    resistDecayPerSecond: 1
+    resistSound:
+      collection: MetalThud
+  - type: KsContinuousSound
+  - type: StatusEffects
+    allowed:
+    - Jitter
+  - type: ActionsContainer
+  - type: ContainerContainer
+    containers:
+      actions: !type:Container
+      clown_car: !type:Container
+  - type: Tag
+    tags: [ DoorBumpOpener ]
+
+- type: ksContinuousSound
+  id: KsClownCarEngine
+  loop:
+    path: /Audio/Effects/Vehicle/vehicleengineidle.ogg
+  params:
+    volume: -4
+    maxDistance: 8

@@ -1,0 +1,10 @@
+- type: entity
+  parent: BaseAction
+  id: KsClownCarActionExit
+  name: Exit clown car
+  description: Climb out of the clown car.
+  components:
+  - type: Action
+    icon: { sprite: Interface/Actions/actions_mecha.rsi, state: mech_cycle_equip_off }
+  - type: InstantAction
+    event: !type:KsClownCarExitActionEvent

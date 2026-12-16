@@ -245,7 +245,8 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
 
         for (var i = 0; i < carrier.Comp.HandsNeeded; i++)
         {
-            _virtualItemSystem.TrySpawnVirtualItemInHand(victim, carrier, silent: true);
+            if (_virtualItemSystem.TrySpawnVirtualItemInHand(victim, carrier, out var virtualItem, silent: true))
+                EnsureComp<KsCarriedMobVirtualItemComponent>(virtualItem.Value);
         }
 
         _physicsSystem.SetCanCollide(victim, false);

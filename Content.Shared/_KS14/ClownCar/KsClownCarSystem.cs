@@ -1,0 +1,197 @@
+using Content.Shared._KS14.Audio.ContinuousSound;
+using Content.Shared._KS14.Carrying;
+using Content.Shared._KS14.CrewVehicle;
+using Content.Shared._KS14.CrewVehicle.RunOver;
+using Content.Shared._KS14.Examine;
+using Content.Shared.ActionBlocker;
+using Content.Shared.Actions;
+using Content.Shared.Buckle;
+using Content.Shared.DoAfter;
+using Content.Shared.Examine;
+using Content.Shared.Jittering;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Popups;
+using Content.Shared.Standing;
+using Content.Shared.Stunnable;
+using Content.Shared.Vehicle;
+using Content.Shared.Vehicle.Components;
+using Content.Shared.Vehicle.Systems;
+using Robust.Shared.Audio.Systems;
+using Robust.Shared.Containers;
+using Robust.Shared.Physics.Systems;
+using Robust.Shared.Timing;
+
+namespace Content.Shared._KS14.ClownCar;
+
+/// <summary>
+///     A single-entity car that swallows clowns: drag yourself onto it to get in, the first one in drives, and only
+///         the driver leaves with the action. A crash or a successful passenger resist throws everyone out stunned.
+/// </summary>
+/// <remarks>
+///     Everything here is shared and predicted. Physics callbacks only queue insertions and ejections, drained in
+///         <see cref="Update"/> through scratch lists, because reparenting inside them is unsafe.
+/// </remarks>
+public sealed partial class KsClownCarSystem : EntitySystem
+{
+    [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
+    [Dependency] private ActionContainerSystem _actionContainerSystem = default!;
+    [Dependency] private SharedActionsSystem _actionsSystem = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
+    [Dependency] private SharedBuckleSystem _buckleSystem = default!;
+    [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private KsSharedContinuousSoundSystem _continuousSoundSystem = default!;
+    [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
+    [Dependency] private KsFiremanCarrySystem _firemanCarrySystem = default!;
+    [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private SharedJitteringSystem _jitteringSystem = default!;
+    [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
+    [Dependency] private SharedPopupSystem _popupSystem = default!;
+    [Dependency] private KsCrewVehicleRunOverSystem _runOverSystem = default!;
+    [Dependency] private StandingStateSystem _standingStateSystem = default!;
+    [Dependency] private SharedStunSystem _stunSystem = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private VehicleSystem _vehicleSystem = default!;
+
+    [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
+    [Dependency] private EntityQuery<VehicleComponent> _vehicleQuery = default!;
+
+    private static readonly LocId EnterPopup = "ks-clown-car-enter";
+    private static readonly LocId FullPopup = "ks-clown-car-full";
+    private static readonly LocId EjectedPopup = "ks-clown-car-ejected";
+    private static readonly LocId ResistPopup = "ks-clown-car-resist";
+    private static readonly LocId ExamineLine = "ks-clown-car-examine";
+
+    private readonly List<(EntityUid Car, EntityUid Mob)> _pendingInserts = new();
+    private readonly List<EntityUid> _pendingEjects = new();
+
+    [SubscribeLocalEvent]
+    private void OnStartup(Entity<KsClownCarComponent> car, ref ComponentStartup args)
+    {
+        _containerSystem.EnsureContainer<Container>(car.Owner, car.Comp.ContainerId);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMapInit(Entity<KsClownCarComponent> car, ref MapInitEvent args)
+    {
+        _containerSystem.EnsureContainer<Container>(car.Owner, car.Comp.ContainerId);
+        _actionContainerSystem.EnsureAction(car.Owner, ref car.Comp.ExitActionEntity, car.Comp.ExitAction);
+        Dirty(car);
+        UpdateEngineSound(car);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnExamined(Entity<KsClownCarComponent> car, ref ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange)
+            return;
+
+        using (args.PushKsGroup(nameof(KsClownCarComponent), KsExaminePriority.State))
+        {
+            args.PushMarkup(Loc.GetString(ExamineLine,
+                ("count", car.Comp.Occupants.Count),
+                ("capacity", car.Comp.Capacity)));
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnOperatorSet(Entity<KsClownCarComponent> car, ref VehicleOperatorSetEvent args)
+    {
+        // A predicting client may not have been sent the action yet; the server's state brings it.
+        if (TerminatingOrDeleted(car.Owner) ||
+            _actionsSystem.GetAction(car.Comp.ExitActionEntity, logError: false) is not { } action)
+        {
+            return;
+        }
+
+        KsCrewVehicleDriverActions.Hand(_actionsSystem, car.Owner, action, args);
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        DrainInserts();
+        DrainEjects();
+        UpdateHeldResist();
+    }
+
+    private void DrainInserts()
+    {
+        if (_pendingInserts.Count == 0)
+            return;
+
+        var inserts = new List<(EntityUid Car, EntityUid Mob)>(_pendingInserts);
+        _pendingInserts.Clear();
+        foreach (var (carUid, mob) in inserts)
+        {
+            if (!TerminatingOrDeleted(carUid) && !TerminatingOrDeleted(mob) &&
+                TryComp<KsClownCarComponent>(carUid, out var car))
+            {
+                ForceInsert((carUid, car), mob);
+            }
+        }
+    }
+
+    private void DrainEjects()
+    {
+        if (_pendingEjects.Count == 0)
+            return;
+
+        var ejects = new List<EntityUid>(_pendingEjects);
+        _pendingEjects.Clear();
+        foreach (var carUid in ejects)
+        {
+            if (!TerminatingOrDeleted(carUid) && TryComp<KsClownCarComponent>(carUid, out var car))
+                EjectAll((carUid, car));
+        }
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="uid"/> is currently inside <paramref name="car"/>.
+    /// </summary>
+    public bool IsOccupant(Entity<KsClownCarComponent> car, EntityUid uid)
+    {
+        return TryComp<KsClownCarOccupantComponent>(uid, out var occupant) &&
+               occupant.LifeStage <= ComponentLifeStage.Running &&
+               occupant.Car == car.Owner;
+    }
+
+    /// <summary>
+    ///     Puts <paramref name="entrant"/> into <paramref name="car"/>'s container, making them its driver if it has
+    ///         none.
+    /// </summary>
+    private bool InsertOccupant(Entity<KsClownCarComponent> car, EntityUid entrant)
+    {
+        var container = _containerSystem.EnsureContainer<Container>(car.Owner, car.Comp.ContainerId);
+        if (!_containerSystem.Insert(entrant, container))
+            return false;
+
+        var isDriver = false;
+        if (car.Comp.Driver == null &&
+            _vehicleQuery.TryComp(car.Owner, out var vehicle) &&
+            _vehicleSystem.TrySetOperator((car.Owner, vehicle), entrant))
+        {
+            car.Comp.Driver = entrant;
+            isDriver = true;
+        }
+
+        car.Comp.Occupants.Add(entrant);
+
+        var occupant = EnsureComp<KsClownCarOccupantComponent>(entrant);
+        occupant.Car = car.Owner;
+        occupant.IsDriver = isDriver;
+        Dirty(entrant, occupant);
+
+        _physicsSystem.SetCanCollide(entrant, false);
+        _actionBlockerSystem.UpdateCanMove(entrant);
+
+        Dirty(car);
+        UpdateEngineSound(car);
+        return true;
+    }
+
+    private void UpdateEngineSound(Entity<KsClownCarComponent> car)
+    {
+        _continuousSoundSystem.SetActive(car.Owner, car.Comp.EngineSound, car.Comp.Driver != null);
+    }
+}
