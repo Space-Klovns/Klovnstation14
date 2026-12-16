@@ -54,10 +54,6 @@
   rotation: User
   fx: EffectRCDConstruct0
 
-# -----------------------------------------------------------------------------
-# Category: PlumbingMachines
-# -----------------------------------------------------------------------------
-
 # KS14: fluid duct manifold
 - type: rcd
   id: PlumbingRpldDuctManifold
@@ -71,6 +67,10 @@
   delay: 0
   rotation: User
   fx: EffectRCDConstruct0
+
+# -----------------------------------------------------------------------------
+# Category: PlumbingMachines
+# -----------------------------------------------------------------------------
 
 - type: rcd
   id: PlumbingRpldTank
