@@ -1,0 +1,47 @@
+# At 1000 kPa and 20 C, the larger tank supplies approximately 4.5 minutes at the Avaria
+# breathing rate. The emergency tank supplies approximately one minute at the same rate.
+- type: entity
+  parent: OxygenTank
+  id: KsAvariaOxygenTank
+  name: Avaria oxygen tank
+  description: A high-capacity oxygen supply for Avaria crews. Holds 120 litres of gas.
+  components:
+  - type: GasTank
+    air:
+      volume: 120
+      temperature: 293.15
+
+- type: entity
+  parent: KsAvariaOxygenTank
+  id: KsAvariaOxygenTankFilled
+  suffix: Filled
+  components:
+  - type: GasTank
+    air:
+      volume: 120
+      moles:
+        Oxygen: 49.2330972
+      temperature: 293.15
+
+- type: entity
+  parent: EmergencyOxygenTank
+  id: KsAvariaEmergencyOxygenTank
+  name: Avaria emergency oxygen tank
+  description: A portable emergency oxygen supply. Holds 26.4 litres of gas.
+  components:
+  - type: GasTank
+    air:
+      volume: 26.4
+      temperature: 293.15
+
+- type: entity
+  parent: KsAvariaEmergencyOxygenTank
+  id: KsAvariaEmergencyOxygenTankFilled
+  suffix: Filled
+  components:
+  - type: GasTank
+    air:
+      volume: 26.4
+      moles:
+        Oxygen: 10.831281384
+      temperature: 293.15

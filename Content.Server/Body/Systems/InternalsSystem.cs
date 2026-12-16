@@ -50,7 +50,7 @@ public sealed partial class InternalsSystem : SharedInternalsSystem
         {
             var gasTank = Comp<GasTankComponent>(ent.Comp.GasTankEntity!.Value);
             // TODO ATMOS: TODO BODY: This is an incredibly stupid workaround to stop Urist McHands from horfing all 5 litres of the gas tank in 10 seconds.
-            args.Gas = _gasTank.RemoveAirOutput((ent.Comp.GasTankEntity.Value, gasTank), args.Respirator.BreathVolume);
+            args.Gas = _gasTank.RemoveAirOutput((ent.Comp.GasTankEntity.Value, gasTank), _respirator.KsGetBreathVolume(ent.Owner, args.Respirator) /* KS14: match the actual inhalation volume */);
             // TODO ATMOS: Should listen to gas tank updates instead I guess?
             _alerts.ShowAlert(ent.Owner, ent.Comp.InternalsAlert, GetSeverity(ent));
         }

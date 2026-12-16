@@ -156,7 +156,7 @@ public sealed partial class RespiratorSystem : EntitySystem
         if (ev.Gas is null)
             return;
 
-        var gas = ev.Gas.RemoveVolume(entity.Comp.BreathVolume);
+        var gas = ev.Gas.RemoveVolume(KsGetBreathVolume(entity.Owner, entity.Comp) /* KS14: configurable air consumption */);
 
         var inhaleEv = new InhaledGasEvent(gas);
         RaiseLocalEvent(entity, ref inhaleEv);
@@ -400,6 +400,7 @@ public sealed partial class RespiratorSystem : EntitySystem
         {
             // Needs organcomponent so that this is targetted at the body not the lungs
             _metabolizerSystem.TryMetabolize((ent.Owner, metabolizerComponent, organComponent));
+            /* KS14: process the extra air drawn by an accelerated breather */ KsConsumeAdditionalBreathingGas(ent, organComponent);
         }
 
         _lungSystem.KsPassInhaledVaporToBloodstream(ent, ksInhaledVapor); // KS14: vapor the lungs didn't pass on goes to the blood, not the bin
