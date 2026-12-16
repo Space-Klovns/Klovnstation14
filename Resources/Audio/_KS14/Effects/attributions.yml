@@ -85,5 +85,5 @@
 
 - files: ["click.ogg"]
   license: "CC-BY-SA-3.0"
-  copyright: "Copied from /Audio/Weapons/click.ogg for Klovnstation 14"
-  source: "Resources/Audio/Weapons/click.ogg"
+  copyright: "Taken from tgstation and imported into SS14 at commit ebebb3603acc9d801d5ae87ac948b1c287aa2116; copied to /Audio/_KS14/Effects/click.ogg for Klovnstation 14"
+  source: "https://github.com/space-wizards/space-station-14/blob/ebebb3603acc9d801d5ae87ac948b1c287aa2116/Resources/Audio/weapons/click.ogg"
