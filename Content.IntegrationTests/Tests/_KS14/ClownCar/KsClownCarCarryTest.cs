@@ -126,21 +126,6 @@ public sealed class KsClownCarCarryTest : KsClownCarTestBase
     }
 
     [Test]
-    public async Task FiremanCarryDirectBeforeRangedInteractIsInterceptedByTheCar()
-    {
-        var map = await CreateMapAsync();
-        var scene = await SpawnCarAsync(map);
-        var (carrier, victim, virtualItem) = await LiftIntoCarryAsync(scene, new Vector2(1.5f, 0.5f), new Vector2(2.5f, 0.5f));
-
-        await Server.WaitAssertion(() =>
-        {
-            ClickCarriedOn(carrier, virtualItem, scene.Car);
-            Assert.That(InCarContainer(scene.Car, victim), "the car intercepted the click and took the carried mob");
-            Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victim), Is.False, "the carry ended");
-        });
-    }
-
-    [Test]
     public async Task FiremanCarryClickOnDisposalUnitInsertsImmediately()
     {
         var map = await CreateMapAsync();

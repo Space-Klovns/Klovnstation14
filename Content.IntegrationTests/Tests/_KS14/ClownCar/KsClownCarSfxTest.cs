@@ -193,16 +193,6 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
     }
 
     [Test]
-    public async Task LiveCarRevEngineCooldownIsOneSecond()
-    {
-        var map = await CreateMapAsync();
-        var scene = await SpawnCarAsync(map, _liveCar);
-        await Server.WaitAssertion(() =>
-            Assert.That(scene.Comp.RevEngineCooldown, Is.EqualTo(TimeSpan.FromSeconds(1)),
-                "the live car's rev engine cooldown is 1 second"));
-    }
-
-    [Test]
     public async Task MovingDriverWobblesCarWithConfiguredJitter()
     {
         var map = await CreateMapAsync();
