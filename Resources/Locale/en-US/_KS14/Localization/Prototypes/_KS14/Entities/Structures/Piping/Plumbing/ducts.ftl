@@ -61,3 +61,7 @@ ent-PlumbingDuctFourwayAlt1 = fluid duct
 ent-PlumbingDuctFourwayAlt2 = fluid duct
     .desc = A duct for transporting reagents through the plumbing network.
     .suffix = Fourway
+
+# Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\ducts.yml
+ent-PlumbingDuctManifold = fluid duct manifold
+    .desc = Allows fluid ducts of different layers to be connected together.

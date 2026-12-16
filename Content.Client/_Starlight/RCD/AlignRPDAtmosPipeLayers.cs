@@ -305,6 +305,14 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
                 }
 
                 pManager.CurrentTextures = textures;
+
+                // KS14 start: keep the placement ghost at the variant's sprite offset
+                if (pManager.CurrentPlacementOverlayEntity is { } overlayUid
+                    && _entityManager.TryGetComponent<SpriteComponent>(overlayUid, out var overlaySprite))
+                {
+                    _spriteSystem.SetOffset((overlayUid, overlaySprite), sprite.Offset);
+                }
+                // KS14 end
             }
         }
     }

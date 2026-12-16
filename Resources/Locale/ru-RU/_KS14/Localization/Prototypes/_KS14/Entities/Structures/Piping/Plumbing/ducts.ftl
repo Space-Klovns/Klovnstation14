@@ -51,3 +51,6 @@ ent-PlumbingDuctFourwayAlt1 = трубопровод для жидкости
 ent-PlumbingDuctFourwayAlt2 = трубопровод для жидкости
     .desc = Трубопровод для транспортировки реагентов по системе трубопроводов.
     .suffix = Fourway
+# Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\ducts.yml
+ent-PlumbingDuctManifold = коллектор жидкостных трубопроводов
+    .desc = Позволяет соединять жидкостные трубопроводы разных уровней.

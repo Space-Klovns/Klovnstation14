@@ -530,22 +530,29 @@ public sealed class KsLiquidPumpTests : InteractionTest
             var pumpComponent = SEntMan.GetComponent<KsLiquidPumpComponent>(pumpUid);
             var plainComponent = SEntMan.GetComponent<KsLiquidPumpComponent>(plainPumpUid);
             Assert.That(pumpComponent.LayerOffset.Y, Is.EqualTo(pumpComponent.LayerOffset.X),
-                "The pump's base layer offset must not include the geyser lift.");
+                "The pump's base layer offset must not include the source lift.");
+            Assert.That(pumpComponent.SourceOffset, Is.EqualTo(Vector2.Zero),
+                "The liquid pump should have no offset by default when on its source.");
             var expectedAnchored = pumpComponent.LayerOffset + pumpComponent.SourceOffset;
             var expectedPlain = pumpComponent.LayerOffset;
 
             Assert.That(pumpComponent.SourceUid, Is.EqualTo(geyserUid), $"pump {pumpUid} at {MapSystem.TileIndicesFor(MapData.Grid, SEntMan.GetComponent<TransformComponent>(pumpUid).Coordinates)} geyser {geyserUid} anchored {SEntMan.GetComponent<TransformComponent>(geyserUid).Anchored} at {MapSystem.TileIndicesFor(MapData.Grid, SEntMan.GetComponent<TransformComponent>(geyserUid).Coordinates)} pump anchored {SEntMan.GetComponent<TransformComponent>(pumpUid).Anchored}");
             Assert.That(plainComponent.SourceUid, Is.Null);
             Assert.That((await ClientLayerOffset(pumpUid) - expectedAnchored).Length(), Is.LessThan(0.0001f),
-                "An anchored pump on a geyser should be lifted by SourceOffset.");
+                "An anchored pump on a source should use its layer offset plus optional source offset.");
             Assert.That((await ClientLayerOffset(plainPumpUid) - expectedPlain).Length(), Is.LessThan(0.0001f),
-                "An anchored pump off a geyser should keep its plain layer offset.");
+                "An anchored pump off a source should keep its plain layer offset.");
+            Assert.That(SEntMan.System<SharedAppearanceSystem>().TryGetData<bool>(pumpUid, KsLiquidPumpVisuals.OnSource, out var onSource) && onSource,
+                Is.True, "An anchored pump on its source should report OnSource.");
 
             await Server.WaitPost(() => Transform.Unanchor(pumpUid));
             await RunTicks(5);
             Assert.That((await ClientLayerOffset(pumpUid) - expectedPlain).Length(), Is.LessThan(0.0001f),
                 "An unanchored pump should drop back to its plain layer offset.");
+            Assert.That(SEntMan.System<SharedAppearanceSystem>().TryGetData<bool>(pumpUid, KsLiquidPumpVisuals.OnSource, out var offSource) && !offSource,
+                Is.True, "An unanchored pump should clear OnSource.");
         }
+
     }
 
 }

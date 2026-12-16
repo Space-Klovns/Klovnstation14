@@ -58,6 +58,20 @@
 # Category: PlumbingMachines
 # -----------------------------------------------------------------------------
 
+# KS14: fluid duct manifold
+- type: rcd
+  id: PlumbingRpldDuctManifold
+  category: PlumbingDucts
+  sprite:
+    sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
+    state: manifold
+  mode: ConstructObject
+  prototype: PlumbingDuctManifold
+  cost: 1
+  delay: 0
+  rotation: User
+  fx: EffectRCDConstruct0
+
 - type: rcd
   id: PlumbingRpldTank
   category: PlumbingMachines

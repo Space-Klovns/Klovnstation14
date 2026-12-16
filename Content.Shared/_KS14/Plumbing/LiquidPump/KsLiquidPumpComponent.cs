@@ -46,7 +46,7 @@ public sealed partial class KsLiquidPumpComponent : Component
     ///     Extra upward sprite offset applied only while the pump is anchored on its source.
     /// </summary>
     [DataField, ViewVariables(VVAccess.ReadOnly)]
-    public Vector2 SourceOffset = new(0, 0.5f);
+    public Vector2 SourceOffset = Vector2.Zero;
 
     /// <summary>
     ///     The source this pump is anchored onto, if any. Server-only attachment state.

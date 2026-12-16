@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Plumbing.Manifold;
 using Content.Server._Starlight.Plumbing.Nodes;
 using Content.Shared._Starlight.Plumbing.Components;
 using Content.Shared.Atmos;
@@ -52,7 +53,10 @@ public sealed class PlumbingCreateVariantsIntegrityTest : GameTest
                         continue;
 
                     // Concrete plumbing ducts and machines in the plumbing prototypes must be layered variants.
-                    if (prototype.ID.StartsWith("Plumbing") && HasPlumbingNode(prototype, factory))
+                    // The fluid duct manifold is deliberately multi-layer rather than a layer variant.
+                    if (prototype.ID.StartsWith("Plumbing")
+                        && HasPlumbingNode(prototype, factory)
+                        && !prototype.TryComp<KsFluidDuctManifoldComponent>(out _, factory))
                     {
                         Assert.That(prototype.TryComp<AtmosPipeLayersComponent>(out _, factory), Is.True,
                             $"{prototype.ID} has no AtmosPipeLayers.");

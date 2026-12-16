@@ -2,17 +2,17 @@
 # Plumbing Ducts
 # ============================================================================
 # Ducts allow transport of reagents through the plumbing network.
-# All ducts inherit from PlumbingDuctBase for common components.
+# All ducts inherit from PlumbingDuctSansLayers for common components.
 # ============================================================================
 
 # ============================================================================
-# BASE ENTITY
+# BASE ENTITIES
 # ============================================================================
 
 - type: entity
   abstract: true
   parent: BaseItem
-  id: PlumbingDuctBase
+  id: PlumbingDuctSansLayers
   name: fluid duct
   description: A duct for transporting reagents through the plumbing network.
   placement:
@@ -35,8 +35,6 @@
   - type: Pullable
   - type: Rotatable
   - type: NodeContainer
-  - type: AtmosPipeLayers
-    pipeLayersLocked: true
   - type: Tag
     tags:
     - PlumbingDuct
@@ -76,6 +74,14 @@
     price: 20
   - type: KsRcdPlacementNoHint
 
+- type: entity
+  abstract: true
+  parent: PlumbingDuctSansLayers
+  id: PlumbingDuctBase
+  components:
+  - type: AtmosPipeLayers
+    pipeLayersLocked: true
+
 # ============================================================================
 # DUCT VARIANTS
 # ============================================================================
@@ -102,7 +108,7 @@
     drawdepth: !type:CreateVariants
       values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
     offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
+      values: [ "0,0", "-0.15625,-0.15625", "0.15625,0.15625" ]
     layers:
     - state: nduct_n_s
       map: [ "enum.PipeVisualLayers.Pipe" ]
@@ -139,7 +145,7 @@
     drawdepth: !type:CreateVariants
       values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
     offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
+      values: [ "0,0", "-0.15625,-0.15625", "0.15625,0.15625" ]
     layers:
     - state: nduct_s_w
       map: [ "enum.PipeVisualLayers.Pipe" ]
@@ -175,7 +181,7 @@
     drawdepth: !type:CreateVariants
       values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
     offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
+      values: [ "0,0", "-0.15625,-0.15625", "0.15625,0.15625" ]
     layers:
     - state: nduct_n_e_w
       map: [ "enum.PipeVisualLayers.Pipe" ]
@@ -210,7 +216,7 @@
     drawdepth: !type:CreateVariants
       values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
     offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
+      values: [ "0,0", "-0.15625,-0.15625", "0.15625,0.15625" ]
     layers:
     - state: nduct_n_s_e_w
       map: [ "enum.PipeVisualLayers.Pipe" ]
@@ -223,3 +229,52 @@
     storedSprite:
       sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
       state: ducts_3
+
+# --------------------------------
+# Fluid Duct Manifold
+# --------------------------------
+- type: entity
+  parent: PlumbingDuctSansLayers
+  id: PlumbingDuctManifold
+  name: fluid duct manifold
+  description: Allows fluid ducts of different layers to be connected together.
+  components:
+  - type: Sprite
+    sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
+    drawdepth: FloorObjects
+    layers:
+    - state: manifold
+      map: [ "enum.PipeVisualLayers.Pipe" ]
+  - type: NodeContainer
+    nodes:
+      south0:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: South
+        pipeLayer: 0
+      south1:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: South
+        pipeLayer: 1
+      south2:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: South
+        pipeLayer: 2
+      north0:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: North
+        pipeLayer: 0
+      north1:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: North
+        pipeLayer: 1
+      north2:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: North
+        pipeLayer: 2
+  - type: KsFluidDuctManifold

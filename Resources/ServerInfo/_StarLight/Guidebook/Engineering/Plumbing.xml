@@ -18,7 +18,7 @@
 
   ## Fluid Ducts
   <!-- KS14: ducts are visible on normal tiles, not hidden under floor tiles -->
-  Fluid ducts are pipes that carry reagents between machines. They are similar to atmos pipes: place them with the RPLD and they automatically connect to adjacent ducts and machines to form a [color=#a4885c]plumbing network[/color]. Ducts are visible on the floor rather than hidden under floor tiles. There are four shapes:
+  Fluid ducts are pipes that carry reagents between machines. They are similar to atmos pipes: place them with the RPLD and they automatically connect to adjacent ducts and machines to form a [color=#a4885c]plumbing network[/color]. Ducts are visible on the floor rather than hidden under floor tiles. There are four shapes, plus a fluid duct manifold that connects all three layers together:
 
   <Box>
     <GuideEntityEmbed Entity="GuidebookPlumbingDuctStraight" Caption="Straight"/>

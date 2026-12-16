@@ -102,6 +102,7 @@
     - PlumbingRpldDuctBend
     - PlumbingRpldDuctTJunction
     - PlumbingRpldDuctFourway
+    - PlumbingRpldDuctManifold # KS14: fluid duct manifold
     - PlumbingRpldTank
     - PlumbingRpldInput
     - PlumbingRpldOutput
