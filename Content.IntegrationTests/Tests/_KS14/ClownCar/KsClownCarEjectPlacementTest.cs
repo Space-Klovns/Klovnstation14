@@ -23,7 +23,7 @@ namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 [TestOf(typeof(KsClownCarSystem))]
 public sealed class KsClownCarEjectPlacementTest : KsClownCarTestBase
 {
-    private static readonly EntProtoId Wall = "KsClownCarEjectPlacementTestWall";
+    private readonly EntProtoId _wall = "KsClownCarEjectPlacementTestWall";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -115,7 +115,7 @@ public sealed class KsClownCarEjectPlacementTest : KsClownCarTestBase
             foreach (var tile in tiles)
             {
                 var center = new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
-                SEntMan.SpawnEntity(Wall, new EntityCoordinates(map.Grid, center));
+                SEntMan.SpawnEntity(_wall, new EntityCoordinates(map.Grid, center));
             }
         });
         await RunTicksSync(1);
