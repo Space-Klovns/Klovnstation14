@@ -1,0 +1,18 @@
+- type: currency
+  id: KsAvariaSecurityCoin
+  displayName: ks-avaria-security-currency
+  canWithdraw: false
+
+- type: storeCategory
+  id: KsAvariaAccessChips
+  name: ks-avaria-security-category
+
+- type: listing
+  id: KsAvariaSecurityAccessChip
+  name: ks-avaria-security-chip-name
+  description: ks-avaria-security-chip-description
+  productEntity: KsSecurityAccessChip
+  cost:
+    KsAvariaSecurityCoin: 5
+  categories:
+  - KsAvariaAccessChips

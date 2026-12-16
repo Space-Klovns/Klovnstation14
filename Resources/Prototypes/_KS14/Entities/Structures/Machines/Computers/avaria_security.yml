@@ -1,0 +1,23 @@
+- type: entity
+  parent: BaseComputer
+  id: KsComputerSecurityChipDispenser
+  name: security chip dispenser
+  description: A security terminal that purchases fabrication access chips using a limited starting budget.
+  components:
+  - type: ActivatableUI
+    key: enum.StoreUiKey.Key
+  - type: ActivatableUIRequiresAccess
+  - type: AccessReader
+    access: [["Security"]]
+  - type: UserInterface
+    interfaces:
+      enum.StoreUiKey.Key:
+        type: StoreBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: Store
+    name: ks-avaria-security-store-title
+    categories: [KsAvariaAccessChips]
+    currencyWhitelist: [KsAvariaSecurityCoin]
+    balance:
+      KsAvariaSecurityCoin: 10
