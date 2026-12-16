@@ -1,0 +1,15 @@
+- type: entity
+  parent: ProtolatheMachineCircuitboard
+  id: KsAvariaProtolatheMachineCircuitboard
+  name: access-controlled protolathe machine board
+  components:
+  - type: MachineBoard
+    prototype: KsAvariaProtolathe
+
+- type: entity
+  parent: ResearchComputerCircuitboard
+  id: KsResearchCatalogueComputerCircuitboard
+  name: research catalogue computer board
+  components:
+  - type: ComputerBoard
+    prototype: KsComputerResearchCatalogue

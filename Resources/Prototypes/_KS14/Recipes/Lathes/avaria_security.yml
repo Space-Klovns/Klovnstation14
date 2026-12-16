@@ -1,0 +1,7 @@
+- type: latheRecipe
+  parent: BaseWeaponRecipeSidearm
+  id: KsAvariaWeaponPistolMk58
+  result: WeaponPistolMk58
+  materials:
+    Steel: 1500
+    Plastic: 500

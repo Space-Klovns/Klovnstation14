@@ -1,0 +1,25 @@
+- type: entity
+  abstract: true
+  parent: BaseItem
+  id: KsBaseAccessChip
+  name: fabrication access chip
+  description: Authorizes compatible lathes to fabricate additional equipment while inserted.
+  components:
+  - type: Sprite
+    sprite: Objects/Misc/module.rsi
+    state: security
+  - type: Item
+    size: Tiny
+  - type: KsAccessChip
+
+- type: entity
+  parent: KsBaseAccessChip
+  id: KsSecurityAccessChip
+  name: security fabrication access chip
+  description: Authorizes compatible lathes to fabricate security sidearms and magazines.
+  components:
+  - type: KsAccessChip
+    recipes:
+    - KsAvariaWeaponPistolMk58
+    - MagazinePistol
+    - MagazinePistolEmpty

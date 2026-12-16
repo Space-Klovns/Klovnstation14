@@ -1,0 +1,35 @@
+- type: entity
+  parent: BaseComputerAiAccess
+  id: KsComputerResearchCatalogue
+  name: research catalogue computer
+  description: Purchases research technologies using a connected server's points.
+  components:
+  - type: Sprite
+    layers:
+    - map: ["computerLayerBody"]
+      state: computer
+    - map: ["computerLayerKeyboard"]
+      state: generic_keyboard
+    - map: ["computerLayerScreen"]
+      state: rdcomp
+    - map: ["computerLayerKeys"]
+      state: rd_key
+    - map: ["enum.WiresVisualLayers.MaintenancePanel"]
+      state: generic_panel_open
+  - type: ResearchClient
+  - type: TechnologyDatabase
+  - type: KsResearchCatalogue
+  - type: ActivatableUI
+    key: enum.KsResearchCatalogueUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.KsResearchCatalogueUiKey.Key:
+        type: KsResearchCatalogueBoundUserInterface
+      enum.ResearchClientUiKey.Key:
+        type: ResearchClientBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: ApcPowerReceiver
+    powerLoad: 50
+  - type: Computer
+    board: KsResearchCatalogueComputerCircuitboard
