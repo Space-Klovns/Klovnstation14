@@ -58,6 +58,37 @@
         acts: [Destruction]
 
 - type: entity
+  parent: BaseStructure
+  id: KsMechLockerFrame
+  name: locker mech frame
+  description: A locker shell propped up by scavenged struts and a tension belt, waiting to be screwed together.
+  components:
+  - type: Sprite
+    sprite: _KS14/Objects/Specific/Mech/locker_mech.rsi
+    state: lockermech-open
+    noRot: true
+  - type: Construction
+    graph: KsLockerMech
+    node: frame
+  - type: Damageable
+    damageModifierSet: Metallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 125
+      behaviors:
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          SheetSteel1:
+            min: 2
+            max: 4
+      - !type:DoActsBehavior
+        acts: [Destruction]
+
+- type: entity
   parent: KsMechLocker
   id: KsLockerMechBattery
   suffix: Battery

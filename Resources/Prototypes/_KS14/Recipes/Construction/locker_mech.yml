@@ -12,16 +12,25 @@
   graph:
   - node: start
     edges:
-    - to: done
+    - to: frame
       steps:
       - material: Steel
         amount: 20
+        doAfter: 1
       - material: Cable
         amount: 20
+        doAfter: 1
       - material: MetalRod
         amount: 5
+        doAfter: 1
       - material: Cloth
         amount: 5
+        doAfter: 1
+  - node: frame
+    entity: KsMechLockerFrame
+    edges:
+    - to: done
+      steps:
       - tool: Screwing
         doAfter: 4
   - node: done
