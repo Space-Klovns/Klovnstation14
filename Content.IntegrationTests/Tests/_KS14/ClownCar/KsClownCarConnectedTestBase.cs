@@ -37,6 +37,7 @@ public abstract class KsClownCarConnectedTestBase : MovementTest
   - type: KsClownCar
     capacity: 8
     entryDelay: 0.5
+    requiredClownAttire: 0
     resistCooldown: 0.5
     resistAmount: 2
     resistDecayPerSecond: 1
@@ -82,6 +83,19 @@ public abstract class KsClownCarConnectedTestBase : MovementTest
         });
         await RunTicks(5);
         return car;
+    }
+
+    protected async Task EnterAsDriverAsync(EntityUid car, EntityUid mob)
+    {
+        var comp = SEntMan.GetComponent<KsClownCarComponent>(car);
+        var started = false;
+        await Server.WaitPost(() =>
+            started = SEntMan.System<KsClownCarSystem>().TryStartEnter((car, comp), mob, mob));
+        Assert.That(started, "precondition: self-entry starts");
+        var ticks = (int)Math.Ceiling(comp.EntryDelay.TotalSeconds * STiming.TickRate) + 5;
+        await RunTicks(ticks);
+        await Server.WaitAssertion(() =>
+            Assert.That(comp.Driver, Is.EqualTo(mob), "precondition: self-entry made the driver"));
     }
 
     protected async Task<int> SetPredictTickBiasAsync(int ticks)

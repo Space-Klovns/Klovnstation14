@@ -25,6 +25,14 @@
         - MobMask
         layer:
         - TableLayer
+      contact:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.4
+        hard: false
+        mask:
+        - MobMask
+        - MobLayer
   - type: InputMover
   - type: MovementSpeedModifier
     weightlessModifier: 0
@@ -38,32 +46,81 @@
     transferDamage: false
   - type: GravityAffected
   - type: KsCrewVehicleSmash
-    minSpeed: 3.5
+    minSpeed: 4.5
     smashDamage:
       types:
         Blunt: 150
   - type: KsCrewVehicleCrashLockout
-    minImpactSpeed: 5
+    minImpactSpeed: 5.5
     duration: 3
   - type: KsCrewVehicleRunOver
-    fixture: fix1
+    fixture: contact
     minSpeed: 3
     throwSpeed: null
     knockdown: 3
     damage:
       types: {}
+    hitSound:
+      path: /Audio/_KS14/Vehicles/ClownCar/generic_hit_heavy.ogg
+      params:
+        volume: -10
   - type: KsClownCar
     capacity: 256
     entryDelay: 1
-    crashStun: 4
+    crashStun: 8
+    crashKnockdown: 5
+    requiredClownAttire: 2
     ejectRadius: 1
+    ejectDriverChance: 0.4
+    ejectKnockdown: 2
+    dropPeelAction: KsClownCarActionDropPeel
     engineSound: KsClownCarEngine
+    revEngineSound:
+      path: /Audio/_KS14/Vehicles/ClownCar/rev_engine.ogg
+      params:
+        volume: -6
+        variation: 0.1
+    revEngineCooldown: 1
+    clickSound:
+      path: /Audio/_KS14/Effects/click.ogg
+      params:
+        volume: -16
+    shoveSound:
+      path: /Audio/_KS14/Vehicles/ClownCar/generic_shove.ogg
+      params:
+        volume: -6
+    crashSound:
+      collection: KsClownCarCrash
+      params:
+        volume: -2
+    crashPinsSound:
+      path: /Audio/_KS14/Vehicles/ClownCar/crashpins.ogg
+      params:
+        volume: -2
+    ramSound:
+      collection: KsClownCarRam
+      params:
+        volume: -2
+    hitHeavySound:
+      path: /Audio/_KS14/Vehicles/ClownCar/generic_hit_heavy.ogg
+      params:
+        volume: -10
+    shatterSound:
+      collection: KsClownCarShatter
+      params:
+        volume: -10
     resistCooldown: 1
     resistAmount: 2
     resistThreshold: 60
     resistDecayPerSecond: 1
     resistSound:
       collection: MetalThud
+  - type: KsCrewVehicleHorn
+    sound:
+      path: /Audio/_KS14/Vehicles/ClownCar/carhorn.ogg
+      params:
+        volume: -2
+    action: KsClownCarActionHorn
   - type: KsContinuousSound
   - type: StatusEffects
     allowed:
@@ -73,6 +130,13 @@
     containers:
       actions: !type:Container
       clown_car: !type:Container
+      peels: !type:Container
+  - type: EntityTableContainerFill
+    containers:
+      peels: !type:AllSelector
+        children:
+        - id: TrashBananaPeel
+          amount: 5
   - type: Tag
     tags: [ DoorBumpOpener ]
 
@@ -83,3 +147,23 @@
   params:
     volume: -4
     maxDistance: 8
+
+- type: soundCollection
+  id: KsClownCarShatter
+  files:
+  - /Audio/_KS14/Vehicles/ClownCar/glass_shatter_1.ogg
+  - /Audio/_KS14/Vehicles/ClownCar/glass_shatter_2.ogg
+  - /Audio/_KS14/Vehicles/ClownCar/glass_shatter_3.ogg
+
+- type: soundCollection
+  id: KsClownCarCrash
+  files:
+  - /Audio/_KS14/Vehicles/ClownCar/crash1.ogg
+  - /Audio/_KS14/Vehicles/ClownCar/crash2.ogg
+
+- type: soundCollection
+  id: KsClownCarRam
+  files:
+  - /Audio/_KS14/Vehicles/ClownCar/ram1.ogg
+  - /Audio/_KS14/Vehicles/ClownCar/ram2.ogg
+  - /Audio/_KS14/Vehicles/ClownCar/ram3.ogg

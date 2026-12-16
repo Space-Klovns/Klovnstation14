@@ -22,6 +22,12 @@ public sealed partial class KsClownCarComponent : Component
     public string ContainerId = "clown_car";
 
     /// <summary>
+    ///     The container in the car's <c>ContainerContainer</c> that stored slippery items (peels) are held in.
+    /// </summary>
+    [DataField]
+    public string PeelContainerId = "peels";
+
+    /// <summary>
     ///     Most occupants it can hold, the driver included.
     /// </summary>
     [DataField]
@@ -31,16 +37,40 @@ public sealed partial class KsClownCarComponent : Component
     public TimeSpan EntryDelay = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    ///     How long a crash or a successful resist stuns and knocks down everyone ejected.
+    ///     How long a crash or a successful resist stuns everyone ejected (cannot act).
     /// </summary>
     [DataField]
-    public TimeSpan CrashStun = TimeSpan.FromSeconds(4);
+    public TimeSpan CrashStun = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    ///     How long a crash or a successful resist knocks everyone ejected down (lying).
+    /// </summary>
+    [DataField]
+    public TimeSpan CrashKnockdown = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    ///     How many pieces of clown attire a self-entrant must wear to become the driver of a driverless car.
+    /// </summary>
+    [DataField]
+    public int RequiredClownAttire = 2;
 
     /// <summary>
     ///     Radius of the ring ejected occupants are placed on around the car.
     /// </summary>
     [DataField]
     public float EjectRadius = 1f;
+
+    /// <summary>
+    ///     Chance that an outsider clicking the car pulls the driver out instead of ejecting everyone.
+    /// </summary>
+    [DataField]
+    public float EjectDriverChance = 0.4f;
+
+    /// <summary>
+    ///     How long the driver is knocked down when an outsider pulls them out or ejects everyone.
+    /// </summary>
+    [DataField]
+    public TimeSpan EjectKnockdown = TimeSpan.FromSeconds(2);
 
     [DataField]
     public SoundSpecifier? EnterSound;
@@ -74,10 +104,58 @@ public sealed partial class KsClownCarComponent : Component
     public EntityUid? ExitActionEntity;
 
     /// <summary>
+    ///     The action the driver drops a banana peel with.
+    /// </summary>
+    [DataField]
+    public EntProtoId<InstantActionComponent> DropPeelAction = "KsClownCarActionDropPeel";
+
+    /// <summary>
+    ///     The drop-peel action, in the car's own action container, networked like <see cref="ExitActionEntity"/>.
+    /// </summary>
+    [DataField, ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
+    public EntityUid? DropPeelActionEntity;
+
+    /// <summary>
     ///     The engine idle loop, on while there is a driver.
     /// </summary>
     [DataField]
     public ProtoId<KsContinuousSoundPrototype> EngineSound = "KsClownCarEngine";
+
+    /// <summary>
+    ///     Played while a driver is moving the car, throttled by <see cref="RevEngineCooldown"/>.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? RevEngineSound;
+
+    [DataField]
+    public TimeSpan RevEngineCooldown = TimeSpan.FromSeconds(6);
+
+    /// <summary>
+    ///     When the engine rev sound may next play. A cosmetic cache, kept separately on each side.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan RevEngineNext;
+
+    [DataField]
+    public SoundSpecifier? ClickSound;
+
+    [DataField]
+    public SoundSpecifier? ShoveSound;
+
+    [DataField]
+    public SoundSpecifier? CrashSound;
+
+    [DataField]
+    public SoundSpecifier? CrashPinsSound;
+
+    [DataField]
+    public SoundSpecifier? RamSound;
+
+    [DataField]
+    public SoundSpecifier? HitHeavySound;
+
+    [DataField]
+    public SoundSpecifier? ShatterSound;
 
     [DataField]
     public TimeSpan ResistCooldown = TimeSpan.FromSeconds(1);
@@ -102,6 +180,18 @@ public sealed partial class KsClownCarComponent : Component
 
     [DataField]
     public SoundSpecifier? ResistSound;
+
+    /// <summary>
+    ///     How long the little wobble while driving lasts.
+    /// </summary>
+    [DataField]
+    public TimeSpan MoveWobbleTime = TimeSpan.FromSeconds(0.25);
+
+    [DataField]
+    public float MoveWobbleAmplitude = 1.5f;
+
+    [DataField]
+    public float MoveWobbleFrequency = 4f;
 
     /// <summary>
     ///     Invisible resist progress shared by all passengers, predicted on both sides. Decays lazily from

@@ -18,3 +18,6 @@ uplink-ks-pistol-deagle-desc = Огромный пистолет под .50 AE �
 
 uplink-ks-magazine-50ae-name = Магазин Desert Eagle (.50 AE)
 uplink-ks-magazine-50ae-desc = Заряженный магазин на 7 патронов .50 AE для Desert Eagle. Единственный способ получить ещё .50 AE.
+
+uplink-ks-clown-car-name = Ящик с клоунской машиной
+uplink-ks-clown-car-desc = Ящик с клоунской машиной и вещмешком с полным клоунским костюмом. Сигнальте ответственно.

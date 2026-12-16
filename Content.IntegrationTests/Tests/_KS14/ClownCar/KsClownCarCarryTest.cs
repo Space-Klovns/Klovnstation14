@@ -19,6 +19,8 @@ using Content.Shared.Atmos;
 using Content.Shared.Damage.Systems;
 using Content.Shared.DoAfter;
 using Content.Shared.DragDrop;
+using Content.Shared.Disposal.Components;
+using Content.Shared;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
@@ -50,8 +52,41 @@ namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 [TestFixture]
 [TestOf(typeof(KsClownCarSystem))]
 [TestOf(typeof(KsCarriedMobUsedOnTargetSystem))]
+[TestOf(typeof(KsCarriedMobDisposalUnitInsertSystem))]
 public sealed class KsClownCarCarryTest : KsClownCarTestBase
 {
+    private readonly EntProtoId _disposalUnit = "DisposalUnit";
+
+    private async Task<EntityUid> SpawnDisposalUnitAsync(TestMapData map, Vector2 position, bool anchored)
+    {
+        EntityUid unit = default;
+        await Server.WaitPost(() =>
+        {
+            unit = SEntMan.SpawnEntity(_disposalUnit, new EntityCoordinates(map.Grid, position));
+            if (!anchored)
+            {
+                var xform = SEntMan.GetComponent<TransformComponent>(unit);
+                SEntMan.System<SharedTransformSystem>().Unanchor(unit, xform);
+            }
+        });
+        await RunTicksSync(2);
+        return unit;
+    }
+
+    private bool InDisposalContainer(EntityUid unit, EntityUid mob)
+    {
+        return SEntMan.System<SharedContainerSystem>().TryGetContainer(unit, DisposalUnitComponent.ContainerId,
+                   out var container) && container.Contains(mob);
+    }
+
+    private BeforeRangedInteractEvent ClickCarriedOn(EntityUid carrier, EntityUid virtualItem, EntityUid target)
+    {
+        var click = SEntMan.GetComponent<TransformComponent>(target).Coordinates;
+        var before = new BeforeRangedInteractEvent(carrier, virtualItem, target, click, canReach: true);
+        SEntMan.EventBus.RaiseLocalEvent(virtualItem, before);
+        return before;
+    }
+
     [Test]
     public async Task FiremanCarryClickThroughVirtualItemInsertsCarriedMob()
     {
@@ -84,6 +119,10 @@ public sealed class KsClownCarCarryTest : KsClownCarTestBase
             Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victim), Is.False, "the carry ended");
             Assert.That(SEntMan.HasComponent<KsCarryingComponent>(carrier), Is.False);
             Assert.That(SEntMan.GetComponent<PhysicsComponent>(victim).CanCollide, Is.False, "occupant is hidden");
+            Assert.That(scene.Comp.Driver, Is.Null, "fireman-carry insertion never makes a driver");
+            Assert.That(SEntMan.GetComponent<KsClownCarOccupantComponent>(victim).IsDriver, Is.False,
+                "the carried mob is inserted as a passenger");
+            Assert.That(SEntMan.GetComponent<VehicleComponent>(scene.Car).Operator, Is.Null, "no vehicle operator");
         });
     }
 
@@ -102,6 +141,43 @@ public sealed class KsClownCarCarryTest : KsClownCarTestBase
             Assert.That(before.Handled, "the virtual item's BeforeRangedInteract is handled");
             Assert.That(InCarContainer(scene.Car, victim), "the car intercepted the click and took the carried mob");
             Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victim), Is.False, "the carry ended");
+        });
+    }
+
+    [Test]
+    public async Task FiremanCarryClickOnDisposalUnitInsertsImmediately()
+    {
+        var map = await CreateMapAsync();
+        var scene = await SpawnCarAsync(map);
+        var disposal = await SpawnDisposalUnitAsync(map, new Vector2(4.5f, 2.5f), anchored: true);
+        var (carrier, victim, virtualItem) = await LiftIntoCarryAsync(scene, new Vector2(1.5f, 0.5f), new Vector2(2.5f, 0.5f));
+
+        await Server.WaitAssertion(() =>
+        {
+            var before = ClickCarriedOn(carrier, virtualItem, disposal);
+            Assert.That(before.Handled, "the virtual item still consumes the click");
+            Assert.That(InDisposalContainer(disposal, victim), "the carried mob is immediately in the disposal container");
+            Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victim), Is.False, "the carry ended");
+            Assert.That(SEntMan.HasComponent<KsCarryingComponent>(carrier), Is.False, "the carrier is free");
+            Assert.That(InCarContainer(scene.Car, victim), Is.False, "the mob was not sent to the car");
+        });
+    }
+
+    [Test]
+    public async Task UnanchoredDisposalUnitRefusesFiremanCarryInsertAndKeepsCarrying()
+    {
+        var map = await CreateMapAsync();
+        var scene = await SpawnCarAsync(map);
+        var disposal = await SpawnDisposalUnitAsync(map, new Vector2(4.5f, 2.5f), anchored: false);
+        var (carrier, victim, virtualItem) = await LiftIntoCarryAsync(scene, new Vector2(1.5f, 0.5f), new Vector2(2.5f, 0.5f));
+
+        await Server.WaitAssertion(() =>
+        {
+            var before = ClickCarriedOn(carrier, virtualItem, disposal);
+            Assert.That(before.Handled, "the virtual item still consumes the refused click");
+            Assert.That(InDisposalContainer(disposal, victim), Is.False, "an unanchored unit refuses the carried mob");
+            Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victim), Is.True, "the victim is still carried");
+            Assert.That(InCarContainer(scene.Car, victim), Is.False);
         });
     }
 

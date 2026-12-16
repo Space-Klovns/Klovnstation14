@@ -66,15 +66,24 @@ public abstract class KsClownCarDriveTestBase : KsCrewVehicleDriveTestBase
         EntityUid car = default;
         var occupants = new List<EntityUid>();
         KsClownCarComponent comp = default!;
+        var started = false;
         await Server.WaitPost(() =>
         {
             car = SEntMan.SpawnEntity(_car, OriginCoordinates);
             comp = SEntMan.GetComponent<KsClownCarComponent>(car);
-            var system = SEntMan.System<KsClownCarSystem>();
-            system.ForceInsert((car, comp), SPlayer);
+            KsClownCarTestAttire.Equip(SEntMan, SPlayer, comp.RequiredClownAttire);
+            started = SEntMan.System<KsClownCarSystem>().TryStartEnter((car, comp), SPlayer, SPlayer);
             occupants.Add(SPlayer);
         });
-        await RunTicks(5);
+        Assert.That(started, "precondition: the attired player starts self-entry");
+        var entryTicks = (int)Math.Ceiling(comp.EntryDelay.TotalSeconds * TickRate) + 5;
+        await RunTicks(entryTicks);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(comp.Driver, Is.EqualTo(SPlayer), "precondition: the player self-entered as driver");
+            Assert.That(SEntMan.GetComponent<VehicleComponent>(car).Operator, Is.EqualTo(SPlayer),
+                "precondition: the driver operates the car");
+        });
         return (car, comp, occupants);
     }
 

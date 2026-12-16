@@ -132,6 +132,74 @@ public sealed class KsClownCarEntryTest : KsClownCarTestBase
         });
     }
     [Test]
+    public async Task SelfEntryDriverlessCarRequiresClownAttire()
+    {
+        var map = await CreateMapAsync();
+        var scene = await SpawnCarAsync(map, _attireCar);
+        var bare = await SpawnMobAsync(map, new Vector2(2.5f, 0.5f));
+        await Server.WaitAssertion(() =>
+        {
+            var canDrop = new CanDropTargetEvent(bare, bare);
+            SEntMan.EventBus.RaiseLocalEvent(scene.Car, ref canDrop);
+            Assert.That(canDrop.Handled && canDrop.CanDrop,
+                "the drop is offered so the refusal popup can explain the attire requirement");
+        });
+        Assert.That(await StartSelfEntryAsync(scene, bare), Is.False,
+            "an unattired mob does not start self-entry into a driverless car");
+        await EntryTicksAsync(scene);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(scene.Comp.Occupants, Is.Empty);
+            Assert.That(scene.Comp.Driver, Is.Null);
+        });
+
+        var attired = await SpawnMobAsync(map, new Vector2(3.5f, 0.5f));
+        await Server.WaitPost(() => KsClownCarTestAttire.Equip(SEntMan, attired, scene.Comp.RequiredClownAttire));
+        await EnterByDragAsync(scene, attired);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(scene.Comp.Driver, Is.EqualTo(attired), "an attired mob can become the driver");
+        });
+
+        await EnterByDragAsync(scene, bare);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(scene.Comp.Driver, Is.EqualTo(attired), "the attired driver stays driver");
+            Assert.That(InCarContainer(scene.Car, bare), "an unattired mob may board as a passenger");
+            Assert.That(SEntMan.GetComponent<KsClownCarOccupantComponent>(bare).IsDriver, Is.False);
+            Assert.That(scene.Comp.Occupants, Is.EqualTo(new[] { attired, bare }));
+        });
+    }
+
+    [Test]
+    public async Task ForceInsertIntoDriverlessCarStaysPassenger()
+    {
+        var map = await CreateMapAsync();
+        var scene = await SpawnCarAsync(map);
+        var forced = await InsertOccupantAsync(scene, new Vector2(2.5f, 0.5f));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(scene.Comp.Occupants, Is.EqualTo(new[] { forced }));
+            Assert.That(InCarContainer(scene.Car, forced), "the forced mob is in the container");
+            Assert.That(scene.Comp.Driver, Is.Null, "ForceInsert never makes a driver");
+            Assert.That(SEntMan.GetComponent<VehicleComponent>(scene.Car).Operator, Is.Null, "no vehicle operator");
+            var occupant = SEntMan.GetComponent<KsClownCarOccupantComponent>(forced);
+            Assert.That(occupant.IsDriver, Is.False, "the forced mob is a passenger");
+            Assert.That(HasAction(forced, scene.Comp.ExitActionEntity!.Value), Is.False, "passengers get no exit action");
+        });
+
+        var next = await SpawnMobAsync(map, new Vector2(3.5f, 0.5f));
+        await EnterByDragAsync(scene, next);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(scene.Comp.Driver, Is.EqualTo(next), "self-entry becomes driver of a driverless car");
+            Assert.That(SEntMan.GetComponent<KsClownCarOccupantComponent>(forced).IsDriver, Is.False,
+                "the forced mob stays a passenger");
+            Assert.That(scene.Comp.Occupants, Is.EqualTo(new[] { forced, next }), "entry order preserved");
+        });
+    }
+
+    [Test]
     public async Task DragDropEntryDoAfterCancelsOnMove()
     {
         var map = await CreateMapAsync();
@@ -274,7 +342,8 @@ public sealed class KsClownCarEntryTest : KsClownCarTestBase
     {
         var map = await CreateMapAsync();
         var scene = await SpawnCarAsync(map);
-        var driver = await InsertOccupantAsync(scene, new Vector2(2.5f, 0.5f));
+        var driver = await SpawnMobAsync(map, new Vector2(2.5f, 0.5f));
+        await EnterAsDriverAsync(scene, driver);
         var passenger = await InsertOccupantAsync(scene, new Vector2(3.5f, 0.5f));
 
         await Server.WaitPost(() => SEntMan.DeleteEntity(scene.Car));

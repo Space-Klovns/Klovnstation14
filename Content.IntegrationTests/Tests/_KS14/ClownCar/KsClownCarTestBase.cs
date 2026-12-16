@@ -30,8 +30,11 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Stunnable;
+using Content.Shared.StatusEffectNew;
+using Content.Shared.StatusEffectNew.Components;
 using Content.Shared.Vehicle.Components;
 using NUnit.Framework;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -55,6 +58,9 @@ public abstract class KsClownCarTestBase : GameTest
     protected readonly EntProtoId _dummy = "KsClownCarTestDummy";
     protected readonly EntProtoId _car = "KsClownCarTestCar";
     protected readonly EntProtoId _liveCar = "KsClownCar";
+    protected readonly EntProtoId _attireCar = "KsClownCarAttireTestCar";
+    protected readonly EntProtoId _ejectAlwaysCar = "KsClownCarEjectAlwaysTestCar";
+    protected readonly EntProtoId _ejectNeverCar = "KsClownCarEjectNeverTestCar";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -91,11 +97,34 @@ public abstract class KsClownCarTestBase : GameTest
     capacity: 8
     entryDelay: 0.5
     crashStun: 2
+    crashKnockdown: 1
+    requiredClownAttire: 0
     ejectRadius: 1
     resistCooldown: 0.5
     resistAmount: 2
     resistDecayPerSecond: 1
     resistThreshold: 4
+
+- type: entity
+  parent: KsClownCarTestCar
+  id: KsClownCarAttireTestCar
+  components:
+  - type: KsClownCar
+    requiredClownAttire: 2
+
+- type: entity
+  parent: KsClownCarTestCar
+  id: KsClownCarEjectAlwaysTestCar
+  components:
+  - type: KsClownCar
+    ejectDriverChance: 1
+
+- type: entity
+  parent: KsClownCarTestCar
+  id: KsClownCarEjectNeverTestCar
+  components:
+  - type: KsClownCar
+    ejectDriverChance: 0
 ";
 
     protected sealed record Scene(TestMapData Map, EntityUid Car, KsClownCarComponent Comp);
@@ -159,6 +188,25 @@ public abstract class KsClownCarTestBase : GameTest
         return SEntMan.System<SharedActionsSystem>().GetActions(holder).Any(owned => owned.Owner == action);
     }
 
+    protected List<string> ServerAudioFiles(EntityUid emitter)
+    {
+        var files = new List<string>();
+        var children = SEntMan.GetComponent<TransformComponent>(emitter).ChildEnumerator;
+        while (children.MoveNext(out var childUid))
+        {
+            if (!SEntMan.TryGetComponent<AudioComponent>(childUid, out var audio) ||
+                SEntMan.IsQueuedForDeletion(childUid) ||
+                SEntMan.GetComponent<MetaDataComponent>(childUid).EntityLifeStage >= EntityLifeStage.Terminating)
+            {
+                continue;
+            }
+
+            files.Add(audio.FileName);
+        }
+
+        return files;
+    }
+
     protected async Task<bool> StartSelfEntryAsync(Scene scene, EntityUid mob)
     {
         var handled = false;
@@ -182,6 +230,42 @@ public abstract class KsClownCarTestBase : GameTest
     {
         Assert.That(await StartSelfEntryAsync(scene, mob), "self drag-drop must start entry");
         await EntryTicksAsync(scene);
+    }
+
+    /// <summary>
+    ///     Dresses <paramref name="mob"/> for the driver's attire requirement (if any) and enters by drag-drop.
+    /// </summary>
+    protected async Task EnterAsDriverAsync(Scene scene, EntityUid mob)
+    {
+        if (scene.Comp.RequiredClownAttire > 0)
+        {
+            await Server.WaitPost(() =>
+                KsClownCarTestAttire.Equip(SEntMan, mob, scene.Comp.RequiredClownAttire));
+        }
+
+        await EnterByDragAsync(scene, mob);
+    }
+
+    /// <summary>
+    ///     Asserts <paramref name="occupant"/> carries the car's own crash stun and knockdown timers.
+    /// </summary>
+    protected void AssertCrashTimers(Scene scene, EntityUid occupant)
+    {
+        var now = SGameTiming.CurTime;
+        var tolerance = SGameTiming.TickPeriod.TotalSeconds * 2;
+        var effects = SEntMan.System<StatusEffectsSystem>();
+        Assert.That(effects.TryGetStatusEffect(occupant, SharedStunSystem.StunId, out var effectUid), Is.True,
+            "the ejected occupant has the stun status effect");
+        var effect = SEntMan.GetComponent<StatusEffectComponent>(effectUid!.Value);
+        Assert.That(effect.EndEffectTime, Is.Not.Null, "the stun has a timed end");
+        var stunRemaining = (effect.EndEffectTime!.Value - now).TotalSeconds;
+        Assert.That(stunRemaining, Is.EqualTo(scene.Comp.CrashStun.TotalSeconds).Within(tolerance),
+            "the stun lasts the car's CrashStun");
+
+        var knockedDown = SEntMan.GetComponent<KnockedDownComponent>(occupant);
+        var knockdownRemaining = (knockedDown.NextUpdate - now).TotalSeconds;
+        Assert.That(knockdownRemaining, Is.EqualTo(scene.Comp.CrashKnockdown.TotalSeconds).Within(tolerance),
+            "the knockdown timer is the car's CrashKnockdown");
     }
 
     protected async Task<EntityUid> InsertOccupantAsync(Scene scene, Vector2 position)
@@ -237,9 +321,12 @@ public abstract class KsClownCarTestBase : GameTest
     {
         var map = await CreateMapAsync();
         var scene = await SpawnCarAsync(map, carPrototype);
-        var driver = await InsertOccupantAsync(scene, new Vector2(2.5f, 0.5f));
+        var driver = await SpawnMobAsync(map, new Vector2(2.5f, 0.5f));
+        await EnterAsDriverAsync(scene, driver);
         var passenger = await InsertOccupantAsync(scene, new Vector2(3.5f, 0.5f));
         Assert.That(scene.Comp.Driver, Is.EqualTo(driver), "precondition: separate driver");
+        Assert.That(SEntMan.GetComponent<KsClownCarOccupantComponent>(passenger).IsDriver, Is.False,
+            "precondition: second occupant is a passenger");
         return (scene, driver, passenger);
     }
 }

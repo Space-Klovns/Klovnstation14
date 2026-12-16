@@ -114,12 +114,11 @@ public sealed class KsClownCarConnectedTest : KsClownCarConnectedTestBase
 
     private async Task InsertDriverAndPassengerAsync(AudioScene scene)
     {
+        await EnterAsDriverAsync(scene.Car, scene.Driver);
         await Server.WaitPost(() =>
         {
             var comp = SEntMan.GetComponent<KsClownCarComponent>(scene.Car);
-            var system = SEntMan.System<KsClownCarSystem>();
-            system.ForceInsert((scene.Car, comp), scene.Driver);
-            system.ForceInsert((scene.Car, comp), scene.Passenger);
+            SEntMan.System<KsClownCarSystem>().ForceInsert((scene.Car, comp), scene.Passenger);
         });
         await RunTicks(5);
         var soundSystem = Server.System<KsSharedContinuousSoundSystem>();
@@ -153,11 +152,7 @@ public sealed class KsClownCarConnectedTest : KsClownCarConnectedTestBase
 
     private async Task InsertNextDriverAsync(AudioScene scene)
     {
-        await Server.WaitPost(() =>
-        {
-            var comp = SEntMan.GetComponent<KsClownCarComponent>(scene.Car);
-            SEntMan.System<KsClownCarSystem>().ForceInsert((scene.Car, comp), scene.NextDriver);
-        });
+        await EnterAsDriverAsync(scene.Car, scene.NextDriver);
         await RunTicks(5);
         await Server.WaitAssertion(() =>
         {
@@ -198,10 +193,13 @@ public sealed class KsClownCarConnectedTest : KsClownCarConnectedTestBase
         {
             car = SEntMan.SpawnEntity(Car, Origin.Offset(new Vector2(1.5f, 0f)));
             driver = SpawnMob(Origin.Offset(new Vector2(1f, 0f)));
+        });
+        await RunTicks(5);
+        await EnterAsDriverAsync(car, driver);
+        await Server.WaitPost(() =>
+        {
             var comp = SEntMan.GetComponent<KsClownCarComponent>(car);
-            var system = SEntMan.System<KsClownCarSystem>();
-            system.ForceInsert((car, comp), driver);
-            system.ForceInsert((car, comp), SPlayer);
+            SEntMan.System<KsClownCarSystem>().ForceInsert((car, comp), SPlayer);
         });
         await RunTicks(10);
         return (car, driver);

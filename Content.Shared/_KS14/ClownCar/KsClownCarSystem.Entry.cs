@@ -20,7 +20,14 @@ public sealed partial class KsClownCarSystem
         if (args.Handled)
             return;
 
-        // A full car still accepts the drop so TryStartEnter can show why; it refuses to enter there.
+        if (IsLoadablePeel(args.Dragged))
+        {
+            args.CanDrop = true;
+            args.Handled = true;
+            return;
+        }
+
+        // A full or unattired car still accepts the drop so TryStartEnter can show why; it refuses to enter there.
         args.CanDrop = CanEnterIgnoringCapacity(car, args.Dragged, args.User);
         args.Handled = true;
     }
@@ -31,16 +38,25 @@ public sealed partial class KsClownCarSystem
         if (args.Handled)
             return;
 
+        if (IsLoadablePeel(args.Dragged))
+        {
+            TryAddPeel(car, args.Dragged, args.User);
+            args.Handled = true;
+            return;
+        }
+
         args.Handled = TryStartEnter(car, args.Dragged, args.User);
     }
 
     /// <summary>
     ///     Whether <paramref name="dragged"/> may enter <paramref name="car"/> by dragging themselves onto it:
-    ///         self-entry only, and only while there is room.
+    ///         self-entry only, only while there is room, and only with enough clown attire to drive a driverless car.
     /// </summary>
     public bool CanEnter(Entity<KsClownCarComponent> car, EntityUid dragged, EntityUid user)
     {
-        return CanEnterIgnoringCapacity(car, dragged, user) && HasRoom(car);
+        return CanEnterIgnoringCapacity(car, dragged, user) &&
+               HasRoom(car) &&
+               !NeedsClownAttire(car, dragged);
     }
 
     private bool CanEnterIgnoringCapacity(Entity<KsClownCarComponent> car, EntityUid dragged, EntityUid user)
@@ -75,13 +91,24 @@ public sealed partial class KsClownCarSystem
     {
         if (!CanEnter(car, dragged, user))
         {
-            if (CanEnterIgnoringCapacity(car, dragged, user) && !HasRoom(car))
+            if (CanEnterIgnoringCapacity(car, dragged, user))
             {
-                _popupSystem.PopupEntity(
-                    KsPopupMessage.Create(FullPopup),
-                    car.Owner,
-                    user,
-                    PopupType.MediumCaution);
+                if (!HasRoom(car))
+                {
+                    _popupSystem.PopupEntity(
+                        KsPopupMessage.Create(FullPopup),
+                        car.Owner,
+                        user,
+                        PopupType.MediumCaution);
+                }
+                else if (NeedsClownAttire(car, dragged))
+                {
+                    _popupSystem.PopupEntity(
+                        KsPopupMessage.Create(NotFunnyPopup),
+                        car.Owner,
+                        user,
+                        PopupType.MediumCaution);
+                }
             }
 
             return false;
@@ -110,7 +137,7 @@ public sealed partial class KsClownCarSystem
 
     private void CompleteEnter(Entity<KsClownCarComponent> car, EntityUid entrant)
     {
-        if (InsertOccupant(car, entrant))
+        if (InsertOccupant(car, entrant, canDrive: true))
             PlayEnterFeedback(car, entrant, firstTimeOnly: false);
     }
 
@@ -123,7 +150,7 @@ public sealed partial class KsClownCarSystem
         if (TerminatingOrDeleted(mob) || !CanInsert(car, mob))
             return;
 
-        if (!InsertOccupant(car, mob))
+        if (!InsertOccupant(car, mob, canDrive: false))
             return;
 
         RemComp<KsCrewVehicleUnderHullComponent>(mob);
@@ -169,19 +196,25 @@ public sealed partial class KsClownCarSystem
             return;
 
         var mob = args.OtherEntity;
-        if (!_standingStateSystem.IsDown(mob) || _runOverSystem.IsStruck(mob) || IsOccupant(car, mob))
+        if (_runOverSystem.IsStruck(mob) || IsOccupant(car, mob))
             return;
 
-        if (car.Comp.Occupants.Count >= car.Comp.Capacity)
-            return;
-
-        // Only an actively driven car swallows a mob, not one parked on top of it.
-        if (_vehicleQuery.CompOrNull(car.Owner)?.Operator is not { })
+        // Only an actively driven car touches mobs at run-over speed, not one parked on top of them.
+        if (_vehicleQuery.CompOrNull(car.Owner)?.Operator is not { } driver)
             return;
 
         if (_runOverSystem.ClosingSpeed(car.Owner, args.OurBody, mob) < runOver.MinSpeed)
             return;
 
+        if (_gameTiming.IsFirstTimePredicted)
+            _audioSystem.PlayPredicted(car.Comp.RamSound, car.Owner, driver);
+
+        // Standing mobs are handled by RunOver; only an already-down mob is swallowed.
+        if (!_standingStateSystem.IsDown(mob) || car.Comp.Occupants.Count >= car.Comp.Capacity)
+            return;
+
+        if (_gameTiming.IsFirstTimePredicted)
+            _audioSystem.PlayPredicted(car.Comp.HitHeavySound, car.Owner, driver);
         _pendingInserts.Add((car.Owner, mob));
     }
 

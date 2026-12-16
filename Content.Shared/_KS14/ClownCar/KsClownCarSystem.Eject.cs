@@ -5,7 +5,6 @@ using Content.Shared.Mobs;
 using Content.Shared.Popups;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
-using Robust.Shared.Maths;
 
 namespace Content.Shared._KS14.ClownCar;
 
@@ -14,6 +13,10 @@ public sealed partial class KsClownCarSystem
     [SubscribeLocalEvent]
     private void OnCrashed(Entity<KsClownCarComponent> car, ref KsCrewVehicleCrashedEvent args)
     {
+        _audioSystem.PlayPredicted(car.Comp.CrashSound, car.Owner, car.Comp.Driver);
+        _audioSystem.PlayPredicted(car.Comp.CrashPinsSound, car.Owner, car.Comp.Driver);
+        _audioSystem.PlayPredicted(car.Comp.HitHeavySound, car.Owner, car.Comp.Driver);
+        _audioSystem.PlayPredicted(car.Comp.ShatterSound, car.Owner, car.Comp.Driver);
         _pendingEjects.Add(car.Owner);
     }
 
@@ -136,7 +139,7 @@ public sealed partial class KsClownCarSystem
             return;
         }
 
-        DetachOccupant(car, entrant, RingCoordinates(car, 0, 1));
+        DetachOccupant(car, entrant, GetEjectPositions(car, 1)[0]);
         _audioSystem.PlayPredicted(car.Comp.ExitSound, car.Owner, entrant);
     }
 
@@ -148,7 +151,7 @@ public sealed partial class KsClownCarSystem
         if (TerminatingOrDeleted(car.Owner) || TerminatingOrDeleted(occupant))
             return;
 
-        DetachOccupant(car, occupant, RingCoordinates(car, 0, 1));
+        DetachOccupant(car, occupant, GetEjectPositions(car, 1)[0]);
     }
 
     /// <summary>
@@ -158,11 +161,71 @@ public sealed partial class KsClownCarSystem
     public void EjectAll(Entity<KsClownCarComponent> car, bool stun = true)
     {
         var occupants = new List<EntityUid>(car.Comp.Occupants);
-        var origin = _transformSystem.GetWorldPosition(car.Owner);
-        var mapId = Transform(car.Owner).MapID;
+        var positions = GetEjectPositions(car, occupants.Count);
         for (var index = 0; index < occupants.Count; index++)
-            EjectOne(car, occupants[index], index, occupants.Count, origin, mapId, stun);
+            EjectOne(car, occupants[index], positions[index], stun);
 
+        StopCarAndClearDriver(car);
+    }
+
+    /// <summary>
+    ///     Pulls only the driver out, knocking them down, leaving passengers inside.
+    /// </summary>
+    public void EjectDriver(Entity<KsClownCarComponent> car, TimeSpan knockdown)
+    {
+        if (TerminatingOrDeleted(car.Owner) || car.Comp.Driver is not { } driver || TerminatingOrDeleted(driver))
+            return;
+
+        DetachOccupant(car, driver, GetEjectPositions(car, 1)[0]);
+        if (!TerminatingOrDeleted(driver))
+            _stunSystem.TryKnockdown(driver, knockdown, refresh: true, force: true);
+    }
+
+    /// <summary>
+    ///     Stops the car and ejects everyone, knocking down only the driver.
+    /// </summary>
+    public void EjectAllOutsider(Entity<KsClownCarComponent> car, TimeSpan driverKnockdown)
+    {
+        if (TerminatingOrDeleted(car.Owner))
+            return;
+
+        var driver = car.Comp.Driver;
+        var occupants = new List<EntityUid>(car.Comp.Occupants);
+        var positions = GetEjectPositions(car, occupants.Count);
+        for (var index = 0; index < occupants.Count; index++)
+        {
+            var occupant = occupants[index];
+            if (TerminatingOrDeleted(occupant))
+                continue;
+
+            DetachOccupant(car, occupant, positions[index]);
+            if (occupant == driver)
+                _stunSystem.TryKnockdown(occupant, driverKnockdown, refresh: true, force: true);
+        }
+
+        StopCarAndClearDriver(car);
+    }
+
+    private void EjectOne(Entity<KsClownCarComponent> car, EntityUid occupant, MapCoordinates target, bool stun)
+    {
+        if (TerminatingOrDeleted(occupant))
+            return;
+
+        DetachOccupant(car, occupant, target);
+
+        if (!stun)
+            return;
+
+        // Knockdown first: for a non-crawler it falls back to paralyze for CrashKnockdown, which the stun call then
+        //      extends to CrashStun; a crawler gets its own CrashKnockdown timer plus the pure CrashStun.
+        _stunSystem.TryKnockdown(occupant, car.Comp.CrashKnockdown, refresh: true, force: true);
+        _stunSystem.TryUpdateStunDuration(occupant, car.Comp.CrashStun);
+        if (_gameTiming.IsFirstTimePredicted)
+            _popupSystem.PopupEntity(KsPopupMessage.Create(EjectedPopup), occupant, occupant);
+    }
+
+    private void StopCarAndClearDriver(Entity<KsClownCarComponent> car)
+    {
         var remainingDriver = car.Comp.Driver;
         car.Comp.Driver = null;
         if (TerminatingOrDeleted(car.Owner))
@@ -177,30 +240,6 @@ public sealed partial class KsClownCarSystem
             _vehicleSystem.TryRemoveOperator((car.Owner, vehicle));
         Dirty(car);
         UpdateEngineSound(car);
-    }
-
-    private void EjectOne(Entity<KsClownCarComponent> car, EntityUid occupant, int index, int total,
-        Vector2 origin, MapId mapId, bool stun)
-    {
-        if (TerminatingOrDeleted(occupant))
-            return;
-
-        var offset = car.Comp.EjectRadius * Angle.FromDegrees(index * 360f / total).ToVec();
-        DetachOccupant(car, occupant, new MapCoordinates(origin + offset, mapId));
-
-        if (!stun)
-            return;
-
-        _stunSystem.TryUpdateParalyzeDuration(occupant, car.Comp.CrashStun);
-        if (_gameTiming.IsFirstTimePredicted)
-            _popupSystem.PopupEntity(KsPopupMessage.Create(EjectedPopup), occupant, occupant);
-    }
-
-    private MapCoordinates RingCoordinates(Entity<KsClownCarComponent> car, int index, int total)
-    {
-        var origin = _transformSystem.GetWorldPosition(car.Owner);
-        var offset = car.Comp.EjectRadius * Angle.FromDegrees(index * 360f / total).ToVec();
-        return new MapCoordinates(origin + offset, Transform(car.Owner).MapID);
     }
 
     private void DetachOccupant(Entity<KsClownCarComponent> car, EntityUid occupant, MapCoordinates target)

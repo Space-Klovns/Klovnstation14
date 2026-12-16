@@ -61,6 +61,13 @@ public sealed partial class KsClownCarSystem : EntitySystem
     private static readonly LocId EjectedPopup = "ks-clown-car-ejected";
     private static readonly LocId ResistPopup = "ks-clown-car-resist";
     private static readonly LocId ExamineLine = "ks-clown-car-examine";
+    private static readonly LocId NotFunnyPopup = "ks-clown-car-not-funny";
+    private static readonly LocId NoPeelsPopup = "ks-clown-car-no-peels";
+    private static readonly LocId PeelLoadedPopup = "ks-clown-car-peel-loaded";
+    private static readonly LocId PulledDriverPopup = "ks-clown-car-pulled-driver";
+    private static readonly LocId EjectedAllPopup = "ks-clown-car-ejected-all";
+    private static readonly LocId NothingInsidePopup = "ks-clown-car-nothing-inside";
+    private static readonly LocId HonkPopup = "ks-clown-car-honk-popup";
 
     private readonly List<(EntityUid Car, EntityUid Mob)> _pendingInserts = new();
     private readonly List<EntityUid> _pendingEjects = new();
@@ -69,13 +76,16 @@ public sealed partial class KsClownCarSystem : EntitySystem
     private void OnStartup(Entity<KsClownCarComponent> car, ref ComponentStartup args)
     {
         _containerSystem.EnsureContainer<Container>(car.Owner, car.Comp.ContainerId);
+        _containerSystem.EnsureContainer<Container>(car.Owner, car.Comp.PeelContainerId);
     }
 
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsClownCarComponent> car, ref MapInitEvent args)
     {
         _containerSystem.EnsureContainer<Container>(car.Owner, car.Comp.ContainerId);
+        _containerSystem.EnsureContainer<Container>(car.Owner, car.Comp.PeelContainerId);
         _actionContainerSystem.EnsureAction(car.Owner, ref car.Comp.ExitActionEntity, car.Comp.ExitAction);
+        _actionContainerSystem.EnsureAction(car.Owner, ref car.Comp.DropPeelActionEntity, car.Comp.DropPeelAction);
         Dirty(car);
         UpdateEngineSound(car);
     }
@@ -97,14 +107,14 @@ public sealed partial class KsClownCarSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnOperatorSet(Entity<KsClownCarComponent> car, ref VehicleOperatorSetEvent args)
     {
-        // A predicting client may not have been sent the action yet; the server's state brings it.
-        if (TerminatingOrDeleted(car.Owner) ||
-            _actionsSystem.GetAction(car.Comp.ExitActionEntity, logError: false) is not { } action)
-        {
+        // A predicting client may not have been sent the actions yet; the server's state brings them.
+        if (TerminatingOrDeleted(car.Owner))
             return;
-        }
 
-        KsCrewVehicleDriverActions.Hand(_actionsSystem, car.Owner, action, args);
+        if (_actionsSystem.GetAction(car.Comp.ExitActionEntity, logError: false) is { } exitAction)
+            KsCrewVehicleDriverActions.Hand(_actionsSystem, car.Owner, exitAction, args);
+        if (_actionsSystem.GetAction(car.Comp.DropPeelActionEntity, logError: false) is { } dropPeelAction)
+            KsCrewVehicleDriverActions.Hand(_actionsSystem, car.Owner, dropPeelAction, args);
     }
 
     public override void Update(float frameTime)
@@ -113,6 +123,8 @@ public sealed partial class KsClownCarSystem : EntitySystem
         DrainInserts();
         DrainEjects();
         UpdateHeldResist();
+        UpdateRevEngine();
+        UpdateMoveWobble();
     }
 
     private void DrainInserts()
@@ -157,17 +169,21 @@ public sealed partial class KsClownCarSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Puts <paramref name="entrant"/> into <paramref name="car"/>'s container, making them its driver if it has
-    ///         none.
+    ///     Puts <paramref name="entrant"/> into <paramref name="car"/>'s container, making them its driver if
+    ///         <paramref name="canDrive"/> and it has none (and they are wearing enough clown attire to drive).
     /// </summary>
-    private bool InsertOccupant(Entity<KsClownCarComponent> car, EntityUid entrant)
+    private bool InsertOccupant(Entity<KsClownCarComponent> car, EntityUid entrant, bool canDrive)
     {
+        var becomesDriver = canDrive && car.Comp.Driver == null;
+        if (becomesDriver && !HasClownAttire(car, entrant))
+            return false;
+
         var container = _containerSystem.EnsureContainer<Container>(car.Owner, car.Comp.ContainerId);
         if (!_containerSystem.Insert(entrant, container))
             return false;
 
         var isDriver = false;
-        if (car.Comp.Driver == null &&
+        if (becomesDriver &&
             _vehicleQuery.TryComp(car.Owner, out var vehicle) &&
             _vehicleSystem.TrySetOperator((car.Owner, vehicle), entrant))
         {

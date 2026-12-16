@@ -5,7 +5,7 @@ namespace Content.Shared._KS14.Carrying;
 ///         carried mob instead of the virtual item swallowing the click.
 /// </summary>
 [ByRefEvent]
-public record struct KsCarriedMobUsedOnTargetEvent(EntityUid Carried)
+public record struct KsCarriedMobUsedOnTargetEvent(EntityUid Carried, EntityUid User)
 {
     public bool Handled;
 }

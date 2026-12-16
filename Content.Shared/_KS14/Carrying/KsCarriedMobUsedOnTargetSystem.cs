@@ -24,7 +24,7 @@ public sealed partial class KsCarriedMobUsedOnTargetSystem : EntitySystem
             return;
         }
 
-        var use = new KsCarriedMobUsedOnTargetEvent(virtualItem.BlockingEntity);
+        var use = new KsCarriedMobUsedOnTargetEvent(virtualItem.BlockingEntity, args.User);
         RaiseLocalEvent(target, ref use);
         if (use.Handled)
             args.Handled = true;

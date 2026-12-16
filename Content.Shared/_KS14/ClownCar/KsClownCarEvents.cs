@@ -14,3 +14,8 @@ public sealed partial class KsClownCarEnterDoAfterEvent : SimpleDoAfterEvent;
 ///     Leaving a clown car through its exit action, raised on the car for its driver.
 /// </summary>
 public sealed partial class KsClownCarExitActionEvent : InstantActionEvent;
+
+/// <summary>
+///     Dropping a banana peel behind a clown car through its driver action, raised on the car.
+/// </summary>
+public sealed partial class KsClownCarDropPeelActionEvent : InstantActionEvent;

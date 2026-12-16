@@ -66,12 +66,9 @@ public sealed class KsClownCarPredictionTest : KsClownCarConnectedTestBase
     private async Task<EntityUid> SpawnCarWithPlayerDriverAsync()
     {
         EntityUid car = default;
-        await Server.WaitPost(() =>
-        {
-            car = SEntMan.SpawnEntity(Car, Origin.Offset(new Vector2(1.5f, 0f)));
-            var comp = SEntMan.GetComponent<KsClownCarComponent>(car);
-            SEntMan.System<KsClownCarSystem>().ForceInsert((car, comp), SPlayer);
-        });
+        await Server.WaitPost(() => car = SEntMan.SpawnEntity(Car, Origin.Offset(new Vector2(1.5f, 0f))));
+        await RunTicks(5);
+        await EnterAsDriverAsync(car, SPlayer);
         await RunTicks(10);
         return car;
     }

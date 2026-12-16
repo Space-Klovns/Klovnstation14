@@ -24,12 +24,7 @@ public sealed class KsClownCarMovementTest : KsClownCarDriveTestBase
     {
         await SettleAsync(car);
         var start = Vector2.Zero;
-        var startRotation = Angle.Zero;
-        await Server.WaitPost(() =>
-        {
-            start = HullPosition(car);
-            startRotation = HullRotation(car);
-        });
+        await Server.WaitPost(() => start = HullPosition(car));
 
         var topSpeed = TopSpeed(car);
         await SetMovementKey(key, BoundKeyState.Down);
@@ -50,8 +45,9 @@ public sealed class KsClownCarMovementTest : KsClownCarDriveTestBase
             Assert.That(along, Is.GreaterThan(topSpeed * 0.25f),
                 $"{key} moves the car in its world direction");
             Assert.That(perpendicular, Is.LessThan(0.25f), $"{key} has no sideways drift");
-            Assert.That(Angle.ShortestDistance(startRotation, HullRotation(car)).Degrees, Is.EqualTo(0).Within(1),
-                $"{key} does not turn the car in place");
+            Assert.That(Angle.ShortestDistance(expected.ToWorldAngle(), HullRotation(car)).Degrees,
+                Is.EqualTo(0).Within(1),
+                $"{key} faces its world movement direction like a default vehicle, not a tank");
         });
     }
 
@@ -63,8 +59,12 @@ public sealed class KsClownCarMovementTest : KsClownCarDriveTestBase
         {
             Assert.That(SEntMan.HasComponent<KsCrewVehicleDriveComponent>(car), Is.False,
                 "the car has no tank/crew-vehicle drive component");
-            Assert.That(SEntMan.GetComponent<PhysicsComponent>(car).BodyType, Is.EqualTo(BodyType.Dynamic),
-                "the car uses the default dynamic vehicle body");
+            var prototype = ProtoMan.Index(_car);
+            Assert.That(prototype.TryComp(out PhysicsComponent? parked, SEntMan.ComponentFactory), Is.True);
+            Assert.That(parked!.BodyType, Is.EqualTo(BodyType.Dynamic),
+                "the car's prototype uses the default parked dynamic vehicle body");
+            Assert.That(SEntMan.GetComponent<PhysicsComponent>(car).BodyType, Is.EqualTo(BodyType.KinematicController),
+                "a driven default vehicle is a kinematic controller, as the mover needs, like the janicart");
         });
 
         await AssertMovesAlongAsync(car, DirectionFlag.East, MoveVector(DirectionFlag.East));

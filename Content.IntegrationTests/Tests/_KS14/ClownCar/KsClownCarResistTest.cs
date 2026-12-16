@@ -187,7 +187,8 @@ public sealed class KsClownCarResistTest : KsClownCarTestBase
         var map = await CreateMapAsync();
         var scene = await SpawnCarAsync(map);
         var comp = scene.Comp;
-        var driver = await InsertOccupantAsync(scene, new Vector2(2.5f, 0.5f));
+        var driver = await SpawnMobAsync(map, new Vector2(2.5f, 0.5f));
+        await EnterAsDriverAsync(scene, driver);
         var passenger = await InsertOccupantAsync(scene, new Vector2(3.5f, 0.5f));
         var passenger2 = await InsertOccupantAsync(scene, new Vector2(4.5f, 0.5f));
         Assert.That(comp.Driver, Is.EqualTo(driver));
@@ -238,6 +239,7 @@ public sealed class KsClownCarResistTest : KsClownCarTestBase
             Assert.That(SEntMan.HasComponent<StunnedComponent>(occupant), "stunned like a crash");
             Assert.That(SEntMan.HasComponent<KnockedDownComponent>(occupant), "and knocked down like a crash");
             Assert.That(SEntMan.GetComponent<PhysicsComponent>(occupant).CanCollide, Is.True, "collides again");
+            AssertCrashTimers(scene, occupant);
         }
     }
 
