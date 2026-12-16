@@ -1,10 +1,13 @@
 - type: entity
   parent: GasTrinaryBase
-  id: MolarMixer
+  id: !type:CreateVariants
+    values: [ MolarMixer, MolarMixerAlt1, MolarMixerAlt2 ]
   name: molar mixer
   description: A modified gas mixer that always mixes a precise amount of moles.
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   placement:
-    mode: SnapgridCenter
+    mode: AlignAtmosPipeLayers
   components:
     - type: SubFloorHide
       visibleLayers:
@@ -12,11 +15,15 @@
     - type: Sprite
       sprite: _KS14/Structures/Piping/Atmospherics/molarmixer.rsi
       layers:
-        - sprite: Structures/Piping/Atmospherics/pipe.rsi
+        - sprite: !type:CreateVariants
+            values: [ Structures/Piping/Atmospherics/pipe.rsi, Structures/Piping/Atmospherics/pipe_alt1.rsi, Structures/Piping/Atmospherics/pipe_alt2.rsi ]
           state: pipeTrinaryConnectors
           map: [ "enum.PipeVisualLayers.Pipe" ]
         - state: molarMixer
           map: [ "enum.SubfloorLayers.FirstLayer", "enabled" ]
+    - type: AtmosPipeLayers
+      pipeLayer: !type:CreateVariants
+        values: [ 0, 1, 2 ]
     - type: Appearance
     - type: GenericVisualizer
       visuals:
@@ -36,7 +43,8 @@
     - type: Flippable
       mirrorEntity: MolarMixerFlipped
     - type: Construction
-      graph: GasTrinary
+      graph: !type:CreateVariants
+        values: [ GasTrinary, GasTrinaryAlt1, GasTrinaryAlt2 ]
       node: molarmixer
     - type: AmbientSound
       enabled: false
@@ -51,21 +59,29 @@
       - MixingAndFiltering
 
 - type: entity
-  parent: MolarMixer
-  id: MolarMixerFlipped
+  parent: !type:CreateVariants
+    values: [ MolarMixer, MolarMixerAlt1, MolarMixerAlt2 ]
+  id: !type:CreateVariants
+    values: [ MolarMixerFlipped, MolarMixerFlippedAlt1, MolarMixerFlippedAlt2 ]
   name: molar mixer
   suffix: Flipped
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   placement:
-    mode: SnapgridCenter
+    mode: AlignAtmosPipeLayers
   components:
   - type: Sprite
     sprite: _KS14/Structures/Piping/Atmospherics/molarmixer.rsi
     layers:
-    - sprite: Structures/Piping/Atmospherics/pipe.rsi
+    - sprite: !type:CreateVariants
+        values: [ Structures/Piping/Atmospherics/pipe.rsi, Structures/Piping/Atmospherics/pipe_alt1.rsi, Structures/Piping/Atmospherics/pipe_alt2.rsi ]
       state: pipeTrinaryConnectors
       map: [ "enum.PipeVisualLayers.Pipe" ]
     - state: molarMixerF
       map: [ "enum.SubfloorLayers.FirstLayer", "enabled" ]
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: Appearance
   - type: GenericVisualizer
     visuals:

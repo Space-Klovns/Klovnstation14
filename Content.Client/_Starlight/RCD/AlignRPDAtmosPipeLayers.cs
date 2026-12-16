@@ -18,7 +18,7 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 using System.Numerics;
 using static Robust.Client.Placement.PlacementManager;
-using Content.Shared.Atmos.EntitySystems;
+/* using Content.Shared.Atmos.EntitySystems; */ // KS14: removed, pipe layers now resolved via variant collection
 
 namespace Content.Client._Starlight.RCD;
 
@@ -40,7 +40,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
 
     private readonly SharedMapSystem _mapSystem;
     private readonly SharedTransformSystem _transformSystem;
-    private readonly SharedAtmosPipeLayersSystem _pipeLayersSystem;
+/* private readonly SharedAtmosPipeLayersSystem _pipeLayersSystem; */ // KS14: removed, pipe layers now resolved via variant collection
     private readonly SpriteSystem _spriteSystem;
     private readonly RCDSystem _rcdSystem;
     private readonly HandsSystem _handsSystem;
@@ -63,7 +63,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
         _transformSystem = _entityManager.System<SharedTransformSystem>();
         _spriteSystem = _entityManager.System<SpriteSystem>();
         _rcdSystem = _entityManager.System<RCDSystem>();
-        _pipeLayersSystem = _entityManager.System<SharedAtmosPipeLayersSystem>();
+        /* _pipeLayersSystem = _entityManager.System<SharedAtmosPipeLayersSystem>(); */ // KS14: removed, pipe layers now resolved via variant collection
         _handsSystem = _entityManager.System<HandsSystem>();
         ValidPlaceColor = ValidPlaceColor.WithAlpha(PlaceColorBaseAlpha);
     }
@@ -263,21 +263,28 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
 
     private void UpdatePlacer(AtmosPipeLayer layer)
     {
-        // Try to get alternative prototypes from the entity atmos pipe layer component
+        // KS14 start: resolve pipe layer variants via variant collection
         if (pManager.CurrentPermission?.EntityType == null)
             return;
 
-        if (!_protoManager.TryIndex<EntityPrototype>(pManager.CurrentPermission.EntityType, out var currentProto))
+        // Determine the current entity prototype to be placed
+        if (!_protoManager.Resolve<EntityPrototype>(pManager.CurrentPermission.EntityType, out var currentPrototype))
             return;
 
-        if (!currentProto.TryGetComponent<AtmosPipeLayersComponent>(out var atmosPipeLayers, _entityManager.ComponentFactory))
+        // The prototype must be part of a variant collection
+        if (!_protoManager.TryGetVariantCollection<EntityPrototype>(currentPrototype, out var altPrototypes))
             return;
 
-        if (!_pipeLayersSystem.TryGetAlternativePrototype(atmosPipeLayers, layer, out var newProtoId))
+        // The target layer must be a valid index in the variant collection
+        if ((int)layer >= altPrototypes.Count)
             return;
 
-        if (_protoManager.TryIndex<EntityPrototype>(newProtoId, out var newProto))
+        // Get the entity prototype ID for the target layer
+        var newProtoId = altPrototypes[(int)layer];
+
+        if (_protoManager.Resolve(newProtoId, out var newProto))
         {
+            // KS14 end
             // Update the placed prototype
             pManager.CurrentPermission.EntityType = newProtoId;
 

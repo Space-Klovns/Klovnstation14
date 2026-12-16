@@ -30,24 +30,6 @@ public sealed class KsRpdPipeLayerTests : GameTest
 
     private static readonly AtmosPipeLayer[] Layers = [AtmosPipeLayer.Primary, AtmosPipeLayer.Secondary, AtmosPipeLayer.Tertiary];
 
-    /// <summary>
-    ///     Upstream devices that take a layer but name no variants, so the RPD builds them on the primary one. Only ever
-    ///         take from this: anything of ours gets its variants instead.
-    /// </summary>
-    private static readonly HashSet<string> PrimaryOnly =
-    [
-        "GasDualPortVentPump",
-        "GasFilter",
-        "GasMixer",
-        "GasOutletInjector",
-        "GasPassiveVent",
-        "GasPort",
-        "GasVentPump",
-        "GasVentScrubber",
-        "MolarMixer",
-        "PressureControlledValve",
-    ];
-
     private List<EntProtoId> LayeredDevices()
     {
         var server = Pair.Server;
@@ -62,15 +44,11 @@ public sealed class KsRpdPipeLayerTests : GameTest
             .ToList();
 
         bool HasVariants(EntProtoId device) =>
-            server.ProtoMan.Index(device).TryGetComponent<AtmosPipeLayersComponent>(out var pipeLayers, factory) &&
-            pipeLayers.AlternativePrototypes.Count > 0;
+            server.ProtoMan.Index(device).TryGetComponent<AtmosPipeLayersComponent>(out _, factory) &&
+            server.ProtoMan.TryGetVariantCollection<EntityPrototype>(server.ProtoMan.Index(device), out _);
 
         var withoutVariants = layered.Where(device => !HasVariants(device)).Select(device => device.Id).ToHashSet();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(withoutVariants.Except(PrimaryOnly), Is.Empty, "These take a layer on the RPD but name no layer variants.");
-            Assert.That(PrimaryOnly.Except(withoutVariants), Is.Empty, "These have variants now, so take them off the list.");
-        }
+        Assert.That(withoutVariants, Is.Empty, "These take a layer on the RPD but name no layer variants.");
 
         var devices = layered.Where(HasVariants).ToList();
         Assert.That(devices, Is.Not.Empty, "The RPD offers nothing on layers.");
@@ -85,20 +63,21 @@ public sealed class KsRpdPipeLayerTests : GameTest
         await server.WaitAssertion(() =>
         {
             var factory = server.EntMan.ComponentFactory;
-            var pipeLayersSystem = server.System<SharedAtmosPipeLayersSystem>();
 
             using (Assert.EnterMultipleScope())
             {
                 foreach (var device in LayeredDevices())
                 {
-                    Assert.That(server.ProtoMan.Index(device).TryGetComponent<AtmosPipeLayersComponent>(out var pipeLayers, factory), $"{device} has no pipe layers.");
-                    if (pipeLayers == null)
-                        continue;
+                    Assert.That(server.ProtoMan.Index(device).TryGetComponent<AtmosPipeLayersComponent>(out _, factory), $"{device} has no pipe layers.");
+                    Assert.That(server.ProtoMan.TryGetVariantCollection<EntityPrototype>(server.ProtoMan.Index(device), out var layerPrototypes),
+                        $"{device} has no layer variants.");
+                    var variants = layerPrototypes!;
 
                     foreach (var layer in Layers)
                     {
-                        Assert.That(pipeLayersSystem.TryGetAlternativePrototype(pipeLayers, layer, out var layerPrototype),
+                        Assert.That((int)layer, Is.LessThan(variants.Count),
                             $"{device} has no prototype for its {layer} layer, so the RPD builds it on the primary one.");
+                        var layerPrototype = variants[(int)layer];
                         Assert.That(server.ProtoMan.Index(layerPrototype).TryGetComponent<AtmosPipeLayersComponent>(out var layerPipeLayers, factory));
                         Assert.That(layerPipeLayers!.CurrentPipeLayer, Is.EqualTo(layer), $"{layerPrototype} isn't on the {layer} layer.");
                     }
@@ -122,7 +101,6 @@ public sealed class KsRpdPipeLayerTests : GameTest
         await server.WaitPost(() =>
         {
             var factory = server.EntMan.ComponentFactory;
-            var pipeLayersSystem = server.System<SharedAtmosPipeLayersSystem>();
             var devices = LayeredDevices();
 
             // One unbroken floor, so the grid doesn't split between the devices.
@@ -133,16 +111,19 @@ public sealed class KsRpdPipeLayerTests : GameTest
             var x = 0;
             foreach (var device in devices)
             {
-                if (!server.ProtoMan.Index(device).TryGetComponent<AtmosPipeLayersComponent>(out var pipeLayers, factory))
+                if (!server.ProtoMan.Index(device).TryGetComponent<AtmosPipeLayersComponent>(out _, factory)
+                    || !server.ProtoMan.TryGetVariantCollection<EntityPrototype>(server.ProtoMan.Index(device), out var layerPrototypes))
                     continue;
+                var variants = layerPrototypes!;
 
                 for (var layerIndex = 0; layerIndex < Layers.Length; layerIndex++, x += 2)
                 {
                     EntityCoordinates At(int y) => mapSystem.GridTileToLocal(grid, grid.Comp, new Vector2i(x, y));
 
-                    if (!pipeLayersSystem.TryGetAlternativePrototype(pipeLayers, Layers[layerIndex], out var layerPrototype))
+                    if (layerIndex >= variants.Count)
                         continue;
 
+                    var layerPrototype = variants[layerIndex];
                     var deviceUid = server.EntMan.SpawnAtPosition(layerPrototype, At(0), Angle.Zero);
                     var sameLayerPipe = server.EntMan.SpawnAtPosition(StraightPipes[layerIndex], At(-1), Angle.Zero);
                     var otherLayerPipe = server.EntMan.SpawnAtPosition(StraightPipes[(layerIndex + 1) % Layers.Length], At(-1), Angle.Zero);

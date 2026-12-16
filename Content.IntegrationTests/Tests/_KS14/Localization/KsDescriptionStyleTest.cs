@@ -189,10 +189,25 @@ public sealed class KsDescriptionStyleTest : GameTest
 
                         if (node.Children.TryGetValue("id", out var id))
                         {
+                            var hasOwnDescription = node.Children.TryGetValue("description", out _);
                             if (id is YamlScalarNode { Value: { } value })
-                                yield return (value, node.Children.TryGetValue("description", out _));
+                            {
+                                yield return (value, hasOwnDescription);
+                            }
+                            else if (id is YamlMappingNode idMapping
+                                     && idMapping.Children.TryGetValue("values", out var valuesNode)
+                                     && valuesNode is YamlSequenceNode values)
+                            {
+                                foreach (var variantId in values.Children.OfType<YamlScalarNode>())
+                                {
+                                    if (variantId.Value is { } variantValue)
+                                        yield return (variantValue, hasOwnDescription);
+                                }
+                            }
                             else
+                            {
                                 failures.Add($"{path} has an entity with no id");
+                            }
                         }
                     }
                 }

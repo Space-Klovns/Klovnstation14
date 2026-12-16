@@ -24,7 +24,7 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 using System.Linq;
 // Starlight Start
-using Content.Shared.Atmos.EntitySystems;
+/* using Content.Shared.Atmos.EntitySystems; */ // KS14: removed, pipe layers now resolved via variant collection
 using Content.Shared.Atmos.Components;
 using Content.Shared._Starlight.Atmos.EntitySystems;
 using Content.Shared.Hands.Components;
@@ -62,7 +62,7 @@ public sealed partial class RCDSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private TagSystem _tags = default!;
     // Starlight Start
-    [Dependency] private SharedAtmosPipeLayersSystem _pipeLayersSystem = default!;
+    /* [Dependency] private SharedAtmosPipeLayersSystem _pipeLayersSystem = default!; */ // KS14: removed, pipe layers now resolved via variant collection
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private PipeRestrictOverlapSystem _pipeOverlap = default!;
     // Starlight End
@@ -870,12 +870,14 @@ public sealed partial class RCDSystem : EntitySystem
 
                 if (component.IsRpd && prototype.HasLayers)
                 {
+                    // KS14 start: resolve pipe layer variants via variant collection
                     if (ProtoMan.TryIndex<EntityPrototype>(proto, out var entityProto) &&
-                        entityProto.TryGetComponent<AtmosPipeLayersComponent>(out var atmosPipeLayers, _entityManager.ComponentFactory) &&
-                        _pipeLayersSystem.TryGetAlternativePrototype(atmosPipeLayers, _currentLayer, out var newProtoId))
+                        ProtoMan.TryGetVariantCollection<EntityPrototype>(entityProto, out var variants) &&
+                        (int)_currentLayer < variants.Count)
                     {
-                        proto = newProtoId;
+                        proto = variants[(int)_currentLayer];
                     }
+                    // KS14 end
                 }
 
                 // Calculate rotation before spawn

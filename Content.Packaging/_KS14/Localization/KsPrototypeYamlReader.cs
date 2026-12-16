@@ -21,6 +21,7 @@ namespace Content.Packaging._KS14.Localization;
 internal sealed class KsPrototypeYamlReader
 {
     private const string PartialOnlyTag = "!PartialOnly";
+    private const string CreateVariantsTag = "!type:CreateVariants";
 
     private readonly KsLocalizationDiagnostics _diagnostics;
     private readonly Dictionary<string, KsPrototypeLocalizationData> _prototypes = new(StringComparer.Ordinal);
@@ -79,13 +80,34 @@ internal sealed class KsPrototypeYamlReader
             return;
         }
 
+        if (mapping.TryGet("id", out DataNode? idNode) && idNode is MappingDataNode idVariants && idVariants.Tag == CreateVariantsTag)
+        {
+            if (VariantValues(idVariants) is not { Length: > 0 } variantIds)
+            {
+                _diagnostics.Warn($"{path}: an entity has an invalid variant id.");
+                return;
+            }
+
+            for (var index = 0; index < variantIds.Length; index++)
+            {
+                var variantId = variantIds[index];
+                AddPrototype(path, variantId, CreateVariantPrototype(variantId, mapping, path, index));
+            }
+
+            return;
+        }
+
         if (Scalar(mapping, "id") is not { } id)
         {
             _diagnostics.Warn($"{path}: an entity has no id.");
             return;
         }
 
-        var prototype = CreatePrototype(id, mapping, path);
+        AddPrototype(path, id, CreatePrototype(id, mapping, path));
+    }
+
+    private void AddPrototype(string path, string id, KsPrototypeLocalizationData prototype)
+    {
         if (KsPrototypeNameCacheSources.IsReplacement(path))
         {
             if (!_prototypes.TryGetValue(id, out var original) || original.Abstract)
@@ -110,6 +132,18 @@ internal sealed class KsPrototypeYamlReader
             Scalar(mapping, "name"),
             Scalar(mapping, "description"),
             Scalar(mapping, "localizationId"),
+            isAbstract: IsAbstract(mapping) || IsIgnored(path));
+    }
+
+    private KsPrototypeLocalizationData CreateVariantPrototype(
+        string id, MappingDataNode mapping, string path, int variantIndex)
+    {
+        return new KsPrototypeLocalizationData(
+            id,
+            VariantParents(mapping, variantIndex) ?? [],
+            VariantScalar(mapping, "name", variantIndex),
+            VariantScalar(mapping, "description", variantIndex),
+            VariantScalar(mapping, "localizationId", variantIndex),
             isAbstract: IsAbstract(mapping) || IsIgnored(path));
     }
 
@@ -259,6 +293,73 @@ internal sealed class KsPrototypeYamlReader
             SequenceDataNode sequence => sequence.Sequence.OfType<ValueDataNode>().Select(node => node.Value).ToArray(),
             _ => null,
         };
+    }
+
+    /// <summary>
+    ///     The parent ids for one variant, where <c>parent</c> may itself be a <c>!type:CreateVariants</c> node using
+    ///         either <c>values</c> (one id) or <c>sequences</c> (a list of ids).
+    /// </summary>
+    private static string[]? VariantParents(MappingDataNode mapping, int variantIndex)
+    {
+        if (!mapping.TryGet("parent", out var parentNode) || parentNode.IsNull)
+            return null;
+
+        if (parentNode is not MappingDataNode variants || variants.Tag != CreateVariantsTag)
+            return ParentIds(parentNode);
+
+        if (variants.TryGet("sequences", out SequenceDataNode? sequences)
+            && variantIndex < sequences.Sequence.Count)
+        {
+            if (sequences.Sequence[variantIndex] is SequenceDataNode row)
+                return row.Sequence.OfType<ValueDataNode>().Select(node => node.Value).ToArray();
+            if (sequences.Sequence[variantIndex] is ValueDataNode value)
+                return [value.Value];
+        }
+
+        if (variants.TryGet("values", out SequenceDataNode? values) && variantIndex < values.Sequence.Count)
+        {
+            if (values.Sequence[variantIndex] is ValueDataNode value)
+                return [value.Value];
+        }
+
+        return null;
+    }
+
+    private static string[]? ParentIds(DataNode parentNode)
+    {
+        return parentNode switch
+        {
+            ValueDataNode parent => [parent.Value],
+            SequenceDataNode sequence => sequence.Sequence.OfType<ValueDataNode>().Select(node => node.Value).ToArray(),
+            _ => null,
+        };
+    }
+
+    private static string? VariantScalar(MappingDataNode mapping, string key, int variantIndex)
+    {
+        if (!mapping.TryGet(key, out var node) || node.IsNull)
+            return null;
+
+        if (node is MappingDataNode variants && variants.Tag == CreateVariantsTag)
+        {
+            if (variants.TryGet("values", out SequenceDataNode? values)
+                && variantIndex < values.Sequence.Count
+                && values.Sequence[variantIndex] is ValueDataNode value
+                && !value.IsNull)
+                return value.Value;
+
+            return null;
+        }
+
+        return node is ValueDataNode scalar && !scalar.IsNull ? scalar.Value : null;
+    }
+
+    private static string[]? VariantValues(MappingDataNode variants)
+    {
+        if (!variants.TryGet("values", out SequenceDataNode? values))
+            return null;
+
+        return values.Sequence.OfType<ValueDataNode>().Select(node => node.Value).ToArray();
     }
 
     private static string? Scalar(MappingDataNode mapping, string key)

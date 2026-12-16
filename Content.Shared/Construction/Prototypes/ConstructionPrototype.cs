@@ -1,12 +1,24 @@
 using Content.Shared.Construction.Conditions;
 using Content.Shared.Whitelist;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom.Prototype.Array; // KS14: recipe inheritance
 
 namespace Content.Shared.Construction.Prototypes;
 
 [Prototype]
-public sealed partial class ConstructionPrototype : IPrototype
+public sealed partial class ConstructionPrototype : IPrototype, IInheritingPrototype // KS14: recipe inheritance for abstract BaseAtmos/BaseGas* recipes
 {
+    // KS14 start: recipe inheritance
+    /// <inheritdoc />
+    [ParentDataField(typeof(AbstractPrototypeIdArraySerializer<ConstructionPrototype>))]
+    public string[]? Parents { get; private set; }
+
+    /// <inheritdoc />
+    [NeverPushInheritance]
+    [AbstractDataField]
+    public bool Abstract { get; private set; }
+    // KS14 end
+
     [DataField("conditions")] private List<IConstructionCondition> _conditions = new();
 
     /// <summary>
@@ -84,12 +96,6 @@ public sealed partial class ConstructionPrototype : IPrototype
     /// </summary>
     [DataField]
     public ProtoId<ConstructionPrototype>? Mirror { get; private set; }
-
-    /// <summary>
-    ///     Possible constructions to replace this one with as determined by the placement mode
-    /// </summary>
-    [DataField]
-    public ProtoId<ConstructionPrototype>[] AlternativePrototypes = [];
 
     public IReadOnlyList<IConstructionCondition> Conditions => _conditions;
 }

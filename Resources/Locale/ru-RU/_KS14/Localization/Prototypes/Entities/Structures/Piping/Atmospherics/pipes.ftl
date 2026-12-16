@@ -1,2 +1,2 @@
-ent-GasPipeSansLayers = газовая труба
+ent-GasPipeBase = газовая труба
     .desc = Содержит газ.
