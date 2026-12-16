@@ -714,7 +714,7 @@ public sealed partial class RCDSystem : EntitySystem
                 if (HasComp<KsLiquidPumpComponent>(ent))
                 {
                     if (popMsgs)
-                        _popup.PopupClient(KsPopupMessage.Create("ks-liquid-pump-already-on-geyser"), uid, user);
+                        _popup.PopupEntity(KsPopupMessage.Create("ks-liquid-pump-already-on-geyser"), uid, user);
 
                     return false;
                 }
@@ -796,7 +796,7 @@ public sealed partial class RCDSystem : EntitySystem
         if (isLiquidPump && !foundGeyser)
         {
             if (popMsgs)
-                _popup.PopupClient(KsPopupMessage.Create("ks-liquid-pump-must-be-on-geyser"), uid, user);
+                _popup.PopupEntity(KsPopupMessage.Create("ks-liquid-pump-must-be-on-geyser"), uid, user);
 
             return false;
         }

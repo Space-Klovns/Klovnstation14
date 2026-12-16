@@ -27,7 +27,7 @@
     bufferSolutionName: buffer
     transferRate: 100
     layerOffset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.5625" ]
+      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     geyserOffset: "0,0.5"
   - type: Physics
     bodyType: Static

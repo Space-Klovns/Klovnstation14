@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._Starlight.Plumbing.Nodes;
+using Content.Shared.Atmos.Components;
+using Content.Shared.Rotatable;
 using Content.Shared.NodeContainer;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -20,6 +22,8 @@ public sealed class PlumbingLayerSeparationTest : GameTest
     public override PoolSettings PoolSettings => PsDisconnected;
 
     private static readonly EntProtoId DuctPrototype = "PlumbingDuctStraight";
+    private static readonly EntProtoId FilterPrototype = "PlumbingFilter";
+    private static readonly EntProtoId FilterFlippedAlt1Prototype = "PlumbingFilterFlippedAlt1";
 
     private static List<EntProtoId> DuctVariants(IPrototypeManager protoMan)
     {
@@ -95,6 +99,47 @@ public sealed class PlumbingLayerSeparationTest : GameTest
             Assert.That(secondNode.NodeGroup, Is.Not.Null);
             Assert.That(firstNode.NodeGroup, Is.Not.SameAs(secondNode.NodeGroup),
                 "Adjacent ducts on different layers were merged into one plumbing network.");
+        });
+    }
+
+    [Test]
+    public async Task FlippingLayeredFilterKeepsItsLayer()
+    {
+        var server = Pair.Server;
+        var testMap = await Pair.CreateTestMap();
+        EntityUid original = default;
+        var expectedVariant = FilterFlippedAlt1Prototype.Id;
+
+        await server.WaitPost(() =>
+        {
+            var baseProto = server.ProtoMan.Index(FilterPrototype);
+            Assert.That(server.ProtoMan.TryGetVariantCollection<EntityPrototype>(baseProto, out var variants),
+                "The plumbing filter is not in a variant collection.");
+            var secondary = variants![(int) AtmosPipeLayer.Secondary];
+            original = server.EntMan.SpawnAtPosition(secondary, testMap.GridCoords, Angle.Zero);
+            server.System<SharedTransformSystem>().Unanchor(original);
+            var flippable = server.EntMan.GetComponent<FlippableComponent>(original);
+            server.System<RotatableSystem>().Flip(original, flippable);
+        });
+
+        await server.WaitRunTicks(2);
+
+        await server.WaitAssertion(() =>
+        {
+            EntityUid? flipped = null;
+            var query = server.EntMan.EntityQueryEnumerator<MetaDataComponent, AtmosPipeLayersComponent>();
+            while (query.MoveNext(out var uid, out var meta, out var layers))
+            {
+                if (meta.EntityPrototype?.ID != expectedVariant)
+                    continue;
+
+                flipped = uid;
+                Assert.That(layers.CurrentPipeLayer, Is.EqualTo(AtmosPipeLayer.Secondary),
+                    "Flipping a layered filter should preserve its pipe layer.");
+                break;
+            }
+
+            Assert.That(flipped, Is.Not.Null, "Flipping the filter did not spawn its Secondary-layer mirror.");
         });
     }
 

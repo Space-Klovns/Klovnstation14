@@ -10,16 +10,46 @@ public abstract partial class KsSharedLiquidPumpSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
 
     private static readonly LocId AnchorNeedsGeyser = "ks-liquid-pump-anchor-needs-geyser";
+    private static readonly LocId AlreadyOnGeyser = "ks-liquid-pump-already-on-geyser";
 
     // AnchorAttemptEvent is a by-value class event, which only the (uid, component, args) handler form accepts (RA0054).
     [SubscribeLocalEvent]
     private void OnAnchorAttempt(EntityUid uid, KsLiquidPumpComponent component, AnchorAttemptEvent args)
     {
-        if (TryFindGeyserOnTile(uid, out _))
+        if (!TryFindGeyserOnTile(uid, out _))
+        {
+            args.FailMessage = AnchorNeedsGeyser;
+            args.Cancel();
             return;
+        }
 
-        args.FailMessage = AnchorNeedsGeyser;
-        args.Cancel();
+        if (HasOtherAnchoredPumpOnTile(uid))
+        {
+            args.FailMessage = AlreadyOnGeyser;
+            args.Cancel();
+        }
+    }
+
+    private bool HasOtherAnchoredPumpOnTile(EntityUid uid)
+    {
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var grid))
+            return false;
+
+        var tile = _mapSystem.TileIndicesFor(gridUid, grid, xform.Coordinates);
+        var intersecting = _entityLookupSystem.GetLocalEntitiesIntersecting(gridUid, tile, -0.05f, LookupFlags.Uncontained);
+        foreach (var candidate in intersecting)
+        {
+            if (candidate == uid
+                || TerminatingOrDeleted(candidate)
+                || !HasComp<KsLiquidPumpComponent>(candidate))
+                continue;
+
+            if (Transform(candidate).Anchored)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>

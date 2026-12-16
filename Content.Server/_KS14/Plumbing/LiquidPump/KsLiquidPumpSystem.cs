@@ -89,7 +89,7 @@ public sealed partial class KsLiquidPumpSystem : KsSharedLiquidPumpSystem
         if (entity.Comp.GeyserUid is not { } bound || TerminatingOrDeleted(bound))
             return false;
 
-        if (!TryComp<KsGeyserComponent>(bound, out var geyserComponent))
+        if (!TryComp<KsGeyserComponent>(bound, out var geyserComponent) || !Transform(bound).Anchored)
             return false;
 
         geyserUid = bound;

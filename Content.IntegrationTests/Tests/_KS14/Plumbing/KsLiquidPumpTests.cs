@@ -203,6 +203,36 @@ public sealed class KsLiquidPumpTests : InteractionTest
     }
 
     [Test]
+    public async Task SecondPumpCannotAnchorOnGeyser()
+    {
+        var geyserCoords = Transform.WithEntityId(new EntityCoordinates(SPlayer, new Vector2(0, 1)), MapData.Grid);
+        await SetTile(PlatingRCD, SEntMan.GetNetCoordinates(geyserCoords), MapData.Grid);
+
+        EntityUid secondPump = default;
+        EntityUid wrenchUid = default;
+        await Server.WaitPost(() =>
+        {
+            SEntMan.SpawnEntity(_testGeyser, geyserCoords);
+            SEntMan.SpawnEntity(LiquidPumpPrototype, geyserCoords);
+            secondPump = SEntMan.SpawnEntity(LiquidPumpPrototype, geyserCoords);
+            Transform.Unanchor(secondPump);
+            wrenchUid = SEntMan.SpawnEntity(WrenchPrototype, geyserCoords);
+        });
+        await RunTicks(3);
+
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<AnchorableSystem>().TryToggleAnchor(secondPump, SPlayer, wrenchUid);
+        });
+        await RunTicks(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<TransformComponent>(secondPump).Anchored, Is.False, "A geyser should not take a second liquid pump.");
+        });
+    }
+
+    [Test]
     public async Task PumpParentsToGeyserAndDetaches()
     {
         var geyserCoords = Transform.WithEntityId(new EntityCoordinates(SPlayer, new Vector2(0, 1)), MapData.Grid);
@@ -499,6 +529,8 @@ public sealed class KsLiquidPumpTests : InteractionTest
         {
             var pumpComponent = SEntMan.GetComponent<KsLiquidPumpComponent>(pumpUid);
             var plainComponent = SEntMan.GetComponent<KsLiquidPumpComponent>(plainPumpUid);
+            Assert.That(pumpComponent.LayerOffset.Y, Is.EqualTo(pumpComponent.LayerOffset.X),
+                "The pump's base layer offset must not include the geyser lift.");
             var expectedAnchored = pumpComponent.LayerOffset + pumpComponent.GeyserOffset;
             var expectedPlain = pumpComponent.LayerOffset;
 
