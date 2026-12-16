@@ -34,8 +34,8 @@ using Robust.Shared.Timing;
 namespace Content.IntegrationTests.Tests._KS14.Plumbing;
 
 /// <summary>
-///     The liquid pump only goes on a geyser's tile, parents itself to that geyser while anchored, and moves the
-///         geyser's solution into its buffer and on into the plumbing network.
+///     The liquid pump only goes on a source's tile, binds to that source while anchored, and moves the
+///         source's solution into its buffer and on into the plumbing network.
 /// </summary>
 [TestFixture]
 public sealed class KsLiquidPumpTests : InteractionTest
@@ -233,7 +233,7 @@ public sealed class KsLiquidPumpTests : InteractionTest
     }
 
     [Test]
-    public async Task PumpParentsToGeyserAndDetaches()
+    public async Task PumpBindsToSourceAndDetaches()
     {
         var geyserCoords = Transform.WithEntityId(new EntityCoordinates(SPlayer, new Vector2(0, 1)), MapData.Grid);
         await SetTile(PlatingRCD, SEntMan.GetNetCoordinates(geyserCoords), MapData.Grid);
@@ -266,7 +266,7 @@ public sealed class KsLiquidPumpTests : InteractionTest
                 if (anchoredUid == pumpUid)
                     found = true;
             }
-            Assert.That(found, Is.True, "The parented pump should keep its snapgrid membership.");
+            Assert.That(found, Is.True, "The bound pump should keep its snapgrid membership.");
             initialWorldPosition = Transform.GetWorldPosition(xform);
             SEntMan.System<SharedAppearanceSystem>().SetData(pumpUid, PlumbingVisuals.Running, true);
         });

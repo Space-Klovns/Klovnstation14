@@ -35,7 +35,7 @@ ent-PlumbingSmartFridge = сантехника, «умный» холодиль�
 ent-PlumbingSynthesizer = синтезатор «Плюмбинг»
     .desc = Синтезатор, производящий выбранные реагенты для водопроводной сети.
 # Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\plumbing_machines.yml
-ent-PlumbingSynthesizerWater = Синтезатор «Плюмбинг»
+ent-PlumbingSynthesizerWater = синтезатор «Плюмбинг»
     .desc = Синтезатор, производящий воду для водопроводной сети.
     .suffix = Вода
 # Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\plumbing_machines.yml
@@ -104,11 +104,11 @@ ent-PlumbingSynthesizerAlt1 = синтезатор «Плюмбинг»
 ent-PlumbingSynthesizerAlt2 = синтезатор «Плюмбинг»
     .desc = Синтезатор, производящий выбранные реагенты для водопроводной сети.
 # Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\plumbing_machines.yml
-ent-PlumbingSynthesizerWaterAlt1 = Синтезатор «Плюмбинг»
+ent-PlumbingSynthesizerWaterAlt1 = синтезатор «Плюмбинг»
     .desc = Синтезатор, производящий воду для водопроводной сети.
     .suffix = Вода
 # Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\plumbing_machines.yml
-ent-PlumbingSynthesizerWaterAlt2 = Синтезатор «Плюмбинг»
+ent-PlumbingSynthesizerWaterAlt2 = синтезатор «Плюмбинг»
     .desc = Синтезатор, производящий воду для водопроводной сети.
     .suffix = Вода
 # Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\plumbing_machines.yml

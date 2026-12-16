@@ -914,7 +914,7 @@
     values: [ PlumbingSynthesizerWater, PlumbingSynthesizerWaterAlt1, PlumbingSynthesizerWaterAlt2 ]
   categories: !type:CreateVariants
     sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
-  name: Plumbing Synthesizer
+  name: plumbing synthesizer
   suffix: Water
   description: A synthesizer that produces water for the plumbing network.
   components:

@@ -105,9 +105,7 @@ public sealed partial class KsLiquidPumpSystem : KsSharedLiquidPumpSystem
         var toAdd = (float) entity.Comp.TransferRate * deltaTime + entity.Comp.RemainingToTransfer;
         var toAddFp2 = FixedPoint2.New(toAdd);
 
-        var remainder = (float) (toAdd - toAddFp2);
-        if (remainder > 0)
-            entity.Comp.RemainingToTransfer = remainder;
+        entity.Comp.RemainingToTransfer = (float) (toAdd - toAddFp2);
 
         return toAddFp2;
     }

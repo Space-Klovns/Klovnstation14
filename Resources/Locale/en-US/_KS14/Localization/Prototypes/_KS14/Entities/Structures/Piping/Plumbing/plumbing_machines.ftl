@@ -44,7 +44,7 @@ ent-PlumbingSynthesizer = plumbing synthesizer
     .desc = A powered synthesizer that produces chosen reagents for the plumbing network.
 
 # Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\plumbing_machines.yml
-ent-PlumbingSynthesizerWater = Plumbing Synthesizer
+ent-PlumbingSynthesizerWater = plumbing synthesizer
     .desc = A synthesizer that produces water for the plumbing network.
     .suffix = Water
 
@@ -135,12 +135,12 @@ ent-PlumbingSynthesizerAlt2 = plumbing synthesizer
     .desc = A powered synthesizer that produces chosen reagents for the plumbing network.
 
 # Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\plumbing_machines.yml
-ent-PlumbingSynthesizerWaterAlt1 = Plumbing Synthesizer
+ent-PlumbingSynthesizerWaterAlt1 = plumbing synthesizer
     .desc = A synthesizer that produces water for the plumbing network.
     .suffix = Water
 
 # Resources\Prototypes\_KS14\Entities\Structures\Piping\Plumbing\plumbing_machines.yml
-ent-PlumbingSynthesizerWaterAlt2 = Plumbing Synthesizer
+ent-PlumbingSynthesizerWaterAlt2 = plumbing synthesizer
     .desc = A synthesizer that produces water for the plumbing network.
     .suffix = Water
 
