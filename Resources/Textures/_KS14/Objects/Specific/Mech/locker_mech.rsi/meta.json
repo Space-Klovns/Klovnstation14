@@ -1,7 +1,7 @@
 {
   "version": 1,
   "license": "CC-BY-SA-3.0",
-  "copyright": "Locker mech sprites from SurfShack13 at https://github.com/peppyrmynt/SurfShack13/blob/3050977f6a2cd9874df761e168c8a8c932fbd2ec/surfshack13/icons/mob/rideables/long_mechs.dmi",
+  "copyright": "Locker mech sprites from SurfShack13 at https://github.com/peppyrmynt/SurfShack13/blob/3050977f6a2cd9874df761e168c8a8c932fbd2ec/surfshack13/icons/mob/rideables/long_mechs.dmi; frame sprite sprited by LaCumbiaDelCoronavirus for Klovnstation",
   "size": {
     "x": 32,
     "y": 48
@@ -13,6 +13,9 @@
     },
     {
       "name": "lockermech-open"
+    },
+    {
+      "name": "lockermech-frame"
     }
   ]
 }

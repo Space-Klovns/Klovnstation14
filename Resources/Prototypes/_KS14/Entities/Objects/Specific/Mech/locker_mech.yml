@@ -65,7 +65,7 @@
   components:
   - type: Sprite
     sprite: _KS14/Objects/Specific/Mech/locker_mech.rsi
-    state: lockermech-open
+    state: lockermech-frame
     noRot: true
   - type: Construction
     graph: KsLockerMech
