@@ -77,7 +77,7 @@ public sealed partial class RCDSystem : EntitySystem
     private static readonly ProtoId<TagPrototype> CatwalkTag = "Catwalk";
 
     private HashSet<EntityUid> _intersectingEntities = new();
-    private AtmosPipeLayer _currentLayer = AtmosPipeLayer.Primary; // Starlight: RPD
+    /* private AtmosPipeLayer _currentLayer = AtmosPipeLayer.Primary; */ // KS14: removed, the layer now travels with each operation
 
     // Goob
     /// <summary>
@@ -205,6 +205,7 @@ public sealed partial class RCDSystem : EntitySystem
         if (rcd.LastKnownEyeRotation != ev.EyeRotation)
         {
             rcd.LastKnownEyeRotation = ev.EyeRotation;
+            Dirty(uid, rcd); // KS14: confirm the accepted rotation so the client stops resending it
         }
     }
 
@@ -286,27 +287,28 @@ public sealed partial class RCDSystem : EntitySystem
         var position = _mapSystem.TileIndicesFor(gridUid.Value, mapGrid, location);
 
         // Starlight Start
+        var currentLayer = AtmosPipeLayer.Primary; // KS14: layer for this operation, not shared system state
         if ((component.IsRpd || component.IsRPLD /* KS14: RPLD layer placement */) && prototype.HasLayers)
         {
             var tileSize = mapGrid.TileSize;
-            var tileCenter = new Vector2(tile.X + tileSize / 2, tile.Y + tileSize / 2);
-            var mouseCoordsDiff = location /* KS14: args.ClickLocation -> location, in the same grid's frame as tile */.Position - tileCenter - new Vector2(0.5f, 0.5f);
+            var tileCenter = new Vector2(tile.X + tileSize / 2f, tile.Y + tileSize / 2f); // KS14: always float division
+            var mouseCoordsDiff = location /* KS14: args.ClickLocation -> location, in the same grid's frame as tile */.Position - tileCenter; // KS14: tileCenter already includes the half tile
             var mouseDeadzoneRadius = 0.25f;
 
-            _currentLayer = AtmosPipeLayer.Primary;
+            currentLayer = AtmosPipeLayer.Primary;
 
             switch (component.CurrentMode)
             {
                 case RpdMode.Primary:
-                    _currentLayer = AtmosPipeLayer.Primary;
+                    currentLayer = AtmosPipeLayer.Primary;
                     break;
 
                 case RpdMode.Secondary:
-                    _currentLayer = AtmosPipeLayer.Secondary;
+                    currentLayer = AtmosPipeLayer.Secondary;
                     break;
 
                 case RpdMode.Tertiary:
-                    _currentLayer = AtmosPipeLayer.Tertiary;
+                    currentLayer = AtmosPipeLayer.Tertiary;
                     break;
 
                 case RpdMode.Free:
@@ -318,7 +320,7 @@ public sealed partial class RCDSystem : EntitySystem
                         var eyeRotation = new Angle(component.LastKnownEyeRotation.Value);
                         var direction = (angle + eyeRotation + gridRotation + Math.PI / 2).GetCardinalDir();
 
-                        _currentLayer = (direction == Direction.North || direction == Direction.East)
+                        currentLayer = (direction == Direction.North || direction == Direction.East)
                             ? AtmosPipeLayer.Secondary
                             : AtmosPipeLayer.Tertiary;
                     }
@@ -327,7 +329,7 @@ public sealed partial class RCDSystem : EntitySystem
         }
         // Starlight End
 
-        if (!IsRCDOperationStillValid(uid, component, gridUid.Value, mapGrid, tile, position, args.Target, args.User))
+        if (!IsRCDOperationStillValid(uid, component, gridUid.Value, mapGrid, tile, position, args.Target, args.User, pipeLayer: currentLayer))
             return;
 
         if (!_net.IsServer)
@@ -397,6 +399,7 @@ public sealed partial class RCDSystem : EntitySystem
             GetNetEntity(gridUid.Value),
             component.ConstructionDirection,
             component.ProtoId,
+            currentLayer, // KS14: carry the layer with the operation
             cost,
             GetNetEntity(effect));
         var doAfterArgs = new DoAfterArgs(EntityManager, user, delay, ev, uid, target: args.Target, used: uid)
@@ -441,7 +444,7 @@ public sealed partial class RCDSystem : EntitySystem
         var tile = _mapSystem.GetTileRef(gridUid, mapGrid, location);
         var position = _mapSystem.TileIndicesFor(gridUid, mapGrid, location);
 
-        if (!IsRCDOperationStillValid(uid, component, gridUid, mapGrid, tile, position, args.Event.Direction, args.Event.Target, args.Event.User))
+        if (!IsRCDOperationStillValid(uid, component, gridUid, mapGrid, tile, position, args.Event.Direction, args.Event.Target, args.Event.User, pipeLayer: args.Event.PipeLayer /* KS14: layer carried by the do-after */))
             args.Cancel();
     }
 
@@ -470,13 +473,13 @@ public sealed partial class RCDSystem : EntitySystem
         var position = _mapSystem.TileIndicesFor(gridUid, mapGrid, location);
 
         // Ensure the RCD operation is still valid
-        if (!IsRCDOperationStillValid(uid, component, gridUid, mapGrid, tile, position, args.Direction, args.Target, args.User))
+        if (!IsRCDOperationStillValid(uid, component, gridUid, mapGrid, tile, position, args.Direction, args.Target, args.User, pipeLayer: args.PipeLayer /* KS14: layer carried by the do-after */))
         {
             return;
         }
 
         // Finalize the operation (this should handle prediction properly)
-        FinalizeRCDOperation(uid, component, gridUid, mapGrid, tile, position, args.Direction, args.Target, args.User);
+        FinalizeRCDOperation(uid, component, gridUid, mapGrid, tile, position, args.Direction, args.PipeLayer /* KS14: layer carried by the do-after */, args.Target, args.User);
 
         // Play audio and consume charges
         _audio.PlayPredicted(component.SuccessSound, uid, args.User);
@@ -559,13 +562,13 @@ public sealed partial class RCDSystem : EntitySystem
 
     #region Entity construction/deconstruction rule checks
 
-    public bool IsRCDOperationStillValid(EntityUid uid, RCDComponent component, EntityUid gridUid, MapGridComponent mapGrid, TileRef tile, Vector2i position, EntityUid? target, EntityUid user, bool popMsgs = true)
+    public bool IsRCDOperationStillValid(EntityUid uid, RCDComponent component, EntityUid gridUid, MapGridComponent mapGrid, TileRef tile, Vector2i position, EntityUid? target, EntityUid user, bool popMsgs = true, AtmosPipeLayer? pipeLayer = null /* KS14: layer being previewed/placed */)
     {
         UpdateCachedPrototype(uid, component); // Starlight
-        return IsRCDOperationStillValid(uid, component, gridUid, mapGrid, tile, position, component.ConstructionDirection, target, user, popMsgs);
+        return IsRCDOperationStillValid(uid, component, gridUid, mapGrid, tile, position, component.ConstructionDirection, target, user, popMsgs, pipeLayer);
     }
 
-    public bool IsRCDOperationStillValid(EntityUid uid, RCDComponent component, EntityUid gridUid, MapGridComponent mapGrid, TileRef tile, Vector2i position, Direction direction, EntityUid? target, EntityUid user, bool popMsgs = true)
+    public bool IsRCDOperationStillValid(EntityUid uid, RCDComponent component, EntityUid gridUid, MapGridComponent mapGrid, TileRef tile, Vector2i position, Direction direction, EntityUid? target, EntityUid user, bool popMsgs = true, AtmosPipeLayer? pipeLayer = null /* KS14: layer being previewed/placed */)
     {
         var prototype = ProtoMan.Index(component.ProtoId);
 
@@ -605,7 +608,7 @@ public sealed partial class RCDSystem : EntitySystem
         {
             case RcdMode.ConstructTile:
             case RcdMode.ConstructObject:
-                return IsConstructionLocationValid(uid, component, gridUid, mapGrid, tile, position, direction, user, popMsgs);
+                return IsConstructionLocationValid(uid, component, gridUid, mapGrid, tile, position, direction, user, popMsgs, pipeLayer); // KS14: pipeLayer
             case RcdMode.Deconstruct:
                 return IsDeconstructionStillValid(uid, component, tile, target, user, popMsgs); // Starlight Edit: Added ``component``
         }
@@ -613,7 +616,7 @@ public sealed partial class RCDSystem : EntitySystem
         return false;
     }
 
-    private bool IsConstructionLocationValid(EntityUid uid, RCDComponent component, EntityUid gridUid, MapGridComponent mapGrid, TileRef tile, Vector2i position, Direction direction, EntityUid user, bool popMsgs = true)
+    private bool IsConstructionLocationValid(EntityUid uid, RCDComponent component, EntityUid gridUid, MapGridComponent mapGrid, TileRef tile, Vector2i position, Direction direction, EntityUid user, bool popMsgs = true, AtmosPipeLayer? pipeLayer = null /* KS14: layer being previewed/placed */)
     {
         UpdateCachedPrototype(uid, component); // Starlight
 
@@ -706,6 +709,48 @@ public sealed partial class RCDSystem : EntitySystem
             && liquidPumpProto.TryGetComponent(out liquidPumpComponent, _entityManager.ComponentFactory);
         var foundSource = false;
         // KS14 end
+        // KS14 start: resolve the actual entity prototype and layer for pipe overlap checks
+        var selectedLayer = pipeLayer ?? component.CurrentMode switch
+        {
+            RpdMode.Secondary => AtmosPipeLayer.Secondary,
+            RpdMode.Tertiary => AtmosPipeLayer.Tertiary,
+            _ => AtmosPipeLayer.Primary,
+        };
+        var constructionProtoId = ResolveConstructionPrototype(component, prototype, selectedLayer);
+        NodeContainerComponent? constructionNodeContainer = null;
+        var isPipePlacement = constructionProtoId != null
+            && ProtoMan.TryIndex<EntityPrototype>(constructionProtoId, out var constructionEntityProto)
+            && HasPipeNodes(constructionEntityProto, out constructionNodeContainer);
+
+        if (isPipePlacement)
+        {
+            var rotation = GetConstructionRotation(uid, prototype, direction);
+            foreach (var node in constructionNodeContainer!.Nodes.Values)
+            {
+                if (node is not IPipeNode pipeNode)
+                    continue;
+
+                var proposed = new PipeRestrictOverlapSystem.ProposedPipe(
+                    pipeNode.Direction,
+                    GetProposedPipeLayer(prototype, selectedLayer, pipeNode),
+                    pipeNode.Kind,
+                    rotation);
+
+                var conflict = _pipeOverlap.CheckIfWouldConflict(gridUid, position, proposed);
+                if (!Exists(conflict))
+                    continue;
+
+                // The RPD replaces a conflicting deconstructable pipe during placement.
+                if (component.IsRpd && HasComp<RCDDeconstructableComponent>(conflict.Value))
+                    continue;
+
+                if (popMsgs)
+                    _popup.PopupClient(KsPopupMessage.Create /* KS14: localize popups on the recipient */("rcd-component-cannot-build-on-occupied-tile-message"), uid, user);
+
+                return false;
+            }
+        }
+        // KS14 end
         _intersectingEntities.Clear();
         _lookup.GetLocalEntitiesIntersecting(gridUid, position, _intersectingEntities, -0.05f, LookupFlags.Uncontained);
 
@@ -731,7 +776,7 @@ public sealed partial class RCDSystem : EntitySystem
 
             // If the entity is the exact same prototype as what we are trying to build, then block it.
             // This is to prevent spamming objects on the same tile (e.g. lights)
-            if (prototype.Prototype != null && MetaData(ent).EntityPrototype?.ID == prototype.Prototype)
+            if (!isPipePlacement /* KS14: pipes may share a tile unless their nodes overlap */ && prototype.Prototype != null && MetaData(ent).EntityPrototype?.ID == prototype.Prototype)
             {
                 var isIdentical = true;
 
@@ -889,7 +934,60 @@ public sealed partial class RCDSystem : EntitySystem
 
     #region Entity construction/deconstruction
 
-    private void FinalizeRCDOperation(EntityUid uid, RCDComponent component, EntityUid gridUid, MapGridComponent mapGrid, TileRef tile, Vector2i position, Direction direction, EntityUid? target, EntityUid user)
+    // KS14 start: shared construction prototype and layer resolution for validation and finalization
+    private string? ResolveConstructionPrototype(RCDComponent component, RCDPrototype prototype, AtmosPipeLayer layer)
+    {
+        if (prototype.Prototype == null)
+            return null;
+
+        var proto = component.UseMirrorPrototype && !string.IsNullOrEmpty(prototype.MirrorPrototype)
+            ? prototype.MirrorPrototype
+            : prototype.Prototype;
+
+        if ((component.IsRpd || component.IsRPLD) && prototype.HasLayers
+            && ProtoMan.TryIndex<EntityPrototype>(proto, out var entityProto)
+            && ProtoMan.TryGetVariantCollection<EntityPrototype>(entityProto, out var variants)
+            && (int)layer < variants.Count)
+        {
+            proto = variants[(int)layer];
+        }
+
+        return proto;
+    }
+
+    private Angle GetConstructionRotation(EntityUid uid, RCDPrototype prototype, Direction direction)
+    {
+        return prototype.Rotation switch
+        {
+            RcdRotation.Fixed => Angle.Zero,
+            RcdRotation.Camera => Transform(uid).LocalRotation,
+            RcdRotation.User => direction.ToAngle(),
+            _ => Angle.Zero,
+        };
+    }
+
+    private static AtmosPipeLayer GetProposedPipeLayer(RCDPrototype prototype, AtmosPipeLayer selectedLayer, IPipeNode pipeNode)
+    {
+        // Layered variants are synced to the selected layer when spawned; fixed multi-layer devices keep per-node layers.
+        return prototype.HasLayers ? selectedLayer : pipeNode.Layer;
+    }
+
+    private bool HasPipeNodes(EntityPrototype prototype, out NodeContainerComponent? nodeContainer)
+    {
+        if (!prototype.TryGetComponent<NodeContainerComponent>(out nodeContainer, _entityManager.ComponentFactory))
+            return false;
+
+        foreach (var node in nodeContainer.Nodes.Values)
+        {
+            if (node is IPipeNode)
+                return true;
+        }
+
+        return false;
+    }
+    // KS14 end
+
+    private void FinalizeRCDOperation(EntityUid uid, RCDComponent component, EntityUid gridUid, MapGridComponent mapGrid, TileRef tile, Vector2i position, Direction direction, AtmosPipeLayer layer /* KS14: layer carried by the operation */, EntityUid? target, EntityUid user)
     {
         if (!_net.IsServer)
             return;
@@ -911,30 +1009,12 @@ public sealed partial class RCDSystem : EntitySystem
 
             case RcdMode.ConstructObject:
                 // Starlight edit Start: RPD
-                var proto = (component.UseMirrorPrototype && !string.IsNullOrEmpty(prototype.MirrorPrototype))
-                    ? prototype.MirrorPrototype
-                    : prototype.Prototype;
-
-                if ((component.IsRpd || component.IsRPLD /* KS14: RPLD layer placement */) && prototype.HasLayers)
-                {
-                    // KS14 start: resolve pipe layer variants via variant collection
-                    if (ProtoMan.TryIndex<EntityPrototype>(proto, out var entityProto) &&
-                        ProtoMan.TryGetVariantCollection<EntityPrototype>(entityProto, out var variants) &&
-                        (int)_currentLayer < variants.Count)
-                    {
-                        proto = variants[(int)_currentLayer];
-                    }
-                    // KS14 end
-                }
+                var proto = ResolveConstructionPrototype(component, prototype, layer); // KS14: shared with validation, resolves layers via variant collection
+                if (proto == null)
+                    return;
 
                 // Calculate rotation before spawn
-                var rotation = prototype.Rotation switch
-                {
-                    RcdRotation.Fixed => Angle.Zero,
-                    RcdRotation.Camera => Transform(uid).LocalRotation,
-                    RcdRotation.User => direction.ToAngle(),
-                    _ => Angle.Zero // Fallback
-                };
+                var rotation = GetConstructionRotation(uid, prototype, direction); // KS14: shared with validation
 
                 // For RPD's, if overlapping existing pipe, replace the pipe
                 if (component.IsRpd)
@@ -950,8 +1030,7 @@ public sealed partial class RCDSystem : EntitySystem
                             {
                                 var proposed = new PipeRestrictOverlapSystem.ProposedPipe(
                                     pipeNode.Direction,
-                                    // KS14: only atmospherics pipes can be layered, everything else sits on its own layer
-                                    pipeNode.Kind == PipeNodeKind.Atmospherics ? _currentLayer : pipeNode.Layer,
+                                    GetProposedPipeLayer(prototype, layer, pipeNode), // KS14: layered variants use the operation's layer
                                     pipeNode.Kind /* KS14: plumbing node separation */,
                                     rotation
                                 );
@@ -1070,6 +1149,9 @@ public sealed partial class RCDDoAfterEvent : DoAfterEvent
     public ProtoId<RCDPrototype> StartingProtoId { get; private set; }
 
     [DataField]
+    public AtmosPipeLayer PipeLayer { get; private set; } // KS14: layer selected for this operation
+
+    [DataField]
     public int Cost { get; private set; } = 1;
 
     [DataField("fx")]
@@ -1083,6 +1165,7 @@ public sealed partial class RCDDoAfterEvent : DoAfterEvent
         Direction direction,
         ProtoId<RCDPrototype>
         startingProtoId,
+        AtmosPipeLayer pipeLayer, // KS14: layer selected for this operation
         int cost,
         NetEntity? effect = null)
     {
@@ -1090,6 +1173,7 @@ public sealed partial class RCDDoAfterEvent : DoAfterEvent
         TargetGridId = targetGridId;
         Direction = direction;
         StartingProtoId = startingProtoId;
+        PipeLayer = pipeLayer;
         Cost = cost;
         Effect = effect;
     }

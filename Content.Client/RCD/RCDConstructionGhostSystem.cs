@@ -129,7 +129,7 @@ public sealed partial class RCDConstructionGhostSystem : EntitySystem
         // If the placer has not changed, exit
         // Starlight edit Start
         if (heldEntity == placerEntity &&
-            prototype == placerProto &&
+            IsSamePlacedPrototype(prototype, placerProto) /* KS14: layered ghost variants keep the base prototype */ &&
             _placementManager.CurrentPermission?.PlacementOption == desiredMode)
             // Starlight edit End
             return;
@@ -148,4 +148,31 @@ public sealed partial class RCDConstructionGhostSystem : EntitySystem
         _placementManager.Clear();
         _placementManager.BeginPlacing(newObjInfo);
     }
+
+    // KS14 start: the layered placement mode rewrites CurrentPermission.EntityType to a variant, so compare against the base series.
+    private bool IsSamePlacedPrototype(string? prototype, string? placedPrototype)
+    {
+        if (prototype == placedPrototype)
+            return true;
+
+        if (prototype == null || placedPrototype == null)
+            return false;
+
+        if (!ProtoMan.TryIndex<EntityPrototype>(prototype, out var baseProto)
+            || !ProtoMan.TryIndex<EntityPrototype>(placedPrototype, out var placedProto)
+            || !ProtoMan.TryGetVariantCollection<EntityPrototype>(baseProto, out var variants))
+        {
+            return false;
+        }
+
+        foreach (var variant in variants)
+        {
+            if (variant.Id == placedProto.ID)
+                return true;
+        }
+
+        return false;
+    }
+    // KS14 end
+
 }

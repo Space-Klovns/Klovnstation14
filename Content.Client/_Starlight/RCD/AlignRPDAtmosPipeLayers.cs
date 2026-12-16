@@ -52,8 +52,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
     private const float GuideOffset = 0.21875f;
 
     private EntityCoordinates _mouseCoordsRaw = default;
-    private static AtmosPipeLayer _currentLayer = AtmosPipeLayer.Primary;
-    private static float? _currentEyeRotation = null;
+    private AtmosPipeLayer _currentLayer = AtmosPipeLayer.Primary; // KS14: per placement instance, not static
     private Color _guideColor = new(0, 0, 0.5785f);
 
     public AlignRPDAtmosPipeLayers(PlacementManager pMan) : base(pMan)
@@ -249,7 +248,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
             _currentLayer = newLayer;
 
         if (rcd.CurrentMode == RpdMode.Free)
-            UpdateEyeRotation(heldEntity.Value, _eyeManager.CurrentEye.Rotation);
+            UpdateEyeRotation(heldEntity.Value, rcd, _eyeManager.CurrentEye.Rotation); // KS14: compare against the synced value
 
         UpdatePlacer(_currentLayer);
     }
@@ -257,13 +256,13 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
     // Since player eye rotation isn't networked and there is a comment warning against doing so,
     // we need a way of sending current eye rotation to the rpd for correct layer placement.
     // I'm sure there's a better solution for this but I haven't found it
-    private void UpdateEyeRotation(EntityUid heldEntity, Angle eyeRotation)
+    private void UpdateEyeRotation(EntityUid heldEntity, RCDComponent rcd, Angle eyeRotation)
     {
-        if (_currentEyeRotation != eyeRotation.Theta)
-        {
-            _currentEyeRotation = (float)eyeRotation.Theta;
-            _entityNetwork.SendSystemNetworkMessage(new RPDEyeRotationEvent(_entityManager.GetNetEntity(heldEntity), _currentEyeRotation));
-        }
+        // KS14 start: keep sending until the server confirms the rotation, so a new RPD or a dropped early event still works
+        var rotation = (float)eyeRotation.Theta;
+        if (rcd.LastKnownEyeRotation != rotation)
+            _entityNetwork.SendSystemNetworkMessage(new RPDEyeRotationEvent(_entityManager.GetNetEntity(heldEntity), rotation));
+        // KS14 end
     }
 
     private void UpdatePlacer(AtmosPipeLayer layer)
@@ -359,7 +358,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
         var target = screen.GetClickedEntity(_transformSystem.ToMapCoordinates(_mouseCoordsRaw));
 
         // Determine if the RCD operation is valid or not
-        if (!_rcdSystem.IsRCDOperationStillValid(heldEntity.Value, rcd, gridUid.Value, mapGrid, tile, posVector, target, player.Value, false))
+        if (!_rcdSystem.IsRCDOperationStillValid(heldEntity.Value, rcd, gridUid.Value, mapGrid, tile, posVector, target, player.Value, false, _currentLayer /* KS14: check overlap on the ghost's layer */))
             return false;
 
         return true;

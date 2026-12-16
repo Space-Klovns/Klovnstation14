@@ -13,6 +13,7 @@ using Content.Shared.RCD.Components;
 using Content.Shared.Verbs;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Plumbing;
@@ -168,4 +169,82 @@ public sealed class RpldLayerPlacementTest : InteractionTest
             }
         });
     }
+
+    private async Task SelectRpldRecipeAndMode(EntityUid rpldUid, string basePrototype, RpdMode targetMode)
+    {
+        ProtoId<RCDPrototype> settingId = default;
+        await Server.WaitPost(() =>
+        {
+            var component = SEntMan.GetComponent<RCDComponent>(rpldUid);
+            settingId = component.AvailablePrototypes
+                .Single(id => ProtoMan.Index(id).Prototype == basePrototype);
+        });
+        await SetRpldRecipeAndMode(rpldUid, settingId, targetMode);
+    }
+
+    [Test]
+    public async Task RpldPlacesPerpendicularStraightDuctOnSameTile()
+    {
+        var rpld = await PlaceInHands(RpldPrototype);
+        var rpldUid = ToServer(rpld);
+        await SelectRpldRecipeAndMode(rpldUid, "PlumbingDuctStraight", RpdMode.Primary);
+
+        var tile = Transform.WithEntityId(new EntityCoordinates(SPlayer, new Vector2(0, 1)), MapData.Grid);
+        await SetTile(PlatingRCD, SEntMan.GetNetCoordinates(tile), MapData.Grid);
+
+        EntityUid existing = default;
+        await Server.WaitPost(() =>
+        {
+            existing = SEntMan.SpawnEntity("PlumbingDuctStraight", tile);
+            Transform.SetLocalRotation(existing, Angle.FromDegrees(90));
+        });
+        await RunTicks(3);
+
+        var before = new HashSet<EntityUid>();
+        await Server.WaitPost(() => before.UnionWith(SEntMan.GetEntities()));
+        await Interact(null, tile);
+
+        await Server.WaitAssertion(() =>
+        {
+            var added = SEntMan.GetEntities()
+                .Where(uid => !before.Contains(uid)
+                    && SEntMan.TryGetComponent<MetaDataComponent>(uid, out var meta)
+                    && meta.EntityPrototype?.ID == "PlumbingDuctStraight")
+                .ToList();
+            Assert.That(added, Has.Count.EqualTo(1),
+                "The RPLD should place a perpendicular straight duct on a tile that already has one.");
+            Assert.That(SEntMan.EntityExists(existing), Is.True,
+                "The existing perpendicular duct must stay when the new duct does not overlap it.");
+        });
+    }
+
+    [Test]
+    public async Task RpldRejectsOverlappingDuctOnSameLayer()
+    {
+        var rpld = await PlaceInHands(RpldPrototype);
+        var rpldUid = ToServer(rpld);
+        await SelectRpldRecipeAndMode(rpldUid, "PlumbingDuctStraight", RpdMode.Primary);
+
+        var tile = Transform.WithEntityId(new EntityCoordinates(SPlayer, new Vector2(0, 1)), MapData.Grid);
+        await SetTile(PlatingRCD, SEntMan.GetNetCoordinates(tile), MapData.Grid);
+
+        await Server.WaitPost(() => SEntMan.SpawnEntity("PlumbingDuctBend", tile));
+        await RunTicks(3);
+
+        var before = new HashSet<EntityUid>();
+        await Server.WaitPost(() => before.UnionWith(SEntMan.GetEntities()));
+        await Interact(null, tile);
+
+        await Server.WaitAssertion(() =>
+        {
+            var added = SEntMan.GetEntities()
+                .Where(uid => !before.Contains(uid)
+                    && SEntMan.TryGetComponent<MetaDataComponent>(uid, out var meta)
+                    && meta.EntityPrototype?.ID == "PlumbingDuctStraight")
+                .ToList();
+            Assert.That(added, Is.Empty,
+                "The RPLD should not place a duct whose pipe direction overlaps an anchored duct on the same layer.");
+        });
+    }
+
 }

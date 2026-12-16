@@ -35,10 +35,16 @@ that way, and what is still open. Player-facing behaviour is described by the gu
   (`±0.15625` diagonal); machine variants vary a smaller `Sprite.offset` (`±0.0625`). Duct offsets are large enough
   to read clearly on the floor.
 - `AlignRPDAtmosPipeLayers` copies the selected variant's `SpriteComponent.Offset` onto the placement overlay after
-  rebuilding its texture list, so the RPLD ghost shows the layer offset.
+  rebuilding its texture list, so the RPLD ghost shows the layer offset. In Free mode the client sends its eye
+  rotation until the server's networked `LastKnownEyeRotation` confirms it, so a new RPD or a dropped early event
+  still places on the layer shown by the ghost.
 - RPLD layer placement is gated on `IsRpd || IsRPLD` in `RCDSystem`, `AlignRPDAtmosPipeLayers` and
   `RCDConstructionGhostSystem`; plain RCDs get no layer UI. The layer variant is resolved through
-  `IPrototypeManager.TryGetVariantCollection` in both client ghost and server spawn.
+  `IPrototypeManager.TryGetVariantCollection` in both client ghost and server spawn. The selected layer travels
+  with the `RCDDoAfterEvent`, so delayed operations keep their own layer.
+- RPD and RPLD placement validates pipe/duct entities by node direction, layer and network kind instead of whole
+  entity identity: perpendicular pipes or ducts can share a tile, and pipes on different layers do not block each
+  other. The RPD replaces an overlapping deconstructable pipe; the RPLD refuses an overlapping duct.
 - `RotatableSystem.Flip` preserves the source entity's current pipe layer when replacing a flippable layered device
   with its mirror prototype.
 
