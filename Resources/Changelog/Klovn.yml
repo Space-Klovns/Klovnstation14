@@ -3187,3 +3187,403 @@ Entries:
         pass through your own side.
   id: 282
   time: '2026-11-27T19:18:35.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Added the DeForest first aid station, ported from /tg/station. Stick
+        your hand in to slowly heal minor injuries and blood loss, or grab some
+        gauze from it. Treatment is limited per ID card and recovers over time.
+        The board can be ordered from cargo.
+  id: 283
+  time: '2026-12-03T06:08:34.0000000+00:00'
+- author: JoeHammad
+  changes:
+    - type: Add
+      message: Added a new end round sound
+  id: 284
+  time: '2026-12-07T05:36:21.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Fixed the game keeping everything from your previous connection in
+        memory each time you reconnected.
+  id: 285
+  time: '2026-12-07T06:38:11.0000000+00:00'
+- author: JoeHammad
+  changes:
+    - type: Add
+      message: >-
+        Added departmental armbands, secoffs can choose whichever in their
+        loadout
+  id: 286
+  time: '2026-12-08T17:25:01.0000000+00:00'
+- author: FrauZj
+  changes:
+    - type: Fix
+      message: >-
+        tgui progress bars have smooth rounded corners again instead of showing
+        the fill colour at the corners.
+    - type: Fix
+      message: >-
+        Inserting an item through a machine's UI button no longer plays the
+        sound twice.
+    - type: Fix
+      message: >-
+        Ejecting from the ID console, chem master, reagent dispenser, fax,
+        access overrider and nuke now plays a sound for the person pressing the
+        button.
+  id: 287
+  time: '2026-12-09T14:13:58.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        The M90 GL is now equipped with a functioning underbarrel grenade
+        launcher.
+  id: 288
+  time: '2026-12-09T14:26:03.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Tweak
+      message: TTS now SHOULD filter out all bad symbols.
+  id: 289
+  time: '2026-12-11T07:08:49.0000000+00:00'
+- author: FrauZj
+  changes:
+    - type: Tweak
+      message: Ported better doafter popup from upstream.
+  id: 290
+  time: '2026-12-11T15:36:12.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Tweak
+      message: >-
+        S.P.A.M. ore tasks now count ore bagged while you carry the S.P.A.M. It
+        no longer has to be clipped to the ore bag.
+    - type: Fix
+      message: >-
+        Ore can no longer be counted again for S.P.A.M. tasks by taking it out
+        of the bag and bagging it again. Ore counts only the first time it is
+        bagged, so track the task before you start mining.
+  id: 291
+  time: '2026-12-11T15:36:51.0000000+00:00'
+- author: rumaks-xyz
+  changes:
+    - type: Tweak
+      message: Reagent vapor in gas tanks can now be inhaled through internals
+  id: 292
+  time: '2026-12-11T15:37:37.0000000+00:00'
+- author: FrauZj
+  changes:
+    - type: Tweak
+      message: Ammonia + Oxygen burn reaction now only happens at 300kpa or higher
+  id: 293
+  time: '2026-12-11T15:38:30.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Add
+      message: >-
+        Surgeons can tend physical wounds and burns with a hemostat during
+        surgery; it keeps going until the wound is healed. Wirecutters work too,
+        but slower.
+    - type: Add
+      message: >-
+        Advanced surgical tools (advanced laser scalpel, mechanical pinches,
+        searing tool) can be researched. They work twice as fast, and the
+        pinches can mend poisoning.
+    - type: Add
+      message: >-
+        Added the surgical omnitool, every surgical tool in one, also
+        researchable.
+    - type: Add
+      message: >-
+        Syndicate corpsmen start with a faster syndicate surgical omnitool that
+        can mend poisoning.
+    - type: Add
+      message: Alien surgical tools, four times as fast, can be found in salvage.
+    - type: Add
+      message: Medical cyborgs start with a surgery module.
+    - type: Tweak
+      message: Syndicate surgical tools are as fast as advanced ones.
+    - type: Tweak
+      message: >-
+        Surgical tool sounds play when a step starts, and cauterising makes a
+        sound when it finishes.
+  id: 294
+  time: '2026-12-11T16:30:17.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Tweak
+      message: >-
+        Armour reduces each type of damage by a flat amount per hit as well as
+        by a percentage. Fire, cold, caustic and radiation still get through.
+  id: 295
+  time: '2026-12-12T06:15:29.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Add
+      message: Spilled ammonia burns like welding fuel once it is hot enough.
+  id: 296
+  time: '2026-12-12T06:15:59.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Tweak
+      message: >-
+        Ammo now uses real calibre names: 12.7x99mm, 12 gauge, 9x19mm,
+        7.62x39mm, 5.56x45mm and 7.62x51mm.
+    - type: Tweak
+      message: 7.62x51mm hits much harder and pierces armour.
+    - type: Add
+      message: >-
+        Added the 5.7x28mm round. The Head of Security's locker now has a WT550
+        chambered for it, with two spare magazines.
+    - type: Tweak
+      message: The Hristov now takes a 5-round magazine.
+    - type: Fix
+      message: >-
+        Laser bolts from the laser carbine, retro laser blaster and antique
+        laser gun go through glass like other lasers, but still hit a window you
+        aim at.
+    - type: Add
+      message: >-
+        Riot armour, security hardsuits, riot shields and switched-on energy
+        shields make you immune to shoves.
+    - type: Tweak
+      message: >-
+        The protolathe can print the laser carbine, advanced laser pistol and
+        temperature gun once researched.
+    - type: Tweak
+      message: >-
+        The autolathe can't link to the ore silo, but can print loose 9x19mm,
+        .45 magnum and improvised shotgun shells.
+    - type: Tweak
+      message: Improvised shotgun shells are cheaper to craft by hand.
+    - type: Add
+      message: >-
+        The Desert Eagle is in the uplink for 45 TC, and its magazines for 10
+        TC.
+    - type: Tweak
+      message: Flat resistances should feel better now
+  id: 297
+  time: '2026-12-12T06:51:59.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Add
+      message: >-
+        Items can be on top of or under tables and walls depending on how they
+        got there; things stuck in walls can be pulled out.
+    - type: Add
+      message: Steps that let you walk up onto tables.
+    - type: Tweak
+      message: Tables collide on their top only, and rows of tables collide as one.
+    - type: Tweak
+      message: People standing on tables or steps are drawn raised.
+    - type: Fix
+      message: The lawnmower draws over its rider unless facing north.
+    - type: Fix
+      message: Emagged lawnmowers no longer knock other lawnmower riders off.
+    - type: Fix
+      message: You can no longer shoot out of a stealth box.
+    - type: Fix
+      message: Stealthed things no longer leave a dark shadow.
+  id: 298
+  time: '2026-12-12T14:21:56.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Add
+      message: >-
+        Pills now deliver their full dose into the blood, and can hold up to
+        40u.
+    - type: Add
+      message: >-
+        The ChemMaster remembers your pill, bottle and label settings, accepts
+        jugs, and can relabel the inserted container.
+    - type: Add
+      message: >-
+        Health analyzers list the chemicals in a patient's blood and stomach,
+        and warn of overdoses.
+    - type: Add
+      message: >-
+        Medbay gets the medical syringe gun (CMO and chemistry lockers, and
+        research). It fires ordinary syringes that inject on hit and keep
+        dripping; hardsuits stop them.
+    - type: Add
+      message: Traitors can buy a pocketable syringe gun and a poison kit.
+    - type: Add
+      message: The CMO gets a box of pax syringes.
+    - type: Add
+      message: Smoke machine, buildable from research.
+    - type: Tweak
+      message: Mini syringes are gone; syringe guns take normal syringes.
+    - type: Tweak
+      message: Pax, histamine, norepinephric acid and hemorrhinol rebalanced.
+    - type: Tweak
+      message: Reagent smoke spreads twice as fast.
+    - type: Tweak
+      message: 240u containers take 2x3 in bags, buckets 3x3, shakers 1x2.
+    - type: Tweak
+      message: >-
+        The medical chest rig holds two jugs, usable straight from its storage
+        window.
+    - type: Fix
+      message: Admin rejuvenate removes every chemical from the body.
+  id: 299
+  time: '2026-12-12T14:24:40.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Remove
+      message: >-
+        Temporarily removed the war theme music from the jukebox and the
+        Melstroy plushie from random plushies.
+  id: 300
+  time: '2026-12-12T22:48:30.0000000+00:00'
+- author: nabegator220
+  changes:
+    - type: Add
+      message: Folders and layer visibility menu to the mapping editor
+    - type: Fix
+      message: Escape button clientside error in the mapping editor
+  id: 301
+  time: '2026-12-13T12:53:54.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Tweak
+      message: >-
+        5.56x45mm and 7.62x39mm rounds no longer penetrate armour and deal less
+        damage.
+    - type: Tweak
+      message: .25 caseless rounds penetrate armour slightly more.
+    - type: Tweak
+      message: The Head of Security's weapon spawner now gives the 5.7x28mm WT550.
+    - type: Tweak
+      message: >-
+        The Hristov sniper bundle is bigger and comes with two spare magazines
+        instead of loose ammo.
+  id: 302
+  time: '2026-12-13T15:18:51.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Tweak
+      message: >-
+        Being shoved or thrown onto a table, or thrown into a wall, briefly
+        stuns you as well as knocking you down.
+    - type: Tweak
+      message: >-
+        Getting hit by a thrown body briefly stuns you and makes you drop what
+        you're holding.
+    - type: Add
+      message: Shoves and unarmed punches now have their own attack animations.
+    - type: Tweak
+      message: The captain's sabre has a new (old) hit sound.
+    - type: Tweak
+      message: The do-after progress bar sits closer to the head.
+    - type: Tweak
+      message: Surgery can only be started on someone lying down.
+  id: 303
+  time: '2026-12-14T01:18:41.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Add
+      message: >-
+        All planetmaps now wrap around: walk far enough in one direction and you
+        come back from the other side!
+    - type: Tweak
+      message: >-
+        On a planet station, loneop arrives on foot near the station instead of
+        by shuttle.
+    - type: Tweak
+      message: Planetmaps like lava and ice FINALLY have lower pressure.
+  id: 304
+  time: '2026-12-14T11:38:29.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Vehicles pin people lying under them or pushed into a wall; resist to
+        get out, or have someone pull you free.
+    - type: Add
+      message: >-
+        Armbands now attach to jumpsuits and show on them. Jumpsuits hold up to
+        three accessories, and you can put one on someone else.
+    - type: Add
+      message: A new F7 admin menu with round, players and bans pages.
+    - type: Add
+      message: >-
+        The temperature gate is now the threshold gate, and can gate on
+        temperature, pressure or both.
+    - type: Add
+      message: A vote for the next gamemode opens when the round ends.
+    - type: Add
+      message: >-
+        Shuttles can be heard from far away when they jump to FTL and when they
+        arrive.
+    - type: Add
+      message: New sounds for the recycler, vending machines and gas pumps.
+    - type: Tweak
+      message: >-
+        Item descriptions describe the thing; numbers and rules are in the
+        examine text.
+    - type: Tweak
+      message: Grenade timers are 3 seconds, and show their time when held.
+    - type: Tweak
+      message: Planet maps generate without stutter.
+    - type: Tweak
+      message: The TEG's thermal efficiency is raised from 0.1 to 0.65.
+    - type: Fix
+      message: The atmospheric shield generator comes apart into a frame its own size.
+    - type: Fix
+      message: Ejecting a canister's tank closes its valve first.
+    - type: Fix
+      message: Liquid moved through plumbing and fluid ports keeps its temperature.
+    - type: Fix
+      message: Plasma cutter bolts always prime gibtonite.
+    - type: Fix
+      message: Space cleaner dissolves trash.
+    - type: Fix
+      message: >-
+        Rats and mice are crushed by closing blast doors and shutters instead of
+        jamming them.
+    - type: Fix
+      message: Mech energy updates while the battery charges.
+    - type: Fix
+      message: A mob on a table has its shadow on the table.
+    - type: Fix
+      message: Pickup sounds no longer play when an item moves between hands or bags.
+    - type: Fix
+      message: Automated vendors make sounds when you buy something.
+    - type: Fix
+      message: Glowing machine parts are hidden by what is drawn over them.
+    - type: Fix
+      message: Mira's camera routers and Saltern's AI job.
+    - type: Fix
+      message: Fresh gas canisters show their gas on the canister overlay.
+    - type: Add
+      message: >-
+        Plasma is a linked fluid with methane's phase behaviour, so only
+        cryogenics liquefy it; Saltern has a high-rate fluid port and plasma
+        geyser.
+    - type: Add
+      message: >-
+        Plasma cutter and direct gathering are predicted for the gatherer; rocks
+        and loot appear immediately while ore and gibtonite stay
+        server-authoritative.
+    - type: Add
+      message: >-
+        Taking or moving items out of a bag or other storage plays their pickup
+        sound; crates stay silent.
+    - type: Tweak
+      message: >-
+        Gas pumps have a continuous idle hum and active loop, and sound fades
+        cancel cleanly.
+    - type: Fix
+      message: >-
+        Examining a bane no longer changes its damage, and the Russian timer
+        readout uses the same two-decimal format.
+    - type: Fix
+      message: >-
+        An empty solution keeps the incoming reagent's temperature instead of
+        becoming 0 K.
+  id: 305
+  time: '2026-12-15T14:52:48.0000000+00:00'
