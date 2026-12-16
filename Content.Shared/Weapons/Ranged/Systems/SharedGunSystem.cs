@@ -837,7 +837,7 @@ public abstract partial class SharedGunSystem : EntitySystem
         }
 
         // KS14 start
-        if (TryComp<_KS14.PhosphorNightVision.PhosphorNightVisionGlowComponent>(entity, out var glowComponent))
+        if (TryComp<_KS14.NightVision.PhosphorNightVisionGlowComponent>(entity, out var glowComponent))
         {
             glowComponent.StartTime = Timing.CurTime;
             Dirty(entity, glowComponent);

@@ -186,6 +186,24 @@ public class KsTguiImageButton : ContainerButton
     }
 
     /// <summary>
+    ///     A live entity's sprite as the picture: its stack count, colours and layers as they are now, not its
+    ///         prototype's. Replaces <see cref="ImagePrototype"/>. The entity isn't owned: it isn't deleted with the button.
+    /// </summary>
+    public EntityUid? ImageEntity
+    {
+        get => _imagePrototype == null ? _view.Entity?.Owner : null;
+        set
+        {
+            _imagePrototype = null;
+            _view.SetPrototype(null);
+            _view.SetEntity(value);
+
+            _view.Visible = value != null;
+            RefreshImage();
+        }
+    }
+
+    /// <summary>
     ///     A texture as the picture (tgui's <c>imageSrc</c>).
     /// </summary>
     public Texture? ImageTexture

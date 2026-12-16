@@ -14,6 +14,7 @@ public static class KsPostShaderIds
     public const string Dissolve = "ks-dissolve";
     public const string DistressBeaconOutline = "ks-distress-beacon-outline";
     public const string DownFlash = "ks-down-flash";
+    public const string BluespaceTear = "ks-bluespace-tear";
 
     /// <summary>
     ///     Prefix for KsPostShaderStatusEffect's ids, which get the effect entity's id appended so that several of
@@ -46,5 +47,6 @@ public static class KsPostShaderIds
         WaveDistortion,
         Dissolve,
         DownFlash,
+        BluespaceTear,
     ];
 }

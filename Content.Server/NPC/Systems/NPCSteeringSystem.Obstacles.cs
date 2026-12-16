@@ -125,14 +125,20 @@ public sealed partial class NPCSteeringSystem
 
             if (isDoor && (component.Flags & PathFlags.Interact) != 0x0)
             {
+                // Doors on one tile are dealt with as a unit, whatever order they come in: forcing any of them is waited
+                //      out, and a door giving way beside a shut one is no reason to wait on it.
+                foreach (var breachedUid in obstacleEnts)
+                {
+                    if (_doorQuery.HasComponent(breachedUid) && _npcDoorSystem.IsBreaching(uid, breachedUid))
+                        return SteeringObstacleStatus.Continuing;
+                }
+
+                var waitingOnDoor = false;
+
                 foreach (var obstacleUid in obstacleEnts)
                 {
                     if (!_doorQuery.TryGetComponent(obstacleUid, out var doorComponent))
                         continue;
-
-                    // Forcing it already: wait for it to give.
-                    if (_npcDoorSystem.IsBreaching(uid, obstacleUid))
-                        return SteeringObstacleStatus.Continuing;
 
                     // Shutters and blast doors open from their buttons, never by hand. Prying is all that is left.
                     var openByHand = doorComponent.ClickOpen || doorComponent.BumpOpen;
@@ -142,7 +148,10 @@ public sealed partial class NPCSteeringSystem
                     //      than fall through to prying or smashing it.
                     if (doorComponent.State is DoorState.Opening or DoorState.Open ||
                         openByHand && doorComponent.State is DoorState.Closing or DoorState.Denying)
-                        return SteeringObstacleStatus.Continuing;
+                    {
+                        waitingOnDoor = true;
+                        continue;
+                    }
 
                     if (doorComponent.State != DoorState.Closed)
                         continue;
@@ -186,6 +195,10 @@ public sealed partial class NPCSteeringSystem
 
                     shutDoorUid ??= obstacleUid;
                 }
+
+                // Every door here is giving way, or shut ones are being dealt with: wait.
+                if (waitingOnDoor && shutDoorUid == null)
+                    return SteeringObstacleStatus.Continuing;
 
                 // Locked to us, bolted, unpowered or welded, with nothing to force it: fall through to prying or smashing.
             }

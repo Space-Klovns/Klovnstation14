@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.Components;
+using Content.Server._KS14.NPC.Hearing;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.NPC.Systems;
@@ -21,7 +22,6 @@ public sealed partial class NpcSensorSystem : SharedNpcSensorSystem
     public const string DisturbanceCoordinatesSensorKey = "__Sensor__Disturbance.TargetCoordinates";
 
     private readonly List<System.Numerics.Vector2> _disturbanceCentres = new();
-    private readonly HashSet<Entity<NpcSensorsComponent>> _disturbanceHearers = new();
 
     [SubscribeLocalEvent]
     private void OnTrigger(Entity<NpcDisturbOnTriggerComponent> entity, ref TriggerEvent args)
@@ -88,25 +88,65 @@ public sealed partial class NpcSensorSystem : SharedNpcSensorSystem
         if (radius <= 0f)
             return;
 
-        // On a wrapping planet, heard across an edge as well.
-        var mapCoordinates = _transformSystem.ToMapCoordinates(coordinates);
-        _planetWrapSystem.SearchCentres(mapCoordinates.MapId, mapCoordinates.Position, radius, _disturbanceCentres);
-        _disturbanceHearers.Clear();
+        var sourceMapCoordinates = _transformSystem.ToMapCoordinates(coordinates);
 
+        // On a wrapping planet, heard across an edge as well.
+        _planetWrapSystem.SearchCentres(sourceMapCoordinates.MapId, sourceMapCoordinates.Position, radius, _disturbanceCentres);
+
+        _hearers.Clear();
         foreach (var centre in _disturbanceCentres)
         {
-            _lookupSystem.GetEntitiesInRange(new MapCoordinates(centre, mapCoordinates.MapId),
+            _lookupSystem.GetEntitiesInRange(new MapCoordinates(centre, sourceMapCoordinates.MapId),
                 radius,
-                _disturbanceHearers,
+                _hearers,
                 LookupFlags.Approximate | LookupFlags.Sundries | LookupFlags.Dynamic | LookupFlags.Uncontained);
         }
 
-        foreach (var entity in _disturbanceHearers)
+        _cappedHearers.Clear();
+
+        foreach (var entity in _hearers)
         {
             if (entity.Owner == source)
                 continue;
 
-            AddEffect((entity.Owner, entity.Comp), DisturbanceCoordinatesSensorKey, coordinates);
+            // Without hearing of its own, it hears all of it, as ever: within its hearing leash, if it was given one.
+            if (!_hearingQuery.TryComp(entity.Owner, out var hearingComponent))
+            {
+                if (!_npcHomeSystem.IsWithinHearingLeash(entity.Owner, sourceMapCoordinates))
+                    continue;
+
+                AddEffect(entity.AsNullable(), DisturbanceCoordinatesSensorKey, coordinates);
+                continue;
+            }
+
+            var listener = new Entity<NpcSensorsComponent, NpcHearingComponent>(entity.Owner, entity.Comp, hearingComponent);
+            if (!Hears(listener, sourceMapCoordinates, radius, out var distanceSquared))
+                continue;
+
+            if (hearingComponent.MaxRespondingSquads > 0)
+            {
+                _cappedHearers.Add((listener, distanceSquared));
+                continue;
+            }
+
+            AddEffect(entity.AsNullable(), DisturbanceCoordinatesSensorKey, coordinates);
         }
+
+        if (_cappedHearers.Count == 0)
+            return;
+
+        // Nearest first, so the nearest squads take the places.
+        _cappedHearers.Sort(static (first, second) => first.DistanceSquared.CompareTo(second.DistanceSquared));
+
+        GatherClaims(sourceMapCoordinates);
+
+        foreach (var (listener, _) in _cappedHearers)
+        {
+            if (TryAnswer((listener.Owner, listener.Comp2), coordinates))
+                AddEffect((listener.Owner, listener.Comp1), DisturbanceCoordinatesSensorKey, coordinates);
+        }
+
+        _cappedHearers.Clear();
+        _liveClaims.Clear();
     }
 }

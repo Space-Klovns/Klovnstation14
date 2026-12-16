@@ -1,0 +1,13 @@
+# Security fixtures of the raid facility that need no wiring: fed by the containment bus.
+
+- type: entity
+  parent: TeslaGate
+  id: KsTeslaGateBusFed
+  suffix: Containment bus
+  description: A tesla gate wired into the containment bus.
+  components:
+  - type: Transform
+    anchored: true
+  - type: TeslaGate
+    enabled: true
+  - type: KsPowerBusLoad

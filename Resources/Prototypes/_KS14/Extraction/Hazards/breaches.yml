@@ -1,0 +1,13 @@
+# The edge of a breached compartment: it carries the void danger over the rows of floor that touch the hole, so NPCs
+#   keep off them. The generator sets the tiles of that area.
+- type: entity
+  id: KsRaidBreachEdge
+  categories: [ HideSpawnMenu ]
+  name: void edge
+  suffix: Raid
+  description: The brink of a hole in the floor that opens on raw bluespace.
+  components:
+  - type: Transform
+    anchored: true
+  - type: NpcTileDanger
+    dangers: Void

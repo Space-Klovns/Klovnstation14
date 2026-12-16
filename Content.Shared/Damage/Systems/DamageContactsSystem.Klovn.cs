@@ -41,7 +41,7 @@ public sealed partial class DamageContactsSystem
     /// <param name="endedUid">A source whose contact is just ending, which is still among them.</param>
     private void KsRefreshSources(EntityUid otherUid, EntityUid? startedUid = null, EntityUid? endedUid = null)
     {
-        if (!_ksPhysicsQuery.TryComp(otherUid, out var physicsComponent))
+        if (TerminatingOrDeleted(otherUid) || !_ksPhysicsQuery.TryComp(otherUid, out var physicsComponent))
             return;
 
         var contactingUids = _physics.GetContactingEntities(otherUid, physicsComponent);

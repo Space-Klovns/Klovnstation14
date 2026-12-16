@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.LineOfFire;
+using Content.Server.NPC.Components;
 using Content.Server.Examine;
 using Content.Server.Interaction;
 using Content.Server.Weapons.Ranged.Systems;
@@ -23,6 +24,27 @@ public sealed partial class NPCJukeSystem : EntitySystem
     {
         var cone = _npcLineOfFireSystem.GetShotCone(gunEntity, worstCase: true);
         return (cone.Spread, cone.Projectiles);
+    }
+
+    /// <summary>
+    ///     The ranged juke's <paramref name="weight"/> for a target <paramref name="targetDistance"/> away, once a band is
+    ///         taken into account (<see cref="NPCJukeComponent.KsMinFiringDistance"/>): none between its near edge and
+    ///         <paramref name="idealDistance"/>, so the NPC holds there; nearer than the near edge, pushed off in
+    ///         proportion to how far inside the near edge it is. Without a band, or with one whose near edge is not
+    ///         short of the ideal distance (a gun that wants it nearer), or with the target on top of it, the weight as it was.
+    /// </summary>
+    private static float KsGetBandedJukeWeight(NPCJukeComponent component, float weight, float targetDistance, float idealDistance, float steeringRadius)
+    {
+        if (component.KsMinFiringDistance is not { } minFiringDistance ||
+            minFiringDistance <= 0f ||
+            minFiringDistance >= idealDistance ||
+            targetDistance <= steeringRadius ||
+            targetDistance > idealDistance)
+            return weight;
+
+        return targetDistance < minFiringDistance
+            ? (minFiringDistance - targetDistance) / minFiringDistance
+            : 0f;
     }
 
     /// <summary>

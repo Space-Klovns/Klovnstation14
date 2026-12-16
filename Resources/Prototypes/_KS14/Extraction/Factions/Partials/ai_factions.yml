@@ -1,0 +1,61 @@
+# The upstream factions' side of KsContractor's hostility (see _KS14/ai_factions.yml): both sides must list the other.
+
+- type: !PartialOnly npcFaction
+  id: Syndicate
+  hostile:
+  - KsContractor
+  - KsRogueMachine
+
+- type: !PartialOnly npcFaction
+  id: SimpleHostile
+  hostile:
+  - KsContractor
+  - KsRogueMachine
+
+- type: !PartialOnly npcFaction
+  id: Xeno
+  hostile:
+  - KsContractor
+  - KsRogueMachine
+
+- type: !PartialOnly npcFaction
+  id: Zombie
+  hostile:
+  - KsContractor
+  - KsRogueMachine
+
+- type: !PartialOnly npcFaction
+  id: Dragon
+  hostile:
+  - KsContractor
+  - KsRogueMachine
+
+- type: !PartialOnly npcFaction
+  id: AllHostile
+  hostile:
+  - KsContractor
+  - KsRogueMachine
+
+- type: !PartialOnly npcFaction
+  id: Wizard
+  hostile:
+  - KsContractor
+  - KsRogueMachine
+
+- type: !PartialOnly npcFaction
+  id: Xenoborg
+  hostile:
+  - KsContractor
+  - KsRogueMachine
+
+# A rogue raid turret is at war with these (see _KS14/ai_factions.yml): both sides must list the other.
+- type: !PartialOnly npcFaction
+  id: NanoTrasen
+  hostile:
+  - KsRogueMachine
+
+- type: !PartialOnly npcFaction
+  id: Revolutionary
+  hostile:
+  - KsRogueMachine
+

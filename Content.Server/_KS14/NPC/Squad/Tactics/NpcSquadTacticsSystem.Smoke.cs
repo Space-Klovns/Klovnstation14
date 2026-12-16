@@ -30,13 +30,6 @@ public sealed partial class NpcSquadTacticsSystem
     [Dependency] private EntityQuery<SmokeOnTriggerComponent> _smokeOnTriggerQuery = default!;
 
     /// <summary>
-    ///     With the settle on top, over a grenade and under waiting at an open way, so a squad that can soften a room with it
-    ///         does, and uses a flashbang first. Whether a grenade also comes first is down to chance: see
-    ///         <see cref="GetSofteningCosts"/>.
-    /// </summary>
-    private const float SmokeCost = 2.5f;
-
-    /// <summary>
     ///     Whether <paramref name="itemUid"/> is smoke worth putting in on a hostile like <paramref name="traits"/> says, and if
     ///         so whether it gasses. Nothing known of the hostile, nothing is worth it.
     /// </summary>
@@ -75,8 +68,8 @@ public sealed partial class NpcSquadTacticsSystem
     {
         plan.SmokeOverFrag ??= _robustRandom.Prob(Math.Clamp(settings.PlanSmokeOverFragChance, 0f, 1f));
 
-        fragCost = FragCost;
-        smokeCost = SmokeCost + (float) settings.PlanSmokeSettle.TotalSeconds;
+        fragCost = settings.PlanFragCost;
+        smokeCost = settings.PlanSmokeCost + (float) settings.PlanSmokeSettle.TotalSeconds;
 
         if (plan.SmokeOverFrag.Value)
             (fragCost, smokeCost) = (smokeCost, fragCost);

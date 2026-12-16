@@ -42,6 +42,12 @@ public sealed class NpcSquadCharge
 {
     public required NpcChargePick Pick;
 
+    /// <summary>
+    ///     The squad's tuning, as it was when the charge was made, for the parts of putting it to use that are handed only the
+    ///         charge.
+    /// </summary>
+    public required NpcSquadTacticsSettings Settings;
+
     public NpcSquadChargePhase Phase = NpcSquadChargePhase.Planting;
 
     /// <summary>

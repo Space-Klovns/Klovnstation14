@@ -475,7 +475,7 @@ public sealed partial class PathfindingSystem
 
                     if (xform.ParentUid != grid.Owner ||
                         _maps.LocalToTile(grid.Owner, grid.Comp, xform.Coordinates) != tilePos &&
-                        !KsReachesOtherTiles(ent, xform) /* KS14: unless a loose vehicle, counted on every tile it covers */)
+                        !KsReachesOtherTiles(ent, xform) /* KS14: unless a multi-tile body (a loose vehicle, a wreck), counted on every tile it covers */)
                     {
                         continue;
                     }

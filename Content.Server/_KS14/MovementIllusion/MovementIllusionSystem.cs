@@ -15,8 +15,8 @@ public sealed partial class MovementIllusionSystem : EntitySystem
     [Dependency] private EntityQuery<MovementIllusionFocusComponent> _illusionFocusQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
 
-    private static readonly TimeSpan CleanupDelay = TimeSpan.FromSeconds(120f);
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(6f);
+    public static readonly TimeSpan CleanupDelay = TimeSpan.FromSeconds(120f);
+    public static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(6f);
     private TimeSpan _nextUpdate = TimeSpan.MinValue;
 
     public override void Update(float frameTime)
@@ -31,6 +31,14 @@ public sealed partial class MovementIllusionSystem : EntitySystem
         var eqe = EntityQueryEnumerator<MovementIllusionBanishedComponent, PhysicsComponent>();
         while (eqe.MoveNext(out var uid, out var illusionBanishedComponent, out var physicsComponent))
         {
+            // Only what is still loose in an illusion map is ever deleted: a mark left behind by an entity that has
+            //     since been put in a container, or taken to another map, is dropped instead.
+            if (!_illusionMapQuery.HasComponent(Transform(uid).ParentUid))
+            {
+                RemCompDeferred<MovementIllusionBanishedComponent>(uid);
+                continue;
+            }
+
             if (_gameTiming.CurTime > illusionBanishedComponent.DeleteTime)
             {
                 QueueDel(uid);
@@ -45,23 +53,22 @@ public sealed partial class MovementIllusionSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnParentChanged(ref EntParentChangedMessage args)
     {
-        if (args.Transform.MapUid is not { } mapUid ||
-            !_illusionMapQuery.TryGetComponent(mapUid, out var illusionMapComponent) ||
-            Paused(mapUid))
-            return;
-
-        if (_illusionFocusQuery.HasComponent(args.Entity))
-            return;
-
-        if (_illusionFocusQuery.HasComponent(args.Transform.ParentUid))
-            RemComp<MovementIllusionBanishedComponent>(args.Entity);
-        else if (_physicsQuery.TryGetComponent(args.Entity, out var physicsComponent))
+        // Only what is parented straight to the illusion map, off the focus grid, is banished. Anything else (a body
+        //     part, an item in a hand or a bag, a mob on a strap, whatever has left the map) is not, and loses its mark.
+        if (_illusionMapQuery.TryGetComponent(args.Transform.ParentUid, out var illusionMapComponent) &&
+            !Paused(args.Transform.ParentUid) &&
+            !_illusionFocusQuery.HasComponent(args.Entity) &&
+            _physicsQuery.TryGetComponent(args.Entity, out var physicsComponent))
         {
             var illusionBanishedComponent = EnsureComp<MovementIllusionBanishedComponent>(args.Entity);
             illusionBanishedComponent.DeleteTime = _gameTiming.CurTime + CleanupDelay;
             illusionBanishedComponent.Velocity = illusionMapComponent.Velocity;
 
             _physicsSystem.SetLinearVelocity(args.Entity, physicsComponent.LinearVelocity + illusionBanishedComponent.Velocity, body: physicsComponent);
+            return;
         }
+
+        if (HasComp<MovementIllusionBanishedComponent>(args.Entity))
+            RemCompDeferred<MovementIllusionBanishedComponent>(args.Entity);
     }
 }

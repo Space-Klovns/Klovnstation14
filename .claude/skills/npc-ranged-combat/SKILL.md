@@ -253,6 +253,7 @@ Generic: any entity with it draws a beam along its world facing. Not NPC-specifi
 | --- | --- | --- | --- |
 | `enabled` | bool | `true` | Drawn now. Server-written; use `KsLaserSightSystem.SetEnabled` (early-outs if unchanged, dirties). |
 | `onlyWhileTargeting` | bool | `false` | Pipeline sets `enabled = TargetInLOS` each tick and `false` on stop/shutdown. `KsLaserSightSystem` forces `enabled = false` on `MapInit` when this is set, so the beam is dark while idle; the example prototypes also say `enabled: false` for clarity. |
+| `infrared` | bool | `false` | Drawn only for a viewer whose night vision is on (`KsLaserSightOverlaySystem.ViewerSeesInfrared`: `PhosphorNightVisionSystem.EffectActive`, so not while the goggles are still being put on or coming off); nobody else sees it. The raid tripwire's beam (`KsRaidTripwire`). `KsLaserSightInfraredTest`. |
 | `color` | Color | Red | Beam colour (alpha honoured). |
 | `width` | float | `0.05` | Core width, metres. |
 | `glowWidth` | float | `0.2` | Faint wide quad; `0` disables. |
@@ -328,6 +329,12 @@ the target:
   own, as the holder only if the holder has `Damageable` (a test shooter without it fires burst follow-ups as the gun,
   past the check). The friends gathered are cached per shooter, spot and tick, so the check before a shot and the
   one as it goes off share a lookup.
+
+- **The untrained fire anyway.** Where the check would hold the shot (friend at the muzzle, no clear direction), it raises
+  `KsCanFireThroughFriendEvent` on the shooter; a yes fires straight at the aim, and the rounds hit whoever they hit. Only
+  `KsNpcFairness.friendlyFire` answers (`KsNpcFriendlyFireSystem`: `fireAnywayChance` of the shooter's `spellTime` spells,
+  a pure roll on the NPC and the spell, so a burst is taken or held whole). On the raid scavengers only
+  (`KsNpcCarelessFireTest`).
 
 Live coverage: `KsNpcFriendlyFireTest.TestNoFriendlyFireInAnOpenFight` (squads in an open room, crossfire, moving
 hostile; it logs and classifies any friendly hit: muzzle, burst, past target, cone, in line, with what the check said

@@ -451,6 +451,32 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Whether <paramref name="observer"/> can see a hostile, not known dead, within <paramref name="range"/> tiles of it
+    ///         right now. False for an NPC without perception.
+    /// </summary>
+    public bool HasVisibleHostileWithin(Entity<NpcPerceptionComponent?> observer, float range)
+    {
+        if (!_perceptionQuery.Resolve(observer.Owner, ref observer.Comp, false))
+            return false;
+
+        var observerMapCoordinates = _transformSystem.GetMapCoordinates(observer.Owner);
+        foreach (var (targetUid, contact) in observer.Comp.Contacts)
+        {
+            if (contact.State != NpcContactState.Visible ||
+                TerminatingOrDeleted(targetUid) ||
+                observer.Comp.KnownDead.ContainsKey(targetUid))
+                continue;
+
+            var targetMapCoordinates = _transformSystem.GetMapCoordinates(targetUid);
+            if (targetMapCoordinates.MapId == observerMapCoordinates.MapId &&
+                (targetMapCoordinates.Position - observerMapCoordinates.Position).LengthSquared() <= range * range)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     ///     Adds every hostile <paramref name="observer"/> knows of in one of <paramref name="states"/> to
     ///         <paramref name="results"/>. With <paramref name="reactedOnly"/>, only those it has reacted to.
     /// </summary>

@@ -1,0 +1,35 @@
+# The fence's list of wanted work. Pins one note per open mission; use it for the window. Its list is mirrored by the
+# server from the rule's mission ledger, so it is empty until a raid posts work.
+- type: entity
+  parent: BaseWallmount
+  id: KsRaidMissionBoard
+  name: bounty board
+  description: The fence's board of what he'll pay extra for.
+  components:
+  - type: Sprite
+    sprite: Structures/Wallmounts/noticeboard.rsi
+    layers:
+    - state: noticeboard
+    - state: notice-0
+      map: [ "enum.KsRaidMissionBoardLayers.Notes" ]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.KsRaidMissionBoardVisuals.OpenCount:
+        enum.KsRaidMissionBoardLayers.Notes:
+          0: { state: notice-0 }
+          1: { state: notice-1 }
+          2: { state: notice-2 }
+          3: { state: notice-3 }
+          4: { state: notice-4 }
+          5: { state: notice-5 }
+  - type: InteractionOutline
+  - type: ActivatableUI
+    key: enum.KsRaidMissionBoardUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.KsRaidMissionBoardUiKey.Key:
+        type: KsRaidMissionBoardBoundUserInterface
+  - type: KsRaidMissionBoard
+    postedSound:
+      path: /Audio/Machines/twobeep.ogg

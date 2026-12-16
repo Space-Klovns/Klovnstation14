@@ -1,0 +1,17 @@
+# Shows who brought back what this round. The text is set by the leaderboard; until there is any, the map text says so.
+- type: entity
+  parent: BaseWallmount
+  id: KsRaidTallyBoard
+  name: tally board
+  description: The fence's board of who brought back what.
+  components:
+  - type: Sprite
+    sprite: Structures/Wallmounts/noticeboard.rsi
+    state: noticeboard
+  - type: MapText
+    locText: ks-extraction-board-empty
+    color: "#E8D9A0"
+    fontSize: 7
+    offset: 0,-40
+  - type: KsRaidLeaderboard
+    rows: 8

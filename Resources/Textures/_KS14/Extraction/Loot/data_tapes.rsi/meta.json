@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Stalker14 CLA; taken from Zona-14 at https://github.com/LaCumbiaDelCoronavirus/Zona-14/blob/4efbea661afaa84ebc869a4ffbebbce0e412e77b/Resources/Textures/_Stalker/Objects/Misc/casete.rsi",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "c1"
+    },
+    {
+      "name": "c2"
+    },
+    {
+      "name": "c3"
+    },
+    {
+      "name": "c4"
+    },
+    {
+      "name": "c7"
+    }
+  ]
+}

@@ -49,10 +49,13 @@ public sealed partial class NpcDoorSystem
             !CanBeOpenedByHand(doorComponent) ||
             doorComponent.State == DoorState.Welded ||
             IsBolted(doorUid) ||
-            IsUnpoweredAirlock(doorUid))
+            IsUnpoweredAirlock(doorUid) ||
+            IsFirelockHoldingBack(npcUid, doorUid))
             return NpcDoorAccess.Locked;
 
-        return !RequiresAccess(doorUid) || HasAdvertisedAccess(npcUid, doorUid)
+        // A firelock's reader only decides who may override it while it holds something back (checked above): it opens by
+        //      hand for anyone otherwise.
+        return _firelockQuery.HasComp(doorUid) || !RequiresAccess(doorUid) || HasAdvertisedAccess(npcUid, doorUid)
             ? NpcDoorAccess.Openable
             : NpcDoorAccess.Locked;
     }
@@ -60,6 +63,18 @@ public sealed partial class NpcDoorSystem
     private static bool CanBeOpenedByHand(DoorComponent doorComponent)
     {
         return doorComponent.ClickOpen || doorComponent.BumpOpen;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="doorUid"/> is a powered firelock holding back pressure or fire, which anyone can see by
+    ///         its warning lights, and which only opens for someone its access reader lets override that.
+    /// </summary>
+    private bool IsFirelockHoldingBack(EntityUid npcUid, EntityUid doorUid)
+    {
+        return _firelockQuery.TryComp(doorUid, out var firelockComponent) &&
+            firelockComponent.Powered &&
+            firelockComponent.IsLocked &&
+            !(RequiresAccess(doorUid) && HasAdvertisedAccess(npcUid, doorUid));
     }
 
     private bool IsBolted(EntityUid doorUid)
@@ -75,7 +90,7 @@ public sealed partial class NpcDoorSystem
     /// <summary>
     ///     The access lists <paramref name="reader"/> was built with, whatever it has been changed to since.
     /// </summary>
-    private static List<HashSet<ProtoId<AccessLevelPrototype>>> GetAdvertisedLists(AccessReaderComponent reader)
+    public static List<HashSet<ProtoId<AccessLevelPrototype>>> GetAdvertisedLists(AccessReaderComponent reader)
     {
         return reader.AccessListsOriginal ?? reader.AccessLists;
     }

@@ -32,14 +32,6 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private const float PlantOrderRange = 0.5f;
 
-    private const float BlowDoorCost = 8f;
-    private const float BlowWallCost = 14f;
-
-    /// <summary>
-    ///     How much waiting out a timer costs a plan, per second of it. Less than a second per second: nobody is exposed.
-    /// </summary>
-    private const float ChargeFuseCost = 0.5f;
-
     /// <summary>
     ///     How many walls to look for a way round to, nearest first.
     /// </summary>
@@ -78,26 +70,6 @@ public sealed partial class NpcSquadTacticsSystem
     ///     How close to its spot a planter counts as there.
     /// </summary>
     private const float StandOffRange = 0.8f;
-
-    /// <summary>
-    ///     Anyone nearer a charge than this gets out of sight of it.
-    /// </summary>
-    private const float ChargeDangerRange = 7f;
-
-    /// <summary>
-    ///     How long the rest get to clear before a wired charge is set off regardless.
-    /// </summary>
-    private static readonly TimeSpan ClearingTime = TimeSpan.FromSeconds(3);
-
-    /// <summary>
-    ///     How long past when it should have gone off before a charge is given up on.
-    /// </summary>
-    private static readonly TimeSpan ChargeOverdue = TimeSpan.FromSeconds(3);
-
-    /// <summary>
-    ///     How long after a charge goes off to look at what it did.
-    /// </summary>
-    private static readonly TimeSpan BlastTime = TimeSpan.FromSeconds(1);
 
     private static readonly Vector2i[] ChargeSiteOffsets = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
 
@@ -1048,6 +1020,7 @@ public sealed partial class NpcSquadTacticsSystem
             plan.Charge = new NpcSquadCharge
             {
                 Pick = chosen,
+                Settings = settings,
                 ProgressCoordinates = _transformSystem.GetMoverCoordinates(chosen.PlanterUid),
                 ProgressAt = now,
             };
@@ -1122,7 +1095,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private bool RunChargeBlasted(EntityUid issuerUid, NpcSquadPlan plan, NpcSquadCharge charge, NpcSquadAction action, NpcSquadTacticsSettings settings, TimeSpan now)
     {
-        if (now - charge.BlastedAt < BlastTime)
+        if (now - charge.BlastedAt < settings.BlastTime)
         {
             // Gone off, so nothing left to press: the planter waits with the rest, rather than press a spent activator again.
             if (_members.Contains(charge.Pick.PlanterUid))
@@ -1150,7 +1123,7 @@ public sealed partial class NpcSquadTacticsSystem
         var pick = charge.Pick;
 
         if (pick.Charge.ActivatorUid is not { } activatorUid)
-            return now - charge.PlantedAt >= pick.Charge.Fuse + ChargeOverdue;
+            return now - charge.PlantedAt >= pick.Charge.Fuse + settings.ChargeOverdue;
 
         return !_members.Contains(pick.PlanterUid) ||
             !_npcChargeSystem.IsWireIntact(pick.Charge.ChargeUid, activatorUid) ||
@@ -1188,6 +1161,7 @@ public sealed partial class NpcSquadTacticsSystem
         var pick = charge.Pick;
         var site = pick.Site;
         var hunt = plan.Hunt!;
+        var settings = charge.Settings;
         var chargeCoordinates = GetTileCoordinates(hunt.GridUid!.Value, site.Tile);
         var everyoneClear = true;
         RefreshChargeRoute(charge, hunt, now);
@@ -1198,7 +1172,7 @@ public sealed partial class NpcSquadTacticsSystem
                 continue;
 
             var nearCharge = Transform(memberUid).Coordinates.TryDistance(EntityManager, _transformSystem, chargeCoordinates, out var distance) &&
-                distance < ChargeDangerRange;
+                distance < settings.ChargeDangerRange;
 
             // Coming along: to the edge of the blast, on its side. Still on its way round, it goes on, and does not stop wherever it
             //      was when the charge went on, to be left behind when the rest go in. In the blast, it goes back the way it came:
@@ -1211,7 +1185,7 @@ public sealed partial class NpcSquadTacticsSystem
                 SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, followCoordinates, site.LocalFacing, OrderRange, null, now);
 
                 if (nearCharge)
-                    everyoneClear &= !InSightOfChargeSite(memberUid, site);
+                    everyoneClear &= !InSightOfChargeSite(memberUid, site, settings);
 
                 continue;
             }
@@ -1223,8 +1197,8 @@ public sealed partial class NpcSquadTacticsSystem
             }
 
             // Out of sight of the floor in front of it. Of the charge itself would do for nobody: nothing can see into a wall.
-            SetOrder(memberUid, issuerUid, NpcOrderKind.TakeCover, site.StandCoordinates, Angle.Zero, CoverOrderRange, null, now);
-            everyoneClear &= !InSightOfChargeSite(memberUid, site);
+            SetOrder(memberUid, issuerUid, NpcOrderKind.TakeCover, site.StandCoordinates, Angle.Zero, settings.CoverOrderRange, null, now);
+            everyoneClear &= !InSightOfChargeSite(memberUid, site, settings);
         }
 
         if (pick.Charge.ActivatorUid is not { } activatorUid)
@@ -1237,11 +1211,11 @@ public sealed partial class NpcSquadTacticsSystem
         // Done waiting for it to get to its spot - but never while it is in the blast itself. Left there, the charge is lost.
         var planterClear = inPlace ||
             (planterCoordinates.TryDistance(EntityManager, _transformSystem, chargeCoordinates, out var fromCharge) &&
-             (fromCharge >= ChargeDangerRange || !InSightOfChargeSite(pick.PlanterUid, site)));
+             (fromCharge >= settings.ChargeDangerRange || !InSightOfChargeSite(pick.PlanterUid, site, settings)));
 
         var sincePlanted = now - charge.PlantedAt;
-        var inPlaceAndSafe = inPlace && (everyoneClear || sincePlanted >= ClearingTime);
-        var clearAndPatient = planterClear && sincePlanted >= ClearingTime + ClearingTime / 2;
+        var inPlaceAndSafe = inPlace && (everyoneClear || sincePlanted >= settings.ClearingTime);
+        var clearAndPatient = planterClear && sincePlanted >= settings.ClearingTime + settings.ClearingTime / 2;
 
         if (inPlaceAndSafe || clearAndPatient)
             SetOrder(pick.PlanterUid, issuerUid, NpcOrderKind.Detonate, planterCoordinates, facing, OrderRange, null, now, toolUid: activatorUid);
@@ -1252,9 +1226,9 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Whether <paramref name="memberUid"/> can see the floor in front of a charge, within its blast: is in the blast itself.
     /// </summary>
-    private bool InSightOfChargeSite(EntityUid memberUid, NpcChargeSite site)
+    private bool InSightOfChargeSite(EntityUid memberUid, NpcChargeSite site, NpcSquadTacticsSettings settings)
     {
-        return _npcLineOfSightSystem.InLineOfSight(_transformSystem.GetMapCoordinates(memberUid), _transformSystem.ToMapCoordinates(site.StandCoordinates), ChargeDangerRange);
+        return _npcLineOfSightSystem.InLineOfSight(_transformSystem.GetMapCoordinates(memberUid), _transformSystem.ToMapCoordinates(site.StandCoordinates), settings.ChargeDangerRange);
     }
 
     /// <summary>

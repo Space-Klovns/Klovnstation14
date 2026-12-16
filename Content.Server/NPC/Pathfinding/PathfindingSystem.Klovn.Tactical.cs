@@ -27,13 +27,16 @@ public sealed partial class PathfindingSystem
     /// position scoring (camping/retreat/advance). Unlike <see cref="GetRandomPath"/>, this does not
     /// reconstruct a route - callers only need candidate endpoints.
     /// </summary>
+    /// <param name="walks">If given, filled with how far the flood walked to reach each candidate, in tiles, one to one with
+    /// the result: not the straight line, which a wall can make much shorter.</param>
     public async Task<List<PathPoly>> GetTacticalCandidates(
         EntityUid entity,
         EntityCoordinates reference,
         float maxRange,
         int maxCandidates,
         CancellationToken cancelToken,
-        PathFlags flags = PathFlags.None)
+        PathFlags flags = PathFlags.None,
+        List<float>? walks = null)
     {
         var layer = 0;
         var mask = 0;
@@ -51,6 +54,7 @@ public sealed partial class PathfindingSystem
 
         // Only filled in once the flood finds a path, so on any other result it is already the empty list that
         //      result needs - no new one.
+        walks?.AddRange(request.CandidateWalks);
         return request.Candidates;
     }
 
@@ -189,6 +193,7 @@ public sealed partial class PathfindingSystem
         }
 
         request.Candidates.Clear();
+        request.CandidateWalks.Clear();
 
         // One candidate per tile: a tile's polys are near-duplicates as positions, and would crowd the list.
         //      CostSoFar only ever has entries added or updated, never removed, so it enumerates in the order the
@@ -225,6 +230,7 @@ public sealed partial class PathfindingSystem
         for (var i = 0; i < nearestCount; i++)
         {
             request.Candidates.Add(tilePolys[i]);
+            request.CandidateWalks.Add(request.DistanceSoFar[tilePolys[i]]);
         }
 
         var remainingCount = tilePolys.Count - nearestCount;
@@ -237,6 +243,7 @@ public sealed partial class PathfindingSystem
             for (var i = 0f; i < remainingCount && request.Candidates.Count < request.MaxCandidates; i += stride)
             {
                 request.Candidates.Add(tilePolys[nearestCount + (int)i]);
+                request.CandidateWalks.Add(request.DistanceSoFar[tilePolys[nearestCount + (int)i]]);
             }
         }
 

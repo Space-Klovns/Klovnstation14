@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared._KS14.Vendors; // KS14
 using Content.Shared._RMC14.Vendors;
 using Content.Shared.Mind;
 using Content.Shared.Roles.Jobs;
@@ -37,6 +38,9 @@ public sealed partial class CMAutomatedVendorBui : BoundUserInterface
     protected override void Open()
     {
         base.Open();
+        if (KsOpenTguiWindow()) // KS14: the tgui layout, CMAutomatedVendorBui.Klovn.Tgui.cs
+            return;
+
         _window = this.CreateWindow<CMAutomatedVendorWindow>();
         _window.Title = EntMan.GetComponentOrNull<MetaDataComponent>(Owner)?.EntityName ?? "ColMarTech Vendor";
 
@@ -163,6 +167,9 @@ public sealed partial class CMAutomatedVendorBui : BoundUserInterface
 
     public void Refresh()
     {
+        if (KsRefreshTguiWindow()) // KS14: the tgui layout
+            return;
+
         if (_window == null)
             return;
 
@@ -180,6 +187,8 @@ public sealed partial class CMAutomatedVendorBui : BoundUserInterface
             var uiSection = (CMAutomatedVendorSection)_window.Sections.GetChild(sectionIndex);
             uiSection.Label.SetMessage(GetSectionName(user, section));
 
+            // KS14: choices used up is part of KsGetEntryBlockReason (SharedCMAutomatedVendorSystem.Klovn.VendBlock.cs)
+            /*
             var sectionDisabled = false;
             if (section.Choices is { } choices)
             {
@@ -189,13 +198,16 @@ public sealed partial class CMAutomatedVendorBui : BoundUserInterface
                     sectionDisabled = true;
                 }
             }
+            */
 
             var anyAmount = false;
             for (var entryIndex = 0; entryIndex < section.Entries.Count; entryIndex++)
             {
                 var entry = section.Entries[entryIndex];
                 var uiEntry = (CMAutomatedVendorEntry)uiSection.Entries.GetChild(entryIndex);
-                var disabled = sectionDisabled || entry.Amount <= 0 || !EntMan.System<SharedCMAutomatedVendorSystem>().KsMeetsEntryRequirements(_player.LocalEntity, entry) /* KS14: perk-gated entries */;
+                var disabled = EntMan.System<SharedCMAutomatedVendorSystem>().KsGetEntryBlockReason(vendor, section, entry, _player.LocalEntity) != KsVendorEntryBlockReason.None; // KS14: was sectionDisabled || entry.Amount <= 0 and the take-all, take-one and points checks below, now the shared rule the tgui window also shows
+                // KS14: part of KsGetEntryBlockReason
+                /*
                 if (section.TakeAll is { } takeAllId)
                 {
                     var takeAll = user?.TakeAll;
@@ -208,16 +220,20 @@ public sealed partial class CMAutomatedVendorBui : BoundUserInterface
                     if (takeOne != null && takeOne.Contains(takeOneId))
                         disabled = true;
                 }
+                */
 
                 if (entry.Points != null)
                 {
                     anyEntryWithPoints = true;
                     uiEntry.Amount.Text = $"{entry.Points}P";
 
+                    // KS14: part of KsGetEntryBlockReason
+                    /*
                     if (user == null || userPoints < entry.Points)
                     {
                         disabled = true;
                     }
+                    */
                 }
                 else
                 {
@@ -254,9 +270,11 @@ public sealed partial class CMAutomatedVendorBui : BoundUserInterface
     private FormattedMessage GetSectionName(CMVendorUserComponent? user, CMVendorSection section)
     {
         var name = new FormattedMessage();
-        name.PushTag(new MarkupNode("bold", new MarkupParameter(section.Name.ToUpperInvariant()), null));
-        name.AddText(section.Name.ToUpperInvariant());
+        name.PushTag(new MarkupNode("bold", new MarkupParameter(KsResolveName(section.Name) /* KS14: locale id or text */.ToUpperInvariant()), null));
+        name.AddText(KsResolveName(section.Name) /* KS14: locale id or text */.ToUpperInvariant());
 
+        // KS14: the take-all, take-one and choices status is KsGetSectionStatus, which the tgui window also shows
+        /*
         if (section.TakeAll != null)
         {
             var takeAll = user?.TakeAll;
@@ -290,6 +308,21 @@ public sealed partial class CMAutomatedVendorBui : BoundUserInterface
                     name.AddText($" (CHOOSE {left})");
             }
         }
+        */
+        // KS14 start: the same texts, from the shared rule
+        switch (EntMan.System<SharedCMAutomatedVendorSystem>().KsGetSectionStatus(section, user, out var choicesLeft))
+        {
+            case KsVendorSectionStatus.TakeAll:
+                name.AddText(" (TAKE ALL)");
+                break;
+            case KsVendorSectionStatus.TakeOne:
+                name.AddText(" (TAKE ONE)");
+                break;
+            case KsVendorSectionStatus.Choose:
+                name.AddText($" (CHOOSE {choicesLeft})");
+                break;
+        }
+        // KS14 end
 
         // KS14 start: a pick from this section also brings the base gear, until the player has had it
         if (EntMan.TryGetComponent(Owner, out CMAutomatedVendorComponent? alsoVendVendor) &&

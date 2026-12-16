@@ -7,9 +7,11 @@ namespace Content.Server._KS14.MovementIllusion;
 /// </summary>
 [RegisterComponent]
 [UnsavedComponent]
+[AutoGenerateComponentPause]
 public sealed partial class MovementIllusionBanishedComponent : Component
 {
     [DataField]
+    [AutoPausedField]
     [ViewVariables(VVAccess.ReadWrite)]
     public TimeSpan DeleteTime = TimeSpan.MinValue;
 

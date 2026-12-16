@@ -13,6 +13,7 @@ public sealed partial class ProtectedGridSystem : EntitySystem
     {
         SubscribeLocalEvent<ProtectedGridComponent, MapInitEvent>(OnMapInit);
         SubscribeLocalEvent<ProtectedGridComponent, FloorTileAttemptEvent>(OnFloorTileAttempt);
+        KsInitializeTileLocking(); // KS14: locked tiles
     }
 
     private void OnMapInit(Entity<ProtectedGridComponent> ent, ref MapInitEvent args)
@@ -54,6 +55,14 @@ public sealed partial class ProtectedGridSystem : EntitySystem
 
     private void OnFloorTileAttempt(Entity<ProtectedGridComponent> ent, ref FloorTileAttemptEvent args)
     {
+        // KS14 start: a locked grid takes no new tile anywhere
+        if (ent.Comp.TilesLocked)
+        {
+            args.Cancelled = true;
+            return;
+        }
+        // KS14 end
+
         var chunkOrigin = SharedMapSystem.GetChunkIndices(args.GridIndices, 8);
 
         if (!ent.Comp.BaseIndices.TryGetValue(chunkOrigin, out var data))
