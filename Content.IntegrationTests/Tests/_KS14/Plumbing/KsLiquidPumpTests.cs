@@ -197,7 +197,7 @@ public sealed class KsLiquidPumpTests : InteractionTest
             var xform = SEntMan.GetComponent<TransformComponent>(pumpUid);
             var pump = SEntMan.GetComponent<KsLiquidPumpComponent>(pumpUid);
             Assert.That(xform.Anchored, Is.True, "A pump on a geyser tile should anchor.");
-            Assert.That(pump.GeyserUid, Is.EqualTo(geyserUid), "An anchored pump should bind to the geyser.");
+            Assert.That(pump.SourceUid, Is.EqualTo(geyserUid), "An anchored pump should bind to the geyser.");
             Assert.That(xform.ParentUid, Is.EqualTo(MapData.Grid.Owner), "The anchored pump must stay parented to the grid.");
         });
     }
@@ -253,7 +253,7 @@ public sealed class KsLiquidPumpTests : InteractionTest
             var xform = SEntMan.GetComponent<TransformComponent>(pumpUid);
             var pump = SEntMan.GetComponent<KsLiquidPumpComponent>(pumpUid);
             Assert.That(xform.Anchored, Is.True);
-            Assert.That(pump.GeyserUid, Is.EqualTo(geyserUid), "A pump spawned anchored on a geyser should bind to it.");
+            Assert.That(pump.SourceUid, Is.EqualTo(geyserUid), "A pump spawned anchored on a geyser should bind to it.");
             Assert.That(xform.ParentUid, Is.EqualTo(MapData.Grid.Owner), "An anchored pump must stay parented to the grid.");
             Assert.That((Transform.GetWorldPosition(xform) - Transform.GetWorldPosition(geyserUid)).Length(), Is.LessThan(0.01f));
 
@@ -282,7 +282,7 @@ public sealed class KsLiquidPumpTests : InteractionTest
             var xform = SEntMan.GetComponent<TransformComponent>(pumpUid);
             var pump = SEntMan.GetComponent<KsLiquidPumpComponent>(pumpUid);
             Assert.That(xform.Anchored, Is.False);
-            Assert.That(pump.GeyserUid, Is.Null, "Unanchoring should detach the pump from its geyser.");
+            Assert.That(pump.SourceUid, Is.Null, "Unanchoring should detach the pump from its geyser.");
             Assert.That(xform.ParentUid, Is.EqualTo(MapData.Grid.Owner), "Unanchoring should leave the pump on the grid.");
             Assert.That((Transform.GetWorldPosition(xform) - initialWorldPosition).Length(), Is.LessThan(0.01f),
                 "Detaching should preserve the pump's world position.");
@@ -301,7 +301,7 @@ public sealed class KsLiquidPumpTests : InteractionTest
             var xform = SEntMan.GetComponent<TransformComponent>(pumpUid);
             var pump = SEntMan.GetComponent<KsLiquidPumpComponent>(pumpUid);
             Assert.That(xform.Anchored, Is.True);
-            Assert.That(pump.GeyserUid, Is.EqualTo(geyserUid), "Re-anchoring on the geyser should bind the pump again.");
+            Assert.That(pump.SourceUid, Is.EqualTo(geyserUid), "Re-anchoring on the geyser should bind the pump again.");
             Assert.That(xform.ParentUid, Is.EqualTo(MapData.Grid.Owner));
         });
 
@@ -317,7 +317,7 @@ public sealed class KsLiquidPumpTests : InteractionTest
             var xform = SEntMan.GetComponent<TransformComponent>(pumpUid);
             var pump = SEntMan.GetComponent<KsLiquidPumpComponent>(pumpUid);
             Assert.That(xform.Anchored, Is.False, "A pump whose geyser is deleted should be unanchored.");
-            Assert.That(pump.GeyserUid, Is.Null, "A pump whose geyser is deleted should be detached from it.");
+            Assert.That(pump.SourceUid, Is.Null, "A pump whose geyser is deleted should be detached from it.");
             Assert.That(xform.ParentUid, Is.EqualTo(MapData.Grid.Owner), "A pump whose geyser is deleted should stay on the grid.");
             Assert.That((Transform.GetWorldPosition(xform) - initialWorldPosition).Length(), Is.LessThan(0.01f),
                 "Detaching on geyser deletion should preserve the pump's world position.");
@@ -350,7 +350,7 @@ public sealed class KsLiquidPumpTests : InteractionTest
         var pumpComponent = SEntMan.GetComponent<KsLiquidPumpComponent>(pumpUid);
         var deviceComponent = SEntMan.GetComponent<PlumbingDeviceComponent>(pumpUid);
         Assert.That(solutionSystem.TryGetSolution(pumpUid, pumpComponent.BufferSolutionName, out var bufferEntity, out var buffer));
-        Assert.That(solutionSystem.TryGetSolution(geyserUid, SEntMan.GetComponent<KsGeyserComponent>(geyserUid).SolutionName,
+        Assert.That(solutionSystem.TryGetSolution(geyserUid, SEntMan.GetComponent<KsLiquidPumpSourceComponent>(geyserUid).SolutionName,
             out var geyserSolutionEntity, out var geyserSolution));
         Assert.That(solutionSystem.TryGetSolution(tankUid, "tank", out var tankSolutionEntity, out var tankSolution));
 
@@ -531,13 +531,13 @@ public sealed class KsLiquidPumpTests : InteractionTest
             var plainComponent = SEntMan.GetComponent<KsLiquidPumpComponent>(plainPumpUid);
             Assert.That(pumpComponent.LayerOffset.Y, Is.EqualTo(pumpComponent.LayerOffset.X),
                 "The pump's base layer offset must not include the geyser lift.");
-            var expectedAnchored = pumpComponent.LayerOffset + pumpComponent.GeyserOffset;
+            var expectedAnchored = pumpComponent.LayerOffset + pumpComponent.SourceOffset;
             var expectedPlain = pumpComponent.LayerOffset;
 
-            Assert.That(pumpComponent.GeyserUid, Is.EqualTo(geyserUid), $"pump {pumpUid} at {MapSystem.TileIndicesFor(MapData.Grid, SEntMan.GetComponent<TransformComponent>(pumpUid).Coordinates)} geyser {geyserUid} anchored {SEntMan.GetComponent<TransformComponent>(geyserUid).Anchored} at {MapSystem.TileIndicesFor(MapData.Grid, SEntMan.GetComponent<TransformComponent>(geyserUid).Coordinates)} pump anchored {SEntMan.GetComponent<TransformComponent>(pumpUid).Anchored}");
-            Assert.That(plainComponent.GeyserUid, Is.Null);
+            Assert.That(pumpComponent.SourceUid, Is.EqualTo(geyserUid), $"pump {pumpUid} at {MapSystem.TileIndicesFor(MapData.Grid, SEntMan.GetComponent<TransformComponent>(pumpUid).Coordinates)} geyser {geyserUid} anchored {SEntMan.GetComponent<TransformComponent>(geyserUid).Anchored} at {MapSystem.TileIndicesFor(MapData.Grid, SEntMan.GetComponent<TransformComponent>(geyserUid).Coordinates)} pump anchored {SEntMan.GetComponent<TransformComponent>(pumpUid).Anchored}");
+            Assert.That(plainComponent.SourceUid, Is.Null);
             Assert.That((await ClientLayerOffset(pumpUid) - expectedAnchored).Length(), Is.LessThan(0.0001f),
-                "An anchored pump on a geyser should be lifted by GeyserOffset.");
+                "An anchored pump on a geyser should be lifted by SourceOffset.");
             Assert.That((await ClientLayerOffset(plainPumpUid) - expectedPlain).Length(), Is.LessThan(0.0001f),
                 "An anchored pump off a geyser should keep its plain layer offset.");
 
@@ -554,7 +554,7 @@ public sealed class KsLiquidPumpTests : InteractionTest
 ///     Content guard for the liquid pump and geyser prototypes.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(KsGeyserComponent))]
+[TestOf(typeof(KsLiquidPumpSourceComponent))]
 public sealed class KsLiquidPumpContentTests : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
@@ -576,7 +576,7 @@ public sealed class KsLiquidPumpContentTests : GameTest
             {
                 foreach (var prototype in protoMan.EnumeratePrototypes<EntityPrototype>())
                 {
-                    if (prototype.Abstract || !prototype.HasComponent<KsGeyserComponent>(factory))
+                    if (prototype.Abstract || !prototype.HasComponent<KsLiquidPumpSourceComponent>(factory))
                         continue;
 
                     geyserCount++;
@@ -585,7 +585,7 @@ public sealed class KsLiquidPumpContentTests : GameTest
                     Assert.That(prototype.HasComponent<PlumbingDeviceComponent>(factory), Is.False, $"{prototype.ID} is still a plumbing device.");
                 }
 
-                Assert.That(geyserCount, Is.GreaterThan(0), "No concrete geyser prototypes carry KsGeyserComponent.");
+                Assert.That(geyserCount, Is.GreaterThan(0), "No concrete geyser prototypes carry KsLiquidPumpSourceComponent.");
                 Assert.That(pumpPrototype.HasComponent<KsLiquidPumpComponent>(factory), Is.True, $"{LiquidPumpPrototype} has no KsLiquidPumpComponent.");
                 Assert.That(pumpPrototype.HasComponent<PlumbingOutletComponent>(factory), Is.True, $"{LiquidPumpPrototype} has no plumbing outlet.");
                 Assert.That(pumpPrototype.HasComponent<NodeContainerComponent>(factory), Is.True, $"{LiquidPumpPrototype} has no plumbing node.");

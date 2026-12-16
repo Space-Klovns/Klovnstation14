@@ -18,7 +18,7 @@ public sealed partial class KsLiquidPumpSystem : KsSharedLiquidPumpSystem
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsLiquidPumpComponent> entity, ref MapInitEvent args)
     {
-        RefreshGeyserBinding(entity);
+        RefreshSourceBinding(entity);
         SetRunning(entity.Owner, false);
     }
 
@@ -32,10 +32,10 @@ public sealed partial class KsLiquidPumpSystem : KsSharedLiquidPumpSystem
             return;
         }
 
-        if (!TryGetBoundGeyser(entity, out var geyserUid, out var geyser))
+        if (!TryGetBoundSource(entity, out var sourceUid, out var source))
         {
-            RefreshGeyserBinding(entity);
-            if (!TryGetBoundGeyser(entity, out geyserUid, out geyser))
+            RefreshSourceBinding(entity);
+            if (!TryGetBoundSource(entity, out sourceUid, out source))
             {
                 SetRunning(entity.Owner, false);
                 return;
@@ -49,14 +49,14 @@ public sealed partial class KsLiquidPumpSystem : KsSharedLiquidPumpSystem
             return;
         }
 
-        if (!_solutionContainerSystem.TryGetSolution(geyserUid, geyser.SolutionName, out var geyserSolutionEntity, out var geyserSolution))
+        if (!_solutionContainerSystem.TryGetSolution(sourceUid, source.SolutionName, out var sourceSolutionEntity, out var sourceSolution))
         {
             SetRunning(entity.Owner, false);
             return;
         }
 
         var toMove = UpdateTransfer(entity, args.dt);
-        toMove = FixedPoint2.Min(toMove, geyserSolution.Volume);
+        toMove = FixedPoint2.Min(toMove, sourceSolution.Volume);
         toMove = FixedPoint2.Min(toMove, buffer.AvailableVolume);
         if (toMove <= 0)
         {
@@ -64,7 +64,7 @@ public sealed partial class KsLiquidPumpSystem : KsSharedLiquidPumpSystem
             return;
         }
 
-        var split = _solutionContainerSystem.SplitSolution(geyserSolutionEntity.Value, toMove);
+        var split = _solutionContainerSystem.SplitSolution(sourceSolutionEntity.Value, toMove);
         if (split.Volume <= 0)
         {
             SetRunning(entity.Owner, false);
@@ -74,7 +74,7 @@ public sealed partial class KsLiquidPumpSystem : KsSharedLiquidPumpSystem
         if (!_solutionContainerSystem.TryAddSolution(bufferEntity.Value, split))
         {
             // Capped exactly, so this should not happen; put it back rather than delete reagent.
-            _solutionContainerSystem.TryAddSolution(geyserSolutionEntity.Value, split);
+            _solutionContainerSystem.TryAddSolution(sourceSolutionEntity.Value, split);
             SetRunning(entity.Owner, false);
             return;
         }
@@ -82,18 +82,21 @@ public sealed partial class KsLiquidPumpSystem : KsSharedLiquidPumpSystem
         SetRunning(entity.Owner, true);
     }
 
-    private bool TryGetBoundGeyser(Entity<KsLiquidPumpComponent> entity, out EntityUid geyserUid, out KsGeyserComponent geyser)
+    private bool TryGetBoundSource(Entity<KsLiquidPumpComponent> entity, out EntityUid sourceUid, out KsLiquidPumpSourceComponent source)
     {
-        geyserUid = EntityUid.Invalid;
-        geyser = default!;
-        if (entity.Comp.GeyserUid is not { } bound || TerminatingOrDeleted(bound))
+        sourceUid = EntityUid.Invalid;
+        source = default!;
+        if (entity.Comp.SourceUid is not { } bound || TerminatingOrDeleted(bound))
             return false;
 
-        if (!TryComp<KsGeyserComponent>(bound, out var geyserComponent) || !Transform(bound).Anchored)
+        if (!TryComp<KsLiquidPumpSourceComponent>(bound, out var sourceComponent) || !Transform(bound).Anchored)
             return false;
 
-        geyserUid = bound;
-        geyser = geyserComponent;
+        if (!IsValidSource(entity.Comp.SourceWhitelist, bound))
+            return false;
+
+        sourceUid = bound;
+        source = sourceComponent;
         return true;
     }
 
@@ -115,21 +118,21 @@ public sealed partial class KsLiquidPumpSystem : KsSharedLiquidPumpSystem
             _appearanceSystem.SetData(uid, PlumbingVisuals.Running, running, appearance);
     }
 
-    private void SetOnGeyser(EntityUid uid, bool onGeyser)
+    private void SetOnSource(EntityUid uid, bool onSource)
     {
         if (TryComp<AppearanceComponent>(uid, out var appearance))
-            _appearanceSystem.SetData(uid, KsLiquidPumpVisuals.OnGeyser, onGeyser, appearance);
+            _appearanceSystem.SetData(uid, KsLiquidPumpVisuals.OnSource, onSource, appearance);
     }
 
-    private void RefreshGeyserBinding(Entity<KsLiquidPumpComponent> entity)
+    private void RefreshSourceBinding(Entity<KsLiquidPumpComponent> entity)
     {
         var pumpXform = Transform(entity.Owner);
-        EntityUid? geyserUid = null;
-        if (pumpXform.Anchored && TryFindGeyserOnTile(entity.Owner, out var found))
-            geyserUid = found;
+        EntityUid? sourceUid = null;
+        if (pumpXform.Anchored && TryFindSourceOnTile(entity.Owner, entity.Comp.SourceWhitelist, out var found))
+            sourceUid = found;
 
-        entity.Comp.GeyserUid = geyserUid;
-        SetOnGeyser(entity.Owner, geyserUid != null);
+        entity.Comp.SourceUid = sourceUid;
+        SetOnSource(entity.Owner, sourceUid != null);
     }
 
     [SubscribeLocalEvent]
@@ -138,33 +141,33 @@ public sealed partial class KsLiquidPumpSystem : KsSharedLiquidPumpSystem
         if (!args.Anchored)
         {
             SetRunning(entity.Owner, false);
-            entity.Comp.GeyserUid = null;
-            SetOnGeyser(entity.Owner, false);
+            entity.Comp.SourceUid = null;
+            SetOnSource(entity.Owner, false);
             return;
         }
 
         if (MetaData(entity.Owner).EntityLifeStage < EntityLifeStage.MapInitialized)
             return;
 
-        RefreshGeyserBinding(entity);
+        RefreshSourceBinding(entity);
     }
 
     [SubscribeLocalEvent]
-    private void OnGeyserShutdown(Entity<KsGeyserComponent> entity, ref ComponentShutdown args)
+    private void OnSourceShutdown(Entity<KsLiquidPumpSourceComponent> entity, ref ComponentShutdown args)
     {
-        DetachPumpsFromGeyser(entity.Owner);
+        DetachPumpsFromSource(entity.Owner);
     }
 
-    private void DetachPumpsFromGeyser(EntityUid geyserUid)
+    private void DetachPumpsFromSource(EntityUid sourceUid)
     {
         var query = EntityQueryEnumerator<KsLiquidPumpComponent>();
         while (query.MoveNext(out var pumpUid, out var pump))
         {
-            if (pump.GeyserUid != geyserUid || TerminatingOrDeleted(pumpUid))
+            if (pump.SourceUid != sourceUid || TerminatingOrDeleted(pumpUid))
                 continue;
 
-            pump.GeyserUid = null;
-            SetOnGeyser(pumpUid, false);
+            pump.SourceUid = null;
+            SetOnSource(pumpUid, false);
             SetRunning(pumpUid, false);
 
             var pumpXform = Transform(pumpUid);

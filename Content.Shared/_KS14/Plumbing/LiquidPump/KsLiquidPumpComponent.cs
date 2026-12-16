@@ -1,12 +1,13 @@
 using System.Numerics;
 using Content.Shared.FixedPoint;
+using Content.Shared.Whitelist;
 using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Plumbing.LiquidPump;
 
 /// <summary>
-///     A pump placed on a geyser that draws its solution into a buffer offered to the plumbing network.
+///     A pump placed on a liquid source that draws its solution into a buffer offered to the plumbing network.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 public sealed partial class KsLiquidPumpComponent : Component
@@ -18,7 +19,7 @@ public sealed partial class KsLiquidPumpComponent : Component
     public string BufferSolutionName = "buffer";
 
     /// <summary>
-    ///     How much reagent moves geyser -> buffer, per second.
+    ///     How much reagent moves source -> buffer, per second.
     /// </summary>
     [DataField, ViewVariables(VVAccess.ReadWrite)]
     public FixedPoint2 TransferRate = FixedPoint2.New(100);
@@ -30,26 +31,32 @@ public sealed partial class KsLiquidPumpComponent : Component
     public float RemainingToTransfer;
 
     /// <summary>
-    ///     The sprite layer offset for this pipe layer variant, before the geyser lift.
+    ///     Entity whitelist of liquid sources this pump can draw from.
+    /// </summary>
+    [DataField]
+    public EntityWhitelist SourceWhitelist = new();
+
+    /// <summary>
+    ///     The sprite layer offset for this pipe layer variant, before the source lift.
     /// </summary>
     [DataField, ViewVariables(VVAccess.ReadOnly)]
     public Vector2 LayerOffset;
 
     /// <summary>
-    ///     Extra upward sprite offset applied only while the pump is anchored on its geyser.
+    ///     Extra upward sprite offset applied only while the pump is anchored on its source.
     /// </summary>
     [DataField, ViewVariables(VVAccess.ReadOnly)]
-    public Vector2 GeyserOffset = new(0, 0.5f);
+    public Vector2 SourceOffset = new(0, 0.5f);
 
     /// <summary>
-    ///     The geyser this pump is anchored onto, if any. Server-only attachment state.
+    ///     The source this pump is anchored onto, if any. Server-only attachment state.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
-    public EntityUid? GeyserUid;
+    public EntityUid? SourceUid;
 }
 
 [Serializable, NetSerializable]
 public enum KsLiquidPumpVisuals : byte
 {
-    OnGeyser
+    OnSource
 }

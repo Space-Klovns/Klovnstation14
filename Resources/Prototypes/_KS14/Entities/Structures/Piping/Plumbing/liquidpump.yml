@@ -3,7 +3,7 @@
   id: !type:CreateVariants
     values: [ KsLiquidPump, KsLiquidPumpAlt1, KsLiquidPumpAlt2 ]
   name: liquid pump
-  description: A pump that draws liquid from a geyser into the plumbing network.
+  description: A pump that draws liquid from a source beneath it into the plumbing network.
   categories: !type:CreateVariants
     sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   components:
@@ -26,9 +26,12 @@
   - type: KsLiquidPump
     bufferSolutionName: buffer
     transferRate: 100
+    sourceWhitelist:
+      components:
+      - KsLiquidPumpSource
     layerOffset: !type:CreateVariants
       values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
-    geyserOffset: "0,0.5"
+    sourceOffset: "0,0.5"
   - type: Physics
     bodyType: Static
     canCollide: false

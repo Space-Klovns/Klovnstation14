@@ -67,7 +67,7 @@
     solution: solution
 
   # Geyser
-  - type: KsGeyser
+  - type: KsLiquidPumpSource
   - type: KsScanDiscoverable
     discoveryPopupLoc: ks-specific-geyser-discovered
     trueName: ks-scan-discovered-discovered-geyser

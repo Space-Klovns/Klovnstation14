@@ -39,6 +39,7 @@ using Content.Shared.Prototypes;
 using Content.Shared._Starlight.Plumbing.Components;
 // Starlight End
 using Content.Shared._KS14.Plumbing.LiquidPump; // KS14
+using Content.Shared.Whitelist; // KS14: liquid pump source whitelist
 
 namespace Content.Shared.RCD.Systems;
 
@@ -46,6 +47,7 @@ public sealed partial class RCDSystem : EntitySystem
 {
     [Dependency] private _KS14.Speczones.SharedSpeczoneSystem _speczoneSystem = default!; // KS14
     [Dependency] private _KS14.Tiles.KsBuildGridSystem _ksBuildGrid = default!; // KS14
+    [Dependency] private EntityWhitelistSystem _entityWhitelist = default!; // KS14: liquid pump source whitelist
     [Dependency] private INetManager _net = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private ITileDefinitionManager _tileDefMan = default!;
@@ -696,12 +698,13 @@ public sealed partial class RCDSystem : EntitySystem
             && ProtoMan.TryIndex<EntityPrototype>(prototype.Prototype, out var constructionProto)
             && constructionProto.HasComponent<PlumbingConnectorAppearanceComponent>(_entityManager.ComponentFactory);
         // Starlight End: RPLD
-        // KS14 start: liquid pumps may only go on an anchored geyser's tile, one per geyser
+        // KS14 start: liquid pumps may only go on an anchored whitelisted source's tile, one per source
+        KsLiquidPumpComponent? liquidPumpComponent = null;
         var isLiquidPump = component.IsRPLD
             && prototype.Prototype != null
             && ProtoMan.TryIndex<EntityPrototype>(prototype.Prototype, out var liquidPumpProto)
-            && liquidPumpProto.HasComponent<KsLiquidPumpComponent>(_entityManager.ComponentFactory);
-        var foundGeyser = false;
+            && liquidPumpProto.TryGetComponent(out liquidPumpComponent, _entityManager.ComponentFactory);
+        var foundSource = false;
         // KS14 end
         _intersectingEntities.Clear();
         _lookup.GetLocalEntitiesIntersecting(gridUid, position, _intersectingEntities, -0.05f, LookupFlags.Uncontained);
@@ -714,13 +717,15 @@ public sealed partial class RCDSystem : EntitySystem
                 if (HasComp<KsLiquidPumpComponent>(ent))
                 {
                     if (popMsgs)
-                        _popup.PopupEntity(KsPopupMessage.Create("ks-liquid-pump-already-on-geyser"), uid, user);
+                        _popup.PopupEntity(KsPopupMessage.Create("ks-liquid-pump-already-on-source"), uid, user);
 
                     return false;
                 }
 
-                if (Transform(ent).Anchored && HasComp<KsGeyserComponent>(ent))
-                    foundGeyser = true;
+                if (Transform(ent).Anchored
+                    && liquidPumpComponent != null
+                    && _entityWhitelist.IsValid(liquidPumpComponent.SourceWhitelist, ent))
+                    foundSource = true;
             }
             // KS14 end
 
@@ -767,8 +772,11 @@ public sealed partial class RCDSystem : EntitySystem
 
             if (prototype.CollisionMask != CollisionGroup.None && TryComp<FixturesComponent>(ent, out var fixtures))
             {
-                // KS14 start: the geyser the liquid pump sits on must not block its placement
-                if (isLiquidPump && Transform(ent).Anchored && HasComp<KsGeyserComponent>(ent))
+                // KS14 start: the source the liquid pump sits on must not block its placement
+                if (isLiquidPump
+                    && Transform(ent).Anchored
+                    && liquidPumpComponent != null
+                    && _entityWhitelist.IsValid(liquidPumpComponent.SourceWhitelist, ent))
                     continue;
                 // KS14 end
 
@@ -792,11 +800,11 @@ public sealed partial class RCDSystem : EntitySystem
             }
         }
 
-        // KS14 start: liquid pump must sit on an anchored geyser
-        if (isLiquidPump && !foundGeyser)
+        // KS14 start: liquid pump must sit on an anchored whitelisted source
+        if (isLiquidPump && !foundSource)
         {
             if (popMsgs)
-                _popup.PopupEntity(KsPopupMessage.Create("ks-liquid-pump-must-be-on-geyser"), uid, user);
+                _popup.PopupEntity(KsPopupMessage.Create("ks-liquid-pump-must-be-on-source"), uid, user);
 
             return false;
         }
