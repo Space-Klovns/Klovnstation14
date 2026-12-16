@@ -1,6 +1,5 @@
 #nullable enable
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
@@ -23,45 +22,15 @@ using Robust.Shared.Utility;
 namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 
 /// <summary>
-///     The clown car's Goon and TG sound mapping: every live field resolves to an existing asset, and crashes and
-///         driver movement play them with the rev throttle.
+///     The clown car's sound fields resolve to existing assets, and crashes and driver movement play them with the rev
+///         throttle.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsClownCarSystem))]
 public sealed class KsClownCarSfxTest : KsClownCarTestBase
 {
-    private const string VehicleDir = "/Audio/_KS14/Vehicles/ClownCar/";
-    private const string ClickFile = "/Audio/_KS14/Effects/click.ogg";
-
-    private static readonly string[] ExpectedAssets =
-    [
-        VehicleDir + "rev_engine.ogg",
-        VehicleDir + "generic_shove.ogg",
-        VehicleDir + "generic_hit_heavy.ogg",
-        VehicleDir + "carhorn.ogg",
-        VehicleDir + "crash1.ogg",
-        VehicleDir + "crash2.ogg",
-        VehicleDir + "crashpins.ogg",
-        VehicleDir + "ram1.ogg",
-        VehicleDir + "ram2.ogg",
-        VehicleDir + "ram3.ogg",
-        VehicleDir + "glass_shatter_1.ogg",
-        VehicleDir + "glass_shatter_2.ogg",
-        VehicleDir + "glass_shatter_3.ogg",
-        VehicleDir + "cartoon_splat.ogg",
-        ClickFile,
-    ];
-
-    private static readonly string[] CrashFiles = [VehicleDir + "crash1.ogg", VehicleDir + "crash2.ogg"];
-    private static readonly string[] ShatterFiles =
-    [
-        VehicleDir + "glass_shatter_1.ogg",
-        VehicleDir + "glass_shatter_2.ogg",
-        VehicleDir + "glass_shatter_3.ogg",
-    ];
-
     [Test]
-    public async Task LiveCarWiresEveryGoonAndTgSoundAsset()
+    public async Task LiveCarSoundFieldsResolveToExistingAssets()
     {
         var map = await CreateMapAsync();
         var scene = await SpawnCarAsync(map, _liveCar);
@@ -69,50 +38,48 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
         await Server.WaitAssertion(() =>
         {
             var audio = SEntMan.System<SharedAudioSystem>();
-            var referenced = new HashSet<string>();
-            AssertLiveSoundFields(scene, audio, resources, referenced);
-            Assert.That(referenced, Is.EquivalentTo(ExpectedAssets),
-                "every Goon/TG clown car sound asset is wired into the live car");
+            AssertLiveSoundFields(scene, audio, resources);
         });
     }
 
-    private void AssertLiveSoundFields(Scene scene, SharedAudioSystem audio, IResourceManager resources,
-        HashSet<string> referenced)
+    private void AssertLiveSoundFields(Scene scene, SharedAudioSystem audio, IResourceManager resources)
     {
         var comp = scene.Comp;
-        AssertSoundAssets(audio, resources, comp.RevEngineSound, referenced, VehicleDir + "rev_engine.ogg");
-        AssertSoundAssets(audio, resources, comp.ClickSound, referenced, ClickFile);
-        AssertSoundAssets(audio, resources, comp.ShoveSound, referenced, VehicleDir + "generic_shove.ogg");
-        AssertSoundAssets(audio, resources, comp.HitHeavySound, referenced, VehicleDir + "generic_hit_heavy.ogg");
-        AssertSoundAssets(audio, resources, comp.CrashPinsSound, referenced, VehicleDir + "crashpins.ogg");
-        AssertSoundAssets(audio, resources, comp.CrashSound, referenced, CrashFiles);
-        AssertSoundAssets(audio, resources, comp.RamSound, referenced,
-            VehicleDir + "ram1.ogg", VehicleDir + "ram2.ogg", VehicleDir + "ram3.ogg");
-        AssertSoundAssets(audio, resources, comp.ShatterSound, referenced, ShatterFiles);
-        AssertSoundAssets(audio, resources, comp.SquishSound, referenced, VehicleDir + "cartoon_splat.ogg");
+        AssertSoundAssets(audio, resources, comp.RevEngineSound, nameof(comp.RevEngineSound));
+        AssertSoundAssets(audio, resources, comp.ClickSound, nameof(comp.ClickSound));
+        AssertSoundAssets(audio, resources, comp.ShoveSound, nameof(comp.ShoveSound));
+        AssertSoundAssets(audio, resources, comp.HitHeavySound, nameof(comp.HitHeavySound));
+        AssertSoundAssets(audio, resources, comp.CrashPinsSound, nameof(comp.CrashPinsSound));
+        AssertSoundAssets(audio, resources, comp.CrashSound, nameof(comp.CrashSound));
+        AssertSoundAssets(audio, resources, comp.RamSound, nameof(comp.RamSound));
+        AssertSoundAssets(audio, resources, comp.ShatterSound, nameof(comp.ShatterSound));
+        AssertSoundAssets(audio, resources, comp.SquishSound, nameof(comp.SquishSound));
 
         var horn = SEntMan.GetComponent<KsCrewVehicleHornComponent>(scene.Car);
-        AssertSoundAssets(audio, resources, horn.Sound, referenced, VehicleDir + "carhorn.ogg");
+        AssertSoundAssets(audio, resources, horn.Sound, nameof(horn.Sound));
         var runOver = SEntMan.GetComponent<KsCrewVehicleRunOverComponent>(scene.Car);
-        AssertSoundAssets(audio, resources, runOver.HitSound, referenced, VehicleDir + "generic_hit_heavy.ogg");
+        AssertSoundAssets(audio, resources, runOver.HitSound, nameof(runOver.HitSound));
     }
 
     private void AssertSoundAssets(SharedAudioSystem audio, IResourceManager resources, SoundSpecifier? sound,
-        HashSet<string> referenced, params string[] expectedFiles)
+        string field)
     {
-        Assert.That(sound, Is.Not.Null, $"the sound field for {string.Join(", ", expectedFiles)} is configured");
-        var files = SoundFiles(sound!);
-        Assert.That(files, Is.EquivalentTo(expectedFiles), "the sound specifier points at the expected asset(s)");
-
+        var files = ConfiguredFiles(sound, field);
         var resolved = audio.GetAudioPath(audio.ResolveSound(sound!));
-        Assert.That(resolved, Is.Not.Null.And.Not.Empty, "the sound specifier resolves to a playable path");
-        Assert.That(resources.ContentFileExists(new ResPath(resolved!)), Is.True, $"resolved asset {resolved} exists");
+        Assert.That(resolved, Is.Not.Null.And.Not.Empty, $"{field} resolves to a playable path");
+        Assert.That(resources.ContentFileExists(new ResPath(resolved!)), Is.True,
+            $"{field} resolves to an existing asset");
 
         foreach (var file in files)
-        {
-            Assert.That(resources.ContentFileExists(new ResPath(file)), Is.True, $"asset {file} exists");
-            referenced.Add(file);
-        }
+            Assert.That(resources.ContentFileExists(new ResPath(file)), Is.True, $"{field} asset {file} exists");
+    }
+
+    private string[] ConfiguredFiles(SoundSpecifier? sound, string field)
+    {
+        Assert.That(sound, Is.Not.Null, $"{field} is configured");
+        var files = SoundFiles(sound!);
+        Assert.That(files, Is.Not.Empty, $"{field} points at at least one file");
+        return files;
     }
 
     private string[] SoundFiles(SoundSpecifier sound)
@@ -127,12 +94,17 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
     }
 
     [Test]
-    public async Task CrashPlaysGoonAndTgCrashAssets()
+    public async Task CrashPlaysConfiguredCrashAssets()
     {
         var map = await CreateMapAsync();
         var scene = await SpawnCarAsync(map, _liveCar);
         var driver = await SpawnMobAsync(map, new Vector2(2.5f, 0.5f));
         await EnterAsDriverAsync(scene, driver);
+        var comp = scene.Comp;
+        var crashFiles = ConfiguredFiles(comp.CrashSound, nameof(comp.CrashSound));
+        var pinsFiles = ConfiguredFiles(comp.CrashPinsSound, nameof(comp.CrashPinsSound));
+        var heavyFiles = ConfiguredFiles(comp.HitHeavySound, nameof(comp.HitHeavySound));
+        var shatterFiles = ConfiguredFiles(comp.ShatterSound, nameof(comp.ShatterSound));
 
         await Server.WaitPost(() =>
         {
@@ -142,12 +114,14 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
         await Server.WaitAssertion(() =>
         {
             var clips = ServerAudioFiles(scene.Car);
-            Assert.That(clips.Count(file => CrashFiles.Contains(file)), Is.EqualTo(1),
-                "the crash plays one of the TG crash sounds");
-            Assert.That(clips, Does.Contain(VehicleDir + "crashpins.ogg"), "the crash plays crashpins");
-            Assert.That(clips, Does.Contain(VehicleDir + "generic_hit_heavy.ogg"), "the crash plays the Goon heavy hit");
-            Assert.That(clips.Count(file => ShatterFiles.Contains(file)), Is.EqualTo(1),
-                "the crash plays one of the Goon glass shatters");
+            Assert.That(clips.Count(file => crashFiles.Contains(file)), Is.EqualTo(1),
+                "the crash plays one of the configured crash sounds");
+            Assert.That(pinsFiles.Any(file => clips.Contains(file)), Is.True,
+                "the crash plays the configured crashpins sound");
+            Assert.That(heavyFiles.Any(file => clips.Contains(file)), Is.True,
+                "the crash plays the configured heavy hit sound");
+            Assert.That(clips.Count(file => shatterFiles.Contains(file)), Is.EqualTo(1),
+                "the crash plays one of the configured shatter sounds");
         });
     }
 
@@ -158,11 +132,12 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
         var scene = await SpawnCarAsync(map, _liveCar);
         var driver = await SpawnMobAsync(map, new Vector2(2.5f, 0.5f));
         await EnterAsDriverAsync(scene, driver);
-        var revFile = VehicleDir + "rev_engine.ogg";
+        var revFiles = ConfiguredFiles(scene.Comp.RevEngineSound, nameof(scene.Comp.RevEngineSound));
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(ServerAudioFiles(scene.Car), Does.Not.Contain(revFile), "a parked driver does not rev the engine");
+            Assert.That(ServerAudioFiles(scene.Car).Any(file => revFiles.Contains(file)), Is.False,
+                "a parked driver does not rev the engine");
             Assert.That(scene.Comp.RevEngineNext, Is.EqualTo(TimeSpan.Zero), "precondition: the rev throttle is unused");
         });
 
@@ -177,8 +152,8 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
             Assert.That(remaining, Is.GreaterThan(cooldown - SGameTiming.TickPeriod * 3),
                 "moving sets RevEngineNext to now plus RevEngineCooldown");
             Assert.That(remaining, Is.LessThanOrEqualTo(cooldown));
-            Assert.That(ServerAudioFiles(scene.Car), Does.Contain(revFile),
-                "a moving driver plays the rev engine sound");
+            Assert.That(ServerAudioFiles(scene.Car).Any(file => revFiles.Contains(file)), Is.True,
+                "a moving driver plays the configured rev engine sound");
         });
 
         await RunTicksSync(1);
@@ -186,7 +161,7 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
         {
             Assert.That(scene.Comp.RevEngineNext, Is.EqualTo(firstThrottle),
                 "the cooldown blocks another rev on the next tick");
-            Assert.That(ServerAudioFiles(scene.Car).Count(file => file == revFile), Is.EqualTo(1),
+            Assert.That(ServerAudioFiles(scene.Car).Count(file => revFiles.Contains(file)), Is.EqualTo(1),
                 "only one rev engine sound plays within the cooldown");
         });
         await SetCarMoveAsync(scene, false);

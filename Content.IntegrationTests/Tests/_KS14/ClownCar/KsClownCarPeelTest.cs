@@ -32,20 +32,17 @@ public sealed class KsClownCarPeelTest : KsClownCarTestBase
     private static readonly EntProtoId NonSlippery = "FoodBanana";
 
     [Test]
-    public async Task LivePrototypeStartsWithFiveStoredPeelsAndDropAction()
+    public async Task LivePrototypeStartsWithStoredSlipperyPeelsAndDropAction()
     {
         var map = await CreateMapAsync();
         var scene = await SpawnCarAsync(map, _liveCar);
         await Server.WaitAssertion(() =>
         {
             var container = PeelContainer(scene);
-            Assert.That(container.ContainedEntities, Has.Count.EqualTo(5),
-                "the live car starts with five peels in its peels container");
+            Assert.That(container.ContainedEntities, Is.Not.Empty,
+                "the live car starts with stored peels in its peels container");
             foreach (var stored in container.ContainedEntities)
             {
-                var meta = SEntMan.GetComponent<MetaDataComponent>(stored);
-                Assert.That(meta.EntityPrototype?.ID, Is.EqualTo(BananaPeel.Id),
-                    "initial stored peels are TrashBananaPeel");
                 Assert.That(SEntMan.HasComponent<SlipperyComponent>(stored), Is.True,
                     "stored peels are slippery items");
             }

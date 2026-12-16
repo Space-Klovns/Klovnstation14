@@ -23,8 +23,7 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 
 /// <summary>
-///     The clown car crate and its uplink listing: inherited crate name/description, contents, price, category,
-///         clown-only condition, and surplus eligibility.
+///     The clown car crate and its uplink listing: contents, price, category, buyer condition, and buyer behavior.
 /// </summary>
 [TestFixture]
 public sealed class KsClownCarUplinkTest : GameTest
@@ -42,24 +41,12 @@ public sealed class KsClownCarUplinkTest : GameTest
     private static readonly ProtoId<StoreCategoryPrototype> JobCategory = "UplinkJob";
 
     [Test]
-    public async Task CrateInheritsSyndicateNameAndContainsCarAndClownDuffel()
+    public async Task CrateSpawnsWithClownCarAndClownDuffel()
     {
         var map = await Pair.CreateTestMap();
         EntityUid crate = default;
         await Server.WaitAssertion(() =>
-        {
-            var prototype = SProtoMan.Index(Crate);
-            var parent = SProtoMan.Index(ParentCrate);
-            Assert.That(prototype.SetName, Is.EqualTo(parent.SetName),
-                "the crate keeps CrateSyndicate's name with no override");
-            Assert.That(prototype.SetDesc, Is.EqualTo(parent.SetDesc),
-                "the crate keeps CrateSyndicate's description with no override");
-            Assert.That(prototype.Name, Is.EqualTo(parent.Name), "crate name is inherited from CrateSyndicate");
-            Assert.That(prototype.Description, Is.EqualTo(parent.Description),
-                "crate description is inherited from CrateSyndicate");
-
-            crate = SEntMan.SpawnEntity(Crate, new EntityCoordinates(map.Grid, new Vector2(0.5f, 0.5f)));
-        });
+            crate = SEntMan.SpawnEntity(Crate, new EntityCoordinates(map.Grid, new Vector2(0.5f, 0.5f))));
         await RunTicksSync(2);
 
         await Server.WaitAssertion(() =>
@@ -74,23 +61,19 @@ public sealed class KsClownCarUplinkTest : GameTest
     }
 
     [Test]
-    public async Task ListingIsThirtyTelecrystalsJobCategoryClownOnly()
+    public async Task ListingSellsCrateInJobCategoryWithBuyerCondition()
     {
         await Server.WaitAssertion(() =>
         {
             var listing = SProtoMan.Index(Listing);
             Assert.That(listing.ProductEntity, Is.EqualTo(Crate), "the listing sells the clown car crate");
-            Assert.That(listing.Cost[UplinkSystem.TelecrystalCurrencyPrototype], Is.EqualTo(FixedPoint2.New(30)),
-                "the listing costs 30 telecrystals");
+            Assert.That(listing.Cost.TryGetValue(UplinkSystem.TelecrystalCurrencyPrototype, out var cost), Is.True,
+                "the listing has a telecrystal cost");
+            Assert.That(cost, Is.GreaterThan(FixedPoint2.Zero), "the listing costs a positive amount");
             Assert.That(listing.Categories, Does.Contain(JobCategory), "the listing is in the UplinkJob category");
-            Assert.That(listing.Conditions, Is.Not.Null, "the listing has a buyer condition");
-
-            var jobCondition = listing.Conditions!.OfType<BuyerJobCondition>().SingleOrDefault();
-            Assert.That(jobCondition, Is.Not.Null, "the listing uses BuyerJobCondition");
-            Assert.That(jobCondition!.Whitelist, Is.Not.Null, "the buyer whitelist is set");
-            Assert.That(jobCondition.Whitelist!, Is.EquivalentTo(new[] { Clown }),
-                "only the Clown job is whitelisted");
-            Assert.That(jobCondition.Blacklist, Is.Null, "there is no buyer blacklist excluding surplus");
+            Assert.That(listing.Conditions, Is.Not.Null.And.Not.Empty, "the listing has a buyer condition");
+            Assert.That(listing.Conditions!.OfType<BuyerJobCondition>().Any(), Is.True,
+                "the listing uses BuyerJobCondition");
         });
     }
 

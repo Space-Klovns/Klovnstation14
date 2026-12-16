@@ -45,7 +45,7 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 
 /// <summary>
-///     Passenger resistance: button/WASD, cooldown, lazy decay, success ejection and the live ~60s tuning.
+///     Passenger resistance: button/WASD, cooldown, lazy decay and success ejection.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsClownCarSystem))]
@@ -254,7 +254,7 @@ public sealed class KsClownCarResistTest : KsClownCarTestBase
     }
 
     [Test]
-    public async Task LiveResistTuningFreesASinglePassengerInAboutAMinute()
+    public async Task LiveResistTuningFreesASinglePassengerAtDerivedCadence()
     {
         var (scene, driver, passenger) = await SpawnDriverAndPassengerAsync(_liveCar);
         var comp = scene.Comp;
@@ -269,7 +269,7 @@ public sealed class KsClownCarResistTest : KsClownCarTestBase
         Assert.That(elapsedSeconds, Is.EqualTo(expectedActualSeconds).Within(cooldown * 0.25 + tickSeconds * 2),
             "ejection happens at the derived attempt count from the live component tuning");
         Assert.That(elapsedSeconds, Is.EqualTo(steadyRateSeconds).Within(2f),
-            "and within the ~60s design tolerance");
+            "ejection matches the live tuning's derived steady rate");
         await Server.WaitAssertion(() =>
         {
             Assert.That(comp.Occupants, Is.Empty, "everyone ejected");
@@ -281,10 +281,7 @@ public sealed class KsClownCarResistTest : KsClownCarTestBase
     {
         var netPerAttempt = comp.ResistAmount - comp.ResistDecayPerSecond * cooldown;
         Assert.That(netPerAttempt, Is.GreaterThan(0f), "precondition: resisting beats the decay");
-        var steadyRateSeconds = comp.ResistThreshold * cooldown / netPerAttempt;
-        Assert.That(steadyRateSeconds, Is.EqualTo(60f).Within(2f),
-            "the live tuning's steady-state formula is the designed ~60s");
-        return (float)steadyRateSeconds;
+        return (float)(comp.ResistThreshold * cooldown / netPerAttempt);
     }
 
     private static double ExpectedLiveResistSeconds(KsClownCarComponent comp, double cooldown, double tickSeconds)

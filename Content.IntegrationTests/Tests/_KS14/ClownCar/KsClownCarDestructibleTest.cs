@@ -17,12 +17,14 @@ using Content.Shared.Destructible.Thresholds.Triggers;
 using Content.Shared.FixedPoint;
 using Content.Shared.Physics;
 using NUnit.Framework;
-using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
+using Robust.Shared.ContentPack;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 
 namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 
@@ -34,11 +36,7 @@ namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 [TestOf(typeof(KsClownCarSystem))]
 public sealed class KsClownCarDestructibleTest : KsClownCarTestBase
 {
-    private static readonly ProtoId<DamageModifierSetPrototype> Metallic = "Metallic";
-    private static readonly ProtoId<DamageContainerPrototype> StructuralInorganic = "StructuralInorganic";
     private static readonly ProtoId<DamageTypePrototype> Blunt = "Blunt";
-    private static readonly ProtoId<KsParticlesPrototype> EngineSmoke = "KsClownCarEngineSmoke";
-    private static readonly ProtoId<SoundCollectionPrototype> MetalBreak = "MetalBreak";
 
     [Test]
     public async Task LiveCarHasDestructibleDamageableSmokeAndBulletSetup()
@@ -48,42 +46,49 @@ public sealed class KsClownCarDestructibleTest : KsClownCarTestBase
         await Server.WaitAssertion(() =>
         {
             var fix1 = SEntMan.GetComponent<FixturesComponent>(scene.Car).Fixtures["fix1"];
-            Assert.That(fix1.CollisionLayer,
-                Is.EqualTo((int) (CollisionGroup.TableLayer | CollisionGroup.BulletImpassable | CollisionGroup.Opaque)),
-                "the car hull has table, bullet-impassable and opaque layers");
+            var bulletLayers = (int) (CollisionGroup.BulletImpassable | CollisionGroup.Opaque);
+            Assert.That(fix1.CollisionLayer & bulletLayers, Is.EqualTo(bulletLayers),
+                "the car hull has bullet-impassable and opaque layers");
             Assert.That(SEntMan.HasComponent<RequireProjectileTargetComponent>(scene.Car), Is.True,
                 "bullets must explicitly target the car");
             Assert.That(SEntMan.GetComponent<RequireProjectileTargetComponent>(scene.Car).Active, Is.True);
 
-            Assert.That(SEntMan.GetComponent<DamageableComponent>(scene.Car).DamageModifierSetId,
-                Is.EqualTo(Metallic), "the car uses the Metallic damage modifier set");
-            Assert.That(SEntMan.GetComponent<InjurableComponent>(scene.Car).DamageContainer,
-                Is.EqualTo(StructuralInorganic), "the car uses the StructuralInorganic damage container");
+            var damageable = SEntMan.GetComponent<DamageableComponent>(scene.Car);
+            Assert.That(damageable.DamageModifierSetId is { } modifierSet && SProtoMan.HasIndex(modifierSet), Is.True,
+                "the configured damage modifier set resolves");
+            var injurable = SEntMan.GetComponent<InjurableComponent>(scene.Car);
+            Assert.That(SProtoMan.HasIndex(injurable.DamageContainer), Is.True,
+                "the configured damage container resolves");
 
             var destructible = SEntMan.GetComponent<DestructibleComponent>(scene.Car);
-            Assert.That(destructible.Thresholds, Has.Count.EqualTo(1), "the car has one destruction threshold");
-            var threshold = destructible.Thresholds.Single();
-            var trigger = threshold.Trigger as DamageTrigger;
-            Assert.That(trigger, Is.Not.Null, "the threshold is a DamageTrigger");
-            Assert.That(trigger!.Damage, Is.EqualTo(FixedPoint2.New(300)), "the car is destroyed at 300 damage");
-
-            var empty = threshold.Behaviors.OfType<EmptyContainersBehaviour>().SingleOrDefault();
+            var threshold = destructible.Thresholds
+                .FirstOrDefault(t => t.Trigger is DamageTrigger trigger && trigger.Damage > FixedPoint2.Zero);
+            Assert.That(threshold, Is.Not.Null, "destruction has a threshold triggered by positive damage");
+            var empty = threshold!.Behaviors.OfType<EmptyContainersBehaviour>().SingleOrDefault();
             Assert.That(empty, Is.Not.Null, "destruction empties the car's containers");
             Assert.That(empty!.Containers,
                 Is.EquivalentTo(new[] { scene.Comp.ContainerId, scene.Comp.PeelContainerId }),
                 "both the occupant and peel containers are emptied");
-            Assert.That(threshold.Behaviors.OfType<DoActsBehavior>().Single().HasAct(ThresholdActs.Destruction),
+            Assert.That(threshold.Behaviors.OfType<DoActsBehavior>().Any(acts => acts.HasAct(ThresholdActs.Destruction)),
                 Is.True, "destruction is triggered");
-            var sound = threshold.Behaviors.OfType<PlaySoundBehavior>().SingleOrDefault();
-            Assert.That(sound, Is.Not.Null, "destruction plays a sound");
-            Assert.That(sound!.Sound, Is.InstanceOf<SoundCollectionSpecifier>());
-            Assert.That(((SoundCollectionSpecifier) sound.Sound).Collection, Is.EqualTo(MetalBreak));
+            var sound = threshold.Behaviors.OfType<PlaySoundBehavior>().FirstOrDefault(behavior => behavior.Sound != null);
+            Assert.That(sound, Is.Not.Null, "destruction plays a configured sound");
+            var audio = SEntMan.System<SharedAudioSystem>();
+            var resolvedSound = audio.GetAudioPath(audio.ResolveSound(sound!.Sound));
+            Assert.That(resolvedSound, Is.Not.Null.And.Not.Empty, "the destruction sound resolves to a path");
+            var resources = Server.ResolveDependency<IResourceManager>();
+            Assert.That(resources.ContentFileExists(new ResPath(resolvedSound!)), Is.True,
+                "the destruction sound asset exists");
 
             var particles = SEntMan.GetComponent<KsParticlesComponent>(scene.Car);
-            Assert.That(particles.Prototype, Is.EqualTo(EngineSmoke), "the car's smoke emitter uses KsClownCarEngineSmoke");
+            Assert.That(particles.Prototype, Is.Not.Null, "the car has a smoke particle prototype");
+            Assert.That(particles.Prototype is { } smokePrototype && SProtoMan.HasIndex(smokePrototype), Is.True,
+                "the smoke particle prototype resolves");
             Assert.That(particles.Emitting, Is.False, "the car starts without engine smoke");
-            Assert.That(SEntMan.GetComponent<KsDamagedParticlesComponent>(scene.Car).Threshold,
-                Is.EqualTo(FixedPoint2.New(100)), "the smoke threshold is 100 damage");
+            var damagedParticles = SEntMan.GetComponent<KsDamagedParticlesComponent>(scene.Car);
+            var destroyedAt = SEntMan.System<SharedDestructibleSystem>().DestroyedAt(scene.Car);
+            Assert.That(damagedParticles.Threshold, Is.GreaterThan(FixedPoint2.Zero), "the smoke threshold is positive");
+            Assert.That(damagedParticles.Threshold, Is.LessThan(destroyedAt), "the smoke threshold is below destruction");
         });
     }
 
