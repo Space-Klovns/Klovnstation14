@@ -223,8 +223,14 @@ public sealed partial class EventManagerSystem : EntitySystem
 
         sumOfWeights = _random.NextFloat(sumOfWeights);
 
+        // KS14 start: floating point rounding can leave a positive residue after subtracting every weight,
+        //     which used to log an error and return null; fall back to the last weighted event instead.
+        var fallback = availableEvents.Keys.Last();
         foreach (var (proto, stationEvent) in availableEvents)
         {
+            if (stationEvent.Weight > 0f)
+                fallback = proto;
+
             sumOfWeights -= stationEvent.Weight;
 
             if (sumOfWeights <= 0.0f)
@@ -233,8 +239,8 @@ public sealed partial class EventManagerSystem : EntitySystem
             }
         }
 
-        Log.Error("Event was not found after weighted pick process!");
-        return null;
+        return fallback.ID;
+        // KS14 end
     }
 
     /// <summary>
