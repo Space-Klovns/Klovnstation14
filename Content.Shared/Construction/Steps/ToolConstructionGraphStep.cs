@@ -27,7 +27,12 @@ namespace Content.Shared.Construction.Steps
             if (string.IsNullOrEmpty(Tool) || !IoCManager.Resolve<IPrototypeManager>().TryIndex(Tool, out ToolQualityPrototype? quality))
                 return;
 
+            // KS14 start: the client writes the line, in its own language, beside a big icon of a tool that does it
+            /*
             examinedEvent.PushMarkup(Loc.GetString("construction-use-tool-entity", ("toolName", Loc.GetString(quality.ToolName))));
+            */
+            examinedEvent.PushMarkup($"[kstoolstep=\"{quality.ID}\"/]"); // KsToolStepTag
+            // KS14 end
 
         }
 

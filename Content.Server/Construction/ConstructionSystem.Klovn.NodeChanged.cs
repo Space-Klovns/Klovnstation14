@@ -18,6 +18,18 @@ public sealed partial class ConstructionSystem
 
     public static void SetEdgeIndex(ConstructionComponent component, int? value) => component.EdgeIndex = value;
 
+    /// <summary>
+    ///     Makes the next interaction go down edge <paramref name="index"/>: from its first step, unless it is the edge
+    ///         already under way.
+    /// </summary>
+    public static void KsSelectEdge(ConstructionComponent component, int index)
+    {
+        if (component.EdgeIndex != index)
+            component.StepIndex = 0;
+
+        component.EdgeIndex = index;
+    }
+
     private void RaiseNodeChangeEvent(EntityUid uid, ConstructionGraphNode? node)
     {
         var ev = new KsConstructionNodeChangedEvent(node);

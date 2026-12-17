@@ -1,6 +1,7 @@
 using Content.Shared.CombatMode;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
+using Robust.Shared.Map;
 
 namespace Content.Shared._KS14.Weapons.Melee;
 
@@ -11,66 +12,74 @@ namespace Content.Shared._KS14.Weapons.Melee;
 /// <remarks>
 /// The client raises <see cref="KsSweepStartEvent"/> on the press and, on letting go, asks <see cref="TryGetSweep"/>
 ///     which arc to hit and sends a wide swing with what is in it; the server already accepts any wide-swing target in
-///     range and sight. The hit handler, run predicted and on the server alike, deals the extra damage and ends the
-///     hold.
+///     range and sight. Run predicted and on the server alike, the swing's lunge takes the sweep's arc
+///     (<see cref="KsGetMeleeLungeArcEvent"/>), and its hit deals the extra damage and ends the hold.
 /// </remarks>
 public sealed partial class KsSweepComboSystem : EntitySystem
 {
-    [Dependency] private SharedCombatModeSystem _combatMode = default!;
-    [Dependency] private SharedMeleeWeaponSystem _melee = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedCombatModeSystem _combatModeSystem = default!;
+    [Dependency] private SharedMeleeWeaponSystem _meleeWeaponSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
+
+    [Dependency] private EntityQuery<KsSweepComboComponent> _sweepComboQuery = default!;
+    [Dependency] private EntityQuery<MeleeWeaponComponent> _meleeWeaponQuery = default!;
 
     public override void Initialize()
     {
         base.Initialize();
 
         SubscribeAllEvent<KsSweepStartEvent>(OnSweepStart);
-        SubscribeLocalEvent<KsSweepComboComponent, MeleeHitEvent>(OnMeleeHit);
     }
 
     private void OnSweepStart(KsSweepStartEvent msg, EntitySessionEventArgs args)
     {
-        if (args.SenderSession.AttachedEntity is not { } user
-            || !_combatMode.IsInCombatMode(user)
-            || !_melee.TryGetWeapon(user, out var weaponUid, out _)
-            || weaponUid != GetEntity(msg.Weapon)
-            || !TryComp<KsSweepComboComponent>(weaponUid, out var combo))
+        if (args.SenderSession.AttachedEntity is not { } user ||
+            !_combatModeSystem.IsInCombatMode(user) ||
+            !_meleeWeaponSystem.TryGetWeapon(user, out var weaponUid, out _) ||
+            weaponUid != GetEntity(msg.Weapon) ||
+            !_sweepComboQuery.TryComp(weaponUid, out var sweepComboComponent) ||
+            !TryGetDirection(user, _transformSystem.ToMapCoordinates(GetCoordinates(msg.Coordinates)), out var direction))
         {
             return;
         }
 
-        var aim = _transform.ToMapCoordinates(GetCoordinates(msg.Coordinates));
-        var userPos = _transform.GetMapCoordinates(user);
-
-        if (aim.MapId != userPos.MapId)
-            return;
-
-        var direction = aim.Position - userPos.Position;
-
-        if (direction.LengthSquared() <= 0f)
-            return;
-
-        combo.SweepStart = direction.ToWorldAngle();
-        Dirty(weaponUid, combo);
+        sweepComboComponent.SweepStart = direction;
+        Dirty(weaponUid, sweepComboComponent);
     }
 
-    private void OnMeleeHit(EntityUid uid, KsSweepComboComponent component, MeleeHitEvent args)
+    /// <summary>
+    /// The slash runs from +arc/2 to -arc/2 about the sweep's middle, flipped for a left swing.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnGetLungeArc(Entity<KsSweepComboComponent> entity, ref KsGetMeleeLungeArcEvent args)
+    {
+        if (!args.Heavy ||
+            !_meleeWeaponQuery.TryComp(entity, out var meleeWeaponComponent) ||
+            !TryGetDirection(args.User, args.Coordinates, out var direction) ||
+            !TryGetSweep(entity!, direction, out var centre, out var arc))
+        {
+            return;
+        }
+
+        args.Angle = meleeWeaponComponent.SwingLeft ? arc : -arc;
+        args.Coordinates = _transformSystem.GetMapCoordinates(args.User).Offset(centre.ToWorldVec() * meleeWeaponComponent.Range);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMeleeHit(Entity<KsSweepComboComponent> entity, ref MeleeHitEvent args)
     {
         // Only wide swings carry a direction.
         if (args.Direction is not { } direction)
             return;
 
-        if (TryGetSweep((uid, component), direction.ToWorldAngle(), out var centre, out var arc))
-        {
-            args.BonusDamage += args.BaseDamage * (component.DamageMultiplier - 1f);
-            component.PendingSweep = (centre, arc);
-        }
+        if (TryGetSweep(entity!, direction.ToWorldAngle(), out _, out _))
+            args.BonusDamage += args.BaseDamage * (entity.Comp.DamageMultiplier - 1f);
 
-        if (component.SweepStart == null)
+        if (entity.Comp.SweepStart == null)
             return;
 
-        component.SweepStart = null;
-        Dirty(uid, component);
+        entity.Comp.SweepStart = null;
+        Dirty(entity);
     }
 
     /// <summary>
@@ -83,7 +92,7 @@ public sealed partial class KsSweepComboSystem : EntitySystem
         centre = default;
         arc = default;
 
-        if (!Resolve(weapon, ref weapon.Comp, false) || weapon.Comp.SweepStart is not { } start)
+        if (!_sweepComboQuery.Resolve(weapon, ref weapon.Comp, false) || weapon.Comp.SweepStart is not { } start)
             return false;
 
         var swept = Angle.ShortestDistance(start, direction).Theta;
@@ -98,18 +107,30 @@ public sealed partial class KsSweepComboSystem : EntitySystem
     }
 
     /// <summary>
-    /// Takes the sweep the weapon just dealt, if it did, for its swing animation.
+    /// Whether a lunge across <paramref name="arc"/> is a sweep rather than the weapon's own swing across
+    ///     <paramref name="weaponArc"/>, for a client drawing one another player swung: lunges carry only their arc.
     /// </summary>
-    public bool TryTakeSweep(Entity<KsSweepComboComponent?> weapon, out Angle centre, out Angle arc)
+    public bool IsSweepArc(Entity<KsSweepComboComponent?> weapon, Angle arc, Angle weaponArc)
     {
-        centre = default;
-        arc = default;
+        return _sweepComboQuery.Resolve(weapon, ref weapon.Comp, false) &&
+               !arc.EqualsApprox(weaponArc) &&
+               Math.Abs(arc.Theta) >= Math.Abs(weapon.Comp.MinArc.Theta);
+    }
 
-        if (!Resolve(weapon, ref weapon.Comp, false) || weapon.Comp.PendingSweep is not { } sweep)
+    private bool TryGetDirection(EntityUid user, MapCoordinates aim, out Angle direction)
+    {
+        direction = default;
+        var userPosition = _transformSystem.GetMapCoordinates(user);
+
+        if (aim.MapId != userPosition.MapId)
             return false;
 
-        (centre, arc) = sweep;
-        weapon.Comp.PendingSweep = null;
+        var offset = aim.Position - userPosition.Position;
+
+        if (offset.LengthSquared() <= 0f)
+            return false;
+
+        direction = offset.ToWorldAngle();
         return true;
     }
 }

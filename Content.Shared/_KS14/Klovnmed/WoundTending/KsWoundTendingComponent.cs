@@ -5,6 +5,7 @@ using Content.Shared.Tools;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
+using Robust.Shared.Utility;
 
 namespace Content.Shared._KS14.Klovnmed.WoundTending;
 
@@ -82,6 +83,19 @@ public sealed partial class KsWoundTendingEntry
     /// </summary>
     [DataField]
     public FixedPoint2 Threshold = FixedPoint2.Zero;
+
+    /// <summary>
+    ///     What the surgery menu calls tending it. Without one, it isn't offered there.
+    /// </summary>
+    [DataField]
+    public LocId? MenuLabel;
+
+    /// <summary>
+    ///     What the surgery menu shows for tending it, as the health analyzer's icon for its group. Without one, the
+    ///         icon of <see cref="Quality"/> is shown, else a tool with it.
+    /// </summary>
+    [DataField]
+    public SpriteSpecifier? MenuIcon;
 }
 
 [Serializable, NetSerializable]

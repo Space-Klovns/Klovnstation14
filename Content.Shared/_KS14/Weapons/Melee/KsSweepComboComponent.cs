@@ -9,6 +9,7 @@ namespace Content.Shared._KS14.Weapons.Melee;
 ///     aimed then, hitting everything in between for extra damage.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[Access(typeof(KsSweepComboSystem))]
 public sealed partial class KsSweepComboComponent : Component
 {
     /// <summary>
@@ -34,12 +35,6 @@ public sealed partial class KsSweepComboComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public Angle? SweepStart;
-
-    /// <summary>
-    /// The sweep just dealt, kept until the attack's swing animation takes it.
-    /// </summary>
-    [ViewVariables]
-    public (Angle Centre, Angle Arc)? PendingSweep;
 }
 
 /// <summary>

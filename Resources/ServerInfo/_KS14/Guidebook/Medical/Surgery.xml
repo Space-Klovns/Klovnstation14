@@ -1,38 +1,71 @@
 <Document>
   # Surgery
-  Surgery is surgery.
+  Surgery takes parts out of a body, puts them back in, and tends wounds through an open incision. It is done step by step, a tool at a time, on a patient who is lying still.
 
-  Here is a list of operations and how they can be done, and on what:
+  <Box>
+    <GuideEntityEmbed Entity="Scalpel"/>
+    <GuideEntityEmbed Entity="Retractor"/>
+    <GuideEntityEmbed Entity="Saw"/>
+    <GuideEntityEmbed Entity="Hemostat"/>
+    <GuideEntityEmbed Entity="Cautery"/>
+  </Box>
+
+  ## Before you start
+  - [bold]Lay the patient down.[/bold] A patient on their feet can't be operated on, and nothing happens when you use a tool on them.
+  - [bold]Take their suit off.[/bold] Anything worn over the body is in the way. To work on a hand, take the gloves off too; to work on a foot, the shoes.
+  - Examining the patient tells you what is in the way.
+
+  ## Opening up
+  Use a scalpel on the patient to make an incision. Other sharp things work, but take much longer.
+
+  Close the incision with a cautery, or a welder, once you are done. Until then the wound is open.
+
+  ## The surgery menu
+  With the incision open, [color=yellow][bold]alt-click[/bold][/color] the patient to open the surgery menu.
+  - The first ring holds tending, one option for each kind of wound the patient has, and the body parts: head, torso, both arms and both legs.
+  - Pick a body part to see what can be done to it. A hand is under its arm, a foot under its leg.
+  - Pick an operation, then use the tools it asks for, in order. Each step says what you are doing as it starts, and examining the patient shows the next tool, with a picture of one.
+  - Once an operation is done the menu opens again, at the body part you were working on.
 
   ## Operations
+  - [bold]Amputating[/bold] a head, an arm, a hand, a leg or a foot: retract the skin, saw through the bone, then cut it free. A hand or foot only needs retracting and sawing, and wirecutters can take its place. An arm or leg comes off with its hand or foot. The part ends up in your hand.
+  - [bold]Removing eyes or ears:[/bold] retract, then cut them out.
+  - [bold]The ribcage:[/bold] saw it open from the torso to reach the heart and lungs, and close it with a cautery. An open ribcage can be seen on a patient with nothing on.
+  - [bold]The skull:[/bold] saw it open from the head to reach the brain, and close it with a cautery.
+  - [bold]Heart, lungs and brain:[/bold] cut into them, then lift them out with a retractor.
 
-  ### Body
-  - Re-adding any limb: use the limb on the body
+  ## Amputation hurts
+  Taking a part off by surgery cuts the patient, makes them bleed and makes them scream: a little for a hand or foot, more for an arm or leg, and a great deal for the head. Putting a part back in its place heals that cut and stops that bleeding.
 
-  - Opening an incision: use a slicing or cutting tool, slicing is generally preferable
-  - Cauterising an incision: use a welding or cauterising tool while the incision is opened and ribcage is closed
+  ## Putting parts in
+  Hold the part and pick it under its body part in the surgery menu, or use it on the patient. A hand goes on an arm, a foot on a leg.
 
-  - Cutting head/ears/eyes off: while the incision is opened and ribcage is closed, select the operation and examine the patient to see steps
+  Some things that aren't body parts can stand in for one:
+  - Small food and small weapons can be a hand or a foot. A food hand can be eaten, or fed to someone, and then it is gone.
+  - A spear can be a hand, held as a weapon, or a whole leg, which hurts anyone lying down that you walk over.
+  - A chainsaw can be an arm, either side.
+  - Feet and legs that aren't feet and legs slow you down by a third.
+  - Gloves don't fit on a hand that isn't a hand, and shoes don't fit on a foot that isn't a foot.
 
-  - Opening the ribcage: after opening an incision, select the operation and use a saw
-  - Closing the ribcage: use a cauterising tool
+  ## Tending wounds
+  While the incision is open, pick a tending option in the surgery menu with the right tool in hand, or use the tool on the patient.
+  - A hemostat tends physical wounds and burns, a little at a time, until they are done.
+  - Poisoning needs mechanical pinches or an alien hemostat. A plain hemostat can't.
+  - Wirecutters can stand in for a hemostat, taking half as long again. Use the "Tend wounds" verb with them, since using them on the patient cuts.
 
-  - Re-adding the heart/lungs: while the ribcage is open, use the organ on the body
-  - Cutting the heart/lungs out: while the ribcage is open, select the operation and examine the patient to see steps
+  ## Don't let them walk off
+  - A patient who walks about with an incision open may tear it, and bleed.
+  - Walking with the ribcage open may knock them out cold.
+  Close up before you let them go.
 
-  - Tending physical wounds or burns: while the incision is open, use a hemostat. It heals 5 damage a step and keeps going until it's done: physical wounds first, then burns.
-  - Mending poisoning: the same, with mechanical pinches or an alien hemostat. A plain hemostat can't.
+  ## Checking on a patient
+  The health examine verb lists every limb you can see, by what is in its place, or that it is missing. Clothing hides what it covers.
 
-  ### Individual limbs
-  - Opening an incision: same as for the body
-  - Cauterising an incision: same as for the body
-
-  - Cutting hands/feet off: use a saw on the limb
-  - Re-adding hands/feet: while the incision is opened, use the body-part on the limb to reattach it
+  ## Severed limbs
+  A limb that has come off can be operated on too: make an incision on it, then retract and saw to take off the hand or foot still attached. Put a hand or foot onto a severed arm or leg by using it on the limb while its incision is open.
 
   ## Tools
   - Advanced tools (advanced laser scalpel, mechanical pinches, searing tool) work twice as fast as basic ones, and are researched. Syndicate tools are as fast. Medical cyborgs start with them in a surgery module.
   - Alien tools work four times as fast, and are sometimes found among salvage.
   - The surgical omnitool is every surgical tool in one, at basic speed. Use it in hand to switch. The Syndicate's version is as fast as advanced tools and can mend poisoning.
-  - Wirecutters can stand in for a hemostat on physical wounds and burns, at 1.5 times the time. Use the "Tend wounds" verb with them, since using them on the patient cuts.
 </Document>

@@ -1,16 +1,20 @@
 using Content.Shared._KS14.Construction;
+using Content.Shared._KS14.ConstructionEdgeDialogue;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.DoAfter;
 using Content.Shared.FixedPoint;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
+using Content.Shared.Tools;
 using Content.Shared.Tools.Components;
 using Content.Shared.Tools.Systems;
 using Content.Shared.Verbs;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Klovnmed.WoundTending;
 
@@ -22,7 +26,8 @@ namespace Content.Shared._KS14.Klovnmed.WoundTending;
 ///     Using a tool made for it (<see cref="KsWoundTendingEntry.Quality"/>) on the patient tends. A tool that only stands
 ///         in for one (<see cref="KsWoundTendingEntry.Substitutes"/>) tends through the verb instead, so that using it
 ///         on the patient stays with what it's made for: wirecutters on an open incision still amputate. No surgery
-///         step takes a tending quality, so a click never has two meanings.
+///         step takes a tending quality, so a click never has two meanings. The surgery menu also offers tending each
+///         kind of wound there is, with whatever is held.
 /// </remarks>
 public sealed partial class KsWoundTendingSystem : EntitySystem
 {
@@ -31,9 +36,16 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
+    [Dependency] private SharedHandsSystem _handsSystem = default!;
+    [Dependency] private IPrototypeManager _prototypeManager = default!;
 
     [Dependency] private EntityQuery<DamageableComponent> _damageableQuery = default!;
     [Dependency] private EntityQuery<ToolComponent> _toolQuery = default!;
+
+    /// <summary>
+    ///     Prefix of a surgery menu option's id that tends an entry, by index.
+    /// </summary>
+    private const string MenuPrefix = "tend:";
 
     /// <summary>
     ///     Enables tending while the entity's construction node is one of <see cref="KsWoundTendingComponent.Nodes"/>.
@@ -227,6 +239,59 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
             Text = Loc.GetString("ks-wound-tending-verb"),
             Message = Loc.GetString("ks-wound-tending-verb-message"),
         });
+    }
+
+    /// <summary>
+    ///     The surgery menu offers tending each entry with a <see cref="KsWoundTendingEntry.MenuLabel"/> that has
+    ///         anything to tend, at its top.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnGetMenuOptions(Entity<KsWoundTendingComponent> entity, ref KsConstructionEdgeMenuGetExtraOptionsEvent args)
+    {
+        if (!entity.Comp.Enabled ||
+            !_damageableQuery.TryComp(entity.Owner, out var damageableComponent))
+            return;
+
+        for (var entryIndex = 0; entryIndex < entity.Comp.Entries.Count; entryIndex++)
+        {
+            var entry = entity.Comp.Entries[entryIndex];
+            if (entry.MenuLabel is not { } menuLabel ||
+                GetTendableDamage((entity.Owner, damageableComponent), entry).GetTotal() <= entry.Threshold)
+                continue;
+
+            var quality = _prototypeManager.Index(entry.Quality);
+            args.Options.Add(new KsConstructionEdgeMenuOption(
+                MenuPrefix + entryIndex,
+                menuLabel,
+                Icon: entry.MenuIcon ?? quality.Icon,
+                IconPrototype: quality.Spawn));
+        }
+    }
+
+    /// <summary>
+    ///     Tends the entry picked in the surgery menu with the held tool, or says what tool it takes.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnMenuSelected(Entity<KsWoundTendingComponent> entity, ref KsConstructionEdgeMenuExtraSelectedEvent args)
+    {
+        if (!args.Id.StartsWith(MenuPrefix) ||
+            !int.TryParse(args.Id.AsSpan(MenuPrefix.Length), out var entryIndex) ||
+            entryIndex < 0 ||
+            entryIndex >= entity.Comp.Entries.Count)
+            return;
+
+        var entry = entity.Comp.Entries[entryIndex];
+        if (!_handsSystem.TryGetActiveItem(args.User, out var toolUid) ||
+            !TryGetDelayMultiplier(entry, toolUid.Value, out var delayMultiplier))
+        {
+            var toolName = KsPopupMessage.Create(_prototypeManager.Index(entry.Quality).ToolName);
+            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-wound-tending-needs-tool", ("tool", toolName)), entity.Owner, args.User);
+            return;
+        }
+
+        var step = new KsWoundTendingStep(entryIndex, delayMultiplier);
+        if (CanTendStep(entity, toolUid.Value, step))
+            TryStartTending(entity, args.User, toolUid.Value, step);
     }
 
     [SubscribeLocalEvent]

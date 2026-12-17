@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Klovnmed.OrganStandsInFor;
 using Content.Shared.Body;
 using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
@@ -11,7 +12,8 @@ public sealed partial class InventoryRequiresOrganSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private InventorySystem _inventorySystem = default!;
 
-    [Dependency] private EntityQuery<OrganBlocksInventoryComponent> _organBlocksInventoryQuery = default!;
+    [Dependency] private EntityQuery<KsImproperProstheticComponent> _improperProstheticQuery = default!;
+    [Dependency] private EntityQuery<KsOrganStandsInForComponent> _standsInForQuery = default!;
 
     /// <returns>True if the inventory slot can continue being active.</returns>
     public static bool ShouldDisableSlot(List<ProtoId<OrganCategoryPrototype>> requiredCategories, Dictionary<ProtoId<OrganCategoryPrototype>, Entity<OrganComponent>> presentOrganCategoryCounts)
@@ -30,16 +32,37 @@ public sealed partial class InventoryRequiresOrganSystem : EntitySystem
         return missingCategories == requiredCategories.Count;
     }
 
-    /// <returns>Whether an organ present in the body blocks <paramref name="slotId"/>.</returns>
-    private bool IsSlotBlockedByOrgan(BodyComponent bodyComponent, string slotId)
+    /// <summary>
+    ///     Whether <paramref name="organUid"/> is an improper prosthetic doing the job of one of
+    ///         <paramref name="requiredCategories"/>: the slot needing them has nothing to be worn on.
+    /// </summary>
+    private bool IsImproperProstheticFor(EntityUid organUid, OrganComponent organComponent, List<ProtoId<OrganCategoryPrototype>> requiredCategories)
+    {
+        if (!_improperProstheticQuery.HasComp(organUid))
+            return false;
+
+        if (organComponent.Category is { } category && requiredCategories.Contains(category))
+            return true;
+
+        if (!_standsInForQuery.TryComp(organUid, out var standsInForComponent))
+            return false;
+
+        foreach (var standsInForCategory in standsInForComponent.Categories)
+        {
+            if (requiredCategories.Contains(standsInForCategory))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <returns>Whether an improper prosthetic in the body leaves nothing to wear what needs <paramref name="requiredCategories"/> on.</returns>
+    private bool IsSlotBlockedByProsthetic(BodyComponent bodyComponent, List<ProtoId<OrganCategoryPrototype>> requiredCategories)
     {
         foreach (var organ in bodyComponent.PresentOrganCategories.Values)
         {
-            if (_organBlocksInventoryQuery.TryComp(organ, out var organBlocksInventoryComponent) &&
-                organBlocksInventoryComponent.Slots.Contains(slotId))
-            {
+            if (IsImproperProstheticFor(organ, organ.Comp, requiredCategories))
                 return true;
-            }
         }
 
         return false;
@@ -57,8 +80,8 @@ public sealed partial class InventoryRequiresOrganSystem : EntitySystem
         }
 
         if (entity.Comp.Categories.TryGetValue(args.Slot, out var requiredCategories) &&
-                ShouldDisableSlot(requiredCategories, bodyComponent.PresentOrganCategories) ||
-            IsSlotBlockedByOrgan(bodyComponent, args.Slot))
+            (ShouldDisableSlot(requiredCategories, bodyComponent.PresentOrganCategories) ||
+             IsSlotBlockedByProsthetic(bodyComponent, requiredCategories)))
         {
             args.Cancel();
             args.Reason = "ks-inventory-component-reason-dismembered";
@@ -69,14 +92,17 @@ public sealed partial class InventoryRequiresOrganSystem : EntitySystem
     private void OnOrganInserted(Entity<InventoryRequiresOrganComponent> entity, ref OrganInsertedIntoEvent args)
     {
         if (_gameTiming.ApplyingState ||
-            !_organBlocksInventoryQuery.TryComp(args.Organ, out var organBlocksInventoryComponent) ||
+            !_improperProstheticQuery.HasComp(args.Organ) ||
             TerminatingOrDeleted(entity))
         {
             return;
         }
 
-        foreach (var slotId in organBlocksInventoryComponent.Slots)
-            _inventorySystem.TryUnequip(entity.Owner, slotId, silent: true, force: true, predicted: true);
+        foreach (var (slotId, requiredCategories) in entity.Comp.Categories)
+        {
+            if (IsImproperProstheticFor(args.Organ, args.OrganComponent, requiredCategories))
+                _inventorySystem.TryUnequip(entity.Owner, slotId, silent: true, force: true, predicted: true);
+        }
     }
 
     [SubscribeLocalEvent]

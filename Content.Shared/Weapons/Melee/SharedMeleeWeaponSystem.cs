@@ -71,7 +71,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
     [Dependency] private SharedStaminaSystem _stamina = default!;
     [Dependency] private DamageExamineSystem _damageExamine = default!;
     [Dependency] private SharedColorFlashEffectSystem _colorFlashEffectSystem = default!; // KS14
-    [Dependency] private Content.Shared._KS14.Weapons.Melee.KsSweepComboSystem _ksSweepCombo = default!; // KS14
+    [Dependency] private Content.Shared._KS14.Klovnmed.OrganHeldItem.KsOrganHeldItemSystem _ksOrganHeldItem = default!; // KS14
     [Dependency] private EntityQuery<DamageableComponent> _damageQuery = default!;
 
     private const int AttackMask = (int)(CollisionGroup.MobMask | CollisionGroup.Opaque);
@@ -323,8 +323,17 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                 return true;
             }
 
+            // KS14 start: the hand of an organ that is a weapon, as a chainsaw for an arm, holds it as a virtual item
+            /*
             if (!HasComp<VirtualItemComponent>(held))
                 return false;
+            */
+            if (!TryComp<VirtualItemComponent>(held, out var virtualItem))
+                return false;
+
+            if (_ksOrganHeldItem.TryGetWeapon((held.Value, virtualItem), out weaponUid, out melee))
+                return true;
+            // KS14 end
         }
 
         // Use hands clothing if applicable.
@@ -456,6 +465,15 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
         {
             string animation;
 
+            // KS14 start: asked before the attack lands, while anything it depends on, as a held sweep, is still there
+            var ksLungeArcEv = new Content.Shared._KS14.Weapons.Melee.KsGetMeleeLungeArcEvent(
+                user,
+                attack is HeavyAttackEvent,
+                weapon.Angle,
+                TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates)));
+            RaiseLocalEvent(weaponUid, ref ksLungeArcEv);
+            // KS14 end
+
             switch (attack)
             {
                 case LightAttackEvent light:
@@ -478,22 +496,11 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                     throw new NotImplementedException();
             }
 
-            // KS14 start: a sweep combo swings across its own arc
+            // KS14 start: the lunge's arc can be the weapon's own, as a sweep combo's
             /*
             DoLungeAnimation(user, weaponUid, weapon.Angle, TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates)), weapon.Range, animation);
             */
-            var lungeAngle = weapon.Angle;
-            var lungeCoordinates = TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates));
-
-            if (attack is HeavyAttackEvent && _ksSweepCombo.TryTakeSweep(weaponUid, out var sweepCentre, out var sweepArc))
-            {
-                // The slash runs from +arc/2 to -arc/2, flipped for a left swing.
-                lungeAngle = weapon.SwingLeft ? sweepArc : -sweepArc;
-                var userMap = TransformSystem.GetMapCoordinates(user);
-                lungeCoordinates = userMap.Offset(sweepCentre.ToWorldVec() * weapon.Range);
-            }
-
-            DoLungeAnimation(user, weaponUid, lungeAngle, lungeCoordinates, weapon.Range, animation);
+            DoLungeAnimation(user, weaponUid, ksLungeArcEv.Angle, ksLungeArcEv.Coordinates, weapon.Range, animation);
             // KS14 end
         }
 

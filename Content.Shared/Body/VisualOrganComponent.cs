@@ -43,14 +43,6 @@ public sealed partial class VisualOrganComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public ProtoId<DisplacementDataPrototype>? Displacement;
-
-    // KS14 start
-    /// <summary>
-    /// Whether the character's skin colour tints it: not for a limb that isn't flesh, as a chainsaw for an arm.
-    /// </summary>
-    [DataField]
-    public bool KsMatchSkin = true;
-    // KS14 end
 }
 
 /// <summary>

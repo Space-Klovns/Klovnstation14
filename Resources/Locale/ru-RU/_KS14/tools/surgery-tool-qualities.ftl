@@ -8,3 +8,5 @@ tool-quality-clamping-name = Зажим
 tool-quality-clamping-tool-name = Гемостат
 tool-quality-detoxification-name = Детоксикация
 tool-quality-detoxification-tool-name = Продвинутый гемостат
+tool-quality-retracting-name = Разведение
+tool-quality-retracting-tool-name = Ретрактор

@@ -90,6 +90,10 @@ namespace Content.Server.Construction
             {
                 if (near == user)
                     continue;
+                // KS14 start: part of a body, as an item made into a limb
+                if (CompOrNull<Content.Shared.Body.OrganComponent>(near)?.Body != null)
+                    continue;
+                // KS14 end
                 if (_interactionSystem.InRangeUnobstructed(pos, near, 2f) && _container.IsInSameOrParentContainer(user, near))
                     yield return near;
             }

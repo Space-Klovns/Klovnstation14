@@ -2,7 +2,8 @@
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Klovnmed;
 using Content.Shared._KS14.Klovnmed.Dismemberment;
-using Content.Shared._KS14.Klovnmed.OrganMeleeWeapon;
+using Content.Shared._KS14.Klovnmed.ItemLimb;
+using Content.Shared._KS14.Klovnmed.OrganHeldItem;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Components;
 using Content.Shared.Inventory;
@@ -21,8 +22,8 @@ namespace Content.IntegrationTests.Tests._KS14.Klovnmed;
 ///         nothing else; taken off, it is an ordinary chainsaw again, and the hand goes with it.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(KsOrganMeleeWeaponSystem))]
-public sealed class KsOrganMeleeWeaponTest : GameTest
+[TestOf(typeof(KsOrganHeldItemSystem))]
+public sealed class KsOrganHeldItemTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Dirty = true };
 
@@ -86,6 +87,7 @@ public sealed class KsOrganMeleeWeaponTest : GameTest
             Assert.That(inventory.TryEquip(human, gloves, "gloves", silent: true), Is.True, "gloves should go on once the chainsaw is off");
 
             // Put back, it is the right hand's weapon again, and the gloves come off.
+            Assert.That(Server.System<KsSharedItemLimbSystem>().TryMakeLimb(chainsaw, human, "ArmRight"), Is.True);
             var bodyContainer = Server.System<SharedContainerSystem>().GetContainer(human, BodyHierarchySystem.ConstContainerId);
             Assert.That(Server.System<SharedContainerSystem>().Insert(chainsaw, bodyContainer), Is.True);
             Assert.That(inventory.TryGetSlotEntity(human, "gloves", out _), Is.False, "attaching the chainsaw should take the gloves off");

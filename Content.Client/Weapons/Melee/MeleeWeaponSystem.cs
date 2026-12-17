@@ -3,7 +3,6 @@ using Content.Client.Gameplay;
 using Content.Shared.CCVar;
 using Content.Shared._KS14.Weapons.Melee; // KS14
 using Content.Shared.CombatMode;
-using Content.Shared.Damage.Components; // KS14
 using Content.Shared.Effects;
 using Content.Shared.Hands.Components;
 using Content.Shared.Mobs.Components;
@@ -36,14 +35,6 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
     [Dependency] private MapSystem _map = default!;
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
-    [Dependency] private Content.Client._KS14.Weapons.Melee.KsHoldOutMeleeSystem _holdOutMelee = default!; // KS14
-    [Dependency] private KsSweepComboSystem _ksSweepCombo = default!; // KS14
-    [Dependency] private Content.Client._KS14.Weapons.Melee.KsSweepComboVisualsSystem _ksSweepVisuals = default!; // KS14
-
-    /// <summary>
-    /// KS14: the sweep-combo weapon whose wide swing is held now, to swing when it is let go.
-    /// </summary>
-    private EntityUid? _ksSweepHeld;
 
     private const string MeleeLungeKey = "melee-lunge";
 
@@ -282,38 +273,6 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
 
         RaisePredictiveEvent(new LightAttackEvent(GetNetEntity(target), GetNetEntity(weaponUid), GetNetCoordinates(coordinates)));
     }
-
-    // KS14 start
-    /// <summary>
-    /// Light-attacks the first damageable thing along a held-out weapon, towards the cursor however far it is.
-    /// The server still checks the target is in range and sight.
-    /// </summary>
-    private void ClientHoldOutAttack(EntityUid attacker, MapCoordinates mousePos, EntityCoordinates coordinates, EntityUid weaponUid, MeleeWeaponComponent meleeComponent)
-    {
-        var attackerPos = TransformSystem.GetMapCoordinates(attacker);
-
-        if (mousePos.MapId != attackerPos.MapId)
-            return;
-
-        var direction = mousePos.Position - attackerPos.Position;
-
-        if (direction.LengthSquared() <= 0f)
-            return;
-
-        EntityUid? target = null;
-
-        foreach (var hit in ArcRayCast(attackerPos.Position, direction.ToWorldAngle(), Angle.Zero, meleeComponent.Range, attackerPos.MapId, attacker))
-        {
-            if (!HasComp<DamageableComponent>(hit))
-                continue;
-
-            target = hit;
-            break;
-        }
-
-        RaisePredictiveEvent(new LightAttackEvent(GetNetEntity(target), GetNetEntity(weaponUid), GetNetCoordinates(coordinates)));
-    }
-    // KS14 end
 
     private void OnMeleeLunge(MeleeLungeEvent ev)
     {

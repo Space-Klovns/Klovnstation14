@@ -1,7 +1,6 @@
 using System.Numerics;
 using Content.Client.Animations;
 using Content.Client.Weapons.Melee.Components;
-using Content.Shared._KS14.Weapons.Melee; // KS14
 using Content.Shared.Weapons.Melee;
 using Robust.Client.Animations;
 using Robust.Client.GameObjects;
@@ -24,9 +23,10 @@ public sealed partial class MeleeWeaponSystem
         if (!Timing.IsFirstTimePredicted)
             return;
 
-        // KS14: a held-out weapon stays drawn instead of lunging every hit
+        // KS14 start: a held-out weapon stays drawn instead of lunging every hit
         if (_holdOutMelee.TryHandleLunge(user, weapon, angle, localPos, animation))
             return;
+        // KS14 end
 
         var lunge = GetLungeAnimation(localPos);
 
@@ -56,8 +56,7 @@ public sealed partial class MeleeWeaponSystem
         if (arcComponent.Animation != WeaponArcAnimation.None
             && TryComp(weapon, out MeleeWeaponComponent? meleeWeaponComponent))
         {
-            // KS14: a held sweep lunges with its own arc, not the weapon's
-            ksSweep = HasComp<KsSweepComboComponent>(weapon) && angle != meleeWeaponComponent.Angle;
+            ksSweep = _ksSweepCombo.IsSweepArc(weapon, angle, meleeWeaponComponent.Angle); // KS14: a held sweep lunges with its own arc, not the weapon's
 
             if (user != weapon
                 && TryComp(weapon, out SpriteComponent? weaponSpriteComponent))

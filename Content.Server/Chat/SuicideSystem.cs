@@ -38,7 +38,7 @@ public sealed partial class SuicideSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<DamageableComponent, SuicideEvent>(OnDamageableSuicide);
-        SubscribeLocalEvent<MobStateComponent, SuicideEvent>(OnEnvironmentalSuicide);
+        /* SubscribeLocalEvent<MobStateComponent, SuicideEvent>(OnEnvironmentalSuicide); */ // KS14: removed, tried first by OnDamageableSuicide, as handlers on two components run in no set order
         SubscribeLocalEvent<MindContainerComponent, SuicideGhostEvent>(OnSuicideGhost);
     }
 
@@ -114,7 +114,7 @@ public sealed partial class SuicideSystem : EntitySystem
     /// <summary>
     /// Raise event to attempt to use held item, or surrounding entities to attempt to commit suicide
     /// </summary>
-    private void OnEnvironmentalSuicide(Entity<MobStateComponent> victim, ref SuicideEvent args)
+    private void TryEnvironmentalSuicide /* KS14: OnEnvironmentalSuicide -> TryEnvironmentalSuicide, called by OnDamageableSuicide, not subscribed */(Entity<MobStateComponent> victim, ref SuicideEvent args)
     {
         if (args.Handled || _mobState.IsCritical(victim))
             return;
@@ -154,6 +154,11 @@ public sealed partial class SuicideSystem : EntitySystem
     /// </summary>
     private void OnDamageableSuicide(Entity<DamageableComponent> victim, ref SuicideEvent args)
     {
+        // KS14 start: a held item or something nearby comes before the default
+        if (TryComp<MobStateComponent>(victim, out var mobState))
+            TryEnvironmentalSuicide((victim, mobState), ref args);
+        // KS14 end
+
         if (args.Handled)
             return;
 

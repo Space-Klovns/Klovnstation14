@@ -1,7 +1,7 @@
 {
     "version": 1,
     "license": "CC-BY-NC-SA-3.0",
-    "copyright": "Made by Jesse for ss14. arm-right is inhand-right turned to hang from the shoulder, for KS14",
+    "copyright": "Made by Jesse for ss14. arm-right is inhand-right turned to hang from the shoulder, and arm-left arm-right mirrored, for KS14",
     "size": {
         "x": 32,
         "y": 32
@@ -127,6 +127,29 @@
                     0.03
                 ]
             ]
+        },
+        {
+            "name": "arm-left",
+            "directions": 4,
+            "delays": [
+                [
+                    0.03,
+                    0.03
+                ],
+                [
+                    0.03,
+                    0.03
+                ],
+                [
+                    0.03,
+                    0.03
+                ],
+                [
+                    0.03,
+                    0.03
+                ]
+            ]
         }
     ]
+
 }

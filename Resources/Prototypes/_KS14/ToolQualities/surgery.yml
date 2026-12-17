@@ -21,3 +21,9 @@
   name: tool-quality-detoxification-name
   toolName: tool-quality-detoxification-tool-name
   spawn: KsHemostatAdvanced
+
+- type: tool
+  id: Retracting
+  name: tool-quality-retracting-name
+  toolName: tool-quality-retracting-tool-name
+  spawn: Retractor

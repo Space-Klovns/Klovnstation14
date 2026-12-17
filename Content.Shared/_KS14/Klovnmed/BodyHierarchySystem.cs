@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.Hierarchy;
+using Content.Shared._KS14.Klovnmed.OrganStandsInFor;
 using Content.Shared.Body;
 using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
@@ -11,6 +12,8 @@ namespace Content.Shared._KS14.Klovnmed;
 public sealed partial class BodyHierarchySystem : BaseHierarchySystem<BodyComponent, OrganComponent>
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+
+    [Dependency] private EntityQuery<KsOrganStandsInForComponent> _standsInForQuery = default!;
 
     public const string ConstContainerId = "body_organs"; // for compatibility
 
@@ -32,6 +35,55 @@ public sealed partial class BodyHierarchySystem : BaseHierarchySystem<BodyCompon
 
         organEntity = foundOrganEntity;
         return true;
+    }
+
+    /// <summary>
+    ///     Sets the category of an organ made at runtime, as an item made into a limb. Categories are prototype data and
+    ///         aren't networked, so each side sets it, and a client may only learn it once the organ is in a body.
+    /// </summary>
+    public void KsSetCategory(Entity<OrganComponent> entity, ProtoId<OrganCategoryPrototype>? category)
+    {
+        if (entity.Comp.Category == category)
+            return;
+
+        if (entity.Comp.HierarchyUid is { } bodyUid && HierarchyQuery.TryComp(bodyUid, out var bodyComponent))
+        {
+            if (entity.Comp.Category is { } oldCategory &&
+                bodyComponent.PresentOrganCategories.TryGetValue(oldCategory, out var present) &&
+                present.Owner == entity.Owner)
+            {
+                bodyComponent.PresentOrganCategories.Remove(oldCategory);
+            }
+
+            if (category is { } newCategory)
+                bodyComponent.PresentOrganCategories[newCategory] = entity;
+        }
+
+        entity.Comp.Category = category;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="entity"/> has an organ of <paramref name="category"/>, or one standing in for it
+    ///         (<see cref="KsOrganStandsInForComponent"/>).
+    /// </summary>
+    public bool HasOrganOrStandIn(Entity<BodyComponent?> entity, ProtoId<OrganCategoryPrototype> category)
+    {
+        if (!HierarchyQuery.Resolve(entity, ref entity.Comp, logMissing: false))
+            return false;
+
+        if (entity.Comp.PresentOrganCategories.ContainsKey(category))
+            return true;
+
+        foreach (var organ in entity.Comp.PresentOrganCategories.Values)
+        {
+            if (_standsInForQuery.TryComp(organ, out var standsInForComponent) &&
+                standsInForComponent.Categories.Contains(category))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <returns>True if the body was found.</returns>

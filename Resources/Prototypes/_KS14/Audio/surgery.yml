@@ -20,3 +20,9 @@
   files:
   - /Audio/_KS14/Handling/surgery/organ1.ogg
   - /Audio/_KS14/Handling/surgery/organ2.ogg
+
+- type: soundCollection
+  id: KsSurgeryRetractor
+  files:
+  - /Audio/_KS14/Handling/surgery/retractor1.ogg
+  - /Audio/_KS14/Handling/surgery/retractor2.ogg

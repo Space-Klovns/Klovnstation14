@@ -1,4 +1,6 @@
+using Content.Shared._KS14.Klovnmed.LimbVisibility;
 using Content.Shared.HealthExaminable;
+using Content.Shared.Inventory;
 using JetBrains.Annotations;
 using Robust.Shared.Prototypes;
 
@@ -6,47 +8,51 @@ namespace Content.Shared.Body;
 
 public sealed partial class BodySystem : EntitySystem
 {
+    [Dependency] private InventorySystem _inventorySystem = default!;
+
     public void InitializeKlovn()
     {
         SubscribeLocalEvent<BodyComponent, HealthBeingExaminedEvent>(OnHealthBeingExamined);
     }
 
+    /// <summary>
+    ///     The health examine itself tells how each limb that can be seen is: what fills it, by name, or that it is
+    ///         missing. One hidden by clothing isn't told about (<see cref="KsLimbVisibilityComponent"/>).
+    /// </summary>
     private void OnHealthBeingExamined(Entity<BodyComponent> entity, ref HealthBeingExaminedEvent args)
     {
-        if (!TryComp<InitialBodyComponent>(entity, out var initialBodyComponent))
+        if (!args.KsDetailed || !TryComp<KsLimbVisibilityComponent>(entity, out var visibilityComponent))
             return;
 
-        var presentCategories = new HashSet<ProtoId<OrganCategoryPrototype>>();
-        foreach (var childUid in entity.Comp.RecursiveChildUids)
+        foreach (var (category, coveringSlots) in visibilityComponent.CoveredBy)
         {
-            if (_organQuery.GetComponent(childUid).Category is not { } category)
-                continue;
-
-            presentCategories.Add(category);
-        }
-
-        var allOkay = true;
-
-        foreach (var requiredCategory in initialBodyComponent.TotalCategories)
-        {
-            if (presentCategories.Contains(requiredCategory))
-                continue;
-
-            if (!Loc.TryGetString("ks-body-component-dismemberedcategory-" + requiredCategory.Id, out var categoryLoc))
+            if (IsCovered(entity, coveringSlots))
                 continue;
 
             args.Message.PushNewline();
-            args.Message.AddMarkupOrThrow(Loc.GetString("ks-body-component-dismembered", ("target", entity.Owner), ("category", categoryLoc)));
 
-            // FUCK SOMETHING IS MISSING
-            allOkay = false;
+            if (entity.Comp.PresentOrganCategories.TryGetValue(category, out var organ))
+            {
+                args.Message.AddText(Loc.GetString(visibilityComponent.PresentMessage,
+                    ("part", Loc.GetString(visibilityComponent.PartLabelPrefix + category.Id)),
+                    ("organ", organ.Owner)));
+                continue;
+            }
+
+            if (Loc.TryGetString("ks-body-component-dismemberedcategory-" + category.Id, out var categoryLoc))
+                args.Message.AddMarkupOrThrow(Loc.GetString("ks-body-component-dismembered", ("target", entity.Owner), ("category", categoryLoc)));
         }
+    }
 
-        if (allOkay)
+    private bool IsCovered(EntityUid bodyUid, List<string> coveringSlots)
+    {
+        foreach (var slot in coveringSlots)
         {
-            args.Message.PushNewline();
-            args.Message.AddMarkupOrThrow(Loc.GetString("ks-body-component-limbs-fine"));
+            if (_inventorySystem.TryGetSlotEntity(bodyUid, slot, out _))
+                return true;
         }
+
+        return false;
     }
 
     /// <summary>

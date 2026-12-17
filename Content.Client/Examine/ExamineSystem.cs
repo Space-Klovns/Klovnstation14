@@ -280,7 +280,7 @@ namespace Content.Client.Examine
                     continue;
 
                 var richLabel = new RichTextLabel() { Margin = new Thickness(4, 4, 0, 4) };
-                richLabel.SetMessage(message);
+                richLabel.SetMessage(message, Content.Client._KS14.UserInterface.RichText.KsToolStepTag.WithDefaultTags /* KS14: added, for construction tool steps */);
                 vBox.AddChild(richLabel);
                 break;
             }

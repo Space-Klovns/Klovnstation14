@@ -22,7 +22,7 @@ namespace Content.Client._KS14.Weapons.Melee;
 /// <summary>
 /// Draws a <see cref="KsHoldOutMeleeComponent"/> weapon out with its wide swing on the first attack and keeps it out,
 ///     pointed where it attacks, until attacks stop coming.
-/// </summary> 
+/// </summary>
 /// <remarks>
 /// Every attack reaches here through <see cref="MeleeWeaponSystem.DoLunge"/>, predicted for the attacker and from
 ///     <c>MeleeLungeEvent</c> for everyone else, so nothing new is networked. The attacker's own weapon follows the

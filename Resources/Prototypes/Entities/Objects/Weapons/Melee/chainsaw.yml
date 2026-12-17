@@ -1,6 +1,6 @@
 - type: entity
   name: chainsaw
-  parent: [ BaseItem, KsBaseBodyEntityHidesContents ] # KS14: Klovnmed: an organ, it holds the body's organs container
+  parent: [ BaseItem, KsBaseBodyEntityHidesContents ] # KS14: Klovnmed: made an organ when attached as an arm, it holds the body's organs container
   id: Chainsaw
   description: A very large chainsaw. Usually you use this for cutting down trees... usually.
   components:
@@ -45,21 +45,6 @@
     delay: 1
   - type: KsHoldOutMelee # KS14
   - type: KsSweepCombo # KS14
-  # KS14 start: attaches in place of a right arm, which then attacks with it wielded
-  - type: Organ
-    category: ArmRight
-  - type: HandOrgan
-    handID: right
-    data:
-      location: Right
-  - type: VisualOrgan # over the clothing: no sleeve covers it
-    layer: enum.KsOrganVisualLayers.OverClothing
-    data:
-      sprite: Objects/Weapons/Melee/chainsaw.rsi
-      state: arm-right
-    ksMatchSkin: false
-  - type: KsOrganMeleeWeapon
-  - type: OrganBlocksInventory # no hand to wear gloves on
-    slots:
-    - gloves
-  # KS14 end
+  - type: Tag # KS14: attaches in place of an arm, either side (ksItemLimbRule KsItemLimbChainsaw)
+    tags:
+    - KsChainsaw
