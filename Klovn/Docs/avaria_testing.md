@@ -1,0 +1,49 @@
+# Avaria manual test checklist
+
+These are **manual tests still to be performed**. Automated integration tests do not replace an in-game pass. Record the build, map, player count, result, and any relevant logs for each run. Keep failed items unchecked and link their issue or notes.
+
+## Setup
+
+- [ ] Start the `avaria` preset on Saltern or a disposable test map. The preset is hidden from the normal vote while unfinished.
+- [ ] Provide power and access to a sealed, initially breathable 3x3 room. Existing Saltern maps do not yet place the Avaria equipment automatically; use mapping or the administrator spawn menu.
+- [ ] Place a security chip dispenser (`KsComputerSecurityChipDispenser`), two access-controlled protolathes (`KsAvariaProtolathe`), an Avaria research server (`KsAvariaResearchServer`), and a research catalogue computer (`KsComputerResearchCatalogue`). Connect the lathes and catalogue to the server.
+- [ ] Place a life support unit (`KsAvariaLifeSupportMachine`), life support conduits (`KsAvariaLifeSupportPipe`), and a vent (`KsAvariaLifeSupportVent`) on anchored adjacent tiles. Run a conduit into the test room. Provide filled and empty Avaria normal and emergency oxygen tanks.
+
+## Security dispenser and access chips
+
+- [ ] Security access opens the dispenser; an ID without security access cannot open it.
+- [ ] The starting balance is 10 security credits. A security fabrication chip costs 5; two purchases succeed and a third is rejected.
+- [ ] Each purchase gives the buyer a usable chip. Verify the chip's Russian name and description with the client set to Russian.
+- [ ] Without a chip, neither protolathe offers the Mk58 chip recipe. Insert the chip into either slot: that lathe offers the Mk58 and pistol magazines, and the other lathe does not gain them.
+- [ ] Eject the chip using the context menu: the chip recipes disappear from that lathe. Move it to the other lathe and confirm the recipes follow it.
+- [ ] Verify ordinary lathe recipes still work and the chip is returned when the machine is dismantled or broken. Check behavior when a chip is removed after an item was queued.
+
+## Research catalogue
+
+- [ ] The seeded Avaria server starts with 25,000 research points. Connect the catalogue and a compatible lathe to it.
+- [ ] Purchase an affordable, available technology. The displayed balance decreases once and its compatible recipes appear on the connected lathe.
+- [ ] An unaffordable, already purchased, or prerequisite-locked technology cannot be bought. Try simultaneous purchases from two clients.
+- [ ] Select another server and back again; research and balances remain specific to each server. A lathe connected after a purchase receives the existing unlocks.
+- [ ] Inspect both English and Russian names, descriptions, labels, and prices. Confirm the catalogue fits in its window and remains responsive under latency.
+
+## Breathing and oxygen tanks
+
+- [ ] At round start and on late join, breathing crew receive the Avaria consumption rate; test an ordinary non-Avaria round as a control.
+- [ ] In a sealed 3x3 room at normal pressure and temperature with no working life support, have one human breathe for one minute. Watch oxygen, CO₂, and suffocation with an analyzer and medical readout. First suffocation should occur roughly 50–70 seconds after starting; record actual time and whether it persists.
+- [ ] Repeat with a connected, powered life-support vent. The person should remain breathable for at least 75 seconds and the CO₂ should not steadily accumulate.
+- [ ] Connect a filled Avaria normal tank and measure its useful duration: approximately 4½ minutes. Repeat with the emergency tank: approximately one minute. Confirm they use the normal and emergency tank sprites and slots respectively.
+- [ ] Compare the tank and room breathing rates at the same oxygen partial pressure. Test with internals toggled off, an empty tank, and a disconnected or removed breath mask.
+- [ ] Test a Vox and a slime person with suitable nitrogen supplies. Their larger breaths should produce their normal nitrogen waste gases. The current life-support unit fills oxygen, not nitrogen; verify nitrogen supplies separately.
+
+## Life support and conduits
+
+- [ ] A powered unit supplies oxygen toward normal partial pressure and scrubs CO₂ and the standard scrubber contaminants at every connected vent.
+- [ ] A vent disconnected by removing or unwrenching its conduit stops receiving oxygen and stops scrubbing; reconnect it and verify recovery. Test a branch with multiple vents.
+- [ ] Remove power and confirm both vent processing and tank filling stop; restore power and check they resume. Check pressure does not exceed the unit's limit.
+- [ ] Insert an empty Avaria normal tank and time a full oxygen refill: approximately 30 seconds. Repeat for the emergency tank and a partially filled tank. Eject it and verify its pressure and usability with internals.
+- [ ] Try a gas analyzer on the unit, conduit, and vent: no crash and no fictitious gas-pipe contents. Confirm ordinary atmospheric pipes do not join the life-support network.
+- [ ] Wrench, move, replace, and dismantle the components; verify the inserted tank is not lost and pipe changes update the right vents. Inspect their appearance under plating and floor tiles.
+
+## New mode features
+
+Add manual checks here as each requested disaster, malfunction, objective, role, shuttle, or fabrication feature is implemented. Do not mark an unimplemented feature as tested.
