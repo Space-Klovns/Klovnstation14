@@ -1,0 +1,72 @@
+- type: job
+  id: KsAvariaCrew
+  name: ks-avaria-job-crew-name
+  description: ks-avaria-job-crew-description
+  playTimeTracker: KsJobAvariaCrew
+  startingGear: KsAvariaCrewGear
+  icon: JobIconPassenger
+  supervisors: job-supervisors-everyone
+  access:
+  - Maintenance
+  - External
+  - Cryogenics
+  - Engineering
+  - Atmospherics
+  - Medical
+  - Chemistry
+  - Research
+  - Cargo
+  - Salvage
+
+- type: job
+  id: KsAvariaSecurity
+  name: ks-avaria-job-security-name
+  description: ks-avaria-job-security-description
+  playTimeTracker: KsJobAvariaSecurity
+  startingGear: KsAvariaSecurityGear
+  icon: JobIconSecurityOfficer
+  supervisors: job-supervisors-everyone
+  access:
+  - Security
+  - Brig
+  - Armory
+  - Maintenance
+  - External
+  - Cryogenics
+
+- type: startingGear
+  id: KsAvariaCrewGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitColorGrey
+    shoes: ClothingShoesColorBlack
+    back: ClothingBackpack
+    id: PassengerPDA
+    ears: ClothingHeadsetGrey
+
+- type: startingGear
+  id: KsAvariaSecurityGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitSec
+    shoes: ClothingShoesBootsJack
+    back: ClothingBackpackSecurity
+    id: SecurityPDA
+    ears: ClothingHeadsetSecurity
+    eyes: ClothingEyesGlassesSecurity
+  storage:
+    back:
+    - Flash
+
+- type: playTimeTracker
+  id: KsJobAvariaCrew
+
+- type: playTimeTracker
+  id: KsJobAvariaSecurity
+
+- type: department
+  id: KsAvaria
+  name: ks-avaria-department-name
+  description: ks-avaria-department-description
+  color: "#879ca7"
+  roles:
+  - KsAvariaCrew
+  - KsAvariaSecurity

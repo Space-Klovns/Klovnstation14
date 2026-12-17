@@ -4,7 +4,7 @@ These are **manual tests still to be performed**. Automated integration tests do
 
 ## Setup
 
-- [ ] Start the `avaria` preset on Saltern or a disposable test map. The preset is hidden from the normal vote while unfinished.
+- [ ] Start the `avaria` preset on the space-based Saltern placeholder or a disposable test map. The preset is hidden from the normal vote while unfinished.
 - [ ] Provide power and access to a sealed, initially breathable 3x3 room. Existing Saltern maps do not yet place the Avaria equipment automatically; use mapping or the administrator spawn menu.
 - [ ] Place a security chip dispenser (`KsComputerSecurityChipDispenser`), an Avaria autolathe (`KsAvariaAutolathe`) and an Avaria security techfab (`KsAvariaSecurityTechFab`), an Avaria research server (`KsAvariaResearchServer`), and a research catalogue computer (`KsComputerResearchCatalogue`). Connect the lathes and catalogue to the server.
 - [ ] Place a life support unit (`KsAvariaLifeSupportMachine`), life support conduits (`KsAvariaLifeSupportPipe`), and a vent (`KsAvariaLifeSupportVent`) on anchored adjacent tiles. Run a conduit into the test room. Provide filled and empty Avaria normal and emergency oxygen tanks.
@@ -45,6 +45,13 @@ These are **manual tests still to be performed**. Automated integration tests do
 - [ ] Wrench, move, replace, and dismantle the components; verify the inserted tank is not lost and pipe changes update the right vents. Inspect their appearance under plating and floor tiles.
 
 ## New mode features
+
+### Placeholder map and crew
+
+- [ ] Select the hauler crew and security roles in the character editor. Start a round with both and verify that each spawns at an appropriate Saltern spawn point with their ID, headset, clothes, and backpack.
+- [ ] Verify crew can access the operating departments but not the armory; security can use the armory and the security chip dispenser. Security starts without a firearm.
+- [ ] Late join both roles, and verify normal Saltern and other game modes still use their original jobs and map.
+- [ ] Confirm the placeholder station is surrounded by space rather than Saltern's usual planet. Its layout and equipment placement are temporary.
 
 ### Avaria fabricators
 

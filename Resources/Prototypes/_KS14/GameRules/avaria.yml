@@ -24,4 +24,4 @@
 - type: gameMapPool
   id: KsAvariaMapPool
   maps:
-  - Saltern
+  - KsAvariaSaltern

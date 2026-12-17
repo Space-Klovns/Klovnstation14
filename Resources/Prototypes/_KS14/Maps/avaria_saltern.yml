@@ -1,0 +1,21 @@
+- type: gameMap
+  id: KsAvariaSaltern
+  mapName: Avaria Saltern
+  mapPath: /Maps/_KS14/saltern_station.yml
+  isGrid: true
+  maxRandomOffset: 0
+  randomRotation: false
+  minPlayers: 0
+  maxPlayers: 35
+  stations:
+    Saltern:
+      stationProto: StandardNanotrasenStation
+      components:
+      - type: StationNameSetup
+        mapNameTemplate: '{0} Saltern {1}'
+        nameGenerator: !type:NanotrasenNameGenerator
+          prefixCreator: '14'
+      - type: StationJobs
+        availableJobs:
+          KsAvariaCrew: [-1, -1]
+          KsAvariaSecurity: [2, 2]
