@@ -1,12 +1,11 @@
 using Content.Server.Defusable.Components;
+using Content.Server._KS14.Avaria;
 using Content.Server.StationEvents.Events;
 using Content.Server.Wires;
 using Content.Shared._KS14.Atmos.ChemicalFire;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.Station.Components;
-using Robust.Shared.Audio;
 using Robust.Shared.Player;
-using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.StationEvents;
 
@@ -18,11 +17,12 @@ public sealed partial class KsChemicalFireMalfunctionRuleComponent : Component;
 
 public abstract partial class KsEquipmentMalfunctionRuleSystem<T> : StationEventSystem<T> where T : IComponent
 {
-    protected void Announce(LocId message)
+    [Dependency] private KsAvariaAnnouncementSystem _announcements = default!;
+
+    protected void Announce(string message)
     {
         var players = Filter.Empty().AddWhere(GameTicker.UserHasJoinedGame);
-        ChatSystem.DispatchFilteredAnnouncement(players, Loc.GetString(message), playSound: false);
-        Audio.PlayGlobal(new SoundPathSpecifier("/Audio/Announcements/attention.ogg"), players, true);
+        _announcements.Announce(message, players);
     }
 }
 
