@@ -5,6 +5,7 @@ using Content.Shared._KS14.Construction;
 using Content.Server.Electrocution;
 using Content.Server.Lightning;
 using Content.Server.NodeContainer.EntitySystems;
+using Content.Server._KS14.Power;
 using Content.Server.Power.Components;
 using Content.Server.Power.NodeGroups;
 using Content.Shared._KS14.ArcFlash.Components;
@@ -32,6 +33,18 @@ public sealed partial class ArcFlashSystem : SharedArcFlashSystem
     ///     The sides of a tile tried for a fire that cannot burn on its own, after the one the entity faces.
     /// </summary>
     private static readonly Direction[] CardinalDirections = [Direction.South, Direction.East, Direction.North, Direction.West];
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<ArcFlashCableComponent, KsCableMalfunctionEvent>(OnCableMalfunction);
+    }
+
+    private void OnCableMalfunction(Entity<ArcFlashCableComponent> entity, ref KsCableMalfunctionEvent args)
+    {
+        if (IsCablePowered(entity))
+            DoLightning((entity, entity));
+    }
 
     protected override void OnAttemptCutCable(Entity<ArcFlashCableComponent> entity, ref AttemptCutCableEvent args)
     {

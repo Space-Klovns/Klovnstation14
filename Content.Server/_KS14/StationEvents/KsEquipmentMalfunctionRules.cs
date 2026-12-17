@@ -1,7 +1,7 @@
-using Content.Server.Defusable.Components;
 using Content.Server._KS14.Avaria;
+using Content.Server.Power.Components;
+using Content.Server.Power.EntitySystems;
 using Content.Server.StationEvents.Events;
-using Content.Server.Wires;
 using Content.Shared._KS14.Atmos.ChemicalFire;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.Station.Components;
@@ -28,7 +28,7 @@ public abstract partial class KsEquipmentMalfunctionRuleSystem<T> : StationEvent
 
 public sealed partial class KsWireMalfunctionRuleSystem : KsEquipmentMalfunctionRuleSystem<KsWireMalfunctionRuleComponent>
 {
-    [Dependency] private WiresSystem _wires = default!;
+    [Dependency] private CableSystem _cables = default!;
 
     protected override void Started(EntityUid uid, KsWireMalfunctionRuleComponent component, GameRuleComponent gameRule, GameRuleStartedEvent args)
     {
@@ -36,19 +36,19 @@ public sealed partial class KsWireMalfunctionRuleSystem : KsEquipmentMalfunction
         if (!TryGetRandomStation(out var station))
             return;
 
-        var candidates = new List<Entity<WiresComponent>>();
-        var query = EntityQueryEnumerator<WiresComponent, TransformComponent>();
-        while (query.MoveNext(out var target, out var wires, out var transform))
+        var candidates = new List<Entity<CableComponent>>();
+        var query = EntityQueryEnumerator<CableComponent, TransformComponent>();
+        while (query.MoveNext(out var target, out var cable, out var transform))
         {
-            if (transform.Anchored && !HasComp<DefusableComponent>(target) && transform.GridUid is { } grid &&
+            if (transform.Anchored && transform.GridUid is { } grid &&
                 CompOrNull<StationMemberComponent>(grid)?.Station == station)
-                candidates.Add((target, wires));
+                candidates.Add((target, cable));
         }
 
         RobustRandom.Shuffle(candidates);
         foreach (var candidate in candidates)
         {
-            if (_wires.KsTryMalfunction(candidate, candidate.Comp))
+            if (_cables.KsTryMalfunction(candidate, candidate.Comp))
             {
                 Announce("ks-avaria-wire-malfunction-announcement");
                 break;

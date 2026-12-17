@@ -62,9 +62,10 @@ These are **manual tests still to be performed**. Automated integration tests do
 
 ### Equipment malfunctions
 
-- [ ] In an Avaria round with working station machinery, wait for the randomized malfunction timer. Confirm an attention sound and a diagnostic announcement are followed by either a small chemical fire or a damaged wire.
+- [ ] In an Avaria round with working station machinery, wait for the randomized malfunction timer. Confirm an attention sound and a diagnostic announcement accompany either a small chemical fire or a severed MV/HV power cable.
 - [ ] With clients set to English and Russian, confirm each sees the malfunction announcement in their selected language.
-- [ ] Locate a wire fault, open the equipment's wire panel, and verify one previously intact functional wire is cut and its effect matches a normal cut. Mend it and verify the equipment recovers. Check an already-open panel updates.
+- [ ] Locate a wiring fault and confirm an MV or HV power cable was severed; repair it with the matching cable coil and verify power-network connectivity recovers. Confirm LV/APC cables, uncuttable cables, and machinery-panel wires are unaffected.
+- [ ] Repeat with an energized MV or HV cable and check the normal arc-flash behavior occurs. Repeat without power and check no live arc is produced.
 - [ ] Locate and extinguish a chemical fire, and confirm ordinary fire and atmosphere interactions apply. Repeat with no valid target and verify the round does not error or affect non-station grids.
 - [ ] Confirm malfunctions repeat at randomized intervals in Avaria and do not enter the normal station event pool in other modes.
 
