@@ -1,0 +1,15 @@
+- type: entity
+  parent: BaseGameRule
+  id: KsAvariaWireMalfunction
+  components:
+  - type: StationEvent
+    duration: 1
+  - type: KsWireMalfunctionRule
+
+- type: entity
+  parent: BaseGameRule
+  id: KsAvariaChemicalFireMalfunction
+  components:
+  - type: StationEvent
+    duration: 1
+  - type: KsChemicalFireMalfunctionRule

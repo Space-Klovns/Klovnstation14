@@ -53,4 +53,11 @@ These are **manual tests still to be performed**. Automated integration tests do
 - [ ] Dismantle both machines with chips inserted: the chips and the respective Avaria circuit boards are returned. Rebuild them and confirm the same curated machines are constructed.
 - [ ] Verify ordinary autolathes and security techfabs still retain their original recipes.
 
+### Equipment malfunctions
+
+- [ ] In an Avaria round with working station machinery, wait for the randomized malfunction timer. Confirm an attention sound and a diagnostic announcement are followed by either a small chemical fire or a damaged wire.
+- [ ] Locate a wire fault, open the equipment's wire panel, and verify one previously intact functional wire is cut and its effect matches a normal cut. Mend it and verify the equipment recovers. Check an already-open panel updates.
+- [ ] Locate and extinguish a chemical fire, and confirm ordinary fire and atmosphere interactions apply. Repeat with no valid target and verify the round does not error or affect non-station grids.
+- [ ] Confirm malfunctions repeat at randomized intervals in Avaria and do not enter the normal station event pool in other modes.
+
 Add manual checks here as each requested disaster, malfunction, objective, role, shuttle, or fabrication feature is implemented. Do not mark an unimplemented feature as tested.

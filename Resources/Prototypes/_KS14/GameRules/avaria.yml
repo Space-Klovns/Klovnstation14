@@ -6,6 +6,10 @@
     # 80 L per breath, every four seconds: about 0.175 mol O2/s at 21.3 kPa and 20 C.
     # Calibrated against an enclosed 3x3 room with the actual atmospheric simulation.
     airConsumptionMultiplier: 160
+  - type: KsAvariaMalfunctionScheduler
+    events:
+    - KsAvariaWireMalfunction
+    - KsAvariaChemicalFireMalfunction
 
 - type: gamePreset
   id: KsAvaria
