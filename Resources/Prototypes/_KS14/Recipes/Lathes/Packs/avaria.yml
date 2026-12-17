@@ -1,0 +1,16 @@
+- type: latheRecipePack
+  id: KsAvariaAutolatheStatic
+  recipes:
+  - Wirecutter
+  - Screwdriver
+  - Welder
+  - Wrench
+  - CrowbarGreen
+  - Multitool
+
+- type: latheRecipePack
+  id: KsAvariaSecurityStatic
+  recipes:
+  - ClothingEyesHudSecurity
+  - Handcuffs
+  - Zipties

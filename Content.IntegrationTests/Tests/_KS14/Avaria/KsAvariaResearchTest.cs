@@ -19,14 +19,15 @@ public sealed class KsAvariaResearchTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 
-    [Test]
-    public async Task ChipGrantsAndRevokesOnlyWhileInserted()
+    [TestCase("KsAvariaAutolathe")]
+    [TestCase("KsAvariaSecurityTechFab")]
+    public async Task ChipGrantsAndRevokesOnlyWhileInserted(string prototype)
     {
         var map = await Pair.CreateTestMap();
         await Server.WaitAssertion(() =>
         {
-            var lathe = SEntMan.SpawnEntity("KsAvariaProtolathe", map.GridCoords);
-            var other = SEntMan.SpawnEntity("KsAvariaProtolathe", map.GridCoords);
+            var lathe = SEntMan.SpawnEntity(prototype, map.GridCoords);
+            var other = SEntMan.SpawnEntity(prototype, map.GridCoords);
             var chip = SEntMan.SpawnEntity("KsSecurityAccessChip", map.GridCoords);
             var slots = SEntMan.System<ItemSlotsSystem>();
             var lathes = SEntMan.System<LatheSystem>();
@@ -49,7 +50,7 @@ public sealed class KsAvariaResearchTest : GameTest
         {
             server = SEntMan.SpawnEntity("KsAvariaResearchServer", map.GridCoords);
             console = SEntMan.SpawnEntity("KsComputerResearchCatalogue", map.GridCoords);
-            lathe = SEntMan.SpawnEntity("KsAvariaProtolathe", map.GridCoords);
+            lathe = SEntMan.SpawnEntity("KsAvariaAutolathe", map.GridCoords);
             SEntMan.System<SharedPowerReceiverSystem>().SetNeedsPower(console, false);
         });
         await Pair.RunTicksSync(3);

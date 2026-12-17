@@ -6,7 +6,7 @@ These are **manual tests still to be performed**. Automated integration tests do
 
 - [ ] Start the `avaria` preset on Saltern or a disposable test map. The preset is hidden from the normal vote while unfinished.
 - [ ] Provide power and access to a sealed, initially breathable 3x3 room. Existing Saltern maps do not yet place the Avaria equipment automatically; use mapping or the administrator spawn menu.
-- [ ] Place a security chip dispenser (`KsComputerSecurityChipDispenser`), two access-controlled protolathes (`KsAvariaProtolathe`), an Avaria research server (`KsAvariaResearchServer`), and a research catalogue computer (`KsComputerResearchCatalogue`). Connect the lathes and catalogue to the server.
+- [ ] Place a security chip dispenser (`KsComputerSecurityChipDispenser`), an Avaria autolathe (`KsAvariaAutolathe`) and an Avaria security techfab (`KsAvariaSecurityTechFab`), an Avaria research server (`KsAvariaResearchServer`), and a research catalogue computer (`KsComputerResearchCatalogue`). Connect the lathes and catalogue to the server.
 - [ ] Place a life support unit (`KsAvariaLifeSupportMachine`), life support conduits (`KsAvariaLifeSupportPipe`), and a vent (`KsAvariaLifeSupportVent`) on anchored adjacent tiles. Run a conduit into the test room. Provide filled and empty Avaria normal and emergency oxygen tanks.
 
 ## Security dispenser and access chips
@@ -14,7 +14,7 @@ These are **manual tests still to be performed**. Automated integration tests do
 - [ ] Security access opens the dispenser; an ID without security access cannot open it.
 - [ ] The starting balance is 10 security credits. A security fabrication chip costs 5; two purchases succeed and a third is rejected.
 - [ ] Each purchase gives the buyer a usable chip. Verify the chip's Russian name and description with the client set to Russian.
-- [ ] Without a chip, neither protolathe offers the Mk58 chip recipe. Insert the chip into either slot: that lathe offers the Mk58 and pistol magazines, and the other lathe does not gain them.
+- [ ] Without a chip, neither fabricator offers the Mk58 chip recipe. Insert the chip into either slot: that lathe offers the Mk58 and pistol magazines, and the other lathe does not gain them.
 - [ ] Eject the chip using the context menu: the chip recipes disappear from that lathe. Move it to the other lathe and confirm the recipes follow it.
 - [ ] Verify ordinary lathe recipes still work and the chip is returned when the machine is dismantled or broken. Check behavior when a chip is removed after an item was queued.
 
@@ -45,5 +45,12 @@ These are **manual tests still to be performed**. Automated integration tests do
 - [ ] Wrench, move, replace, and dismantle the components; verify the inserted tank is not lost and pipe changes update the right vents. Inspect their appearance under plating and floor tiles.
 
 ## New mode features
+
+### Avaria fabricators
+
+- [ ] Spawn `KsAvariaAutolathe` and `KsAvariaSecurityTechFab`, power them, and confirm their short placeholder recipe lists contain no firearms or ammunition by default.
+- [ ] Insert a security fabrication chip into each machine in turn. Its authorized recipes appear only in the machine holding the chip and disappear when it is ejected.
+- [ ] Dismantle both machines with chips inserted: the chips and the respective Avaria circuit boards are returned. Rebuild them and confirm the same curated machines are constructed.
+- [ ] Verify ordinary autolathes and security techfabs still retain their original recipes.
 
 Add manual checks here as each requested disaster, malfunction, objective, role, shuttle, or fabrication feature is implemented. Do not mark an unimplemented feature as tested.

@@ -1,0 +1,62 @@
+- type: entity
+  parent: Autolathe
+  id: KsAvariaAutolathe
+  name: Avaria autolathe
+  description: An autolathe provisioned for a cargo hauler.
+  components:
+  - type: Machine
+    board: KsAvariaAutolatheMachineCircuitboard
+  - type: Lathe
+    staticPacks: [KsAvariaAutolatheStatic]
+    dynamicPacks: [AdvancedTools]
+  - type: EmagLatheRecipes
+    emagStaticPacks: []
+  - type: KsAccessChipReader
+    slots: [access_chip_1, access_chip_2]
+  - type: ItemSlots
+    slots: &avariaChipSlots
+      access_chip_1:
+        name: ks-access-chip-slot-one
+        ejectOnBreak: true
+        whitelist:
+          components: [KsAccessChip]
+      access_chip_2:
+        name: ks-access-chip-slot-two
+        ejectOnBreak: true
+        whitelist:
+          components: [KsAccessChip]
+  - type: EmptyOnMachineDeconstruct
+    containers: [blueprint, access_chip_1, access_chip_2]
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      blueprint: !type:Container
+      access_chip_1: !type:ContainerSlot
+      access_chip_2: !type:ContainerSlot
+
+- type: entity
+  parent: SecurityTechFab
+  id: KsAvariaSecurityTechFab
+  name: Avaria security techfab
+  description: A security fabricator provisioned for a cargo hauler.
+  components:
+  - type: Machine
+    board: KsAvariaSecurityTechFabCircuitboard
+  - type: Lathe
+    staticPacks: [KsAvariaSecurityStatic]
+    dynamicPacks: [SecurityEquipment]
+  - type: EmagLatheRecipes
+    emagStaticPacks: []
+  - type: KsAccessChipReader
+    slots: [access_chip_1, access_chip_2]
+  - type: ItemSlots
+    slots: *avariaChipSlots
+  - type: EmptyOnMachineDeconstruct
+    containers: [access_chip_1, access_chip_2]
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      access_chip_1: !type:ContainerSlot
+      access_chip_2: !type:ContainerSlot

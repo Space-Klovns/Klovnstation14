@@ -1,0 +1,15 @@
+- type: entity
+  parent: AutolatheMachineCircuitboard
+  id: KsAvariaAutolatheMachineCircuitboard
+  name: Avaria autolathe machine board
+  components:
+  - type: MachineBoard
+    prototype: KsAvariaAutolathe
+
+- type: entity
+  parent: SecurityTechFabCircuitboard
+  id: KsAvariaSecurityTechFabCircuitboard
+  name: Avaria security techfab machine board
+  components:
+  - type: MachineBoard
+    prototype: KsAvariaSecurityTechFab
