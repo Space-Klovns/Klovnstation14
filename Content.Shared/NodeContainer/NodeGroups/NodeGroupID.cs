@@ -22,4 +22,5 @@ public enum NodeGroupID : byte
     /// Group used for plumbing (reagent fluid ducts).
     /// </summary>
     Plumbing, // Starlight Plumbing System
+    KsLifeSupport, /* KS14: isolated, gasless life support conduits */
 }

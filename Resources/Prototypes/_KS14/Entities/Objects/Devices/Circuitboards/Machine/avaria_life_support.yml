@@ -1,0 +1,12 @@
+- type: entity
+  parent: BaseMachineCircuitboard
+  id: KsAvariaLifeSupportMachineCircuitboard
+  name: life support unit machine board
+  description: A machine printed circuit board for a life support unit.
+  components:
+  - type: Sprite
+    state: engineering
+  - type: MachineBoard
+    prototype: KsAvariaLifeSupportMachine
+    stackRequirements:
+      Manipulator: 2

@@ -1,0 +1,91 @@
+- type: entity
+  parent: [BaseMachinePowered, ConstructibleMachine]
+  id: KsAvariaLifeSupportMachine
+  name: life support unit
+  description: Supplies oxygen and scrubs contaminants at connected life support vents. Insert a gas tank to refill it.
+  components:
+  - type: Transform
+    anchored: true
+  - type: Sprite
+    sprite: Structures/Piping/Atmospherics/Portable/portable_sheater.rsi
+    state: sheaterOff
+  - type: ApcPowerReceiver
+    powerLoad: 1500
+  - type: Machine
+    board: KsAvariaLifeSupportMachineCircuitboard
+  - type: KsLifeSupport
+  - type: ItemSlots
+    slots:
+      tank:
+        name: ks-life-support-tank-slot
+        ejectOnBreak: true
+        whitelist:
+          components: [GasTank]
+  - type: EmptyOnMachineDeconstruct
+    containers: [tank]
+  - type: ContainerContainer
+    containers:
+      tank: !type:ContainerSlot
+      machine_board: !type:Container
+      machine_parts: !type:Container
+  - type: NodeContainer
+    nodes:
+      life_support: !type:KsLifeSupportNode
+        nodeGroupID: KsLifeSupport
+
+- type: entity
+  parent: [BaseItem, BaseRelaxedAnchoring]
+  id: KsAvariaLifeSupportPipe
+  name: life support conduit
+  description: A connector for a life support unit and its vents. It does not carry gas.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    sprite: Structures/Piping/Atmospherics/pipe.rsi
+    state: pipeFourway
+    drawdepth: ThinPipe
+  - type: Physics
+    canCollide: false
+    bodyType: Static
+  - type: Transform
+    anchored: true
+  - type: Anchorable
+  - type: Rotatable
+  - type: SubFloorHide
+  - type: Visibility
+    layer: 1
+  - type: CollideOnAnchor
+  - type: NodeContainer
+    nodes:
+      life_support: !type:KsLifeSupportNode
+        nodeGroupID: KsLifeSupport
+
+- type: entity
+  parent: [BaseItem, BaseRelaxedAnchoring]
+  id: KsAvariaLifeSupportVent
+  name: life support vent
+  description: A combined oxygen outlet and air scrubber, operated by a connected life support unit.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    sprite: Structures/Piping/Atmospherics/vent.rsi
+    state: vent_passive
+    drawdepth: FloorObjects
+  - type: Physics
+    canCollide: false
+    bodyType: Static
+  - type: Transform
+    anchored: true
+  - type: Anchorable
+  - type: SubFloorHide
+    blockInteractions: false
+  - type: Visibility
+    layer: 1
+  - type: CollideOnAnchor
+  - type: KsLifeSupportVent
+  - type: NodeContainer
+    nodes:
+      life_support: !type:KsLifeSupportNode
+        nodeGroupID: KsLifeSupport
