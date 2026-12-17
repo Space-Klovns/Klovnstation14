@@ -69,4 +69,11 @@ These are **manual tests still to be performed**. Automated integration tests do
 - [ ] Locate and extinguish a chemical fire, and confirm ordinary fire and atmosphere interactions apply. Repeat with no valid target and verify the round does not error or affect non-station grids.
 - [ ] Confirm malfunctions repeat at randomized intervals in Avaria and do not enter the normal station event pool in other modes.
 
+### Asteroid destruction front
+
+- [ ] On a disposable station, start the `KsAvariaAsteroid` rule using the admin game-rule tools. This standalone front is not yet wired to Avaria's disaster selection or evacuation.
+- [ ] Try all four impact directions and confirm the warning names the side from which destruction begins. The rock edge should be jagged and advance in periodic bursts.
+- [ ] Confirm floor, walls, and anchored machinery disappear progressively from the impact side, including after the station splits into separate grids. The far side should remain intact until the front reaches it.
+- [ ] Put a living person in a locker or other container in the front's path. They should be released into the resulting space rather than deleted with the container. Check that the front disappears when its rule ends.
+
 Add manual checks here as each requested disaster, malfunction, objective, role, shuttle, or fabrication feature is implemented. Do not mark an unimplemented feature as tested.

@@ -1,0 +1,9 @@
+- type: entity
+  id: KsAvariaAsteroidFrontEffect
+  name: asteroid front
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: Structures/Walls/rock.rsi
+    state: rock_asteroid
+    drawdepth: Walls

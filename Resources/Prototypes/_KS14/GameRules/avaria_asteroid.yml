@@ -1,0 +1,6 @@
+- type: entity
+  parent: BaseGameRule
+  id: KsAvariaAsteroid
+  components:
+  - type: KsAvariaThreat
+  - type: KsAvariaAsteroid
