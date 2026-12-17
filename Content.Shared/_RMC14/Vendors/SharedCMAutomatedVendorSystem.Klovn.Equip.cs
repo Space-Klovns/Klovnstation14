@@ -183,7 +183,7 @@ public abstract partial class SharedCMAutomatedVendorSystem
                     !_storage.CanInsert(storageUid, itemUid, out _, storageComponent))
                     continue;
 
-                if (_storage.Insert(storageUid, itemUid, out _, user: playerUid, storageComp: storageComponent, playSound: false))
+                if (_storage.Insert(storageUid, itemUid, out _, user: playerUid, storageComp: storageComponent, playSound: true))
                     return true;
             }
         }

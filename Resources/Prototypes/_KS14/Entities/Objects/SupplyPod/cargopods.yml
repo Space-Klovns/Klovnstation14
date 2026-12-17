@@ -4,7 +4,7 @@
   parent: SupplyPodCargoBase
   id: SupplyPodCargoBaseSyndicate
   name: syndicate cargo pod
-  description: A pod. From somewhere. There's probably something inside! It has the markings of the Syndicate..
+  description: A pod from somewhere with Syndicate markings. There's probably something inside!
   components:
   - type: Sprite
     layers:
@@ -61,7 +61,7 @@
   parent: SupplyPodCargoBase
   id: SupplyPodCargoBaseAdvanced
   name: advanced cargo pod
-  description: A pod. From somewhere. There's probably something !COOL! inside!
+  description: A pod from somewhere. There's probably something very cool inside!
   components:
   - type: Sprite
     layers:

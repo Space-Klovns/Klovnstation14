@@ -5,6 +5,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Doors;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
@@ -45,6 +46,8 @@ public sealed class KsNpcSquadTacticsTest : GameTest
     private const string Caution = "KsTacticsTestCaution";
     private const string SecurityMob = "KsTacticsTestMobSecurity";
     private const string NearStagingMob = "KsTacticsTestMobNearStaging";
+    private const string PlanningMob = "KsTacticsTestMobPlanning";
+    private const string SecurityPlanningMob = "KsTacticsTestMobSecurityPlanning";
     private const string NearStagingSecurityMob = "KsTacticsTestMobNearStagingSecurity";
     private const string SecurityDoor = "AirlockSecurityLocked";
     private const string CommandDoor = "AirlockCommandLocked";
@@ -123,6 +126,22 @@ public sealed class KsNpcSquadTacticsTest : GameTest
   - type: Access
     tags:
     - Security
+
+- type: entity
+  parent: KsTacticsTestMobNoWatch
+  id: KsTacticsTestMobPlanning
+  components:
+  - type: NpcSquadMember
+    tactics:
+      planning: true
+
+- type: entity
+  parent: KsTacticsTestMobSecurity
+  id: KsTacticsTestMobSecurityPlanning
+  components:
+  - type: NpcSquadMember
+    tactics:
+      planning: true
 
 - type: entity
   parent: KsTacticsTestMobNoWatch
@@ -1400,6 +1419,97 @@ public sealed class KsNpcSquadTacticsTest : GameTest
     }
 
     /// <summary>
+    ///     A hostile seen through a window in the room the squad is forcing its way into, and nobody can shoot it: the
+    ///         breach goes on, its orders now over combat so nobody drops the jaws to stare at it, rather than ending the
+    ///         hunt and leaving them stood at the glass. Seen anywhere else - here boxed in glass outside - it ends the hunt
+    ///         as ever: that is another fight. A squad that plans does not start a plan over the hunt either.
+    /// </summary>
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    [TestCase(true, true)]
+    public async Task TestBreachGoesOnThroughASightingInTheRoom(bool seenInRoom, bool planning)
+    {
+        var scene = await SetUpSquadOutsideRoom(squadMob: planning ? SecurityPlanningMob : SecurityMob,
+            secondMob: planning ? PlanningMob : NoWatchMob,
+            westDoor: SecurityDoor,
+            eastDoor: CommandDoor,
+            westWindow: true);
+        var outsideTile = new Vector2i(-6, 9);
+
+        if (!seenInRoom)
+        {
+            await Pair.Server.WaitPost(() =>
+            {
+                for (var x = outsideTile.X - 1; x <= outsideTile.X + 1; x++)
+                {
+                    for (var y = outsideTile.Y - 1; y <= outsideTile.Y + 1; y++)
+                    {
+                        if (x != outsideTile.X || y != outsideTile.Y)
+                            SpawnAt(scene.EntManager, TestWindow, scene.GridUid, x, y);
+                    }
+                }
+            });
+
+            await Pair.RunTicksSync(5);
+        }
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var lineOfFireSystem = scene.EntManager.System<NpcLineOfFireSystem>();
+            var (securityUid, plainUid) = SplitBySecurity(scene);
+            GiveInHand(scene.EntManager, plainUid, TestJawsOfLife);
+
+            StageLost(scene, scene.LeaderUid, moving: false);
+            StageLost(scene, scene.MemberUid, moving: false);
+            scene.TacticsSystem.UpdateNow();
+
+            var hunt = scene.TacticsSystem.GetHunt(scene.SquadUid)!;
+            var eastEntrance = hunt.Entrances[hunt.StagedMembers[plainUid].EntranceIndex];
+            scene.TransformSystem.SetCoordinates(securityUid, hunt.Entrances[hunt.StagedMembers[securityUid].EntranceIndex].StageCoordinates);
+            scene.TransformSystem.SetCoordinates(plainUid, eastEntrance.StageCoordinates);
+            scene.TacticsSystem.UpdateNow();
+            Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Breach), "with a door to force, they should breach first");
+
+            // The hostile turns up just inside the window by the west door, or boxed in glass outside, and is seen.
+            var seenTile = seenInRoom ? new Vector2i(0, 3) : outsideTile;
+            scene.TransformSystem.SetCoordinates(scene.TargetUid, new EntityCoordinates(scene.GridUid, new Vector2(seenTile.X + 0.5f, seenTile.Y + 0.5f)));
+            var now = IoCManager.Resolve<IGameTiming>().CurTime;
+            var targetCoordinates = scene.EntManager.GetComponent<TransformComponent>(scene.TargetUid).Coordinates;
+            foreach (var memberUid in new[] { scene.LeaderUid, scene.MemberUid })
+            {
+                scene.PerceptionSystem.SetContact(memberUid, scene.TargetUid, new NpcContact(NpcContactState.Visible,
+                    now, now, now, targetCoordinates, default, null, Reacted: true, ReactAt: now));
+
+                // The premise: seen, and nobody can shoot it.
+                Assert.That(lineOfFireSystem.IsClear(scene.TransformSystem.GetMapCoordinates(memberUid),
+                        scene.TransformSystem.GetMapCoordinates(scene.TargetUid),
+                        lineOfFireSystem.GetShotMask(memberUid)),
+                    Is.False, "nobody should have a shot through the walls and the glass");
+            }
+
+            scene.TacticsSystem.UpdateNow();
+
+            if (!seenInRoom)
+            {
+                Assert.That(scene.TacticsSystem.GetHunt(scene.SquadUid), Is.Null, "a hostile seen outside the room is another fight, which ends the hunt");
+                return;
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(scene.TacticsSystem.GetHunt(scene.SquadUid), Is.SameAs(hunt), "seeing it through the glass should not end the hunt");
+                Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Breach), "they should still be forcing the door");
+                Assert.That(scene.TacticsSystem.TryGetOrder(plainUid, out var breachOrder) && breachOrder.Kind == NpcOrderKind.Breach &&
+                    breachOrder.TargetUid == eastEntrance.DoorUid && breachOrder.OverCombat,
+                    "the one with the jaws should be kept at the door, over combat");
+                Assert.That(scene.TacticsSystem.TryGetOrder(securityUid, out var waitOrder) && waitOrder.OverCombat,
+                    "the other's order should be over combat too");
+                Assert.That(scene.EntManager.HasComponent<NpcSquadPlanComponent>(scene.SquadUid), Is.False, "nor should a plan take over from the hunt");
+            });
+        });
+    }
+
+    /// <summary>
     ///     An L-shaped room - a long side nine tiles by three, and a leg three by five going up from its right-hand end -
     ///         with one airlock, in the middle of the long side's bottom wall, and an NPC on its own outside it. The
     ///         hostile was last seen just inside the door.
@@ -1469,7 +1579,8 @@ public sealed class KsNpcSquadTacticsTest : GameTest
         string eastDoor = "Airlock",
         string? secondMob = null,
         bool firelocks = false,
-        bool eastAntechamber = false)
+        bool eastAntechamber = false,
+        bool westWindow = false)
     {
         var server = Pair.Server;
         var entManager = server.ResolveDependency<IEntityManager>();
@@ -1505,6 +1616,8 @@ public sealed class KsNpcSquadTacticsTest : GameTest
 
                     if (door != null)
                         SpawnPoweredDoorAt(entManager, door, gridUid, x, y);
+                    else if (westWindow && x == -1 && y == 3)
+                        SpawnAt(entManager, TestWindow, gridUid, x, y);
                     else
                         SpawnAt(entManager, "WallSolid", gridUid, x, y);
                 }

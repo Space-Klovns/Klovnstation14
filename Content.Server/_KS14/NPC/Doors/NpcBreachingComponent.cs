@@ -45,6 +45,13 @@ public sealed partial class NpcBreachingComponent : Component
     public TimeSpan StartedAt;
 
     /// <summary>
+    ///     When it was last hurt while at it, if it was: a fight may then cut the breach short
+    ///         (<see cref="NpcDoorSystem.IsBreachUnderThreat"/>).
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan? LastDamagedAt;
+
+    /// <summary>
     ///     When to give up if the door is still shut.
     /// </summary>
     [ViewVariables]

@@ -40,7 +40,7 @@ ent-ScenarioVendorBundleTiderfallSyndieBase = base clothes
 
 # Resources\Prototypes\_KS14\Scenarios\Tiderfall\vendprotos.yml
 ent-ScenarioVendorBundleTiderfallSyndieDemolitionist = demolitionist
-    .desc = Don't blow yourself up.
+    .desc = A walking explosion waiting to happen.
 
 # Resources\Prototypes\_KS14\Scenarios\Tiderfall\vendprotos.yml
 ent-ScenarioVendorBundleTiderfallSyndieDroneOperator = drone operator

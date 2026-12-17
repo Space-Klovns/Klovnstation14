@@ -70,6 +70,7 @@ public sealed partial class NpcDoorSystem : EntitySystem
     [Dependency] private EntityQuery<DoorBoltComponent> _doorBoltQuery = default!;
     [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
     [Dependency] private EntityQuery<EmagComponent> _emagQuery = default!;
+    [Dependency] private EntityQuery<FirelockComponent> _firelockQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _mapGridQuery = default!;
     [Dependency] private EntityQuery<NpcBackgroundMoveComponent> _backgroundMoveQuery = default!;
     [Dependency] private EntityQuery<MultipleToolComponent> _multipleToolQuery = default!;

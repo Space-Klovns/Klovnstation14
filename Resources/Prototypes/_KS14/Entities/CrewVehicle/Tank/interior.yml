@@ -61,7 +61,7 @@
   id: KsCrewVehicleAmmoPortTankCannon
   categories: [ HideSpawnMenu ]
   name: breech
-  description: The back end of the cannon. Load one shell at a time; check it to see what is in it.
+  description: The back end of the cannon, holding one shell at a time.
   placement:
     mode: PlaceFree
   components:
@@ -131,7 +131,7 @@
   id: KsCrewVehicleAmmoPortTankMachineGun
   categories: [ HideSpawnMenu ]
   name: machine gun loader
-  description: Feeds the machine gun beside the cannon. Hand it 7.62x39mm rounds, loose or boxed.
+  description: A feed for the machine gun beside the cannon that takes 7.62x39mm rounds, loose or boxed.
   placement:
     mode: PlaceFree
   components:

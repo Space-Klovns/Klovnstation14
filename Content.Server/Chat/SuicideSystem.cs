@@ -111,6 +111,16 @@ public sealed partial class SuicideSystem : EntitySystem
             args.Handled = true;
     }
 
+    // KS14 start: one ordered handler, since these two subscriptions had no order relative to each other and the
+    //     default damage could run before the held item or surrounding entity was tried.
+    private void OnMobStateSuicide(Entity<MobStateComponent> victim, ref SuicideEvent args)
+    {
+        OnEnvironmentalSuicide(victim, ref args);
+        if (!args.Handled && TryComp<DamageableComponent>(victim.Owner, out var damageable))
+            OnDamageableSuicide((victim.Owner, damageable), ref args);
+    }
+    // KS14 end
+
     /// <summary>
     /// Raise event to attempt to use held item, or surrounding entities to attempt to commit suicide
     /// </summary>

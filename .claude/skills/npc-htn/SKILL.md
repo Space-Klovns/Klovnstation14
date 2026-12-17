@@ -112,7 +112,7 @@ one end of a chain, check the other end. An arrow means "is read by" or "calls".
   `Flash` one. It reads `NpcGrenadeSystem.TryGetLanding` and `ExplosionSystem.IntensityToRadius`. A flash is no danger
   to an NPC it cannot blind (`SharedFlashSystem.CanFlash`, asked once per NPC per refresh).
   - Operatives avoid it through `NpcAvoidsTileDanger`.
-  - The root's leave-danger branch is filtered to `dangers: Fire`, so getting out of a blast stays with the grenade
+  - The root's leave-danger branch is filtered to `dangers: Fire, Shock`, so getting out of a blast stays with the grenade
     branch.
   - Steering never refuses a step onto a danger the NPC is already standing in.
 - **Cooked grenades.** A thrower with `NpcGrenadeThrower.cooks` lights a frag and holds it (`NpcGrenadeSystem.Cooking.cs`).
@@ -416,6 +416,7 @@ Consequences:
 13. Grenade push (opt-in; going in on a squad grenade that just went off; see `grenade_throw.yml`)
 14. Buddy aid (opt-in; see `buddy_aid.yml`)
 15. Tactical reload (opt-in, through `TacticalReload` on the blackboard)
+15a. Lone survivor (raid NPCs only, `KsNpcFairness` `survive.aloneRange`: an ally went down near it and left no living one near, marked on the mob state change, so one always on its own is never a survivor; nothing in sight, retreat and hold a corner for a while; `KsNpcLoneSurvivorSystem`. `AloneInFightPrecondition`, inverted, also keeps a survivor from Support's push; `LoneCloseInBarredPrecondition`, inverted, from closing in, `gun.yml`, except between its lone hold and the re-arm, so it never stands for good with no shot)
 16. Support: peek (two root branches, not pinned down and pinned down, the latter every 15s rather than every 6s), then push (never when pinned down), backing up a squadmate fighting a hostile this one can't see; see `support.yml`
 16a. Peek a lost hostile (the same two branches again; a hostile this one lost 1.5s to 8s ago, with nobody calling it out: step out to a spot that sees where it went, look, step back; see `peek.yml`). Both peeks are gated on `PeekDueAt` / `PeekPinnedDueAt`, which the peek sets when it finds a spot, and stop at a `PeekRange` of a quarter tile, not `CampingRange`, which stopped short behind the corner.
 17. Follow
@@ -467,7 +468,12 @@ cost a little more (`marginCost`), so a path leaves a gap where that is a short 
   `AtmosphereSystem.GetGasFires`. Primed explosives and flashes make every tile they would reach a `Blast` or `Flash`
   danger (`PathfindingSystem.Klovn.Blast.cs`). A new sort of danger is a value in `NpcTileDangerKind`.
 - **Who cares:** only an NPC with `NpcAvoidsTileDanger`, for the sorts it lists. Everything else ignores all of them,
-  which is what a firebot needs, and an NPC that fire cannot hurt leaves `Fire` out.
+  which is what a firebot needs, and an NPC that fire cannot hurt leaves `Fire` out. The exception is `Shock` (an armed
+  tesla gate, set by `TeslaGateSystem`): impassable rather than costly, and avoided by every NPC
+  (`PathfindingSystem.AlwaysAvoidedDangers`, `ImpassableDangers`) unless a faction of its own is in the source's
+  `NpcTileDanger.ExemptFactions` (a garrison's gates exempt the garrison). Dangers are kept per grid
+  (`GetGridDangers`: which sorts are `Present`, which `Unexempt`), so an NPC on a grid with none of a sort skips the work
+  for it, and a faction is exempt from a sort on a grid only if every source of it there exempts it.
 - **Cost:** worked out on demand, at most every 0.5s, and only for an NPC that avoids something, so it is nothing with
   none about, and otherwise what is burning rather than the size of the map.
 - **Steering:** a straight-line chase takes a path instead while there are dangers about, and a path looks ahead for a
@@ -487,6 +493,34 @@ cost a little more (`marginCost`), so a path leaves a gap where that is a short 
   node limit. A search that does starts again ignoring dangers, as `NoPath` three times over stops an NPC for good, and
   steering looks again as it gets nearer, where a search fits.
 
+## Hearing and home
+
+A disturbance (`NpcSensorSystem.DoDisturbance`: gunshots from `SharedGunSystem`, `NpcDisturbOnTrigger`, and explosions) is
+heard by every NPC with `NpcSensors` in range, as ever. Two opt-in components limit it, both private to the Extraction
+raid's NPCs so far; the Field Commander's operatives have neither. Fields are in the operative README.
+
+- **`NpcHearing`** (`Content.Server/_KS14/NPC/Hearing/`, read by `NpcSensorSystem.Hearing.cs`): `rangeFactor`, a share of the
+  sound's range; `occludedRangeFactor`, a further share with no line of sight (`NpcLineOfSightSystem`, only asked in the band
+  beyond that reach); and `maxRespondingSquads`, which counts squads (a loner is one), not members. Hearers over the cap
+  are sorted nearest first, and each answering squad or loner leaves an `NpcDisturbanceClaimComponent` (`[AutoPausedField]`
+  expiry) that later hearers count within `claimRadius`; claims are gathered once per disturbance. One in contact or engaged
+  answers without taking a place, and a squad answering one fight does not answer another beyond `claimRadius`.
+- **`NpcHome`** (`Content.Server/_KS14/NPC/Home/`, `NpcHomeSystem`): the home is set at `MapInit`. `hearingLeash` is
+  checked by `DoDisturbance` (for NPCs without `NpcHearing` too) and by the tactics system before a disturbance hunt;
+  `chaseLeash` by the tactics system for lost-contact hunts and, for a hunt in progress, against its predicted position,
+  and by steering: `NpcHomeSystem` subscribes to `NPCSteeringEvent` and, at or past the leash with the destination further
+  out, sets `CanSeek = false` and clears `Interest`, so it stands (and `GunOperator` keeps shooting). Walking home is no HTN
+  branch: `NpcSquadTacticsSystem.Regroup.cs` (`UpdateWalkHome`) gives the squad's walker an ordinary Regroup order to the
+  home once things are quiet (`IsQuietForHome`), so the existing Regroup root branch walks it.
+- **Explosions.** `ExplosionSystem.QueueExplosion` (upstream, KS14-marked) raises the broadcast `NpcExplosionQueuedEvent`
+  (epicentre, total intensity, cause); `NpcSensorSystem` turns it into a disturbance over `klovn.npc.explosion_hearing_range
+  + klovn.npc.explosion_hearing_range_per_intensity * intensity`, capped by `..._max`. The hearing and home limits apply.
+  Anything new that should be heard raises its own event or calls `DoDisturbance`; do not reach into sensors.
+- **Dark tracking.** `NpcPerception.minimumLightLevel` (least light to spot from beyond `proximityRange`) and `maxDarkTrackTime`
+  (null: a watched hostile moving at `trackSpeed` in the dark is followed for ever; set, it is lost that long after it was
+  last conspicuous) are read in `NpcPerceptionSystem.Visibility.cs` `CanSee`. `TargetVisibleInLightCon` has its own
+  `MinimumLightLevel` and `ProximityRange` for ranking.
+
 ## Line of fire
 
 Seeing a hostile and being able to hit it are different things, and an NPC that confuses them stands there aiming at a
@@ -504,10 +538,22 @@ shootable. `GunOperator` with no shot waits, which is right while something is w
 plan with neither a shot nor a way to one must fail, so that the rest of the root gets a turn: see the last branch of
 `KsOperativeGunCombatMovementCompound`.
 
+Nor does visible mean reachable. Glass, a railing or a field hides nothing and stops a walk, so anything that sends an NPC
+*towards* what it sees asks whether it can get there, not whether it sees it:
+
+- **Straight at it**: `ClearWalkPrecondition` (`NPCSteeringSystem.KsIsStraightWalkClear`, the same check as steering's
+  beeline: the mob's own collision mask, plus impassable dangers). The `CoverOnly` bound in `gun.yml` needs it, or it
+  bounds to the glass, the nearest wall towards the target, and stands there.
+- **A hunt**: a hostile seen, unshootable, in the room the hunt is getting into does not end it (`KeepsHuntThroughSighting`
+  in `UpdateGroup`); its orders go over combat instead. Anywhere else, or once anyone has a shot, it ends as ever.
+- **A plan**: a way round longer than `maxDetour` is not a free way, but with nothing better it is still walked
+  (`UpdatePlanProbe`), not held. Holding off is only for no way at all.
+- **A push**: a reload is pushed on only if some fighter has a line of fire (`AnyFighterHasShot`); a blast regardless.
+
 ## Squad plans
 
-A hostile the squad can see and nobody can hit is a fight, so hunts stay out of it, and no member can do anything about it
-alone: each walks up to the door and stops. `tactics.planning` has a squad make a plan for that. It lives in
+A hostile the squad can see and nobody can hit is a fight, so hunts stay out of it (unless it is seen in the very room the
+hunt is getting into: see Line of fire), and no member can do anything about it alone: each walks up to the door and stops. `tactics.planning` has a squad make a plan for that. It lives in
 `NpcSquadTacticsSystem.Plan.cs` and runs before the fight check in `UpdateGroup`.
 
 - **`NpcSquadGoap` only picks an order of steps.** It is pure: facts in, costs in, steps out. To add an action, add a row to
@@ -586,6 +632,23 @@ kept in check two ways:
 
 The same shape - prune what cannot win, cap what is left per tick - fits any new on-demand query that is cheap alone
 and dear in bulk.
+
+## Preferred range
+
+An NPC that should fight from a distance, rather than from whichever corner is nearest, gets a band on its blackboard:
+`PreferredRangeMin`, `PreferredRangeMax` and optionally `PreferredRangeHardMin` (the raid's NT: 5 / 7 / 4). A
+`TacticalPositionOperator` with `rangeBandReferenceCoordinatesKey` (usually `TargetCoordinates`) then scores spots 1 in
+the band, less outside it, and 0 nearer than the hard minimum; `gun.yml` sets it on the firing spot, the pinned-down
+cover and the cover-only bound. Without the keys the operator scores as before (`KsNpcPreferredRangeTest`), so adding
+the key to a shared search changes nothing for NPCs that don't keep a band. The band switches itself off while the
+hostile at `rangeBandTargetKey` can only be noticed nearer than the band's far edge (`NpcPerceptionSystem.GetNoticeRange`:
+an unlit one in the dark), since a spot in the band would lose it. Set `MaxFiringDistance` to the band's far edge and
+give the ranged `JukeOperator`s `minFiringDistanceKey: PreferredRangeMin`: the juke then neither pulls nor pushes between
+the two (`NPCJukeSystem.KsGetBandedJukeWeight`), and pushes off only inside the near edge. Without the key it is the
+single-distance spring it always was, which would fight any spot in the band but its centre.
+
+`MeleeLastResortRange` makes melee a last resort (`melee.yml`): the first branch, hand to hand, plans only for a target
+within it, and the second falls back to cover through `KsOperativeTryRetreatCompound`.
 
 ## Voice sets
 

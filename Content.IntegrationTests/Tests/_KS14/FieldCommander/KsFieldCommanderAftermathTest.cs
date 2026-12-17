@@ -181,6 +181,15 @@ public sealed class KsFieldCommanderAftermathTest : GameTest
         return containing == null ? history.Count : history.Count(entry => entry.Msg.Message.Contains(containing));
     }
 
+    /// <summary>
+    ///     The last few chat lines, for a failure message: this fixture counts every line, so a stray one has to name itself.
+    /// </summary>
+    private string DescribeLastChat()
+    {
+        var history = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<ChatUIController>().History;
+        return string.Join(" | ", history.Skip(Math.Max(0, history.Count - 4)).Select(entry => $"[{entry.Msg.Channel}] {entry.Msg.Message}"));
+    }
+
     private void Kill(EntityUid uid)
     {
         Server.System<MobStateSystem>().ChangeMobState(uid, MobState.Dead);
@@ -242,7 +251,7 @@ public sealed class KsFieldCommanderAftermathTest : GameTest
             Assert.That(_scenario.Comp.WinType, Is.Not.EqualTo(ScenarioWinType.Objective));
         });
         await Client.WaitAssertion(() =>
-            Assert.That(CountChat(), Is.EqualTo(chatAfterAnnouncement), "nothing should be said of the groups"));
+            Assert.That(CountChat(), Is.EqualTo(chatAfterAnnouncement), $"nothing should be said of the groups; the last lines of chat: {DescribeLastChat()}"));
 
         // One left standing still holds the round.
         await Server.WaitPost(() =>

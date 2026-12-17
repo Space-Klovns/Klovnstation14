@@ -291,7 +291,8 @@ public sealed partial class NPCUtilitySystem : EntitySystem
                 {
                     if (!blackboard.TryGetValue(NPCBlackboard.ActiveHand, out string? activeHand, EntityManager) ||
                         !_hands.TryGetHeldItem(owner, activeHand, out var heldEntity) ||
-                        !_itemSlotsSystem.TryGetSlot(heldEntity.Value, SharedGunSystem.MagazineSlot, out var magazineSlot)) // KS14: ANK: use itemslot
+                        !TryComp<ItemSlotsComponent>(heldEntity.Value, out var heldSlotsComponent) || // KS14: a held melee weapon has no slots: resolving them would log an error
+                        !_itemSlotsSystem.TryGetSlot(heldEntity.Value, SharedGunSystem.MagazineSlot, out var magazineSlot, heldSlotsComponent)) // KS14: ANK: use itemslot
                     {
                         return 0f;
                     }

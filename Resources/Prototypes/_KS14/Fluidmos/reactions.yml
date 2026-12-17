@@ -72,3 +72,13 @@
   effects:
   - !type:KsCondensationReaction
     gas: CarbonDioxide
+
+- type: gasReaction
+  id: KsCondensationPlasma
+  priority: 600
+  maximumTemperature: 189.84
+  minimumRequirements:
+    Plasma: 0.05
+  effects:
+  - !type:KsCondensationReaction
+    gas: Plasma

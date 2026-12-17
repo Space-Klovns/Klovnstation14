@@ -25,6 +25,11 @@ public sealed class TacticalPathRequest : PathRequest
     public readonly List<PathPoly> Candidates;
 
     /// <summary>
+    /// How far the flood walked to reach each of <see cref="Candidates"/>, in tiles, one to one with it.
+    /// </summary>
+    public readonly List<float> CandidateWalks = new();
+
+    /// <summary>
     /// The flood's open set, used in place of <see cref="PathRequest.Frontier"/> so it can be pooled. Rented with the
     /// rest of the search state, see <see cref="PathfindingSystem.RentTacticalSearchState"/>.
     /// </summary>

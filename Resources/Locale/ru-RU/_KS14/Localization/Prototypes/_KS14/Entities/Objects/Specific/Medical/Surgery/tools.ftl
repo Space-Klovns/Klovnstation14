@@ -1,6 +1,6 @@
 # Resources\Prototypes\_KS14\Entities\Objects\Specific\Medical\Surgery\tools.yml
 ent-KsScalpelLaserAdvanced = продвинутый лазерный скальпель
-    .desc = Продвинутый скальпель, режущий лазером. Его можно переключить в режим пилы.
+    .desc = Продвинутый скальпель, режущий лазером, с режимом пилы.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Specific\Medical\Surgery\tools.yml
 ent-KsHemostatAdvanced = механический зажим
@@ -16,7 +16,7 @@ ent-KsSurgicalOmnitool = хирургический омнитул
 
 # Resources\Prototypes\_KS14\Entities\Objects\Specific\Medical\Surgery\tools.yml
 ent-KsSurgicalOmnitoolSyndicate = синдикатовский хирургический омнитул
-    .desc = Все хирургические инструменты в одном, сделанные по стандартам Синдиката. Вдвое быстрее станционного и достаточно точен, чтобы вычищать токсины из тканей.
+    .desc = Все хирургические инструменты в одном, сделанные по стандартам Синдиката и достаточно точные, чтобы вычищать токсины из тканей.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Specific\Medical\Surgery\tools.yml
 ent-KsScalpelAlien = инопланетный скальпель

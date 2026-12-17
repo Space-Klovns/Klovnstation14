@@ -246,7 +246,7 @@
 - type: entity
   id: ScenarioVendorBundleTiderfallSyndieDemolitionist
   name: demolitionist
-  description: Don't blow yourself up.
+  description: A walking explosion waiting to happen.
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite

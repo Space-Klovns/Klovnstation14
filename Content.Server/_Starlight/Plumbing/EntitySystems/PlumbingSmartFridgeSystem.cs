@@ -148,7 +148,7 @@ public sealed partial class PlumbingSmartFridgeSystem : EntitySystem
 
         if (removed > FixedPoint2.Zero)
         {
-            _solutionSystem.TryAddReagent(jugSolnEnt.Value, sourceReagent.Reagent, removed, out _);
+            _solutionSystem.TryAddReagent(jugSolnEnt.Value, sourceReagent.Reagent, removed, out _, temperature: fridgeSolution.Temperature /* KS14: the reagent keeps its heat into the jug */);
 
             var reagentName = ProtoMan.Index<ReagentPrototype>(reagentId).LocalizedName;
             _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("plumbing-smart-fridge-filled",

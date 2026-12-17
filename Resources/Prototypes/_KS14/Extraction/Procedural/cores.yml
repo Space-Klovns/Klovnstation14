@@ -1,0 +1,70 @@
+# Layouts of a structural core (KsCoreDunGen), in core-local tiles about the core's centre: the core is the square of
+# tiles [-halfExtent, halfExtent) on both axes, which must fit the preset's ksCoreHole. Bounds exclude their right and
+# top, as room packs do. Connector slots are flush with the square's edge on their outward side; a connector room's
+# outer door opens just beyond it.
+# Corridors inside the core keep three tiles in from its edge (KsCorridorNetworkDunGen), so a room's door is only used
+# where the tile in front of it is that far in; rooms may sit closer to the edge with their doors on other sides.
+# Sizes asked for here exist in the public generic atlas (core_generic.ascii): 5x5, 7x5, 7x7, 5x11, connectors 3x5.
+# Leave the tile three in from the edge free beside each connector slot's inner end, on either side: a connector whose
+# inner door is on a long side opens there.
+
+# A generator room in the middle and a room in each corner, a connector on each side.
+- type: ksDungeonCore
+  id: KsCoreCross
+  halfExtent: 14
+  rooms:
+  - bounds: -3,-3,4,4
+    role: Generator
+  - bounds: -11,-11,-6,-6
+  - bounds: 6,-11,11,-6
+  - bounds: -11,6,-6,11
+  - bounds: 6,6,11,11
+  connectors:
+  - bounds: -1,9,2,14
+    outward: North
+  - bounds: -1,-14,2,-9
+    outward: South
+  - bounds: 9,-1,14,2
+    outward: East
+  - bounds: -14,-1,-9,2
+    outward: West
+
+# A small generator room in the middle and four oblong rooms round it, a corridor between them all.
+- type: ksDungeonCore
+  id: KsCoreRing
+  halfExtent: 14
+  rooms:
+  - bounds: -2,-2,3,3
+    role: Generator
+  - bounds: 4,6,11,11
+  - bounds: -10,4,-5,11
+  - bounds: -11,-11,-4,-6
+  - bounds: 5,-11,10,-4
+  connectors:
+  - bounds: -1,9,2,14
+    outward: North
+  - bounds: -1,-14,2,-9
+    outward: South
+  - bounds: 9,-1,14,2
+    outward: East
+  - bounds: -14,-1,-9,2
+    outward: West
+
+# Two long halls either side of the generator room; the east and west ways in come round their ends.
+- type: ksDungeonCore
+  id: KsCoreWide
+  halfExtent: 14
+  rooms:
+  - bounds: -3,-3,4,4
+    role: Generator
+  - bounds: -11,-5,-6,6
+  - bounds: 6,-5,11,6
+  connectors:
+  - bounds: -1,9,2,14
+    outward: North
+  - bounds: -1,-14,2,-9
+    outward: South
+  - bounds: 9,-11,14,-8
+    outward: East
+  - bounds: -14,9,-9,12
+    outward: West

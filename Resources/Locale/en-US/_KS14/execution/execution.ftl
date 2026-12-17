@@ -12,3 +12,4 @@ suicide-popup-gun-complete-external = {$attacker} shoots {REFLEXIVE($attacker)} 
 
 suicide-popup-melee-cant = Stop trying to commit suicide before trying to hit something!
 suicide-popup-gun-cant = Stop trying to commit suicide before trying to shoot!
+ks-execution-examine = This weapon can be used to execute.

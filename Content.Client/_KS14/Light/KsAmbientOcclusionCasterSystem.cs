@@ -5,6 +5,7 @@ using Content.Shared.Item;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Placeable;
 using Content.Shared.Projectiles;
+using Content.Shared.Stealth.Components;
 using Robust.Client.GameObjects;
 using Robust.Shared.ComponentTrees;
 using Robust.Shared.Containers;
@@ -35,6 +36,12 @@ public sealed partial class KsAmbientOcclusionCasterSystem
     /// </summary>
     public const int MinEffectDrawDepth = (int)DrawDepth.Gasses;
 
+    /// <summary>
+    ///     Barely visible sprites (faded wallmounts) cast nothing visible either. Stealth hides a sprite with a shader, not
+    ///         its colour, so a stealthed one is left out by its stealth component instead.
+    /// </summary>
+    public const float MinCasterAlpha = 0.1f;
+
     [Dependency] private SpriteSystem _spriteSystem = default!;
 
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
@@ -44,6 +51,7 @@ public sealed partial class KsAmbientOcclusionCasterSystem
     [Dependency] private EntityQuery<ProjectileComponent> _projectileQuery = default!;
     [Dependency] private EntityQuery<KsNoAmbientOcclusionComponent> _noAmbientOcclusionQuery = default!;
     [Dependency] private EntityQuery<KsForceAmbientOcclusionComponent> _forceAmbientOcclusionQuery = default!;
+    [Dependency] private EntityQuery<StealthComponent> _stealthQuery = default!;
     [Dependency] private EntityQuery<ItemComponent> _itemQuery = default!;
     [Dependency] private EntityQuery<PlaceableSurfaceComponent> _placeableSurfaceQuery = default!;
 
@@ -63,6 +71,27 @@ public sealed partial class KsAmbientOcclusionCasterSystem
         EntityManager.EntityInitialized -= OnEntityInitialized;
 
         base.Shutdown();
+    }
+
+    /// <summary>
+    ///     Whether the entity is cloaked, so it casts no ambient occlusion on any pass (ordinary, items, surfaces). Read
+    ///         from the stealth component on each use, so toggling stealth at runtime needs no cache update.
+    /// </summary>
+    public bool IsStealthed(EntityUid uid)
+    {
+        return _stealthQuery.TryComp(uid, out var stealthComponent) && stealthComponent.Enabled;
+    }
+
+    /// <summary>
+    ///     Whether a caster the tree returned is drawn this frame: seen, not an effect, not faded out, not cloaked. The
+    ///         overlay's every pass asks this one question.
+    /// </summary>
+    public bool CastsOcclusion(Entity<SpriteComponent> caster)
+    {
+        return caster.Comp.Visible
+               && caster.Comp.DrawDepth < MinEffectDrawDepth
+               && caster.Comp.Color.A >= MinCasterAlpha
+               && !IsStealthed(caster.Owner);
     }
 
     protected override Box2 ExtractAabb(in ComponentTreeEntry<KsAmbientOcclusionCasterComponent> entry, Vector2 pos, Angle rot)

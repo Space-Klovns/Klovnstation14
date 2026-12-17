@@ -1,0 +1,4 @@
+- files: ["click.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "Taken from tgstation at commit 456cd10d94084c7c2574f628cf7ac9b67087ba26, via SS14's /Audio/Items/Geiger/low.ogg; one click cut out of the loop and raised in level for Klovnstation14"
+  source: "https://github.com/tgstation/tgstation/tree/456cd10d94084c7c2574f628cf7ac9b67087ba26/sound/items/geiger"

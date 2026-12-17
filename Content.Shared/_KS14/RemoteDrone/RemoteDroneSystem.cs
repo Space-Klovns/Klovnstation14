@@ -1,8 +1,10 @@
+using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.PopupLocalization;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Events;
+using Content.Shared.Examine;
 using Content.Shared.Popups;
 using Content.Shared.SurveillanceCamera;
 using Content.Shared.UserInterface;
@@ -177,6 +179,32 @@ public sealed partial class RemoteDroneSystem : EntitySystem
     private void OnDroneStartup(Entity<RemoteDroneComponent> entity, ref ComponentStartup args)
     {
         _sharedDeviceLinkSystem.EnsureSinkPorts(entity, entity.Comp.SinkPort);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDroneExamined(Entity<RemoteDroneComponent> entity, ref ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange)
+            return;
+
+        using (args.PushKsGroup(nameof(RemoteDroneComponent), KsExaminePriority.State))
+        {
+            args.PushMarkup(Loc.GetString("remote-drone-examine-linked",
+                ("linked", entity.Comp.LinkedControllerUid is not null)));
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnControllerExamined(Entity<RemoteDroneControllerComponent> entity, ref ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange)
+            return;
+
+        using (args.PushKsGroup(nameof(RemoteDroneControllerComponent), KsExaminePriority.State))
+        {
+            args.PushMarkup(Loc.GetString("remote-drone-controller-examine-linked",
+                ("linked", entity.Comp.LinkedDroneUid is not null)));
+        }
     }
 
     [SubscribeLocalEvent]

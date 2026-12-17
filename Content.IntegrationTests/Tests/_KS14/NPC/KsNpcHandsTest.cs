@@ -112,6 +112,28 @@ public sealed class KsNpcHandsTest : GameTest
       operator: !type:WieldOperator
 
 - type: htnCompound
+  id: KsHandsTestTakeOutGunCompound
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsHandsTestInventoryGuns
+    - !type:HTNPrimitiveTask
+      operator: !type:TakeOutGunOperator
+
+- type: utilityQuery
+  id: KsHandsTestInventoryGuns
+  query:
+  - !type:InventoryQuery
+  - !type:ComponentFilter
+    components:
+    - type: Gun
+    - type: Item
+  considerations:
+  - !type:TargetAmmoCon
+    curve: !type:BoolCurve
+
+- type: htnCompound
   id: KsHandsTestSwapAndHoldCompound
   branches:
   - tasks:
@@ -207,6 +229,63 @@ public sealed class KsNpcHandsTest : GameTest
                 Assert.That(entManager.System<SharedContainerSystem>().TryGetContainer(gunUid, "gun_magazine", out var magazineContainer) &&
                     magazineContainer.Contains(magazineUid), "the magazine should be in the gun");
                 Assert.That(IsWieldedInActiveHand(entManager, npcUid, gunUid), "with the gun wielded in the active hand again");
+            });
+        });
+    }
+
+    /// <summary>
+    ///     Live: an NPC with empty hands draws the loaded pistol from its belt, not the empty one beside it, and leaves the
+    ///         pistol lying on the floor where it is.
+    /// </summary>
+    [Test]
+    public async Task TestDrawsTheLoadedGunItCarries()
+    {
+        var (entManager, npcUid, gunUid, beltUid) = await SetUpArmedNpc();
+        EntityUid carriedUid = default, emptyUid = default, floorUid = default;
+
+        await Pair.Server.WaitPost(() =>
+        {
+            var handsSystem = entManager.System<SharedHandsSystem>();
+            var coordinates = entManager.GetComponent<TransformComponent>(npcUid).Coordinates;
+
+            // The armed NPC's own gun is not what this is about: it is on the floor, and loaded.
+            handsSystem.TryDrop(npcUid, gunUid, checkActionBlocker: false);
+            foreach (var hand in new[] { "right", "left" })
+            {
+                handsSystem.TryDrop(npcUid, hand, checkActionBlocker: false);
+            }
+
+            carriedUid = entManager.SpawnEntity(TestPistol, coordinates);
+            emptyUid = entManager.SpawnEntity(TestPistol, coordinates);
+            floorUid = gunUid;
+
+            var containerSystem = entManager.System<SharedContainerSystem>();
+            if (containerSystem.TryGetContainer(emptyUid, "gun_magazine", out var magazineContainer))
+            {
+                foreach (var loadedUid in new System.Collections.Generic.List<EntityUid>(magazineContainer.ContainedEntities))
+                {
+                    entManager.DeleteEntity(loadedUid);
+                }
+            }
+
+            var storageSystem = entManager.System<SharedStorageSystem>();
+            Assert.That(storageSystem.Insert(beltUid, emptyUid, out _, playSound: false), "the empty pistol should go in the belt");
+            Assert.That(storageSystem.Insert(beltUid, carriedUid, out _, playSound: false), "the loaded pistol should go in the belt");
+            Start(entManager, npcUid, "KsHandsTestTakeOutGunCompound");
+        });
+
+        await RunUntil(entManager, () => entManager.System<SharedHandsSystem>().IsHolding(npcUid, carriedUid));
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var handsSystem = entManager.System<SharedHandsSystem>();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(handsSystem.IsHolding(npcUid, carriedUid, out var hand), "it should hold the loaded pistol from its belt");
+                Assert.That(hand, Is.EqualTo(handsSystem.GetActiveHand(npcUid)), "in the active hand");
+                Assert.That(handsSystem.IsHolding(npcUid, emptyUid), Is.False, "and not the empty one");
+                Assert.That(handsSystem.IsHolding(npcUid, floorUid), Is.False, "nor the one on the floor");
             });
         });
     }

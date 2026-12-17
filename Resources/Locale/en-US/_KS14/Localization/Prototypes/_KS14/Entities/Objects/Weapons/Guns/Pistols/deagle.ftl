@@ -9,11 +9,11 @@ ent-KsWeaponPistolDeagleEmpty = Desert Eagle
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Pistols\deagle.yml
 ent-KsWeaponPistolRegalCondor = Regal Condor
-    .desc = Unlike the Desert Eagle, this weapon seems to utilize some kind of advanced internal stabilization system to significantly reduce felt recoil and increase overall accuracy. This allows it to fire a very quick 2-round burst. Chambered in .50 AE, and happiest on reaper rounds.
+    .desc = Unlike the Desert Eagle, this weapon houses an advanced internal stabilization system. Chambered in .50 AE, and happiest on reaper rounds.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Pistols\deagle.yml
 ent-KsWeaponPistolRegalCondorEmpty = Regal Condor
-    .desc = Unlike the Desert Eagle, this weapon seems to utilize some kind of advanced internal stabilization system to significantly reduce felt recoil and increase overall accuracy. This allows it to fire a very quick 2-round burst. Chambered in .50 AE, and happiest on reaper rounds.
+    .desc = Unlike the Desert Eagle, this weapon houses an advanced internal stabilization system. Chambered in .50 AE, and happiest on reaper rounds.
     .suffix = Empty
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Pistols\deagle.yml

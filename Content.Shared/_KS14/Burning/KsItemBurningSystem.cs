@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Lava;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Atmos;
@@ -6,6 +7,8 @@ using Content.Shared.Chat.Prototypes;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Examine;
+using Content.Shared.Localizations;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory;
 using Content.Shared.Item;
@@ -32,6 +35,7 @@ public sealed partial class KsItemBurningSystem : EntitySystem
     [Dependency] private SharedChatSystem _chatSystem = default!;
     [Dependency] private InventorySystem _inventorySystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private ContentLocalizationManager _contentLocalizationManager = default!;
     [Dependency] private SharedItemSystem _itemSystem = default!;
     [Dependency] private FixtureSystem _fixtureSystem = default!;
     [Dependency] private CollisionWakeSystem _collisionWakeSystem = default!;
@@ -207,6 +211,19 @@ public sealed partial class KsItemBurningSystem : EntitySystem
     private void OnTransformIgnited(Entity<KsTransformOnBurnComponent> entity, ref IgnitedEvent args)
     {
         Ignite(entity.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnTransformExamined(Entity<KsTransformOnBurnComponent> entity, ref ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange || !ProtoMan.TryIndex(entity.Comp.Prototype, out var resultPrototype))
+            return;
+
+        using (args.PushKsGroup(nameof(KsTransformOnBurnComponent), KsExaminePriority.Hint))
+        {
+            args.PushMarkup(Loc.GetString("ks-transform-on-burn-examine",
+                ("result", _contentLocalizationManager.GetLocalizedPrototypeName(resultPrototype))));
+        }
     }
 
     [SubscribeLocalEvent]

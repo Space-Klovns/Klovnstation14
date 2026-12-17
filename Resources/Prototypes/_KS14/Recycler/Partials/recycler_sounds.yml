@@ -1,0 +1,10 @@
+- type: !PartialOnly entity
+  id: Recycler
+  components:
+  - type: MaterialReclaimer
+    sound:
+      path: /Audio/_KS14/Machines/Recycler/grind_materials.ogg
+    mobSound:
+      path: /Audio/_KS14/Machines/Recycler/grind_person.ogg
+      params:
+        volume: -3

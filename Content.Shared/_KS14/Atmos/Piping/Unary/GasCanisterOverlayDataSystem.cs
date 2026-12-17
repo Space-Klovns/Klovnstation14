@@ -20,34 +20,31 @@ public sealed partial class GasCanisterOverlayDataSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCanisterInit(Entity<GasCanisterOverlayComponent> entity, ref ComponentInit args)
     {
-        entity.Comp.AppearanceGasPercentages = new byte[_gasTileOverlaySystem.VisibleGasId.Length];
+        // The client applies the component state before this event; don't wipe the percentages it just received.
+        if (entity.Comp.AppearanceGasPercentages is not { Length: var length } ||
+            length != _gasTileOverlaySystem.VisibleGasId.Length)
+        {
+            entity.Comp.AppearanceGasPercentages = new byte[_gasTileOverlaySystem.VisibleGasId.Length];
+        }
     }
 
-    public void UpdateCanisterAppearance(Entity<GasCanisterOverlayComponent?> entity, GasCanisterComponent canisterComponent, bool regardSimilarPercentages = true)
+    public void UpdateCanisterAppearance(Entity<GasCanisterOverlayComponent?> entity, GasCanisterComponent canisterComponent)
     {
         if (!Resolve(entity, ref entity.Comp))
             return;
 
         var totalMoles = canisterComponent.Air.TotalMoles;
         entity.Comp.NetworkedMoles = totalMoles;
-        DirtyField(entity.Owner, entity.Comp, nameof(entity.Comp.NetworkedMoles));
 
-        var similars = 0;
         for (var i = 0; i < _gasTileOverlaySystem.VisibleGasId.Length; i++)
         {
             var allGasId = _gasTileOverlaySystem.VisibleGasId[i];
 
             // A canister of nothing but liquid has no moles to divide by.
-            var newValue = totalMoles > 0f ? (byte)(canisterComponent.Air[allGasId] / totalMoles * byte.MaxValue) : (byte)0;
-            if (entity.Comp.AppearanceGasPercentages[i] == newValue)
-                similars++;
-
-            entity.Comp.AppearanceGasPercentages[i] = newValue;
+            entity.Comp.AppearanceGasPercentages[i] = totalMoles > 0f
+                ? (byte)(canisterComponent.Air[allGasId] / totalMoles * byte.MaxValue)
+                : (byte)0;
         }
-        // don't dirty if entire array was the same
-        if (regardSimilarPercentages &&
-            similars != _gasTileOverlaySystem.VisibleGasId.Length)
-            DirtyField(entity.Owner, entity.Comp, nameof(entity.Comp.AppearanceGasPercentages));
 
         // Do firestate
         if (!_atmosphereSystem.IsMixtureIgnitable(canisterComponent.Air) ||
@@ -58,13 +55,12 @@ public sealed partial class GasCanisterOverlayDataSystem : EntitySystem
         else // random number lol
             entity.Comp.FireState = canisterComponent.Air.Temperature > 750f ? (byte)3 : (byte)2;
 
-        DirtyField(entity.Owner, entity.Comp, nameof(entity.Comp.FireState));
-
         UpdateFluidAppearance((entity.Owner, entity.Comp), canisterComponent.Air.Fluid);
+        Dirty(entity.Owner, entity.Comp);
     }
 
     /// <summary>
-    ///     The liquid and ice levels in the canister's window, and the liquid's colour. Dirtied only when they change.
+    ///     The liquid and ice levels in the canister's window, and the liquid's colour. The caller dirties the component.
     /// </summary>
     private void UpdateFluidAppearance(Entity<GasCanisterOverlayComponent> entity, KsFluidMixture? fluid)
     {
@@ -93,23 +89,9 @@ public sealed partial class GasCanisterOverlayDataSystem : EntitySystem
             }
         }
 
-        if (liquidFill != entity.Comp.LiquidFill)
-        {
-            entity.Comp.LiquidFill = liquidFill;
-            DirtyField(entity.Owner, entity.Comp, nameof(entity.Comp.LiquidFill));
-        }
-
-        if (solidFill != entity.Comp.SolidFill)
-        {
-            entity.Comp.SolidFill = solidFill;
-            DirtyField(entity.Owner, entity.Comp, nameof(entity.Comp.SolidFill));
-        }
-
-        if (liquidColor != entity.Comp.LiquidColor)
-        {
-            entity.Comp.LiquidColor = liquidColor;
-            DirtyField(entity.Owner, entity.Comp, nameof(entity.Comp.LiquidColor));
-        }
+        entity.Comp.LiquidFill = liquidFill;
+        entity.Comp.SolidFill = solidFill;
+        entity.Comp.LiquidColor = liquidColor;
     }
 
     private static byte Fill(GasCanisterOverlayComponent component, float units)
@@ -131,7 +113,6 @@ public sealed partial class GasCanisterOverlayDataSystem : EntitySystem
             return;
 
 
-        // dgaf about similar percentages, as on mapinit every value will be the same as previous(?): 0
-        UpdateCanisterAppearance(entity!, canisterComponent, regardSimilarPercentages: false);
+        UpdateCanisterAppearance(entity!, canisterComponent);
     }
 }

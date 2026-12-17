@@ -1,0 +1,47 @@
+; Special raid rooms, public: rooms a raid theme asks for by id instead of drawing from a pool (tag KsRaidSpecialRoom, which
+; no dungeon config whitelists). They are the same for every theme.
+; KsRaidTurretControlRoom is a PLACEHOLDER: the layout below is a stand-in the owner remaps by hand in the mapping editor
+; (see the notes at the bottom). It is 7x7 with exactly one door, on the south side (D marks the edge tile behind it); the
+; raid places nobody and nothing in it (fill=none), so everything the room holds is mapped here. W is a wall inside the
+; rect because the console is a WallMount; the room's own outer walls are outside the rect. Exactly one KsRaidTurretConsole.
+; Once hand-mapped, delete this file (or mark it superseded, as the hub was) so a tool run cannot overwrite the map.
+@map atlas
+@output Resources/Maps/_KS14/Extraction/Dungeon/special_rooms.yml
+@atlas /Maps/_KS14/Extraction/Dungeon/special_rooms.yml
+@rooms Resources/Prototypes/_KS14/Extraction/Procedural/special_rooms.yml
+@roomtag KsRaidSpecialRoom
+@gap 2
+@legend
+; char tile entities ('*' = the room's own floor)
+. *
+W * WallReinforced
+T * TableReinforced
+; The turret console hangs on the north wall, facing south.
+K * WallReinforced KsRaidTurretConsole@0
+; An office chair facing north, at the console.
+C * ChairOfficeDark@180
+; Wall lights, one digit per wall the fixture hangs on (rotation is the way it faces): 1 north, 2 west, 3 south, 4 east.
+2 * Poweredlight@90
+4 * Poweredlight@270
+
+@special KsRaidTurretControlRoom FloorDark fill=none
+WWWKWWW
+2.....4
+.T.C.T.
+.......
+.......
+2.....4
+...D...
+
+; The district power room: a bare 5x5 (a size every pack has) with one door, on the south side, as drawn. A district's
+; substation strip (substation, area power receiver on the wall, bus relay, the high-voltage lead tile) is put in it at
+; generation, along the wall opposite the door (the top row here, which it keeps clear), with the area power receiver
+; on that wall; the room's own two wall lights are mapped, on its side walls beside the middle row, so the strip, the
+; tile in front of it and the door row stay free. The walls round it are the dungeon's. fill=none: the raid places
+; nobody and nothing else in it.
+@special KsRaidPowerRoom FloorSteel fill=none
+.....
+.....
+2...4
+.....
+..D..

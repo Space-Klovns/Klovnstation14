@@ -37,7 +37,7 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
 
     // The shipped hull base's data, through a child: the base itself is abstract.
     [TestPrototypes]
-    private const string Prototypes = @"
+    private const string Prototypes = @$"
 - type: entity
   parent: KsCrewVehicleHullBase
   id: KsCrewVehicleSmashTestHullFromBase
@@ -62,7 +62,7 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
     smashEffect: KsCrewVehicleSmashTestSpark
     crashEffect: KsCrewVehicleSmashTestSpark
     crashSound:
-      path: /Audio/Effects/thudswoosh.ogg
+      path: {CrashSoundFile}
 ";
     private const string CrashSoundFile = "/Audio/Effects/thudswoosh.ogg";
     private readonly EntProtoId _sparkHull = "KsCrewVehicleSmashTestHullSparks";

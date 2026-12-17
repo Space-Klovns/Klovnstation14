@@ -2,7 +2,7 @@
   parent: [PlumbingMachineBase, ConstructibleMachine]
   id: KsPlumbingTeleporterBeacon
   name: chemical beacon
-  description: A self-powering bluespace anchor for reagents. Must be linked to a chemical recipient to work.
+  description: A self-powering bluespace anchor for reagents.
   components:
   # Sprite
   - type: Sprite
@@ -48,7 +48,7 @@
   parent: [PlumbingMachineBase, ConstructibleMachine]
   id: KsPlumbingTeleporterRecipient
   name: chemical recipient
-  description: Receives chemicals from one or more chemical beacons, which must be added to this recipients device list.
+  description: Receives chemicals from one or more chemical beacons.
   components:
   # Sprite
   - type: Sprite

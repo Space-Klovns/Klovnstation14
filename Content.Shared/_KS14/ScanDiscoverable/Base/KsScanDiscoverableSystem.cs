@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Examine;
 using Content.Shared.Interaction;
@@ -23,7 +24,10 @@ public sealed partial class KsScanDiscoverableSystem : EntitySystem
         if (entity.Comp.ExamineLoc is not { } examineLoc)
             return;
 
-        args.PushMarkup(Loc.GetString(examineLoc), priority: 3);
+        using (args.PushKsGroup(nameof(KsScanDiscoverableComponent), KsExaminePriority.Hint))
+        {
+            args.PushMarkup(Loc.GetString(examineLoc));
+        }
     }
 
     [SubscribeLocalEvent]

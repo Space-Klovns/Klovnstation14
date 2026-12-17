@@ -1,4 +1,5 @@
-﻿using Robust.Shared.GameStates;
+﻿using Content.Shared.DoAfter;
+using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 
@@ -58,7 +59,17 @@ public sealed partial class KsFieldGeneratorComponent : Component
     [ViewVariables, DataField]
     [AutoNetworkedField]
     public float Range = 5f;
+
+    /// <summary>
+    ///     How long switching an enabled generator off takes, as a do-after that breaks on movement and damage.
+    ///         Zero switches it off instantly. Switching on is always instant.
+    /// </summary>
+    [ViewVariables, DataField]
+    public TimeSpan SwitchOffDelay = TimeSpan.Zero;
 }
+
+[NetSerializable, Serializable]
+public sealed partial class KsFieldGeneratorSwitchOffDoAfterEvent : SimpleDoAfterEvent;
 
 [NetSerializable, Serializable]
 public enum KsFieldGeneratorVisuals : byte

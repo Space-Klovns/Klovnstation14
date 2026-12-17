@@ -21,6 +21,12 @@ public sealed partial class KsRandomCollectiveSpawnerComponent : Component
     /// </summary>
     [DataField, ViewVariables(VVAccess.ReadOnly)]
     public KsRandomCollectiveSpawnScope Scope = KsRandomCollectiveSpawnScope.Grid;
+
+    /// <summary>
+    ///     The scope this spawner is listed in, so it is taken out of that one however far it has moved by then.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public EntityUid? RegisteredScope;
 }
 
 public enum KsRandomCollectiveSpawnScope : byte

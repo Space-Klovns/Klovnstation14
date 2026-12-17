@@ -84,6 +84,7 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
         SubscribeLocalEvent<FTLStartedEvent>(OnFTLStarted);
         SubscribeLocalEvent<ShuttleFlattenEvent>(OnShuttleFlatten);
         Subs.CVar(_configManager, CVars.NetMaxUpdateRange, SetLoadRange, true);
+        KsInitializeChunkBudget(); // KS14
         InitializeCommands();
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(ProtoReload);
     }
@@ -404,10 +405,12 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
 
         _activeChunks.Clear();
         _markerChunks.Clear();
+        KsReleaseLoaders(); // KS14: biomes that skipped loading this tick must not keep last tick's loaders
     }
 
     private void AddChunksInRange(BiomeComponent biome, Vector2 worldPos)
     {
+        KsNoteLoader(biome, worldPos); // KS14
         var enumerator = new ChunkIndicesEnumerator(_loadArea.Translated(worldPos), ChunkSize);
 
         while (enumerator.MoveNext(out var chunkOrigin))
@@ -442,10 +445,14 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
         MapGridComponent grid,
         int seed)
     {
+        KsTrimMarkerChunks(component); // KS14: marker chunks are expensive, build a few per tick
         BuildMarkerChunks(component, gridUid, grid, seed);
 
         var active = _activeChunks[component];
 
+        // KS14 start: loads under a time budget instead of all at once, see BiomeSystem.Klovn.ChunkBudget.cs
+        KsLoadActiveChunks(component, gridUid, grid, active, seed);
+        /*
         foreach (var chunk in active)
         {
             LoadChunkMarkers(component, gridUid, grid, chunk, seed);
@@ -456,6 +463,8 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
             // Load NOW!
             LoadChunk(component, gridUid, grid, chunk, seed);
         }
+        */
+        // KS14 end
     }
 
     /// <summary>
@@ -904,6 +913,7 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
     {
         var active = _activeChunks[component];
         List<(Vector2i, Tile)>? tiles = null;
+        var ksWatch = System.Diagnostics.Stopwatch.StartNew(); // KS14
 
         foreach (var chunk in component.LoadedChunks)
         {
@@ -913,6 +923,10 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
             // Unload NOW!
             tiles ??= new List<(Vector2i, Tile)>(ChunkSize * ChunkSize);
             UnloadChunk(component, gridUid, grid, chunk, seed, tiles);
+
+            // KS14: the rest unload on later ticks, nobody can see them
+            if (KsUnloadOverBudget(ksWatch))
+                break;
         }
     }
 

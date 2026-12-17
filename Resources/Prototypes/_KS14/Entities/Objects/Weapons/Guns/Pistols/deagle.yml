@@ -90,7 +90,7 @@
   parent: KsWeaponPistolDeagle
   id: KsWeaponPistolRegalCondor
   name: Regal Condor
-  description: Unlike the Desert Eagle, this weapon seems to utilize some kind of advanced internal stabilization system to significantly reduce felt recoil and increase overall accuracy. This allows it to fire a very quick 2-round burst. Chambered in .50 AE, and happiest on reaper rounds.
+  description: Unlike the Desert Eagle, this weapon houses an advanced internal stabilization system. Chambered in .50 AE, and happiest on reaper rounds.
   components:
   - type: Sprite
     sprite: _KS14/Objects/Weapons/Guns/Pistols/regal_condor.rsi

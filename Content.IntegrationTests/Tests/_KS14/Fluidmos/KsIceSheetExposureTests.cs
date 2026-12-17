@@ -261,7 +261,11 @@ public sealed class KsIceSheetExposureTests : GameTest
                     "The supercooled puddle did not freeze onto the ice on its tile by its heat deficit.");
                 Assert.That((float)ice.GetTotalPrototypeQuantity(WaterReagent) - iceBefore, Is.EqualTo(expectedFrozen).Within(0.02f),
                     "What froze out of the puddle did not go into the ice.");
-                Assert.That(puddle.Temperature, Is.EqualTo(water.MeltingPoint).Within(0.05f),
+                // Freezing takes whole hundredths of a unit, and the shortfall from the exact amount is as much as
+                //     one such step of fusion energy left unspent, so allow for one step's worth of warming.
+                var step = (float)FixedPoint2.New(0.01f);
+                var unspentStepWarming = step * water.FusionHeat / puddle.GetHeatCapacity(server.ProtoMan);
+                Assert.That(puddle.Temperature, Is.EqualTo(water.MeltingPoint).Within(unspentStepWarming + 0.01f),
                     "The puddle did not warm to its melting point with the heat its freezing released.");
             }
         });

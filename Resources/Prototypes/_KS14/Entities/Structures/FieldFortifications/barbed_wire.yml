@@ -29,7 +29,7 @@
   parent: BaseStructure
   id: KsBarbedWire
   name: barbed wire
-  description: Rolled-out barbed wire. It doesn't stop anyone, or any bullet, but wading through it is slow and bloody. Cut it with wirecutters to roll it back up.
+  description: Rolled-out barbed wire. It doesn't stop anyone, or any bullet, but wading through it is slow and bloody.
   placement:
     mode: SnapgridCenter
   components:

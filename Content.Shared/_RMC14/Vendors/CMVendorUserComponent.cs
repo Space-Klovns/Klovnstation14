@@ -4,7 +4,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Shared._RMC14.Vendors;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true /* KS14: added (true), was the bare attribute; raises AfterAutoHandleStateEvent, for the fence's hatch window */)]
 [Access(typeof(SharedCMAutomatedVendorSystem))]
 public sealed partial class CMVendorUserComponent : Component
 {

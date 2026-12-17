@@ -5,10 +5,10 @@ ent-KsBaseWireSegment =
     .desc = { "" }
 # Resources\Prototypes\_KS14\Entities\Objects\Misc\chain.yml
 ent-KsWireEnd = конец провода
-    .desc = Для работы, очевидно, требуется подключение с помощью провода.
+    .desc = Очевидно, работает только с подключённым проводом.
 # Resources\Prototypes\_KS14\Entities\Objects\Misc\chain.yml
 ent-KsWireEndBreachingCharge = Проводная композиция X-4 — взрывной заряд
-    .desc = Для работы, очевидно, необходимо подключить его с помощью провода. Этот пробивает дверь. На обратной стороне у него есть клей.
+    .desc = Заряд для взлома дверей с клеем на обратной стороне. Очевидно, работает только с подключённым проводом.
 # Resources\Prototypes\_KS14\Entities\Objects\Misc\chain.yml
 ent-KsWireSegment = отрезок провода
 # Resources\Prototypes\_KS14\Entities\Objects\Misc\chain.yml

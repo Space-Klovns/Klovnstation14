@@ -1,9 +1,12 @@
 using System.Numerics;
+using Content.Client._KS14.NightVision;
+using Content.Client.Viewport;
 using Content.Shared._KS14.IoC;
 using Content.Shared._KS14.LaserSight;
 using Content.Shared._KS14.LockOn;
 using Content.Shared.Physics;
 using Robust.Client.Graphics;
+using Robust.Shared.Graphics;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
@@ -28,7 +31,8 @@ public readonly record struct KsLaserSegment(
     float GlowAlpha,
     float Intensity,
     float MaxLength,
-    float FadeStart);
+    float FadeStart,
+    bool Infrared);
 
 /// <summary>
 ///     Resolves every visible laser sight once per frame and registers the overlays that draw them.
@@ -62,6 +66,12 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
     private readonly List<KsLaserSegment> _segments = [];
 
     /// <summary>
+    ///     Whether the viewer's night vision effect is working, as last announced by
+    ///         <see cref="PhosphorNightVisionEffectChangedEvent"/>.
+    /// </summary>
+    private bool _viewerSeesInfrared;
+
+    /// <summary>
     ///     The beams to draw this frame, on the eye's map and every other map (z-level) near the eye's x/y.
     /// </summary>
     public IReadOnlyList<KsLaserSegment> Segments => _segments;
@@ -69,6 +79,9 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+
+        // The night vision effect comes on or goes off in that system's FrameUpdate; this frame's beams follow it.
+        UpdatesAfter.Add(typeof(PhosphorNightVisionSystem));
 
         _systemCollectionHookManager.HookAction(OnDependenciesReady);
     }
@@ -78,6 +91,10 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
         var worldOverlay = new KsLaserSightOverlay();
         dependencyCollection.InjectDependencies(worldOverlay, oneOff: true);
         _overlayManager.AddOverlay(worldOverlay);
+
+        var infraredOverlay = new KsLaserSightInfraredOverlay();
+        dependencyCollection.InjectDependencies(infraredOverlay, oneOff: true);
+        _overlayManager.AddOverlay(infraredOverlay);
 
         var emissiveOverlay = new KsLaserSightEmissiveOverlay();
         dependencyCollection.InjectDependencies(emissiveOverlay, oneOff: true);
@@ -89,6 +106,7 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
         base.Shutdown();
 
         _overlayManager.RemoveOverlay<KsLaserSightOverlay>();
+        _overlayManager.RemoveOverlay<KsLaserSightInfraredOverlay>();
         _overlayManager.RemoveOverlay<KsLaserSightEmissiveOverlay>();
     }
 
@@ -96,15 +114,44 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
     ///     Whether any beam is on <paramref name="mapId"/>. The z-level renderer runs every overlay once per level map
     ///         with that map's depth-scaled eye, so each overlay draws only the segments of the map it was called for.
     /// </summary>
-    public bool HasSegmentsOn(MapId mapId)
+    public bool HasSegmentsOn(MapId mapId, bool? infrared = null)
     {
         for (var i = 0; i < _segments.Count; i++)
         {
-            if (_segments[i].MapId == mapId)
+            if (_segments[i].MapId == mapId && (infrared == null || _segments[i].Infrared == infrared))
                 return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    ///     Whether this client's viewer sees infrared beams: their night vision effect is working, not just switched
+    ///         on, so not while the goggles are still being put on or are coming off
+    ///         (<see cref="PhosphorNightVisionSystem.EffectActive"/>).
+    /// </summary>
+    public bool ViewerSeesInfrared()
+    {
+        return _viewerSeesInfrared;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnNightVisionEffectChanged(ref PhosphorNightVisionEffectChangedEvent args)
+    {
+        _viewerSeesInfrared = args.Active;
+    }
+
+    /// <summary>
+    ///     Whether the main viewport looks through <paramref name="eye"/>. <see cref="IEyeManager.GetWorldViewbounds"/>
+    ///         maps the viewport's corners through the viewport's eye and then rotates them by the current eye's
+    ///         rotation, so it is only right while the two are the same eye. They are not for the frame the player is
+    ///         put into another body (back from an admin ghost, say): the attach has changed the current eye, but the
+    ///         viewport is only given it in <c>ViewportUIController.FrameUpdate</c>, after the entity systems' frame
+    ///         update. Two eyes turned far enough apart make a box whose left is past its right, a debug assertion.
+    /// </summary>
+    private bool MainViewportShows(IEye eye)
+    {
+        return _eyeManager.MainViewport is not ScalingViewport scalingViewport || scalingViewport.Eye == eye;
     }
 
     public override void FrameUpdate(float frameTime)
@@ -119,8 +166,11 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
             return;
 
         // Lasers on other z-level maps sit at the same x/y as the eye, so the main eye's x/y bounds serve them too.
-        var viewBounds = _eyeManager.GetWorldViewport();
+        Box2? viewBounds = null;
+        if (MainViewportShows(eye))
+            viewBounds = _eyeManager.GetWorldViewport();
         var curTime = _gameTiming.CurTime;
+        var seesInfrared = ViewerSeesInfrared();
 
         var enumerator = EntityQueryEnumerator<KsLaserSightComponent, TransformComponent>();
         while (enumerator.MoveNext(out var uid, out var laserComponent, out var transformComponent))
@@ -130,6 +180,9 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
                 continue;
 
             if (laserComponent.Color.A <= 0f)
+                continue;
+
+            if (laserComponent.Infrared && !seesInfrared)
                 continue;
 
             if (laserComponent.BlinkWhileLocking
@@ -147,7 +200,7 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
             var origin = KsLaserSightMath.GetOrigin(worldPosition, worldRotation, laserComponent.Offset);
 
             // The beam cannot reach the screen unless its origin is within MaxLength of the view.
-            if (!viewBounds.Enlarged(laserComponent.MaxLength).Contains(origin))
+            if (viewBounds is { } bounds && !bounds.Enlarged(laserComponent.MaxLength).Contains(origin))
                 continue;
 
             var beamRotation = worldRotation + laserComponent.AngleOffset;
@@ -180,7 +233,8 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
                 laserComponent.GlowAlpha,
                 laserComponent.Intensity,
                 laserComponent.MaxLength,
-                laserComponent.FadeStart));
+                laserComponent.FadeStart,
+                laserComponent.Infrared));
         }
     }
 

@@ -1,4 +1,5 @@
 using Content.Shared.Actions;
+using Content.Shared._KS14.Examine; // KS14
 using Content.Shared.Examine;
 using Content.Shared.Hands;
 using Content.Shared.Verbs;
@@ -21,6 +22,22 @@ public abstract partial class SharedGunSystem
             args.PushMarkup(Loc.GetString("gun-fire-rate-examine", ("color", FireRateExamineColor),
                 ("fireRate", $"{component.FireRateModified:0.0}")));
         }
+
+        // KS14 start: fork gun stats in the examine output
+        using (args.PushKsGroup(nameof(GunComponent), KsExaminePriority.Property))
+        {
+            args.PushMarkup(Loc.GetString("ks-gun-examine-spread",
+                ("min", component.MinAngleModified.Degrees),
+                ("max", component.MaxAngleModified.Degrees),
+                ("increase", component.AngleIncreaseModified.Degrees)));
+            if ((component.AvailableModes & SelectiveFire.Burst) != 0)
+            {
+                args.PushMarkup(Loc.GetString("ks-gun-examine-burst",
+                    ("shots", component.ShotsPerBurstModified),
+                    ("rate", component.BurstFireRate)));
+            }
+        }
+        // KS14 end
     }
 
     private string GetLocSelector(SelectiveFire mode)

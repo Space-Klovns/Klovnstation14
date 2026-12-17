@@ -37,21 +37,6 @@ public sealed partial class NpcSquadTacticsSystem
     private const float BreachOrderRange = 1f;
 
     /// <summary>
-    ///     How far from the spot a member holding an area may pick somewhere to stand.
-    /// </summary>
-    private const float HoldAreaRange = 6f;
-
-    /// <summary>
-    ///     The same, shut out of it. The spot is as close as they can get, and a member should end up there and not just near it.
-    /// </summary>
-    private const float ShutOutHoldRange = 3f;
-
-    /// <summary>
-    ///     How fast members get to a spot outside a room, in tiles a second: at a walk, and not as a plan reckons a sprint.
-    /// </summary>
-    private const float ShutOutWalkSpeed = 2.5f;
-
-    /// <summary>
     ///     How much further the way there is than it looks.
     /// </summary>
     private const float ShutOutWalkDetour = 1.5f;
@@ -66,7 +51,11 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Starts hunting whichever hostile a member lost most recently, if any was lost recently enough to go after.
     /// </summary>
-    private bool TryStartHunt(EntityUid issuerUid, NpcSquadTacticsSettings settings, TimeSpan now, [NotNullWhen(true)] out NpcHunt? hunt)
+    private bool TryStartHunt(EntityUid issuerUid,
+        EntityUid? leaderUid,
+        NpcSquadTacticsSettings settings,
+        TimeSpan now,
+        [NotNullWhen(true)] out NpcHunt? hunt)
     {
         hunt = null;
 
@@ -86,6 +75,10 @@ public sealed partial class NpcSquadTacticsSystem
         }
 
         if (spotterUid is not { } spotter)
+            return false;
+
+        // Lost beyond the chase leash of whoever walks for the group: let go of, not gone after.
+        if (!_npcHomeSystem.IsWithinChaseLeash(GetWalker(leaderUid), latest.LastKnownCoordinates))
             return false;
 
         if (!_npcPerceptionSystem.TryGetPredictedCoordinates(spotter, targetUid, out var predictedCoordinates))
@@ -115,6 +108,14 @@ public sealed partial class NpcSquadTacticsSystem
             TerminatingOrDeleted(disturbanceComponent.Coordinates.EntityId))
             return false;
 
+        // Heard beyond the hearing leash of whoever walks for the group (a squadmate posted further out heard it): not
+        //      looked into. Dropped now, rather than asked about again every update until it is stale.
+        if (!_npcHomeSystem.IsWithinHearingLeash(GetWalker(leaderUid), disturbanceComponent.Coordinates))
+        {
+            RemComp<NpcPendingDisturbanceComponent>(issuerUid);
+            return false;
+        }
+
         var newHunt = CreateHunt(targetUid: null, settings, disturbanceComponent.Coordinates, disturbanceComponent.Coordinates, now);
 
         var cautious = settings.CautionMeter is { } cautionMeter &&
@@ -137,6 +138,48 @@ public sealed partial class NpcSquadTacticsSystem
         disturbanceComponent.CheckedReachable = true;
         return TryPrepareSealedRoom(hunt, walkerUid, disturbanceComponent.Coordinates) ||
             IsSealedIn(walkerUid, disturbanceComponent.Coordinates);
+    }
+
+    /// <summary>
+    ///     Whether the squad's hunt carries on through a sighting nobody can shoot: it is stacking up, forcing, blasting,
+    ///         softening or going in on the room, and the hostile is seen in that room through glass, a grille or a field.
+    ///         Seeing it says nothing about getting at it, and the hunt is the only thing doing that.
+    /// </summary>
+    /// <remarks>
+    ///     A hunt in its watch has nothing to lose and ends on a sighting as ever, and so does one searching, or one whose
+    ///         hostile is seen anywhere but in the room it is getting into: those are other fights.
+    /// </remarks>
+    private bool KeepsHuntThroughSighting(EntityUid issuerUid, [NotNullWhen(true)] out NpcHunt? hunt, out EntityUid seenUid)
+    {
+        hunt = null;
+        seenUid = default;
+
+        if (!_huntQuery.TryComp(issuerUid, out var huntComponent) ||
+            huntComponent.Hunt is not { } current ||
+            current.Phase is not (NpcHuntPhase.Stage or NpcHuntPhase.Breach or NpcHuntPhase.Blast or NpcHuntPhase.Soften or NpcHuntPhase.Entry) ||
+            current.RoomTiles.Count == 0 ||
+            LookForShotOnce(out seenUid) != NpcSquadSight.Stuck ||
+            !IsInHuntRoom(current, seenUid))
+            return false;
+
+        hunt = current;
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="uid"/> stands in <paramref name="hunt"/>'s room or in one of its doorways.
+    /// </summary>
+    private bool IsInHuntRoom(NpcHunt hunt, EntityUid uid)
+    {
+        if (!_npcGridSystem.TryGetGrid(hunt.GridUid, out var grid))
+            return false;
+
+        var transformComponent = Transform(uid);
+        if (transformComponent.GridUid != grid.Owner)
+            return false;
+
+        var tile = _mapSystem.TileIndicesFor(grid, transformComponent.Coordinates);
+        return hunt.RoomTiles.Contains(tile) || hunt.ThresholdTiles.Contains(tile);
     }
 
     /// <param name="keepFightOrders">Whether to leave a push or a flank going: the fight goes on.</param>
@@ -168,28 +211,10 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private void UpdateHunt(EntityUid issuerUid, EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
     {
-        // Not in the middle of a blast, which has timeouts of its own: given up on there, a charge would be left on the wall,
-        //      or the wire, with the squad waiting about beside it. The hunt starts over once it is through. Nor in the middle of
-        //      softening the room, which is soon over, and would leave a grenade in someone's hand.
-        if (hunt.Phase is not (NpcHuntPhase.Exhausted or NpcHuntPhase.Blast or NpcHuntPhase.Soften) && now - hunt.StartedAt >= settings.HuntTimeout)
-            Exhaust(leaderUid, hunt, now);
+        ExhaustWhenGivenUp(leaderUid, hunt, settings, now);
 
-        if (hunt.Phase == NpcHuntPhase.Watch)
-        {
-            // Nobody to watch for after a disturbance: straight on to going in. Counted from the loss, not the hunt: a squad
-            //      that was busy for a few seconds after it lost the hostile has already watched for those.
-            if (hunt.TargetUid is { } targetUid && now - hunt.LostAt < settings.WatchTime)
-            {
-                UpdatePrediction(hunt, targetUid);
-                IssueWatchOrders(issuerUid, hunt, targetUid, now);
-                return;
-            }
-
-            if (hunt.TargetUid is { } lastTargetUid)
-                UpdatePrediction(hunt, lastTargetUid);
-
-            PrepareSearch(leaderUid, hunt, settings, now);
-        }
+        if (hunt.Phase == NpcHuntPhase.Watch && UpdateWatch(issuerUid, leaderUid, hunt, settings, now))
+            return;
 
         // Whatever phase it is in from here on, what members can see of the room is seen.
         if (hunt.Phase != NpcHuntPhase.Exhausted)
@@ -224,13 +249,64 @@ public sealed partial class NpcSquadTacticsSystem
             return;
         }
 
+        HoldArea(issuerUid, hunt, now);
+    }
+
+    /// <summary>
+    ///     Gives up the hunt when it has run past its timeout, or the hostile's guess has gone past the leash.
+    /// </summary>
+    private void ExhaustWhenGivenUp(EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    {
+        // Not in the middle of a blast, which has timeouts of its own: given up on there, a charge would be left on the wall,
+        //      or the wire, with the squad waiting about beside it. The hunt starts over once it is through. Nor in the middle of
+        //      softening the room, which is soon over, and would leave a grenade in someone's hand.
+        if (hunt.Phase is not (NpcHuntPhase.Exhausted or NpcHuntPhase.Blast or NpcHuntPhase.Soften) && now - hunt.StartedAt >= settings.HuntTimeout)
+            Exhaust(leaderUid, hunt, now);
+
+        // A hostile whose guess has gone past the chase leash of whoever walks for the group is given up on, as at the end
+        //      of a hunt: hold the area (from the edge of the leash, which they walk no further than), then stand down. Not a
+        //      disturbance, whose spot never moves and was within the hearing leash to start with, and not in the middle of
+        //      a blast or softening the room, as for the timeout.
+        if (hunt.TargetUid != null &&
+            hunt.Phase is NpcHuntPhase.Watch or NpcHuntPhase.Stage or NpcHuntPhase.Search &&
+            !_npcHomeSystem.IsWithinChaseLeash(GetWalker(leaderUid), hunt.PredictedCoordinates))
+            Exhaust(leaderUid, hunt, now);
+    }
+
+    /// <summary>
+    ///     Watches for a hostile it lost, or readies the search once the watch is over. Returns whether the watch is still
+    ///         on, in which case the rest of the hunt waits for the next update.
+    /// </summary>
+    private bool UpdateWatch(EntityUid issuerUid, EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    {
+        // Nobody to watch for after a disturbance: straight on to going in. Counted from the loss, not the hunt: a squad
+        //      that was busy for a few seconds after it lost the hostile has already watched for those.
+        if (hunt.TargetUid is { } targetUid && now - hunt.LostAt < settings.WatchTime)
+        {
+            UpdatePrediction(hunt, targetUid);
+            IssueWatchOrders(issuerUid, hunt, targetUid, now);
+            return true;
+        }
+
+        if (hunt.TargetUid is { } lastTargetUid)
+            UpdatePrediction(hunt, lastTargetUid);
+
+        PrepareSearch(leaderUid, hunt, settings, now);
+        return false;
+    }
+
+    /// <summary>
+    ///     Has every member hold the area where the hostile was last guessed to be, or where the squad was shut out.
+    /// </summary>
+    private void HoldArea(EntityUid issuerUid, NpcHunt hunt, TimeSpan now)
+    {
         foreach (var memberUid in _members)
         {
             var coordinates = !hunt.ShutOut
                 ? hunt.PredictedCoordinates
                 : hunt.ShutOutCoordinates ?? _transformSystem.GetMoverCoordinates(memberUid);
 
-            SetOrder(memberUid, issuerUid, NpcOrderKind.HoldArea, coordinates, Angle.Zero, hunt.ShutOut ? ShutOutHoldRange : HoldAreaRange, null, now);
+            SetOrder(memberUid, issuerUid, NpcOrderKind.HoldArea, coordinates, Angle.Zero, hunt.ShutOut ? hunt.Settings.ShutOutHoldRange : hunt.Settings.HoldAreaRange, null, now);
         }
     }
 
@@ -931,7 +1007,7 @@ public sealed partial class NpcSquadTacticsSystem
                 furthest = Math.Max(furthest, distance);
         }
 
-        hunt.ShutOutWalk = TimeSpan.FromSeconds(furthest * ShutOutWalkDetour / ShutOutWalkSpeed);
+        hunt.ShutOutWalk = TimeSpan.FromSeconds(furthest * ShutOutWalkDetour / settings.ShutOutWalkSpeed);
     }
 
     /// <summary>

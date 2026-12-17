@@ -1,6 +1,6 @@
 ---
 name: localization
-description: How text follows each client's language in this repo - KsPopupMessage and deferred popup arguments (KsPopupPrototypeName, KsPopupMessageList), popup audience and the recipient filter, prediction and network flow, ContentLocalizationManager for prototype names and descriptions, server culture scopes for examine and verb responses, ent- translation files and inheritance, where locale files go and how their folders and files are named, the packaged prototype-name cache, adding cultures, and the localisation tests. Use when writing any popup, examine text, verb label or prototype name a player sees, adding, naming, moving or translating .ftl files, adding ent- entries, adding a culture, or when text shows in the wrong language, freezes the server's English, mixes languages, or a popup shows twice or not at all.
+description: How text follows each client's language in this repo - KsPopupMessage and deferred popup arguments (KsPopupPrototypeName, KsPopupMessageList), popup audience and the recipient filter, prediction and network flow, ContentLocalizationManager for prototype names and descriptions, server culture scopes for examine and verb responses, ent- translation files and inheritance, where locale files go and how their folders and files are named, the packaged prototype-name cache, adding cultures, and the localisation tests. Use when writing any popup, examine text, item description, verb label or prototype name a player sees, adding, naming, moving or translating .ftl files, adding ent- entries, adding a culture, or when text shows in the wrong language, freezes the server's English, mixes languages, or a popup shows twice or not at all.
 ---
 
 # Localisation
@@ -222,6 +222,38 @@ using (_contentLocalizationManager.BeginCultureScope(requestedCulture))
   metadata for one response: it mixes languages and affects other players.
 - The base examine description is translated only while the live description still equals the prototype's; a runtime
   change is kept. Do the same in any new description path.
+
+## Descriptions and examine layers
+
+What a player reads about a thing is three layers. Each has one job, and fork content keeps to it (`KsDescriptionStyleTest`
+checks the first).
+
+| Layer | Where | Holds |
+| --- | --- | --- |
+| Description | `description:` in YAML, `.desc` in the `ent-` entry | What the thing is and what it is for, in flavour |
+| Examine lines | an `ExaminedEvent` handler | State and short notes: on or off, linked, "Bane: mining fauna." |
+| Examine verbs | `DamageExamineEvent`, `ArmorExamineEvent`, `AddDetailedExamineVerb` | Every number a fork mechanic adds |
+
+- **Description**: one or two sentences, present tense, ending with a full stop, the same shape in en-US and ru-RU.
+  **No number or rule that a component also defines** (damage, range, duration, capacity, power draw, percentages):
+  retuning the component leaves the text wrong in both languages. Allowed: a calibre tail (`Uses .50 AE ammo.`), the
+  contents of a kit (`Comes with ...`), ids that are part of a name (`Mike-458`). No how-to steps ("throw it in lava",
+  "link it to a controller"): those are an examine line from the component that implements them. Actions, objectives,
+  status effects and loadout entries are exempt, since their description is the only place the mechanic is read.
+  When an English `.desc` loses a number, the Russian one loses it in the same change.
+- **Examine lines** are sorted by priority, highest first, then by the line's own text, so without a priority a fork
+  line's place depends on how it is spelled. Push them through a `KsExaminePriority` band (`Content.Shared/_KS14/Examine/`)
+  with `args.PushKsGroup(nameof(TheComponent), KsExaminePriority.State)` in a `using` block: `State` (on or off, loaded,
+  linked), then `Property` (a fixed special property), then `Hint` (how to use it). Upstream's lines mostly sit at 0 or
+  below (read a system's `PushGroup` call for its band). Colour only the key word. Examples: `KsBaneSystem.OnExamined`,
+  `KsItemBurningSystem.OnTransformExamined`.
+- **Verbs**: subscribe your component to `DamageExamineEvent` and add exact numbers, as `KsBaneSystem.OnDamageExamine`
+  does, read from the component and not typed again. Messages are `ks-<feature>-examine-<what>` and
+  `ks-<feature>-damage-examine-<what>`, in the feature's own `.ftl`, never in `Localization/Prototypes`.
+- A noun that goes into a sentence (the bane's target) is its own message passed as an argument, never concatenated,
+  because Russian needs case agreement: phrase the line so the noun stands alone in the nominative.
+- When `KsDescriptionStyleTest` flags a description, rewrite it. Its `Allowlist` is for a number that really is part of
+  the flavour, each entry with a reason; the entries marked as pending are descriptions waiting to be fixed, not examples.
 
 ## Translation files
 

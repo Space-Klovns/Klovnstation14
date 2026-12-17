@@ -25,6 +25,7 @@ public sealed class KsNpcSuppressiveFireTest : GameTest
     private const string Npc = "KsSuppressionTestNpc";
     private const string Friend = "KsSuppressionTestFriend";
     private const string Gun = "KsSuppressionTestGun";
+    private const string LaserGun = "KsSuppressionTestLaser";
 
     private const string GunHand = "right";
 
@@ -66,6 +67,27 @@ public sealed class KsNpcSuppressiveFireTest : GameTest
     proto: BulletPistol
     capacity: 1000
     count: 1000
+
+- type: entity
+  id: KsSuppressionTestBeam
+  components:
+  - type: HitscanBasicRaycast
+
+- type: entity
+  id: KsSuppressionTestLaser
+  components:
+  - type: Item
+  - type: Gun
+    fireRate: 20
+    selectedMode: FullAuto
+    availableModes:
+    - FullAuto
+  - type: Battery
+    maxCharge: 100000
+    startingCharge: 100000
+  - type: BatteryAmmoProvider
+    proto: KsSuppressionTestBeam
+    fireCost: 1
 ";
 
     [Test]
@@ -199,6 +221,49 @@ public sealed class KsNpcSuppressiveFireTest : GameTest
     }
 
     /// <summary>
+    ///     A window between it and the spot: a bullet stops at the glass, so none is fired and it ends the burst, and a
+    ///         laser goes through. With open floor, the control, it fires.
+    /// </summary>
+    [TestCase(Gun, true, false)]
+    [TestCase(Gun, false, true)] // control: open floor
+    [TestCase(LaserGun, true, true)] // control: lasers pass glass
+    public async Task TestDoesNotFireIntoAWindow(string gunPrototype, bool glass, bool fires)
+    {
+        var (entManager, npcUid, gunUid) = await SetUp(gunPrototype);
+        var suppressiveFireSystem = entManager.System<NpcSuppressiveFireSystem>();
+        var ammoAtStart = 0;
+
+        await Pair.Server.WaitPost(() =>
+        {
+            var npcCoordinates = entManager.GetComponent<TransformComponent>(npcUid).Coordinates;
+
+            if (glass)
+                SpawnAt(entManager, TestWindow, npcCoordinates.EntityId, 2, 0);
+
+            ammoAtStart = GetAmmo(entManager, gunUid);
+
+            var spot = npcCoordinates.Offset(new Vector2(4f, 0f));
+            suppressiveFireSystem.Start(npcUid, spot, System.TimeSpan.FromSeconds(0.5), ReportHostile(entManager, npcUid, spot));
+        });
+
+        await Pair.RunTicksSync(10);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            if (fires)
+            {
+                Assert.That(suppressiveFireSystem.IsFiring(npcUid), "the test needs it still at it");
+                Assert.That(GetAmmo(entManager, gunUid), Is.LessThan(ammoAtStart), "it should fire");
+            }
+            else
+            {
+                Assert.That(GetAmmo(entManager, gunUid), Is.EqualTo(ammoAtStart), "nothing should be fired into the window");
+                Assert.That(suppressiveFireSystem.IsFiring(npcUid), Is.False, "and it should end the burst");
+            }
+        });
+    }
+
+    /// <summary>
     ///     A hostile, out of sight, that a squadmate just called out at <paramref name="spot"/>.
     /// </summary>
     private static EntityUid ReportHostile(IEntityManager entManager, EntityUid npcUid, EntityCoordinates spot)
@@ -217,7 +282,7 @@ public sealed class KsNpcSuppressiveFireTest : GameTest
         return ev.Count;
     }
 
-    private async Task<(IEntityManager EntManager, EntityUid NpcUid, EntityUid GunUid)> SetUp()
+    private async Task<(IEntityManager EntManager, EntityUid NpcUid, EntityUid GunUid)> SetUp(string gunPrototype = Gun)
     {
         var server = Pair.Server;
         var entManager = server.ResolveDependency<IEntityManager>();
@@ -233,7 +298,7 @@ public sealed class KsNpcSuppressiveFireTest : GameTest
             var handsSystem = entManager.System<SharedHandsSystem>();
             handsSystem.AddHand(npcUid, GunHand, HandLocation.Right);
 
-            gunUid = entManager.SpawnEntity(Gun, entManager.GetComponent<TransformComponent>(npcUid).Coordinates);
+            gunUid = entManager.SpawnEntity(gunPrototype, entManager.GetComponent<TransformComponent>(npcUid).Coordinates);
             Assert.That(handsSystem.TryPickup(npcUid, gunUid, GunHand));
             handsSystem.TrySetActiveHand(npcUid, GunHand); // false if it already is
         });

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Execution;
+using Content.Server._KS14.NPC.Fairness;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Execution;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Grenades;
@@ -47,7 +48,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 ///     Also covers sensor data forcing an immediate replan, which of the perception- and order-driven branches
 ///         (search, orders, callouts) may interrupt which, and an order change cutting the running order short.
 /// </summary>
-public sealed class KsOperativeHtnRootTest : GameTest
+public sealed partial class KsOperativeHtnRootTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 
@@ -57,10 +58,22 @@ public sealed class KsOperativeHtnRootTest : GameTest
     private readonly ProtoId<HTNCompoundPrototype> _operativeNtRoot = "KsOperativeNtWrapperCombatCompound";
 
     private const string HandsMob = "KsOperativeRootTestMobWithHands";
+    private readonly EntProtoId _fireTurnOne = "KsOperativeRootTestFireTurnOne";
     private const string FakerMob = "KsOperativeRootTestMobFaker";
 
     [TestPrototypes]
     private const string Prototypes = @"
+# Fire turns of one, waiting from the first refusal: added to a stand-in to stage a fight it has no turn in, and alone as a
+#   holder of the one turn.
+- type: entity
+  id: KsOperativeRootTestFireTurnOne
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: KsNpcFairness
+    fireTurns:
+      maxShooters: 1
+      moveAfter: 0
+
 # A hostile that crawls while critical: soft crit is 100 to 130 damage on the thresholds of these mobs.
 - type: entity
   parent: KsSquadTestMobNanoTrasen
@@ -554,7 +567,8 @@ public sealed class KsOperativeHtnRootTest : GameTest
 
     /// <summary>
     ///     An operative a door has just refused says so: above orders, so a hunt does not swallow the line, but below a
-    ///         fight, which it never interrupts.
+    ///         fight, which it never interrupts, and not over going in after a hostile (Stage, Breach, Enter), which only
+    ///         suppression and a grenade push interrupt.
     /// </summary>
     [Test]
     public async Task TestRefusedDoorIsCalledOut()
@@ -570,10 +584,16 @@ public sealed class KsOperativeHtnRootTest : GameTest
             stage: (entManager, mobUid, gridUid) =>
             {
                 Refuse(entManager, mobUid, gridUid);
+                StageOrder(entManager, mobUid, gridUid, NpcOrderKind.Watch);
+            });
+        var refusedGoingIn = await PlanOperative(pendingSensorData: false, recentlyFought: true,
+            stage: (entManager, mobUid, gridUid) =>
+            {
+                Refuse(entManager, mobUid, gridUid);
                 StageOrder(entManager, mobUid, gridUid, NpcOrderKind.Stage);
             });
         var order = await PlanOperative(pendingSensorData: false, recentlyFought: true,
-            stage: (entManager, mobUid, gridUid) => StageOrder(entManager, mobUid, gridUid, NpcOrderKind.Stage));
+            stage: (entManager, mobUid, gridUid) => StageOrder(entManager, mobUid, gridUid, NpcOrderKind.Watch));
         var search = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
             stage: (entManager, mobUid, gridUid) => StageHidden(entManager, mobUid, gridUid, welded: false));
 
@@ -583,9 +603,34 @@ public sealed class KsOperativeHtnRootTest : GameTest
                 $"expected the refusal to be called out, got: {Describe(refused)}");
             Assert.That(refusedWithOrder.Tasks.Any(task => task.Operator is Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Doors.AcknowledgeDoorRefusedOperator),
                 $"with an order too, the callout should come first, got: {Describe(refusedWithOrder)}");
+            Assert.That(refusedGoingIn.Tasks.Any(task => task.Operator is Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Doors.AcknowledgeDoorRefusedOperator),
+                Is.False, $"but not over stacking up on a room, got: {Describe(refusedGoingIn)}");
             Assert.That(Replaces(refused, order), "a refusal should interrupt an order, to be said at the time");
             Assert.That(Replaces(refused, search), Is.False, "but not a search, let alone a fight");
         });
+    }
+
+    /// <summary>
+    ///     A squadmate calling out a hostile this operative cannot see does not pull it off going in after one (Stage,
+    ///         Breach, Enter): backing the squadmate up would end the order, a breacher's pry with it, and leave the squad
+    ///         waiting at the door. Over holding still (Watch) it still goes to back them up.
+    /// </summary>
+    [TestCase(NpcOrderKind.Stage, false)]
+    [TestCase(NpcOrderKind.Breach, false)]
+    [TestCase(NpcOrderKind.Enter, false)]
+    [TestCase(NpcOrderKind.Watch, true)]
+    public async Task TestCalloutDoesNotPullAMemberOffGoingIn(NpcOrderKind kind, bool backsUp)
+    {
+        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
+            stage: (entManager, mobUid, gridUid) =>
+            {
+                StageArmed(entManager, mobUid);
+                StageCalledOutRoundTheCorner(entManager, mobUid, gridUid);
+                StageOrder(entManager, mobUid, gridUid, kind);
+            });
+
+        Assert.That(plan.Tasks.Any(task => task.Operator is GetOrderOperator), Is.EqualTo(!backsUp),
+            $"{kind}: expected {(backsUp ? "the squadmate backed up" : "the order carried on")}, got: {Describe(plan)}");
     }
 
     /// <summary>
@@ -1199,13 +1244,14 @@ public sealed class KsOperativeHtnRootTest : GameTest
     ///         Not one out of sight only this instant, as anyone in a fight is all the time: that would spend the cooldown on a
     ///         burst the fight cuts short, and the real duck would find it still running.
     /// </summary>
-    [TestCase(AllOutMob, 100f, 1f, true)]
-    [TestCase(AllOutMob, 0f, 1f, false)]
-    [TestCase(CarryingMob, 100f, 1f, false)]
-    [TestCase(AllOutMob, 100f, 0f, false)]
-    public async Task TestHostileThatJustDuckedIsSuppressed(string mobPrototype, float chance, float secondsGone, bool suppresses)
+    [TestCase(AllOutMob, 100f, 1f, true, true)]
+    [TestCase(AllOutMob, 100f, 1f, false, false)] // a loner has nobody to push, so nobody to use it
+    [TestCase(AllOutMob, 0f, 1f, false, true)]
+    [TestCase(CarryingMob, 100f, 1f, false, true)]
+    [TestCase(AllOutMob, 100f, 0f, false, true)]
+    public async Task TestHostileThatJustDuckedIsSuppressed(string mobPrototype, float chance, float secondsGone, bool suppresses, bool withSquadmate)
     {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: mobPrototype,
+        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: mobPrototype, withSquadmate: withSquadmate,
             stage: (entManager, mobUid, gridUid) =>
             {
                 StageArmed(entManager, mobUid);
@@ -1216,9 +1262,62 @@ public sealed class KsOperativeHtnRootTest : GameTest
         Assert.Multiple(() =>
         {
             Assert.That(plan.Tasks.Any(task => task.Operator is SuppressOperator), Is.EqualTo(suppresses), Describe(plan));
-            Assert.That(plan.Tasks.Any(task => task.Operator is CooldownOperator), Is.EqualTo(mobPrototype == AllOutMob && secondsGone > 0f),
+            Assert.That(plan.Tasks.Any(task => task.Operator is CooldownOperator), Is.EqualTo(mobPrototype == AllOutMob && secondsGone > 0f && withSquadmate),
                 Describe(plan));
         });
+    }
+
+    /// <summary>
+    ///     No gun in hand, a loaded one in a pocket and another on the floor at its feet: it draws the one it carries, and
+    ///         does not walk to the floor.
+    /// </summary>
+    [Test]
+    public async Task TestDrawsACarriedGunBeforeWalkingToOneOnTheFloor()
+    {
+        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: CarryingMob,
+            stage: (entManager, mobUid, gridUid) =>
+            {
+                StageArmed(entManager, mobUid);
+                var handsSystem = entManager.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>();
+                handsSystem.TryDrop(mobUid, "right", checkActionBlocker: false); // the floor gun, at its feet
+                StageCarried(entManager, mobUid, "WeaponPistolMk58");
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.Tasks.Any(task => task.Operator is TakeOutGunOperator), Describe(plan));
+            Assert.That(plan.Tasks.Any(task => task.Operator is MoveToOperator), Is.False, Describe(plan));
+        });
+    }
+
+    /// <summary>
+    ///     Suppression is for pushing: a squadmate that is dead is nobody to push with.
+    /// </summary>
+    [TestCase(false)] // control: a living squadmate within range
+    [TestCase(true)] // the squadmate is dead
+    public async Task TestSuppressionNeedsALivingSquadmate(bool dead)
+    {
+        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: AllOutMob, withSquadmate: true,
+            stage: (entManager, mobUid, gridUid) =>
+            {
+                StageArmed(entManager, mobUid);
+                StageContact(entManager, mobUid, gridUid, NpcContactState.Lost, age: System.TimeSpan.FromSeconds(1));
+                entManager.GetComponent<HTNComponent>(mobUid).Blackboard.SetValue("SuppressionChance", 100f);
+
+                if (!dead)
+                    return;
+
+                var squadmates = new HashSet<EntityUid>();
+                entManager.System<NpcSquadSystem>().GetSquadmates(mobUid, squadmates);
+                Assert.That(squadmates, Is.Not.Empty, "the test needs the two in a squad");
+
+                foreach (var memberUid in squadmates)
+                {
+                    entManager.System<Content.Shared.Mobs.Systems.MobStateSystem>().ChangeMobState(memberUid, Content.Shared.Mobs.MobState.Dead);
+                }
+            });
+
+        Assert.That(plan.Tasks.Any(task => task.Operator is SuppressOperator), Is.EqualTo(!dead), Describe(plan));
     }
 
     /// <summary>
@@ -2624,6 +2723,49 @@ public sealed class KsOperativeHtnRootTest : GameTest
     }
 
     /// <summary>
+    ///     Refused a fire turn (<c>KsNpcFireTurnSystem</c>: another holds the only one on the target), an operative fighting in
+    ///         the open with a corner near goes there, by the pinned branch, and fires from it once a turn frees; with a turn
+    ///         to be had, it keeps what it had. Not pinned either way.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TestOperativeWithoutAFireTurnGoesToCover(bool refused)
+    {
+        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
+            stage: (entManager, mobUid, gridUid) =>
+            {
+                StageArmed(entManager, mobUid);
+                StageCoverStub(entManager, mobUid, gridUid);
+                StageVisibleHostile(entManager, mobUid, gridUid);
+
+                var now = Robust.Shared.IoC.IoCManager.Resolve<IGameTiming>().CurTime;
+                entManager.GetComponent<HTNComponent>(mobUid).Blackboard.SetValue("RepositionDueAt", now + System.TimeSpan.FromSeconds(4));
+
+                var fireTurnProto = Pair.Server.ProtoMan.Index(_fireTurnOne);
+                entManager.AddComponents(mobUid, fireTurnProto);
+                var fireTurnSystem = entManager.System<KsNpcFireTurnSystem>();
+                var targetUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 8, 8);
+
+                if (refused)
+                {
+                    var holderUid = entManager.SpawnEntity(_fireTurnOne, new EntityCoordinates(gridUid, Vector2.Zero));
+                    Assert.That(fireTurnSystem.TryTakeTurn(holderUid, targetUid), "the holder takes the only turn");
+                }
+
+                Assert.That(fireTurnSystem.TryTakeTurn(mobUid, targetUid), Is.EqualTo(!refused));
+                Assert.That(fireTurnSystem.IsAwaitingTurn(mobUid), Is.EqualTo(refused));
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.Tasks.Any(task => task.Operator is GunOperator), $"expected the operative to shoot, got: {Describe(plan)}");
+            Assert.That(plan.Tasks.Any(task => task.Operator is TacticalPositionOperator { Key: "FiringPosition" }), Is.EqualTo(refused),
+                refused ? $"without a turn, expected a dash to cover, got: {Describe(plan)}"
+                    : $"with a turn and not due a new spot, expected none, got: {Describe(plan)}");
+        });
+    }
+
+    /// <summary>
     ///     Having found its cover, a pinned operative does not search again until that time is up.
     /// </summary>
     [Test]
@@ -3270,13 +3412,14 @@ public sealed class KsOperativeHtnRootTest : GameTest
         bool withSquadmate = false,
         System.Action<IEntityManager, EntityUid, EntityUid>? stage = null,
         bool withPen = false,
+        bool withCorridor = false,
         ProtoId<HTNCompoundPrototype>? root = null)
     {
         var protoManager = Pair.Server.ResolveDependency<IPrototypeManager>();
         if (!protoManager.HasIndex(_operativeRoot))
             Assert.Ignore("the operative HTN is in the private _KsModule submodule, which is not present");
 
-        var (entManager, mobUid) = await SetUpOperativeInRoom(mobPrototype, withSquadmate, withPen);
+        var (entManager, mobUid) = await SetUpOperativeInRoom(mobPrototype, withSquadmate, withPen, withCorridor);
         var sensorSystem = entManager.System<NpcSensorSystem>();
         var squadSystem = entManager.System<NpcSquadSystem>();
         var timing = Pair.Server.ResolveDependency<IGameTiming>();
@@ -3336,11 +3479,13 @@ public sealed class KsOperativeHtnRootTest : GameTest
     ///     A lone operative stand-in in a small walled room with one airlock, left long enough for the navmesh
     ///         to build and its one-man squad to form.
     /// </summary>
+    /// <param name="withCorridor">Also walls off a one-tile corridor along y 3, x 1 to 4, open to the room at its east end.</param>
     /// <param name="withPen">Also fences off the room's corner at 0,0 with grilles, before the navmesh builds: what is in it
     ///     can be seen, and nothing can walk to it.</param>
     private async Task<(IEntityManager EntManager, EntityUid MobUid)> SetUpOperativeInRoom(string mobPrototype = SyndicateMob,
         bool withSquadmate = false,
-        bool withPen = false)
+        bool withPen = false,
+        bool withCorridor = false)
     {
         var server = Pair.Server;
         var entManager = server.ResolveDependency<IEntityManager>();
@@ -3368,6 +3513,16 @@ public sealed class KsOperativeHtnRootTest : GameTest
 
             if (withSquadmate)
                 SpawnAt(entManager, SyndicateMob, gridUid, 2, 1);
+
+            if (withCorridor)
+            {
+                // A corridor one tile wide, from 1,3 to 4,3, opening east into the room.
+                for (var x = 1; x <= 4; x++)
+                {
+                    SpawnAt(entManager, "WallSolid", gridUid, x, 2);
+                    SpawnAt(entManager, "WallSolid", gridUid, x, 4);
+                }
+            }
 
             if (withPen)
             {

@@ -141,6 +141,12 @@ public sealed partial class SleepingSystem : EntitySystem
             return;
         }
 
+        // KS14 start: during entity termination the other components are already shutting down; removing them again
+        //     logs "Deleting an already deleted component", and there is nothing left to clean up.
+        if (TerminatingOrDeleted(ent.Owner))
+            return;
+        // KS14 end
+
         _stun.TryUnstun(ent.Owner);
         _stun.TryStanding(ent.Owner);
 

@@ -3,6 +3,7 @@ using Content.Shared.Atmos.EntitySystems;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Collections;
+using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Serialization;
@@ -17,11 +18,14 @@ public sealed partial class FarSoundSystem : EntitySystem
     [Dependency] private ISharedPlayerManager _playerManager = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedAtmosphereSystem _atmosphereSystem = default!;
 
     public Filter GetFilter(EntityUid sourceUid, float minimumRange, float maximumRange)
+        => GetFilter(_transformSystem.GetMapCoordinates(sourceUid), minimumRange, maximumRange);
+
+    public Filter GetFilter(MapCoordinates ourMapCoordinates, float minimumRange, float maximumRange)
     {
-        var ourMapCoordinates = _transformSystem.GetMapCoordinates(sourceUid);
 
         // dreams of prediction
         // if (_netManager.IsClient)
@@ -105,6 +109,30 @@ public sealed partial class FarSoundSystem : EntitySystem
 
         // Don't record in replay or something
         _audioSystem.PlayEntity(data.Sound, filter, sourceUid, false, audioParams: audioParams);
+    }
+
+    /// <summary>
+    ///     Plays <paramref name="data"/> as a static sound at <paramref name="source"/>, which stays put when whatever made it moves
+    ///     away. <paramref name="rangeOffset"/> is added to both ends of the range, so the data can say how far past a big source
+    ///     (a shuttle's hull) the sound is heard. Does nothing on space maps unless <paramref name="allowInSpace"/>.
+    /// </summary>
+    public void PlayFarSound(MapCoordinates source, FarSoundData data, float rangeOffset = 0f, bool allowInSpace = false)
+    {
+        if (_netManager.IsClient)
+            return;
+
+        if (!allowInSpace && _atmosphereSystem.IsMapSpace(_mapSystem.GetMapOrInvalid(source.MapId)))
+            return;
+
+        var minimumRange = data.Range.X + rangeOffset;
+        var maximumRange = data.Range.Y + rangeOffset;
+        var filter = GetFilter(source, minimumRange, maximumRange);
+        if (filter.Count == 0)
+            return;
+
+        var audioParams = GetParams(minimumRange, maximumRange, data.Sound.Params);
+
+        _audioSystem.PlayStatic(data.Sound, filter, _transformSystem.ToCoordinates(source), false, audioParams: audioParams);
     }
 
     public bool TryPlayFarSound(EntityUid? sourceUid, FarSoundData? data, EntityUid? userUid = null)

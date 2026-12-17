@@ -26,3 +26,12 @@
     - map: [ "100" ]
       sprite: /Textures/Interface/Alerts/essence_counter.rsi
       state: "0"
+
+# Shown to someone pinned under a crew vehicle. Clicking it tries to break free.
+- type: alert
+  id: KsCrewVehiclePinned
+  icons:
+  - /Textures/Interface/Alerts/Pull/pulled.png
+  clickEvent: !type:KsCrewVehiclePinAlertEvent
+  name: ks-crew-vehicle-alert-pinned-name
+  description: ks-crew-vehicle-alert-pinned-desc

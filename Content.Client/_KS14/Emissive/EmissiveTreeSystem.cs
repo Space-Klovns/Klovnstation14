@@ -24,9 +24,9 @@ public sealed partial class EmissiveTreeSystem : ComponentTreeSystem<EmissiveTre
     protected override Box2 ExtractAabb(in ComponentTreeEntry<EmissiveLayersComponent> entry, Vector2 pos, Angle rot)
     {
         // The glow reaches past the sprite by its radius, and the whole of it can be offset.
-        var glowReach = entry.Component.GlowRadius + entry.Component.Offset.Length();
+        var glowReach = entry.Component.GlowRadius + entry.Component.LightOffset.Length();
         foreach (var layerParams in entry.Component.LayerParams.Values)
-            glowReach = MathF.Max(glowReach, (layerParams.GlowRadius ?? 0f) + entry.Component.Offset.Length());
+            glowReach = MathF.Max(glowReach, (layerParams.GlowRadius ?? 0f) + entry.Component.LightOffset.Length());
 
         if (!_spriteQuery.TryComp(entry.Uid, out var spriteComponent))
             return new Box2(pos, pos).Enlarged(glowReach);

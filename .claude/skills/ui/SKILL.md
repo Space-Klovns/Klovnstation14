@@ -1,6 +1,6 @@
 ---
 name: ui
-description: How client UI is built in this repo - XAML and its code-behind, layout and mouse filtering, the sheetlet stylesheet system (specificity, the tgui and Baron themes overriding global defaults, dead StyleNano classes, flat/translucent styles, the reusable gradient stylebox), UI screens and controllers, windows and BUIs, drawing inside a Control, UI localisation, and testing UI headlessly. Also maps the reworked lobby. Use when writing or restyling any XAML, Control, window, BUI, sheetlet or lobby UI, or when a window's bottom is cut off, a style silently doesn't apply, a panel is opaque when it shouldn't be, clicks don't reach a button, or a control vanishes.
+description: How client UI is built in this repo - XAML and its code-behind, layout and mouse filtering, the sheetlet stylesheet system (specificity, the tgui and Baron themes overriding global defaults, dead StyleNano classes, flat/translucent styles, the reusable gradient stylebox), UI screens and controllers, windows and BUIs, drawing inside a Control, UI localisation, and testing UI headlessly. Also maps the reworked lobby. Use when writing or restyling any XAML, Control, window, BUI, sheetlet or lobby UI, or when a window's bottom is cut off, a window flashes at the wrong size for a frame when it opens, a style silently doesn't apply, a panel is opaque when it shouldn't be, clicks don't reach a button, or a control vanishes.
 ---
 
 # Client UI
@@ -357,6 +357,23 @@ Don't fix a cut-off window by raising the number; that's how the pressure pump w
 short. `KsWindowContentsFitTest` measures every `FancyWindow` that can be built empty and fails on a new one that doesn't
 fit. It can't see rows added by state, so check a window that grows at runtime yourself. Its list of known windows only
 ever shrinks.
+
+### A window sized in code flashes at its default size when it opens
+
+A window that sets its own size from its contents after opening (a fence hatch fitting its list height to the rows a
+state brought) is drawn for one frame at the `SetSize` it was built with, then snaps to the fitted size. Players see it
+as a flicker on every open. The first state arrives, or the fit runs, after the window's first layout and draw, so no
+ordering of the constructor fixes it. `KsTguiSellHatchWindow` fits in `FrameUpdate`, which runs before that frame's
+layout and drawing:
+
+- Build the window with `Modulate = Color.Transparent`, and set `Modulate = Color.White` the first time it fits. The
+  first frame anyone sees is then the fitted one. The window still lays out and measures as usual; only what it draws
+  is invisible until then.
+- Don't hide it with `Visible = false`: an invisible control isn't laid out, so the fit measures nothing.
+- If the contents can be sized without state (a fixed set of rows), give the window no `SetSize` at all (see the table
+  above); there's then nothing to fit and nothing to flash.
+- Test it by stepping one tick at a time from opening: once the window is drawn (`Modulate.A > 0`), its size must already
+  be the fitted one (`KsRaidSellHatchWindowLayoutTest.OpeningShowsNoFrameAtTheDefaultHeight`).
 
 ## Drawing inside a Control
 

@@ -84,7 +84,7 @@
   parent: KsPlumbingIvPump
   id: KsPlumbingIvPumpIndustrial
   name: industrial intravenous pump
-  description: An industrial-grade.. IV pump? What the fuck?
+  description: An industrial-grade IV pump? What the fuck?
   suffix: Industrial
   components:
   - type: Sprite

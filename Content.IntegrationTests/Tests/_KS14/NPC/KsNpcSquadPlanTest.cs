@@ -41,6 +41,7 @@ public sealed class KsNpcSquadPlanTest : GameTest
     private const string HastyMob = "KsSquadPlanTestMobHasty";
     private const string Glass = "KsSquadPlanTestGlass";
     private const string ArmouredGlass = "KsSquadPlanTestArmouredGlass";
+    private const string OnlyTheLongWayMob = "KsSquadPlanTestMobOnlyTheLongWay";
     private const string Gun = "KsSquadPlanTestGun";
     private static readonly Robust.Shared.Prototypes.ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype> BluntDamage = "Blunt";
 
@@ -307,6 +308,18 @@ public sealed class KsNpcSquadPlanTest : GameTest
   - type: NpcSquadMember
     tactics:
       maxDetour: 10
+
+# Every way round counts as long, and the room is too big to be found as one to stack up on: with nothing to blow it in
+#   with either, a plan has nothing to offer over the walk round.
+- type: entity
+  parent: KsSquadPlanTestMobShortDetour
+  id: KsSquadPlanTestMobOnlyTheLongWay
+  components:
+  - type: NpcSquadMember
+    cover:
+      maxRoomTiles: 20
+    tactics:
+      maxDetour: 2
 
 - type: entity
   parent: KsSquadPlanTestMob
@@ -1616,6 +1629,39 @@ public sealed class KsNpcSquadPlanTest : GameTest
 
             Assert.That(GetPlan(scene)?.State, Is.EqualTo(NpcSquadPlanState.Probing), "it should look again at once");
             AssertHoldingOff(scene, "while it looks again");
+        });
+    }
+
+    /// <summary>
+    ///     A long way round with nothing better to do instead is still a way to the hostile: they walk it, rather than hold
+    ///         at the glass for as long as the hostile stays in sight. Holding off is for a squad with no walk at all
+    ///         (<see cref="TestNothingToBeDoneHoldsAndLooksAgain"/>).
+    /// </summary>
+    [Test]
+    public async Task TestOnlyTheLongWayRoundIsWalked()
+    {
+        var scene = await SetUp(OnlyTheLongWayMob, glass: ArmouredGlass, door: TestWall, gap: new Vector2i(7, 3));
+
+        await Step(scene);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var plan = GetPlan(scene)!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(plan.State, Is.EqualTo(NpcSquadPlanState.Cooldown), plan.Reason);
+                Assert.That(plan.HoldsOff, Is.False, $"a way round, however long, is not nothing to be done: {plan.Reason}");
+                Assert.That(plan.Reason, Is.EqualTo("only the long way round: they walk it"));
+            });
+
+            StageVisible(scene);
+            scene.TacticsSystem.UpdateNow();
+
+            foreach (var memberUid in new[] { scene.LeaderUid, scene.MemberUid })
+            {
+                Assert.That(scene.TacticsSystem.TryGetOrder(memberUid, out var order) && order.Kind == NpcOrderKind.Watch, Is.False,
+                    "nobody should be told to hold, so each goes after the hostile itself");
+            }
         });
     }
 

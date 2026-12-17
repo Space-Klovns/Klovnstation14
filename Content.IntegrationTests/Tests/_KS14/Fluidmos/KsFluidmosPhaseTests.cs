@@ -411,7 +411,7 @@ public sealed class KsFluidmosPhaseTests : GameTest
     }
 
     [Test]
-    public async Task PlasmaIsALiquidAndTritiumVaporises()
+    public async Task PlasmaOnlyCondensesWhenCryogenic()
     {
         var server = Pair.Server;
         var phaseSystem = server.System<KsFluidmosPhaseSystem>();
@@ -421,28 +421,64 @@ public sealed class KsFluidmosPhaseTests : GameTest
         await server.WaitAssertion(() =>
         {
             Assert.That(propertiesSystem.TryGetProperties(PlasmaReagent, out var plasma));
+            Assert.That(plasma!.Linked, "Plasma is not linked to its gas.");
+            Assert.That(plasma.CriticalTemperature, Is.LessThan(Atmospherics.T20C),
+                "Plasma can condense at room temperature, so the station's canisters and lines would turn to liquid.");
+
+            // A full line at room temperature stays gas.
+            var room = MakePipe(Atmospherics.T20C);
+            // Already carrying fluid, so the phase step itself decides, not the dry-pipe check in front of it.
+            room.Fluid = new KsFluidMixture();
+            room.Fluid.AddLiquid(WaterKey, 1f);
+            room.AdjustMoles(Gas.Plasma, Atmospherics.MaxOutputPressure * NodeVolume / (Atmospherics.R * room.Temperature));
+
+            // Just below its boiling point, above that pressure's saturation.
+            var cold = MakePipe(plasma.BoilingPoint - 2f);
+            cold.AdjustMoles(Gas.Plasma, 500f * NodeVolume / (Atmospherics.R * cold.Temperature));
+
+            // Liquid brought to room temperature boils into the gas.
+            var warmed = MakePipe(Atmospherics.T20C);
+            warmed.Fluid = new KsFluidMixture();
+            warmed.Fluid.AddLiquid(PlasmaKey, 10f);
+            AddHeadspace(warmed);
+
+            for (var i = 0; i < 20; i++)
+            {
+                Step(phaseSystem, gameTiming, room);
+                Step(phaseSystem, gameTiming, cold);
+                Step(phaseSystem, gameTiming, warmed);
+            }
+
+            // A mixture with nothing condensed or unlinked left drops its fluid.
+            var warmedLiquid = warmed.Fluid?.TryGetAmount(PlasmaKey, out var warmedPlasma) == true ? warmedPlasma.Liquid : 0f;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(room.Fluid?.TryGetAmount(PlasmaKey, out _) == true, Is.False, "Plasma condensed at room temperature.");
+                Assert.That(cold.Fluid?.TryGetAmount(PlasmaKey, out var coldPlasma) == true && coldPlasma.Liquid > 0f,
+                    "Plasma below its boiling point never condensed.");
+                Assert.That(warmedLiquid, Is.LessThan(0.01f), "Liquid plasma at room temperature did not vaporise.");
+                Assert.That(warmed.GetMoles(Gas.Plasma), Is.GreaterThan(0f), "Liquid plasma vaporised into no plasma gas.");
+            }
+        });
+    }
+
+    [Test]
+    public async Task TritiumVaporisesWithoutBecomingGas()
+    {
+        var server = Pair.Server;
+        var phaseSystem = server.System<KsFluidmosPhaseSystem>();
+        var propertiesSystem = server.System<KsFluidmosPropertiesSystem>();
+        var gameTiming = server.ResolveDependency<IGameTiming>();
+
+        await server.WaitAssertion(() =>
+        {
             Assert.That(propertiesSystem.TryGetProperties(TritiumReagent, out var tritium));
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(plasma!.Linked, Is.False, "Plasma is linked, so it would condense out of the station's air.");
                 Assert.That(tritium!.Linked, Is.False, "Tritium is linked.");
-                Assert.That(plasma.Volatile, "Liquid plasma never vaporises.");
                 Assert.That(tritium.Volatile, "Liquid tritium never vaporises.");
             }
-
-            // Room temperature: plasma evaporates only up to its vapor pressure and stays mostly liquid.
-            const float plasmaUnits = 1000f;
-            var room = MakePipe(Atmospherics.T20C);
-            room.Fluid = new KsFluidMixture();
-            room.Fluid.AddLiquid(PlasmaKey, plasmaUnits);
-            AddHeadspace(room);
-
-            // Past its boiling point at one atmosphere: it boils, down to the boiling point.
-            var hotTemperature = plasma.BoilingPoint + 20f;
-            var hot = MakePipe(hotTemperature);
-            hot.Fluid = new KsFluidMixture();
-            hot.Fluid.AddLiquid(PlasmaKey, plasmaUnits);
-            AddHeadspace(hot);
 
             var cryogenic = MakePipe(Atmospherics.T20C);
             cryogenic.Fluid = new KsFluidMixture();
@@ -451,31 +487,16 @@ public sealed class KsFluidmosPhaseTests : GameTest
 
             for (var i = 0; i < 20; i++)
             {
-                Step(phaseSystem, gameTiming, room);
-                Step(phaseSystem, gameTiming, hot);
                 Step(phaseSystem, gameTiming, cryogenic);
             }
 
-            Assert.That(room.Fluid!.TryGetAmount(PlasmaKey, out var roomPlasma));
-            Assert.That(hot.Fluid!.TryGetAmount(PlasmaKey, out var hotPlasma));
             cryogenic.Fluid!.TryGetAmount(TritiumKey, out var cryogenicTritium);
-            var roomBoiledUnits = room.Fluid.VaporMoles / plasma.MolesPerUnit;
-            var hotBoiledUnits = hot.Fluid.VaporMoles / plasma.MolesPerUnit;
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(roomPlasma.Liquid, Is.GreaterThan(0.8f * plasmaUnits), "Plasma did not stay liquid at room temperature.");
-                Assert.That(hotBoiledUnits, Is.GreaterThan(roomBoiledUnits), "Plasma past its boiling point did not boil.");
-                Assert.That(hotPlasma.Vapor, Is.GreaterThan(0f), "Boiling plasma made no vapor to release as smoke.");
-                Assert.That(hot.Temperature, Is.LessThan(hotTemperature), "Boiling plasma did not cool.");
                 Assert.That(cryogenicTritium.Liquid, Is.LessThan(0.01f), "Liquid tritium at room temperature did not vaporise.");
                 Assert.That(cryogenicTritium.Vapor, Is.GreaterThan(0f), "Tritium vaporised into nothing.");
-
-                foreach (var mixture in new[] { room, hot, cryogenic })
-                {
-                    Assert.That(mixture.GetMoles(Gas.Plasma), Is.Zero, "Plasma reagent made plasma gas.");
-                    Assert.That(mixture.GetMoles(Gas.Tritium), Is.Zero, "Tritium reagent made tritium gas.");
-                }
+                Assert.That(cryogenic.GetMoles(Gas.Tritium), Is.Zero, "Tritium reagent made tritium gas.");
             }
         });
     }

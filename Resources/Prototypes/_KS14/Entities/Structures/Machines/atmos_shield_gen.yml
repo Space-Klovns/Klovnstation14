@@ -1,8 +1,9 @@
 - type: entity
-  parent: [BaseMachinePowered, ConstructibleMachine]
-  id: KsAtmosShieldGen
+  abstract: true
+  parent: BaseMachinePowered
+  id: KsBaseShieldGen
   name: atmospheric shield generator
-  description: Produces an atmos shield in a line between itself and another generator with both facing the other, while active. Powered by LV. Field must not be obstructed by walls. Will turn on after gaining power if turned off due to power loss.
+  description: Produces an atmospheric shield in a line between itself and another generator, while active.
   placement:
     mode: SnapgridCenter
   components:
@@ -20,9 +21,9 @@
         density: 190
         layer:
         - Impassable
-
-  - type: Machine
-    board: KsAtmosShieldGenCircuitboard
+  # Its own field fills its tile: without this the field stands between the generator and any hand reaching for it, and
+  # nobody could switch it off while it is up. Ignores only what is anchored in its tile, only to interact with it.
+  - type: ESInteractionIgnoreAnchoredInTile
 
   - type: RequireProjectileTarget
   - type: RangedDamageSound
@@ -65,12 +66,76 @@
     fieldProto: KsAtmosShield
 
 - type: entity
+  parent: [KsBaseShieldGen, ConstructibleMachine]
+  id: KsAtmosShieldGen
+  name: atmospheric shield generator
+  components:
+  - type: Construction
+    graph: KsAtmosShieldGen
+    node: machine
+  - type: Machine
+    board: KsAtmosShieldGenCircuitboard
+
+- type: entity
   parent: KsAtmosShieldGen
   id: KsAtmosShieldGenEnabled
   suffix: Starts Enabled
   components:
   - type: KsFieldGenerator
     enabled: true
+
+- type: entity
+  parent: MachineFrame
+  id: KsAtmosShieldGenFrame
+  name: atmospheric shield generator frame
+  description: The bare housing of an atmospheric shield generator, narrow enough to stand against a wall.
+  components:
+  - type: Sprite
+    # The parent's ItemMapper names its board layer box_2 and takes the layer name as the state name,
+    # so this RSI's box_2 is the board art and the parent's box_2 is never loaded.
+    sprite: _KS14/Structures/Machines/shield_gen_frame.rsi
+    snapCardinals: false
+    layers:
+    - state: frame
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.45,0.4,0.45,0.5"
+        density: 190
+        mask: []
+        layer:
+        - Impassable
+  - type: Construction
+    graph: KsAtmosShieldGen
+    node: machineFrame
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 200
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: ["Destruction"]
+    - trigger:
+        !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          SheetSteel1:
+            min: 1
+            max: 3
+      - !type:EmptyAllContainersBehaviour
+      - !type:DoActsBehavior
+        acts: ["Destruction"]
 
 - type: entity
   id: KsAtmosShield

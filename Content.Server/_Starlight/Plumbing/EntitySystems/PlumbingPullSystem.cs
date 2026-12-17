@@ -200,7 +200,8 @@ public sealed partial class PlumbingPullSystem : EntitySystem
                 toPull = FixedPoint2.Min(toPull, remaining);
 
                 // KS14 start: pull each data variant of the reagent as itself, so reagent data (blood DNA) survives plumbing.
-                //      Reactions match reagents by prototype whatever their data, so recipes still take every variant.
+                //      Reactions match reagents by prototype whatever their data, so recipes still take every variant. The
+                //      reagent brings its heat, so the destination mixes by heat capacity instead of resetting it.
                 var variants = new List<ReagentQuantity>();
                 foreach (var quantity in sourceSoln.Comp.Solution.Contents)
                 {
@@ -218,7 +219,9 @@ public sealed partial class PlumbingPullSystem : EntitySystem
                         continue;
 
                     _solutionSystem.UpdateChemicals(sourceSoln);
-                    _solutionSystem.TryAddReagent(destination, variant.Reagent, actualPulled, out var actuallyAdded);
+                    var movedSolution = new Solution { Temperature = sourceSoln.Comp.Solution.Temperature };
+                    movedSolution.AddReagent(variant.Reagent, actualPulled);
+                    var actuallyAdded = _solutionSystem.AddSolution(destination, movedSolution);
 
                     // Return any excess to source to prevent loss
                     var excess = actualPulled - actuallyAdded;
@@ -318,8 +321,12 @@ public sealed partial class PlumbingPullSystem : EntitySystem
             var pulled = _solutionSystem.RemoveReagent(sourceSoln, reagent, toPull);
             if (pulled > 0)
             {
-                // KS14: the reagent moves as itself, data and all, so blood keeps its DNA through plumbing.
-                _solutionSystem.TryAddReagent(destination, reagent, pulled, out var actuallyAdded);
+                // KS14 start: the reagent moves as itself, data and all, so blood keeps its DNA through plumbing, and brings its heat,
+                //      so the destination mixes by heat capacity instead of resetting it
+                var movedSolution = new Solution { Temperature = sourceSoln.Comp.Solution.Temperature };
+                movedSolution.AddReagent(reagent, pulled);
+                var actuallyAdded = _solutionSystem.AddSolution(destination, movedSolution);
+                // KS14 end
 
                 // Return any excess to source to prevent loss
                 var excess = pulled - actuallyAdded;

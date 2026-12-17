@@ -3,7 +3,7 @@
 - type: entity
   id: KsAmmoPickup
   name: ammo resupply
-  description: A glowing crate of rounds. Walk over it with a gun in hand to fill the magazine.
+  description: A glowing crate of rounds for refilling a magazine.
   components:
   - type: Sprite
     sprite: _KS14/Objects/Perks/ammo_pickup.rsi

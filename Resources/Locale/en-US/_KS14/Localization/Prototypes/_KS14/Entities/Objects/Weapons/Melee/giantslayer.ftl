@@ -1,6 +1,6 @@
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Melee\giantslayer.yml
 ent-KsSpearGiantslayerUnfired = unfired giantslayer spear
-    .desc = A half-finished giantslayer spear, needs to be thrown in lava to forge the metals to a killing edge.
+    .desc = A half-finished giantslayer spear, still waiting for its killing edge.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Melee\giantslayer.yml
 ent-KsSpearGiantslayer = giantslayer spear
