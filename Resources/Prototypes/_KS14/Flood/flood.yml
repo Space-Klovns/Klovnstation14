@@ -1,0 +1,800 @@
+# Midround outbreak. The guaranteed entry is the only spawn, even on large grids.
+- type: antag
+  id: KsFlood
+  name: ks-flood-name
+  objective: ks-flood-goal
+  antagonist: true
+  setPreference: false
+
+- type: radioChannel
+  id: KsFlood
+  name: ks-flood-channel
+  keycode: 'g'
+  frequency: 1987
+  longRange: true
+  color: "#B3B545"
+
+- type: npcFaction
+  id: KsFlood
+  hostile:
+  - NanoTrasen
+  - Syndicate
+  - Passive
+  - PetsNT
+  - SimpleNeutral
+  - Xeno
+  - Zombie
+  - Dragon
+
+- type: htnCompound
+  id: KsFloodAssault
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+- type: htnCompound
+  id: KsFloodOrderedAttack
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: OrderedTargets
+    - !type:HTNCompoundTask
+      task: MeleeAttackOrderedTargetCompound
+
+- type: htnCompound
+  id: KsFloodArmedAssault
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: SimpleHumanoidHostileCompound
+
+- type: entity
+  id: MindRoleKsFlood
+  name: Flood antagonist
+  parent: BaseMindRoleAntag
+  components:
+  - type: MindRole
+    antagPrototype: KsFlood
+    roleType: TeamAntagonist
+  - type: KsFloodRole
+
+- type: entity
+  id: KsFloodOutbreak
+  name: Flood outbreak
+  parent: BaseStationEventShortDelay
+  components:
+  - type: StationEvent
+    earliestStart: 30
+    minimumPlayers: 30
+    weight: 2
+    duration: 50
+  - type: VentCrittersRule
+    specialEntries:
+    - id: KsFloodSpawn
+      prob: 0
+
+- type: entity
+  id: KsFloodSpawn
+  name: Flood outbreak spawn
+  parent: MarkerBase
+  components:
+  - type: GhostRole
+    name: ks-flood-name
+    description: ks-flood-goal
+    rules: ks-flood-rules
+    mindRoles:
+    - MindRoleKsFlood
+    raffle:
+      settings: default
+  - type: GhostRoleMobSpawner
+    prototype: KsFloodCombat
+  - type: Sprite
+    sprite: _KS14/Flood/flood_combat_human.rsi
+    state: nudist
+
+- type: entity
+  abstract: true
+  parent: SimpleSpaceMobBase
+  id: KsFloodBase
+  components:
+  - type: KsFlood
+  - type: MobState
+    allowedStates: [Alive, Dead]
+  - type: NpcFactionMember
+    factions: [KsFlood]
+  - type: HTN
+    rootTask:
+      task: KsFloodAssault
+  - type: Speech
+    speechVerb: LargeMob
+  - type: IntrinsicRadioReceiver
+  - type: ActiveRadio
+    channels: [KsFlood]
+  - type: IntrinsicRadioTransmitter
+    channels: [KsFlood]
+  - type: PhosphorNightVision
+    enabled: true
+  - type: Puller
+    needsHands: false
+  - type: Butcherable
+    spawned:
+    - id: FoodMeat
+      amount: 2
+
+- type: entity
+  id: KsFloodCombat
+  name: Flood combat form
+  parent: KsFloodBase
+  components:
+  - type: KsFloodForm
+    form: Combat
+  - type: HTN
+    rootTask:
+      task: KsFloodArmedAssault
+  - type: Sprite
+    sprite: _KS14/Flood/flood_combat_human.rsi
+    layers:
+    - state: nudist
+      map: ["enum.DamageStateVisualLayers.Base"]
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: nudist
+      Dead:
+        Base: nudist_dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      150: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 4
+    baseSprintSpeed: 4
+  - type: MeleeWeapon
+    attackRate: 0.5
+    soundHit:
+      path: /Audio/_KS14/Flood/bite.ogg
+    damage:
+      types:
+        Blunt: 15
+  - type: ComplexInteraction
+  - type: Hands
+    startingHands:
+      right:
+        location: Right
+      left:
+        location: Left
+  - type: GhostRole
+    name: ent-KsFloodCombat
+    description: ks-flood-goal
+    rules: ks-flood-rules
+    mindRoles:
+    - MindRoleKsFlood
+    raffle:
+      settings: default
+    makeSentient: true
+    allowMovement: true
+    allowSpeech: true
+  - type: GhostTakeoverAvailable
+  - type: ActionGrant
+    actions:
+    - KsFloodActionConstructor
+    - KsFloodActionCarrier
+
+- type: entity
+  id: KsFloodInfector
+  name: Flood infector
+  parent: KsFloodBase
+  components:
+  - type: KsFloodForm
+    form: Infector
+  - type: Sprite
+    sprite: _KS14/Flood/flood_infection.rsi
+    layers:
+    - state: static
+      map: ["enum.DamageStateVisualLayers.Base"]
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: static
+      Dead:
+        Base: dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      5: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 5
+    baseSprintSpeed: 5
+  - type: MeleeWeapon
+    attackRate: 0.5
+    soundHit:
+      path: /Audio/_KS14/Flood/bite.ogg
+    damage:
+      types:
+        Blunt: 5
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeCircle
+          radius: 0.18
+        density: 50
+        mask: [SmallMobMask]
+        layer: [SmallMobLayer]
+
+- type: entity
+  id: KsFloodConstructor
+  name: Flood constructor
+  parent: KsFloodBase
+  components:
+  - type: KsFloodForm
+    form: Constructor
+  - type: Sprite
+    sprite: _KS14/Flood/flood_constructor_builder.rsi
+    layers:
+    - state: constructor
+      map: ["enum.DamageStateVisualLayers.Base"]
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: constructor
+      Dead:
+        Base: constructor_dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      175: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    attackRate: 0.5
+    soundHit:
+      path: /Audio/_KS14/Flood/bite.ogg
+    damage:
+      types:
+        Blunt: 10
+  - type: GhostRole
+    name: ent-KsFloodConstructor
+    description: ks-flood-goal
+    rules: ks-flood-rules
+    mindRoles:
+    - MindRoleKsFlood
+    raffle:
+      settings: default
+    makeSentient: true
+    allowMovement: true
+    allowSpeech: true
+  - type: GhostTakeoverAvailable
+  - type: ActionGrant
+    actions:
+    - KsFloodActionFloor
+    - KsFloodActionWall
+    - KsFloodActionDoor
+    - KsFloodActionMembrane
+    - KsFloodActionSpores
+    - KsFloodActionInfectors
+    - KsFloodActionCarrier
+    - KsFloodActionOverseer
+
+- type: entity
+  id: KsFloodCarrier
+  name: Flood carrier
+  parent: KsFloodBase
+  components:
+  - type: KsFloodForm
+    form: Carrier
+  - type: Sprite
+    sprite: _KS14/Flood/flood_carrier.rsi
+    layers:
+    - state: static
+      map: ["enum.DamageStateVisualLayers.Base"]
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: static
+      Dead:
+        Base: static
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      100: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    attackRate: 0.5
+    soundHit:
+      path: /Audio/_KS14/Flood/bite.ogg
+    damage:
+      types:
+        Blunt: 5
+  - type: GhostRole
+    name: ent-KsFloodCarrier
+    description: ks-flood-goal
+    rules: ks-flood-rules
+    mindRoles:
+    - MindRoleKsFlood
+    raffle:
+      settings: default
+    makeSentient: true
+    allowMovement: true
+    allowSpeech: true
+  - type: GhostTakeoverAvailable
+  - type: ActionGrant
+    actions:
+    - KsFloodActionRupture
+
+- type: entity
+  id: KsFloodOverseer
+  name: Flood overseer
+  parent: KsFloodBase
+  components:
+  - type: KsFloodForm
+    form: Overseer
+  - type: Sprite
+    sprite: _KS14/Flood/flood_constructor_builder.rsi
+    layers:
+    - state: designator
+      map: ["enum.DamageStateVisualLayers.Base"]
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: designator
+      Dead:
+        Base: designator_dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      150: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    attackRate: 0.5
+    soundHit:
+      path: /Audio/_KS14/Flood/bite.ogg
+    damage:
+      types:
+        Blunt: 10
+  - type: GhostRole
+    name: ent-KsFloodOverseer
+    description: ks-flood-goal
+    rules: ks-flood-rules
+    mindRoles:
+    - MindRoleKsFlood
+    raffle:
+      settings: default
+    makeSentient: true
+    allowMovement: true
+    allowSpeech: true
+  - type: GhostTakeoverAvailable
+  - type: ActionGrant
+    actions:
+    - KsFloodActionGrowth
+    - KsFloodActionFloor
+    - KsFloodActionBuilders
+    - KsFloodActionInfectorsFast
+
+- type: entity
+  id: KsFloodJuggernaut
+  name: Flood juggernaut
+  parent: KsFloodBase
+  components:
+  - type: KsFloodForm
+    form: Juggernaut
+  - type: Sprite
+    sprite: _KS14/Flood/floodjuggernaut.rsi
+    layers:
+    - state: movement_state
+      map: ["enum.DamageStateVisualLayers.Base"]
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: movement_state
+      Dead:
+        Base: death_state
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      500: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    attackRate: 0.5
+    soundHit:
+      path: /Audio/_KS14/Flood/bite.ogg
+    damage:
+      types:
+        Blunt: 35
+
+- type: entity
+  id: KsFloodTissue
+  abstract: true
+  components:
+  - type: Transform
+    anchored: true
+  - type: Appearance
+  - type: Clickable
+  - type: Physics
+    bodyType: Static
+  - type: Damageable
+    damageModifierSet: Web
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Flammable
+    fireSpread: true
+    damage:
+      types:
+        Heat: 5
+  - type: Temperature
+  - type: TemperatureDamage
+    heatDamage:
+      types:
+        Heat: 5
+    coldDamage: {}
+    coldDamageThreshold: 0
+  - type: Reactive
+    groups:
+      Flammable: [Touch]
+      Extinguish: [Touch]
+
+- type: entity
+  id: KsFloodFloor
+  name: Flood carpet
+  parent: KsFloodTissue
+  components:
+  - type: KsBiomass
+    floor: true
+  - type: Sprite
+    sprite: _KS14/Flood/flood_floor.rsi
+    drawdepth: FloorObjects
+    state: floor
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 20
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [Destruction]
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.49,-0.49,0.49,0.49"
+        density: 10
+        hard: false
+        layer: [MidImpassable]
+  - type: SpeedModifierContacts
+    walkSpeedModifier: 0.8
+    sprintSpeedModifier: 0.8
+    ignoreWhitelist:
+      components: [KsFlood]
+
+- type: entity
+  id: KsFloodGrowth
+  name: Flood growth
+  parent: KsFloodTissue
+  components:
+  - type: KsBiomass
+    growth: true
+  - type: Sprite
+    sprite: _KS14/Flood/flood_bio.rsi
+    drawdepth: FloorObjects
+    state: pulsating
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [Destruction]
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.49,-0.49,0.49,0.49"
+        density: 10
+        hard: false
+        layer: [MidImpassable]
+
+- type: entity
+  id: KsFloodSpores
+  name: Flood spore cluster
+  parent: KsFloodTissue
+  components:
+  - type: KsBiomass
+    spores: true
+  - type: Sprite
+    sprite: _KS14/Flood/flood_bio.rsi
+    drawdepth: FloorObjects
+    state: spore1
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 20
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [Destruction]
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.49,-0.49,0.49,0.49"
+        density: 10
+        hard: false
+        layer: [MidImpassable]
+
+- type: entity
+  id: KsFloodWall
+  name: Flood wall
+  parent: KsFloodTissue
+  components:
+  - type: KsBiomass
+  - type: Sprite
+    sprite: _KS14/Flood/Flood_Spore.rsi
+    drawdepth: Walls
+    state: flood_wall_gif
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 150
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [Destruction]
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.49,-0.49,0.49,0.49"
+        density: 10
+        mask: [FullTileMask]
+        layer: [WallLayer]
+  - type: Airtight
+  - type: Occluder
+
+- type: entity
+  id: KsFloodMembrane
+  name: Flood membrane
+  parent: KsFloodTissue
+  components:
+  - type: KsBiomass
+  - type: Sprite
+    sprite: _KS14/Flood/flood_window.rsi
+    drawdepth: Walls
+    state: flood_window
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 75
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [Destruction]
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.49,-0.49,0.49,0.49"
+        density: 10
+        mask: [FullTileMask]
+        layer: [WallLayer]
+  - type: Airtight
+
+- type: entity
+  id: KsFloodDoor
+  name: Flood door
+  parent: [KsFloodTissue, BaseMaterialDoor]
+  components:
+  - type: KsBiomass
+  - type: Sprite
+    sprite: _KS14/Flood/flood_door.rsi
+    drawdepth: Walls
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [Destruction]
+
+- type: entity
+  id: KsFloodActionConstructor
+  name: Evolve into a constructor
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/flood_constructor_builder.rsi
+      state: constructor
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Constructor
+
+- type: entity
+  id: KsFloodActionCarrier
+  name: Evolve into a carrier
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/flood_carrier.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Carrier
+
+- type: entity
+  id: KsFloodActionOverseer
+  name: Become the overseer
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/flood_constructor_builder.rsi
+      state: designator
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Overseer
+
+- type: entity
+  id: KsFloodActionRupture
+  name: Release the swarm
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/flood_carrier.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Rupture
+
+- type: entity
+  id: KsFloodActionInfectors
+  name: Spawn an infector
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 45
+    icon:
+      sprite: _KS14/Flood/flood_infection.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Infectors
+
+- type: entity
+  id: KsFloodActionInfectorsFast
+  name: Spawn an infector
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/flood_infection.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Infectors
+
+- type: entity
+  id: KsFloodActionBuilders
+  name: Spawn a constructor
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 180
+    icon:
+      sprite: _KS14/Flood/flood_constructor_builder.rsi
+      state: constructor
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Builders
+
+- type: entity
+  id: KsFloodActionFloor
+  name: Infest floor
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 5
+    icon:
+      sprite: _KS14/Flood/flood_floor.rsi
+      state: floor
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Floor
+
+- type: entity
+  id: KsFloodActionGrowth
+  name: Grow a carrier nest
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 90
+    icon:
+      sprite: _KS14/Flood/flood_bio.rsi
+      state: pulsating
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Growth
+
+- type: entity
+  id: KsFloodActionWall
+  name: Grow a wall
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 15
+    icon:
+      sprite: _KS14/Flood/Flood_Spore.rsi
+      state: flood_wall_gif
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Wall
+
+- type: entity
+  id: KsFloodActionDoor
+  name: Grow a door
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 15
+    icon:
+      sprite: _KS14/Flood/flood_door.rsi
+      state: closed
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Door
+
+- type: entity
+  id: KsFloodActionMembrane
+  name: Grow a membrane
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 15
+    icon:
+      sprite: _KS14/Flood/flood_window.rsi
+      state: flood_window
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Membrane
+
+- type: entity
+  id: KsFloodActionSpores
+  name: Plant spores
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 180
+    icon:
+      sprite: _KS14/Flood/flood_bio.rsi
+      state: spore1
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Spores
+
+- type: entity
+  id: KsFloodArmed
+  name: armed Flood combat form
+  parent: KsFloodCombat
+  components:
+  - type: KsFloodForm
+    form: Combat
+    weapon: WeaponPistolMk58

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from SurfShack13 at https://github.com/305MISTERWORLDWIDE/SurfShack13/blob/1a09c8f49a888534bf20d723862a4330e9fc5b7f/icons/obj/flood/flood_window.dmi",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "flood_window"
+    }
+  ]
+}

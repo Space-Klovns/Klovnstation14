@@ -1,0 +1,22 @@
+using Content.Shared.Actions;
+using Content.Shared.Roles.Components;
+using Robust.Shared.GameStates;
+
+namespace Content.Shared._KS14.Flood;
+
+[RegisterComponent, NetworkedComponent]
+public sealed partial class KsFloodComponent : Component;
+
+[RegisterComponent, NetworkedComponent]
+public sealed partial class KsFloodRoleComponent : BaseMindRoleComponent;
+
+public enum FloodAbility
+{
+    Constructor, Carrier, Overseer, Rupture, Infectors, Builders, Floor, Growth, Wall, Door, Membrane, Spores,
+}
+
+public sealed partial class KsFloodActionEvent : InstantActionEvent
+{
+    [DataField(required: true)]
+    public FloodAbility Ability;
+}

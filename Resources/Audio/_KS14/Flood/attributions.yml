@@ -1,0 +1,14 @@
+- files: ["bite.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "HaloSpaceStation13 via SurfShack13 PR 404, converted to mono."
+  source: "https://github.com/305MISTERWORLDWIDE/SurfShack13/blob/1a09c8f49a888534bf20d723862a4330e9fc5b7f/sound/flood/flood_idle_combat.melee1.ogg"
+
+- files: ["burst.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "HaloSpaceStation13 via SurfShack13 PR 404, converted to mono."
+  source: "https://github.com/305MISTERWORLDWIDE/SurfShack13/blob/1a09c8f49a888534bf20d723862a4330e9fc5b7f/sound/flood/infector_die1.ogg"
+
+- files: ["join.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "HaloSpaceStation13 via SurfShack13 PR 404, converted to mono."
+  source: "https://github.com/305MISTERWORLDWIDE/SurfShack13/blob/1a09c8f49a888534bf20d723862a4330e9fc5b7f/sound/flood/flood_infect_gravemind.ogg"
