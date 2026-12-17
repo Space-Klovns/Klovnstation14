@@ -1,0 +1,95 @@
+# Cave world, -512 to 512: solid rock wormed through with tunnels, lit only by its crystals.
+- type: ksPlanet
+  id: CavesPlanet
+  size: 1024,1024
+  wrap: true
+  baseTile: FloorAsteroidSand
+  entities:
+  # The rock the tunnels wind through
+  - barrier: true
+    entities:
+    - WallRock
+    allowedTiles:
+    - FloorAsteroidSand
+    threshold: -0.5
+    invert: true
+    noise:
+      seed: 0
+      noiseType: Perlin
+      fractalType: Ridged
+      octaves: 1
+      frequency: 0.1
+      gain: 0.5
+  # Crystal clusters
+  - entities:
+    - CrystalGreen
+    - CrystalPink
+    - CrystalOrange
+    - CrystalBlack
+    - CrystalBlue
+    - CrystalYellow
+    - CrystalCyan
+    allowedTiles:
+    - FloorAsteroidSand
+    threshold: 0.85
+    density: 0.5
+    minBarrierDistance: 1
+    noise:
+      seed: 2
+      noiseType: OpenSimplex2
+      fractalType: PingPong
+  - entities:
+    - FloraStalagmite
+    allowedTiles:
+    - FloorAsteroidSand
+    threshold: -1
+    density: 0.02
+    minBarrierDistance: 1
+    noise:
+      seed: 1
+      noiseType: OpenSimplex2
+      frequency: 1
+  markers:
+  - layer: OreArtifactFragmentLow
+  - layer: OreSaltLow
+  - layer: OreIronLow
+  - layer: OreQuartzLow
+  - layer: OrePlasmaLow
+  - layer: OreSilverLow
+  - layer: OreGoldLow
+  - layer: OreDiamondLow
+  - layer: OreUraniumLow
+  - layer: OreArtifactFragment
+  - layer: OreSalt
+  - layer: OreIron
+  - layer: OreQuartz
+  - layer: OrePlasma
+  - layer: OreSilver
+  - layer: OreGold
+  - layer: OreDiamond
+  - layer: OreUranium
+  - layer: Goliath
+    minBarrierDistance: 2
+  - layer: Basilisk
+    minBarrierDistance: 2
+  mapComponents:
+  - type: Gravity
+    gravityShakeSound: !type:SoundPathSpecifier
+      path: /Audio/Effects/alert.ogg
+    inherent: True
+    enabled: True
+  # No sky to light it
+  - type: MapLight
+    ambientLightColor: '#000000FF'
+  - type: Roof
+  - type: MapAtmosphere
+    space: False
+    mixture:
+      volume: 2500
+      immutable: True
+      temperature: 283.15
+      moles:
+        Oxygen: 21.824779
+        Nitrogen: 82.10312
+  - type: ExplosionAirtightGrid
+  - type: RadiationGridResistance

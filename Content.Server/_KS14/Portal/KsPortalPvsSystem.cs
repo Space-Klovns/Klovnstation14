@@ -89,6 +89,7 @@ public sealed partial class KsPortalPvsSystem : EntitySystem
             var targetUid = EntityUid.Invalid;
 
             if (viewComponent.Enabled
+                && viewComponent.Rendered
                 && _linkedEntitySystem.GetLink(portalUid, out var linkedUid)
                 && !TerminatingOrDeleted(linkedUid.Value))
             {

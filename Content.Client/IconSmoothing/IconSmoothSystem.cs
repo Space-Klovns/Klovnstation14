@@ -18,6 +18,7 @@ namespace Content.Client.IconSmoothing
     {
         [Dependency] private SharedMapSystem _mapSystem = default!;
         [Dependency] private SpriteSystem _sprite = default!;
+        [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
         [Dependency] private EntityQuery<IconSmoothComponent> _iconSmoothQuery = default!;
         [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
 
@@ -171,17 +172,17 @@ namespace Content.Client.IconSmoothing
             }
 
             // Yes, we updates ALL smoothing entities surrounding us even if they would never smooth with us.
-            DirtyEntities(_mapSystem.GetAnchoredEntitiesEnumerator(entityUid, grid, pos + new Vector2i(1, 0)));
-            DirtyEntities(_mapSystem.GetAnchoredEntitiesEnumerator(entityUid, grid, pos + new Vector2i(-1, 0)));
-            DirtyEntities(_mapSystem.GetAnchoredEntitiesEnumerator(entityUid, grid, pos + new Vector2i(0, 1)));
-            DirtyEntities(_mapSystem.GetAnchoredEntitiesEnumerator(entityUid, grid, pos + new Vector2i(0, -1)));
+            DirtyEntities(KsAnchoredAt(entityUid, grid, pos + new Vector2i(1, 0))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+            DirtyEntities(KsAnchoredAt(entityUid, grid, pos + new Vector2i(-1, 0))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+            DirtyEntities(KsAnchoredAt(entityUid, grid, pos + new Vector2i(0, 1))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+            DirtyEntities(KsAnchoredAt(entityUid, grid, pos + new Vector2i(0, -1))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
 
             if (comp.Mode is IconSmoothingMode.Corners or IconSmoothingMode.NoSprite or IconSmoothingMode.Diagonal)
             {
-                DirtyEntities(_mapSystem.GetAnchoredEntitiesEnumerator(entityUid, grid, pos + new Vector2i(1, 1)));
-                DirtyEntities(_mapSystem.GetAnchoredEntitiesEnumerator(entityUid, grid, pos + new Vector2i(-1, -1)));
-                DirtyEntities(_mapSystem.GetAnchoredEntitiesEnumerator(entityUid, grid, pos + new Vector2i(-1, 1)));
-                DirtyEntities(_mapSystem.GetAnchoredEntitiesEnumerator(entityUid, grid, pos + new Vector2i(1, -1)));
+                DirtyEntities(KsAnchoredAt(entityUid, grid, pos + new Vector2i(1, 1))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+                DirtyEntities(KsAnchoredAt(entityUid, grid, pos + new Vector2i(-1, -1))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+                DirtyEntities(KsAnchoredAt(entityUid, grid, pos + new Vector2i(-1, 1))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+                DirtyEntities(KsAnchoredAt(entityUid, grid, pos + new Vector2i(1, -1))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
             }
         }
 
@@ -229,13 +230,13 @@ namespace Content.Client.IconSmoothing
 
                         gridEntity = (gridUid, grid);
 
-                        if (MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.North))))
+                        if (MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.North)))) // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
                             directions |= DirectionFlag.North;
-                        if (MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.South))))
+                        if (MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.South)))) // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
                             directions |= DirectionFlag.South;
-                        if (MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.East))))
+                        if (MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.East)))) // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
                             directions |= DirectionFlag.East;
-                        if (MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.West))))
+                        if (MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.West)))) // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
                             directions |= DirectionFlag.West;
                     }
 
@@ -312,7 +313,7 @@ namespace Content.Client.IconSmoothing
             for (var i = 0; i < neighbors.Length; i++)
             {
                 var neighbor = (Vector2i)rotation.RotateVec(neighbors[i]);
-                matching = matching && MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos + neighbor));
+                matching = matching && MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos + neighbor)); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
             }
 
             if (matching)
@@ -339,13 +340,13 @@ namespace Content.Client.IconSmoothing
             var grid = gridEntity.Value.Comp;
 
             var pos = _mapSystem.TileIndicesFor(gridUid, grid, xform.Coordinates);
-            if (MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.North))))
+            if (MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.North)))) // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
                 dirs |= CardinalConnectDirs.North;
-            if (MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.South))))
+            if (MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.South)))) // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
                 dirs |= CardinalConnectDirs.South;
-            if (MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.East))))
+            if (MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.East)))) // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
                 dirs |= CardinalConnectDirs.East;
-            if (MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.West))))
+            if (MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.West)))) // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
                 dirs |= CardinalConnectDirs.West;
 
             _sprite.LayerSetRsiState(sprite.AsNullable(), 0, $"{smooth.StateBase}{(int)dirs}");
@@ -363,6 +364,26 @@ namespace Content.Client.IconSmoothing
 
             CalculateEdge(sprite, directions, sprite);
         }
+
+        // KS14 Start
+        /// <summary>
+        ///     What is anchored at <paramref name="indices"/>, which on a wrapping planet may lie past an edge: then it is
+        ///         the tile across the seam, so that walls along one edge join those along the other instead of each
+        ///         drawing its open side into the seam.
+        /// </summary>
+        private AnchoredEntitiesEnumerator KsAnchoredAt(EntityUid gridUid, MapGridComponent grid, Vector2i indices)
+        {
+            if (_ksPlanetWrap.TryGetWrapSize(gridUid, out var size))
+            {
+                var wrapSize = new Vector2i((int) size.X, (int) size.Y);
+                indices = new Vector2i(
+                    Content.Shared._KS14.Planet.KsPlanetWrap.Mod(indices.X + wrapSize.X / 2, wrapSize.X) - wrapSize.X / 2,
+                    Content.Shared._KS14.Planet.KsPlanetWrap.Mod(indices.Y + wrapSize.Y / 2, wrapSize.Y) - wrapSize.Y / 2);
+            }
+
+            return _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, indices);
+        }
+        // KS14 End
 
         private bool MatchingEntity(IconSmoothComponent smooth, AnchoredEntitiesEnumerator candidates)
         {
@@ -420,14 +441,14 @@ namespace Content.Client.IconSmoothing
             var grid = gridEntity.Comp;
 
             var pos = _mapSystem.TileIndicesFor(gridUid, grid, xform.Coordinates);
-            var n = MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.North)));
-            var ne = MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.NorthEast)));
-            var e = MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.East)));
-            var se = MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.SouthEast)));
-            var s = MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.South)));
-            var sw = MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.SouthWest)));
-            var w = MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.West)));
-            var nw = MatchingEntity(smooth, _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, grid, pos.Offset(Direction.NorthWest)));
+            var n = MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.North))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+            var ne = MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.NorthEast))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+            var e = MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.East))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+            var se = MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.SouthEast))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+            var s = MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.South))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+            var sw = MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.SouthWest))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+            var w = MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.West))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
+            var nw = MatchingEntity(smooth, KsAnchoredAt(gridUid, grid, pos.Offset(Direction.NorthWest))); // KS14: _mapSystem.GetAnchoredEntitiesEnumerator
 
             // ReSharper disable InconsistentNaming
             var cornerNE = CornerFill.None;

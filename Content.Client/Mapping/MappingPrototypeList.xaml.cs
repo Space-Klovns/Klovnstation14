@@ -94,12 +94,18 @@ public sealed partial class MappingPrototypeList : Control
     {
         var prototype = mapping.Prototype;
 
+        // KS14: curated entries use the same favorite state as the canonical prototype.
+        if (prototype != null && _allPrototypes.Find(entry => entry.Prototype == prototype) is { } canonical)
+            mapping.Favorite = canonical.Favorite;
+
         _insertTextures.Clear();
 
         if (prototype != null)
             GetPrototypeData?.Invoke(prototype, _insertTextures);
 
         var button = new MappingSpawnButton { Prototype = mapping };
+        if (prototype == null) // KS14: folders cannot be added to prototype favorites
+            button.FavoriteButton.Visible = false;
         button.Label.Text = mapping.Name;
         button.Button.ToolTip = button.Label.Text; // KS14: mapping editor overhaul port
 
@@ -125,8 +131,11 @@ public sealed partial class MappingPrototypeList : Control
         button.FavoriteButton.OnToggled += _ => OnFavoriteToggle(button);
         FavoriteChanged += proto =>
         {
-            if (proto == button.Prototype)
+            if (proto.Prototype != null && proto.Prototype == button.Prototype?.Prototype) // KS14: synchronize curated entries
+            {
+                button.Prototype.Favorite = proto.Favorite;
                 button.ToggleFavorite(proto.Favorite);
+            }
         };
         // KS14 end
 
@@ -287,6 +296,9 @@ public sealed partial class MappingPrototypeList : Control
         if (button.Prototype is not { } prototype || _favoriteList == null)
             return;
 
+        // KS14: curated entries share a prototype with the canonical search entry.
+        prototype = _allPrototypes.Find(entry => entry.Prototype != null && entry.Prototype == prototype.Prototype) ?? prototype;
+
         FavoritesPrototype.Children ??= [];
         if (button.FavoriteButton.Pressed)
         {
@@ -335,4 +347,6 @@ public sealed partial class MappingPrototypeList : Control
         FavoriteChanged?.Invoke(prototype);
 // KS14 end
     }
+
+    public void RefreshFavorite(MappingPrototype prototype) => FavoriteChanged?.Invoke(prototype); // KS14
 }

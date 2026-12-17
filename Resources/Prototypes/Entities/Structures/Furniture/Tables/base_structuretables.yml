@@ -46,6 +46,7 @@
   - type: KsShoveObstacle
     placeOnto: true
     priority: 10
+    paralyzeTime: 0.5
     sound: /Audio/_KS14/Effects/Shove/tableslam.ogg
     popups:
       user: ks-shove-onto-user

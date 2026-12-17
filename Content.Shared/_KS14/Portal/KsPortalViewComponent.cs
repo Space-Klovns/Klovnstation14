@@ -58,4 +58,20 @@ public sealed partial class KsPortalViewComponent : Component
     [DataField, AutoNetworkedField]
     [Access(typeof(KsPortalTravelSystem))]
     public bool PlayerMade;
+
+    /// <summary>
+    ///     Whether a pull survives the crossing: whoever is pulling or being pulled is brought through with the
+    ///         traveller, rather than the pull breaking. Only between portals on one map, as a joint can't reach across
+    ///         maps. For seams, such as a planet's edge, where the crossing shouldn't be noticed at all.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool KeepPulls;
+
+    /// <summary>
+    ///     Whether the portal is shown as a window onto its destination, and sent what is around that destination.
+    ///         Off for doorways something else draws and streams, such as a planet's seams, which are drawn a whole
+    ///         edge at a time.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool Rendered = true;
 }

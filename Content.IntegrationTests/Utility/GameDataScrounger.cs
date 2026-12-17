@@ -172,9 +172,9 @@ public static partial class GameDataScrounger
             if (ignoreList.Contains(dir))
                 continue; // It's all abstract anyway.
 
-            // KS14 start: a Partials folder only changes prototypes defined elsewhere. Indexing a fragment would
+            // KS14 start: a Partials folder or .partial.yml file only changes prototypes defined elsewhere. Indexing a fragment would
             //     overwrite its original's metadata by id, and "- !Remove type: X" puts the tag on the key, so x["type"] throws.
-            if (Path.GetFileName(dir) == Content.Shared._KS14.Entry.KsEntryPoint.PartialsFolderName)
+            if (Path.GetFileName(dir) == Content.Shared._KS14.Prototypes.KsPartialPrototypes.FolderName)
                 continue;
             // KS14 end
 
@@ -184,6 +184,10 @@ public static partial class GameDataScrounger
             {
                 if (ignoreList.Contains(file))
                     continue; // It's all abstract anyway.
+
+                // KS14: a partial by file name, skipped like the Partials folders above.
+                if (file.EndsWith(Content.Shared._KS14.Prototypes.KsPartialPrototypes.FileSuffix, StringComparison.Ordinal))
+                    continue;
 
                 foreach (var (kind, id) in IndexPrototypesIn(file))
                 {

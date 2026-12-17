@@ -96,7 +96,10 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
         _pathfind = sysManager.GetEntitySystem<PathfindingSystem>();
         _steering = sysManager.GetEntitySystem<NPCSteeringSystem>();
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
+        _ksPlanetWrap = sysManager.GetEntitySystem<Content.Shared._KS14.Planet.KsPlanetWrapSystem>(); // KS14
     }
+
+    private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
 
     public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
         CancellationToken cancelToken)
@@ -123,7 +126,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
         // KS14: ANK: start: Reworked this if statement
         var ownerMapCoords = _transform.GetMapCoordinates(xform);
         var targetMapCoords = _transform.ToMapCoordinates(targetCoordinates);
-        var distance = (targetMapCoords.Position - ownerMapCoords.Position).Length();
+        var distance = _ksPlanetWrap.Delta(ownerMapCoords, targetMapCoords).Length(); // KS14: (targetMapCoords.Position - ownerMapCoords.Position).Length()
 
         // KS14 start: on another map there is no distance to it, and no path: there is a way by ladder or portal, which
         //      steering takes (NPCSteeringSystem.KsSteerByPassage), or there is none
@@ -235,7 +238,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
             if (blackboard.TryGetValue<EntityCoordinates>(NPCBlackboard.OwnerCoordinates, out var coordinates, _entManager))
             {
                 var mapCoords = _transform.ToMapCoordinates(coordinates);
-                _steering.PrunePath(uid, mapCoords, _transform.ToMapCoordinates(targetCoordinates).Position - mapCoords.Position, result.Path);
+                _steering.PrunePath(uid, mapCoords, _ksPlanetWrap.Delta(mapCoords, _transform.ToMapCoordinates(targetCoordinates)) /* KS14: _transform.ToMapCoordinates(targetCoordinates).Position - mapCoords.Position */, result.Path);
             }
 
             comp.CurrentPath = new Queue<PathPoly>(result.Path);

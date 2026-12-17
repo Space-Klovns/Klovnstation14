@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 06/27/2026 18:06:03
-  entityCount: 12989
+  entityCount: 12987
 maps: []
 grids:
 - 2
@@ -55821,18 +55821,6 @@ entities:
     - type: Transform
       pos: -13.345241,16.31453
       parent: 2
-- proto: MagazinePistolSubMachineGunTopMounted
-  entities:
-  - uid: 11185
-    components:
-    - type: Transform
-      pos: -8.443351,19.573421
-      parent: 2
-  - uid: 11186
-    components:
-    - type: Transform
-      pos: -8.589184,19.39274
-      parent: 2
 - proto: MailBag
   entities:
   - uid: 8616
@@ -66725,6 +66713,13 @@ entities:
     components:
     - type: Transform
       pos: -8.5,21.5
+      parent: 2
+- proto: SpawnPointHeadOfSecurityWeapon
+  entities:
+  - uid: 11146
+    components:
+    - type: Transform
+      pos: -8.5,19.5
       parent: 2
 - proto: SpawnPointJanitor
   entities:
@@ -80186,13 +80181,6 @@ entities:
     components:
     - type: Transform
       pos: -13.373716,18.332554
-      parent: 2
-- proto: WeaponSubMachineGunWt550
-  entities:
-  - uid: 11146
-    components:
-    - type: Transform
-      pos: -8.471128,19.837494
       parent: 2
 - proto: WeaponWaterBlaster
   entities:

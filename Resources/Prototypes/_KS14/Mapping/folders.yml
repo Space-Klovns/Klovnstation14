@@ -1,0 +1,915 @@
+- type: ksMappingFolder
+  id: KsMappingAirlocks
+  name: ks-mapping-folder-airlocks
+
+- type: ksMappingFolder
+  id: KsMappingAirlocksOther
+  name: ks-mapping-folder-airlocksother
+  parent: KsMappingAirlocks
+  entities:
+  - Airlock
+  - AirlockAtmospherics
+  - AirlockAtmosphericsGlass
+  - AirlockCargo
+  - AirlockCargoGlass
+  - AirlockCentralCommand
+  - AirlockCentralCommandGlass
+  - AirlockChemistry
+  - AirlockChemistryGlass
+  - AirlockCommand
+  - AirlockCommandGlass
+  - AirlockEngineering
+  - AirlockEngineeringGlass
+  - AirlockExternal
+  - AirlockExternalGlass
+  - AirlockFreezer
+  - AirlockGlass
+  - AirlockGlassShuttle
+  - AirlockGlassShuttleSyndicate
+  - AirlockGlassXeno
+  - AirlockHatch
+  - AirlockHatchMaintenance
+  - AirlockHatchSyndicate
+  - AirlockHydroponics
+  - AirlockHydroponicsGlass
+  - AirlockLabs
+  - AirlockLabsUnpryable
+  - AirlockMaint
+  - AirlockMaintGlass
+  - AirlockMedical
+  - AirlockMedicalGlass
+  - AirlockMining
+  - AirlockMiningGlass
+  - AirlockSalvage
+  - AirlockSalvageGlass
+  - AirlockScience
+  - AirlockScienceGlass
+  - AirlockSecurity
+  - AirlockSecurityGlass
+  - AirlockShuttle
+  - AirlockShuttleSyndicate
+  - AirlockShuttleXenoborg
+  - AirlockStandardGlass
+  - AirlockSyndicate
+  - AirlockSyndicateGlass
+  - AirlockVirology
+  - AirlockVirologyGlass
+  - AirlockXeno
+  - AirlockXenoborg
+  - HighSecDoor
+  - PinionAirlock
+  - PinionAirlockGlass
+
+- type: ksMappingFolder
+  id: KsMappingWalls
+  name: ks-mapping-folder-walls
+  entities:
+  - Cardwall
+  - InflatableWall
+  - WallClock
+  - WallClown
+  - WallCult
+  - WallDebug
+  - WallDiamond
+  - WallForce
+  - WallGold
+  - WallIce
+  - WallInvisible
+  - WallMeat
+  - WallMining
+  - WallMiningDiagonal
+  - WallNecropolis
+  - WallPlasma
+  - WallPlastic
+  - WallRiveted
+  - WallSilver
+  - WallUranium
+  - WallVaultAlien
+  - WallWeb
+  - WallWood
+  - WallXenoborg
+  - WallXenoborgDiagonal
+
+- type: ksMappingFolder
+  id: KsMappingPower
+  name: ks-mapping-folder-power
+
+- type: ksMappingFolder
+  id: KsMappingPowerDistribution
+  name: ks-mapping-folder-powerdistribution
+  parent: KsMappingPower
+
+- type: ksMappingFolder
+  id: KsMappingPowerTeg
+  name: ks-mapping-folder-powerteg
+  parent: KsMappingPower
+  entities:
+  - TegCenter
+  - TegCirculator
+
+- type: ksMappingFolder
+  id: KsMappingPowerAme
+  name: ks-mapping-folder-powerame
+  parent: KsMappingPower
+  entities:
+  - AmeController
+  - AmeControllerUnanchored
+  - AmeJar
+  - AmeShielding
+
+- type: ksMappingFolder
+  id: KsMappingPowerSingularity
+  name: ks-mapping-folder-powersingularity
+  parent: KsMappingPower
+  entities:
+  - Emitter
+  - SingularityGenerator
+
+- type: ksMappingFolder
+  id: KsMappingPowerTesla
+  name: ks-mapping-folder-powertesla
+  parent: KsMappingPower
+  entities:
+  - ContainmentFieldGenerator
+  - Emitter
+  - TeslaCoil
+  - TeslaGenerator
+  - TeslaGroundingRod
+
+- type: ksMappingFolder
+  id: KsMappingPowerPacman
+  name: ks-mapping-folder-powerpacman
+  parent: KsMappingPower
+  entities:
+  - JugWeldingFuel
+  - PortableGeneratorJrPacman
+  - PortableGeneratorPacman
+  - PortableGeneratorSuperPacman
+  - SheetPlasma
+  - SheetUranium
+  - WeldingFuelTankFull
+
+- type: ksMappingFolder
+  id: KsMappingPowerRtg
+  name: ks-mapping-folder-powerrtg
+  parent: KsMappingPower
+  entities:
+  - GeneratorRTG
+  - GeneratorRTGDamaged
+
+- type: ksMappingFolder
+  id: KsMappingPowerTurbine
+  name: ks-mapping-folder-powerturbine
+  parent: KsMappingPower
+  entities:
+  - BananiumReactorFuelRod
+  - BaseNuclearReactor
+  - BaseReactorFuelRod
+  - BaseReactorGasChannel
+  - BaseReactorHeatExchanger
+  - BaseReactorPart
+  - BohrumReactorControlRod
+  - BrassReactorGasChannel
+  - BrassReactorHeatExchanger
+  - CerenkiteReactorFuelRod
+  - NuclearReactorAlignment
+  - PlutoniumReactorFuelRod
+  - ReactorComponent
+  - SteelReactorGasChannel
+  - SteelReactorHeatExchanger
+  - Turbine
+  - UraniumReactorFuelRod
+
+- type: ksMappingFolder
+  id: KsMappingPowerOther
+  name: ks-mapping-folder-powerother
+  parent: KsMappingPower
+  entities:
+  - BaseGeneratorWallmountFrame
+  - GeneratorBasic
+  - GeneratorBasic15kW
+  - GeneratorWallmountAPU
+  - GeneratorWallmountAPULV
+  - GeneratorWallmountBasic
+  - SolarAssembly
+  - SolarPanel
+  - SolarPanelBasePhysSprite
+  - SolarPanelBroken
+  - SolarPanelPlasma
+  - SolarPanelPlasmaBroken
+  - SolarPanelUranium
+  - SolarPanelUraniumBroken
+  - SolarTracker
+
+- type: ksMappingFolder
+  id: KsMappingAtmos
+  name: ks-mapping-folder-atmos
+  entities:
+  - AtmosDeviceFanDirectional
+  - AtmosDeviceFanTiny
+  - BaseGasCondenser
+  - GasPort
+  - GasPressureRegulator
+  - GasPressureRegulatorAlt1
+  - GasPressureRegulatorAlt2
+  - GasRecycler
+  - ComputerAtmosMonitoring
+  - GasCanister
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessService
+  name: ks-mapping-folder-airlockaccessservice
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockServiceGlassLocked
+  - AirlockServiceLocked
+  - AirlockMaintServiceLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessLawyer
+  name: ks-mapping-folder-airlockaccesslawyer
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockLawyerGlassLocked
+  - AirlockLawyerLocked
+  - AirlockMaintLawyerLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessTheatre
+  name: ks-mapping-folder-airlockaccesstheatre
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockTheatreGlassLocked
+  - AirlockTheatreLocked
+  - AirlockMaintTheatreLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessServiceTheatre
+  name: ks-mapping-folder-airlockaccessservicetheatre
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockServiceTheatreGlassLocked
+  - AirlockServiceTheatreLocked
+  - AirlockMaintServiceTheatreLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessChapel
+  name: ks-mapping-folder-airlockaccesschapel
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockChapelGlassLocked
+  - AirlockChapelLocked
+  - AirlockChapelStandardGlassLocked
+  - AirlockMaintChapelLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessJanitor
+  name: ks-mapping-folder-airlockaccessjanitor
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockJanitorGlassLocked
+  - AirlockJanitorLocked
+  - AirlockMaintJanitorLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessKitchen
+  name: ks-mapping-folder-airlockaccesskitchen
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockFreezerLocked
+  - AirlockKitchenGlassLocked
+  - AirlockKitchenLocked
+  - AirlockMaintKitchenLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessBar
+  name: ks-mapping-folder-airlockaccessbar
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockBarGlassLocked
+  - AirlockBarLocked
+  - AirlockMaintBarLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessBarKitchen
+  name: ks-mapping-folder-airlockaccessbarkitchen
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockBarKitchenGlassLocked
+  - AirlockBarKitchenLocked
+  - AirlockMaintBarKitchenLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessHydroponics
+  name: ks-mapping-folder-airlockaccesshydroponics
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockFreezerHydroponicsLocked
+  - AirlockHydroGlassLocked
+  - AirlockHydroponicsLocked
+  - AirlockMaintHydroLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessExternal
+  name: ks-mapping-folder-airlockaccessexternal
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockEVAGlassLocked
+  - AirlockEVALocked
+  - AirlockExternalGlassLocked
+  - AirlockExternalGlassShuttleArrivals
+  - AirlockExternalGlassShuttleEmergencyLocked
+  - AirlockExternalGlassShuttleEscape
+  - AirlockExternalGlassShuttleLocked
+  - AirlockExternalLocked
+  - AirlockExternalShuttleLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessCargo
+  name: ks-mapping-folder-airlockaccesscargo
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockCargoGlassLocked
+  - AirlockCargoLocked
+  - AirlockExternalCargoLocked
+  - AirlockExternalGlassCargoLocked
+  - AirlockMaintCargoLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessEngineering
+  name: ks-mapping-folder-airlockaccessengineering
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockEngineeringGlassLocked
+  - AirlockEngineeringLocked
+  - AirlockExternalEngineeringLocked
+  - AirlockExternalGlassEngineeringLocked
+  - AirlockMaintEngiLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessCommand
+  name: ks-mapping-folder-airlockaccesscommand
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockCommandGlassLocked
+  - AirlockCommandLocked
+  - AirlockExternalCommandLocked
+  - AirlockExternalGlassCommandLocked
+  - HighSecCommandLocked
+  - AirlockMaintCommandLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessAtmospherics
+  name: ks-mapping-folder-airlockaccessatmospherics
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockAtmosphericsGlassLocked
+  - AirlockAtmosphericsLocked
+  - AirlockExternalAtmosphericsLocked
+  - AirlockExternalGlassAtmosphericsLocked
+  - AirlockMaintAtmoLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessSyndicateAgent
+  name: ks-mapping-folder-airlockaccesssyndicateagent
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockExternalGlassShuttleSyndicateLocked
+  - AirlockExternalGlassSyndicateLocked
+  - AirlockExternalShuttleSyndicateLocked
+  - AirlockExternalSyndicateLocked
+  - AirlockHatchSyndicateLocked
+  - AirlockSyndicateGlassLocked
+  - AirlockSyndicateLocked
+  - AirlockMaintSyndieLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessNukeop
+  name: ks-mapping-folder-airlockaccessnukeop
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockExternalGlassNukeopLocked
+  - AirlockExternalGlassShuttleNukeopLocked
+  - AirlockExternalNukeopLocked
+  - AirlockExternalShuttleNukeopLocked
+  - AirlockSyndicateNukeopGlassLocked
+  - AirlockSyndicateNukeopLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessKitchenHydroponics
+  name: ks-mapping-folder-airlockaccesskitchenhydroponics
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockFreezerKitchenHydroLocked
+  - AirlockMaintKitchenHydroLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessSalvage
+  name: ks-mapping-folder-airlockaccesssalvage
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockMiningGlassLocked
+  - AirlockMiningLocked
+  - AirlockSalvageGlassLocked
+  - AirlockSalvageLocked
+  - AirlockMaintSalvageLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessMedical
+  name: ks-mapping-folder-airlockaccessmedical
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockMedicalGlassLocked
+  - AirlockMedicalLocked
+  - AirlockVirologyGlassLocked
+  - AirlockVirologyLocked
+  - AirlockMaintMedLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessChemistry
+  name: ks-mapping-folder-airlockaccesschemistry
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockChemistryGlassLocked
+  - AirlockChemistryLocked
+  - AirlockMaintChemLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessMorgue
+  name: ks-mapping-folder-airlockaccessmorgue
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockMedicalMorgueGlassLocked
+  - AirlockMedicalMorgueLocked
+  - AirlockMedicalMorgueMaintLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessResearch
+  name: ks-mapping-folder-airlockaccessresearch
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockScienceGlassLocked
+  - AirlockScienceLocked
+  - AirlockMaintRnDLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessMedicalResearch
+  name: ks-mapping-folder-airlockaccessmedicalresearch
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockMedicalScienceGlassLocked
+  - AirlockMedicalScienceLocked
+  - AirlockMaintRnDMedLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessCentralCommand
+  name: ks-mapping-folder-airlockaccesscentralcommand
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockCentralCommandGlassLocked
+  - AirlockCentralCommandLocked
+  - HighSecCentralCommandLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessCaptain
+  name: ks-mapping-folder-airlockaccesscaptain
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockCaptainGlassLocked
+  - AirlockCaptainLocked
+  - HighSecCaptainLocked
+  - AirlockMaintCaptainLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessChiefMedicalOfficer
+  name: ks-mapping-folder-airlockaccesschiefmedicalofficer
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockChiefMedicalOfficerGlassLocked
+  - AirlockChiefMedicalOfficerLocked
+  - AirlockMaintChiefMedicalOfficerLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessChiefEngineer
+  name: ks-mapping-folder-airlockaccesschiefengineer
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockChiefEngineerGlassLocked
+  - AirlockChiefEngineerLocked
+  - AirlockMaintChiefEngineerLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessHeadOfSecurity
+  name: ks-mapping-folder-airlockaccessheadofsecurity
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockHeadOfSecurityGlassLocked
+  - AirlockHeadOfSecurityLocked
+  - AirlockMaintHeadOfSecurityLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessResearchDirector
+  name: ks-mapping-folder-airlockaccessresearchdirector
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockResearchDirectorGlassLocked
+  - AirlockResearchDirectorLocked
+  - AirlockMaintResearchDirectorLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessHeadOfPersonnel
+  name: ks-mapping-folder-airlockaccessheadofpersonnel
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockHeadOfPersonnelGlassLocked
+  - AirlockHeadOfPersonnelLocked
+  - AirlockMaintHOPLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessQuartermaster
+  name: ks-mapping-folder-airlockaccessquartermaster
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockQuartermasterGlassLocked
+  - AirlockQuartermasterLocked
+  - AirlockMaintQuartermasterLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessSecurity
+  name: ks-mapping-folder-airlockaccesssecurity
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockSecurityGlassLocked
+  - AirlockSecurityLocked
+  - AirlockMaintSecLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessDetective
+  name: ks-mapping-folder-airlockaccessdetective
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockDetectiveGlassLocked
+  - AirlockDetectiveLocked
+  - AirlockMaintDetectiveLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessBrig
+  name: ks-mapping-folder-airlockaccessbrig
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockBrigGlassLocked
+  - AirlockBrigLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessSecurityLawyer
+  name: ks-mapping-folder-airlockaccesssecuritylawyer
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockSecurityLawyerGlassLocked
+  - AirlockSecurityLawyerLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessArmory
+  name: ks-mapping-folder-airlockaccessarmory
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockArmoryGlassLocked
+  - AirlockArmoryLocked
+  - HighSecArmoryLocked
+  - AirlockMaintArmoryLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessVault
+  name: ks-mapping-folder-airlockaccessvault
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockVaultLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessMaintenance
+  name: ks-mapping-folder-airlockaccessmaintenance
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockHatchMaintenanceLocked
+  - AirlockMaintGlassLocked
+  - AirlockMaintLocked
+  - AirlockXenoMaintLocked
+
+- type: ksMappingFolder
+  id: KsMappingAirlockAccessXenoborg
+  name: ks-mapping-folder-airlockaccessxenoborg
+  parent: KsMappingAirlocks
+  entities:
+  - AirlockGlassShuttleXenoborgLocked
+  - AirlockXenoborgLocked
+- type: ksMappingFolder
+  id: KsMappingPowerApc
+  name: ks-mapping-folder-powerapc
+  parent: KsMappingPowerDistribution
+  entities:
+  - APCBasic
+  - APCConstructed
+  - APCHighCapacity
+  - APCHyperCapacity
+  - APCSuperCapacity
+  - APCXenoborg
+  - BaseAPC
+
+- type: ksMappingFolder
+  id: KsMappingPowerSubstations
+  name: ks-mapping-folder-powersubstations
+  parent: KsMappingPowerDistribution
+  entities:
+  - BaseSubstationWall
+  - BaseSubstationWallFrame
+  - SubstationBasic
+  - SubstationBasicEmpty
+  - SubstationWallBasic
+
+- type: ksMappingFolder
+  id: KsMappingPowerSmes
+  name: ks-mapping-folder-powersmes
+  parent: KsMappingPowerDistribution
+  entities:
+  - SMESAdvanced
+  - SMESAdvancedEmpty
+  - SMESBasic
+  - SMESBasicEmpty
+
+- type: ksMappingFolder
+  id: KsMappingPowerCables
+  name: ks-mapping-folder-powercables
+  parent: KsMappingPowerDistribution
+  entities:
+  - CableApcExtension
+  - CableHV
+  - CableMV
+  - CableTerminal
+
+- type: ksMappingFolder
+  id: KsMappingPowerChargers
+  name: ks-mapping-folder-powerchargers
+  parent: KsMappingPowerDistribution
+  entities:
+  - BorgCharger
+  - BorgChargerXenoborg
+  - PowerCageRecharger
+  - PowerCellRecharger
+  - TurboItemRecharger
+  - WallWeaponCapacitorRecharger
+  - WeaponCapacitorRecharger
+
+- type: ksMappingFolder
+  id: KsMappingPowerAccelerator
+  name: ks-mapping-folder-poweraccelerator
+  parent: KsMappingPowerSingularity
+  entities:
+  - ParticleAcceleratorControlBox
+  - ParticleAcceleratorControlBoxUnfinished
+  - ParticleAcceleratorEmitterFore
+  - ParticleAcceleratorEmitterForeUnfinished
+  - ParticleAcceleratorEmitterPort
+  - ParticleAcceleratorEmitterPortUnfinished
+  - ParticleAcceleratorEmitterStarboard
+  - ParticleAcceleratorEmitterStarboardUnfinished
+  - ParticleAcceleratorEndCap
+  - ParticleAcceleratorEndCapUnfinished
+  - ParticleAcceleratorFuelChamber
+  - ParticleAcceleratorFuelChamberUnfinished
+  - ParticleAcceleratorPowerBox
+  - ParticleAcceleratorPowerBoxUnfinished
+
+- type: ksMappingFolder
+  id: KsMappingPowerCollectors
+  name: ks-mapping-folder-powercollectors
+  parent: KsMappingPowerSingularity
+  entities:
+  - PlasmaTank
+  - PlasmaTankFilled
+  - RadiationCollector
+  - RadiationCollectorFullTank
+  - RadiationCollectorNoTank
+
+- type: ksMappingFolder
+  id: KsMappingPowerContainment
+  name: ks-mapping-folder-powercontainment
+  parent: KsMappingPowerSingularity
+  entities:
+  - ContainmentFieldGenerator
+
+- type: ksMappingFolder
+  id: KsMappingAtmosPipes
+  name: ks-mapping-folder-atmospipes
+  parent: KsMappingAtmos
+  entities:
+  - GasPipeBend
+  - GasPipeBendAlt1
+  - GasPipeBendAlt2
+  - GasPipeBroken
+  - GasPipeFourway
+  - GasPipeFourwayAlt1
+  - GasPipeFourwayAlt2
+  - GasPipeHalf
+  - GasPipeHalfAlt1
+  - GasPipeHalfAlt2
+  - GasPipeManifold
+  - GasPipeSensor
+  - GasPipeSensorAlt1
+  - GasPipeSensorAlt2
+  - GasPipeSensorDistribution
+  - GasPipeSensorDistributionAlt1
+  - GasPipeSensorDistributionAlt2
+  - GasPipeSensorMixedAir
+  - GasPipeSensorMixedAirAlt1
+  - GasPipeSensorMixedAirAlt2
+  - GasPipeSensorTEGCold
+  - GasPipeSensorTEGColdAlt1
+  - GasPipeSensorTEGColdAlt2
+  - GasPipeSensorTEGHot
+  - GasPipeSensorTEGHotAlt1
+  - GasPipeSensorTEGHotAlt2
+  - GasPipeSensorWaste
+  - GasPipeSensorWasteAlt1
+  - GasPipeSensorWasteAlt2
+  - GasPipeStraight
+  - GasPipeStraightAlt1
+  - GasPipeStraightAlt2
+  - GasPipeTJunction
+  - GasPipeTJunctionAlt1
+  - GasPipeTJunctionAlt2
+
+- type: ksMappingFolder
+  id: KsMappingAtmosMiners
+  name: ks-mapping-folder-atmosminers
+  parent: KsMappingAtmos
+  entities:
+  - GasMinerAmmonia
+  - GasMinerCarbonDioxide
+  - GasMinerFrezon
+  - GasMinerNitrogen
+  - GasMinerNitrogenStation
+  - GasMinerNitrogenStationLarge
+  - GasMinerNitrousOxide
+  - GasMinerOxygen
+  - GasMinerOxygenStation
+  - GasMinerOxygenStationLarge
+  - GasMinerPlasma
+  - GasMinerTritium
+  - GasMinerWaterVapor
+
+- type: ksMappingFolder
+  id: KsMappingAtmosAlarms
+  name: ks-mapping-folder-atmosalarms
+  parent: KsMappingAtmos
+  entities:
+  - AirAlarmFreezer
+  - AirAlarmVox
+  - AirSensor
+  - AirSensorAssembly
+  - AirSensorFreezer
+  - AirSensorVox
+  - FireSensorAssembly
+  - AirAlarm
+  - AirAlarmAssembly
+  - AirAlarmAssemblyXeno
+  - AirAlarmXeno
+  - FireAlarm
+  - FireAlarmAssembly
+  - FireAlarmAssemblyXeno
+  - FireAlarmXeno
+
+- type: ksMappingFolder
+  id: KsMappingAtmosVents
+  name: ks-mapping-folder-atmosvents
+  parent: KsMappingAtmos
+  entities:
+  - GasDualPortVentPump
+  - GasPassiveVent
+  - GasVentPump
+  - GasVentPumpFreezer
+  - GasVentPumpVox
+  - GasVentScrubber
+  - GasVentScrubberFreezer
+  - GasVentScrubberVox
+  - PortableScrubber
+
+- type: ksMappingFolder
+  id: KsMappingWallReinforced
+  name: ks-mapping-folder-wallreinforced
+  parent: KsMappingWalls
+  entities:
+  - WallReinforced
+  - WallReinforcedChitin
+  - WallReinforcedDiagonal
+  - WallReinforcedRust
+  - KsFieldWallReinforced
+
+- type: ksMappingFolder
+  id: KsMappingWallPlastitanium
+  name: ks-mapping-folder-wallplastitanium
+  parent: KsMappingWalls
+  entities:
+  - WallPlastitanium
+  - WallPlastitaniumDiagonal
+  - WallPlastitaniumDiagonalIndestructible
+  - WallPlastitaniumIndestructible
+
+- type: ksMappingFolder
+  id: KsMappingWallShuttle
+  name: ks-mapping-folder-wallshuttle
+  parent: KsMappingWalls
+  entities:
+  - WallShuttle
+  - WallShuttleDiagonal
+
+- type: ksMappingFolder
+  id: KsMappingWallSolid
+  name: ks-mapping-folder-wallsolid
+  parent: KsMappingWalls
+  entities:
+  - WallSolid
+  - WallSolidChitin
+  - WallSolidDiagonal
+  - WallSolidRust
+  - KsWallSolidBunker
+  - KsWallSolidConcrete
+  - KsWallSolidConcreteGrey
+  - KsWallSolidDungeon
+  - KsWallSolidPrison
+  - KsWallSolidVault
+
+- type: ksMappingFolder
+  id: KsMappingWallMasonry
+  name: ks-mapping-folder-wallmasonry
+  parent: KsMappingWalls
+  entities:
+  - WallAndesiteCobblebrick
+  - WallAsteroidCobblebrick
+  - WallBasaltCobblebrick
+  - WallBrick
+  - WallChromiteCobblebrick
+  - WallCobblebrick
+  - WallIronsandCobblebrick
+  - WallSandCobblebrick
+  - WallSandstone
+  - WallSnowCobblebrick
+  - WallVaultSandstone
+
+- type: ksMappingFolder
+  id: KsMappingAtmosValves
+  name: ks-mapping-folder-atmosvalves
+  parent: KsMappingAtmos
+  entities:
+  - GasPassiveGate
+  - GasPassiveGateAlt1
+  - GasPassiveGateAlt2
+  - GasValve
+  - GasValveAlt1
+  - GasValveAlt2
+  - PressureControlledValve
+  - SignalControlledValve
+  - SignalControlledValveAlt1
+  - SignalControlledValveAlt2
+
+- type: ksMappingFolder
+  id: KsMappingAtmosPumps
+  name: ks-mapping-folder-atmospumps
+  parent: KsMappingAtmos
+  entities:
+  - GasOutletInjector
+  - GasPressurePump
+  - GasPressurePumpAlt1
+  - GasPressurePumpAlt2
+  - GasVolumePump
+  - GasVolumePumpAlt1
+  - GasVolumePumpAlt2
+
+- type: ksMappingFolder
+  id: KsMappingAtmosMixers
+  name: ks-mapping-folder-atmosmixers
+  parent: KsMappingAtmos
+  entities:
+  - GasFilter
+  - GasFilterFlipped
+  - GasMixer
+  - GasMixerFlipped
+  - MolarMixer
+  - MolarMixerFlipped
+
+- type: ksMappingFolder
+  id: KsMappingAtmosTemperature
+  name: ks-mapping-folder-atmostemperature
+  parent: KsMappingAtmos
+  entities:
+  - GasThermoMachineFreezer
+  - GasThermoMachineFreezerEnabled
+  - GasThermoMachineHeater
+  - GasThermoMachineHeaterEnabled
+  - GasThermoMachineHellfireFreezer
+  - GasThermoMachineHellfireHeater
+  - HeatExchanger
+  - HeatExchangerBend
+  - SpaceHeater
+  - SpaceHeaterAnchored
+  - SpaceHeaterEnabled
+
