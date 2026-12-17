@@ -17,14 +17,28 @@ public sealed partial class KsLimbVisibilityComponent : Component
     public Dictionary<ProtoId<OrganCategoryPrototype>, List<string>> CoveredBy = new();
 
     /// <summary>
-    ///     Said of a limb that is there; takes <c>part</c> and <c>organ</c>, what fills it.
+    ///     Said of a limb that is a body part; takes <c>target</c> and <c>part</c>, the limb with its species.
     /// </summary>
     [DataField]
     public LocId PresentMessage = "ks-body-component-limb-present";
 
     /// <summary>
-    ///     Prefix of a limb's name, before its category's id.
+    ///     Said of something standing in for a limb, as a chainsaw for an arm; takes <c>target</c>, <c>organ</c>,
+    ///         what fills it, and <c>part</c>, the limb.
     /// </summary>
     [DataField]
-    public string PartLabelPrefix = "ks-body-part-";
+    public LocId StandInMessage = "ks-body-component-limb-stand-in";
+
+    /// <summary>
+    ///     Prefix of a limb's name, before its category's id; the name takes <c>species</c>, or "none".
+    /// </summary>
+    [DataField]
+    public string LimbLabelPrefix = "ks-body-limb-";
+
+    /// <summary>
+    ///     Prefix of a species' name for its limbs, before the markings group of the limb's organ.
+    ///         A group with no name here leaves the species out.
+    /// </summary>
+    [DataField]
+    public string SpeciesLabelPrefix = "ks-body-species-";
 }

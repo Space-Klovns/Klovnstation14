@@ -6,6 +6,7 @@ using Content.Server.Construction;
 using Content.Shared._KS14.Klovnmed;
 using Content.Shared._KS14.Klovnmed.Dismemberment;
 using Content.Shared._KS14.Klovnmed.ItemLimb;
+using Content.Shared.Administration.Systems;
 using Content.Shared.Body;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Inventory;
@@ -319,6 +320,33 @@ public sealed class KsItemLimbTest : InteractionTest
 
         await MoveTo(patient, new Vector2(-2f, 0f));
         Assert.That(Piercing(standing), Is.Zero, "walking into someone standing shouldn't hurt them");
+    }
+
+    /// <summary>
+    ///     Rejuvenating regrows what is missing, but not what an item limb stands in for, and nothing on the item.
+    /// </summary>
+    [Test]
+    public async Task RejuvenatingLeavesItemLimbsAlone()
+    {
+        var patient = await SpawnPatient();
+        await RemoveOrgan(patient, "LegRight");
+        await RemoveOrgan(patient, "ArmLeft");
+
+        var spear = await Attach(patient, Spear);
+        var chainsaw = await Attach(patient, "Chainsaw");
+        await RemoveOrgan(patient, "HandRight"); // after, or the spear would go on as this hand
+
+        await Server.WaitPost(() => SEntMan.System<RejuvenateSystem>().PerformRejuvenate(patient));
+        await RunTicks(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Organ(patient, "LegRight"), Is.EqualTo(spear), "the spear should stay the right leg");
+            Assert.That(Organ(patient, "FootRight"), Is.Null, "no foot should grow on a spear leg");
+            Assert.That(Organ(patient, "ArmLeft"), Is.EqualTo(chainsaw), "the chainsaw should stay the left arm");
+            Assert.That(Organ(patient, "HandLeft"), Is.Null, "no hand should grow on a chainsaw arm");
+            Assert.That(Organ(patient, "HandRight"), Is.Not.Null, "a hand missing from a real arm should grow back");
+        });
     }
 
     private async Task<EntityUid> SpawnPatient()

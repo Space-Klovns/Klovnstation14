@@ -58,16 +58,40 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
         args.Verbs.Add(new AlternativeVerb
         {
             Priority = 10, // the alt-click itself
-            Act = () =>
-            {
-                entity.Comp.LastGroup = null;
-                Open(entity, userUid);
-            },
+            Act = () => OpenFromVerb(entity, userUid),
             Text = Loc.GetString(entity.Comp.Loc),
-            // In the right-click menu, under Examine and in plain text, rather than with the italic alt-click verbs.
-            Category = VerbCategory.Examine,
-            TextStyleClass = Verb.DefaultTextStyleClass,
+            // The right-click menu shows the examine verb below instead.
+            KsHiddenInMenu = true,
         });
+    }
+
+    [SubscribeLocalEvent]
+    private void OnGetExamineVerb(Entity<ConstructionEdgeDialogueComponent> entity, ref GetVerbsEvent<ExamineVerb> args)
+    {
+        if (!args.CanAccess ||
+            !args.CanComplexInteract ||
+            !args.CanInteract ||
+            GetOptions(entity, args.User).Options.Count == 0)
+        {
+            return;
+        }
+
+        var userUid = args.User;
+        args.Verbs.Add(new ExamineVerb
+        {
+            // Below Examine's 10, and with no category, so it is the entry straight after Examine in the menu.
+            Priority = 9,
+            Act = () => OpenFromVerb(entity, userUid),
+            Text = Loc.GetString(entity.Comp.Loc),
+            ShowOnExamineTooltip = false,
+            CloseMenu = true,
+        });
+    }
+
+    private void OpenFromVerb(Entity<ConstructionEdgeDialogueComponent> entity, EntityUid userUid)
+    {
+        entity.Comp.LastGroup = null;
+        Open(entity, userUid);
     }
 
     /// <param name="openGroup">The group to open the menu at, if it still has anything to pick.</param>
