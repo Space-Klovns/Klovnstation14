@@ -3,10 +3,10 @@
   parent: GasBinaryBase
   id: !type:CreateVariants
     values: [ KsThresholdGate, KsThresholdGateAlt1, KsThresholdGateAlt2 ]
-  name: threshold gate
-  description: A gate that lets gas and liquid through, one way, while its input is within the temperature limits and at or above the pressure you set, or either one of them.
   categories: !type:CreateVariants
     sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
+  name: threshold gate
+  description: A gate that lets gas and liquid through, one way, while its input is within the temperature limits and at or above the pressure you set, or either one of them.
   placement:
     mode: AlignAtmosPipeLayers
   components:

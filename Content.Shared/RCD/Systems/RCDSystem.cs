@@ -48,6 +48,7 @@ public sealed partial class RCDSystem : EntitySystem
     [Dependency] private _KS14.Speczones.SharedSpeczoneSystem _speczoneSystem = default!; // KS14
     [Dependency] private _KS14.Tiles.KsBuildGridSystem _ksBuildGrid = default!; // KS14
     [Dependency] private EntityWhitelistSystem _entityWhitelist = default!; // KS14: liquid pump source whitelist
+    [Dependency] private _KS14.Atmos.Piping.KsPipeNodePrototypeSystem _pipeNodePrototype = default!; // KS14: pipe nodes the client can see
     [Dependency] private INetManager _net = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private ITileDefinitionManager _tileDefMan = default!;
@@ -608,7 +609,7 @@ public sealed partial class RCDSystem : EntitySystem
         {
             case RcdMode.ConstructTile:
             case RcdMode.ConstructObject:
-                return IsConstructionLocationValid(uid, component, gridUid, mapGrid, tile, position, direction, user, popMsgs, pipeLayer); // KS14: pipeLayer
+                return IsConstructionLocationValid(uid, component, gridUid, mapGrid, tile, position, direction, user, popMsgs, pipeLayer /* KS14: layer being placed */);
             case RcdMode.Deconstruct:
                 return IsDeconstructionStillValid(uid, component, tile, target, user, popMsgs); // Starlight Edit: Added ``component``
         }
@@ -717,22 +718,20 @@ public sealed partial class RCDSystem : EntitySystem
             _ => AtmosPipeLayer.Primary,
         };
         var constructionProtoId = ResolveConstructionPrototype(component, prototype, selectedLayer);
-        NodeContainerComponent? constructionNodeContainer = null;
-        var isPipePlacement = constructionProtoId != null
-            && ProtoMan.TryIndex<EntityPrototype>(constructionProtoId, out var constructionEntityProto)
-            && HasPipeNodes(constructionEntityProto, out constructionNodeContainer);
+        // Node containers are server-only, so read the nodes from the prototype: the client's ghost must agree with the server.
+        var constructionPipeNodes = constructionProtoId != null
+            ? _pipeNodePrototype.GetPrototypeNodes(constructionProtoId)
+            : [];
+        var isPipePlacement = constructionPipeNodes.Count > 0;
 
         if (isPipePlacement)
         {
             var rotation = GetConstructionRotation(uid, prototype, direction);
-            foreach (var node in constructionNodeContainer!.Nodes.Values)
+            foreach (var pipeNode in constructionPipeNodes)
             {
-                if (node is not IPipeNode pipeNode)
-                    continue;
-
                 var proposed = new PipeRestrictOverlapSystem.ProposedPipe(
                     pipeNode.Direction,
-                    GetProposedPipeLayer(prototype, selectedLayer, pipeNode),
+                    prototype.HasLayers ? selectedLayer : pipeNode.Layer,
                     pipeNode.Kind,
                     rotation);
 
@@ -745,7 +744,7 @@ public sealed partial class RCDSystem : EntitySystem
                     continue;
 
                 if (popMsgs)
-                    _popup.PopupClient(KsPopupMessage.Create /* KS14: localize popups on the recipient */("rcd-component-cannot-build-on-occupied-tile-message"), uid, user);
+                    _popup.PopupEntity(KsPopupMessage.Create("rcd-component-cannot-build-on-occupied-tile-message"), uid, user);
 
                 return false;
             }
@@ -972,19 +971,6 @@ public sealed partial class RCDSystem : EntitySystem
         return prototype.HasLayers ? selectedLayer : pipeNode.Layer;
     }
 
-    private bool HasPipeNodes(EntityPrototype prototype, out NodeContainerComponent? nodeContainer)
-    {
-        if (!prototype.TryGetComponent<NodeContainerComponent>(out nodeContainer, _entityManager.ComponentFactory))
-            return false;
-
-        foreach (var node in nodeContainer.Nodes.Values)
-        {
-            if (node is IPipeNode)
-                return true;
-        }
-
-        return false;
-    }
     // KS14 end
 
     private void FinalizeRCDOperation(EntityUid uid, RCDComponent component, EntityUid gridUid, MapGridComponent mapGrid, TileRef tile, Vector2i position, Direction direction, AtmosPipeLayer layer /* KS14: layer carried by the operation */, EntityUid? target, EntityUid user)

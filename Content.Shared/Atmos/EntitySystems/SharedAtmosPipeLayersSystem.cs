@@ -223,6 +223,8 @@ public abstract partial class SharedAtmosPipeLayersSystem : EntitySystem
         }
     }
 
+    // KS14: removed TryGetAlternativePrototype, layers are variant collections (upstream PR 44507)
+
     /// <summary>
     /// Checks a player entity's hands to see if they are holding a tool with a specified quality
     /// </summary>

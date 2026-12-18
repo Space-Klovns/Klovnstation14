@@ -53,6 +53,12 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
 
     private EntityCoordinates _mouseCoordsRaw = default;
     private AtmosPipeLayer _currentLayer = AtmosPipeLayer.Primary; // KS14: per placement instance, not static
+    // KS14 start: throttle eye rotation resends
+    private static readonly TimeSpan EyeRotationResendInterval = TimeSpan.FromSeconds(0.5);
+    private float? _lastSentEyeRotation;
+    private TimeSpan _nextEyeRotationResend;
+    // KS14 end
+    /* private static float? _currentEyeRotation = null; */ // KS14: removed, the client compares against the server-confirmed rotation
     private Color _guideColor = new(0, 0, 0.5785f);
 
     public AlignRPDAtmosPipeLayers(PlacementManager pMan) : base(pMan)
@@ -260,8 +266,16 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
     {
         // KS14 start: keep sending until the server confirms the rotation, so a new RPD or a dropped early event still works
         var rotation = (float)eyeRotation.Theta;
-        if (rcd.LastKnownEyeRotation != rotation)
-            _entityNetwork.SendSystemNetworkMessage(new RPDEyeRotationEvent(_entityManager.GetNetEntity(heldEntity), rotation));
+        if (rcd.LastKnownEyeRotation == rotation)
+            return;
+
+        // Send a new rotation at once; repeat an unconfirmed one at most every EyeRotationResendInterval, not every frame.
+        if (_lastSentEyeRotation == rotation && _gameTiming.RealTime < _nextEyeRotationResend)
+            return;
+
+        _lastSentEyeRotation = rotation;
+        _nextEyeRotationResend = _gameTiming.RealTime + EyeRotationResendInterval;
+        _entityNetwork.SendSystemNetworkMessage(new RPDEyeRotationEvent(_entityManager.GetNetEntity(heldEntity), rotation));
         // KS14 end
     }
 
@@ -286,6 +300,10 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
         // Get the entity prototype ID for the target layer
         var newProtoId = altPrototypes[(int)layer];
 
+        // Setting CurrentTextures respawns the ghost, so only do it when the layer variant changes, not every frame
+        if (pManager.CurrentPermission.EntityType == newProtoId)
+            return;
+
         if (_protoManager.Resolve(newProtoId, out var newProto))
         {
             // KS14 end
@@ -296,20 +314,32 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
             if (newProto.TryGetComponent<SpriteComponent>(out var sprite, _entityManager.ComponentFactory))
             {
                 var textures = new List<IDirectionalTextureProvider>();
+                var layerColors = new List<Color>(); // KS14: tint each ghost layer like the real sprite
 
                 foreach (var spriteLayer in sprite.AllLayers)
                 {
                     if (spriteLayer.ActualRsi?.Path != null && spriteLayer.RsiState.Name != null)
+                    {
                         textures.Add(_spriteSystem.RsiStateLike(new SpriteSpecifier.Rsi(spriteLayer.ActualRsi.Path, spriteLayer.RsiState.Name)));
+                        layerColors.Add(spriteLayer.Color); // KS14
+                    }
                 }
 
                 pManager.CurrentTextures = textures;
 
-                // KS14 start: keep the placement ghost at the variant's sprite offset
+                // KS14 start: CurrentTextures rebuilds the ghost with NoRotation set and plain layers, so
+                // single-direction sprites (fluid ducts) stopped turning with the ghost and lost their tint.
+                // Restore what the variant's own sprite does.
                 if (pManager.CurrentPlacementOverlayEntity is { } overlayUid
                     && _entityManager.TryGetComponent<SpriteComponent>(overlayUid, out var overlaySprite))
                 {
-                    _spriteSystem.SetOffset((overlayUid, overlaySprite), sprite.Offset);
+                    Entity<SpriteComponent?> overlayEntity = (overlayUid, overlaySprite);
+                    _spriteSystem.SetOffset(overlayEntity, sprite.Offset);
+                    overlaySprite.NoRotation = sprite.NoRotation;
+                    for (var i = 0; i < layerColors.Count; i++)
+                    {
+                        _spriteSystem.LayerSetColor(overlayEntity, i, layerColors[i]);
+                    }
                 }
                 // KS14 end
             }
@@ -358,7 +388,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
         var target = screen.GetClickedEntity(_transformSystem.ToMapCoordinates(_mouseCoordsRaw));
 
         // Determine if the RCD operation is valid or not
-        if (!_rcdSystem.IsRCDOperationStillValid(heldEntity.Value, rcd, gridUid.Value, mapGrid, tile, posVector, target, player.Value, false, _currentLayer /* KS14: check overlap on the ghost's layer */))
+        if (!_rcdSystem.IsRCDOperationStillValid(heldEntity.Value, rcd, gridUid.Value, mapGrid, tile, posVector, pManager.Direction /* KS14: the ghost's direction, not the last one the server confirmed */, target, player.Value, false, _currentLayer /* KS14: check overlap on the ghost's layer */))
             return false;
 
         return true;

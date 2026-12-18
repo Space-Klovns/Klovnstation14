@@ -97,6 +97,8 @@ public sealed partial class ConstructionPrototype : IPrototype, IInheritingProto
     [DataField]
     public ProtoId<ConstructionPrototype>? Mirror { get; private set; }
 
+    // KS14: removed AlternativePrototypes, layers are variant collections (upstream PR 44507)
+
     public IReadOnlyList<IConstructionCondition> Conditions => _conditions;
 }
 

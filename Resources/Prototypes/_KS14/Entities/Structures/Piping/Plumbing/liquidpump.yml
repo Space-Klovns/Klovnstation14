@@ -2,10 +2,10 @@
   parent: PlumbingMachineBase
   id: !type:CreateVariants
     values: [ KsLiquidPump, KsLiquidPumpAlt1, KsLiquidPumpAlt2 ]
-  name: liquid pump
-  description: A pump that draws liquid from a source beneath it into the plumbing network.
   categories: !type:CreateVariants
     sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
+  name: liquid pump
+  description: A pump that draws liquid from a source beneath it into the plumbing network.
   components:
   - type: Sprite
     noRot: true

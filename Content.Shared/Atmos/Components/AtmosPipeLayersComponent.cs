@@ -56,6 +56,8 @@ public sealed partial class AtmosPipeLayersComponent : Component
     [DataField]
     public Dictionary<string, Dictionary<AtmosPipeLayer, string>> SpriteLayersRsiPaths = new();
 
+    // KS14: removed AlternativePrototypes, layers are variant collections (upstream PR 44507)
+
     /// <summary>
     /// The pipe layers of this entity cannot be changed when this value is true.
     /// </summary>

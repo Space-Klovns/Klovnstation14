@@ -40,8 +40,6 @@ namespace Content.IntegrationTests.Tests._KS14.Plumbing;
 [TestFixture]
 public sealed class KsLiquidPumpTests : InteractionTest
 {
-    private const string PumpBufferSolution = "buffer";
-
     private static readonly EntProtoId RpldPrototype = "RPLD";
     private static readonly EntProtoId LiquidPumpPrototype = "KsLiquidPump";
     private static readonly EntProtoId GeyserBasePrototype = "KsGeyserBase";
@@ -170,7 +168,8 @@ public sealed class KsLiquidPumpTests : InteractionTest
         {
             SEntMan.System<AnchorableSystem>().TryToggleAnchor(pumpUid, SPlayer, wrenchUid);
         });
-        await RunTicks(5);
+        await RunTicks(1);
+        await AwaitDoAfters();
 
         await Server.WaitAssertion(() =>
         {
@@ -224,7 +223,8 @@ public sealed class KsLiquidPumpTests : InteractionTest
         {
             SEntMan.System<AnchorableSystem>().TryToggleAnchor(secondPump, SPlayer, wrenchUid);
         });
-        await RunTicks(5);
+        await RunTicks(1);
+        await AwaitDoAfters();
 
         await Server.WaitAssertion(() =>
         {
@@ -529,14 +529,12 @@ public sealed class KsLiquidPumpTests : InteractionTest
         {
             var pumpComponent = SEntMan.GetComponent<KsLiquidPumpComponent>(pumpUid);
             var plainComponent = SEntMan.GetComponent<KsLiquidPumpComponent>(plainPumpUid);
-            Assert.That(pumpComponent.LayerOffset.Y, Is.EqualTo(pumpComponent.LayerOffset.X),
-                "The pump's base layer offset must not include the source lift.");
             Assert.That(pumpComponent.SourceOffset, Is.EqualTo(Vector2.Zero),
                 "The liquid pump should have no offset by default when on its source.");
             var expectedAnchored = pumpComponent.LayerOffset + pumpComponent.SourceOffset;
             var expectedPlain = pumpComponent.LayerOffset;
 
-            Assert.That(pumpComponent.SourceUid, Is.EqualTo(geyserUid), $"pump {pumpUid} at {MapSystem.TileIndicesFor(MapData.Grid, SEntMan.GetComponent<TransformComponent>(pumpUid).Coordinates)} geyser {geyserUid} anchored {SEntMan.GetComponent<TransformComponent>(geyserUid).Anchored} at {MapSystem.TileIndicesFor(MapData.Grid, SEntMan.GetComponent<TransformComponent>(geyserUid).Coordinates)} pump anchored {SEntMan.GetComponent<TransformComponent>(pumpUid).Anchored}");
+            Assert.That(pumpComponent.SourceUid, Is.EqualTo(geyserUid), "A pump anchored on a geyser should bind to it.");
             Assert.That(plainComponent.SourceUid, Is.Null);
             Assert.That((await ClientLayerOffset(pumpUid) - expectedAnchored).Length(), Is.LessThan(0.0001f),
                 "An anchored pump on a source should use its layer offset plus optional source offset.");

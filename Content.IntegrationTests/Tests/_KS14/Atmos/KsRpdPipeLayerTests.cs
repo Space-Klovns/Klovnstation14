@@ -77,6 +77,9 @@ public sealed class KsRpdPipeLayerTests : GameTest
                     {
                         Assert.That((int)layer, Is.LessThan(variants.Count),
                             $"{device} has no prototype for its {layer} layer, so the RPD builds it on the primary one.");
+                        if ((int)layer >= variants.Count)
+                            continue;
+
                         var layerPrototype = variants[(int)layer];
                         Assert.That(server.ProtoMan.Index(layerPrototype).TryGetComponent<AtmosPipeLayersComponent>(out var layerPipeLayers, factory));
                         Assert.That(layerPipeLayers!.CurrentPipeLayer, Is.EqualTo(layer), $"{layerPrototype} isn't on the {layer} layer.");

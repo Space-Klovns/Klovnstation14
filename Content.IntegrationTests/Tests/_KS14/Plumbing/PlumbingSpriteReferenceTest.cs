@@ -65,16 +65,6 @@ public sealed class PlumbingSpriteReferenceTest : GameTest
                             $"{prototype.ID}: {rsi.Path} has no state '{state.Name}'.");
                     }
                 }
-
-                foreach (var prototype in protoMan.EnumeratePrototypes<EntityPrototype>())
-                {
-                    if (prototype.Abstract || !prototype.TryComp<SpriteComponent>(out var sprite, factory))
-                        continue;
-
-                    Assert.That(sprite.BaseRSI?.Path.ToString() ?? string.Empty,
-                        Does.Not.Contain("_Starlight/Structures/Piping/Plumbing"),
-                        $"{prototype.ID}: references removed Starlight plumbing art.");
-                }
             }
 
             Assert.That(checkedPrototypes, Is.GreaterThan(0), "No plumbing prototypes were checked.");

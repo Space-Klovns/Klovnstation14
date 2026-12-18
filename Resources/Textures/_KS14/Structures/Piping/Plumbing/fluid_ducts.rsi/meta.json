@@ -1,68 +1,27 @@
 {
   "version": 1,
   "license": "CC-BY-SA-3.0",
-  "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/0797cd8b58f862b195b5843c502d5bfcae3742df/icons/obj/pipes_n_cables/hydrochem/fluid_ducts.dmi",
+  "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/0797cd8b58f862b195b5843c502d5bfcae3742df/icons/obj/pipes_n_cables/hydrochem/fluid_ducts.dmi. Directional states ductStraight, ductBend, ductTJunction and ductFourway are Klovnstation 14 additions derived from the nduct states in this file, rearranged for pipe layers (primary layer); not upstream TG.",
   "size": {
     "x": 32,
     "y": 32
   },
   "states": [
     {
-      "name": "nduct"
+      "name": "ductStraight",
+      "directions": 4
     },
     {
-      "name": "nduct_n"
+      "name": "ductBend",
+      "directions": 4
     },
     {
-      "name": "nduct_s"
+      "name": "ductTJunction",
+      "directions": 4
     },
     {
-      "name": "nduct_e"
-    },
-    {
-      "name": "nduct_w"
-    },
-    {
-      "name": "nduct_n_s"
-    },
-    {
-      "name": "nduct_e_w"
-    },
-    {
-      "name": "nduct_n_e"
-    },
-    {
-      "name": "nduct_s_w"
-    },
-    {
-      "name": "nduct_s_e"
-    },
-    {
-      "name": "nduct_n_w"
-    },
-    {
-      "name": "nduct_n_s_w"
-    },
-    {
-      "name": "nduct_n_s_e"
-    },
-    {
-      "name": "nduct_s_e_w"
-    },
-    {
-      "name": "nduct_n_e_w"
-    },
-    {
-      "name": "nduct_n_s_e_w"
-    },
-    {
-      "name": "ducts"
-    },
-    {
-      "name": "ducts_2"
-    },
-    {
-      "name": "ducts_3"
+      "name": "ductFourway",
+      "directions": 4
     }
   ]
 }

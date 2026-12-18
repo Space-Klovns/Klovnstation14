@@ -1,3 +1,7 @@
+# KS14 start: ported from upstream space-wizards/space-station-14 PR 44507 (pipe-layer variantization via
+# CreateVariants, AtmosPipeLayers.pipeLayer, AlignAtmosPipeLayers placement; the hand-written Alt1/Alt2 prototypes
+# and alt_layers.yml are gone). Prefer upstream's version of this file when merging; see Klovn/Docs/plumbing.md.
+# KS14 end
 - type: entity
   parent: GasPipeBase
   abstract: true

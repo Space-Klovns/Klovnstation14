@@ -93,7 +93,7 @@
       reagents:
       - ReagentId: Plasma
         Quantity: *volume
-      temperature: 1250
+      temperature: 550
   - type: Solution
     solution: *plasma_sol
   - type: KsScanDiscoverable

@@ -2,12 +2,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.IntegrationTests.Tests._KS14.Rcd;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.RCD;
 using Content.Shared.RCD.Components;
-using Content.Shared.Verbs;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -63,38 +63,19 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
 
     private static readonly EntProtoId StraightPipePrototype = "GasPipeStraight";
 
+    // Declared in DelayedPipePrototypes.
+    private readonly EntProtoId _delayedRpd = "KsTestDelayedRpd";
+
     private async Task SelectRpdRecipe(EntityUid rpdUid, EntProtoId prototype)
     {
         await Server.WaitPost(() =>
-        {
-            var component = SEntMan.GetComponent<RCDComponent>(rpdUid);
-            var settingId = component.AvailablePrototypes
-                .Single(id => ProtoMan.Index(id).Prototype == prototype.Id);
-            SEntMan.EventBus.RaiseLocalEvent(rpdUid, new RCDSystemMessage(settingId));
-        });
+            KsRcdTestHelpers.SelectRecipe(SEntMan, rpdUid, KsRcdTestHelpers.FindRecipe(SEntMan, ProtoMan, rpdUid, prototype)));
     }
 
     private async Task SetRpdMode(EntityUid rpdUid, RpdMode targetMode)
     {
-        await Server.WaitPost(() =>
-        {
-            var component = SEntMan.GetComponent<RCDComponent>(rpdUid);
-            for (var step = 0; step < 4 && component.CurrentMode != targetMode; step++)
-            {
-                var verbEvent = new GetVerbsEvent<UtilityVerb>(
-                    SPlayer, rpdUid, null, null,
-                    canInteract: true, canComplexInteract: true, canAccess: true,
-                    new List<VerbCategory>());
-                SEntMan.EventBus.RaiseLocalEvent(rpdUid, verbEvent, true);
-                Assert.That(verbEvent.Verbs, Is.Not.Empty, "The RPD has no switch-mode verb.");
-                verbEvent.Verbs.First().Act!.Invoke();
-            }
-
-            Assert.That(component.CurrentMode, Is.EqualTo(targetMode), "Could not switch the RPD to the target mode.");
-        });
+        await Server.WaitPost(() => KsRcdTestHelpers.SwitchToMode(SEntMan, SPlayer, rpdUid, targetMode));
     }
-
-    private static readonly Vector2 ClickOffset = new(0.4f, -0.4f);
 
     [Test]
     public async Task RpdPlacesPerpendicularStraightPipeOnSameTile()
@@ -148,6 +129,7 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
         await Server.WaitPost(() => existing = SEntMan.SpawnEntity(StraightPipePrototype, tile));
         await RunTicks(3);
 
+        var secondaryPipe = KsRcdTestHelpers.GetLayerVariant(ProtoMan, StraightPipePrototype, AtmosPipeLayer.Secondary);
         var before = new HashSet<EntityUid>();
         await Server.WaitPost(() => before.UnionWith(SEntMan.GetEntities()));
         await Interact(null, tile);
@@ -157,7 +139,7 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
             var added = SEntMan.GetEntities()
                 .Where(uid => !before.Contains(uid)
                     && SEntMan.TryGetComponent<MetaDataComponent>(uid, out var meta)
-                    && meta.EntityPrototype?.ID == "GasPipeStraightAlt1")
+                    && meta.EntityPrototype?.ID == secondaryPipe.Id)
                 .ToList();
             Assert.That(added, Has.Count.EqualTo(1),
                 "The RPD should place a pipe on the Secondary layer even when the Primary layer is occupied.");
@@ -200,8 +182,15 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
         });
     }
 
-    [Test]
-    public async Task RpdFreeModePlacesOnGhostLayerAndSyncsEyeRotation()
+    /// <summary>
+    ///     With the eye and the grid unrotated, a click toward the tile's north or east half builds on Secondary and
+    ///         one toward its south or west half on Tertiary.
+    /// </summary>
+    [TestCase(0.4f, 0f, AtmosPipeLayer.Secondary)]
+    [TestCase(0f, 0.4f, AtmosPipeLayer.Secondary)]
+    [TestCase(-0.4f, 0f, AtmosPipeLayer.Tertiary)]
+    [TestCase(0f, -0.4f, AtmosPipeLayer.Tertiary)]
+    public async Task RpdFreeModePlacesOnGhostLayerAndSyncsEyeRotation(float clickX, float clickY, AtmosPipeLayer expectedLayer)
     {
         var rpd = await PlaceInHands(RpdPrototype);
         var rpdUid = ToServer(rpd);
@@ -210,7 +199,7 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
 
         var tile = MapSystem.GridTileToLocal(MapData.Grid, MapData.Grid.Comp, new Vector2i(0, 1));
         await SetTile(PlatingRCD, SEntMan.GetNetCoordinates(tile), MapData.Grid);
-        var click = new EntityCoordinates(tile.EntityId, tile.Position + ClickOffset);
+        var click = new EntityCoordinates(tile.EntityId, tile.Position + new Vector2(clickX, clickY));
 
         await Client.WaitPost(() =>
         {
@@ -227,15 +216,7 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
                 "The client must receive the eye rotation the server accepted so it can stop resending it.");
         });
 
-        var diff = ClickOffset;
-        var angle = new Angle(diff);
-        var dir = (angle + Math.PI / 2).GetCardinalDir();
-        var expectedLayer = dir == Direction.North || dir == Direction.East
-            ? AtmosPipeLayer.Secondary
-            : AtmosPipeLayer.Tertiary;
-        var expectedProto = new EntProtoId(expectedLayer == AtmosPipeLayer.Secondary
-            ? "GasPipeStraightAlt1"
-            : "GasPipeStraightAlt2");
+        var expectedProto = KsRcdTestHelpers.GetLayerVariant(ProtoMan, StraightPipePrototype, expectedLayer);
 
         var before = new HashSet<EntityUid>();
         await Server.WaitPost(() => before.UnionWith(SEntMan.GetEntities()));
@@ -248,7 +229,7 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
                     && SEntMan.TryGetComponent<MetaDataComponent>(uid, out var meta)
                     && meta.EntityPrototype?.ID == expectedProto.Id)
                 .ToList();
-            Assert.That(added, Has.Count.EqualTo(1), $"RPD free mode should place {expectedProto}.");
+            Assert.That(added, Has.Count.EqualTo(1), $"RPD free mode should place {expectedProto} for a click at ({clickX}, {clickY}).");
             if (added.Count == 1)
                 Assert.That(SEntMan.GetComponent<AtmosPipeLayersComponent>(added[0]).CurrentPipeLayer,
                     Is.EqualTo(expectedLayer));
@@ -282,29 +263,10 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
             foreach (var layer in TestLayers)
             {
                 var tile = tiles[built];
-                var expectedVariant = new EntProtoId($"{device.Id}{(layer == AtmosPipeLayer.Secondary ? "Alt1" : "Alt2")}");
+                var expectedVariant = KsRcdTestHelpers.GetLayerVariant(ProtoMan, device, layer);
 
-                await Server.WaitPost(() =>
-                {
-                    var component = SEntMan.GetComponent<RCDComponent>(rpdUid);
-                    var settingId = component.AvailablePrototypes
-                        .Single(id => ProtoMan.Index(id).Prototype == device.Id);
-                    SEntMan.EventBus.RaiseLocalEvent(rpdUid, new RCDSystemMessage(settingId));
-
-                    var targetMode = layer == AtmosPipeLayer.Secondary ? RpdMode.Secondary : RpdMode.Tertiary;
-                    for (var step = 0; step < 4 && component.CurrentMode != targetMode; step++)
-                    {
-                        var verbEvent = new GetVerbsEvent<UtilityVerb>(
-                            SPlayer, rpdUid, null, null,
-                            canInteract: true, canComplexInteract: true, canAccess: true,
-                            new List<VerbCategory>());
-                        SEntMan.EventBus.RaiseLocalEvent(rpdUid, verbEvent, true);
-                        Assert.That(verbEvent.Verbs, Is.Not.Empty, "The RPD has no switch-mode verb.");
-                        verbEvent.Verbs.First().Act!.Invoke();
-                    }
-
-                    Assert.That(component.CurrentMode, Is.EqualTo(targetMode), "Could not switch the RPD to the target mode.");
-                });
+                await SelectRpdRecipe(rpdUid, device);
+                await SetRpdMode(rpdUid, KsRcdTestHelpers.ModeForLayer(layer));
 
                 var before = new HashSet<EntityUid>();
                 await Server.WaitPost(() => before.UnionWith(SEntMan.GetEntities()));
@@ -336,7 +298,7 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
     [Test]
     public async Task RpdCarriesLayerWithDelayedOperation()
     {
-        var rpd = await PlaceInHands("KsTestDelayedRpd");
+        var rpd = await PlaceInHands(_delayedRpd);
         var rpdUid = ToServer(rpd);
         await SelectRpdRecipe(rpdUid, StraightPipePrototype);
 
@@ -353,6 +315,8 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
         await Interact(null, south, awaitDoAfters: false);
         await AwaitDoAfters(maxExpected: 2);
 
+        var secondaryPipe = KsRcdTestHelpers.GetLayerVariant(ProtoMan, StraightPipePrototype, AtmosPipeLayer.Secondary);
+
         await Server.WaitAssertion(() =>
         {
             var northPipes = SEntMan.GetEntities()
@@ -360,7 +324,7 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
                     && xform.ParentUid == MapData.Grid.Owner
                     && xform.Anchored
                     && SEntMan.TryGetComponent<MetaDataComponent>(uid, out var meta)
-                    && meta.EntityPrototype?.ID == "GasPipeStraightAlt1"
+                    && meta.EntityPrototype?.ID == secondaryPipe.Id
                     && MapSystem.TileIndicesFor(MapData.Grid, MapData.Grid.Comp, xform.Coordinates) == new Vector2i(0, 1))
                 .ToList();
             Assert.That(northPipes, Has.Count.EqualTo(1),
@@ -373,7 +337,7 @@ public sealed class KsRpdPipeLayerPlacementTests : InteractionTest
                     && xform.ParentUid == MapData.Grid.Owner
                     && xform.Anchored
                     && SEntMan.TryGetComponent<MetaDataComponent>(uid, out var meta)
-                    && meta.EntityPrototype?.ID == "GasPipeStraight"
+                    && meta.EntityPrototype?.ID == StraightPipePrototype.Id
                     && MapSystem.TileIndicesFor(MapData.Grid, MapData.Grid.Comp, xform.Coordinates) == new Vector2i(0, -1))
                 .ToList();
             Assert.That(southPipes, Has.Count.EqualTo(1), "The delayed Primary operation should place a Primary pipe.");

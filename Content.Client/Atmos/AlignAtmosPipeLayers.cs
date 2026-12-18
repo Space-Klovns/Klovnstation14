@@ -1,5 +1,6 @@
 using Content.Client.Construction;
 using Content.Shared.Atmos.Components;
+/* using Content.Shared.Atmos.EntitySystems; */ // KS14: removed, layers are variant collections (upstream PR 44507)
 using Content.Shared.Construction.Prototypes;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -30,6 +31,7 @@ public sealed partial class AlignAtmosPipeLayers : SnapgridCenter
 
     private readonly SharedMapSystem _mapSystem;
     private readonly SharedTransformSystem _transformSystem;
+    /* private readonly SharedAtmosPipeLayersSystem _pipeLayersSystem; */ // KS14: removed, layers are variant collections (upstream PR 44507)
     private readonly SpriteSystem _spriteSystem;
 
     private const float SearchBoxSize = 2f;
@@ -46,6 +48,7 @@ public sealed partial class AlignAtmosPipeLayers : SnapgridCenter
 
         _mapSystem = _entityManager.System<SharedMapSystem>();
         _transformSystem = _entityManager.System<SharedTransformSystem>();
+        /* _pipeLayersSystem = _entityManager.System<SharedAtmosPipeLayersSystem>(); */ // KS14: removed, layers are variant collections (upstream PR 44507)
         _spriteSystem = _entityManager.System<SpriteSystem>();
     }
 
@@ -119,6 +122,8 @@ public sealed partial class AlignAtmosPipeLayers : SnapgridCenter
             UpdatePlacer(layer);
     }
 
+    // KS14 start: UpdateHijackedPlacer and UpdatePlacer resolve layers through variant collections instead of
+    // AlternativePrototypes, as upstream PR 44507 does; prefer upstream's version on merge
     private void UpdateHijackedPlacer(AtmosPipeLayer layer, ScreenCoordinates mouseScreen)
     {
         var hijack = pManager.Hijack as ConstructionPlacementHijack;
@@ -205,6 +210,7 @@ public sealed partial class AlignAtmosPipeLayers : SnapgridCenter
             }
         }
     }
+    // KS14 end
 
     private void RefreshGrid(ScreenCoordinates mouseScreen)
     {

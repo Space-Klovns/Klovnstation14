@@ -22,6 +22,7 @@ namespace Content.IntegrationTests.Tests._KS14.Plumbing;
 ///     Every plumbing device the RPLD builds in layer variants exists on each layer, joins only same-layer plumbing,
 ///     and the RPLD gets layer mode switching without giving ordinary RCDs layer UI.
 /// </summary>
+[TestFixture]
 [TestOf(typeof(PlumbingNode))]
 public sealed class KsRpldPipeLayerTests : GameTest
 {
@@ -31,7 +32,7 @@ public sealed class KsRpldPipeLayerTests : GameTest
     private static readonly EntProtoId RcdPrototype = "RCD";
     private static readonly EntProtoId HumanPrototype = "MobHuman";
     private static readonly EntProtoId DuctPrototype = "PlumbingDuctStraight";
-    private static readonly string SwitchModeKey = "rcd-verb-switch-mode";
+    private static readonly LocId SwitchModeKey = "rcd-verb-switch-mode";
 
     private static readonly AtmosPipeLayer[] Layers = [AtmosPipeLayer.Primary, AtmosPipeLayer.Secondary, AtmosPipeLayer.Tertiary];
 
@@ -84,6 +85,9 @@ public sealed class KsRpldPipeLayerTests : GameTest
                     {
                         Assert.That((int)layer, Is.LessThan(variants.Count),
                             $"{device} has no prototype for its {layer} layer, so the RPLD builds it on the primary one.");
+                        if ((int)layer >= variants.Count)
+                            continue;
+
                         var layerPrototype = variants[(int)layer];
                         Assert.That(server.ProtoMan.Index(layerPrototype).TryComp<AtmosPipeLayersComponent>(out var layerPipeLayers, factory));
                         Assert.That(layerPipeLayers!.CurrentPipeLayer, Is.EqualTo(layer), $"{layerPrototype} isn't on the {layer} layer.");
@@ -149,7 +153,8 @@ public sealed class KsRpldPipeLayerTests : GameTest
 
         await server.WaitAssertion(() =>
         {
-            var checkedDevices = 0;
+            var checkedLayers = new HashSet<AtmosPipeLayer>();
+            var skipped = new List<string>();
             using (Assert.EnterMultipleScope())
             {
                 foreach (var (name, layer, deviceUid, sameLayerPipe, otherLayerPipe) in placed)
@@ -159,7 +164,10 @@ public sealed class KsRpldPipeLayerTests : GameTest
                         .OfType<PlumbingNode>()
                         .FirstOrDefault(node => (node.CurrentPipeDirection & PipeDirection.South) != 0);
                     if (deviceNode == null)
+                    {
+                        skipped.Add(name);
                         continue;
+                    }
 
                     var sameNode = server.EntMan.GetComponent<NodeContainerComponent>(sameLayerPipe).Nodes.Values.OfType<PlumbingNode>().Single();
                     var otherNode = server.EntMan.GetComponent<NodeContainerComponent>(otherLayerPipe).Nodes.Values.OfType<PlumbingNode>().Single();
@@ -169,11 +177,15 @@ public sealed class KsRpldPipeLayerTests : GameTest
                     Assert.That(otherNode.CurrentPipeLayer, Is.Not.EqualTo(layer));
                     Assert.That(deviceNode.NodeGroup, Is.SameAs(sameNode.NodeGroup), $"{name} didn't join the duct on its own layer.");
                     Assert.That(deviceNode.NodeGroup, Is.Not.SameAs(otherNode.NodeGroup), $"{name} joined a duct on another layer.");
-                    checkedDevices++;
+                    checkedLayers.Add(layer);
                 }
             }
 
-            Assert.That(checkedDevices, Is.GreaterThan(0), "No device reached the ducts laid for it, so this proved nothing.");
+            // Whether a device faces south doesn't depend on its layer, so a device is either checked or skipped on all of them.
+            Assert.That(checkedLayers, Is.EquivalentTo(Layers),
+                $"Some layers were never checked, so this proved nothing for them. Skipped (nothing facing south): {string.Join(", ", skipped)}.");
+            Assert.That(skipped.Count % Layers.Length, Is.Zero, $"A device was skipped on some layers only: {string.Join(", ", skipped)}.");
+            Assert.That(placed, Has.Count.GreaterThan(skipped.Count), "Every device was skipped, so this proved nothing.");
         });
     }
 

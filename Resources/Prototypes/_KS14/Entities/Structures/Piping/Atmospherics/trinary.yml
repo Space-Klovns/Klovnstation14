@@ -2,10 +2,10 @@
   parent: GasTrinaryBase
   id: !type:CreateVariants
     values: [ MolarMixer, MolarMixerAlt1, MolarMixerAlt2 ]
-  name: molar mixer
-  description: A modified gas mixer that always mixes a precise amount of moles.
   categories: !type:CreateVariants
     sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
+  name: molar mixer
+  description: A modified gas mixer that always mixes a precise amount of moles.
   placement:
     mode: AlignAtmosPipeLayers
   components:
@@ -63,10 +63,10 @@
     values: [ MolarMixer, MolarMixerAlt1, MolarMixerAlt2 ]
   id: !type:CreateVariants
     values: [ MolarMixerFlipped, MolarMixerFlippedAlt1, MolarMixerFlippedAlt2 ]
-  name: molar mixer
-  suffix: Flipped
   categories: !type:CreateVariants
     sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
+  name: molar mixer
+  suffix: Flipped
   placement:
     mode: AlignAtmosPipeLayers
   components:

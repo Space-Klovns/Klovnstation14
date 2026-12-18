@@ -10,6 +10,7 @@ namespace Content.Shared._KS14.Plumbing.LiquidPump;
 ///     A pump placed on a liquid source that draws its solution into a buffer offered to the plumbing network.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
+[Access(typeof(KsSharedLiquidPumpSystem))]
 public sealed partial class KsLiquidPumpComponent : Component
 {
     /// <summary>

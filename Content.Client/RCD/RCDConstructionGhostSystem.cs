@@ -174,5 +174,4 @@ public sealed partial class RCDConstructionGhostSystem : EntitySystem
         return false;
     }
     // KS14 end
-
 }

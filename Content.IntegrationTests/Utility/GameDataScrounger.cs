@@ -233,9 +233,11 @@ public static partial class GameDataScrounger
 
                 var id = entryMapping[IdNode];
 
+                // KS14 start: prototype variants have a mapping for an id, which has no single id to scrounge
                 // TODO: Add handling for prototype variants
                 if (id is YamlMappingNode)
                     continue;
+                // KS14 end
 
                 var type = entryMapping[TypeNode];
                 var @abstract = false;

@@ -51,7 +51,7 @@ public sealed partial class AtmosPipeLayersSystem : SharedAtmosPipeLayersSystem
 
         base.SetPipeLayer(ent, layer, user, used);
 
-        // KS14 start: sync plumbing and atmos node layers with the component
+        // KS14 start: sync plumbing and atmos node layers with the component; replaces upstream's PipeNode-only loop below
         SyncNodeLayers(ent, includePipeNodes: true);
         // KS14 end
 
