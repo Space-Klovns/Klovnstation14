@@ -1,0 +1,60 @@
+using Content.Shared._KS14.Minigames;
+using Content.Shared._KS14.PopupLocalization;
+using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
+
+namespace Content.Server._KS14.Minigames;
+
+/// <summary>
+///     One minigame lobby, on a server-only entity in nullspace. The type's own state goes on the same entity, in
+///         components of its own, spawned from <see cref="KsMinigamePrototype.LobbyEntity"/>.
+/// </summary>
+[RegisterComponent, AutoGenerateComponentPause]
+[Access(typeof(KsMinigameLobbySystem), typeof(KsMinigameOptionsSystem))]
+public sealed partial class KsMinigameLobbyComponent : Component
+{
+    /// <summary>The id players see and name in messages.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public int Id;
+
+    [ViewVariables(VVAccess.ReadOnly)]
+    public ProtoId<KsMinigamePrototype> Minigame;
+
+    [ViewVariables(VVAccess.ReadOnly)]
+    public NetUserId Host;
+
+    /// <summary>In join order. The host is always a member.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public List<NetUserId> Members = new();
+
+    [ViewVariables(VVAccess.ReadOnly)]
+    public KsMinigamePhase Phase;
+
+    /// <summary>No new joins. Only meaningful while gathering.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool Locked;
+
+    /// <summary>Host-scope option id to chosen value. An absent key is random.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public Dictionary<string, string> Settings = new();
+
+    /// <summary>Player-scope choices per member, with the same rule as <see cref="Settings"/>.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public Dictionary<NetUserId, Dictionary<string, string>> Choices = new();
+
+    /// <summary>A line the type shows in the window while the game runs.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public KsPopupMessage? Status;
+
+    /// <summary>How the game ended.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public KsPopupMessage? Result;
+
+    /// <summary>When a lobby that never started closes.</summary>
+    [DataField, AutoPausedField]
+    public TimeSpan IdleCloseAt;
+
+    /// <summary>When an ended lobby closes; null until the game ends.</summary>
+    [DataField, AutoPausedField]
+    public TimeSpan? CloseAt;
+}

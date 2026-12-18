@@ -1,0 +1,6 @@
+- type: entity
+  abstract: true
+  id: KsMinigameLobbyBase
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: KsMinigameLobby

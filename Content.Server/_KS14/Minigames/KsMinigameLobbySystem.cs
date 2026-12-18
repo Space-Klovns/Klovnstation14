@@ -1,0 +1,358 @@
+using System.Linq;
+using Content.Server.Administration.Managers;
+using Content.Server.GameTicking;
+using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.Minigames;
+using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.Administration;
+using Content.Shared.Ghost;
+using Content.Shared.GameTicking;
+using Robust.Server.Player;
+using Robust.Shared.Configuration;
+using Robust.Shared.Map;
+using Robust.Shared.Network;
+using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
+
+namespace Content.Server._KS14.Minigames;
+
+/// <summary>
+///     Minigame lobbies: creating, joining, leaving, locking, kicking, starting, ending and closing them. Every public
+///         action takes the acting session, checks who may do it, and returns why it was refused (null on success), so
+///         the window and the tests go through the same checks.
+/// </summary>
+public sealed partial class KsMinigameLobbySystem : EntitySystem
+{
+    [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private IAdminManager _adminManager = default!;
+    [Dependency] private IPlayerManager _playerManager = default!;
+    [Dependency] private GameTicker _gameTicker = default!;
+    [Dependency] private KsMinigameOptionsSystem _options = default!;
+
+    private int _nextId = 1;
+
+    #region Queries
+
+    public List<Entity<KsMinigameLobbyComponent>> GetLobbies()
+    {
+        var lobbies = new List<Entity<KsMinigameLobbyComponent>>();
+        var query = EntityQueryEnumerator<KsMinigameLobbyComponent>();
+        while (query.MoveNext(out var uid, out var lobby))
+        {
+            if (!EntityManager.IsQueuedForDeletion(uid))
+                lobbies.Add((uid, lobby));
+        }
+
+        return lobbies;
+    }
+
+    public bool TryGetLobby(int id, out Entity<KsMinigameLobbyComponent> lobby)
+    {
+        foreach (var candidate in GetLobbies())
+        {
+            if (candidate.Comp.Id != id)
+                continue;
+            lobby = candidate;
+            return true;
+        }
+
+        lobby = default;
+        return false;
+    }
+
+    public bool TryGetLobbyOf(NetUserId user, out Entity<KsMinigameLobbyComponent> lobby)
+    {
+        foreach (var candidate in GetLobbies())
+        {
+            if (!candidate.Comp.Members.Contains(user))
+                continue;
+            lobby = candidate;
+            return true;
+        }
+
+        lobby = default;
+        return false;
+    }
+
+    public List<ICommonSession> GetMemberSessions(Entity<KsMinigameLobbyComponent> lobby)
+    {
+        var sessions = new List<ICommonSession>(lobby.Comp.Members.Count);
+        foreach (var user in lobby.Comp.Members)
+        {
+            if (_playerManager.TryGetSessionById(user, out var session))
+                sessions.Add(session);
+        }
+
+        return sessions;
+    }
+
+    /// <summary>Why this session cannot take part in minigames at all right now, or null.</summary>
+    public KsPopupMessage? CanUse(ICommonSession session)
+    {
+        if (!_cfg.GetCVar(KsCCVars.MinigamesEnabled))
+            return KsMinigameRefusals.Disabled;
+        if (session.AttachedEntity is not { } attached || !HasComp<GhostComponent>(attached))
+            return KsMinigameRefusals.NotGhost;
+        return null;
+    }
+
+    /// <summary>Why this session cannot create a lobby right now, or null.</summary>
+    public KsPopupMessage? CanCreate(ICommonSession session)
+    {
+        if (CanUse(session) is { } refusal)
+            return refusal;
+        if (_gameTicker.RunLevel != GameRunLevel.InRound)
+            return KsMinigameRefusals.NotInRound;
+        if (TryGetLobbyOf(session.UserId, out _))
+            return KsMinigameRefusals.AlreadyInLobby;
+        if (GetLobbies().Count >= _cfg.GetCVar(KsCCVars.MinigamesMaxLobbies))
+            return KsMinigameRefusals.TooManyLobbies;
+        return null;
+    }
+
+    /// <summary>Why this lobby cannot start now (player count, then the type's own reasons), or null.</summary>
+    public KsPopupMessage? CanStart(Entity<KsMinigameLobbyComponent> lobby)
+    {
+        var (min, max) = _options.GetLimits(lobby);
+        if (lobby.Comp.Members.Count < min)
+            return KsMinigameRefusals.TooFewPlayers(min);
+        if (lobby.Comp.Members.Count > max)
+            return KsMinigameRefusals.TooManyPlayers(max);
+
+        var ev = new KsMinigameCanStartEvent(false, null);
+        RaiseLocalEvent(lobby, ref ev);
+        return ev.Cancelled ? ev.Reason ?? KsMinigameRefusals.NotGathering : null;
+    }
+
+    #endregion
+
+    #region Actions by a player
+
+    public KsPopupMessage? Create(ICommonSession session, ProtoId<KsMinigamePrototype> type, out Entity<KsMinigameLobbyComponent> lobby)
+    {
+        lobby = default;
+        if (CanCreate(session) is { } refusal)
+            return refusal;
+        if (!ProtoMan.TryIndex(type, out var prototype))
+            return KsMinigameRefusals.UnknownType;
+
+        var uid = Spawn(prototype.LobbyEntity, MapCoordinates.Nullspace);
+        var component = EnsureComp<KsMinigameLobbyComponent>(uid);
+        component.Id = _nextId++;
+        component.Minigame = type;
+        component.Host = session.UserId;
+        component.Members.Add(session.UserId);
+        component.Choices[session.UserId] = new Dictionary<string, string>();
+        component.IdleCloseAt = _gameTiming.CurTime + prototype.IdleTimeout;
+        lobby = (uid, component);
+        Changed();
+        return null;
+    }
+
+    public KsPopupMessage? Join(ICommonSession session, int lobbyId)
+    {
+        if (CanUse(session) is { } refusal)
+            return refusal;
+        if (TryGetLobbyOf(session.UserId, out _))
+            return KsMinigameRefusals.AlreadyInLobby;
+        if (!TryGetLobby(lobbyId, out var lobby))
+            return KsMinigameRefusals.NoSuchLobby;
+        if (lobby.Comp.Phase != KsMinigamePhase.Gathering)
+            return KsMinigameRefusals.NotGathering;
+        if (lobby.Comp.Locked)
+            return KsMinigameRefusals.Locked;
+        if (lobby.Comp.Members.Count >= _options.GetLimits(lobby).Max)
+            return KsMinigameRefusals.Full;
+
+        lobby.Comp.Members.Add(session.UserId);
+        lobby.Comp.Choices[session.UserId] = new Dictionary<string, string>();
+        Changed();
+        return null;
+    }
+
+    /// <summary>Leaving during the game is a forfeit: the type hears <see cref="KsMinigameMemberLeftEvent"/>.</summary>
+    public KsPopupMessage? Leave(ICommonSession session)
+    {
+        if (!TryGetLobbyOf(session.UserId, out var lobby))
+            return KsMinigameRefusals.NotInLobby;
+
+        RemoveMember(lobby, session.UserId, KsMinigameLeaveReason.Left);
+        return null;
+    }
+
+    public KsPopupMessage? SetLocked(ICommonSession session, bool locked)
+    {
+        if (CheckHost(session, out var lobby) is { } refusal)
+            return refusal;
+
+        lobby.Comp.Locked = locked;
+        Changed();
+        return null;
+    }
+
+    /// <summary>The host kicks while gathering; an admin kicks in any phase.</summary>
+    public KsPopupMessage? Kick(ICommonSession session, NetUserId target)
+    {
+        if (target == session.UserId || !TryGetLobbyOf(target, out var lobby))
+            return KsMinigameRefusals.BadTarget;
+
+        var admin = _adminManager.HasAdminFlag(session, AdminFlags.Admin);
+        if (!admin)
+        {
+            if (CheckHost(session, out var hostLobby) is { } refusal)
+                return refusal;
+            if (hostLobby != lobby)
+                return KsMinigameRefusals.NotHost;
+        }
+
+        RemoveMember(lobby, target, admin ? KsMinigameLeaveReason.Admin : KsMinigameLeaveReason.Kicked);
+        return null;
+    }
+
+    public KsPopupMessage? TransferHost(ICommonSession session, NetUserId target)
+    {
+        if (CheckHost(session, out var lobby) is { } refusal)
+            return refusal;
+        if (target == session.UserId || !lobby.Comp.Members.Contains(target))
+            return KsMinigameRefusals.BadTarget;
+
+        lobby.Comp.Host = target;
+        Changed();
+        return null;
+    }
+
+    public KsPopupMessage? Start(ICommonSession session)
+    {
+        if (CheckHost(session, out var lobby) is { } refusal)
+            return refusal;
+        if (CanStart(lobby) is { } cannotStart)
+            return cannotStart;
+
+        _options.ResolveRandoms(lobby);
+        lobby.Comp.Phase = KsMinigamePhase.InGame;
+        var ev = new KsMinigameStartedEvent();
+        RaiseLocalEvent(lobby, ref ev);
+        Changed();
+        return null;
+    }
+
+    public KsPopupMessage? SetSetting(ICommonSession session, string optionId, string? value)
+    {
+        if (CheckHost(session, out var lobby) is { } refusal)
+            return refusal;
+        if (_options.SetSetting(lobby, optionId, value) is { } optionRefusal)
+            return optionRefusal;
+
+        Changed();
+        return null;
+    }
+
+    public KsPopupMessage? SetChoice(ICommonSession session, string optionId, string? value)
+    {
+        if (CheckMember(session, out var lobby) is { } refusal)
+            return refusal;
+        if (lobby.Comp.Phase != KsMinigamePhase.Gathering)
+            return KsMinigameRefusals.NotGathering;
+        if (_options.SetChoice(lobby, session.UserId, optionId, value) is { } optionRefusal)
+            return optionRefusal;
+
+        Changed();
+        return null;
+    }
+
+    public KsPopupMessage? AdminClose(ICommonSession session, int lobbyId)
+    {
+        if (!_adminManager.HasAdminFlag(session, AdminFlags.Admin))
+            return KsMinigameRefusals.NotAdmin;
+        if (!TryGetLobby(lobbyId, out var lobby))
+            return KsMinigameRefusals.NoSuchLobby;
+
+        Close(lobby, KsMinigameCloseReason.Admin);
+        return null;
+    }
+
+    #endregion
+
+    #region Guards
+
+    private KsPopupMessage? CheckMember(ICommonSession session, out Entity<KsMinigameLobbyComponent> lobby)
+        => TryGetLobbyOf(session.UserId, out lobby) ? null : KsMinigameRefusals.NotInLobby;
+
+    /// <summary>The session must be the host of its lobby, and the lobby still gathering.</summary>
+    private KsPopupMessage? CheckHost(ICommonSession session, out Entity<KsMinigameLobbyComponent> lobby)
+    {
+        if (CheckMember(session, out lobby) is { } refusal)
+            return refusal;
+        if (lobby.Comp.Host != session.UserId)
+            return KsMinigameRefusals.NotHost;
+        if (lobby.Comp.Phase != KsMinigamePhase.Gathering)
+            return KsMinigameRefusals.NotGathering;
+        return null;
+    }
+
+    #endregion
+
+    #region Calls from a minigame type
+
+    /// <summary>Removes a member and tells the type. Passes the host on, and closes the lobby if it empties.</summary>
+    public void RemoveMember(Entity<KsMinigameLobbyComponent> lobby, NetUserId user, KsMinigameLeaveReason reason)
+    {
+        if (!lobby.Comp.Members.Remove(user))
+            return;
+
+        lobby.Comp.Choices.Remove(user);
+        if (lobby.Comp.Host == user && lobby.Comp.Members.Count > 0)
+            lobby.Comp.Host = lobby.Comp.Members[0];
+
+        var ev = new KsMinigameMemberLeftEvent(user, reason, lobby.Comp.Phase);
+        RaiseLocalEvent(lobby, ref ev);
+
+        if (lobby.Comp.Members.Count == 0)
+            Close(lobby, KsMinigameCloseReason.Empty);
+        else
+            Changed();
+    }
+
+    /// <summary>The game is over: shows the result and closes the lobby after the type's end delay.</summary>
+    public void EndGame(Entity<KsMinigameLobbyComponent> lobby, KsPopupMessage result)
+    {
+        if (lobby.Comp.Phase != KsMinigamePhase.InGame)
+            return;
+
+        lobby.Comp.Phase = KsMinigamePhase.Ending;
+        lobby.Comp.Result = result;
+        lobby.Comp.CloseAt = _gameTiming.CurTime + ProtoMan.Index(lobby.Comp.Minigame).EndDelay;
+        Changed();
+    }
+
+    /// <summary>Sets the line the lobby window shows while the game runs; null clears it.</summary>
+    public void SetStatus(Entity<KsMinigameLobbyComponent> lobby, KsPopupMessage? status)
+    {
+        lobby.Comp.Status = status;
+        Changed();
+    }
+
+    /// <summary>Closes the lobby: the type undoes its setup, then the lobby is deleted. Closing twice does nothing.</summary>
+    public void Close(Entity<KsMinigameLobbyComponent> lobby, KsMinigameCloseReason reason)
+    {
+        if (EntityManager.IsQueuedForDeletion(lobby))
+            return;
+
+        var ev = new KsMinigameClosingEvent(reason);
+        RaiseLocalEvent(lobby, ref ev);
+        lobby.Comp.Members.Clear();
+        lobby.Comp.Choices.Clear();
+        QueueDel(lobby);
+        Changed();
+    }
+
+    #endregion
+
+    private void Changed()
+    {
+        var ev = new KsMinigameLobbiesChangedEvent();
+        RaiseLocalEvent(ref ev);
+    }
+}
