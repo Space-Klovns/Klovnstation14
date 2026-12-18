@@ -114,7 +114,10 @@ public sealed class KsZLevelMappingWindowTest : KsZLevelTestBase
             Assert.That(rows[0].UpButton.Disabled, Is.True, "nothing above the top");
             Assert.That(rows[1].DownButton.Disabled, Is.True, "nothing below the bottom");
             Assert.That(rows[1].GoButton.Disabled, Is.False);
-            Assert.That(Controller.Window!.LevelRows.Size.Y, Is.GreaterThan(0f), "the rows have room");
+            // The rows are laid out at their own size whatever room the list has; what shows them is the scrolling
+            //      area around them, which clips to its own height.
+            Assert.That(Controller.Window!.LevelRows.Parent!.Size.Y, Is.GreaterThanOrEqualTo(rows[0].Size.Y),
+                "the list has room to show a row");
             Assert.That(Controller.TryAskSaveChoice(), Is.True, "saving on a level of a stack asks");
         });
 

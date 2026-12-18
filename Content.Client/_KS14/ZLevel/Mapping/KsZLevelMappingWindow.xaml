@@ -5,7 +5,7 @@
     SetSize="470 600"
     MinSize="440 520">
     <BoxContainer Orientation="Vertical" SeparationOverride="6" Margin="6">
-        <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-levels'}" VerticalExpand="True">
+        <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-levels'}" StretchContents="True">
             <BoxContainer Orientation="Vertical" VerticalExpand="True">
                 <Label Name="NoMapLabel" Access="Public" Text="{Loc 'ks-zlevel-mapping-no-map'}" Visible="False"/>
                 <Label Name="NotZLevelLabel" Access="Public" Text="{Loc 'ks-zlevel-mapping-not-zlevel'}" Visible="False"/>
