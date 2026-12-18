@@ -11,7 +11,7 @@ namespace Content.Client._KS14.Storage.RadialPick;
 ///     A radial menu of what the storage holds; picking one takes it into hand.
 /// </summary>
 [UsedImplicitly]
-public sealed class KsStorageRadialPickBoundUserInterface(EntityUid owner, Enum uiKey) : BoundUserInterface(owner, uiKey)
+public sealed partial class KsStorageRadialPickBoundUserInterface(EntityUid owner, Enum uiKey) : BoundUserInterface(owner, uiKey)
 {
     [Dependency] private ContentLocalizationManager _contentLocalizationManager = default!;
 
