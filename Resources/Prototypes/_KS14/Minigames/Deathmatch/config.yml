@@ -1,5 +1,0 @@
-- type: ksDeathmatchConfig
-  id: KsDeathmatch
-  replacedSpecies:
-  - Vox
-  fallbackSpecies: Human

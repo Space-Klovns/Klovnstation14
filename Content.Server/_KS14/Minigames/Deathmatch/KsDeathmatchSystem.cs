@@ -2,6 +2,7 @@ using Robust.Server.Player;
 using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Map;
 using System.Linq;
+using Content.Server._KS14.Minigames.CharacterCopy;
 using Content.Server._KS14.Minigames.TemporaryBody;
 using Content.Server.Mind;
 using Content.Shared._KS14.Minigames;
@@ -26,7 +27,7 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
     [Dependency] private KsMinigameLobbySystem _lobbies = default!;
     [Dependency] private KsMinigameOptionsSystem _options = default!;
     [Dependency] private KsDeathmatchArenaSystem _arenas = default!;
-    [Dependency] private KsDeathmatchCloneSystem _clones = default!;
+    [Dependency] private KsCharacterCopySystem _characterCopies = default!;
     [Dependency] private KsTemporaryBodySystem _bodies = default!;
     [Dependency] private MindSystem _mindSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
@@ -105,8 +106,8 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
             return;
 
         var loadout = ResolveLoadout(lobby, session.UserId, map);
-        var profile = _clones.GetProfile(session);
-        var clone = _clones.Spawn(profile, loadout, spawn);
+        var rules = ProtoMan.Index(lobby.Comp.Minigame).CharacterCopy;
+        var clone = _characterCopies.Spawn(session, spawn, rules, loadout.Gear);
 
         var player = EnsureComp<KsDeathmatchPlayerComponent>(clone);
         player.Lobby = entity;

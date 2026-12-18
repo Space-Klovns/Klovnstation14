@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Atmos.EntitySystems;
+using Content.Shared._KS14.Minigames;
 using Content.Shared._KS14.Minigames.Deathmatch;
 using Content.Shared.Gravity;
 using Content.Shared.Humanoid.Prototypes;
@@ -100,12 +101,15 @@ public sealed class KsDeathmatchContentTest : GameTest
         });
     }
 
+    private readonly ProtoId<KsMinigamePrototype> _deathmatch = "KsDeathmatch";
+
     [Test]
-    public void ConfigNamesRealSpecies()
+    public void DeathmatchReplacesVoxWithAPlayableSpecies()
     {
-        var config = Server.ProtoMan.Index(KsDeathmatchConfigPrototype.DefaultId);
-        Assert.That(config.ReplacedSpecies, Is.Not.Empty);
-        Assert.That(config.ReplacedSpecies, Does.Not.Contain(config.FallbackSpecies));
-        Assert.That(Server.ProtoMan.Index(config.FallbackSpecies).RoundStart, "the fallback species is playable");
+        var rules = Server.ProtoMan.Index(_deathmatch).CharacterCopy;
+        Assert.That(rules.ReplacedSpecies, Does.Contain(new ProtoId<SpeciesPrototype>("Vox")));
+        Assert.That(rules.FallbackSpecies, Is.Not.Null);
+        Assert.That(rules.ReplacedSpecies, Does.Not.Contain(rules.FallbackSpecies!.Value));
+        Assert.That(Server.ProtoMan.Index(rules.FallbackSpecies.Value).RoundStart, "the fallback species is playable");
     }
 }

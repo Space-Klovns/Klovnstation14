@@ -11,3 +11,7 @@
   minPlayers: 2
   maxPlayers: 8
   lobbyEntity: KsDeathmatchLobby
+  characterCopy:
+    replacedSpecies:
+    - Vox
+    fallbackSpecies: Human

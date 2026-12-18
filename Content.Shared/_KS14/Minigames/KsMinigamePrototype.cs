@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Minigames.CharacterCopy;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
@@ -40,4 +41,8 @@ public sealed partial class KsMinigamePrototype : IPrototype
     /// <summary>The server-only entity that holds a lobby's state; carries the type's own components.</summary>
     [DataField(required: true)]
     public EntProtoId LobbyEntity;
+
+    /// <summary>How the type copies a player's character, for the types whose players get a copy of them.</summary>
+    [DataField]
+    public KsCharacterCopyRules CharacterCopy = new();
 }

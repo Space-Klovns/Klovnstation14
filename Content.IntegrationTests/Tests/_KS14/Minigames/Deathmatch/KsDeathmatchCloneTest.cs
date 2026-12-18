@@ -16,37 +16,12 @@ using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Minigames.Deathmatch;
 
-/// <summary>Who a clone is made from, what it wears, and what the lobby offers.</summary>
+/// <summary>What a clone wears, who may be picked as an antagonist, and what the lobby offers.</summary>
 [TestFixture]
-[TestOf(typeof(KsDeathmatchCloneSystem))]
 public sealed class KsDeathmatchCloneTest : KsDeathmatchTestBase
 {
     private readonly ProtoId<KsDeathmatchLoadoutPrototype> _officer = "KsDeathmatchOfficer";
     private readonly ProtoId<KsDeathmatchLoadoutPrototype> _brawler = "KsDeathmatchBrawler";
-
-    [Test]
-    public async Task ASpeciesThatCannotBreatheTheArenaIsClonedAsTheFallbackWithItsName()
-    {
-        var map = await Pair.CreateTestMap();
-        var clones = Server.EntMan.System<KsDeathmatchCloneSystem>();
-
-        await Server.WaitAssertion(() =>
-        {
-            var config = Server.ProtoMan.Index(KsDeathmatchConfigPrototype.DefaultId);
-            Assert.That(config.ReplacedSpecies, Is.Not.Empty, "precondition: some species are replaced");
-            var replaced = config.ReplacedSpecies[0];
-
-            var original = HumanoidCharacterProfile.RandomWithSpecies(replaced).WithName("Skree Skree");
-            var loadout = Server.ProtoMan.Index(_brawler);
-            var clone = clones.Spawn(original, loadout, map.GridCoords);
-
-            Assert.That(Server.EntMan.GetComponent<HumanoidProfileComponent>(clone).Species, Is.EqualTo(config.FallbackSpecies));
-            Assert.That(Server.EntMan.GetComponent<MetaDataComponent>(clone).EntityName, Is.EqualTo("Skree Skree"));
-
-            var kept = HumanoidCharacterProfile.RandomWithSpecies("Human");
-            Assert.That(clones.ApplySpeciesFallback(kept).Species, Is.EqualTo(kept.Species), "other species are kept");
-        });
-    }
 
     [Test]
     public async Task AClonesLoadoutIsTheOneThePlayerPickedAndItIsNoAntagCandidate()
