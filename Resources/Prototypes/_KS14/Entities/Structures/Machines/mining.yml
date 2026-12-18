@@ -30,11 +30,11 @@
       params:
         volume: -8
     enableSound:
-      path: /Audio/Weapons/click.ogg
+      path: /Audio/_KS14/Effects/click.ogg
       params:
         volume: -5
     disableSound:
-      path: /Audio/Weapons/click.ogg
+      path: /Audio/_KS14/Effects/click.ogg
       params:
         volume: -5
         pitch: 0.75

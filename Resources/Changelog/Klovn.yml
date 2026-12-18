@@ -3679,3 +3679,23 @@ Entries:
       message: Falling asleep no longer leaves client warnings behind.
   id: 306
   time: '2026-12-18T14:25:28.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Added the clown car, a drivable vehicle that can kidnap clowns, store
+        banana peels, and eject its occupants.
+    - type: Add
+      message: Added a syndicate clown car crate and Clown-only uplink listing.
+    - type: Add
+      message: >-
+        Added horizontal squishing for downed and dead mobs run over by the
+        clown car, stacking up to a maximum.
+    - type: Tweak
+      message: Clown cars can now push loose chairs and smash anchored chairs.
+    - type: Fix
+      message: Mobs spawned on driven vehicles no longer get carried along with them.
+    - type: Fix
+      message: Clown cars can now squish mobs that are already dead.
+  id: 307
+  time: '2026-12-18T22:32:38.0000000+00:00'
