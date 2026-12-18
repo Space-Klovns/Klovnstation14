@@ -1,6 +1,8 @@
 using Content.Server.Antag;
 using Content.Server.Traitor.Uplink;
+using Content.Shared._KS14.Avaria;
 using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 
 namespace Content.Server._KS14.Avaria;
@@ -12,7 +14,7 @@ public sealed partial class KsAvariaTraitorRuleComponent : Component { }
 public sealed partial class KsAvariaTraitorSystem : EntitySystem
 {
     [Dependency] private UplinkSystem _uplink = default!;
-    [Dependency] private AntagSelectionSystem _antag = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
     private static readonly SoundSpecifier Greeting = new SoundPathSpecifier("/Audio/Ambience/Antag/traitor_start.ogg");
 
     public override void Initialize()
@@ -25,21 +27,25 @@ public sealed partial class KsAvariaTraitorSystem : EntitySystem
     {
         var user = args.EntityUid;
         var store = Spawn("KsAvariaTraitorUplink", MapCoordinates.Nullspace);
-        var message = Loc.GetString("ks-avaria-traitor-greeting");
+        string? uplinkCode = null;
+        var implant = false;
         if (_uplink.TryAddEntityUplink(user, 20, out var code, _uplink.FindUplinkTarget(user), store))
-            message += "\n" + Loc.GetString("traitor-role-uplink-code-short", ("code", string.Join("-", code!).Replace("sharp", "#")));
+            uplinkCode = string.Join("-", code!).Replace("sharp", "#");
         else
         {
             if (EntityManager.IsQueuedForDeletion(store))
                 store = Spawn("KsAvariaTraitorUplink", MapCoordinates.Nullspace);
             if (_uplink.TryImplantUplink(user, store, 20, false))
-                message += "\n" + Loc.GetString("traitor-role-uplink-implant-short");
+                implant = true;
             else
             {
                 QueueDel(store);
                 Log.Error($"Failed to provide an Avaria uplink to {ToPrettyString(user)}.");
             }
         }
-        _antag.SendBriefing(user, message, null, Greeting);
+        if (args.Session is not { } session)
+            return;
+        RaiseNetworkEvent(new KsAvariaTraitorBriefingEvent(uplinkCode, implant), session);
+        _audio.PlayGlobal(Greeting, session);
     }
 }

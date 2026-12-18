@@ -1,7 +1,9 @@
 using Content.Shared.Examine;
 using Content.Shared._KS14.Avaria;
+using Content.Shared._KS14.Examine;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared.Localizations;
 using Content.Shared.Stacks;
 using Content.Shared.UserInterface;
 using Robust.Shared.Prototypes;
@@ -42,6 +44,7 @@ public sealed partial class KsAvariaRelaySystem : EntitySystem
 {
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private ContentLocalizationManager _localization = default!;
     [Dependency] private SharedStackSystem _stacks = default!;
     [Dependency] private SharedPowerReceiverSystem _power = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
@@ -108,8 +111,9 @@ public sealed partial class KsAvariaRelaySystem : EntitySystem
             !TryComp<KsAvariaRelayNetworkComponent>(uid, out var network) || !network.Active ||
             entity.Comp.Requested is not { } requested)
             return;
-        args.PushMarkup(Loc.GetString("ks-avaria-relay-examine", ("item", _prototypes.Index(requested).Name),
-            ("delivered", network.Delivered), ("required", network.RequiredItems + network.Lost * network.AdditionalItemsPerLostRelay)));
+        using (args.PushKsGroup(nameof(KsAvariaRelayComponent), KsExaminePriority.State))
+            args.PushMarkup(Loc.GetString("ks-avaria-relay-examine", ("item", _localization.GetLocalizedPrototypeName(_prototypes.Index(requested))),
+                ("delivered", network.Delivered), ("required", network.RequiredItems + network.Lost * network.AdditionalItemsPerLostRelay)));
     }
 
     private void OnShutdown(Entity<KsAvariaRelayComponent> entity, ref ComponentShutdown args)

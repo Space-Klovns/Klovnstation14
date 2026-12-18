@@ -1,8 +1,12 @@
+using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Avaria;
+using Content.Shared.Examine;
+using Content.Shared.Localizations;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Avaria;
@@ -12,6 +16,7 @@ public sealed class KsAvariaRelayTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
     private readonly EntProtoId _network = "KsAvariaTestRelayNetwork";
+    private static readonly EntProtoId Crowbar = "Crowbar";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -73,6 +78,34 @@ public sealed class KsAvariaRelayTest : GameTest
             SEntMan.DeleteEntity(relay);
             Assert.That(state.Failed, Is.True);
             Assert.That(state.Active, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task ExamineUsesRequestedItemNameInExaminerLanguage()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var network = SEntMan.SpawnEntity(_network, map.GridCoords);
+            var relay = SEntMan.SpawnEntity("KsAvariaTestRelay", map.GridCoords);
+            var state = SEntMan.GetComponent<KsAvariaRelayNetworkComponent>(network);
+            Assert.That(SEntMan.System<KsAvariaRelaySystem>().StartNetwork((network, state), new[] { relay }), Is.True);
+            var localization = Server.ResolveDependency<ContentLocalizationManager>();
+            var prototype = SProtoMan.Index(Crowbar);
+            var names = new List<string>();
+            foreach (var culture in new[] { "en-US", "ru-RU" })
+            {
+                using (localization.BeginCultureScope(culture))
+                {
+                    var name = localization.GetLocalizedPrototypeName(prototype);
+                    var examine = new ExaminedEvent(new FormattedMessage(), relay, relay, true, false);
+                    SEntMan.EventBus.RaiseLocalEvent(relay, examine);
+                    Assert.That(examine.GetTotalMessage().ToMarkup(), Does.Contain(name));
+                    names.Add(name);
+                }
+            }
+            Assert.That(names[0], Is.Not.EqualTo(names[1]));
         });
     }
 }

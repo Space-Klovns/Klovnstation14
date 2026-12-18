@@ -6,11 +6,14 @@ using Content.Server.PDA.Ringer;
 using Content.Server.Roles;
 using Content.Server.Station.Systems;
 using Content.Shared.Antag;
+using Content.Shared._KS14.CCVar;
 using Content.Shared.Mind;
 using Content.Shared.Roles;
 using Content.Shared.Store.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Configuration;
+using ClientBriefingSystem = Content.Client._KS14.Avaria.KsAvariaTraitorBriefingSystem;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Avaria;
@@ -22,10 +25,13 @@ public sealed class KsAvariaTraitorTest : GameTest
     private static readonly EntProtoId TraitorRule = "KsAvariaTraitorRule";
     private static readonly ProtoId<AntagSpecifierPrototype> TraitorSpecifier = "KsAvariaTraitor";
 
-    [Test]
-    public async Task SelectedTraitorReceivesDedicatedUplink()
+    [TestCase("en-US")]
+    [TestCase("ru-RU")]
+    public async Task SelectedTraitorReceivesDedicatedUplink(string culture)
     {
         var map = await Pair.CreateTestMap();
+        await Client.WaitPost(() => Client.ResolveDependency<IConfigurationManager>().SetCVar(KsCCVars.ClientLocale, culture));
+        var oldCount = CEntMan.System<ClientBriefingSystem>().ReceivedCount;
         await Server.WaitAssertion(() =>
         {
             var user = SEntMan.System<StationSpawningSystem>().SpawnPlayerMob(map.GridCoords, new ProtoId<JobPrototype>("KsAvariaCrew"), null, null);
@@ -51,6 +57,13 @@ public sealed class KsAvariaTraitorTest : GameTest
             }
             Assert.That(found, Is.True);
             ticker.EndGameRule(rule);
+        });
+        await Pair.RunTicksSync(10);
+        await Client.WaitAssertion(() =>
+        {
+            var briefing = CEntMan.System<ClientBriefingSystem>();
+            Assert.That(briefing.ReceivedCount, Is.EqualTo(oldCount + 1));
+            Assert.That(briefing.LastMessage, Does.Contain(culture == "ru-RU" ? "вражеский агент" : "hostile agent"));
         });
     }
 }
