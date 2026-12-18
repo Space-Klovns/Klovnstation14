@@ -1,16 +1,22 @@
 using Content.Shared._KS14.Construction;
+using Content.Shared._KS14.ConstructionEdgeDialogue;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Construction.Steps;
 using Content.Shared.DoAfter;
+using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
+using Content.Shared.Tools;
 using Content.Shared.Tools.Components;
 using Content.Shared.Tools.Systems;
 using Content.Shared.Verbs;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Klovnmed.WoundTending;
 
@@ -22,7 +28,9 @@ namespace Content.Shared._KS14.Klovnmed.WoundTending;
 ///     Using a tool made for it (<see cref="KsWoundTendingEntry.Quality"/>) on the patient tends. A tool that only stands
 ///         in for one (<see cref="KsWoundTendingEntry.Substitutes"/>) tends through the verb instead, so that using it
 ///         on the patient stays with what it's made for: wirecutters on an open incision still amputate. No surgery
-///         step takes a tending quality, so a click never has two meanings.
+///         step takes a tending quality, so a click never has two meanings. The surgery menu also offers tending each
+///         kind of wound there is: picked, it is chosen as a surgery step is, and examining the patient shows the tool
+///         it takes. Then any tool that tends it, a stand-in too, tends it when used on the patient.
 /// </remarks>
 public sealed partial class KsWoundTendingSystem : EntitySystem
 {
@@ -31,9 +39,16 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
+    [Dependency] private SharedHandsSystem _handsSystem = default!;
+    [Dependency] private IPrototypeManager _prototypeManager = default!;
 
     [Dependency] private EntityQuery<DamageableComponent> _damageableQuery = default!;
     [Dependency] private EntityQuery<ToolComponent> _toolQuery = default!;
+
+    /// <summary>
+    ///     Prefix of a surgery menu option's id that tends an entry, by index.
+    /// </summary>
+    private const string MenuPrefix = "tend:";
 
     /// <summary>
     ///     Enables tending while the entity's construction node is one of <see cref="KsWoundTendingComponent.Nodes"/>.
@@ -48,6 +63,9 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
             return;
 
         entity.Comp.Enabled = enabled;
+        if (!enabled)
+            entity.Comp.SelectedEntry = null;
+
         Dirty(entity);
     }
 
@@ -74,6 +92,31 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
         }
 
         return false;
+    }
+
+    /// <summary>
+    ///     The entry picked from the surgery menu, if the tool tends it, a stand-in too, and it has anything to tend.
+    /// </summary>
+    private bool TryGetSelectedStep(Entity<KsWoundTendingComponent> entity, EntityUid toolUid, out KsWoundTendingStep step)
+    {
+        step = default;
+        if (entity.Comp.SelectedEntry is not { } entryIndex ||
+            !TryGetDelayMultiplier(entity.Comp.Entries[entryIndex], toolUid, out var delayMultiplier))
+        {
+            return false;
+        }
+
+        step = new KsWoundTendingStep(entryIndex, delayMultiplier);
+        return CanTendStep(entity, toolUid, step);
+    }
+
+    private void SetSelectedEntry(Entity<KsWoundTendingComponent> entity, int? entryIndex)
+    {
+        if (entity.Comp.SelectedEntry == entryIndex)
+            return;
+
+        entity.Comp.SelectedEntry = entryIndex;
+        Dirty(entity);
     }
 
     /// <summary>
@@ -196,8 +239,16 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
     private void OnInteractUsing(Entity<KsWoundTendingComponent> entity, ref InteractUsingEvent args)
     {
         if (args.Handled ||
-            !entity.Comp.Enabled ||
-            !IsTendingTool(entity, args.Used))
+            !entity.Comp.Enabled)
+            return;
+
+        if (TryGetSelectedStep(entity, args.Used, out var selectedStep))
+        {
+            args.Handled = TryStartTending(entity, args.User, args.Used, selectedStep);
+            return;
+        }
+
+        if (!IsTendingTool(entity, args.Used))
             return;
 
         if (!TryGetStep(entity, args.Used, out var step))
@@ -227,6 +278,89 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
             Text = Loc.GetString("ks-wound-tending-verb"),
             Message = Loc.GetString("ks-wound-tending-verb-message"),
         });
+    }
+
+    /// <summary>
+    ///     The surgery menu offers tending each entry with a <see cref="KsWoundTendingEntry.MenuLabel"/> that has
+    ///         anything to tend, at its top.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnGetMenuOptions(Entity<KsWoundTendingComponent> entity, ref KsConstructionEdgeMenuGetExtraOptionsEvent args)
+    {
+        if (!entity.Comp.Enabled ||
+            !_damageableQuery.TryComp(entity.Owner, out var damageableComponent))
+            return;
+
+        for (var entryIndex = 0; entryIndex < entity.Comp.Entries.Count; entryIndex++)
+        {
+            var entry = entity.Comp.Entries[entryIndex];
+            if (entry.MenuLabel is not { } menuLabel ||
+                GetTendableDamage((entity.Owner, damageableComponent), entry).GetTotal() <= entry.Threshold)
+                continue;
+
+            var quality = _prototypeManager.Index(entry.Quality);
+            args.Options.Add(new KsConstructionEdgeMenuOption(
+                MenuPrefix + entryIndex,
+                menuLabel,
+                Icon: entry.MenuIcon ?? quality.Icon,
+                IconPrototype: quality.Spawn));
+        }
+    }
+
+    /// <summary>
+    ///     Chooses the entry picked in the surgery menu, as a surgery step is chosen, and tends it at once if the held
+    ///         tool can.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnMenuSelected(Entity<KsWoundTendingComponent> entity, ref KsConstructionEdgeMenuExtraSelectedEvent args)
+    {
+        if (!args.Id.StartsWith(MenuPrefix))
+        {
+            SetSelectedEntry(entity, null);
+            return;
+        }
+
+        if (!int.TryParse(args.Id.AsSpan(MenuPrefix.Length), out var entryIndex) ||
+            entryIndex < 0 ||
+            entryIndex >= entity.Comp.Entries.Count)
+            return;
+
+        SetSelectedEntry(entity, entryIndex);
+
+        if (_handsSystem.TryGetActiveItem(args.User, out var toolUid) &&
+            TryGetSelectedStep(entity, toolUid.Value, out var step))
+        {
+            TryStartTending(entity, args.User, toolUid.Value, step);
+        }
+    }
+
+    /// <summary>
+    ///     A surgery step picked instead replaces the tending chosen.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnEdgePicked(Entity<KsWoundTendingComponent> entity, ref KsConstructionEdgeMenuEdgePickedEvent args)
+    {
+        SetSelectedEntry(entity, null);
+    }
+
+    /// <summary>
+    ///     Shows the tool the chosen tending takes, as a surgery step's is shown.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnExamined(Entity<KsWoundTendingComponent> entity, ref ExaminedEvent args)
+    {
+        if (!entity.Comp.Enabled ||
+            entity.Comp.SelectedEntry is not { } entryIndex ||
+            !_damageableQuery.TryComp(entity.Owner, out var damageableComponent))
+        {
+            return;
+        }
+
+        var entry = entity.Comp.Entries[entryIndex];
+        if (GetTendableDamage((entity.Owner, damageableComponent), entry).GetTotal() <= entry.Threshold)
+            return;
+
+        args.PushMarkup(ToolConstructionGraphStep.KsToolStepMarkup(entry.Quality));
     }
 
     [SubscribeLocalEvent]
@@ -259,7 +393,10 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
         // Keep going while there's anything left this tool can tend at the same speed: a repeat keeps its delay.
         if (!TryGetStep(entity, toolUid, out var next) ||
             !MathHelper.CloseTo(next.DelayMultiplier, args.DelayMultiplier))
+        {
+            SetSelectedEntry(entity, null);
             return;
+        }
 
         args.Entry = next.Entry;
         args.Repeat = true;

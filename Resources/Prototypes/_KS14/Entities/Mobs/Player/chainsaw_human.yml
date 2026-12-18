@@ -1,0 +1,56 @@
+# A human whose right arm is a chainsaw: the human body, with the chainsaw where the right arm and hand would be.
+- type: entity
+  parent: MobHuman
+  id: KsMobHumanChainsaw
+  name: Urist McChainsaw
+  components:
+  - type: InitialBody
+    organs:
+    - category: Head # head
+      entity: OrganHumanHead
+      children:
+      - category: Brain
+        entity: OrganHumanBrain
+      - category: Eyes
+        entity: OrganHumanEyes
+      - category: Ears
+        entity: OrganHumanEars
+      - category: Tongue
+        entity: OrganHumanTongue
+
+    - category: Torso # torso
+      entity: OrganHumanTorso
+      children:
+      - category: Appendix
+        entity: OrganHumanAppendix
+      - category: Lungs
+        entity: OrganHumanLungs
+      - category: Heart
+        entity: OrganHumanHeart
+      - category: Stomach
+        entity: OrganHumanStomach
+      - category: Liver
+        entity: OrganHumanLiver
+      - category: Kidneys
+        entity: OrganHumanKidneys
+
+    - category: ArmLeft # arm
+      entity: OrganHumanArmLeft
+      children:
+      - category: HandLeft
+        entity: OrganHumanHandLeft
+
+    - category: ArmRight # arm
+      entity: Chainsaw
+
+    - category: LegLeft # leg
+      entity: OrganHumanLegLeft
+      children:
+      - category: FootLeft
+        entity: OrganHumanFootLeft
+
+    - category: LegRight # leg
+      entity: OrganHumanLegRight
+      children:
+      - category: FootRight
+        entity: OrganHumanFootRight

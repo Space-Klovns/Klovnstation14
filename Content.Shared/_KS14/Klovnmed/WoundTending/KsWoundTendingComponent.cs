@@ -5,6 +5,7 @@ using Content.Shared.Tools;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
+using Robust.Shared.Utility;
 
 namespace Content.Shared._KS14.Klovnmed.WoundTending;
 
@@ -31,6 +32,13 @@ public sealed partial class KsWoundTendingComponent : Component
     /// <seealso cref="KsWoundTendingSystem.OnNodeChanged"/>
     [AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public bool Enabled;
+
+    /// <summary>
+    ///     The entry picked from the surgery menu, as a surgery step is: examining the patient shows the tool it takes,
+    ///         and that tool, or one that stands in for it, used on the patient tends it.
+    /// </summary>
+    [AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
+    public int? SelectedEntry;
 
     /// <summary>
     ///     What can be tended, in the order it's tended in.
@@ -82,6 +90,19 @@ public sealed partial class KsWoundTendingEntry
     /// </summary>
     [DataField]
     public FixedPoint2 Threshold = FixedPoint2.Zero;
+
+    /// <summary>
+    ///     What the surgery menu calls tending it. Without one, it isn't offered there.
+    /// </summary>
+    [DataField]
+    public LocId? MenuLabel;
+
+    /// <summary>
+    ///     What the surgery menu shows for tending it, as the health analyzer's icon for its group. Without one, the
+    ///         icon of <see cref="Quality"/> is shown, else a tool with it.
+    /// </summary>
+    [DataField]
+    public SpriteSpecifier? MenuIcon;
 }
 
 [Serializable, NetSerializable]

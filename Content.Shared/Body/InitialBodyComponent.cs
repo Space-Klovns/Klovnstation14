@@ -30,8 +30,11 @@ public sealed partial class InitialBodyPart
     [DataField(required: true)]
     public ProtoId<OrganCategoryPrototype> Category = "";
 
+    /// <summary>
+    ///     An organ, or an item that stands in for one, as a chainsaw for an arm, which is made into one as it spawns.
+    /// </summary>
     [DataField(required: true)]
-    public EntProtoId<OrganComponent> Entity = "";
+    public EntProtoId /* KS14: EntProtoId<OrganComponent> -> EntProtoId, items can stand in for organs */ Entity = "";
 
     [DataField]
     public List<InitialBodyPart>? Children = null;

@@ -1,0 +1,134 @@
+# tg's surgery tray: a case for every surgery tool. Carried, it is a bulky tray that slows you down; used on the
+#     floor, it unfolds into a cart on wheels to pull along, and dragging it onto yourself folds it back up. It shows
+#     the tools it holds, and activating it offers them to pick from.
+
+- type: entity
+  parent: [BaseItem, BaseDeployFoldable]
+  id: KsSurgeryTray
+  name: surgery tray
+  description: A DeForest-brand medical cart. It is a folding model, meaning the wheels on the bottom can be retracted and the body used as a tray.
+  components:
+  - type: Foldable
+    folded: true
+  - type: Transform
+    noRot: true
+  - type: Sprite
+    sprite: _KS14/Objects/Specific/Medical/Surgery/surgery_tray.rsi
+    noRot: true
+    layers:
+    - state: medicart
+      map: ["unfoldedLayer"]
+    - state: tray
+      map: ["foldedLayer"]
+      visible: false
+  - type: Item
+    size: Huge
+    sprite: _KS14/Objects/Specific/Medical/Surgery/surgery_tray.rsi
+  - type: HeldSpeedModifier
+    walkModifier: 0.8
+    sprintModifier: 0.8
+    mirrorClothingModifier: false
+  - type: Storage
+    grid:
+    - 0,0,9,3
+    maxItemSize: Normal
+    openOnActivate: false # activating it picks a tool instead; the window is a verb away
+    whitelist:
+      tags:
+      - SurgeryTool
+  - type: ContainerContainer
+    containers:
+      storagebase: !type:Container
+  - type: UserInterface
+    interfaces:
+      enum.StorageUiKey.Key:
+        type: StorageBoundUserInterface
+      enum.KsStorageRadialPickUiKey.Key:
+        type: KsStorageRadialPickBoundUserInterface
+  - type: KsStorageRadialPick
+  - type: ItemMapper
+    sprite: _KS14/Objects/Specific/Medical/Surgery/surgery_tray.rsi
+    mapLayers:
+      scalpel_normal:
+        whitelist:
+          tags:
+          - KsSurgeryTrayScalpel
+      hemostat_normal:
+        whitelist:
+          tags:
+          - KsSurgeryTrayHemostat
+      retractor_normal:
+        whitelist:
+          tags:
+          - KsSurgeryTrayRetractor
+      cautery_normal:
+        whitelist:
+          tags:
+          - KsSurgeryTrayCautery
+      saw_normal:
+        whitelist:
+          tags:
+          - KsSurgeryTraySaw
+      drill_normal:
+        whitelist:
+          tags:
+          - KsSurgeryTrayDrill
+      scalpel_advanced:
+        whitelist:
+          tags:
+          - KsSurgeryTrayScalpelAdvanced
+      retractor_advanced:
+        whitelist:
+          tags:
+          - KsSurgeryTrayRetractorAdvanced
+      cautery_advanced:
+        whitelist:
+          tags:
+          - KsSurgeryTrayCauteryAdvanced
+      scalpel_alien:
+        whitelist:
+          tags:
+          - KsSurgeryTrayScalpelAlien
+      hemostat_alien:
+        whitelist:
+          tags:
+          - KsSurgeryTrayHemostatAlien
+      cautery_alien:
+        whitelist:
+          tags:
+          - KsSurgeryTrayCauteryAlien
+      saw_alien:
+        whitelist:
+          tags:
+          - KsSurgeryTraySawAlien
+  - type: Appearance
+  - type: Pullable
+  - type: InteractionOutline
+  - type: Physics
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.35
+        density: 20
+        mask:
+        - MobMask
+  - type: StaticPrice
+    price: 50
+
+- type: entity
+  parent: KsSurgeryTray
+  id: KsSurgeryTrayFilled
+  suffix: Filled
+  components:
+  - type: EntityTableContainerFill
+    containers:
+      storagebase: !type:AllSelector
+        children:
+        - id: Scalpel
+        - id: Hemostat
+        - id: Retractor
+        - id: Cautery
+        - id: Saw
+        - id: Drill

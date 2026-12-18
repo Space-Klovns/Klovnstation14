@@ -1,0 +1,51 @@
+# Items that can be attached in place of a limb (KsItemLimb), by the slots of the body's KsItemLimbSlots.
+# An item takes the first rule it matches, highest priority first.
+
+- type: ksItemLimbRule
+  id: KsItemLimbChainsaw
+  priority: 10
+  whitelist:
+    tags:
+    - KsChainsaw
+  kinds:
+  - Arm
+  layers:
+    ArmLeft:
+      sprite: Objects/Weapons/Melee/chainsaw.rsi
+      state: arm-left
+    ArmRight:
+      sprite: Objects/Weapons/Melee/chainsaw.rsi
+      state: arm-right
+
+- type: ksItemLimbRule
+  id: KsItemLimbSpear
+  whitelist:
+    tags:
+    - Spear
+  kinds:
+  - Hand
+  - Leg
+
+- type: ksItemLimbRule
+  id: KsItemLimbSmallFood
+  whitelist:
+    components:
+    - Edible
+  sizes:
+  - Tiny
+  - Small
+  kinds:
+  - Hand
+  - Foot
+
+- type: ksItemLimbRule
+  id: KsItemLimbSmallWeapon
+  whitelist:
+    components:
+    - MeleeWeapon
+  sizes:
+  - Tiny
+  - Small
+  kinds:
+  - Hand
+  - Foot

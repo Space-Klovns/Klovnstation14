@@ -60,6 +60,7 @@
     # KS14: Removed slop plushies
     - id: KsClothingNeckArmbandMedical # KS14
       prob: 0.3
+    - id: KsSurgeryTrayFilled # KS14: every doctor gets a surgery tray
 
 - type: entity
   parent: LockerMedical

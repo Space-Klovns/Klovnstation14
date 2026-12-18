@@ -1,7 +1,7 @@
 {
   "version": 1,
   "license": "CC-BY-SA-3.0",
-  "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/56281fc52251a2db221f25a70bf87d1e6ce3dd9b/icons/obj/medical/surgery_tools.dmi, inhands taken from tgstation at https://github.com/tgstation/tgstation/blob/56281fc52251a2db221f25a70bf87d1e6ce3dd9b/icons/mob/inhands/equipment/medical_lefthand.dmi and https://github.com/tgstation/tgstation/blob/56281fc52251a2db221f25a70bf87d1e6ce3dd9b/icons/mob/inhands/equipment/medical_righthand.dmi",
+  "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/56281fc52251a2db221f25a70bf87d1e6ce3dd9b/icons/obj/medical/surgery_tools.dmi, inhands taken from tgstation at https://github.com/tgstation/tgstation/blob/56281fc52251a2db221f25a70bf87d1e6ce3dd9b/icons/mob/inhands/equipment/medical_lefthand.dmi and https://github.com/tgstation/tgstation/blob/56281fc52251a2db221f25a70bf87d1e6ce3dd9b/icons/mob/inhands/equipment/medical_righthand.dmi; retractor taken from tgstation at https://github.com/tgstation/tgstation/blob/483a16c98a18a5290b3815ef166a7301e8b2f0a1/icons/obj/medical/surgery_tools.dmi (adv_retractor)",
   "size": {
     "x": 32,
     "y": 32
@@ -17,6 +17,9 @@
     {
       "name": "hemostat-inhand-right",
       "directions": 4
+    },
+    {
+      "name": "retractor"
     }
   ]
 }
