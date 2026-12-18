@@ -14,7 +14,7 @@ namespace Content.IntegrationTests.Tests._KS14.Minigames;
 [TestFixture]
 public sealed class KsMinigameNoticeTest : KsMinigameTestBase
 {
-    private const string NoticeSoundPath = "/Audio/_KS14/Minigames/ghost2.ogg";
+    private const string NoticeSoundPath = "/Audio/_KS14/GhostSounds/ghost2.ogg";
 
     private KsMinigameNoticeSystem ClientNotice => CEntMan.System<KsMinigameNoticeSystem>();
 

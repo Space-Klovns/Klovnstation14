@@ -1,0 +1,16 @@
+- files: ["ghost_role_available.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "prompt1.ogg by Flleeppyy (https://github.com/Flleeppyy), originally for Monkestation2.0 PR 2621, taken from tgstation (the default 'Calm' ghost poll prompt sound), converted to mono for Klovnstation 14"
+  source: "https://github.com/tgstation/tgstation/blob/483a16c98a18a5290b3815ef166a7301e8b2f0a1/sound/misc/prompt1.ogg"
+- files: ["ghost2.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "Taken from tgstation (sound/effects/ghost2.ogg)"
+  source: "https://github.com/tgstation/tgstation/blob/483a16c98a18a5290b3815ef166a7301e8b2f0a1/sound/effects/ghost2.ogg"
+- files: ["bloop.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "Taken from tgstation (sound/misc/bloop.ogg)"
+  source: "https://github.com/tgstation/tgstation/blob/483a16c98a18a5290b3815ef166a7301e8b2f0a1/sound/misc/bloop.ogg"
+- files: ["server-ready.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "Taken from tgstation (sound/misc/server-ready.ogg), converted to mono"
+  source: "https://github.com/tgstation/tgstation/blob/483a16c98a18a5290b3815ef166a7301e8b2f0a1/sound/misc/server-ready.ogg"

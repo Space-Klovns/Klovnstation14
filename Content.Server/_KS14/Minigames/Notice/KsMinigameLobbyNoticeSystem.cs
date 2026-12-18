@@ -22,7 +22,7 @@ public sealed partial class KsMinigameLobbyNoticeSystem : EntitySystem
     [Dependency] private KsMinigamesUiSystem _uiSystem = default!;
     [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;
 
-    private static readonly SoundSpecifier NoticeSound = new SoundPathSpecifier("/Audio/_KS14/Minigames/ghost2.ogg");
+    private static readonly SoundSpecifier NoticeSound = new SoundPathSpecifier("/Audio/_KS14/GhostSounds/ghost2.ogg");
 
     [SubscribeLocalEvent]
     private void OnLobbyCreated(ref KsMinigameLobbyCreatedEvent args)
