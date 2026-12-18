@@ -20,3 +20,5 @@ public sealed partial class KsFloodActionEvent : InstantActionEvent
     [DataField(required: true)]
     public FloodAbility Ability;
 }
+
+public sealed partial class KsFloodResistEvent : InstantActionEvent;

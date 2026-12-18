@@ -7,6 +7,7 @@ using Content.Server.NPC;
 using Content.Server.NPC.Systems;
 using Content.Server.Speech.Components;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Body;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
@@ -75,6 +76,7 @@ public sealed partial class KsFloodSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnFormInit(EntityUid uid, KsFloodFormComponent form, MapInitEvent args)
     {
+        Silence(uid, form);
         form.NextSpawn = _time.CurTime + TimeSpan.FromSeconds(form.Form == FloodForm.Constructor ? 45 : 30);
         if (form.Weapon is { } weapon)
             _hands.TryPickupAnyHand(uid, Spawn(weapon, Transform(uid).Coordinates), checkActionBlocker: false);
@@ -153,7 +155,9 @@ public sealed partial class KsFloodSystem : EntitySystem
         if (args.NewMobState != MobState.Dead || EntityManager.IsQueuedForDeletion(ent.Owner))
             return;
 
-        if (ent.Comp.Form == FloodForm.Carrier)
+        if (ent.Comp.Form == FloodForm.Overseer)
+            LoseOverseer();
+        else if (ent.Comp.Form == FloodForm.Carrier)
             Rupture(ent.Owner);
         else if (ent.Comp.Form == FloodForm.Infector)
         {
@@ -223,6 +227,11 @@ public sealed partial class KsFloodSystem : EntitySystem
         }
 
         ent.Comp.Host = target;
+        if (_state.IsAlive(target))
+        {
+            host.ResistAction = _actions.AddAction(target, Resist);
+            _popup.PopupEntity(KsPopupMessage.Create("ks-flood-latched"), target, target);
+        }
         ent.Comp.NextBite = _time.CurTime + TimeSpan.FromSeconds(2);
         ent.Comp.ConvertAt = _state.IsDead(target) ? _time.CurTime + TimeSpan.FromSeconds(12) : null;
         return true;
@@ -249,8 +258,14 @@ public sealed partial class KsFloodSystem : EntitySystem
 
     private void ClearHost(EntityUid target)
     {
-        if (TerminatingOrDeleted(target) || !HasComp<KsFloodHostComponent>(target))
+        if (TerminatingOrDeleted(target) || !TryComp<KsFloodHostComponent>(target, out var host))
             return;
+
+        if (host.ResistAction is { } action)
+        {
+            host.ResistAction = null;
+            _actions.RemoveAction(target, action);
+        }
 
         RemCompDeferred<KsFloodHostComponent>(target);
         RemCompDeferred<StrapComponent>(target);
@@ -262,7 +277,8 @@ public sealed partial class KsFloodSystem : EntitySystem
             return;
 
         _buckle.Unbuckle(ent.Owner, null);
-        ClearHost(host);
+        if (ent.Comp.Host != null)
+            ClearHost(host);
         ent.Comp.Host = null;
         ent.Comp.ConvertAt = null;
     }

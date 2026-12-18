@@ -28,3 +28,6 @@ ent-KsFloodActionDoor = Вырастить дверь
 ent-KsFloodActionMembrane = Вырастить мембрану
 ent-KsFloodActionSpores = Посадить споры
 ent-KsFloodArmed = вооружённая боевая форма Потопа
+ent-KsFloodResist = Сбросить заразителя
+ent-KsFloodSevered = разрыв хора Потопа
+ent-KsFloodRecoil = потрясение улья

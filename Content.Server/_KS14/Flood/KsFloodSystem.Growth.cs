@@ -1,5 +1,6 @@
 using Content.Server.Atmos.Components;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Atmos;
 using Content.Shared.Doors.Components;
 using Content.Shared.Humanoid;
@@ -34,13 +35,7 @@ public sealed partial class KsFloodSystem
             case FloodAbility.Carrier when form.Form is FloodForm.Combat or FloodForm.Constructor:
                 Replace(uid, Carrier);
                 break;
-            case FloodAbility.Overseer when form.Form == FloodForm.Constructor:
-                var query = EntityQueryEnumerator<KsFloodFormComponent>();
-                while (query.MoveNext(out var other, out var component))
-                {
-                    if (component.Form == FloodForm.Overseer && _state.IsAlive(other))
-                        return;
-                }
+            case FloodAbility.Overseer when form.Form == FloodForm.Constructor && CanLead():
                 Replace(uid, Overseer);
                 break;
             case FloodAbility.Rupture when form.Form == FloodForm.Carrier:
@@ -79,7 +74,7 @@ public sealed partial class KsFloodSystem
         args.Handled = true;
     }
 
-    private bool Build(EntityUid uid, EntProtoId prototype, Vector2i offset = default)
+    private bool Build(EntityUid uid, EntProtoId prototype, Vector2i offset = default, EntityUid? seed = null)
     {
         var xform = Transform(uid);
         if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
@@ -108,7 +103,9 @@ public sealed partial class KsFloodSystem
         if (!covered && prototype != Floor)
             Spawn(Floor, center);
 
-        Spawn(prototype, center);
+        var tissue = Spawn(prototype, center);
+        if (seed != null)
+            Comp<KsBiomassComponent>(tissue).Seed = seed;
         return true;
     }
 
@@ -116,7 +113,7 @@ public sealed partial class KsFloodSystem
     private void OnBiomassInit(Entity<KsBiomassComponent> ent, ref MapInitEvent args)
     {
         ent.Comp.NextSpawn = _time.CurTime + TimeSpan.FromSeconds(120);
-        ent.Comp.NextSpread = _time.CurTime + TimeSpan.FromSeconds(30);
+        ent.Comp.NextSpread = _time.CurTime + TimeSpan.FromSeconds(ent.Comp.Floor ? _random.Next(5, 11) : 30);
         ent.Comp.NextGas = _time.CurTime + TimeSpan.FromSeconds(10);
     }
 
@@ -133,6 +130,9 @@ public sealed partial class KsFloodSystem
         {
             if (EntityManager.IsQueuedForDeletion(uid) || !_state.IsAlive(uid))
                 continue;
+
+            if (form.Silenced && now >= _recoverAt)
+                Recover(uid, form);
 
             if (form.Form == FloodForm.Infector)
                 UpdateInfector((uid, form), now);
@@ -179,6 +179,22 @@ public sealed partial class KsFloodSystem
                 continue;
             }
 
+            if (mass.Floor)
+            {
+                if (mass.Seed is { } root)
+                {
+                    if (TerminatingOrDeleted(root))
+                        QueueDel(uid);
+                }
+                else if (now >= mass.NextSpread)
+                {
+                    mass.NextSpread = now + TimeSpan.FromSeconds(_random.Next(5, 11));
+                    SpreadFloor(uid);
+                }
+
+                continue;
+            }
+
             if (mass.Spores)
             {
                 foreach (var target in _lookup.GetEntitiesInRange(transform.Coordinates, 0.45f))
@@ -209,10 +225,85 @@ public sealed partial class KsFloodSystem
                     Build(uid, Floor, offset);
             }
 
-            if (now >= mass.NextSpawn && CanSpawn(false))
+            if (now < mass.NextSpawn - TimeSpan.FromSeconds(10))
+                continue;
+
+            if (!NestReady(uid, mass))
             {
+                // When a population cap clears the crew still get the full warning.
+                mass.Warned = false;
+                mass.NextSpawn = now + TimeSpan.FromSeconds(12);
+                continue;
+            }
+
+            if (!mass.Warned)
+            {
+                _popup.PopupEntity(KsPopupMessage.Create("ks-flood-warning"), uid);
+                mass.Warned = true;
+                mass.NextSpawn = now + TimeSpan.FromSeconds(10);
+            }
+            else if (now >= mass.NextSpawn)
+            {
+                mass.Warned = false;
                 mass.NextSpawn = now + TimeSpan.FromSeconds(120);
-                Spawn(Carrier, transform.Coordinates);
+                mass.Offspring.Add(Spawn(Carrier, transform.Coordinates));
+            }
+        }
+    }
+
+    private bool NestReady(EntityUid uid, KsBiomassComponent mass)
+    {
+        mass.Offspring.RemoveAll(child => TerminatingOrDeleted(child) || _state.IsDead(child));
+        if (mass.Offspring.Count >= 3 || !CanSpawn(false))
+            return false;
+
+        var nearby = 0;
+        foreach (var other in _lookup.GetEntitiesInRange(Transform(uid).Coordinates, 7f))
+        {
+            if (HasComp<KsFloodFormComponent>(other) && _state.IsAlive(other) && ++nearby >= 3)
+                return false;
+        }
+
+        return true;
+    }
+
+    // Walk only the connected tiles belonging to this seed. A wall or a gap
+    // in the carpet cannot carry growth to the other side of a bulkhead.
+    private void SpreadFloor(EntityUid seed)
+    {
+        var xform = Transform(seed);
+        if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
+            return;
+
+        var origin = _map.TileIndicesFor(grid, map, xform.Coordinates);
+        var frontier = new Queue<Vector2i>();
+        var visited = new HashSet<Vector2i> { default };
+        frontier.Enqueue(default);
+        var start = _random.Next(Neighbours.Length);
+        while (frontier.TryDequeue(out var current))
+        {
+            for (var i = 0; i < Neighbours.Length; i++)
+            {
+                var offset = current + Neighbours[(i + start) % Neighbours.Length];
+                if (Math.Abs(offset.X) > 3 || Math.Abs(offset.Y) > 3 || !visited.Add(offset))
+                    continue;
+
+                var connected = false;
+                var blocked = false;
+                foreach (var item in _map.GetAnchoredEntities(grid, map, origin + offset))
+                {
+                    if (HasComp<AirtightComponent>(item) || HasComp<DoorComponent>(item))
+                        blocked = true;
+                    if (TryComp<KsBiomassComponent>(item, out var tile) && tile.Floor && tile.Seed == seed)
+                        connected = true;
+                }
+
+                if (blocked)
+                    continue;
+                if (connected)
+                    frontier.Enqueue(offset);
+                else if (Build(seed, Floor, offset, seed))
+                    return;
             }
         }
     }

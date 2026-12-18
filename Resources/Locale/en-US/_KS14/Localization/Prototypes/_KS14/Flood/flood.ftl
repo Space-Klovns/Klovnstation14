@@ -28,3 +28,6 @@ ent-KsFloodActionDoor = Grow a door
 ent-KsFloodActionMembrane = Grow a membrane
 ent-KsFloodActionSpores = Plant spores
 ent-KsFloodArmed = armed Flood combat form
+ent-KsFloodResist = Shake off infector
+ent-KsFloodSevered = severed Flood chorus
+ent-KsFloodRecoil = hive recoil

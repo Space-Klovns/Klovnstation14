@@ -97,11 +97,12 @@
     - MindRoleKsFlood
     raffle:
       settings: default
+  - type: KsFloodOutbreak
   - type: GhostRoleMobSpawner
-    prototype: KsFloodCombat
+    prototype: KsFloodOverseer
   - type: Sprite
-    sprite: _KS14/Flood/flood_combat_human.rsi
-    state: nudist
+    sprite: _KS14/Flood/flood_constructor_builder.rsi
+    state: designator
 
 - type: entity
   abstract: true
@@ -798,3 +799,34 @@
   - type: KsFloodForm
     form: Combat
     weapon: WeaponPistolMk58
+
+- type: entity
+  id: KsFloodResist
+  parent: BaseAction
+  name: Shake off infector
+  components:
+  - type: Action
+    icon:
+      sprite: _KS14/Flood/flood_infection.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodResistEvent
+
+- type: entity
+  id: KsFloodSevered
+  parent: StatusEffectSlowdown
+  name: severed Flood chorus
+
+# Simple space mobs are immune to ordinary stuns. Only the hive's own
+# psychic recoil bypasses that immunity.
+- type: entity
+  id: KsFloodRecoil
+  parent: MobStatusEffectDebuff
+  name: hive recoil
+  components:
+  - type: StatusEffect
+    whitelist:
+      components: [KsFlood]
+  - type: StatusEffectAlert
+    alert: Stun
+  - type: StunnedStatusEffect

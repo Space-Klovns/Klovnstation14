@@ -21,6 +21,9 @@ public sealed partial class KsFloodFormComponent : Component
     public bool Reanimated;
 
     [DataField]
+    public bool Silenced;
+
+    [DataField]
     public EntityUid? Host;
 
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
@@ -42,6 +45,9 @@ public sealed partial class KsFloodHostComponent : Component
 {
     [DataField]
     public EntityUid Infector;
+
+    [DataField]
+    public EntityUid? ResistAction;
 }
 
 [RegisterComponent, AutoGenerateComponentPause]
@@ -56,6 +62,15 @@ public sealed partial class KsBiomassComponent : Component
     [DataField]
     public bool Spores;
 
+    [DataField]
+    public bool Warned;
+
+    [DataField]
+    public List<EntityUid> Offspring = new();
+
+    [DataField]
+    public EntityUid? Seed;
+
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextSpawn;
 
@@ -65,3 +80,6 @@ public sealed partial class KsBiomassComponent : Component
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextSpread;
 }
+
+[RegisterComponent]
+public sealed partial class KsFloodOutbreakComponent : Component;
