@@ -8,8 +8,11 @@ using Content.Server.Administration.Managers;
 using Content.Server.Mapping;
 using Content.Shared._KS14.ZLevel;
 using Content.Shared._KS14.ZLevel.Mapping;
+using Content.Server._KS14.ZLevel.Environment;
 using Content.Shared.Gravity;
+using Content.Shared.Parallax;
 using Robust.Server.GameObjects;
+using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.Console;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
@@ -316,6 +319,160 @@ public sealed class KsZLevelMappingTest : KsZLevelTestBase
                 Assert.That(mapSystem.IsInitialized(uid), Is.False, "loaded for mapping: not map-initialised");
                 Assert.That(mapSystem.IsPaused(Server.EntMan.GetComponent<MapComponent>(uid).MapId), Is.True, "and paused");
             }
+        });
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="mapUid"/> draws a backdrop: a map without the component draws the default one.
+    /// </summary>
+    private bool HasBackdrop(EntityUid mapUid)
+    {
+        return !Server.EntMan.TryGetComponent<ParallaxComponent>(mapUid, out var parallaxComponent) ||
+               parallaxComponent.Parallax != KsZLevelEnvironmentSystem.NoParallax;
+    }
+
+    private bool IsAutosaving(EntityUid uid) => Server.EntMan.System<MappingSystem>().KsIsAutosaving(uid);
+
+    /// <summary>
+    ///     Turns autosave on, as it is off in the pool, but with an interval no test runs long enough to reach.
+    /// </summary>
+    private async Task EnableAutosaveWithoutSaving()
+    {
+        await OverrideCVar(Side.Server, Content.Shared.CCVar.CCVars.AutosaveEnabled, true);
+        await OverrideCVar(Side.Server, Content.Shared.CCVar.CCVars.AutosaveInterval, 3600f);
+    }
+
+    [Test]
+    public async Task OnlyTheBottomLevelKeepsABackdropAsTheStackIsEdited()
+    {
+        var mapped = await CreateMappedMap();
+        Assert.That(HasBackdrop(mapped.MapUid), "precondition: the map being mapped has a backdrop");
+
+        // The new bottom copies it; the old one, now above it, must stop painting over it.
+        await Send(new KsZLevelMappingCreateLevelEvent(Net(mapped.MapUid), above: false));
+        var below = Stack(mapped.MapUid)[0];
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(HasBackdrop(below), Is.True, "a level made under the bottom takes the backdrop");
+            Assert.That(HasBackdrop(mapped.MapUid), Is.False, "and the old bottom loses it");
+        });
+
+        await Send(new KsZLevelMappingMoveLevelEvent(Net(below), up: true));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Stack(mapped.MapUid)[0], Is.EqualTo(mapped.MapUid), "precondition: the two swapped");
+            Assert.That(HasBackdrop(mapped.MapUid), Is.True, "moving a level changes which one has the backdrop");
+            Assert.That(HasBackdrop(below), Is.False);
+        });
+
+        await Send(new KsZLevelMappingDeleteLevelEvent(Net(mapped.MapUid)));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.EntMan.Deleted(mapped.MapUid), Is.True, "precondition: the bottom was deleted");
+            Assert.That(HasBackdrop(below), Is.True, "the level left at the bottom takes its backdrop");
+        });
+    }
+
+    [Test]
+    public async Task AutosaveFollowsTheStackWhenItsKeyLevelIsDetachedOrDeleted()
+    {
+        await EnableAutosaveWithoutSaving();
+        var mapped = await CreateMappedMap();
+        await Send(new KsZLevelMappingCreateLevelEvent(Net(mapped.MapUid), above: true));
+        await Send(new KsZLevelMappingCreateLevelEvent(Net(mapped.MapUid), above: true));
+        var stack = Stack(mapped.MapUid);
+        await Server.WaitPost(() => Server.EntMan.System<MappingSystem>().ToggleAutosave(mapped.MapUid, "ks_zlevel_mapping_test"));
+
+        await Send(new KsZLevelMappingDetachLevelEvent(Net(mapped.MapUid)));
+        var rest = stack.Skip(1).ToList();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Stack(rest[0]), Is.EqualTo(rest), "precondition: the bottom was taken out");
+            Assert.That(rest.Count(IsAutosaving), Is.EqualTo(1), "the rest of the stack is still autosaved, once");
+            Assert.That(IsAutosaving(mapped.MapUid), Is.True, "and the level taken out is autosaved on its own");
+        });
+
+        var keyUid = rest.Single(IsAutosaving);
+        var otherUid = rest.Single(uid => uid != keyUid);
+        await Send(new KsZLevelMappingDeleteLevelEvent(Net(keyUid)));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.EntMan.Deleted(keyUid), Is.True, "precondition: the autosaved level was deleted");
+            Assert.That(IsAutosaving(otherUid), Is.True, "the level left takes over the autosave");
+        });
+    }
+
+    [Test]
+    public async Task LinkRefusesAMapNotInTheStacksStateAndMergesAutosaves()
+    {
+        await EnableAutosaveWithoutSaving();
+        var mapped = await CreateMappedMap();
+        EntityUid runningUid = default;
+        EntityUid loneUid = default;
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = Server.EntMan.System<SharedMapSystem>();
+            runningUid = mapSystem.CreateMap(runMapInit: true);
+            loneUid = mapSystem.CreateMap(out var loneMapId, runMapInit: false);
+            mapSystem.SetPaused(loneMapId, true);
+
+            var mappingSystem = Server.EntMan.System<MappingSystem>();
+            mappingSystem.ToggleAutosave(mapped.MapUid, "ks_zlevel_mapping_test");
+            mappingSystem.ToggleAutosave(loneUid, "ks_zlevel_mapping_test_lone");
+        });
+
+        await Send(new KsZLevelMappingLinkLevelEvent(Net(mapped.MapUid), Net(runningUid), above: true));
+        Assert.That(Stack(mapped.MapUid), Is.EqualTo(new[] { mapped.MapUid }),
+            "a running, map-initialised map is not linked into a stack being mapped");
+
+        await Send(new KsZLevelMappingLinkLevelEvent(Net(mapped.MapUid), Net(loneUid), above: true));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Stack(mapped.MapUid), Is.EqualTo(new[] { mapped.MapUid, loneUid }), "precondition: linked");
+            Assert.That(IsAutosaving(loneUid), Is.False, "the stack's autosave saves it now, so its own stops");
+            Assert.That(IsAutosaving(mapped.MapUid), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task MappingAFileOfSeveralStacksAutosavesEachOfThem()
+    {
+        await EnableAutosaveWithoutSaving();
+        var mapped = await CreateMappedMap();
+        await Send(new KsZLevelMappingCreateLevelEvent(Net(mapped.MapUid), above: true));
+        EntityUid loneUid = default;
+        await Server.WaitPost(() => loneUid = Server.EntMan.System<SharedMapSystem>().CreateMap(runMapInit: false));
+        var saved = Stack(mapped.MapUid).Append(loneUid).ToHashSet();
+
+        await Server.WaitPost(() =>
+        {
+            Server.ResolveDependency<IResourceManager>().UserData.CreateDir(SavedStack.Directory);
+            Assert.That(Server.EntMan.System<MapLoaderSystem>().TrySaveGeneric(saved, SavedStack, out _), "precondition: saved");
+            foreach (var uid in saved)
+                Server.EntMan.DeleteEntity(uid);
+        });
+
+        await Server.WaitPost(() =>
+            Server.ResolveDependency<IConsoleHost>().ExecuteCommand(ServerSession, $"zlevel_mapping {SavedStack}"));
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            var loadedStacks = new List<List<EntityUid>>();
+            var loadedLone = new List<EntityUid>();
+            var maps = Server.EntMan.AllEntityQueryEnumerator<MapComponent>();
+            while (maps.MoveNext(out var uid, out _))
+            {
+                var stack = Stack(uid);
+                if (stack.Count > 1 && stack[0] == uid)
+                    loadedStacks.Add(stack);
+                else if (stack.Count <= 1 && Server.EntMan.HasComponent<KsZLevelComponent>(uid) == false && IsAutosaving(uid))
+                    loadedLone.Add(uid);
+            }
+
+            Assert.That(loadedStacks, Has.Count.EqualTo(1), "precondition: the stack came back");
+            Assert.That(loadedStacks[0].Count(IsAutosaving), Is.EqualTo(1), "the stack is autosaved");
+            Assert.That(loadedLone, Has.Count.EqualTo(1), "and so is the lone map in the same file");
         });
     }
 

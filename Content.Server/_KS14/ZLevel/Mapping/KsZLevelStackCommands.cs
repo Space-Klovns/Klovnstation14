@@ -116,6 +116,8 @@ public sealed partial class KsZLevelMappingCommand : LocalizedEntityCommands
     [Dependency] private MappingSystem _mappingSystem = default!;
 
     private readonly List<Entity<MapComponent>> _loadedMaps = [];
+    private readonly HashSet<EntityUid> _autosavedUids = [];
+    private readonly HashSet<EntityUid> _stackUids = [];
 
     public override string Command => "zlevel_mapping";
 
@@ -150,6 +152,18 @@ public sealed partial class KsZLevelMappingCommand : LocalizedEntityCommands
         // Where the mapper lands, and what is autosaved (with the rest of its stack): the bottom.
         var bottomMap = _loadedMaps[0];
         _mappingSystem.StartMapping(shell, player, bottomMap.Owner, path.FilenameWithoutExtension, bottomMap.Comp.MapId);
+
+        // Anything else in the file, each other stack and each lone map, is autosaved on its own.
+        _stackFileSystem.GetStackOrSelf(bottomMap.Owner, _autosavedUids);
+        foreach (var loadedMap in _loadedMaps)
+        {
+            if (!_autosavedUids.Add(loadedMap.Owner))
+                continue;
+
+            _mappingSystem.KsStartAutosave(loadedMap.Owner, $"{path.FilenameWithoutExtension}-level-{loadedMap.Comp.MapId}");
+            _stackFileSystem.GetStackOrSelf(loadedMap.Owner, _stackUids);
+            _autosavedUids.UnionWith(_stackUids);
+        }
 
         shell.WriteLine(Loc.GetString("cmd-zlevel_mapping-success",
             ("path", args[0]),

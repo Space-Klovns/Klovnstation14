@@ -82,7 +82,7 @@ public sealed partial class MappingSystem : EntitySystem
             Log.Info($"Autosaving map {name} ({uid}) to {path}. Next save in {ReadableTimeLeft(uid)} seconds.");
 
             // KS14 start: a map in a stack of z-levels is saved with the rest of it
-            if (_zLevelStackFileSystem.TrySaveLinkedStack(uid, path))
+            if (KsTryAutosaveStack(uid, path))
                 continue;
             // KS14 end
 

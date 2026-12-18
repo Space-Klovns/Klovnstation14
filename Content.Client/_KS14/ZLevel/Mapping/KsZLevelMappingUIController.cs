@@ -18,7 +18,7 @@ namespace Content.Client._KS14.ZLevel.Mapping;
 ///         the save choice and the level up and down keys. Refreshes when a z-level's state arrives or the mapper changes
 ///         map, never on a timer.
 /// </summary>
-public sealed partial class KsZLevelMappingUIController : UIController
+public sealed partial class KsZLevelMappingUIController : UIController, IOnSystemLoaded<KsZLevelSystem>
 {
     [Dependency] private IClientConsoleHost _consoleHost = default!;
     [Dependency] private IEntityNetworkManager _entityNetwork = default!;
@@ -38,11 +38,14 @@ public sealed partial class KsZLevelMappingUIController : UIController
     private bool _dirty;
     private EntityUid? _shownMap;
 
-    public override void Initialize()
+    /// <summary>
+    ///     Subscribes each time the entity systems start, not once: the client clears the event bus whenever its entity
+    ///         world shuts down, as on a reconnect, and a subscription made at startup is gone after the first.
+    /// </summary>
+    public void OnSystemLoaded(KsZLevelSystem system)
     {
-        base.Initialize();
-
         SubscribeLocalEvent<KsZLevelStackChangedEvent>(OnStackChanged);
+        _dirty = true;
     }
 
     private void OnStackChanged(ref KsZLevelStackChangedEvent args)
@@ -121,7 +124,9 @@ public sealed partial class KsZLevelMappingUIController : UIController
         if (GetLocalMap() != _shownMap)
             _dirty = true;
 
-        if (_dirty)
+        // Not while the mapper is typing a depth: that row would be rebuilt under them. Once they leave it, the depth
+        //      is sent and the rows catch up.
+        if (_dirty && !_window.IsEditingLevel(UIManager.KeyboardFocused))
             Refresh();
     }
 

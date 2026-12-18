@@ -141,6 +141,48 @@ public sealed class KsZLevelMappingWindowTest : KsZLevelTestBase
     }
 
     [Test]
+    public async Task RowsAreNotRebuiltUnderAMapperTypingADepth()
+    {
+        var bottomUid = await StandOnNewMap();
+        await Client.WaitPost(() => Controller.ToggleWindow());
+        await Pair.RunTicksSync(5);
+        await Client.WaitPost(() => Press(Controller.Window!.AddAboveButton));
+        await Pair.RunTicksSync(10);
+
+        IReadOnlyList<KsZLevelMappingRow> shownRows = [];
+        await Client.WaitPost(() => shownRows = Rows());
+        Assert.That(shownRows, Has.Count.EqualTo(2), "precondition: both levels are listed");
+
+        // A z-level in no stack the mapper is on changes: nothing they see does.
+        await Server.WaitPost(() =>
+        {
+            var otherUid = Server.EntMan.System<SharedMapSystem>().CreateMap(runMapInit: false);
+            Server.EntMan.EnsureComponent<KsZLevelComponent>(otherUid);
+            ZLevels.SetDepth(otherUid, 3f);
+        });
+        await Pair.RunTicksSync(10);
+        await Client.WaitAssertion(() => Assert.That(Rows(), Is.EqualTo(shownRows),
+            "a change to another stack leaves the rows as they are"));
+
+        // The mapper is typing in a depth box when their own stack changes.
+        await Client.WaitPost(() => shownRows[1].DepthSpinBox.Children.OfType<LineEdit>().First().GrabKeyboardFocus());
+        await Server.WaitPost(() => ZLevels.SetDepth(bottomUid, 2.5f));
+        await Pair.RunTicksSync(10);
+        await Client.WaitAssertion(() => Assert.That(Rows(), Is.EqualTo(shownRows),
+            "the row being typed in is not rebuilt under the mapper"));
+
+        await Client.WaitPost(() => Client.ResolveDependency<IUserInterfaceManager>().ReleaseKeyboardFocus());
+        await Pair.RunTicksSync(10);
+        await Server.WaitAssertion(() => Assert.That(Server.EntMan.GetComponent<KsZLevelComponent>(bottomUid).Depth, Is.EqualTo(2.5f),
+            "leaving the box untouched did not send its old value back"));
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Rows()[1].Level.Depth, Is.EqualTo(2.5f), "once they leave it, the rows catch up");
+        });
+        await Client.WaitPost(() => Controller.Window!.Close());
+    }
+
+    [Test]
     public async Task DeleteNeedsTwoPressesAndRemovesTheLevel()
     {
         var bottomUid = await StandOnNewMap();

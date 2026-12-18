@@ -30,7 +30,13 @@ public sealed partial class KsZLevelMappingRow : BoxContainer
         DepthSpinBox.Visible = level.IsZLevel;
         DepthSpinBox.IsValid = value => float.IsFinite(value) && value >= KsZLevelSystem.MinimumDepth;
         DepthSpinBox.Value = level.Depth;
-        DepthSpinBox.OnValueChanged += args => Requested?.Invoke(new KsZLevelMappingSetDepthEvent(level.Map, args.Value));
+        DepthSpinBox.OnValueChanged += args =>
+        {
+            // Leaving the box sends what it shows even when untouched, and it shows the depth to one decimal place:
+            //      only a change is a request, or clicking in and out would round the depth, or undo another's change.
+            if (MathF.Round(args.Value, DepthDecimals) != MathF.Round(level.Depth, DepthDecimals))
+                Requested?.Invoke(new KsZLevelMappingSetDepthEvent(level.Map, args.Value));
+        };
 
         GoButton.Disabled = level.Current;
         // The stack index counts from the bottom, so the top level is the last.
@@ -45,6 +51,11 @@ public sealed partial class KsZLevelMappingRow : BoxContainer
         DetachButton.OnPressed += _ => Requested?.Invoke(new KsZLevelMappingDetachLevelEvent(level.Map));
         DeleteButton.Confirmed += () => Requested?.Invoke(new KsZLevelMappingDeleteLevelEvent(level.Map));
     }
+
+    /// <summary>
+    ///     The decimal places <see cref="DepthSpinBox"/> shows, as its default constructor, which XAML uses, sets.
+    /// </summary>
+    private const int DepthDecimals = 1;
 
     public KsZLevelMappingLevel Level { get; }
 

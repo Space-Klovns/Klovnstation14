@@ -1,5 +1,6 @@
 using Content.Server._KS14.ZLevel.Environment;
 using Content.Server.Administration.Managers;
+using Content.Server.Mapping;
 using Content.Shared._KS14.ZLevel;
 using Content.Shared._KS14.ZLevel.Mapping;
 using Content.Shared.Administration;
@@ -19,6 +20,7 @@ public sealed partial class KsZLevelMappingSystem : EntitySystem
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private KsZLevelEnvironmentSystem _zLevelEnvironmentSystem = default!;
     [Dependency] private KsZLevelSystem _zLevelSystem = default!;
+    [Dependency] private MappingSystem _mappingSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
@@ -55,15 +57,25 @@ public sealed partial class KsZLevelMappingSystem : EntitySystem
     [SubscribeNetworkEvent]
     private void OnMoveLevel(KsZLevelMappingMoveLevelEvent ev, EntitySessionEventArgs args)
     {
-        if (TryGetRequestedZLevel(args, ev.Map, out var zLevelEntity))
-            _zLevelSystem.TryMoveInStack(zLevelEntity.AsNullable(), ev.Up);
+        if (TryGetRequestedZLevel(args, ev.Map, out var zLevelEntity) &&
+            _zLevelSystem.TryMoveInStack(zLevelEntity.AsNullable(), ev.Up))
+            _zLevelEnvironmentSystem.SettleStackBackdrop(zLevelEntity.Owner);
     }
 
     [SubscribeNetworkEvent]
     private void OnDetachLevel(KsZLevelMappingDetachLevelEvent ev, EntitySessionEventArgs args)
     {
-        if (TryGetRequestedZLevel(args, ev.Map, out var zLevelEntity))
-            _zLevelSystem.DetachFromStack(zLevelEntity.AsNullable());
+        if (!TryGetRequestedZLevel(args, ev.Map, out var zLevelEntity))
+            return;
+
+        if (!TryGetNeighbour(zLevelEntity, out var neighbourUid))
+            return;
+
+        _mappingSystem.KsLevelLeavingStack(zLevelEntity.Owner, deleted: false);
+        _zLevelSystem.DetachFromStack(zLevelEntity.AsNullable());
+
+        // The level taken out may have been the bottom, and the only one with a backdrop.
+        _zLevelEnvironmentSystem.SettleStackBackdrop(neighbourUid, backdropMapUid: zLevelEntity.Owner);
     }
 
     [SubscribeNetworkEvent]
@@ -76,6 +88,14 @@ public sealed partial class KsZLevelMappingSystem : EntitySystem
             _zLevelQuery.TryComp(otherUid, out var otherComponent) && otherComponent.AssociatedStack.Count > 1)
             return;
 
+        // Only a map in the state the stack is in: a round's running map linked into a paused, uninitialised mapping
+        //      stack would be saved into the mapping file as it is, and unpaused alongside maps that never were.
+        if (_mapSystem.IsInitialized(otherUid.Value) != _mapSystem.IsInitialized(mapUid) ||
+            _mapSystem.IsPaused(otherUid.Value) != _mapSystem.IsPaused(mapUid))
+            return;
+
+        _mappingSystem.KsLevelJoiningStack(otherUid.Value, mapUid);
+
         var zLevelEntity = EnsureZLevel(mapUid);
         var otherEntity = EnsureZLevel(otherUid.Value);
 
@@ -83,6 +103,8 @@ public sealed partial class KsZLevelMappingSystem : EntitySystem
             _zLevelSystem.AddZLevelAboveStack(zLevelEntity.AsNullable(), otherEntity.AsNullable());
         else
             _zLevelSystem.AddZLevelUnderStack(zLevelEntity.AsNullable(), otherEntity.AsNullable());
+
+        _zLevelEnvironmentSystem.SettleStackBackdrop(mapUid);
     }
 
     [SubscribeNetworkEvent]
@@ -93,11 +115,13 @@ public sealed partial class KsZLevelMappingSystem : EntitySystem
             zLevelEntity.Comp.AssociatedStack.Count <= 1)
             return;
 
-        var neighbourUid = _zLevelSystem.TryGetZLevelBelow(zLevelEntity.AsNullable(), out var belowEntity)
-            ? belowEntity.Value.Owner
-            : _zLevelSystem.TryGetZLevelAbove(zLevelEntity.AsNullable(), out var aboveEntity)
-                ? aboveEntity.Value.Owner
-                : default;
+        if (!TryGetNeighbour(zLevelEntity, out var neighbourUid))
+            return;
+
+        // The bottom's backdrop goes to the level that becomes the bottom. It is taken out of the stack only once it is
+        //      deleted, at the end of the tick, so this can't wait for that.
+        if (!_zLevelSystem.TryGetZLevelBelow(zLevelEntity.AsNullable(), out _))
+            _zLevelEnvironmentSystem.CopyBackdrop(zLevelEntity.Owner, neighbourUid);
 
         // Whoever is attached to something on it, not only whoever asked: what is left on it goes with it.
         foreach (var session in _playerManager.Sessions)
@@ -106,6 +130,7 @@ public sealed partial class KsZLevelMappingSystem : EntitySystem
                 JumpTo(attachedUid, neighbourUid);
         }
 
+        _mappingSystem.KsLevelLeavingStack(zLevelEntity.Owner, deleted: true);
         QueueDel(zLevelEntity.Owner);
     }
 
@@ -125,6 +150,27 @@ public sealed partial class KsZLevelMappingSystem : EntitySystem
     {
         var position = _transformSystem.GetWorldPosition(entityUid);
         _transformSystem.SetMapCoordinates(entityUid, new MapCoordinates(position, Comp<MapComponent>(mapUid).MapId));
+    }
+
+    /// <summary>
+    ///     The level directly below <paramref name="zLevelEntity"/>, or if it is the bottom, the one directly above.
+    /// </summary>
+    private bool TryGetNeighbour(Entity<KsZLevelComponent> zLevelEntity, out EntityUid neighbourUid)
+    {
+        if (_zLevelSystem.TryGetZLevelBelow(zLevelEntity.AsNullable(), out var belowEntity))
+        {
+            neighbourUid = belowEntity.Value.Owner;
+            return true;
+        }
+
+        if (_zLevelSystem.TryGetZLevelAbove(zLevelEntity.AsNullable(), out var aboveEntity))
+        {
+            neighbourUid = aboveEntity.Value.Owner;
+            return true;
+        }
+
+        neighbourUid = default;
+        return false;
     }
 
     private Entity<KsZLevelComponent> EnsureZLevel(EntityUid mapUid)

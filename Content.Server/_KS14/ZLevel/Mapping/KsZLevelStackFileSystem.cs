@@ -63,15 +63,6 @@ public sealed partial class KsZLevelStackFileSystem : EntitySystem
         return TrySaveMaps(_savedUids, path);
     }
 
-    /// <summary>
-    ///     As <see cref="TrySaveStack"/>, but only for a stack of more than one.
-    /// </summary>
-    /// <returns>False if it is not one, in which case nothing was saved.</returns>
-    public bool TrySaveLinkedStack(EntityUid mapUid, ResPath path)
-    {
-        return TryGetLinkedStackMembers(mapUid, _savedUids) && TrySaveMaps(_savedUids, path);
-    }
-
     private bool TrySaveMaps(HashSet<EntityUid> mapUids, ResPath path)
     {
         // Autosave paths are not rooted, as the engine's own saving takes them.
