@@ -157,13 +157,15 @@ public sealed partial class KsMysteryBoxComponent : Component
     public TimeSpan ReadyAt;
 
     /// <summary>
-    ///     The rolls chosen on activation, in order. The last is the prize.
+    ///     The rolls chosen on activation, in order. The last is the prize. Rolled by the server only: a client that
+    ///         predicts the activation empties it, and shows <see cref="InitialDisplay"/> until the server's arrive.
     /// </summary>
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public List<EntProtoId> Rolls = new();
 
     /// <summary>
-    ///     The audio entity of the playing jingle, so it can be cut on a claim. Server only.
+    ///     The audio entity of the playing jingle, so it can be cut on a claim. Not networked: the server's is the one
+    ///         everyone else hears, the opener's client's is the copy it predicted.
     /// </summary>
     [ViewVariables]
     public EntityUid? JingleAudio;
@@ -181,6 +183,18 @@ public sealed partial class KsMysteryBoxComponent : Component
     /// </summary>
     [ViewVariables, Access(Other = AccessPermissions.ReadWriteExecute)]
     public List<TimeSpan> RollTimes = new();
+
+    /// <summary>
+    ///     Whether the crate's sprite currently shows it open; null before the first frame. Client only.
+    /// </summary>
+    [ViewVariables, Access(Other = AccessPermissions.ReadWriteExecute)]
+    public bool? ShownOpen;
+
+    /// <summary>
+    ///     Whether the prize prop currently carries the claimable outline. Client only.
+    /// </summary>
+    [ViewVariables, Access(Other = AccessPermissions.ReadWriteExecute)]
+    public bool ShownClaimable;
 
     /// <summary>
     ///     The client-side entity that shows the rolling prize over the box while it is open: a copy of the rolled

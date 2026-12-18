@@ -40,33 +40,23 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
 
     private int _outlineRenderScale;
 
+    /// <summary>
+    ///     The server rolls; a predicted activation starts with no rolls, and the prop shows the initial icon until the
+    ///         server's state brings them.
+    /// </summary>
+    protected override bool RollPrizes(Entity<KsMysteryBoxComponent> entity)
+    {
+        // A new list, not a cleared one: the last applied state may hold this one, and the reset to it must find it intact.
+        entity.Comp.Rolls = new List<EntProtoId>();
+        return true;
+    }
+
     [SubscribeLocalEvent]
     private void OnAfterAutoHandleState(Entity<KsMysteryBoxComponent> entity, ref AfterAutoHandleStateEvent args)
     {
-        if (!_spriteQuery.TryGetComponent(entity.Owner, out var sprite))
-            return;
-
-        var spriteEntity = new Entity<SpriteComponent?>(entity.Owner, sprite);
-        var open = IsOpen(entity.Comp.State);
-
-        _spriteSystem.LayerSetRsiState(spriteEntity, KsMysteryBoxLayers.Base, open ? "woodenopen" : "wooden");
-        _spriteSystem.LayerSetVisible(spriteEntity, KsMysteryBoxLayers.Rays, open);
-
         // The roll schedule changes only with the (networked) choose duration, so cache it here rather than
         // allocating a new list every frame.
         entity.Comp.RollTimes = GetRollTimes(entity.Comp.ChooseDuration);
-
-        if (!open)
-        {
-            DeletePrizeProp(entity);
-            return;
-        }
-
-        EnsurePrizeProp(entity);
-
-        // A new state may be a new activation or a change of claimability, so the next frame copies the roll's
-        // sprite afresh and sets the outline to match.
-        entity.Comp.ShownRoll = -2;
     }
 
     [SubscribeLocalEvent]
@@ -83,6 +73,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         var prop = Spawn(null, new EntityCoordinates(entity.Owner, Vector2.Zero));
         EnsureComp<SpriteComponent>(prop);
         entity.Comp.PrizeProp = prop;
+        entity.Comp.ShownRoll = -2;
     }
 
     private void DeletePrizeProp(Entity<KsMysteryBoxComponent> entity)
@@ -123,10 +114,47 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         {
             var entity = new Entity<KsMysteryBoxComponent, SpriteComponent>(uid, component, sprite);
 
-            if (IsOpen(entity.Comp1.State) && component.PrizeProp is { } prop && _spriteQuery.TryGetComponent(prop, out var propSprite))
+            UpdateOpen(entity);
+
+            if (component.ShownOpen == true && component.PrizeProp is { } prop && _spriteQuery.TryGetComponent(prop, out var propSprite))
                 UpdateProp(entity, (prop, propSprite), curTime - entity.Comp1.ActivatedAt);
 
             UpdateShake(entity, curTime);
+        }
+    }
+
+    /// <summary>
+    ///     Opens or closes the crate's sprite and makes or drops the prize prop to match the box's state. Read each frame
+    ///         rather than on a state, so a predicted open or claim shows at once, and the state resets and re-predictions
+    ///         between two frames never make and drop a prop.
+    /// </summary>
+    private void UpdateOpen(Entity<KsMysteryBoxComponent, SpriteComponent> entity)
+    {
+        var component = entity.Comp1;
+        var open = IsOpen(component.State);
+
+        if (component.ShownOpen != open)
+        {
+            var spriteEntity = new Entity<SpriteComponent?>(entity.Owner, entity.Comp2);
+            _spriteSystem.LayerSetRsiState(spriteEntity, KsMysteryBoxLayers.Base, open ? "woodenopen" : "wooden");
+            _spriteSystem.LayerSetVisible(spriteEntity, KsMysteryBoxLayers.Rays, open);
+            component.ShownOpen = open;
+        }
+
+        if (!open)
+        {
+            DeletePrizeProp((entity.Owner, component));
+            return;
+        }
+
+        EnsurePrizeProp((entity.Owner, component));
+
+        // Claimability changes the outline, which the next roll copy sets.
+        var claimable = IsClaimable(component.State);
+        if (component.ShownClaimable != claimable)
+        {
+            component.ShownClaimable = claimable;
+            component.ShownRoll = -2;
         }
     }
 
@@ -177,10 +205,6 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
     {
         var component = entity.Comp1;
 
-        // No rolls to show; keep whatever the prop already shows.
-        if (component.Rolls.Count == 0)
-            return;
-
         // The shown roll is the last whose change time has passed; -1 shows the initial icon.
         var rollTimes = component.RollTimes;
         var shownRoll = -1;
@@ -193,7 +217,8 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
             }
         }
 
-        // Defend against a stale schedule longer than the networked rolls (e.g. a mismatched choose duration).
+        // Defend against a schedule longer than the networked rolls (a mismatched choose duration, or a predicted
+        // activation whose rolls have not arrived yet, which shows the initial icon).
         if (shownRoll >= component.Rolls.Count)
             shownRoll = component.Rolls.Count - 1;
 
@@ -211,7 +236,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         _spriteSystem.SetVisible(prop.AsNullable(), true);
 
         // After the copy, which replaces the prop's post-shaders with the prize's own (none).
-        if (IsClaimable(component.State))
+        if (component.ShownClaimable)
         {
             _spriteSystem.SetPostShader(prop.AsNullable(), new SpriteComponent.PostShaderArgs(KsPostShaderIds.MysteryBoxPrizeOutline, GetOutlineShader())
             {
