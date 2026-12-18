@@ -11,4 +11,11 @@ public sealed partial class KsCCVars
     /// </summary>
     public static readonly CVarDef<bool> ExtractionNewLifeRule =
         CVarDef.Create("klovn.extraction.new_life_rule", true, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>
+    ///     What the harm raid NPCs take is multiplied by; each NPC may scale it further (<c>KsRaidNpcDamage</c>'s
+    ///         <c>multiplier</c>). 1 leaves damage as it is. Replicated, as damage is predicted.
+    /// </summary>
+    public static readonly CVarDef<float> ExtractionNpcDamageMultiplier =
+        CVarDef.Create("klovn.extraction.npc_damage_multiplier", 1.8f, CVar.SERVER | CVar.REPLICATED | CVar.ARCHIVE);
 }

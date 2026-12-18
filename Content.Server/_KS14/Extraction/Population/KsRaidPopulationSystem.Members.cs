@@ -1,6 +1,7 @@
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
+using Content.Shared._KS14.Extraction.Npcs;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared.Mobs.Components;
 using Robust.Shared.Map;
@@ -44,6 +45,16 @@ public sealed partial class KsRaidPopulationSystem
     ///         <paramref name="spawnedUid"/> is what was spawned, the spawner itself included.
     /// </summary>
     public EntityUid? SpawnMember(EntProtoId prototype, EntityCoordinates coordinates, out EntityUid spawnedUid)
+    {
+        // Every raid NPC takes the raid's damage multiplier; one whose prototype sets its own keeps that.
+        var mobUid = SpawnMemberMob(prototype, coordinates, out spawnedUid);
+        if (mobUid != null)
+            EnsureComp<KsRaidNpcDamageComponent>(mobUid.Value);
+
+        return mobUid;
+    }
+
+    private EntityUid? SpawnMemberMob(EntProtoId prototype, EntityCoordinates coordinates, out EntityUid spawnedUid)
     {
         // A mob prototype is its own mob: no need to look at what stood there before.
         if (ProtoMan.Index(prototype).TryComp<MobStateComponent>(out _, Factory))
