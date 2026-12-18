@@ -9,7 +9,7 @@ using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 
-namespace Content.IntegrationTests.Tests._KS14.Rcd;
+namespace Content.IntegrationTests.Tests._KS14.RCD;
 
 /// <summary>
 ///     Shared setup for tests that drive an RPD or RPLD: picking a recipe, switching its layer mode and finding layer variants.

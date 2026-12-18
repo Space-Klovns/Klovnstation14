@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
-using Content.IntegrationTests.Tests._KS14.Rcd;
+using Content.IntegrationTests.Tests._KS14.RCD;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._KS14.Atmos.Piping;
 using Content.Shared._Starlight.Atmos;
