@@ -1057,11 +1057,12 @@ public sealed partial class RCDSystem : EntitySystem
                         break;
                 }
 
-                // Starlight Start: RPLD - Re-anchor ducts after rotation is set.
-                // PipeRestrictOverlap may have incorrectly unanchored because the final rotation wasn't applied yet at that point.
-                if (component.IsRPLD && !Transform(ent).Anchored && HasComp<PipeRestrictOverlapComponent>(ent))
-                    _transform.AnchorEntity(ent, Transform(ent));
-                // Starlight End: RPLD
+                // KS14: removed, the grid-local spawn above anchors at the final rotation, so nothing is left to re-anchor
+                // // Starlight Start: RPLD - Re-anchor ducts after rotation is set.
+                // // PipeRestrictOverlap may have incorrectly unanchored because the final rotation wasn't applied yet at that point.
+                // if (component.IsRPLD && !Transform(ent).Anchored && HasComp<PipeRestrictOverlapComponent>(ent))
+                //     _transform.AnchorEntity(ent, Transform(ent));
+                // // Starlight End: RPLD
 
                 _adminLogger.Add(LogType.RCD, LogImpact.High, $"{ToPrettyString(user):user} used RCD to spawn {ToPrettyString(ent)} at {position} on grid {gridUid}");
                 break;
