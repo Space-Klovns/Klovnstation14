@@ -3,10 +3,6 @@ ent-KsClothingBackpackDuffelChiefMedical = вещмешок главного в�
     .desc = Большой вещмешок, чтобы справляться с обязанностями всего медицинского отдела разом.
 
 # Resources\Prototypes\_KS14\Entities\Clothing\Back\duffel.yml
-ent-KsClothingBackpackDuffelCoroner = вещмешок коронера
-    .desc = Большой вещмешок для перевозки органов в больших количествах.
-
-# Resources\Prototypes\_KS14\Entities\Clothing\Back\duffel.yml
 ent-KsClothingBackpackDuffelDrone = вещмешок дрона
     .desc = Большой вещмешок для инструментов и шляп.
 

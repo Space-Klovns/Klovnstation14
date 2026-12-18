@@ -11,15 +11,6 @@
 
 - type: entity
   parent: ClothingBackpackDuffel
-  id: KsClothingBackpackDuffelCoroner
-  name: coroner duffel bag
-  description: A large duffel bag for holding large amounts of organs at once.
-  components:
-  - type: Sprite
-    sprite: _KS14/Clothing/Back/Duffels/coroner.rsi
-
-- type: entity
-  parent: ClothingBackpackDuffel
   id: KsClothingBackpackDuffelDrone
   name: drone duffel bag
   description: A large duffel bag for holding tools and hats.
