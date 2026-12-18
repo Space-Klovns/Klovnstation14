@@ -1036,9 +1036,10 @@ public sealed partial class RCDSystem : EntitySystem
                 }
 
                 var entityCoords = _mapSystem.GridTileToLocal(gridUid, mapGrid, position);
-                var mapCoords = new MapCoordinates(entityCoords.ToMapPos(EntityManager, _transform), entityCoords.GetMapId(EntityManager));
+                // KS14: map coordinates took the rotation as a world angle, so on a rotated grid the pipe anchored askew, overlapped and unanchored itself
+                // var mapCoords = new MapCoordinates(entityCoords.ToMapPos(EntityManager, _transform), entityCoords.GetMapId(EntityManager));
 
-                var ent = Spawn(proto, mapCoords, rotation: rotation);
+                var ent = SpawnAttachedTo(proto, entityCoords, rotation: rotation); // KS14: Spawn(proto, mapCoords) -> grid-local spawn
                 // Starlight edit End: RPD
 
                 KsMarkBuilt(component, ent, user); // KS14: instant RCDs remember who built what
