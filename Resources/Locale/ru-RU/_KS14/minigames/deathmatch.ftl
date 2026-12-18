@@ -4,6 +4,15 @@ ks-deathmatch-description = Все сражаются на небольшой а
 ks-deathmatch-map-test-arena-name = Тестовая арена
 ks-deathmatch-map-test-arena-description = Небольшая арена за стенами с несколькими колоннами для укрытия.
 
+ks-deathmatch-map-arena-name = Арена
+ks-deathmatch-map-arena-description = Просторная боевая арена с укрытиями, разбросанными по полу.
+
+ks-deathmatch-map-brig-name = Бриг
+ks-deathmatch-map-brig-description = Тесное крыло охраны из камер и коридоров, созданное для ближних схваток.
+
+ks-deathmatch-map-thunderdome-name = Громовой купол
+ks-deathmatch-map-thunderdome-description = Боевая яма, устроенная синдикатом, откуда уходит лишь один.
+
 ks-deathmatch-loadout-brawler-name = Драчун
 ks-deathmatch-loadout-brawler-description = Бейсбольная бита и бинт.
 ks-deathmatch-loadout-officer-name = Офицер

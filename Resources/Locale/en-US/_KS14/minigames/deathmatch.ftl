@@ -4,6 +4,15 @@ ks-deathmatch-description = Everyone fights in a small arena. The last one stand
 ks-deathmatch-map-test-arena-name = Test Arena
 ks-deathmatch-map-test-arena-description = A small walled arena with a few pillars to hide behind.
 
+ks-deathmatch-map-arena-name = Arena
+ks-deathmatch-map-arena-description = A wide combat arena with cover scattered across the floor.
+
+ks-deathmatch-map-brig-name = Brig
+ks-deathmatch-map-brig-description = A cramped security wing of cells and corridors, built for close fights.
+
+ks-deathmatch-map-thunderdome-name = Thunderdome
+ks-deathmatch-map-thunderdome-description = A syndicate-run fighting pit where only one leaves.
+
 ks-deathmatch-loadout-brawler-name = Brawler
 ks-deathmatch-loadout-brawler-description = A baseball bat and a bandage.
 ks-deathmatch-loadout-officer-name = Officer

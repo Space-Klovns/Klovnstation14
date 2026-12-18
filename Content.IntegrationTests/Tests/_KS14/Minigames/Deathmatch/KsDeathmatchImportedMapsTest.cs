@@ -13,7 +13,7 @@ using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Minigames.Deathmatch;
 
-/// <summary>The arenas imported from another fork are not registered as deathmatch maps yet, so nothing else loads them.</summary>
+/// <summary>The arenas imported from another fork are registered as deathmatch maps; this checks the raw files load.</summary>
 [TestFixture]
 public sealed class KsDeathmatchImportedMapsTest : GameTest
 {
@@ -21,9 +21,9 @@ public sealed class KsDeathmatchImportedMapsTest : GameTest
 
     private static readonly string[] Maps =
     [
-        "/Maps/_KS14/Minigames/Deathmatch/old_arena.yml",
-        "/Maps/_KS14/Minigames/Deathmatch/old_brig_dm.yml",
-        "/Maps/_KS14/Minigames/Deathmatch/syndicate_thunderdome.yml",
+        "/Maps/_KS14/Minigames/Deathmatch/arena.yml",
+        "/Maps/_KS14/Minigames/Deathmatch/brig.yml",
+        "/Maps/_KS14/Minigames/Deathmatch/thunderdome.yml",
     ];
 
     [Test]

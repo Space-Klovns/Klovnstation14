@@ -1,3 +1,4 @@
+# Map by FrauzJ (https://github.com/FrauzJ)
 meta:
   format: 7
   category: Map
@@ -106,6 +107,8 @@ entities:
     - type: Gravity
       gravityShakeSound: !type:SoundPathSpecifier
         path: /Audio/Effects/alert.ogg
+      inherent: True
+      enabled: True
     - type: GridAtmosphere
       version: 2
       data:
