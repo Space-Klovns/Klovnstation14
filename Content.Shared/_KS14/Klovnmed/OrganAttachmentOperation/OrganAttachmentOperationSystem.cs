@@ -70,11 +70,8 @@ public sealed partial class OrganAttachmentOperationSystem : EntitySystem
         if (!KsIsLyingAsRequired(entity))
             return KsPopupMessage.Create(entity.Comp.KsNotLyingDownMessage, ("target", entity.Owner));
 
-        foreach (var slot in entity.Comp.KsBlockingSlots)
-        {
-            if (_inventorySystem.TryGetSlotEntity(entity.Owner, slot, out var itemUid))
-                return KsPopupMessage.Create(entity.Comp.KsSlotInTheWayMessage, ("target", entity.Owner), ("item", itemUid.Value));
-        }
+        if (_inventorySystem.KsTryGetFirstInSlots(entity.Owner, entity.Comp.KsBlockingSlots, out var itemUid))
+            return KsPopupMessage.Create(entity.Comp.KsSlotInTheWayMessage, ("target", entity.Owner), ("item", itemUid.Value));
 
         return null;
     }
@@ -101,8 +98,7 @@ public sealed partial class OrganAttachmentOperationSystem : EntitySystem
         if (isOrgan)
         {
             // One still in a body is that body's, as food for a hand is fed with rather than attached.
-            if (organComponent!.HierarchyUid == null &&
-                organComponent.Category is { } organCategory &&
+            if (organComponent is { HierarchyUid: null, Category: { } organCategory } &&
                 categories.Contains(organCategory))
             {
                 found.Add(organCategory);

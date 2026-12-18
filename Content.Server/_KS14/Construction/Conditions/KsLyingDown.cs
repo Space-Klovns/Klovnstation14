@@ -10,8 +10,17 @@ namespace Content.Server._KS14.Construction.Conditions;
 [DataDefinition]
 public sealed partial class KsLyingDown : IGraphCondition
 {
+    /// <summary>
+    ///     Said of the entity when examined; takes <c>target</c>.
+    /// </summary>
     [DataField]
     public LocId Message = "ks-construction-condition-lying-down";
+
+    /// <summary>
+    ///     The construction guide's line, which has no entity to name.
+    /// </summary>
+    [DataField]
+    public LocId GuideMessage = "ks-construction-examine-condition-lying-down";
 
     public bool Condition(EntityUid uid, IEntityManager entityManager)
     {
@@ -31,7 +40,7 @@ public sealed partial class KsLyingDown : IGraphCondition
     {
         yield return new ConstructionGuideEntry
         {
-            Localization = Message,
+            Localization = GuideMessage,
         };
     }
 }

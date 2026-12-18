@@ -56,14 +56,7 @@ public sealed partial class KsSlotsEmpty : IGraphCondition, IKsMenuBlockingCondi
     /// </summary>
     private EntityUid? GetBlocking(EntityUid uid, IEntityManager entityManager)
     {
-        var inventorySystem = entityManager.System<InventorySystem>();
-        foreach (var slot in Slots)
-        {
-            if (inventorySystem.TryGetSlotEntity(uid, slot, out var itemUid))
-                return itemUid;
-        }
-
-        return null;
+        return entityManager.System<InventorySystem>().KsTryGetFirstInSlots(uid, Slots, out var itemUid) ? itemUid : null;
     }
 
     public IEnumerable<ConstructionGuideEntry> GenerateGuideEntry()

@@ -11,6 +11,11 @@ public sealed partial class BodySystem : EntitySystem
 {
     [Dependency] private InventorySystem _inventorySystem = default!;
 
+    /// <summary>
+    ///     The <c>species</c> a limb's name is given when it has none to tell.
+    /// </summary>
+    private const string NoSpecies = "none";
+
     public void InitializeKlovn()
     {
         SubscribeLocalEvent<BodyComponent, HealthBeingExaminedEvent>(OnHealthBeingExamined);
@@ -27,7 +32,7 @@ public sealed partial class BodySystem : EntitySystem
 
         foreach (var (category, coveringSlots) in visibilityComponent.CoveredBy)
         {
-            if (IsCovered(entity, coveringSlots))
+            if (_inventorySystem.KsTryGetFirstInSlots(entity, coveringSlots, out _))
                 continue;
 
             args.Message.PushNewline();
@@ -55,28 +60,17 @@ public sealed partial class BodySystem : EntitySystem
             return Loc.GetString(entity.Comp.StandInMessage,
                 ("target", entity.Owner),
                 ("organ", organUid),
-                ("part", Loc.GetString(limbLoc, ("species", "none"))));
+                ("part", Loc.GetString(limbLoc, ("species", NoSpecies))));
         }
 
         var species = TryComp<VisualOrganMarkingsComponent>(organUid, out var markingsComponent) &&
             Loc.TryGetString(entity.Comp.SpeciesLabelPrefix + markingsComponent.MarkingData.Group.Id, out var speciesName)
             ? speciesName
-            : "none";
+            : NoSpecies;
 
         return Loc.GetString(entity.Comp.PresentMessage,
             ("target", entity.Owner),
             ("part", Loc.GetString(limbLoc, ("species", species))));
-    }
-
-    private bool IsCovered(EntityUid bodyUid, List<string> coveringSlots)
-    {
-        foreach (var slot in coveringSlots)
-        {
-            if (_inventorySystem.TryGetSlotEntity(bodyUid, slot, out _))
-                return true;
-        }
-
-        return false;
     }
 
     /// <summary>

@@ -23,15 +23,14 @@ public sealed partial class KsSleepFallSystem : EntitySystem
     /// </summary>
     public void FallAsleep(EntityUid uid)
     {
-        if (!_standingQuery.TryComp(uid, out var standingComponent) ||
-            _standingStateSystem.IsDown((uid, standingComponent)) ||
-            !_standingStateSystem.Down(uid, playSound: false, dropHeldItems: false, standingState: standingComponent) ||
-            !_standingStateSystem.IsDown((uid, standingComponent)) ||
-            !_netManager.IsServer)
-        {
+        // Down() also returns true for someone already down, who doesn't fall again.
+        if (!_standingQuery.TryComp(uid, out var standingComponent) || !standingComponent.Standing)
             return;
-        }
 
-        _audioSystem.PlayPvs(standingComponent.DownSound, uid);
+        if (!_standingStateSystem.Down(uid, playSound: false, dropHeldItems: false, standingState: standingComponent))
+            return;
+
+        if (_netManager.IsServer)
+            _audioSystem.PlayPvs(standingComponent.DownSound, uid);
     }
 }

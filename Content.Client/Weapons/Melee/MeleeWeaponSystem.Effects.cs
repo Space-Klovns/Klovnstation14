@@ -84,7 +84,7 @@ public sealed partial class MeleeWeaponSystem
                 // KS14 start: a held sweep swings across slowly enough to follow
                 if (ksSweep)
                 {
-                    _animation.Play(animationUid, _ksSweepVisuals.GetSweepAnimation(sprite.Rotation, angle, spriteRotation, offset, sprite.Color), SlashAnimationKey);
+                    _animation.Play(animationUid, Content.Client._KS14.Weapons.Melee.KsSweepComboVisuals.GetSweepAnimation(sprite.Rotation, angle, spriteRotation, offset, sprite.Color), SlashAnimationKey);
                     break;
                 }
                 // KS14 end

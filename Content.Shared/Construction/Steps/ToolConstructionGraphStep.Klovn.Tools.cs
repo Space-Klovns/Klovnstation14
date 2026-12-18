@@ -25,12 +25,17 @@ public sealed partial class ToolConstructionGraphStep
     public LocId? KsPopup;
 
     /// <summary>
+    ///     The markup tag of the examine line asking for a tool (<c>KsToolStepTag</c> on the client).
+    /// </summary>
+    public const string KsToolStepTagName = "kstoolstep";
+
+    /// <summary>
     ///     The examine line asking for a tool with <paramref name="quality"/>, which the client draws beside a picture of
     ///         one (<c>KsToolStepTag</c>).
     /// </summary>
     public static string KsToolStepMarkup(ProtoId<ToolQualityPrototype> quality)
     {
-        return $"[kstoolstep=\"{quality.Id}\"/]";
+        return $"[{KsToolStepTagName}=\"{quality.Id}\"/]";
     }
 
     /// <summary>

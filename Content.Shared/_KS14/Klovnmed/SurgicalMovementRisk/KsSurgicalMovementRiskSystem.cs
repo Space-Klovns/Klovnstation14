@@ -3,11 +3,11 @@ using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Bed.Sleep;
 using Content.Shared.Body.Systems;
 using Content.Shared.Popups;
+using Content.Shared.Random.Helpers;
 using Content.Shared.Standing;
 using Content.Shared.StatusEffectNew;
 using Robust.Shared.Network;
 using Robust.Shared.Physics.Components;
-using Content.Shared._KS14.Random.Helpers;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Klovnmed.SurgicalMovementRisk;
@@ -55,8 +55,7 @@ public sealed partial class KsSurgicalMovementRiskSystem : EntitySystem
                 !riskComponent.Risks.TryGetValue(node, out var risk))
                 continue;
 
-            var random = KsSharedRandomExtensions.RandomWithHashCodeCombinedSeed((int)_gameTiming.CurTick.Value, KsSharedRandomExtensions.GetNetId(uid, EntityManager));
-            if (random.NextSingle() >= risk.Chance)
+            if (!SharedRandomExtensions.PredictedProb(_gameTiming, risk.Chance, GetNetEntity(uid)))
                 continue;
 
             if (risk.Bleed > 0f)

@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Numerics;
 using Content.Client._KS14.Weapons.Melee;
 using Content.Shared._KS14.Weapons.Melee;
 using Content.Shared.Damage.Components;
@@ -17,7 +18,6 @@ public sealed partial class MeleeWeaponSystem
     [Dependency] private KsHoldOutMeleeSystem _holdOutMelee = default!;
     [Dependency] private KsSweepComboSystem _ksSweepCombo = default!;
     [Dependency] private SharedPhysicsSystem _ksPhysics = default!;
-    [Dependency] private KsSweepComboVisualsSystem _ksSweepVisuals = default!;
 
     /// <summary>
     /// The sweep-combo weapon whose wide swing is held now, to swing when it is let go.
@@ -30,17 +30,10 @@ public sealed partial class MeleeWeaponSystem
     /// </summary>
     private void ClientHoldOutAttack(EntityUid attacker, MapCoordinates mousePos, EntityCoordinates coordinates, EntityUid weaponUid, MeleeWeaponComponent meleeComponent)
     {
-        var attackerPos = TransformSystem.GetMapCoordinates(attacker);
-
-        if (mousePos.MapId != attackerPos.MapId)
+        if (!TryGetHoldOutAim(attacker, mousePos, out var attackerPos, out var direction))
             return;
 
-        var direction = mousePos.Position - attackerPos.Position;
-
-        if (direction.LengthSquared() <= 0f)
-            return;
-
-        var target = KsPickHoldOutTarget(attacker, mousePos, meleeComponent.Range);
+        var target = KsPickHoldOutTarget(attackerPos, direction, attacker, meleeComponent.Range);
         RaisePredictiveEvent(new LightAttackEvent(GetNetEntity(target), GetNetEntity(weaponUid), GetNetCoordinates(coordinates)));
     }
 
@@ -50,12 +43,24 @@ public sealed partial class MeleeWeaponSystem
     /// </summary>
     public EntityUid? KsPickHoldOutTarget(EntityUid attacker, MapCoordinates aim, float range)
     {
-        var attackerPos = TransformSystem.GetMapCoordinates(attacker);
-        var direction = aim.Position - attackerPos.Position;
+        return TryGetHoldOutAim(attacker, aim, out var attackerPos, out var direction)
+            ? KsPickHoldOutTarget(attackerPos, direction, attacker, range)
+            : null;
+    }
 
-        if (aim.MapId != attackerPos.MapId || direction.LengthSquared() <= 0f)
-            return null;
+    /// <summary>
+    /// Where <paramref name="attacker"/> is and which way it points at <paramref name="aim"/>, unless the aim is on
+    ///     another map or right on top of it.
+    /// </summary>
+    private bool TryGetHoldOutAim(EntityUid attacker, MapCoordinates aim, out MapCoordinates attackerPos, out Vector2 direction)
+    {
+        attackerPos = TransformSystem.GetMapCoordinates(attacker);
+        direction = aim.Position - attackerPos.Position;
+        return aim.MapId == attackerPos.MapId && direction.LengthSquared() > 0f;
+    }
 
+    private EntityUid? KsPickHoldOutTarget(MapCoordinates attackerPos, Vector2 direction, EntityUid attacker, float range)
+    {
         // Nearest first: a ray's hits come back in no particular order, and ArcRayCast keeps only those as near as the
         // first it is given, which can be a wall behind the target.
         var ray = new CollisionRay(attackerPos.Position, direction.Normalized(), (int)(CollisionGroup.MobMask | CollisionGroup.Opaque));

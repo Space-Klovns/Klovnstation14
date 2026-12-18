@@ -13,7 +13,7 @@ namespace Content.Client._KS14.Weapons.Melee;
 /// <remarks>
 /// It is one animation because the weapon arc is deleted when its first animation ends.
 /// </remarks>
-public sealed partial class KsSweepComboVisualsSystem : EntitySystem
+public static class KsSweepComboVisuals
 {
     /// <summary>
     /// How long a sweep of no width would take; wider ones add <see cref="SecondsPerHalfTurn"/> per half turn.
@@ -39,7 +39,7 @@ public sealed partial class KsSweepComboVisualsSystem : EntitySystem
     /// <param name="spriteRotation">The weapon's wide-swing sprite rotation.</param>
     /// <param name="offset">How far out from the user the weapon is drawn.</param>
     /// <param name="color">The sprite's colour to fade out from.</param>
-    public Animation GetSweepAnimation(Angle centre, Angle arc, Angle spriteRotation, float offset, Color color)
+    public static Animation GetSweepAnimation(Angle centre, Angle arc, Angle spriteRotation, float offset, Color color)
     {
         var sweepLength = BaseSweepSeconds + SecondsPerHalfTurn * (float) (Math.Abs(arc.Theta) / Math.PI);
         var start = centre + arc * 0.5;

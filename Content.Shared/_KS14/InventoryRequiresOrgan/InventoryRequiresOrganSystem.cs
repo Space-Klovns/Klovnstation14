@@ -1,4 +1,4 @@
-using Content.Shared._KS14.Klovnmed.OrganStandsInFor;
+using Content.Shared._KS14.Klovnmed;
 using Content.Shared.Body;
 using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
@@ -11,9 +11,9 @@ public sealed partial class InventoryRequiresOrganSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private InventorySystem _inventorySystem = default!;
+    [Dependency] private BodyHierarchySystem _bodyHierarchySystem = default!;
 
     [Dependency] private EntityQuery<KsImproperProstheticComponent> _improperProstheticQuery = default!;
-    [Dependency] private EntityQuery<KsOrganStandsInForComponent> _standsInForQuery = default!;
 
     /// <returns>True if the inventory slot can continue being active.</returns>
     public static bool ShouldDisableSlot(List<ProtoId<OrganCategoryPrototype>> requiredCategories, Dictionary<ProtoId<OrganCategoryPrototype>, Entity<OrganComponent>> presentOrganCategoryCounts)
@@ -38,22 +38,8 @@ public sealed partial class InventoryRequiresOrganSystem : EntitySystem
     /// </summary>
     private bool IsImproperProstheticFor(EntityUid organUid, OrganComponent organComponent, List<ProtoId<OrganCategoryPrototype>> requiredCategories)
     {
-        if (!_improperProstheticQuery.HasComp(organUid))
-            return false;
-
-        if (organComponent.Category is { } category && requiredCategories.Contains(category))
-            return true;
-
-        if (!_standsInForQuery.TryComp(organUid, out var standsInForComponent))
-            return false;
-
-        foreach (var standsInForCategory in standsInForComponent.Categories)
-        {
-            if (requiredCategories.Contains(standsInForCategory))
-                return true;
-        }
-
-        return false;
+        return _improperProstheticQuery.HasComp(organUid) &&
+               _bodyHierarchySystem.OrganFillsAny((organUid, organComponent), requiredCategories);
     }
 
     /// <returns>Whether an improper prosthetic in the body leaves nothing to wear what needs <paramref name="requiredCategories"/> on.</returns>

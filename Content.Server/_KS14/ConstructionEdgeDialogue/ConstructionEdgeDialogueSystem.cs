@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Construction.Conditions;
 using Content.Server.Construction;
 using Content.Server.Construction.Components;
@@ -37,8 +38,6 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
 
     private const string BoundUserInterface = "KsConstructionEdgeMenuBoundUserInterface";
 
-    private const string EdgePrefix = KsConstructionEdgeMenuSystem.EdgePrefix;
-
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<ConstructionEdgeDialogueComponent> entity, ref MapInitEvent args)
     {
@@ -52,7 +51,7 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
         if (!args.CanAccess ||
             !args.CanComplexInteract ||
             !args.CanInteract ||
-            GetOptions(entity, args.User).Options.Count == 0)
+            !HasOptions(entity, args.User))
         {
             return;
         }
@@ -74,7 +73,7 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
         if (!args.CanAccess ||
             !args.CanComplexInteract ||
             !args.CanInteract ||
-            GetOptions(entity, args.User).Options.Count == 0)
+            !HasOptions(entity, args.User))
         {
             return;
         }
@@ -94,15 +93,18 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
     private void OpenFromVerb(Entity<ConstructionEdgeDialogueComponent> entity, EntityUid userUid)
     {
         entity.Comp.LastGroup = null;
-        Open(entity, userUid);
+        Open(entity, userUid, GetOptions(entity, userUid));
     }
 
     /// <param name="openGroup">The group to open the menu at, if it still has anything to pick.</param>
-    private void Open(Entity<ConstructionEdgeDialogueComponent> entity, EntityUid userUid, string? openGroup = null)
+    private void Open(Entity<ConstructionEdgeDialogueComponent> entity,
+        EntityUid userUid,
+        (List<KsConstructionEdgeMenuOption> Options, List<KsConstructionEdgeMenuGroup> Groups) menu,
+        string? openGroup = null)
     {
         entity.Comp.User = userUid;
         _userInterfaceSystem.OpenUi(entity.Owner, KsConstructionEdgeMenuUiKey.Key, userUid);
-        var (options, groups) = GetOptions(entity, userUid);
+        var (options, groups) = menu;
         if (openGroup != null && !options.Exists(option => option.Group == openGroup))
             openGroup = null;
 
@@ -120,13 +122,14 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
             entity.Comp.User is not { } userUid ||
             args.User != userUid ||
             TerminatingOrDeleted(userUid) ||
-            !_interactionSystem.InRangeUnobstructed(userUid, entity.Owner) ||
-            GetOptions(entity, userUid).Options.Count == 0)
+            !_interactionSystem.InRangeUnobstructed(userUid, entity.Owner))
         {
             return;
         }
 
-        Open(entity, userUid, entity.Comp.LastGroup);
+        var menu = GetOptions(entity, userUid);
+        if (menu.Options.Count > 0)
+            Open(entity, userUid, menu, entity.Comp.LastGroup);
     }
 
     /// <summary>
@@ -149,10 +152,8 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnEdgePicked(Entity<ConstructionEdgeDialogueComponent> entity, ref KsConstructionEdgeMenuEdgePickedEvent args)
     {
-        if (!int.TryParse(args.Id.AsSpan(EdgePrefix.Length), out var index) ||
-            !_constructionQuery.TryComp(entity, out var constructionComponent) ||
-            !entity.Comp.NodeNames.Contains(constructionComponent.Node) ||
-            _constructionSystem.GetCurrentNode(entity.Owner, construction: constructionComponent) is not { } currentNode ||
+        if (!int.TryParse(args.Id.AsSpan(KsConstructionEdgeMenuSystem.EdgePrefix.Length), out var index) ||
+            !TryGetMenuNode(entity, out var constructionComponent, out var currentNode) ||
             index < 0 ||
             index >= currentNode.Edges.Count)
         {
@@ -160,11 +161,8 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
         }
 
         var edge = currentNode.Edges[index];
-        if (entity.Comp.BlacklistedTargets.Contains(edge.Target) ||
-            !CheckMenuConditions(entity.Owner, edge))
-        {
+        if (!IsOffered(entity, edge))
             return;
-        }
 
         // Shown, but can't be done yet, as with gloves on the hand: say why.
         foreach (var condition in edge.Conditions)
@@ -190,18 +188,13 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
         var options = new List<KsConstructionEdgeMenuOption>();
         var groups = new List<KsConstructionEdgeMenuGroup>();
 
-        if (_constructionQuery.TryComp(entity, out var constructionComponent) &&
-            entity.Comp.NodeNames.Contains(constructionComponent.Node) &&
-            _constructionSystem.GetCurrentNode(entity.Owner, construction: constructionComponent) is { } currentNode)
+        if (TryGetMenuNode(entity, out var constructionComponent, out var currentNode))
         {
             for (var index = 0; index < currentNode.Edges.Count; index++)
             {
                 var edge = currentNode.Edges[index];
-                if (entity.Comp.BlacklistedTargets.Contains(edge.Target) ||
-                    !CheckMenuConditions(entity.Owner, edge))
-                {
+                if (!IsOffered(entity, edge))
                     continue;
-                }
 
                 var inProgress = constructionComponent.EdgeIndex == index;
                 var stepIndex = inProgress ? constructionComponent.StepIndex : 0;
@@ -209,7 +202,7 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
                 var organUid = icon == null ? GetOrgan(entity, edge) : null;
 
                 options.Add(new KsConstructionEdgeMenuOption(
-                    EdgePrefix + index,
+                    KsConstructionEdgeMenuSystem.EdgePrefix + index,
                     entity.Comp.LabelPrefix + edge.Target.Replace(' ', '-'),
                     Icon: icon ?? (organUid == null ? GetStepIcon(edge, stepIndex) : null),
                     IconEntity: GetNetEntity(organUid),
@@ -228,6 +221,49 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
         }
 
         return (options, groups);
+    }
+
+    /// <summary>
+    ///     Whether there is anything for <paramref name="userUid"/> to pick, without building the menu: an edge, or
+    ///         else an extra.
+    /// </summary>
+    private bool HasOptions(Entity<ConstructionEdgeDialogueComponent> entity, EntityUid userUid)
+    {
+        if (TryGetMenuNode(entity, out _, out var currentNode))
+        {
+            foreach (var edge in currentNode.Edges)
+            {
+                if (IsOffered(entity, edge))
+                    return true;
+            }
+        }
+
+        var ev = new KsConstructionEdgeMenuGetExtraOptionsEvent(userUid, new List<KsConstructionEdgeMenuOption>(), new List<KsConstructionEdgeMenuGroup>());
+        RaiseLocalEvent(entity, ref ev);
+        return ev.Options.Count > 0;
+    }
+
+    /// <summary>
+    ///     The current node, if it is one whose edges the menu offers.
+    /// </summary>
+    private bool TryGetMenuNode(Entity<ConstructionEdgeDialogueComponent> entity,
+        [NotNullWhen(true)] out ConstructionComponent? constructionComponent,
+        [NotNullWhen(true)] out ConstructionGraphNode? currentNode)
+    {
+        currentNode = null;
+        if (!_constructionQuery.TryComp(entity, out constructionComponent) ||
+            !entity.Comp.NodeNames.Contains(constructionComponent.Node))
+        {
+            return false;
+        }
+
+        currentNode = _constructionSystem.GetCurrentNode(entity.Owner, construction: constructionComponent);
+        return currentNode != null;
+    }
+
+    private bool IsOffered(Entity<ConstructionEdgeDialogueComponent> entity, ConstructionGraphEdge edge)
+    {
+        return !entity.Comp.BlacklistedTargets.Contains(edge.Target) && CheckMenuConditions(entity.Owner, edge);
     }
 
     /// <summary>

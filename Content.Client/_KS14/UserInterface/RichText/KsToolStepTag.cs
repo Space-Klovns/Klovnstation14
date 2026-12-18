@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using Content.Shared.Construction.Steps;
 using Content.Shared.Tools;
 using JetBrains.Annotations;
 using Robust.Client.UserInterface;
@@ -21,7 +22,7 @@ namespace Content.Client._KS14.UserInterface.RichText;
 [UsedImplicitly]
 public sealed partial class KsToolStepTag : IMarkupTagHandler
 {
-    public const string TagName = "kstoolstep";
+    public const string TagName = ToolConstructionGraphStep.KsToolStepTagName;
 
     /// <summary>
     ///     Side of the icon in UI pixels: about three lines of text.
@@ -83,13 +84,5 @@ public sealed partial class KsToolStepTag : IMarkupTagHandler
 
         control = line;
         return true;
-    }
-
-    /// <summary>
-    ///     The markup for the step of using a tool of <paramref name="quality"/>.
-    /// </summary>
-    public static string Markup(ProtoId<ToolQualityPrototype> quality)
-    {
-        return $"[{TagName}=\"{quality}\"/]";
     }
 }

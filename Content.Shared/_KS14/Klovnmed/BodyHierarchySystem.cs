@@ -86,6 +86,27 @@ public sealed partial class BodyHierarchySystem : BaseHierarchySystem<BodyCompon
         return false;
     }
 
+    /// <summary>
+    ///     Whether <paramref name="organ"/> is of one of <paramref name="categories"/>, or stands in for one
+    ///         (<see cref="KsOrganStandsInForComponent"/>).
+    /// </summary>
+    public bool OrganFillsAny(Entity<OrganComponent> organ, ICollection<ProtoId<OrganCategoryPrototype>> categories)
+    {
+        if (organ.Comp.Category is { } category && categories.Contains(category))
+            return true;
+
+        if (!_standsInForQuery.TryComp(organ, out var standsInForComponent))
+            return false;
+
+        foreach (var standsInForCategory in standsInForComponent.Categories)
+        {
+            if (categories.Contains(standsInForCategory))
+                return true;
+        }
+
+        return false;
+    }
+
     /// <returns>True if the body was found.</returns>
     public bool TryGetBody(Entity<OrganComponent?> entity, [NotNullWhen(true)] out Entity<BodyComponent>? bodyEntity)
     {

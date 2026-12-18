@@ -114,7 +114,8 @@ public sealed partial class SuicideSystem : EntitySystem
     /// <summary>
     /// Raise event to attempt to use held item, or surrounding entities to attempt to commit suicide
     /// </summary>
-    private void TryEnvironmentalSuicide /* KS14: OnEnvironmentalSuicide -> TryEnvironmentalSuicide, called by OnDamageableSuicide, not subscribed */(Entity<MobStateComponent> victim, ref SuicideEvent args)
+    // KS14: OnEnvironmentalSuicide -> TryEnvironmentalSuicide, not subscribed; OnDamageableSuicide calls it first
+    private void TryEnvironmentalSuicide(Entity<MobStateComponent> victim, ref SuicideEvent args)
     {
         if (args.Handled || _mobState.IsCritical(victim))
             return;
