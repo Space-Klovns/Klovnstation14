@@ -31,3 +31,4 @@ ent-KsFloodArmed = вооружённая боевая форма Потопа
 ent-KsFloodResist = Сбросить заразителя
 ent-KsFloodSevered = разрыв хора Потопа
 ent-KsFloodRecoil = потрясение улья
+ent-KsFloodSpreadObjective = Распространите Потоп

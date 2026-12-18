@@ -1,33 +1,36 @@
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
 using Content.Server.Inventory;
+using Content.Server.NPC.Systems;
+using Content.Server.NPC;
+using Content.Server.Speech.Components;
+using Content.Shared.Body.Components;
+using Content.Shared.Body;
+using Content.Shared.Buckle.Components;
+using Content.Shared.Buckle;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
-using Content.Server.NPC;
-using Content.Server.NPC.Systems;
-using Content.Server.Speech.Components;
-using Content.Shared._KS14.Flood;
-using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.Body;
-using Content.Shared.Buckle;
-using Content.Shared.Buckle.Components;
-using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Damage;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
-using Content.Shared.Implants;
 using Content.Shared.Implants.Components;
+using Content.Shared.Implants;
 using Content.Shared.Interaction;
-using Content.Shared.Mind;
+using Content.Shared.Mech.Components;
 using Content.Shared.Mind.Components;
-using Content.Shared.Mobs;
+using Content.Shared.Mind;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Mobs;
 using Content.Shared.Pointing;
 using Content.Shared.Roles;
+using Content.Shared.Silicons.Laws.Components;
 using Content.Shared.Weapons.Melee.Events;
-using Robust.Shared.Audio;
+using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Audio;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -40,6 +43,7 @@ public sealed partial class KsFloodSystem : EntitySystem
 {
     [Dependency] private IGameTiming _time = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private MobThresholdSystem _thresholds = default!;
     [Dependency] private MobStateSystem _state = default!;
     [Dependency] private SharedMindSystem _mind = default!;
     [Dependency] private SharedRoleSystem _roles = default!;
@@ -77,6 +81,7 @@ public sealed partial class KsFloodSystem : EntitySystem
     private void OnFormInit(EntityUid uid, KsFloodFormComponent form, MapInitEvent args)
     {
         Silence(uid, form);
+        form.NextMerge = _time.CurTime + TimeSpan.FromSeconds(3);
         form.NextSpawn = _time.CurTime + TimeSpan.FromSeconds(form.Form == FloodForm.Constructor ? 45 : 30);
         if (form.Weapon is { } weapon)
             _hands.TryPickupAnyHand(uid, Spawn(weapon, Transform(uid).Coordinates), checkActionBlocker: false);
@@ -91,18 +96,18 @@ public sealed partial class KsFloodSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnMindAdded(EntityUid uid, KsFloodFormComponent component, MindAddedMessage args)
     {
-        if (_roles.MindHasRole<KsFloodRoleComponent>(args.Mind))
-            return;
+        var joining = !_roles.MindHasRole<KsFloodRoleComponent>(args.Mind);
 
         // GhostRoleSystem grants its roles after TransferTo. Check again after that call returns.
         var mindId = args.Mind.Owner;
         Robust.Shared.Timing.Timer.Spawn(0, () =>
         {
             if (!TerminatingOrDeleted(uid) && _mind.TryGetMind(uid, out var current, out var mind) &&
-                current == mindId && !_roles.MindHasRole<KsFloodRoleComponent>(current))
-                _roles.MindAddRole(current, Role, mind: mind);
+                current == mindId)
+                JoinHive(current, mind);
         });
-        _audio.PlayEntity(Join, uid, uid);
+        if (joining)
+            _audio.PlayEntity(Join, uid, uid);
     }
 
     [SubscribeLocalEvent]
@@ -162,6 +167,7 @@ public sealed partial class KsFloodSystem : EntitySystem
         else if (ent.Comp.Form == FloodForm.Infector)
         {
             Detach(ent);
+            UpdateSwarmLayers(uid, 0);
             ReleaseSpores(Transform(ent.Owner).Coordinates);
         }
     }
@@ -194,8 +200,12 @@ public sealed partial class KsFloodSystem : EntitySystem
         while (query.MoveNext(out var uid, out var form))
         {
             if ((form.Form == FloodForm.Infector) == infectors && _state.IsAlive(uid) &&
-                !EntityManager.IsQueuedForDeletion(uid) && !_mind.TryGetMind(uid, out _, out _) && ++count >= 30)
-                return false;
+                !EntityManager.IsQueuedForDeletion(uid) && !_mind.TryGetMind(uid, out _, out _))
+            {
+                count += form.Members;
+                if (count >= 30)
+                    return false;
+            }
         }
 
         return true;
@@ -204,7 +214,9 @@ public sealed partial class KsFloodSystem : EntitySystem
     private bool Eligible(EntityUid target)
     {
         if (EntityManager.IsQueuedForDeletion(target) || _containers.IsEntityInContainer(target) ||
-            !HasComp<MobStateComponent>(target) || !HasComp<BodyComponent>(target))
+            !HasComp<MobStateComponent>(target) || !HasComp<BodyComponent>(target) ||
+            !HasComp<BloodstreamComponent>(target) || HasComp<SiliconLawBoundComponent>(target) ||
+            HasComp<MechComponent>(target))
             return false;
 
         return !TryComp<KsFloodFormComponent>(target, out var other) ||
@@ -285,6 +297,7 @@ public sealed partial class KsFloodSystem : EntitySystem
 
     private void UpdateInfector(Entity<KsFloodFormComponent> ent, TimeSpan now)
     {
+        TrimSwarm(ent.Owner, ent.Comp);
         if (ent.Comp.Host is not { } host)
         {
             if (now < ent.Comp.NextBite || _containers.IsEntityInContainer(ent.Owner))
@@ -294,8 +307,10 @@ public sealed partial class KsFloodSystem : EntitySystem
             foreach (var corpse in _lookup.GetEntitiesInRange(Transform(ent.Owner).Coordinates, 1.4f))
             {
                 if (HasComp<MobStateComponent>(corpse) && _state.IsDead(corpse) && TryLatch(ent, corpse))
-                    break;
+                    return;
             }
+
+            TryMerge(ent.Owner, ent.Comp, now);
             return;
         }
 
@@ -330,14 +345,16 @@ public sealed partial class KsFloodSystem : EntitySystem
 
         Detach(ent);
         Replace(host, revive || humanoid ? Combat : Carrier, true, revive);
+        if (!revive)
+            _infectedHosts++;
         QueueDel(ent.Owner);
     }
 
-    private void Replace(EntityUid original, EntProtoId prototype, bool keepName = false, bool revived = false)
+    private void Replace(EntityUid original, EntProtoId prototype, bool fromCorpse = false, bool revived = false)
     {
         var next = Spawn(prototype, Transform(original).Coordinates);
         Comp<KsFloodFormComponent>(next).Reanimated = revived;
-        if (keepName)
+        if (fromCorpse)
             _metadata.SetEntityName(next, Name(original));
 
         if (_inventory.TryGetContainerSlotEnumerator(original, out var slots))
@@ -357,7 +374,13 @@ public sealed partial class KsFloodSystem : EntitySystem
         }
 
         if (_mind.TryGetMind(original, out var mindId, out var mind))
+        {
+            // Only newly infected hosts with a mind get the source's health bonus.
+            if (fromCorpse && !revived && _thresholds.TryGetDeadThreshold(next, out var health))
+                _thresholds.SetMobStateThreshold(next, health.Value * 1.5f, MobState.Dead);
+
             _mind.TransferTo(mindId, next, mind: mind);
+        }
 
         QueueDel(original);
     }

@@ -21,6 +21,12 @@ public sealed partial class KsFloodFormComponent : Component
     public bool Reanimated;
 
     [DataField]
+    public int Members = 1;
+
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan NextMerge;
+
+    [DataField]
     public bool Silenced;
 
     [DataField]

@@ -119,6 +119,9 @@
       task: KsFloodAssault
   - type: Speech
     speechVerb: LargeMob
+  - type: KsLanguageKnowledge
+    speaks: [KsLangFlood]
+    understands: [KsLangCommon, KsLangFlood]
   - type: IntrinsicRadioReceiver
   - type: ActiveRadio
     channels: [KsFlood]
@@ -204,6 +207,32 @@
     layers:
     - state: static
       map: ["enum.DamageStateVisualLayers.Base"]
+    - state: static
+      map: [swarmSecond]
+      offset: "0.25,-0.1875"
+      visible: false
+    - state: static
+      map: [swarmThird]
+      offset: "-0.25,-0.1875"
+      visible: false
+    - state: static
+      map: [swarmFourth]
+      offset: "0.25,0.1875"
+      visible: false
+  - type: GenericVisualizer
+    visuals:
+      enum.KsFloodVisuals.Second:
+        swarmSecond:
+          True: { visible: true }
+          False: { visible: false }
+      enum.KsFloodVisuals.Third:
+        swarmThird:
+          True: { visible: true }
+          False: { visible: false }
+      enum.KsFloodVisuals.Fourth:
+        swarmFourth:
+          True: { visible: true }
+          False: { visible: false }
   - type: DamageStateVisuals
     states:
       Alive:
@@ -830,3 +859,30 @@
   - type: StatusEffectAlert
     alert: Stun
   - type: StunnedStatusEffect
+
+- type: ksLanguage
+  id: KsLangFlood
+  color: "#B3B545"
+  sortOrder: 75
+  obfuscation: !type:KsSyllableObfuscation
+    minSyllables: 1
+    maxSyllables: 3
+    syllables: [gra, vrak, krr, shaa, thrum, rukh, hss, vorr]
+
+- type: entity
+  parent: BaseObjective
+  id: KsFloodSpreadObjective
+  name: Spread the Flood
+  components:
+  - type: Objective
+    issuer: ks-flood-name
+    difficulty: 1
+    icon:
+      sprite: _KS14/Flood/flood_infection.rsi
+      state: static
+  - type: NumberObjective
+    min: 5
+    max: 5
+    title: ks-flood-spread-title
+    description: ks-flood-spread-description
+  - type: KsFloodSpreadCondition

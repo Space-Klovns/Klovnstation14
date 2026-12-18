@@ -1,6 +1,7 @@
 using Content.Shared.Actions;
 using Content.Shared.Roles.Components;
 using Robust.Shared.GameStates;
+using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Flood;
 
@@ -22,3 +23,11 @@ public sealed partial class KsFloodActionEvent : InstantActionEvent
 }
 
 public sealed partial class KsFloodResistEvent : InstantActionEvent;
+
+[Serializable, NetSerializable]
+public enum KsFloodVisuals : byte
+{
+    Second,
+    Third,
+    Fourth,
+}

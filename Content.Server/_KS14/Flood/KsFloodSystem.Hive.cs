@@ -1,15 +1,15 @@
-using Content.Server.Ghost.Roles;
 using Content.Server.Ghost.Roles.Components;
-using Content.Shared.Ghost.Roles.Components;
-using Content.Shared._KS14.Flood;
-using Content.Shared._KS14.PopupLocalization;
+using Content.Server.Ghost.Roles;
 using Content.Shared.Actions;
 using Content.Shared.GameTicking;
+using Content.Shared.Ghost.Roles.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Popups;
-using Content.Shared.Radio;
 using Content.Shared.Radio.Components;
+using Content.Shared.Radio;
 using Content.Shared.StatusEffectNew;
+using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Flood;
@@ -54,6 +54,8 @@ public sealed partial class KsFloodSystem
     [SubscribeLocalEvent]
     private void OnRoundCleanup(RoundRestartCleanupEvent args)
     {
+        _outbreakStarted = false;
+        _infectedHosts = 0;
         _recoverAt = TimeSpan.Zero;
         _nextUpdate = TimeSpan.Zero;
     }

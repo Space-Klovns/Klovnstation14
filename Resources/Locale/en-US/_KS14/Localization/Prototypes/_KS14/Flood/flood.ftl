@@ -31,3 +31,4 @@ ent-KsFloodArmed = armed Flood combat form
 ent-KsFloodResist = Shake off infector
 ent-KsFloodSevered = severed Flood chorus
 ent-KsFloodRecoil = hive recoil
+ent-KsFloodSpreadObjective = Spread the Flood
