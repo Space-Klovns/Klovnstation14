@@ -1,3 +1,4 @@
+using Content.Shared._KS14.WordFilter;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Database;
@@ -15,6 +16,7 @@ namespace Content.Shared._KS14.Signal.SignalSpeaker.EntitySystems;
 public abstract partial class SharedSignalSpeakerSystem : EntitySystem
 {
     [Dependency] protected SharedUserInterfaceSystem UserInterfaceSystem = default!;
+    [Dependency] private WordFilterSystem _wordFilterSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
 
@@ -90,6 +92,9 @@ public abstract partial class SharedSignalSpeakerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnSignalSpeakerTextChanged(EntityUid uid, SignalSpeakerComponent signalSpeaker, SignalSpeakerTextChangedMessage args)
     {
+        if (_wordFilterSystem.RejectProhibitedInput(args.Actor, args.Text))
+            return;
+
         var text = args.Text.Trim();
         signalSpeaker.AssignedText = text[..Math.Min(signalSpeaker.MaxTextChars, text.Length)];
         UpdateUI((uid, signalSpeaker));

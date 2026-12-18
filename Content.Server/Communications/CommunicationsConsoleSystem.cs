@@ -25,7 +25,8 @@ namespace Content.Server.Communications
 {
     public sealed partial class CommunicationsConsoleSystem : EntitySystem
     {
-        [Dependency] private AccessReaderSystem _accessReaderSystem = default!;
+            [Dependency] private Content.Shared._KS14.WordFilter.WordFilterSystem _ksWordFilterSystem = default!; // KS14
+    [Dependency] private AccessReaderSystem _accessReaderSystem = default!;
         [Dependency] private AlertLevelSystem _alertLevelSystem = default!;
         [Dependency] private ChatSystem _chatSystem = default!;
         [Dependency] private DeviceNetworkSystem _deviceNetworkSystem = default!;
@@ -240,6 +241,11 @@ namespace Content.Server.Communications
         private void OnAnnounceMessage(EntityUid uid, CommunicationsConsoleComponent comp,
             CommunicationsConsoleAnnounceMessage message)
         {
+            // KS14 start: prohibited word filter
+            if (_ksWordFilterSystem.RejectProhibitedInput(message.Actor, message.Message))
+                return;
+            // KS14 end
+
             // KS14: Separated announcement sanitisation into its own method
             var msg = KsSanitiseMessage(message.Message);
             var author = Loc.GetString("comms-console-announcement-unknown-sender");
@@ -288,6 +294,11 @@ namespace Content.Server.Communications
 
         private void OnBroadcastMessage(EntityUid uid, CommunicationsConsoleComponent component, CommunicationsConsoleBroadcastMessage message)
         {
+            // KS14 start: prohibited word filter
+            if (_ksWordFilterSystem.RejectProhibitedInput(message.Actor, message.Message))
+                return;
+            // KS14 end
+
             if (!TryComp<DeviceNetworkComponent>(uid, out var net))
                 return;
 
