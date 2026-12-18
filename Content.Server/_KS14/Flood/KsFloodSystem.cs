@@ -7,7 +7,6 @@ using Content.Server.Speech.Components;
 using Content.Shared.Body.Components;
 using Content.Shared.Body;
 using Content.Shared.Buckle.Components;
-using Content.Shared.Buckle;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage.Systems;
@@ -31,7 +30,6 @@ using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Audio;
-using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
@@ -39,16 +37,13 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood;
 
-public sealed partial class KsFloodSystem : EntitySystem
+public sealed partial class KsFloodSystem : SharedKsFloodSystem
 {
     [Dependency] private IGameTiming _time = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private MobThresholdSystem _thresholds = default!;
-    [Dependency] private MobStateSystem _state = default!;
     [Dependency] private SharedMindSystem _mind = default!;
     [Dependency] private SharedRoleSystem _roles = default!;
-    [Dependency] private SharedBuckleSystem _buckle = default!;
-    [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedSubdermalImplantSystem _implants = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
@@ -56,7 +51,6 @@ public sealed partial class KsFloodSystem : EntitySystem
     [Dependency] private MetaDataSystem _metadata = default!;
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
-    [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SmokeSystem _smoke = default!;
@@ -82,7 +76,6 @@ public sealed partial class KsFloodSystem : EntitySystem
     {
         Silence(uid, form);
         form.NextMerge = _time.CurTime + TimeSpan.FromSeconds(3);
-        form.NextSpawn = _time.CurTime + TimeSpan.FromSeconds(form.Form == FloodForm.Constructor ? 45 : 30);
         if (form.Weapon is { } weapon)
             _hands.TryPickupAnyHand(uid, Spawn(weapon, Transform(uid).Coordinates), checkActionBlocker: false);
     }
@@ -119,7 +112,7 @@ public sealed partial class KsFloodSystem : EntitySystem
 
         foreach (var ally in _lookup.GetEntitiesInRange(Transform(ent.Owner).Coordinates, 12f))
         {
-            if (HasComp<KsFloodFormComponent>(ally) && _state.IsAlive(ally) && !_mind.TryGetMind(ally, out _, out _))
+            if (HasComp<KsFloodFormComponent>(ally) && State.IsAlive(ally) && IsAutonomous(ally))
                 _npc.SetBlackboard(ally, NPCBlackboard.CurrentOrderedTarget, args.Pointed);
         }
     }
@@ -129,7 +122,7 @@ public sealed partial class KsFloodSystem : EntitySystem
     {
         var ent = new Entity<KsFloodFormComponent>(uid, form);
         if (!args.IsHit || args.Handled || args.User != ent.Owner || args.HitEntities.Count == 0 ||
-            !_state.IsAlive(ent.Owner) || EntityManager.IsQueuedForDeletion(ent.Owner))
+            !State.IsAlive(ent.Owner) || EntityManager.IsQueuedForDeletion(ent.Owner))
             return;
 
         if (ent.Comp.Form == FloodForm.Carrier)
@@ -199,8 +192,8 @@ public sealed partial class KsFloodSystem : EntitySystem
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out var form))
         {
-            if ((form.Form == FloodForm.Infector) == infectors && _state.IsAlive(uid) &&
-                !EntityManager.IsQueuedForDeletion(uid) && !_mind.TryGetMind(uid, out _, out _))
+            if ((form.Form == FloodForm.Infector) == infectors && State.IsAlive(uid) &&
+                !EntityManager.IsQueuedForDeletion(uid) && IsAutonomous(uid))
             {
                 count += form.Members;
                 if (count >= 30)
@@ -213,47 +206,41 @@ public sealed partial class KsFloodSystem : EntitySystem
 
     private bool Eligible(EntityUid target)
     {
-        if (EntityManager.IsQueuedForDeletion(target) || _containers.IsEntityInContainer(target) ||
+        if (EntityManager.IsQueuedForDeletion(target) || Containers.IsEntityInContainer(target) ||
             !HasComp<MobStateComponent>(target) || !HasComp<BodyComponent>(target) ||
             !HasComp<BloodstreamComponent>(target) || HasComp<SiliconLawBoundComponent>(target) ||
             HasComp<MechComponent>(target))
             return false;
 
         return !TryComp<KsFloodFormComponent>(target, out var other) ||
-               other.Form == FloodForm.Combat && !other.Reanimated && _state.IsDead(target);
+               other.Form == FloodForm.Combat && !other.Reanimated && State.IsDead(target);
     }
 
     private bool TryLatch(Entity<KsFloodFormComponent> ent, EntityUid target)
     {
         if (_time.CurTime < ent.Comp.NextBite || !Eligible(target) || HasComp<StrapComponent>(target) ||
-            _buckle.IsBuckled(ent.Owner) || !_interaction.InRangeUnobstructed(ent.Owner, target, 1.5f))
+            Buckle.IsBuckled(ent.Owner) || !_interaction.InRangeUnobstructed(ent.Owner, target, 1.5f))
             return false;
 
         var host = EnsureComp<KsFloodHostComponent>(target);
         host.Infector = ent.Owner;
+        Dirty(target, host);
         EnsureComp<StrapComponent>(target);
-        if (!_buckle.TryBuckle(ent.Owner, null, target, popup: false))
+        if (!Buckle.TryBuckle(ent.Owner, null, target, popup: false))
         {
             ClearHost(target);
             return false;
         }
 
         ent.Comp.Host = target;
-        if (_state.IsAlive(target))
+        if (State.IsAlive(target))
         {
             host.ResistAction = _actions.AddAction(target, Resist);
             _popup.PopupEntity(KsPopupMessage.Create("ks-flood-latched"), target, target);
         }
         ent.Comp.NextBite = _time.CurTime + TimeSpan.FromSeconds(2);
-        ent.Comp.ConvertAt = _state.IsDead(target) ? _time.CurTime + TimeSpan.FromSeconds(12) : null;
+        ent.Comp.ConvertAt = State.IsDead(target) ? _time.CurTime + TimeSpan.FromSeconds(12) : null;
         return true;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnStrap(Entity<KsFloodHostComponent> host, ref StrapAttemptEvent args)
-    {
-        if (args.Buckle.Owner != host.Comp.Infector)
-            args.Cancelled = true;
     }
 
     [SubscribeLocalEvent]
@@ -288,7 +275,7 @@ public sealed partial class KsFloodSystem : EntitySystem
         if (ent.Comp.Host is not { } host)
             return;
 
-        _buckle.Unbuckle(ent.Owner, null);
+        Buckle.Unbuckle(ent.Owner, null);
         if (ent.Comp.Host != null)
             ClearHost(host);
         ent.Comp.Host = null;
@@ -300,13 +287,13 @@ public sealed partial class KsFloodSystem : EntitySystem
         TrimSwarm(ent.Owner, ent.Comp);
         if (ent.Comp.Host is not { } host)
         {
-            if (now < ent.Comp.NextBite || _containers.IsEntityInContainer(ent.Owner))
+            if (now < ent.Comp.NextBite || Containers.IsEntityInContainer(ent.Owner))
                 return;
 
             // Hostile HTN targets living mobs. Seek corpses separately.
             foreach (var corpse in _lookup.GetEntitiesInRange(Transform(ent.Owner).Coordinates, 1.4f))
             {
-                if (HasComp<MobStateComponent>(corpse) && _state.IsDead(corpse) && TryLatch(ent, corpse))
+                if (HasComp<MobStateComponent>(corpse) && State.IsDead(corpse) && TryLatch(ent, corpse))
                     return;
             }
 
@@ -314,14 +301,14 @@ public sealed partial class KsFloodSystem : EntitySystem
             return;
         }
 
-        if (TerminatingOrDeleted(host) || !Eligible(host) || !_buckle.IsBuckled(ent.Owner) ||
+        if (TerminatingOrDeleted(host) || !Eligible(host) || !Buckle.IsBuckled(ent.Owner) ||
             !TryComp<KsFloodHostComponent>(host, out var attached) || attached.Infector != ent.Owner)
         {
             Detach(ent);
             return;
         }
 
-        var dead = _state.IsDead(host);
+        var dead = State.IsDead(host);
         if (!dead)
             ent.Comp.ConvertAt = null;
         else

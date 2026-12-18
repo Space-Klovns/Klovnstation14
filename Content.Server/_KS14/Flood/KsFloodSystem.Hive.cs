@@ -14,6 +14,9 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Flood;
 
+[RegisterComponent]
+public sealed partial class KsFloodOutbreakComponent : Component;
+
 public sealed partial class KsFloodSystem
 {
     [Dependency] private SharedActionsSystem _actions = default!;
@@ -35,7 +38,7 @@ public sealed partial class KsFloodSystem
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var other, out var form))
         {
-            if (form.Form == FloodForm.Overseer && _state.IsAlive(other))
+            if (form.Form == FloodForm.Overseer && State.IsAlive(other))
                 return false;
         }
 
@@ -60,24 +63,13 @@ public sealed partial class KsFloodSystem
         _nextUpdate = TimeSpan.Zero;
     }
 
-    [SubscribeLocalEvent]
-    private void OnResist(EntityUid uid, KsFloodHostComponent host, KsFloodResistEvent args)
-    {
-        if (args.Handled || !_state.IsAlive(uid) ||
-            !TryComp<KsFloodFormComponent>(host.Infector, out var parasite) || parasite.Host != uid)
-            return;
-
-        args.Handled = true;
-        Detach((host.Infector, parasite));
-    }
-
     private void LoseOverseer()
     {
         _recoverAt = _time.CurTime + TimeSpan.FromMinutes(4);
         var forms = EntityQueryEnumerator<KsFloodFormComponent>();
         while (forms.MoveNext(out var uid, out var form))
         {
-            if (!_state.IsAlive(uid) || EntityManager.IsQueuedForDeletion(uid))
+            if (!State.IsAlive(uid) || EntityManager.IsQueuedForDeletion(uid))
                 continue;
 
             _status.TryUpdateStatusEffectDuration(uid, Recoil, TimeSpan.FromSeconds(10));
@@ -91,6 +83,7 @@ public sealed partial class KsFloodSystem
             return;
 
         form.Silenced = true;
+        Dirty(uid, form);
         if (TryComp<IntrinsicRadioTransmitterComponent>(uid, out var transmitter))
             transmitter.Channels.Remove(Chorus);
 
@@ -101,6 +94,7 @@ public sealed partial class KsFloodSystem
     private void Recover(EntityUid uid, KsFloodFormComponent form)
     {
         form.Silenced = false;
+        Dirty(uid, form);
         if (TryComp<IntrinsicRadioTransmitterComponent>(uid, out var transmitter))
             transmitter.Channels.Add(Chorus);
 

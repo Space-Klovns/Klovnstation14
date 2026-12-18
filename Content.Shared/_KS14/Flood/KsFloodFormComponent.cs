@@ -1,14 +1,15 @@
+using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
-namespace Content.Server._KS14.Flood;
+namespace Content.Shared._KS14.Flood;
 
 public enum FloodForm
 {
     Combat, Infector, Carrier, Constructor, Overseer, Juggernaut,
 }
 
-[RegisterComponent, AutoGenerateComponentPause]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class KsFloodFormComponent : Component
 {
     [DataField(required: true)]
@@ -26,7 +27,7 @@ public sealed partial class KsFloodFormComponent : Component
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextMerge;
 
-    [DataField]
+    [DataField, AutoNetworkedField]
     public bool Silenced;
 
     [DataField]
@@ -41,22 +42,22 @@ public sealed partial class KsFloodFormComponent : Component
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextBuild;
 
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan NextSpawn;
+    [DataField]
+    public bool ProductionStarted;
 }
 
 // Only added to hosts that had no strap of their own.
-[RegisterComponent]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class KsFloodHostComponent : Component
 {
-    [DataField]
+    [DataField, AutoNetworkedField]
     public EntityUid Infector;
 
     [DataField]
     public EntityUid? ResistAction;
 }
 
-[RegisterComponent, AutoGenerateComponentPause]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentPause]
 public sealed partial class KsBiomassComponent : Component
 {
     [DataField]
@@ -86,6 +87,3 @@ public sealed partial class KsBiomassComponent : Component
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextSpread;
 }
-
-[RegisterComponent]
-public sealed partial class KsFloodOutbreakComponent : Component;

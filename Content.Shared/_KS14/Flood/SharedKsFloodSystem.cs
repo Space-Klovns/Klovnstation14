@@ -1,0 +1,134 @@
+using Content.Shared.Buckle;
+using Content.Shared.Buckle.Components;
+using Content.Shared.Doors.Components;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Physics;
+using Robust.Shared.Containers;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Prototypes;
+
+namespace Content.Shared._KS14.Flood;
+
+/// <summary>
+/// SharedActionsSystem checks ownership, action blockers and cooldowns, then
+/// replays the same event on prediction. Only accepted actions consume a delay.
+/// </summary>
+public abstract partial class SharedKsFloodSystem : EntitySystem
+{
+    [Dependency] protected MobStateSystem State = default!;
+    [Dependency] protected SharedBuckleSystem Buckle = default!;
+    [Dependency] protected SharedContainerSystem Containers = default!;
+    [Dependency] protected SharedMapSystem MapSystem = default!;
+
+    protected static readonly EntProtoId Floor = "KsFloodFloor";
+    private static readonly EntProtoId Growth = "KsFloodGrowth";
+    private static readonly EntProtoId Wall = "KsFloodWall";
+    private static readonly EntProtoId Door = "KsFloodDoor";
+    private static readonly EntProtoId Membrane = "KsFloodMembrane";
+    private static readonly EntProtoId Spores = "KsFloodSpores";
+
+    protected static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
+
+    [SubscribeLocalEvent]
+    private void OnAbility(EntityUid uid, KsFloodFormComponent form, KsFloodActionEvent args)
+    {
+        if (args.Handled || args.Performer != uid || !State.IsAlive(uid) ||
+            EntityManager.IsQueuedForDeletion(uid) || Containers.IsEntityOrParentInContainer(uid))
+            return;
+
+        var builder = form.Form == FloodForm.Constructor;
+        var leader = form.Form == FloodForm.Overseer;
+        args.Handled = args.Ability switch
+        {
+            FloodAbility.Floor when builder || leader => Build(uid, Floor),
+            FloodAbility.Wall when builder => Build(uid, Wall),
+            FloodAbility.Door when builder => Build(uid, Door),
+            FloodAbility.Membrane when builder => Build(uid, Membrane),
+            FloodAbility.Spores when builder => Build(uid, Spores),
+            FloodAbility.Growth when leader => GrowNest(uid),
+            FloodAbility.Constructor when form.Form == FloodForm.Combat => TryChangeHive(uid, args.Ability),
+            FloodAbility.Carrier when builder || form.Form == FloodForm.Combat => TryChangeHive(uid, args.Ability),
+            FloodAbility.Overseer when builder && !form.Silenced => TryChangeHive(uid, args.Ability),
+            FloodAbility.Rupture when form.Form == FloodForm.Carrier => TryChangeHive(uid, args.Ability),
+            FloodAbility.Infectors when builder || leader => TryChangeHive(uid, args.Ability),
+            FloodAbility.Builders when leader => TryChangeHive(uid, args.Ability),
+            _ => false,
+        };
+    }
+
+    protected abstract bool TryChangeHive(EntityUid uid, FloodAbility ability);
+
+    [SubscribeLocalEvent]
+    private void OnStrap(Entity<KsFloodHostComponent> host, ref StrapAttemptEvent args)
+    {
+        if (args.Buckle.Owner != host.Comp.Infector)
+            args.Cancelled = true;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnResist(EntityUid uid, KsFloodHostComponent host, KsFloodResistEvent args)
+    {
+        if (args.Handled || args.Performer != uid || !State.IsAlive(uid) ||
+            !HasComp<StrapComponent>(uid) || !TryComp<BuckleComponent>(host.Infector, out var buckle) ||
+            buckle.BuckledTo != uid)
+            return;
+
+        // Unbuckle already predicts movement and audio for the user. The
+        // server's UnbuckledEvent handler clears the infection and its action.
+        args.Handled = true;
+        Buckle.Unbuckle(host.Infector, uid);
+    }
+
+    private bool GrowNest(EntityUid uid)
+    {
+        var built = Build(uid, Growth);
+        foreach (var offset in Neighbours)
+            built |= Build(uid, Floor, offset);
+        return built;
+    }
+
+    protected virtual bool BlocksGrowth(EntityUid item)
+    {
+        return HasComp<DoorComponent>(item) ||
+               TryComp<PhysicsComponent>(item, out var body) && body.CanCollide &&
+               (body.CollisionLayer & (int)CollisionGroup.Impassable) != 0;
+    }
+
+    protected bool Build(EntityUid uid, EntProtoId prototype, Vector2i offset = default, EntityUid? seed = null)
+    {
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
+            return false;
+
+        var tile = MapSystem.TileIndicesFor(grid, map, xform.Coordinates) + offset;
+        if (!MapSystem.TryGetTileRef(grid, map, tile, out var floor) || floor.Tile.IsEmpty)
+            return false;
+
+        var covered = false;
+        foreach (var item in MapSystem.GetAnchoredEntities(grid, map, tile))
+        {
+            if (BlocksGrowth(item))
+                return false;
+
+            if (!TryComp<KsBiomassComponent>(item, out var biomass))
+                continue;
+
+            if (!biomass.Floor || prototype == Floor)
+                return false;
+
+            covered = true;
+        }
+
+        // Like mime walls, these anchored entities must be recreated on
+        // re-prediction. Robust removes the local copies on reconciliation.
+        var center = MapSystem.GridTileToLocal(grid, map, tile);
+        if (!covered && prototype != Floor)
+            PredictedSpawnAtPosition(Floor, center);
+
+        var tissue = PredictedSpawnAtPosition(prototype, center);
+        if (seed != null)
+            Comp<KsBiomassComponent>(tissue).Seed = seed;
+        return true;
+    }
+}

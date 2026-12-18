@@ -12,13 +12,15 @@ public sealed partial class KsFloodSystem
     private static readonly EntProtoId Remains = "PuddleBloodSmall";
     private const int MaxSwarm = 6;
 
+    private bool IsAutonomous(EntityUid uid)
+        => !HasComp<ActorComponent>(uid) && !_mind.TryGetMind(uid, out _, out _);
+
     private bool CanMerge(EntityUid uid, KsFloodFormComponent form, TimeSpan now)
     {
         return form.Form == FloodForm.Infector && form.Members < MaxSwarm && form.Host == null &&
-               form.NextMerge <= now && form.NextBite <= now && _state.IsAlive(uid) &&
-               !EntityManager.IsQueuedForDeletion(uid) && !HasComp<ActorComponent>(uid) &&
-               !_mind.TryGetMind(uid, out _, out _) && !_buckle.IsBuckled(uid) &&
-               !_containers.IsEntityInContainer(uid);
+               form.NextMerge <= now && form.NextBite <= now && State.IsAlive(uid) &&
+               !EntityManager.IsQueuedForDeletion(uid) && IsAutonomous(uid) && !Buckle.IsBuckled(uid) &&
+               !Containers.IsEntityInContainer(uid);
     }
 
     private void TryMerge(EntityUid uid, KsFloodFormComponent form, TimeSpan now)

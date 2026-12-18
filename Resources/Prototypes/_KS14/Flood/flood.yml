@@ -109,7 +109,6 @@
   parent: SimpleSpaceMobBase
   id: KsFloodBase
   components:
-  - type: KsFlood
   - type: MobState
     allowedStates: [Alive, Dead]
   - type: NpcFactionMember
@@ -510,7 +509,7 @@
     walkSpeedModifier: 0.8
     sprintSpeedModifier: 0.8
     ignoreWhitelist:
-      components: [KsFlood]
+      components: [KsFloodForm]
 
 - type: entity
   id: KsFloodGrowth
@@ -855,7 +854,7 @@
   components:
   - type: StatusEffect
     whitelist:
-      components: [KsFlood]
+      components: [KsFloodForm]
   - type: StatusEffectAlert
     alert: Stun
   - type: StunnedStatusEffect

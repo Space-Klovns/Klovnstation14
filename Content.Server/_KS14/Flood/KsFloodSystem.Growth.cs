@@ -1,112 +1,64 @@
 using Content.Server.Atmos.Components;
+using Content.Shared.ActionBlocker;
 using Content.Shared.Atmos;
-using Content.Shared.Doors.Components;
 using Content.Shared.Humanoid;
 using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Map.Components;
-using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Flood;
 
 public sealed partial class KsFloodSystem
 {
-    private static readonly EntProtoId Floor = "KsFloodFloor";
-    private static readonly EntProtoId Growth = "KsFloodGrowth";
-    private static readonly EntProtoId Wall = "KsFloodWall";
-    private static readonly EntProtoId Door = "KsFloodDoor";
-    private static readonly EntProtoId Membrane = "KsFloodMembrane";
-    private static readonly EntProtoId Spores = "KsFloodSpores";
+    [Dependency] private ActionBlockerSystem _blocker = default!;
 
-    private static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
-
-    [SubscribeLocalEvent]
-    private void OnAbility(EntityUid uid, KsFloodFormComponent form, KsFloodActionEvent args)
+    private void RunBuilderActions(EntityUid uid, KsFloodFormComponent form)
     {
-        if (args.Handled || !_state.IsAlive(uid) || EntityManager.IsQueuedForDeletion(uid) ||
-            _containers.IsEntityInContainer(uid))
-            return;
-
-        switch (args.Ability)
+        var canAct = _blocker.CanInteract(uid, null);
+        foreach (var action in _actions.GetActions(uid))
         {
-            case FloodAbility.Constructor when form.Form == FloodForm.Combat:
-                Replace(uid, Constructor);
-                break;
-            case FloodAbility.Carrier when form.Form is FloodForm.Combat or FloodForm.Constructor:
-                Replace(uid, Carrier);
-                break;
-            case FloodAbility.Overseer when form.Form == FloodForm.Constructor && CanLead():
-                Replace(uid, Overseer);
-                break;
-            case FloodAbility.Rupture when form.Form == FloodForm.Carrier:
-                Rupture(uid);
-                break;
-            case FloodAbility.Infectors when CanSpawn(true):
-                Spawn(Infector, Transform(uid).Coordinates);
-                break;
-            case FloodAbility.Builders when form.Form == FloodForm.Overseer && CanSpawn(false):
-                Spawn(Constructor, Transform(uid).Coordinates);
-                break;
-            case FloodAbility.Floor:
-                args.Handled = Build(uid, Floor);
-                return;
-            case FloodAbility.Growth when form.Form == FloodForm.Overseer:
-                args.Handled = Build(uid, Growth);
-                foreach (var offset in Neighbours)
-                    args.Handled |= Build(uid, Floor, offset);
-                return;
-            case FloodAbility.Wall:
-                args.Handled = Build(uid, Wall);
-                return;
-            case FloodAbility.Door:
-                args.Handled = Build(uid, Door);
-                return;
-            case FloodAbility.Membrane:
-                args.Handled = Build(uid, Membrane);
-                return;
-            case FloodAbility.Spores:
-                args.Handled = Build(uid, Spores);
-                return;
-            default:
-                return;
-        }
-
-        args.Handled = true;
-    }
-
-    private bool Build(EntityUid uid, EntProtoId prototype, Vector2i offset = default, EntityUid? seed = null)
-    {
-        var xform = Transform(uid);
-        if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
-            return false;
-
-        var tile = _map.TileIndicesFor(grid, map, xform.Coordinates) + offset;
-        if (!_map.TryGetTileRef(grid, map, tile, out var floor) || floor.Tile.IsEmpty)
-            return false;
-
-        var covered = false;
-        foreach (var item in _map.GetAnchoredEntities(grid, map, tile))
-        {
-            if (HasComp<AirtightComponent>(item) || HasComp<DoorComponent>(item))
-                return false;
-
-            if (!TryComp<KsBiomassComponent>(item, out var biomass))
+            if (!_actions.ValidAction(action) ||
+                _actions.GetEvent(action.Owner) is not KsFloodActionEvent { Ability: FloodAbility.Floor or FloodAbility.Infectors } ev)
                 continue;
 
-            if (!biomass.Floor || prototype == Floor)
-                return false;
-
-            covered = true;
+            // A fresh AI waits one production cycle. Ghosts taking over the
+            // same body inherit the remaining delay on the granted action.
+            if (ev.Ability == FloodAbility.Infectors && !form.ProductionStarted)
+                _actions.StartUseDelay((action, action));
+            else if (canAct)
+                _actions.PerformAction(uid, action, ev, predicted: false);
         }
+    }
 
-        var center = _map.GridTileToLocal(grid, map, tile);
-        if (!covered && prototype != Floor)
-            Spawn(Floor, center);
+    // Airtight is server-only. Keep that additional veto for mapped obstructions.
+    protected override bool BlocksGrowth(EntityUid item)
+        => HasComp<AirtightComponent>(item) || base.BlocksGrowth(item);
 
-        var tissue = Spawn(prototype, center);
-        if (seed != null)
-            Comp<KsBiomassComponent>(tissue).Seed = seed;
-        return true;
+    protected override bool TryChangeHive(EntityUid uid, FloodAbility ability)
+    {
+        switch (ability)
+        {
+            case FloodAbility.Constructor:
+                Replace(uid, Constructor);
+                return true;
+            case FloodAbility.Carrier:
+                Replace(uid, Carrier);
+                return true;
+            case FloodAbility.Overseer when CanLead():
+                Replace(uid, Overseer);
+                return true;
+            case FloodAbility.Rupture:
+                Rupture(uid);
+                return true;
+            case FloodAbility.Infectors when CanSpawn(true):
+                Spawn(Infector, Transform(uid).Coordinates);
+                return true;
+            case FloodAbility.Builders when CanSpawn(false):
+                Spawn(Constructor, Transform(uid).Coordinates);
+                return true;
+            default:
+                return false;
+        }
     }
 
     [SubscribeLocalEvent]
@@ -128,7 +80,7 @@ public sealed partial class KsFloodSystem
         var forms = EntityQueryEnumerator<KsFloodFormComponent>();
         while (forms.MoveNext(out var uid, out var form))
         {
-            if (EntityManager.IsQueuedForDeletion(uid) || !_state.IsAlive(uid))
+            if (EntityManager.IsQueuedForDeletion(uid) || !State.IsAlive(uid))
                 continue;
 
             if (form.Silenced && now >= _recoverAt)
@@ -137,14 +89,14 @@ public sealed partial class KsFloodSystem
             if (form.Form == FloodForm.Infector)
                 UpdateInfector((uid, form), now);
 
-            if (now < form.NextBuild || _containers.IsEntityInContainer(uid))
+            if (now < form.NextBuild || Containers.IsEntityInContainer(uid))
                 continue;
 
             form.NextBuild = now + TimeSpan.FromSeconds(5);
             var transform = Transform(uid);
             if (transform.GridUid is { } grid && TryComp<MapGridComponent>(grid, out var map))
             {
-                foreach (var item in _map.GetAnchoredEntities(grid, map, transform.Coordinates))
+                foreach (var item in MapSystem.GetAnchoredEntities(grid, map, transform.Coordinates))
                 {
                     if (TryComp<KsBiomassComponent>(item, out var mass) && mass.Floor)
                     {
@@ -154,15 +106,12 @@ public sealed partial class KsFloodSystem
                 }
             }
 
-            if (form.Form is not (FloodForm.Constructor or FloodForm.Overseer) ||
-                _mind.TryGetMind(uid, out _, out _))
-                continue;
-
-            Build(uid, Floor);
-            if (now >= form.NextSpawn && CanSpawn(true))
+            if (form.Form is FloodForm.Constructor or FloodForm.Overseer)
             {
-                form.NextSpawn = now + TimeSpan.FromSeconds(form.Form == FloodForm.Constructor ? 45 : 30);
-                Spawn(Infector, transform.Coordinates);
+                if (IsAutonomous(uid))
+                    RunBuilderActions(uid, form);
+
+                form.ProductionStarted = true;
             }
         }
 
@@ -199,7 +148,7 @@ public sealed partial class KsFloodSystem
             {
                 foreach (var target in _lookup.GetEntitiesInRange(transform.Coordinates, 0.45f))
                 {
-                    if (!HasComp<HumanoidProfileComponent>(target) || !_state.IsAlive(target))
+                    if (!HasComp<HumanoidProfileComponent>(target) || !State.IsAlive(target))
                         continue;
 
                     SpawnSwarm(transform.Coordinates, 3);
@@ -253,14 +202,14 @@ public sealed partial class KsFloodSystem
 
     private bool NestReady(EntityUid uid, KsBiomassComponent mass)
     {
-        mass.Offspring.RemoveAll(child => TerminatingOrDeleted(child) || _state.IsDead(child));
+        mass.Offspring.RemoveAll(child => TerminatingOrDeleted(child) || State.IsDead(child));
         if (mass.Offspring.Count >= 3 || !CanSpawn(false))
             return false;
 
         var nearby = 0;
         foreach (var other in _lookup.GetEntitiesInRange(Transform(uid).Coordinates, 7f))
         {
-            if (HasComp<KsFloodFormComponent>(other) && _state.IsAlive(other) && ++nearby >= 3)
+            if (HasComp<KsFloodFormComponent>(other) && State.IsAlive(other) && ++nearby >= 3)
                 return false;
         }
 
@@ -275,7 +224,7 @@ public sealed partial class KsFloodSystem
         if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
             return;
 
-        var origin = _map.TileIndicesFor(grid, map, xform.Coordinates);
+        var origin = MapSystem.TileIndicesFor(grid, map, xform.Coordinates);
         var frontier = new Queue<Vector2i>();
         var visited = new HashSet<Vector2i> { default };
         frontier.Enqueue(default);
@@ -290,9 +239,9 @@ public sealed partial class KsFloodSystem
 
                 var connected = false;
                 var blocked = false;
-                foreach (var item in _map.GetAnchoredEntities(grid, map, origin + offset))
+                foreach (var item in MapSystem.GetAnchoredEntities(grid, map, origin + offset))
                 {
-                    if (HasComp<AirtightComponent>(item) || HasComp<DoorComponent>(item))
+                    if (BlocksGrowth(item))
                         blocked = true;
                     if (TryComp<KsBiomassComponent>(item, out var tile) && tile.Floor && tile.Seed == seed)
                         connected = true;

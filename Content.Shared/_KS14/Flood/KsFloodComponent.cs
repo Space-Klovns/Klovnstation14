@@ -6,9 +6,6 @@ using Robust.Shared.Serialization;
 namespace Content.Shared._KS14.Flood;
 
 [RegisterComponent, NetworkedComponent]
-public sealed partial class KsFloodComponent : Component;
-
-[RegisterComponent, NetworkedComponent]
 public sealed partial class KsFloodRoleComponent : BaseMindRoleComponent;
 
 public enum FloodAbility
