@@ -24,7 +24,7 @@ ent-ScenarioVendorBundleNanoplantNtMedic = medic
 
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantNtRifleman = rifleman
-    .desc = Time-tested loadout. Can't go wrong.. until it does. Comes with a lecter, 4 magazines, 2 stingers.
+    .desc = Time-tested loadout that never goes wrong until it does. Comes with a lecter, 4 magazines, 2 stingers.
 
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantSyndieBase = base clothes
@@ -32,7 +32,7 @@ ent-ScenarioVendorBundleNanoplantSyndieBase = base clothes
 
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantSyndieDemolitionist = demolitionist
-    .desc = Don't blow yourself up.
+    .desc = A walking explosion waiting to happen.
 
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantSyndieDroneOperator = drone operator
@@ -60,8 +60,8 @@ ent-ScenarioVendorBundleNanoplantSyndieSniper = sniper
 
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantSyndieSoldierC20r = combat operative (c-20r)
-    .desc = Third-rate gear. Will have to do. Comes with a C-20r and two mags.
+    .desc = Third-rate gear that will have to do. Comes with a C-20r and two mags.
 
 # Resources\Prototypes\_KS14\Scenarios\Nanoplant\vendprotos.yml
 ent-ScenarioVendorBundleNanoplantSyndieSoldierHushpup = combat operative (hushpup)
-    .desc = Third-rate gear. Will have to do. Comes with a hushpup and a box of buckshot.
+    .desc = Third-rate gear that will have to do. Comes with a hushpup and a box of buckshot.

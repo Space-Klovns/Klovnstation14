@@ -52,7 +52,7 @@
   parent: KsCartridge50AE
   id: KsCartridge50AEReaper
   name: cartridge (.50 AE reaper)
-  description: A gold-jacketed .50 AE round with a tungsten penetrator core. Very expensive, and dangerously effective against everything.
+  description: A gold-jacketed .50 AE round with a tungsten penetrator core. Very expensive.
   components:
   - type: CartridgeAmmo
     proto: KsBullet50AEReaper
@@ -114,7 +114,7 @@
   parent: KsMagazine50AE
   id: KsMagazine50AEReaper
   name: Regal Condor magazine (.50 AE reaper)
-  description: A very expensive .50 AE handgun magazine, suitable for the Regal Condor. Loaded with "reaper" rounds, which are dangerously effective against everything.
+  description: A very expensive .50 AE handgun magazine, suitable for the Regal Condor. Loaded with "reaper" rounds.
   components:
   - type: BallisticAmmoProvider
     proto: KsCartridge50AEReaper

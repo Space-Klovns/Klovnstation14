@@ -1,4 +1,4 @@
-using Content.Server.Gatherable.Components;
+using Content.Shared.Gatherable.Components;
 using Content.Shared._KS14.OreVent;
 using Content.Shared.Destructible;
 using Content.Shared.Maps;

@@ -1,0 +1,15 @@
+- type: ksContinuousSound
+  id: KsPumpIdle
+  loop:
+    path: /Audio/_KS14/Machines/FuelPump/fuel_pump_idle.ogg
+  params:
+    volume: -9
+    maxDistance: 5
+
+- type: ksContinuousSound
+  id: KsPumpActive
+  loop:
+    path: /Audio/_KS14/Machines/FuelPump/fuel_pump_active.ogg
+  params:
+    volume: -9
+    maxDistance: 5

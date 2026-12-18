@@ -26,7 +26,7 @@ using MSLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 namespace Content.Server.Database
 {
-    public interface IServerDbManager
+    public partial /* KS14: made partial, admin menu queries */ interface IServerDbManager
     {
         void Init();
 

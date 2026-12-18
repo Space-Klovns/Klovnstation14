@@ -60,7 +60,7 @@
   parent: [ SupplyPod, BaseSupplyPodInert ]
   id: SupplyPodCargoBase
   name: cargo pod
-  description: A pod. From somewhere. There's probably something inside!
+  description: A pod from somewhere. There's probably something inside!
   components:
   - type: Sprite
     offset: 0,0.5

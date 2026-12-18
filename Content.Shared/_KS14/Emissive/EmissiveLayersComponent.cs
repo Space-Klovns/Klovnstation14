@@ -35,14 +35,7 @@ public sealed partial class EmissiveLayersComponent : Component, IComponentTreeE
     public float Intensity = 2.2f;
 
     /// <summary>
-    ///     Offset to center of the glow effect, in the layer's own frame.
-    /// </summary>
-    [DataField, AutoNetworkedField]
-    [ViewVariables(VVAccess.ReadWrite)]
-    public Vector2 Offset = Vector2.Zero;
-
-    /// <summary>
-    ///     Moves only the light the layers cast, not the sprite or its bloom, in the entity's own frame: it turns with the
+    ///     Moves the light the layers cast (the only offset: the sprite and its bloom stay on the layer), in the entity's own frame: it turns with the
     ///         entity even if the sprite doesn't. For wall-mounted things, to light the room in front of them more.
     /// </summary>
     [DataField, AutoNetworkedField]

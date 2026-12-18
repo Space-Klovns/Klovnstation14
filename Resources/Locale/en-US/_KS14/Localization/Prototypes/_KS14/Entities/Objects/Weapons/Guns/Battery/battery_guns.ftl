@@ -1,6 +1,6 @@
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Battery\battery_guns.yml
 ent-WeaponAntiqueLaserProjectile = antique laser pistol
-    .desc = This is an antique laser pistol. All craftsmanship is of the highest quality. It is decorated with a mahogany grip and chrome filigree. The object menaces with spikes of energy. On the item is an image of a captain and a clown. The clown is dead. The captain is striking a heroic pose.
+    .desc = This is an antique laser pistol, finely made, with a mahogany grip and chrome filigree. On it is an image of a captain and a clown, the clown dead and the captain striking a heroic pose.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Weapons\Guns\Battery\battery_guns.yml
 ent-WeaponDisablerBorg = cyborg disabler

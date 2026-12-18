@@ -54,7 +54,7 @@
   parent: BaseStructure
   id: KsSandbagWall
   name: sandbag wall
-  description: A low wall of stacked sandbags. Bullets fly over it unless aimed at it, and it can be pulled apart by hand.
+  description: A low wall of stacked sandbags. Bullets fly over it unless aimed at it.
   components:
   - type: Sprite
     sprite: _KS14/Structures/sandbags.rsi

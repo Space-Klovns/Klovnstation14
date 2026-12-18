@@ -1,6 +1,9 @@
 # Resources/Prototypes/_KS14/Fluidmos/Entities/devices.yml
 ent-KsFluidPort = жидкостный порт
-    .desc = Трубный фитинг с небольшим баком. Залейте или подведите по сантехнике реагенты, чтобы подать их в трубу жидкостью, или переключите его, чтобы откачивать жидкость из трубы для сантехники.
+    .desc = Трубный фитинг с небольшим баком, подающий реагенты в трубу жидкостью или откачивающий жидкость из трубы для сантехники.
+# Resources/Prototypes/_KS14/Fluidmos/Entities/devices.yml
+ent-KsFluidPortAdvanced = скоростной жидкостный порт
+    .desc = Жидкостный порт с широким горлом и увеличенным баком, рассчитанный перекачивать жидкость бочками, а не мензурками.
 # Resources/Prototypes/_KS14/Fluidmos/Entities/devices.yml
 ent-KsPhaseSeparator = фазовый сепаратор
     .desc = Откачивает газ и пар насквозь и выталкивает жидкость вбок. Поставьте перед ним нагреватель, и получится перегонный аппарат.
@@ -10,3 +13,25 @@ ent-KsExpansionValve = расширительный клапан
 # Resources/Prototypes/_KS14/Fluidmos/Entities/devices.yml
 ent-KsCatalyticReactor = каталитический реактор
     .desc = Сосуд под давлением, заполненный слоем катализатора. Реакции, которые он катализирует, идут в трубной сети, где он стоит, и тем быстрее, чем меньше вокруг него труб.
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsCatalyticReactorAlt1 = каталитический реактор
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsCatalyticReactorAlt2 = каталитический реактор
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsExpansionValveAlt1 = расширительный клапан
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsExpansionValveAlt2 = расширительный клапан
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsFluidPortAlt1 = жидкостный порт
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsFluidPortAlt2 = жидкостный порт
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsFluidPortAdvancedAlt1 = скоростной жидкостный порт
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsFluidPortAdvancedAlt2 = скоростной жидкостный порт
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsPhaseSeparatorAlt1 = фазовый сепаратор
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsPhaseSeparatorAlt2 = фазовый сепаратор
+# Resources\Prototypes\_KS14\Fluidmos\Entities\devices.yml
+ent-KsSolutionFluidPort = раствор

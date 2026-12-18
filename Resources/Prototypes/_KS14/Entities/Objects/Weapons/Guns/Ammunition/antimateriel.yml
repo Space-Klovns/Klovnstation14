@@ -4,7 +4,7 @@
   parent: [ BaseItem, BaseSyndicateContraband ]
   id: KsMagazineAntiMateriel
   name: Hristov magazine (12.7x99mm)
-  description: A 5-round 12.7x99mm box magazine for the Hristov anti-materiel rifle.
+  description: A box magazine for the Hristov anti-materiel rifle.
   components:
   - type: Tag
     tags:

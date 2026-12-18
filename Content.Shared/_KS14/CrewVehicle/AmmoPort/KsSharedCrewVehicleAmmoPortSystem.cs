@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.CrewVehicle.Interior;
 using Content.Shared._KS14.CrewVehicle.Mounts;
+using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.DoAfter;
 using Content.Shared.Examine;
@@ -164,13 +165,17 @@ public abstract partial class KsSharedCrewVehicleAmmoPortSystem : EntitySystem
 
         var ev = new GetAmmoCountEvent();
         RaiseLocalEvent(weaponUid.Value, ref ev);
-        args.PushMarkup(Loc.GetString("ks-crew-vehicle-ammo-port-examine", ("count", ev.Count), ("capacity", ev.Capacity)));
 
-        // A one-round weapon, a breech, says which round waits in it, so its crew can tell one kind from another.
-        if (ev.Capacity == 1 && ev.Count > 0 && GetNextRoundPrototype(weaponUid.Value) is { } roundPrototype)
+        using (args.PushKsGroup(nameof(KsCrewVehicleAmmoPortComponent), KsExaminePriority.State))
         {
-            args.PushMarkup(Loc.GetString("ks-crew-vehicle-ammo-port-chambered",
-                ("round", _contentLocalizationManager.GetLocalizedPrototypeName(roundPrototype))));
+            args.PushMarkup(Loc.GetString("ks-crew-vehicle-ammo-port-examine", ("count", ev.Count), ("capacity", ev.Capacity)));
+
+            // A one-round weapon, a breech, says which round waits in it, so its crew can tell one kind from another.
+            if (ev.Capacity == 1 && ev.Count > 0 && GetNextRoundPrototype(weaponUid.Value) is { } roundPrototype)
+            {
+                args.PushMarkup(Loc.GetString("ks-crew-vehicle-ammo-port-chambered",
+                    ("round", _contentLocalizationManager.GetLocalizedPrototypeName(roundPrototype))));
+            }
         }
     }
 

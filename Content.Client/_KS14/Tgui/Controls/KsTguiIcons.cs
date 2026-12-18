@@ -100,4 +100,17 @@ public static class KsTguiIcons
     ///     tgui's <c>check-square-o</c>, Regular as <see cref="SquareO"/>.
     /// </summary>
     public const string CheckSquareO = "";
+
+    public const string UserShield = "";
+    public const string Bus = "";
+    public const string Server = "";
+    public const string ShieldHalved = "";
+    public const string Users = "";
+    public const string Gavel = "";
+    public const string Cubes = "";
+    public const string Ghost = "";
+    public const string LocationArrow = "";
+    public const string FileLines = "";
+    public const string NoteSticky = "";
+    public const string Link = "";
 }

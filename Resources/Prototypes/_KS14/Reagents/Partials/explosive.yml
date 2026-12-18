@@ -24,8 +24,3 @@
   id: Thermite
   ksExplosivePower: 0.25 # it burns more than it blasts
   ksCookOffTemperature: 900
-
-- type: !PartialOnly reagent
-  id: Plasma
-  ksExplosivePower: 1.5
-  ksCookOffTemperature: 400

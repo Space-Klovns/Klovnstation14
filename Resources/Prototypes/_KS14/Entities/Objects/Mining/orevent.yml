@@ -1,7 +1,7 @@
 - type: entity
   id: KsOreVentBase
   name: ore vent
-  description: "An ore vent, brimming with underground ore. Once discovered, it can be scanned again for ore extraction to be started."
+  description: "An ore vent, brimming with underground ore. Once discovered, it is ready for ore extraction."
   abstract: true
   placement:
     mode: SnapgridCenter

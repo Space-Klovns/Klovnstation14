@@ -4,7 +4,7 @@
   parent: ChemicalMedipen
   id: KsSurvivalMedipen
   name: survival emergency medipen
-  description: A medipen for surviving in harsh environments. Heals most common damage and keeps the cold out. Its low-pressure gauge has to be bled by hand anywhere the air is thick, and then only half the dose gets in.
+  description: A medipen for surviving in harsh environments. Heals most common damage and keeps the cold out.
   components:
   - type: Item
     inhandVisuals:
@@ -45,7 +45,7 @@
   parent: ChemicalMedipen
   id: KsLuxuryMedipen
   name: luxury medipen
-  description: Bluespace lets this medipen hold twice what a survival one does, of rarer and stronger chemicals, penthrite among them, for the very worst places a salvager goes. Like a survival medipen, it works properly only where the air is thin. Do not mix with epinephrine.
+  description: A luxury medipen built around a bluespace reservoir, carrying rarer and stronger chemicals, penthrite among them.
   components:
   - type: Item
     inhandVisuals:

@@ -7,7 +7,7 @@
   parent: BaseStructure
   id: StFenceLatticeBase
   name: bar fence
-  description: A metal fence made up of bars. Looks like something you'd see in a prison. It seems very robust.
+  description: A metal fence made up of bars. Looks like something you'd see in a prison and seems very robust.
   suffix: Invincible
   abstract: true
   components:

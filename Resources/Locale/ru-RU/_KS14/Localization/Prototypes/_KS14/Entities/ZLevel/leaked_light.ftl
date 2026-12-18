@@ -2,4 +2,4 @@
 
 # Resources\Prototypes\_KS14\Entities\ZLevel\leaked_light.yml
 ent-KsZLevelLeakedLight = просачивающийся свет
-    .desc = Свет, исходящий откуда-то сверху. Вы не должны были этого видеть.
+    .desc = Свет, исходящий откуда-то сверху. Вам не следовало это видеть.

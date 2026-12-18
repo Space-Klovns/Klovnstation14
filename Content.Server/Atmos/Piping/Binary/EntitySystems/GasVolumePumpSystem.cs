@@ -69,7 +69,10 @@ namespace Content.Server.Atmos.Piping.Binary.EntitySystems
             if (previouslyBlocked != pump.Blocked)
                 UpdateAppearance(uid, pump);
             if (pump.Blocked)
+            {
+                _ambientSoundSystem.SetAmbience(uid, false); // KS14: clear the loop when blocked
                 return;
+            }
 
             // We multiply the transfer rate in L/s by the seconds passed since the last process to get the liters.
             var transferVol = pump.TransferRate * _atmosphereSystem.PumpSpeedup() * args.dt;
@@ -106,6 +109,7 @@ namespace Content.Server.Atmos.Piping.Binary.EntitySystems
         private void OnVolumePumpLeaveAtmosphere(EntityUid uid, GasVolumePumpComponent pump, ref AtmosDeviceDisabledEvent args)
         {
             pump.Enabled = false;
+            _ambientSoundSystem.SetAmbience(uid, false); // KS14: clear the loop when it leaves the atmosphere
             Dirty(uid, pump);
             UpdateAppearance(uid, pump);
             _userInterfaceSystem.CloseUi(uid, GasVolumePumpUiKey.Key);

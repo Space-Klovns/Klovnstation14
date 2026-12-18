@@ -4,7 +4,7 @@ ent-KsComputerShuttle = shuttle console
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\Computers\shuttle.yml
 ent-KsComputerShuttleIdLocked = id-locked shuttle console
-    .desc = Used to pilot a shuttle. This one in specific can be locked with authorised IDs. If there are no authorised IDs on the console, you can use your ID on it to claim ownership of it.
+    .desc = Used to pilot a shuttle. This one supports locking with authorised IDs.
 
 # Resources\Prototypes\_KS14\Entities\Structures\Machines\Computers\shuttle.yml
 ent-KsComputerShuttleSyndie = syndicate shuttle console

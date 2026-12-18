@@ -24,7 +24,7 @@ ent-InvisibleBarrier5Min = невидимый барьер
     .desc = { "" }
 # Resources\Prototypes\_KS14\Scenarios\structures.yml
 ent-KsGridSpawnerMarkerGeneric = маркер появления на сетке
-    .desc = Это нужно для обозначения мест, где находятся спаунеры сетки. Добавьте к этому компонент KsGridSpawner и задайте путь, и сетка загрузится здесь при вызове mapinit.
+    .desc = Маркер места расположения спаунера сетки.
     .suffix = VV me
 # Resources\Prototypes\_KS14\Scenarios\structures.yml
 ent-KsScenarioObjectiveCaptured = захваченная цель

@@ -174,7 +174,7 @@ public sealed partial class PlumbingReactorSystem : EntitySystem
                 {
                     var removed = _solutionSystem.RemoveReagent(bufferEnt.Value, reagent, quantity);
                     if (removed > 0)
-                        _solutionSystem.TryAddReagent(outputEnt.Value, reagent, removed, out _);
+                        _solutionSystem.TryAddReagent(outputEnt.Value, reagent, removed, out _, temperature: buffer.Temperature /* KS14: the product brings its heat, as plumbing pulls do */);
                 }
             }
 

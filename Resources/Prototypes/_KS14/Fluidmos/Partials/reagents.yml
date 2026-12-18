@@ -47,6 +47,13 @@
     gas: Ammonia
     vaporizationEntropy: 11.7
 
+# Keeps the default vaporizationEntropy: methane's real 8.8 leaves no latent heat under the curve for a gas of plasma's
+#     heat capacity and molar mass (KsLatentHeatLimitTests).
+- type: !PartialOnly reagent
+  id: Plasma
+  fluidmos:
+    gas: Plasma
+
 # Cryo puddles boil off into their gas, limited by the heat available, and evaporate below their boiling point.
 - type: !PartialOnly reagent
   id: Oxygen
@@ -74,6 +81,12 @@
 
 - type: !PartialOnly reagent
   id: Hydrogen
+  tileEffects:
+  - !type:BoilTileEffect
+    evaporate: true
+
+- type: !PartialOnly reagent
+  id: Plasma
   tileEffects:
   - !type:BoilTileEffect
     evaporate: true
@@ -118,5 +131,10 @@
 
 - type: !PartialOnly reagent
   id: Nitrogen
+  tileEffects:
+  - !type:FreezeTileEffect { }
+
+- type: !PartialOnly reagent
+  id: Plasma
   tileEffects:
   - !type:FreezeTileEffect { }

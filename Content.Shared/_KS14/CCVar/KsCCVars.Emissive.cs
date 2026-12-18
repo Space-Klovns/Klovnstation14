@@ -21,4 +21,11 @@ public sealed partial class KsCCVars
     /// </summary>
     public static readonly CVarDef<float> EmissiveBloomRadius =
         CVarDef.Create("klovn.emissive.bloom_radius", 7.5f, CVar.CLIENTONLY);
+
+    /// <summary>
+    /// Whether sprites drawn over an emitter (items on a lathe, a mob in front of a wall alarm) also cover its bloom, as
+    /// they cover the emitter. Off, the bloom is added over everything on top of the emitter.
+    /// </summary>
+    public static readonly CVarDef<bool> EmissiveBloomOcclusion =
+        CVarDef.Create("klovn.emissive.bloom_occlusion", true, CVar.CLIENTONLY | CVar.ARCHIVE);
 }

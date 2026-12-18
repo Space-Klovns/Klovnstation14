@@ -3,6 +3,7 @@ using System.Linq;
 using Content.Server._KS14.Translation;
 using Content.Server.GameTicking;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Language;
 using Content.Shared._KS14.Language.Components;
 using Content.Shared.Chat;
@@ -67,9 +68,12 @@ public sealed partial class KsLanguageSystem : EntitySystem
         if (!ProtoMan.TryIndex(languageId, out var proto))
             return;
 
-        examine.PushMarkup(Loc.GetString("ks-language-voice-trigger-language", ("language", proto.LocalizedName)));
-        if (Understands(examine.Examiner, languageId))
-            examine.PushMarkup(Loc.GetString("ks-language-voice-trigger-understood", ("keyphrase", clear)));
+        using (examine.PushKsGroup(nameof(TriggerOnVoiceComponent), KsExaminePriority.Property))
+        {
+            examine.PushMarkup(Loc.GetString("ks-language-voice-trigger-language", ("language", proto.LocalizedName)));
+            if (Understands(examine.Examiner, languageId))
+                examine.PushMarkup(Loc.GetString("ks-language-voice-trigger-understood", ("keyphrase", clear)));
+        }
     }
 
     #region Utterances

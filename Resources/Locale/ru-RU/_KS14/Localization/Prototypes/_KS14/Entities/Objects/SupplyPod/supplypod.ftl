@@ -14,7 +14,7 @@ ent-SupplyPod = капсула с припасами
     .desc = Отправлено с орбиты прямо к вам.
 # Resources\Prototypes\_KS14\Entities\Objects\SupplyPod\supplypod.yml
 ent-SupplyPodCargoBase = грузовой модуль
-    .desc = Капсула. Неизвестного происхождения. Скорее всего, внутри что-то есть!
+    .desc = Капсула неизвестного происхождения. Скорее всего, внутри что-то есть!
 # Resources\Prototypes\_KS14\Entities\Objects\SupplyPod\supplypod.yml
 ent-SupplyPodMissileNtBase = Орбитальная крылатая ракета «Нанотрасен»
     .desc = Запущена из ракетного бункера в чертовой глуши. Она проделала долгий путь, чтобы испортить ночи врагам «Нанотразена».
@@ -37,3 +37,5 @@ ent-SupplyPodMissileSyndicateExplosive = «Синдикат» — орбитал
 ent-SupplyPodMissileSyndicateInert = «Синдикат» — орбитальная крылатая ракета
     .desc = Запущена из ракетного бункера в чертовой глуши. Она проделала долгий путь, чтобы испортить вам день.
     .suffix = Инертный
+# Resources\Prototypes\_KS14\Entities\Objects\SupplyPod\supplypod.yml
+ent-KsEffectSupplyPodDespawn = эффект исчезновения капсулы

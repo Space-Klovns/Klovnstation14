@@ -38,7 +38,7 @@
   parent: KsBaseSpearGiantslayer
   id: KsSpearGiantslayerUnfired
   name: unfired giantslayer spear
-  description: A half-finished giantslayer spear, needs to be thrown in lava to forge the metals to a killing edge.
+  description: A half-finished giantslayer spear, still waiting for its killing edge.
   components:
   - type: Sprite
     sprite: _KS14/Objects/Weapons/Melee/giantslayer_unfired.rsi
@@ -107,7 +107,7 @@
     damage:
       types:
         Piercing: 50
-    examineText: ks-bane-examine-mining-fauna
+    targetName: ks-bane-target-mining-fauna
   - type: KsLavaProof
   - type: StaticPrice
     price: 1500

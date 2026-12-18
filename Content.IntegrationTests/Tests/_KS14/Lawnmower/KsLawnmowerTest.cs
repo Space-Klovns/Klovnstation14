@@ -12,6 +12,7 @@ using Content.Shared.FixedPoint;
 using Content.Shared.Emag.Systems;
 using Content.Shared.Inventory;
 using Content.Shared.Maps;
+using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Preferences.Loadouts;
@@ -34,6 +35,7 @@ public sealed class KsLawnmowerTest : MovementTest
     private static readonly EntProtoId EmaggedMower = "KsLawnmowerEmagged";
     private readonly EntProtoId _otherVehicle = "KsLawnmowerTestOtherVehicle";
     private static readonly EntProtoId Human = "MobHuman";
+    private readonly EntProtoId _vermin = "MobMouse";
     private static readonly EntProtoId Shorts = "KsClothingUniformGrillingShorts";
     private static readonly EntProtoId Emag = "EmagUnlimited";
     private static readonly EntProtoId ChefJumpsuit = "ClothingUniformJumpsuitChef";
@@ -136,6 +138,34 @@ public sealed class KsLawnmowerTest : MovementTest
             if (!emagged)
                 Assert.That(GetBluntDamage(victimUid), Is.EqualTo(FixedPoint2.Zero));
         });
+    }
+
+    /// <summary>
+    ///     A mower gibs vermin, alive and standing or dead.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task DrivingGibsVermin(bool dead)
+    {
+        var origin = SEntMan.GetCoordinates(PlayerCoords);
+        var mowerUid = await SpawnEntity(Mower, origin);
+        var verminUid = await SpawnEntity(_vermin, origin.Offset(new Vector2(2, 0)));
+
+        await Server.WaitAssertion(() =>
+        {
+            var mobStateSystem = Server.System<MobStateSystem>();
+            if (dead)
+                mobStateSystem.ChangeMobState(verminUid, MobState.Dead);
+
+            Assert.That(mobStateSystem.IsAlive(verminUid), Is.Not.EqualTo(dead));
+            Assert.That(Server.System<SharedBuckleSystem>().TryBuckle(SPlayer, SPlayer, mowerUid), Is.True);
+        });
+        await RunTicks(10);
+
+        await Move(DirectionFlag.East, 1.1f);
+        await RunTicks(5);
+
+        await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(verminUid), Is.False, "A mower did not gib the mouse."));
     }
 
     /// <summary>
