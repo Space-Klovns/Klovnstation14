@@ -19,8 +19,9 @@ Two goals, in this order. When a rule below doesn't cover a case, decide by them
    next person can read: each thing lives where a reader would look for it, and no method needs a diagram. A
    feature that works but is tangled is not done.
 2. **Cost.** Every turn of an agent re-reads its whole context, so the cost of work is roughly its context size
-   times its turn count: an agent that ends at 250k costs far more than two that end at 120k. The same holds for
-   you, and your context is the largest in the session, so every wake-up of yours is expensive.
+   times its turn count: an agent that ends at 200k costs far more than two that end at 100k, because its last
+   turns, at full size, cost the most. The same holds for you, and your context is the largest in the session, so
+   every wake-up of yours is expensive.
 
 Cost rules never justify lower quality. They cut waste that buys nothing: re-reading, logs nobody needs, idle
 wake-ups, an expensive model on work a cheaper one does as well. If following a cost rule would mean skipping a
@@ -30,15 +31,27 @@ proof, a review or a needed reshaping of code, the cost rule gives way.
 
 | | Tokens of context |
 | --- | --- |
-| The size a task is cut to fit | 120k |
-| The agent writes its handover and stops, on its own | 180k |
-| You stop it and replace it | 200k |
+| The size a task is cut to fit | 80k |
+| The agent writes its handover and stops, on its own | 120k |
+| You stop it and replace it | 150k |
 
-- A task that won't fit in 120k is two tasks. Split it before dispatch, not at the cap.
+- A task that won't fit in 80k is two tasks. Split it before dispatch, not at the cap.
 - The budgets apply to every agent, read-only ones included. A design agent told to "audit the area" reads to
-  250k before writing a word: give it named files and numbered questions, never a territory.
+  250k before writing a word: give it named files and numbered questions, never a territory. **At most three
+  questions per design agent**; a fourth goes to a second agent, in parallel. A design names files, types and
+  tests, and leaves out what the implementer finds by reading them.
 - An agent's size is the last `"cache_read_input_tokens"` in its output file:
   `grep -o '"cache_read_input_tokens":[0-9]*' <file> | tail -1`. Never read the output file itself.
+
+**Your own context** is the largest in the session and every wake-up re-reads it: agent reports, notifications,
+and turns that end with no reply. Keep it small:
+
+- **A fresh session per round.** Once a round of user requests is committed, the next round starts in a new
+  session that reads `addendum.md`, `handover.md` and the designs, not in this one. Otherwise `/compact` between
+  rounds.
+- **Read files, not logs.** Take result lines and report files; never page through a diff or a log you can grep.
+- **Your model is the user's choice.** Dispatching, reading reports and committing need no Opus: when a session is
+  mostly implementation against accepted designs, suggest the user runs the director on Sonnet.
 
 ## Setup (once per task)
 
@@ -66,10 +79,11 @@ The model is chosen by one question: **can the judgement the task needs be writt
 
 | Work | Model, effort |
 | --- | --- |
-| **No, it can't.** Designs that need judgement. Implementation in areas where the right change only shows while reading the code: prediction, physics, networking, rendering, NPC behaviour, procedural generation. Reviews. Refactors that change structure | Opus, medium (low for follow-ups) |
-| **Yes, it can.** Implementation against an accepted design. A fix with a known cause. Tests for a stated behaviour. YAML and locale content. Docs. Merge fix-ups. Refactors fully specified by a review (move X to Y, extract Z) | Sonnet, medium |
+| **No, it can't.** Designs that need judgement. Implementation in areas where the right change only shows while reading the code: prediction, physics, networking, rendering, NPC behaviour, procedural generation. The batch review (*Loop*, step 7). Refactors that change structure | Opus, medium (low for follow-ups) |
+| **Yes, it can.** Implementation against an accepted design. A fix with a known cause. Tests for a stated behaviour. YAML and locale content. Docs. Merge fix-ups. Refactors fully specified by a review (move X to Y, extract Z). Designs that map a list onto the code (a ported feature's options against their local equivalents). Reviews against a written checklist | Sonnet, medium |
 | **There is no judgement.** One build or test command and its result lines. Log, transcript and git scouting. Edits spelled out by the caller (renames, attribution files, id moves) | Haiku, low |
 
+- **The per-commit review (*Loop*, step 5) is yours**, not an agent's; the table covers reviews you dispatch.
 - **Sonnet is the default implementer.** Use Opus only when you can name the judgement that no design file could
   carry. "It's a big task" is a reason to split it, not to use Opus.
 - A Sonnet agent that comes back stuck on a design question gets the question settled and is sent back. Don't
@@ -77,8 +91,8 @@ The model is chosen by one question: **can the judgement the task needs be writt
 - If Sonnet's result fails review twice for the same kind of reason, the task was misjudged: write the design it
   lacked, or move that task to Opus.
 
-**Design and implementation in one agent** when all three hold: the design fits in a page, it stays in one area,
-and it needs no ruling from the user. The agent then states its design and code layout (*Code structure*) at the
+**Design and implementation in one agent** when all four hold: the design fits in a page, it stays in one area,
+it needs no ruling from the user, and the whole task fits the cut size (*Budgets*). The agent then states its design and code layout (*Code structure*) at the
 top of its report, and builds. Nobody reads the same code twice. Otherwise they are two agents, because an agent
 cannot ask you anything mid-run.
 
@@ -132,17 +146,17 @@ area up *before* adding features to it, since every feature added to tangled cod
 
 ## Agent lifetime
 
-- **Reuse** an agent (`SendMessage`) for a follow-up in the area it already knows, when it is under 150k. That
-  saves re-reading the area. At 150k or more, the follow-up goes to a fresh agent with a handover: the follow-up
+- **Reuse** an agent (`SendMessage`) for a follow-up in the area it already knows, when it is under 100k. That
+  saves re-reading the area. At 100k or more, the follow-up goes to a fresh agent with a handover: the follow-up
   itself would carry it past the cap.
 - **One agent per area** (interior, driving, weapons, render...). Areas are the unit of reuse and of handover.
-- **Replace an agent at 200k.** Tell it to finish the step in hand, write `handover-<area>.md` and stop; if it
+- **Replace an agent at 150k.** Tell it to finish the step in hand, write `handover-<area>.md` and stop; if it
   doesn't, stop it (`TaskStop`) and write the handover yourself from its last report and the tree. Then spawn a
   fresh agent pointed at the handover and the design. A subagent can't be compacted; this is the substitute.
 - **A handover says:** the state of the working tree; what is done and proven; what is open; each test and whether
   it was seen red; the rulings that apply; user notes verbatim; anything learned that a fresh agent would
   otherwise rediscover.
-- **Agents don't stop on their own.** Every prompt carries the 180k line, and most agents run past it anyway,
+- **Agents don't stop on their own.** Every prompt carries the 120k line, and most agents run past it anyway,
   most often while waiting on their own background build. So watch them, but not with a recurring check: a cron
   that wakes you every ten minutes spends a turn of your context each time to say "all fine". Run `watch-sizes.sh`
   in the background (`Bash`, `run_in_background`). It exits, waking you once, when a running agent first crosses
@@ -151,7 +165,7 @@ area up *before* adding features to it, since every feature added to tangled cod
   ```sh
   #!/bin/sh
   # watch-sizes.sh <tasks dir> [limit]: exits naming the first running agent over the limit not yet reported.
-  dir=$1; limit=${2:-200000}; seen="$(dirname "$0")/sizes-seen"; touch "$seen"
+  dir=$1; limit=${2:-150000}; seen="$(dirname "$0")/sizes-seen"; touch "$seen"
   while :; do
     for f in $(find -L "$dir" -name '*.output' -mmin -6 2>/dev/null); do
       id=$(basename "$f" .output); grep -q "^$id$" "$seen" && continue
@@ -255,7 +269,7 @@ Structure bar: director skill, "Code structure". [Layout: design §<n>.]
 Upstream edits allowed: <files, or none>. Any other, or a refused permission: stop and tell me.
 Don't: commit, switch branch, kill processes, edit RobustToolbox/ or _KsModule*/, other agents' files.
 Builds: own output dir, one process at a time, output to a file and grep it.
-At 180k context: stop, write <scratchpad>/handover-<area>.md, report. Don't wait on a run past it.
+At 120k context: stop, write <scratchpad>/handover-<area>.md, report. Don't wait on a run past it.
 Done: <exact commands>; each new test proven red with its fix reverted.
 Report (≤250 words): files; code layout as built, and anything over a size limit with why; deviations;
 upstream edits with markers; result lines; unverified items.
