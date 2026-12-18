@@ -299,7 +299,7 @@ public sealed partial class NPCCombatSystem
             // KS14 start: a round that went counts into the burst
             var ksNextFireBefore = gun.Comp.NextFire;
             _gun.AttemptShoot(uid, gun, targetCordinates, comp.Target);
-            if (gun.Comp.NextFire > ksNextFireBefore)
+            if (gun.Comp.NextFire > ksNextFireBefore && !gun.Comp.LastShotWasEmpty) // a dry click is not a round
                 KsNoteBurstShot(uid, distance);
             // KS14 end
             //comp.ShootAccumulator = 0f; // KS14: Repurpose ShootAccumulator to be used for the LOS delay, instead of artificially capping mob firerate

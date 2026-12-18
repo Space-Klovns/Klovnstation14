@@ -29,6 +29,9 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
     public override string Description => Loc.GetString("cmd-ks-gunbalance-desc");
     public override string Help => Loc.GetString("cmd-ks-gunbalance-help");
 
+    private static readonly EntProtoId DefaultMagazineAnchor = "MagazinePistol";
+    private static readonly EntProtoId DefaultGunAnchor = "WeaponPistolMk58";
+
     private static readonly string[] SubCommands = [ "guns", "ttk", "ammo", "mags", "price" ];
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)
@@ -80,6 +83,13 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
             shell.WriteLine(output.ToString().TrimEnd());
             if (options.TryGetValue("save", out var fileName))
             {
+                // A bare file name only: a rooted name or a ".." would leave the folder.
+                if (fileName.Length == 0 || fileName.Contains('/') || fileName.Contains('\\') || fileName.Contains(".."))
+                {
+                    shell.WriteError(Loc.GetString("cmd-ks-gunbalance-bad-file", ("file", fileName)));
+                    return;
+                }
+
                 var path = new ResPath("/ks_gunbalance") / fileName;
                 _resourceManager.UserData.CreateDir(path.Directory);
                 _resourceManager.UserData.WriteAllText(path, output.ToString());
@@ -249,12 +259,16 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
         var header = new List<string> { "gun", "armor", "dmg/hit" };
         header.AddRange(settings.Ranges.Select(range => Format(range, "0.#") + "t"));
 
+        var skipped = new List<string>();
         var rows = new List<string[]>();
         foreach (var gunId in GetGuns(positional, options))
         {
             var profile = _gunBalanceSystem.GetProfile(gunId, settings);
             if (profile.Unsupported != null)
+            {
+                skipped.Add($"{gunId.Id}: {profile.Unsupported}");
                 continue;
+            }
 
             foreach (var armor in armors)
             {
@@ -265,6 +279,13 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
         }
 
         WriteTable(output, header, rows);
+        WriteSkipped(output, skipped);
+    }
+
+    private void WriteSkipped(StringBuilder output, List<string> skipped)
+    {
+        if (skipped.Count > 0)
+            output.AppendLine(Loc.GetString("cmd-ks-gunbalance-skipped", ("list", string.Join("; ", skipped))));
     }
 
     private void WriteAmmo(StringBuilder output, List<string> positional, KsGunBalanceSettings settings, List<KsArmorLoadout> armors)
@@ -307,7 +328,7 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
         KsGunBalanceSettings settings,
         List<KsArmorLoadout> armors)
     {
-        if (!TryReadAnchor(shell, options, "MagazinePistol", 120, out var anchorId, out var anchorPrice))
+        if (!TryReadAnchor(shell, options, DefaultMagazineAnchor, 120, out var anchorId, out var anchorPrice))
             return false;
 
         var weights = new KsGunScenarioWeights();
@@ -353,7 +374,7 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
         KsGunBalanceSettings settings,
         List<KsArmorLoadout> armors)
     {
-        if (!TryReadAnchor(shell, options, "WeaponPistolMk58", 700, out var anchorId, out var anchorPrice))
+        if (!TryReadAnchor(shell, options, DefaultGunAnchor, 700, out var anchorId, out var anchorPrice))
             return false;
 
         var exponent = 1f;
@@ -377,16 +398,23 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
             return false;
         }
 
+        var skipped = new List<string>();
         var rows = new List<(float Score, string[] Row)>();
         foreach (var gunId in GetGuns(positional, options))
         {
             var profile = _gunBalanceSystem.GetProfile(gunId, settings);
             if (profile.Unsupported != null)
+            {
+                skipped.Add($"{gunId.Id}: {profile.Unsupported}");
                 continue;
+            }
 
             var score = _gunBalanceSystem.GetPowerScore(profile, armors, weights, settings);
             if (score.Combined <= 0f)
+            {
+                skipped.Add($"{gunId.Id}: never brings the target down");
                 continue;
+            }
 
             var price = KsGunBalanceSystem.GetPrice(score.Combined, anchorScore, anchorPrice, exponent);
             rows.Add((score.Combined,
@@ -404,10 +432,11 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
             ("price", anchorPrice),
             ("exponent", Format(exponent, "0.##"))));
         WriteTable(output, [ "gun", "kills/s", "kills/mag", "vs anchor", "price" ], rows.OrderBy(entry => entry.Score).Select(entry => entry.Row).ToList());
+        WriteSkipped(output, skipped);
         return true;
     }
 
-    private bool TryReadAnchor(IConsoleShell shell, Dictionary<string, string> options, string defaultId, int defaultPrice, out EntProtoId anchorId, out int anchorPrice)
+    private bool TryReadAnchor(IConsoleShell shell, Dictionary<string, string> options, EntProtoId defaultId, int defaultPrice, out EntProtoId anchorId, out int anchorPrice)
     {
         anchorId = defaultId;
         anchorPrice = defaultPrice;

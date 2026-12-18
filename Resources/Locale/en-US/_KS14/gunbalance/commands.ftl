@@ -20,3 +20,5 @@ cmd-ks-gunbalance-mags-header = Magazine prices, in proportion to the damage car
 cmd-ks-gunbalance-price-header = Prices from kills a second over the model's ranges and armours, through { $anchor } = { $price }, exponent { $exponent }.
 cmd-ks-gunbalance-hint-subcommand = Subcommand
 cmd-ks-gunbalance-hint-options = Ids, and option=value pairs
+cmd-ks-gunbalance-bad-file = '{ $file }' is not a plain file name.
+cmd-ks-gunbalance-skipped = Left out: { $list }

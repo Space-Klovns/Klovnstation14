@@ -45,7 +45,10 @@ public sealed partial class KsNpcBurstSystem : EntitySystem
         }
 
         if (fairnessComponent.BurstRoundsLeft <= 0)
-            fairnessComponent.BurstRoundsLeft = _random.Next(Math.Max(1, settings.MinRounds), Math.Max(1, settings.MaxRounds) + 1);
+            {
+            var maxRounds = Math.Max(1, settings.MaxRounds);
+            fairnessComponent.BurstRoundsLeft = _random.Next(Math.Min(Math.Max(1, settings.MinRounds), maxRounds), maxRounds + 1);
+        }
 
         fairnessComponent.BurstRoundsLeft--;
         if (fairnessComponent.BurstRoundsLeft > 0)

@@ -33,6 +33,9 @@ namespace Content.Server._KS14.GunBalance;
 public sealed partial class KsGunBalanceSystem : EntitySystem
 {
     private static readonly EntProtoId DummyPrototype = "MobHuman";
+    private static readonly EntProtoId HelmetPrototype = "ClothingHeadHelmetBasic";
+    private static readonly EntProtoId VestPrototype = "ClothingOuterArmorBasic";
+    private static readonly EntProtoId BulletproofVestPrototype = "ClothingOuterArmorBulletproof";
 
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private InventorySystem _inventorySystem = default!;
@@ -51,8 +54,8 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
     public static readonly IReadOnlyList<KsArmorLoadout> DefaultArmors =
     [
         new("none", []),
-        new("vest", [ "ClothingHeadHelmetBasic", "ClothingOuterArmorBasic" ]),
-        new("bulletproof", [ "ClothingHeadHelmetBasic", "ClothingOuterArmorBulletproof" ]),
+        new("vest", [ HelmetPrototype, VestPrototype ]),
+        new("bulletproof", [ HelmetPrototype, BulletproofVestPrototype ]),
     ];
 
     /// <summary>
@@ -138,7 +141,7 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
                 Pellets = ammo.Pellets,
                 PelletSpread = ammo.PelletSpread,
                 Damage = ammo.Damage,
-                Falloff = GetFalloff(ammo.ProjectileId, gunFalloffComponent),
+                Falloff = GetFalloff(ammo.PelletId, gunFalloffComponent),
                 MinAngle = minAngle,
                 MaxAngle = Angle.FromDegrees(Math.Max(minAngle.Degrees, maxAngle.Degrees)),
                 AngleIncrease = angleIncrease,
@@ -215,7 +218,7 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
             !pelletPrototype.TryComp<ProjectileComponent>(out var projectileComponent, Factory))
             return false;
 
-        ammo = new KsAmmoStats(projectileId, pellets, pelletSpread, projectileComponent.Damage);
+        ammo = new KsAmmoStats(projectileId, pelletId, pellets, pelletSpread, projectileComponent.Damage);
         return true;
     }
 
@@ -501,7 +504,7 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
 /// <summary>
 ///     What a round does: its projectile, damage and pellets.
 /// </summary>
-public sealed record KsAmmoStats(EntProtoId ProjectileId, int Pellets, Angle PelletSpread, DamageSpecifier Damage);
+public sealed record KsAmmoStats(EntProtoId ProjectileId, EntProtoId PelletId, int Pellets, Angle PelletSpread, DamageSpecifier Damage);
 
 /// <summary>
 ///     A gun's worth in numbers: <see cref="Rate"/> kills a second, <see cref="MagazineKills"/> kills to a magazine, and
