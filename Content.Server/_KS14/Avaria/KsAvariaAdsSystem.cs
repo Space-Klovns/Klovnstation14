@@ -121,7 +121,7 @@ public sealed partial class KsAvariaAdsSystem : GameRuleSystem<KsAvariaAdsCompon
 
     public void Strike(EntityCoordinates target, float radius, EntityUid station)
     {
-        if (!TryComp<StationDataComponent>(station, out var data) || !TryComp<TransformComponent>(target.EntityId, out _))
+        if (!TryComp<StationDataComponent>(station, out var data) || TerminatingOrDeleted(target.EntityId))
             return;
         var targetWorld = EntityManager.System<SharedTransformSystem>().ToMapCoordinates(target);
         Spawn("KsAvariaAdsImpactEffect", targetWorld);
