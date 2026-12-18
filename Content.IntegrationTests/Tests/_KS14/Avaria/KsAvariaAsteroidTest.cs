@@ -82,7 +82,40 @@ public sealed class KsAvariaAsteroidTest : GameTest
   components:
   - type: KsAvariaAsteroid
     sweepDuration: 4
+
+- type: entity
+  id: KsAvariaTestAsteroidDirector
+  parent: BaseGameRule
+  components:
+  - type: KsAvariaDirector
+    threats: [KsAvariaTestAsteroid]
+    announcementDelay: 30
+    disasterDelay: 60
 ";
+
+    [Test]
+    public async Task SafeShuttleSideIsChosenBeforeWarning()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.System<SharedMapSystem>().SetTile(map.Grid, Vector2i.Zero, map.Tile.Tile);
+            var station = SSpawn(null);
+            SEntMan.AddComponent<StationDataComponent>(station);
+            SEntMan.AddComponent<StationEventEligibleComponent>(station);
+            SEntMan.System<StationSystem>().AddGridToStation(station, map.Grid);
+            var ticker = SEntMan.System<GameTicker>();
+            EntProtoId prototype = "KsAvariaTestAsteroidDirector";
+            var director = ticker.AddGameRule(prototype);
+            Assert.That(ticker.StartGameRule(director), Is.True);
+            var destination = SEntMan.GetComponent<KsAvariaEvacuationComponent>(station);
+            Assert.That(destination.UseSafeSide, Is.True);
+            Assert.That(destination.SafeDirection.X, Is.GreaterThan(0));
+            Assert.That(SEntMan.GetComponent<KsAvariaDirectorComponent>(director).Announced, Is.False);
+            ticker.EndGameRule(director);
+            SEntMan.DeleteEntity(station);
+        });
+    }
 
     [Test]
     public async Task FrontAdvancesInBurstsAndReleasesShelteredMobs()

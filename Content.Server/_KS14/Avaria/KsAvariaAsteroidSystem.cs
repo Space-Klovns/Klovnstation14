@@ -74,10 +74,22 @@ public sealed partial class KsAvariaAsteroidSystem : GameRuleSystem<KsAvariaAste
     {
         base.Initialize();
         SubscribeLocalEvent<KsAvariaAsteroidComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<KsAvariaAsteroidComponent, KsAvariaThreatSelectedEvent>(OnSelected);
         SubscribeLocalEvent<KsAvariaAsteroidComponent, KsAvariaThreatAnnouncedEvent>(OnAnnounced);
     }
 
+    private void OnSelected(Entity<KsAvariaAsteroidComponent> entity, ref KsAvariaThreatSelectedEvent args)
+    {
+        PrepareEvacuation(entity);
+    }
+
     private void OnAnnounced(Entity<KsAvariaAsteroidComponent> entity, ref KsAvariaThreatAnnouncedEvent args)
+    {
+        if (entity.Comp.Station == null)
+            PrepareEvacuation(entity);
+    }
+
+    private void PrepareEvacuation(Entity<KsAvariaAsteroidComponent> entity)
     {
         if (TryGetRandomStation(out var station) && _station.GetLargestGrid(station.Value) is { } grid)
         {

@@ -5,7 +5,7 @@ These are **manual tests still to be performed**. Automated integration tests do
 ## Setup
 
 - [ ] Start the `avaria` preset on the space-based Saltern placeholder or a disposable test map. The preset is hidden from the normal vote while unfinished.
-- [ ] Provide power and access to a sealed, initially breathable 3x3 room. Existing Saltern maps do not yet place the Avaria equipment automatically; use mapping or the administrator spawn menu.
+- [ ] Provide power and access to a sealed, initially breathable 3x3 room. The placeholder adds relay computers automatically; place the other Avaria equipment using mapping or the administrator spawn menu.
 - [ ] Place a security chip dispenser (`KsComputerSecurityChipDispenser`), an Avaria autolathe (`KsAvariaAutolathe`) and an Avaria security techfab (`KsAvariaSecurityTechFab`), an Avaria research server (`KsAvariaResearchServer`), and a research catalogue computer (`KsComputerResearchCatalogue`). Connect the lathes and catalogue to the server.
 - [ ] Place a life support unit (`KsAvariaLifeSupportMachine`), life support conduits (`KsAvariaLifeSupportPipe`), and a vent (`KsAvariaLifeSupportVent`) on anchored adjacent tiles. Run a conduit into the test room. Provide filled and empty Avaria normal and emergency oxygen tanks.
 
@@ -76,6 +76,7 @@ These are **manual tests still to be performed**. Automated integration tests do
 - [ ] Confirm floor, walls, and anchored machinery disappear progressively from the impact side, including after the station splits into separate grids. The far side should remain intact until the front reaches it.
 - [ ] Put a living person in a locker or other container in the front's path. They should be released into the resulting space rather than deleted with the container. Check that the front disappears when its rule ends.
 - [ ] When the asteroid evacuation shuttle arrives, confirm it is in space beyond the side opposite the incoming front and requires a spacewalk. Repeat with a rotated or fragmented station and check it does not overlap another grid.
+- [ ] Call the emergency shuttle before the disaster warning and confirm it still arrives in space at the destination appropriate to the already-selected threat.
 - [ ] Confirm the asteroid rule automatically calls the shuttle during the destruction phase, with the configured travel time, and that the shuttle cannot be recalled.
 
 ### ADS battery and communications relays

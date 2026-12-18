@@ -44,6 +44,10 @@ public sealed partial class KsAvariaThreatComponent : Component
 [ByRefEvent]
 public readonly struct KsAvariaThreatAnnouncedEvent { }
 
+/// <summary>Sent immediately after a disaster is selected, before the crew is warned.</summary>
+[ByRefEvent]
+public readonly struct KsAvariaThreatSelectedEvent { }
+
 public sealed partial class KsAvariaDirectorSystem : GameRuleSystem<KsAvariaDirectorComponent>
 {
     [Dependency] private KsAvariaAnnouncementSystem _announcements = default!;
@@ -65,6 +69,8 @@ public sealed partial class KsAvariaDirectorSystem : GameRuleSystem<KsAvariaDire
         }
 
         component.SelectedThreat = GameTicker.AddGameRule(RobustRandom.Pick(component.Threats));
+        var selected = new KsAvariaThreatSelectedEvent();
+        RaiseLocalEvent(component.SelectedThreat.Value, ref selected);
     }
 
     protected override void ActiveTick(EntityUid uid, KsAvariaDirectorComponent component, GameRuleComponent gameRule, float frameTime)

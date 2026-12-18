@@ -47,17 +47,27 @@ public sealed partial class KsAvariaAdsSystem : GameRuleSystem<KsAvariaAdsCompon
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<KsAvariaAdsComponent, KsAvariaThreatSelectedEvent>(OnSelected);
         SubscribeLocalEvent<KsAvariaAdsComponent, KsAvariaThreatAnnouncedEvent>(OnAnnounced);
         SubscribeLocalEvent<KsAvariaAdsComponent, KsAvariaRelayObjectiveCompletedEvent>(OnCompleted);
         SubscribeLocalEvent<KsAvariaAdsComponent, KsAvariaRelayObjectiveFailedEvent>(OnFailed);
     }
 
-    private void OnAnnounced(Entity<KsAvariaAdsComponent> entity, ref KsAvariaThreatAnnouncedEvent args)
+    private void OnSelected(Entity<KsAvariaAdsComponent> entity, ref KsAvariaThreatSelectedEvent args)
     {
-        if (!TryGetRandomStation(out var station) || !TryComp<KsAvariaRelayNetworkComponent>(entity, out var network))
+        if (!TryGetRandomStation(out var station))
             return;
         entity.Comp.Station = station;
         _evacuation.SetNearbyDestination(station.Value);
+    }
+
+    private void OnAnnounced(Entity<KsAvariaAdsComponent> entity, ref KsAvariaThreatAnnouncedEvent args)
+    {
+        var station = entity.Comp.Station;
+        if ((station == null && !TryGetRandomStation(out station)) || !TryComp<KsAvariaRelayNetworkComponent>(entity, out var network))
+            return;
+        entity.Comp.Station = station;
+        _evacuation.SetNearbyDestination(station!.Value);
         var candidates = new List<EntityUid>();
         var query = EntityQueryEnumerator<KsAvariaRelayComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out _, out _))

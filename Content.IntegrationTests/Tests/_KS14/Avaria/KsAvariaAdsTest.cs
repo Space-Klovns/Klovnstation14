@@ -65,6 +65,8 @@ public sealed class KsAvariaAdsTest : GameTest
             var ticker = SEntMan.System<GameTicker>();
             director = ticker.AddGameRule(TestDirector);
             Assert.That(ticker.StartGameRule(director), Is.True);
+            Assert.That(SEntMan.GetComponent<KsAvariaEvacuationComponent>(station).UseSafeSide, Is.False,
+                "even a shuttle called before the warning must arrive in space");
             threat = SEntMan.GetComponent<KsAvariaDirectorComponent>(director).SelectedThreat!.Value;
         });
         var tickRate = (float) Server.ResolveDependency<IGameTiming>().TickRate;
