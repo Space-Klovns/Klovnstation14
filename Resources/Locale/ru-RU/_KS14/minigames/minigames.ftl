@@ -25,3 +25,8 @@ ks-minigames-refused-too-many-players = Играть могут не более 
     [one] игрока
    *[other] игроков
 }.
+
+ks-minigames-closed-idle = Лобби закрылось, потому что игра так и не началась.
+ks-minigames-closed-start-failed = Игру не удалось начать, и лобби закрыто.
+ks-minigames-closed-admin = Администратор закрыл лобби.
+ks-minigames-refused-start-failed = Игру не удалось начать, и лобби закрыто.

@@ -29,17 +29,18 @@ public sealed partial class KsDeathmatchEliminationSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnParentChanged(Entity<KsDeathmatchPlayerComponent> entity, ref EntParentChangedMessage args)
     {
-        if (!_matchQuery.TryComp(entity.Comp.Lobby, out var match)
-            || match.Arena is not { } arena
-            || Transform(entity).MapUid == arena)
-            return;
-
-        _deathmatch.Eliminate((entity.Comp.Lobby, match), entity.Comp.User, KsTemporaryBodyReleaseReason.Requested);
+        Eliminate(entity.Comp, KsTemporaryBodyReleaseReason.Requested, leftArena: entity);
     }
 
-    private void Eliminate(KsDeathmatchPlayerComponent player, KsTemporaryBodyReleaseReason reason)
+    /// <param name="leftArena">When given, only a body that is outside the arena's map counts.</param>
+    private void Eliminate(KsDeathmatchPlayerComponent player, KsTemporaryBodyReleaseReason reason, EntityUid? leftArena = null)
     {
-        if (_matchQuery.TryComp(player.Lobby, out var match))
-            _deathmatch.Eliminate((player.Lobby, match), player.User, reason);
+        if (!_matchQuery.TryComp(player.Lobby, out var match))
+            return;
+
+        if (leftArena is { } body && (match.Arena is not { } arena || Transform(body).MapUid == arena))
+            return;
+
+        _deathmatch.Eliminate((player.Lobby, match), player.User, reason);
     }
 }

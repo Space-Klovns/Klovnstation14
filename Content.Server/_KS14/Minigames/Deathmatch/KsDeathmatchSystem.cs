@@ -7,6 +7,7 @@ using Content.Server.Mind;
 using Content.Shared._KS14.Minigames;
 using Content.Shared._KS14.Minigames.Deathmatch;
 using Content.Shared.GameTicking;
+using Content.Shared.Ghost;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Robust.Shared.Network;
@@ -33,6 +34,10 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
+
+    private static readonly LocId ResultTimeUp = "ks-deathmatch-result-time-up";
+    private static readonly LocId ResultWinner = "ks-deathmatch-result-winner";
+    private static readonly LocId ResultDraw = "ks-deathmatch-result-draw";
 
     [SubscribeLocalEvent]
     private void OnStarted(Entity<KsDeathmatchComponent> entity, ref KsMinigameStartedEvent args)
@@ -116,6 +121,15 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         entity.Comp.Players.Add(new KsDeathmatchEntry(session.UserId, MetaData(clone).EntityName, clone));
     }
 
+    /// <summary>Whether the session is a ghost that is also its mind's current entity: the one a match can lend a body to.</summary>
+    private bool IsGhost(ICommonSession session)
+    {
+        return session.AttachedEntity is { } entity
+               && HasComp<GhostComponent>(entity)
+               && _mindSystem.TryGetMind(session, out _, out var mind)
+               && mind.CurrentEntity == entity;
+    }
+
     private KsDeathmatchLoadoutPrototype ResolveLoadout(
         Entity<KsMinigameLobbyComponent> lobby,
         NetUserId user,
@@ -187,6 +201,8 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         var query = EntityQueryEnumerator<KsDeathmatchComponent>();
         while (query.MoveNext(out var uid, out var component))
         {
+            DeleteStrandedClones(component);
+
             if (component.Phase != KsDeathmatchPhase.Running)
                 continue;
 
@@ -197,7 +213,7 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
             }
             else if (_gameTiming.CurTime >= component.EndsAt)
             {
-                EndMatch((uid, component), KsPopupMessage.Create("ks-deathmatch-result-time-up"));
+                EndMatch((uid, component), KsPopupMessage.Create(ResultTimeUp));
             }
         }
     }
@@ -209,8 +225,8 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
             return;
 
         var result = alive.Count == 1
-            ? KsPopupMessage.Create("ks-deathmatch-result-winner", ("name", alive[0].Name))
-            : KsPopupMessage.Create("ks-deathmatch-result-draw");
+            ? KsPopupMessage.Create(ResultWinner, ("name", alive[0].Name))
+            : KsPopupMessage.Create(ResultDraw);
         EndMatch(entity, result);
     }
 

@@ -15,6 +15,8 @@ public sealed partial class KsDeathmatchSystem
 
     private static readonly LocId MapOptionLabel = "ks-deathmatch-option-map";
     private static readonly LocId LoadoutOptionLabel = "ks-deathmatch-option-loadout";
+    private static readonly LocId RefusedNoMaps = "ks-deathmatch-refused-no-maps";
+    private static readonly LocId RefusedNotGhost = "ks-deathmatch-refused-not-ghost";
 
     [SubscribeLocalEvent]
     private void OnGetOptions(Entity<KsDeathmatchComponent> entity, ref KsGetMinigameOptionsEvent args)
@@ -55,7 +57,7 @@ public sealed partial class KsDeathmatchSystem
         if (!ProtoMan.EnumeratePrototypes<KsDeathmatchMapPrototype>().Any())
         {
             args.Cancelled = true;
-            args.Reason = KsPopupMessage.Create("ks-deathmatch-refused-no-maps");
+            args.Reason = KsPopupMessage.Create(RefusedNoMaps);
             return;
         }
 
@@ -65,7 +67,7 @@ public sealed partial class KsDeathmatchSystem
                 continue;
 
             args.Cancelled = true;
-            args.Reason = KsPopupMessage.Create("ks-deathmatch-refused-not-ghost", ("name", session.Name));
+            args.Reason = KsPopupMessage.Create(RefusedNotGhost, ("name", session.Name));
             return;
         }
     }
@@ -77,14 +79,5 @@ public sealed partial class KsDeathmatchSystem
             return [map];
 
         return ProtoMan.EnumeratePrototypes<KsDeathmatchMapPrototype>().ToList();
-    }
-
-    /// <summary>Whether the session is a ghost that is also its mind's current entity: the one a match can lend a body to.</summary>
-    private bool IsGhost(ICommonSession session)
-    {
-        return session.AttachedEntity is { } entity
-               && HasComp<GhostComponent>(entity)
-               && _mindSystem.TryGetMind(session, out _, out var mind)
-               && mind.CurrentEntity == entity;
     }
 }

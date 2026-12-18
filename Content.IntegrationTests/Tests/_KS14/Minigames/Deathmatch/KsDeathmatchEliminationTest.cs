@@ -6,6 +6,7 @@ using Content.Server.Ghost;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.GhostRespawn;
 using Content.Shared._KS14.Minigames;
+using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using NUnit.Framework;
 using Content.IntegrationTests.Fixtures.Attributes;
@@ -159,6 +160,72 @@ public sealed class KsDeathmatchEliminationTest : KsDeathmatchTestBase
                 Assert.That(respawn.GetRespawnTime(fighters[index].Session), Is.EqualTo(times[index]), "the timer is as it was");
                 Assert.That(respawn.GetGate(fighters[index].Session), Is.Null, "and nothing holds it back any more");
             }
+        });
+    }
+
+    [Test]
+    public async Task ADeletedMindEliminatesItsPlayer()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(3, map);
+        var match = await StartMatch(fighters);
+        var clone = CloneOf(fighters[1]);
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(fighters[1].Mind));
+        await Pair.RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(match.Comp.Players.Single(entry => entry.Eliminated).User, Is.EqualTo(fighters[1].Session.UserId));
+            Assert.That(LobbyOf(match).Phase, Is.EqualTo(KsMinigamePhase.InGame), "two are left, the match goes on");
+            Assert.That(SEntMan.Deleted(clone), Is.True, "the living clone is not left standing");
+        });
+    }
+
+    [Test]
+    public async Task ADisconnectingVisitingGhostSendsItsMindBackToItsBody()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(3, map, visiting: true);
+        var match = await StartMatch(fighters);
+        var victim = fighters[1];
+
+        // The session is still attached to the clone when the lobby hears of the disconnect.
+        await Server.WaitPost(() => Lobbies.OnSessionDisconnected(victim.Session));
+        await Pair.RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            var mind = SEntMan.GetComponent<MindComponent>(victim.Mind);
+            Assert.That(match.Comp.Players.Single(entry => entry.Eliminated).User, Is.EqualTo(victim.Session.UserId));
+            Assert.That(SEntMan.Deleted(victim.Ghost), Is.True, "the ghost of a player who left is deleted");
+            Assert.That(mind.OwnedEntity, Is.EqualTo(victim.Body), "the mind is back in its body");
+            Assert.That(mind.VisitingEntity, Is.Null, "and visits nothing");
+        });
+    }
+
+    [Test]
+    public async Task AnAdminTakingOverALivingCloneEndsInALivingBody()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(3, map);
+        var match = await StartMatch(fighters);
+        var clone = CloneOf(fighters[1]);
+
+        var admin = (await Server.AddDummySessions(1))[0];
+        await Server.WaitPost(() =>
+        {
+            var mind = Minds.CreateMind(admin.UserId).Owner;
+            Minds.TransferTo(mind, SEntMan.SpawnAtPosition(TestMob, map.GridCoords));
+            Minds.TransferTo(mind, clone);
+        });
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(match.Comp.Players.Single(entry => entry.Eliminated).User, Is.EqualTo(fighters[1].Session.UserId), "the player was taken out");
+            Assert.That(SEntMan.Deleted(clone), Is.False, "the clone is the admin's now");
+            Assert.That(admin.AttachedEntity, Is.EqualTo(clone));
         });
     }
 }

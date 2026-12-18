@@ -226,4 +226,44 @@ public sealed class KsMinigameLobbyTest : KsMinigameTestBase
             Assert.That(TestSystem.Closed, Is.EqualTo(new[] { KsMinigameCloseReason.RoundRestart, KsMinigameCloseReason.RoundRestart }));
         });
     }
+
+    [Test]
+    public async Task AStartTheTypeClosesIsRefusedAndTellsTheMembersWhy()
+    {
+        var sessions = await GhostSessions(2);
+        await Server.WaitPost(() =>
+        {
+            var lobby = CreateLobby(sessions[0]);
+            Assert.That(Lobbies.Join(sessions[1], lobby.Comp.Id), Is.Null);
+            TestSystem.FailStart = true;
+
+            AssertRefused(Lobbies.Start(sessions[0]), KsMinigameRefusals.StartFailed);
+            Assert.That(Lobbies.GetLobbies(), Is.Empty, "the type closed the lobby");
+        });
+        await Pair.RunTicksSync(5);
+
+        await AssertCursorPopup(KsMinigameRefusals.ClosedStartFailed);
+    }
+
+    [Test]
+    public async Task AnIdleLobbyTellsItsMembersWhyItClosed()
+    {
+        var sessions = await GhostSessions(1);
+        await Server.WaitPost(() => Assert.That(Lobbies.Create(sessions[0], QuickIdleMinigame, out _), Is.Null));
+        await RunSeconds(3);
+
+        await Server.WaitAssertion(() => Assert.That(Lobbies.GetLobbies(), Is.Empty, "the lobby timed out"));
+        await AssertCursorPopup(KsMinigameRefusals.ClosedIdle);
+    }
+
+    private async Task AssertCursorPopup(Content.Shared._KS14.PopupLocalization.KsPopupMessage message)
+    {
+        var expected = "";
+        await Client.WaitPost(() => expected = Client.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().GetString(message.Id));
+        await Client.WaitAssertion(() =>
+        {
+            var labels = CEntMan.System<Content.Client.Popups.PopupSystem>().CursorLabels.Select(label => label.Text).ToList();
+            Assert.That(labels, Does.Contain(expected), $"the member saw {message.Id}");
+        });
+    }
 }

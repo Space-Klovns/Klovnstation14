@@ -28,6 +28,7 @@ public sealed partial class KsTestMinigameSystem : EntitySystem
     public readonly List<(NetUserId User, KsMinigameLeaveReason Reason, KsMinigamePhase Phase)> Left = new();
     public readonly List<KsMinigameCloseReason> Closed = new();
     public bool CancelStart;
+    public bool FailStart;
 
     public void Reset()
     {
@@ -35,6 +36,7 @@ public sealed partial class KsTestMinigameSystem : EntitySystem
         Left.Clear();
         Closed.Clear();
         CancelStart = false;
+        FailStart = false;
     }
 
     [SubscribeLocalEvent]
@@ -69,6 +71,9 @@ public sealed partial class KsTestMinigameSystem : EntitySystem
     private void OnStarted(Entity<KsTestMinigameComponent> entity, ref KsMinigameStartedEvent args)
     {
         StartedCount++;
+        // The lobby system exists on the server only.
+        if (FailStart)
+            EntityManager.System<KsMinigameLobbySystem>().Close((entity, Comp<KsMinigameLobbyComponent>(entity)), KsMinigameCloseReason.StartFailed);
     }
 
     [SubscribeLocalEvent]

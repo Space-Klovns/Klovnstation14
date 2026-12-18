@@ -31,6 +31,11 @@ public enum KsTemporaryBodyReleaseReason : byte
     ///         went.
     /// </summary>
     MindMovedAway,
+
+    /// <summary>
+    ///     The mind itself was deleted (an admin erase) while visiting. Nothing is returned: the ghost goes with it.
+    /// </summary>
+    MindDeleted,
 }
 
 /// <summary>

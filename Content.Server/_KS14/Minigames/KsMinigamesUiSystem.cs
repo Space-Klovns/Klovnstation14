@@ -18,12 +18,7 @@ public sealed partial class KsMinigamesUiSystem : EntitySystem
 
     private readonly Dictionary<ICommonSession, KsMinigamesEui> _openEuis = new();
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeNetworkEvent<KsMinigamesOpenRequestEvent>(OnOpenRequest);
-    }
-
+    [SubscribeNetworkEvent]
     private void OnOpenRequest(KsMinigamesOpenRequestEvent args, EntitySessionEventArgs session)
     {
         OpenEui(session.SenderSession);

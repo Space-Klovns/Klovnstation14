@@ -56,4 +56,7 @@ public sealed class KsDeathmatchEntry(NetUserId user, string name, EntityUid clo
     public readonly EntityUid Clone = clone;
 
     public bool Eliminated;
+
+    /// <summary>The clone was alive when its player dropped out, and is deleted next tick unless someone holds it.</summary>
+    public bool CloneDeletePending;
 }

@@ -7,6 +7,7 @@ using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Administration;
 using Content.Shared.Ghost;
 using Content.Shared.GameTicking;
+using Content.Shared.Popups;
 using Robust.Server.Player;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
@@ -30,6 +31,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private GameTicker _gameTicker = default!;
     [Dependency] private KsMinigameOptionsSystem _options = default!;
+    [Dependency] private SharedPopupSystem _popupSystem = default!;
 
     private int _nextId = 1;
 
@@ -235,7 +237,9 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         var ev = new KsMinigameStartedEvent();
         RaiseLocalEvent(lobby, ref ev);
         Changed();
-        return null;
+
+        // The type closed the lobby because it could not set the game up (the members were told why).
+        return EntityManager.IsQueuedForDeletion(lobby) ? KsMinigameRefusals.StartFailed : null;
     }
 
     public KsPopupMessage? SetSetting(ICommonSession session, string optionId, string? value)
@@ -342,10 +346,33 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
 
         var ev = new KsMinigameClosingEvent(reason);
         RaiseLocalEvent(lobby, ref ev);
+        TellMembersWhy(lobby, reason);
         lobby.Comp.Members.Clear();
         lobby.Comp.Choices.Clear();
         QueueDel(lobby);
         Changed();
+    }
+
+    /// <summary>
+    ///     Members hear why their lobby went when it was not their own doing. Not for an empty lobby (nobody is left), a
+    ///         round restart (everything goes) or a finished game (the result was announced).
+    /// </summary>
+    private void TellMembersWhy(Entity<KsMinigameLobbyComponent> lobby, KsMinigameCloseReason reason)
+    {
+        var message = reason switch
+        {
+            KsMinigameCloseReason.Idle => KsMinigameRefusals.ClosedIdle,
+            KsMinigameCloseReason.StartFailed => KsMinigameRefusals.ClosedStartFailed,
+            KsMinigameCloseReason.Admin => KsMinigameRefusals.ClosedByAdmin,
+            _ => (KsPopupMessage?) null,
+        };
+        if (message is not { } closeMessage)
+            return;
+
+        foreach (var session in GetMemberSessions(lobby))
+        {
+            _popupSystem.PopupCursor(closeMessage, session, PopupType.Medium);
+        }
     }
 
     #endregion

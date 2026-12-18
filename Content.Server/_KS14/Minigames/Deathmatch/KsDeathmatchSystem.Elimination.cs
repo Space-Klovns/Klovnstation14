@@ -9,6 +9,9 @@ namespace Content.Server._KS14.Minigames.Deathmatch;
 // Dropping a player out of a match, and telling the others.
 public sealed partial class KsDeathmatchSystem
 {
+    private static readonly LocId EliminatedAnnouncement = "ks-deathmatch-eliminated";
+    private static readonly LocId StatusAlive = "ks-deathmatch-status-alive";
+
     /// <summary>
     ///     Takes a player out of the match: their mind goes back to their ghost and the clone is left as a corpse, or
     ///         deleted if it is still alive. Does nothing for a player already out, so every cause may call it.
@@ -26,24 +29,41 @@ public sealed partial class KsDeathmatchSystem
         var cloneDead = !cloneGone && _mobStateSystem.IsDead(clone);
         _bodies.Release(clone, reason, deleteBody: false);
 
-        // A body that is not a corpse must not be left standing in the arena.
-        if (!cloneGone && !cloneDead)
-            QueueDel(clone);
+        // A body that is not a corpse must not be left standing in the arena. Judged on the next tick: whatever took
+        // the player out (an admin's control-mob) may be about to take the body, and then it is theirs.
+        entry.CloneDeletePending = !cloneGone && !cloneDead;
 
         if (lobby.Comp.Phase != KsDeathmatchPhase.Running)
             return;
 
         lobby.Comp.EndCheckPending = true;
-        var remaining = lobby.Comp.Players.Count(candidate => !candidate.Eliminated);
-        Announce(lobby.Comp, KsPopupMessage.Create("ks-deathmatch-eliminated", ("name", entry.Name), ("remaining", remaining)));
+        Announce(lobby.Comp, KsPopupMessage.Create(EliminatedAnnouncement, ("name", entry.Name), ("remaining", CountRemaining(lobby.Comp))));
         UpdateStatus(lobby);
     }
 
     private void UpdateStatus(Entity<KsDeathmatchComponent> lobby)
     {
-        var remaining = lobby.Comp.Players.Count(candidate => !candidate.Eliminated);
         _lobbies.SetStatus((lobby.Owner, Comp<KsMinigameLobbyComponent>(lobby)),
-            KsPopupMessage.Create("ks-deathmatch-status-alive", ("remaining", remaining)));
+            KsPopupMessage.Create(StatusAlive, ("remaining", CountRemaining(lobby.Comp))));
+    }
+
+    private static int CountRemaining(KsDeathmatchComponent component)
+    {
+        return component.Players.Count(candidate => !candidate.Eliminated);
+    }
+
+    /// <summary>Deletes the living clones of eliminated players that nobody has taken over since.</summary>
+    private void DeleteStrandedClones(KsDeathmatchComponent component)
+    {
+        foreach (var entry in component.Players)
+        {
+            if (!entry.CloneDeletePending)
+                continue;
+
+            entry.CloneDeletePending = false;
+            if (!TerminatingOrDeleted(entry.Clone) && !_mindSystem.TryGetMind(entry.Clone, out _, out _))
+                QueueDel(entry.Clone);
+        }
     }
 
     /// <summary>Shows a large popup to everyone who entered the match, wherever they are now.</summary>
