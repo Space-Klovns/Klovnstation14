@@ -1,0 +1,12 @@
+- type: entity
+  parent: BaseTraitorObjective
+  id: KsAvariaPreventCrewObjective
+  name: Prevent the crew from completing their objective.
+  description: Ensure the crew cannot escape or resolve the disaster.
+  components:
+  - type: Objective
+    difficulty: 3
+    icon:
+      sprite: Objects/Weapons/Guns/Pistols/viper.rsi
+      state: icon
+  - type: KsAvariaPreventCrewObjective

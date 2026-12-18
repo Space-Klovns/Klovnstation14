@@ -1,6 +1,8 @@
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Avaria;
 using Content.Server.GameTicking;
+using Content.Shared.Mind;
+using Content.Shared.Objectives.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -69,6 +71,32 @@ public sealed class KsAvariaDirectorTest : GameTest
             Assert.That(director.Outcome, Is.EqualTo(KsAvariaCrewOutcome.Succeeded));
             ticker.EndGameRule(rule);
             Assert.That(ticker.IsGameRuleAdded(threat), Is.False);
+        });
+    }
+
+    [TestCase(KsAvariaCrewOutcome.Failed, 1f)]
+    [TestCase(KsAvariaCrewOutcome.Succeeded, 0f)]
+    public async Task TraitorObjectiveTracksFinalCrewOutcome(KsAvariaCrewOutcome outcome, float expected)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var ticker = SEntMan.System<GameTicker>();
+            var rule = ticker.AddGameRule(Director);
+            Assert.That(ticker.StartGameRule(rule), Is.True);
+            var director = SEntMan.GetComponent<KsAvariaDirectorComponent>(rule);
+            var objective = SEntMan.SpawnEntity("KsAvariaPreventCrewObjective", Robust.Shared.Map.MapCoordinates.Nullspace);
+            var mind = SSpawn(null);
+            var mindComponent = SEntMan.AddComponent<MindComponent>(mind);
+            var progress = new ObjectiveGetProgressEvent(mind, mindComponent);
+            SEntMan.EventBus.RaiseLocalEvent(objective, ref progress);
+            Assert.That(progress.Progress, Is.EqualTo(0f));
+            Assert.That(SEntMan.System<KsAvariaDirectorSystem>().TrySetOutcome((rule, director), outcome), Is.True);
+            progress = new ObjectiveGetProgressEvent(mind, mindComponent);
+            SEntMan.EventBus.RaiseLocalEvent(objective, ref progress);
+            Assert.That(progress.Progress, Is.EqualTo(expected));
+            ticker.EndGameRule(rule);
+            SEntMan.DeleteEntity(objective);
+            SEntMan.DeleteEntity(mind);
         });
     }
 }

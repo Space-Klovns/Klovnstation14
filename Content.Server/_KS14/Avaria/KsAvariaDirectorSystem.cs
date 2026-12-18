@@ -1,5 +1,10 @@
 using Content.Server.GameTicking.Rules;
+using Content.Server.GameTicking;
+using Content.Server.Shuttles.Systems;
 using Content.Shared.GameTicking.Components;
+using Content.Shared.Mind;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Roles;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
@@ -42,6 +47,9 @@ public readonly struct KsAvariaThreatAnnouncedEvent { }
 public sealed partial class KsAvariaDirectorSystem : GameRuleSystem<KsAvariaDirectorComponent>
 {
     [Dependency] private KsAvariaAnnouncementSystem _announcements = default!;
+    [Dependency] private EmergencyShuttleSystem _emergency = default!;
+    [Dependency] private MobStateSystem _mobs = default!;
+    [Dependency] private SharedRoleSystem _roles = default!;
 
     protected override void Started(EntityUid uid, KsAvariaDirectorComponent component, GameRuleComponent gameRule, GameRuleStartedEvent args)
     {
@@ -87,6 +95,24 @@ public sealed partial class KsAvariaDirectorSystem : GameRuleSystem<KsAvariaDire
         base.Ended(uid, component, gameRule, args);
         if (component.SelectedThreat is { } threat && GameTicker.IsGameRuleAdded(threat))
             GameTicker.EndGameRule(threat);
+    }
+
+    protected override void AppendRoundEndText(EntityUid uid, KsAvariaDirectorComponent component, GameRuleComponent gameRule, ref RoundEndTextAppendEvent args)
+    {
+        base.AppendRoundEndText(uid, component, gameRule, ref args);
+        if (component.Outcome != KsAvariaCrewOutcome.Undecided || !GameTicker.IsGameRuleActive(uid))
+            return;
+        var escaped = false;
+        var minds = AllEntityQuery<MindComponent>();
+        while (minds.MoveNext(out var mindUid, out var mind))
+        {
+            if (mind.CurrentEntity is not { } body || _roles.MindIsAntagonist(mindUid) ||
+                !_mobs.IsAlive(body) || !_emergency.IsTargetEscaping(body))
+                continue;
+            escaped = true;
+            break;
+        }
+        TrySetOutcome((uid, component), escaped ? KsAvariaCrewOutcome.Succeeded : KsAvariaCrewOutcome.Failed);
     }
 
     /// <summary>Records the first final crew outcome. Later events cannot change a concluded objective.</summary>

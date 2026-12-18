@@ -1,0 +1,23 @@
+- type: antag
+  id: KsAvariaTraitor
+  name: ks-avaria-traitor-name
+  antagonist: true
+  setPreference: true
+  objective: ks-avaria-traitor-objective
+  guides: [ Traitors ]
+
+- type: antagSpecifier
+  parent: BaseTraitor
+  id: KsAvariaTraitor
+  prefRoles: [ KsAvariaTraitor ]
+  blacklist:
+    components: [ AntagImmune ]
+  mindRoles: [ KsMindRoleAvariaTraitor ]
+
+- type: entity
+  parent: MindRoleTraitor
+  id: KsMindRoleAvariaTraitor
+  name: Avaria traitor role
+  components:
+  - type: MindRole
+    antagPrototype: KsAvariaTraitor

@@ -1,0 +1,6 @@
+- type: entity
+  parent: StorePresetRemoteUplink
+  id: KsAvariaTraitorUplink
+  components:
+  - type: Store
+    categories: [ UplinkWeaponry, UplinkDeception, UplinkDisruption ]
