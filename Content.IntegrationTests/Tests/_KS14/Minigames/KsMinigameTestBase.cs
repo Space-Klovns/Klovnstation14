@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Minigames;
@@ -145,4 +146,15 @@ public abstract class KsMinigameTestBase : GameTest
     }
 
     protected bool IsInRound() => Server.EntMan.System<GameTicker>().RunLevel == GameRunLevel.InRound;
+
+    protected async Task AssertCursorPopup(Content.Shared._KS14.PopupLocalization.KsPopupMessage message)
+    {
+        var expected = "";
+        await Client.WaitPost(() => expected = Client.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().GetString(message.Id));
+        await Client.WaitAssertion(() =>
+        {
+            var labels = CEntMan.System<Content.Client.Popups.PopupSystem>().CursorLabels.Select(label => label.Text).ToList();
+            Assert.That(labels, Does.Contain(expected), $"the member saw {message.Id}");
+        });
+    }
 }

@@ -261,6 +261,26 @@ public sealed class KsMinigameLobbyTest : KsMinigameTestBase
     }
 
     [Test]
+    public async Task AFailedStartDoesNotUseUpAMatchNumber()
+    {
+        var sessions = await GhostSessions(2);
+        await Server.WaitPost(() =>
+        {
+            TestSystem.FailStart = true;
+            var failed = CreateLobby(sessions[0]);
+            Lobbies.Join(sessions[1], failed.Comp.Id);
+            Lobbies.BeginGame(failed);
+            Assert.That(Lobbies.GetLobbies(), Is.Empty, "the type closed the lobby");
+
+            TestSystem.FailStart = false;
+            var next = CreateLobby(sessions[0]);
+            Lobbies.Join(sessions[1], next.Comp.Id);
+            Lobbies.BeginGame(next);
+            Assert.That(next.Comp.MatchNumber, Is.EqualTo(1), "the failed start did not count");
+        });
+    }
+
+    [Test]
     public async Task AStartTheTypeFailsTellsTheMembersWhy()
     {
         var sessions = await GhostSessions(2);
@@ -288,16 +308,5 @@ public sealed class KsMinigameLobbyTest : KsMinigameTestBase
 
         await Server.WaitAssertion(() => Assert.That(Lobbies.GetLobbies(), Is.Empty, "the lobby timed out"));
         await AssertCursorPopup(KsMinigameRefusals.ClosedIdle);
-    }
-
-    private async Task AssertCursorPopup(Content.Shared._KS14.PopupLocalization.KsPopupMessage message)
-    {
-        var expected = "";
-        await Client.WaitPost(() => expected = Client.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().GetString(message.Id));
-        await Client.WaitAssertion(() =>
-        {
-            var labels = CEntMan.System<Content.Client.Popups.PopupSystem>().CursorLabels.Select(label => label.Text).ToList();
-            Assert.That(labels, Does.Contain(expected), $"the member saw {message.Id}");
-        });
     }
 }

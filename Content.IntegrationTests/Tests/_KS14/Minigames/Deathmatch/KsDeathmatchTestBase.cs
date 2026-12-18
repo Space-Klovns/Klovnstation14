@@ -43,6 +43,16 @@ public abstract class KsDeathmatchTestBase : GameTest
   loadouts:
   - KsDeathmatchBrawler
 
+- type: ksDeathmatchMap
+  id: KsDeathmatchTestTinyMap
+  name: ks-deathmatch-map-test-arena-name
+  description: ks-deathmatch-map-test-arena-description
+  mapPath: /Maps/_KS14/Minigames/Deathmatch/test_arena.yml
+  minPlayers: 1
+  maxPlayers: 1
+  loadouts:
+  - KsDeathmatchBrawler
+
 - type: entity
   id: KsDeathmatchTestMob
   components:

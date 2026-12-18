@@ -22,6 +22,13 @@ public record struct KsGetMinigamePlayerLimitsEvent(IReadOnlyDictionary<string, 
 public record struct KsMinigameCanStartEvent(bool Cancelled, KsPopupMessage? Reason);
 
 /// <summary>
+///     The game is about to start, before the unset options are rolled. A type may set an option it can choose better
+///         than a roll, through <see cref="KsMinigameOptionsSystem.SetSetting"/>.
+/// </summary>
+[ByRefEvent]
+public record struct KsMinigameStartingEvent;
+
+/// <summary>
 ///     The game starts. The phase is already <see cref="KsMinigamePhase.InGame"/> and random options are resolved. A type
 ///         that cannot set up closes the lobby with <see cref="KsMinigameCloseReason.StartFailed"/>.
 /// </summary>

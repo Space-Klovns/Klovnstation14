@@ -30,6 +30,7 @@ ks-tgui-minigames-start-tooltip = Start in { $seconds } { $seconds ->
 ks-tgui-minigames-ready = Ready
 ks-tgui-minigames-unready = Not ready
 ks-tgui-minigames-ready-tooltip = Ready
+ks-tgui-minigames-ready-button-tooltip = Click to change whether you are ready
 
 ks-tgui-minigames-state-in-game = The game is running.
 ks-tgui-minigames-state-locked = This lobby is locked.

@@ -4,7 +4,9 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Minigames;
 using Content.Shared._KS14.Minigames;
+using Content.Shared._KS14.PopupLocalization;
 using NUnit.Framework;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.Minigames;
@@ -127,6 +129,77 @@ public sealed class KsMinigameReadyTest : KsMinigameTestBase
             Assert.That(TestSystem.StartedCount, Is.EqualTo(1), "the countdown started the game");
             Assert.That(Lobbies.GetLobbies(), Has.Count.EqualTo(1));
         });
+    }
+
+    [Test]
+    public async Task ACancelledCountdownDoesNotLeaveTheLobbyIdle()
+    {
+        var sessions = await GhostSessions(2);
+        // The round spawns each dummy into a body a few ticks after it connects; settle them and make them ghosts again.
+        await Pair.RunTicksSync(60);
+        await Server.WaitPost(() =>
+        {
+            foreach (var session in sessions)
+                Attach(session, ghost: true);
+        });
+        Entity<KsMinigameLobbyComponent> lobby = default!;
+        await Server.WaitPost(() =>
+        {
+            Assert.That(Lobbies.Create(sessions[0], QuickIdleMinigame, out lobby), Is.Null);
+            Lobbies.Join(sessions[1], lobby.Comp.Id);
+            Lobbies.SetReady(sessions[0], true);
+            Lobbies.SetReady(sessions[1], true);
+            Assert.That(lobby.Comp.StartAt, Is.Not.Null);
+        });
+
+        // Longer than the idle timeout: only the running countdown kept the lobby open.
+        await RunSeconds(2);
+        await Server.WaitPost(() =>
+        {
+            Assert.That(Lobbies.GetLobbies(), Has.Count.EqualTo(1));
+            Lobbies.SetReady(sessions[0], false);
+            Lobbies.SetReady(sessions[1], false);
+            Assert.That(lobby.Comp!.StartAt, Is.Null, "the countdown is cancelled");
+        });
+
+        await RunSeconds(0.5);
+        Assert.That(Lobbies.GetLobbies(), Has.Count.EqualTo(1), "the members were busy readying, so the lobby is not idle");
+    }
+
+    [Test]
+    public async Task ACountdownCancelledAtItsEndTellsWhyAndRearmsOnceStartable()
+    {
+        var sessions = await GhostSessions(2);
+        // The round spawns each dummy into a body a few ticks after it connects; settle them and make them ghosts again.
+        await Pair.RunTicksSync(60);
+        await Server.WaitPost(() =>
+        {
+            foreach (var session in sessions)
+                Attach(session, ghost: true);
+        });
+
+        Entity<KsMinigameLobbyComponent> lobby = default!;
+        await Server.WaitPost(() =>
+        {
+            lobby = CreateLobby(sessions[0]);
+            Lobbies.Join(sessions[1], lobby.Comp.Id);
+            Lobbies.SetReady(sessions[0], true);
+            Lobbies.SetReady(sessions[1], true);
+            Assert.That(lobby.Comp.StartAt, Is.Not.Null);
+            TestSystem.CancelStart = true;
+        });
+
+        await RunSeconds(Proto.ShortStartCountdown.TotalSeconds + 0.3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(TestSystem.StartedCount, Is.EqualTo(0), "the lobby could not start");
+            Assert.That(lobby.Comp!.StartAt, Is.Null, "the countdown was cancelled");
+        });
+        await AssertCursorPopup(KsPopupMessage.Create("ks-minigames-refused-locked"));
+
+        await Server.WaitPost(() => TestSystem.CancelStart = false);
+        await RunSeconds(Proto.ShortStartCountdown.TotalSeconds + 2.5);
+        await Server.WaitAssertion(() => Assert.That(TestSystem.StartedCount, Is.EqualTo(1), "nobody had to touch ready again"));
     }
 
     [Test]

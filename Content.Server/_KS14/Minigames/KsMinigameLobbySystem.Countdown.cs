@@ -16,8 +16,7 @@ public sealed partial class KsMinigameLobbySystem
 
         if (CanStart(lobby) != null)
         {
-            lobby.Comp.StartAt = null;
-            lobby.Comp.StartForced = false;
+            CancelCountdown(lobby);
             return;
         }
 
@@ -26,7 +25,7 @@ public sealed partial class KsMinigameLobbySystem
         var ready = lobby.Comp.Ready.Count;
         if (!lobby.Comp.StartForced && ready * 100 < members * prototype.ReadyPercent)
         {
-            lobby.Comp.StartAt = null;
+            CancelCountdown(lobby);
             return;
         }
 
@@ -35,6 +34,34 @@ public sealed partial class KsMinigameLobbySystem
 
         if (ready * 100 >= members * prototype.HurryPercent)
             Hurry(lobby, prototype);
+    }
+
+    /// <summary>
+    ///     Stops the countdown, forced or not. The members were busy readying, so the lobby is not idle: the idle timer
+    ///         starts over.
+    /// </summary>
+    private void CancelCountdown(Entity<KsMinigameLobbyComponent> lobby)
+    {
+        lobby.Comp.StartForced = false;
+        if (lobby.Comp.StartAt == null)
+            return;
+
+        lobby.Comp.StartAt = null;
+        lobby.Comp.IdleCloseAt = _gameTiming.CurTime + ProtoMan.Index(lobby.Comp.Minigame).IdleTimeout;
+    }
+
+    /// <summary>
+    ///     Re-evaluates the lobbies that have ready members but no countdown. Something a lobby action does not see (a
+    ///         member becoming a ghost again) can make them startable.
+    /// </summary>
+    private void RearmCountdown(Entity<KsMinigameLobbyComponent> lobby)
+    {
+        if (lobby.Comp.Phase != KsMinigamePhase.Gathering || lobby.Comp.StartAt != null || lobby.Comp.Ready.Count == 0)
+            return;
+
+        UpdateCountdown(lobby);
+        if (lobby.Comp.StartAt != null)
+            Changed();
     }
 
     /// <summary>Cuts the countdown to the short one, never lengthening a shorter countdown.</summary>

@@ -17,7 +17,7 @@ public sealed class KsMinigameOptionPicker : BoxContainer
     /// <summary>On the dropdown, so Baron can keep its text clear of the arrow.</summary>
     public const string StyleClassPickerButton = "KsMinigamePickerButton";
 
-    private readonly OptionButton _button = new() { HorizontalExpand = true };
+    private readonly OptionButton _button = new();
     private readonly RichTextLabel? _description;
 
     // Index in the dropdown to the value it stands for; null is "random".
@@ -28,17 +28,21 @@ public sealed class KsMinigameOptionPicker : BoxContainer
     public event Action<string?>? Picked;
 
     /// <param name="showDescription">Whether the chosen choice's description sits under the dropdown.</param>
+    /// <param name="expand">Whether the picker takes the room it is given, or stays as wide as its content.</param>
     /// <param name="descriptionWidth">Where the description wraps; null for as wide as the picker is given.</param>
-    public KsMinigameOptionPicker(bool showDescription, float? descriptionWidth = null)
+    public KsMinigameOptionPicker(bool showDescription, float? descriptionWidth = null, bool expand = true)
     {
         Orientation = LayoutOrientation.Vertical;
-        HorizontalExpand = true;
+        // Inside a table the picker keeps its own width: an expanding cell shares the row's spare room with the player
+        // column and takes it all for a frame whenever the rows are rebuilt.
+        HorizontalExpand = expand;
+        _button.HorizontalExpand = expand;
         _button.AddStyleClass(StyleClassPickerButton);
         AddChild(_button);
 
         if (showDescription)
         {
-            _description = new RichTextLabel { Visible = false, HorizontalExpand = true };
+            _description = new RichTextLabel { Visible = false, HorizontalExpand = expand };
             if (descriptionWidth is { } width)
                 _description.MaxWidth = width;
             AddChild(_description);

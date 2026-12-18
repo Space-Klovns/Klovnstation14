@@ -52,6 +52,7 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
     private static readonly LocId ResultWinner = "ks-deathmatch-result-winner";
     private static readonly LocId ResultDraw = "ks-deathmatch-result-draw";
     private static readonly LocId NoticeWinner = "ks-deathmatch-notice-winner";
+    private static readonly LocId RandomMapName = "ks-minigames-random";
     private static readonly LocId NoticeNoWinner = "ks-deathmatch-notice-no-winner";
     private static readonly SoundSpecifier StartSound = new SoundPathSpecifier("/Audio/_KS14/GhostSounds/bloop.ogg");
 
@@ -61,7 +62,7 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         var lobby = (entity.Owner, Comp<KsMinigameLobbyComponent>(entity));
         var sessions = _lobbies.GetMemberSessions(lobby);
 
-        var map = ResolveMap(lobby, sessions.Count);
+        var map = ResolveMap(lobby);
         if (map == null || _arenas.Load(map, entity) is not { } arena)
         {
             _lobbies.Close(lobby, KsMinigameCloseReason.StartFailed);
@@ -101,22 +102,27 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         _audioSystem.PlayGlobal(StartSound, ParticipantFilter(entity.Comp), recordReplay: true);
     }
 
-    /// <summary>The arena to play in: the one the host chose, else one that fits the players, else the largest.</summary>
-    private KsDeathmatchMapPrototype? ResolveMap(Entity<KsMinigameLobbyComponent> lobby, int playerCount)
+    /// <summary>A random arena prefers one made for this many players; a chosen arena is left alone.</summary>
+    [SubscribeLocalEvent]
+    private void OnStarting(Entity<KsDeathmatchComponent> entity, ref KsMinigameStartingEvent args)
     {
-        // The map is chosen (explicitly, or resolved at start): play it whatever the count, spawns are shared.
-        if (_options.GetSetting(lobby, MapOption) is { } chosen
-            && ProtoMan.TryIndex<KsDeathmatchMapPrototype>(chosen, out var chosenMap))
-            return chosenMap;
+        var lobbyComponent = Comp<KsMinigameLobbyComponent>(entity);
+        var lobby = (entity.Owner, lobbyComponent);
+        if (_options.GetSetting(lobby, MapOption) != null)
+            return;
 
-        // No map is set yet: prefer one made for this many players, else the largest.
         var all = GetMaps(new Dictionary<string, string>());
-        var fitting = all.FindAll(map => map.MaxPlayers >= playerCount);
-        if (fitting.Count > 0)
-            return _random.Pick(fitting);
-
-        return all.Count == 0 ? null : all.MaxBy(map => map.MaxPlayers);
+        var fitting = all.FindAll(map => map.MaxPlayers >= lobbyComponent.Members.Count);
+        var pick = fitting.Count > 0 ? _random.Pick(fitting) : all.MaxBy(map => map.MaxPlayers);
+        if (pick != null)
+            _options.SetSetting(lobby, MapOption, pick.ID);
     }
+
+    /// <summary>The arena to play in: the one chosen or resolved before the start.</summary>
+    private KsDeathmatchMapPrototype? ResolveMap(Entity<KsMinigameLobbyComponent> lobby)
+        => _options.GetSetting(lobby, MapOption) is { } chosen && ProtoMan.TryIndex<KsDeathmatchMapPrototype>(chosen, out var map)
+            ? map
+            : null;
 
     private void TryEnter(
         Entity<KsDeathmatchComponent> entity,
@@ -293,7 +299,7 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
     {
         var mapName = map != null && ProtoMan.TryIndex(map.Value, out var mapPrototype)
             ? KsPopupMessage.Create(mapPrototype.Name)
-            : KsPopupMessage.Create("ks-minigames-random");
+            : KsPopupMessage.Create(RandomMapName);
 
         if (winner != null)
             return KsPopupMessage.Create(NoticeWinner,

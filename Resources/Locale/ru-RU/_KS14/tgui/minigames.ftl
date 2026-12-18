@@ -33,6 +33,7 @@ ks-tgui-minigames-start-tooltip = Старт через { $seconds } { $seconds 
 ks-tgui-minigames-ready = Готов
 ks-tgui-minigames-unready = Не готов
 ks-tgui-minigames-ready-tooltip = Готов
+ks-tgui-minigames-ready-button-tooltip = Нажмите, чтобы изменить готовность
 
 ks-tgui-minigames-state-in-game = Игра идёт.
 ks-tgui-minigames-state-locked = Это лобби закрыто.

@@ -28,7 +28,7 @@ public sealed class KsMinigameLobbyView : BoxContainer
     private readonly KsTguiSection _header = new();
     private readonly BoxContainer _headerBody = new() { Orientation = LayoutOrientation.Vertical, SeparationOverride = KsTguiSection.Gap };
     private readonly KsTguiNoticeBox _countdownNotice = new() { NoticeColor = KsTguiNoticeColor.Info };
-    private readonly KsTguiButton _readyButton = new() { Icon = KsTguiIcons.Check };
+    private readonly KsTguiButton _readyButton = new();
     private readonly KsTguiButton _lockButton = new();
     private readonly KsTguiConfirmButton _leaveButton = new();
     private readonly KsTguiButton _startButton = new() { Icon = KsTguiIcons.Play, Color = KsTguiColor.Good };
@@ -39,6 +39,9 @@ public sealed class KsMinigameLobbyView : BoxContainer
     private readonly KsMinigameModifiersSection _modifiers;
     private readonly KsMinigamePlayersSection _players;
     private readonly KsMinigameCharacterPreview _preview = new() { Visible = false };
+
+    /// <summary>The players list grows to this tall, then scrolls: the window sizes to its content, and lobbies have no member cap.</summary>
+    private const float PlayersMaxHeight = 360f;
 
     private bool _locked;
     private bool _ready;
@@ -63,11 +66,15 @@ public sealed class KsMinigameLobbyView : BoxContainer
         AddChild(_header);
         AddChild(_settings);
         AddChild(_modifiers);
+
+        // Lobbies have no member cap, so the players scroll within the window instead of pushing it off screen.
+        var playersScroll = new KsTguiScrollContainer { MaxHeight = PlayersMaxHeight, HScrollEnabled = false, HorizontalExpand = true };
+        playersScroll.AddChild(_players);
         AddChild(new BoxContainer
         {
             Orientation = LayoutOrientation.Horizontal,
             SeparationOverride = KsTguiSection.Gap,
-            Children = { _players, _preview },
+            Children = { playersScroll, _preview },
         });
     }
 
@@ -75,6 +82,7 @@ public sealed class KsMinigameLobbyView : BoxContainer
 
     public void SetState(KsMinigamesEuiState state, KsMinigameLobbyDetail lobby)
     {
+        _startAt = lobby.StartAt;
         var isHost = lobby.You == lobby.Host;
         var gathering = lobby.Phase == KsMinigamePhase.Gathering;
 
@@ -115,8 +123,12 @@ public sealed class KsMinigameLobbyView : BoxContainer
         _ready = lobby.Members.FirstOrDefault(member => member.User == lobby.You)?.Ready ?? false;
         _readyButton.Visible = gathering;
         _readyButton.Selected = _ready;
-        _readyButton.Text = Loc.GetString(_ready ? "ks-tgui-minigames-unready" : "ks-tgui-minigames-ready");
-        _readyButton.Color = _ready ? KsTguiColor.Default : KsTguiColor.Good;
+
+        // The button states the current state; pressing it toggles.
+        _readyButton.Text = Loc.GetString(_ready ? "ks-tgui-minigames-ready" : "ks-tgui-minigames-unready");
+        _readyButton.Color = _ready ? KsTguiColor.Good : KsTguiColor.Default;
+        _readyButton.Icon = _ready ? KsTguiIcons.Check : null;
+        _readyButton.ToolTip = Loc.GetString("ks-tgui-minigames-ready-button-tooltip");
 
         _lockButton.Visible = isHost;
         _lockButton.Disabled = !gathering;
@@ -127,15 +139,16 @@ public sealed class KsMinigameLobbyView : BoxContainer
         var cannotStart = lobby.CannotStart == null ? null : _format(lobby.CannotStart);
         _startButton.Visible = isHost;
         _startButton.Disabled = !gathering || cannotStart != null || lobby.StartForced;
-        _startButton.ToolTip = cannotStart ?? (gathering && _startAt != null
-            ? Loc.GetString("ks-tgui-minigames-start-tooltip", ("seconds", CountdownSeconds()))
+
+        // What pressing Start does: the game starts after the short countdown.
+        _startButton.ToolTip = cannotStart ?? (gathering && _prototypes.TryIndex(lobby.Type, out var type)
+            ? Loc.GetString("ks-tgui-minigames-start-tooltip", ("seconds", (int) type.ShortStartCountdown.TotalSeconds))
             : null);
     }
 
     private void FillHeader(KsMinigameLobbyDetail lobby)
     {
         _headerBody.RemoveAllChildren();
-        _startAt = lobby.StartAt;
 
         if (lobby.Phase == KsMinigamePhase.Gathering && lobby.StartAt != null)
         {

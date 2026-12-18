@@ -162,7 +162,7 @@ public sealed class KsMinigamePlayersSection : BoxContainer
     {
         if (!_ownPickers.TryGetValue(option.Id, out var picker))
         {
-            picker = new KsMinigameOptionPicker(showDescription: true, descriptionWidth: DescriptionWidth);
+            picker = new KsMinigameOptionPicker(showDescription: true, descriptionWidth: DescriptionWidth, expand: false);
             var optionId = option.Id;
             picker.Picked += picked => _send(new KsMinigamesSetChoiceMessage(optionId, picked));
             _ownPickers[option.Id] = picker;

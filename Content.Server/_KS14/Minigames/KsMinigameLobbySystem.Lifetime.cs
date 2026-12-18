@@ -1,5 +1,6 @@
 using Content.Shared._KS14.Minigames;
 using Content.Shared.Ghost;
+using Content.Server.GameTicking;
 using Content.Shared.GameTicking;
 using Robust.Shared.Enums;
 using Robust.Shared.Player;
@@ -11,6 +12,9 @@ public sealed partial class KsMinigameLobbySystem
 {
     private readonly List<(Entity<KsMinigameLobbyComponent> Lobby, KsMinigameCloseReason Reason)> _due = new();
     private readonly List<Entity<KsMinigameLobbyComponent>> _dueStarts = new();
+
+    private static readonly TimeSpan RearmInterval = TimeSpan.FromSeconds(1);
+    private TimeSpan _nextRearm;
 
     public override void Initialize()
     {
@@ -65,11 +69,18 @@ public sealed partial class KsMinigameLobbySystem
         base.Update(frameTime);
 
         var now = _gameTiming.CurTime;
+        var recheck = now >= _nextRearm;
+        if (recheck)
+            _nextRearm = now + RearmInterval;
+
         var query = EntityQueryEnumerator<KsMinigameLobbyComponent>();
         while (query.MoveNext(out var uid, out var lobby))
         {
             if (EntityManager.IsQueuedForDeletion(uid))
                 continue;
+
+            if (recheck)
+                RearmCountdown((uid, lobby));
 
             if (lobby.Phase == KsMinigamePhase.Gathering && lobby.StartAt == null && now >= lobby.IdleCloseAt)
                 _due.Add(((uid, lobby), KsMinigameCloseReason.Idle));
@@ -87,11 +98,15 @@ public sealed partial class KsMinigameLobbySystem
 
         foreach (var lobby in _dueStarts)
         {
-            if (CanStart(lobby) != null)
+            // A countdown that ends while the round is ending would build an arena the restart deletes.
+            if (_gameTicker.RunLevel != GameRunLevel.InRound)
+                continue;
+
+            if (CanStart(lobby) is { } cannotStart)
             {
-                // Something changed under the countdown: cancel it rather than start anyone unprepared.
-                lobby.Comp.StartAt = null;
-                lobby.Comp.StartForced = false;
+                // Something changed under the countdown: cancel it and say why, rather than start anyone unprepared.
+                CancelCountdown(lobby);
+                TellMembers(lobby, cannotStart);
                 Changed();
                 continue;
             }

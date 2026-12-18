@@ -239,10 +239,9 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         if (lobby.Comp.Phase != KsMinigamePhase.Gathering)
             return KsMinigameRefusals.NotGathering;
 
-        if (ready)
-            lobby.Comp.Ready.Add(session.UserId);
-        else
-            lobby.Comp.Ready.Remove(session.UserId);
+        // Repeating the current state changes nothing, so there is nothing to recompute or broadcast.
+        if (!(ready ? lobby.Comp.Ready.Add(session.UserId) : lobby.Comp.Ready.Remove(session.UserId)))
+            return null;
 
         UpdateCountdown(lobby);
         Changed();
@@ -369,13 +368,20 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         lobby.Comp.StartForced = false;
         _matchesStarted.TryGetValue(lobby.Comp.Minigame, out var started);
         lobby.Comp.MatchNumber = started + 1;
-        _matchesStarted[lobby.Comp.Minigame] = started + 1;
 
+        // The type may prefer its own pick for an unset option (the arena that fits the players) before the rest are rolled.
+        var starting = new KsMinigameStartingEvent();
+        RaiseLocalEvent(lobby, ref starting);
         _options.ResolveRandoms(lobby);
         _modifiers.ResolveRandom(lobby);
         lobby.Comp.Phase = KsMinigamePhase.InGame;
         var ev = new KsMinigameStartedEvent();
         RaiseLocalEvent(lobby, ref ev);
+
+        // A start the type refused (it closed the lobby) does not use up a match number.
+        if (!EntityManager.IsQueuedForDeletion(lobby))
+            _matchesStarted[lobby.Comp.Minigame] = started + 1;
+
         Changed();
     }
 
@@ -430,9 +436,14 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         if (message is not { } closeMessage)
             return;
 
+        TellMembers(lobby, closeMessage);
+    }
+
+    private void TellMembers(Entity<KsMinigameLobbyComponent> lobby, KsPopupMessage message)
+    {
         foreach (var session in GetMemberSessions(lobby))
         {
-            _popupSystem.PopupCursor(closeMessage, session, PopupType.Medium);
+            _popupSystem.PopupCursor(message, session, PopupType.Medium);
         }
     }
 

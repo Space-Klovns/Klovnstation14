@@ -56,6 +56,36 @@ public sealed class KsDeathmatchMatchTest : KsDeathmatchTestBase
     }
 
     [Test]
+    public async Task ARandomArenaIsOneMadeForThisManyPlayers()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(3, map);
+        await Server.WaitPost(() =>
+        {
+            Assert.That(Lobbies.Create(fighters[0].Session, DeathmatchType, out var lobby), Is.Null);
+            foreach (var fighter in fighters.Skip(1))
+                Assert.That(Lobbies.Join(fighter.Session, lobby.Comp.Id), Is.Null);
+
+            // A roll could land on the tiny map by chance, so roll often.
+            for (var roll = 0; roll < 40; roll++)
+            {
+                Assert.That(Lobbies.SetSetting(fighters[0].Session, KsDeathmatchSystem.MapOption, null), Is.Null);
+                var ev = new KsMinigameStartingEvent();
+                SEntMan.EventBus.RaiseLocalEvent(lobby.Owner, ref ev);
+
+                var chosen = Server.ProtoMan.Index<Content.Shared._KS14.Minigames.Deathmatch.KsDeathmatchMapPrototype>(
+                    lobby.Comp.Settings[KsDeathmatchSystem.MapOption]);
+                Assert.That(chosen.MaxPlayers, Is.GreaterThanOrEqualTo(3), "an arena that fits the players");
+            }
+
+            Assert.That(Lobbies.SetSetting(fighters[0].Session, KsDeathmatchSystem.MapOption, "KsDeathmatchTestTinyMap"), Is.Null);
+            var explicitEvent = new KsMinigameStartingEvent();
+            SEntMan.EventBus.RaiseLocalEvent(lobby.Owner, ref explicitEvent);
+            Assert.That(lobby.Comp.Settings[KsDeathmatchSystem.MapOption], Is.EqualTo("KsDeathmatchTestTinyMap"), "a chosen arena is kept");
+        });
+    }
+
+    [Test]
     [TestCase(true)]
     [TestCase(false)]
     public async Task AGhostVisitingItsBodyIsRestoredExactly(bool canReturn)
