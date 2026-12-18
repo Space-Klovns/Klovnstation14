@@ -5,12 +5,14 @@ using System.Linq;
 using System.Numerics;
 using Content.Client.Administration.Managers;
 using Content.Client.ContextMenu.UI;
+using Content.Client._KS14.ZLevel.Mapping; // KS14
 using Content.Client.Decals;
 using Content.Client.Gameplay;
 using Content.Client.Maps;
 using Content.Client.UserInterface.Controls;
 using Content.Client.UserInterface.Systems.Gameplay;
 using Content.Client.Verbs;
+using Content.Shared._KS14.Input; // KS14
 using Content.Shared._KS14.Mapping; // KS14
 using Content.Shared.Administration;
 using Content.Shared.Decals;
@@ -117,6 +119,8 @@ public sealed partial class MappingState : GameplayStateBase
         context.AddFunction(ContentKeyFunctions.MappingCancelEraseDecal);
         context.AddFunction(ContentKeyFunctions.MappingOpenContextMenu);
         context.AddFunction(ContentKeyFunctions.MouseMiddle);
+        context.AddFunction(KsKeyFunctions.MappingLevelUp); // KS14
+        context.AddFunction(KsKeyFunctions.MappingLevelDown); // KS14
 
         Screen.DecalSystem = _decal;
 
@@ -150,6 +154,8 @@ public sealed partial class MappingState : GameplayStateBase
             .Bind(ContentKeyFunctions.MappingCancelEraseDecal, new PointerInputCmdHandler(HandleCancelEraseDecal, outsidePrediction: true))
             .Bind(ContentKeyFunctions.MappingOpenContextMenu, new PointerInputCmdHandler(HandleOpenContextMenu, outsidePrediction: true))
             .Bind(ContentKeyFunctions.MouseMiddle, new PointerInputCmdHandler(HandleMouseMiddle, outsidePrediction: true))
+            .Bind(KsKeyFunctions.MappingLevelUp, InputCmdHandler.FromDelegate(_ => UserInterfaceManager.GetUIController<KsZLevelMappingUIController>().StepLevel(up: true))) // KS14
+            .Bind(KsKeyFunctions.MappingLevelDown, InputCmdHandler.FromDelegate(_ => UserInterfaceManager.GetUIController<KsZLevelMappingUIController>().StepLevel(up: false))) // KS14
             .Bind(Robust.Shared.Input.EngineKeyFunctions.Use, new PointerInputCmdHandler(HandleUse, outsidePrediction: true))
             .Register<MappingState>();
 
@@ -165,6 +171,7 @@ public sealed partial class MappingState : GameplayStateBase
     protected override void Shutdown()
     {
         UserInterfaceManager.GetUIController<Content.Client._KS14.Mapping.KsMappingVisibilityUIController /* KS14: moved to _KS14 */>().ResetMappingVisibility(); // Eclipsion: restore mapping visibility
+        UserInterfaceManager.GetUIController<KsZLevelMappingUIController>().Reset(); // KS14: close the z-level windows
         SaveFavorites();
         CommandBinds.Unregister<MappingState>();
         Screen.Entities.GetPrototypeData -= OnGetData;
@@ -201,6 +208,8 @@ public sealed partial class MappingState : GameplayStateBase
         context.RemoveFunction(ContentKeyFunctions.MappingRemoveDecal);
         context.RemoveFunction(ContentKeyFunctions.MappingCancelEraseDecal);
         context.RemoveFunction(ContentKeyFunctions.MappingOpenContextMenu);
+        context.RemoveFunction(KsKeyFunctions.MappingLevelUp); // KS14
+        context.RemoveFunction(KsKeyFunctions.MappingLevelDown); // KS14
 
         _overlays.RemoveOverlay<MappingOverlay>();
 
@@ -1078,6 +1087,11 @@ public sealed partial class MappingState : GameplayStateBase
 
     private async void SaveMap()
     {
+        // KS14 start: on a level of a stack, ask whether to save the level or the stack
+        if (UserInterfaceManager.GetUIController<KsZLevelMappingUIController>().TryAskSaveChoice())
+            return;
+        // KS14 end
+
         await _mapping.SaveMap();
     }
 

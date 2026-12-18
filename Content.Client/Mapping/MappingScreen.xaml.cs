@@ -106,6 +106,10 @@ public sealed partial class MappingScreen : InGameScreen
         Flip.Texture.TexturePath = "/Textures/Interface/VerbIcons/rotate_cw.svg.192dpi.png";
         Visibility.Texture.TexturePath = "/Textures/Interface/VerbIcons/human-head-eyes.svg.192dpi.png"; // Eclipsion: mapping visibility
         Visibility.OnPressed += _ => UserInterfaceManager.GetUIController<Content.Client._KS14.Mapping.KsMappingVisibilityUIController /* KS14: moved to _KS14 */>().ToggleWindow(); // Eclipsion
+        // KS14 start: z-level mapping window
+        ZLevels.Texture.TexturePath = "/Textures/Interface/VerbIcons/eject.svg.192dpi.png";
+        ZLevels.OnPressed += _ => UserInterfaceManager.GetUIController<Content.Client._KS14.ZLevel.Mapping.KsZLevelMappingUIController>().ToggleWindow();
+        // KS14 end
         HideLeftSide.Texture.TexturePath = "/Textures/_KS14/Mapping/VerbIcons/caret-left-solid.svg.192dpi.png";
         HideRightSide.Texture.TexturePath = "/Textures/_KS14/Mapping/VerbIcons/caret-right-solid.svg.192dpi.png";
         FixGridAtmos.Texture.TexturePath = "/Textures/Interface/VerbIcons/light.svg.192dpi.png";

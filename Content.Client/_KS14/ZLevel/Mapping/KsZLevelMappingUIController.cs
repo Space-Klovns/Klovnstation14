@@ -1,0 +1,237 @@
+using Content.Client.Mapping;
+using Content.Shared._KS14.ZLevel;
+using Content.Shared._KS14.ZLevel.Mapping;
+using Robust.Client.Console;
+using Robust.Client.GameObjects;
+using Robust.Client.Player;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controllers;
+using Robust.Shared.Localization;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Timing;
+
+namespace Content.Client._KS14.ZLevel.Mapping;
+
+/// <summary>
+///     Drives <see cref="KsZLevelMappingWindow"/>: lists the stack the mapper is on, sends what they ask for, and runs
+///         the save choice and the level up and down keys. Refreshes when a z-level's state arrives or the mapper changes
+///         map, never on a timer.
+/// </summary>
+public sealed partial class KsZLevelMappingUIController : UIController
+{
+    [Dependency] private IClientConsoleHost _consoleHost = default!;
+    [Dependency] private IEntityNetworkManager _entityNetwork = default!;
+    [Dependency] private MappingManager _mappingManager = default!;
+    [Dependency] private IPlayerManager _playerManager = default!;
+
+    [UISystemDependency] private KsZLevelSystem _zLevelSystem = default!;
+    [UISystemDependency] private MapSystem _mapSystem = default!;
+    [UISystemDependency] private TransformSystem _transformSystem = default!;
+
+    private KsZLevelMappingWindow? _window;
+    private KsZLevelMappingSaveChoiceWindow? _saveChoiceWindow;
+    private readonly List<Entity<KsZLevelComponent>> _stackScratch = [];
+    private readonly List<KsZLevelMappingLevel> _levelScratch = [];
+
+    private bool _dirty;
+    private EntityUid? _shownMap;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<KsZLevelStackChangedEvent>(OnStackChanged);
+    }
+
+    private void OnStackChanged(ref KsZLevelStackChangedEvent args)
+    {
+        _dirty = true;
+    }
+
+    /// <summary>
+    ///     The window, once it has been opened.
+    /// </summary>
+    public KsZLevelMappingWindow? Window => _window;
+
+    public bool IsWindowOpen => _window is { IsOpen: true };
+
+    public void ToggleWindow()
+    {
+        EnsureWindow();
+
+        if (_window!.IsOpen)
+        {
+            _window.Close();
+            return;
+        }
+
+        _window.Open();
+        Refresh();
+    }
+
+    /// <summary>
+    ///     Closes what this controller opened, as the mapping screen goes away.
+    /// </summary>
+    public void Reset()
+    {
+        _window?.Close();
+        _saveChoiceWindow?.Close();
+        _saveChoiceWindow = null;
+    }
+
+    private void EnsureWindow()
+    {
+        if (_window is { Disposed: false })
+            return;
+
+        _window = new KsZLevelMappingWindow();
+        _window.Requested += request => _entityNetwork.SendSystemNetworkMessage(request);
+        _window.LinkRequested += OnLinkRequested;
+        _window.LevelStepRequested += up => StepLevel(up);
+        _window.SaveStackRequested += OnSaveStackRequested;
+        _window.LoadStackRequested += OnLoadStackRequested;
+    }
+
+    public override void FrameUpdate(FrameEventArgs args)
+    {
+        base.FrameUpdate(args);
+
+        if (_window is not { IsOpen: true })
+            return;
+
+        // Moving to another level is the mapper's own entity changing map, which no state of a z-level announces.
+        if (GetLocalMap() != _shownMap)
+            _dirty = true;
+
+        if (_dirty)
+            Refresh();
+    }
+
+    private EntityUid? GetLocalMap()
+    {
+        return _playerManager.LocalEntity is { } uid ? _transformSystem.GetMap(uid) : null;
+    }
+
+    private void Refresh()
+    {
+        _dirty = false;
+        _shownMap = GetLocalMap();
+        _levelScratch.Clear();
+
+        if (_shownMap is { } mapUid)
+        {
+            if (_zLevelSystem.TryGetStack(mapUid, _stackScratch))
+            {
+                var inStack = _stackScratch.Count > 1;
+
+                // The window lists top to bottom, the stack is bottom to top.
+                for (var i = _stackScratch.Count - 1; i >= 0; i--)
+                {
+                    var level = _stackScratch[i];
+                    _levelScratch.Add(MakeLevel(level.Owner, level.Comp.Depth, current: level.Owner == mapUid, inStack, isZLevel: true));
+                }
+            }
+            else
+            {
+                _levelScratch.Add(MakeLevel(mapUid, depth: 0f, current: true, inStack: false, isZLevel: false));
+            }
+        }
+
+        _window?.SetLevels(_levelScratch);
+    }
+
+    private KsZLevelMappingLevel MakeLevel(EntityUid mapUid, float depth, bool current, bool inStack, bool isZLevel)
+    {
+        var mapId = EntityManager.GetComponent<MapComponent>(mapUid).MapId;
+        return new KsZLevelMappingLevel(
+            EntityManager.GetNetEntity(mapUid),
+            (int)mapId,
+            EntityManager.GetComponent<MetaDataComponent>(mapUid).EntityName,
+            depth,
+            current,
+            inStack,
+            isZLevel);
+    }
+
+    /// <summary>
+    ///     Jumps the mapper one level up or down, if the map they are on has one there.
+    /// </summary>
+    public bool StepLevel(bool up)
+    {
+        if (GetLocalMap() is not { } mapUid ||
+            !_zLevelSystem.TryGetAdjacentZLevel(mapUid, up, out var adjacentEntity))
+        {
+            return false;
+        }
+
+        _entityNetwork.SendSystemNetworkMessage(new KsZLevelMappingJumpEvent(EntityManager.GetNetEntity(adjacentEntity.Value.Owner)));
+        return true;
+    }
+
+    private void OnLinkRequested(string mapIdText, bool above)
+    {
+        if (GetLocalMap() is not { } mapUid)
+            return;
+
+        if (!int.TryParse(mapIdText.Trim(), out var mapIdNumber) ||
+            !_mapSystem.TryGetMap(new MapId(mapIdNumber), out var otherUid) ||
+            otherUid == mapUid)
+        {
+            _window?.SetStatus(Loc.GetString("ks-zlevel-mapping-link-invalid"));
+            return;
+        }
+
+        _window?.SetStatus(null);
+        _entityNetwork.SendSystemNetworkMessage(new KsZLevelMappingLinkLevelEvent(
+            EntityManager.GetNetEntity(mapUid),
+            EntityManager.GetNetEntity(otherUid.Value),
+            above));
+    }
+
+    private void OnLoadStackRequested(string path)
+    {
+        path = path.Trim();
+
+        // The path goes into a command line, so one that could end its quoting is refused.
+        if (path.Length == 0 || path.Contains('"'))
+        {
+            _window?.SetStatus(Loc.GetString("ks-zlevel-mapping-load-invalid"));
+            return;
+        }
+
+        _window?.SetStatus(null);
+        _consoleHost.ExecuteCommand($"zlevel_loadstack \"{path}\"");
+    }
+
+    private async void OnSaveStackRequested()
+    {
+        await _mappingManager.SaveStack();
+    }
+
+    /// <summary>
+    ///     If the mapper's map is in a stack of more than one, asks whether to save it alone or with the stack.
+    /// </summary>
+    /// <returns>Whether it asked, so the caller has nothing more to do.</returns>
+    public bool TryAskSaveChoice()
+    {
+        if (GetLocalMap() is not { } mapUid ||
+            !_zLevelSystem.TryGetStack(mapUid, _stackScratch) ||
+            _stackScratch.Count < 2)
+        {
+            return false;
+        }
+
+        _saveChoiceWindow?.Close();
+        _saveChoiceWindow = new KsZLevelMappingSaveChoiceWindow(_stackScratch.Count);
+        _saveChoiceWindow.Chosen += async thisLevel =>
+        {
+            if (thisLevel)
+                await _mappingManager.SaveMap();
+            else
+                await _mappingManager.SaveStack();
+        };
+        _saveChoiceWindow.OpenCentered();
+        return true;
+    }
+}

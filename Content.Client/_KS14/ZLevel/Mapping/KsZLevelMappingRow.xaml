@@ -1,0 +1,20 @@
+<BoxContainer
+    xmlns="https://spacestation14.io"
+    xmlns:ksTgui="clr-namespace:Content.Client._KS14.Tgui.Controls"
+    Orientation="Vertical"
+    SeparationOverride="2"
+    Margin="0 0 0 6">
+    <BoxContainer Orientation="Horizontal" SeparationOverride="6">
+        <Label Name="TitleLabel" Access="Public" HorizontalExpand="True" ClipText="False"/>
+        <Label Name="HereLabel" Text="{Loc 'ks-zlevel-mapping-here'}" Visible="False"/>
+        <Label Name="DepthLabel" Text="{Loc 'ks-zlevel-mapping-depth'}"/>
+        <FloatSpinBox Name="DepthSpinBox" Access="Public" MinWidth="110"/>
+    </BoxContainer>
+    <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+        <ksTgui:KsTguiButton Name="GoButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-go'}" Compact="True"/>
+        <ksTgui:KsTguiButton Name="UpButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-move-up'}" Compact="True"/>
+        <ksTgui:KsTguiButton Name="DownButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-move-down'}" Compact="True"/>
+        <ksTgui:KsTguiButton Name="DetachButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-detach'}" Compact="True"/>
+        <ksTgui:KsTguiConfirmButton Name="DeleteButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-delete'}" ConfirmText="{Loc 'ks-zlevel-mapping-delete-confirm'}" Compact="True"/>
+    </BoxContainer>
+</BoxContainer>

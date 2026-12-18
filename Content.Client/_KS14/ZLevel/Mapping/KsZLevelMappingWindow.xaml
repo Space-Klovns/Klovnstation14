@@ -1,0 +1,51 @@
+<DefaultWindow
+    xmlns="https://spacestation14.io"
+    xmlns:ksTgui="clr-namespace:Content.Client._KS14.Tgui.Controls"
+    Title="{Loc 'ks-zlevel-mapping-window-title'}"
+    SetSize="470 600"
+    MinSize="440 520">
+    <BoxContainer Orientation="Vertical" SeparationOverride="6" Margin="6">
+        <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-levels'}" VerticalExpand="True">
+            <BoxContainer Orientation="Vertical" VerticalExpand="True">
+                <Label Name="NoMapLabel" Access="Public" Text="{Loc 'ks-zlevel-mapping-no-map'}" Visible="False"/>
+                <Label Name="NotZLevelLabel" Access="Public" Text="{Loc 'ks-zlevel-mapping-not-zlevel'}" Visible="False"/>
+                <ScrollContainer VerticalExpand="True" HScrollEnabled="False">
+                    <BoxContainer Name="LevelRows" Access="Public" Orientation="Vertical"/>
+                </ScrollContainer>
+            </BoxContainer>
+        </ksTgui:KsTguiSection>
+        <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-add'}">
+            <BoxContainer Orientation="Vertical" SeparationOverride="4">
+                <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+                    <ksTgui:KsTguiButton Name="AddAboveButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-add-above'}" HorizontalExpand="True"/>
+                    <ksTgui:KsTguiButton Name="AddBelowButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-add-below'}" HorizontalExpand="True"/>
+                </BoxContainer>
+                <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+                    <LineEdit Name="LinkMapIdEdit" Access="Public" PlaceHolder="{Loc 'ks-zlevel-mapping-link-map-id'}" HorizontalExpand="True"/>
+                    <ksTgui:KsTguiButton Name="LinkAboveButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-link-above'}"/>
+                    <ksTgui:KsTguiButton Name="LinkBelowButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-link-below'}"/>
+                </BoxContainer>
+            </BoxContainer>
+        </ksTgui:KsTguiSection>
+        <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-travel'}">
+            <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+                <ksTgui:KsTguiButton Name="LevelUpButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-level-up'}" HorizontalExpand="True"/>
+                <ksTgui:KsTguiButton Name="LevelDownButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-level-down'}" HorizontalExpand="True"/>
+            </BoxContainer>
+        </ksTgui:KsTguiSection>
+        <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-file'}">
+            <BoxContainer Orientation="Vertical" SeparationOverride="4">
+                <ksTgui:KsTguiButton Name="SaveStackButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-save-stack'}"/>
+                <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+                    <LineEdit Name="LoadPathEdit" Access="Public" PlaceHolder="{Loc 'ks-zlevel-mapping-load-path'}" HorizontalExpand="True"/>
+                    <ksTgui:KsTguiButton Name="LoadStackButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-load-stack'}"/>
+                </BoxContainer>
+            </BoxContainer>
+        </ksTgui:KsTguiSection>
+        <!-- Options: toggles that change how the mapping view looks, one section each. Add controls to OptionsBox. -->
+        <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-options'}">
+            <BoxContainer Name="OptionsBox" Access="Public" Orientation="Vertical" SeparationOverride="4"/>
+        </ksTgui:KsTguiSection>
+        <Label Name="StatusLabel" Access="Public" Visible="False" StyleClasses="LabelWeak"/>
+    </BoxContainer>
+</DefaultWindow>

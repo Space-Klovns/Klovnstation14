@@ -1,0 +1,169 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Reflection;
+using Content.Client._KS14.ZLevel.Mapping;
+using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Shared._KS14.ZLevel;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+using Robust.Server.GameObjects;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.UnitTesting.Pool;
+
+namespace Content.IntegrationTests.Tests._KS14.ZLevel;
+
+/// <summary>
+///     The mapper's z-level window, driven as a mapper would: opened on the map they stand on, its buttons pressed, the
+///         server's answer read back in its rows. Maps are paused and not map-initialised, as when mapping.
+/// </summary>
+[TestFixture]
+[TestOf(typeof(KsZLevelMappingWindow))]
+public sealed class KsZLevelMappingWindowTest : KsZLevelTestBase
+{
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
+    private KsZLevelSystem ZLevels => Server.EntMan.System<KsZLevelSystem>();
+
+    private KsZLevelMappingUIController Controller =>
+        Client.ResolveDependency<IUserInterfaceManager>().GetUIController<KsZLevelMappingUIController>();
+
+    private static void Press(BaseButton button)
+    {
+        var field = typeof(BaseButton).GetField("OnPressed", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        ((Action<BaseButton.ButtonEventArgs>?)field.GetValue(button))?.Invoke(new BaseButton.ButtonEventArgs(button, null!));
+    }
+
+    private async Task<EntityUid> StandOnNewMap()
+    {
+        EntityUid mapUid = default;
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = Server.EntMan.System<SharedMapSystem>();
+            mapUid = mapSystem.CreateMap(out var mapId, runMapInit: false);
+            mapSystem.SetPaused(mapUid, true);
+            Server.EntMan.EnsureComponent<KsZLevelComponent>(mapUid);
+
+            var playerUid = Server.EntMan.SpawnEntity(null, new MapCoordinates(Vector2.Zero, mapId));
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, playerUid);
+        });
+
+        await Pair.RunTicksSync(10);
+        return mapUid;
+    }
+
+    private List<EntityUid> ServerStack(EntityUid mapUid)
+    {
+        var members = new List<Entity<KsZLevelComponent>>();
+        ZLevels.TryGetStack(mapUid, members);
+        return members.Select(member => member.Owner).ToList();
+    }
+
+    private EntityUid ServerPlayerMap()
+    {
+        var playerUid = ServerSession!.AttachedEntity!.Value;
+        return Server.EntMan.GetComponent<TransformComponent>(playerUid).MapUid!.Value;
+    }
+
+    private IReadOnlyList<KsZLevelMappingRow> Rows()
+    {
+        return Controller.Window!.LevelRows.Children.OfType<KsZLevelMappingRow>().ToList();
+    }
+
+    [Test]
+    public async Task ButtonsReachTheServerAndRowsFollowTheStack()
+    {
+        var bottomUid = await StandOnNewMap();
+
+        await Client.WaitPost(() => Controller.ToggleWindow());
+        await Pair.RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            var rows = Rows();
+            Assert.That(rows, Has.Count.EqualTo(1), "a lone map lists itself");
+            Assert.That(rows[0].Level.Current, Is.True, "as where the mapper is");
+            Assert.That(rows[0].DeleteButton.Disabled, Is.True, "a lone level cannot be deleted");
+            Assert.That(Controller.Window!.AddAboveButton.Disabled, Is.False);
+            Assert.That(Controller.TryAskSaveChoice(), Is.False, "saving a lone map asks nothing");
+        });
+
+        // Add above: the server makes the level, moves the mapper onto it, and the list grows by itself.
+        await Client.WaitPost(() => Press(Controller.Window!.AddAboveButton));
+        await Pair.RunTicksSync(10);
+
+        var stack = ServerStack(bottomUid);
+        Assert.That(stack, Has.Count.EqualTo(2), "the button reached the server and made a level");
+        Assert.That(ServerPlayerMap(), Is.EqualTo(stack[1]), "and the mapper is on it");
+
+        await Client.WaitAssertion(() =>
+        {
+            var rows = Rows();
+            Assert.That(rows, Has.Count.EqualTo(2), "the window refreshed without being asked");
+            Assert.That(rows[0].Level.Map, Is.EqualTo(Server.EntMan.GetNetEntity(stack[1])), "top level first");
+            Assert.That(rows[0].Level.Current, Is.True);
+            Assert.That(rows[1].Level.Map, Is.EqualTo(Server.EntMan.GetNetEntity(stack[0])));
+            Assert.That(rows[0].UpButton.Disabled, Is.True, "nothing above the top");
+            Assert.That(rows[1].DownButton.Disabled, Is.True, "nothing below the bottom");
+            Assert.That(rows[1].GoButton.Disabled, Is.False);
+            Assert.That(Controller.Window!.LevelRows.Size.Y, Is.GreaterThan(0f), "the rows have room");
+            Assert.That(Controller.TryAskSaveChoice(), Is.True, "saving on a level of a stack asks");
+        });
+
+        await Client.WaitPost(() => Controller.Reset());
+
+        // Go to the bottom row, then the keys' step up goes back to the top.
+        await Client.WaitPost(() => Press(Rows()[1].GoButton));
+        await Pair.RunTicksSync(10);
+        Assert.That(ServerPlayerMap(), Is.EqualTo(stack[0]), "Go moved the mapper to that level");
+
+        await Client.WaitPost(() => Assert.That(Controller.StepLevel(up: true), Is.True));
+        await Pair.RunTicksSync(10);
+        Assert.That(ServerPlayerMap(), Is.EqualTo(stack[1]), "level up goes to the level above");
+
+        await Client.WaitPost(() => Assert.That(Controller.StepLevel(up: false), Is.True));
+        await Pair.RunTicksSync(10);
+        Assert.That(ServerPlayerMap(), Is.EqualTo(stack[0]), "level down goes back");
+
+        await Client.WaitPost(() => Assert.That(Controller.StepLevel(up: false), Is.False, "nothing below the bottom"));
+        await Client.WaitPost(() => Controller.Window!.Close());
+    }
+
+    [Test]
+    public async Task DeleteNeedsTwoPressesAndRemovesTheLevel()
+    {
+        var bottomUid = await StandOnNewMap();
+        await Client.WaitPost(() => Controller.ToggleWindow());
+        await Pair.RunTicksSync(5);
+        await Client.WaitPost(() => Press(Controller.Window!.AddAboveButton));
+        await Pair.RunTicksSync(10);
+
+        Assert.That(ServerStack(bottomUid), Has.Count.EqualTo(2));
+
+        await Client.WaitPost(() => Rows()[0].DeleteButton.Press());
+        await Pair.RunTicksSync(10);
+        Assert.That(ServerStack(bottomUid), Has.Count.EqualTo(2), "one press only arms it");
+
+        await Client.WaitPost(() => Rows()[0].DeleteButton.Press());
+        await Pair.RunTicksSync(10);
+        Assert.That(ServerStack(bottomUid), Has.Count.EqualTo(1), "the second deletes the level");
+
+        await Client.WaitAssertion(() => Assert.That(Rows(), Has.Count.EqualTo(1), "and the list follows"));
+        await Client.WaitPost(() => Controller.Window!.Close());
+    }
+
+    [Test]
+    public async Task LevelKeysAreListedForRebindingWithoutABinding()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var loc = Client.ResolveDependency<ILocalizationManager>();
+            Assert.That(loc.HasString("ui-options-function-ks-mapping-level-up"), Is.True);
+            Assert.That(loc.HasString("ui-options-function-ks-mapping-level-down"), Is.True);
+        });
+    }
+}
