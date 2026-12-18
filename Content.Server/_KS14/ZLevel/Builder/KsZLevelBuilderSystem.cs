@@ -94,7 +94,7 @@ public sealed partial class KsZLevelBuilderSystem : EntitySystem
         }
         else
         {
-            upperMapUid = _zLevelEnvironmentSystem.CreateZLevelAbove((lowerMapUid, lowerZLevelComponent));
+            upperMapUid = _zLevelEnvironmentSystem.CreateZLevel((lowerMapUid, lowerZLevelComponent), above: true, runMapInit: true);
         }
 
         var upperCoordinates = ResolveUpperFloor(builder, upperMapUid, spot.Position, _transformSystem.GetWorldRotation(lowerGridUid));

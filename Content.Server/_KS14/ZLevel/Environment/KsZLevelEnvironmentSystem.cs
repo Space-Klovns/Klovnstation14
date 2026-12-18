@@ -40,19 +40,29 @@ public sealed partial class KsZLevelEnvironmentSystem : EntitySystem
     public const string NoParallax = "Blank";
 
     /// <summary>
-    ///     Creates a new map directly above <paramref name="zLevelEntity"/> in its stack, with that map's environment
-    ///         but no parallax.
+    ///     Creates a new map directly above or below <paramref name="zLevelEntity"/> in its stack, with that map's
+    ///         environment. One built above has no parallax; one below keeps the one it copied.
     /// </summary>
-    public EntityUid CreateZLevelAbove(Entity<KsZLevelComponent> zLevelEntity)
+    /// <param name="runMapInit">
+    ///     Whether the map is map-initialised, as a round's are. A map made while mapping is not, and is paused instead.
+    /// </param>
+    public EntityUid CreateZLevel(Entity<KsZLevelComponent> zLevelEntity, bool above, bool runMapInit)
     {
-        var newMapUid = _mapSystem.CreateMap(out _, runMapInit: true);
+        var newMapUid = _mapSystem.CreateMap(out _, runMapInit: runMapInit);
         var newZLevelComponent = EnsureComp<KsZLevelComponent>(newMapUid);
-        _zLevelSystem.AddZLevelDirectlyAbove(zLevelEntity.AsNullable(), (newMapUid, newZLevelComponent));
+
+        if (above)
+            _zLevelSystem.AddZLevelDirectlyAbove(zLevelEntity.AsNullable(), (newMapUid, newZLevelComponent));
+        else
+            _zLevelSystem.AddZLevelDirectlyUnder(zLevelEntity.AsNullable(), (newMapUid, newZLevelComponent));
 
         // Ambient light and day cycle included: the sky lights every level, not only the top one. That the level
         //      below is not lit by it twice is the client's doing, which carries down only what the two levels don't
         //      share (KsZLevelLightLeak.GetSharedAmbient).
         CopyEnvironment(zLevelEntity.Owner, newMapUid);
+
+        if (!above)
+            return newMapUid;
 
         // Whatever the map below has: a backdrop up here would paint over the levels seen beneath it. Removing the
         //      component would not do, as a map without one is drawn with the default parallax, not with none.

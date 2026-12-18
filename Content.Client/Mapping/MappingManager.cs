@@ -28,6 +28,7 @@ public sealed partial class MappingManager : IPostInjectInit
     public event Action<List<IPrototype>>? OnFavoritePrototypesLoaded;
 
     private partial void InitializeGridScreenshotExport();
+    private partial void InitializeStackSave(); // KS14
 
     public void PostInject()
     {
@@ -37,6 +38,7 @@ public sealed partial class MappingManager : IPostInjectInit
         _net.RegisterNetMessage<MappingFavoritesDataMessage>(OnFavoritesData);
         _net.RegisterNetMessage<MappingFavoritesSaveMessage>();
         InitializeGridScreenshotExport();
+        InitializeStackSave(); // KS14
     }
 
     private void OnSaveError(MappingSaveMapErrorMessage message)

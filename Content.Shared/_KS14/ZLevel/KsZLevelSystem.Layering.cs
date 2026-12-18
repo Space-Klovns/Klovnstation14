@@ -470,11 +470,8 @@ public sealed partial class KsZLevelSystem : EntitySystem
         addedEntity.Comp!.Node = node;
 
         // Every z-level replicates the whole stack, so every member of both stacks now has a stale state.
-        foreach (var memberEntity in stack)
-            Dirty(memberEntity);
-
-        foreach (var departedEntity in departedStack)
-            Dirty(departedEntity);
+        DirtyStack(stack);
+        DirtyStack(departedStack);
 
         return true;
     }
