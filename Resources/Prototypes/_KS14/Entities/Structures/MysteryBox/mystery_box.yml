@@ -15,8 +15,6 @@
     - state: wooden
       offset: 0,0.125
       map: [ enum.KsMysteryBoxLayers.Base ]
-    - map: [ enum.KsMysteryBoxLayers.Prize ]
-      visible: false
     - sprite: _KS14/Structures/MysteryBox/rays.rsi
       state: rays
       visible: false

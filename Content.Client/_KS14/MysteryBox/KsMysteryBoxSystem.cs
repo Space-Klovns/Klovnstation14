@@ -1,7 +1,10 @@
 using System.Numerics;
+using Content.Client._KS14.Graphics;
+using Content.Client.Viewport;
 using Content.Shared._KS14.MysteryBox;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -9,19 +12,33 @@ namespace Content.Client._KS14.MysteryBox;
 
 /// <summary>
 ///     Draws the mystery box on the client: opens and closes the crate, raises and lowers the rolling prize prop
-///         (swapping its texture each roll), outlines it while claimable, and shakes the crate when it is ready again.
+///         (showing each roll's whole sprite), outlines it while claimable, and shakes the crate when it is ready again.
 /// </summary>
 /// <remarks>
-///     Sprite layers cannot be driven by the animation player (it only reaches layer texture, state and colour), so
-///         this writes the prize layer each frame from the networked start time.
+///     The prop is a client-side entity parented to the box, holding a copy of the rolled prototype's sprite with
+///         every layer (a single layer on the box could only hold one texture, losing magazines, charge lights and
+///         the like). It draws at the box's depth one render order up, so over the box and its rays. The outline is a
+///         post-shader on the prop: as a layer shader it sampled the texture atlas past the edge of the prize's frame.
+///     Sprites cannot be driven by the animation player (it only reaches layer texture, state and colour), so this
+///         writes the prop's offset and scale each frame from the networked start time.
 /// </remarks>
 public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private IEyeManager _eyeManager = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
+    [Dependency] private AppearanceSystem _appearanceSystem = default!;
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
 
     private static readonly ProtoId<ShaderPrototype> PrizeOutlineShaderId = "KsMysteryBoxPrizeOutline";
+
+    /// <summary>
+    ///     The prize outline, one instance for every box; its width follows the main viewport's render scale, since a
+    ///         post-shader works in screen pixels.
+    /// </summary>
+    private ShaderInstance? _outlineShader;
+
+    private int _outlineRenderScale;
 
     [SubscribeLocalEvent]
     private void OnAfterAutoHandleState(Entity<KsMysteryBoxComponent> entity, ref AfterAutoHandleStateEvent args)
@@ -33,25 +50,62 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         var open = IsOpen(entity.Comp.State);
 
         _spriteSystem.LayerSetRsiState(spriteEntity, KsMysteryBoxLayers.Base, open ? "woodenopen" : "wooden");
-        _spriteSystem.LayerSetVisible(spriteEntity, KsMysteryBoxLayers.Prize, open);
         _spriteSystem.LayerSetVisible(spriteEntity, KsMysteryBoxLayers.Rays, open);
-
-        if (IsClaimable(entity.Comp.State))
-            sprite.LayerSetShader(KsMysteryBoxLayers.Prize, PrizeOutlineShaderId);
-        else
-            sprite.LayerSetShader(KsMysteryBoxLayers.Prize, (ShaderInstance?)null);
-
-        // The prop starts hidden, so the next open begins by showing the initial icon again.
-        entity.Comp.ShownRoll = -2;
 
         // The roll schedule changes only with the (networked) choose duration, so cache it here rather than
         // allocating a new list every frame.
         entity.Comp.RollTimes = GetRollTimes(entity.Comp.ChooseDuration);
 
-        // Warm the prototype-icon cache here; a cold lookup inside the frame loop may spawn a dummy entity.
-        foreach (var roll in entity.Comp.Rolls)
-            _spriteSystem.GetPrototypeIcon(roll);
-        _spriteSystem.GetPrototypeIcon(entity.Comp.InitialDisplay);
+        if (!open)
+        {
+            DeletePrizeProp(entity);
+            return;
+        }
+
+        EnsurePrizeProp(entity);
+
+        // A new state may be a new activation or a change of claimability, so the next frame copies the roll's
+        // sprite afresh and sets the outline to match.
+        entity.Comp.ShownRoll = -2;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnShutdown(Entity<KsMysteryBoxComponent> entity, ref ComponentShutdown args)
+    {
+        DeletePrizeProp(entity);
+    }
+
+    private void EnsurePrizeProp(Entity<KsMysteryBoxComponent> entity)
+    {
+        if (entity.Comp.PrizeProp is { } existing && !TerminatingOrDeleted(existing))
+            return;
+
+        var prop = Spawn(null, new EntityCoordinates(entity.Owner, Vector2.Zero));
+        EnsureComp<SpriteComponent>(prop);
+        entity.Comp.PrizeProp = prop;
+    }
+
+    private void DeletePrizeProp(Entity<KsMysteryBoxComponent> entity)
+    {
+        if (entity.Comp.PrizeProp is not { } prop)
+            return;
+
+        entity.Comp.PrizeProp = null;
+        QueueDel(prop);
+    }
+
+    private ShaderInstance GetOutlineShader()
+    {
+        _outlineShader ??= ProtoMan.Index(PrizeOutlineShaderId).InstanceUnique();
+
+        var renderScale = Math.Max(1, _eyeManager.MainViewport.GetRenderScale());
+        if (renderScale != _outlineRenderScale)
+        {
+            _outlineShader.SetParameter("outline_width", (float)renderScale);
+            _outlineRenderScale = renderScale;
+        }
+
+        return _outlineShader;
     }
 
     public override void FrameUpdate(float frameTime)
@@ -59,19 +113,24 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         base.FrameUpdate(frameTime);
 
         var curTime = _gameTiming.CurTime + _gameTiming.TickRemainder;
+
+        // Keeps the shared outline's width in step with the render scale, which a window resize changes.
+        if (_outlineShader != null)
+            GetOutlineShader();
+
         var query = EntityQueryEnumerator<KsMysteryBoxComponent, SpriteComponent>();
         while (query.MoveNext(out var uid, out var component, out var sprite))
         {
             var entity = new Entity<KsMysteryBoxComponent, SpriteComponent>(uid, component, sprite);
 
-            if (IsOpen(entity.Comp1.State))
-                UpdateProp(entity, curTime - entity.Comp1.ActivatedAt);
+            if (IsOpen(entity.Comp1.State) && component.PrizeProp is { } prop && _spriteQuery.TryGetComponent(prop, out var propSprite))
+                UpdateProp(entity, (prop, propSprite), curTime - entity.Comp1.ActivatedAt);
 
             UpdateShake(entity, curTime);
         }
     }
 
-    private void UpdateProp(Entity<KsMysteryBoxComponent, SpriteComponent> entity, TimeSpan elapsed)
+    private void UpdateProp(Entity<KsMysteryBoxComponent, SpriteComponent> entity, Entity<SpriteComponent> prop, TimeSpan elapsed)
     {
         var component = entity.Comp1;
         var spriteEntity = new Entity<SpriteComponent?>(entity.Owner, entity.Comp2);
@@ -103,14 +162,22 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
             scale = float.Lerp(1f, component.PrizeStartScale, progress);
         }
 
+        // The roll's sprite goes in first: copying a sprite also copies its offset and scale.
+        UpdatePropRoll(entity, prop, elapsed.TotalSeconds);
+
         var layerOffset = new Vector2(0f, offset);
         var layerScale = new Vector2(scale, scale);
-        _spriteSystem.LayerSetOffset(spriteEntity, KsMysteryBoxLayers.Prize, layerOffset);
+        _spriteSystem.SetOffset(prop.AsNullable(), layerOffset);
+        _spriteSystem.SetScale(prop.AsNullable(), layerScale);
         _spriteSystem.LayerSetOffset(spriteEntity, KsMysteryBoxLayers.Rays, layerOffset);
-        _spriteSystem.LayerSetScale(spriteEntity, KsMysteryBoxLayers.Prize, layerScale);
         _spriteSystem.LayerSetScale(spriteEntity, KsMysteryBoxLayers.Rays, layerScale);
+    }
 
-        // No rolls to show; keep whatever texture the layer already holds.
+    private void UpdatePropRoll(Entity<KsMysteryBoxComponent, SpriteComponent> entity, Entity<SpriteComponent> prop, double seconds)
+    {
+        var component = entity.Comp1;
+
+        // No rolls to show; keep whatever the prop already shows.
         if (component.Rolls.Count == 0)
             return;
 
@@ -134,9 +201,44 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
             return;
 
         var id = shownRoll >= 0 ? component.Rolls[shownRoll] : component.InitialDisplay;
-        var icon = _spriteSystem.GetPrototypeIcon(id);
-        _spriteSystem.LayerSetTexture(spriteEntity, KsMysteryBoxLayers.Prize, icon.Default);
+        CopyPrototypeSprite(id, prop);
+
+        // Over the box, rays included, whatever depth and rotation the prize's own sprite asks for.
+        _spriteSystem.SetDrawDepth(prop.AsNullable(), entity.Comp2.DrawDepth);
+        prop.Comp.RenderOrder = entity.Comp2.RenderOrder + 1;
+        _spriteSystem.SetRotation(prop.AsNullable(), Angle.Zero);
+        prop.Comp.NoRotation = true;
+        _spriteSystem.SetVisible(prop.AsNullable(), true);
+
+        // After the copy, which replaces the prop's post-shaders with the prize's own (none).
+        if (IsClaimable(component.State))
+        {
+            _spriteSystem.SetPostShader(prop.AsNullable(), new SpriteComponent.PostShaderArgs(KsPostShaderIds.MysteryBoxPrizeOutline, GetOutlineShader())
+            {
+                After = KsPostShaderIds.AfterBaseEffects,
+            });
+        }
+
         component.ShownRoll = shownRoll;
+    }
+
+    /// <summary>
+    ///     Gives <paramref name="prop"/> every layer of <paramref name="id"/>'s sprite, as it looks once its
+    ///         visualizers have run (a gun with its magazine and charge shown full).
+    /// </summary>
+    private void CopyPrototypeSprite(EntProtoId id, Entity<SpriteComponent> prop)
+    {
+        if (!ProtoMan.HasIndex(id))
+            return;
+
+        var dummy = Spawn(id, MapCoordinates.Nullspace);
+        if (_spriteQuery.TryGetComponent(dummy, out var dummySprite))
+        {
+            _appearanceSystem.OnChangeData(dummy, dummySprite);
+            _spriteSystem.CopySprite((dummy, dummySprite), prop.AsNullable());
+        }
+
+        Del(dummy);
     }
 
     private void UpdateShake(Entity<KsMysteryBoxComponent, SpriteComponent> entity, TimeSpan curTime)

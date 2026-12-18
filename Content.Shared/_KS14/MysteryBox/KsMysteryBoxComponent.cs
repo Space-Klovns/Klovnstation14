@@ -169,7 +169,7 @@ public sealed partial class KsMysteryBoxComponent : Component
     public EntityUid? JingleAudio;
 
     /// <summary>
-    ///     The index into <see cref="Rolls"/> whose texture the prize layer currently holds; −1 for
+    ///     The index into <see cref="Rolls"/> whose sprite the prize prop currently shows; −1 for
     ///         <see cref="InitialDisplay"/>. Client only.
     /// </summary>
     [ViewVariables, Access(Other = AccessPermissions.ReadWriteExecute)]
@@ -181,4 +181,12 @@ public sealed partial class KsMysteryBoxComponent : Component
     /// </summary>
     [ViewVariables, Access(Other = AccessPermissions.ReadWriteExecute)]
     public List<TimeSpan> RollTimes = new();
+
+    /// <summary>
+    ///     The client-side entity that shows the rolling prize over the box while it is open: a copy of the rolled
+    ///         prototype's whole sprite, drawn just above the box (so over its rays) and outlined while claimable.
+    ///         Client only; null while the box is closed.
+    /// </summary>
+    [ViewVariables, Access(Other = AccessPermissions.ReadWriteExecute)]
+    public EntityUid? PrizeProp;
 }

@@ -14,12 +14,7 @@ public enum KsMysteryBoxLayers : byte
     Base,
 
     /// <summary>
-    ///     The prize prop, its texture swapped each roll and scaled/offset as it rises and sinks.
-    /// </summary>
-    Prize,
-
-    /// <summary>
-    ///     The yellow rays drawn over the prize while the box is open.
+    ///     The yellow rays drawn behind the prize prop (a separate client entity) while the box is open.
     /// </summary>
     Rays,
 }
