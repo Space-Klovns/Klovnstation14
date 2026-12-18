@@ -1,24 +1,36 @@
+using Robust.Client.Input;
+using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.IoC;
 
 namespace Content.Client._KS14.Tgui.Controls;
 
 /// <summary>
 ///     tgui's <c>Button.Confirm</c>: the first press arms it (it takes <see cref="ConfirmColor"/>,
 ///         <see cref="ConfirmIcon"/> and <see cref="ConfirmText"/>), the second raises <see cref="Confirmed"/> and puts it back.
-///         Losing keyboard focus, which clicking anywhere else does, puts it back without confirming, as tgui's blur.
+///         A click anywhere else puts it back without confirming, as tgui's blur.
 /// </summary>
-public sealed class KsTguiConfirmButton : KsTguiButton
+/// <remarks>
+///     It never takes keyboard focus: while a control holds the keyboard, the game's keybinds (movement, hotkeys) go to the
+///         UI instead, so a button that kept it would leave the player unable to move after arming. A click anywhere else is
+///         heard from the input manager's first-chance key event while it is armed, which the old version used keyboard focus
+///         loss for.
+/// </remarks>
+public sealed partial class KsTguiConfirmButton : KsTguiButton
 {
+    [Dependency] private IInputManager _inputManager = default!;
+
     private bool _armed;
+    private bool _listening;
     private string? _restText;
     private string? _restIcon;
     private KsTguiColor _restColor;
 
     public KsTguiConfirmButton()
     {
+        IoCManager.InjectDependencies(this);
+
         EllipsisText = true; // tgui's default for Confirm
-        CanKeyboardFocus = true;
-        KeyboardFocusOnClick = true;
         OnPressed += _ => Press();
     }
 
@@ -59,6 +71,7 @@ public sealed class KsTguiConfirmButton : KsTguiButton
         Color = ConfirmColor;
         Icon = ConfirmIcon;
         Text = ConfirmText;
+        StartListening();
         OnArmed?.Invoke();
     }
 
@@ -67,6 +80,8 @@ public sealed class KsTguiConfirmButton : KsTguiButton
     /// </summary>
     public void Disarm()
     {
+        StopListening();
+
         if (!_armed)
             return;
 
@@ -76,9 +91,62 @@ public sealed class KsTguiConfirmButton : KsTguiButton
         Text = _restText;
     }
 
-    protected override void KeyboardFocusExited()
+    /// <summary>
+    ///     While armed, the input manager's first-chance key event tells of every press; a mouse button that goes down anywhere
+    ///         but on this button is the click-elsewhere tgui's blur, so it is put back. Its own click never gets here armed: the
+    ///         press that arms it runs on the key up, after this very key has gone down.
+    /// </summary>
+    private void StartListening()
     {
-        base.KeyboardFocusExited();
+        if (_listening)
+            return;
+
+        _listening = true;
+        _inputManager.FirstChanceOnKeyEvent += OnGlobalKeyEvent;
+    }
+
+    private void StopListening()
+    {
+        if (!_listening)
+            return;
+
+        _listening = false;
+        _inputManager.FirstChanceOnKeyEvent -= OnGlobalKeyEvent;
+    }
+
+    private void OnGlobalKeyEvent(KeyEventArgs keyEvent, KeyEventType type)
+    {
+        if (type != KeyEventType.Down || !keyEvent.Key.IsMouseKey())
+            return;
+
+        if (IsSelfOrAncestor(UserInterfaceManager.MouseGetControl(_inputManager.MouseScreenPosition), this))
+            return;
+
         Disarm();
+    }
+
+    private static bool IsSelfOrAncestor(Control? control, Control self)
+    {
+        for (var current = control; current != null; current = current.Parent)
+        {
+            if (current == self)
+                return true;
+        }
+
+        return false;
+    }
+
+    protected override void ExitedTree()
+    {
+        base.ExitedTree();
+        Disarm();
+    }
+
+    protected override void VisibilityChanged(bool newVisible)
+    {
+        base.VisibilityChanged(newVisible);
+
+        if (!newVisible)
+            Disarm();
     }
 }
