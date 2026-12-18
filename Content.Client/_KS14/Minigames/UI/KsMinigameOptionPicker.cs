@@ -14,6 +14,9 @@ namespace Content.Client._KS14.Minigames.UI;
 /// </summary>
 public sealed class KsMinigameOptionPicker : BoxContainer
 {
+    /// <summary>On the dropdown, so Baron can keep its text clear of the arrow.</summary>
+    public const string StyleClassPickerButton = "KsMinigamePickerButton";
+
     private readonly OptionButton _button = new() { HorizontalExpand = true };
     private readonly RichTextLabel? _description;
 
@@ -29,6 +32,7 @@ public sealed class KsMinigameOptionPicker : BoxContainer
     {
         Orientation = LayoutOrientation.Vertical;
         HorizontalExpand = true;
+        _button.AddStyleClass(StyleClassPickerButton);
         AddChild(_button);
 
         if (showDescription)

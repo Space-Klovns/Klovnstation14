@@ -18,6 +18,9 @@ namespace Content.Client._KS14.Minigames.UI;
 /// </summary>
 public sealed class KsMinigamePlayersSection : BoxContainer
 {
+    /// <summary>With the tgui header class on a column header, so a rule that wants both can only be Baron's.</summary>
+    public const string StyleClassHeaderLabel = "KsMinigameHeaderLabel";
+
     private readonly Action<EuiMessageBase> _send;
     private readonly KsTguiSection _section = new()
     {
@@ -25,10 +28,10 @@ public sealed class KsMinigamePlayersSection : BoxContainer
         Fill = true,
         Scrollable = true,
         VerticalExpand = true,
+        HorizontalExpand = true,
     };
     private readonly Dictionary<string, KsMinigameOptionPicker> _ownPickers = new();
     private readonly BoxContainer _body = new() { Orientation = BoxContainer.LayoutOrientation.Vertical };
-    private readonly BoxContainer _notes = new() { Orientation = BoxContainer.LayoutOrientation.Vertical };
 
     public KsMinigamePlayersSection(Action<EuiMessageBase> send)
     {
@@ -48,6 +51,7 @@ public sealed class KsMinigamePlayersSection : BoxContainer
         }
 
         _body.RemoveAllChildren();
+        _body.HorizontalExpand = true;
         var options = lobby.Options.Where(state => state.Option.Scope == KsMinigameOptionScope.Player).Select(state => state.Option).ToList();
         _ownPickers.Keys.Where(id => options.All(option => option.Id != id)).ToList().ForEach(id => _ownPickers.Remove(id));
 
@@ -57,25 +61,34 @@ public sealed class KsMinigamePlayersSection : BoxContainer
         foreach (var member in lobby.Members)
         {
             table.AddChild(MemberRow(lobby, member, options, canChange, isAdmin));
+            if (member.User == lobby.You && DescriptionRow(member, options) is { } description)
+                table.AddChild(description);
         }
 
         _body.AddChild(table);
-        FillNotes(lobby, options);
-        _body.AddChild(_notes);
     }
 
     private static KsTguiTableRow HeaderRow(List<KsMinigameOption> options)
     {
         var row = new KsTguiTableRow { Header = true };
         row.AddChild(new Label());
-        row.AddChild(new Label { Text = Loc.GetString("ks-tgui-minigames-column-player"), HorizontalExpand = true });
+        row.AddChild(HeaderLabel(Loc.GetString("ks-tgui-minigames-column-player"), expand: true));
         foreach (var option in options)
         {
-            row.AddChild(new Label { Text = Loc.GetString(option.Label) });
+            row.AddChild(HeaderLabel(Loc.GetString(option.Label), expand: false));
         }
 
         row.AddChild(new Label());
         return row;
+    }
+
+    /// <summary>A header cell's text. The class, not a font override, lets Baron give it its own bold font.</summary>
+    private static Label HeaderLabel(string text, bool expand)
+    {
+        var label = new Label { Text = text, HorizontalExpand = expand };
+        label.AddStyleClass(KsTguiSheetlet.StyleClassTableHeaderLabel);
+        label.AddStyleClass(StyleClassHeaderLabel);
+        return label;
     }
 
     private KsTguiTableRow MemberRow(
@@ -156,23 +169,27 @@ public sealed class KsMinigamePlayersSection : BoxContainer
         return kick;
     }
 
-    /// <summary>The description of what the viewer has chosen, under the table.</summary>
-    private void FillNotes(KsMinigameLobbyDetail lobby, List<KsMinigameOption> options)
+    /// <summary>A row under the viewer's own, spanning the columns after the crown, with what they have chosen described.</summary>
+    private static KsTguiTableRow? DescriptionRow(KsMinigameMemberEntry member, List<KsMinigameOption> options)
     {
-        _notes.RemoveAllChildren();
-        var own = lobby.Members.FirstOrDefault(member => member.User == lobby.You);
-        if (own == null)
-            return;
-
+        var cell = new KsTguiTableCell { ColSpan = options.Count + 2 };
         foreach (var option in options)
         {
-            var text = KsMinigameOptionPicker.Describe(option, own.Choices.GetValueOrDefault(option.Id));
+            var text = KsMinigameOptionPicker.Describe(option, member.Choices.GetValueOrDefault(option.Id));
             if (text == null)
                 continue;
 
-            var note = new RichTextLabel { HorizontalExpand = true, Margin = new Thickness(0f, 6f, 0f, 0f) };
+            var note = new RichTextLabel { HorizontalExpand = true, Margin = new Thickness(0f, 0f, 0f, 3f) };
             note.SetMessage(FormattedMessage.FromUnformatted(text), defaultColor: KsTguiPalettes.Label);
-            _notes.AddChild(note);
+            cell.AddChild(note);
         }
+
+        if (cell.ChildCount == 0)
+            return null;
+
+        var row = new KsTguiTableRow();
+        row.AddChild(new Label());
+        row.AddChild(cell);
+        return row;
     }
 }
