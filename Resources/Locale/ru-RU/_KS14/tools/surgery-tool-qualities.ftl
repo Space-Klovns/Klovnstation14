@@ -10,3 +10,5 @@ tool-quality-detoxification-name = Детоксикация
 tool-quality-detoxification-tool-name = Продвинутый гемостат
 tool-quality-retracting-name = Разведение
 tool-quality-retracting-tool-name = Ретрактор
+tool-quality-drilling-name = Сверление
+tool-quality-drilling-tool-name = Дрель

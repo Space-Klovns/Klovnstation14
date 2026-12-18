@@ -369,7 +369,7 @@ namespace Content.Server.Construction
 
                         user = interactUsing.User;
 
-                        // KS14 start: the step can take more than one quality, and says what is being done as it starts
+                        // KS14 start: the step can take more than one quality, or anything sharp
                         /*
                         // If we're validating whether this event handles the step...
                         if (validation)
@@ -380,36 +380,31 @@ namespace Content.Server.Construction
                                 : HandleResult.False;
                         }
                         */
-                        ProtoId<ToolQualityPrototype>? ksQuality = null;
-                        foreach (var quality in toolInsertStep.KsAllTools())
-                        {
-                            if (!_toolSystem.HasQuality(interactUsing.Used, quality))
-                                continue;
-
-                            ksQuality = quality;
-                            break;
-                        }
+                        if (!KsCanDoToolStep(toolInsertStep, interactUsing.Used, out var ksQuality))
+                            return HandleResult.False;
 
                         if (validation)
-                            return ksQuality != null ? HandleResult.Validated : HandleResult.False;
-
-                        if (ksQuality == null)
-                            return HandleResult.False;
+                            return HandleResult.Validated;
                         // KS14 end
 
                         // If we're handling an event after its DoAfter finished...
                         if (doAfterState == DoAfterState.Completed)
                             return HandleResult.True;
 
+                        // KS14 start: through KsStartToolStep, for the quality found or something sharp
+                        /*
                         var result = _toolSystem.UseTool(
                             interactUsing.Used,
                             interactUsing.User,
                             uid,
                             TimeSpan.FromSeconds(toolInsertStep.DoAfter),
-                            new[] { ksQuality.Value /* KS14: was toolInsertStep.Tool */ },
+                            new[] { toolInsertStep.Tool },
                             new ConstructionInteractDoAfterEvent(EntityManager, interactUsing),
                             out var doAfter,
                             toolInsertStep.Fuel);
+                        */
+                        var result = KsStartToolStep(toolInsertStep, interactUsing, uid, ksQuality, out var doAfter);
+                        // KS14 end
 
                         // KS14 start: says what is being done as the step starts
                         if (result && doAfter != null && toolInsertStep.KsPopup is { } ksPopup)

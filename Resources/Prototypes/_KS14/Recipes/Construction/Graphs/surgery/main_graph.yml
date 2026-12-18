@@ -21,6 +21,7 @@
         - outerClothing
       steps:
       - tool: Slicing
+        ksSharp: true # glass shards and the like, too
         doAfter: 12 # use the proper tool smh
         ksPopup: ks-surgery-step-incision
     - to: OpenIncision

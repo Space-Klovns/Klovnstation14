@@ -67,7 +67,7 @@ public sealed partial class OrganAttachmentOperationSystem : EntitySystem
     /// </summary>
     public KsPopupMessage? KsGetPatientBlocker(Entity<OrganAttachmentOperationComponent> entity)
     {
-        if (entity.Comp.KsRequireLyingDown && !_standingStateSystem.IsDown(entity.Owner))
+        if (!KsIsLyingAsRequired(entity))
             return KsPopupMessage.Create(entity.Comp.KsNotLyingDownMessage, ("target", entity.Owner));
 
         foreach (var slot in entity.Comp.KsBlockingSlots)
@@ -77,6 +77,14 @@ public sealed partial class OrganAttachmentOperationSystem : EntitySystem
         }
 
         return null;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="entity"/> lies as it must to be operated on, whatever it wears.
+    /// </summary>
+    public bool KsIsLyingAsRequired(Entity<OrganAttachmentOperationComponent> entity)
+    {
+        return !entity.Comp.KsRequireLyingDown || _standingStateSystem.IsDown(entity.Owner);
     }
 
     /// <summary>
@@ -179,6 +187,7 @@ public sealed partial class OrganAttachmentOperationSystem : EntitySystem
 
     /// <summary>
     ///     The surgery menu offers inserting what the user holds as each part it could go in as, under that body part.
+    ///         Clothing in the way still shows them, and picking one says what is in the way.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnGetMenuOptions(Entity<OrganAttachmentOperationComponent> entity, ref KsConstructionEdgeMenuGetExtraOptionsEvent args)
@@ -188,7 +197,7 @@ public sealed partial class OrganAttachmentOperationSystem : EntitySystem
 
         var categories = GetUsedCategories(entity, heldUid.Value, out _);
         if (categories.Count == 0 ||
-            KsGetPatientBlocker(entity) != null)
+            !KsIsLyingAsRequired(entity))
             return;
 
         var heldNetUid = GetNetEntity(heldUid.Value);

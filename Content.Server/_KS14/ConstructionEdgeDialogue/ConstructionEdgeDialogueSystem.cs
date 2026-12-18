@@ -4,9 +4,11 @@ using Content.Server.Construction.Components;
 using Content.Shared._KS14.Construction;
 using Content.Shared._KS14.ConstructionEdgeDialogue;
 using Content.Shared._KS14.Klovnmed;
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Construction;
 using Content.Shared.Construction.Steps;
 using Content.Shared.Interaction;
+using Content.Shared.Popups;
 using Content.Shared.Tools;
 using Content.Shared.Verbs;
 using Robust.Server.GameObjects;
@@ -28,6 +30,7 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
     [Dependency] private BodyHierarchySystem _bodyHierarchySystem = default!;
     [Dependency] private ConstructionSystem _constructionSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private UserInterfaceSystem _userInterfaceSystem = default!;
 
     [Dependency] private EntityQuery<ConstructionComponent> _constructionQuery = default!;
@@ -127,6 +130,20 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Something else picked from the menu, as tending a wound, replaces an edge that was picked but not yet begun,
+    ///         so examining shows only what was picked last.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnExtraSelected(Entity<ConstructionEdgeDialogueComponent> entity, ref KsConstructionEdgeMenuExtraSelectedEvent args)
+    {
+        if (_constructionQuery.TryComp(entity, out var constructionComponent) &&
+            constructionComponent.StepIndex == 0)
+        {
+            ConstructionSystem.SetEdgeIndex(constructionComponent, null);
+        }
+    }
+
+    /// <summary>
     ///     Makes the next tool use go down the edge picked, if it can still be taken.
     /// </summary>
     [SubscribeLocalEvent]
@@ -144,9 +161,20 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
 
         var edge = currentNode.Edges[index];
         if (entity.Comp.BlacklistedTargets.Contains(edge.Target) ||
-            !_constructionSystem.CheckConditions(entity.Owner, edge.Conditions))
+            !CheckMenuConditions(entity.Owner, edge))
         {
             return;
+        }
+
+        // Shown, but can't be done yet, as with gloves on the hand: say why.
+        foreach (var condition in edge.Conditions)
+        {
+            if (condition is IKsMenuBlockingCondition blockingCondition &&
+                blockingCondition.TryGetBlockedPopup(entity.Owner, EntityManager, out var popup))
+            {
+                _popupSystem.PopupEntity(popup, entity.Owner, args.User);
+                return;
+            }
         }
 
         ConstructionSystem.KsSelectEdge(constructionComponent, index);
@@ -170,7 +198,7 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
             {
                 var edge = currentNode.Edges[index];
                 if (entity.Comp.BlacklistedTargets.Contains(edge.Target) ||
-                    !_constructionSystem.CheckConditions(entity.Owner, edge.Conditions))
+                    !CheckMenuConditions(entity.Owner, edge))
                 {
                     continue;
                 }
@@ -200,6 +228,21 @@ public sealed partial class ConstructionEdgeDialogueSystem : EntitySystem
         }
 
         return (options, groups);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="edge"/> shows in the menu: its conditions hold, except those that say why when it is
+    ///         picked instead (<see cref="IKsMenuBlockingCondition"/>).
+    /// </summary>
+    private bool CheckMenuConditions(EntityUid uid, ConstructionGraphEdge edge)
+    {
+        foreach (var condition in edge.Conditions)
+        {
+            if (condition is not IKsMenuBlockingCondition && !condition.Condition(uid, EntityManager))
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>

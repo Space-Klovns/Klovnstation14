@@ -1,3 +1,4 @@
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Construction;
 using Content.Shared.Examine;
 using Content.Shared.Inventory;
@@ -9,7 +10,7 @@ namespace Content.Server._KS14.Construction.Conditions;
 ///         being taken off.
 /// </summary>
 [DataDefinition]
-public sealed partial class KsSlotsEmpty : IGraphCondition
+public sealed partial class KsSlotsEmpty : IGraphCondition, IKsMenuBlockingCondition
 {
     [DataField(required: true)]
     public List<string> Slots = new();
@@ -19,6 +20,12 @@ public sealed partial class KsSlotsEmpty : IGraphCondition
     /// </summary>
     [DataField]
     public LocId Message = "ks-construction-condition-slot-empty";
+
+    /// <summary>
+    ///     Told to whoever picks the edge from the surgery menu while something is in the way; takes <c>item</c>.
+    /// </summary>
+    [DataField]
+    public LocId PopupMessage = "ks-construction-condition-slot-covered-popup";
 
     public bool Condition(EntityUid uid, IEntityManager entityManager)
     {
@@ -31,6 +38,16 @@ public sealed partial class KsSlotsEmpty : IGraphCondition
             return false;
 
         args.PushMarkup(Loc.GetString(Message, ("target", args.Examined), ("item", itemUid)));
+        return true;
+    }
+
+    public bool TryGetBlockedPopup(EntityUid uid, IEntityManager entityManager, out KsPopupMessage popup)
+    {
+        popup = default;
+        if (GetBlocking(uid, entityManager) is not { } itemUid)
+            return false;
+
+        popup = KsPopupMessage.Create(PopupMessage, ("item", itemUid));
         return true;
     }
 

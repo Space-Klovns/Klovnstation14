@@ -12,11 +12,26 @@ public sealed partial class ToolConstructionGraphStep
     public List<ProtoId<ToolQualityPrototype>> KsTools = new();
 
     /// <summary>
+    ///     Whether anything sharp, as a glass shard, also does this step, though it is no tool.
+    /// </summary>
+    [DataField("ksSharp")]
+    public bool KsSharp;
+
+    /// <summary>
     ///     Shown to everyone around as the step starts, with the arguments <c>user</c>, <c>target</c> and
     ///         <c>tool</c>: what is being done.
     /// </summary>
     [DataField("ksPopup")]
     public LocId? KsPopup;
+
+    /// <summary>
+    ///     The examine line asking for a tool with <paramref name="quality"/>, which the client draws beside a picture of
+    ///         one (<c>KsToolStepTag</c>).
+    /// </summary>
+    public static string KsToolStepMarkup(ProtoId<ToolQualityPrototype> quality)
+    {
+        return $"[kstoolstep=\"{quality.Id}\"/]";
+    }
 
     /// <summary>
     ///     <see cref="Tool"/>, then <see cref="KsTools"/>: every quality that does this step.

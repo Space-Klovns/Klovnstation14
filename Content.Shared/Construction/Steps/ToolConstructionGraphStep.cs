@@ -31,7 +31,7 @@ namespace Content.Shared.Construction.Steps
             /*
             examinedEvent.PushMarkup(Loc.GetString("construction-use-tool-entity", ("toolName", Loc.GetString(quality.ToolName))));
             */
-            examinedEvent.PushMarkup($"[kstoolstep=\"{quality.ID}\"/]"); // KsToolStepTag
+            examinedEvent.PushMarkup(KsToolStepMarkup(quality.ID));
             // KS14 end
 
         }

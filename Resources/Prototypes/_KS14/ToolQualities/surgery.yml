@@ -27,3 +27,9 @@
   name: tool-quality-retracting-name
   toolName: tool-quality-retracting-tool-name
   spawn: Retractor
+
+- type: tool
+  id: Drilling
+  name: tool-quality-drilling-name
+  toolName: tool-quality-drilling-tool-name
+  spawn: Drill

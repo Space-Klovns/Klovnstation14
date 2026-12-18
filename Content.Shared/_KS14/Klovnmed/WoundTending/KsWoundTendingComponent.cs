@@ -34,6 +34,13 @@ public sealed partial class KsWoundTendingComponent : Component
     public bool Enabled;
 
     /// <summary>
+    ///     The entry picked from the surgery menu, as a surgery step is: examining the patient shows the tool it takes,
+    ///         and that tool, or one that stands in for it, used on the patient tends it.
+    /// </summary>
+    [AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
+    public int? SelectedEntry;
+
+    /// <summary>
     ///     What can be tended, in the order it's tended in.
     /// </summary>
     [DataField(required: true)]

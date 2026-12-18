@@ -8,6 +8,10 @@
   name: advanced laser scalpel
   description: An advanced scalpel which uses laser technology to cut, with a saw mode.
   components:
+  - type: Tag # the surgery tray shows it as itself
+    tags:
+    - SurgeryTool
+    - KsSurgeryTrayScalpelAdvanced
   - type: Sprite
     sprite: _KS14/Objects/Specific/Medical/Surgery/laser_scalpel.rsi
     state: scalpel
@@ -46,6 +50,10 @@
   name: mechanical pinches
   description: An agglomerate of rods and gears that clamps faster than any hemostat, and is fine enough to work toxins out of tissue.
   components:
+  - type: Tag # the surgery tray shows it as itself
+    tags:
+    - SurgeryTool
+    - KsSurgeryTrayRetractorAdvanced
   - type: Sprite
     sprite: _KS14/Objects/Specific/Medical/Surgery/mechanical_pinches.rsi
     state: icon
@@ -56,6 +64,24 @@
     - Clamping
     - Detoxification
     speedModifier: 2
+  - type: MultipleTool
+    entries:
+    - behavior: [ Clamping, Detoxification ]
+      sprite:
+        sprite: _KS14/Objects/Specific/Medical/Surgery/mechanical_pinches.rsi
+        state: icon
+      useSound:
+        path: /Audio/_KS14/Handling/surgery/hemostat1.ogg
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+    - behavior: [ Retracting ]
+      sprite:
+        sprite: _KS14/Objects/Specific/Medical/Surgery/mechanical_pinches.rsi
+        state: retractor
+      useSound:
+        collection: KsSurgeryRetractor
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
   - type: StaticPrice
     price: 60
 
@@ -65,6 +91,10 @@
   name: searing tool
   description: It projects a high power laser used for medical applications.
   components:
+  - type: Tag # the surgery tray shows it as itself
+    tags:
+    - SurgeryTool
+    - KsSurgeryTrayCauteryAdvanced
   - type: Sprite
     sprite: _KS14/Objects/Specific/Medical/Surgery/searing_tool.rsi
     state: icon
@@ -116,6 +146,16 @@
         path: /Audio/_KS14/Handling/surgery/cautery2.ogg
       changeSound:
         path: /Audio/Items/change_drill.ogg
+    - behavior: [ Retracting ]
+      useSound:
+        collection: KsSurgeryRetractor
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+    - behavior: [ Drilling ]
+      useSound:
+        path: /Audio/Items/drill_use.ogg
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
   - type: StaticPrice
     price: 100
 
@@ -153,6 +193,16 @@
         path: /Audio/_KS14/Handling/surgery/cautery2.ogg
       changeSound:
         path: /Audio/Items/change_drill.ogg
+    - behavior: [ Retracting ]
+      useSound:
+        collection: KsSurgeryRetractor
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+    - behavior: [ Drilling ]
+      useSound:
+        path: /Audio/Items/drill_use.ogg
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
   - type: StaticPrice
     price: 250
 
@@ -164,6 +214,10 @@
   name: alien scalpel
   description: It's a gleaming sharp knife made out of silvery-green metal.
   components:
+  - type: Tag # the surgery tray shows it as itself
+    tags:
+    - SurgeryTool
+    - KsSurgeryTrayScalpelAlien
   - type: Sprite
     sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
     state: scalpel
@@ -181,6 +235,10 @@
   name: alien hemostat
   description: You've never seen this before.
   components:
+  - type: Tag # the surgery tray shows it as itself
+    tags:
+    - SurgeryTool
+    - KsSurgeryTrayHemostatAlien
   - type: Sprite
     sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
     state: hemostat
@@ -191,6 +249,24 @@
     - Clamping
     - Detoxification
     speedModifier: 4
+  - type: MultipleTool
+    entries:
+    - behavior: [ Clamping, Detoxification ]
+      sprite:
+        sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
+        state: hemostat
+      useSound:
+        path: /Audio/_KS14/Handling/surgery/hemostat1.ogg
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
+    - behavior: [ Retracting ]
+      sprite:
+        sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
+        state: retractor
+      useSound:
+        collection: KsSurgeryRetractor
+      changeSound:
+        path: /Audio/Items/change_drill.ogg
   - type: StaticPrice
     price: 250
 
@@ -200,6 +276,10 @@
   name: alien cautery
   description: Why would bloodless aliens have a tool to stop bleeding? Unless...
   components:
+  - type: Tag # the surgery tray shows it as itself
+    tags:
+    - SurgeryTool
+    - KsSurgeryTrayCauteryAlien
   - type: Sprite
     sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
     state: cautery
@@ -217,6 +297,10 @@
   name: alien saw
   description: Do the aliens also lose this, and need to find an alien hatchet?
   components:
+  - type: Tag # the surgery tray shows it as itself
+    tags:
+    - SurgeryTool
+    - KsSurgeryTraySawAlien
   - type: Sprite
     sprite: _KS14/Objects/Specific/Medical/Surgery/alien.rsi
     state: saw

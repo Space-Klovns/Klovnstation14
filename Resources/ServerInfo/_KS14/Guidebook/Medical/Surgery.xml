@@ -13,12 +13,12 @@
   ## Before you start
   - [bold]Lay the patient down.[/bold] A patient on their feet can't be operated on, and nothing happens when you use a tool on them.
   - [bold]Take their suit off.[/bold] Anything worn over the body is in the way. To work on a hand, take the gloves off too; to work on a foot, the shoes.
-  - Examining the patient tells you what is in the way.
+  - Examining the patient tells you what is in the way. The surgery menu still lists what can be done to a covered part, and picking it tells you what is covering it.
 
   ## Opening up
-  Use a scalpel on the patient to make an incision. Other sharp things work, but take much longer.
+  Use a scalpel on the patient to make an incision. Other sharp things, even a shard of glass, work, but take much longer.
 
-  Close the incision with a cautery, or a welder, once you are done. Until then the wound is open.
+  Close the incision with a cautery once you are done. A welder or a lit energy sword will do, slowly. Until then the wound is open.
 
   ## The surgery menu
   With the incision open, [color=yellow][bold]alt-click[/bold][/color] the patient to open the surgery menu.
@@ -40,18 +40,14 @@
   ## Putting parts in
   Hold the part and pick it under its body part in the surgery menu, or use it on the patient. A hand goes on an arm, a foot on a leg.
 
-  Some things that aren't body parts can stand in for one:
-  - Small food and small weapons can be a hand or a foot. A food hand can be eaten, or fed to someone, and then it is gone.
-  - A spear can be a hand, held as a weapon, or a whole leg, which hurts anyone lying down that you walk over.
-  - A chainsaw can be an arm, either side.
-  - Feet and legs that aren't feet and legs slow you down by a third.
-  - Gloves don't fit on a hand that isn't a hand, and shoes don't fit on a foot that isn't a foot.
+  Some things that aren't body parts can stand in for one, if they are the right size and shape. They make poorer limbs: they may slow you down, and gloves and shoes won't fit on them.
 
   ## Tending wounds
   While the incision is open, pick a tending option in the surgery menu with the right tool in hand, or use the tool on the patient.
   - A hemostat tends physical wounds and burns, a little at a time, until they are done.
   - Poisoning needs mechanical pinches or an alien hemostat. A plain hemostat can't.
   - Wirecutters can stand in for a hemostat, taking half as long again. Use the "Tend wounds" verb with them, since using them on the patient cuts.
+  - A coil of LV cable can stand in for a hemostat too, at half its speed.
 
   ## Don't let them walk off
   - A patient who walks about with an incision open may tear it, and bleed.
@@ -64,8 +60,18 @@
   ## Severed limbs
   A limb that has come off can be operated on too: make an incision on it, then retract and saw to take off the hand or foot still attached. Put a hand or foot onto a severed arm or leg by using it on the limb while its incision is open.
 
+  ## The surgery tray
+  <Box>
+    <GuideEntityEmbed Entity="KsSurgeryTrayFilled"/>
+  </Box>
+  Every medical doctor's locker has a surgery tray, holding a full set of surgical tools, and only surgical tools. It shows what is on it.
+  - Carried, it is bulky and slows you down.
+  - Use it on the floor to unfold it into a cart on wheels, which you pull along.
+  - Drag the cart onto yourself to fold it back up and carry it.
+  - Activate it to pick the tool you want from it. Its storage is still under the right-click menu.
+
   ## Tools
-  - Advanced tools (advanced laser scalpel, mechanical pinches, searing tool) work twice as fast as basic ones, and are researched. Syndicate tools are as fast. Medical cyborgs start with them in a surgery module.
-  - Alien tools work four times as fast, and are sometimes found among salvage.
+  - Advanced tools (advanced laser scalpel, mechanical pinches, searing tool) work twice as fast as basic ones, and are researched. Use the mechanical pinches in hand to switch them to a retractor, and the laser scalpel to switch it to a saw. Syndicate tools are as fast. Medical cyborgs start with them in a surgery module.
+  - Alien tools work four times as fast, and are sometimes found among salvage. The alien hemostat switches to a retractor the same way.
   - The surgical omnitool is every surgical tool in one, at basic speed. Use it in hand to switch. The Syndicate's version is as fast as advanced tools and can mend poisoning.
 </Document>
